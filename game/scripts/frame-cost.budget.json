@@ -23,7 +23,7 @@
           "tris": 82330
         },
         "buildings": {
-          "walked": 140,
+          "walked": 180,
           "updated": 20,
           "calls": 50,
           "tris": 128630
@@ -117,7 +117,7 @@
           "tris": 5480
         },
         "buildings": {
-          "walked": 140,
+          "walked": 180,
           "updated": 20,
           "calls": 20,
           "tris": 20
@@ -212,7 +212,7 @@
           "tris": 68750
         },
         "buildings": {
-          "walked": 140,
+          "walked": 180,
           "updated": 20,
           "calls": 20,
           "tris": 20
@@ -290,7 +290,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris fader": 4726,
+        "ray tris fader": 2363,
         "ray tris aim /tick": 1132,
         "aim bodies": 10,
         "veil slots": 247,
@@ -303,11 +303,11 @@
         "foliage": {
           "walked": 1730,
           "updated": 20,
-          "calls": 60,
-          "tris": 50410
+          "calls": 30,
+          "tris": 20690
         },
         "buildings": {
-          "walked": 140,
+          "walked": 180,
           "updated": 20,
           "calls": 30,
           "tris": 46160
@@ -322,7 +322,7 @@
           "walked": 700,
           "updated": 30,
           "calls": 100,
-          "tris": 632530
+          "tris": 831270
         },
         "water": {
           "walked": 90,
@@ -334,7 +334,7 @@
           "walked": 100,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 6570
         },
         "lamps": {
           "walked": 40,
@@ -376,7 +376,7 @@
       "walked": 6940,
       "updated": 1540,
       "calls": 300,
-      "tris": 778930
+      "tris": 957630
     },
     "infirmary bend": {
       "work": {
@@ -402,7 +402,7 @@
           "tris": 276110
         },
         "buildings": {
-          "walked": 140,
+          "walked": 180,
           "updated": 20,
           "calls": 30,
           "tris": 126250
@@ -480,7 +480,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 1828,
+        "ray tris aim /tick": 1042,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -493,13 +493,13 @@
           "walked": 1640,
           "updated": 20,
           "calls": 60,
-          "tris": 27310
+          "tris": 13020
         },
         "buildings": {
-          "walked": 140,
+          "walked": 180,
           "updated": 20,
           "calls": 40,
-          "tris": 74910
+          "tris": 30670
         },
         "walls": {
           "walked": 2560,
@@ -511,7 +511,7 @@
           "walked": 690,
           "updated": 30,
           "calls": 140,
-          "tris": 1567820
+          "tris": 2143640
         },
         "water": {
           "walked": 90,
@@ -523,7 +523,7 @@
           "walked": 100,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 6570
         },
         "lamps": {
           "walked": 40,
@@ -565,7 +565,7 @@
       "walked": 6830,
       "updated": 1540,
       "calls": 340,
-      "tris": 1270740
+      "tris": 2239790
     }
   },
   "opening": {
@@ -1603,6 +1603,24 @@
       "raised": [
         "district/gorge work.ray tris fader: 152 -> 443 (count 402)",
         "opening/gorge bridge byCategory.foliage.tris: 112240 -> 137530 (count 114608)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "the harbor's new ground: the station at the harbor's stair moved with it and now sees a road, 80 treads and the icehouse's flags at once (1.87M, under the opening's 2.1M at the main gate); the rockslide is props (5,476); two stand-in buildings",
+      "raised": [
+        "district/start court byCategory.buildings.walked: 140 -> 180 (count 142)",
+        "district/court byCategory.buildings.walked: 140 -> 180 (count 142)",
+        "district/gorge byCategory.buildings.walked: 140 -> 180 (count 142)",
+        "district/cliff tris: 778930 -> 957630 (count 798018)",
+        "district/cliff byCategory.buildings.walked: 140 -> 180 (count 142)",
+        "district/cliff byCategory.ground.tris: 632530 -> 831270 (count 692718)",
+        "district/cliff byCategory.props.tris: 20 -> 6570 (count 5472)",
+        "district/infirmary bend byCategory.buildings.walked: 140 -> 180 (count 143)",
+        "district/harbor stair tris: 1270740 -> 2239790 (count 1866491)",
+        "district/harbor stair byCategory.buildings.walked: 140 -> 180 (count 142)",
+        "district/harbor stair byCategory.ground.tris: 1567820 -> 2143640 (count 1786366)",
+        "district/harbor stair byCategory.props.tris: 20 -> 6570 (count 5472)"
       ]
     }
   ],

@@ -1645,7 +1645,7 @@ function rockslide(it: Inst, w: number, d: number, H: number): THREE.Mesh | null
   const top = (x: number, y: number) => H * (0.72 + 0.56 * (x / w)) * (1 - 0.8 * ((2 * y) / d) ** 2);
   const lay = (nx: number, ny: number, r0: number, r1: number, lift: boolean) => {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const r = r0 + (r1 - r0) * h() ** 2, at = (n: number, q: number, len: number) => ((q + 0.5 + (h() - 0.5) * 0.7) / n - 0.5) * (len - r * 1.2);
+      const r = r0 + (r1 - r0) * h() ** 2, at = (n: number, q: number, len: number) => ((q + 0.5 + (h() - 0.5) * 0.7) / n - 0.5) * (len - r * 2.2);
       const x = at(nx, i, w), y = at(ny, j, d), up = lift ? Math.max(0, top(x, y) - r * 1.4) : 0;
       stones.push({ x, y, h: up * 0.6, r, seed: Math.floor(h() * 997) });   // (h in metres, 0.6 to the u)
     }

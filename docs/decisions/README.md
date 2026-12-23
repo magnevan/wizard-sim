@@ -88,6 +88,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-23 · [West of the battery the ground breaks off into a ravine, and no shield stands over it](design/2026-12-23-ravine.md)
+- 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md) · *superseded by [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)*
 - 2026-12-22 · [The sergeant's lesson is four plain steps, and the first sword is made in the yard](design/2026-12-22-four-plain-steps.md)
@@ -234,6 +235,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
+- 2026-12-22 · [The battery's crystal is built in code and drawn from one state function](code/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)
 - 2026-12-22 · [A dispel, a boiling puddle and a full charge are told to the view by the sim](code/2026-12-22-dispel-boil-full.md)
 - 2026-12-22 · [What a court fight shows is compiled before it, and a bench checks it](code/2026-12-22-fight-programs.md)

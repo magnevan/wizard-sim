@@ -74,6 +74,10 @@ const LIST = [
   { key: 'wellDead', by: 'bucketHand', text: "The well's dead, and we can't get near it!", seconds: 3.5 },
   { key: 'itsComing', by: 'bucketHand', text: "It's coming! There's water!", seconds: 3 },
   { key: 'gotAway', by: 'bucketHand', text: "The rest went for the guards' yard! Down the road!", seconds: 3.5 },
+  // the yard's fire is out, and the way to the harbor (yard-fire.ts, harbor-folk.ts)
+  { key: 'savedMe', by: 'fireBram', text: "That's twice you've saved me.", seconds: 2.6 },
+  { key: 'inSummer', by: 'fireBram', text: 'In summer?', seconds: 1.8 },
+  { key: 'seaFrozen', by: 'dockWorker', text: "The sea's frozen! They're walking in!", seconds: 3.2 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
   { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },
   { key: 'mends', by: 'youngGuardOnWay', text: "You mend machines, don't you? You'll have plenty to do today.", seconds: 4 },

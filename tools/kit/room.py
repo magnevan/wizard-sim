@@ -190,8 +190,10 @@ def building_walls(b):
     """A placed building (compile.py's buildings(): volumes with outlines in u) -> wall segments in scene u. The volumes
     that block are one outline (their union, set in by a wall's half-thickness so the wall's face is the building's)
     with rows across its inside every FILL_STEP, as a deep footprint. A landing is walked on: its stepped walls are
-    open, its other walls are walls, except where they lie against the building."""
-    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] == 'block'] + [Polygon(s['poly']) for s in b.get('solid', [])]
+    open, its other walls are walls, except where they lie against the building. One with no steps is closed on every side,
+    so it blocks right across: a Blink into the middle of it would have no way out."""
+    walked = lambda v: v['role'] == 'landing' and v.get('steps')
+    blocks = [Polygon(v['poly']) for v in b['volumes'] if v['role'] in ('block', 'landing') and not walked(v)] + [Polygon(s['poly']) for s in b.get('solid', [])]
     body = shapely.unary_union(blocks) if blocks else Polygon()
     out = []
     # a piece too thin to survive being set in (a slender pier) closes on a cross, as a column does
@@ -218,8 +220,8 @@ def building_walls(b):
         ring = list(sq.exterior.coords)
         out += [ring[i] + ring[i + 1] for i in range(len(ring) - 1)]
     for v in b['volumes']:
-        if v['role'] != 'landing': continue
-        p, open_ = v['poly'], set(v.get('steps', []))
+        if not walked(v): continue
+        p, open_ = v['poly'], set(v['steps'])
         land = Polygon(p).buffer(-WALL_HALF + 1e-6, join_style='mitre')
         if land.is_empty: continue
         # wall i (the poly wound counter-clockwise, as compile.py gives it) set in toward the inside, which is its left

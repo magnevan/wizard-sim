@@ -3,7 +3,7 @@
  * out of the gorge by a chain of buckets that the Water well turns, and the well has gone dark like the others.
  *
  *   WELL    a handcart burns against the well with cinders sitting in it. Hit them, shut them out with glass, or draw them off
- *           with a newer flame; then hands on the well steady it.
+ *           with a newer flame. The last couple come out by themselves. Then hands on the well steady it.
  *   CALM    the cart falls to ash, whatever cinders are left bolt under the stranded boat, and Water reaches everybody.
  *   LESSON  the chain turns and the channel runs. The first water creeps in from under the spout; two cinders come out from under the
  *           boat and shrink back from it. It waits until one has been put out by Water, or both are gone, or a while has passed.
@@ -44,6 +44,8 @@ export const BASIN = {
   cart: [-2.7, 3.7], flame: 2, cartBody: 0.9,
   /** Cinders in it: for one wizard, and more for each past the first. */
   pack: 6, packPer: 2,
+  /** With this many left, the cart no longer holds them: they come out at the nearest wizard, so none is overlooked in its fire. */
+  few: 2,
   /** u from the well that X reaches, u round it that has to be clear of cinders, and s of hands that steady it (each wizard's count). */
   reach: 4.2, clear: 5.6, hands: 2.5,
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */
@@ -178,6 +180,14 @@ const CART_FIRE = MAX_BODIES;
 function keepLit(w: World): void {
   for (let k = 0; k < MAX_BLAZES; k++) if (w.blazes.src[k] === CART_FIRE && w.blazes.until[k] > w.clock[0]) return;
   kindle(w, ...byWell(w, BASIN.cart), BASIN.flame, 3600, { src: CART_FIRE });
+}
+
+/** Does the flame in slot k draw cinder i? The cart's lets go of the last few of its pack. */
+function draws(w: World, i: number, k: number): boolean {
+  if (w.blazes.src[k] !== CART_FIRE || w.basin!.tag[i] !== BTAG.pack) return true;
+  let n = 0;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (w.basin!.tag[j] === BTAG.pack && isCinder(w, j)) n++;
+  return n > BASIN.few;
 }
 
 /** The cart alight and the pack in it, and the bucket people on their way there. */
@@ -398,7 +408,7 @@ export function withBasin(m: Mode): Mode {
     director: (w) => { m.director(w); if (w.basin) tickBasin(w); },
     late: (w) => { m.late?.(w); if (mine(w)) learn(w); },
     struck: (w, src, t, o) => (mine(w) && bucketHandOf(w, t) >= 0 ? 'skip' : m.struck?.(w, src, t, o)),
-    enemies: { ...m.enemies, restAt: (w, i) => (mine(w) ? basinRest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
+    enemies: { ...m.enemies, draws: (w, i, k) => (!mine(w) || draws(w, i, k)) && (m.enemies?.draws?.(w, i, k) ?? true), restAt: (w, i) => (mine(w) ? basinRest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.basin ? [w.basin] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.basin) w.basin.tag[i] = 0; },
     checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'water', name: 'The dry basin: the dead well below the wall', apply: (w) => {

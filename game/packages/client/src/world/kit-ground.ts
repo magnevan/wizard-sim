@@ -21,6 +21,7 @@ import { MOOD_U, moodLit, moodLitAs } from './mood';
 import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
+import { BANK } from './kit-steps';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
@@ -33,7 +34,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
 let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
-  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; walled: Uint8Array } | null = null;
+  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; walled: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
 /** The ground map's cell (u). */
@@ -402,22 +403,25 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // a dry basin's cells (groundBasin), how far each is from its rim, and its drain at the deepest point
   const basin = new Uint8Array(N);
   for (const f of floors) if (f.mat === 'basin') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (top[k] === Math.fround(f.h)) basin[k] = 1; });   // (top is float32: -0.9 isn't)
-  // (measured from where the floor shows: a run of steps down into it covers its outer band, so the treads' reach in
-  // from each `edge.steps` piece into the basin counts as rim, as kit-steps.ts stairProfile lays them: a tread of 0.3 m
-  // for each 0.15 m of drop but the top one)
-  let dBasin: Float32Array | null = null;
+  // (measured from where the floor shows: the ledge at the foot of its wall covers its outer band, so BANK.foot in from
+  // each piece of steps into the basin counts as rim, as kit-steps.ts stairProfile lays it; its coping, BANK.back out
+  // from there, lies over the lawn, so no grass grows under it)
+  let dBasin: Float32Array | null = null, coped: Uint8Array | null = null;
   if (basin.some((v) => v)) {
-    const rim = basin.map((v) => 1 - v);
+    const rim = basin.map((v) => 1 - v), cap = coped = new Uint8Array(N);
     for (const it of instances) {
       const e = it as GInst & { x2?: number; y2?: number; h?: number; low?: number };
-      if (!it.p.startsWith('edge.steps') || e.x2 === undefined || e.y2 === undefined || e.h === undefined || e.low === undefined) continue;
-      const reach = ((Math.max(2, Math.round((e.h - e.low) / 0.15)) - 1) * 0.3) / 0.6 + 0.2, a = [it.x, it.y], b = [e.x2, e.y2];
+      if (!/^(edge|sweep)\.steps/.test(it.p) || e.x2 === undefined || e.y2 === undefined || e.h === undefined || e.low === undefined) continue;
+      const foot = BANK.foot / 0.6 + 0.2, back = BANK.back / 0.6 + 0.1, reach = Math.max(foot, back), a = [it.x, it.y], b = [e.x2, e.y2], beside: number[] = [];
+      let into = false;
       const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
       const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const q = j * nx + i;
-        if (basin[q] && top[q] === Math.fround(e.low) && segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < reach) rim[q] = 1;
+        const d = segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b);
+        if (basin[q] && top[q] === Math.fround(e.low)) { into = true; if (d < foot) rim[q] = 1; } else if (d < back) beside.push(q);
       }
+      if (into) for (const q of beside) cap[q] = 1;
     }
     dBasin = distField(rim, nx, ny);
   }
@@ -674,7 +678,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++)
       if (segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < r) walled[j * nx + i] = 1;
   }
-  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, arena, dArena };
+  FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, coped, arena, dArena };
 }
 /** The last ground map's per-cell fields (buildGround first), for tests. */
 export function groundFields() { return FIELDS; }
@@ -1466,6 +1470,7 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
+    if (F.coped?.[q]) continue;
     if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
@@ -1540,6 +1545,7 @@ export function marginGrass(): THREE.Group | null {
   }
   // weeds in worn paving's joints: short fans and sparse tufts, a long clump in a missing stone's hole
   for (const wd of WEEDS) {
+    if (F.coped?.[Math.floor((wd.y - F.y0) / CELL) * F.nx + Math.floor((wd.x - F.x0) / CELL)]) continue;
     const row = wd.long ? 2 : hash(wd.x + 1.1, wd.y) < 0.5 ? 0 : 3;
     const sp = row * 4 + Math.floor(hash(wd.x + 1.3, wd.y + 5.1) * 4);
     roots.push(wd.x, wd.h * UPM, wd.y);

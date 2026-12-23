@@ -179,59 +179,59 @@
   },
   {
    "row": "Arcane beam",
-   "dps10": 13.8,
-   "dps30": 13.8,
+   "dps10": 14,
+   "dps30": 13.9,
    "runes30": 11,
-   "perRune30": 37.6,
-   "dmg30": 413
+   "perRune30": 38,
+   "dmg30": 418
   },
   {
    "row": "Arcane beam x2",
-   "dps10": 32.9,
-   "dps30": 32.4,
+   "dps10": 33.3,
+   "dps30": 32.8,
    "runes30": 12,
-   "perRune30": 81,
-   "dmg30": 972
+   "perRune30": 82,
+   "dmg30": 984
   },
   {
    "row": "Fire spray",
-   "dps10": 11.4,
-   "dps30": 13.2,
+   "dps10": 14.2,
+   "dps30": 16.5,
    "runes30": 11,
-   "perRune30": 36,
-   "dmg30": 396
+   "perRune30": 45,
+   "dmg30": 496
   },
   {
    "row": "Fire spray x2",
-   "dps10": 24.7,
-   "dps30": 28.7,
+   "dps10": 30.9,
+   "dps30": 35.9,
    "runes30": 22,
-   "perRune30": 39.1,
-   "dmg30": 861
+   "perRune30": 48.9,
+   "dmg30": 1077
   },
   {
    "row": "Earth rock",
-   "dps10": 21.1,
-   "dps30": 20.5,
+   "dps10": 23.9,
+   "dps30": 23.5,
    "runes30": 22,
-   "perRune30": 28,
-   "dmg30": 616
+   "perRune30": 32,
+   "dmg30": 704
   },
   {
    "row": "Earth rock x2",
-   "dps10": 35,
-   "dps30": 30.3,
+   "dps10": 35.2,
+   "dps30": 30.5,
    "runes30": 26,
-   "perRune30": 35,
-   "dmg30": 909
+   "perRune30": 35.2,
+   "dmg30": 915
   },
   {
    "row": "Ice shards",
-   "dps10": 4.3,
-   "dps30": 4.3,
+   "dps10": 5.4,
+   "dps30": 5.4,
    "runes30": 11,
-   "perRune30": 11.7,
-   "dmg30": 129
+   "perRune30": 14.7,
+   "dmg30": 161
   },
   {
    "row": "Lightning arc",
@@ -243,11 +243,11 @@
   },
   {
    "row": "Shard stream",
-   "dps10": 21,
-   "dps30": 21.2,
+   "dps10": 31.5,
+   "dps30": 31.9,
    "runes30": 22,
-   "perRune30": 29,
-   "dmg30": 637
+   "perRune30": 43.4,
+   "dmg30": 956
   }
  ]
 }

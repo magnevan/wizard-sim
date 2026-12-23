@@ -5,7 +5,7 @@ import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
 import { sceneX, sceneZ } from '../scene-map';
-import { surface } from './ward-glass';
+import { surface, wardKnobs } from './ward-glass';
 import { FirstUse } from './first-use';
 
 // Same order as the field's coats, followed by physical resistance.
@@ -46,7 +46,7 @@ type At = (i: number) => [number, number];
 
 export class WardFx {
   readonly group = new THREE.Group();
-  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh }[] = [];
+  private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh; outer?: THREE.Mesh[] }[] = [];
   /**
    * One of each look on a mesh that is never drawn, so its program is there before the first wearer and stays after the
    * last. The loading screen compiles the mirror, each element follows in play, and a mix once it is worn.
@@ -205,7 +205,7 @@ export class WardFx {
       let slot = this.meshes[used];
       if (!slot || slot.source !== source) {
         if (slot) {
-          this.group.remove(slot.mesh);
+          this.group.remove(slot.mesh); for (const o of slot.outer ?? []) this.group.remove(o);
           slot.material.dispose();
         }
         // A shallow clone shares the geometry, skeleton and bind transform.
@@ -238,21 +238,40 @@ export class WardFx {
       U.origin.value.set(sceneX(0), 0, sceneZ(0));
       U.center.value.set(x, y, z, halfHeight);
       const age = Math.max(0, f.t - a.born / 60);
-      if (!faint) spill(B, x, y, z, r, h, age, strength, coat);
+      if (!faint && !wardKnobs.k.uKLook.v) spill(B, x, y, z, r, h, age, strength, coat);
       U.uTime.value = f.t;
       U.coat.value.fromArray(coat);
       U.state.value.set(strength, age, faint, Number(!faint && !!s.wardEls[i * N_EL + EL.life - 1]));
       if (coat.length > 4) U.extras.value.set(coat[4], coat[5], coat[6] ?? 0, coat[7] ?? 0);
       U.dye.value.fromArray(dyes[a.dye]);
+      U.dyeB.value.fromArray(dyes[coat[2] || a.dye]);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
+      const outside = !faint && worn.length > 0 && wardKnobs.k.uKLook.v === 2;
+      // each shell lays down its depth first and then colours only its nearest layer, so folds never show through each other
+      if (outside && !slot.outer) slot.outer = [0.15, 0.09, 0.04].flatMap((d, n) => [false, true].map((ink) => {
+        const o = source.clone(false), m = surface(ids);
+        o.geometry = smooth(source.geometry);
+        o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = false; o.name = 'ward.outer'; m.side = THREE.BackSide;
+        m.colorWrite = ink; m.depthWrite = !ink; m.depthFunc = ink ? THREE.EqualDepth : THREE.LessEqualDepth;
+        o.renderOrder = 20 + 2 * n + Number(ink);
+        Object.assign(m.uniforms, { ...U, outer: { value: d } }); o.material = m; this.group.add(o);
+        return o;
+      }));
+      for (const o of slot.outer ?? []) { o.visible = outside; o.matrix.copy(mesh.matrix); o.matrixWorldNeedsUpdate = true; }
+      if (!faint && worn.length) {
+        const look = wardKnobs.k.uKLook.v;
+        if (look === 1) arcOver(B, x, y - halfHeight, z, f.t, age, strength, worn);
+        if (look === 3) ringRound(B, x, y - halfHeight, z, f.t, age, strength, worn);
+        if (look === 4) ringFeet(B, x, z, f.t, age, strength, worn);
+      }
       // Each bolt carries a separate glint, even when a second hits before the first ripple fades.
       for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {
         const hit = list[j];
         if (hit.tick !== hit.hit || hit.born !== a.born) continue;
         this.flash(B, f, x, y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
       }
-      if (U.state.value.w) {
+      if (U.state.value.w && !wardKnobs.k.uKLook.v) {
         for (let j = 0; j < 19; j++) {
           const p = (age * 0.47 + j * 0.013) % 1,
             angle = j * 2.4 + p * 2;
@@ -315,6 +334,73 @@ export class WardFx {
       }
     }
   }
+}
+
+type V3 = [number, number, number];
+/** The same body with one normal per point in space, so a shell pushed out along them has no cracks at hard edges. */
+const smoothed = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function smooth(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let out = smoothed.get(g);
+  if (out) return out;
+  out = g.clone();
+  const p = g.attributes.position, n = g.attributes.normal, sum = new Map<string, THREE.Vector3>(), v = new THREE.Vector3();
+  const key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].map((c) => Math.round(c * 2000)).join();
+  for (let i = 0; i < p.count; i++) { const k = key(i); v.fromBufferAttribute(n, i); const q = sum.get(k); if (q) q.add(v); else sum.set(k, v.clone()); }
+  const flat = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) v.copy(sum.get(key(i))!).normalize().toArray(flat, 3 * i);
+  out.setAttribute('normal', new THREE.BufferAttribute(flat, 3));
+  smoothed.set(g, out);
+  return out;
+}
+/** A curve of light: `on(a, r)` places angle a at r u off its middle line; bright in the middle, soft at both sides, `k(f)` its width and strength along it (f 0..1). */
+function lightCurve(B: Batch, on: (a: number, r: number) => V3, a0: number, a1: number, dye: RGB, live: number, w: number, k: (f: number) => number, hot: (f: number) => number): void {
+  const N = 40, prof: [number, number, number][] = [[-1, 0, 0], [-0.3, 0.42, 0.95], [0, 0.5, 1], [0.3, 0.42, 0.95], [1, 0, 0]];
+  for (let j = 0; j < N; j++) {
+    const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = k(f0), k1 = k(f1), a = live * Math.min(1, 1.3 * k(m)), h = hot(m);
+    if (a < 0.01) continue;
+    const p0 = a0 + (a1 - a0) * f0, p1 = a0 + (a1 - a0) * f1;
+    const quads = (buf: Batch['glowBuf'], scale: number, col: RGB, gain: number, c: 1 | 2): void => {
+      for (let n = 0; n + 1 < prof.length; n++) {
+        const [r0, ...u] = prof[n], [r1, ...v] = prof[n + 1];
+        B.quad(buf, on(p0, r0 * w * scale * k0), on(p1, r0 * w * scale * k1), on(p1, r1 * w * scale * k1), on(p0, r1 * w * scale * k0), col, a * gain * u[c - 1], col, a * gain * v[c - 1]);
+      }
+    };
+    quads(B.glowBuf, 2.6, dye, 0.55, 1);
+    quads(B.tintBuf, 1, dye, 1, 2);
+    quads(B.glowBuf, 0.55, [0.6 * dye[0] + 1.1 * h, 0.6 * dye[1] + 1.05 * h, 0.6 * dye[2] + 0.95 * h], 0.4 + 0.6 * h, 2);
+  }
+}
+/** A light running along a curve at f = p (0..1). */
+const runner = (p: number, wide = 0.12) => (f: number): number => { const d = Math.abs(((f - p + 1.5) % 1) - 0.5); return Math.exp(-((d / wide) ** 2)); };
+
+/** A half arc over the head per element. */
+function arcOver(B: Batch, x: number, g: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
+  const R = B.right, U = B.up, open = 1 - (1 - Math.min(1, age / 0.35)) ** 3, live = open * Math.sqrt(hold);
+  ids.forEach((id, n) => {
+    const on = (a: number, r: number): V3 => {
+      const q = 1.2 + 0.25 * n + r, c = q * Math.sin(a), s = q * Math.cos(a);
+      return [x + R.x * c + U.x * s, g + 1.55 + R.y * c + U.y * s, z + R.z * c + U.z * s];
+    };
+    lightCurve(B, on, -1.2 * open, 1.2 * open, dyes[id], live * (0.9 + 0.1 * Math.sin(2.2 * t + n)), 0.115, (f) => Math.sin(Math.PI * f) ** 0.8, runner(-0.2 + 1.4 * ((t * 0.4 + 0.5 * n) % 1)));
+  });
+}
+/** A slim ring round the shoulders, tilting slowly; the body hides its far side. A mix shares one ring. */
+function ringRound(B: Batch, x: number, g: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
+  const open = 1 - (1 - Math.min(1, age / 0.4)) ** 3, live = open * Math.sqrt(hold), part = Math.PI * 2 / ids.length;
+  const on = (a: number, r: number): V3 => {
+    const q = (0.98 + 0.25 * (1 - open)), tilt = 0.13 * Math.sin(a + 0.7 * t);
+    return [x + q * Math.cos(a) + B.up.x * r, g + 1.02 + tilt + B.up.y * r, z + q * Math.sin(a) + B.up.z * r];
+  };
+  ids.forEach((id, n) => lightCurve(B, on, t * 0.5 + n * part, t * 0.5 + (n + 1) * part, dyes[id], live, 0.085, () => 0.9, runner((t * 0.35) % 1, 0.08)));
+}
+/** A thin ring on the floor round the feet. A mix shares one ring. */
+function ringFeet(B: Batch, x: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
+  const open = 1 - (1 - Math.min(1, age / 0.4)) ** 3, live = open * Math.sqrt(hold), part = Math.PI * 2 / ids.length;
+  const on = (a: number, r: number): V3 => {
+    const q = 0.92 * open + r, px = x + q * Math.cos(a), pz = z + q * Math.sin(a);
+    return [px, B.ground(px, pz) + 0.05, pz];
+  };
+  ids.forEach((id, n) => lightCurve(B, on, t * 0.4 + n * part, t * 0.4 + (n + 1) * part, dyes[id], live, 0.085, () => 1, runner((t * 0.35) % 1, 0.08)));
 }
 
 /** How long each pane of a ward takes to peel off an opened wizard (s), how many there are, and the gap between their starts. */

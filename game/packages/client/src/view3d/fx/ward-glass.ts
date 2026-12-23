@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import { glassLayers, LOOKS } from './force-field';
 import { premulMaterial } from './particles';
+import { knobUniforms } from './knobs3d';
+
+export const wardKnobs = knobUniforms('3d.ward', { uKLook: [0, { min: 0, max: 4, step: 1, help: 'elemental wards: 0 as now, 1 arc over the head, 2 shimmering outline, 3 ring round the shoulders, 4 ring at the feet' }] });
 
 const vertexShader = /* glsl */ `
 #include <skinning_pars_vertex>
 uniform vec3 origin;
 uniform vec4 center;
 uniform vec4 state, coat;
+uniform float outer;
 varying vec3 vWorld, vN0, vN, shell;
 varying vec4 vWall, vCoat;
 varying float vIntro;
@@ -24,8 +28,14 @@ void main(){
   vN0 = normalize(n*mat3(viewMatrix));
   vWorld = (modelMatrix*vec4(transformed,1.)).xyz - origin;
   shell = (vWorld-center.xyz)/vec3(.65,center.w,.65);
-  vWorld += vN0*(.035+.018*state.z);
+  vWorld += vN0*(.035+.018*state.z+outer);
   gl_Position = projectionMatrix*viewMatrix*vec4(vWorld,1.);
+  if (outer > 0.) {
+    // set back behind the whole body, so only what stands past its silhouette shows (less near the floor, which would hide it)
+    float back = clamp(.06+.75*(vWorld.y-center.y+center.w),.06,1.2)*(1.+3.*outer);
+    vec4 q = projectionMatrix*(viewMatrix*vec4(vWorld,1.)+vec4(0.,0.,-back,0.));
+    gl_Position.z = q.z/q.w*gl_Position.w;
+  }
 }`;
 
 // The pane's fine detail lives on top of broader features that survive at game distance.
@@ -100,7 +110,9 @@ const fragment = (ids: number[]) => /* glsl */ `
 ${glassLayers(ids)}
 ${worn(ids)}
 uniform vec4 state, strike, extras;
-uniform vec3 dye;
+uniform vec3 dye, dyeB;
+uniform float outer;
+${wardKnobs.glsl}
 varying vec3 shell;
 void main(){
   float hold = state.x, age = state.y, lightSkin = state.z;
@@ -176,6 +188,30 @@ void main(){
       a *= .64;
     }
   }
+  if (coated && uKLook > .5) {
+    // which element a place on the glass belongs to: a lone element takes it all, a mix takes turns round the body
+    float turn = u/9.11*6.;
+    float two = ${ids.length > 1 ? '1.' : '0.'}*smoothstep(-.12,.12,sin(3.14159*(turn+.35*y)));
+    vec3 tint = mix(dye,dyeB,two);
+    vec3 gold = vec3(1.,.69,.25), light = mix(tint,vec3(1.),.62);
+    float beat = state.w > .5 ? 1.+.22*pow(max(0.,sin(uTime*2.6)),6.) : 1.;
+    if (outer > .01) {
+      // the shimmer: slow light and dark running round the outline, with a glint now and then
+      float run = vnoise(vec2(u*1.3,y*1.1-uTime*1.1))*.65+vnoise(vec2(u*3.1+7.,y*2.6+uTime*1.7))*.35;
+      float glow = smoothstep(.25,.75,run), hot = smoothstep(.62,.8,run);
+      if (outer < .05) { col = mix(tint*1.25,light,.05+.5*hot)*(.8+.4*glow)*beat; a = .86+.14*glow; }
+      else if (outer < .1) { a = (.55+.3*glow)*beat; col = tint*a*1.15; }
+      else { a = (.2+.25*glow)*beat; col = tint*a*1.15; }
+      col += light*(flash*1.4+shock);
+    } else if (abs(uKLook-2.) > .5) {
+      col = gold*(.036+border*.92+fresnel*1.4)+vec3(1.,.86,.53)*(shine+lip*.65+.23*sky);
+      a = .04+.46*border+.27*shine;
+    } else {
+      col = light*(flash*2.+shock*1.2); a = .6*flash+.4*shock;
+    }
+    gl_FragColor = vec4(col,min(1.,a))*max(scale,min(1.,flash+shock));
+    return;
+  }
   gl_FragColor = vec4(col+layer.rgb,min(1.,a+layer.a))*max(scale,min(1.,flash+shock));
 }`;
 
@@ -192,6 +228,9 @@ export function surface(ids: number[]) {
     strike: { value: new THREE.Vector4() },
     coat: { value: new THREE.Vector4() },
     dye: { value: new THREE.Vector3() },
+    dyeB: { value: new THREE.Vector3() },
+    outer: { value: 0 },
+    ...wardKnobs.u,
     uTime: { value: 0 },
   };
   return premulMaterial(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: fragment(ids) }));

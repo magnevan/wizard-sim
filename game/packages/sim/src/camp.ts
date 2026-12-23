@@ -24,7 +24,7 @@ import { PATIENT, PT, goingNow, isPatient } from './patients';
 import { spawnAlly } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
-import { CAST_ID, KIND, MAX_SEATS, QUEUE_MAX, ZONE, alive, runeMax, type World } from './world';
+import { CAST_ID, KIND, MAX_SEATS, QUEUE_MAX, ZONE, alive, normalHp, runeMax, type World } from './world';
 
 /** The tents with a row of the hurt, in the order the way through the camp meets them, and the line that lights each. */
 export const ROWS = [
@@ -332,7 +332,7 @@ export function castHint(w: World, s: number): Taught | undefined {
   const bram = toBram(w, s);
   if (bram < CAMP_IS.nearBram) return has('beam') || (inf.heldT[OLD] > 0 && inf.by[OLD] === s) ? undefined : 'beam'; // gone while their beam is on him, back if they let go too soon
   if (!has('spring')) for (let r = 0; r < ROWS.length; r++) if (left(w, r) >= 2 && rowLit(w, r) && !rowTended(w, r) && toGroup(w, s, r) < CAMP_IS.nearRow) return 'spring';
-  if (!has('self') && inf.state[IS.road] && w.bodies.hp[s] < CAMP_IS.self * w.bodies.maxHp[s] && !hurtNear(w, s)) return 'self';
+  if (!has('self') && inf.state[IS.road] && w.bodies.hp[s] < CAMP_IS.self * normalHp(w, s) && !hurtNear(w, s)) return 'self';
   return undefined;
 }
 

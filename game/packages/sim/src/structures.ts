@@ -4,7 +4,7 @@
  * Shield (protects, and turns magic back):
  *   Force  Blink (effects.ts); with elements it leaves their Area spell where you stood.
  *   Area   a closed ring around you.   Place  an arc around you facing the cursor, or a wall you drag.
- *   Self   a ward: resist its elements (Mending with Life), stone armour with Earth, a general ward alone.
+ *   Self   a ward: resist its elements (more max health with Life), stone armour with Earth, a general ward alone.
  *   Rock is stuff (hit points, paid once); barriers, curtains and wards are energy: they drain the
  *   Concentration a little while they stand, more for what they absorb, and at the reserve floor the
  *   oldest breaks (Model A).
@@ -27,11 +27,11 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts, wardHolder } from './walls';
+import { auraHolder, coatRunes, drainShield, endWardLife, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, mendable, regenOf, runeMax, shapes, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -448,15 +448,12 @@ export function tickStructures(w: World): void {
           w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield, ev: EV.wallBreak });
           wl.type[k] = WALL.none;
         }
-      } else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i && s.ward[j] !== WARD.stone) s.ward[j] = WARD.none;
+      } else for (let j = 0; j < s.ward.length; j++) if (s.wardBy[j] === i) { if (s.ward[j] === WARD.stone) endWardLife(w, j); else s.ward[j] = WARD.none; }
     }
   }
 
-  // Mending ward (stone armour coated in Life too): heals its wearer slowly while it holds, whoever keeps it up.
-  // After the drains above, so a ward that breaks this tick doesn't heal.
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (s.active[i] && mendable(w, i) && s.ward[i] && s.wardEls[i * N_EL + EL.life - 1]) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + STRUCT.mendPerSec / 60);
-  }
+  // After the drains above, so a ward that broke this tick no longer counts.
+  for (let i = 0; i < MAX_SEATS; i++) settleWardLife(w, i);
 
   // Curtains pulse their elements on whoever stands in them (a Life curtain is a healing zone);
   // coated rock pulses its coat on whoever touches it (a Life wall heals those sheltering against

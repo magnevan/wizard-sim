@@ -8,7 +8,7 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, leadPhase, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, leadPhase, normalHp, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -118,6 +118,8 @@ export class PaintedHud {
   private health = new Bar('fill-red');
   /** Health below zero (sim sink.ts), over the health bar's trough. */
   private debt = new Bar('fill-red', true); private out = false;
+  /** The health a Life ward adds: a strip of its own under the bar, half as long as to scale (four Life fill the width), empty until healed. */
+  private moreFill = mk('s'); private more = mk('div', 'more', this.moreFill); private moreQ = -1; private moreF = -1;
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
@@ -168,6 +170,7 @@ export class PaintedHud {
     };
     row('health', 36, this.health, this.hpNum);
     place(this.debt.root, LEFT.x + 70, LEFT.y + 46); r.append(this.debt.root);
+    place(this.more, LEFT.x + 74, LEFT.y + 71); r.append(this.more);
     row('shield', 92, this.conc, this.concNum);
     this.tag.style.cssText += ';left:262px;top:96px;font-size:13px;letter-spacing:1px;display:none';
     // the rune keyboard: Q W E R over A S D F G, the lower row shifted a third of a key right
@@ -309,7 +312,11 @@ export class PaintedHud {
     const hp = b.hp[i], mhp = b.maxHp[i], hq = hp < 0 ? `${Math.ceil(hp)}` : `${Math.ceil(hp)}/${Math.round(mhp)}`;
     const dt = this.lastT < 0 ? 0 : t - this.lastT;
     this.lastT = t;
-    this.health.set(mhp > 0 ? hp / mhp : 0, false, dt);
+    const own = normalHp(w, i), extra = mhp - own;
+    this.health.set(own > 0 ? hp / own : 0, false, dt);
+    const long = own > 0 ? Math.round((99 * extra) / own) : 0, full = extra > 0 ? Math.round(200 * Math.max(0, Math.min(1, (hp - own) / extra))) : 0;
+    if (long !== this.moreQ) { this.moreQ = long; this.more.style.display = long > 0 ? 'block' : 'none'; this.more.style.width = `${Math.min(198, long)}px`; }
+    if (full !== this.moreF) { this.moreF = full; this.moreFill.style.transform = `scaleX(${full / 200})`; }
     this.debt.set(mhp > 0 ? -hp / (SINK.floor * mhp) : 0, false, dt);
     const out = sinkOf(w)?.out[i] === 1;
     if (out !== this.out) { this.out = out; this.debt.root.classList.toggle('out', out); }

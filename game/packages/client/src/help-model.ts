@@ -294,6 +294,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       break;
     }
     case 'ward': {
+      if (count(spec, 'life')) m.push({ key: 'life', label: 'EXTRA HEALTH', v: Math.round(100 * STRUCT.wardLife * count(spec, 'life')), unit: '%' });
       if (queue.every((e) => e === 'shield')) { m.push({ key: 'resist', label: 'BLOCKS', v: Math.round(100 * STRUCT.wardSoftens), unit: '%' }); break; }
       if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'ARMOUR HP', v: STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1), unit: '' }); break; }
       const most = Math.max(0, ...ELS.filter((e) => e !== 'life' && e !== 'shield').map((e) => count(spec, e)));
@@ -363,7 +364,7 @@ export function spellStats(queue: readonly Element[], cast: Cast, d: SpellDescri
   const out: string[] = [];
   // D's costs (docs/current-state/shield-sigil.md): a made thing holds a Binding, a held ward or barrier drains Concentration.
   const kind = d.cost?.kind;
-  const costTag = kind === 'binding' ? ', HOLDS A BINDING' : kind === 'concentration' ? ', DRAINS CONCENTRATION' : kind === 'lump' ? `, ${CASTING.blinkCost} CONCENTRATION` : '';
+  const costTag = kind === 'binding' ? `, HOLDS A BINDING${spec.shape === 'ward' && count(spec, 'life') ? ', DRAINS CONCENTRATION' : ''}` : kind === 'concentration' ? ', DRAINS CONCENTRATION' : kind === 'lump' ? `, ${CASTING.blinkCost} CONCENTRATION` : '';
   out.push(plural(runeCount(queue), 'RUNE') + costTag);
   const { metrics, note } = spellNumbers(queue, cast, spec);
   const dmg = metrics.filter(isDmg);

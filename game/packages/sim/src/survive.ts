@@ -165,7 +165,7 @@ export function grant(w: World, s: number, pu: number, el = 0): void {
   if (pu === PU.glass) { // less max health, and your current health shrinks with it
     const b = w.bodies, k = r.stacks[s * N_PU + pu];
     const f = (1 - PERKS.glassHp * k) / (1 - PERKS.glassHp * (k - 1));
-    b.maxHp[s] *= f; b.hp[s] *= f;
+    b.maxHp[s] *= f; b.hp[s] *= f; w.seats.lifeHp[s] *= f;
   }
   const n = r.logN[s];
   if (n < PICK_LOG) { r.log[s * PICK_LOG + n] = pu; r.logEl[s * PICK_LOG + n] = el; r.logN[s] = n + 1; }

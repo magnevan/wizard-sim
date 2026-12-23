@@ -186,6 +186,13 @@ interface Group { scene: THREE.Scene; camera: THREE.Camera; objects: readonly TH
  */
 const HAND_OUT = 24, HAND_MS = 25, HAND_ASK = 8, HAND_WAIT = 500, HAND_MATS = 4;
 
+/** The lights that shine in a scene now. */
+export function lightsOf(scene: THREE.Object3D): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) out.push(o); });
+  return out;
+}
+
 /** Upload the textures of what is under `root` (sprite sheets, noise), which three otherwise does at their first draw. */
 function upload(renderer: THREE.WebGLRenderer, root: THREE.Object3D): void {
   try { root.traverse((o) => {
@@ -289,6 +296,36 @@ export class FxStage {
   warmFirst(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world: THREE.Scene, meshes: readonly THREE.Object3D[]): void {
     if (this.hold) this.compileInto(renderer, camera, world, meshes);
   }
+
+  /**
+   * Hand over the programs one mesh of the world's scene is drawn with, in play (newcomers.ts), its shadow's too, and give them back. `lights` are all
+   * that count in the scene (lightsOf): three would look for them over the whole map each time.
+   */
+  compileWorn(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world: THREE.Scene, mesh: THREE.Mesh, lights: readonly THREE.Object3D[]): Prog[] {
+    world.traverseVisible = (f) => lights.forEach(f);
+    const { material: worn } = mesh, { fog } = world, out: Prog[] = [];
+    const add = (m: THREE.Material) => {
+      mesh.material = m;
+      this.compileInto(renderer, camera, world, [mesh], undefined, true);
+      const p = (renderer.properties.get(m) as { currentProgram?: Prog }).currentProgram;
+      if (p) out.push(p);
+    };
+    try {
+      for (const m of [worn].flat()) add(m);
+      world.fog = null;   // (the shadow map is drawn outside the scene, which is part of a program's key)
+      if (mesh.castShadow) for (const m of [worn].flat()) add(mesh.customDepthMaterial ?? this.shadowOf(m));
+    } finally { mesh.material = worn; world.fog = fog; delete (world as Partial<THREE.Scene>).traverseVisible; }
+    return out;
+  }
+
+  /** What three draws `m`'s shadow with (WebGLShadowMap getDepthMaterial): its own such material is out of reach, but one like it shares its programs. */
+  private shadowOf(m: THREE.Material & { map?: THREE.Texture | null; alphaMap?: THREE.Texture | null }): THREE.Material {
+    const d = this.shadowLike;
+    d.side = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide);
+    d.map = m.map ?? null; d.alphaMap = m.alphaMap ?? null; d.alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest;
+    return d;
+  }
+  private readonly shadowLike = new THREE.MeshDepthMaterial();
 
   /** Hand over the program of one effect's mesh in play (first-use.ts). */
   compileSoon(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: THREE.Object3D): void { this.compileInto(renderer, camera, this.scene, [mesh], undefined, true); }

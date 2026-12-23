@@ -18,6 +18,7 @@ import { GROUND_U, setGrassPushers } from '../world/kit-ground';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
+import { Newcomers } from './newcomers';
 import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary, wellArrow } from './infirmary';
@@ -64,7 +65,7 @@ import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
-import { setGrade } from './fx/stage';
+import { lightsOf, setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
@@ -767,15 +768,12 @@ export class View3D implements GameView {
       this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
       prof.begin('guards yard');
       if (w.drum && yardNear(w)) {
-        const fresh = !this.drum, had = this.scene.children.length;
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
         if (yardLaid(w) && !oldSoldierHere(w) && !yardFireCalled(w)) (this.bram ??= new OldSoldierView(this.scene)).sync(w, alpha, ground); else this.bram?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
         if (!yardFireCalled(w) && (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off)) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();
-        // walked up to, their hidden parts (sparks, scorch, her swing) are handed over now, not as the drum breaks (a load's warm-up has them otherwise)
-        if (fresh && !this.spells.stage.busy) this.spells.stage.warmFirst(this.renderer, this.camera.cam, this.scene, this.scene.children.slice(had));
       } else { this.drum?.hide(); this.bout?.hide(); this.bram?.hide(); this.orderly?.hide(); }
       prof.end();
       prof.begin('battery');
@@ -804,6 +802,19 @@ export class View3D implements GameView {
     }
     // the loading screen is about to go: the wardrobe (bodies.ts) and the fader's stand-ins leave before the first frame anyone sees
     if (!this.busy) { this.bodies.showWardrobe(false); this.fader.unwarm(); }
+    // whoever is new in the scene waits, undrawn, for its shaders (behind the loading screen they all compile together)
+    prof.begin('newcomers');
+    const { stage } = this.spells;
+    if (stage.hold) {
+      this.newcomers ??= new Newcomers(new Set([this.bodies.group, this.folk.group]), this.bodies.group);
+      let lights: THREE.Object3D[] | null = null;
+      // (what joins while the warm-up runs is looked over once it is done)
+      if (stage.due || this.loading !== '') this.newcomers.take(this.scene, this.kit.root);
+      else if (!this.busy) this.newcomers.frame(this.scene, this.kit.root, now, {
+        compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= lightsOf(this.scene))), upload: (t) => this.renderer.initTexture(t),
+      });
+    }
+    prof.end();
     prof.begin('render'); if (!baked) this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
@@ -833,13 +844,15 @@ export class View3D implements GameView {
     });
   }
 
+  private newcomers: Newcomers | null = null;
+
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
   render(): void {
     if (this.opts.noRender || (this.held && !this.spells.stage.holding)) return;
     const t0 = performance.now();
     this.renderer.info.reset();
-    this.switches.begin();
-    try { this.spells.render(this.renderer, this.scene, this.camera.cam); } finally { this.switches.end(); }
+    this.switches.begin(); this.newcomers?.begin();
+    try { this.spells.render(this.renderer, this.scene, this.camera.cam); } finally { this.newcomers?.end(); this.switches.end(); }
     this.renderMs = performance.now() - t0;
     this.info = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }

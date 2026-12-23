@@ -53,6 +53,7 @@ export type Inst = { p: string; /** degrees tipped toward its front (dress piece
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** a cliff.face over a ravine's water: its rock leans out (kit-ravine.ts) */ ravine?: number;
+  /** a cliff.face over a narrow gully: dark toward its foot (GULLY) */ gully?: number;
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
   scale?: number; tint?: string; up?: number; parts?: Record<string, string>;
   /** a worn path's width (u); or its width at each point (ws), and whether each end opens into a trampled apron */
@@ -265,6 +266,43 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
   m.customProgramCacheKey = () => `cliff-ledges${JSON.stringify(CLIFF_LEDGE)}`;
   m.userData.drawLate = true;   // lawns and roads hide much of it (kit-batch.ts)
   return m;
+}
+/**
+ * A narrow gully (a cliff.face with `gully`): seen from above only its far face shows, and lit down to the frame's cut
+ * it reads as a low wall. So its rock goes dark with depth: where (share of the drop, from its top) the shade starts
+ * and is full, and what the rock is multiplied by there. why: code/2026-12-23-gully-goes-dark
+ */
+export const GULLY = { from: 0.02, to: 0.4, tone: [0.035, 0.035, 0.07] };
+/** GULLY's shade on a material, for a drop from y1 to y0 (three's y). */
+function gullyShade(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.MeshStandardMaterial {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), at = (t: number) => (y1 + (y0 - y1) * t).toFixed(3);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGullyY;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  { vec4 gu = vec4(position, 1.0);
+  #ifdef USE_BATCHING
+  gu = batchingMatrix * gu;
+  #endif
+  #ifdef USE_INSTANCING
+  gu = instanceMatrix * gu;
+  #endif
+  vGullyY = (modelMatrix * gu).y; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGullyY;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  diffuseColor.rgb *= mix(vec3(${GULLY.tone.join(', ')}), vec3(1.0), smoothstep(${at(GULLY.to)}, ${at(GULLY.from)}, vGullyY));`);
+  };
+  m.customProgramCacheKey = () => key() + `gully${JSON.stringify(GULLY)}${at(0)},${at(1)}`;
+  return m;
+}
+const gullyMats = new Map<string, THREE.MeshStandardMaterial>();
+/** A material's own copy for a gully between these heights (made once each). */
+function inGully(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.MeshStandardMaterial {
+  const k = `${m.uuid},${y1},${y0}`, had = gullyMats.get(k);
+  if (had) return had;
+  const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey;
+  gullyMats.set(k, gullyShade(c, y1, y0));
+  return c;
 }
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
@@ -994,7 +1032,7 @@ function piece(it: Inst): THREE.Group | null {
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
   if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff' && it.ravine) return null;   // drawn with the whole ravine (buildKit, kit-ravine.ts)
-  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it)) : null;   // a sea cliff laid from the cliff kit
+  if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it), !!it.gully) : null;   // a sea cliff laid from the cliff kit
   if (cls === 'pipe') return it.pts ? pipeMesh(it as Inst & PipeRun, yOf, pipeMats()) : null;   // a conduit pipe drawn along its route (kit-pipe.ts)
   if (cls === 'fence') return (it as Inst & FenceRun).spans ? fenceMesh(it as Inst & FenceRun, fenceArt()) : null;   // a wall or fence run, fitted from parts made in code (kit-fence.ts)
   if (cls === 'glyph') return it.pts ? glyphPick(it as Inst & GlyphRun, yOf) : null;   // a glyph path: its hidden copy for picking (all runs draw as one mesh, below)
@@ -1265,9 +1303,10 @@ float rcNear(vec3 p) {
   float z = ${f(none)} * (1.0 - 2.0 * texture2D(rcMap, uv).r);
   return smoothstep(p.z + ${f(ROCK_CONTACT.from)}, p.z + ${f(ROCK_CONTACT.to)}, z);
 }`).replace('#include <color_fragment>', `#include <color_fragment>
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(${ROCK_CONTACT.tone.map(f).join(', ')}), max(rcNear(vRockA), rcNear(vRockB)));`);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(${ROCK_CONTACT.tone.map(f).join(', ')}), max(rcNear(vRockA), rcNear(vRockB)))
+    * mix(vec3(1.0), vec3(${GULLY.tone.map(f).join(', ')}), smoothstep(0.0, 1.0, -vTpSoil));`);
   };
-  m.customProgramCacheKey = () => key() + `rc${JSON.stringify(ROCK_CONTACT)}`;
+  m.customProgramCacheKey = () => key() + `rc${JSON.stringify(ROCK_CONTACT)}${JSON.stringify(GULLY)}`;
 }
 let sideTex: THREE.MeshStandardMaterial | null = null;
 const SIDE_TEX = () => {
@@ -1392,6 +1431,13 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
     const mx = (ax + bx) / 2, my = (ay + by) / 2, ea = top - earthAt(ax, ay, tall), em = top - earthAt(mx, my, tall) * (0.6 + 0.6 * hash2(mx, my)), eb = top - earthAt(bx, by, tall);
     quad(ax, ay, top, ea, mx, my, top, em, 1.5);
     quad(mx, my, top, em, bx, by, top, eb, 1.5);
+    const gully = along.find((v) => v.gully)?.gully;
+    if (gully) {   // (dark by GULLY.to of the drop: aSoil -1, rockContact)
+      const dark = Math.min(gully[0] + (gully[1] - gully[0]) * GULLY.to, Math.min(ea, em, eb) - 0.1);
+      quad(ax, ay, ea, dark, mx, my, em, dark, 0, -1); quad(mx, my, em, dark, bx, by, eb, dark, 0, -1);
+      quad(ax, ay, dark, bottom, bx, by, dark, bottom, -1, -1);
+      continue;
+    }
     quad(ax, ay, ea, bottom, mx, my, em, bottom, 0);
     quad(mx, my, em, bottom, bx, by, eb, bottom, 0);
   }
@@ -1418,7 +1464,7 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
  */
-function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean]): THREE.Group | null {
+function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false): THREE.Group | null {
   if (!ART['cliff-run']) return null;
   const g = new THREE.Group();
   const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink);
@@ -1429,7 +1475,11 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false, sink 
     o.position.set(0, 0, cliffOut(inset)); o.scale.set((flip ? -1 : 1) * span / CLIFF.len, sh, sd);
     f.add(o); g.add(f);
   }
-  g.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; });
+  g.traverse((m) => {
+    if (!(m as THREE.Mesh).isMesh) return;
+    m.castShadow = m.receiveShadow = true;
+    if (gully) (m as THREE.Mesh).material = inGully((m as THREE.Mesh).material as THREE.MeshStandardMaterial, yOf(h), yOf(low));
+  });
   return g;
 }
 
@@ -2747,8 +2797,11 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, -y))));
     return s;
   };
+  // a gully's own floor, as dark as its rock is at the foot
+  const drops = data.instances.filter((it) => it.gully && it.low != null);
+  const gullyFloor = (f: Floor) => { const d = f.mat === 'rock' && drops.find((it) => it.low === f.h && it.h > f.h); return d ? inGully(floorMat(f.mat) as THREE.MeshStandardMaterial, yOf(d.h), yOf(d.low!)) : null; };
   const floorMesh = (f: Floor, shapes: THREE.Shape[], lips: THREE.BufferGeometry[] = []) => {
-    const m = new THREE.Mesh(withLip(new THREE.ShapeGeometry(shapes), lips, yOf(f.h)), floorMat(f.mat));
+    const m = new THREE.Mesh(withLip(new THREE.ShapeGeometry(shapes), lips, yOf(f.h)), gullyFloor(f) ?? floorMat(f.mat));
     m.rotation.x = -Math.PI / 2; m.position.y = yOf(f.h); m.receiveShadow = true;
     m.userData.floor = f;
     splitBaked(m);
@@ -2758,7 +2811,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
-  const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && !it.ravine && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
+  const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && !it.ravine && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
   // low banks (kit-bank.ts): a lawn's edge with no piece on it, over water less than BANK_MAX lower
   const edged = data.instances.flatMap((it) => (/^(edge|sweep)\./.test(it.p) && it.x2 != null ? [[it.x, it.y, it.x2, it.y2!]] : [])), ends = new Set(edged.flatMap(([a, b, c, d]) => [jkey(a, b), jkey(c, d)]));
   const bankOf = (f: Floor): Bank | null => {

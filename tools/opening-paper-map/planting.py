@@ -187,7 +187,7 @@ STRETCHES = [
          rules=[dict(kind='groves', side='far', ground=('W',), off=2.0, every=10.0, phase=2.0, size=2, slide=3.0, back=2.0,
                      trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
     dict(id='s-belt', name='the belt of trees behind the gully, past the ward line', built=True, seed=23,
-         line=[(52, -234), (212, -234)], keep=[((112, -240), 6), ((130, -232), 5), ((140, -232), 5)],
+         line=[(52, -236), (212, -236)], keep=[((112, -242), 6), ((122, -236), 5), ((130, -236), 5), ((140, -236), 5)],
          rules=[dict(kind='groves', side='far', ground=('W',), off=3.5, every=7.0, phase=2.0, size=2, slide=2.0, back=2.5,
                      trees=['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch'], feet=False)]),
     dict(id='s-battery', name="the battery wall's foot and walk B's lawn", built=True, seed=16, place_margin=0.5,

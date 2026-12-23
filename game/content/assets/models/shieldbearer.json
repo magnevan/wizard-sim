@@ -27,6 +27,18 @@
   "rise": {
    "source": "fall_arise",
    "duration": 1.8333
+  },
+  "fallover": {
+   "source": "Shot_and_Blown_Back",
+   "duration": 2.6667
+  },
+  "fallface": {
+   "source": "Shot_and_Fall_Forward",
+   "duration": 2.1667
+  },
+  "fallside": {
+   "source": "Shot_and_Slow_Fall_Backward",
+   "duration": 4.4
   }
  },
  "attacks": [

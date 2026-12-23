@@ -7,10 +7,11 @@
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import { CAMP, PATIENTS, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, WEST_LEAD, leadWho, gateWho, type GateWho,
-  AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, heavyCharge, strikeStartup, sweepSpin,
-  type World, blowKey,
+  AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
+  type SimEvent, type World, blowKey,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
+import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
 import { liveMeta } from '../art/model-pose';
 import { comboNext } from '../art/live-pose';
 import { attackK, hitT } from '../art/enemy-attacks';
@@ -32,8 +33,10 @@ const HEAVY_MOVES = new Set(['tideslash', 'firewave', 'fissure', 'dash', 'charge
 const KNOCKED = 0.5;
 const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash', 'javelin', 'lash', 'tideslash', 'firewave', 'fissure', 'bolt', 'chargedbolt']);
 
-/** A warband body that died this step: the knock-down plays where it fell (bodies.ts), from its last rig state. */
-export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState }
+/** A warband body that died this step: its fall plays where it died (bodies.ts), from its last rig state. No plan for one killed in a knockdown: it is falling already. */
+export interface Fallen { who: number; tick: number; x: number; y: number; face: number; s: RigState; plan: FallPlan | null }
+/** How far a killing blow throws each kind of body against a goblin. */
+const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 
 /** A fresh RigState (art/rig-state.ts). */
 const blankRig = (): RigState => ({
@@ -199,6 +202,7 @@ export class BodyTrack {
     this.seenTick = w.clock[0];
     for (const e of w.events) {
       if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0) {
+        if (!e.dot) this.struckAt[e.who] = e.tick;
         // a repeat hit, or one on a burning body (burning is spent as a steady trickle of hits), only glimmers: as full
         // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
@@ -221,7 +225,7 @@ export class BodyTrack {
         if (d > 1e-3) { this.recX[e.who] = dx / d; this.recY[e.who] = dy / d; this.recK[e.who] = KNOCKED; this.recT[e.who] = t; }
       }
       if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
-      if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e.who, e.tick, t);
+      if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e, t);
       if (e.kind === 'move' && BLOW_MOVES.has(e.text ?? '') && e.who >= 0 && e.who < MAX_SEATS) {
         this.shot[e.who] = 1; this.shotAt[e.who] = t; this.blowK[e.who] = HEAVY_MOVES.has(e.text ?? '') ? 1 : e.text === 'sweep' ? 2 : 0;
         // a timed Sweep turns from the facing its spin started on (sim sweepSlice)
@@ -239,6 +243,7 @@ export class BodyTrack {
         if (id === CAST_ID.area || id === CAST_ID.self) { this.shot[e.who] = id === CAST_ID.area ? 2 : 3; this.shotAt[e.who] = t; }
       }
     }
+    this.sendFalls(w);
     this.stops.afterStep(w, t);
     // a timed weapon's blow: from its press (the combo's place is decided here, as the swing starts) to its contact
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -311,16 +316,49 @@ export class BodyTrack {
     }
   }
 
-  /** A warband body died: its last rig state goes to onFall. */
-  private fall(w: World, i: number, tick: number, t: number): void {
-    const a = w.bodies.arch[i];
+  /** The tick each body was last hurt by a blow, not by its own burning. */
+  private struckAt = new Int32Array(MAX_BODIES).fill(-99);
+  /** The bodies that died in the step being read, waiting for sendFalls. */
+  private fallen: { f: Fallen; e: SimEvent }[] = [];
+  /** A warband body died: its last rig state is kept for sendFalls. */
+  private fall(w: World, e: SimEvent, t: number): void {
+    const i = e.who, a = w.bodies.arch[i];
     // a cut vine or thorn knot draws back with its vines; the drum draws its own straw
     if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
-    this.onFall({ who: i, tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s } });
+    this.fallen.push({ f: { who: i, tick: e.tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s }, plan: null }, e });
+  }
+
+  /** The step's dead go to onFall, their falls planned together so that a crowd doesn't fall as one (art/death-falls.ts). */
+  private sendFalls(w: World): void {
+    if (!this.fallen.length) return;
+    const b = w.bodies, up = this.fallen.filter(({ f }) => f.s.fell !== f.s.fell);
+    const plans = planFalls(up.map(({ f, e }) => {
+      // a burn that finishes a body keeps its last blow's direction, however old
+      const struck = b.lastHit[f.who] >= f.tick - 1 && (e.el !== EL.fire || f.tick - this.struckAt[f.who] <= 6);
+      // the burst that killed it: the one it was pushed straight away from
+      let from = 0;
+      if (struck) for (const q of w.events) if (q.kind === 'burst') {
+        const dx = f.x - q.x, dy = f.y - q.y, d = Math.hypot(dx, dy);
+        if (d <= (q.amount ?? 0) + b.r[f.who] + 0.5 && dx * e.x2! + dy * e.y2! > 0.98 * d) from = Math.max(from, d);
+      }
+      const clips = Object.keys(liveMeta(modelOf(f.s) ?? '')?.clips ?? {}).filter((c) => c in FALLS);
+      return { who: f.who, tick: f.tick, x: f.x, y: f.y, face: f.face, clips, light: LIGHT[f.s.kind] ?? 1, from,
+        blow: struck ? { x: e.x2!, y: e.y2!, kind: e.shape!, over: (e.amount ?? 0) / Math.max(1, b.maxHp[f.who]) } : null };
+    }));
+    up.forEach(({ f }, k) => {
+      const p = plans[k], far = Math.hypot(p.dx, p.dy);
+      if (far > 0) {   // a wall or a bank stops the throw
+        const r = b.r[f.who], clear = Math.max(0, clipRay(w, f.x, f.y, p.dx / far, p.dy / far, far + r, -1, true)[0] - r), share = Math.min(1, clear / far);
+        p.dx *= share; p.dy *= share;
+      }
+      f.plan = p;
+    });
+    for (const { f } of this.fallen) this.onFall?.(f);
+    this.fallen = [];
   }
 
   /**

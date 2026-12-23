@@ -58,7 +58,7 @@ export const BASIN = {
    */
   heat: 2, middle: 2.8, bare: 0.3, burns: [5.4, 5, 6.6, 6.2, 6.3, 6.6, 6, 5.3, 4.9, 5.1, 4.8, 5.1, 4.8, 5, 4.8, 5.2],
   /** Straw alight on the stone's far side: where, counted from the well, and u across half of it. */
-  strays: [[8, 4.3, 1], [8.7, 5.9, 0.6], [2.2, 6.6, 0.8]],
+  strays: [[8, 4.3, 1], [8.7, 5.9, 0.6]],
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */
   foot: [-35, -12], wake: 30,
   /** Small fires on the way there, counted from the well, laid again every so many s until the well is steady. */

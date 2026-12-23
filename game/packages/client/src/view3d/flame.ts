@@ -17,8 +17,9 @@ import { MAX } from './fx/statuses';
 import { vesselAt, wellMeshes, WELL_AT } from './shield-line';
 
 const BAR = 5;
-/** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall, and ticks they stay in the ground. */
-const PER_RANK = 40, FALL = 0.45, LEAN = 1.1, STUCK = 40;
+/** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall and at most from either side, and ticks they stay in the ground. */
+const PER_RANK = 40, FALL = 0.45, LEAN = 1.1, SLANT = 0.5, STUCK = 40;
+const UP = new THREE.Vector3(0, 1, 0);
 /** u south of the line the tint and the arrows reach: the whole stretch. */
 const DEPTH = 18;
 const WOOD = new THREE.Color(0xffffff), CHAR = new THREE.Color(0x2c2623);
@@ -34,16 +35,16 @@ const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 const FIRES = [[1.2, 1.9, 1.9, 0.8], [-0.4, 2.3, 2.3, 0.9], [2.6, 1.1, 1.5, 0.7], [-1.9, 2.3, 2, 0.8], [0.6, 0.6, 1.5, 0.8], [-3, 1.2, 1.8, 0.7]] as const;
 /** How high on the logs a goblin stands to stamp, u; how far out from the line it starts to climb; how high it hops, and how often a second. */
 const ON_LOGS = 2.1, CLIMB = 1.6, HOP = 0.55, HOPS = 2.2;
-/** u the wreck falls away from the line. */
-const FALLS = 1.9;
+/** u the wreck falls away from the line, over which last share of the burning. */
+const FALLS = 3.1, COLLAPSE = 0.15;
 /** u south of the line somebody beside the cart is drawn, at least. */
 const BESIDE = 1.9;
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 
-/** A patch's opacity over it: fading out within `u` of its sides and `v` of its ends (a share of its size). */
-function softEdges(u: number, v: number): THREE.DataTexture {
-  const n = 32, px = new Uint8Array(n * n * 4), ease = (k: number, by: number): number => { const e = by ? Math.min(1, Math.min(k, 1 - k) / by) : 1; return e * e * (3 - 2 * e); };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) px.fill(Math.round(255 * ease((i + 0.5) / n, u) * ease((j + 0.5) / n, v)), (j * n + i) * 4, (j * n + i) * 4 + 4);
+/** A patch's opacity over it: fading out toward its west and east side and its two ends, over that share of its size. */
+function softEdges(west: number, east: number, ends: number): THREE.DataTexture {
+  const n = 32, px = new Uint8Array(n * n * 4), ease = (k: number, by: number): number => { const e = by ? Math.min(1, k / by) : 1; return e * e * (3 - 2 * e); };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) px.fill(Math.round(255 * ease((i + 0.5) / n, west) * ease(1 - (i + 0.5) / n, east) * ease((j + 0.5) / n, ends) * ease(1 - (j + 0.5) / n, ends)), (j * n + i) * 4, (j * n + i) * 4 + 4);
   const t = new THREE.DataTexture(px, n, n);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
@@ -60,18 +61,23 @@ function loadCart(use: (m: CartMesh) => void): void {
   void (cartModel ??= get()).then(use);
 }
 
+/** How much of the cart still stands: 1, and down to 0 as it falls in over its last share of burning. */
+const standing = (w: World): number => Math.min(1, (1 - w.flame!.wedge[FW.burned]) / COLLAPSE);
+
 /** A goblin at the cart climbs onto its logs and stamps there, and the soldier fights them from beside it: drawn only, the sim has both on the ground where it stands. */
 export function flameBodyFx(w: World, i: number, x: number, y: number, now: number): BodyFx | null {
   const f = w.flame;
   if (!f || !flameOn(w) || cartComing(w) === undefined) return null;
   if (w.bodies.kind[i] === KIND.ally) {
-    const o = flameSite(w.def)!, past = Math.max(CART[0] - (x - o.x), x - o.x - CART[1], 0), out = (BESIDE - (y - o.y - FLAME.lineY)) * Math.max(0, 1 - past / 2);
-    return out > 0 && out < 2 * BESIDE ? { lift: 0, lean: 0, away: [1, 0], flash: 0, off: [0, out] } : null;
+    const o = flameSite(w.def)!, past = Math.max(CART[0] - (x - o.x), x - o.x - CART[1], 0), dy = y - o.y - FLAME.lineY;
+    // (nothing at BESIDE to either side of the line, so nobody jumps on their way past or through)
+    const out = (dy > 0 ? BESIDE - dy : BESIDE + 2 * dy) * Math.max(0, 1 - past / 2) * standing(w);
+    return out > 0 ? { lift: 0, lean: 0, away: [1, 0], flash: 0, off: [0, out] } : null;
   }
-  if (f.tag[i] !== FTAG.stamper) return null;
+  if (f.tag[i] !== FTAG.stamper && f.tag[i] !== FTAG.angry) return null;
   const up = Math.max(0, Math.min(1, 1 - (Math.abs(y - flameSite(w.def)!.y - FLAME.lineY) - 0.5) / CLIMB));
   if (!up) return null;
-  const stand = ON_LOGS * (1 - 0.6 * f.wedge[FW.burned]);
+  const stand = ON_LOGS * (1 - 0.6 * f.wedge[FW.burned]) * standing(w);
   return { lift: up * stand + (stamping(w, i) ? HOP * Math.abs(Math.sin((now / 1000 + i * 0.17) * Math.PI * HOPS)) : 0), lean: 0, away: [1, 0], flash: 0 };
 }
 
@@ -89,7 +95,8 @@ export class FlameView {
   private core = new THREE.MeshBasicMaterial({ color: LAMP });
   private vessels: THREE.MeshBasicMaterial[] = [];
   private zone: THREE.Mesh[] = [];
-  private tint = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(0, 0.3) });
+  /** The archers' shares of the ground, west to east: the outer two fade out at the stretch's ends. */
+  private tints = [[0.6, 0], [0, 0], [0, 0.6]].map(([west, east]) => new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(west, east, 0.3) }));
   private safe: THREE.InstancedMesh;
   private ditch: THREE.Mesh[] = [];
   private feed: THREE.Mesh;
@@ -117,7 +124,7 @@ export class FlameView {
     const mark = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a }));
     mark.position.set(-BAR / 2 - 0.55, 0.15, 0);
     this.bar.add(back, this.fill, mark);
-    this.bar.position.set(0, 0.5, 2);
+    this.bar.position.set(0, 5.4, 0);
     this.light.position.y = 2;
     this.cart.add(this.trunks, this.bar, this.light);
 
@@ -139,13 +146,16 @@ export class FlameView {
 
     const [a, b] = FLAME.stretch;
     const share = new THREE.PlaneGeometry((b - a) / FLAME.archers.length, DEPTH).rotateX(-Math.PI / 2);
-    this.zone = FLAME.archers.map(() => new THREE.Mesh(share, this.tint));
+    this.zone = FLAME.archers.map(() => new THREE.Mesh(share, this.tints[1]));
     this.arrows = new THREE.InstancedMesh(arrowGeometry().rotateZ(-Math.PI / 2).translate(0, 0.55, 0), stoneMaterial(0.25), PER_RANK * FLAME.ranks);
     this.arrows.frustumCulled = false;
     this.arrows.castShadow = true;
+    const share0 = (n: number): number => archerShare(n)[0], outer = this.zone.map((_, n) => n).sort((p, r) => share0(p) - share0(r));
+    this.zone[outer[0]].material = this.tints[0];
+    this.zone[outer[outer.length - 1]].material = this.tints[2];
     const rope = new THREE.CylinderGeometry(0.07, 0.07, 1, 6).rotateZ(Math.PI / 2).translate(0.5, 0, 0), hemp = new THREE.MeshStandardMaterial({ color: 0xa8843f, roughness: 1 });
     if (!site.grey) for (let n = 0; n < ROPES; n++) { const m = new THREE.Mesh(rope, hemp); m.castShadow = true; this.ropes.push(m); }
-    const shade = new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.5, depthWrite: false, alphaMap: softEdges(0, 0.35) });
+    const shade = new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.5, depthWrite: false, alphaMap: softEdges(0, 0, 0.35) });
     this.safe = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade, MAX_WALLS);
     this.safe.frustumCulled = false;
     const dark = new THREE.MeshBasicMaterial({ color: 0x10181c });
@@ -161,7 +171,7 @@ export class FlameView {
 
   hide(): void { this.group.visible = false; this.burn.count = 0; }
 
-  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); }
+  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
 
   sync(w: World, now: number, world: (x: number, y: number) => THREE.Vector3): void {
     const f = w.flame, t = now / 1000, o = this.site;
@@ -175,11 +185,11 @@ export class FlameView {
     this.cart.visible = coming !== undefined;
     this.cart.position.copy(ground((CART[0] + CART[1]) / 2, FLAME.lineY - (coming ?? 0)));
     // burned through, it falls in over the causeway: the glass shuts clear of what is left
-    this.trunks.position.z = -FALLS * Math.max(0, burned - 0.85) / 0.15;
+    this.trunks.position.z = -FALLS * (1 - standing(w));
     let stamped = false;
     if (lit) for (let i = 0; i < w.bodies.kind.length; i++) if (f.tag[i] && stamping(w, i)) stamped = true;
     // ash: what is left lies flat and black
-    this.trunks.scale.y = 1 - 0.85 * burned;
+    this.trunks.scale.y = 1 - 0.35 * burned - 0.3 * (1 - standing(w));
     this.wood.color.copy(WOOD).lerp(CHAR, Math.min(1, burned * 1.4));
     this.wood.emissiveIntensity = lit ? (stamped ? 0.03 : 0.08 + 0.03 * Math.sin(t * 9)) : 0;
     if (lit) {
@@ -188,12 +198,13 @@ export class FlameView {
       uClock.value = t;
       FIRES.forEach(([x, y, h, r], n) => {
         const k = Math.min(1, 0.35 + burned * 3 - n * 0.12);
-        uP.value[n].set(o.x + (CART[0] + CART[1]) / 2 + x, up + y * this.trunks.scale.y, o.y + FLAME.lineY, h * (stamped ? 0.4 : 0.6 + 0.4 * k));
+        uP.value[n].set(o.x + (CART[0] + CART[1]) / 2 + x, up + y * this.trunks.scale.y, o.y + FLAME.lineY + this.trunks.position.z, h * (stamped ? 0.4 : 0.6 + 0.4 * k));
         uS.value[n].set(k <= 0 ? 0 : stamped ? 0.3 : Math.max(0.3, k), 0, 0, 0);
         uS2.value[n].set(0, r, n * 2.7, 0);
       });
       this.burn.count = FIRES.length;
     }
+    this.light.position.z = this.trunks.position.z;
     this.light.intensity = lit ? (stamped ? 5 : 16 + 3 * Math.sin(t * 13)) : 0;
     this.bar.visible = burned > 0 && burned < 1;
     this.fill.scale.x = Math.max(0.001, BAR * burned);
@@ -254,8 +265,9 @@ export class FlameView {
 
   private volley(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
     const v = w.flame!.state[FS.volley], [a, b] = FLAME.stretch, land = v - warnTicks(w), span = T(FLAME.rankSpan);
-    this.tint.opacity = !v || land > span ? 0 : land >= 0 ? 0.24 : 0.08 + 0.14 * Math.max(0, 1 + land / T(FLAME.warn));
-    const due = this.tint.opacity > 0;
+    const glow = !v || land > span ? 0 : land >= 0 ? 0.24 : 0.08 + 0.14 * Math.max(0, 1 + land / T(FLAME.warn));
+    const due = glow > 0;
+    for (const m of this.tints) m.opacity = glow;
     this.zone.forEach((m, n) => {
       const [x0, x1] = archerShare(n);
       m.position.copy(ground((x0 + x1) / 2, DEPTH / 2)).y += 0.05;
@@ -264,7 +276,7 @@ export class FlameView {
     this.markSafe(w, ground, due);
     this.arrows.visible = v > 0;
     if (!v) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan(LEAN)), one = new THREE.Vector3(1, 1, 1);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), from = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     for (let r = 0; r < FLAME.ranks; r++) {
       const since = land - (span * r) / (FLAME.ranks - 1);
       for (let n = 0; n < PER_RANK; n++) {
@@ -275,9 +287,10 @@ export class FlameView {
         // the arrow comes down from the north on a slant: one bound for sheltered ground stops at the glass
         const pane = shelter(w, x + this.site.x, y + this.site.y);
         if (since > STUCK || up > 24 || (pane >= 0 && y - up * LEAN > w.walls.y1[pane] - this.site.y - 0.6)) { this.arrows.setMatrixAt(k, HIDE); continue; }
-        const p = ground(x, y);
-        p.y += up; p.z -= up * LEAN;
-        this.arrows.setMatrixAt(k, m.compose(p, q, one));
+        // each from its own archer's side, so they lean across one another
+        const across = SLANT * Math.sin(n * 2.4 + r * 1.3), p = ground(x, y);
+        p.y += up; p.z -= up * LEAN; p.x -= up * across;
+        this.arrows.setMatrixAt(k, m.compose(p, q.setFromUnitVectors(UP, from.set(-across, 1, -LEAN).normalize()), one));
       }
     }
     this.arrows.instanceMatrix.needsUpdate = true;

@@ -157,10 +157,9 @@ poly('V', [(232, -259), (237, -251), (240, -241), (243, -230), (243, -216), (239
 poly('V', [(230, -187), (243, -187), (242, -181), (237, -174), (232, -168), (228, -168)], only='A')   # past the bridge too, so its steps climb over the drop
 rect('3', 232, -259, 256, -178, only='A')
 # the gully: a side arm of the ravine along the ward line's outer side, broken by the log road's neck. Its lips by sheet x,
-# far and near: nowhere the same width for long, never under the archers (sim flame.ts FLAME.archers) or the ward line's kerb
-LIPS = [(60, -230, -224), (65, -232, -224), (72, -232, -226), (82, -230, -224), (89, -228, -224), (94, -230, -224), (98, -232, -226), (104, -230, -226),
-        (118, -230, -226), (121, -230, -224), (125, -228, -224), (131, -230, -224), (140, -232, -226), (145, -234, -226), (150, -232, -224), (157, -230, -224), (163, -228, -224),
-        (169, -230, -226), (174, -232, -226), (186, -232, -224), (193, -230, -224)]
+# far and near: 8 u apart or more, so a dark floor shows between their rocks, and never under the archers (sim flame.ts FLAME.archers) or the ward line's kerb
+LIPS = [(60, -234, -226), (74, -234, -224), (82, -232, -224), (90, -230, -222), (98, -232, -222), (104, -232, -224),
+        (118, -230, -222), (140, -232, -222), (143, -234, -224), (148, -232, -224), (156, -232, -222), (163, -230, -222), (172, -232, -222), (180, -232, -224)]
 def lips(x): return next(l for l in reversed(LIPS) if x >= l[0] or l is LIPS[0])[1:]
 def gully(g, x0, x1, more=0): paint(g, lambda p: x0 <= p[0] <= x1 and lips(p[0])[0] - more <= p[1] <= lips(p[0])[1], only='F4')
 gully('6', TIMBER_X[1] - 2, LOG_X - 6); gully('6', LOG_X + 6, 200); gully('8', 202, 212, more=2); gully('V', 214, 224, more=4)
@@ -532,7 +531,7 @@ for k, (dx, dy) in enumerate(((0, 0), (2, 0), (-1, 1.6), (3, 1.6))):
 # the gully's near lip: broken rock standing up through the turf's edge, in uneven clumps with gaps, so there is a brink to look over
 LIP = [(x, y, size, turn) for k, x in enumerate((66, 69.4, 76, 85, 88, 95, 101, 122, 125.2, 133, 141, 144, 152, 161, 164, 172, 180, 183, 192, 198))
        for size, turn in [((0.55 if k % 3 == 0 else 0.7) + 0.25 * abs(math.sin(x * 0.9)), 14 * math.sin(x * 47) + (180 if k % 2 else 0))]
-       for y in [next((-226 + 0.1 * q for q in range(60) if all(grid[round(cy(-226 + 0.1 * q + dy))][round(cx(x + dx))] == '4' for dx in (-2.2, 0, 2.2) for dy in (-1.3, 1.3))), -221.5)]]
+       for y in [next((-226 + 0.1 * q for q in range(60) if all(grid[round(cy(-226 + 0.1 * q + dy))][round(cx(x + dx))] == '4' for dx in (-2.6, 0, 2.6) for dy in (-1.7, 0, 1.7))), None)] if y is not None]
 for k, (x, y, size, turn) in enumerate(LIP):
     objects.append({'kind': 'vignette', 'id': f'gully-lip-{k}', 'piece': 'dress.outcrop' if k % 3 == 0 else 'dress.lawn-stone', 'at': [cx(x), cy(y)], 'front': 'S', 'turn': round(turn), 'scale': round(size, 2),
                     'name': "broken rock on the gully's near lip"})

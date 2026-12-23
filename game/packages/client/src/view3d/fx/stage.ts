@@ -287,6 +287,9 @@ export class FxStage {
     if (this.hold) this.compileInto(renderer, camera, world, meshes);
   }
 
+  /** Hand over the program of one effect's mesh in play (first-use.ts). */
+  compileSoon(renderer: THREE.WebGLRenderer, camera: THREE.Camera, mesh: THREE.Object3D): void { this.compileInto(renderer, camera, this.scene, [mesh], undefined, true); }
+
   /** The effects, each effect's group on its own. */
   private effectGroups(camera: THREE.Camera): Group[] {
     return [this.scene, this.distort].flatMap((scene) => scene.children.map((o) => ({ scene, camera, objects: [o], textures: true })));

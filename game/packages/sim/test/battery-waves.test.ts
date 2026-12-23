@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, EL, EV, KIND, MAX_SEATS, NO_INPUT, T, WALL, WELL, createWorld, crystalState, drained, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
+import { ARCH, BATTERY, BODY, BSTEP, BTN, CAMPAIGN, crystalGivesOut, faltering, EL, EV, KIND, MAX_SEATS, NO_INPUT, T, WALL, WELL, createWorld, crystalState, drained, infused, pedestalNear, regenOf, runeMax, step, wellDry } from '../src';
 import { N_EL } from '../src/elements';
 import { BWAVES } from '../src/battery-waves';
 import { driveSpray, siteOf } from '../src/battery';
@@ -119,7 +119,7 @@ describe('the crystal giving out (beats 5 to 7)', () => {
     expect(steps).toEqual([0, 0.33, 0.67]);
     expect(was[0]).toBeGreaterThan(was[1]); expect(was[1]).toBeGreaterThan(was[2]); expect(was[2]).toBeGreaterThan(0);
     idle(w, WELL.breath - 0.1);
-    expect(crystalState(w)).toEqual({ is: 'failing', k: 1 });
+    expect(crystalState(w)).toEqual({ is: 'failing', k: 1, strain: expect.closeTo(1, 1) });
     expect([...seen]).toEqual(['failing']);
   });
 
@@ -142,6 +142,29 @@ describe('the crystal giving out (beats 5 to 7)', () => {
     idle(w, WELL.gutter);
     expect(gateFire(w)).toBe(false);
     expect(crystalState(w)).toEqual({ is: 'dead', k: 0 });
+  });
+
+  it('falters only in the last wave; then the defence shuts, casts nothing more and lets go, and you walk while the crystal strains', () => {
+    const w = failing(), wrong: string[] = [];
+    through(w, () => w.enc.state[1] === BSTEP.breath, () => { if (faltering(w) !== (w.enc.state[1] === BSTEP.free && w.enc.state[3] === 2)) wrong.push(`${w.enc.state[1]}/${w.enc.state[3]}`); });
+    expect(wrong).toEqual([]);
+    const cast = { ...NO_INPUT, press0: EL.fire, buttons: BTN.force }, from = w.clock[0];
+    for (let t = 0; t < T(WELL.shut) - 3; t++) { step(w, [cast, NO_INPUT, NO_INPUT, NO_INPUT]); if (w.seats.phase[0]) wrong.push(`casts at ${t}`); }
+    expect(w.battery!.drive[0]).toBe(1);
+    while (w.battery!.drive[0] >= 0 && w.clock[0] - from < T(WELL.breath)) step(w, NO_INPUTS);
+    expect((w.clock[0] - from) / 60).toBeCloseTo(WELL.shut, 1);
+    const x = w.bodies.x[0];
+    let strain = 0;
+    while (!wellDry(w)) {
+      step(w, [{ ...NO_INPUT, moveX: 127 }, NO_INPUT, NO_INPUT, NO_INPUT]);
+      const now = crystalState(w).strain ?? 1;
+      if (now < strain || !crystalGivesOut(w)) wrong.push(`strain ${now} after ${strain}`);
+      strain = now;
+    }
+    expect(wrong).toEqual([]);
+    expect(w.bodies.x[0]).toBeGreaterThan(x + 4);
+    idle(w, WELL.burst + 0.1);
+    expect(crystalGivesOut(w)).toBe(false);
   });
 
   it('its Fire lands on each in turn, and nothing hurts anybody till the last has it; then they reach you', () => {

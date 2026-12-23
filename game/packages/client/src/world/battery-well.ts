@@ -383,6 +383,27 @@ export function stutter(k: number, t: number, f: number): number {
   return cut ? (quick < 0.22 ? 0.7 : 0.1) : quick < 0.16 * f ? 0.45 : 1;
 }
 
+/** u/s the crystal's power runs along the lines; s between two of the gasps in it, about; how far one strays from its beat (shares of that), and the s one lasts, from and to. */
+const PACE = 9, GASP = { every: 1.25, stray: 0.2, from: 0.36, to: 0.68 };
+/** Gasp n: its middle (s) and half its length. */
+const gasp = (n: number): [number, number] => [(n + GASP.stray * rnd(n, 3)) * GASP.every, lerp(GASP.from, GASP.to, rnd(n, 7) ** 1.5) / 2];
+/** What comes along the lines `s` u from the crystal at `t` while it gives out its last, 0 (nothing) to 1: it comes in uneven gulps. A lotus reads it where its line ends, so it chokes as the dark stretch gets there. */
+export function supply(t: number, s: number): number {
+  const at = t - s / PACE, n = Math.floor(at / GASP.every);
+  let v = 1;
+  for (let k = n - 1; k <= n + 1; k++) { const [mid, half] = gasp(k); v *= smooth(0.55 * half, half * 1.25, Math.abs(at - mid)); }
+  return v;
+}
+/** The dark stretches of `supply` on the lines at `t`: each one's middle and half its length, u from the crystal. */
+export function gasps(t: number): [number, number][] {
+  const out: [number, number][] = [], n = Math.floor(t / GASP.every);
+  for (let k = n + 1; k > n - 7; k--) { const [mid, half] = gasp(k); out.push([(t - mid) * PACE, half * PACE]); }
+  return out;
+}
+
+/** The crystal's last effort at `q` (0..1, the burst at 1): how hard it pulls itself together, 0..1, in slow heaves, each one harder, the last cut short by the burst. */
+export const heave = (q: number): number => (q <= 0 ? 0 : (0.5 - 0.5 * Math.cos(Math.PI * 5 * q ** 1.25)) * (0.55 + 0.45 * q));
+
 /** A place and a turn. */
 interface Pose { p: THREE.Vector3; q: THREE.Quaternion }
 /**
@@ -444,7 +465,9 @@ export class BatteryWell {
     const swell = dead ? smooth(WHOLE, WHOLE + 0.05, back) * (1 - smooth(WHOLE + 0.05, 1, back)) : 0;
     // how loose the shards hang: more as it fails, thrown a little wider as it gives out, none once mended
     const f = dead ? (back > 0 ? 0 : 1) : (s.is === 'failing' ? s.k : 0);
-    const slack = smooth(0, 0.5, f) * (0.84 + 0.16 * Math.sin(t * 2.3)) * (dead ? 1 + 0.35 * smooth(0.05, OUT.drop, out) : 1), tip = 0.1 * smooth(0, 0.3, f) + 0.1 * smooth(0.35, 1, f);
+    // straining, it heaves its shards together, holds them so into the burst, and lets go
+    const q = s.is === 'failing' ? s.strain ?? 0 : 0, pull = heave(q), held = s.is === 'burst' ? 1 - smooth(0.04, 0.2, out) : pull;
+    const slack = smooth(0, 0.5, f) * (0.84 + 0.16 * Math.sin(t * 2.3)) * (dead ? 1 + 0.35 * smooth(0.05, OUT.drop, out) : 1 + 0.45 * q) * (1 - 0.8 * held), tip = 0.1 * smooth(0, 0.3, f) + 0.1 * smooth(0.35, 1, f);
     const breath = 0.94 + 0.06 * Math.sin(t * 1.7), hangY = MID + 0.07 * Math.sin(t * 0.9) - 0.25 * smooth(0.3, 1, f);
     // it turns slowly; as it fails it hangs still, its gaps toward the game's camera, and it turns again once it is whole
     const still = dead ? 1 - smooth(0.7, 1, back) : smooth(0, 0.2, f), turn = t * 0.35, off = FACE - turn;
@@ -453,11 +476,12 @@ export class BatteryWell {
     const heats: number[] = [], pair = OUTS[Math.floor(t / 1.5) % OUTS.length];
     let seat = 0;
     for (let k = 0; k < 4; k++) {
-      const m = this.pieces[k], L = LOOSE[k], rest = S.rest[k], j = 1 + 0.35 * Math.sin(t * (3.1 + k) + k * 2);
+      const m = this.pieces[k], L = LOOSE[k], rest = S.rest[k], j = 1 + 0.35 * Math.sin(t * (3.1 + k) + k * 2) + 0.5 * q * Math.sin(t * (27 + 3 * k) + k * 2);
       // hanging: its place in the crystal, slipped
       P.copy(S.middles[k]).add(E.set(L.slip[0], L.slip[1], L.slip[2]).multiplyScalar(slack * j)).applyQuaternion(HANG); P.y += hangY;
       Q.setFromEuler(E3.set(L.turn[0] * slack * j, L.turn[1] * slack * j, L.turn[2] * slack * j)).premultiply(HANG);
       let heat = dead ? 0 : breath * (f <= 0 ? 1 : pair.includes(k) ? 0 : 0.65 + 0.35 * stutter(k, t, f)) * (1 - 0.25 * f);
+      if (q > 0) heat = lerp(heat * (1 - 0.6 * smooth(0, 0.15, q)), 1.15, pull);
       if (dead) {
         const up = smooth(L.rise, L.rise + RISE, back), since = out - OUT.drop - L.drop, high = Math.max(0.2, P.y - rest.p.y), down = Math.sqrt((2 * high) / FALL);
         const u = clamp01(since / down), after = since - down;
@@ -473,12 +497,12 @@ export class BatteryWell {
     }
     U.wHeat.value.set(heats[0], heats[1], heats[2], heats[3]);
     const mean = (heats[0] + heats[1] + heats[2] + heats[3]) / 4, rising = back > 0 && back < 1 && dead;
-    U.wGap.value = rising ? 0.9 : dead ? 0.5 * (1 - smooth(OUT.peak, OUT.dark, out)) + 1.6 * spark : 0.16 * smooth(0, 0.2, f);
-    U.wFlare.value = Math.min(0.9, flare * 1.3 + swell * 0.35);
+    U.wGap.value = rising ? 0.9 : dead ? 0.5 * (1 - smooth(OUT.peak, OUT.dark, out)) + 1.6 * spark : 0.16 * smooth(0, 0.2, f) + 0.7 * pull;
+    U.wFlare.value = Math.min(0.9, flare * 1.3 + swell * 0.35 + 0.3 * pull * q);
     // each shard keeps an ember till the crystal is whole: slow, never quite out, so it asks to be lit
     const ember = dead ? smooth(OUT.dark, OUT.leant, out) * (1 - smooth(0.5, WHOLE, back)) : 0;
     U.wEmber.value = ember * (0.8 + 0.3 * Math.sin(t * 2.1));
-    const pour = dead ? smooth(0.12, 0.5, back) : breath * lerp(1, 0.3 * (stutter(6, t, f) - 0.1), smooth(0, 0.2, f));
+    const pour = dead ? smooth(0.12, 0.5, back) : breath * lerp(1, q > 0 ? 0.6 * pull : 0.3 * (stutter(6, t, f) - 0.1), smooth(0, 0.2, f));
     U.wDisc.value = pour + flare * 0.8 + 0.4 * swell;
     // the light from its point down to the disc
     const low = dead ? lerp(0, hangY - DOWN, seat) : hangY - DOWN, tall = Math.max(0, low) + 0.5;
@@ -486,7 +510,7 @@ export class BatteryWell {
     this.beam.scale.set(0.95, tall, 0.95); this.beam.position.y = tall / 2;
     glowing(this.beam).color.setHex(0xffb440).multiplyScalar(1.5 * pour);
     this.halo.position.y = this.pieces[0].position.y + 0.9;
-    HALO.opacity = 0.14 * mean + 0.75 * flare + 0.3 * swell + 0.6 * spark; this.halo.visible = HALO.opacity > 0.01; HALO.depthTest = spark > 0;   // (the last light shows only between the shards)
+    HALO.opacity = 0.14 * mean + 0.35 * pull * (0.4 + 0.6 * q) + 0.75 * flare + 0.3 * swell + 0.6 * spark; this.halo.visible = HALO.opacity > 0.01; HALO.depthTest = spark > 0;   // (the last light shows only between the shards)
     this.halo.scale.setScalar(6.5 + 3 * flare - 3.4 * spark);
     // one thin ring of light runs out over the paving as it gives out
     const run = dead && back === 0 ? clamp01((out - 0.08) / 0.55) : 0;

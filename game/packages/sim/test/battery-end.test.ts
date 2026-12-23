@@ -151,11 +151,40 @@ describe('lighting it, and the way west', () => {
 
   it.each([[sinking, sinking[0]], [sinking.slice(1), sinking[1]], [sinking.slice(2), sinking[2]], [[], undefined]] as const)('with %j saved, %s leads (or a guard), past the end of the glass to the dark pylon', (saved, who) => {
     const w = world(1, 'repair', [...saved]), name = PATIENTS.find((p) => p.id === who)?.name ?? 'Guard';
-    expect(west(w)).toEqual(['Sergeant: getItLit', 'Sergeant: goWest', `${name}: itsDead`]);
+    expect(west(w)).toEqual(['Sergeant: getItLit', 'Sergeant: goWest', `${name}: alongWall`, `${name}: itsDead`]);
     expect(PATIENTS[leadWho(w)]?.id).toBe(who);
     const end = markerOf(w.def, 'glass-end')!, g = leadBody(w, WEST_LEAD);
     expect(w.bodies.x[g]).toBeLessThan(end.x - 5);
     expect(crystalState(w)).toEqual({ is: 'relit', k: 1 });
+  });
+
+  it('whoever leads west comes into sight, waits there to be seen, and says where it goes as they set off', () => {
+    const w = world(1, 'repair', ['archer']), b = w.bodies, [wx, wy] = siteOf(w.def).well!;
+    b.x[0] = wx; b.y[0] = wy - 6;
+    until(w, () => w.battery!.mend[2] > 0, WELL.wait + 1);
+    b.burn[w.battery!.mend[2] - 1] = 60;
+    until(w, () => captionNow(w, [0])?.key === 'goWest', 20);
+    b.x[0] = wx + 60; // off to the east: nobody to see them
+    for (let t = 0; t < T(12); t++) { step(w, NONE); expect(captionNow(w, [0])?.key).not.toBe('alongWall'); }
+    b.x[0] = wx; b.y[0] = wy - 6;
+    until(w, () => captionNow(w, [0])?.key === 'alongWall', 5);
+    const g = leadBody(w, WEST_LEAD), x = b.x[g];
+    expect(Math.abs(x - wx)).toBeLessThan(18);
+    for (let t = 0; t < T(1); t++) step(w, NONE);
+    expect(b.x[g]).toBeLessThan(x - 2);
+  });
+
+  it('comes back for somebody who never had them in view', () => {
+    const w = world(1, 'repair'), b = w.bodies, { well, circles } = siteOf(w.def), [wx, wy] = well!;
+    b.x[0] = wx; b.y[0] = wy - 6;
+    until(w, () => w.battery!.mend[2] > 0, WELL.wait + 1);
+    b.burn[w.battery!.mend[2] - 1] = 60;
+    until(w, () => captionNow(w, [0])?.key === 'goWest', 20);
+    for (const [x, y] of [circles[3], [wx, wy + 20]]) {
+      const v = createWorld(5, 1, { room: 'opening', checkpoint: 'battery-repair' }); restore(v, snapshot(w));
+      v.bodies.x[0] = x; v.bodies.y[0] = y;
+      until(v, () => { const g = leadBody(v, WEST_LEAD); return g >= 0 && v.bodies.x[g] > wx - 6; }, 40);
+    }
   });
 
   it('waits for the hindmost of four, and calls when nobody comes', () => {

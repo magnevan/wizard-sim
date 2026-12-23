@@ -12,7 +12,7 @@ import { spellSoundOf } from './director';
 import {
   ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
   composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked,
-  composeArrow, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
+  composeArrow, composeVineBreak, composeVineHit, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
 import { CENTRE, ENVS, Limiter, jitter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
@@ -145,6 +145,8 @@ export const ITEMS: readonly Item[] = [
   { id: 'sword-draw', group: 'weapons', title: 'Plain blade conjured', blurb: 'Sigil alone: a sword drawn.', steps: demo(['sigil'], 'conjure') },
   { id: 'sword-hit', group: 'weapons', title: 'Sword hit', blurb: 'A Strike with the plain blade that lands.', steps: (r) => [once(composeMove('strike', 'sigil', r)), once(composeHit('sigil', 8, r, true, true), 0.03)] },
   { id: 'arrow-body', group: 'enemies', title: 'Arrow hits someone', blurb: 'An archer\'s arrow landing in a body.', steps: (r) => [once(composeArrow(true, r))] },
+  { id: 'vine-hit', group: 'bodies', title: 'Vine chopped', blurb: 'A blow on a thorny vine.', steps: (r) => [once(composeVineHit(null, 8, true, r))] },
+  { id: 'vine-break', group: 'bodies', title: 'Vine gives way', blurb: 'The last blow: the stem cracks and its twigs fall.', steps: (r) => [once(composeVineBreak(r))] },
   { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow landing in the ground or a wall.', steps: () => [once(composeArrow(false))] },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },

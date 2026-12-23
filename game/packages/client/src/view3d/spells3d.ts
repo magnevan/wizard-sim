@@ -325,9 +325,13 @@ export class Spells3D {
   /** A rollback correction still easing out, per body (corrections.ts): a wizard's sprays and beams start where it is drawn. */
   nudge: Offsets | null = null;
 
+  /** How well seat s's defence is fed (view3d/battery.ts fed01): a starved one's flame thins. */
+  fedAt: ((w: World, seat: number) => number) | null = null;
+
   /** Update every spray of every seat from this tick's sprays (lights null between frames: the aim trails keep every tick). */
   private updateSprays(w: World, t: number, lights: SpellLights | null, castAt?: SpellFrame['castAt'], only?: (k: number) => boolean): void {
     const all = sprays(w, this.real('sigil')), off = this.nudge;
+    if (w.battery && this.fedAt) for (const p of all) if (p.seat < MAX_SEATS) p.fed = this.fedAt(w, p.seat);
     if (off) for (const p of all) if (p.seat < MAX_SEATS) { p.x += off.x[p.seat]; p.z += off.y[p.seat]; }
     // Lazily allocate only combinations that actually fire. Keep updating
     // empty slots until the tail has cleared, just as for a player's spray.
@@ -492,6 +496,10 @@ export class Spells3D {
   /** The world and the effects, tone-mapped to the screen (or into `box` of it: FxStage.render). */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }): void {
     if (this.rehearsal) { this.renderRehearsal(renderer, world, cam); return; }
+    for (const u of [this.fields.firstUse, this.standins.wards.firstUse]) {
+      u.hold = this.stage.hold;
+      if (u.hold && !this.stage.holding) u.step((m) => this.stage.compileSoon(renderer, this.fxCam, m), (m) => (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram);
+    }
     // a rock's impact jolts the view for a moment (fx/earth-impact.ts shake), then the camera is put back
     let jolt = this.standins.standin.earth ? null : this.earth.shake(this.shakeAt);
     // the infusion's release jolts the receiver's view a little (fx/infusion.ts)

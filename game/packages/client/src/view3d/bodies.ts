@@ -453,6 +453,7 @@ export class Bodies3D {
       Object.assign(p, w2 > 0 ? { move2: d.last.move, t2: d.last.t, w2 } : {});
       if (w2 > 0 && d.last.stoop) p.stoop = d.last.stoop * w2;
       if (w2 > 0 && d.last.reach) p.reach = [d.last.reach[0] * w2, d.last.reach[1] * w2, d.last.reach[2]];
+      if (w2 > 0 && d.last.ears) p.ears = [d.last.ears[0] * w2, d.last.ears[1] * w2];
     }
     this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size);
   }

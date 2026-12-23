@@ -70,7 +70,7 @@ export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | 
   if (!isBearer(w, i)) return null;
   const b = w.bodies, leap = yardLeap(w, i, alpha), t = (b.aiT[i] + alpha) / 60, ai = b.ai[i];
   const fx: BodyFx = { lift: (leap?.up ?? 0) - hides(w, i), ...(leap ? { off: [leap.x, leap.y] as const } : {}), lean: 0, away: [1, 0], flash: 0, props: [] };
-  fx.ears = earsAt(b.frozen[i] ? 0 : soakOf(w, i), Math.hypot(b.vx[i], b.vy[i]), w.clock[0] / 60 + i);
+  fx.ears = earsAt(soakOf(w, i), Math.hypot(b.vx[i], b.vy[i]), w.clock[0] / 60 + i);
   if (b.down[i] > 0) return fx;
   const free = ai === AI.windup ? 1 - Math.min(1, t / 0.15) : ai === AI.cooldown ? Math.max(0, Math.min(1, (t - 0.35) / 0.3)) : 1;
   if (peeks(w, i)) return { ...fx, stoop: HOLDS.lift[0], reach: [1, 1, HOLDS.lift[1]] };
@@ -289,7 +289,7 @@ export class TorchbearersView {
       at.y = from + (to - from) * hop + WAY.high * 4 * hop * (1 - hop);
     }
     const down = d.thrown + Math.PI, turn = Math.atan2(Math.sin(d.way - down), Math.cos(d.way - down)), runs = { move: 'run', t: ((run / STRIDE) % 1) * (model(TORCHBEARER.model)?.clips.get('run')?.duration ?? 0.5) };
-    const base = { flash: false, props: [], now: age, hl: 0.05 }, up = Math.max(0, Math.min(1, (age - OFF.lies) / (OFF.up - OFF.lies))), into = Math.max(0, Math.min(1, (age - OFF.up + OFF.eases) / OFF.eases));
+    const base = { flash: false, props: [], now: age, hl: 0.05, ears: earsAt(1, 0, age) }, up = Math.max(0, Math.min(1, (age - OFF.lies) / (OFF.up - OFF.lies))), into = Math.max(0, Math.min(1, (age - OFF.up + OFF.eases) / OFF.eases));
     const pose: LivePose = age < OFF.lies ? { ...base, move: 'death', t: pathTime(OFF.falls, age), knock: 0.4, face: down }
       : age < OFF.up ? { ...base, move: 'rise', t: OFF.rises[0] + (OFF.rises[1] - OFF.rises[0]) * up, face: down + turn * up, move2: runs.move, t2: runs.t, w2: into }
       : { ...base, ...runs, face: d.way, stoop: 0.35, reach: [0.8, 0.8, 0.5 + 0.35 * Math.sin(age * 17)], ears: earsAt(1, OFF.speed, age) };

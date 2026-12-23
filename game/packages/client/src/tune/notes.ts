@@ -584,7 +584,7 @@ add('body', {
 
 // ---- How goblins come at you ----
 add('fan', {
-  gap: { text: 'Angle goblins keep between each other round you (degrees). More goblins than fit share the circle. 0 = no fan: they come straight in, but for their own pace and weave.', reach: 'enemy:swarmer', works: 'fan.turn fan.eager fan.from' },
+  gap: { text: 'Angle goblins keep between each other round you (degrees). More goblins than fit share the circle. 0 = no fan and no waiting: they all come straight in, but for their own pace and weave.', reach: 'enemy:swarmer', works: 'fan.turn fan.eager fan.from' },
   from: { text: 'How near (u) goblins start to fan out.', reach: 'enemy:swarmer', works: 'fan.gap' },
   turn: { text: 'Sharpest bend in their path (degrees off straight at you). Higher = wider arcs and later arrival.', reach: 'enemy:swarmer', works: 'fan.gap fan.eager' },
   eager: { text: 'Bend per degree still to go to their place. Higher = they swing wide sooner.', reach: 'enemy:swarmer', works: 'fan.gap fan.turn' },
@@ -594,6 +594,10 @@ add('fan', {
   uneven: { text: 'How much their walk speeds differ (0.12 = up to 12% faster or slower).', reach: 'enemy:swarmer', works: 'enemy.swarmer.speed' },
   weave: { text: 'How far they sway off their path (degrees).', reach: 'enemy:swarmer', works: 'fan.straight' },
   settle: { text: 'Between blows, they edge round to their place once it is more than this many degrees off (under about 22 changes nothing: too short a step).', reach: 'enemy:swarmer', works: 'fan.edge' },
+  fit: { text: 'How many goblins go in at one wizard at once. The rest prowl round, or go for somebody with room. 0 = all go in.', reach: 'enemy:swarmer', works: 'fan.ring fan.detour' },
+  keep: { text: 'Head start (u) a goblin already fighting you has over the rest when places are given out. Low = they swap more.', reach: 'enemy:swarmer', works: 'fan.fit' },
+  ring: { text: 'How far off (u) the ones with no room prowl.', reach: 'enemy:swarmer', works: 'fan.fit' },
+  detour: { text: 'How much further (u) one with no room walks to fight somebody else instead.', reach: 'enemy:swarmer', works: 'fan.fit' },
   edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
 });
 

@@ -422,9 +422,11 @@ export const BODY = {
  * fan off), how near they start to open out (u), the most their path bends (degrees) and how eagerly it does for each
  * degree still to go, over how many u of the last approach it straightens out, how far ahead they look for a clear way (u),
  * how near they turn their eyes on you (u), how much their paces differ (a share either way) and how far they weave (degrees).
+ * `fit` go in at one body at once (0: all of them); the rest prowl from `ring` u off, or go for another no more than `detour` u
+ * further away. One at its blows counts as `keep` u nearer, so it keeps its place.
  * Between two blows they edge round to their place when it is more than `settle` degrees off, at `edge` of their walk.
  */
-export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45 };
+export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8 };
 
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to

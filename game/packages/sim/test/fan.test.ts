@@ -1,6 +1,6 @@
 /** A pack fans out round its target, closes up as it changes, and gives way to a brute (fan.ts, body-ticks.ts). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, ARCHETYPES, MAX_SEATS, NO_INPUT, createWorld, devHeal, devSpawnEnemy, step, type World } from '../src';
+import { ARCH, ARCHETYPES, MAX_SEATS, NO_INPUT, WALL, createWorld, devHeal, devSpawnEnemy, step, type World } from '../src';
 import { FAN } from '../src/config';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -26,13 +26,15 @@ describe('a pack comes at you in a fan', () => {
   });
 
   it('fills the side that falls with whoever comes next, wherever they come from', () => {
-    const w = field(), ids = pack(w, 9, -9, -1); run(w, 420);
-    const b = w.bodies, side = [...ids].sort((i, j) => b.x[i] - b.x[j]).slice(0, 3);
-    for (const i of side) b.hp[i] = 0;
-    run(w, 5);
-    const left = ids.filter((i) => !side.includes(i)), hole = open(w, left), more = pack(w, 3, b.x[0] + 8, b.y[0]);
-    run(w, 480);
-    expect(open(w, [...left, ...more])).toBeLessThan(hole - 20);
+    off({ fit: 0 }, () => { // everyone goes in
+      const w = field(), ids = pack(w, 9, -9, -1); run(w, 420);
+      const b = w.bodies, side = [...ids].sort((i, j) => b.x[i] - b.x[j]).slice(0, 3);
+      for (const i of side) b.hp[i] = 0;
+      run(w, 5);
+      const left = ids.filter((i) => !side.includes(i)), hole = open(w, left), more = pack(w, 3, b.x[0] + 8, b.y[0]);
+      run(w, 480);
+      expect(open(w, [...left, ...more])).toBeLessThan(hole - 20);
+    });
   });
 
   it('one on its own just comes, and gets its blow in', () => {
@@ -63,6 +65,62 @@ describe('a pack comes at you in a fan', () => {
     const a = pack(w, 6, -8, -1), c = pack(w, 6, 19, -1); run(w, 360);
     expect(open(w, a, 0)).toBeLessThan(200);
     expect(open(w, c, 1)).toBeLessThan(200);
+  });
+});
+
+describe('only so many go in at one wizard', () => {
+  const off2 = (w: World, i: number, t = 0) => Math.hypot(w.bodies.x[i] - w.bodies.x[t], w.bodies.y[i] - w.bodies.y[t]);
+  const closeTo = (w: World, ids: number[], t = 0) => ids.filter((i) => w.bodies.hp[i] > 0 && off2(w, i, t) < 2);
+
+  it('the rest keep a few steps off, and one steps in when one falls', () => {
+    const w = field(), b = w.bodies, ids = pack(w, 12, -9, -1.5); run(w, 600);
+    expect(closeTo(w, ids).length).toBe(FAN.fit);
+    for (const i of ids) if (!closeTo(w, ids).includes(i)) expect(off2(w, i)).toBeGreaterThan(2.4);
+    const fallen = closeTo(w, ids).slice(0, 2);
+    for (const i of fallen) b.hp[i] = 0;
+    run(w, 240);
+    expect(closeTo(w, ids).length).toBe(FAN.fit);
+  });
+
+  it('or go for a friend who has room', () => {
+    const w = field(2), b = w.bodies; b.x[1] = 7; b.y[1] = 0;
+    const ids = pack(w, 12, -9, -1.5); run(w, 720);
+    expect(closeTo(w, ids, 0).length).toBe(FAN.fit);
+    expect(closeTo(w, ids, 1).length).toBe(FAN.fit);
+  });
+
+  it('frozen ones hold no place: the next step in', () => {
+    const w = field(), b = w.bodies, front = pack(w, 6, 2.2, -0.4);
+    pack(w, 6, -8, -0.4);
+    let hurt = 0;
+    for (let t = 0; t < 600; t++) { for (const i of front) b.frozen[i] = 60; step(w, idle); hurt += b.maxHp[0] - b.hp[0]; devHeal(w, 0); }
+    expect(hurt).toBeGreaterThan(50);
+  });
+
+  it('one that waits stays with its wizard, when neither has room', () => {
+    const w = field(2), b = w.bodies; b.x[1] = 10; b.y[1] = 0;
+    const ids = [...pack(w, 10, -4, -1.5), ...pack(w, 10, 12, -1.5)], was = new Map<number, number>();
+    let swaps = 0;
+    run(w, 1500, (t) => { b.x[0] = 0; b.x[1] = 10; b.y[0] = b.y[1] = 0; for (const i of ids) { if (t > 300 && was.get(i) !== b.target[i]) swaps++; was.set(i, b.target[i]); } });
+    expect(swaps).toBeLessThan(6);
+  });
+
+  it('with a barrier round the wizard nobody waits: they batter it', () => {
+    const w = field(), ids = pack(w, 12, -8, -1.5), swung = new Set<number>();
+    const wl = w.walls;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 4) * Math.PI, c = ((k + 1) / 4) * Math.PI;
+      wl.type[k] = WALL.barrier; wl.x1[k] = 1.8 * Math.cos(a); wl.y1[k] = 1.8 * Math.sin(a); wl.x2[k] = 1.8 * Math.cos(c); wl.y2[k] = 1.8 * Math.sin(c); wl.hp[k] = wl.maxHp[k] = 9999; wl.owner[k] = 0;
+    }
+    run(w, 900, () => { for (const i of ids) if (w.bodies.ai[i] === 1) swung.add(i); });
+    expect(swung.size).toBeGreaterThan(FAN.fit);
+  });
+
+  it('a brute never waits', () => {
+    const w = field(); pack(w, 12, -6, -1.5); run(w, 300);
+    const brute = devSpawnEnemy(w, ARCH.brute, -10, 0); let swung = false;
+    run(w, 480, () => { swung ||= w.bodies.ai[brute] === 1; });
+    expect(swung).toBe(true);
   });
 });
 

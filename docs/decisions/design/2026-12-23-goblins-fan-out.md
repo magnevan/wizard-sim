@@ -13,16 +13,18 @@ topic: Enemies
 - **Nobody has a fixed place.** Places follow from who is there now. When one falls or one more comes, the others move over, on the way in and by a side step between two blows.
 - **A brute walks straight at you and shoves goblins aside.** They give way, it doesn't. Two brutes still push each other.
 
-**Decision, still to build,** in this order, each after the user has felt the last:
+- **Six go in at one wizard; the rest keep off.** The user: when too many are on one wizard to fit, "they don't just stand in line, but rather keep some distance or go to another target". They prowl 3 to 5 u off, walking a little and standing to watch, and step in when a place comes free. If a friend within reach has room, they go there instead. Only goblins wait, brutes never do ([how](../code/2026-12-23-room-for-six.md)).
 
-1. **Crowding.** The user: when too many are on one wizard to fit, "they don't just stand in line, but rather keep some distance or go to another target".
-2. **Skulkers.** About one goblin in three stops short, sidles, then rushes in. Chosen on the spot, not at birth.
+**Decision, still to build,** once the user has felt this:
+
+- **Skulkers.** About one goblin in three stops short, sidles, then rushes in. Chosen on the spot, not at birth.
 
 **Trade-offs.**
 
 - One blast catches fewer: 59% of ten goblins stand within 2 u of the most crowded one, from 95%.
-- Running in circles no longer shakes them off: all ten reach a wizard on a wide ring within 20 s, where 75% never did.
+- Running in circles no longer shakes them off: 87% of ten reach a wizard on a wide ring within 20 s, where 75% never did.
 - Stand still among ten and you take more: 48 blows in 20 s, from 40. Keep walking and you take fewer: 33, from 41.
+- With room for six, standing still costs a little more again (53 blows) and walking less (24). A friend beside you gets the goblins you have no room for.
 - Brutes arrive sooner: behind ten goblins the first swing comes after 6 s, from 11 s.
 - Survive is harder alone: a scripted wizard clears 2.0 waves, from 2.6 ([the code record](../code/2026-12-23-fan-round-the-target.md)).
 

@@ -62,14 +62,14 @@ class Bar {
   private low = false;
   tick: HTMLElement | null = null;
   private want: HTMLElement | null = null;
-  /** `debt`: a bar laid over another's trough, that grows from its right end to the left. */
-  constructor(fillName: string, private readonly debt = false) {
+  /** `over`: laid over another bar, with no trough of its own. `debt`: such a bar, that grows from its right end to the left. */
+  constructor(fillName: string, private readonly debt = false, over = debt) {
     this.fill = img(fillName, 'fill');
     this.chunk = img(fillName, 'fill chunk');
     this.lead = img(fillName, 'fill lead');
     for (const f of [this.fill, this.chunk, this.lead]) f.style.objectFit = 'fill';
     if (debt) this.root.classList.add('debt');
-    this.root.append(debt ? mk('div') : img('trough'), this.chunk, this.lead, this.fill, this.glow);
+    this.root.append(over ? mk('div') : img('trough'), this.chunk, this.lead, this.fill, this.glow);
     (this.root.firstChild as HTMLElement).style.cssText += 'left:0;top:0;width:206px;height:26px';
   }
   /** Back to no animation (the HUD was hidden): the next `set` snaps. */
@@ -120,7 +120,7 @@ export class PaintedHud {
   /** Health below zero (sim sink.ts), over the health bar's trough. */
   private debt = new Bar('fill-red', true); private out = false;
   /** The health a Life ward adds: a thick gold rim round the health bar while the ward is worn, and gold laid over the red as it fills. */
-  private moreFill = mk('s'); private more = mk('div', 'more', this.moreFill, mk('i')); private moreOn = false; private moreF = -1;
+  private more = new Bar('fill-life', false, true); private rim = img('rim-life', 'rim-life'); private moreOn = false;
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
@@ -177,7 +177,8 @@ export class PaintedHud {
     };
     row('health', 36, this.health, this.hpNum);
     place(this.debt.root, LEFT.x + 70, LEFT.y + 46); r.append(this.debt.root);
-    place(this.more, LEFT.x + 66, LEFT.y + 42); r.append(this.more);
+    place(this.more.root, LEFT.x + 70, LEFT.y + 46); place(this.rim, LEFT.x + 60, LEFT.y + 42, 228, 34); r.append(this.more.root, this.rim);
+    this.more.root.style.display = this.rim.style.display = 'none';
     row('shield', 92, this.conc, this.concNum);
     this.tag.style.cssText += ';left:262px;top:96px;font-size:13px;letter-spacing:1px;display:none';
     // the rune keyboard: Q W E R over A S D F G, the lower row shifted a third of a key right
@@ -323,7 +324,7 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.conc.reset(); } return; }
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.conc.reset(); } return; }
     const s = w.seats, b = w.bodies;
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
@@ -333,9 +334,13 @@ export class PaintedHud {
     this.lastT = t;
     const own = normalHp(w, i), extra = mhp - own;
     this.health.set(own > 0 ? hp / own : 0, false, dt);
-    const worn = extra > 0, full = worn ? Math.round(200 * Math.max(0, Math.min(1, (hp - own) / extra))) : 0;
-    if (worn !== this.moreOn) { this.moreOn = worn; this.more.style.display = worn ? 'block' : 'none'; }
-    if (full !== this.moreF) { this.moreF = full; this.moreFill.style.clipPath = `inset(0 ${100 - full / 2}% 0 0)`; }
+    const worn = extra > 0;
+    if (worn !== this.moreOn) {
+      this.moreOn = worn; this.more.reset(); this.more.set(0, false, 0); // (what the cast heals is seen filling in)
+      this.more.root.style.display = this.rim.style.display = worn ? '' : 'none';
+      for (const bar of [this.health, this.more]) bar.root.classList.toggle('rimmed', worn);
+    }
+    if (worn) this.more.set((hp - own) / extra, false, dt);
     this.debt.set(mhp > 0 ? -hp / (SINK.floor * mhp) : 0, false, dt);
     const out = sinkOf(w)?.out[i] === 1;
     if (out !== this.out) { this.out = out; this.debt.root.classList.toggle('out', out); }

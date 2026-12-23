@@ -55,12 +55,12 @@ From the log, in game time. Agents walk in straight pulls and stop to look, so a
 | Court | 28 | |
 | Court to the main gate | 51 | walking, one remark |
 | Gate fight | 4 | |
-| Yard | 84 | about 10 s from the blade prompt to the drum loose, 16 loose, 22 for the hop, 24 of talk standing still |
+| Yard | 84 | about 13 s from the blade prompt to the drum loose, 16 loose, 22 for the hop, 24 of talk standing still |
 | Yard to the thorns on the ramp | 57 | walking, no words until the thorns |
 | Thorns on the ramp | 18 | |
-| Ramp to the tents | 35 | walking, one line |
+| Ramp to the tents | 35 | walking, two lines at the end |
 | *Player 2:* freeing the well | 27 | |
-| The camp | 64 | 13 of it going back for the last tent |
+| The camp | 64 | the last 7 going back for the last tent |
 | Camp to the two on the road | 76 | walking, one line: the longest quiet stretch |
 | The two, the ramp and the bench | 23 | |
 | Up to the lawn | 21 | walking |

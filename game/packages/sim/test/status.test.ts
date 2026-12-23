@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyHit, type HitOpts } from '../src/hit';
+import { applyHit, chillSlowOf, type HitOpts } from '../src/hit';
+import { fireSpell } from '../src/effects';
 import { EL, N_EL } from '../src/elements';
-import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, STATUS, TEAM, WARD, createWorld, elementId, quantize, spawnBody, step, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, SHAPES, STATUS, STRUCT, T, TEAM, WARD, ZONE, compile, createWorld, elementId, quantize, spawnBody, step, type World } from '../src';
 
 const idle = (w: World, n: number) => { for (let k = 0; k < n; k++) step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); };
 const press = (w: World, over: object) => step(w, [quantize({ ...NO_INPUT, aimX: 32, aimY: 0, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
@@ -63,6 +64,152 @@ describe('statuses', () => {
   });
 });
 
+describe('chill, thaw and freeze', () => {
+  const HIT: HitOpts = { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
+  const of = (el: 'cold' | 'fire' | 'water', n = 1) => { const c = new Uint8Array(N_EL); c[EL[el] - 1] = n; return c; };
+  /** A body of `hp` on its feet, 3 u off. */
+  const body = (hp: number) => {
+    const w = createWorld(1, 1, { dummies: false }), e = spawnBody(w, -1, KIND.enemy, TEAM.enemies, 3, 0, hp, 0.4);
+    w.bodies.arch[e] = ARCH.swarmer;
+    return { w, e, b: w.bodies };
+  };
+  const slow = (hp: number, n: number) => { const { w, e, b } = body(hp); applyHit(w, e, of('cold', n), 0, HIT); return chillSlowOf(b.chill[e]); };
+
+  it('one Cold rune about halves a body of 100, big bodies slow less, and four runes reach the most', () => {
+    expect(slow(100, 1)).toBeGreaterThan(0.5);
+    expect(slow(100, 1)).toBeLessThan(0.54);
+    expect(slow(345, 1)).toBeCloseTo(0.41, 1);
+    expect(slow(100, 2)).toBeGreaterThan(slow(100, 1));
+    expect(slow(100, 4)).toBeCloseTo(0.8, 6);
+    expect(chillSlowOf(0)).toBe(0);
+  });
+
+  it('a Fire rune takes off what a Cold rune put on, and only what is left of the flame burns', () => {
+    const { w, e, b } = body(1000);
+    applyHit(w, e, of('cold', 3), 0, HIT);
+    const full = b.chill[e];
+    applyHit(w, e, of('fire'), 0, HIT);
+    expect(b.chill[e]).toBeCloseTo(full * 2 / 3, 6);
+    expect(b.burn[e]).toBe(0);
+    applyHit(w, e, of('fire', 4), 0, HIT); // two runes thaw the rest, two burn
+    expect(b.chill[e]).toBe(0);
+    const plain = body(1000);
+    applyHit(plain.w, plain.e, of('fire', 4), 0, HIT);
+    expect(b.burnPool[e]).toBeCloseTo(plain.b.burnPool[plain.e] / 2, 6);
+  });
+
+  it('a frozen body thaws with half its chill, which does not fade in the ice; Fire frees it at once', () => {
+    const { w, e, b } = body(100);
+    const freeze = () => { b.frozen[e] = 0; b.chill[e] = 1; b.wet[e] = 1; b.soak[e] = 1; b.burn[e] = 0; applyHit(w, e, of('cold'), 0, HIT); };
+    freeze();
+    expect(b.frozen[e]).toBe(T(STATUS.freeze));
+    idle(w, T(STATUS.freeze));
+    expect(b.frozen[e]).toBe(0);
+    expect(b.chill[e]).toBeCloseTo(STATUS.freezeKeeps, 1);
+    freeze();
+    applyHit(w, e, of('fire'), 0, HIT);
+    expect(b.frozen[e]).toBe(0);
+    expect(b.chill[e]).toBeCloseTo(STATUS.freezeKeeps, 6);
+    expect(b.burn[e]).toBe(0);
+  });
+});
+
+describe('a ward against effects', () => {
+  /** Wizard 0 behind a ward of `els`, hit once by one rune of `el`. */
+  const hitOnce = (els: (keyof typeof EL)[], el: keyof typeof EL) => {
+    const w = createWorld(1, 1, { dummies: false }), s = w.seats, c = new Uint8Array(N_EL);
+    if (els.length) { s.ward[0] = WARD.ward; s.wardBy[0] = 0; for (const e of els) s.wardEls[EL[e] - 1]++; }
+    c[EL[el] - 1] = 1;
+    applyHit(w, 0, c, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: SHAPES.push });
+    return w.bodies;
+  };
+
+  it.each([['plain', ['shield']], ['matching', ['shield', 'SAME']]] as const)('a %s ward lets a quarter of chill, soak and push through', (_, els) => {
+    const ward = (el: keyof typeof EL) => els.map((e) => (e === 'SAME' ? el : e)) as (keyof typeof EL)[];
+    const quarter = 1 - STRUCT.wardSoftens;
+    expect(hitOnce(ward('cold'), 'cold').chill[0]).toBeCloseTo(quarter * hitOnce([], 'cold').chill[0], 2);
+    expect(hitOnce(ward('water'), 'water').soak[0]).toBeCloseTo(quarter * hitOnce([], 'water').soak[0], 2);
+    expect(hitOnce(ward('water'), 'water').kx[0]).toBeCloseTo(quarter * hitOnce([], 'water').kx[0], 1);
+  });
+
+  it('a Cold rune costs a ward as much as a rune that does full damage', () => {
+    const drain = (el: keyof typeof EL) => {
+      const w = createWorld(1, 1, { dummies: false }), s = w.seats, c = new Uint8Array(N_EL);
+      s.ward[0] = WARD.ward; s.wardBy[0] = -1; s.wardHp[0] = 60; s.wardEls[EL.shield - 1] = 1; c[EL[el] - 1] = 1;
+      applyHit(w, 0, c, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 });
+      return 60 - s.wardHp[0];
+    };
+    expect(drain('cold')).toBeCloseTo(drain('lightning'), 6);
+    expect(drain('water')).toBeCloseTo(drain('lightning'), 6);
+  });
+
+  it('a one-Cold ward pays for a quarter of a full rune, and a plain Shield makes knockdown rarer', () => {
+    const w = createWorld(1, 1, { dummies: false }), s = w.seats, cold = new Uint8Array(N_EL); cold[EL.cold - 1] = 1;
+    s.ward[0] = WARD.ward; s.wardBy[0] = 0; s.wardEls[EL.shield - 1] = 1; s.wardEls[EL.cold - 1] = 1;
+    const before = s.conc[0];
+    applyHit(w, 0, cold, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 });
+    expect(before - s.conc[0]).toBeCloseTo(2.5, 1);
+    const floors = (warded: boolean) => {
+      const v = createWorld(1, 1, { dummies: false }), c = new Uint8Array(N_EL); c[EL.earth - 1] = 1;
+      let n = 0;
+      for (let k = 0; k < 2000; k++) {
+        v.seats.ward[0] = warded ? WARD.ward : WARD.none; v.seats.wardBy[0] = -1; v.seats.wardHp[0] = 60; v.seats.wardEls[EL.shield - 1] = 1;
+        v.bodies.hp[0] = 100; v.bodies.down[0] = 0;
+        applyHit(v, 0, c, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 });
+        if (v.bodies.down[0]) n++;
+      }
+      return n / 2000;
+    };
+    expect(floors(true)).toBeLessThan(floors(false) - 0.2);
+  });
+
+  it('a ward of another element lets the whole effect through', () => {
+    expect(hitOnce(['shield', 'fire'], 'cold').chill[0]).toBeCloseTo(hitOnce([], 'cold').chill[0], 6);
+  });
+
+  it('Lightning stuns through a plain Shield far less often', () => {
+    const stuns = (warded: boolean) => {
+      const w = createWorld(1, 1, { dummies: false }), c = new Uint8Array(N_EL); c[EL.lightning - 1] = 1;
+      let n = 0;
+      for (let k = 0; k < 2000; k++) {
+        w.seats.ward[0] = warded ? WARD.ward : WARD.none; w.seats.wardBy[0] = -1; w.seats.wardHp[0] = 60; w.seats.wardEls[EL.shield - 1] = 1;
+        w.bodies.hp[0] = 100; w.bodies.stun[0] = 0;
+        applyHit(w, 0, c, 0, { scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 });
+        if (w.bodies.stun[0]) n++;
+      }
+      return n / 2000;
+    };
+    expect(stuns(false)).toBeCloseTo(0.46, 1);
+    expect(stuns(true)).toBeCloseTo(0.175, 1);
+  });
+});
+
+describe('what a placed spell leaves', () => {
+  const place = (q: Parameters<typeof compile>[0]) => {
+    const w = createWorld(1, 1, { dummies: false });
+    const e = spawnBody(w, -1, KIND.enemy, TEAM.enemies, 6, 0, 500, 0.4);
+    w.bodies.arch[e] = ARCH.swarmer; w.bodies.x[0] = -6;
+    fireSpell(w, 0, compile(q, 'place'), 0, 6, 0, 0);
+    return { w, e, life: Math.max(...w.zones.life) };
+  };
+
+  it('a steam cloud hurts nobody, on landing or after', () => {
+    const { w, e } = place(['steam', 'steam']);
+    expect(w.zones.type.includes(ZONE.steam)).toBe(true);
+    w.bodies.arch[e] = ARCH.brute;
+    idle(w, 120);
+    expect(w.bodies.hp[e]).toBe(500);
+    expect(w.bodies.burn[e]).toBe(0);
+  });
+
+  it('a spring and a fog last as long with four runes as with one; steam lasts longer', () => {
+    expect(place(['life']).life).toBe(T(SHAPES.springLife));
+    expect(place(['life', 'life', 'life', 'life']).life).toBe(T(SHAPES.springLife));
+    expect(place(['cold', 'cold', 'cold']).life).toBe(place(['cold']).life);
+    expect(place(['steam', 'steam']).life).toBeGreaterThan(place(['steam']).life);
+  });
+});
+
 describe('knockdown', () => {
   const ROCK: HitOpts = { scale: 0.5, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
   const earth = (n: number) => { const c = new Uint8Array(N_EL); c[EL.earth - 1] = n; return c; };
@@ -89,6 +236,16 @@ describe('knockdown', () => {
   it('never comes from a hit under the minimum weight', () => {
     expect(floored(30, { scale: STATUS.knockMin * 0.99 })).toBe(0);
     expect(floored(30, { scale: STATUS.knockMin })).toBeGreaterThan(0);
+  });
+
+  it('lasts 0.1 s longer for each Earth past the first', () => {
+    const fall = (n: number) => {
+      const w = createWorld(1, 1, { dummies: false }), b = w.bodies;
+      while (!b.down[0]) { b.hp[0] = 100; applyHit(w, 0, earth(n), 0, { ...ROCK, scale: 1 }); }
+      return b.down[0];
+    };
+    expect(fall(1)).toBe(T(0.6));
+    expect(fall(4)).toBe(T(0.9));
   });
 
   it('is not renewed while the body is down', () => {

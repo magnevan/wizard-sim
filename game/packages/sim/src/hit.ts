@@ -168,6 +168,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
   const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
+  /** The share of element `id`'s own effect a ward lets through: as much as of its damage. why: design/2026-12-23-wards-stop-effects-too */
+  const past = (id: number): number => (general ? 1 - STRUCT.wardSoftens : ward === WARD.ward ? 1 / (1 + wardPoints(w, tSeat, id)) : 1);
   let dmg = 0, absorbed = 0, leaked = 0, fireD = 0; // what a ward held off and what came through it; Fire's share, for the burn pool
   const form = formOf(els, at), deep = o.arm ? deepest(els, at, form) : 0;
   for (let id = 1; id <= N_EL; id++) {
@@ -186,8 +188,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (d) {
       const col = physical ? RES.physical : colOf(id), plain = col >= 0 ? d * taken(w, t, col) : d;
       d = xw ? d * takenPlus(w, t, col, xw) : general ? plain * (1 - STRUCT.wardSoftens) : plain;
-      absorbed += plain - d;
-      if (xw) leaked += d;
+      // Cold and Water give up damage for their effect, and a ward that stops it pays as for a full rune (Water in steam or ice has none, so there it pays for its damage)
+      const price = (id === EL.cold || (id === EL.water && !o.scald && !o.freeze)) ? CASTING.wardRune / DAMAGE[elementName(id)] : 1;
+      absorbed += (plain - d) * price;
+      if (xw) leaked += d * price;
       if (id === EL.fire) fireD = xw ? plain : d; // a specific ward meets the burn as it burns (tickStatuses), not twice
     }
     dmg += d;
@@ -231,17 +235,22 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (o.scald) { /* steam */ }
     else if (b.burn[t] > 0) b.burn[t] = 0;
     // otherwise each Water rune soaks it a little more (a channel's ticks add up)
-    else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale);
-    if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * (o.axis ?? 1));
+    else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale * past(EL.water));
+    if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * (o.axis ?? 1) * past(EL.water));
     // Water can finish what Cold started, so the order doesn't matter. (Cold in the same spell goes through its own branch; Fire would only thaw it.)
     if (!cold && !ice && !fire && !o.scald) tryFreeze(w, t);
   }
   if (fire) {
-    if (b.frozen[t] || b.chill[t] > 0) { b.frozen[t] = 0; b.chill[t] = 0; }
+    // Fire on ice is spent freeing the body; on a chilled one each rune thaws some, and what is left of the flame burns
+    const iced = b.frozen[t] > 0, thaw = fire * STATUS.thawPerRune * o.scale / frostPool(w, t);
+    const lit = b.chill[t] > 0 ? Math.max(0, 1 - b.chill[t] / thaw) : 1;
+    if (iced) b.frozen[t] = 0;
+    else b.chill[t] = Math.max(0, b.chill[t] - thaw);
+    if (iced || lit <= 0) { /* all of it went into the ice */ }
     else if (b.wet[t] && !water) dry(w, t, fire * STATUS.dryPerRune * o.scale); // each Fire rune dries some: a soaked body takes more
     else if ((!water || o.scald) && !arch?.burnImmune && !(guard && unburnable(w, tSeat))) {
       // Fire's own damage burns on, and only that: what it rode in on brings its own status
-      ignite(w, t, fireD * STATUS.burnShareFire * o.scale * (o.scald ? STATUS.steamBurn : 1), o.source);
+      ignite(w, t, lit * fireD * STATUS.burnShareFire * o.scale * (o.scald ? STATUS.steamBurn : 1), o.source);
     }
   }
   const noChill = guard > 0 && warm(w, tSeat);
@@ -250,7 +259,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // By rune, not by damage: each Cold rune fills the frost pool by chillPerRune, an Ice rune by a share of that, scaled
     // like the hit (a channel tick, a shard) and by the body's cold weakness or resistance. Only Water freezes.
     // a Cold-coated ward refuses the chill (Ice's or Cold's), and Ice's impact above is matter it can't refuse
-    const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) / (ward === WARD.ward ? 1 + wardPoints(w, tSeat, EL.cold) : 1);
+    const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) * past(EL.cold);
     addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * coldK * (o.axis ?? 1));
     if (wasWet) tryFreeze(w, t);
   }
@@ -269,7 +278,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // a / (1 + a) with a linear in Lightning, like resistance: each rune stretches the time a body
     // needs to act by the same amount, and nothing locks.
     if (lr < ARMS.resStatus && !b.stun[t]) {
-      const x = STATUS.shockRate * lightning * o.scale * Math.sqrt(STATUS.shockRef / Math.max(1, b.maxHp[t])) * (guard ? taken(w, tSeat, col) : 1);
+      const x = STATUS.shockRate * lightning * o.scale * Math.sqrt(STATUS.shockRef / Math.max(1, b.maxHp[t])) * (guard ? taken(w, tSeat, col) : 1) * past(EL.lightning);
       if (nextFloat(w.rng) < x / (1 + x)) b.stun[t] = Math.max(b.stun[t], T(STATUS.stunTime));
     }
   }
@@ -278,12 +287,12 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // Knockdown is a chance shaped like the shock's (STATUS.knockRate), but a hit whose weight is under knockMin never
     // floors: a leak through stone armour, a channel's tick. A floored body isn't rolled again until it is up, so nothing locks.
     // why: design/2026-12-22-knockdown-is-a-chance
-    const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1);
+    const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1) * past(EL.earth);
     if (o.down !== false && !b.down[t] && weight >= STATUS.knockMin) {
       const x = STATUS.knockRate * weight * Math.sqrt(STATUS.knockRef / Math.max(1, b.maxHp[t]));
-      if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown);
+      if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown + STATUS.knockPerRune * (earth - 1));
     }
-    addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss);
+    addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss * past(EL.earth));
   }
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them
 
@@ -310,10 +319,20 @@ export function ignite(w: World, t: number, amount: number, src: number, ticks =
   b.burnSrc[t] = src;
 }
 
+/** How much frost damage fills a body's chill. */
+const frostPool = (w: World, t: number): number => STATUS.chillPool * Math.sqrt(Math.max(1, w.bodies.maxHp[t]));
+
 /** Fills a body's frost pool with `amount` frost damage. The pool grows with the square root of max HP: see STATUS.chillPool. */
 export function addChill(w: World, t: number, amount: number): void {
   const b = w.bodies;
-  b.chill[t] = Math.min(1, b.chill[t] + amount / (STATUS.chillPool * Math.sqrt(Math.max(1, b.maxHp[t]))));
+  b.chill[t] = Math.min(1, b.chill[t] + amount / frostPool(w, t));
+}
+
+/** How much a body this chilled is slowed, 0..STATUS.chillSlow: by chill^(3/8), so the first of it slows most (square roots, as an engine's pow may round differently). */
+export function chillSlowOf(chill: number): number {
+  if (chill <= 0) return 0;
+  const quarter = Math.sqrt(Math.sqrt(chill));
+  return STATUS.chillSlow * quarter * Math.sqrt(quarter);
 }
 
 /** Soaks a body with `amount` water (by rune, like chill): the pool grows with the square root of max HP. */
@@ -341,14 +360,14 @@ export function dry(w: World, t: number, amount: number): void {
 /** A wet body cold enough freezes. */
 export function tryFreeze(w: World, t: number): void {
   const b = w.bodies;
-  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin) freezeBody(w, t);
+  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
 }
 
-/** Frozen for longer the colder it was. The freeze uses up the chill and the wet, so another one starts from nothing. */
+/** Frozen for longer the colder it was. The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
 export function freezeBody(w: World, t: number): void {
   const b = w.bodies, k = Math.min(1, Math.max(0, (b.chill[t] - STATUS.freezeMin) / Math.max(0.01, 1 - STATUS.freezeMin)));
   b.frozen[t] = T((STATUS.freezeShort + (STATUS.freeze - STATUS.freezeShort) * k) * (0.5 + 0.5 * soakOf(w, t))); // and longer the wetter
-  b.chill[t] = 0;
+  b.chill[t] *= STATUS.freezeKeeps;
   b.wet[t] = 0;
   w.events.push({ tick: w.clock[0], kind: 'freeze', who: t, x: b.x[t], y: b.y[t] });
 }
@@ -400,6 +419,6 @@ export function tickStatuses(w: World): void {
       if (!any) b.blessT[i] = 0;
     }
     if (b.down[i] > 0) b.down[i]--;
-    if (b.chill[i] > 0) b.chill[i] = Math.max(0, b.chill[i] - STATUS.chillDecay / 60);
+    if (b.chill[i] > 0 && !b.frozen[i]) b.chill[i] = Math.max(0, b.chill[i] - STATUS.chillDecay / 60);
   }
 }

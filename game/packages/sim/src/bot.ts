@@ -70,14 +70,14 @@ export function botInput(w: World, seat: number, mem: BotMemory): PlayerInput {
     const at = seat * 3, id = CHOICE.find((e) => r.chosen[at] !== e && r.chosen[at + 1] !== e && r.chosen[at + 2] !== e) ?? EL.fire;
     return quantize({ ...NO_INPUT, press0: w.clock[0] % 2 ? 0 : id, aimX: 32, aimY: 0 });
   }
-  const wide = r !== null && holdsOf(w) > 1; // several places to hold: the bot finds its way round the map
-  // Survive's pick: walk onto an altar (each seat its own, so a bot team shows different picks).
+  const wide = r !== null && holdsOf(w) > 1; // several places to hold
+  // Survive's pick: walk onto an altar, round the rock (each seat its own, so a bot team shows different picks).
   if (foe < 0 && r && w.enc.state[0] === PHASE_ENC.pick && r.picked[seat] < 0) {
-    const a = (seat + w.enc.state[1]) % r.offer.length, [tx, ty] = wide ? wayTo(w, seat, r.ax[a], r.ay[a]) : [r.ax[a], r.ay[a]], mx = tx - b.x[seat], my = ty - b.y[seat], ml = len(mx, my);
+    const a = (seat + w.enc.state[1]) % r.offer.length, [tx, ty] = wayTo(w, seat, r.ax[a], r.ay[a]), mx = tx - b.x[seat], my = ty - b.y[seat], ml = len(mx, my);
     return quantize({ ...NO_INPUT, moveX: ml > 0.2 ? (mx / ml) * 127 : 0, moveY: ml > 0.2 ? (my / ml) * 127 : 0, aimX: 32, aimY: 0 });
   }
   if (foe < 0 || (r && fd > 14)) { // nothing to fight (near, in survive's big arena): drift back toward the middle
-    const h = wide ? holdAt(w, holdOf(w)) : [0, 0], [tx, ty] = wide ? wayTo(w, seat, h[0], h[1]) : h;
+    const h = wide ? holdAt(w, holdOf(w)) : [0, 0], [tx, ty] = r ? wayTo(w, seat, h[0], h[1]) : h;
     const mx = tx - b.x[seat], my = ty - b.y[seat], ml = len(mx, my);
     return quantize({ ...NO_INPUT, moveX: ml > 1 ? (mx / ml) * 80 : 0, moveY: ml > 1 ? (my / ml) * 80 : 0, aimX: 32, aimY: 0 });
   }

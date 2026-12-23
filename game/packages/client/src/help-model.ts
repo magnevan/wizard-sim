@@ -246,7 +246,8 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
   // Ice Place is caltrops, which don't hit when they land (effects.ts, case 'patch')
   const caltrops = sh === 'patch' && spec.form === EL_ID('ice');
   if (caltrops) payload(spec, SHAPES.caltropPerU, ' A UNIT WALKED', m);
-  if (HITS.has(sh) && !caltrops) {
+  // A steam cloud only hides whoever is in it
+  if (HITS.has(sh) && !caltrops && !(sh === 'patch' && spec.scald)) {
     const unit = PER_SECOND.has(sh) ? '/S' : '';
     if (sh === 'missile') note = spec.freeze && !spec.heal ? 'CHARGED, ALL 3 SHARDS' : 'CHARGED';
     payload(spec, hitScale(spec), unit, m);
@@ -276,12 +277,12 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       // the same branches as the sim's (effects.ts, case 'patch'): caltrops, steam, freezing fog, rain, then a floor
       const water = spec.form === EL_ID('water') && !spec.freeze;
       const fog = !spec.scald && !spec.freeze && count(spec, 'cold') > 0;
-      lasts(caltrops ? SHAPES.caltropLife * longer : spec.scald || fog ? SHAPES.patchLife * longer : water ? SHAPES.rainLife + SHAPES.rainPerRune * (n - 1) : spec.freeze ? SURFACE.ice * longer : SURFACE.fire * longer);
+      lasts(caltrops ? SHAPES.caltropLife * longer : spec.scald ? SHAPES.patchLife * longer : fog ? SHAPES.patchLife : water ? SHAPES.rainLife + SHAPES.rainPerRune * (n - 1) : SURFACE.fire);
       break;
     }
     case 'blast': reach('RADIUS', 2 + 0.4 * n); m.push({ key: 'fuse', label: 'FUSE', v: SHAPES.delayedBlast, unit: 'S' }); break;
     case 'geyser': reach('RADIUS', 0.9 + 0.4 * n); m.push({ key: 'fuse', label: 'FUSE', v: SHAPES.delayedBlast, unit: 'S' }); break;
-    case 'spring': reach('RADIUS', 1.8 + 0.4 * n); lasts(6 + 2 * n); break;
+    case 'spring': reach('RADIUS', 1.8 + 0.4 * n); lasts(SHAPES.springLife); break;
     case 'strike': reach('RADIUS', 0.9); if (spec.heal) m.push({ key: 'jumps', label: 'LEAPS', v: SHAPES.arcJumps + count(spec, 'lightning'), unit: '' }); break;
     case 'imbue': reach('REACH', imbueReach(spec)); break;
     case 'palm': reach('REACH', palmReach(spec)); break;

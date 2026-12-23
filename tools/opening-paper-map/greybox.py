@@ -46,10 +46,14 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('r', 't-shore-road', 'the shore roads', -8.5, 'coast', 'open', True),
     ('l', 't-ledge', "the infirmary road's ledge, half way down the cliff", -4.25, 'coast', 'parapet', True),
     ('I', 't-infirmary', 'the infirmary (a stand-in for the built one)', -8.5, 'sand', 'open', True),
-    ('Q', 't-quay', 'the harbor: the quay, the causeway and the islet', -12, 'deck', 'open', True),
-    ('b', 't-quay-sheds', 'the icehouse and the warehouses', -6, 'roof', 'wall', False),
-    ('X', 't-cliff-foot', 'rock at the cliff foot', -9, 'rock', 'open', False),
-    ('J', 't-tier-0', 'the cliff road, bottom tier', -12, 'dirt', 'open', True),
+    # the harbor, first half (design/2026-12-23-the-harbor-under-the-west-wall). The bay is its own terrace so that it can
+    # turn to ice and back; until then it is water nobody walks on
+    ('b', 't-bay', 'the bay', -13, 'water', 'open', False),
+    ('Q', 't-quay', 'the harbor: the quay', -12, 'deck', 'open', True),
+    ('x', 't-icehouse', "the icehouse's stone floor", -12, 'flags', 'open', True),
+    ('c', 't-causeway', 'the stone causeway to the islet, broken in the middle', -12, 'flags', 'open', True),
+    ('L', 't-islet', 'the islet of the lamp tower', -12, 'deck', 'open', True),
+    ('J', 't-tier-0', 'the foot of the cliff road, under the rockslide', -12, 'dirt', 'open', True),
     ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
     ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
     # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
@@ -58,14 +62,13 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     # a wall edge dresses it as a building with windows), from the sheet's
     # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
     ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'arena', 'parapet', True),
-    ('h', 't-fight-harbor', "the harbor's fight ground on the quay", -12, 'arena', 'open', True),
     ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'arena', 'parapet', True),
     ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'parapet', False),
     ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
     ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
     ('u', 't-m-water', "the ground the Water well stands on, under its round steps", 0.14, 'flags', 'open', False),
-    ('v', 't-m-harbor', "the harbor's machines: the frost heart and the coil", -10.5, 'brass', 'parapet', False),
+    ('v', 't-m-cold', "the icehouse's Cold crystal (a stand-in)", -11.1, 'flags', 'retain', False),
     ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'parapet', False),
 ]
 
@@ -129,9 +132,11 @@ rect('F', -196, -258, 196, -152)
 STRIP_S, TIMBER_X, LOG_X, LOG_LOW = -188, (56, 62), 112, 108
 rect('A', 50, STRIP_S + G, 196, -152)
 rect('4', 50, -258, 196, STRIP_S, only='F')      # an open lawn with rock edges, as out to the ravine
-# the cliff road: three broad tiers stepping down the cliff behind the harbor
-rect('N', -302, -72, -158, -50); rect('M', -302, -48, -158, -26); rect('J', -302, -24, -158, 0)
-rect('X', -284, 2, -158, 4); rect('J', -302, 0, -288, 12)
+# the cliff road: two broad tiers down the cliff, the lower one straight over the bay, and west of the quay the foot
+# of its last flight. The cliff itself comes down to the quay's north end
+rect('b', -310, -24, -142, 100, only='SA')
+rect('N', -302, -72, -158, -50); rect('M', -302, -48, -158, -26)
+rect('J', -188, -24, -172, 0); rect('A', -170, -40, -140, -4); rect('A', -178, -24, -170, -12)
 # the river and its gorge
 line('V', RIVER, 9)
 # the gorge bridge, at the ward field's height: paved between its rails from the battery's steps over the gorge and on to
@@ -164,10 +169,12 @@ rect('W', 50, -258, 216, -236, only='F4'); rect('4', LOG_X + 4, -240, 148, -234,
 rect('W', 50, -236, TIMBER_X[1], -232, only='F4'); rect('W', 50, -232, TIMBER_X[0] + G, -224, only='F4')
 rect('7', TIMBER_X[0], -222, TIMBER_X[1], STRIP_S, only='F4')
 rect('5', 242, -196, 256, -188)
-# the harbor
-rect('Q', -288, 6, -142, 40); rect('Q', -156, -32, -148, 6); rect('Q', -202, 40, -196, 66); rect('Q', -178, 40, -172, 66)
-poly('Q', [(-238, 40), (-228, 40), (-218, 86), (-230, 86)]); disc('Q', (-224, 104), 22)
-rect('b', -280, 6, -244, 12); rect('b', -204, 6, -180, 14); rect('b', -174, 6, -162, 14)
+# the harbor: the quay runs down the bay's east side along the courtyard's west wall, so the bay lies beside whoever stands
+# on it, never below them (the camera sees 14 u up the screen and 8 down, and the runes cover the 8). The icehouse stands
+# half in the cliff at its north end; at its south end the causeway sets out for the islet
+ICEHOUSE, CRYSTAL, LAMP_TOWER, ISLET, ISLET_R = (-162, -8), (-162, -9), (-202, 38), (-220, 50), 19     # middles, and the islet's radius
+rect('Q', -170, -2, -144, 50); rect('x', -168, -14, -156, -2)
+rect('c', -178, 42, -172, 48); disc('L', ISLET, ISLET_R + 0.3); rect('L', -208, 34, -196, 48)
 
 # the roads (the walks' lines), on the plateau and on the shore
 lane, cW, cE1, cEdge, west_end = (0, -116), (-47, -47), (40, -47), (109, -47), (-128, -47)
@@ -178,7 +185,7 @@ ROADS = [
     [(390, -50), (390, -92), (326, -156), (298, -156)],                                                       # B: the plateau east of the gorge
     [(57, -80), (74, -110), (118, -128), (170, -128), (214, -128)],                                           # D: the gorge path, to the chain house's door
     [(168, -90), (133, -55)],                                                                                 # E: from the basin straight (45 degrees) to walk A by the main gate
-    [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
+    [(-95, -47), west_end, (-148, -27), (-148, -8)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
 # the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road's stub starts at x 360 so its cap fills the full road width right at the place's seam, then
 # runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
@@ -230,7 +237,7 @@ rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58
 # up a ramp to the ledge, and back west up to the road's pad (r-battery-1 and -2)
 rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58, 346, -48); rect('r', 348, -52, 396, -48)
 rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
-rect('R', -160, -40, -144, -34, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
+rect('R', -152, -14, -144, -4, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
 
 # groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
 # where walk B's ambush comes out of them (the scatter g-coast)
@@ -289,7 +296,7 @@ for i in range(9):
 # each stop's fight ground and machine (sheet: make.py's 'fight' rects and 'mach' marks; the courtyard's armillary and
 # the basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
 rect('g', 256, -250, 340, -218, only='T')
-rect('h', -288, 14, -204, 40, only='Q')
+disc('v', CRYSTAL, 2.1, only='x')
 rect('j', -250, -48, -200, -34, only='M')
 STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) on the sheet
     ('stop-s', 'the start: the bench machine dies as the postings are read', 'm', (44, -142, 48, -138)),
@@ -298,8 +305,8 @@ STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) o
     ('stop-2', "the battery: drive the defence until its well runs dry, Fire", 'o', (294, -200, 300, -194)),
     ('stop-3', 'the ward line: burn the log cart out of the gap, Shield', None, (116, -212, 116, -212)),
     ('stop-4', "the dry basin: clear the burning creatures off the Water well and mend it, Water; the basin fills", None, (204, -112, 204, -112)),
-    ('stop-5a', 'the harbor: the frost heart, Cold', 'v', (-272, 14, -268, 18)),
-    ('stop-5b', 'the harbor: the coil on the islet, Lightning', 'v', (-226, 102, -222, 106)),
+    ('stop-5a', "the harbor: calm the icehouse's crystal, Cold", None, (-162, -5, -162, -5)),
+    ('stop-5b', 'the harbor: the lamp tower on the islet, Lightning', None, (-201, 44, -201, 44)),
     ('stop-6', 'the cliff road: wash the buried anchor clear, Earth', 'y', (-270, -60, -266, -56)),
     ('stop-7', 'the finale: lock the armillary, Arcane', None, (0, 0, 0, 0)),
 ]
@@ -415,6 +422,25 @@ def goblins_garden():
     ]
 
 
+def harbor():
+    """The harbor's plain shapes: the icehouse and the lamp tower as stand-in buildings, the crystal's foot, the islet's true
+    circle, the rockslide that shuts the cliff road, and the markers later work starts from."""
+    c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
+    return [
+        {'kind': 'building', 'id': 'icehouse', 'building': 'icehouse', 'at': c(ICEHOUSE), 'front': 'S', 'name': "the icehouse: a stand-in, open to the camera"},
+        {'kind': 'building', 'id': 'lamp-tower', 'building': 'lamp-tower', 'at': c(LAMP_TOWER), 'front': 'S', 'name': 'the lamp tower (a stand-in)'},
+        {'kind': 'round', 'id': 'crystal-round', 'name': "the foot of the icehouse's crystal, a true circle", 'centre': c(CRYSTAL), 'r': 2.5 / G, 'terrace': 't-m-cold'},
+        {'kind': 'round', 'id': 'islet-round', 'name': 'the islet, a true circle', 'centre': c(ISLET), 'r': (ISLET_R + 1) / G, 'terrace': 't-islet'},
+        # it covers the road's foot from the cliff to the water, wide enough that nobody can walk round it over the ice either
+        {'kind': 'vignette', 'id': 'rockslide', 'piece': 'dress.rockslide', 'at': c((-180, -3.8)), 'front': 'S', 'name': 'the rockslide that shuts the cliff road'},
+        {'kind': 'marker', 'id': 'cold-well', 'at': c(CRYSTAL), 'tag': 'landmark', 'name': "the Cold crystal's middle, in the icehouse"},
+        {'kind': 'marker', 'id': 'icehouse-door', 'at': c((ICEHOUSE[0], 1)), 'name': "just outside the icehouse's doorway"},
+        {'kind': 'marker', 'id': 'quay-stair-foot', 'at': c((-148, 39)), 'name': 'the foot of the stair, on the quay'},
+        {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((-178, 45)), 'name': "the gap in the causeway, the quay's side"},
+        {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((-196, 45)), 'name': "the gap in the causeway, the islet's side"},
+    ]
+
+
 def log_ruts():
     """The log road's two ruts, above and below its ramp: a worn path each, a cart's width apart along the road's middle."""
     out = []
@@ -470,10 +496,11 @@ objects = [
     {'kind': 'marker', 'id': 'glass-brink-w', 'at': [cx(211.6), cy(-220)], 'name': "the glass's first pylon on the ward's side of the ravine"},
     {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(245.2), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
     {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
-    flight_s('f-harbor-stair', 'the stair down to the quay', -156, -148, -34),
+    flight_s('f-harbor-stair', 'the stair down to the quay', -152, -144, -4),
     flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
     flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
-    flight_s('f-cliff-low', 'the cliff road: the east bend', -180, -172, -26),
+    flight_s('f-cliff-low', 'the cliff road: the last flight, down to the rockslide', -188, -180, -26),
+    *harbor(),
     {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
      # the newer, grown tree family (planting.py TREES), spaced by the recipe's crowns (compile.py scatter)
      'pieces': ['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch', 'setpiece.tree-bloom', 'setpiece.bush-yellow']},
@@ -525,7 +552,7 @@ objects = [
 # the three the sheet drew, each with the spot it shows (<id>-at)
 LOOKOUTS = [
     ('lookout-infirmary', 'the last bend above the infirmary', (260, -56), (260, 16), 'the infirmary well'),
-    ('lookout-harbor', 'the head of the harbor stair', (-152, -38), (-200, 23), 'the quay'),
+    ('lookout-harbor', 'the head of the harbor stair', (-148, -8), (-164, 18), 'the quay'),
     ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
 ]
 ROAD_LAMP = {'post': 'lamp-post-stone', 'lantern': 'lantern-gold'}     # one kind all the way to the battery

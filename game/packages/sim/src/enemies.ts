@@ -19,7 +19,7 @@
  * A body in a director's group with an order (director.ts) follows the order instead of the mode's rules.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { DIRECTOR, FAN, STATUS, STRUCT, T } from './config';
+import { DIRECTOR, FAN, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { newestBlaze } from './blazes';
@@ -27,7 +27,7 @@ import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
-import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
+import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -54,7 +54,7 @@ BOLT_ELS[EL.arcane - 1] = 1;
 const BOLT: Payload = { counts: BOLT_ELS, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.arcane, formN: 1 };
 
 /** How much of its normal pace a chilled body keeps, walking and attacking. */
-const chillPace = (chill: number) => 1 - STATUS.chillSlow * chill;
+const chillPace = (chill: number) => 1 - chillSlowOf(chill);
 
 /** This tick, chill holds back a wind-up or a recovery. A brute's rolling shockwave is exempt: its age is aiT. */
 function chillHolds(w: World, i: number): boolean {
@@ -134,13 +134,15 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (any) applyHit(w, src, coat, 0, { scale: 0.5, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
-  d = softenBlow(w, t, d); // a general ward softens the blow
+  const whole = d;
+  d = softenBlow(w, t, d); // a general ward softens the blow, and its shove and burn with it
+  const past = whole > 0 ? d / whole : 1;
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
   // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)
   if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
-  addKnock(w, t, dx, dy, knock);
-  if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0], src, T(burn[1]));
+  addKnock(w, t, dx, dy, knock * past);
+  if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0] * past, src, T(burn[1]));
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d, look: 0 });
 }
 
@@ -211,19 +213,21 @@ export function tickEnemies(w: World): void {
     }
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
-    const walked = Math.abs(angleDiff(b.face[i], atan2Turns(dy, dx))) > 0.05; // it looked where it walked, not at its target
-    turnToward(w, i, atan2Turns(dy, dx));
+    const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
+    turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach ? WALK_TURN : 0);
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]);
 
     if (b.ai[i] === AI.approach) {
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
-        if (wait.spot) { b.face[i] = atan2Turns(wait.spot[1] - b.y[i], wait.spot[0] - b.x[i]); move(w, i, wait.spot, t, speed * 0.7); }
+        if (wait.spot) { lookFrom(w, i, faced, atan2Turns(wait.spot[1] - b.y[i], wait.spot[0] - b.x[i])); move(w, i, wait.spot, t, speed * 0.7); }
         if (!wait.far) continue;
       }
       const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
-      if (look !== null) b.face[i] = look;
-      move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed); // blind, it walks straight at the spot: no path field to the wizard
+      if (look !== null) lookFrom(w, i, faced, look);
+      // (blind, it walks straight at the spot: no path field to the wizard)
+      const round = move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      if (round && !a.guard) lookFrom(w, i, faced, atan2Turns(b.vy[i], b.vx[i])); // going round a wall it looks where it walks, not at its target through the rock (but a shield stays towards you)
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const ready = ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
@@ -315,20 +319,26 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
   return true;
 }
 
-/** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once. */
-export function turnToward(w: World, i: number, face: number): void {
-  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn;
+/** How fast a body turns on its way to its target, turns a second: coming round a corner takes a few steps, not one frame. */
+const WALK_TURN = 1.8;
+/** Turns body i towards `face` for this tick from where it looked before it (`faced`). */
+function lookFrom(w: World, i: number, faced: number, face: number): void { w.bodies.face[i] = faced; turnToward(w, i, face, WALK_TURN); }
+/** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once, or at `most` turns a second. */
+export function turnToward(w: World, i: number, face: number, most = 0): void {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn ?? most;
   if (!rate) { b.face[i] = face; return; }
   const step = rate / 60, d = angleDiff(face, b.face[i]);
   b.face[i] += Math.max(-step, Math.min(step, d));
 }
 
-function move(w: World, i: number, [tx, ty]: [number, number], seat: number, speed: number): void {
+/** Walks body i towards a spot. True: a wall is in the way, and it is going round. */
+function move(w: World, i: number, [tx, ty]: [number, number], seat: number, speed: number): boolean {
   const b = w.bodies;
   const [ux, uy, detour] = steer(w, i, tx, ty, seat < MAX_SEATS ? seat : -1);
   const v = speed * (detour ? 0.8 : 1);
-  if (len(tx - b.x[i], ty - b.y[i]) < 0.3) return;
+  if (len(tx - b.x[i], ty - b.y[i]) < 0.3) return false;
   b.vx[i] = ux * v; b.vy[i] = uy * v;
+  return detour;
 }
 
 /** Where to walk. Archers hide behind the nearest brute or shieldbearer, else keep their distance. */

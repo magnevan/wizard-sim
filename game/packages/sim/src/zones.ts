@@ -105,8 +105,8 @@ export function tickZones(w: World): void {
       if (--z.life[k] <= 0) z.type[k] = ZONE.none;
       continue;
     }
-    // Lingering zones (springs, steam, frost fog) work every half second.
-    if (z.life[k] % 30 === 0) {
+    // Lingering zones (springs, frost fog) work every half second. A steam cloud only hides (veil.ts).
+    if (z.type[k] !== ZONE.steam && z.life[k] % 30 === 0) {
       for (let i = 0; i < b.kind.length; i++) {
         if (!alive(w, i) || (len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i] && !w.mode.zoneReaches?.(w, k, i))) continue;
         hit(w, i, p, hitOpts(p, z.owner[k], z.type[k] === ZONE.spring ? 0.35 : 0.25));

@@ -17,8 +17,8 @@ Positions are in game units, x east and y south, with the armillary at (0, 0), r
 | 9 | The infirmary's east gate | (363, 55) | −8.5 m | The infirmary | The road up to the battery |
 | 10 | The battery's south gate | (297, −178) | +6 m | The road up from the infirmary | The battery |
 | 11 | The battery's west gate | (255, −196) | +6 m | The battery | The gorge bridge to the ward line |
-| 12 | The stair top | (−122, −36) | 0 m | The harbor road | The stair down to the quay |
-| 13 | The harbor's west end | (−294, 10) | −12 m | The quay | The foot of the cliff road |
+| 12 | The stair top | (−148, −4) | 0 m | The harbor road | The stair down to the quay |
+| 13 | The quay's north end | (−171, −1) | −12 m | The quay | The foot of the cliff road, under the rockslide |
 | 14 | The cliff road's top | (−150, −58) | 0 m | The cliff road | The west road to the west gate |
 
 ## Crossings inside a walk
@@ -30,6 +30,6 @@ These are not hand-overs between places, but a place built beside them has to me
 | The infirmary road's bridge over the gorge | (221, −59) | 0 m | New in the fourth drawing; walk A. The road stays level over the bridge and drops to the shore after it |
 | The gorge bridge between the ward line and the battery | (201, −192) to (244, −192) | +4 m to +6 m | Walk C; the river is about 15 m below. The deck is level at +4 m; stairs at its east end climb to the battery's lawn, and [the banks are a rocky ravine](../../decisions/design/2026-12-23-ravine.md) |
 | The Water well by [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) | (206, −118) | 0 m | Where walk D ends and walk E begins |
-| The quay at the stair foot | (−132, 22) | −12 m | Walk E ends |
+| The stair's foot on the quay | (−148, 37) | −12 m | Walk E turns north here to the icehouse |
 
 A seam's position and height change only on this page, and the places on both sides are checked in the same change.

@@ -15,13 +15,14 @@ import type { ProfileHost, ProfilePanel } from './profile-panel';
 import { prof } from './profiler';
 import type { PinsHost, PinsPanel } from './pins';
 import type { ReportBox, ReportHost } from './report';
+import type { SpikeLog } from './spike-log';
 import type { StatsPanel } from './stats-panel';
 import type { ToolsPanel } from './tools-panel';
 import { TuneContext } from './tune-context';
 import type { TunePanel } from './tune-panel';
 
 /** What main3d.ts knows about the running game: label / value rows, the last load's full timing as text (Copy last load), and the flags ("tuned", "paused", "net ..."). */
-export interface StatsInfo { rows: [string, string][]; flags: string; load?: () => string }
+export interface StatsInfo { rows: [string, string][]; flags: string; load?: () => string; spikes?: SpikeLog; spikeText?: () => string }
 
 /** A module loaded once, on first use; a failed load (the network) is tried again on the next use. */
 class Lazy<T> {

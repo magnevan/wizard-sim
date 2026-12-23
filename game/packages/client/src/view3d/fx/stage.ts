@@ -397,12 +397,12 @@ export class FxStage {
     // the world pass, split for the profiler (F7): the scene's matrices first (three would do it inside render), then the
     // colour pass, out of which the sun's shadow map is timed on its own (timeShadows)
     prof.begin('world');
-    if (prof.on) {
+    if (prof.timing) {
       timeShadows(renderer);
       prof.begin('matrices'); world.updateMatrixWorld(); prof.end();
     }
     const autoM = world.matrixWorldAutoUpdate;
-    if (prof.on) world.matrixWorldAutoUpdate = false;
+    if (prof.timing) world.matrixWorldAutoUpdate = false;
     prof.begin('colour pass'); prof.gpuBegin('colour pass');
     try {
       renderer.clear();
@@ -533,7 +533,7 @@ function timeShadows(renderer: THREE.WebGLRenderer): void {
   shadowTimed.add(renderer);
   const sm = renderer.shadowMap, inner = sm.render.bind(sm);
   sm.render = (lights, scene, camera) => {
-    if (!prof.on || !sm.enabled || !lights.length || (!sm.autoUpdate && !sm.needsUpdate)) return inner(lights, scene, camera);
+    if (!prof.timing || !sm.enabled || !lights.length || (!sm.autoUpdate && !sm.needsUpdate)) return inner(lights, scene, camera);
     prof.aside('shadow map', () => inner(lights, scene, camera));
   };
 }

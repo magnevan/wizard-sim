@@ -722,33 +722,50 @@ export class View3D implements GameView {
       syncRoadOut(w);
       if (w.guide) (this.guide ??= new GuideView(this.scene)).sync(w, now, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
       else this.guide?.hide();
+      prof.begin('garden');
       if (gardenHere(w)) (this.garden ??= new GardenView(this.scene)).sync(w, alpha, ground);
       else this.garden?.hide();
+      prof.end();
+      prof.begin('gate fight');
       if (gateBody(w, 'guard') >= 0) (this.gateFight ??= new GateFightView(this.scene)).sync(w, ground);
       else this.gateFight?.hide();
+      prof.end();
       // the hurt by the well: nothing is made or posed while nobody is near it
+      prof.begin('patients');
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();
+      prof.end();
       if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
       if (w.run) (this.survive ??= new SurviveView(this.scene)).sync(w, now, ground); else this.survive?.hide();
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
+      prof.begin('burning cart');
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
+      prof.end();
       if (w.ice) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
+      prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
+      prof.end();
       // the burning creatures, made with the room where they come so that their shaders are ready
+      prof.begin('cinders');
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
       this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));
+      prof.end();
+      prof.begin('snow');
       if (w.mainGate) (this.snow ??= new SnowView(this.scene, w)).sync(w, (w.clock[0] + alpha) / 60, this.camera.target); else this.snow?.hide();
+      prof.end();
       // the burning yard, made with the room for its shaders
+      prof.begin('burning yard');
       if (w.yardFire) (this.yardFire ??= new YardFireView(this.scene, this.spells.stage.scene)).load();
       if (w.harbor && yardFireCalled(w)) loadHarborFolk();
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
+      prof.end();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);
       if (w.battery) this.gateShield ??= new GateShield(this.scene);
       this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
+      prof.begin('guards yard');
       if (w.drum && yardNear(w)) {
         const fresh = !this.drum, had = this.scene.children.length;
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
@@ -760,8 +777,12 @@ export class View3D implements GameView {
         // walked up to, their hidden parts (sparks, scorch, her swing) are handed over now, not as the drum breaks (a load's warm-up has them otherwise)
         if (fresh && !this.spells.stage.busy) this.spells.stage.warmFirst(this.renderer, this.camera.cam, this.scene, this.scene.children.slice(had));
       } else { this.drum?.hide(); this.bout?.hide(); this.bram?.hide(); this.orderly?.hide(); }
+      prof.end();
+      prof.begin('battery');
       this.batteryView.sync(w, ground, this.kit);   // a battery's heads, circles, stakes and feed lines (view3d/battery.ts)
+      prof.end();
     }
+    prof.begin('townsfolk');
     if (this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.folk.sync(w.def, this.kit.name, this.kit.data, (x, z) => this.kit.heightAt(x, z));
     this.folk.update(now / 1000, this.camera.target, this.camera.viewH, folkBeat(w), this.hush(w, now / 1000, ground), this.gone(w), (who) => {
       const guard = who === 'roadGuard' && w.talk ? roadGuardLooks(w) : undefined;
@@ -769,6 +790,7 @@ export class View3D implements GameView {
       const said = w.talk ? speakingFor(w, who) : -1, at = said >= 0 ? speakerAt(w, who, said) : undefined, i = at ? nearestSeat(w, at[0], at[1]) : -1;
       return i >= 0 ? { x: sceneX(b.x[i]), z: sceneZ(b.y[i]), speaks: true } : undefined;
     });
+    prof.end();
     spinKit(now / 1000);
     prof.end();
     prof.begin('ground bake'); prof.gpuBegin('ground bake'); this.bakeGround(); prof.gpuEnd(); prof.end();

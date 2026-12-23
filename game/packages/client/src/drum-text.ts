@@ -13,7 +13,7 @@ const RUN_IN: YardPrompt = { head: 'Run in close to the drum', keys: [] };
 /** u from the drum's middle a Heavy reaches the brass. */
 const HEAVY_NEAR = DRUM.core + 2.3;
 
-/** Up to the sergeant, then out from under her maul: the hop's keys from the moment it goes up, dimmed till a press beats it (hopNow). */
+/** Up to the sergeant, then out from under her maul: the hop's keys from the moment it goes up, still till a press beats it (hopNow). */
 function hopPrompt(w: World, i: number): YardPrompt | undefined {
   const bt = w.bout!, p = bt.state[BS.phase];
   if (!canHop(w, i) || !lineBegun(w, 'comeHere')) return undefined;
@@ -26,6 +26,9 @@ function hopPrompt(w: World, i: number): YardPrompt | undefined {
   if (atHer(w, i)) return undefined; // the maul is on its way up, or back
   return { head: hopsOf(w, i) ? 'Once more: walk up to the sergeant' : 'Walk up to the sergeant', keys: [] };
 }
+
+/** Is seat i being asked to hop now or in a moment? The view marks on the ground where it would land (view3d/hop-mark.ts). */
+export const hopAsked = (w: World, i: number): boolean => drumPrompt(w, i)?.keys === HOP.keys;
 
 export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   const d = w.drum;

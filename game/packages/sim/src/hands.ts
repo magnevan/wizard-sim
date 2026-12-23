@@ -21,7 +21,7 @@
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
-import { ARMS, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
+import { ARMS, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, blowKey, weaponKey } from './elements';
 import { blowOf, heldBlow } from './blows';
 import { hit, hitOpts, weaponPayload } from './payload';
@@ -32,10 +32,10 @@ import { inCone, len } from './geom';
 import { addKnock, soakOf } from './hit';
 import { grounded, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
-import { cosTurns, sinTurns } from './trig';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
+import { DT, KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -305,6 +305,12 @@ export function specialTick(w: World, i: number): void {
   }
   if (t % 30 === 0) move(w, i, 'mend', EL.life, b.x[i], b.y[i], ARMS.auraRange);
   if (t > 0 && t % 60 === 0) spend(w, i, ARMS.auraUses);
+}
+
+/** Where a guardless hop made now would put wizard i, down on open ground: away from the way they face. */
+export function hopLanding(w: World, i: number): [number, number] {
+  const b = w.bodies, face = atan2Turns(w.seats.aimY[i], w.seats.aimX[i]), far = (ARMS.retreatPush * DT) / (1 - KNOCK_DECAY);
+  return [b.x[i] - cosTurns(face) * far, b.y[i] - sinTurns(face) * far];
 }
 
 /** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. */

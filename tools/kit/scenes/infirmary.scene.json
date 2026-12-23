@@ -118,7 +118,7 @@
     {"kind": "vignette", "id": "camp-blankets-2", "name": "blankets", "piece": "dress.blankets", "at": [52, 21.2], "front": "S", "turn": -10},
     {"kind": "vignette", "id": "camp-poles-1", "name": "tent poles", "piece": "dress.tent-poles", "at": [32.6, 12.4], "front": "S", "turn": 30},
     {"kind": "vignette", "id": "camp-canvas-1", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [39.2, 13], "front": "S", "turn": -10},
-    {"kind": "vignette", "id": "camp-canvas-2", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [29, 26.4], "front": "S", "turn": 12},
+    {"kind": "vignette", "id": "camp-canvas-2", "name": "tent canvas", "piece": "dress.tent-canvas", "at": [19, 30], "front": "S", "turn": 12},
     {"kind": "vignette", "id": "camp-stakes-1", "name": "tent stakes", "piece": "dress.tent-stakes", "at": [33.4, 13.8], "front": "S", "turn": 0},
     {"kind": "glyph", "id": "glyph-greenhouse", "name": "the line to the greenhouse", "pts": [[32.6, 19.2], [26, 21.2], [15.6, 21.2], [15.6, 33.8]]},
     {"kind": "glyph", "id": "glyph-fields", "name": "the line out to the fields", "pts": [[15.6, 21.2], [7, 21.2]]},

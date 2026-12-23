@@ -6,6 +6,7 @@ export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
 export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { possessed } from './possess';
+export { USED } from './used';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassEndAt, glassRunning, panesOf } from './battery-glass';
@@ -35,7 +36,7 @@ export { chargeCap, chargeOf } from './walls';
 export { step } from './step';
 export { looseArrow, lostInSteam } from './enemies';
 export { steamAbout, steamVeil } from './veil';
-export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
+export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';
@@ -45,7 +46,7 @@ export { ROUTE, grantEverything, grantRoute } from './route';
 export {
   INF, INFIRMARY_CHECKPOINTS, atInfirmary, infirmaryScenePrefix, infirmaryWell, lineLit, vineGroups, vineLevels, vineSceneId, wellFree, wellKnot, knotHint, wellKnots,
 } from './infirmary';
-export { CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, ROWS, TAUGHT, campCall, campWell, castHint, crowdBodies, rowLit, rowTended, sleeperOf, springFinds, type Taught } from './camp';
+export { CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, ROWS, TAUGHT, campCall, campWell, castHint, crowdBodies, ringMissed, rowLit, rowTended, sleeperOf, springFinds, type Taught } from './camp';
 export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, savedPatients } from './patients';
 export { OLD, PATIENTS, type Patient } from './patients-roster';
 export { WAY, WAYSIDE, wayfarerOf, setOff, wellSince, type Wayfarer } from './wayside';

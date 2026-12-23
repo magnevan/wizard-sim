@@ -7,6 +7,7 @@
  * While the sergeant's maul is moving the yard's line is put away and its clock stands.
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
+import { ambushThanks } from './ambush';
 import { ROWS, rowCalls, rowLit, rowWaits } from './camp';
 import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
 import { BSTEP, askLight } from './battery-waves';
@@ -46,6 +47,8 @@ export const TALK = {
   follow: 1.5,
   /** u from a marker that brings out its line. */
   near: 9,
+  /** s the lawn's soldier has to get his thanks in. */
+  thanks: 5,
   /** s at most the young guard's news waits for him to be in the picture, and the u from a wizard that is, to each side, south and north (the panel covers the south). */
   shown: 3, picture: { side: 22, south: 8, north: 13 },
   /** s after the battery's fight is won before the sergeant speaks of the crystal, from beside it (the view has turned to it by then); and at which she does wherever she is. */
@@ -353,6 +356,7 @@ function tellRoad(w: World): void {
   callFor(w, 0, 'benchCall'); callFor(w, 2, 'pairCall');
   if (justWell(w, 0)) say(w, 'benchThanks', 3);
   if (justWell(w, 1)) say(w, 'pairThanks', 3);
+  if (ambushThanks(w, TALK.thanks)) say(w, 'thanks', TALK.thanks, { first: true });
   tellGuard(w);
 }
 

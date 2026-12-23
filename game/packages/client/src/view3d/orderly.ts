@@ -2,8 +2,8 @@
  * The orderly of the drum room (sim orderly.ts): the infirmary's nurse, standing where the sim has her, with
  *   - her light: a soft green circle on the ground as far as she heals, there only while somebody is hurt, fainter while it is dim
  *   - she ducks away as the drum breaks loose, and is up again to heal once it can hurt
- *   - her lamp, a small green lantern in her hand; the ground's circle goes as the drum splits, and she runs to the old soldier
- *     with it, kneels and sets it down (orderlyPlace); it flickers out as the lesson ends
+ *   - her lamp, a small green lantern in her hand; and she runs to the old soldier with it,
+ *     the ground's circle going out as she sets off, kneels and sets it down (orderlyPlace); it flickers out as the lesson ends
  *   - a green line from her to a wizard she has just got up, and a ring where they stand
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
@@ -90,7 +90,7 @@ export class OrderlyView {
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
     const at = orderlyPlace(w), moved = at.gone > 0, phase = d.state[DS.phase], age = d.state[DS.t] / 60;
-    const by = Math.min(0.1, Math.max(0, t - this.last)), needed = lit && somebodyHurt(w, cx, cy);
+    const by = Math.min(0.1, Math.max(0, t - this.last)), needed = lit && !moved && somebodyHurt(w, cx, cy);
     this.shown = Math.max(0, Math.min(1, this.shown + (needed ? by : -by) / FADE));
     this.disc.visible = this.edge.visible = this.shown > 0;
     this.disc.material.opacity = this.shown * k * (0.18 + 0.03 * Math.sin(t * 2));

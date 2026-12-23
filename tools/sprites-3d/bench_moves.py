@@ -65,11 +65,11 @@ def main():
                               export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_yup=True)
 
 
-def preview(path):
+def preview(path, look='bench'):
     """From the game's camera, lower on that side, and his front and other side, in one strip."""
     from PIL import Image
     sc = bpy.context.scene
-    look = os.path.join(OUT, '../../../game/content/assets/models/young-soldier~bench.jpg')
+    look = os.path.join(OUT, '../../../game/content/assets/models', f'young-soldier~{look}.jpg')
     for m in bpy.data.materials:
         for n in m.node_tree.nodes if m.node_tree else ():
             if n.type == 'TEX_IMAGE' and n.outputs['Color'].links and n.outputs['Color'].links[0].to_socket.name == 'Base Color': n.image = bpy.data.images.load(os.path.abspath(look))
@@ -77,7 +77,7 @@ def preview(path):
     bg = sc.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = 1.1
     sc.render.engine = 'CYCLES'; sc.cycles.samples = 8; sc.cycles.device = 'CPU'; sc.render.resolution_x = sc.render.resolution_y = 420
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.05, -0.35, 0.13)); bpy.context.object.scale = (0.4, 1.3, 0.26)   # about the seat
+    if look == 'bench': bpy.ops.mesh.primitive_cube_add(size=1, location=(-0.05, -0.35, 0.13)); bpy.context.object.scale = (0.4, 1.3, 0.26)   # about the seat
     cam.data.type = 'ORTHO'; cam.data.ortho_scale = 1.8; shots = []
     for k, (az, el) in enumerate(((0, 50), (0, 12), (-90, 25), (180, 25))):
         a, e = math.radians(az), math.radians(el); d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))

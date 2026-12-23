@@ -79,15 +79,9 @@ PEOPLE = {
         'after': ('graduate-2-clips/animation.glb', 'confused_scratch', 0, None, False, 'hilt'),
         'walking': ('graduate-2-rig/walking.glb', None, 0, None, False, 'hilt'),
     },
-    # the goblin tied up at the main gate (sim captive.ts), on the hooker's body; `strain` is timed by STRAIN
-    'captive': {
-        'sit': ('captive-sit/animation.glb', None, 0, None, True, 'bound'),
-        'strain': ('captive-lunge/animation.glb', None, 0, 4.4, False, 'bound'),
-        'walking': ('captive-walk/animation.glb', 'walking', 0, None, False, 'bound'),
-    },
 }
 LEFT, RIGHT = ('LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'), ('RightShoulder', 'RightArm', 'RightForeArm', 'RightHand')
-HOLDS = {'bound': LEFT + RIGHT, 'sling': LEFT, 'clutch': LEFT + RIGHT, 'board': LEFT, 'hilt': LEFT, 'clasp': LEFT + RIGHT}
+HOLDS = {'sling': LEFT, 'clutch': LEFT + RIGHT, 'board': LEFT, 'hilt': LEFT, 'clasp': LEFT + RIGHT}
 TAKEN = {'clasp': ('graduate-1-shock/animation.glb', 0.42)}   # holds taken from a clip as it stands at that second
 # whose hands are closed, and which: the graduates' for the hilt, the old soldier's right for his practice sword
 FISTS = {'graduate-1': ('Right', 'Left'), 'graduate-2': ('Right', 'Left'), 'old-soldier': ('Right',)}
@@ -100,16 +94,9 @@ HATS = {
     'graduate-2': {'at': (-0.015, 0.01, 1.50), 'tip': 9, 'crown': 0.25, 'flop': (-0.7, 1)},
 }
 NAVY, GOLD = (0.10, 0.11, 0.27), (0.82, 0.58, 0.20)   # what to look for in the coat's texture (sRGB)
-# the captive's pull at the rope, as keys (s, the clip's own s, degrees the whole body leans past its feet, metres it is thrown forward,
-# degrees the head hangs, how hard it thrashes, how much it is sitting): off the ground, out over its toes with its face up, and back down on its seat
-STRAIN = [(0, 1.05, 0, 0, 0, 0, 1), (0.14, 1.0, -6, 0, 6, 0, 1), (0.5, 2.45, 26, 0.14, -30, 0.3, 0), (0.62, 2.6, 36, 0.2, -42, 1, 0), (1.05, 2.4, 24, 0.12, -30, 0.8, 0), (1.3, 2.6, 38, 0.21, -42, 1, 0),
-          (1.75, 2.4, 24, 0.12, -30, 0.8, 0), (2.0, 2.6, 37, 0.2, -42, 1, 0), (2.45, 2.45, 28, 0.15, -20, 0.5, 0), (2.8, 1.25, 2, 0.02, 14, 0.1, 0.8), (3.0, 1.02, -7, 0, 26, 0, 1), (3.5, 1.05, 0, 0, 34, 0, 1), (4.4, 1.05, 0, 0, 0, 0, 1)]
-UPRIGHT = 24   # degrees the captive's back is brought up from the clip's slouch, against the post
-ROPE = (0.56, 0.40, 0.19)   # pale hemp, light enough to show at the game's camera
 NOD = {('master', 'read'): 16}   # degrees the head bows on top of the clip
 # an open hand held out to the side, palm up, over (slug, move): s when it starts out, is out, starts back, is back
 OFFERS = {('master', 'say'): (0.35, 0.95, 1.75, 2.4)}
-SKIN = {'captive': 512}   # texels a side of the body's texture, 1024 if not named
 FIST = (-0.03, 0.27, -0.06)   # the left fist from the chest's middle: to the left, ahead, up
 BLUE = (0.045, 0.12, 0.42)    # a guard's neckerchief, pressed into service
 OFF, WIDE = 0.018, 0.035      # the strap: off the shirt, and half its width
@@ -125,12 +112,6 @@ def hold(arm, how):
     """Poses the arms of HOLDS[how] on the body as it stands; each bone's own turn, to keep."""
     pose = arm.pose.bones
     mid = (pose['LeftArm'].head + pose['RightArm'].head) / 2
-    if how == 'bound':   # both hands behind the back, wrists crossed
-        hips = pose['Hips'].head; up = (mid - hips).normalized(); back = Vector((0, up.z, -up.y))
-        for side, s in (('Left', 1), ('Right', -1)):
-            solve(arm, side, frame(Vector((-0.8 * s, 0, 0)) - up * 0.6 + back * 0.1, back), hips.lerp(mid, 0.3 - 0.06 * s) + back * 0.14 + Vector((0.05 * s, 0, 0)), 1)
-            bpy.context.view_layer.update()
-        return {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}, mid, None
     if how == 'board':   # the left hand out in front, palm up under the board, which tips toward her face
         rot = frame((-0.4, -0.65, 0.65), (-0.2, -0.6, -0.75))
         solve(arm, 'Left', rot, mid + Vector((0.13, -0.24, -0.2)), 1)
@@ -154,68 +135,6 @@ def wave_high(arm, s):
     k = max(0.0, min(1.0, s / 0.25, (2.2 - s) / 0.25)); swing = math.sin((s - 0.25) / 1.7 * 3 * math.tau)
     at = arm.pose.bones['RightArm'].head + Vector((-0.28 + 0.18 * swing, -0.08, 0.66 - 0.04 * abs(swing)))
     solve(arm, 'Right', frame((0.8 * swing - 0.35, -0.1, 1), (1, 0, 0)), at, k * k * (3 - 2 * k))
-
-
-def about(pb, at, axis, deg):
-    """Turns a bone, and all it carries, by deg round `axis` through `at` (armature space)."""
-    pb.matrix = Matrix.Translation(at) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-at) @ pb.matrix
-    bpy.context.view_layer.update()
-
-
-def upright(arm, k=1):
-    """The seated captive's back brought up by UPRIGHT, its face still ahead."""
-    about(arm.pose.bones['Spine02'], arm.pose.bones['Spine02'].head.copy(), 'X', UPRIGHT * k)
-    about(arm.pose.bones['Head'], arm.pose.bones['Head'].head.copy(), 'X', -UPRIGHT * 0.7 * k)
-
-
-def strain(arm, act, show, s):
-    """The captive at s of its pull (STRAIN), eased from key to key."""
-    k = next(k for k in range(len(STRAIN) - 1) if s <= STRAIN[k + 1][0] + 1e-6)
-    a, b = STRAIN[k], STRAIN[k + 1]; u = min(1, max(0, (s - a[0]) / (b[0] - a[0]))); u = u * u * (3 - 2 * u)
-    _, t, lean, out, hang, wild, sat = (x + (y - x) * u for x, y in zip(a, b))
-    show(act, t); pose = arm.pose.bones
-    toes = (pose['LeftToeBase'].head + pose['RightToeBase'].head) / 2
-    about(pose['Hips'], toes, 'X', lean)
-    hips = pose['Hips']; hips.matrix = Matrix.Translation((0, -out, 0)) @ hips.matrix; bpy.context.view_layer.update()
-    swing = math.sin(s * math.tau * 1.7) * wild
-    about(pose['Spine02'], pose['Spine02'].head.copy(), 'Z', 16 * swing); upright(arm, sat)
-    about(pose['Head'], pose['Head'].head.copy(), 'Z', 24 * math.sin(s * math.tau * 2.6) * wild); about(pose['Head'], pose['Head'].head.copy(), 'X', hang)
-
-
-def bonds(arm, mesh):
-    """Turns of rope round the chest and the arms bound to it, on the pose they are held in, skinned to the chest."""
-    pose = arm.pose.bones; chest = pose['LeftShoulder'].parent
-    ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get()); em = ev.to_mesh()
-    head = {mesh.vertex_groups[n].index for n in ('Head', 'headfront', 'head_end', 'neck', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg') if n in mesh.vertex_groups}
-    off = [sum(g.weight for g in v.groups if g.group in head) > 0.5 for v in mesh.data.vertices]
-    skin = BVHTree.FromPolygons([v.co for v in em.vertices], [tuple(p.vertices) for p in em.polygons if not any(off[i] for i in p.vertices)])
-    top, low = (pose['LeftArm'].head + pose['RightArm'].head) / 2, pose['Hips'].head
-    up = (top - low).normalized(); side = Vector((1, 0, 0)); side = (side - up * side.dot(up)).normalized(); fwd = up.cross(side)
-    N, A, THICK = 28, 7, 0.03; bm = bmesh.new()
-    for turn, at in enumerate((0.88, 0.73, 0.58, 0.43)):
-        c = low.lerp(top, at); pts = []
-        for k in range(N):
-            a = math.tau * k / N; d = side * math.cos(a) + fwd * math.sin(a); tip = up * (0.02 * math.sin(a + turn * 2))
-            hit = skin.ray_cast(c + tip + d * 0.6, -d, 0.6)[0]
-            pts.append(((hit - c - tip).length if hit else 0.16, d, c + tip))
-        r = [p[0] for p in pts]
-        for _ in range(3): r = [max(r[i], (r[i - 1] + r[(i + 1) % N]) / 2) for i in range(N)]   # taut: it spans the hollows
-        way = [p[2] + p[1] * (q + THICK * 0.45) for p, q in zip(pts, r)]; rows = []
-        for i in range(N):
-            ahead = (way[(i + 1) % N] - way[i - 1]).normalized(); out = pts[i][1]; over = ahead.cross(out).normalized()
-            rows.append([bm.verts.new(way[i] + (out * math.cos(b) + over * math.sin(b)) * THICK) for b in (math.tau * j / A for j in range(A))])
-        for i in range(N):
-            for j in range(A): bm.faces.new((rows[i][j], rows[i][(j + 1) % A], rows[(i + 1) % N][(j + 1) % A], rows[(i + 1) % N][j]))
-    M = (chest.matrix @ arm.data.bones[chest.name].matrix_local.inverted()).inverted()
-    for v in bm.verts: v.co = M @ v.co
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    cm = bpy.data.meshes.new('bonds'); bm.to_mesh(cm); bm.free(); ev.to_mesh_clear()
-    cm.uv_layers.new(name=mesh.data.uv_layers.active.name)
-    for p in cm.polygons: p.use_smooth = True
-    rope = bpy.data.objects.new('bonds', cm); bpy.context.scene.collection.objects.link(rope); cm.materials.append(mat('rope', ROPE))
-    rope.vertex_groups.new(name=chest.name).add(range(len(cm.vertices)), 1, 'REPLACE')
-    bpy.ops.object.select_all(action='DESELECT'); rope.select_set(True); mesh.select_set(True)
-    bpy.context.view_layer.objects.active = mesh; bpy.ops.object.join()
 
 
 def offer(arm, s, times):
@@ -405,7 +324,6 @@ def main():
             mesh = next(o for o in new if o.type == 'MESH' and o.parent is arm)
         for o in new:
             if o not in (arm, mesh): bpy.data.objects.remove(o)
-    unit = arm.scale.x   # Meshy's first rigs are in centimetres, and their clips move the hips in them
     bpy.ops.object.select_all(action='DESELECT')
     for o in (arm, mesh): o.select_set(True)
     bpy.context.view_layer.objects.active = arm
@@ -421,7 +339,6 @@ def main():
         if len(act.slots): ad.action_slot = act.slots[0]
         f = s * fps; sc.frame_set(int(f), subframe=f - int(f)); bpy.context.view_layer.update()
         basis = [pb.matrix_basis.copy() for pb in pose]
-        for m in basis: m.translation *= unit
         ad.action = None
         for pb, m in zip(pose, basis): pb.matrix_basis = m
         bpy.context.view_layer.update()
@@ -434,16 +351,11 @@ def main():
             if how in TAKEN:
                 show(acts[TAKEN[how][0]][0], TAKEN[how][1]); held[how] = {b: pose[b].matrix_basis.copy() for b in HOLDS[how]}
             else:
-                show(act, t0)
-                if how == 'bound': upright(arm)
-                held[how], mid, rot = hold(arm, how)
+                show(act, t0); held[how], mid, rot = hold(arm, how)
             if how == 'sling': sling(arm, mesh, mid, rot)
-            if how == 'bound': bpy.context.view_layer.update(); bonds(arm, mesh)
         n = round((t1 - t0) * FPS); made[name] = frames = []
         for i in range(n + 1):
-            if (slug, name) == ('captive', 'strain'): strain(arm, act, show, min(i / FPS, t1))
-            else: show(act, min(t0 + i / FPS, t1))
-            if (slug, name) == ('captive', 'sit'): upright(arm)
+            show(act, min(t0 + i / FPS, t1))
             for b, m in held.get(how, {}).items(): pose[b].matrix_basis = m
             if (slug, name) == ('young-soldier', 'wave'): wave_high(arm, i / FPS); bpy.context.view_layer.update()
             if (slug, name) in NOD:
@@ -456,7 +368,7 @@ def main():
     if slug in FISTS: close_fists(arm, mesh, FISTS[slug])
     if slug in HATS: part_boots(mesh); hat(mesh, **HATS[slug])
     for img in bpy.data.images:
-        if img.size[0] > SKIN.get(slug, 1024): img.scale(*[SKIN.get(slug, 1024)] * 2)
+        if img.size[0] > 1024: img.scale(1024, 1024)
     if slug in HAIR: tint_hair(mesh, HAIR[slug])
     bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', export_animation_mode='NLA_TRACKS', export_image_format='JPEG',
                               export_jpeg_quality=92, export_force_sampling=True, export_yup=True)

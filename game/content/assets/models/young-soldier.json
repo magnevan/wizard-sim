@@ -47,6 +47,10 @@
   "leg": {
    "source": "leg",
    "duration": 3.0
+  },
+  "ward": {
+   "source": "ward",
+   "duration": 1.25
   }
  },
  "attacks": [],

@@ -136,8 +136,8 @@ const SHOTS: Record<string, Shot> = {
   'lead-court': { room: 'opening', wiz: [[343, 189], [346, 187]], gob: [], face: 0.25, lead: 'guard', ticks: 420, say: 'thisWay' },
   'lead-ahead': { room: 'opening', wiz: [[375, 233], [372, 230]], gob: [], face: 0, lead: 'guard', ticks: 100 },
   'lead-nurse': { room: 'opening', wiz: [[418, 244], [417, 246]], gob: [], face: 0.25, lead: 'nurse', ticks: 420 },
-  // past the goblin tied at the main gate (sim captive.ts), which throws itself at its rope
-  'gate-goblin': { room: 'opening', wiz: [[418, 252.5], [416, 254]], gob: [], face: 0.9, stand: true, ticks: 90 },
+  // up the road to the main gate, where a goblin has a guard down (sim gate-fight.ts): it starts as you walk on
+  'gate-fight': { room: 'opening', wiz: [[405, 251.5], [403, 253]], gob: [], face: 0, lead: 'guard', stand: true, ticks: 1500 },
   // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
   // somebody speaking (captions.ts): the sergeant's welcome,
@@ -465,14 +465,14 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     stageLesson(world, view, shot.lesson);
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
   }
-  if (shot.stand) {
-    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
-    for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
-  }
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.lead) stageLead(world, view, shot.lead, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.run) stageRun(world, view, shot.run, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.stand) {
+    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
+    if (!shot.lead) for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
+  }
   if (shot.hurt) stageHurt(world, view, shot.hurt);
   if (shot.well) stageWell(world, view);
   if (shot.down) shotStep = stageDown(world, view, shot.down);

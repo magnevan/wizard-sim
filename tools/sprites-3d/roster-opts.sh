@@ -8,7 +8,6 @@ declare -A OPTS=(
   [archer]="--prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
   [shieldbearer]="--prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"
   [hooker]="--prop=$P:hook@RightHand"
-  [captive]=""   # the goblin tied up at the main gate (export.sh only)
   [chieftain]="--prop=$P:maul@RightHand --canvas=96 --height=1.8"
   [wizard]="--prop=$P:staff~0.1@RightHand --firm=sword_slash --canvas=64 --height=1.28"   # 1.4x the code wizard (the user: 1.7 too big)
   [sergeant]="--prop=$P:sergeant-maul@RightHand --height=1.5"   # the guards' yard's drill sergeant (export.sh only)

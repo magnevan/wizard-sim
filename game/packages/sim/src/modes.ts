@@ -33,6 +33,7 @@ import { archerRest, flamePress, layFlame, lineGuardPost, newFlame, stamperFace,
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
+import { campPost, sleeperOf, sleeperStays, crowdGives, springReaches } from './camp';
 import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from './patients';
 import { tickWayside, wayfarerOf, wayfarerPost, wayfarerStays, wayfarerStruck } from './wayside';
 import { ambushAt, hasAmbush, inAmbush, newAmbush, tickAmbush } from './ambush';
@@ -212,10 +213,12 @@ const INFIRMARY_MODE: Mode = {
   state: (w) => { w.inf = newInfirmary(); },
   setup: () => {},
   director: (w) => { tickInfirmary(w); tickPatients(w); },
-  enemies: { allyPost: patientPost },
+  enemies: { allyPost: (w, i) => patientPost(w, i) ?? campPost(w, i) },
   struck: patientStruck,
-  spares: isPatient,
-  planted: patientDown,
+  spares: (w, i) => isPatient(w, i) || sleeperOf(w, i) >= 0,
+  planted: (w, i) => patientDown(w, i) || sleeperStays(w, i),
+  givesWay: crowdGives,
+  zoneReaches: springReaches,
   late: (w) => lateInfirmary(w),
   regen: (w, i) => (i >= 0 && i < MAX_SEATS ? CAMPAIGN.regen : undefined),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
@@ -337,10 +340,12 @@ function withInfirmary(m: Mode): Mode {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (hasInfirmary(w.def)) w.inf = newInfirmary(); },
     director: (w) => { if (atInfirmary(w)) tickInfirmary(w); if (w.inf) { tickPatients(w); tickWayside(w); } m.director(w); },
-    enemies: { ...m.enemies, allyPost: (w, i) => patientPost(w, i) ?? wayfarerPost(w, i) ?? m.enemies?.allyPost?.(w, i) },
+    enemies: { ...m.enemies, allyPost: (w, i) => patientPost(w, i) ?? campPost(w, i) ?? wayfarerPost(w, i) ?? m.enemies?.allyPost?.(w, i) },
     struck: (w, src, t, o) => patientStruck(w, src, t, o) ?? wayfarerStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
-    spares: (w, i) => isPatient(w, i) || wayfarerOf(w, i) >= 0 || (m.spares?.(w, i) ?? false),
-    planted: (w, i) => patientDown(w, i) || wayfarerStays(w, i) || (m.planted?.(w, i) ?? false),
+    spares: (w, i) => isPatient(w, i) || sleeperOf(w, i) >= 0 || wayfarerOf(w, i) >= 0 || (m.spares?.(w, i) ?? false),
+    planted: (w, i) => patientDown(w, i) || sleeperStays(w, i) || wayfarerStays(w, i) || (m.planted?.(w, i) ?? false),
+    givesWay: (w, i) => crowdGives(w, i) || (m.givesWay?.(w, i) ?? false),
+    zoneReaches: (w, z, i) => springReaches(w, z, i) || (m.zoneReaches?.(w, z, i) ?? false),
     late: (w) => { m.late?.(w); if (w.inf) lateInfirmary(w); },
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inInfirmary(w, i),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.inf) forgetBody(w, i); },

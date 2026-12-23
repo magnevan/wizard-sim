@@ -1,10 +1,10 @@
 /**
  * The infirmary's fix, drawn (sim infirmary.ts): each frame the vines follow how many of their knots still stand
  * (setOvergrowth, so they draw back as you cut and the well's crystal lights at the last cuts), and the glyph lines
- * relight from the well outward. A vined line lights once the well is free and its own knots are cut (lineLit); a line
+ * relight from the well outward. A vined line lights in its turn once the well is free (lineLit); a line
  * with no vines of its own (the fields, the tents' branches and leads) lights once a lit line meets it.
  */
-import { infirmaryScenePrefix, knotHint, lineLit, wayOnHint, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
+import { infirmaryScenePrefix, campCall, knotHint, lineLit, wayOnHint, vineGroups, vineLevels, vineSceneId, wellFree, type World } from '@wizard-sim/sim';
 import { glyphIds, glyphPoints, setGlyphState } from '../world/kit-glyph';
 import { setOvergrowth } from '../world/overgrowth';
 
@@ -55,8 +55,8 @@ export function syncInfirmary(w: World): void {
   }
 }
 
-/** Where the arrow on the ground points seat i (ground-arrow.ts), or undefined: the nearest of the well's knots left, once the cutting has stopped a while; then up the road, if nobody sets off. */
+/** Where the arrow on the ground points seat i (ground-arrow.ts), or undefined: the nearest of the well's knots left, once the cutting has stopped a while; then whoever nobody is seeing to, for a wizard with nothing to do; then up the road, if nobody sets off. */
 export function wellArrow(w: World, i: number): [number, number] | undefined {
   const k = knotHint(w, i);
-  return k ? [k.x, k.y] : wayOnHint(w, i);
+  return k ? [k.x, k.y] : campCall(w, i) ?? wayOnHint(w, i);
 }

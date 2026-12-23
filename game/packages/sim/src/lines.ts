@@ -44,7 +44,11 @@ const LIST = [
   { key: 'goOn', by: 'roadGuard', text: 'You mended the well? They need you up at the battery.', seconds: 4 },
   { key: 'thorns', by: 'nurse', text: "You're here for the well? Good. Mind the thorns.", seconds: 3.5 },
   { key: 'going', by: 'nurse', text: "She's going! Somebody, quick!", seconds: 2.5 },
-  { key: 'feeds', by: 'nurse', text: 'Cut the vines off the tent lines and it will reach the beds!', seconds: 3.5 },
+  // the camp (camp.ts): Bram, the row beside him, and a row further off that nobody is at
+  { key: 'himFirst', by: 'nurse', text: 'Him first!', seconds: 2 },
+  { key: 'bramUp', by: 'bram', text: "Ha! Didn't know you lot could do that.", seconds: 2.4 },
+  { key: 'wholeRow', by: 'nurse', text: 'That whole row!', seconds: 2 },
+  { key: 'overHere', by: 'farNurse', text: 'Over here! This row!', seconds: 2.2 },
   { key: 'moreUp', by: 'wellSoldier', text: "There are more of us up the road who can't walk this far. Follow the lamps.", seconds: 5 },
   { key: 'haveThis', by: 'comingNurse', text: 'I have this one. See to the others.', seconds: 3 },
   { key: 'horn', by: 'sergeant', text: 'Two on the horn, and I come.', seconds: 2.5 },

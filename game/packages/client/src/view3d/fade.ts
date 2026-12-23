@@ -70,8 +70,8 @@ const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0
  * why: code/2026-12-18-camera-side-ground
  */
 const NEAR: readonly [number, number][] = [[0, 4], [-5, 3], [5, 3], [0, 8], [-9, 6], [9, 6]];
-/** At most this many holes (one per seat). */
-const MAX_CUTS = 4;
+/** At most this many holes: one per seat, whoever speaks, and a group come to a wizard. */
+const MAX_CUTS = 6;
 /** A building's volumes past this many don't fade on their own: the circle cuts them instead. */
 const MAX_VOLS = 32;
 

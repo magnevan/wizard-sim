@@ -87,11 +87,18 @@ describe('what a spell leaves standing', () => {
     expect(made(times(4, e), BTN.area, 8) / full).toBeCloseTo(four, 1);
   });
 
-  it.each([['fire', ['fire'], fire * STRUCT.auraPower], ['ice', ['water', 'cold'], DAMAGE.ice * STRUCT.auraPower], ['lightning', ['lightning'], DAMAGE.lightning * STRUCT.shockAura]] as const)('a %s aura does its number twice a second, and an extra rune adds 1.2', (_, els, tickDmg) => {
+  it.each([['fire', ['fire'], fire * STRUCT.auraPower], ['ice', ['water', 'cold'], DAMAGE.ice * STRUCT.auraPower], ['lightning', ['lightning'], DAMAGE.lightning * STRUCT.shockAura],
+    ['steam', ['water', 'fire'], (DAMAGE.water + DAMAGE.fire * (1 + STATUS.burnShareFire * STATUS.scaldShare)) * STRUCT.auraPower]] as const)('a %s aura does its number twice a second, and an extra rune adds 1.2', (_, els, tickDmg) => {
     const one = made(els, BTN.self, STRUCT.auraTime + 4), beats = one / tickDmg;
     expect(beats).toBeGreaterThan(2 * STRUCT.auraTime - 2);
     expect(beats).toBeLessThan(2 * STRUCT.auraTime + 1);
     expect(made(times(2, ...els), BTN.self, STRUCT.auraTime + 4) / one).toBeCloseTo(2.2, 1);
+  });
+
+  it('an Ice orb and a Steam orb hit by the same rule', () => {
+    const k = STRUCT.orbPower * STRUCT.orbitPower;
+    expect(made(['water', 'cold'], BTN.area, 8)).toBeCloseTo(k * DAMAGE.ice, 0);
+    expect(made(['water', 'fire'], BTN.area, 8)).toBeCloseTo(k * (DAMAGE.water + DAMAGE.fire * (1 + STATUS.burnShareFire * STATUS.scaldShare)), 0);
   });
 
   it("an aura's stab doesn't break a friend's freeze", () => {

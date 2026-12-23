@@ -81,7 +81,7 @@ add('damage', {
   cold: { text: "A spell's damage per Cold rune, before its form's number. Doesn't affect chill.", reach: '+cold', works: 'shapes.sprayPower shapes.ringPower gear.cold' },
   lightning: { text: "A spell's damage per Lightning rune, before its form's number. Doesn't affect stun chance.", reach: '+lightning', works: 'shapes.arcPower shapes.ringPower combat.formScaling status.wetShockMult gear.lightning' },
   arcane: { text: "A spell's damage per Arcane rune, before its form's number. Doesn't affect disruption.", reach: '+arcane', works: 'shapes.beamPower shapes.arcaneFull shapes.blastPower disrupt.perRune gear.arcane' },
-  fire: { text: "A spell's damage per Fire rune, before its form's number. Burn from hits scales with it; fire floors and the Fire aura don't.", reach: '+fire', works: 'status.burnShareFire shapes.sprayPower shapes.ringPower gear.fire' },
+  fire: { text: "A spell's damage per Fire rune, before its form's number. Burn from hits scales with it; fire floors don't.", reach: '+fire', works: 'status.burnShareFire shapes.sprayPower shapes.ringPower gear.fire' },
   earth: { text: "A spell's damage per Earth rune, before its form's number. Doesn't affect knockdown chance.", reach: '+earth', works: 'shapes.rockFull shapes.rockTap shapes.ringPower shapes.blastPower gear.earth' },
   ice: { text: "A spell's damage per Ice rune, before its form's number. High because an Ice is two runes.", reach: '+ice', works: 'shapes.streamPower combat.formScaling shapes.ringPower gear.ice' },
 });
@@ -90,7 +90,7 @@ add('gear', {
   water: { text: 'Damage per Water rune in weapons, guards and spells on yourself. Spells and what they make have their own.', reach: 'weapon:water guard:tide elements/self+water elements/self+steam', works: 'arms.blowPayload damage.water' },
   cold: { text: 'Damage per Cold rune in weapons, guards and spells on yourself. Spells and what they make have their own.', reach: 'weapon:cold guard:rime elements/self+cold', works: 'arms.blowPayload damage.cold' },
   lightning: { text: 'Damage per Lightning rune in weapons, guards and spells on yourself. Spells and what they make have their own.', reach: 'weapon:lightning guard:spark elements/self+lightning', works: 'arms.blowPayload damage.lightning' },
-  arcane: { text: 'Damage and disruption per Arcane rune in weapons and orbs, and of archer arrows. Spells have their own.', reach: 'weapon:arcane sigil/area+arcane enemy:caster', works: 'arms.blowPayload disrupt.shield enemy.caster.damage' },
+  arcane: { text: 'Damage and disruption per Arcane rune in weapons, and of archer arrows. Spells and what they make have their own.', reach: 'weapon:arcane enemy:caster', works: 'arms.blowPayload disrupt.shield enemy.caster.damage' },
   fire: { text: 'Damage per Fire rune in weapons, guards and spells on yourself. Spells and what they make have their own.', reach: 'weapon:fire guard:ember elements/self+fire elements/self+steam', works: 'arms.blowPayload damage.fire' },
   earth: { text: 'Damage per Earth rune in weapons, guards and spells on yourself. Spells and what they make have their own.', reach: 'weapon:earth elements/self+earth', works: 'arms.blowPayload damage.earth' },
   ice: { text: 'Damage per Ice rune in weapons, guards and spells on yourself. Spells and what they make have their own.', reach: 'weapon:ice guard:spike elements/self+ice', works: 'arms.blowPayload damage.ice' },

@@ -270,7 +270,7 @@ export const STATUS = {
    * shard (rockTap x iceShardShare = 0.47).
    */
   knockRate: 1.44, knockRef: 100, knockMin: 0.45, knockdown: 0.6,
-  /** The same for blows, orbs and the rest that isn't a cast spell: their hits carry no form's number, so a light one counts for more. */
+  /** The same for blows and the rest that hits by GEAR: their hits carry no form's number, so a light one counts for more. */
   gearKnockRate: 4, gearKnockMin: 0.25,
   /** Each Earth rune past the first keeps the body down this much longer, s. */
   knockPerRune: 0.1,

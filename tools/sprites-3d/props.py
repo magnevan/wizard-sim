@@ -33,6 +33,7 @@ CLOTH = lambda: mat('prop cloth', (0.10, 0.14, 0.42))
 RUNE = lambda: mat('prop rune', (0.70, 0.30, 1.0), emit=3.0)
 STRING = lambda: mat('prop string', (0.85, 0.78, 0.55))
 GILT = lambda: mat('prop gilt', (0.76, 0.44, 0.08))
+OLD_BRASS = lambda: mat('prop old brass', (0.36, 0.19, 0.045))
 PAPER = lambda: mat('prop paper', (0.86, 0.78, 0.60))
 INK = lambda: mat('prop ink', (0.20, 0.12, 0.08))
 
@@ -266,6 +267,22 @@ def practice_sword():
             rod('practice tip', g + d * 0.69, g + d * 0.77, 0.055, ASH())]
 
 
+def wrench():
+    # the water well's keeper's: brass and heavy, an open jaw at the far end and a ring at the near one,
+    # in the palm of her small fist
+    g = Vector((0.076, 0.036, 0)); d = DOWNFWD; side = Vector((0, 1, 0)); up = d.cross(side).normalized(); at = lambda a, b=0: g + d * a + side * b
+    rows = [(-0.36, 0.0), (-0.33, 0.09), (-0.25, 0.12), (-0.17, 0.09), (-0.12, 0.05), (0.42, 0.055), (0.5, 0.13), (0.58, 0.19), (0.7, 0.2), (0.8, 0.13)]
+    inner = [(0.78, 0.075), (0.6, 0.075), (0.55, 0.0)]   # the jaw's mouth, open at the far end
+    edge = rows + inner; outline = edge + [(a, -w) for a, w in reversed(edge[1:-1])]
+    bpy.ops.object.select_all(action='DESELECT')
+    me = bpy.data.meshes.new('wrench'); n = len(outline); t = 0.045
+    top, low = ([at(a, w) + up * k for a, w in outline] for k in (t, -t))
+    me.from_pydata([tuple(v) for v in top + low], [], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)])
+    o = bpy.data.objects.new('wrench', me); bpy.context.scene.collection.objects.link(o); me.materials.append(OLD_BRASS())
+    bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+    return [o]
+
+
 def one_mesh(parts):
     """Joins a prop's parts into one mesh, their flat colours in a strip of a texture: one draw call, where every part
     left apart costs one in each pass. For props of scenery people, several of whom stand in view at once."""
@@ -398,4 +415,4 @@ def lantern(part='lantern'):
     return [keep]
 
 
-PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}
+PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}

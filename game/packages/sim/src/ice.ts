@@ -97,10 +97,12 @@ export const IS = {
   laid: 10, woke: 11, down: 12,
   /** 1 once somebody has cast Cold since it came. */
   cast: 13,
+  /** The harbor's storm (storm.ts): ticks since its newest wave set out, and waves before that one. */
+  wave: 14, waves: 15,
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(14), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(16), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
 });
 
 export type Box = readonly [number, number, number, number];

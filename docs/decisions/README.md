@@ -130,6 +130,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
+- 2026-12-23 · [The Water well burns while you mend it, and its keeper shows you how](design/2026-12-23-the-keeper-in-the-fire.md)
 - 2026-12-23 · [The Shield well is a ring of glass shields that swing shut round a ball of light](design/2026-12-23-the-shield-wells-look.md)
 - 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
@@ -241,6 +242,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [Whose turn it is to skulk follows from the clock](code/2026-12-23-skulking-by-the-clock.md)
+- 2026-12-23 · [The harbor's hitting wave is one rule in the sim, and the drawing reads it](code/2026-12-23-storm-waves.md)
 - 2026-12-23 · [The harbor's bay is a region of the map, and shares the grey room's ice](code/2026-12-23-the-bay-on-the-map.md)
 - 2026-12-23 · [The main gate shuts by holding bodies on a line, not by changing the room's walls](code/2026-12-23-the-gate-shuts.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
@@ -311,6 +313,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
+- 2026-12-23 · [The keeper's stone lends a real ward, kept up by a seat nobody has](code/2026-12-23-a-ward-nobody-cast.md)
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)
 - 2026-12-23 · [The battery's tower is built in code, in the walls' own stone](code/2026-12-23-battery-tower-in-code.md)
 - 2026-12-23 · [A crowd's falls are planned together, from the tick's deaths alone](code/2026-12-23-crowd-deaths.md)

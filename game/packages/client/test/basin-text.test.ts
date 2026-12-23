@@ -10,7 +10,7 @@ const stand = (w: World, x: number, y: number): void => { const [wx, wy] = basin
 const head = (w: World, i = 0): string | undefined => basinPrompt(w, i)?.head;
 
 describe('the dry basin\'s prompts', () => {
-  it('steady the well: only at it, and only once nothing burns by it', () => {
+  it('steady the well: only at it, and only once no goblin is near', () => {
     const w = open();
     expect(w.basin!.state[BA.phase]).toBe(BASIN_PHASE.well);
     stand(w, 0, -2.5);

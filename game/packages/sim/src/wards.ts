@@ -11,6 +11,9 @@ import { wardGeneral, wardPoints } from './guards';
 import { drainShield, wardResist } from './walls';
 import { MAX_SEATS, WARD, WARD_SLOTS, type World } from './world';
 
+/** The Seats.wardBy of a ward lent by the ground you stand on (old-stone.ts): no seat's, and not -1 either, any other ward nobody keeps up. */
+export const LENT = -2;
+
 /** The seat wearing the ward at index `k`. */
 export const wearerOf = (k: number): number => k % MAX_SEATS;
 
@@ -24,14 +27,15 @@ export function wardsOn(w: World, i: number, kind = 0): number[] {
 
 /** The ward seat `by` keeps on seat i, or -1. Your own takes in one that nobody holds (Charm's). */
 export function wardFrom(w: World, i: number, by: number): number {
-  for (const k of wardsOn(w, i)) if (w.seats.wardBy[k] === by || (by === i && w.seats.wardBy[k] < 0)) return k;
+  for (const k of wardsOn(w, i)) if (w.seats.wardBy[k] === by || (by === i && w.seats.wardBy[k] === -1)) return k;
   return -1;
 }
 
-/** Where a ward cast on seat i by `by` goes: in place of the one they already keep there, else after the last. */
+/** Where a ward cast on seat i by `by` goes: in place of the one they already keep there, else after the last; with no room, in place of the one nobody holds. */
 export function wardPlace(w: World, i: number, by: number): number {
-  const k = wardFrom(w, i, by);
-  return k >= 0 ? k : i + wardsOn(w, i).length * MAX_SEATS;
+  const k = wardFrom(w, i, by), worn = wardsOn(w, i);
+  if (k >= 0) return k;
+  return worn.length < WARD_SLOTS ? i + worn.length * MAX_SEATS : worn.find((j) => w.seats.wardBy[j] < 0) ?? worn[0];
 }
 
 /** Ends the ward at index `k`; the wearer's later ones move up, so indices past it are stale. */

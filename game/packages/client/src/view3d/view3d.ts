@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -660,6 +660,7 @@ export class View3D implements GameView {
       guardAt: i => this.bodies.guardAt(i),
       staffTip: i => this.bodies.staffTip(i),
       wardMesh: (i) => this.bodies.wardMesh(i),
+      warded: w.basin ? this.basin?.warded() : undefined,
       castAt: (i) => { const d = this.batteryView.castAt(w, i, ground); if (d) return d; const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
     prof.end();
@@ -712,6 +713,7 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = this.drawnAt(w, i, alpha), p = ground(x, y);
+      if (onKeepersStone(w, b.x[i], b.y[i])) continue;   // (no grass on it for feet to stand in)
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));

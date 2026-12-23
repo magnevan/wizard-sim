@@ -13,7 +13,7 @@ topic: The opening and the battery
 
 - **Before Water, two good ways.** A burning handcart has jammed against the well with six creatures in it (two more for each extra wizard). The blade clears it, and so does any newer flame laid a few steps away. Neither way is named by a prompt.
 - **The last two come to you.** With two left, the cart no longer holds them: they leave it for the nearest wizard, though a newer flame still draws them. One [fresh player](../../explorations/2026-12-23-cold-playtest-water-stop.md) had missed the last one in the fire and pressed X for 25 s.
-- **Mending has no clock.** Hold X by the well once nothing burns near it: 2.5 s, everybody's hands count.
+- **Mending has no clock.** Hold X by the well: 2.5 s, everybody's hands count. (Changed the same day: it now burns all round the well while you do, and you can mend as soon as no goblin is near. See [the keeper in the fire](2026-12-23-the-keeper-in-the-fire.md).)
 - **Then it is quiet.** The fire dies, nothing hurts you, and Water reaches everyone. Four seconds later the chain turns and the channel runs.
 - **Two creatures come out from under a stranded boat,** at the edge of the first small water. This is where Water is learned: a second of spray puts one out, against a second and a half of blows. Nobody says so. The water waits there until one has been put out by Water, both are gone, or half a minute is up.
 - **The basin fills in 8 s** from where the stream lands, and puts out everything in it. The boat lifts and floats. Wading is harmless.

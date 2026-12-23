@@ -130,6 +130,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
+- 2026-12-23 · [The Water well burns while you mend it, and its keeper shows you how](design/2026-12-23-the-keeper-in-the-fire.md)
 - 2026-12-23 · [The lighthouse's rock, the broken causeway and the way over](design/2026-12-23-the-lighthouse-rock.md)
 - 2026-12-23 · [The Shield well is a ring of glass shields that swing shut round a ball of light](design/2026-12-23-the-shield-wells-look.md)
 - 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
@@ -313,6 +314,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
+- 2026-12-23 · [The keeper's stone lends a real ward, kept up by a seat nobody has](code/2026-12-23-a-ward-nobody-cast.md)
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)
 - 2026-12-23 · [The battery's tower is built in code, in the walls' own stone](code/2026-12-23-battery-tower-in-code.md)
 - 2026-12-23 · [A crowd's falls are planned together, from the tick's deaths alone](code/2026-12-23-crowd-deaths.md)

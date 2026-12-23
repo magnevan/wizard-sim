@@ -173,7 +173,7 @@ export function lateWayside(w: World): void {
   for (const e of w.events) {
     if (e.kind !== 'heal' || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || e.who < MAX_SEATS) continue;
     const k = inf.waySlot.indexOf(e.who);
-    if (k >= 0 || inf.slot.includes(e.who)) inf.hasHealed[e.src] = 1; // (a spell of Life that touches a goblin says the same)
+    if (k >= 0 || inf.slot.includes(e.who) || inf.campSlot.includes(e.who)) inf.hasHealed[e.src] = 1; // (a spell of Life that touches a goblin says the same)
     if (k >= 0) inf.wayBy[k] = e.src;
   }
 }

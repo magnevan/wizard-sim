@@ -8,6 +8,7 @@
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
 import { siteOf } from './battery';
+import { ROWS, rowCalls, rowLit, rowWaits } from './camp';
 import { sergeantCame, sergeantSpeaks } from './battery-guard';
 import { BSTEP } from './battery-waves';
 import { BOUT_PHASE, BS, faceHer } from './bout';
@@ -21,10 +22,9 @@ import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { orderlySpeaks } from './orderly';
 import { PATIENT, PT, isSinking, nearestOnRoad, roadAt } from './patients';
-import { PATIENTS } from './patients-roster';
+import { OLD, PATIENTS } from './patients-roster';
 import { markerOf } from './room';
 import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey } from './speakers';
-import { stationOn } from './tents';
 import { roadOpen, roadOpenFor } from './way-on';
 import { justWell } from './wayside';
 import { EV, KIND, MAX_SEATS, type Talk, type World } from './world';
@@ -325,6 +325,15 @@ function tellGuard(w: World): void {
   else if (!sergeantCame(w)) say(w, 'goOn', 3); // (with the battery won nobody needs them there)
 }
 
+/** The camp once the well is free (camp.ts): whom first, Bram on his feet again, the row beside him, and a row further off for whoever stands idle. */
+function tellCamp(w: World): void {
+  const inf = w.inf!, bram = inf.phase[OLD], since = inf.phaseT[OLD];
+  if (inf.state[IS.free] < T(4) && bram === PT.down) say(w, 'himFirst', 4);
+  if (bram === PT.safe && inf.by[OLD] >= 0 && since < T(1)) { unsay(w, 'himFirst'); say(w, 'bramUp', 3); }
+  if (bram === PT.safe && since < T(8) && rowLit(w, 0) && rowWaits(w, 0)) say(w, 'wholeRow', 6);
+  if (rowCalls(w, ROWS.length - 1)) say(w, 'overHere', 4);
+}
+
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
   // called after whoever goes on down the road, whatever they did in the yard: with its drill still to do, only once they are past its steps, as the way in is by the main gate too
@@ -333,8 +342,7 @@ function tellRoad(w: World): void {
   if (w.battery && !sergeantCame(w) && !(over && w.drum!.state[DS.entered] && !drumOver(w))) greetAt(w, over ? 'court--gate-battery' : 'road-thorns-0-2', 'horn', over ? TALK.call : TALK.near);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
-  // two ways to help, said as the well comes free, unless both tents have their light by then
-  if (w.inf && wellFree(w) && w.inf.state[IS.free] < T(4) && !(stationOn(w, 0) && stationOn(w, 1))) say(w, 'feeds', 4);
+  if (w.inf && wellFree(w)) tellCamp(w);
   // where next, as the road up opens (its lamps come on with it)
   if (w.inf && roadOpen(w) && roadOpenFor(w) < 1) say(w, 'moreUp', 8);
   // called for the first of the sinking, as she lies down

@@ -24,6 +24,7 @@ import { burstEvent, disc } from './effects';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
+import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { atBarrier, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -246,13 +247,13 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
 }
 
 /** The mode has it wait at a spot (mode.ts restAt): it walks back there and stands, out of any attack. */
-function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]: [number, number]): void {
+function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, seat = -1]: Post): void {
   const b = w.bodies;
   if (b.ai[i] !== AI.approach) setAi(w, i, AI.approach);
   b.target[i] = -1;
   if (len(sx - b.x[i], sy - b.y[i]) <= 0.4) return;
   turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
-  move(w, i, [sx, sy], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]));
+  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]));
 }
 
 /** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once. */

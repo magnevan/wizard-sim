@@ -28,11 +28,12 @@ import { socketHeight, turretSpell } from './turret';
 import { shotKind } from './weapons';
 import { prof } from '../../profiler';
 import { WardFx } from './ward';
+import { aimedAt } from '../patients';
 import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
-  placeRadius, possessed, placeReach, queueOf, specOf, type SpellSpec, type World,
+  placeRadius, possessed, placeReach, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -585,6 +586,7 @@ export class Standins {
       B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
       B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
     }
+    aimedAt.clear();
     // the local seat's Place (Area held) or turret (Force held) preview
     const i = f.localSeat;
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle) return;
@@ -637,6 +639,12 @@ export class Standins {
     if (spec.shape === 'lineglyph') { B.strip(B.aimBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
     if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
     const r = placeRadius(w, i, spec);
+    // whoever a healing spring here would reach, at the infirmary: a ring round each, and they light up
+    if (spec.heal && w.inf) for (const j of springFinds(w, cx, cy, r)) {
+      const [hx, hy] = at(j);
+      aimedAt.add(j);
+      B.circle(B.aimBuf, hx, hy, 0.95, 0.12, P.mid, 0.6 + 0.25 * Math.sin(t * 6));
+    }
     B.circle(B.aimBuf, cx, cy, r, 0.08, P.deep, 0.6);
     B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14);
     reticle();

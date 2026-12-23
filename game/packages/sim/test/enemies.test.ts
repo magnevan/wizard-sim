@@ -43,6 +43,17 @@ function pit(arch: number, x: number, y = 0) {
 }
 
 describe('enemies', () => {
+  it('a brute walled in with stone slams the wall, not a wizard far beyond it', () => {
+    const { w, d, e } = pit(ARCH.brute, 40);
+    d.queue('shield', 'earth').onMe(BTN.area, 4, 20);
+    const stone = () => Array.from(w.walls.type).filter((t) => t === WALL.rock).length, all = stone();
+    expect(all).toBe(STRUCT.ringSegs);
+    w.bodies.x[e] = 0; w.bodies.y[e] = 0; w.bodies.x[0] = 9;
+    for (let t = 0; t < 900 && stone() === all; t++) { d.tick(); w.bodies.x[0] = 9; w.bodies.y[0] = 0; if (w.bodies.ai[e] === AI.windup) expect(Math.hypot(w.bodies.lockX[e], w.bodies.lockY[e])).toBeLessThan(STRUCT.ringRadius + 0.1); }
+    expect(stone()).toBeLessThan(all); // it breaks out
+    expect(w.bodies.hp[0]).toBe(100);
+  });
+
   it('stone armour keeps goblins out at its slabs, and its slabs stop their bites whole', () => {
     const { w, d, e } = pit(ARCH.swarmer, 5);
     d.queue('shield', 'earth').cast(BTN.self, 1, 20);

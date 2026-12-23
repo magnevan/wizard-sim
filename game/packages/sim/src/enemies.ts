@@ -31,7 +31,7 @@ import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
-import { TERRAIN_HIT, damageWall, segDist } from './walls';
+import { TERRAIN_HIT, damageWall, isField, segDist } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
@@ -213,7 +213,11 @@ export function tickEnemies(w: World): void {
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const ready = ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
-      if (ready) { setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy; }
+      if (ready) {
+        setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
+        // out of reach of its target, a brute slams the wall in its way: the circle goes where the wall is, not on the target beyond
+        if (a.attack === ATTACK.slam && gap > a.reach && wallInReach(w, i, a.reach + 0.45) >= 0) { b.lockX[i] = wallSpot[0]; b.lockY[i] = wallSpot[1]; }
+      }
     } else if (b.ai[i] === AI.windup) {
       if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) { b.lockX[i] = sx; b.lockY[i] = sy; }
       if (b.aiT[i] >= T(a.windup)) attack(w, i, t);
@@ -292,22 +296,25 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   return [tx + (ax / al) * a.bolt!.keepAway, ty + (ay / al) * a.bolt!.keepAway];
 }
 
+/** Where the wall wallInReach last found is nearest to the body that asked. */
+const wallSpot: [number, number] = [0, 0];
+
 /**
  * The nearest rock wall within `reach` of the body's edge (a wall slot or TERRAIN_HIT), or -1. The
  * room's own rock counts (terrain first, as ever): an enemy cut off beside it winds up as at any wall,
- * and the blow does nothing (damageWall).
+ * and the blow does nothing (damageWall). Leaves the wall's nearest point in wallSpot.
  */
 function wallInReach(w: World, i: number, reach: number): number {
   const b = w.bodies, wl = w.walls, tr = w.terrain;
   let best = -1, bd = b.r[i] + STRUCT.wallThickness + reach;
   for (let q = 0, n = terrainNear(tr, b.x[i], b.y[i], bd); q < n; q++) {
-    const k = tr.out[q], d = segDist(b.x[i], b.y[i], tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k])[0];
-    if (d < bd) { bd = d; best = TERRAIN_HIT; }
+    const k = tr.out[q], [d, t] = segDist(b.x[i], b.y[i], tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
+    if (d < bd) { bd = d; best = TERRAIN_HIT; wallSpot[0] = tr.x1[k] + (tr.x2[k] - tr.x1[k]) * t; wallSpot[1] = tr.y1[k] + (tr.y2[k] - tr.y1[k]) * t; }
   }
   for (let k = 0; k < wl.type.length; k++) {
     if (!enemyWall(w, k)) continue; // a barrier in the way is battered like rock (its blows drain its caster's Shield pool)
-    const d = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
-    if (d < bd) { bd = d; best = k; }
+    const [d, t] = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+    if (d < bd) { bd = d; best = k; wallSpot[0] = wl.x1[k] + (wl.x2[k] - wl.x1[k]) * t; wallSpot[1] = wl.y1[k] + (wl.y2[k] - wl.y1[k]) * t; }
   }
   return best;
 }
@@ -351,7 +358,7 @@ function attack(w: World, i: number, t: number): void {
 
 /**
  * A brute's shockwave: a front rolling out from its fists at slamSpeed. It hits the wizards inside the
- * locked circle as it reaches them (each once), and breaks rock when it reaches the circle's centre.
+ * locked circle as it reaches them (each once), and when it reaches the circle's centre breaks rock and batters a force field there.
  * Its age is the cooldown's aiT, so it needs no state of its own beyond the start point.
  */
 function slamWave(w: World, i: number): void {
@@ -372,6 +379,8 @@ function slamWave(w: World, i: number): void {
     // it breaks the rock it rolls into, too (the room's own rock doesn't break, so it isn't asked about)
     const wl = w.walls;
     for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) damageWall(w, k, dmg, 0, lx, ly);
+    // aimed at a force field in its way (the circle's centre is on it), it batters that one segment, as a goblin's blow does
+    for (let k = 0; k < wl.type.length; k++) if (isField(w, k) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= 0.05) { batterWall(w, k, dmg, 0, lx, ly, 0, i, 0); break; }
     w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: lx, y: ly, amount: r, look: EL.earth });
   }
   if (front >= dc + r) {

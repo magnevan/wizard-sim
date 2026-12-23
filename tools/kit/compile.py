@@ -1098,7 +1098,9 @@ def compile_scene(sc):
         for j, ch in enumerate(r):
             if ch not in T: err('glyph', f'corner ({j},{i}) is {ch!r}, not a terrace', (j, i))
     if findings: return result()
-    order = sorted(T, key=lambda c: (T[c]['h'], c))   # terraces by height: a cell's levels
+    # terraces by height: a cell's levels. At one height a terrace with `over` comes last: a road running past two lawns
+    # that meet then keeps a straight edge, where their seam would otherwise pull a point out of it
+    order = sorted(T, key=lambda c: (T[c]['h'], T[c].get('over', False), c))
     rank = {c: k for k, c in enumerate(order)}
 
     # ---- marching squares, per cell and per level ----

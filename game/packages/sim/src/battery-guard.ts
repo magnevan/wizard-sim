@@ -1,6 +1,7 @@
 /**
  * The sergeant comes to the battery. As the second group of the fight on foot leaves the trees she runs in by the south
  * gate, goes to the goblin nearest a wizard, puts it on its back with the yard's round swing, and goes back to the gate.
+ * The fight won, she walks up beside the crystal to speak of it, and stays there until she has sent the party west.
  * From there she, one guard and whoever the party saved at the infirmary (patients.ts savedPatients) hold it. Once the
  * crystal is lit again one of them leaves to lead the party west (guide.ts, letGo).
  *
@@ -19,6 +20,7 @@
 import { ARCH } from './archetypes';
 import { siteOf } from './battery';
 import { glassFront } from './battery-glass';
+import { BSTEP } from './battery-waves';
 import { BS } from './bout';
 import { T } from './config';
 import { DS, drumOver } from './drum';
@@ -30,6 +32,7 @@ import { steer } from './nav';
 import { savedPatients } from './patients';
 import { PATIENTS, type Patient } from './patients-roster';
 import { spawnAlly } from './spawn';
+import { lineDone } from './talk';
 import { atan2Turns } from './trig';
 import { AI, KIND, MAX_SEATS, alive, type World } from './world';
 import { yardNear } from './yard-gate';
@@ -80,10 +83,21 @@ export function sergeantAtGate(w: World): number {
   return i >= 0 && atGate(w, i) ? i : -1;
 }
 
+/** Where she stands to speak of the crystal, u from its middle: beside it, where whoever she speaks to sees her. */
+const BY_CRYSTAL = [5, 0.5] as const;
+/** The fight is won and she has more to say: she is up by the crystal, until she has sent the party west. */
+const hasWord = (w: World): boolean => !!w.talk && w.enc.state[1] >= BSTEP.after && !lineDone(w, 'goWest');
+/** Is she where she speaks of the crystal? */
+export function byCrystal(w: World): boolean {
+  const i = sergeantAtGate(w), at = i >= 0 && hasWord(w) ? guardPost(w, i) : undefined;
+  return !!at && len(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < 0.5;
+}
+
 /** Body i's own spot, or undefined when it holds none here (EnemyRules.allyPost). */
 export function guardPost(w: World, i: number): [number, number] | undefined {
   if (!atGate(w, i)) return undefined;
-  const p = w.battery!.post[i], gate = siteOf(w.def).south!;
+  const p = w.battery!.post[i], { south, well } = siteOf(w.def), gate = south!;
+  if (p === POST.her && well && hasWord(w)) return [well[0] + BY_CRYSTAL[0], well[1] + BY_CRYSTAL[1]];
   const at = SPOTS[p < POST.saved ? p - POST.her : 2 + comrades(w).indexOf(PATIENTS[p - POST.saved])] ?? SPOTS[0];
   return [gate[0] + at[0], gate[1] + at[1]];
 }
@@ -273,8 +287,8 @@ function nearestTo(w: World, i: number, ok: (k: number) => boolean): number {
   return best;
 }
 
-/** On their post with nothing to fight they look to the well, and west along the glass once it runs. */
-function lookOut(w: World, i: number): void { w.bodies.face[i] = glassFront(w) === undefined ? 0.75 : 0.5; }
+/** On their post with nothing to fight they look to the well (she, by it, from its east side), and west along the glass once it runs. */
+function lookOut(w: World, i: number): void { w.bodies.face[i] = glassFront(w) === undefined && !(w.battery!.post[i] === POST.her && hasWord(w)) ? 0.75 : 0.5; }
 
 /** The gate's people each tick, ahead of the enemies' own. `fighting`: the fight on foot is on; `over`: it is won; `come`: its second group is out. */
 export function tickGuard(w: World, fighting: boolean, over: boolean, come: boolean): void {

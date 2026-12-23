@@ -78,7 +78,7 @@ Straw drifts down. The young soldier is kneeling by the old one. Nobody has a li
 
 Then someone in infirmary white comes running along the rim. "The Life well's choked with vines. We can't get near it for thorns, and nobody down there can mend it."
 
-The sergeant looks at the wizards. "You mend machines." She looks at the drum. "Mostly." The horn, twice. "That's us. You: main gate, over the bridge. Stay together."
+The sergeant looks at the wizards. "You mend machines." She looks at the drum. "Mostly." The horn, twice. "That's us. You, go with her and get that well mended!" (Until 23 December she said "main gate, over the bridge"; several cold players heard that as a second errand.)
 
 ### 3:40 The road down
 

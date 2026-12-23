@@ -4,7 +4,7 @@
  * hard to read as you enter a battle. The infusion's and the crystal's lines are approved wording, not placeholders.
  * why: design/2026-11-12-key-prompts-as-pictures
  */
-import { BSTEP, KIND, LEAD_PHASE, MAX_SEATS, WELL, WEST_LEAD, allDown, infused, leadBody, leadPhase, lineDone, risesAlone, sinking, wellAway, type World } from '@wizard-sim/sim';
+import { BSTEP, KIND, LEAD_PHASE, MAX_SEATS, WELL, WEST_LEAD, allDown, infused, leadBody, leadPhase, lineOver, risesAlone, sinking, wellAway, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface BatteryPrompt { keys: Token[]; head?: string }
@@ -63,7 +63,7 @@ const END_NEAR = 25;
 /** Is seat i at the opening's end, with its guide? */
 export function atTheEnd(w: World, i: number): boolean {
   const g = leadBody(w, WEST_LEAD), b = w.bodies;
-  return g >= 0 && leadPhase(w, WEST_LEAD) === LEAD_PHASE.there && lineDone(w, 'itsDead') && Math.hypot(b.x[g] - b.x[i], b.y[g] - b.y[i]) < END_NEAR;
+  return g >= 0 && leadPhase(w, WEST_LEAD) === LEAD_PHASE.there && lineOver(w, 'itsDead', 1.2) && Math.hypot(b.x[g] - b.x[i], b.y[g] - b.y[i]) < END_NEAR;
 }
 
 /** What the lesson asks of seat i at this step. */

@@ -16,6 +16,7 @@
  * no enemy rule is theirs. All of it lives in w.guide and runs inside step(). why: code/2026-12-22-guide-in-the-sim
  */
 import { ARCH, ARCHETYPES } from './archetypes';
+import { siteOf } from './battery';
 import { GLASS } from './battery-glass';
 import { letGo } from './battery-guard';
 import type { Blow } from './blows';
@@ -337,10 +338,10 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   st[o + LS.phase] = phase;
   pos[p + LP.s] = s;
   pos[p + LP.goal] = goal;
-  // standing, they look back for you, and the guard at the fight in his way
+  // standing, they look back for you, the guard at the fight in his way, and whoever led west at the dark pylon
   const stands = Math.abs(goal - s) < 0.5;
   st[o + LS.stood] = stands ? st[o + LS.stood] + 1 : 0;
-  const [lx, ly] = n === LEAD_GUARD && gateFightOn(w) && s > fightStop(w, r) - 1 ? gateSpot(w.def, 'goblin') : hind.seat >= 0 ? [b.x[hind.seat], b.y[hind.seat]] : [b.x[i], b.y[i]];
+  const [lx, ly] = n === LEAD_GUARD && gateFightOn(w) && s > fightStop(w, r) - 1 ? gateSpot(w.def, 'goblin') : n === WEST_LEAD && phase === LEAD_PHASE.there ? darkPylon(w) : hind.seat >= 0 ? [b.x[hind.seat], b.y[hind.seat]] : [b.x[i], b.y[i]];
   if (stands && (lx !== b.x[i] || ly !== b.y[i])) turnToward(w, i, atan2Turns(ly - b.y[i], lx - b.x[i]));
 
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming) {
@@ -348,6 +349,10 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     if (hind.s > LEAD.chat && s < total - LEAD.quietEnd && lineDone(w, 'thisWay')) say1(w, n, SAID.mends, 'mends', 8);
   }
 }
+
+/** The first pylon past the glass's end (client view3d/shield-line.ts puts it there). */
+const DARK = 11;
+function darkPylon(w: World): [number, number] { const [x, y] = siteOf(w.def).end!; return [x - DARK, y]; }
 
 /** Where leader body i walks to now (EnemyRules.allyPost), or undefined to stay where it is. */
 export function leaderPost(w: World, i: number): [number, number] | undefined {

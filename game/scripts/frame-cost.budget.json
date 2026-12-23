@@ -1472,6 +1472,13 @@
     },
     {
       "date": "2026-12-23",
+      "why": "Street lamps along the road from the infirmary to the battery at an even rhythm (#580): the lamps are not batched, so those outside the view add to the walk that grows with the map (lamps 60 of the gap)",
+      "raised": [
+        "crop/opening walked: 2470 -> 2480 (gap 2480)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
       "why": "The ravine west of the battery (#588, #589): its two brink pylons' light burns in view of the gorge bridge, the bushes and small oaks in its rock stand in the road's view, and the raised banks add a few fader triangles; the rock itself is inside the ground budget",
       "raised": [
         "opening/road byCategory.foliage.tris: 246360 -> 299470 (count 249557)",
@@ -1508,7 +1515,7 @@
       "work.ray tris aim /tick": 430
     },
     "opening": {
-      "walked": 2470,
+      "walked": 2480,
       "tris": 121530,
       "work.ray tris aim": 3440,
       "work.ray tris aim /tick": 350

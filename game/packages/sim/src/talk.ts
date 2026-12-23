@@ -7,7 +7,7 @@
  * While the sergeant's maul is moving the yard's line is put away and its clock stands.
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
-import { sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
+import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
 import { BSTEP, askLight } from './battery-waves';
 import { BOUT_PHASE, BS, faceHer } from './bout';
 import { GLASS } from './battery-glass';
@@ -48,8 +48,8 @@ export const TALK = {
   near: 9,
   /** s at most the young guard's news waits for him to be in the picture, and the u from a wizard that is, to each side, south and north (the panel covers the south). */
   shown: 3, picture: { side: 22, south: 8, north: 13 },
-  /** s after the battery's fight is won before the sergeant speaks of the crystal. */
-  won: 1,
+  /** s after the battery's fight is won before the sergeant speaks of the crystal, from beside it (the view has turned to it by then); and at which she does wherever she is. */
+  won: 1.8, wonLatest: 5,
 } as const;
 
 /** u from the guard at the road out at which he speaks up: to stop you, and, once the well is free, to send you on. */
@@ -116,6 +116,9 @@ export function lineDone(w: World, key: LineKey): boolean {
   const tk = w.talk, id = lineId(key);
   return !!tk && !!tk.told[id] && !waiting(w, key) && tk.state[PLACE_OF[id] * SLOTS + TS.line] !== id + 1;
 }
+
+/** Has line `key` been over for `s` seconds? */
+export const lineOver = (w: World, key: LineKey, s: number): boolean => lineDone(w, key) && w.clock[0] - w.talk!.told[lineId(key)] > T(LINES[lineId(key)].seconds + s);
 
 /** Is nothing being said or waiting where line `key` belongs? */
 function quietFor(w: World, key: LineKey): boolean {
@@ -351,7 +354,7 @@ function tellBattery(w: World): void {
   if (!d || sergeantAtGate(w) < 0) return;
   const step = w.enc.state[1];
   if (step === BSTEP.hands && sergeantArrives(w)) say(w, 'keepAt', 3, { first: true });
-  if (step === BSTEP.after && d.mend[0] >= T(TALK.won)) say(w, 'getItLit', 5, { first: true });
+  if (step === BSTEP.after && d.mend[0] >= T(TALK.won) && (byCrystal(w) || d.mend[0] >= T(TALK.wonLatest))) say(w, 'getItLit', 5, { first: true });
   if (step === BSTEP.repair && d.wellT[2] >= T(GLASS.from)) say(w, 'goWest', 5, { first: true });
 }
 

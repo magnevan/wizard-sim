@@ -172,11 +172,10 @@ const DRUM_MODE: Mode = {
   pools: (w) => [w.drum!, w.bout!],
 };
 
-/** Guarding a flame at the ward line, in grey (flame.ts): Sigil's weapon casts, Life and Fire, and Shield, only as a pane, from the well. */
+/** Guarding a flame at the ward line, in grey (flame.ts): Sigil's weapon casts, Life and Fire, and Shield from the well. */
 const FLAME_MODE: Mode = {
   id: 'flame',
   campaign: true,
-  panesOnly: true,
   state: (w) => { w.flame = newFlame(); unlock(w, EL.sigil, ROUTE.sigil); },
   setup: (w) => layFlame(w),
   press: flamePress,

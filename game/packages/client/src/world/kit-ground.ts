@@ -1818,12 +1818,16 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   ${SNOW_LIGHT}
   #ifndef CL_CLEAR
   float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
+  #ifndef CL_NO_LEAF
   if (clShadeK.x > 0.0) {
     #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
     float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
     #else
     // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
     float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
+    #endif
+    #ifdef CL_FOOT
+    lp *= 1.0 - smoothstep(6.0, 7.5, vFoot);   // (a tower's head and a high roof stand over the crowns: no leaves shade them)
     #endif
     // leaf shade keeps a cool share of the sun (blue-green on grass, lavender on stone), deeper at its core by clShadeK.w;
     // the gaps between leaves in a patch are hot sun pools (clDap.y), and held
@@ -1835,6 +1839,7 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
     reflectedLight.directDiffuse *= mix(vec3(1.14, 1.0, 0.64), vec3(1.0), lf);   // the lawn in sun: bright golden yellow-green, not lime (its shade stays blue-green)
     #endif
     reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive
+  #endif
   if (clShadeK.y > 0.0) { float ct = contactShade(clW, inverseTransformDirection(normal, viewMatrix));
     reflectedLight.indirectDiffuse *= 1.0 - 0.8 * ct; reflectedLight.directDiffuse *= 1.0 - 0.45 * ct;
     float ft = feetShade(clW, inverseTransformDirection(normal, viewMatrix));   // most of the sun, some of the sky
@@ -1886,6 +1891,8 @@ export function cloudify(root: THREE.Object3D) {
             ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
+        // (stone that knows its height over its building's ground, m: building/surface.ts)
+        else if (sh.fragmentShader.includes('varying float vFoot')) sh.fragmentShader = `#define CL_FOOT\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
         if (!m.transparent) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it

@@ -89,6 +89,10 @@ export interface LivePose {
   turn?: number;
   /** Looking this far (radians, + to its right) to a side of where it is going, whatever it does: the head goes most of it and the chest comes round after. */
   glance?: number;
+  /** Bent forward at the back this far (radians), the head held up. */
+  stoop?: number;
+  /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up). */
+  reach?: readonly [left: number, right: number, up: number];
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
   sling?: number;
   /** The props to show by name (ModelMeta.props); the rest are hidden. By default the model's `show`, else all. */
@@ -648,6 +652,39 @@ function rodBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void 
 
 const GLANCE = [['Spine02', 0.3], ['neck', 0.3], ['Head', 0.4]] as const;
 /** Turns the chest, neck and head about the vertical, each its share of `by`. */
+/** Turns `bone` by `q`, a turn in the world's frame. */
+function turnBone(bone: THREE.Object3D, q: THREE.Quaternion): void {
+  const up = bone.parent!.getWorldQuaternion(bq);
+  bone.quaternion.premultiply(up.clone().invert().multiply(q).multiply(up));
+}
+/** Leans the back forward, bone by bone, and the head back up by most of it (LivePose.stoop). */
+function stoop(inst: Inst, by: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const side = new THREE.Vector3(1, 0, 0).transformDirection(inst.body.matrixWorld);   // (Meshy's bodies face +z)
+  for (const [name, share] of STOOP) {
+    const bone = inst.root.getObjectByName(name);
+    if (!bone?.parent) continue;
+    bone.parent.updateWorldMatrix(true, false);
+    turnBone(bone, bq2.setFromAxisAngle(side, by * share));
+  }
+}
+/** Holds the arms out ahead (LivePose.reach): each upper arm most of the way, the forearm all of it. */
+function reach(inst: Inst, left: number, right: number, up: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3());
+  for (const [side, k, out] of [['Left', left, 0.6], ['Right', right, -0.6]] as const) {
+    if (!k) continue;
+    const joints = ['Arm', 'ForeArm', 'Hand'].map((n) => inst.root.getObjectByName(side + n));
+    if (!joints[0] || !joints[1] || !joints[2]) continue;
+    for (const n of [0, 1]) {
+      const e = up * (n ? 1 : 0.6), to = new THREE.Vector3(n ? out * 0.5 : out, Math.sin(e), Math.cos(e)).transformDirection(inst.body.matrixWorld);
+      joints[n]!.updateWorldMatrix(true, true);
+      const q = new THREE.Quaternion().setFromUnitVectors(at(joints[n + 1]!).sub(at(joints[n]!)).normalize(), to);
+      turnBone(joints[n]!, new THREE.Quaternion().slerp(q, k));
+    }
+  }
+}
+const STOOP = [['Spine02', 0.4], ['Spine01', 0.35], ['Spine', 0.25], ['Head', -0.85]] as const;
 function glance(inst: Inst, by: number): void {
   for (const [name, share] of GLANCE) {
     const bone = inst.root.getObjectByName(name);
@@ -711,6 +748,8 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     inst.hips.quaternion.premultiply(bq2); inst.hips.position.applyQuaternion(bq2);
   }
   if (p.glance) glance(inst, p.glance);
+  if (p.stoop) stoop(inst, p.stoop);
+  if (p.reach) reach(inst, ...p.reach);
   const looping = !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);

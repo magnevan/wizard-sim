@@ -563,7 +563,7 @@ export interface YardFire {
   state: Int32Array;
   /** Per bale: its body, the tick it was lit plus one (0: not burning), whether it is out for good, the share of its fire beaten down and ticks before that comes back, and ticks since one last set off from it. */
   slot: Int16Array; lit: Int32Array; out: Uint8Array; beat: Float64Array; beatT: Int32Array; carryT: Int32Array;
-  /** Per body, for its cinders: the bale it keeps to and the one it takes burning straw to, plus one (0: none), and the tick it came, plus one. */
+  /** Per body, for its torchbearers: the bale it keeps to and the one it takes burning straw to, plus one (0: none), and the tick it came, plus one. */
   home: Uint8Array; bring: Uint8Array; came: Int32Array;
 }
 

@@ -92,7 +92,7 @@ export function archAt(g: Group, j: number): number {
   return g[g.length - 1][0];
 }
 
-/** Is body i an enemy of the fight? A lesson's bodies (the old yard's, the drill's, the infirmary's vine knots), walk B's ambush, the dry basin's cinders and the raiders bolting from the glass aren't. */
+/** Is body i an enemy of the fight? A lesson's bodies (the old yard's, the drill's, the infirmary's vine knots), walk B's ambush, the dry basin's torchbearers and the raiders bolting from the glass aren't. */
 export const inFight = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !drillBody(w.bodies.arch[i]) && !w.yard?.tag[i] && !w.inf?.tag[i] && !w.ambush?.tag[i] && !w.basin?.tag[i] && !w.battery?.raid[i];
 
 /** The fight's enemies standing, and still to come out of the slots. */

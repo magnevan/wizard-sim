@@ -35,7 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { isCinder, newsBody, newsPost, tickSlipped } from './slipped';
+import { isTorchbearer, newsBody, waitsForFire, newsPost, tickSlipped } from './slipped';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
@@ -192,7 +192,7 @@ export const FS = {
   sat: 22, rising: 23,
   /** Ticks since the wall stopped at the cart, and of them those with a wizard near who isn't casting: the cart is in their picture. */
   stopped: 24, sight: 25,
-  /** What gets in (slipped.ts): the fires they have dropped and those everybody is past, a bit each, 1 once they have been drawn to the cart, and ticks since the young guard set off with the news. */
+  /** What gets in (slipped.ts): the fires they have dropped and those everybody is past, a bit each, 1 once they have come to the cart, and ticks since the young guard set off with the news. */
   dropped: 26, passed: 29, drawn: 27, news: 28,
 } as const;
 const FS_LEN = 30;
@@ -384,7 +384,7 @@ const across = (w: World, i: number): boolean => { const x = X(w, w.bodies.x[i])
 /** An archer keeps its place on the far bank, where what it looses is the volley's, until a wizard comes across: then it fights. */
 export function archerRest(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
-  if (f.tag[i] === FTAG.pusher || isCinder(w, i)) return spot(w, i);
+  if (f.tag[i] === FTAG.pusher || isTorchbearer(w, i)) return spot(w, i);
   if (f.tag[i] !== FTAG.archer) return undefined;
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && !b.downed[s] && across(w, s)) return undefined;
   return spot(w, i);
@@ -483,7 +483,7 @@ function burned(w: World): void {
   if (o.grey) w.enc.state[0] = 0; // nobody stays down
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && b.downed[s]) getUp(w, s, FLAME.closedHp);
   // the cart is gone, and what was caught inside the line with it; what is outside can't reach anyone
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && f.tag[i] !== FTAG.none && !isCinder(w, i) && (f.tag[i] === FTAG.heap || Y(w, b.y[i]) >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && f.tag[i] !== FTAG.none && !isTorchbearer(w, i) && (f.tag[i] === FTAG.heap || Y(w, b.y[i]) >= FLAME.lineY)) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   note(w, 'The wall is shut', FLAME.pylons[2], FLAME.lineY);
 }
 
@@ -689,7 +689,7 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
 export function lineGuardMinds(w: World, i: number, t: number): boolean {
   const x = X(w, w.bodies.x[t]), y = Y(w, w.bodies.y[t]), by = FLAME.scorch;
   if (w.flame!.tag[i] !== FTAG.guard) return true;
-  if (isCinder(w, t)) return false;
+  if (isTorchbearer(w, t)) return false;
   if (w.flame!.wedge[FW.lit] && x > CART[0] - by && x < CART[1] + by && y < FLAME.lineY + by) return false;
   return y > FLAME.lineY - FLAME.guardReach;
 }
@@ -805,7 +805,7 @@ function scatter(w: World): void {
   f.state[FS.shut]++; // (it counts on: wallShut)
   if (running) closeGlass(w, 1, glassEnd(w), at(w).from);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || isCinder(w, i)) continue;
+    if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || isTorchbearer(w, i)) continue;
     flee(w, i);
   }
 }
@@ -880,7 +880,7 @@ export function withFlame(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (flameSite(w.def) && w.battery) w.flame = newFlame(); },
     press: (w, inputs) => { m.press?.(w, inputs); if (mine(w)) flamePress(w, inputs); },
     director: (w) => { m.director(w); if (w.flame) tickFlame(w); },
-    spares: (w, i) => (mine(w) && (isLineGuard(w, i) || i === newsBody(w))) || (m.spares?.(w, i) ?? false),
+    spares: (w, i) => (mine(w) && (isLineGuard(w, i) || i === newsBody(w) || waitsForFire(w, i))) || (m.spares?.(w, i) ?? false),
     unhurt: (w, i) => (mine(w) && (guardSits(w, i) || i === newsBody(w))) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, t, o) => (mine(w) && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : m.struck?.(w, src, t, o)),
     enemies: {

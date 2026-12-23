@@ -69,7 +69,7 @@ const LIST = [
   { key: 'stamping', by: 'lineGuard', text: "They're stamping it out!", seconds: 2.5 },
   { key: 'needLife', by: 'lineGuard', text: "I'm hurt! Help me up!", seconds: 3 },
   { key: 'itHolds', by: 'lineGuard', text: "It's shut. It'll hold!", seconds: 3 },
-  { key: 'noWater', by: 'newsGuard', text: "Some got past you! They're inside, and there's no water!", seconds: 4.5 },
+  { key: 'noWater', by: 'newsGuard', text: "Some got past you! They've got torches, and there's no water!", seconds: 4.5 },
   // the dry basin (basin.ts)
   { key: 'wellDead', by: 'bucketHand', text: "The well's dead, and we can't get near it!", seconds: 3.5 },
   { key: 'itsComing', by: 'bucketHand', text: "It's coming! There's water!", seconds: 3 },

@@ -70,7 +70,7 @@ export * from './ice';
 export * from './yard-fire';
 export * from './main-gate';
 export { DOCK, HARBOR, HARBOR_FOLK, HARBOR_WAY, dockStops, harborBody, harborFrost, harborPerson, type HarborPerson } from './harbor-folk';
-export { SLIPPED, alongWay, isCinder, newsBody, trailFires } from './slipped';
+export { SLIPPED, alongWay, isTorchbearer, newsBody, trailFires } from './slipped';
 export * from './basin';
 export { surfAt } from './surfaces';
 export * from './orderly';

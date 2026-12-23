@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-23
 topic: Enemies
+superseded-by: [design/2026-12-23-goblins-with-torches]
 ---
 # The cinders: small burning creatures that run to the newest flame
 

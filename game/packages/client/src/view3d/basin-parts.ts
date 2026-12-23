@@ -30,8 +30,8 @@ export const running = (low: { value: number }): THREE.ShaderMaterial => new THR
     gl_FragColor = vec4(mix(c, vec3(0.86, 0.95, 0.93), white), 1.0);
   }  ` });
 
-/** The well's light, and a vessel's glass with none in it. */
-const LIGHT = 0x0846ff, CORE = 0x5cbcff, DEAD = 0x74797c;
+/** The well's light at a vessel's edge, at its heart and in the air round it, and a vessel's glass with none in it. */
+const HALO = 0x1f7dff, LIGHT = 0x0a5cff, CORE = 0xb4e6ff, DEAD = 0x74797c;
 /** The well: how many vessels, how far out they stand, how high its floor is (greybox.py `water-well-steps`), and one vessel's radius and height. */
 export const RING = { vessels: 11, out: 1.95, floor: 1, r: 0.36, tall: 1.5 } as const;
 
@@ -75,26 +75,36 @@ export function waterWell(): Well {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float glow = clamp(uLit - floor(vVessel + 0.5), 0.0, 1.0), facing = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
         diffuseColor.rgb *= 1.0 - 0.9 * glow;
-        totalEmissiveRadiance += mix(uLight, uCore, facing * facing) * 0.95 * glow;`);
+        totalEmissiveRadiance += (uLight * 0.95 + uCore * 1.25 * pow(facing, 7.0)) * glow;`);
   };
   pane.customProgramCacheKey = () => 'water-well';
+  // the glow round each: a wider shell of light, strongest where it is seen through deepest
+  const halo = new THREE.ShaderMaterial({
+    uniforms: { uLit: lit, uLight: { value: new THREE.Color(HALO) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute float aVessel; varying float vVessel, vUp; varying vec3 vN, vV; void main() { vVessel = aVessel; vUp = uv.y; vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float uLit; uniform vec3 uLight; varying float vVessel, vUp; varying vec3 vN, vV; void main() { float f = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), ends = smoothstep(0.0, 0.3, vUp) * smoothstep(1.0, 0.7, vUp); gl_FragColor = vec4(uLight * f * f * ends * 0.55 * clamp(uLit - floor(vVessel + 0.5), 0.0, 1.0), 1.0); }',
+  });
+  const shell = lathe([[r * 2.1, -0.15], [r * 2.3, 0.3], [r * 2.3, tall - 0.2], [r * 2.1, tall + 0.35]], 18);
+  shell.setAttribute('aVessel', body.getAttribute('aVessel'));
+  const halos = new THREE.InstancedMesh(shell, halo, RING.vessels);
   const metal = brass(), glass = new THREE.InstancedMesh(body, pane, RING.vessels), mounts = new THREE.InstancedMesh(caps, metal, RING.vessels), column = mesh(mergeGeometries(post)!, metal);
   column.position.y = RING.floor;
-  for (const m of [glass, mounts]) { m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, RING.floor + 1, 0), RING.out + 2); }
+  for (const m of [glass, mounts, halos]) { m.castShadow = m.receiveShadow = m !== halos; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, RING.floor + 1, 0), RING.out + 2); }
   const stand = (mended: boolean) => {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     for (let n = 0; n < RING.vessels; n++) {
       const a = ((n + 0.5) / RING.vessels) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), lean = mended ? 0 : LEANS[n] ?? 0;
       // (sideways, along the ring)
       m.compose(new THREE.Vector3(x * RING.out, RING.floor, z * RING.out), q.setFromAxisAngle(new THREE.Vector3(x, 0, z), lean), one);
-      glass.setMatrixAt(n, m); mounts.setMatrixAt(n, m);
+      glass.setMatrixAt(n, m); mounts.setMatrixAt(n, m); halos.setMatrixAt(n, m);
     }
-    glass.instanceMatrix.needsUpdate = mounts.instanceMatrix.needsUpdate = true;
+    glass.instanceMatrix.needsUpdate = mounts.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
   };
   let straight = false;
   stand(false);
-  group.add(glass, mounts, column);
-  return { group, sync: (n, mended) => { lit.value = n; if (mended !== straight) stand(straight = mended); } };
+  halos.renderOrder = 4;
+  group.add(glass, mounts, column, halos);
+  return { group, sync: (n, mended) => { lit.value = n; halos.visible = n > 0; if (mended !== straight) stand(straight = mended); } };
 }
 
 /**

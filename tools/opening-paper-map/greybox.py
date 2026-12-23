@@ -244,7 +244,7 @@ disc('Y', YC, 28); disc('p', (YC[0], YC[1] + 2), 19)
 # true circle), the one flight of steps on the side toward the well, the channel a
 # corner wide from the chain house along the paving's edge and at 45 degrees up to the rim, and the well's foot
 disc('K', BASIN, BASIN_R - 0.3, only='AR')
-line('i', [(212, -122), (202, -122)], 0.8, only='AR'); paint('i', lambda p: p[0] <= 202 and p[1] >= -122 and 78 <= p[0] + p[1] <= 80 and math.hypot(p[0] - BASIN[0], p[1] - BASIN[1]) > BASIN_R + 1.6, only='AR')   # (two corners to a row: one alone would break into dots)
+line('i', [(212, -122), (202, -122)], 0.8, only='AR'); paint('i', lambda p: 196 <= p[0] <= 202 and p[1] >= -122 and 78 <= p[0] + p[1] <= 80 and math.hypot(p[0] - BASIN[0], p[1] - BASIN[1]) > BASIN_R + 1.6, only='AR')   # (two corners to a row: one alone would break into dots)
 disc('u', WATER_WELL, 2.1, only='AR')
 # the gate guards' yard, beside the main gate (design/2026-12-22-guards-yard-by-the-main-gate): a round floor GY_R u
 # across its half, sunk 0.5 m, whose only way in is the steps down from the road on its south, outside the round. The
@@ -436,7 +436,7 @@ objects = [
     # (0.2 u wider than the cells' own edges: a circle just touching them leaves slivers the steps' check trips on)
     {'kind': 'round', 'id': 'basin-round', 'name': "the basin, a true circle", 'centre': [cx(BASIN[0]), cy(BASIN[1])], 'r': (BASIN_R + 0.2) / G},
     # (3 u of steps bulging into the basin, their middle on its rim; and the low round steps the Water well stands on)
-    {'kind': 'round-steps', 'id': 'basin-flight', 'name': "the flight into the basin by the well", 'at': [cx(BASIN_STEPS[0]), cy(BASIN_STEPS[1])], 'r': 2.2, 'n': 3, 'low': -0.9, 'h': -0.22, 'tread': 0.36},
+    {'kind': 'round-steps', 'id': 'basin-flight', 'name': "the flight into the basin by the well", 'at': [cx(BASIN_STEPS[0]), cy(BASIN_STEPS[1])], 'r': 2.2, 'n': 3, 'low': -0.9, 'h': -0.08, 'tread': 0.36},
     {'kind': 'round-steps', 'id': 'water-well-steps', 'name': "the Water well's steps", 'at': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'r': 2.7, 'n': 4, 'low': 0, 'h': 0.6, 'tread': 0.2},
     {'kind': 'round', 'id': 'water-well-round', 'name': "the Water well's foot, a true circle", 'centre': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'r': 2.5 / G, 'terrace': 't-m-water'},
     {'kind': 'marker', 'id': 'water-well', 'at': [cx(WATER_WELL[0]), cy(WATER_WELL[1])], 'tag': 'landmark', 'name': "the Water well: it turns the chain of buckets"},

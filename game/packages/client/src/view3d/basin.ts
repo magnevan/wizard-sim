@@ -12,11 +12,13 @@ import * as THREE from 'three';
 import { BA, BASIN, BASIN_PHASE, BP, KIND, MAX_SEATS, SURF, T, basinLevel, basinPhase, basinSite, basinTicks, byWell, surfAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { TP_TIME, kitMat, kitModel } from '../world/kit-render';
+import { tuftCards } from '../world/kit-ground';
 import { smokeMesh } from '../world/kit-smoke';
 import { waterMesh } from '../world/kit-water';
 import { model } from '../art/model-pose';
 import { BUCKET_MODEL } from './bodies-track';
 import { BodyBurn } from './fx/body-burn';
+import type { SpellLights } from './fx/lights';
 import { MAX } from './fx/statuses';
 import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
 
@@ -24,18 +26,22 @@ import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell 
 const FULL = 1.05, FIRST = 0.16;
 /** u the sheet's outline is from the basin's middle: up to the wall. */
 const SHEET = 17.2;
-/** The well's light on the stone round it: its colour, u out over the floor of its ring, and u up the inside of the vessels. */
-const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1;
+/** The well's light on the stone round it: its colour, u out over the floor of its ring, u up the inside of the vessels, and u out over the grass. */
+const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1, GLOW_OUT = 7.5;
+/** The light the mended well throws on the steps and the grass: from the ring's middle and from in front of it (u out from the well, u up, how strong, how far it reaches). */
+const THROWS = [[0, 0, 3, 50, 12], [2.6, 4, 2.6, 26, 7]] as const;
+/** Clumps of sedge in the mud, u from the basin's middle, and the share of its water that hides them. */
+const SEDGE = [[-9.5, -8], [-4.5, -10.5], [4, -11.5], [-12.5, 1.5], [-6, 6.5], [1.5, 9.5], [9, 5.5], [-1, -4], [12, -3.5]] as const, DROWNED = 0.75;
 /** The chain of buckets, u from the well (greybox.py `bucket-chain`), and u back from it to the solid ground it stands level with. */
 const CHAIN_AT = [15.8, -4] as const, ARM_FOOT = 5;
-/** The lion's head at the end of the channel: its size to the model's, u it stands back from the spout's place, and how far under the coping its slab is sunk. */
-const LION = { scale: 1.15, back: 0.25, sunk: 0.12 } as const;
+/** The lion's head at the end of the channel: its size to the model's, u it stands back from the spout's place, how far under the coping its slab is sunk, and what brings its pale marble to the coping's stone. */
+const LION = { scale: 1.15, back: 0.25, sunk: 0.12, stone: 0xd2ad78 } as const;
 /** The handcart: its size to the kit's. */
 const CART = 0.72;
 /** The smoke off what is left of it (m, s): two thin threads. */
 const SMOKE = { z: 0, r: 0.12, puffs: 7, life: 5, rise: 1.9, drift: 0.7, grow: 0.75, lit: '#c9c4bd', shade: '#77747a' } as const;
 /** The cart's fire: u along it, u up, u tall, u in radius. Low, and BEHIND u to the far side of it, so the cinders in it stand dark before it. */
-const FIRES = [[0.8, 0.7, 0.75, 0.45], [-0.8, 0.7, 0.65, 0.45], [0, 0.85, 0.9, 0.5]] as const, BEHIND = 0.7;
+const FIRES = [[0.8, 0.7, 0.75, 0.45], [-0.8, 0.7, 0.65, 0.45], [0, 0.85, 0.9, 0.5]] as const, BEHIND = 0.4;
 /** The channel from the chain house to the spout, counted from the well. */
 const CHANNEL = [[8, -4], [-4, -4], [-8, 0]] as const;
 /** How wide its water is to each side (past its banks, which cover the rest), how deep, and how long the way is, u. */
@@ -70,6 +76,7 @@ export class BasinView {
   private pour: Pour | null = null;
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
   private burn = new BodyBurn(MAX, this.gas);
+  private sedge: THREE.Group | null = null;
   private sheet: Creep | null = null;
   private run: Creep | null = null;
 
@@ -79,7 +86,7 @@ export class BasinView {
     basinModel('boat', (m) => { m.position.y = -BOAT_RIM; hull.add(m); });
     hull.add(boards());
     this.boat.add(hull);
-    basinModel('spout', (m) => { m.scale.setScalar(LION.scale); m.position.set(0, -LION.sunk, -LION.back); this.lion.add(m); });
+    basinModel('spout', (m) => { m.scale.setScalar(LION.scale); m.position.set(0, -LION.sunk, -LION.back); m.traverse((q) => { const mat = (q as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; mat?.color.setHex(LION.stone); }); this.lion.add(m); });
     this.cart.rotation.y = -0.6;
     this.boat.rotation.y = 0.5;
     for (const x of [-0.6, 0.5]) { const m = smokeMesh(SMOKE, 1 / 0.6, 3 + x); m.position.set(x, 1, 0); this.smoke.add(m); }
@@ -104,13 +111,15 @@ export class BasinView {
     this.boat.position.copy(ground(...byWell(w, BASIN.boat)));
     hull.rotation.x = LIES * (1 - floats) + 0.04 * floats * Math.sin(t * 1.1);
     hull.position.y = 0.62 + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);
-    this.well.group.position.copy(ground(...o.well));
+    this.well.group.position.copy(ground(...o.well)).y -= RING.floor;   // (what stands there is the top of its steps)
     const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands));
     this.well.sync(steady ? RING.vessels : hands * RING.vessels, steady);
     this.chain.group.position.copy(ground(o.well[0] + CHAIN_AT[0] - ARM_FOOT, o.well[1] + CHAIN_AT[1])).x += ARM_FOOT;
     this.chain.sync(p >= BASIN_PHASE.lesson, t);
     this.lion.position.copy(ground(...o.spout));
     this.lion.rotation.y = Math.atan2(o.mid[0] - o.spout[0], o.mid[1] - o.spout[1]);
+    this.sedge ??= sedge(this.group, ground, o.mid);
+    this.sedge.visible = basinLevel(w) < DROWNED;
     const k = steady ? 1 : 0.5 * hands;
     this.glow.visible = k > 0;
     for (const m of this.glow.children) ((m as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uK.value = k * (0.92 + 0.08 * Math.sin(t * 1.7));
@@ -169,6 +178,29 @@ export class BasinView {
   }
 }
 
+/** The well's light on what stands round it, from the spell effects' pool (fx/lights.ts), so nothing is compiled for it. */
+export function basinGlow(w: World, lights: SpellLights, height: (x: number, y: number) => number): void {
+  const o = w.basin && basinSite(w.def), p = basinPhase(w);
+  if (!o || p < BASIN_PHASE.well) return;
+  const k = p > BASIN_PHASE.well ? 1 : 0.4 * Math.min(1, w.basin!.state[BA.hands] / T(BASIN.hands)), up = height(...o.well);
+  for (const [x, y, z, strength, reach] of THROWS) lights.add(o.well[0] + x, up + z, o.well[1] + y, LIGHT, k * strength, reach);
+}
+
+/** The sedge in the dry mud: at each place a few long tufts close together. */
+function sedge(group: THREE.Group, ground: Ground, mid: readonly [number, number]): THREE.Group {
+  const roots: number[] = [], fans: number[] = [];
+  SEDGE.forEach(([x, y], n) => {
+    for (let k = 0; k < 6; k++) {
+      const a = n * 1.3 + k * 2.4, r = 0.12 + 0.07 * k, p = ground(mid[0] + x + Math.cos(a) * r, mid[1] + y + Math.sin(a) * r * 0.7), s = 0.85 + 0.12 * ((n * 3 + k * 5) % 4);
+      roots.push(p.x, p.y, p.z);
+      fans.push(s, s * 1.05, (k % 2 ? 1 : -1) * (8 + ((n + k) % 4)));
+    }
+  });
+  const g = tuftCards(roots, fans);
+  group.add(g);
+  return g;
+}
+
 /** The boat's floor boards, clear of the water it floats in. */
 function boards(): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2).scale(2.1, 1, 0.78), new THREE.MeshStandardMaterial({ color: 0x5a4630, roughness: 0.95 }));
@@ -200,8 +232,10 @@ function glowing(): THREE.Group {
   });
   const g = new THREE.Group(), floor = new THREE.Mesh(new THREE.CircleGeometry(GLOW, 32).rotateX(-Math.PI / 2), mat('0.62 * smoothstep(0.5, 0.0, length(vUv - 0.5))'));
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(RING.out - RING.r, RING.out - RING.r, GLOW_UP, 32, 1, true), mat('0.5 * (1.0 - vUv.y)'));
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(GLOW_OUT, 40).rotateX(-Math.PI / 2), mat('0.6 * smoothstep(0.5, 0.2, length(vUv - 0.5))'));
+  grass.position.y = 0.12;
   floor.position.y = RING.floor + 0.03; wall.position.y = RING.floor + GLOW_UP / 2;
-  g.add(floor, wall);
+  g.add(floor, wall, grass);
   return g;
 }
 

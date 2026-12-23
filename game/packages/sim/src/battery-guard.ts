@@ -41,8 +41,8 @@ export const GATE_HOLD = {
   hail: 6,
   /** u/s she runs in and charges, and follows with the maul up; how many times a soldier's pace the others run in. */
   run: 7, follow: 4, haste: 1.9,
-  /** She charges a goblin this near a wizard and this near the gate (u), for this long at most (s). */
-  upon: 7, charge: 26, chase: 5,
+  /** She charges a goblin this near a wizard and this near the gate (u: the lotuses at the far ends are within it), for this long at most (s: from down the road to the lotuses). */
+  upon: 7, charge: 42, chase: 8,
   /** u from her goblin she stops to raise the maul; s it is up, falls, and lies there; u it reaches; s whoever it meets stays down, by the well and at the gate (where she swings again and again). */
   close: 2.4, raise: 1.2, swing: 0.6, lean: 1, reach: 4.5, floor: 3.5, floorHome: 1.5,
   /** u/s her swing pushes: it floors goblins and takes nothing from them. */

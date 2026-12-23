@@ -38,7 +38,7 @@ const LIST = [
   { key: 'mostly', by: 'sergeant', text: 'Mostly.', seconds: 1.8 },
   // the academy's horn, told in words over its two blasts (EV.horn)
   { key: 'hornTwice', who: 'From the wall', place: 'yard', text: 'The horn. Twice.', seconds: 2.5 },
-  { key: 'thatsUs', by: 'sergeant', text: "That's us. You: main gate, over the bridge. Stay together.", seconds: 4 },
+  { key: 'thatsUs', by: 'sergeant', text: "That's us. You, go with her and get that well mended!", seconds: 4 },
   { key: 'wellLight', by: 'slingSoldier', text: "You used to see the well's light from here.", seconds: 3.5 },
   { key: 'notYet', by: 'roadGuard', text: "Not that way yet. The well's choked, and we need it.", seconds: 3.5 },
   { key: 'goOn', by: 'roadGuard', text: 'You mended the well? They need you up at the battery.', seconds: 4 },

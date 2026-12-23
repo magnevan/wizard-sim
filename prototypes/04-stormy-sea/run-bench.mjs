@@ -14,6 +14,6 @@ const srv = http.createServer((q, r) => { const f = q.url.split('?')[0].slice(1)
 await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const b = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: soft ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 console.log('own Chrome, process', b.process()?.pid);
-try { const p = await b.newPage(); let broken; const failed = new Promise((_, no) => { broken = no; }); p.on('pageerror', (e) => broken(e));
+try { const p = await b.newPage(); let broken; const failed = new Promise((_, no) => { broken = no; }); p.on('pageerror', (e) => broken(e)); p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.location()?.url ?? '')) broken(new Error(m.text())); });
   await p.goto(`http://127.0.0.1:${srv.address().port}/bench.html${soft ? '?quick' : ''}`); await Promise.race([failed, p.waitForFunction(() => window.result, { timeout: 170000 })]); console.log(JSON.stringify(await p.evaluate(() => window.result), null, 1));
 } finally { await b.close(); srv.close(); }

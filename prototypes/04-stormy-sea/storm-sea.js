@@ -77,8 +77,8 @@ export const waterFragment = /* glsl */ `
     // ---- the calm sea (drawn only where it shows)
     if(k<0.5){
       float far=smoothstep(0.0,4.0,d), band=fb(vec2(c*0.16,s*0.42)-drift*1.5);
-      vec3 calm=mix(vec3(0.090,0.655,0.640),vec3(0.020,0.390,0.590),far*smoothstep(0.12,0.80,band*0.40+0.60*smoothstep(26.0,6.0,distance(vP,vec2(-12.0,-9.0)))));
-      calm*=0.90+0.13*fb(vec2(c*0.30,s*1.1)+drift*2.0)+0.13*smoothstep(1.0,0.1,x)*(0.4+0.6*max(ahead,smoothstep(0.5,0.0,x)));
+      vec3 calm=mix(vec3(0.090,0.655,0.640),vec3(0.020,0.390,0.590),far*smoothstep(0.12,0.80,band*0.40+0.60*(1.0-smoothstep(6.0,26.0,distance(vP,vec2(-12.0,-9.0))))));
+      calm*=0.90+0.13*fb(vec2(c*0.30,s*1.1)+drift*2.0)+0.13*(1.0-smoothstep(0.1,1.0,x))*(0.4+0.6*max(ahead,(1.0-smoothstep(0.0,0.5,x))));
       float gl=smoothstep(0.80,0.90,tn(vP*0.42+drift*2.0)); if(gl>0.0) gl*=smoothstep(0.76,0.90,tn(vec2(c*1.5,s*5.0)+wTime*vec2(0.4,0.9)));
       col=calm+vec3(1.0,0.78,0.42)*gl*0.8;
     }
@@ -90,10 +90,10 @@ export const waterFragment = /* glsl */ `
       float up=clamp(w.x/2.1,0.0,1.0), t=clamp(up*1.15+0.30*(brush-0.5)+0.10,0.0,1.0);
       vec3 deep=vec3(0.020,0.165,0.285), mid=vec3(0.030,0.315,0.430), teal=vec3(0.075,0.560,0.575), glow=mix(vec3(0.26,0.80,0.66),vec3(0.30,0.84,0.40),wWild);
       vec3 storm=mix(deep,mid,smoothstep(0.02,0.38,t));
-      float over=max(ahead,smoothstep(0.24,0.0,x));                             // the light goes on a little over the top
-      float face=over*smoothstep(0.95,0.25,x)*smoothstep(0.12,0.75,amp+0.9*hit);
+      float over=max(ahead,(1.0-smoothstep(0.0,0.24,x)));                             // the light goes on a little over the top
+      float face=over*(1.0-smoothstep(0.25,0.95,x))*smoothstep(0.12,0.75,amp+0.9*hit);
       storm=mix(storm,teal,face*smoothstep(0.10,0.52,t+0.30*(fine-0.5)));
-      storm=mix(storm,glow,face*smoothstep(0.30,0.80,up+0.45*(brush-0.5))*smoothstep(0.80,0.20,x)*mix(0.60,1.0,wWild));   // light through the thin top
+      storm=mix(storm,glow,face*smoothstep(0.30,0.80,up+0.45*(brush-0.5))*(1.0-smoothstep(0.20,0.80,x))*mix(0.60,1.0,wWild));   // light through the thin top
       storm*=1.0-0.26*smoothstep(mix(0.80,0.62,ahead),1.0,x);                                                              // the dark foot
       storm*=0.80+0.42*clamp(lit,0.0,1.0); storm+=vec3(0.05,0.055,0.03)*smoothstep(0.55,0.75,fine)*(1.0-up);
       // toward the sunny side the storm's water clears to turquoise
@@ -128,7 +128,7 @@ export const waterFragment = /* glsl */ `
     if(d<2.6){
       float slap=exp(-max(0.0,fract((wCrest-s)/(wLam*wEvery))*wLam*wEvery)/5.0)*wStorm;
       float rim=smoothstep(0.0,0.10,(mix(0.16,0.30,k)+1.1*slap)*(0.10+1.5*tn(vP*1.7+drift*5.0)*tn(vP*0.7-drift*3.0+4.0)*1.6)-d);
-      rim*=mix(1.0,smoothstep(0.25,0.50,fb(vP*vec2(2.6,3.4)-drift*3.0)+0.35*smoothstep(0.5,0.0,d)),k); foam=max(foam,rim*mix(0.75,0.95,k));
+      rim*=mix(1.0,smoothstep(0.25,0.50,fb(vP*vec2(2.6,3.4)-drift*3.0)+0.35*(1.0-smoothstep(0.0,0.5,d))),k); foam=max(foam,rim*mix(0.75,0.95,k));
       float ringy=smoothstep(0.90,0.97,0.5+0.5*sin(d*5.0+wTime*1.3+3.0*tn(vP)))*(1.0-smoothstep(0.3,1.1,d))*(1.0-k); foam=max(foam,ringy*0.5);
     }
     vec3 white=mix(vec3(0.70,0.86,0.86),vec3(1.0,0.975,0.90),clamp(0.35+0.75*lit+0.45*(fine-0.45),0.0,1.0));
@@ -154,12 +154,12 @@ export const sheetFragment = /* glsl */ `
     vec2 q=vP-wGo*(front*0.8);                                            // the foam rides with the sheet
     float r=1.0-abs(2.0*tn(vec2(dot(q,vec2(-wGo.y,wGo.x))*1.15,dot(q,wGo)*0.75)+0.8*tn(q*0.9))-1.0);
     float net=smoothstep(0.86,0.97,r)*(0.75-0.35*ebb);
-    float edge=smoothstep(0.34,0.10,inside)*on, line2=smoothstep(0.10,0.03,abs(inside-0.75-0.5*tn(vP*0.8)))*0.6*on;
-    float burst=(1.0-smoothstep(0.0,0.55,age))*smoothstep(1.6,0.0,vIn);
+    float edge=(1.0-smoothstep(0.10,0.34,inside))*on, line2=(1.0-smoothstep(0.03,0.10,abs(inside-0.75-0.5*tn(vP*0.8))))*0.6*on;
+    float burst=(1.0-smoothstep(0.0,0.55,age))*(1.0-smoothstep(0.0,1.6,vIn));
     float foam=max(max(edge*mix(1.0,0.55,ebb),line2),max(net*on,burst*on));
     // where it has been, the floor stays dark and wet a while
-    float wetR=R*run, wet=smoothstep(0.0,0.35,wetR-vIn)*(1.0-smoothstep(3.0,per/wSpeed,age))*step(0.0001,age);
-    float body=smoothstep(R,0.0,vIn); vec3 water=mix(vec3(0.42,0.80,0.70),vec3(0.13,0.66,0.66),body); float a=on*mix(0.22,0.78,body)*thin; vec3 col=water;
+    float wetR=R*run, wet=smoothstep(0.0,0.35,wetR-vIn)*(1.0-smoothstep(min(3.0,per/wSpeed-1.0),per/wSpeed,age))*step(0.0001,age);
+    float body=(1.0-smoothstep(0.0,max(R,0.01),vIn)); vec3 water=mix(vec3(0.42,0.80,0.70),vec3(0.13,0.66,0.66),body); float a=on*mix(0.22,0.78,body)*thin; vec3 col=water;
     float shine=smoothstep(0.70,0.80,tn(vP*vec2(1.2,2.6)+wTime*0.3))*on*0.35; col+=vec3(0.5,0.45,0.3)*shine;
     float dark=0.26*wet*(1.0-on); col=mix(col,vec3(0.10,0.05,0.06),dark/max(dark+a,0.001)); a=a+dark;
     col=mix(col,vec3(1.0,0.98,0.92),foam); a=max(a,foam*0.95);

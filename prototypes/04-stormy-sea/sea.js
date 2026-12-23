@@ -76,7 +76,7 @@ function bakeNoise() {
 }
 U.wNoise = { value: bakeNoise() };
 const water = new THREE.Mesh(new THREE.PlaneGeometry(BOX.w, BOX.h, 204, 180).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: waterVertex, fragmentShader: waterFragment }));
-water.position.set(BOX.x + BOX.w / 2, WATER, BOX.z + BOX.h / 2); water.frustumCulled = false; scene.add(water);
+water.position.set(BOX.x + BOX.w / 2, WATER, BOX.z + BOX.h / 2); water.frustumCulled = false; water.renderOrder = 1; scene.add(water);   // after the floor, so what the floor hides isn't drawn
 // ---- the sheet: a grid over the quay, each point knowing how far the water came to reach it (from the nearest edge that faces the wave)
 {
   const from = []; for (let k = 1; k <= 7; k++) { const [ax, az] = quay[k - 1], [bx, bz] = quay[k], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35); for (let i = 0; i < n; i++) from.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]); }
@@ -107,7 +107,7 @@ export function advance(dt) {
 }
 export function draw() {
   const n = Math.max(1, Math.round(state.every * SPEED / 10));
-  U.wEvery.value = n; U.wLam.value = state.every * SPEED / n; U.wCount.value = state.count % 512;
+  U.wEvery.value = n; U.wLam.value = state.every * SPEED / n; U.wCount.value = state.count;
   U.wCrest.value = LAND + (state.beat - 0.7) * state.every * SPEED;   // it lands seven tenths into each beat
   U.wStorm.value = state.storm; U.wWild.value = state.wild; U.wTime.value = state.time;
   gl.render(scene, cam);

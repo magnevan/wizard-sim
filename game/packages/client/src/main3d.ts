@@ -173,7 +173,7 @@ async function boot(): Promise<void> {
   /** Every lag spike since boot, and why (spike-log.ts). */
   const spikes = headless ? null : new SpikeLog({
     held: () => ({ programs: view.renderer.info.programs?.length ?? 0, textures: view.renderer.info.memory.textures, geometries: view.renderer.info.memory.geometries }),
-    shaders: (n) => (view.renderer.info.programs ?? []).slice(n).map((p) => p.name || p.type),
+    shaders: (n) => (view.renderer.info.programs ?? []).slice(n).map((p) => p.name || 'unnamed'),
     spot: () => { const [x, y] = partyMid(); return { room: world.def.id, x, y }; },
   });
   if (spikes) {

@@ -121,6 +121,9 @@ export const rowLit = (w: World, r: number): boolean => r < ROWS.length && lineL
 /** Does nobody walking into body i shove it (Mode.planted): everyone but the crowd on their feet? */
 export const sleeperStays = (w: World, i: number): boolean => { const k = sleeperOf(w, i); return k >= 0 && (CAMP[k].row !== CROWD || w.inf!.campPhase[k] === CP.hurt); };
 
+/** Is body i one of the crowd on their feet, who stand close round a wizard and are never to hold them there (Mode.givesWay)? */
+export const crowdGives = (w: World, i: number): boolean => { const k = sleeperOf(w, i); return k >= 0 && !sleeperStays(w, i); };
+
 /** Where a healing spring of radius r at (x, y) reaches sleeper k: in its circle, or in a lit row of which it touches any bed. */
 function reaches(w: World, k: number, x: number, y: number, r: number): boolean {
   const well = infirmaryWell(w.def)!, b = w.bodies, row = CAMP[k].row;

@@ -36,6 +36,7 @@ export function collide(w: World): void {
       // Stone armour's slabs are a wall for the enemy, not a shove on the wearer: only real body contact moves the wearer.
       // why: code/2026-12-21-slab-spacing
       if (d >= b.r[i] + b.r[j]) { if (ri !== b.r[i]) wi = 0; if (rj !== b.r[j]) wj = 0; }
+      if (i < MAX_SEATS && w.mode.givesWay?.(w, j)) wi = 0;
       const tot = wi + wj || 1, push = min - d, ux = dx / d, uy = dy / d;
       b.x[i] -= (ux * push * wi) / tot; b.y[i] -= (uy * push * wi) / tot;
       b.x[j] += (ux * push * wj) / tot; b.y[j] += (uy * push * wj) / tot;

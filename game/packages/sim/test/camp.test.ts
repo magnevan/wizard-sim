@@ -121,6 +121,19 @@ describe('one Life finishes one job', () => {
   });
 });
 
+describe('the crowd', () => {
+  it('never hold up the wizard they stand round, even one who cannot move aside', () => {
+    const w = freed(), i = w.inf!.campSlot[group(CROWD)[0]], b = w.bodies, well = infirmaryWell(w.def)!;
+    w.inf!.campPhase[group(CROWD)[0]] = CP.well;
+    put(w, 0, -4, 14);
+    for (let t = 0; t < 60; t++) {
+      b.x[i] = well.x - 6; b.y[i] = well.y + 14; // as if wedged there
+      step(w, [{ ...NO_INPUT, moveX: -127 }, ...NONE.slice(1)]);
+    }
+    expect(b.x[0]).toBeLessThan(well.x - 7);
+  });
+});
+
 describe('what a wizard is shown', () => {
   it('each cast once, by the people who need it, and each wizard for themselves', () => {
     const w = freed(2);

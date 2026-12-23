@@ -33,7 +33,7 @@ import { archerRest, flamePress, layFlame, lineGuardPost, newFlame, stamperFace,
 import {
   INFIRMARY_CHECKPOINTS, atInfirmary, forgetBody, hasInfirmary, inInfirmary, infirmaryLeaveTo, infirmaryReached, lateInfirmary, newInfirmary, tickInfirmary,
 } from './infirmary';
-import { campPost, sleeperOf, sleeperStays, springReaches } from './camp';
+import { campPost, sleeperOf, sleeperStays, crowdGives, springReaches } from './camp';
 import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from './patients';
 import { tickWayside, wayfarerOf, wayfarerPost, wayfarerStays, wayfarerStruck } from './wayside';
 import { ambushAt, hasAmbush, inAmbush, newAmbush, tickAmbush } from './ambush';
@@ -218,6 +218,7 @@ const INFIRMARY_MODE: Mode = {
   struck: patientStruck,
   spares: (w, i) => isPatient(w, i) || sleeperOf(w, i) >= 0,
   planted: (w, i) => patientDown(w, i) || sleeperStays(w, i),
+  givesWay: crowdGives,
   zoneReaches: springReaches,
   late: (w) => lateInfirmary(w),
   regen: (w, i) => (i >= 0 && i < MAX_SEATS ? CAMPAIGN.regen : undefined),
@@ -344,6 +345,7 @@ function withInfirmary(m: Mode): Mode {
     struck: (w, src, t, o) => patientStruck(w, src, t, o) ?? wayfarerStruck(w, src, t, o) ?? m.struck?.(w, src, t, o),
     spares: (w, i) => isPatient(w, i) || sleeperOf(w, i) >= 0 || wayfarerOf(w, i) >= 0 || (m.spares?.(w, i) ?? false),
     planted: (w, i) => patientDown(w, i) || sleeperStays(w, i) || wayfarerStays(w, i) || (m.planted?.(w, i) ?? false),
+    givesWay: (w, i) => crowdGives(w, i) || (m.givesWay?.(w, i) ?? false),
     zoneReaches: (w, z, i) => springReaches(w, z, i) || (m.zoneReaches?.(w, z, i) ?? false),
     late: (w) => { m.late?.(w); if (w.inf) lateInfirmary(w); },
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inInfirmary(w, i),

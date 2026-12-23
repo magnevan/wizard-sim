@@ -1,3 +1,4 @@
+import { WAVE_GO } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { bakeFoam, bakeWaves, STORM_GO } from '../src/world/sea-bake';
 
@@ -5,6 +6,11 @@ describe('the stormy sea, baked', () => {
   const f = bakeWaves({ n: 32, size: 46, frames: 8, loop: 9.6, short: 4, long: 22, peak: 11, go: STORM_GO, spread: 9, rms: 0.52, chop: 0.75, fold: 0.6, fade: 2.6, seed: 11 });
   /** The height at a texel, u; frames and places wrap. */
   const h = (t: number, i: number, j: number) => ((f.move[((t % 8) * 1024 + ((j + 32) % 32) * 32 + ((i + 32) % 32)) * 4 + 1] / 255) * 2 - 1) * f.moveBy;
+
+  it('runs the way the waves that hit do', () => {
+    const l = Math.hypot(...STORM_GO);
+    expect(STORM_GO[0] / l).toBeCloseTo(WAVE_GO[0], 3); expect(STORM_GO[1] / l).toBeCloseTo(WAVE_GO[1], 3);
+  });
 
   it('is as tall as asked, about the calm level', () => {
     let sum = 0, sq = 0;

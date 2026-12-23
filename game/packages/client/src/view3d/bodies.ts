@@ -164,6 +164,7 @@ export class Bodies3D {
         if (fx?.glance) p.glance = fx.glance;
         if (fx?.stoop) p.stoop = fx.stoop;
         if (fx?.reach) p.reach = fx.reach;
+        if (fx?.ears) p.ears = fx.ears;
         if (fx?.props) p.props = fx.props;
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
@@ -416,7 +417,7 @@ export class Bodies3D {
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
     const k = deathFrom(slug, f.s, f.who);
-    const fx = f.arch === ARCH.torchbearer ? this.lastFx[f.who] : null, held = fx ? { stoop: fx.stoop, reach: fx.reach && [...fx.reach] as [number, number, number], props: fx.props } : {};
+    const fx = f.arch === ARCH.torchbearer ? this.lastFx[f.who] : null, held = fx ? { stoop: fx.stoop, reach: fx.reach && [...fx.reach] as [number, number, number], ears: fx.ears, props: fx.props } : {};
     const last = this.frozenPose.get(f.who) ?? { ...livePose(slug, f.s, f.who), ...held };   // (a frozen body dies in the pose it froze in)
     this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });
   }
@@ -457,6 +458,7 @@ export class Bodies3D {
       Object.assign(p, w2 > 0 ? { move2: d.last.move, t2: d.last.t, w2 } : {});
       if (w2 > 0 && d.last.stoop) p.stoop = d.last.stoop * w2;
       if (w2 > 0 && d.last.reach) p.reach = [d.last.reach[0] * w2, d.last.reach[1] * w2, d.last.reach[2]];
+      if (w2 > 0 && d.last.ears) p.ears = [d.last.ears[0] * w2, d.last.ears[1] * w2];
     }
     this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size);
   }

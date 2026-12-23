@@ -8,8 +8,9 @@
  * the beaten: those come from the deaths of the last few seconds.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, SLIPPED, basinPhase, bringsTo, byWell, catchesIn, clipRay, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, SLIPPED, basinPhase, bringsTo, byWell, catchesIn, soakOf, clipRay, type World } from '@wizard-sim/sim';
+import gearUrl from '../../../../content/assets/torchbearer/gear.glb?url';
+import { modelLoader } from '../world/gltf';
 import { model, type Inst, type LivePose } from '../art/model-pose';
 import { pathTime } from '../art/live-pose';
 import { tag } from '../census';
@@ -28,8 +29,10 @@ const MAX = 40, MAX_OFF = 20, FLAMES = 16, PUFFS = 14;
 const STEAM = 1.5;
 const TAU = Math.PI * 2;
 
+/** Radians its ears hang soaked and standing, are swept back at a run, and flap by. */
+const EARS = { droops: 1.15, idle: 0.15, flies: 0.4, flaps: 0.14 } as const;
 /** How far it stoops (radians) and how high its torch arm points; the same with straw held over its head, reaching into the cart's fire, and under the boat it lifts. */
-const HOLDS = { stoop: 0.5, torch: 1.2, carry: 1.35, snatch: [0.6, 0.05], lift: [0.6, 0.35] } as const;
+const HOLDS = { stoop: 1.2, torch: 0.85, carry: 1.35, snatch: [0.6, 0.05], lift: [0.6, 0.35] } as const;
 /** Under the boat before they lift it: u from the boat's middle, and u they keep down for the hull to cover them; how big their flames are under it. */
 const HIDES = { near: 1.6, down: 1, flame: 0.45 } as const;
 /** One beaten by Water, s: down, up on its feet by, and the run eased into over; u it is bowled over; u/s it runs; the clip of its fall by the time; s it takes to vanish at the end. */
@@ -57,11 +60,17 @@ const bare = (w: World, i: number): boolean => bringsTo(w, i) >= 0;
 /** How far its stick has caught, 0 to 1. */
 const caught = (w: World, i: number): number => (atCart(w, i) ? Math.max(0, 1 - Math.max(0, catchesIn(w, i)) / SLIPPED.flares) : 1);
 
+/** How its ears hang and are swept back (radians): soaked, they droop; running, they fly. */
+const earsAt = (wet: number, speed: number, t: number): [number, number] => {
+  const run = Math.min(1, speed / 5) * (1 - 0.6 * wet);
+  return [EARS.droops * wet + EARS.idle * (1 - run) + EARS.flaps * run * Math.sin(t * 22), EARS.flies * run];
+};
 /** How it holds itself over what every goblin does: stooped, its torch up; its arm is its own while it strikes. */
 export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | null {
   if (!isBearer(w, i)) return null;
   const b = w.bodies, leap = yardLeap(w, i, alpha), t = (b.aiT[i] + alpha) / 60, ai = b.ai[i];
   const fx: BodyFx = { lift: (leap?.up ?? 0) - hides(w, i), ...(leap ? { off: [leap.x, leap.y] as const } : {}), lean: 0, away: [1, 0], flash: 0, props: [] };
+  fx.ears = earsAt(soakOf(w, i), Math.hypot(b.vx[i], b.vy[i]), w.clock[0] / 60 + i);
   if (b.down[i] > 0) return fx;
   const free = ai === AI.windup ? 1 - Math.min(1, t / 0.15) : ai === AI.cooldown ? Math.max(0, Math.min(1, (t - 0.35) / 0.3)) : 1;
   if (peeks(w, i)) return { ...fx, stoop: HOLDS.lift[0], reach: [1, 1, HOLDS.lift[1]] };
@@ -70,35 +79,17 @@ export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | 
   return { ...fx, stoop: HOLDS.stoop, reach: [0, free, HOLDS.torch + 0.08 * Math.sin(w.clock[0] / 9 + i * 2)] };
 }
 
-/** The colour `hex` on every point of `g`, a little lighter or darker by `by`. */
-function painted(g: THREE.BufferGeometry, hex: number, by = 1): THREE.BufferGeometry {
-  const c = new THREE.Color(hex).multiplyScalar(by), n = g.attributes.position.count, col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv');
-  return g.index ? g.toNonIndexed() : g;
-}
-/** The straw on its back: a round hump of stalks combed back and down, tied with two ropes. Its middle at 0, the goblin's back toward +x. */
-function strawHump(): THREE.BufferGeometry {
-  const parts = [painted(new THREE.IcosahedronGeometry(1, 2).scale(0.4, 0.38, 0.42), 0xa8690c)], up = new THREE.Vector3(0, 1, 0), n = 170;
-  for (let k = 0; k < n; k++) {
-    // spread evenly over the ball, but for the side that lies on its back
-    const y = 1 - (2 * (k + 0.5)) / n, a = k * 2.39996, r = Math.sqrt(1 - y * y), out = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
-    if (out.x > 0.75) continue;
-    const jit = (q: number): number => ((Math.sin(k * 12.9898 + q * 78.233) * 43758.5453) % 1);
-    const along = out.clone().multiplyScalar(0.55).add(new THREE.Vector3(-0.75 + 0.3 * jit(1), -0.35 + 0.3 * jit(2), 0.35 * jit(3))).normalize(), long = 0.34 + 0.16 * Math.abs(jit(4));
-    const g = new THREE.ConeGeometry(0.036, long, 4).translate(0, long * 0.32, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, along)).translate(out.x * 0.38, out.y * 0.36, out.z * 0.4);
-    parts.push(painted(g, k % 3 ? 0xf0a41c : 0xffc64a, 0.85 + 0.25 * Math.abs(jit(5))));
-  }
-  for (const x of [-0.14, 0.12]) parts.push(painted(new THREE.TorusGeometry(0.44, 0.032, 5, 22).rotateY(Math.PI / 2).translate(x, 0, 0), 0x6b3f1d));
-  return mergeGeometries(parts);
-}
-/** How big the bundle is drawn, how far up from the hips to the neck, and u behind them: low enough for the ears and the head to stand clear of it. */
-const BUNDLE = { size: 0.68, up: 0.45, back: 0.34 } as const;
-/** A stick with its head wrapped in rag, gripped at 0, up along +y: TIP u to where its flame stands. */
+/** How big the bundle is drawn, how far up from the hips to the neck, and u behind them: all of the back, wider than the shoulders, with the head pushed out in front of it. */
+const BUNDLE = { size: 1.12, up: 0.5, back: 0.36 } as const;
+/** u from the grip of a torch to where its flame stands. */
 const TIP = 0.8;
-function torchStick(): THREE.BufferGeometry {
-  return mergeGeometries([painted(new THREE.CylinderGeometry(0.04, 0.03, 1.15, 6).translate(0, 0.2, 0), 0x6a4526), painted(new THREE.CylinderGeometry(0.095, 0.065, 0.24, 8).translate(0, 0.7, 0), 0x2c1a10)]);
+type Gear = Record<'straw' | 'torch', THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>>;
+let gearModel: Promise<Gear> | null = null;
+/** The straw and the torch (tools/sprites-3d/torch_gear.py), fetched once and tried again until they come. */
+function loadGear(use: (g: Gear) => void): void {
+  const get = (): Promise<Gear> => modelLoader().loadAsync(gearUrl).then(({ scene }) => ({ straw: scene.getObjectByName('straw'), torch: scene.getObjectByName('torch') }) as Gear)
+    .catch((e) => { console.warn('the torch goblins have no straw or torches yet', e); return new Promise((r) => setTimeout(r, 5000)).then(get); });
+  void (gearModel ??= get()).then(use);
 }
 const DRY = new THREE.Color(1, 1, 1), SODDEN = new THREE.Color(0.3, 0.27, 0.3), CHARRED = new THREE.Color(0.25, 0.25, 0.28);
 
@@ -196,16 +187,16 @@ export class TorchbearersView {
   /** `parent`: the scene; `fx`: the effects' scene (fx/stage.ts), where a place is the sim's own x and y and the scene's height. */
   constructor(parent: THREE.Object3D, private fx: THREE.Object3D) {
     model(TORCHBEARER.model); // on its way before the first of them comes
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-    this.straw = new THREE.InstancedMesh(strawHump(), mat, MAX + MAX_OFF);
-    this.sticks = new THREE.InstancedMesh(torchStick(), mat, MAX + MAX_OFF);
+    const empty = new THREE.BufferGeometry(), mat = new THREE.MeshStandardMaterial();
+    this.straw = new THREE.InstancedMesh(empty, mat, MAX + MAX_OFF);
+    this.sticks = new THREE.InstancedMesh(empty, mat, MAX + MAX_OFF);
     for (const m of [this.straw, this.sticks]) { m.setColorAt(0, DRY); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; }
     this.flames = new ParticleBatch({ motion: FLAME_MOTION, look: FLAME_LOOK, uniforms: { uAt: { value: this.at }, uBack: { value: this.back }, uTime: { value: 0 } }, cap: MAX * FLAMES, soft: 0.08, order: 3 });
     this.steam = new ParticleBatch({ motion: STEAM_MOTION, look: STEAM_LOOK, uniforms: { uPuff: { value: this.puff }, uTime: { value: 0 } }, cap: (MAX + MAX_OFF) * PUFFS, soft: 0.25, order: 4 });
     this.flames.mesh.name = 'torchbearers.flame'; this.steam.mesh.name = 'torchbearers.steam';
     this.flames.count = this.steam.count = 0;
-    this.group.add(this.straw, this.sticks);
     parent.add(this.group);
+    loadGear((g) => { this.straw.geometry = g.straw.geometry; this.sticks.geometry = g.torch.geometry; this.straw.material = this.sticks.material = g.straw.material; this.group.add(this.straw, this.sticks); });
     fx.add(this.flames.mesh, this.steam.mesh);
   }
 
@@ -258,8 +249,7 @@ export class TorchbearersView {
   dispose(): void {
     this.group.removeFromParent();
     this.fx.remove(this.flames.mesh, this.steam.mesh);
-    for (const m of [this.straw, this.sticks]) { m.geometry.dispose(); m.dispose(); }
-    (this.straw.material as THREE.Material).dispose();
+    this.straw.dispose(); this.sticks.dispose();
     this.flames.dispose(); this.steam.dispose();
   }
 
@@ -299,10 +289,10 @@ export class TorchbearersView {
       at.y = from + (to - from) * hop + WAY.high * 4 * hop * (1 - hop);
     }
     const down = d.thrown + Math.PI, turn = Math.atan2(Math.sin(d.way - down), Math.cos(d.way - down)), runs = { move: 'run', t: ((run / STRIDE) % 1) * (model(TORCHBEARER.model)?.clips.get('run')?.duration ?? 0.5) };
-    const base = { flash: false, props: [], now: age, hl: 0.05 }, up = Math.max(0, Math.min(1, (age - OFF.lies) / (OFF.up - OFF.lies))), into = Math.max(0, Math.min(1, (age - OFF.up + OFF.eases) / OFF.eases));
+    const base = { flash: false, props: [], now: age, hl: 0.05, ears: earsAt(1, 0, age) }, up = Math.max(0, Math.min(1, (age - OFF.lies) / (OFF.up - OFF.lies))), into = Math.max(0, Math.min(1, (age - OFF.up + OFF.eases) / OFF.eases));
     const pose: LivePose = age < OFF.lies ? { ...base, move: 'death', t: pathTime(OFF.falls, age), knock: 0.4, face: down }
       : age < OFF.up ? { ...base, move: 'rise', t: OFF.rises[0] + (OFF.rises[1] - OFF.rises[0]) * up, face: down + turn * up, move2: runs.move, t2: runs.t, w2: into }
-      : { ...base, ...runs, face: d.way, stoop: 0.35, reach: [0.8, 0.8, 0.5 + 0.35 * Math.sin(age * 17)] };
+      : { ...base, ...runs, face: d.way, stoop: 0.35, reach: [0.8, 0.8, 0.5 + 0.35 * Math.sin(age * 17)], ears: earsAt(1, OFF.speed, age) };
     return bodies.guest(d.tick * MAX_BODIES + d.who, TORCHBEARER.model, at, pose, TORCHBEARER.size * Math.max(0.01, Math.min(1, (lasts(d) - age) / OFF.goes)), 1);
   }
 }

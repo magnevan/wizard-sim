@@ -49,6 +49,10 @@ export class Newcomers {
   private jobs = new Map<THREE.Object3D, Job>();
   private masked: { mesh: THREE.Mesh; mask: number }[] = [];
   private looked = 0;
+  /** Shown this frame though not ready, for the wait was up: their draw waits for the driver. */
+  readonly early: string[] = [];
+  /** Programs' meshes the driver has now. */
+  get compiling(): number { let n = 0; for (const j of this.jobs.values()) if (j.out) n++; return n; }
   /** A picture has gone over this frame. */
   private sending = false;
 
@@ -68,7 +72,7 @@ export class Newcomers {
 
   /** Each frame before it is drawn: look for who is new, and move the compiling on. */
   frame(scene: THREE.Scene, world: THREE.Object3D, now: number, host: NewcomerHost): void {
-    this.looked = 0; this.sending = false;
+    this.looked = 0; this.sending = false; this.early.length = 0;
     for (const c of scene.children) {
       if (c === world) continue;
       if (this.crowds.has(c)) for (const u of c.children) this.look(u, u, c.visible, now, c === this.bodies);
@@ -94,6 +98,7 @@ export class Newcomers {
     for (const u of this.units) {
       const late = now - u.since;
       if (u.waits.size && (u.body ? late < BODY_WAIT_MS : late < WAIT_MS || u.frames < WAIT_FRAMES)) { u.frames++; continue; }
+      for (const m of u.waits) this.early.push(`${m.name || materials(m)[0].name || m.type} after ${late.toFixed(0)} ms${this.jobs.get(m)?.out ? '' : ', not handed over'}`);
       this.units.delete(u);
       for (const [root, w] of this.whole) if (w === u) { this.whole.delete(root); this.met.add(root); }
     }

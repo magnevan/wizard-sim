@@ -814,7 +814,7 @@ export class View3D implements GameView {
     // whoever is new in the scene waits, undrawn, for its shaders (behind the loading screen they all compile together)
     prof.begin('newcomers');
     const { stage } = this.spells;
-    if (stage.hold) {
+    if (stage.hold && optOn('newcomers')) {
       this.newcomers ??= new Newcomers(new Set([this.bodies.group, this.folk.group]), this.bodies.group);
       let lights: THREE.Object3D[] | null = null;
       // (what joins while the warm-up runs is looked over once it is done)
@@ -854,6 +854,8 @@ export class View3D implements GameView {
   }
 
   private newcomers: Newcomers | null = null;
+  /** For the spike log: how many new meshes' shaders the driver has, and who was shown before theirs were ready. */
+  waiting(): { compiling: number; early: readonly string[] } { return { compiling: this.newcomers?.compiling ?? 0, early: this.newcomers?.early ?? [] }; }
   /** The map's own lights, found once a build: the map is not walked for them again. */
   private kitLights: { at: number; lights: THREE.Object3D[] } | null = null;
   private lightsNow(): THREE.Object3D[] {

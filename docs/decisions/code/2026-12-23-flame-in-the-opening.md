@@ -15,5 +15,8 @@ topic: Sim and determinism
 - **The soldier minds only goblins within 3 u of the line.** Chasing further, they were shut outside the wall. At 1.8 u four scripted wizards took nearly twice as long at the fire.
 - **The quiet moment** is the glass's clock standing still (`resting`), so nothing else has to know.
 - **The view's lead** (`flame-lead.ts`) is drawn only. Party and cart stand 42 u apart and the picture is about 35 u wide there, so leaning alone could not show both: it pulls out to 1.32 times.
+- **The cart** is one Meshy model (`content/assets/ward/log-cart.glb`, 15,000 triangles), after the picture the user approved. Its fire is the burning body's gas (`fx/body-burn.ts`), as many bodies long, so the two share a program and nothing compiles mid-fight.
+- **Goblins stamp on top of the logs, and the soldier fights beside them**: drawn only (`flameBodyFx`). In the sim both stand on the ground in the cart's middle.
+- **The log road is two worn paths** (`ground.wear`), not a floor of its own: a dirt floor drew a broad band with ruled edges.
 
 **Rejected.** A copy of the fight for the opening: every number would have to be tuned twice.

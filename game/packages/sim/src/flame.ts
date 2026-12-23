@@ -87,7 +87,7 @@ export const FLAME = {
   /** How far north of the line a goblin may be for the guard to go for it, u. */
   guardReach: 3,
   /** How near the line a wizard gets at the cart: it fills the causeway. */
-  cartEdge: 0.8,
+  cartEdge: 1.4,
   /** Where the party starts over once the well is mended. */
   retry: [[10, 5], [12, 5], [10, 7], [12, 7]],
   /** s with everyone down before the step starts again. */

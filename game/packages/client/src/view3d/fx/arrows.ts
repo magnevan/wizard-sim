@@ -44,7 +44,7 @@ function painted(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
 }
 
 /** The arrow along +x, its middle at the origin: thicker than a real one, to be read from the game's camera. */
-function arrowGeometry(): THREE.BufferGeometry {
+export function arrowGeometry(): THREE.BufferGeometry {
   const half = LEN / 2, parts = [
     painted(new THREE.CylinderGeometry(0.042, 0.042, LEN - 0.2, 6).rotateZ(-Math.PI / 2).translate(-0.1, 0, 0), WOOD),
     painted(new THREE.ConeGeometry(0.1, 0.32, 4).rotateZ(-Math.PI / 2).translate(half - 0.16, 0, 0), IRON),

@@ -41,8 +41,6 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('6', 't-gully', "the dry gully along the ward line's outer side", -1, 'rock', 'open', False),
     ('8', 't-gully-mouth', "the gully's mouth, where it opens in the ravine's west bank", -6, 'rock', 'open', False),
     ('7', 't-felled', 'felled timber across the strip', 4, 'meadow', 'open', False),
-    ('9', 't-log-road', 'the log road, over the gully at its narrowest', 4, 'dirt', 'open', True),
-    ('s', 't-log-road-low', "the log road from the ramp's foot to the gorge road", 0, 'dirt', 'open', True),
     ('t', 't-battery-wall', "the battery's wall", 9, 'roof', 'wall', False),
     ('L', 't-wheel', "the wheel house's ledge in the gorge", -10, 'rock', 'open', True),
     ('w', 't-wheel-house', 'the wheel house', -5, 'roof', 'wall', False),
@@ -158,9 +156,13 @@ poly('4', [(210, -259), (215, -259), (217, -252), (221, -245), (221, -236), (218
 poly('V', [(232, -259), (237, -251), (240, -241), (243, -230), (243, -216), (239, -208), (240, -202), (243, -197), (232, -197)], only='A')
 poly('V', [(230, -187), (243, -187), (242, -181), (237, -174), (232, -168), (228, -168)], only='A')   # past the bridge too, so its steps climb over the drop
 rect('3', 232, -259, 256, -178, only='A')
-# the gully: a side arm of the ravine, wandering west along the ward line's outer side, broken by the log road's neck
-def wander(x): return G * round((1.1 * math.sin(x * 0.11) + 0.7 * math.sin(x * 0.31 + 1)) / G)
-def gully(g, x0, x1, more=0): paint(g, lambda p: x0 <= p[0] <= x1 and -230 + min(0, wander(p[0])) - more <= p[1] <= -224 + max(-G, min(0, wander(p[0] + 9))), only='F4')
+# the gully: a side arm of the ravine along the ward line's outer side, broken by the log road's neck. Its lips by sheet x,
+# far and near: nowhere the same width for long, never under the archers (sim flame.ts FLAME.archers) or the ward line's kerb
+LIPS = [(60, -230, -224), (65, -232, -224), (72, -232, -226), (82, -230, -224), (89, -228, -224), (94, -230, -224), (98, -232, -226), (104, -230, -226),
+        (118, -230, -226), (121, -230, -224), (125, -228, -224), (131, -230, -224), (140, -232, -226), (145, -234, -226), (150, -232, -224), (157, -230, -224), (163, -228, -224),
+        (169, -230, -226), (174, -232, -226), (186, -232, -224), (193, -230, -224)]
+def lips(x): return next(l for l in reversed(LIPS) if x >= l[0] or l is LIPS[0])[1:]
+def gully(g, x0, x1, more=0): paint(g, lambda p: x0 <= p[0] <= x1 and lips(p[0])[0] - more <= p[1] <= lips(p[0])[1], only='F4')
 gully('6', TIMBER_X[1] - 2, LOG_X - 6); gully('6', LOG_X + 6, 200); gully('8', 202, 212, more=2); gully('V', 214, 224, more=4)
 # a belt of trees closes the view behind it, with the archers' shelf cut into it, and the strip ends in felled timber
 rect('W', 50, -258, 216, -236, only='F4'); rect('4', LOG_X + 4, -240, 148, -234, only='W')
@@ -187,9 +189,12 @@ ROADS = [
 # runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
 SHORE_ROADS = [[(260, -48), (260, -20)], [(360, 56), (372, 56), (392, 36), (392, -48)]]
 for r in ROADS: line('R', r, 4, only='A')
-# the log road: out of the trees, over the gully's neck, a step aside to its ramp and on to the gorge road
-line('9', [(LOG_X, -258), (LOG_X, -212), (LOG_LOW, -208), (LOG_LOW, STRIP_S)], 2, only='F4W')
-line('s', [(LOG_LOW, STRIP_S + G), (LOG_LOW, -126)], 2, only='A')
+# the log road: out of the trees, over the gully's neck, a step aside to its ramp and on to the gorge road. Two ruts in
+# the grass (log_ruts), so on the sheet it is only the gap it takes through the trees
+line('4', [(LOG_X, -258), (LOG_X, -236)], 2, only='W')
+LOG_ROAD = [(LOG_X + 0.8, -256), (LOG_X - 0.6, -247), (LOG_X + 0.4, -238), (LOG_X, -229), (LOG_X, -219), (LOG_X - 0.4, -213), (LOG_X - 2.6, -205), (LOG_LOW + 0.2, -197), (LOG_LOW, STRIP_S)]
+LOG_ROAD_LOW = [(LOG_LOW, -166), (LOG_LOW + 0.3, -159), (LOG_LOW - 0.9, -150), (LOG_LOW + 0.5, -141), (LOG_LOW + 0.2, -131)]
+RUT, RUT_W = 1.05, 0.95   # u from the road's middle to each rut, and a rut's width
 
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit'))
@@ -382,8 +387,23 @@ def guards_yard():
     return out
 
 
+def log_ruts():
+    """The log road's two ruts, above and below its ramp: a worn path each, a cart's width apart along the road's middle."""
+    out = []
+    for part, pts in (('up', LOG_ROAD), ('low', LOG_ROAD_LOW)):
+        for side in (-1, 1):
+            run = []
+            for k, (x, y) in enumerate(pts):
+                (ax, ay), (bx, by) = pts[max(0, k - 1)], pts[min(len(pts) - 1, k + 1)]
+                d = math.hypot(bx - ax, by - ay)
+                run.append([cx(x - side * RUT * (by - ay) / d), cy(y + side * RUT * (bx - ax) / d)])
+            out.append({'kind': 'wear', 'id': f"log-rut-{part}-{'we'[side > 0]}", 'name': "a rut of the log road", 'w': RUT_W, 'pts': run})
+    return out
+
+
 objects = [
     *guards_yard(),
+    *log_ruts(),
     *campus_buildings(CAMPUS),
     *campus_buildings([r[:5] + r[6:] for r in RANGES], prefix='range', names=[f"an academy range {r[5]}" for r in RANGES]),
     *[{'kind': 'building', 'id': f'hall-{i}', 'building': 'academy-hall-rich' if i == 1 else 'academy-lodge', 'at': [cx(x + w_ / 2), cy(y + h_ / 2)], 'front': 'E' if i == 1 else 'N',
@@ -396,7 +416,7 @@ objects = [
     dict(flight_w('r-infirmary-2', 'the road down to the infirmary: the lower ramp', 306, -52, -48), style='ramp', gradient=RAMP),
     dict(flight_w('r-battery-1', 'the road up from the shore: the upper ramp', 384, -58, -54), style='ramp', gradient=RAMP),
     dict(flight_e('r-battery-2', 'the road up from the shore: the lower ramp', 348, -52, -48), style='ramp', gradient=RAMP),
-    dict(flight_s('r-log', 'the log road down from the ward line', LOG_LOW - 2, LOG_LOW + 2, STRIP_S), style='ramp', gradient=RAMP),
+    dict(flight_s('r-log', 'the log road down from the ward line', LOG_LOW - 2, LOG_LOW + 2, STRIP_S), style='ramp', gradient=RAMP, mat='dirt'),
     {'kind': 'marker', 'id': 'dark-pylon', 'at': [cx(182.3), cy(-220)], 'name': 'the dark pylon: the next one past the last lit, its well on the strip south of it'},
     {'kind': 'marker', 'id': 'glass-halt', 'at': [cx(146), cy(-220)], 'name': 'where the ward line stops short of the log cart'},
     {'kind': 'marker', 'id': 'log-cart', 'at': [cx(LOG_X), cy(-220)], 'name': "the log cart's middle, on the log road in the ward line's gap"},

@@ -32,8 +32,8 @@ import { aimedAt } from '../patients';
 import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
-  N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle,
-  placeRadius, possessed, placeReach, queueOf, specOf, springFinds, type SpellSpec, type World,
+  N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, chargeReach, heldShare,
+  placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -573,8 +573,9 @@ export class Standins {
       try { spec = compile(queueOf(w, i), onMe ? 'area' : 'conjure'); } catch { continue; }
       if (spec.shape === 'todo') continue;
       const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 0.8 : 0.5;
-      if (onMe) { const r = (possessed(w, i) ? w.mode.possession!.ring : SHAPES.novaRadius) + (spec.shape === 'quake' ? 1 : 0) + SHAPES.novaPerRune * Math.max(0, spec.power - 1); B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a); continue; }
-      const st = imbueStretch(d), reach = imbueReach(spec, st), face = Math.atan2(s.aimY[i], s.aimX[i]);
+      const share = heldShare(w, i);
+      if (onMe) { const r = ringRadius(w, i, spec, share); B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a); continue; }
+      const st = imbueStretch(d), palm = spec.shape === 'palm', reach = palm ? palmReach(spec, st) : imbueReach(spec, st) * chargeReach(share), face = Math.atan2(s.aimY[i], s.aimX[i]);
       if (imbueLine(spec)) {
         const ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;
         B.strip(B.tintBuf, x, y, ex, ey, SHAPES.imbueLineHalf * 2, P.mid, 0.2 * a);
@@ -582,7 +583,7 @@ export class Standins {
         B.strip(B.tintBuf, x - nx, y - ny, ex - nx, ey - ny, 0.1, P.deep, a);
         continue;
       }
-      const half = imbueHalf(st) * TAU;
+      const half = (palm ? palmHalf(st) : imbueHalf(st)) * TAU;
       B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
       B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
     }
@@ -592,11 +593,8 @@ export class Standins {
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle) return;
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
     if (!held && !aiming) return;
-    const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]), inReach = (max: number): [number, number] => {
-      const k = dd > max ? max / dd : 1;
-      return possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i] * k, w.bodies.y[i] + s.aimY[i] * k];
-    };
-    let [cx, cy] = inReach(SHAPES.placeRange);
+    const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]);
+    const [cx, cy] = possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i], w.bodies.y[i] + s.aimY[i]];
     const team = lin(X.TEAMS[i % 4].main);
     const reticle = () => { B.circle(B.aimBuf, cx, cy, 0.28, 0.06, team, 0.75); B.ring(B.aimBuf, cx, cy, 0, 0.07, team, 0.7); };
     if (aiming) {
@@ -612,7 +610,6 @@ export class Standins {
     try { spec = compile(queueOf(w, i), 'place', { drag }); } catch { return; }
     if (onMe && (spec.form === EL.shield || spec.form === EL.sigil)) { try { spec = compile(queueOf(w, i), 'area'); } catch { return; } }
     if (spec.shape === 'todo') return;
-    [cx, cy] = inReach(placeReach(spec));
     const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? GLASS_COL : P.mid;
     const ghostWall = (pts: [number, number][]) => {
       for (let k = 0; k + 1 < pts.length; k++) {
@@ -640,7 +637,7 @@ export class Standins {
     if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
     const r = placeRadius(w, i, spec);
     // whoever a healing spring here would reach, at the infirmary: a ring round each, and they light up
-    if (spec.heal && w.inf) for (const j of springFinds(w, cx, cy, r)) {
+    if (spec.shape === 'spring' && w.inf) for (const j of springFinds(w, cx, cy, r)) {
       const [hx, hy] = at(j);
       aimedAt.add(j);
       B.circle(B.aimBuf, hx, hy, 0.95, 0.12, P.mid, 0.6 + 0.25 * Math.sin(t * 6));

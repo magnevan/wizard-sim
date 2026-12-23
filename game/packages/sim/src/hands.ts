@@ -131,7 +131,7 @@ export function heavy(w: World, i: number, face: number, charge: number): void {
 function dash(w: World, i: number, face: number, k: number): void {
   const b = w.bodies, x = b.x[i], y = b.y[i], dx = cosTurns(face), dy = sinTurns(face);
   let reach = (STRUCT.reach.cold ?? 2.8) * ARMS.dashMult;
-  const [wd, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i]);
+  const [wd, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i], true);
   if (wk >= 0) reach = Math.max(0, wd - b.r[i]);
   const p = weaponPayload(w.seats.weaponEls, i);
   // bodies along the lane, nearest first
@@ -226,11 +226,9 @@ export function special(w: World, i: number, face: number, tx: number, ty: numbe
     return;
   }
   if (el === EL.ice) { // the bow's Hail: an arrow lobbed at the cursor marks a circle there, then icicles rain on it
-    const dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy), k = d > ARMS.hailRange ? ARMS.hailRange / d : 1;
-    const x = b.x[i] + dx * k, y = b.y[i] + dy * k;
-    const z = spawnZone(w, ZONE.hail, i, weaponPayload(w.seats.weaponEls, i), x, y, ARMS.hailRadius, T(ARMS.hailFall), T(ARMS.hailFuse));
+    const z = spawnZone(w, ZONE.hail, i, weaponPayload(w.seats.weaponEls, i), tx, ty, ARMS.hailRadius, T(ARMS.hailFall), T(ARMS.hailFuse));
     if (z >= 0) w.zones.scale[z] = ARMS.hailScale / ARMS.hailPulses;
-    move(w, i, 'hail', EL.ice, x, y);
+    move(w, i, 'hail', EL.ice, tx, ty);
     spend(w, i, 2);
     return;
   }

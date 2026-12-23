@@ -447,7 +447,7 @@ describe('recipes', () => {
     }
   });
   test('every shape of the sim falls into one the ear knows, and the casts of the brief are all there', () => {
-    const sim = ['beam', 'spray', 'arc', 'missile', 'shards', 'nova', 'quake', 'discharge', 'patch', 'blast', 'geyser', 'strike', 'spring', 'swing', 'palm', 'imbue', 'self', 'blink', 'wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'wand', 'weapon', 'aura', 'double'];
+    const sim = ['beam', 'spray', 'arc', 'missile', 'stream', 'nova', 'quake', 'discharge', 'patch', 'blast', 'geyser', 'strike', 'spring', 'swing', 'palm', 'imbue', 'self', 'blink', 'wave', 'ring', 'arcwall', 'drawnwall', 'ward', 'guard', 'turret', 'orbitals', 'motes', 'glyph', 'lineglyph', 'wand', 'weapon', 'aura', 'double'];
     for (const s of sim) expect(SHAPE_NAMES).toContain(shapeOf(s));
     expect(new Set(sim.map(shapeOf)).size).toBe(SHAPE_NAMES.length);
     expect(shapeOf('nova')).toBe('nova');

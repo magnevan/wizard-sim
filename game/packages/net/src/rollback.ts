@@ -199,6 +199,9 @@ export class RollbackSession extends LockstepSession {
       });
     }
     for (const [t, s] of this.inputs) if (t >= end) s[p] = undefined;
+    // It was away before, and that gap may not be confirmed yet: only the new one is kept in `gone`, so the old one is written out.
+    const g = this.gone[p];
+    if (g) for (let t = Math.max(g.from, this.confirmed - this.window); t < Math.min(g.until, end); t++) this.slot(t)[p] ??= NO_INPUT;
     this.gone[p] = { from: end, until: Infinity };
     this.muted[p] = false;
     this.weNeed[p] = end;
@@ -216,6 +219,11 @@ export class RollbackSession extends LockstepSession {
     for (const [t, s] of this.inputs) if (t >= at) s[p] = undefined;
     this.unconfirm(at);
     this.recheck(at);
+  }
+
+  /** Can tick t still change here: not confirmed yet, or its snapshot is still held? A drop or a resume from before that can't be played. */
+  canChange(t: number): boolean {
+    return t >= this.confirmed || (this.tick - t <= this.window && !!this.snaps[t % this.snaps.length]);
   }
 
   /** The world at the confirmed tick, and every input known from there, for a rejoining peer. */
@@ -238,7 +246,8 @@ export class RollbackSession extends LockstepSession {
     rows.forEach((row, k) => row.forEach((x, p) => { if (x) this.slot(first + k)[p] = x; }));
     const me = this.me();
     this.gone = h.gone.map((g) => g && { ...g });
-    this.gone[me] = { from: Math.min(this.gone[me]?.from ?? h.tick, h.tick), until: at };
+    // (from when it really left: inputs it played after the handover's tick are the others' too)
+    this.gone[me] = { from: this.gone[me]?.from ?? h.tick, until: at };
     this.muted = this.seats.map(() => false);
     this.confirmed = h.tick;
     this.scheduled = at;

@@ -34,11 +34,11 @@
    "cast": "force",
    "runes": 2.01,
    "seconds": 2.93,
-   "damage": 58,
+   "damage": 71,
    "heal": 0,
-   "crowd": 203,
-   "dps": 20,
-   "perRune": 29
+   "crowd": 248,
+   "dps": 24,
+   "perRune": 35
   },
   {
    "title": "Arcane beam",
@@ -118,11 +118,11 @@
    "cast": "force",
    "runes": 2.01,
    "seconds": 2.93,
-   "damage": 18,
+   "damage": 22,
    "heal": 0,
-   "crowd": 61,
-   "dps": 6,
-   "perRune": 9
+   "crowd": 76,
+   "dps": 8,
+   "perRune": 11
   },
   {
    "title": "Water spray",
@@ -389,7 +389,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 1.5,
+     "burst": 1.2,
      "sustained": null
     },
     {
@@ -424,7 +424,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 4.9,
+     "burst": 4,
      "sustained": null
     },
     {
@@ -480,7 +480,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 17.4,
+     "burst": 14.2,
      "sustained": null
     },
     {
@@ -515,7 +515,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 56.2,
+     "burst": 45.9,
      "sustained": null
     },
     {
@@ -571,7 +571,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 6.8,
+     "burst": 5.6,
      "sustained": null
     },
     {
@@ -606,7 +606,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 22,
+     "burst": 18,
      "sustained": null
     },
     {
@@ -662,7 +662,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 3.4,
+     "burst": 2.8,
      "sustained": null
     },
     {
@@ -697,7 +697,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 11.1,
+     "burst": 9.1,
      "sustained": null
     },
     {
@@ -753,7 +753,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 4.5,
+     "burst": 3.7,
      "sustained": null
     },
     {
@@ -788,7 +788,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 14.7,
+     "burst": 12,
      "sustained": null
     },
     {
@@ -844,7 +844,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 3,
+     "burst": 2.5,
      "sustained": null
     },
     {
@@ -879,7 +879,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 9.8,
+     "burst": 8,
      "sustained": null
     },
     {
@@ -935,7 +935,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 0.5,
+     "burst": 0.4,
      "sustained": null
     },
     {
@@ -970,7 +970,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 1.6,
+     "burst": 1.3,
      "sustained": null
     },
     {
@@ -1026,7 +1026,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 0.6,
+     "burst": 0.5,
      "sustained": null
     },
     {
@@ -1061,7 +1061,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 2,
+     "burst": 1.6,
      "sustained": null
     },
     {
@@ -1117,7 +1117,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 0.6,
+     "burst": 0.5,
      "sustained": null
     },
     {
@@ -1152,7 +1152,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 2,
+     "burst": 1.6,
      "sustained": null
     },
     {
@@ -1208,7 +1208,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 6.1,
+     "burst": 5,
      "sustained": null
     },
     {
@@ -1243,7 +1243,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 19.5,
+     "burst": 16,
      "sustained": null
     },
     {
@@ -1299,7 +1299,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 50.5,
+     "burst": 41.2,
      "sustained": null
     },
     {
@@ -1334,7 +1334,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 162.6,
+     "burst": 133,
      "sustained": null
     },
     {
@@ -1375,97 +1375,6 @@
     {
      "spell": "Frost boulder",
      "burst": 42.4,
-     "sustained": null
-    }
-   ]
-  },
-  {
-   "archetype": "Fallen straw",
-   "hp": 4,
-   "spells": [
-    {
-     "spell": "Flamethrower",
-     "burst": 0.3,
-     "sustained": null
-    },
-    {
-     "spell": "Flamethrower",
-     "burst": 0.2,
-     "sustained": null
-    },
-    {
-     "spell": "Arcane beam",
-     "burst": 0.3,
-     "sustained": null
-    },
-    {
-     "spell": "Arcane beam",
-     "burst": 0.2,
-     "sustained": null
-    },
-    {
-     "spell": "Fire beam",
-     "burst": 0.1,
-     "sustained": null
-    },
-    {
-     "spell": "Lightning arc",
-     "burst": 0.3,
-     "sustained": null
-    },
-    {
-     "spell": "Lightning arc",
-     "burst": 0.2,
-     "sustained": null
-    },
-    {
-     "spell": "Frost spray",
-     "burst": 0.9,
-     "sustained": null
-    },
-    {
-     "spell": "Frost spray",
-     "burst": 0.7,
-     "sustained": null
-    },
-    {
-     "spell": "Water spray",
-     "burst": 1.7,
-     "sustained": null
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.2,
-     "sustained": null
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.1,
-     "sustained": null
-    },
-    {
-     "spell": "Fireball",
-     "burst": 0.1,
-     "sustained": null
-    },
-    {
-     "spell": "Rock",
-     "burst": 0,
-     "sustained": null
-    },
-    {
-     "spell": "Water spray",
-     "burst": 0.2,
-     "sustained": null
-    },
-    {
-     "spell": "Arcane boulder",
-     "burst": 0.1,
-     "sustained": null
-    },
-    {
-     "spell": "Frost boulder",
-     "burst": 0.2,
      "sustained": null
     }
    ]
@@ -1516,7 +1425,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 0.7,
+     "burst": 0.5,
      "sustained": null
     },
     {
@@ -1572,7 +1481,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 6.1,
+     "burst": 5,
      "sustained": null
     },
     {
@@ -1607,7 +1516,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 19.5,
+     "burst": 16,
      "sustained": null
     },
     {
@@ -1663,7 +1572,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 6.1,
+     "burst": 5,
      "sustained": null
     },
     {
@@ -1698,7 +1607,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 19.5,
+     "burst": 16,
      "sustained": null
     },
     {
@@ -1744,7 +1653,7 @@
    ]
   },
   {
-   "archetype": "Captive",
+   "archetype": "Actor",
    "hp": 999,
    "spells": [
     {
@@ -1754,7 +1663,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 50.5,
+     "burst": 41.2,
      "sustained": null
     },
     {
@@ -1789,7 +1698,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 162.6,
+     "burst": 133,
      "sustained": null
     },
     {
@@ -1845,7 +1754,7 @@
     },
     {
      "spell": "Flamethrower",
-     "burst": 50.5,
+     "burst": 41.2,
      "sustained": null
     },
     {
@@ -1880,7 +1789,7 @@
     },
     {
      "spell": "Frost spray",
-     "burst": 162.6,
+     "burst": 133,
      "sustained": null
     },
     {
@@ -2016,14 +1925,6 @@
    "speed": 0
   },
   {
-   "archetype": "Fallen straw",
-   "damage": 0,
-   "cycle": 2,
-   "dps": 0,
-   "secondsToKillWizard": null,
-   "speed": 0
-  },
-  {
    "archetype": "Road thorns",
    "damage": 0,
    "cycle": 2,
@@ -2045,10 +1946,10 @@
    "cycle": 2,
    "dps": 0,
    "secondsToKillWizard": null,
-   "speed": 5.6
+   "speed": 7.3
   },
   {
-   "archetype": "Captive",
+   "archetype": "Actor",
    "damage": 0,
    "cycle": 2,
    "dps": 0,
@@ -2068,159 +1969,163 @@
   {
    "name": "current",
    "cleared": 5,
-   "clearedMin": 5,
-   "clearedMax": 5,
-   "downs": 9.3,
-   "wipes": 3.3,
-   "kills": 34,
-   "damageTaken": 1871.5,
+   "clearedMin": 4,
+   "clearedMax": 6,
+   "downs": 7.3,
+   "wipes": 3,
+   "kills": 39.3,
+   "damageTaken": 1447.5,
    "clearSeconds": [
-    8.3,
-    28.2,
-    9.2,
-    40.7,
-    12
+    10,
+    14.5,
+    7.1,
+    16.9,
+    25.1
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 4.8,
-   "clearedMin": 4,
+   "cleared": 5,
+   "clearedMin": 5,
    "clearedMax": 5,
-   "downs": 9,
-   "wipes": 3.8,
-   "kills": 38.8,
-   "damageTaken": 1685.5,
+   "downs": 8.5,
+   "wipes": 3.3,
+   "kills": 33.5,
+   "damageTaken": 1674.5,
    "clearSeconds": [
-    8.3,
-    23.6,
+    10,
+    17.4,
     7.6,
-    47.2,
-    22.3
+    18.9,
+    25.6
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 6.8,
-   "clearedMin": 5,
+   "cleared": 7,
+   "clearedMin": 6,
    "clearedMax": 8,
-   "downs": 3.5,
-   "wipes": 0.8,
-   "kills": 49,
-   "damageTaken": 1683,
+   "downs": 4.5,
+   "wipes": 1,
+   "kills": 47,
+   "damageTaken": 1739.8,
    "clearSeconds": [
-    8.3,
-    33.8,
-    4,
-    41,
-    13,
-    17.4,
-    15.1,
-    27.9
+    10,
+    12.1,
+    6.9,
+    60.3,
+    17.8,
+    32.4,
+    36.8
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 4.5,
+   "cleared": 4.8,
    "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 12.8,
-   "wipes": 5.5,
-   "kills": 37.5,
-   "damageTaken": 1608,
+   "downs": 11,
+   "wipes": 4.5,
+   "kills": 36.3,
+   "damageTaken": 1624.8,
    "clearSeconds": [
-    8.3,
-    22.9,
-    10.1,
-    30.9,
-    22.1
+    10,
+    14.5,
+    7.4,
+    35.8,
+    18.1
    ]
   },
   {
    "name": "enemies 1.5x tougher",
-   "cleared": 2.5,
-   "clearedMin": 1,
-   "clearedMax": 3,
-   "downs": 9.5,
-   "wipes": 4.5,
-   "kills": 33,
-   "damageTaken": 1880.5,
+   "cleared": 3.5,
+   "clearedMin": 3,
+   "clearedMax": 4,
+   "downs": 8.3,
+   "wipes": 3.8,
+   "kills": 33.8,
+   "damageTaken": 1496,
    "clearSeconds": [
-    15.8
+    10.8,
+    25.3,
+    12.9,
+    57.6
    ]
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 4,
+   "cleared": 4.3,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 8.8,
-   "wipes": 3.8,
-   "kills": 31.8,
-   "damageTaken": 1841.8,
+   "downs": 9.3,
+   "wipes": 4,
+   "kills": 34,
+   "damageTaken": 1738.3,
    "clearSeconds": [
-    11.2,
-    51,
-    10.6
+    9.1,
+    13.2,
+    19.6,
+    20.9,
+    21.1
    ]
   }
  ],
  "survive": [
   {
    "seed": 1,
-   "cleared": 2,
+   "cleared": 3,
    "fell": true,
-   "clearSeconds": "17 21.2",
+   "clearSeconds": "14.7 18.3 17.6",
    "minHp": 0
   },
   {
    "seed": 2,
-   "cleared": 2,
+   "cleared": 1,
    "fell": true,
-   "clearSeconds": "17 21.5",
+   "clearSeconds": "15.5",
    "minHp": 0
   },
   {
    "seed": 3,
-   "cleared": 2,
+   "cleared": 3,
    "fell": true,
-   "clearSeconds": "14.7 22.9",
+   "clearSeconds": "14.3 19 13.3",
    "minHp": 0
   },
   {
    "seed": 4,
-   "cleared": 3,
-   "fell": true,
-   "clearSeconds": "14.7 14.2 17.1",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "18.9 22.1 19.3 35.9",
+   "minHp": 14
   },
   {
    "seed": 5,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "12.5 43.3 41.4 45.4",
-   "minHp": 14
+   "cleared": 1,
+   "fell": true,
+   "clearSeconds": "15.8",
+   "minHp": 0
   },
   {
    "seed": 6,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "14.7 25.3 16.5",
+   "clearSeconds": "14.9 21.6 26.7",
    "minHp": 0
   },
   {
    "seed": 7,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "15 18.6 16.8 32.7",
+   "cleared": 3,
+   "fell": true,
+   "clearSeconds": "16.8 22.1 14.4",
    "minHp": 0
   },
   {
    "seed": 8,
    "cleared": 4,
    "fell": false,
-   "clearSeconds": "15 21.1 16.8 43.2",
-   "minHp": 1
+   "clearSeconds": "15.7 18.5 32.7 56",
+   "minHp": 12
   }
  ]
 }

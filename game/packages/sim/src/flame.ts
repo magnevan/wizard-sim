@@ -38,8 +38,8 @@ export const FLAME = {
   well: [21, 3], wellReach: 2.6, wellClear: 7, haulers: 3,
   /** u/s the glass runs west once the well is steady. */
   glassPace: 7,
-  /** Volleys: ranks of arrows in one, s over which they land, damage each, s from the shout to the first rank (longer for the first volley), and s from one volley's shout to the next. */
-  ranks: 4, rankSpan: 1, arrow: 20, warn: 2, firstWarn: 2.6, volleyEvery: 4,
+  /** Volleys: ranks of arrows in one, s over which they land, damage each, s from the shout to the first rank (longer for the first volley), and s from one volley's shout to the next (sooner after the first, or a plain walk across outruns the second). */
+  ranks: 4, rankSpan: 1, arrow: 20, warn: 1.7, firstWarn: 1.9, volleyEvery: 4, firstEvery: 3,
   /** The open stretch the arrows land on, x from and to: past it the cart is cover. */
   stretch: [-22, 5],
   /** u south of a pane it shelters from falling arrows, u past its ends, and Concentration each rank takes from the owner of a pane it lands on. */
@@ -416,7 +416,7 @@ function volleys(w: World): void {
   }
   const t = ++st[FS.volley], at = t - warnTicks(w);
   for (let r = 0; r < FLAME.ranks; r++) if (at === Math.round((T(FLAME.rankSpan) * r) / (FLAME.ranks - 1))) rank(w, r);
-  if (t >= T(FLAME.volleyEvery) && at >= T(FLAME.rankSpan)) st[FS.volley] = 0;
+  if (t >= T(st[FS.volleys] <= 1 ? FLAME.firstEvery : FLAME.volleyEvery) && at >= T(FLAME.rankSpan)) st[FS.volley] = 0;
 }
 
 /** The stampers: sent in pairs while the cart burns, turned for a moment on whoever hits them, beating down panes in their way. */

@@ -27,7 +27,7 @@ import { hit, hitOpts, payloadOf, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts } from './walls';
+import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
 import { conjureGuard } from './guards';
@@ -248,7 +248,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'aura':
-      s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime);
+      s.auraEls.set(restCounts(spec), on * N_EL); s.aura[on] = T(STRUCT.auraTime); s.auraBy[on] = src;
       if (opened(w, on)) dropWard(w, on); // Opening: no ward holds on the opened wizard (putWard refuses new ones)
       break;
     default: break;
@@ -273,8 +273,9 @@ function trimOrbit(w: World, src: number, keep: number): void {
 /**
  * Would casting `spec` hold a Binding that seat doesn't hold yet? A turret or glyph always; the rest (an aura, motes, a weapon or
  * wand, the orbital ring) replace or join what they already hold, so they hold one only when the seat has none of that kind.
+ * `on` is who a Self cast lands on: what you put on an ally is still yours to hold.
  */
-export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
+export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat): boolean {
   const s = w.seats, dv = w.devices;
   switch (spec.shape) {
     case 'turret': return !(w.run && stackOf(w, seat, PU.clockwork) > 0);
@@ -283,9 +284,9 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec): boolean {
     case 'motes': return s.motes[seat] <= 0;
     case 'weapon': return !s.weapon[seat] && !s.wand[seat];
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
-    case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[seat] !== WARD.stone; // stone armour; pass the wearer's seat
+    case 'ward': return !!spec.counts[EL.earth - 1] && !(s.ward[on] === WARD.stone && wardHolder(w, on) === seat); // stone armour
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
-    case 'aura': return s.aura[seat] <= 0; // pass the seat that will hold it: an aura cast on an ally is the ally's (cast.ts stylePays)
+    case 'aura': return !(s.aura[on] > 0 && auraHolder(w, on) === seat);
     default: return false;
   }
 }
@@ -306,13 +307,14 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
  *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes.
  */
 const HOVER = 1.0;
-const Q = { device: 1, onYou: 2 } as const;
+const Q = { device: 1, onYou: 2, friend: 3 } as const;
 
 function removeOne(w: World, seat: number, what: number, k: number): void {
   const s = w.seats, b = w.bodies;
   if (what === Q.device) w.devices.type[k] = DEVICE.none;
+  else if (what === Q.friend) s.aura[k] = 0;
   else { s.wand[seat] = 0; s.weapon[seat] = 0; s.aura[seat] = 0; s.motes[seat] = 0; }
-  const x = what === Q.device ? w.devices.x[k] : b.x[seat], y = what === Q.device ? w.devices.y[k] : b.y[seat];
+  const at = what === Q.friend ? k : seat, x = what === Q.device ? w.devices.x[k] : b.x[at], y = what === Q.device ? w.devices.y[k] : b.y[at];
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x, y, amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
 }
 
@@ -324,6 +326,12 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
     if (!dv.type[k] || dv.owner[k] !== seat || dv.type[k] === DEVICE.orbital) continue;
     const d = dv.type[k] === DEVICE.lineglyph ? segDist(x, y, dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0] : len(x - dv.x[k], y - dv.y[k]);
     if (d < bd) { bd = d; best = [Q.device, k]; }
+  }
+  // an aura you gave a friend holds your Binding, so it is yours to take back
+  for (let j = 0; j < MAX_SEATS; j++) {
+    if (j === seat || !s.active[j] || s.aura[j] <= 0 || auraHolder(w, j) !== seat) continue;
+    const d = len(x - b.x[j], y - b.y[j]);
+    if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
   const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || dv.type.some((t, k) => t === DEVICE.orbital && dv.owner[k] === seat);
   if (onYou && len(x - b.x[seat], y - b.y[seat]) < bd) best = [Q.onYou, seat];
@@ -341,7 +349,7 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
 
 /**
  * Shield-Shield cancel with the cursor at (x, y): your wall there comes down, the whole cast at once
- * (every segment raised on the same tick), or, with the cursor on you, your ward and conjured guard.
+ * (every segment raised on the same tick), or, with the cursor on you, your ward and conjured guard, or, on a friend, the ward you gave them.
  * Energy walls stop draining your Concentration; rock was paid once and gives nothing back. True if something went.
  */
 export function dismissShieldAt(w: World, seat: number, x: number, y: number): boolean {
@@ -355,6 +363,12 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
   if ((s.ward[seat] || s.guard[seat]) && len(x - b.x[seat], y - b.y[seat]) < bd) {
     s.ward[seat] = WARD.none; s.guard[seat] = 0;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
+    return true;
+  }
+  for (let j = 0; j < MAX_SEATS; j++) {
+    if (j === seat || !s.active[j] || !s.ward[j] || s.wardBy[j] !== seat || len(x - b.x[j], y - b.y[j]) >= bd) continue;
+    s.ward[j] = WARD.none;
+    w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[j], y: b.y[j], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
   }
   if (best < 0) return false;
@@ -520,14 +534,14 @@ export function tickStructures(w: World): void {
     if (!type) continue;
     const owner = dv.owner[k];
     if (type === DEVICE.turret) {
-      const target = dv.heal[k] ? nearest(w, dv.x[k], dv.y[k], STRUCT.turretRange, [owner], b.team[owner]) : nearestFoe(w, dv.x[k], dv.y[k], STRUCT.turretRange, owner);
+      const target = dv.heal[k] ? nearest(w, dv.x[k], dv.y[k], STRUCT.turretRange, [], b.team[owner]) : nearestFoe(w, dv.x[k], dv.y[k], STRUCT.turretRange, owner);
       // Channelling its spell (a spray, beam or arc, as you would): it follows the nearest target
       // for the channel's natural length, then rests as long as a shot would.
       if (dv.chan[k] > 0) {
         const spec = deviceSpell(w, k, 'force'), run = T(RHYTHM.naturalChannel) - dv.chan[k];
         if (target >= 0) dv.phase[k] = atan2Of(b.x[target] - dv.x[k], b.y[target] - dv.y[k]);
         if (spec.shape === 'arc') { if (run % T(SHAPES.arcInterval) === 0 && target >= 0) fireArc(w, owner, spec, dv.x[k], dv.y[k], target); }
-        else channelTick(w, owner, spec, dv.phase[k], { x: dv.x[k], y: dv.y[k], t: run, end: (ex, ey) => { dv.x2[k] = ex; dv.y2[k] = ey; } });
+        else channelTick(w, owner, spec, dv.phase[k], { x: dv.x[k], y: dv.y[k], t: run, aimD: target >= 0 ? len(b.x[target] - dv.x[k], b.y[target] - dv.y[k]) : STRUCT.turretRange, end: (ex, ey) => { dv.x2[k] = ex; dv.y2[k] = ey; } });
         if (--dv.chan[k] === 0) dv.timer[k] = T(turretGap(w, k));
         continue;
       }
@@ -648,7 +662,7 @@ function shockAura(w: World, i: number, n: number): void {
   const b = w.bodies;
   for (const friend of [false, true]) {
     const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
-    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], false, friend ? 1 : -1);
+    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], undefined, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });
@@ -711,11 +725,11 @@ export function bindingSlots(w: World, seat: number): [number, number][] {
     if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push([BIND.orbital, 0]); ring = true; }
     else out.push([dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, 0]);
   }
-  if (s.aura[seat] > 0) out.push([BIND.aura, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) if (s.aura[j] > 0 && auraHolder(w, j) === seat) out.push([BIND.aura, 0]);
   if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
   if (s.weapon[seat]) out.push([BIND.weapon, 0]);
   else if (s.wand[seat]) out.push([BIND.wand, 0]);
-  if (s.ward[seat] === WARD.stone) out.push([BIND.stone, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) if (s.ward[j] === WARD.stone && wardHolder(w, j) === seat) out.push([BIND.stone, 0]);
   if (s.guard[seat]) out.push([BIND.guard, 0]);
   for (let n = stoneCasts(w, seat); n > 0; n--) out.push([BIND.wall, 0]);
   const cool: number[] = [];

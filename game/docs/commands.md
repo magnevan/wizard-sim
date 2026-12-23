@@ -26,7 +26,7 @@ npm run check:sound    # build, then in headless Chrome: every sound of the Soun
                        # volumes persist, it runs with ?sound=0 and with no Web Audio; levels and screenshots in shots/
 npm run audio:bank     # after changing content/audio: cuts and tunes the sample bank with local ffmpeg
 npm run sound-gallery  # after changing the audio code or the bank: rebuilds tools/sound-gallery/engine.js and bank.js
-npm run check:lobby    # build, then the lobby in headless pages: open a room, join by link, start together, come late, reload, lose the host
+npm run check:lobby    # build, then the lobby in headless pages: open a room, join by link, start together, lose the link for 4 s, come late, reload, lose the host
 node scripts/lobby-shot.mjs shots/lobby --players 4   # stills of the lobby with its wizards, at any window sizes (options at its top)
 node scripts/lobby-art.mjs   # retake the lobby's court and card pictures, after the start court or its light changes
 npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own)

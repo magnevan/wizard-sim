@@ -553,8 +553,8 @@ export class LightningFx {
       const shot = devicePayload(e) ?? turretZap(w, e);
       if (shot === 'cue') continue;
       const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
-      // a Life heal held as an arc (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
-      const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && sp0.shape === 'arc' : lifeChain;
+      // a Life heal held as an arc or placed as a strike (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
+      const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && (sp0.shape === 'arc' || sp0.shape === 'strike') : lifeChain;
       if (seat0) lifeChain = lifeArc;
       let look = lifeArc ? EL.life : e.look ?? EL.lightning;
       // the Shock burst carrying Fire or Cold (the fork keeps Lightning's look in the sim): its bolts in the Flame or Frost

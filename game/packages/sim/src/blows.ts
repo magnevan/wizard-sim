@@ -103,7 +103,7 @@ function passedOver(w: World, src: number, x: number, y: number, face: number, o
     if (!inCone(x, y, face, swing, o.reach + ARMS.swingSlack, b.x[i], b.y[i], b.r[i])) continue;
     // what you didn't aim at isn't hit through a wall (what you did aim at is, as ever)
     const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), gap = d - b.r[i];
-    if (gap > 0 && clipRay(w, x, y, dx / d, dy / d, gap)[0] < gap - 1e-6) continue;
+    if (gap > 0 && clipRay(w, x, y, dx / d, dy / d, gap, b.team[src])[0] < gap - 1e-6) continue;
     const a = Math.abs(angleDiff(atan2Turns(b.y[i] - y, b.x[i] - x), face));
     if (a < off) { best = i; off = a; }
   }

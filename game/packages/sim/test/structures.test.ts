@@ -53,6 +53,32 @@ const devices = (w: World, type: number) => Array.from(w.devices.type).filter((t
 const rune = (w: World, el: Element, seat = 0) => w.seats.runes[seat * 9 + elementId(el) - 1];
 
 describe('Shield', () => {
+  it("your own force field, plain or coated, lets your sprays and arcs through; stone doesn't", () => {
+    const dealt = (wall: Element[], ...spell: Element[]) => {
+      const { w, d, dummy } = arena();
+      const t = dummy(5, 0);
+      d.aimAt(ARC, 0).queue(...wall).cast(BTN.area, 20, 20);
+      d.aimAt(5, 0).queue(...spell).cast(BTN.force, 60, 1);
+      return 400 - w.bodies.hp[t];
+    };
+    for (const spell of ['fire', 'lightning'] as Element[]) {
+      expect(dealt(['shield'], spell), `${spell} through a barrier`).toBeGreaterThan(3);
+      expect(dealt(['shield', 'fire'], spell), `${spell} through a coated field`).toBeGreaterThan(3);
+      expect(dealt(['shield', 'earth'], spell), `${spell} into stone`).toBe(0);
+    }
+  });
+
+  it("the other side's force field still stops a spray and an arc", () => {
+    for (const spell of ['fire', 'lightning'] as Element[]) {
+      const { w, d, dummy } = arena();
+      const t = dummy(5, 0);
+      d.aimAt(ARC, 0).queue('shield').cast(BTN.area, 20, 20);
+      w.bodies.team[1] = 2; w.walls.owner.fill(1); // the pane is now an enemy wizard's
+      d.aimAt(5, 0).queue(spell).cast(BTN.force, 60, 1);
+      expect(w.bodies.hp[t], spell).toBe(400);
+    }
+  });
+
   it('Shield + Earth as Place raises a stone arc that stops a rock', () => {
     const { w, d, dummy } = arena();
     const t = dummy(5, 0);
@@ -245,7 +271,7 @@ describe('Shield', () => {
     const { w, d } = arena(2);
     d.aimAt(4, 0).queue('shield', 'earth').cast(BTN.area, 20, 20);
     // Walk the ally straight at the wall from outside.
-    w.bodies.x[1] = 4; w.bodies.y[1] = 0;
+    w.bodies.x[1] = 6; w.bodies.y[1] = 0;
     const b = new Driver(w, 1).aimAt(-5, 0);
     b.tick({ moveX: -127 }, 90);
     expect(w.bodies.x[1]).toBeGreaterThan(ARC);
@@ -558,7 +584,7 @@ describe('Sigil', () => {
     expect(orbs).toBe(STRUCT.orbitMax);
   });
 
-  it('a turret is held to aim, and stands at the cursor from when you let go, at most Place range away', () => {
+  it('a turret is held to aim, and stands at the cursor from when you let go, however far that is', () => {
     const { w, d } = arena();
     d.aimAt(6, 1).queue('sigil', 'fire').tick({ buttons: BTN.force }, 30);
     expect(devices(w, DEVICE.turret)).toBe(0);
@@ -569,7 +595,7 @@ describe('Sigil', () => {
     const far = arena();
     far.d.aimAt(30, 0).queue('sigil', 'fire').cast(BTN.force, 1, 20);
     const j = Array.from(far.w.devices.type).indexOf(DEVICE.turret);
-    expect(far.w.devices.x[j] - far.w.bodies.x[0]).toBeCloseTo(9);
+    expect(far.w.devices.x[j] - far.w.bodies.x[0]).toBeCloseTo(30, 0);
   });
 
   it('a fire turret shoots the nearest enemy, drawing fire runes from you, and holds a Binding', () => {
@@ -676,7 +702,7 @@ describe('Sigil', () => {
   });
 
   it('one orb circles a while before reaching a dummy straight north or south of you (the Sound Lab Orbitals row)', () => {
-    for (const dy of [-3.2, 3.2]) {
+    for (const dy of [-4.6, 4.6]) {
       const { w, d, dummy } = arena();
       dummy(0, dy);
       d.queue('sigil', 'fire').onMe(BTN.area, 2, 0);

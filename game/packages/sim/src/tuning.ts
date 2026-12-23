@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STRUCT, SURFACE } from './config';
+import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -96,6 +96,7 @@ table('nav', 'Enemy nav', T(NAV));
 table('fan', 'Enemy nav', T(FAN));
 table('waves', 'Waves', T(WAVE_TIMES));
 table('perks', 'Survive power-ups', T(PERKS));
+table('storm', 'Harbor storm', T(STORM));
 /** An archetype's numbers. One that never fights or walks (a bramble, straw) has only its health; the ones a mode moves itself (hp 999) have none. */
 const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'guard', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
 for (const a of ARCHETYPES) {

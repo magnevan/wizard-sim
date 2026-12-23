@@ -47,7 +47,7 @@ export interface HitOpts {
    * blow wears one slab, and then sets `met`: the physical damage is in what this hit deals (its share of what breaks
    * through lands as it is, without the elements' shatter). Ignored by every other hit.
    */
-  blow?: { dmg: number; met: boolean; stopped?: boolean };
+  blow?: { dmg: number; met: boolean; stopped?: boolean; past?: number };
 }
 
 const c = (els: Uint8Array, at: number, id: number) => els[at * N_EL + id - 1];
@@ -104,7 +104,7 @@ export function slabBlock(w: World, seat: number, d: number): number {
 export function softenBlow(w: World, seat: number, d: number): number {
   if (d <= 0) return d;
   const a = answerTo(w, wardsOn(w, seat, WARD.ward), EL.earth, true), past = d * lets(a);
-  payWards(w, [{ a, held: d - past, got: past }]);
+  payWards(w, [{ on: seat, a, held: d - past, got: past }]);
   return past;
 }
 
@@ -194,7 +194,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       bare += plain;
       // Cold and Water give up damage for their effect, and a ward that stops it pays as for a full rune (Water in steam or ice has none, so there it pays for its damage)
       const price = (id === EL.cold || (id === EL.water && !o.scald && !o.freeze)) ? CASTING.wardRune / per[elementName(id)] : 1;
-      if (a.by.length) bills.push({ a, held: (plain - d) * price, got: d * price });
+      if (a.by.length) bills.push({ on: tSeat, a, held: (plain - d) * price, got: d * price });
       if (id === EL.fire) fireD = xw ? plain : d; // a specific ward meets the burn as it burns (tickStatuses), not twice
       if (id === EL.arcane) arcD = d;
     }
@@ -225,7 +225,9 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
     through = met > 0 ? pass / met : 1;
-    phys = softenBlow(w, tSeat, (o.blow?.dmg ?? 0) * through);
+    const broke = (o.blow?.dmg ?? 0) * through;
+    phys = softenBlow(w, tSeat, broke);
+    if (o.blow && broke > 0) o.blow.past = phys / broke;
     dmg = (dmg - arcPart) * through + arcPart;
   }
   for (const b of bills) { b.held *= wardScale * through; b.got *= wardScale * through; } // the wards meet what gets past the stone
@@ -276,7 +278,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       const more = per.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t);
       const a = answers[EL.lightning], met = more * (guard ? taken(w, tSeat, col) : 1);
       const got = a.points ? more * takenPlus(w, t, col, a.points) : met * lets(a);
-      bills.push({ a, held: met - got, got });
+      bills.push({ on: tSeat, a, held: met - got, got });
       dmg += got;
     }
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
@@ -413,7 +415,7 @@ export function tickStatuses(w: World): void {
       const a = answerTo(w, wardsOn(w, i, WARD.ward), EL.fire), coat = Math.max(0, ...wardsOn(w, i, WARD.stone).map((k) => wardPoints(w, k, EL.fire))), xw = Math.max(a.points, coat);
       const got = burnt * (xw ? takenPlus(w, i, RES.fire, xw) : taken(w, i, RES.fire));
       b.hp[i] -= got;
-      if (a.points > coat) payWards(w, [{ a, held: 0, got }]); // the battery pays for the burn as for a hit; a stone coat as good does it for nothing
+      if (a.points > coat) payWards(w, [{ on: i, a, held: 0, got }]); // the battery pays for the burn as for a hit; a stone coat as good does it for nothing
       if (b.hp[i] <= 0) { b.lastEl[i] = b.scald[i] ? EL.water : EL.fire; b.lastMix[i] = b.scald[i]; } // burned to death, or scalded
       b.lastHit[i] = w.clock[0];
       // Credit the fire to whoever lit it, twice a second (meters; the view's damage pops), by the clock: the time left can stand still.

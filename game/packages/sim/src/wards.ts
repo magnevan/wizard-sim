@@ -48,45 +48,45 @@ export function endWard(w: World, k: number): void {
 /** Ends every ward on seat i. */
 export function dropWards(w: World, i: number): void { for (const k of wardsOn(w, i).reverse()) endWard(w, k); }
 
-/** Who answers an element: the resistance points of the strongest elemental ward against it (0: a general one answers), and the wards that split the cost. */
+/** Who answers an element: the resistance points of the strongest elemental ward against it (0: a general one answers), and the casters who split the cost (-1: nobody, Charm's). Casters, not indices: a ward can end between the answer and the bill. */
 export interface Answer { points: number; by: number[] }
 const NOBODY: Answer = { points: 0, by: [] };
 
 /** Which of the glass wards `ks` answer element `id`. A `blow` passes the elemental ones; Arcane passes them all. */
 export function answerTo(w: World, ks: number[], id: number, blow = false): Answer {
   if (!ks.length || id === EL.arcane) return NOBODY;
+  const from = (of: number[]): number[] => of.map((k) => w.seats.wardBy[k]);
   const with_ = blow ? [] : ks.filter((k) => wardPoints(w, k, id) > 0);
-  if (with_.length) return { points: Math.max(...with_.map((k) => wardPoints(w, k, id))), by: with_ };
-  return { points: 0, by: ks.filter((k) => wardGeneral(w, k)) };
+  if (with_.length) return { points: Math.max(...with_.map((k) => wardPoints(w, k, id))), by: from(with_) };
+  return { points: 0, by: from(ks.filter((k) => wardGeneral(w, k))) };
 }
 
 /** The share of an effect an answer lets through. */
 export const lets = (a: Answer): number => (a.points ? 1 / (1 + a.points) : a.by.length ? 1 - STRUCT.wardSoftens : 1);
 
-/** What the wards that answered part of a hit `held` off, and what `got` through them. */
-export interface Bill { a: Answer; held: number; got: number }
+/** Whose body, who answered part of a hit on it, what they `held` off and what `got` through them. */
+export interface Bill { on: number; a: Answer; held: number; got: number }
 
 /**
  * The wards that answered pay between them: a general one for each point held off, an elemental one for each point that got
- * through, out of its caster's Concentration. One that nobody holds (Charm's) wears out on its own cushion instead. Settle a
- * hit's bills together, once: a ward that ends moves the later ones up.
+ * through, out of its caster's Concentration. One that nobody holds (Charm's) wears out on its own cushion instead.
  */
 export function payWards(w: World, bills: Bill[]): void {
-  const s = w.seats, worn: [number, number][] = [];
-  for (const { a, held, got } of bills) {
+  const s = w.seats;
+  for (const { on, a, held, got } of bills) {
     const n = a.by.length;
     if (!n || (held <= 0 && got <= 0)) continue;
-    for (const k of a.by) {
-      if (s.wardBy[k] >= 0) drainShield(w, s.wardBy[k], (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held) / n);
-      else worn.push([k, held / n]);
+    for (const by of a.by) {
+      if (by >= 0) { drainShield(w, by, (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held) / n); continue; }
+      const k = wardsOn(w, on).find((j) => s.wardBy[j] < 0) ?? -1;
+      if (k >= 0 && (s.wardHp[k] -= held / n) <= 0) endWard(w, k);
     }
   }
-  for (const [k, by] of worn) if (s.ward[k] && s.wardBy[k] < 0 && (s.wardHp[k] -= by) <= 0) endWard(w, k);
 }
 
-/** Arcane's disruption `d` on seat t's glass wards: those with an Arcane coat answer it, less the strongest coat's share, else all of them do; they split it. */
+/** Arcane's disruption `d` on seat t's glass wards: those with an Arcane coat answer it, less the strongest coat's share, else all of them do; they split it. One that nobody holds has no Concentration to lose, so it takes no part. */
 export function disruptWards(w: World, t: number, d: number): void {
-  const s = w.seats, ks = wardsOn(w, t, WARD.ward), arc = (k: number): number => s.wardEls[k * N_EL + EL.arcane - 1];
+  const s = w.seats, ks = wardsOn(w, t, WARD.ward).filter((k) => s.wardBy[k] >= 0), arc = (k: number): number => s.wardEls[k * N_EL + EL.arcane - 1];
   const best = Math.max(0, ...ks.map(arc)), pay = best ? ks.filter((k) => arc(k) > 0) : ks;
   for (const k of pay) drainShield(w, s.wardBy[k], (DISRUPT.shield * d) / (1 + wardResist(best)) / pay.length);
 }

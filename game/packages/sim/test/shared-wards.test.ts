@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, CASTING, DISPEL, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WARD, createWorld, elementId, hashWorld, quantize, restore, snapshot, step, wardsOn, wornGlass, type PlayerInput, type World } from '../src';
+import { BTN, CASTING, DISPEL, DISRUPT, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WARD, createWorld, elementId, hashWorld, quantize, restore, snapshot, step, wardsOn, wornGlass, type PlayerInput, type World } from '../src';
 import { applyHit, slabBlock, softenBlow, type HitOpts } from '../src/hit';
 import { dispel, disruptSeat } from '../src/held';
 import { energyLoad, heldBindings } from '../src/walls';
@@ -144,6 +144,35 @@ describe('wards from several casters', () => {
     expect(conc[0] - w.seats.conc[0]).toBeCloseTo(conc[2] - w.seats.conc[2]);
     dispel(w, 1, Math.ceil(STRUCT.wardHp / DISPEL.perRune));
     expect(wardsOn(w, 1).map((k) => w.seats.wardBy[k])).toEqual([2]);
+  });
+
+  it('the same casters pay when stone armour breaks in the middle of the hit', () => {
+    const w = world(), hit = els('lightning', 'lightning');
+    ward(w, 1, 1, 'earth'); ward(w, 0, 1); ward(w, 2, 1);
+    w.seats.wardHp[1] = 1;
+    const { hp, paid } = hitOne(w, hit, { scale: 2 });
+    expect(hp).toBeGreaterThan(0);
+    expect(wardsOn(w, 1).map((k) => w.seats.wardBy[k])).toEqual([0, 2]);
+    expect(paid[0]).toBeGreaterThan(0);
+    expect(paid[2]).toBeCloseTo(paid[0]);
+  });
+
+  it("a ward nobody holds (Charm's) takes no part of Arcane's price, and splits a hit's by wearing out", () => {
+    const alone = world(), w = world();
+    ward(alone, 0, 1); ward(w, 1, 1); ward(w, 0, 1);
+    w.seats.wardBy[1] = -1;
+    const pay = (v: World): number => { const c = v.seats.conc[0]; disruptSeat(v, 1, 10); return c - v.seats.conc[0]; };
+    expect(pay(w)).toBeCloseTo(pay(alone));
+    const hp = w.seats.wardHp[1], { paid } = hitOne(w, els('lightning'));
+    expect(hp - w.seats.wardHp[1]).toBeCloseTo(paid[0] / CASTING.wardGeneral);
+  });
+
+  it('what a dispel spends on the wards it takes, the others do not pay', () => {
+    const w = world();
+    ward(w, 0, 1); ward(w, 2, 1);
+    const runes = Math.ceil(STRUCT.wardHp / DISPEL.perRune), conc = w.seats.conc[2];
+    dispel(w, 1, runes);
+    expect(conc - w.seats.conc[2]).toBeCloseTo(DISRUPT.shield * (DISPEL.perRune * runes - STRUCT.wardHp));
   });
 
   it('double-tap Shield: on a friend it takes back yours alone, on yourself your own before theirs', () => {

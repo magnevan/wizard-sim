@@ -11,8 +11,8 @@ topic: Spell grammar and elements
 - **Two against the same element:** the stronger one sets what gets through, and both casters split its cost.
 - **An elemental ward with a plain one:** the elemental one answers its element, at its lower price. The plain one answers everything else, blows and arrows included, and pays nothing for the first.
 - **Stone armour with a plain one:** the stone meets a hit first, for free. What breaks through meets the glass.
-- **Life with any ward:** both hold. Two Life wards give the stronger one's health, and their casters split its upkeep by their Life runes.
-- **Arcane:** its disruption is split by the wards it meets. A dispel takes one ward for each cushion's worth of Arcane, the oldest first.
+- **Life with any ward:** both hold. Two Life wards give the stronger one's health, and their casters split its upkeep by their Life runes, each paying a plain ward's upkeep at least.
+- **Arcane:** its disruption is split by the wards it meets. A dispel takes one ward for each cushion's worth of Arcane, the oldest first, and only what is left of it drains the others.
 - **One caster runs out:** only their wards drop. Everybody else's carry on, and pay the whole of it again.
 
 Your own new ward still replaces your old one, so nothing changes for a wizard alone. A double tap of Shield takes back the ward you gave a friend; on yourself it ends your own first, and the ones friends gave you if you have none.

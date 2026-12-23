@@ -21,6 +21,8 @@ interface Impact extends Plate { x: number; z: number; broken: boolean }
 interface State {
   tick: number; born: number; hp: number; unit: number; lead: number; wear: number;
   coat: number[]; plates: Plate[]; debris: Impact[]; incoming: Threat[]; busy: number;
+  /** The seat holding this armour (-1: none stands). */
+  by: number;
   ended: boolean; x: number; z: number; face: number;
 }
 
@@ -185,7 +187,7 @@ export class StoneArmour {
       const own = wardsOn(w, i, WARD.stone)[0] ?? -1, ended = own < 0 || !s.active[i] || !b.kind[i]; // the armour being worn down
       if (ended && (!prev || prev.ended)) continue;
       const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
-      const cast = !prev || prev.ended || hp > prev.hp || (!ended && w.events.some(e =>
+      const cast = !prev || prev.ended || hp > prev.hp || (!ended && s.wardBy[own] !== prev.by) || (!ended && w.events.some(e =>
         e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && selfTarget(w, e.who) === i && specOf(w, e.who).shape === 'ward'));
       const unit = cast ? (s.wardMax[own] || hp || STRUCT.wardHp) / STRUCT.slabs : prev.unit;
       const count = Math.ceil(hp / unit - 1e-9), wear = sat(count - hp / unit);
@@ -225,7 +227,7 @@ export class StoneArmour {
       let busy = cast ? tick : prev.busy;
       if (goals.length || (!ended && engaged(w, i))) busy = tick;
       steer(plates, goals, lead, tick - busy > IDLE_WAIT);
-      log.push({ tick, x, z, face, ended, hp, unit, born: cast ? tick : prev.born, coat, plates, debris, lead, wear, incoming, busy });
+      log.push({ tick, x, z, face, ended, by: ended ? -1 : s.wardBy[own], hp, unit, born: cast ? tick : prev.born, coat, plates, debris, lead, wear, incoming, busy });
     }
   }
 

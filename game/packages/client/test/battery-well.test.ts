@@ -16,8 +16,8 @@ const picture = (w: BatteryWell): number[] => {
   return out;
 };
 const meshes = (w: BatteryWell): THREE.Mesh[] => { const out: THREE.Mesh[] = []; w.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.castShadow) out.push(o as THREE.Mesh); }); return out; };
-/** The four shards: the solid pieces after the plinth and its arms, which are one. */
-const pieces = (w: BatteryWell): THREE.Mesh[] => meshes(w).slice(1);
+/** The four shards: the solid pieces after the plinth and the arms, which are one mesh. */
+const pieces = (w: BatteryWell): THREE.Mesh[] => meshes(w).slice(2);
 const corners = (m: THREE.Mesh): THREE.Vector3[] => { m.updateWorldMatrix(true, false); return Array.from({ length: m.geometry.attributes.position.count }, (_, i) => m.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(m.matrixWorld)); };
 /** Shard k's faces as planes where mesh m has it: inside is n . p < d. */
 const faces = (k: number, m: THREE.Mesh): [THREE.Vector3, number][] => {
@@ -68,7 +68,7 @@ describe("the battery's crystal (world/battery-well.ts)", () => {
 
   it('lies dead inside the ring no foot can enter, no shard cutting into another or an arm', () => {
     const w = new BatteryWell(); w.pose(dead, 9);
-    const solid = pieces(w).map((p) => corners(p)), arms = corners(meshes(w)[0]).filter((v) => v.y > 0.97);
+    const solid = pieces(w).map((p) => corners(p)), arms = corners(meshes(w)[1]);
     // a wizard's middle stays 1.95 u out (the prop's circle, 1.5, and a body's 0.45)
     for (const s of solid) for (const v of s) expect(Math.hypot(v.x, v.z)).toBeLessThan(2.05);
     const planes = pieces(w).map((p, k) => faces(k, p)), deep: string[] = [];

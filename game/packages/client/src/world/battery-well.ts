@@ -318,23 +318,24 @@ function shardGeometry(faces: Face[], k: number, c: THREE.Vector3): THREE.Buffer
 }
 
 /**
- * The plinth and its three arms as one mesh, from the ground up: how far the arms lean open is its one morph (0 upright, 1 dead),
- * so all of it costs one draw. The lean is small enough for a straight line between the two to pass for the turn.
+ * The three arms as one mesh, from the disc up: how far they lean open is its one morph (0 upright, 1 dead), so they cost
+ * one draw. The lean is small enough for a straight line between the two to pass for the turn. The plinth stays a mesh of
+ * its own: the paving's dark contact line is found from its outline (kit-contact.ts feetOf), which is only exact for a mesh no wider than the foot.
  */
-function bodyGeometry(): THREE.BufferGeometry {
-  const foot = LINE.getPoint(0), stand = new THREE.Matrix4().makeTranslation(foot.x, FOOT, 0), side = armGeometry(0.62, 0.98), back = armGeometry(1.25, 0.5);
-  const at = (lean: number) => merged([plinthGeometry(), ...ARMS.map((a, i) => (i === 2 ? back : side).clone()
-    .applyMatrix4(new THREE.Matrix4().makeRotationY(-a).multiply(stand).multiply(new THREE.Matrix4().makeRotationZ(-lean * (i === 2 ? 0.55 : 1)))))]);
+function armsGeometry(): THREE.BufferGeometry {
+  const foot = LINE.getPoint(0), stand = new THREE.Matrix4().makeTranslation(foot.x, 0, 0), side = armGeometry(0.62, 0.98), back = armGeometry(1.25, 0.5);
+  const at = (lean: number) => merged(ARMS.map((a, i) => (i === 2 ? back : side).clone()
+    .applyMatrix4(new THREE.Matrix4().makeRotationY(-a).multiply(stand).multiply(new THREE.Matrix4().makeRotationZ(-lean * (i === 2 ? 0.55 : 1))))));
   const g = at(0);
   g.morphAttributes.position = [at(LEAN).attributes.position];
   return g;
 }
 
-let made: { body: THREE.BufferGeometry; shards: THREE.BufferGeometry[]; middles: THREE.Vector3[]; rest: Pose[]; beam: THREE.BufferGeometry; wave: THREE.BufferGeometry } | null = null;
+let made: { plinth: THREE.BufferGeometry; arms: THREE.BufferGeometry; shards: THREE.BufferGeometry[]; middles: THREE.Vector3[]; rest: Pose[]; beam: THREE.BufferGeometry; wave: THREE.BufferGeometry } | null = null;
 function shapes(): NonNullable<typeof made> {
   if (made) return made;
   const s = shards(), middles = s.map(middle), beam = [0, Math.PI / 2].map((a) => new THREE.PlaneGeometry(1, 1).rotateY(a).toNonIndexed());
-  return (made = { body: bodyGeometry(), shards: s.map((f, k) => shardGeometry(f, k, middles[k])), middles, rest: restOf(s, middles), beam: merged(beam), wave: waveGeometry() });
+  return (made = { plinth: plinthGeometry(), arms: armsGeometry(), shards: s.map((f, k) => shardGeometry(f, k, middles[k])), middles, rest: restOf(s, middles), beam: merged(beam), wave: waveGeometry() });
 }
 /** A flat ring of radius 1, the beam's picture across it. */
 function waveGeometry(): THREE.BufferGeometry {
@@ -343,7 +344,7 @@ function waveGeometry(): THREE.BufferGeometry {
   return g;
 }
 /** Geometry every well shares: a scene's disposal must leave it (kit-render.ts disposeKit). */
-export const sharedWellGeometry = (): THREE.BufferGeometry[] => (made ? [made.body, ...made.shards, made.beam, made.wave] : []);
+export const sharedWellGeometry = (): THREE.BufferGeometry[] => (made ? [made.plinth, made.arms, ...made.shards, made.beam, made.wave] : []);
 
 /** s into the burst (all of it within WELL.burst): the flare's height and end, the first shard letting go, the arms' lean from and to. */
 const OUT = { peak: 0.1, dark: 0.55, drop: 0.36, lean: 0.4, leant: 1.3 };
@@ -407,12 +408,10 @@ const glowing = (o: THREE.Mesh): THREE.MeshBasicMaterial => o.material as THREE.
 
 const P = new V(), Q = new THREE.Quaternion(), HANG = new THREE.Quaternion(), E3 = new THREE.Euler(), E = new V();
 
-/** One well: `group` stands on the ground at its middle, its front to +z. */
+/** One well: `group`'s parent is the ground at its middle, its front to +z. */
 export class BatteryWell {
   readonly group = new THREE.Group();
-  /** What moves is under a node whose name keeps it out of the kit's batches (view3d/kit-batch.ts: spin...). */
-  private readonly live = new THREE.Group();
-  private readonly body: THREE.Mesh;
+  private readonly arms: THREE.Mesh;
   private readonly pieces: THREE.Mesh[] = [];
   private readonly beam: THREE.Mesh;
   private readonly halo: THREE.Sprite;
@@ -421,15 +420,17 @@ export class BatteryWell {
   constructor() {
     const S = shapes(), solid = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
     const lit = <T extends THREE.Object3D>(o: T): T => { o.raycast = () => {}; o.renderOrder = 2; return o; };
-    this.group.name = 'battery-well';
-    this.live.name = 'spin-well'; this.live.position.y = FOOT;
-    this.body = solid(S.body, BODY); this.body.position.y = -FOOT; this.live.add(this.body);
-    for (const g of S.shards) { const m = solid(g, GLASS); this.pieces.push(m); this.live.add(m); }
+    // (its own middle is on the disc, so everything that moves is placed from there)
+    this.group.name = 'battery-well'; this.group.position.y = FOOT;
+    const plinth = solid(S.plinth, BODY); plinth.position.y = -FOOT;
+    this.arms = solid(S.arms, BODY); this.group.add(plinth, this.arms);
+    for (const g of S.shards) { const m = solid(g, GLASS); this.pieces.push(m); this.group.add(m); }
     this.beam = lit(new THREE.Mesh(S.beam, BEAM));
     this.halo = lit(new THREE.Sprite(HALO));
     this.wave = lit(new THREE.Mesh(S.wave, WAVE)); this.wave.position.y = 0.06 - FOOT;
-    this.live.add(this.beam, this.halo, this.wave);
-    this.group.add(this.live);
+    this.group.add(this.beam, this.halo, this.wave);
+    // what moves has a name that keeps it out of the kit's batches (view3d/kit-batch.ts: spin...)
+    for (const o of this.group.children) if (o !== plinth) o.name = 'spin-well';
     this.pose({ is: 'healthy', k: 0 }, 0);
   }
 
@@ -493,7 +494,7 @@ export class BatteryWell {
     if (this.wave.visible) { const r = R * (1 + 0.95 * Math.sqrt(run)); this.wave.scale.set(r, 1, r); glowing(this.wave).opacity = 0.7 * (1 - run) ** 1.5; }
     // the arms lean open as it dies, and straighten as it is mended
     const lean = dead ? smooth(OUT.lean, OUT.leant, out) * (1 - smooth(0.15, 0.75, back)) : 0;
-    this.body.morphTargetInfluences![0] = lean;
+    this.arms.morphTargetInfluences![0] = lean;
     this.group.updateWorldMatrix(false, true);
   }
 }

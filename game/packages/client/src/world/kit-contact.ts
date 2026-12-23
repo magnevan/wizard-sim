@@ -168,19 +168,21 @@ export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
   let local = LOCAL.get(key);
   if (local === undefined) {
     const toLocal = g.matrixWorld.clone().invert(), sc = new THREE.Vector3().setFromMatrixScale(g.matrixWorld);
-    let lo = Infinity, wide = 0;
-    const meshes: { m: THREE.Mesh; at: THREE.Matrix4 }[] = [];
+    let lo = Infinity;
+    const meshes: { m: THREE.Mesh; at: THREE.Matrix4; low: number; wide: number }[] = [];
     g.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.userData.foliage || m.userData.foliageProxy || (m.material as THREE.Material).transparent || !m.visible) return;
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       const mat = new THREE.Matrix4().multiplyMatrices(toLocal, m.matrixWorld);
       const bb = m.geometry.boundingBox!.clone().applyMatrix4(mat);
-      lo = Math.min(lo, bb.min.y); wide = Math.max(wide, (bb.max.x - bb.min.x) * sc.x / M, (bb.max.z - bb.min.z) * sc.z / M); meshes.push({ m, at: mat });
+      lo = Math.min(lo, bb.min.y); meshes.push({ m, at: mat, low: bb.min.y, wide: Math.max((bb.max.x - bb.min.x) * sc.x, (bb.max.z - bb.min.z) * sc.z) / M });
     });
     local = { lo, outlines: [] };
     if (meshes.length && lo <= (0.2 * M) / (sc.y || 1)) {
       const base = Math.max(lo, 0), cut = base + (FOOT * M) / (sc.y || 1), cell = (GRAIN * M) / (sc.x || 1);
+      // (only the parts that reach the floor say how wide its foot is: spread arms over a small base leave it exact)
+      const wide = Math.max(0, ...meshes.filter((q) => q.low <= cut).map((q) => q.wide));
       const tris = (function* () { for (const { m, at } of meshes) yield* trianglesOf(m, at, cut); })();
       local.outlines = contactOutlines(tris, cut, cell, wide <= EXACT);
     }

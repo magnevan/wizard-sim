@@ -46,8 +46,8 @@ describe('the young guard', () => {
     }
     return said;
   }
-  it('asks whether you mend machines once on the way, and says who the sergeant is before he calls to her', () => {
-    for (const wait of [0, 6]) expect(follow(() => {}, wait), `${wait} s`).toEqual(['thisWay', 'mends', 'theSergeant', 'helpHere']);
+  it('asks whether you mend machines once on the way, and says who the sergeant is once the fight at the gate is over', () => {
+    for (const wait of [0, 6]) expect(follow(() => {}, wait), `${wait} s`).toEqual(['thisWay', 'mends', 'theSergeant']);
   });
   it('keeps who she is for the hindmost, not for a friend who stands by the yard already', () => {
     const w = burst(2), r = leadRoutes(w.def)[LEAD_GUARD]!;

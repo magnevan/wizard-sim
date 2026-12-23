@@ -7,7 +7,7 @@
  * All of it is read from w.bout, so a rollback needs nothing undone.
  */
 import * as THREE from 'three';
-import { ARCH, BOUT, DRUM_PHASE, DS, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, type World } from '@wizard-sim/sim';
+import { ARCH, BOUT, DRUM_PHASE, DS, BOUT_PHASE, BS, YARD_LESSON, GATE_HOLD, GP, GS, POST, T, atGate, comradeOf, comrades, sergeantAtGate, shieldAgainst, gateSwing, type World } from '@wizard-sim/sim';
 import { SWORD, model } from '../art/model-pose';
 import { tag } from '../census';
 import type { BodyFx } from './fx/infusion';
@@ -15,6 +15,8 @@ import type { BodyFx } from './fx/infusion';
 const REACH_COL = 0xff5a2a, ARC_COL = 0xfff0c8;
 /** u from her middle that the maul's head goes round as she spins, how wide its arc is drawn, and the turn it trails. */
 const HEAD = 2.5, ARC_WIDE = 0.8, TRAIL = 0.45;
+/** At the main gate the arc is gone by this much of her turn, over the turn before it: the guard she saves sits just past where it would end. */
+const GATE_ARC = { gone: 0.75, over: 0.25 };
 /**
  * Clip times (s) of her moves, as sergeant_moves.py keys them. The smash: the maul is up, sways there, falls, is on the
  * ground, and she leans on it. The kneel: down.
@@ -48,11 +50,11 @@ const spun = (t: number): number => {
   const u = Math.min(1, (t - YARD_LESSON.wind) / YARD_LESSON.spin);
   return -WIND_UP + (1 + WIND_UP) * (1 - (1 - u) ** 1.6);
 };
-/** Showing the Sweep: she winds up, and goes all the way round with the maul held straight out. */
-function spins(t: number): BodyFx {
+/** Showing the Sweep: she winds up, and goes all the way round with the maul held straight out; `way` -1 the other way round. */
+export function spins(t: number, way = 1): BodyFx {
   const at = t < YARD_LESSON.wind ? THRUST.back * Math.min(1, t / (YARD_LESSON.wind * 0.6)) + (THRUST.out - THRUST.back) * Math.max(0, (t / YARD_LESSON.wind - 0.6) / 0.4)
     : t < YARD_LESSON.wind + YARD_LESSON.spin ? THRUST.out : THRUST.out + (THRUST.end - THRUST.out) * Math.min(1, (t - YARD_LESSON.wind - YARD_LESSON.spin) / YARD_LESSON.home);
-  return { ...play('thrust', at), turn: spun(t) * Math.PI * 2 };
+  return { ...play('thrust', at), turn: spun(t) * Math.PI * 2 * way };
 }
 
 /** The drum goes wrong: she starts back from it with a jump; then she stands her ground and points the maul at the brass. Null while it's calm or stopped. */
@@ -155,11 +157,14 @@ export class BoutView {
     this.fill.scale.setScalar(swing ? 1 : Math.max(0.01, u));
     this.fill.material.opacity = swing ? 0.6 : 0.22;
 
-    const t = (st[BS.t] + alpha) / 60 - YARD_LESSON.wind;
-    this.arc.visible = p === BOUT_PHASE.spin && t > 0 && t < YARD_LESSON.spin + 0.2;
+    // at the main gate (gate-fight.ts) it goes the other way round
+    const gate = gateSwing(w), way = gate >= 0 ? -1 : 1, t = ((gate >= 0 ? gate : st[BS.t]) + alpha) / 60 - YARD_LESSON.wind;
+    this.arc.visible = (gate >= 0 || p === BOUT_PHASE.spin) && t > 0 && t < YARD_LESSON.spin + 0.2;
     if (this.arc.visible) {
-      this.arc.rotation.y = -(face + spun(t + YARD_LESSON.wind) * Math.PI * 2);
-      this.arc.material.opacity = 0.85 * Math.min(1, t / 0.15, 1 - (t - YARD_LESSON.spin) / 0.2);
+      const turned = spun(t + YARD_LESSON.wind);
+      this.arc.rotation.y = -(face + turned * Math.PI * 2 * way);
+      this.arc.scale.z = way;
+      this.arc.material.opacity = 0.85 * Math.min(1, t / 0.15, 1 - (t - YARD_LESSON.spin) / 0.2, gate >= 0 ? Math.max(0, (GATE_ARC.gone - turned) / GATE_ARC.over) : 1);
     }
 
     const glance = st[BS.glanceT] / T(BOUT.glance);

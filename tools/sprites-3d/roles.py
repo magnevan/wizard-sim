@@ -20,8 +20,6 @@ ROLES = {
     'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'},
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
     'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}, 'grade': (0.84, 0.93, 0.9)},
-    # the goblin tied up at the main gate: the hooker's body, bound (people_moves.py `captive`)
-    'captive': {'walk': 'walking', 'run': 'walking', 'attack': [], 'loops': {'sit': 'sit', 'strain': 'strain'}, 'grade': (0.84, 0.93, 0.9)},
     'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)
@@ -59,7 +57,7 @@ ROLES = {
     # the yard's three soldiers and the start court's people (2026-12-22): scenery, their moves made by people_moves.py;
     # what the soldiers' are for is in view3d/townsfolk.ts. The graduates run out ahead and the young soldier leads the way; the rest only walk, so the run every model must name is the walk
     **{k: {'walk': 'walking', 'run': 'running' if k.startswith('graduate') or k == 'young-soldier' else 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
-        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall', 'rise'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp', 'idle', 'wave', 'leg'),
+        'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall', 'rise'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp', 'idle', 'wave', 'leg', 'ward'),
         'sling-soldier': ('sit', 'tense'),
         # the start court's teacher and two graduates (view3d/teaching.ts)
         'master': ('read', 'say'), 'graduate-1': ('watch', 'after', 'cheer'), 'graduate-2': ('watch', 'after', 'cheer')}.items()},

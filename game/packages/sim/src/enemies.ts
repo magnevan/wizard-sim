@@ -28,6 +28,7 @@ import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
+import { wardsOn } from './wards';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -124,10 +125,11 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
     if (land <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
     d *= land;
   }
-  if (t < MAX_SEATS && s.ward[t] === WARD.stone) {
-    d = slabBlock(w, t, d);
+  const stone = wardsOn(w, t, WARD.stone)[0] ?? -1;
+  if (stone >= 0) {
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on), but never its Life, which would heal them.
-    const coat = s.wardEls.slice(t * N_EL, t * N_EL + N_EL);
+    const coat = s.wardEls.slice(stone * N_EL, stone * N_EL + N_EL);
+    d = slabBlock(w, t, d);
     coat[EL.earth - 1] = coat[EL.life - 1] = 0;
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;

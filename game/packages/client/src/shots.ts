@@ -112,6 +112,8 @@ const SHOTS: Record<string, Shot> = {
   // the HUD (view3d/hud3d.ts) mid-fight: seat 0 has sprayed Fire and queues Water + Cold, hurt and burning; seat 1 and a goblin are off screen
   hud: { wiz: [[145, 136], [190, 136]], gob: [[140, 129.5], [145, 128.8], [150, 129.5], [100, 132]], face: 0.75, spell: 'fire+fire/force', at: [145, 129], ticks: 100, hud: true },
   // the practice ground (54 x 40 u; its dummies stand at 18,21 / 27,19 / 36,21): two wizards in the middle of the yard
+  // two wards on one wizard, their own Fire ward and a friend's Cold ward (sim wards.ts)
+  'two-wards': { room: 'practice', wiz: [[25.5, 24], [28.5, 24]], gob: [], face: 0.75, casts: [{ spell: 'shield+fire/self', at: [25.5, 24] }, { spell: 'shield+cold/self', at: [25.5, 24], lag: 60 }], ticks: 170 },
   practice: { room: 'practice', wiz: [[23, 23.5], [31, 23.5]], gob: [], face: 0.75 },
   // Fire spray from the yard at the middle dummy, 70 ticks in
   'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },

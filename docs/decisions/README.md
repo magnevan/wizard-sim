@@ -397,6 +397,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-23 · [The waves' panels are page elements, the edge marks are drawn](code/2026-12-23-painted-wave-panels.md)
 - 2026-12-22 · [The lobby runs before the game loads, and hands its connections to it in the same page](code/2026-12-22-lobby-before-the-game.md)
 - 2026-12-22 · [The lobby's court is a photograph; only its wizards are live](code/2026-12-22-lobby-stage.md)
 - 2026-12-22 · [A report carries the match as a snapshot and everyone's inputs, so it can be played again](code/2026-12-22-match-log.md)

@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { OLD_STONE } from '@wizard-sim/sim';
 import { hudUrl } from '../hud-style';
 
-/** The slab: u wide, deep and up out of the ground, u its corners are rounded, and u of its top to a point of the mesh. */
-export const SLAB = { ...OLD_STONE, h: 0.2, round: 0.45, step: 0.06 } as const;
+/** The slab: u wide, deep and up out of the ground (as good as flat: wizards stand on the ground it lies in), u its corners are rounded, and u of its top to a point of the mesh. */
+export const SLAB = { ...OLD_STONE, h: 0.07, round: 0.45, step: 0.06 } as const;
 /** The signs: u wide, u from the slab's middle to each side, u toward the camera, and u over the stone. */
 const SIGN = { size: 1.62, side: 0.92, front: 0.55, up: 0.012 } as const;
 const STONE = new THREE.Color(0x6b6860), DARK = new THREE.Color(0x26231e), MOSS = [new THREE.Color(0x2f4a10), new THREE.Color(0x56701c)] as const;
@@ -48,13 +48,13 @@ function slab(): THREE.Mesh {
   const p = g.attributes.position as THREE.BufferAttribute, col = new Float32Array(p.count * 3), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getZ(i), e = inside(x, y), cut = crack(x, y), grain = noise(x * 6, y * 6) * 0.6 + noise(x * 15, y * 15) * 0.4;
-    const rim = 1 - Math.max(0, Math.min(1, (e - 0.02) / 0.16)), lie = 0.03 * noise(x * 0.9 + 20, y * 0.9);
-    p.setY(i, e < 0 ? -0.35 : SLAB.h - lie - 0.07 * rim * rim - 0.09 * cut);
+    const rim = 1 - Math.max(0, Math.min(1, (e - 0.02) / 0.16)), lie = 0.012 * noise(x * 0.9 + 20, y * 0.9);
+    p.setY(i, e < 0 ? -0.35 : SLAB.h - lie - 0.025 * rim * rim - 0.035 * cut);
     c.copy(STONE).multiplyScalar(0.68 + 0.62 * grain).lerp(DARK, Math.min(0.85, 1.3 * cut + 0.45 * rim));
     // moss: thick at the edges and in the cracks, a few cushions further in, none where feet and signs keep it clean
     const m = Math.max(0, Math.min(1, (noise(x * 1.9 + 31, y * 1.9 + 5) * 0.7 + noise(x * 7 + 1, y * 7) * 0.45 + 0.5 * cut - 0.26 - 0.62 * Math.min(1, Math.max(0, e) / 0.8)) * 4));
     c.lerp(MOSS[0].clone().lerp(MOSS[1], grain), 0.92 * m);
-    if (m > 0.4 && e > 0) p.setY(i, p.getY(i) + 0.025 * m * grain);
+    if (m > 0.4 && e > 0) p.setY(i, p.getY(i) + 0.012 * m * grain);
     c.toArray(col, i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));

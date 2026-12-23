@@ -9,9 +9,9 @@ topic: The opening and the battery
 
 **Decision.**
 
-- **Straw off the handcart burns all round the well,** thickest between the cart and the steps. It is out past X's reach on every side, thinnest to the north, where the road comes in. Nothing you have puts it out; whatever you find that does is fine, for a few seconds. It dies when the well is mended.
+- **Straw off the handcart burns all round the well,** thickest between the cart and the steps. It is out past X's reach on every side, thinnest to the north, where the road comes in. It licks at the keeper's stone from behind and from both sides; in front the ground is burnt black and open, so there is a way on. Nothing you have puts it out; whatever you find that does is fine, for a few seconds. It dies when the well is mended.
 - **X mends once no goblin is near, whether it burns or not.** This replaces "once nothing burns near it" in [the fight at the well](2026-12-23-the-fight-at-the-water-well.md). It is still 2.5 s, and everybody's hands count.
-- **The keeper stands in the middle of it, unhurt,** on an old ward stone: a stout older woman with a brass wrench, angry and not afraid. She wears the Fire ward's own look. When you arrive: "Get them off my well! I can't leave the stone!" With the goblins gone, if nobody has started on the well in 6 s: "Now the well! Never mind the fire, look at me!" She replaces the groundskeeper's line about the dead well. Once the fire is out she walks round to the chain and goes back to work.
+- **The keeper stands in the middle of it, unhurt,** on an old ward stone: a stout older woman with a brass wrench, angry and not afraid. She wears the Fire ward's own look. Once you are near enough that your rune bar doesn't cover the stone: "Get them off my well! I can't leave the stone!" With the goblins gone, if nobody has had their hands on the well for 6 s: "Now the well! Never mind the fire, look at me!" She replaces the groundskeeper's line about the dead well. Once the fire is out she walks round to the chain and goes back to work.
 - **The stone has the rune bar's own Shield and Fire signs cut in it.** Whoever stands on it wears a Fire ward of one rune, free, and loses it on stepping off. A ward you cast yourself is left alone. X reaches the well from anywhere on the stone. It is dark until the Shield well has been mended.
 - **If you are still burning when the well is mended, that burns down but can't put you on the ground.** You have done it.
 
@@ -24,7 +24,7 @@ topic: The opening and the battery
 | Fire ward, one rune | 9 to 10 | 6 to 7 | 5 to 6 |
 | From the stone | 0 to 4 | | |
 
-One who cuts straight through the fire to the stone loses 14. A script that only follows her words (hits the goblins, then goes to her when she calls, then presses what the prompt says) mends the well 32 s after the start, never under 71 health.
+Coming at the stone from the side costs up to 5, and cutting straight through the fire to it 14. The numbers over a burning wizard now show what they lose, after their ward; before, a Fire ward seemed to do nothing. A script that only follows her words (hits the goblins, then goes to her when she calls, then presses what the prompt says) mends the well 32 s after the start, never under 71 health.
 
 **Trade-off.** Someone can stand in the fire until they fall. Life still heals, and the way out is a step or two. A plain Shield ward does nothing against burning, here as everywhere.
 

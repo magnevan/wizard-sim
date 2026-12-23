@@ -3,6 +3,7 @@
  * wears a Fire ward of one rune, free, and loses it on stepping off. A ward somebody cast is never touched. The stone's
  * is told from every other by its keeper, a seat nobody has (BY), so it needs no state of its own.
  */
+import { STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { KIND, MAX_SEATS, WARD, type World } from './world';
 
@@ -19,9 +20,12 @@ export function tickOldStone(w: World, at: readonly [number, number], lit: boole
   for (let i = 0; i < MAX_SEATS; i++) {
     const on = lit && s.active[i] !== 0 && b.kind[i] === KIND.wizard && !b.downed[i] && onOldStone(b.x[i], b.y[i], at);
     if (on && s.ward[i] === WARD.none) {
-      s.ward[i] = WARD.ward; s.wardBy[i] = BY; s.wardHp[i] = s.wardMax[i] = 0;
+      s.ward[i] = WARD.ward; s.wardBy[i] = BY;
       s.wardEls.fill(0, i * N_EL, (i + 1) * N_EL);
       s.wardEls[i * N_EL + EL.fire - 1] = 1;
-    } else if (!on && s.ward[i] === WARD.ward && s.wardBy[i] === BY) s.ward[i] = WARD.none;
+    }
+    // (a ward nobody keeps up wears out by its hits: this one is made whole again every tick)
+    if (on && s.wardBy[i] === BY) s.wardHp[i] = s.wardMax[i] = STRUCT.wardHp;
+    else if (!on && s.ward[i] === WARD.ward && s.wardBy[i] === BY) s.ward[i] = WARD.none;
   }
 }

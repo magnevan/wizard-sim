@@ -24,6 +24,7 @@ import type { Warded } from './fx/ward';
 import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
 import { Keeper } from './keeper';
+import { Scorch } from './basin-scorch';
 import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
@@ -50,7 +51,8 @@ const STEPS = 3.5;
 const ROUND = [
   [-3.9, 2.2, 1.7, 0.55], [-2.9, 2.5, 1.5, 0.5], [-1.6, 3.9, 1.9, 0.6], [-0.7, 4.6, 1.5, 0.55], [-1.7, 5.1, 1.3, 0.5], [0.5, 4.2, 1.7, 0.55], [1.5, 4.7, 1.25, 0.5], [0.5, 5.6, 1.1, 0.45],
   [-4.6, 3.4, 1.2, 0.45], [-4.4, 0.8, 1.4, 0.5], [-4.5, -0.9, 0.95, 0.42], [-3.2, -3.2, 1.05, 0.45], [2.3, 3.6, 1.2, 0.45], [4.1, 2.3, 1.4, 0.5], [4.7, 0.9, 1.05, 0.45], [4.5, -1, 0.85, 0.4],
-  [2.9, -3.5, 0.95, 0.42], [0.4, -4.4, 0.8, 0.4], [7.9, 4, 1.35, 0.5], [8.3, 4.8, 1, 0.42], [8.7, 5.9, 0.85, 0.4],
+  [2.9, -3.5, 0.95, 0.42], [0.4, -4.4, 0.8, 0.4], 
+  [5.3, 2.5, 1.3, 0.48], [6.4, 2.2, 1.45, 0.5], [7.6, 2.5, 1.6, 0.52], [8.3, 3.5, 1.5, 0.5], [7.8, 4.4, 1.05, 0.42], [8.5, 5.1, 1.2, 0.45], [7.9, 6.1, 0.85, 0.4], [7.7, 7.1, 0.5, 0.32], [2.6, 7.1, 0.5, 0.32],
 ] as const;
 /** The cart's fire: u along it, u up, u tall, u in radius. Low, and BEHIND u to the far side of it, so the torchbearers in it stand dark before it. */
 const FIRES = [[0.8, 0.7, 0.75, 0.45], [-0.8, 0.7, 0.65, 0.45], [0, 0.85, 0.9, 0.5]] as const, BEHIND = 0.4;
@@ -97,6 +99,7 @@ export class BasinView {
   private well = waterWell();
   private chain = new BucketChain();
   private keeper = new Keeper();
+  private scorch: Scorch | null = null;
   private glow = glowing();
   private pour: Pour | null = null;
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
@@ -105,7 +108,7 @@ export class BasinView {
   private sheet: Creep | null = null;
   private run: Creep | null = null;
 
-  constructor(parent: THREE.Object3D, fx: THREE.Object3D) {
+  constructor(parent: THREE.Object3D, private fx: THREE.Object3D) {
     this.well.group.add(this.glow);
     const hull = new THREE.Group();
     basinModel('boat', (m) => { m.position.y = -BOAT_RIM; hull.add(m); });
@@ -123,12 +126,13 @@ export class BasinView {
   /** Whom the keeper's stone wards, while she can be seen. */
   warded(): readonly Warded[] { return this.group.visible ? this.keeper.warded : []; }
 
-  hide(): void { BARE_STEPS.value.z = 0; this.group.visible = false; this.burn.count = 0; }
+  hide(): void { BARE_STEPS.value.z = 0; this.group.visible = false; this.scorch?.sync(0); this.burn.count = 0; }
 
   sync(w: World, now: number, ground: Ground): void {
     const o = basinSite(w.def)!, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
     const near = within(w, o.mid[0], o.mid[1], NEAR);
     this.water(w, ground);
+    if (!near) this.scorch?.sync(0);
     this.group.visible = near;
     BARE_STEPS.value.set(o.well[0], o.well[1], STEPS);
     this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
@@ -166,6 +170,8 @@ export class BasinView {
     if (!this.wood.length && (this.wood = cart(this.cart)).length) this.lion.add(...plinth());   // (once the kit's art is there)
     this.smoke.position.copy(at);
     this.smoke.visible = left < 0.5;
+    if (near && !this.scorch && this.wood.length) this.fx.add((this.scorch = new Scorch(o, STEPS, (x, y) => ground(x, y).y)).mesh);
+    if (near) this.scorch?.sync(0.72 + 0.28 * left);
     this.cart.scale.y = 0.62 + 0.38 * left;   // (burnt through, it sags and stays there)
     for (const m of this.wood) { m.color.setScalar(0.035 + 0.365 * left); m.emissiveIntensity = 0.1 * left; }
     const { uP, uS, uS2, uClock } = this.gas, st = w.basin!.state;

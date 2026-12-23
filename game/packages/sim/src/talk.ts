@@ -13,7 +13,8 @@ import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './batt
 import { BSTEP, askLight } from './battery-waves';
 import { BOUT_PHASE, BS, faceHer } from './bout';
 import { GLASS } from './battery-glass';
-import { BA, BASIN, BASIN_PHASE, basinPhase, basinWellClear, bucketHand } from './basin';
+import { BA, BASIN, BASIN_PHASE, basinPhase, basinWellClear, bucketHand, byWell } from './basin';
+import { OLD_STONE } from './old-stone';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
@@ -398,8 +399,8 @@ function tellBasin(w: World): void {
   if (i < 0) return;
   if (p === BASIN_PHASE.well) {
     const at = speakerAt(w, 'wellKeeper')!, s = nearestSeat(w, ...at);
-    if (s >= 0 && framed(w, s, at)) say(w, 'offMyWell', 4, { first: true });
-    if (w.basin!.state[BA.idle] >= T(BASIN.calls)) say(w, 'nowTheWell', 4, { first: true });
+    if (s >= 0 && framed(w, s, at) && byWell(w, BASIN.stone)[1] + OLD_STONE.d / 2 - w.bodies.y[s] <= BASIN.heard) say(w, 'offMyWell', 4, { first: true });
+    if (w.basin!.state[BA.idle] >= T(BASIN.calls)) say(w, 'nowTheWell', 4, { first: true }); else unsay(w, 'nowTheWell');
     if (basinWellClear(w)) unsay(w, 'offMyWell');
   } else { unsay(w, 'offMyWell'); unsay(w, 'nowTheWell'); }
   if (p === BASIN_PHASE.fill) say(w, 'itsComing', 3, { first: true });

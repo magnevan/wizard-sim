@@ -42,7 +42,7 @@ describe('the dry basin', () => {
     expect(play(w, T(120), (x) => { for (let i = 0; i < n; i++) fell ||= !!x.bodies.downed[i]; return phase(x) === BASIN_PHASE.done; }, { clear: how })).toBeGreaterThan(0);
     expect(fell).toBe(false);
     for (let i = 0; i < n; i++) expect(runeMax(w, i, EL.water)).toBe(1);
-    for (const key of ['offMyWell', 'itsComing', 'gotAway'] as const) expect(w.talk!.told[lineId(key)]).toBeGreaterThan(0);
+    for (const key of [...(how === 'blade' ? ['offMyWell'] as const : []), 'itsComing', 'gotAway'] as const) expect(w.talk!.told[lineId(key)]).toBeGreaterThan(0);
   }, 60000);
 
   it('a newer flame draws the pack off the well; with that one out they come back', () => {
@@ -214,10 +214,10 @@ describe('the dry basin', () => {
     idle(w, 0.1);
     for (let a = 0; a < 32; a++) for (const r of [3.3, 3.8, BASIN.reach]) {
       const p: [number, number] = [r * Math.cos((a * Math.PI) / 16), r * Math.sin((a * Math.PI) / 16)];
-      if (p[0] > 5 - 2.6 && p[1] > 5.1 - 2.2) continue; // (by the stone's corner)
+      if (p[0] > 5 - 2.4 && p[1] > 5.1 - 2) continue; // (by the stone's corner)
       expect(surfAt(w, ...byWell(w, p)), `${p}`).toBe(SURF.fire);
     }
-    for (const p of [[5, 5.1], [3.4, 4], [6.6, 6.4], [5, 7.6], [4, 8.5], [-6, -6], [-7, -4]] as const) expect(surfAt(w, ...byWell(w, p)), `${p}`).toBe(0);
+    for (const p of [[5, 5.1], [3.4, 4], [6.6, 6.4], [5, 7.6], [4, 8.5], [6, 7.6], [-6, -6], [-7, -4]] as const) expect(surfAt(w, ...byWell(w, p)), `${p}`).toBe(0);
   });
 
   it('whoever has mended it with little health left burns down, but not to the ground', () => {
@@ -244,6 +244,15 @@ describe('the dry basin', () => {
     expect(told('nowTheWell')).toBe(false);
     idle(w, 1);
     expect(told('nowTheWell')).toBe(true);
+    // somebody who tried X, was burnt and backed off is called too
+    const shy = atBasin();
+    step(shy, inputs({}));
+    clear(shy);
+    at(shy, [0, 3.8]);
+    step(shy, inputs({ 0: { buttons: BTN.use } }));
+    at(shy, [0, 9]);
+    idle(shy, BASIN.calls + 0.5);
+    expect(shy.talk!.told[lineId('nowTheWell')]).toBeGreaterThan(0);
     const sure = atBasin();
     step(sure, inputs({}));
     clear(sure);

@@ -49,16 +49,18 @@ export const BASIN = {
   few: 2,
   /** u from the well that X reaches, u round it that has to be clear of torchbearers, and s of hands that steady it (each wizard's count). */
   reach: 4.2, clear: 4.6, hands: 2.5,
-  /** The keeper's ward stone: its middle, counted from the well (X reaches from anywhere on it), and s with the well clear and nobody at it before she calls. */
-  stone: [5, 5.1], calls: 6,
+  /** The keeper's ward stone: its middle, counted from the well (X reaches from anywhere on it). She stands on it, in nobody's way but her own (u round her), until s after the well is steady. */
+  stone: [5, 5.1], keeper: [5, 4.3], keeperBody: 0.4, leaves: 2.6,
+  /** She first calls with the stone's front edge within so many u south of a wizard, where their rune bar doesn't cover it; and again after s with the well clear and nobody at it. */
+  heard: 9, calls: 6,
   /**
    * The fire round the well: how hot (Fire runes in it), u of bare ground round the stone, and how far out it burns at each
    * sixteenth of a turn from east by south, u from the well. It is out past X's reach all round, thick by the cart, and
-   * thin or gone where people walk: to the north, where the road comes in, and in front of the stone. The well itself stands clear.
+   * thin where the road comes in, to the north. It licks at the stone from behind and from both sides; in front there is a way on. The well itself stands clear.
    */
-  heat: 2, middle: 2.8, bare: 0.3, burns: [5.4, 5, 6.6, 6.2, 6.3, 6.6, 6, 5.3, 4.9, 5.1, 4.8, 5.1, 4.8, 5, 4.8, 5.2],
-  /** Straw alight on the stone's far side: where, counted from the well, and u across half of it. */
-  strays: [[8, 4.3, 1], [8.7, 5.9, 0.6]],
+  heat: 2, middle: 2.8, bare: 0.1, burns: [5.6, 5.6, 6.6, 6.2, 6.3, 6.6, 6, 5.3, 4.9, 5.1, 4.8, 5.1, 4.8, 5, 4.8, 5.2],
+  /** Straw alight on the stone's far side, and a little at its front corners: where, counted from the well, and u across half of it. */
+  strays: [[6.2, 2.4, 1.2], [7.6, 3.1, 1.3], [8.2, 4.6, 1.2], [8.1, 6, 1], [7.7, 7.1, 0.6], [2.6, 7.1, 0.5]],
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */
   foot: [-35, -12], wake: 30,
   /** Small fires on the way there, counted from the well, laid again every so many s until the well is steady. */
@@ -104,7 +106,7 @@ export const BA = {
   cast: 8,
   /** Fires the runner has dropped, and which of them still burn, a bit each. */
   drops: 9, lit: 10,
-  /** Ticks the well has been clear with nobody's hands on it yet. */
+  /** Ticks the well has been clear since anybody's hands were on it. */
   idle: 11,
 } as const;
 /** Fires the runner can drop. */
@@ -161,8 +163,10 @@ export function basinWellClear(w: World): boolean {
 /** Is wizard i near enough to the well for X, or on the keeper's stone? */
 export function atBasinWell(w: World, i: number): boolean {
   const [x, y] = basinSite(w.def)!.well, b = w.bodies;
-  return len(b.x[i] - x, b.y[i] - y) <= BASIN.reach || onOldStone(b.x[i], b.y[i], byWell(w, BASIN.stone));
+  return len(b.x[i] - x, b.y[i] - y) <= BASIN.reach || onKeepersStone(w, b.x[i], b.y[i]);
 }
+/** Is (x, y) on the keeper's stone? */
+export const onKeepersStone = (w: World, x: number, y: number): boolean => !!w.basin && onOldStone(x, y, byWell(w, BASIN.stone));
 /** Has the Shield well been mended, and the keeper's stone with it? */
 export const basinStoneLit = (w: World): boolean => flameOn(w) && w.flame!.state[FS.phase] !== FLAME_PHASE.well;
 /** The runner's body, or -1. */
@@ -260,6 +264,7 @@ function press(w: World, inputs: readonly PlayerInput[]): void {
   if (st[BA.phase] !== BASIN_PHASE.well) return;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!inputs[i] || !up(w, i) || !(inputs[i].buttons & BTN.use) || !atBasinWell(w, i) || !basinWellClear(w)) continue;
+    st[BA.idle] = 0;
     if (++st[BA.hands] >= T(BASIN.hands)) { mend(w); return; }
   }
 }
@@ -347,11 +352,11 @@ function walkFolk(w: World): void {
   });
 }
 
-/** Nobody walks through the cart while it burns. */
-function keepOff(w: World): void {
-  const b = w.bodies, [x, y] = byWell(w, BASIN.cart);
+/** Nobody walks through what stands at `at` (counted from the well), `body` u round. */
+function keepOff(w: World, at: Pt, body: number): void {
+  const b = w.bodies, [x, y] = byWell(w, at);
   for (let s = 0; s < MAX_SEATS; s++) {
-    const dx = b.x[s] - x, dy = b.y[s] - y, d = len(dx, dy), r = BASIN.cartBody + b.r[s];
+    const dx = b.x[s] - x, dy = b.y[s] - y, d = len(dx, dy), r = body + b.r[s];
     if (b.kind[s] !== KIND.wizard || d >= r || d < 1e-6) continue;
     b.x[s] = x + (dx / d) * r; b.y[s] = y + (dy / d) * r;
   }
@@ -369,11 +374,13 @@ export function tickBasin(w: World): void {
     case BASIN_PHASE.well:
       if (t % T(BASIN.relight) === 1) { for (const f of BASIN.fires) floorDisc(w, ...byWell(w, f), 0.8, EL.fire); burnRound(w); }
       if (!basinWellClear(w)) st[BA.idle] = 0;
-      else if (!st[BA.hands]) st[BA.idle]++;
-      keepOff(w);
+      else st[BA.idle]++;
+      keepOff(w, BASIN.cart, BASIN.cartBody);
+      keepOff(w, BASIN.keeper, BASIN.keeperBody);
       keepLit(w);
       return;
     case BASIN_PHASE.calm: {
+      if (t < T(BASIN.leaves)) keepOff(w, BASIN.keeper, BASIN.keeperBody);
       const [x, y] = byWell(w, BASIN.boat);
       for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (g.tag[i] === BTAG.pack && b.kind[i] === KIND.enemy && len(b.x[i] - x, b.y[i] - y) < 1.2) { b.kind[i] = KIND.none; g.tag[i] = BTAG.none; }
       if (t < T(BASIN.calm)) return;

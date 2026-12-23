@@ -12,17 +12,16 @@ import type { Warded } from './fx/ward';
 
 const SLUG = 'well-keeper';
 /** The ward stone's middle and where she stands on it, counted from the well, u. */
-const STONE = BASIN.stone, STANDS = [5, 4.3] as const;
+const STONE = BASIN.stone, STANDS = BASIN.keeper;
 /** Her way to the chain once the fire is dead, counted from the well, the way she faces there (rad), and u/s she walks. */
-const WAY = [[7.6, 3], [9.3, 0.15]] as const, WORKS = -0.8, WALK = 1.9;
-/** s after the well is steady that she steps off, when the fire has died. */
-const LEAVES = 2.6;
+const WAY = [[7.6, 3], [11.7, 0.7]] as const, WORKS = -0.9, WALK = 1.9;
 /** s she shakes her wrench at you, and then points; the way her arm points from the way she faces, rad. */
 const SHAKES = 4.84, POINTS = 4.84, ARM = -0.75;
 const BLEND = 0.12;
 /** The stone's ward (sim old-stone.ts), and how tall she stands in it, u. */
 const WARDED = new Uint8Array(N_EL), TALL = 1.75;
 WARDED[EL.fire - 1] = 1;
+const NOBODY: readonly Warded[] = [];
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -35,9 +34,10 @@ export class Keeper {
   /** Which leg of WAY she is on, and where she is (counted from the well). */
   private leg = 0;
   private at: [number, number] = [STANDS[0], STANDS[1]];
-  private last = 0;
+  private last = -Infinity;
+  private skin: Warded['mesh'] | undefined;
   /** Herself in the stone's ward, while it is lit and she is on it. */
-  warded: readonly Warded[] = [];
+  warded: readonly Warded[] = NOBODY;
 
   constructor() {
     this.holder.scale.setScalar(BODY_SCALE);
@@ -46,7 +46,7 @@ export class Keeper {
 
   /** `lit`: how lit the stone is, 0 to 1. */
   sync(w: World, t: number, ground: Ground, lit: number): void {
-    const o = basinSite(w.def)!, p = basinPhase(w), dt = Math.min(0.1, Math.max(0, t - this.last));
+    const o = basinSite(w.def)!, p = basinPhase(w), away = Math.abs(t - this.last) > 1, dt = Math.min(0.1, Math.max(0, t - this.last));
     this.last = t;
     this.stone.group.position.copy(ground(o.well[0] + STONE[0], o.well[1] + STONE[1]));
     this.stone.group.rotation.y = 0.05;
@@ -56,9 +56,12 @@ export class Keeper {
     if (!this.inst) {
       this.inst = instance(SLUG, m, litLook);
       this.inst.root.traverse((q) => { if ((q as THREE.Mesh).isMesh) q.castShadow = q.receiveShadow = true; });
+      this.skin = this.inst.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined;
       this.holder.add(this.inst.root);
     }
-    const free = p > BASIN_PHASE.calm || (p === BASIN_PHASE.calm && basinTicks(w) > T(LEAVES));
+    const free = p > BASIN_PHASE.calm || (p === BASIN_PHASE.calm && basinTicks(w) > T(BASIN.leaves));
+    // whoever comes by long after finds her at work
+    if (away && p > BASIN_PHASE.calm) { this.leg = WAY.length; this.at = [...WAY[WAY.length - 1]]; }
     let move = 'idle', at = t, face = Math.PI / 2;
     if (!free) {
       this.leg = 0; this.at = [STANDS[0], STANDS[1]];
@@ -82,8 +85,8 @@ export class Keeper {
     this.holder.updateMatrixWorld(true);
     const c = m.meta.clips[move], dur = c?.duration ?? 1;
     if (move === 'walk') at = (t * WALK / ((c.stride ?? 1) * BODY_SCALE)) * dur;
-    const skin = this.inst.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined;
-    this.warded = skin && lit && !free ? [{ mesh: skin, x: o.well[0] + this.at[0], z: o.well[1] + this.at[1], h: TALL, els: WARDED }] : [];
+    if (!this.skin || !lit || free) this.warded = NOBODY;
+    else if (this.warded === NOBODY) this.warded = [{ mesh: this.skin, x: o.well[0] + STANDS[0], z: o.well[1] + STANDS[1], h: TALL, els: WARDED }];
     pose(this.inst, m, { move, t: at % dur, face: this.face, flash: false, hl: BLEND, now: t }, SLUG);
   }
 }

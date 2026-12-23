@@ -15,6 +15,8 @@ import { len } from './geom';
 import { AIM_UNIT, BTN, NO_INPUT, quantize, type PlayerInput } from './input';
 import { STRUCT } from './config';
 import { freeBindings } from './structures';
+import { holdAt, holdOf, holdsOf } from './survive';
+import { wayTo } from './nav';
 import { KIND, MAX_SEATS, PHASE, PHASE_ENC, type World } from './world';
 
 /** Per-seat plan, kept by the caller between ticks (a few numbers, not world state). */
@@ -68,13 +70,15 @@ export function botInput(w: World, seat: number, mem: BotMemory): PlayerInput {
     const at = seat * 3, id = CHOICE.find((e) => r.chosen[at] !== e && r.chosen[at + 1] !== e && r.chosen[at + 2] !== e) ?? EL.fire;
     return quantize({ ...NO_INPUT, press0: w.clock[0] % 2 ? 0 : id, aimX: 32, aimY: 0 });
   }
+  const wide = r !== null && holdsOf(w) > 1; // several places to hold: the bot finds its way round the map
   // Survive's pick: walk onto an altar (each seat its own, so a bot team shows different picks).
   if (foe < 0 && r && w.enc.state[0] === PHASE_ENC.pick && r.picked[seat] < 0) {
-    const a = (seat + w.enc.state[1]) % r.offer.length, mx = r.ax[a] - b.x[seat], my = r.ay[a] - b.y[seat], ml = len(mx, my);
+    const a = (seat + w.enc.state[1]) % r.offer.length, [tx, ty] = wide ? wayTo(w, seat, r.ax[a], r.ay[a]) : [r.ax[a], r.ay[a]], mx = tx - b.x[seat], my = ty - b.y[seat], ml = len(mx, my);
     return quantize({ ...NO_INPUT, moveX: ml > 0.2 ? (mx / ml) * 127 : 0, moveY: ml > 0.2 ? (my / ml) * 127 : 0, aimX: 32, aimY: 0 });
   }
   if (foe < 0 || (r && fd > 14)) { // nothing to fight (near, in survive's big arena): drift back toward the middle
-    const mx = -b.x[seat], my = -b.y[seat], ml = len(mx, my);
+    const h = wide ? holdAt(w, holdOf(w)) : [0, 0], [tx, ty] = wide ? wayTo(w, seat, h[0], h[1]) : h;
+    const mx = tx - b.x[seat], my = ty - b.y[seat], ml = len(mx, my);
     return quantize({ ...NO_INPUT, moveX: ml > 1 ? (mx / ml) * 80 : 0, moveY: ml > 1 ? (my / ml) * 80 : 0, aimX: 32, aimY: 0 });
   }
   const dx = b.x[foe] - b.x[seat], dy = b.y[foe] - b.y[seat];

@@ -17,6 +17,8 @@ topic: Sim and determinism
 - Once the old soldier is on his stretcher at the well she is back at her place, since there is nobody to kneel by. Like him, she changes places off everybody's screen, but for two rare cases in a split party: the well comes free while a friend is still looking at them, or a friend's 45 s of waiting at the infirmary ends a drum somebody is still fighting, and she is by him at once.
 - The practice room's orderly stays put: the drill starts over there.
 
+- **Since the [four steps](2026-12-22-four-steps-in-the-yard.md)** she kneels while the sergeant's last step goes on, and `ORDERLY.speak` and the lamp's end count from when that is over.
+
 **Rejected.** A body for her: she would block, be aimed at and be hit. A clock of her own: it could disagree with the drum's.
 
 ![She kneels by him, her lamp still lit](../../reference/first-stage/guards-yard-orderly-after.jpg)

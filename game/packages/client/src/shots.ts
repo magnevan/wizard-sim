@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { AIM_UNIT, BSTEP, WELL, STRAW_DID, DRUM_PHASE, ARCH, ARCHETYPES, BRAM_AT, BOUT_PHASE, BOUT_SEAT, BS, BTN, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, T, breakLoose, endDrum, LESSON, LESSON_PHASE, TS, LINE, lineAt, orderlyAt, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, quietLine, inFight, leadBody, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -22,39 +22,47 @@ import type { View3D } from './view3d/view3d';
  * `ending`: the battery's end played through, `ticks` of it (with &at=battery-well-failing or later): stageEnding.
  * `well`: at the choked well, the knot nearest seat 0 cut and nobody cutting on until the arrow shows.
  * `down`: on foot in the battery's fight, a wizard below zero (sim sink.ts): you, alone with it or healed; your friend, as you heal them; you, out.
+ * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; line?: 'show' | 'beaten' | 'wait' | 'raise' | 'fall' | 'open' | 'thrown' | 'tap' | 'sit'; orderly?: 'lit' | 'dark'; yard?: 'loose' | 'over' | 'run' | 'kneel' | 'out'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; struck?: boolean; say?: LineKey; ending?: boolean; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out' }
-/** Graduation, moment by moment: before anything, the first lantern, the teacher's call, a spark on its way, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
-type CourtMoment = 'on' | 'first' | 'call' | 'spark' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
+/**
+ * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
+ * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
+ */
+const LESSON_MOMENTS = ['blade', 'strike', 'show', 'sweep', 'breaks', 'wild', 'crack', 'stopped', 'raise', 'fall', 'kneel', 'out', 'over'] as const;
+type LessonMoment = (typeof LESSON_MOMENTS)[number];
+/** Graduation, moment by moment: before anything, the first lantern, the teacher's call, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
+type CourtMoment = 'on' | 'first' | 'call' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
-  // the sergeant playing the goblin at the practice room's line (sim line-bout.ts, stageLine): the old soldier barring her in
-  // the show and beaten in it, her saying why, then with two wizards: maul up, the opening, thrown back, a tap, and sat down
-  'line-show': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'show' },
-  'line-beaten': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'beaten' },
-  'line-wait': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'wait' },
-  'line-raise': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'raise' },
-  'line-fall': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'fall' },
-  'line-open': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'open' },
-  'line-thrown': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'thrown' },
-  'line-tap': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'tap' },
-  'line-sit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], line: 'sit' },
-  // the same in the guards' yard of the one world
-  'yard-show': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'show' },
-  'yard-beaten': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'beaten' },
-  'yard-wait': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'wait' },
-  'yard-raise': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'raise' },
-  'yard-fall': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'fall' },
-  'yard-open': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'open' },
-  'yard-thrown': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'thrown' },
-  'yard-tap': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'tap' },
-  'yard-sit': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], line: 'sit' },
+  // the sergeant's lesson in the guards' yard (sim yard-lesson.ts, stageLesson), step by step, and in the practice room; `yard-breaks` is
+  // the Sweep's own tick, to be run on (window.__advance)
+  'yard-blade': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'blade' },
+  'yard-strike': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'strike' },
+  'yard-show': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'show' },
+  'yard-sweep': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'sweep' },
+  'yard-breaks': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'breaks' },
+  'yard-wild': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'wild' },
+  'yard-crack': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'crack' },
+  'yard-stopped': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'stopped' },
+  'yard-raise': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'raise' },
+  'yard-fall': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'fall' },
+  'yard-kneel': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'kneel' },
+  'yard-out': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'out' },
+  'yard-over': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'over' },
+  'drum-blade': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'blade' },
+  'drum-wild': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'wild' },
+  'drum-raise': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'raise' },
   // the drum room's orderly (sim orderly.ts, stageOrderly): lit, a wizard healing beside her and one just got up; dark,
-  // with the drum loose and the floor the straw can't reach marked
+  // with the drum loose
   'orderly-lit': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'lit' },
   'orderly-dark': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], orderly: 'dark' },
+  // Survive's river crossing: the first portals, the first wave, and the altars after it
+  'survive-lull': { room: 'survive', wiz: [], gob: [], run: 'lull', ticks: 90 },
+  'survive-fight': { room: 'survive', wiz: [], gob: [], run: 'fight', ticks: 600 },
+  'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 95 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins
   plaza: { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [140.5, 128.8], [149.5, 128.8], [153.5, 129.5], [157, 131]], face: 0.75 },
   // two archers shooting at two wizards, the arrows on their way (--only archers-34,archers-14; archers-battery out on the battery's lawn)
@@ -108,18 +116,15 @@ const SHOTS: Record<string, Shot> = {
   'opening-graduates': { room: 'opening', wiz: [[352, 167], [356, 168]], gob: [], court: 'on' },
   'graduation-first': { room: 'opening', wiz: [[343, 178], [345, 178]], gob: [], face: 0.75, court: 'first' },
   'graduation-call': { room: 'opening', wiz: [[343, 178], [345, 178]], gob: [], face: 0.75, court: 'call' },
-  'graduation-spark': { room: 'opening', wiz: [[342, 172], [346, 175]], gob: [], face: 0.75, court: 'spark' },
   'graduation-lit': { room: 'opening', wiz: [[342, 172], [346, 175]], gob: [], face: 0.75, court: 'lit' },
   'graduation-surge': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'surge' },
   'graduation-burst': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'burst' },
   'graduation-birds': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'birds' },
   'graduation-run': { room: 'opening', wiz: [[344, 170]], gob: [], face: 0.75, court: 'run' },
-  // following the young guard (sim guide.ts, stageLead): on the north road, the straw by the cart, at the yard's steps,
+  // following the young guard (sim guide.ts, stageLead): on the north road, at the yard's steps,
   // a wizard run ahead of him, and the orderly setting off from the yard
   'lead-road': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690 },
-  'lead-straw': { room: 'opening', wiz: [[385, 249], [383, 250]], gob: [], face: 0, lead: 'guard', ticks: 1700 },
   'lead-yard': { room: 'opening', wiz: [[415, 248], [414, 249]], gob: [], face: 0, lead: 'guard', ticks: 2200, say: 'theSergeant' },
-  'lead-pair': { room: 'opening', wiz: [[401, 250], [400, 253]], gob: [], face: 0, lead: 'guard', ticks: 1700, struck: true },
   // his words: on screen, and from off it once the wizards have run on (`then`: where they are by then)
   'lead-say': { room: 'opening', wiz: [[323, 218], [321, 217]], gob: [], face: 0.25, lead: 'guard', ticks: 690, say: 'thisWay' },
   'lead-say-off': { room: 'opening', wiz: [[385, 249], [383, 250]], gob: [], face: 0, lead: 'guard', ticks: 1700, then: [[372, 231], [370, 229]], say: 'comeOn' },
@@ -131,21 +136,11 @@ const SHOTS: Record<string, Shot> = {
   'gate-goblin': { room: 'opening', wiz: [[418, 252.5], [416, 254]], gob: [], face: 0.9, stand: true, ticks: 90 },
   // the yard's soldiers, by the east wall, and its weapon rack
   'opening-soldiers': { room: 'opening', wiz: [[433, 232], [430, 230]], gob: [] },
-  'opening-soldiers-loose': { room: 'opening', wiz: [[435, 228], [433, 231]], gob: [], yard: 'loose' },
-  // the old soldier sat hurt in front of the wall, the drum stopped
-  'opening-soldier-hurt': { room: 'opening', wiz: [[429, 233], [430.5, 234.5]], gob: [], yard: 'over' },
-  // the orderly running to him, by him with her lamp still lit, and it gone out
-  'opening-orderly-run': { room: 'opening', wiz: [[429.5, 234], [431, 235]], gob: [], yard: 'run' },
-  'opening-orderly-kneel': { room: 'opening', wiz: [[429.5, 234], [431, 235]], gob: [], yard: 'kneel' },
-  'opening-orderly-out': { room: 'opening', wiz: [[429.5, 234], [431, 235]], gob: [], yard: 'out' },
-  'opening-soldiers-over': { room: 'opening', wiz: [[435, 219], [433, 222]], gob: [], yard: 'over' },
-  // somebody speaking (captions.ts): the sergeant's welcome, the old soldier's shout with the drum loose, in view and off it,
+  // somebody speaking (captions.ts): the sergeant's welcome,
   // the wounded guard as the party goes out by the main gate, the infirmary's nurse near, and off the view from its gate
   // (&at=infirmary-free but for the last), and the teacher from across the court
-  'say-sergeant': { room: 'opening', wiz: [[424, 240], [421, 242]], gob: [], say: 'gateLine' },
-  'say-soldier': { room: 'opening', wiz: [[428, 238], [431, 240]], gob: [], yard: 'loose', say: 'wontShut' },
-  'say-soldier-off': { room: 'opening', wiz: [[412, 235], [414, 238]], gob: [], yard: 'loose', say: 'wontShut' },
-  'say-guard-off': { room: 'opening', wiz: [[418, 253], [416, 254]], gob: [], yard: 'over', say: 'wellLight' },
+  'say-sergeant': { room: 'opening', wiz: [[424, 240], [421, 242]], gob: [], say: 'dangerous' },
+  'say-guard-off': { room: 'opening', wiz: [[418, 253], [416, 254]], gob: [], lesson: 'over', say: 'wellLight' },
   'say-nurse': { room: 'opening', wiz: [[561, 316], [564, 318]], gob: [], face: 0.5, say: 'feeds' },
   'say-nurse-off': { room: 'opening', wiz: [[570, 285], [572, 286]], gob: [], face: 0.25, say: 'thorns' },
   'say-teacher-off': { room: 'opening', wiz: [[356, 180], [354, 183]], gob: [], court: 'dead' },
@@ -256,37 +251,57 @@ function hudShot(w: World, gob: [number, number][]): void {
   }
 }
 
-/** The line's stills: played from the show, or from two wizards in front of the line hopping her swings, to the moment asked for. */
-function stageLine(world: World, view: View3D, moment: NonNullable<Shot['line']>): void {
-  if (world.bout!.state[BS.her] < 0) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } // the yard wakes
-  const b = world.bodies, s = world.seats, bt = world.bout!, st = bt.state, [lx, ly] = lineAt(world), show = moment === 'show' || moment === 'beaten';
-  const want = { show: BOUT_PHASE.swing, beaten: BOUT_PHASE.tap, wait: BOUT_PHASE.back, raise: BOUT_PHASE.raise, fall: BOUT_PHASE.swing, open: BOUT_PHASE.open, thrown: BOUT_PHASE.thrown, tap: BOUT_PHASE.tap, sit: BOUT_PHASE.kneel }[moment];
-  const after = { show: 10, beaten: 30, wait: 130, raise: 70, fall: 8, open: 45, thrown: 14, tap: 30, sit: 60 }[moment];
-  [[0.2, show ? 4.2 : -0.9], [-1.7, show ? 5 : -0.4]].forEach(([dx, dy], i) => { b.x[i] = lx + dx; b.y[i] = ly + dy; b.face[i] = 0.75; s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; });
-  for (let k = 0; k < 2400 && !(st[BS.phase] === want && st[BS.t] >= after && !!st[BS.show] === show); k++) {
-    const p = st[BS.phase], her = st[BS.her];
-    if (moment === 'sit' && p === BOUT_PHASE.recover) { st[BS.throws] = LINE.throws; bt.seat[0] |= BOUT_SEAT.done; bt.seat[1] |= BOUT_SEAT.done; }
-    const inputs = Array.from({ length: MAX_SEATS }, (_, i) => {
-      const hop = p === BOUT_PHASE.swing && moment !== 'tap' && !show && st[BS.t] === 15, heavy = i === 0 && p === BOUT_PHASE.open && (moment === 'thrown' || moment === 'sit');
-      const near = Math.hypot(b.x[her] - b.x[0], b.y[her] - b.y[0]) < 2.5, dx = b.x[her] - b.x[i], dy = b.y[her] - b.y[i], d = Math.hypot(dx, dy) || 1;
-      const go = heavy && !near ? { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } : { moveX: k & 1 ? 1 : -1 };
-      return { ...NO_INPUT, ...go, buttons: hop ? BTN.weapon : heavy && near && st[BS.t] % 60 < 30 ? BTN.force : 0, aimX: Math.round(dx * 32), aimY: Math.round(dy * 32) };
-    });
-    view.beforeStep(world); step(world, inputs); view.afterStep(world);
-  }
-}
-
-/** The drill's drum broken loose, or stopped, for the soldiers' stills. */
-function stageYard(world: World, view: View3D, moment: NonNullable<Shot['yard']>): void {
-  const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
-  run(1);
-  if (moment === 'loose') { breakLoose(world); run(T(DRUM.stillMax) + 20); } else {
-    endDrum(world); quietLine(world);
-    const at = world.bout!.at, [x, y] = drumAt(world);
-    at[0] = x + BRAM_AT.sideX; at[1] = y + BRAM_AT.sideY;
-    world.drum!.state[DS.t] = T({ over: DRUM.over, run: 4, kneel: 5.9, out: 9.5 }[moment]) - 1;
-    run(1);
-  }
+/** The lesson's stills: two wizards taken through it, step by step, to the moment asked for. */
+function stageLesson(world: World, view: View3D, moment: LessonMoment): void {
+  const b = world.bodies, s = world.seats, d = world.drum!, [cx, cy] = drumAt(world), at = LESSON_MOMENTS.indexOf(moment);
+  const tick = (by: (i: number) => Partial<PlayerInput> = () => ({})) => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, (_, i) => ({ ...NO_INPUT, moveX: i < 2 && world.clock[0] & 1 ? 1 : 0, ...(i < 2 ? by(i) : {}) }))); view.afterStep(world); };
+  const until = (there: () => boolean, by?: (i: number) => Partial<PlayerInput>) => { for (let k = 0; k < 3000 && !there(); k++) tick(by); };
+  const run = (sec: number) => { for (let k = 0; k < T(sec); k++) tick(); };
+  const put = (i: number, x: number, y: number, tx: number, ty: number) => { b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.face[i] = Math.atan2(ty - y, tx - x) / (2 * Math.PI); };
+  const aim = (i: number, x: number, y: number) => { const q = quantize({ ...NO_INPUT, aimX: (x - b.x[i]) / AIM_UNIT, aimY: (y - b.y[i]) / AIM_UNIT }); return { aimX: q.aimX, aimY: q.aimY }; };
+  put(0, cx - 0.6, cy + 8.2, cx, cy); put(1, cx - 2.4, cy + 9, cx, cy);
+  until(() => lineBegun(world, 'dangerous')); run(1.5);
+  if (moment === 'blade') return;
+  for (let i = 0; i < 2; i++) { s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; }
+  until(() => lineBegun(world, 'hitOne')); run(1);
+  if (moment === 'strike') return;
+  d.did[0] |= DID.strike; d.did[1] |= DID.strike;
+  until(() => world.bout!.state[BS.phase] === BOUT_PHASE.spin); run(YARD_LESSON.wind + YARD_LESSON.spin * 0.45);
+  if (moment === 'show') return;
+  run(1.5);
+  // the pair nearest the way in, felled from just outside the ring; the other wizard has had theirs
+  const arm = [0, 1, 2, 3].sort((p, q) => mid(q)[1] - mid(p)[1])[0];
+  function mid(k: number): [number, number] { const [x0, y0] = strawPos(world, k * 2, d.arm[DA.angle]), [x1, y1] = strawPos(world, k * 2 + 1, d.arm[DA.angle]); return [(x0 + x1) / 2, (y0 + y1) / 2]; }
+  const [mx, my] = mid(arm), out = 7.3 / DRUM.ring;
+  put(0, cx + (mx - cx) * out, cy + (my - cy) * out, mx, my);
+  d.did[1] |= DID.fold;
+  if (moment === 'sweep') { run(0.2); return; }
+  let k = 0;
+  until(() => d.state[DS.phase] === DRUM_PHASE.breaking, (i) => (i ? {} : { ...aim(0, mx, my), buttons: k++ % 60 < 2 ? BTN.area : 0 }));
+  if (moment === 'breaks') return;
+  until(() => d.state[DS.phase] === DRUM_PHASE.wild); run(0.6);
+  put(0, cx - 0.8, cy + 2.6, cx, cy);
+  run(0.2);
+  if (moment === 'wild') return;
+  let held = 0;
+  until(() => d.state[DS.cracks] > 0, () => ({ ...aim(0, cx, cy), buttons: held++ % 90 < 75 ? BTN.force : 0 }));
+  if (moment === 'crack') { run(0.3); return; }
+  d.state[DS.bursts] = 1; d.state[DS.shudder] = 0; d.state[DS.cracked] = 0; d.state[DS.need] = 2;
+  until(() => d.state[DS.phase] === DRUM_PHASE.split, (i) => { put(i, cx + (i ? 1.6 : -0.8), cy + 2.6, cx, cy); return { ...aim(i, cx, cy), buttons: held++ % 180 < 150 ? BTN.force : 0 }; });
+  run(0.8);
+  if (moment === 'stopped') return;
+  const her = world.bout!.state[BS.her], [hx, hy] = [b.x[her], b.y[her]];
+  put(0, hx - 2.4, hy + 0.8, hx, hy); put(1, cx - 1, cy + 9, hx, hy);
+  until(() => world.bout!.state[BS.phase] === BOUT_PHASE.raise); run(1.2);
+  if (moment === 'raise') return;
+  until(() => world.bout!.state[BS.phase] === BOUT_PHASE.swing); run(0.25);
+  if (moment === 'fall') return;
+  put(0, cx + 0.4, cy + 9, cx + 5, cy + 9); put(1, cx - 1.2, cy + 10, cx + 5, cy + 9);
+  until(() => orderlyPlace(world).knelt > 1);
+  if (at <= LESSON_MOMENTS.indexOf('kneel')) return;
+  d.state[DS.split] = T(YARD_LESSON.longest);
+  until(() => lampSpent(world) > ORDERLY.flicker + ORDERLY.dying + 0.3);
+  if (moment === 'over') run(DRUM.over);
 }
 
 /** The hurt at the freed well (sim patients.ts), for a room opened with the well free: run on to the moment, the old soldier mended first. */
@@ -327,6 +342,24 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
   if (moment === 'cot') { until(() => inf.phase[SHIELD] === PT.cot); run(30); }
 }
 
+/** Survive played by bots that can't die, to a moment of its first wave. */
+function stageRun(world: World, view: View3D, to: NonNullable<Shot['run']>, ticks: number): void {
+  const phase = { lull: PHASE_ENC.lull, fight: PHASE_ENC.wave, altars: PHASE_ENC.pick }[to];
+  const seats = Array.from({ length: MAX_SEATS }, (_, s) => s), mem = seats.map(() => newBotMemory());
+  const tick = (drawn: boolean) => {
+    const inputs = seats.map((s) => { if (world.bodies.kind[s] !== KIND.wizard) return NO_INPUT; devHeal(world, s); return botInput(world, s, mem[s]); });
+    if (drawn) view.beforeStep(world);
+    step(world, inputs);
+    if (drawn) view.afterStep(world);
+  };
+  for (let k = 0; (world.enc.state[0] !== phase || !world.enc.total.some((n) => n > 0)) && k < T(180); k++) tick(false);
+  // (put before what there is to see: the pick's altars, the first portal)
+  const r = world.run!, e = world.enc, p = e.total.findIndex((n) => n > 0);
+  const [x, y] = to === 'altars' ? [r.ax[1], r.ay[1] + 3.5] : [e.px[p], e.py[p] + 4];
+  if (to !== 'fight') seats.forEach((s) => { if (world.bodies.kind[s] === KIND.wizard) { world.bodies.x[s] = x + s * 2 - 1; world.bodies.y[s] = y; } });
+  for (let k = 0; k < ticks; k++) tick(k > ticks - T(1.5));
+}
+
 /** The choked well with one knot cut and the cutting stopped, for the arrow's still. */
 function stageWell(world: World, view: View3D): void {
   const run = (n: number) => { for (let k = 0; k < n; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); } };
@@ -345,19 +378,17 @@ function stageCourt(world: World, view: View3D, moment: CourtMoment): void {
   if (moment === 'first') { run(LESSON.first + 0.9); return; }
   if (moment === 'call') { run(LESSON.call + 1.9); return; }
   run(LESSON.call + 4);
-  const blade = (i: number) => { world.seats.weapon[i] = EL.sigil; world.seats.weaponUses[i] = 30; };
-  if (moment === 'spark') { blade(0); run(LESSON.fly * 0.6); return; }
-  for (let i = 0; i < MAX_SEATS; i++) if (world.seats.active[i]) blade(i);
+  const at = benchAt(world)!, b = world.bodies;
+  for (let i = 0; i < MAX_SEATS; i++) if (world.seats.active[i]) { b.x[i] = at.x + LESSON.lamps[i + 1]; b.y[i] = at.y + LESSON.front + 0.6; b.face[i] = 0.75; }
   run(0);
-  const dies = { lit: LESSON.fly + 0.3,  surge: LESSON.burst - 0.25, burst: LESSON.burst + 0.12, birds: LESSON.burst + 0.9, dead: LESSON.dies + 1, run: LESSON.dies + LESSON.run + 1.6 };
+  const dies = { lit: 0.5, surge: LESSON.burst - 0.25, burst: LESSON.burst + 0.12, birds: LESSON.burst + 0.9, dead: LESSON.dies + 1, run: LESSON.dies + LESSON.run + 1.6 };
   run(dies[moment]);
 }
 
-/** Following: the lamps burst (or the drum stopped) and the world run on; the plain blade drawn for the straw's prompt. */
+/** Following: the lamps burst (or the drum stopped) and the world run on. */
 function stageLead(world: World, view: View3D, moment: NonNullable<Shot['lead']>, ticks: number): void {
   if (moment === 'guard') world.teach!.state[TS.phase] = LESSON_PHASE.dead;
-  else { const d = world.drum!.state; d[DS.entered] = 1; d[DS.phase] = DRUM_PHASE.done; d[DS.t] = T(DRUM.replay); }
-  for (let i = 0; i < 2; i++) { world.seats.weapon[i] = EL.sigil; world.seats.weaponUses[i] = 30; }
+  else { const d = world.drum!.state; d[DS.entered] = 1; d[DS.phase] = DRUM_PHASE.done; d[DS.t] = T(DRUM.replay); d[DS.split] = T(DRUM.long); }
   for (let k = 0; k < ticks; k++) { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); }
 }
 
@@ -388,7 +419,7 @@ function stageOrderly(world: World, view: View3D, moment: NonNullable<Shot['orde
   } else {
     put(1, cx - 1, cy + 3);
     breakLoose(world);
-    run(T(DRUM.stillMax) + 40);
+    run(T(DRUM.breaking) + 40);
     b.hp[0] = b.maxHp[0] * 0.3;
   }
 }
@@ -409,7 +440,7 @@ function stageEnding(world: World, view: View3D, ticks: number): () => void {
       if (b.kind[i] !== KIND.wizard) return NO_INPUT;
       b.hp[i] = b.maxHp[i];
       if (st[1] < BSTEP.breath) return k % 30 === 1 && d.drive[i] < 0 ? { ...NO_INPUT, buttons: BTN.use } : { ...NO_INPUT, aimY: -320 };
-      const [x, y] = g >= 0 ? [b.x[g], b.y[g]] : [wx, wy], dx = x - b.x[i], dy = y - b.y[i], r = Math.hypot(dx, dy) || 1, far = g >= 0 ? 3 + i : 6;
+      const [x, y] = g >= 0 ? [b.x[g], b.y[g]] : [wx, wy], dx = x - b.x[i], dy = y - b.y[i], r = Math.hypot(dx, dy) || 1, far = g >= 0 ? 2.2 + i * 0.7 : 6;
       const go = (g >= 0 || st[1] === BSTEP.after) && r > far ? 127 : 0, cast = st[1] === BSTEP.after && d.mend[2] && i === 0 && !go ? k % 60 : -1;
       return quantize({ ...NO_INPUT, moveX: dx / r * go, moveY: dy / r * go, aimX: dx / AIM_UNIT, aimY: dy / AIM_UNIT, press0: cast === 0 ? EL.fire : 0, buttons: cast > 3 && cast < 45 ? BTN.force : 0 });
     });
@@ -455,8 +486,8 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
     for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
   }
-  if (shot.line) {
-    stageLine(world, view, shot.line);
+  if (shot.lesson) {
+    stageLesson(world, view, shot.lesson);
     shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
   }
   if (shot.stand) {
@@ -466,12 +497,10 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.orderly) stageOrderly(world, view, shot.orderly);
   if (shot.court) stageCourt(world, view, shot.court);
   if (shot.lead) stageLead(world, view, shot.lead, optNum('shotTicks', shot.ticks ?? 0));
-  if (shot.yard) stageYard(world, view, shot.yard);
+  if (shot.run) stageRun(world, view, shot.run, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.hurt) stageHurt(world, view, shot.hurt);
   if (shot.well) stageWell(world, view);
   if (shot.down) shotStep = stageDown(world, view, shot.down);
-  // (the single one has been struck: the pair's prompt is next)
-  if (shot.struck) shot.wiz.forEach((_, s) => { world.road!.state[1 + MAX_SEATS + s] |= STRAW_DID.strike; });
   shot.then?.forEach(([x, y], s) => { world.bodies.x[s] = simX(x); world.bodies.y[s] = simY(y); });
   if (shot.say) stageSay(world, view, shot.say);
   if (shot.drill) {

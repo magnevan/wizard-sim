@@ -3,7 +3,7 @@ import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
 import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
-import { glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
+import { drainGlyph, glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
 import { setWellLight } from '../world/kit-lights';
 
@@ -29,8 +29,8 @@ const madeModels = (): number =>
 const RUN_FROM = 1, RUN = 3.2, RUN_FAR = 36;
 /** What a feed line and a lotus still have of their light as the crystal gives out: a third of the way less with each group beaten. */
 const FAILING = 0.7;
-/** s the lines take to dim a step, and to go dark. */
-const DIM = 0.6, OUT_S = 0.35;
+/** s the lines take to dim a step; and, as the crystal bursts, for the last light to leave them for the lotuses. */
+const DIM = 0.6, LEAVE = 0.5;
 
 export class BatteryView {
   readonly group = new THREE.Group();
@@ -43,6 +43,8 @@ export class BatteryView {
   private stakes = new THREE.Group();
   private feeds: string[] = [];
   private feedLevel = -1;
+  /** The last light is leaving the lines (LEAVE). */
+  private drained = false;
   private world: World | null = null;
   /** Which of the battery's made models were loaded when it was built (madeModels()): built again once more load. */
   private made = -1;
@@ -106,12 +108,15 @@ export class BatteryView {
     // the stakes break as the lesson moves on from your arrival
     this.stakes.visible = !on || step === BSTEP.arrive;
     // the feed lines dim with the crystal and go dark as it bursts; lit again, its light runs out along them to the lotuses
-    const relit = b.wellT[2] / 60, level = crystal.is === 'relit' ? Math.min(1, Math.max(0.05, relit / WELL.relit)) : wellDry(w) ? 0 : 1 - FAILING * failing;
+    const relit = b.wellT[2] / 60, leaving = !relit && b.wellT[1] > 0 && b.wellT[1] / 60 < LEAVE, level = crystal.is === 'relit' ? Math.min(1, Math.max(0.05, relit / WELL.relit)) : wellDry(w) ? 0 : 1 - FAILING * failing;
     if (relit > 0 && relit < WELL.relit) for (const id of this.feeds) runGlyph(id, Math.max(0, relit - RUN_FROM) / RUN * RUN_FAR);
+    if (leaving) for (const id of this.feeds) drainGlyph(id, b.wellT[1] / 60 / LEAVE * RUN_FAR);
+    if (!leaving && this.drained) for (const id of this.feeds) setGlyphState(id, level, 0);
+    this.drained = leaving;
     if (Math.abs(level - this.feedLevel) > 0.02 || (level === 1 && this.feedLevel < 1)) {
       const fresh = this.feedLevel < 0;
       this.feedLevel = level;
-      if (!relit || relit >= WELL.relit) for (const id of this.feeds) setGlyphState(id, level, fresh || relit ? 0 : level ? DIM : OUT_S);
+      if (!leaving && (!relit || relit >= WELL.relit)) for (const id of this.feeds) setGlyphState(id, level, fresh || relit ? 0 : DIM);
       // and the well's crystal (world/kit-lights.ts): lit while it flows, dark once it's dry
       setWellLight(level);
     }

@@ -9,14 +9,12 @@
  */
 import { sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
 import { BSTEP, askLight } from './battery-waves';
-import { BOUT_PHASE, BOUT_SEAT, BS, faceHer, onFloor } from './bout';
+import { BOUT_PHASE, BS, faceHer } from './bout';
 import { GLASS } from './battery-glass';
 import { T } from './config';
-import { DRUM_PHASE, DS, STRAW_OUT, drumAt, drumOver, practiceDrum } from './drum';
+import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
-import { LEAD } from './guide';
-import { LINE, atLine, atPlace, lineLaid, lineShow } from './line-bout';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
 import type { Mode } from './mode';
 import { orderlySpeaks } from './orderly';
@@ -28,17 +26,20 @@ import { stationOn } from './tents';
 import { roadOpen, roadOpenFor } from './way-on';
 import { justWell } from './wayside';
 import { EV, KIND, MAX_SEATS, type Talk, type World } from './world';
+import { hopsOf, outsideRing, someDid, yardLaid, yetTo } from './yard-lesson';
 
 export const TALK = {
   /** Lines that can wait their turn at one place. */
   queue: 8,
   /** s of quiet between two lines. */
   gap: 0.3,
-  /** s the sergeant lets somebody else finish before she says why she is coming. */
-  hold: 5,
-  /** s after the practice drum stops before anyone speaks (in the opening the orderly first runs to the old soldier). */
-  quiet: 3,
-  /** s before the old soldier calls again, while someone stays outside the arms. */
+  /** s a line of the lesson may wait for the one before it. */
+  hold: 12,
+  /** s after the drum split that the sergeant calls you over: the quiet first. */
+  callOver: 2.4,
+  /** s into the drum's breaking loose that she sees it. */
+  wrong: 0.35,
+  /** s before the sergeant calls again, while someone stays outside the arms. */
   again: 14,
   /** A line once begun is followed out to this many times its speaker's reach, so walking on doesn't cut it short. */
   follow: 1.5,
@@ -106,6 +107,8 @@ function waiting(w: World, key: LineKey): boolean {
 
 /** Is line `key` being said? */
 export const saying = (w: World, key: LineKey): boolean => !!w.talk && w.talk.state[PLACE_OF[lineId(key)] * SLOTS + TS.line] === lineId(key) + 1;
+/** Has line `key` begun, or been dropped for want of anyone to hear it? */
+export const lineBegun = (w: World, key: LineKey): boolean => !!w.talk && !!w.talk.told[lineId(key)] && !waiting(w, key);
 
 /** Has line `key` been said, or dropped for want of anyone to hear it: asked for, and no longer waiting or being said? */
 export function lineDone(w: World, key: LineKey): boolean {
@@ -121,10 +124,9 @@ function quietFor(w: World, key: LineKey): boolean {
 
 /** Is the sergeant's maul on the move? Nobody should be reading then. */
 function hushed(w: World): boolean {
-  // a sleeping yard's exercise stands where it was left: nobody is there to watch the maul
-  // (nor is it meant for anyone while she and the old soldier show it)
-  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept] || lineShow(w)) return false;
-  return w.bout.state[BS.phase] === BOUT_PHASE.swing;
+  // (a sleeping yard's lesson stands where it was left: nobody is there to watch the maul)
+  if (!w.bout || drumOver(w) || w.drum!.state[DS.slept]) return false;
+  return w.bout.state[BS.phase] === BOUT_PHASE.swing || w.bout.state[BS.phase] === BOUT_PHASE.spin;
 }
 
 /** The line being said at place p (a number in PLACES), or undefined. */
@@ -226,11 +228,11 @@ export function tickTalk(w: World): void {
   faceListener(w);
 }
 
-/** The sergeant turns to the nearest wizard while she speaks, unless the exercise has her busy. The others who speak turn as they are drawn. */
+/** The sergeant turns to the nearest wizard while she speaks, unless the maul has her busy. The others who speak turn as they are drawn. */
 function faceListener(w: World): void {
-  if (speakingFor(w, 'sergeant') < 0 || lineShow(w)) return; // (in the show she speaks to the old soldier)
-  const ph = w.bout!.state[BS.phase], at = speakerAt(w, 'sergeant');
-  if (!at || (ph !== BOUT_PHASE.wait && !(ph === BOUT_PHASE.clear && atPlace(w)))) return;
+  if (speakingFor(w, 'sergeant') < 0 || w.bout!.state[BS.phase] !== BOUT_PHASE.wait) return;
+  const at = speakerAt(w, 'sergeant');
+  if (!at) return;
   const i = nearestSeat(w, at[0], at[1]);
   if (i >= 0) faceHer(w, w.bodies.x[i], w.bodies.y[i]);
 }
@@ -252,52 +254,41 @@ function greetAt(w: World, marker: string, key: LineKey, r: number = TALK.near):
 /** What the yard says once its drum has stopped: only after a stop someone played (endDrum and a later start jump past this window). */
 function tellAfter(w: World): void {
   const st = w.drum!.state;
-  if (!st[DS.entered] || drumOver(w) || !(practiceDrum(w) ? st[DS.t] >= T(TALK.quiet) : orderlySpeaks(w))) return;
+  if ((!st[DS.entered] && !practiceDrum(w)) || drumOver(w) || !orderlySpeaks(w)) return;
   say(w, 'lampOut', 30); say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30);
   say(w, 'hornTwice', 30); say(w, 'thatsUs', 30);
 }
 
-/** Has any wizard the sergeant in view? */
-function seesYard(w: World): boolean {
-  const at = speakerAt(w, 'sergeant');
-  return !!at && someoneNear(w, at[0], at[1], LEAD.sees);
-}
-
-/** What the yard says while the sergeant plays the goblin (line-bout.ts), each on the tick its moment starts, and while the drum is loose. */
+/** What the sergeant says in her lesson (yard-lesson.ts): each step's word once somebody is ready for it, never one that is behind everybody. */
 function tellYard(w: World): void {
-  if (!lineLaid(w) || w.drum!.state[DS.slept]) return;
-  if (w.drum!.state[DS.phase] === DRUM_PHASE.done) { tellAfter(w); return; }
-  const st = w.bout!.state, d = w.drum!.state, now = st[BS.t] === 0, p = st[BS.phase];
-  if (d[DS.phase] === DRUM_PHASE.wild) {
-    const [cx, cy] = drumAt(w);
-    let outside = !w.talk!.told[lineId('wontShut')];
-    for (let i = 0; i < MAX_SEATS; i++) outside ||= !!w.seats.active[i] && onFloor(w, i) && len(w.bodies.x[i] - cx, w.bodies.y[i] - cy) > STRAW_OUT;
-    if (outside) say(w, 'wontShut', 4, { again: TALK.again });
-  }
-  if (d[DS.phase] !== DRUM_PHASE.calm) return;
-  if (st[BS.show]) {
-    // (news of nothing to whoever can't see the yard and hasn't been told who she is)
-    if (now && p === BOUT_PHASE.tap && (lineDone(w, 'theSergeant') || seesYard(w))) say(w, 'goneBram', 1, { again: 1 });
+  const d = w.drum?.state;
+  if (!d || !yardLaid(w) || d[DS.slept]) return;
+  const phase = d[DS.phase], now = (at: number) => d[DS.t] === T(at);
+  if (phase === DRUM_PHASE.done) {
+    if (d[DS.t] <= 1 && drumCounted(w).some((i) => hopsOf(w, i) > 0)) say(w, 'thatllDo', 3, { first: true });
+    tellAfter(w);
     return;
   }
-  if (st[BS.brief] === T(LINE.brief)) {
-    unsay(w, 'goneBram');
+  if (phase === DRUM_PHASE.split) {
+    if (d[DS.split] === 2) for (const key of ['notRight', 'hitMiddle'] as const) unsay(w, key);
+    if (d[DS.split] >= T(TALK.callOver)) say(w, 'comeHere', TALK.hold);
+    for (const e of w.events) if (e.kind === 'hit' && e.tick === w.clock[0] && e.src === -1 && e.who < MAX_SEATS && w.bout!.state[BS.phase] === BOUT_PHASE.lean) say(w, 'again', 2, { again: 1, first: true });
+    return;
+  }
+  if (phase !== DRUM_PHASE.calm) {
+    if (phase === DRUM_PHASE.breaking && now(TALK.wrong)) { for (const key of ['hitOne', 'many', 'dangerous'] as const) unsay(w, key); say(w, 'notRight', 2, { first: true }); }
+    if (phase === DRUM_PHASE.wild && (now(0) || outsideRing(w))) say(w, 'hitMiddle', 4, { again: TALK.again });
+    return;
+  }
+  if (!drumCounted(w).length) return;
+  if (!w.talk!.told[lineId('dangerous')]) {
     for (const key of ['theSergeant', 'helpHere'] as const) if (waiting(w, key)) unsay(w, key); // she has seen them: too late to tell of her, or call her
-    say(w, 'gateLine', TALK.hold, { first: true });
-    // a friend is still speaking: her time to say why runs from when she begins
-    if (waiting(w, 'gateLine')) st[BS.brief]++;
+    say(w, 'dangerous', TALK.hold);
+    return;
   }
-  if (!now) return;
-  if (p === BOUT_PHASE.raise && st[BS.fresh]) say(w, 'whenFalls', 1, { again: 1, first: true });
-  if (p === BOUT_PHASE.open) {
-    unsay(w, 'whenFalls');
-    let can = false; // somebody still up who has yet to land one
-    for (let i = 0; i < MAX_SEATS; i++) can ||= atLine(w, i) && !(w.bout!.seat[i] & (BOUT_SEAT.beaten | BOUT_SEAT.done));
-    if (can) say(w, 'hitHard', 0.5, { again: 4, first: true });
-  }
-  if (p === BOUT_PHASE.thrown) unsay(w, 'hitHard');
-  if (p === BOUT_PHASE.tap) say(w, 'gone', 1, { again: 1, first: true });
-  if (p === BOUT_PHASE.kneel) say(w, 'notPast', 1, { first: true });
+  if (!lineDone(w, 'dangerous')) return;
+  if (someDid(w, DID.blade) && yetTo(w, DID.strike) && !someDid(w, DID.strike)) say(w, 'hitOne', TALK.hold);
+  if (someDid(w, DID.strike) && yetTo(w, DID.fold)) { if (waiting(w, 'hitOne')) unsay(w, 'hitOne'); say(w, 'many', TALK.hold); }
 }
 
 /** One of the hurt by the road calls as they come into a wizard's picture, once, while whoever it is about (wayfarer k) is still hurt. */
@@ -335,7 +326,7 @@ function tellGuard(w: World): void {
 
 /** The road down: once the yard is over, the hurt guard at the main gate, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
-  const over = !!w.drum && w.drum.state[DS.phase] === DRUM_PHASE.done;
+  const over = drumStopped(w);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   // two ways to help, said as the well comes free, unless both tents have their light by then

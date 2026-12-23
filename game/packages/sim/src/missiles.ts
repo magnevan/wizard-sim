@@ -6,11 +6,10 @@ import { ARMS, SHAPES, T } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
-import { cosTurns, sinTurns } from './trig';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
-import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, mendable, type World, hopSafe } from './world';
+import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, zap } from './effects';
 import { floorDisc } from './surfaces';
@@ -25,7 +24,7 @@ export function spawnMissile(w: World, src: number, p: Payload, dx: number, dy: 
     m.x[j] = (ox ?? b.x[src]) + dx * (b.r[src] + 0.25); m.y[j] = (oy ?? b.y[src]) + dy * (b.r[src] + 0.25);
     m.vx[j] = dx * SHAPES.missileSpeed; m.vy[j] = dy * SHAPES.missileSpeed;
     m.r[j] = type === 2 ? 0.15 : SHAPES.missileRadius;
-    m.life[j] = T(type === 2 ? (p.heal ? SHAPES.healShardRange : SHAPES.shardRange) / SHAPES.missileSpeed : SHAPES.missileLife);
+    m.life[j] = T(type === 2 ? SHAPES.shardRange / SHAPES.missileSpeed : SHAPES.missileLife);
     m.look[j] = p.look; m.flags[j] = flagsOf(p); m.mod[j] = modId(p.mod);
     m.els.set(p.counts.subarray(p.at * N_EL, p.at * N_EL + N_EL), j * N_EL);
     if (type === 3) { // a lobbed heal-stone: flies to its target point over everything
@@ -49,7 +48,6 @@ export function tickMissiles(w: World): void {
       m.x[j] = b.x[o] + (m.vx[j] / sp) * (b.r[o] + 0.25); m.y[j] = b.y[o] + (m.vy[j] / sp) * (b.r[o] + 0.25);
       continue;
     }
-    if (m.type[j] === 2 && m.flags[j] & PF.heal) seekHurt(w, j);
     if (m.type[j] === 2 && m.flags[j] & PF.arc) steerArc(w, j);
     m.x[j] += m.vx[j] * DT; m.y[j] += m.vy[j] * DT;
     if (!(m.flags[j] & PF.heal) && (m.els[j * N_EL + EL.cold - 1] || m.els[j * N_EL + EL.ice - 1])) coolSteam(w, m.x[j], m.y[j], m.r[j]); // Cold through steam: drizzle
@@ -82,7 +80,8 @@ export function tickMissiles(w: World): void {
     if (!dead) {
       const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
       for (let i = 0; i < b.kind.length && !dead; i++) {
-        if (!alive(w, i) || i === m.owner[j] || i === m.lastHit[j]) continue;
+        // yours passes you by, but for the shards of a heal your turret looses (one from your own hands starts with you as its lastHit)
+        if (!alive(w, i) || i === m.lastHit[j] || (i === m.owner[j] && !(m.flags[j] & PF.heal && m.flags[j] & PF.land))) continue;
         // Enemy bolts pass through other enemies.
         if (b.kind[m.owner[j]] === KIND.enemy && b.team[i] === b.team[m.owner[j]]) continue;
         if (len(b.x[i] - m.x[j], b.y[i] - m.y[j]) > b.r[i] + m.r[j]) continue;
@@ -111,28 +110,6 @@ export function tickMissiles(w: World): void {
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: m.owner[j], x: m.x[j], y: m.y[j], look: m.look[j] });
     }
   }
-}
-
-/** A healing shard turns toward the hurt ally (not its caster) nearest its heading, a limited angle a tick. */
-function seekHurt(w: World, j: number): void {
-  const m = w.missiles, b = w.bodies, o = m.owner[j];
-  const sp = len(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
-  let best = -1, bc = cosTurns(SHAPES.healSeekCone), bx = 0, by = 0;
-  for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === o || b.team[i] !== b.team[o] || b.hp[i] >= b.maxHp[i] || !mendable(w, i)) continue;
-    const dx = b.x[i] - m.x[j], dy = b.y[i] - m.y[j], d = len(dx, dy);
-    if (d > SHAPES.healSeekRange || d < 1e-6) continue;
-    const c = (dx * ux + dy * uy) / d;
-    if (c > bc) { bc = c; best = i; bx = dx / d; by = dy / d; }
-  }
-  if (best < 0) return;
-  let nx = bx, ny = by;
-  const turn = cosTurns(SHAPES.healTurn / 60);
-  if (bc < turn) { // too far round to reach this tick: turn the most it can, toward the ally
-    const s = (ux * by - uy * bx >= 0 ? 1 : -1) * sinTurns(SHAPES.healTurn / 60);
-    nx = ux * turn - uy * s; ny = ux * s + uy * turn;
-  }
-  m.vx[j] = nx * sp; m.vy[j] = ny * sp;
 }
 
 /**

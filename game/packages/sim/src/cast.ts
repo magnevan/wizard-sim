@@ -181,14 +181,13 @@ const lumpOf = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.bl
  */
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
-    const on = spec.shape === 'ward' ? selfTarget(w, i) : i; // stone armour on an ally is the ally's
+    const on = spec.shape === 'ward' ? selfTarget(w, i) : i;
     if (spec.shape === 'ward' && opened(w, on)) return false; // no ward holds on an opened wizard
-    return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec)) && (!needsBinding(w, on, spec) || freeBindings(w, on) >= 1);
+    return w.seats.conc[i] > (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec)) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
   if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
-  // an aura on an ally (Haste included) is held by the ally, so it's their Binding that must be free
-  if (spec.form === EL.sigil) { const on = spec.shape === 'aura' ? selfTarget(w, i) : i; return !needsBinding(w, on, spec) || freeBindings(w, on) >= 1; }
+  if (spec.form === EL.sigil) { const on = spec.shape === 'aura' ? selfTarget(w, i) : i; return !needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1; }
   return true;
 }
 
@@ -240,6 +239,12 @@ export function chargingSpec(w: World, i: number): SpellSpec | null {
   return charges(w, i, spec) ? spec : null;
 }
 
+/** The share of itself seat i's held burst or nova would go off at now (its reach and strength): 1 for one that doesn't charge. */
+export function heldShare(w: World, i: number): number {
+  const spec = chargingSpec(w, i);
+  return spec ? chargeShare(w.seats.chargeT[i] / chargeTicks(spec)) : 1;
+}
+
 /** Gives back the runes a charged cast did not spend: the share it was not charged to, of each pool's cost. */
 function refundUncharged(w: World, i: number, spec: SpellSpec, share: number): void {
   for (let id = 1; id <= KEYED_EL; id++) {
@@ -254,15 +259,10 @@ const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w
 /** Would Force plant a turret? It's placed: held to aim, it goes at the cursor on release. */
 const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret'; };
 
-/** How far off a spell can be placed: a Shield wall anywhere you can point, Blink its own range, the rest placeRange. why: design/2026-12-23-shield-walls-anywhere */
-export const placeReach = (spec: SpellSpec): number => (spec.shape === 'blink' ? STRUCT.blinkRange : spec.shape === 'arcwall' || spec.shape === 'drawnwall' ? Infinity : SHAPES.placeRange);
-
-/** The target point for Place (and Blink): the aim point, at most `range` away. */
-function target(w: World, i: number, range = SHAPES.placeRange): [number, number] {
+/** The target point for Place (and Blink, and a turret): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
+function target(w: World, i: number): [number, number] {
   if (possessed(w, i)) return possession(w).target(w, i);
-  const s = w.seats, b = w.bodies, d = len(s.aimX[i], s.aimY[i]);
-  const k = d > range ? range / d : 1;
-  return [b.x[i] + s.aimX[i] * k, b.y[i] + s.aimY[i] * k];
+  return [w.bodies.x[i] + w.seats.aimX[i], w.bodies.y[i] + w.seats.aimY[i]];
 }
 
 /**
@@ -332,7 +332,7 @@ function sizesArc(w: World, i: number): boolean {
 const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
 
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
-  const [tx, ty] = target(w, i, placeReach(spec));
+  const [tx, ty] = target(w, i);
   // Self on an ally gives them your Shield ward or Sigil aura (Haste included). Plain elements stay on you.
   const on = spec.shape === 'ward' || spec.shape === 'aura' || dispelOnly(spec) ? selfTarget(w, i) : i;
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
@@ -472,18 +472,19 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       else if (s.dragged[i] === DRAG.line && !moved) s.dragged[i] = DRAG.none;
     } else if (placeOnYou(w, i)) { s.dragged[i] = DRAG.none; s.holdX[i] = b.x[i] + s.aimX[i]; s.holdY[i] = b.y[i] + s.aimY[i]; }
     else s.dragged[i] = moved ? DRAG.line : DRAG.none; // back at the start: no line after all, the plain glyph
-  } else if (released & BTN.area) areaCast = onYou(w, i, CAST_ID.place);
+  } else if (released & BTN.area && !(pressed & BTN.weapon)) areaCast = onYou(w, i, CAST_ID.place);
   // Shift+RMB with elements queued is the burst: armed on the press (held, the view previews its shape), cast on release,
   // so the aim at release shapes it (onYou, imbue). A guard or weapon (Shield or Sigil leading) has no shape to preview and
   // is conjured on the press, as is a hand move (Retreat) with nothing queued.
   let weaponCast = 0;
   // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries how full.
   let weaponCharge = 0;
+  // One let go on the very tick the other goes down is a change of mind (input.ts swaps them): nothing is cast, and the new one takes over.
   if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; s.chargeT[i] = 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure; }
   else if (released & BTN.weapon && s.weaponArm[i]) {
     const spec = chargingSpec(w, i);
     s.weaponArm[i] = 0;
-    if (s.queueLen[i] > 0) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = Math.min(1, s.chargeT[i] / chargeTicks(spec)); }
+    if (s.queueLen[i] > 0 && !(pressed & BTN.area)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = Math.min(1, s.chargeT[i] / chargeTicks(spec)); }
     s.chargeT[i] = 0;
   } else if (s.weaponArm[i] && held & BTN.weapon) {
     const spec = canAct(w, i) ? chargingSpec(w, i) : null;

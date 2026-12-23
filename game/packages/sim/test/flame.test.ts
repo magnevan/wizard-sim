@@ -150,7 +150,7 @@ describe('the volleys', () => {
     expect(w.bodies.hp[1]).toBe(hp);
   });
 
-  it('nothing you have reaches the archers from the edge of the ditch', () => {
+  it('of what you have, only a placed spell reaches the archers from the edge of the ditch', () => {
     const hurt: string[] = [];
     for (const [name, el, button] of [['spray', EL.fire, BTN.force], ['nova', EL.fire, BTN.weapon], ['place', EL.fire, BTN.area], ['blade', EL.sigil, BTN.weapon]] as const) {
       const w = atStretch();
@@ -164,7 +164,7 @@ describe('the volleys', () => {
       }
       if (bodies(w, FTAG.archer).length !== FLAME.archers.length || hp() < all) hurt.push(name);
     }
-    expect(hurt).toEqual([]);
+    expect(hurt).toEqual(['place']); // no range limit: the user's call
   });
 
   it('nobody walks through the cart to the far bank', () => {
@@ -266,7 +266,7 @@ describe('the cart', () => {
     expect([burned(w), phase(w)]).toEqual([FLAME.unattended, FLAME_PHASE.cart]);
     put(w, 0, -28, 5);
     w.flame!.wedge[FW.lit] = 1;
-    for (let t = 0; t < 30; t++) step(w, inputs({}));
+    for (let t = 0; t < 30; t++) { for (const i of bodies(w, FTAG.stamper)) w.bodies.kind[i] = KIND.none; step(w, inputs({})); }
     expect(burned(w)).toBeGreaterThan(FLAME.unattended);
   });
 

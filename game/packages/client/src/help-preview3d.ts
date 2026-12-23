@@ -139,7 +139,7 @@ export class Preview3D {
     const toScene = (x: number, y: number) => new THREE.Vector3(sceneX(x), 0, sceneZ(y));
     // the camera stays on the scene, between the wizard and the dummy (further back for a Retreat)
     const mx = (WIZ[0] + DUMMY[0]) / 2 - (this.framing === 'retreat' ? RETREAT_LOOK : 0);
-    const look = toScene(mx, WIZ[1]).setY(0.9);
+    const look = toScene(mx, WIZ[1]).setY(box.w > 2.6 * box.h ? 1.3 : 0.9); // in a low box, higher, so the name over the picture doesn't cover the hat
     this.cam.aspect = box.w / box.h; this.cam.updateProjectionMatrix();
     const dist = (VIEW_H * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
     this.cam.position.set(look.x, look.y + Math.sin(PITCH) * dist, look.z + Math.cos(PITCH) * dist);

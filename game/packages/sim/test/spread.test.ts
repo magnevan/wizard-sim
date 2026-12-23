@@ -41,16 +41,16 @@ describe('enemies keep elbow room', () => {
 
   it('a goblin sent to the burning cart gets a spot of its own, while one of the seven is free', () => {
     const w = flame(4), f = w.flame!, hands = Array.from({ length: 4 }, () => ({ t: 0 })), shared: number[] = [];
-    let most = 0, were = new Set<number>();
+    let most = 0, were = new Set<number>(), held = new Set<number>();
     play(w, 60 * 100, hands, (x) => {
       const on = [...x.bodies.kind.keys()].filter((i) => x.bodies.kind[i] === KIND.enemy && (f.tag[i] === FTAG.stamper || f.tag[i] === FTAG.angry));
       most = Math.max(most, on.length);
-      // who came this tick, onto a spot another already had, with fewer than seven taken
+      // who came this tick, onto a spot another already had, with fewer than seven taken (as it was sent: one may have died since)
       for (const i of on) if (!were.has(i)) {
         const others = new Set(on.filter((j) => j !== i).map((j) => f.spotX[j]));
-        if (others.has(f.spotX[i]) && others.size < 7) shared.push(x.clock[0]);
+        if (others.has(f.spotX[i]) && new Set([...others, ...held]).size < 7) shared.push(x.clock[0]);
       }
-      were = new Set(on);
+      were = new Set(on); held = new Set(on.map((j) => f.spotX[j]));
       return phase(x) === FLAME_PHASE.done;
     });
     expect(most).toBeGreaterThan(1);

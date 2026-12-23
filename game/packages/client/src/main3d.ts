@@ -410,6 +410,9 @@ async function boot(): Promise<void> {
     uiSound: (k) => audio?.director.ui(k),
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
+  view.hud.paint.field = view.canvas;
+  keyboard.hud = view.hud.paint.wardPress;
+  view.hud.paint.wards.onDrop = (kind, seat) => keyboard.dropWard(kind, seat);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
   view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
   tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;

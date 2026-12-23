@@ -77,6 +77,21 @@ const CSS = `
 .slot.held .what { opacity: 1; }
 .slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
 .slot.cool .base { filter: brightness(.8); }
+/* the wards you hold and wear (ward-chips.ts) */
+.wards { position: absolute; height: 44px; transform-origin: 0 100%; }
+.wchip { position: absolute; top: 0; width: 44px; height: 44px; }
+.wchip .face { position: absolute; inset: 0; border-radius: 12px 12px 22px 22px; background: linear-gradient(#3a2432, #1a0d18); border: 2px solid var(--team, #c98b3c); box-shadow: 0 2px 5px #000a; }
+.wchip img { width: 26px; height: 26px; left: 9px; top: 7px; }
+.wchip.two img:nth-of-type(1) { width: 21px; height: 21px; left: 4px; top: 10px; }
+.wchip.two img:nth-of-type(2) { width: 21px; height: 21px; left: 19px; top: 10px; }
+.wchip .hat { position: absolute; right: -5px; bottom: -4px; width: 20px; height: 20px; filter: drop-shadow(0 1px 1px #000); }
+.wchip .x { position: absolute; inset: 2px; border-radius: 10px 10px 20px 20px; background: #7e1a2ad0; color: #fff; font: 700 26px/38px Georgia, serif; text-align: center; opacity: 0; }
+.wchip.worn .face { border-radius: 50%; background: var(--fill); }
+.wchip.worn .x { border-radius: 50%; }
+.wchip.worn .hat { right: 12px; bottom: 33px; }
+.wchip.over .x { opacity: 1; }
+.wards .tip { position: absolute; left: 0; bottom: 50px; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
+.wards .tip.on { display: block; }
 /* the banner and the guard chip */
 .banner { position: absolute; width: 380px; height: 61px; transition: opacity .15s; }
 .banner .ttl { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 56px 0 52px; white-space: nowrap; }

@@ -92,8 +92,13 @@ export class HarborView {
     const { gw, w: W, h: H } = w.dims, r = w.def.regions.find((g) => g.id === 'bay')!, o = iceSite(w), [ox, oy] = byStore(w, [0, 0]);
     const x0 = Math.round((r.x + W / 2) / CELL), y0 = Math.round((r.y + H / 2) / CELL), nx = Math.round(r.w / CELL), ny = Math.round(r.h / CELL), px = new Uint8Array(nx * ny * 4);
     this.box = [x0, y0, nx, ny];
-    // (land counts as sheet: it stands over it, and the ice runs in under its edge)
-    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) px[(y * nx + x) * 4 + 2] = o.bay[(y0 + y) * gw + x0 + x] === 2 ? 0 : 255;
+    // (land beside the ice counts as sheet, 3 cells in: it stands over it, and the ice runs in under its edge)
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      const c = (y0 + y) * gw + x0 + x;
+      let ice = o.bay[c] === 1;
+      if (!o.bay[c]) for (let dy = -3; dy <= 3 && !ice; dy++) for (let dx = -3; dx <= 3 && !ice; dx++) ice = o.bay[c + dy * gw + dx] === 1;
+      px[(y * nx + x) * 4 + 2] = ice ? 255 : 0;
+    }
     this.cells = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat);
     this.cells.magFilter = this.cells.minFilter = THREE.LinearFilter;
     this.cells.needsUpdate = true;

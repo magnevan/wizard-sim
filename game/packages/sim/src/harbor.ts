@@ -234,7 +234,9 @@ function tickHarbor(w: World): void {
   const st = w.ice!.state;
   if (st[IS.phase] === ICE_PHASE.still) { if (yardFirePhase(w) === YF_PHASE.out) callHarbor(w); return; }
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
-  if (st[IS.phase] === ICE_PHASE.over || !someone(w)) return; // (left alone it waits as it is)
+  // (the sea at the outer landing rises again by this count)
+  if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; return; }
+  if (!someone(w)) return; // (left alone it waits as it is)
   if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > BAY.lays) return; lay(w); }
   if (!st[IS.woke]) { wake(w); return; }
   st[IS.woke]++;

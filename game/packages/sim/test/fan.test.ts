@@ -1,5 +1,5 @@
 /** A pack fans out round its target, closes up as it changes, and gives way to a brute (fan.ts, body-ticks.ts). */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, ARCHETYPES, MAX_SEATS, NO_INPUT, WALL, createWorld, devHeal, devSpawnEnemy, step, type World } from '../src';
 import { FAN } from '../src/config';
 import { clearWay } from '../src/nav';
@@ -14,9 +14,16 @@ const open = (w: World, ids: number[], t = 0): number => {
   const b = w.bodies, a = ids.filter((i) => b.hp[i] > 0).map((i) => (Math.atan2(b.y[i] - b.y[t], b.x[i] - b.x[t]) * 180) / Math.PI).sort((p, q) => p - q);
   return Math.max(...a.map((v, k) => (k ? v - a[k - 1] : v - a[a.length - 1] + 360)));
 };
+/** How far body i is from body t. */
+const off2 = (w: World, i: number, t = 0) => Math.hypot(w.bodies.x[i] - w.bodies.x[t], w.bodies.y[i] - w.bodies.y[t]);
 const off = (knobs: Partial<typeof FAN>, f: () => void) => { const was = { ...FAN }; Object.assign(FAN, knobs); try { f(); } finally { Object.assign(FAN, was); } };
 
+/** The rule under test on its own: nobody skulks. */
+const noSkulking = () => { const was = FAN.lurk; beforeAll(() => { FAN.lurk = 0; }); afterAll(() => { FAN.lurk = was; }); };
+
 describe('a pack comes at you in a fan', () => {
+  noSkulking();
+
   it('opens round you, where it came in a clump before', () => {
     const now = field(), a = pack(now, 8, -9, -1); run(now, 300);
     off({ gap: 0, weave: 0, uneven: 0 }, () => { const was = field(), c = pack(was, 8, -9, -1); run(was, 300); expect(open(was, c)).toBeGreaterThan(open(now, a) + 40); });
@@ -71,7 +78,7 @@ describe('a pack comes at you in a fan', () => {
 });
 
 describe('only so many go in at one wizard', () => {
-  const off2 = (w: World, i: number, t = 0) => Math.hypot(w.bodies.x[i] - w.bodies.x[t], w.bodies.y[i] - w.bodies.y[t]);
+  noSkulking();
   const closeTo = (w: World, ids: number[], t = 0) => ids.filter((i) => w.bodies.hp[i] > 0 && off2(w, i, t) < 2);
 
   it('the rest keep a few steps off, and one steps in when one falls', () => {
@@ -178,4 +185,27 @@ describe('a brute shoves lighter ones aside', () => {
     run(w, 300, () => { off = Math.max(off, Math.abs(((b.face[i] - Math.atan2(-b.y[i], -b.x[i]) / (2 * Math.PI) + 2.5) % 1) - 0.5)); });
     expect(off).toBeLessThan(0.05);
   });
+
+});
+
+describe('some of a group skulk', () => {
+  const lurking = (n: number) => {
+    const w = field(), b = w.bodies, ids = pack(w, n, -8, -1), since = new Map<number, number>();
+    let longest = 0, most = 0;
+    run(w, 1800, (t) => {
+      if (t < 420) return; // they are all there by then
+      let off = 0;
+      for (const i of ids) { const far = off2(w, i, 0) > 2.6; if (far) { off++; since.set(i, (since.get(i) ?? 0) + 1); } else since.set(i, 0); longest = Math.max(longest, since.get(i)!); }
+      most = Math.max(most, off);
+      b.x[0] = b.y[0] = 0;
+    });
+    return { longest, most };
+  };
+  it('in a group a few skulk in turn, never more than a third and never for long', () => {
+    const { longest, most } = lurking(6);
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(3); // two skulk, and one may be on its way back in
+    expect(longest).toBeLessThan(60 * (FAN.lurk + 1));
+  });
+  it('one or two never skulk', () => { expect(lurking(2).most).toBe(0); expect(lurking(1).most).toBe(0); });
 });

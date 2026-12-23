@@ -10,6 +10,8 @@ const until = (w: World, s: number, done: (w: World) => boolean, hands = party(1
 const press = (w: World): void => { step(w, inputs({})); step(w, inputs({ 0: { buttons: BTN.use } })); };
 /** The room as the glass stops and the open stretch begins. */
 const atStretch = (n = 1): World => { const w = flame(n); until(w, 60, glassStopped, party(n)); return w; };
+/** The same, with seat 0 whole again after the fight at the well. */
+const wholeAtStretch = (): World => { const w = atStretch(); w.bodies.hp[0] = w.bodies.maxHp[0]; return w; };
 /** Seat 0 casts with `el` on `button`, aimed (dx, dy) from it. */
 const cast = (w: World, el: number, button: number, dx: number, dy: number, ticks = 70): void => {
   for (let t = 0; t < ticks; t++) step(w, inputs({ 0: { ...(t === 0 ? { press0: el } : {}), ...(t > 1 && t < 14 ? { buttons: button } : {}), aimX: dx * 32, aimY: dy * 32 } }));
@@ -127,7 +129,7 @@ describe('the volleys', () => {
   });
 
   it('one volley taken in the open does not put a wizard down', () => {
-    const w = atStretch();
+    const w = wholeAtStretch();
     put(w, 0, -8, 5);
     until(w, 5, (x) => x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan), []);
     expect(w.bodies.downed[0]).toBe(0);
@@ -227,7 +229,7 @@ describe('the volleys', () => {
 
   it('a short pane in front of one archer stops only their share', () => {
     const lost = (x: number): number => {
-      const w = atStretch(), [ax, ay] = FLAME.archers[3], hp = w.bodies.hp[0];
+      const w = wholeAtStretch(), [ax, ay] = FLAME.archers[3], hp = w.bodies.hp[0];
       put(w, 0, x, 5);
       drag(w, ax + 1, ay + 2, ax - 1, ay + 2);
       until(w, 5, (v) => v.flame!.state[FS.volley] > warnTicks(v) + T(FLAME.rankSpan), []);

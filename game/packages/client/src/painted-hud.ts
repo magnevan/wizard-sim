@@ -179,6 +179,7 @@ export class PaintedHud {
     place(this.debt.root, LEFT.x + 70, LEFT.y + 46); r.append(this.debt.root);
     place(this.more.root, LEFT.x + 70, LEFT.y + 46); place(this.rim, LEFT.x + 60, LEFT.y + 42, 228, 34); r.append(this.more.root, this.rim);
     this.more.root.style.display = this.rim.style.display = 'none';
+    this.rim.onanimationend = () => this.rim.classList.remove('new'); // (or a HUD shown again would replay it)
     row('shield', 92, this.conc, this.concNum);
     this.tag.style.cssText += ';left:262px;top:96px;font-size:13px;letter-spacing:1px;display:none';
     // the rune keyboard: Q W E R over A S D F G, the lower row shifted a third of a key right
@@ -324,7 +325,7 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.conc.reset(); } return; }
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.rim.classList.remove('new'); this.conc.reset(); } return; }
     const s = w.seats, b = w.bodies;
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
@@ -336,7 +337,8 @@ export class PaintedHud {
     this.health.set(own > 0 ? hp / own : 0, false, dt);
     const worn = extra > 0;
     if (worn !== this.moreOn) {
-      this.moreOn = worn; this.more.reset(); this.more.set(0, false, 0); // (what the cast heals is seen filling in)
+      this.moreOn = worn; this.more.reset();
+      if (worn && dt > 0) { this.more.set(0, false, 0); this.rim.classList.add('new'); } // (what the cast heals is seen filling in)
       this.more.root.style.display = this.rim.style.display = worn ? '' : 'none';
       for (const bar of [this.health, this.more]) bar.root.classList.toggle('rimmed', worn);
     }

@@ -33,7 +33,8 @@ const CSS = `
 .ph .bar.debt.out .fill { filter: grayscale(1) brightness(.85); }
 .ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
 .ph .bar.rimmed { transform: translateX(1.6px) scaleX(.94); }
-.ph .rim-life { filter: drop-shadow(0 0 4px #ffb52a88); animation: ph-rim .6s ease-out; }
+.ph .rim-life { filter: drop-shadow(0 0 4px #ffb52a88); }
+.ph .rim-life.new { animation: ph-rim .6s ease-out; }
 @keyframes ph-rim { from { filter: drop-shadow(0 0 14px #ffe9a0) brightness(2.2); } }
 .ph .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; pointer-events: none; }
 .ph .bar .want.on { animation: ph-want .5s ease-out; }

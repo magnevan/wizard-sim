@@ -17,15 +17,20 @@ const M = 1 / 0.6;
  * edge is a staircase on the grid); lean: how far out (u) the foot stands for each m of drop, least and most; gap: the
  * open water (u) always left between two banks' feet; shoulder: how far out (u) the ragged ledge under the rim stands;
  * wave: over how many u the bank swells and draws back; rib / shelf / rim: each kind of rock's spacing and width along
- * the bank (u) and how far down the drop its top starts (share), a rib's lower shoulders each `step` further down; stone: how near (u) built stone the
+ * the bank (u) and how far down the drop its top starts (share), a rib's lower shoulders each `step` further down; low: a
+ * second row of leaning rock down the wall's foot, standing `stand` u clear of it, so no plain face shows from above; back: where
+ * the river is narrow, the share of its room the wall itself takes; reach: the share a rock may stand out to, each its own
+ * (one limit for all would line their faces up into a plane); stone: how near (u) built stone the
  * rim's own rocks thin out; behind: how far (u) all rock stays behind that stone's line.
  */
 export const RAVINE = {
   every: 1.6, ease: 7, lean: [0.22, 0.4], gap: 7, shoulder: [0.9, 2.3], wave: 11,
   rib: { every: [6, 11], wide: [3, 5.6], top: [0.03, 0.3], step: [0.1, 0.3] },
-  shelf: { every: [1.9, 4.6], wide: [1.6, 4.4], top: [0.22, 0.88] },
+  shelf: { every: [3.2, 7], wide: [1.8, 4.4], top: [0.18, 0.6] },
+  low: { every: [4, 8], wide: [2.8, 5.6], top: [0.4, 0.84], stand: [3.6, 6.5] },
   rim: { every: [1.3, 6.5], wide: [1.1, 5.2] },
-  boulder: { every: 0.8, r: [0.35, 1.7] }, river: { every: 9, r: [0.9, 1.7] },
+  boulder: { every: 0.8, r: [0.3, 2.7] }, river: { every: 13, r: [0.8, 2.2] },
+  back: 0.55, reach: [0.6, 1],
   stone: 2.4, behind: 0.5,
 };
 
@@ -87,7 +92,7 @@ export function ravineStations(b: Bank, others: readonly number[][], stone: read
     // (the rock reaches past the scene's own stepped edge wherever that pokes out beyond the eased line)
     const poke = P.reduce((m, q) => { const x = q[0] - p[0], y = q[1] - p[1]; return Math.abs(x * way[0] + y * way[1]) < 1.8 ? Math.max(m, x * out[0] + y * out[1]) : m; }, 0);
     const room = ray(p, out, others, 60);
-    return { p, out, way, d, foot: Math.max(1, Math.min(lean, (room - R.gap) / 2)), lip: Math.max(poke < 2.5 ? poke + 0.5 : 0, mix(R.shoulder, along(d, 3.4, seed + 2)) * (0.7 + 0.3 * free)), free, most: Math.max(1.5, (room - R.gap) / 2) };
+    return { p, out, way, d, foot: Math.max(1, Math.min(lean, ((room - R.gap) / 2) * R.back)), lip: Math.max(poke < 2.5 ? poke + 0.5 : 0, mix(R.shoulder, along(d, 3.4, seed + 2)) * (0.7 + 0.3 * free)), free, most: Math.max(1.5, (room - R.gap) / 2) };
   });
 }
 
@@ -142,7 +147,7 @@ export function ravine(banks: readonly Bank[], stone: readonly number[][] = []):
     const block = (d: number, w: number, top: number, foot: number, stand: number, n: number, up = 0) => {
       const s = at(d), h = (q: number) => hash(d * 1.31 + q * 7.7, n + seed * 0.37), pts: THREE.Vector3[] = [];
       const yaw = (h(3) - 0.5) * 0.9, cy = Math.cos(yaw), sy = Math.sin(yaw);
-      const o1 = Math.min(outAt(s, top) + stand, s.most), o2 = Math.min(outAt(s, foot) + stand * 0.8, s.most), tall = drop * (foot - top) * M, lean = dip * tall * 0.35;
+      const most = s.most * mix(R.reach, h(60)), o1 = Math.min(outAt(s, top) + stand, most), o2 = Math.min(outAt(s, foot) + stand * 0.8, most), tall = drop * (foot - top) * M, lean = dip * tall * 0.35;
       for (const [t, o, ww, sh] of [[0, o1, w, 0], [1, o2, w * mix([1.05, 1.5], h(1)), lean]] as const) {
         const base = y(t ? foot : top) + (t ? 0 : up), back = Math.min(-0.6, -0.4 - 0.2 * w) + (t ? outAt(s, foot) - 1 : outAt(s, top) * 0.75);
         const fall = t ? 0 : (o - back) * mix([0.12, 0.42], h(2));   // the top tips down toward the river
@@ -176,6 +181,7 @@ export function ravine(banks: readonly Bank[], stone: readonly number[][] = []):
       if (r(4) < 0.6) out.roots.push({ x: s.p[0] + s.out[0] * (outAt(s, top) + 0.5), y: s.p[1] + s.out[1] * (outAt(s, top) + 0.5), h: b.h - drop * top - 0.25, out: s.out, big: r(5) < 0.3 });
     });
     row(R.shelf.every, 2, (d, n, r) => { block(d, mix(R.shelf.wide, r(1)), mix(R.shelf.top, r(2)), 1.08, mix([1.2, 4], r(3)) * (drop / 17), n); });
+    row(R.low.every, 6, (d, n, r) => { block(d, mix(R.low.wide, r(1)), mix(R.low.top, r(2)), 1.08, mix(R.low.stand, r(3)) * (drop / 17), n); });
     // (against a bridge the bank is cut short: a rib of its own there, so no bare face is left beside the stone)
     for (const [n, f] of fences.entries()) block(f.d ? L - 1.2 : 1.2, 4.4, 0.02, 1.08, 1.8, 900 + n, -0.2);
     // the rim's own stones, standing a hand above or below the turf, so its edge is broken rock
@@ -183,10 +189,10 @@ export function ravine(banks: readonly Bank[], stone: readonly number[][] = []):
       if (at(d).free < 0.25) return;
       block(d, mix(R.rim.wide, r(1)), 0.004, mix([0.1, 0.3], r(2)), mix([-0.2, 1.3], r(3)), n, mix([-0.6, 0.35], r(4)));
     });
-    // boulders at the foot, thickest right against it
+    // boulders at the foot, thickest right against it: many small, a few large, and stretches with none
     row([R.boulder.every * 0.6, R.boulder.every * 1.4], 4, (d, n, r) => {
-      const s = at(d), size = mix(R.boulder.r, r(1) ** 2.2), o = feet[Math.round((d / L) * (st.length - 1))] + 0.2 + 2.4 * r(2) * r(3);
-      if (along(d, 6, seed + 9) < 0.2) return;
+      const s = at(d), size = mix(R.boulder.r, r(1) ** 4), o = feet[Math.round((d / L) * (st.length - 1))] + 0.2 + 2.4 * r(2) * r(3);
+      if (along(d, 7, seed + 9) < 0.42) return;
       out.boulders.push({ x: s.p[0] + s.out[0] * o, y: s.p[1] + s.out[1] * o, h: b.low + 0.05, r: size, seed: n + seed } as Scree);
       if (size > 0.7) out.stones.push([s.p[0] + s.out[0] * o, s.p[1] + s.out[1] * o, size]);
     });
@@ -194,7 +200,7 @@ export function ravine(banks: readonly Bank[], stone: readonly number[][] = []):
     row([R.river.every * 0.6, R.river.every * 1.5], 5, (d, n, r) => {
       const s = at(d), room = ray(s.p, s.out, segs, 60);
       if (room > 50 || room < 12) return;
-      const o = room * mix([0.42, 0.55], r(2)), size = mix(R.river.r, r(1)), x = s.p[0] + s.out[0] * o, yy = s.p[1] + s.out[1] * o;
+      const o = room * mix([0.36, 0.62], r(2)), size = mix(R.river.r, r(1)), x = s.p[0] + s.out[0] * o, yy = s.p[1] + s.out[1] * o;
       if (out.stones.some((q) => Math.hypot(q[0] - x, q[1] - yy) < q[2] + size + 1.5)) return;
       out.boulders.push({ x, y: yy, h: b.low + 0.15, r: size, seed: n + seed } as Scree); out.stones.push([x, yy, size]);
     });
@@ -214,7 +220,10 @@ export function ravineTiles(rock: readonly Float32Array[], tile: number, span?: 
     const k = `${Math.floor((p[i] + p[i + 3] + p[i + 6]) / 3 / tile)},${Math.floor((p[i + 2] + p[i + 5] + p[i + 8]) / 3 / tile)}`;
     let l = by.get(k); if (!l) { by.set(k, (l = [])); deep.set(l, []); }
     for (let j = 0; j < 9; j++) l.push(p[i + j]);
-    for (let j = 0; j < 9; j += 3) deep.get(l)!.push(span ? Math.max(-1, Math.min(0, (p[i + j + 1] - span[0]) / (span[0] - span[1]) - 0.1 + 0.22 * (shade?.[n] ?? 0))) : 0);
+    // a ledge's top catches the sky: it stays lighter than the faces round it, however deep
+    const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by_ = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+    const nx = ay * bz - az * by_, ny = az * bx - ax * bz, nz = ax * by_ - ay * bx, up = Math.max(0, ny / (Math.hypot(nx, ny, nz) || 1) - 0.45) * 0.9;
+    for (let j = 0; j < 9; j += 3) deep.get(l)!.push(span ? Math.max(-1, Math.min(0, (p[i + j + 1] - span[0]) / (span[0] - span[1]) - 0.1 + 0.3 * (shade?.[n] ?? 0) + up)) : 0);
   } });
   return [...by.values()].map((pos) => {
     const g = new THREE.BufferGeometry();

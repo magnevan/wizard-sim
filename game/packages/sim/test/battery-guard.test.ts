@@ -61,6 +61,16 @@ describe('the sergeant at the battery', () => {
     expect(said).toEqual(['keepAt']);
   });
 
+  it('gets as far as a wizard fighting at the furthest lotus, so whoever fights there sees her', () => {
+    const w = dry(), towers = siteOf(w.def).towers, [gx, gy] = gate(w);
+    const [x, y] = [...towers].sort((p, q) => Math.hypot(q[0] - gx, q[1] - gy) - Math.hypot(p[0] - gx, p[1] - gy))[0];
+    w.bodies.x[0] = x; w.bodies.y[0] = y + 3;
+    second(w);
+    until(w, () => phase(w) === GP.lean, 40);
+    const her = sergeantAtGate(w);
+    expect(Math.hypot(w.bodies.x[her] - w.bodies.x[0], w.bodies.y[her] - w.bodies.y[0])).toBeLessThan(9);
+  });
+
   it('brings one guard, and whoever of the sinking was saved', () => {
     for (const [n, saved] of [[1, 0], [2, 2], [4, 3]]) {
       const w = dry(n, saved);

@@ -45,6 +45,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Playtest notes: stronger wards, faster walking, no range limits](design/2026-12-23-playtest-numbers.md)
+- 2026-12-23 · [Every rune of a ward adds as much as the first](design/2026-12-23-wards-count-every-rune.md)
 - 2026-12-22 · [Pointing at somebody aims at them](design/2026-12-22-aim-at-the-body-under-the-cursor.md) · *proposed*
 - 2026-12-22 · [Dispelling an ally, a boiling puddle and a full charge get their looks](design/2026-12-22-dispel-boil-full-looks.md)
 - 2026-12-22 · [An Ice ring grows by 70 % a rune, once](design/2026-12-22-ice-ring-grows-once.md)
@@ -286,6 +287,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [A ravine's rock is built from the bank's line, out over the water](code/2026-12-23-ravine-banks.md)
 - 2026-12-23 · [A shield's and a ward's looks compile in the background, and simpler glass stands in until they are ready](code/2026-12-23-shields-ready-soon-after-load.md)
 - 2026-12-23 · [Survive's altars stay low, and their light isn't additive](code/2026-12-23-survive-altars-low.md)
+- 2026-12-23 · [The old soldier's coat is drawn along a line, not simulated](code/2026-12-23-the-coat-is-drawn.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
 - 2026-12-22 · [The battery's crystal is built in code and drawn from one state function](code/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)

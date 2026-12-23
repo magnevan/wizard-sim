@@ -55,6 +55,14 @@
   "rise": {
    "source": "rise",
    "duration": 1.8333
+  },
+  "beat": {
+   "source": "beat",
+   "duration": 1.25
+  },
+  "point": {
+   "source": "point",
+   "duration": 1.25
   }
  },
  "attacks": [],

@@ -14,7 +14,8 @@ import { clipRay, disruptOf, fieldAlong, isRockHit, magicOf, wallAt, wallDamage 
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
 import { grounded } from './guards';
-import { DT, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
+import { ARCHETYPES } from './archetypes';
+import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, payloadOf } from './payload';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
@@ -363,7 +364,7 @@ export function nearest(w: World, x: number, y: number, r: number, skip: readonl
     if (!alive(w, i) || skip.includes(i)) continue;
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
-    if (d < bd && (!sight || clearLine(w, x, y, b.x[i], b.y[i]))) { bd = d; best = i; }
+    if (d < bd && (!sight || clearTo(w, x, y, i))) { bd = d; best = i; }
   }
   return best;
 }
@@ -385,7 +386,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d >= r) continue;
     const wet = team && side === 0 ? 0 : soakOf(w, i) >= SHAPES.arcWetPick ? 1 : 0; // Chain heal goes by distance alone
-    if ((wet > bw || (wet === bw && d < bd)) && (!sight || clearLine(w, x, y, b.x[i], b.y[i]))) { best = i; bw = wet; bd = d; }
+    if ((wet > bw || (wet === bw && d < bd)) && (!sight || clearTo(w, x, y, i))) { best = i; bw = wet; bd = d; }
   }
   return best;
 }
@@ -394,6 +395,14 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
 function clearLine(w: World, ax: number, ay: number, bx: number, by: number): boolean {
   const d = len(bx - ax, by - ay);
   return d < 1e-6 || clipRay(w, ax, ay, (bx - ax) / d, (by - ay) / d, d)[1] < 0;
+}
+
+/** The same as far as body i; as far as the edge of one that stands in stone. */
+function clearTo(w: World, x: number, y: number, i: number): boolean {
+  const b = w.bodies, bx = b.x[i], by = b.y[i];
+  if (b.kind[i] !== KIND.enemy || !ARCHETYPES[b.arch[i]].inStone) return clearLine(w, x, y, bx, by);
+  const d = len(bx - x, by - y), k = d > b.r[i] ? (d - b.r[i]) / d : 0;
+  return clearLine(w, x, y, x + (bx - x) * k, y + (by - y) * k);
 }
 
 /** A chain: the first target in front of the caster, then jumps (more with more lightning, further through wet). */
@@ -406,7 +415,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     if (!inCone(x, y, face, team ? 0.25 : 0.12, SHAPES.arcRange, b.x[i], b.y[i], b.r[i])) continue;
     const d = len(b.x[i] - x, b.y[i] - y);
-    if (d < bd && clearLine(w, x, y, b.x[i], b.y[i])) { bd = d; first = i; }
+    if (d < bd && clearTo(w, x, y, i)) { bd = d; first = i; }
   }
   if (first < 0) { // a short crackle into the air, or against the wall in the way
     const air = clipRay(w, x, y, cosTurns(face), sinTurns(face), 2.5, b.team[src])[0];
@@ -442,7 +451,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || hitList.includes(i) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
       const d = len(b.x[i] - x, b.y[i] - y);
-      if (d < bd && clearLine(w, x, y, b.x[i], b.y[i])) { bd = d; best = i; }
+      if (d < bd && clearTo(w, x, y, i)) { bd = d; best = i; }
     }
     if (best < 0) break;
     hitList.push(best); firsts.push(best);
@@ -515,7 +524,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || i === src) continue;
       const near = splash > 0 && len(b.x[i] - lx, b.y[i] - ly) <= splash + b.r[i];
-      if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearLine(w, x, y, b.x[i], b.y[i])) inside.push(i);
+      if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i)) inside.push(i);
     }
     if (COMBAT.sprayFalloff < 1) inside.sort((a, c) => len(b.x[a] - x, b.y[a] - y) - len(b.x[c] - x, b.y[c] - y) || a - c);
     inside.forEach((i, k) => {

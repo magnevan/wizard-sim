@@ -1,7 +1,7 @@
 /**
- * The glass coming back along the opening's battery, once X has steadied the well and the lotuses are lit again: from
- * the shield line's east end it runs west, pane by pane, past the last pylon and over the gorge, and stops at the
- * `glass-jam` marker, where the ward line's wedge holds it open. It is one growing segment in the wall pool, the
+ * The glass coming back along the opening's battery, once Fire has lit the crystal and the lotuses are lit again: from
+ * the shield line's east end it runs west, pane by pane, over the gorge, and stops at the `glass-end` marker, the last
+ * pylon its crystal feeds. The next one west belongs to a well that has gone dark. It is one growing segment in the wall pool, the
  * academy's (TERRAIN), so it stops enemies and their shots and lets the party's side through, as before the breach.
  *
  * Raiders who slipped in with the last fight and were looting the stores by the west gate see it closing and bolt along
@@ -22,7 +22,7 @@ import { spawnEnemy } from './spawn';
 import { EV, KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, type World } from './world';
 
 export const GLASS = {
-  /** s after the press at the well: the lotuses have lit (WELL.relit), and a beat. */
+  /** s after Fire lights the crystal: the lotuses have lit (WELL.relit), and a beat. */
   from: 5.2,
   /** u/s along the battery, about twice a walk, so a party coming up from the well still sees it pass; then u/s away over the gorge. */
   pace: 8, away: 12,
@@ -50,32 +50,32 @@ const NONE = 0, LOOT = 1, RUN = LOOT + RAID.many;
 /** Panes along the battery's own line (the view's pylons stand at their ends). */
 export const panesOf = (def: RoomDef): number => { const [l, r] = siteOf(def).gate; return Math.round((r - l) / GLASS.pane); };
 
-/** Where the glass jams, or undefined in a battery whose glass never comes back (its own room). */
-const jamOf = (def: RoomDef) => (siteOf(def).lotus ? siteOf(def).jam : undefined);
+/** Where the glass stops, or undefined in a battery whose glass never comes back (its own room). */
+const endOf = (def: RoomDef) => (siteOf(def).lotus ? siteOf(def).end : undefined);
 
-/** How far west of the line's east end the front is, `t` ticks after the press; 0 before it starts. */
+/** How far west of the line's east end the front is, `t` ticks after the crystal is lit; 0 before it starts. */
 function runAt(def: RoomDef, t: number): number {
-  const jam = jamOf(def), s = (t - T(GLASS.from)) / 60;
-  if (!jam || s <= 0) return 0;
+  const end = endOf(def), s = (t - T(GLASS.from)) / 60;
+  if (!end || s <= 0) return 0;
   const [l, r] = siteOf(def).gate, line = r - l, n = panesOf(def), pane = line / n, along = (s * GLASS.pace) / pane, k = Math.floor(along);
-  if (k >= n) return Math.min(r - jam[0], line + (s - line / GLASS.pace) * GLASS.away);
+  if (k >= n) return Math.min(r - end[0], line + (s - line / GLASS.pace) * GLASS.away);
   const f = along - k, eased = 1 - (1 - f) * (1 - f);
   return (k + f + (eased - f) * GLASS.rush) * pane;
 }
 
-/** Ticks after the press the glass jams at, in a battery where it comes back. */
-export function glassJamAt(def: RoomDef): number {
-  const jam = jamOf(def), [l, r] = siteOf(def).gate;
-  return jam ? T(GLASS.from) + T((r - l) / GLASS.pace + (l - jam[0]) / GLASS.away) : Infinity;
+/** Ticks after the crystal is lit at which the glass has stopped, in a battery where it comes back. */
+export function glassEndAt(def: RoomDef): number {
+  const end = endOf(def), [l, r] = siteOf(def).gate;
+  return end ? T(GLASS.from) + T((r - l) / GLASS.pace + (l - end[0]) / GLASS.away) : Infinity;
 }
 
 /** World x of the glass's front, or undefined until it has started. */
 export function glassFront(w: World): number | undefined {
   const t = w.battery ? w.battery.wellT[2] : 0;
-  return t > T(GLASS.from) && jamOf(w.def) ? siteOf(w.def).gate[1] - runAt(w.def, t) : undefined;
+  return t > T(GLASS.from) && endOf(w.def) ? siteOf(w.def).gate[1] - runAt(w.def, t) : undefined;
 }
 /** Is the glass still running west? */
-export const glassRunning = (w: World): boolean => { const x = glassFront(w); return x !== undefined && x > jamOf(w.def)![0] + 1e-6; };
+export const glassRunning = (w: World): boolean => { const x = glassFront(w); return x !== undefined && x > endOf(w.def)![0] + 1e-6; };
 /** Has it started, or would it have by now (in a battery with none)? The battery's fight is behind the party then. */
 export const glassBack = (w: World): boolean => !!w.battery && w.battery.wellT[2] > T(GLASS.from);
 
@@ -94,8 +94,8 @@ function raise(w: World): void {
 
 /** One tick of the repair: the glass raised and run, the raiders off. */
 export function tickGlass(w: World): void {
-  const jam = jamOf(w.def), t = w.battery!.wellT[2], wl = w.walls;
-  if (!jam) return;
+  const end = endOf(w.def), t = w.battery!.wellT[2], wl = w.walls;
+  if (!end) return;
   if (t === T(GLASS.from)) raise(w);
   const was = runAt(w.def, t - 1), now = runAt(w.def, t);
   if (now > was) {
@@ -103,7 +103,7 @@ export function tickGlass(w: World): void {
     for (let k = 0; k < MAX_WALLS; k++) if (isGlass(w, k)) wl.x2[k] = gate[1] - now;
     const p = Math.floor(now / pane + 1e-9);
     if (p > Math.floor(was / pane + 1e-9) && p <= n) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: gate[1] - p * pane, y: wallY, ev: EV.glassPane });
-    if (now >= gate[1] - jam[0]) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: jam[0], y: wallY, ev: EV.glassJam });
+    if (now >= gate[1] - end[0]) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: end[0], y: wallY, ev: EV.glassEnd });
   }
 }
 
@@ -122,9 +122,9 @@ export function sendRaiders(w: World, there = false): void {
 
 /** The way out: the west gate, the gorge bridge, round the end of the glass and north. */
 function wayOut(def: RoomDef, k: number): [number, number] | undefined {
-  const gate = siteOf(def).west, jam = jamOf(def);
-  if (!gate || !jam) return undefined;
-  return ([[gate[0] + 3, gate[1]], [jam[0] + 20, gate[1]], [jam[0] - 2, gate[1] - 1], [jam[0] - 5, jam[1] + 3], [jam[0] - 6, jam[1] - 36]] as [number, number][])[k];
+  const gate = siteOf(def).west, end = endOf(def);
+  if (!gate || !end) return undefined;
+  return ([[gate[0] + 3, gate[1]], [end[0] + 20, gate[1]], [end[0] - 2, gate[1] - 1], [end[0] - 5, end[1] + 3], [end[0] - 6, end[1] - 36]] as [number, number][])[k];
 }
 
 /** Which place (0 to 3) raider i holds: by its slot, so they don't run in one file. */

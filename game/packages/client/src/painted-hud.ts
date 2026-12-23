@@ -8,7 +8,7 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, BIND, CASTING, KIND, MAX_SEATS, N_EL, SINK, STRUCT, T, bindMax, bindingSlots, concMax, elementId, freeBindings, sigilReady, sinkOf, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, freeBindings, leadPhase, sigilReady, sinkOf, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -333,7 +333,7 @@ export class PaintedHud {
     this.bannerOf(info, t);
     this.mode = info.mode;
     if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
-    if (runes > 2 && !w.flame) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire
+    if (runes > 2 && !w.flame && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
     // the guard in your hands
     const g = info.guard, on = !!g;
     if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }

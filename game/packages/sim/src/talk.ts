@@ -7,12 +7,11 @@
  * While the sergeant's maul is moving the yard's line is put away and its clock stands.
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
-import { siteOf } from './battery';
 import { ROWS, rowCalls, rowLit, rowWaits } from './camp';
-import { sergeantCame, sergeantSpeaks } from './battery-guard';
-import { BSTEP } from './battery-waves';
+import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
+import { BSTEP, askLight } from './battery-waves';
 import { BOUT_PHASE, BS, faceHer } from './bout';
-import { glassJamAt } from './battery-glass';
+import { GLASS } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
@@ -49,8 +48,8 @@ export const TALK = {
   near: 9,
   /** s at most the young guard's news waits for him to be in the picture, and the u from a wizard that is, to each side, south and north (the panel covers the south). */
   shown: 3, picture: { side: 22, south: 8, north: 13 },
-  /** u from the main gate she calls after whoever makes for it, from the yard beside it. */
-  call: 16,
+  /** s after the battery's fight is won before the sergeant speaks of the crystal, from beside it (the view has turned to it by then); and at which she does wherever she is. */
+  won: 1.8, wonLatest: 5,
 } as const;
 
 /** u from the guard at the road out at which he speaks up: to stop you, and, once the well is free, to send you on. */
@@ -107,6 +106,8 @@ function waiting(w: World, key: LineKey): boolean {
   return w.talk!.queue.subarray(q, q + TALK.queue).includes(id + 1);
 }
 
+/** Is line `key` being said? */
+export const saying = (w: World, key: LineKey): boolean => !!w.talk && w.talk.state[PLACE_OF[lineId(key)] * SLOTS + TS.line] === lineId(key) + 1;
 /** Has line `key` begun, or been dropped for want of anyone to hear it? */
 export const lineBegun = (w: World, key: LineKey): boolean => !!w.talk && !!w.talk.told[lineId(key)] && !waiting(w, key);
 
@@ -115,6 +116,9 @@ export function lineDone(w: World, key: LineKey): boolean {
   const tk = w.talk, id = lineId(key);
   return !!tk && !!tk.told[id] && !waiting(w, key) && tk.state[PLACE_OF[id] * SLOTS + TS.line] !== id + 1;
 }
+
+/** Has line `key` been over for `s` seconds (less, if it had to wait its turn)? */
+export const lineOver = (w: World, key: LineKey, s: number): boolean => lineDone(w, key) && w.clock[0] - w.talk!.told[lineId(key)] > T(LINES[lineId(key)].seconds + s);
 
 /** Is nothing being said or waiting where line `key` belongs? */
 function quietFor(w: World, key: LineKey): boolean {
@@ -204,6 +208,7 @@ export function framed(w: World, i: number, at: readonly [number, number]): bool
 
 /** What a line sets off as it begins. */
 function begin(w: World, id: number): void {
+  if (id === lineId('getItLit')) askLight(w); // the crystal takes Fire from here on
   if (id !== lineId('hornTwice')) return;
   const [x, y] = drumAt(w);
   w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, amount: 2, ev: EV.horn });
@@ -256,8 +261,6 @@ function tellAfter(w: World): void {
   if ((!st[DS.entered] && !practiceDrum(w)) || drumOver(w) || !orderlySpeaks(w)) return;
   say(w, 'lampOut', 30); say(w, 'choked', 30); say(w, 'mend', 30); say(w, 'mostly', 30);
   say(w, 'hornTwice', 30); say(w, 'thatsUs', 30);
-  // what the horn means, while you are still there to hear it: before the orderly leads off (guide.ts)
-  if (w.battery) say(w, 'horn', 30);
 }
 
 /** What the sergeant says in her lesson (yard-lesson.ts): each step's word once somebody is ready for it, never one that is behind everybody. */
@@ -336,10 +339,7 @@ function tellCamp(w: World): void {
 
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
-  // called after whoever goes on down the road, whatever they did in the yard: with its drill still to do, only once they are past its steps, as the way in is by the main gate too
   const over = drumStopped(w);
-  // (after a drill someone played she says it in the yard, tellAfter)
-  if (w.battery && !sergeantCame(w) && !(over && w.drum!.state[DS.entered] && !drumOver(w))) greetAt(w, over ? 'court--gate-battery' : 'road-thorns-0-2', 'horn', over ? TALK.call : TALK.near);
   if (over) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   if (w.inf && wellFree(w)) tellCamp(w);
@@ -356,12 +356,14 @@ function tellRoad(w: World): void {
   tellGuard(w);
 }
 
-/** The battery's end: the sergeant as she runs to the party, and the crunch as the returning glass jams, out of everyone's sight. */
+/** The battery's end: the sergeant as she runs in, once the fight is won, and as the glass sets off. */
 function tellBattery(w: World): void {
-  if (w.battery && siteOf(w.def).lotus) {
-    if (sergeantSpeaks(w, w.enc.state[1] === BSTEP.after)) say(w, 'thatWasTwo', 5, { first: true });
-  }
-  if (w.battery && w.battery.wellT[2] === glassJamAt(w.def)) say(w, 'crunch', 4);
+  const d = w.battery;
+  if (!d || sergeantAtGate(w) < 0) return;
+  const step = w.enc.state[1];
+  if (step === BSTEP.hands && sergeantArrives(w)) say(w, 'keepAt', 3, { first: true });
+  if (step === BSTEP.after && d.mend[0] >= T(TALK.won) && (byCrystal(w) || d.mend[0] >= T(TALK.wonLatest))) say(w, 'getItLit', 5, { first: true });
+  if (step === BSTEP.repair && d.wellT[2] >= T(GLASS.from)) say(w, 'goWest', 5, { first: true });
 }
 
 /** A world whose places speak: the drill in the yard and the road to the infirmary. */

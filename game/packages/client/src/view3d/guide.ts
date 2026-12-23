@@ -4,8 +4,9 @@
  * ahead of the guard, and the view's small lean towards them while they wait for you.
  */
 import * as THREE from 'three';
-import { LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, type World } from '@wizard-sim/sim';
+import { LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { inHand } from './bout';
 import type { BodyFx } from './fx/infusion';
 
 /** s of standing before the guard waves (longer than he waits for somebody who is coming), s a wave takes and s between waves. */
@@ -27,6 +28,7 @@ export function guideBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (n < 0) return null;
   const now = (w.clock[0] + alpha) / 60;
   const pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  if (n === WEST_LEAD) { const who = PATIENTS[leadWho(w)]; pose.props = who && inHand(who); }
   if (n !== LEAD_GUARD) return { ...pose, move: 'look', t: sway(NURSE, now), walk: 'whole' };
   if (leadFlinch(w, n) > 0) return { ...pose, move: 'scared', t: 0.5 + now % 1.5, walk: 'whole' };
   const waited = leadWaiting(w, n) / 60 - WAVE_AFTER, turn = waited % EVERY;

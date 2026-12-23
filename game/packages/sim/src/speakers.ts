@@ -9,11 +9,11 @@ import { sergeantAtGate } from './battery-guard';
 import { BS } from './bout';
 import { drumLoose, drumStopped } from './drum';
 import { len } from './geom';
-import { leadBody, LEAD_GUARD, ORDERLY_LEAD } from './guide';
+import { leadBody, leadWho, LEAD_GUARD, ORDERLY_LEAD, WEST_LEAD } from './guide';
 import { infirmaryWell } from './infirmary';
 import { orderlyPlace } from './orderly';
 import { PT, comingNurse } from './patients';
-import { OLD } from './patients-roster';
+import { OLD, PATIENTS } from './patients-roster';
 import { markerOf, type RoomDef } from './room';
 import { guideBody } from './way-on';
 import { WAYSIDE } from './wayside';
@@ -38,6 +38,8 @@ const well = (def: RoomDef): Off | undefined => { const m = infirmaryWell(def); 
 
 interface Speaker {
   readonly who: string;
+  /** Their own name, where who it is depends on the party. */
+  readonly name?: (w: World) => string | undefined;
   readonly place: Place;
   /** u within which they are heard. */
   readonly reach: number;
@@ -57,6 +59,8 @@ const SPEAKER_LIST = {
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
+  // whoever leads the party west from there (guide.ts)
+  westGuide: { who: 'Guard', name: (w) => PATIENTS[leadWho(w)]?.name, place: 'battery', reach: 45, body: (w) => leadBody(w, WEST_LEAD) },
   orderly: { who: 'Orderly', place: 'yard', reach: 40, spot: (w) => { if (!w.drum) return undefined; const { x, y } = orderlyPlace(w); return [x, y]; } },
   // the two who lead the way (guide.ts)
   youngGuard: { who: 'Young guard', place: 'court', reach: 45, body: (w) => leadBody(w, LEAD_GUARD) },

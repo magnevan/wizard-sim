@@ -49,6 +49,14 @@ export function floorDisc(w: World, x: number, y: number, r: number, el: number,
   if (boiled) boilPuddle(w, src, x, y, Math.min(r, SURFACE.steamRadius), { x: (bx / boiled + 0.5) * CELL - w.dims.w / 2, y: (by / boiled + 0.5) * CELL - w.dims.h / 2, r: Math.sqrt((boiled * CELL * CELL) / Math.PI) });
 }
 
+/** Put out what burns on the floor within r of (x, y) (its cells leave the live list with the next tickSurfaces). */
+export function snuffFloor(w: World, x: number, y: number, r: number): void {
+  for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
+    const c = gx * gx + gy * gy > r * r ? -1 : cellAt(w, x + gx, y + gy);
+    if (c >= 0 && w.surf.kind[c] === SURF.fire) { w.surf.kind[c] = SURF.none; w.surf.life[c] = 0; w.surf.heat[c] = 0; }
+  }
+}
+
 export const surfAt = (w: World, x: number, y: number): number => { const c = cellAt(w, x, y); return c < 0 ? 0 : w.surf.kind[c]; };
 
 export function tickSurfaces(w: World): void {

@@ -18,3 +18,5 @@ topic: Sim and determinism
 **Rejected.** Exporting a slash into each model: the source meshes are on one laptop, and it adds the same clip three times. An archetype of her own with an attack: a second way for her to swing, that would drift from the yard's.
 
 **Consequences.** Both battery hash trails moved: the new pool is in the hash from the first tick, and the fight on foot sends other numbers.
+
+**Later.** One of them leaves the gate to lead the party west ([the crystal is a body](2026-12-22-crystal-is-a-body.md)).

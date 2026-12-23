@@ -2,8 +2,8 @@
 import { shieldLine } from './shield-line';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
-import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, glassFront, glassRunning, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
-import { glyphIds, setGlyphState } from '../world/kit-glyph';
+import { TERRAIN, WALL, BSTEP, MAX_SEATS, WELL, crystalState, drained, glassFront, pedestalNear, possessed, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
+import { drainGlyph, glyphIds, runGlyph, setGlyphState } from '../world/kit-glyph';
 import { hasKitModel, kitModel, M } from '../world/kit-render';
 import { stutter, type BatteryWell } from '../world/battery-well';
 
@@ -25,11 +25,16 @@ type KitGround = { loadedAt: number; heightAt(x: number, z: number): number; wel
 const madeModels = (): number =>
   (hasKitModel('defence-tower') ? 1 : 0) | (hasKitModel('battery-flame-head') ? 2 : 0) | (hasKitModel('spiked-barricade') ? 4 : 0);
 
-/** Ticks one pulse of the well's crystal lasts. */
-const PULSE_TICKS = 96;
+/** s after Fire touches the crystal that its light sets out along the feed lines, s it takes to the furthest lotus, and how far (u) that is from the crystal. */
+const RUN_FROM = 1, RUN = 3.2, RUN_FAR = 36;
+/** What a feed line and a lotus still have of their light as the crystal gives out: a third of the way less with each group beaten. */
+const FAILING = 0.7;
+/** s of the last light swelling in the lines as the crystal bursts, and s it takes to leave them for the lotuses. */
+const SWELL = 0.12, LEAVE = 0.5;
+/** The lines' brightness while the crystal is whole again (kit-glyph.ts: 1 is lit). */
+const BRIM = 1.4;
 
 export class BatteryView {
-  private called = -PULSE_TICKS;
   readonly group = new THREE.Group();
   private site: BatterySite | null = null;
   private line?: ReturnType<typeof shieldLine>;
@@ -41,6 +46,8 @@ export class BatteryView {
   private feeds: string[] = [];
   /** The feed lines have been set once, so from now on they ease. */
   private fed = false;
+  /** Their light is on its way out along them, or back. */
+  private moving = false;
   private world: World | null = null;
   /** Which of the battery's made models were loaded when it was built (madeModels()): built again once more load. */
   private made = -1;
@@ -68,7 +75,7 @@ export class BatteryView {
   }
 
   /** Bring the battery's stand-ins up to the world (built once per room that has one). */
-  sync(w: World, ground: Ground, kit: KitGround, look: THREE.Vector3): void {
+  sync(w: World, ground: Ground, kit: KitGround): void {
     if (!w.battery || !siteOf(w.def).towers.length || !siteOf(w.def).well) {
       if (this.world) for (const well of kit.wells) well.pose({ is: 'healthy', k: 0 }, 0);   // a well seen with no battery in play stands whole
       this.show(false); this.world = null; return;
@@ -76,21 +83,19 @@ export class BatteryView {
     // a room entered before its art loaded is built with stand-ins, and again once the models arrive
     // (and one entered from another scene's room, while that scene still stands, again on its own)
     if (siteOf(w.def) !== this.site || kit.loadedAt !== this.builtOn || (!this.site.lotus && madeModels() !== this.made)) this.build(w, ground, kit);
-    if (this.world !== w) { this.world = w; this.fed = false; this.called = -PULSE_TICKS; }
+    if (this.world !== w) { this.world = w; this.fed = false; this.moving = false; }
     this.show(true);
     // the shield's channel and pylons wake with the glass: the battery's own till the breach, then all of them as it comes back past each
     const back = glassFront(w), whole = w.battery.wellT[2] === 0 && w.walls.type[0] === WALL.barrier && w.walls.owner[0] === TERRAIN;
-    // the jam sputters only for someone near enough to see it
-    const held = back !== undefined && !glassRunning(w) && ground(back, this.site!.wallY).distanceTo(look) < 70;
-    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), held, w.clock[0] / 60);
-    const b = w.battery, step = w.enc.state[1], on = w.enc.state[0] !== 0;
+    this.line?.update(back ?? (whole ? this.site!.gate[0] : Infinity), w.clock[0] / 60);
+    const b = w.battery, crystal = crystalState(w), gone = crystal.is === 'failing' ? drained(w) : 0, step = w.enc.state[1], on = w.enc.state[0] !== 0;
     const live = !wellDry(w) || b.wellT[2] >= Math.round(WELL.relit * 60);
     // each head points where its driver aims, else straight out
     for (let k = 0; k < this.heads.length; k++) {
       const s = b.drive.indexOf(k);
       const head = this.heads[k];
       if (head instanceof Lotus) {
-        head.pose(w, s, live, b.wellT[2] > 0, b.wellT[2] > 0 ? 0 : 1 - b.flow[0]);
+        head.pose(w, s, live, b.wellT[2] > 0, gone);
         continue;
       }
       const f = s >= 0 && possessed(w, s) ? w.mode.possession!.face(w, s) : OUT;
@@ -105,21 +110,21 @@ export class BatteryView {
     }
     // the stakes break as the lesson moves on from your arrival
     this.stakes.visible = !on || step === BSTEP.arrive;
-    // the feed lines carry the well's flow: out once it's dry, back with the repair
-    const level = b.wellT[2] > 0 ? Math.min(1, b.wellT[2] / (WELL.relit * 60)) : wellDry(w) ? 0 : step === BSTEP.breath ? b.flow[0] : 0.35 + 0.65 * b.flow[0];
-    // the crystal (world/battery-well.ts), with three beats of its light after a press too far off to mend it
-    const crystal = crystalState(w), t = w.clock[0] / 60, age = (w.clock[0] - this.called) / PULSE_TICKS;
-    const call = age >= 0 && age < 1 ? Math.abs(Math.sin(age * 3 * Math.PI)) * (1 - age / 2) : 0;
-    for (const well of kit.wells) well.pose(crystal, t, call);
-    // as the crystal fails its lines cut in and out with it, one of them always out; as it bursts the last light swells and runs out along them
-    const fails = crystal.is === 'failing' ? crystal.k : 0, last = crystal.is === 'burst' && crystal.k * WELL.burst < 0.12, brim = b.wellT[2] > 0 ? 1.4 : 1;
-    const dark = fails ? Math.floor(t / 1.5) % this.feeds.length : -1, fade = !this.fed ? 0 : fails ? 0.12 : last ? 0.08 : 0.6;
-    this.feeds.forEach((id, k) => setGlyphState(id, last ? 1.4 : k === dark ? 0 : brim * level * stutter(20 + k, t, fails), fade));
+    const t = w.clock[0] / 60;
+    for (const well of kit.wells) well.pose(crystal, t);
+    // The feed lines dim with what the crystal has left, and cut in and out with it, one of them always out. As it bursts
+    // the last light swells and runs out along them to the lotuses; lit again, its light runs out along them once more.
+    const dry = b.wellT[1] / 60, relit = b.wellT[2] / 60, fails = crystal.is === 'failing' ? crystal.k : 0;
+    if (relit > 0 && relit < WELL.relit) { this.moving = true; for (const id of this.feeds) runGlyph(id, Math.max(0, relit - RUN_FROM) / RUN * RUN_FAR); }
+    else if (!relit && dry > SWELL && dry < SWELL + LEAVE) { this.moving = true; for (const id of this.feeds) drainGlyph(id, (dry - SWELL) / LEAVE * RUN_FAR); }
+    else {
+      const swells = !relit && dry > 0 && dry <= SWELL, level = relit || swells ? BRIM : dry ? 0 : 1 - FAILING * gone;
+      const dark = fails ? Math.floor(t / 1.5) % this.feeds.length : -1, fade = !this.fed || this.moving ? 0 : fails ? 0.12 : swells ? 0.08 : 0.6;
+      this.moving = false;
+      this.feeds.forEach((id, k) => setGlyphState(id, k === dark ? 0 : level * stutter(20 + k, t, fails), fade));
+    }
     this.fed = true;
   }
-
-  /** The crystal pulses from tick `tick` (EV.wellCall). */
-  pulse(tick: number): void { if (tick < this.called || tick - this.called >= PULSE_TICKS) this.called = tick; }
 
   private show(on: boolean): void { this.group.visible = on; if (this.line) this.line.fires.visible = on; }
 

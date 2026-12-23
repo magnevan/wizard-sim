@@ -14,4 +14,4 @@ topic: The opening and the battery
 
 **Rejected.** Soldiers among the lotuses, because your nova would kill them. Raiders who run west for no reason. The rest is under "What the reviews threw out" in the proposal.
 
-**Record.** [The flow after the yard](../../explorations/2026-12-22-flow-after-the-yard.md). The story fact is in [canon](../../campaign/canon.md).
+**Record.** [The flow after the yard](../../explorations/2026-12-22-flow-after-the-yard.md). **Later.** The glass now stops at the last pylon its crystal feeds, and trunks no longer jam it ([the crystal bursts](2026-12-22-crystal-bursts.md)). The story fact is in [canon](../../campaign/canon.md).

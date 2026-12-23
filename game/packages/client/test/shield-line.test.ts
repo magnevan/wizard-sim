@@ -16,7 +16,7 @@ describe('the shield line', () => {
     expect(stretchesOf(0, 10, 0, () => NaN)).toEqual([]);
   });
 
-  const site = { gate: [195, 273], wallY: 0, jam: [127.3, 0] } as unknown as ReturnType<typeof siteOf>;
+  const site = { gate: [195, 273], wallY: 0, end: [130.3, 0] } as unknown as ReturnType<typeof siteOf>;
   const built = () => shieldLine(site, (x) => new T.Vector3(x + 373, 80, 80), (x) => (x > 155 && x < 172.7 ? NaN : land(x)));
   const sound = (l: ReturnType<typeof built>) => [...l.group.children, ...l.fires.children].every((m) => ['position', 'normal', 'color'].every((k) => ((m as T.Mesh).geometry.getAttribute(k).array as Float32Array).every(Number.isFinite)));
   /** The top of what moves in the battery's metal, and its brightest light. */
@@ -29,13 +29,13 @@ describe('the shield line', () => {
 
   it('lies flat with no shield, stands with it, and wakes from the east as it passes', () => {
     const l = built();
-    l.update(Infinity, false, 0);
+    l.update(Infinity, 0);
     expect(sound(l)).toBe(true);
     const flat = look(l);
     expect(flat.top).toBeLessThan(1.4);
     expect(l.group.children.filter((m) => m.name === 'metal').length).toBe(4);
     expect(l.fires.children.some((m) => m.visible)).toBe(false);
-    l.update(195, false, 10);
+    l.update(195, 10);
     expect(sound(l)).toBe(true);
     const up = look(l);
     expect(up.top).toBeGreaterThan(3.8); expect(up.top).toBeLessThan(5);
@@ -43,13 +43,13 @@ describe('the shield line', () => {
     // only the battery's stretch burns, and nothing in the effects' scene writes depth
     expect(l.fires.children.map((m) => m.visible)).toEqual([false, false, false, false, false, false, true, true]);
     expect(l.fires.children.every((m) => !((m as T.Mesh).material as T.Material).depthWrite)).toBe(true);
-    // the glass stands at the jam, sputtering
-    for (let t = 10; t < 12; t += 1 / 60) l.update(127.3, true, t);
+    // the glass stands at its end
+    for (let t = 10; t < 12; t += 1 / 60) l.update(130.3, t);
     expect(sound(l)).toBe(true);
     // and gone again, the arms fall over a second
-    l.update(Infinity, false, 12); l.update(Infinity, false, 12.1);
+    l.update(Infinity, 12); l.update(Infinity, 12.1);
     expect(look(l).top).toBeGreaterThan(3);
-    for (let t = 12.1; t < 14; t += 1 / 60) l.update(Infinity, false, t);
+    for (let t = 12.1; t < 14; t += 1 / 60) l.update(Infinity, t);
     expect(look(l).top).toBeCloseTo(flat.top, 3);
   });
 

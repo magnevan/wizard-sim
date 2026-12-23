@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { captiveBody, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
+import { captiveBody, crowdBodies, isApart, KIND, MAX_BODIES, MAX_SEATS, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, EV, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -301,6 +301,15 @@ export class View3D implements GameView {
       if (t) return t;
     }
     return undefined;
+  }
+
+  /** The infirmary's walking hurt while they limp up and stand round a wizard (sim camp.ts), as one tall enough for the fader's hole to take in all three; undefined with none about or far off the view. */
+  private crowd(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
+    const at = crowdBodies(w).map((i) => this.drawnAt(w, i, alpha));
+    if (!at.length) return undefined;
+    const x = at.reduce((n, p) => n + p[0], 0) / at.length, y = at.reduce((n, p) => n + p[1], 0) / at.length;
+    const t = this.inView([x, y], ground);
+    return t && { ...t, h: HEAD + Math.max(...at.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
   }
 
   /** A person at sim (x, y) as the fader takes a wizard, or undefined far off the view. */
@@ -639,6 +648,8 @@ export class View3D implements GameView {
     if (said) targets.push(said);
     const lead = this.leader(w, alpha, ground);   // and whoever they are following (the speaker already, when it is them)
     if (lead && !(said && said.x === lead.x && said.z === lead.z)) targets.push(lead);
+    const crowd = this.crowd(w, alpha, ground);   // and the infirmary's walking hurt, as one
+    if (crowd) targets.push(crowd);
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');

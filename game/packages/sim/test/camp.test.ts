@@ -168,6 +168,17 @@ describe('what a wizard is shown', () => {
     expect([castHint(w, 0), castHint(w, 1)]).toEqual([undefined, 'spring']);   // the second row: one has done it, the other has not
   });
 
+  it('the beam no longer once theirs is on him, and again if they let go too soon', () => {
+    const w = freed(), I = w.inf!;
+    put(w, 0, -12, 4);
+    run(w, 1);
+    expect(castHint(w, 0)).toBe('beam');
+    I.heldT[OLD] = 20; I.by[OLD] = 0;
+    expect(castHint(w, 0)).toBeUndefined();
+    run(w, 30);
+    expect(castHint(w, 0)).toBe('beam');
+  });
+
   it('until a cast has done the job: a ring that clips two cots teaches no spring', () => {
     const w = freed(), I = w.inf!;
     for (const k of group(0).slice(0, 2)) w.events.push({ tick: 0, kind: 'heal', who: I.campSlot[k], src: 0, x: 0, y: 0, amount: 25 });

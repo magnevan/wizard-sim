@@ -128,6 +128,9 @@ export const sleeperStays = (w: World, i: number): boolean => { const k = sleepe
 /** Is body i one of the crowd on their feet, who stand close round a wizard and are never to hold them there (Mode.givesWay)? */
 export const crowdGives = (w: World, i: number): boolean => { const k = sleeperOf(w, i); return k >= 0 && !sleeperStays(w, i); };
 
+/** The bodies of the crowd still hurt and on their way to a wizard or round them. */
+export const crowdBodies = (w: World): number[] => (w.inf ? IN_ROW[CROWD].flatMap((k) => (w.inf!.campPhase[k] === CP.round && w.inf!.campSlot[k] >= 0 ? [w.inf!.campSlot[k]] : [])) : []);
+
 /** Where a healing spring of radius r at (x, y) reaches sleeper k: in its circle, or in a lit row of which it touches any bed. */
 function reaches(w: World, k: number, x: number, y: number, r: number): boolean {
   const well = infirmaryWell(w.def)!, b = w.bodies, row = CAMP[k].row;
@@ -312,7 +315,7 @@ export function castHint(w: World, s: number): Taught | undefined {
   const has = (t: Taught): boolean => (inf.taught[s] & TAUGHT[t]) !== 0;
   if (!has('ring') && left(w, CROWD) >= 2 && inCrowd(w, CP.round) && toGroup(w, s, CROWD) < CAMP_IS.nearCrowd) return 'ring';
   const bram = toBram(w, s);
-  if (bram < CAMP_IS.nearBram) return has('beam') ? undefined : 'beam';
+  if (bram < CAMP_IS.nearBram) return has('beam') || (inf.heldT[OLD] > 0 && inf.by[OLD] === s) ? undefined : 'beam'; // gone while their beam is on him, back if they let go too soon
   if (!has('spring')) for (let r = 0; r < ROWS.length; r++) if (left(w, r) >= 2 && rowLit(w, r) && !rowTended(w, r) && toGroup(w, s, r) < CAMP_IS.nearRow) return 'spring';
   if (!has('self') && inf.state[IS.road] && w.bodies.hp[s] < CAMP_IS.self * w.bodies.maxHp[s] && !hurtNear(w, s)) return 'self';
   return undefined;

@@ -330,7 +330,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = leaderOf(w, i), held = captiveOf(w, i), asleep = sleeperOf(w, i);
-    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? LEADER_MODEL[lead] : held ? CAPTIVE_MODEL[held]  : asleep >= 0 ? CAMP[asleep].model : wayfarerModel(wayfarerOf(w, i));
+    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? LEADER_MODEL[lead] : held ? CAPTIVE_MODEL[held] : asleep >= 0 ? CAMP[asleep].model : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

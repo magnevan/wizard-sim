@@ -38,13 +38,13 @@ export const glyphIds = (): string[] => [...IDS.keys()];
 /** A built run's points, or undefined. */
 export const glyphPoints = (id: string): [number, number][] | undefined => PTS.get(id);
 /**
- * Set a run's brightness by its scene id: a state (lit, dim, dark) or a level from 0 (bare carving) to 1 (lit), eased
+ * Set a run's brightness by its scene id: a state (lit, dim, dark) or a level from 0 (bare carving) to 1 (lit) and up to 1.5 (brimming), eased
  * there over `fade` seconds (0: at once). Returns false if no such run is built. For the game to relight lines one by one.
  */
 export function setGlyphState(id: string, state: GlyphState | number, fade = GLYPH.fade): boolean {
   const i = IDS.get(id);
   if (i === undefined) return false;
-  TARGET[i] = typeof state === 'number' ? Math.max(0, Math.min(1, state)) : GLYPH_LEVEL[state];
+  TARGET[i] = typeof state === 'number' ? Math.max(0, Math.min(1.5, state)) : GLYPH_LEVEL[state];
   FADE[i] = fade;
   if (fade <= 0) LEVEL[i] = TARGET[i];
   return true;

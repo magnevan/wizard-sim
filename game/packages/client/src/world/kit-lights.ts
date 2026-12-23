@@ -1,8 +1,7 @@
 /**
- * Lit pieces seen by day: a street lamp's iron lantern with warm glass, and the battery well's crystal. Built in code
- * so the glow sits where the eye expects it (the made lantern models' glass is painted into one atlas with their gilt,
- * and the well's crystal is grey in its model's texture). Shared geometry and stock materials, so the batcher draws
- * every lantern in one call per material (view3d/kit-batch.ts). why: code/2026-12-17-lit-lanterns
+ * A street lamp's iron lantern with warm glass, lit by day too. Built in code so the glow sits where the eye expects it
+ * (the made lantern models' glass is painted into one atlas with their gilt). Shared geometry and stock materials, so
+ * the batcher draws every lantern in one call per material (view3d/kit-batch.ts). why: code/2026-12-17-lit-lanterns
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -143,54 +142,4 @@ function halo(m: THREE.SpriteMaterial, size: number, y: number): THREE.Sprite {
 /** Geometry these pieces share between scenes: a scene's disposal must leave it (kit-render.ts disposeKit). */
 export function sharedLightGeometry(): THREE.BufferGeometry[] {
   return lanternGeo ? Object.values(lanternGeo) : [];
-}
-
-/** Down the crystal's length: deep blue at its points, a pale glassy core through its middle. */
-const coreTex = canvasTex(64, 4, (x) => {
-  const g = x.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, '#0c2c96'); g.addColorStop(0.42, '#3f9cff'); g.addColorStop(0.55, '#7fd0ff'); g.addColorStop(0.68, '#3f9cff'); g.addColorStop(1, '#0c2c96');
-  x.fillStyle = g; x.fillRect(0, 0, 4, 64);
-});
-/** A four-pointed glint (the sparkle on one facet). */
-const glintTex = canvasTex(64, 64, (x) => {
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 6);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  x.fillStyle = 'rgba(255,255,255,0.9)';
-  x.beginPath(); x.moveTo(32, 0); x.lineTo(34, 30); x.lineTo(64, 32); x.lineTo(34, 34); x.lineTo(32, 64); x.lineTo(30, 34); x.lineTo(0, 32); x.lineTo(30, 30); x.closePath(); x.fill();
-});
-/** The well's crystal, its halo and its glint: their brightness follows the well (view3d/battery.ts, setWellLight). */
-export const CRYSTAL = new THREE.MeshStandardMaterial({ color: 0x2a6cff, emissive: 0xffffff, emissiveMap: coreTex, emissiveIntensity: 0.75, roughness: 0.08, metalness: 0.35, flatShading: true });
-export const CRYSTAL_HALO = new THREE.SpriteMaterial({ map: glowTex, color: 0x3fa8ff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
-const GLINT = new THREE.SpriteMaterial({ map: glintTex, color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-/** The crystal's light at a well level from 0 (dry) to 1 (flowing); called with 1 when no battery is in play. */
-export function setWellLight(level: number): void {
-  CRYSTAL.emissiveIntensity = 0.08 + 0.67 * level; CRYSTAL_HALO.opacity = 0.35 * level; GLINT.opacity = 0.9 * level;
-}
-/** On top of a level, a pulse k from 0 to 1: the crystal and its halo flare, to show what to walk to. */
-export function pulseWellLight(level: number, k: number): void {
-  setWellLight(level);
-  CRYSTAL.emissiveIntensity += 1.4 * k; CRYSTAL_HALO.opacity += 0.75 * k; GLINT.opacity = Math.max(GLINT.opacity, k);
-}
-
-/**
- * The crystal's profile (radius, height) as shares of the well model's width and height (battery-well.glb, 3.5 by
- * 3.34 units: its grey spike rises from 0.42 to 1.0 of the height, at most 0.5 units round at 0.66 to 0.78): a
- * six-sided column whose flat faces (0.87 of a ring's radius) stand just outside the spike, its foot down in the cradle's claws.
- */
-const PROFILE: [number, number][] = [[0.12, 0.44], [0.168, 0.6], [0.178, 0.78], [0.16, 0.89], [0, 1.12]];
-/**
- * The well's crystal over its model's grey spike, added to the set piece's group g, with a soft round halo and a glint
- * on one facet. y0 and h: the model's foot and height in g's space, w: its width.
- */
-export function wellCrystal(g: THREE.Group, y0: number, h: number, w: number): void {
-  const c = new THREE.Group();
-  const geo = new THREE.LatheGeometry(PROFILE.map(([r, y]) => new THREE.Vector2(r * w, y0 + y * h)), 6);
-  const m = new THREE.Mesh(geo, CRYSTAL); m.castShadow = true; c.add(m);
-  if (glowTex) {
-    c.add(halo(CRYSTAL_HALO, 0.55 * h, y0 + 0.8 * h));
-    const s = halo(GLINT, 0.12 * h, y0 + 0.86 * h); s.position.x = 0.11 * w; s.position.z = 0.06 * w; c.add(s);
-  }
-  c.name = 'well-crystal';
-  g.add(c);
 }

@@ -87,6 +87,20 @@ describe('contact at the foot', () => {
     const inL = (x: number, y: number) => (x > 10 && x < 14 && y > 0 && y < 2) || (x > 10 && x < 12 && y >= 2 && y < 4);
     expect(tufts.filter((t) => inL(t.x / M + t.nx * 0.12, t.y / M + t.ny * 0.12)).length).toBe(0);
   });
+
+  test('a small round base under wide arms keeps its own round foot, with no more points than it needs', () => {
+    clearFeet();
+    const M = 1 / 0.6, g = new THREE.Group(), mat = new THREE.MeshBasicMaterial();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * M, 1.2 * M, 0.5 * M, 160), mat);
+    base.position.y = 0.25 * M;
+    const arms = new THREE.Mesh(new THREE.BoxGeometry(5 * M, 0.2 * M, 0.2 * M), mat);
+    arms.position.y = 2 * M;
+    g.add(base, arms);
+    const feet = feetOf(g, 0, 'base-under-arms');
+    expect(feet).toHaveLength(1);
+    for (const [x, z] of feet[0].pts) expect(Math.abs(Math.hypot(x, z) - 1.2)).toBeLessThan(0.015);
+    expect(feet[0].pts.length).toBeLessThan(75);   // (160 round the model)
+  });
 });
 
 describe('contact by rule on the shipped scenes', () => {

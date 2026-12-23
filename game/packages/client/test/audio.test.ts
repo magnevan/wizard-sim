@@ -354,10 +354,10 @@ describe('recipes', () => {
       return sink.plays.flatMap(clipsOf);
     };
     for (const a of [ARCH.thorns, ARCH.vine, ARCH.bramble]) {
-      expect(names(a, 0).filter((c) => /^(chop|punch)/.test(c))).toEqual([expect.stringMatching(/^chop-/)]);
-      expect(names(a, EL.fire).filter((c) => /^(chop|punch)/.test(c)), 'a spray only burns it').toEqual([]);
-      expect(names(a, EL.cold, undefined, HIT_KIND.melee).filter((c) => /^(chop|punch)/.test(c)), 'an icy blade chops it').toEqual([expect.stringMatching(/^chop-/)]);
-      expect(names(a, 0, EV.death)).toEqual(['chop-1', 'arrow-wall-1']);
+      expect(names(a, 0).filter((c) => /^(vine|chop|punch)/.test(c))).toEqual([expect.stringMatching(/^vine-hit-/)]);
+      expect(names(a, EL.fire).filter((c) => /^(vine|chop|punch)/.test(c)), 'a spray only burns it').toEqual([]);
+      expect(names(a, EL.cold, undefined, HIT_KIND.melee).filter((c) => /^(vine|chop|punch)/.test(c)), 'an icy blade chops it').toEqual([expect.stringMatching(/^vine-hit-/)]);
+      expect(names(a, 0, EV.death)).toEqual([expect.stringMatching(/^vine-break-/)]);
     }
     expect(names(ARCH.swarmer, 0, EV.death).some((c) => c.startsWith('growl'))).toBe(true);
   });

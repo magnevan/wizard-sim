@@ -328,11 +328,11 @@ const module = { exports: {} };
       },
       place: (p, o) => {
         // D (the spell pass, proposed, the user leaning yes): pure Sigil placed away from you is a snare glyph.
-        if (!o.sub) return ['Snare glyph', 'A plain glyph on the ground at the cursor that holds whoever steps on it in place for a moment. It holds a Binding, with charges and a re-arm delay like other glyphs.'];
+        if (!o.sub) return ['Snare glyph', 'A plain glyph on the ground at the cursor that holds whoever steps on it in place for a moment. It holds a Binding, and goes off once.'];
         const as = ` as ${/^(rain|caltrops|freezing fog)$/i.test(o.subTitle.place) ? '' : /^[aeiou]/i.test(o.subTitle.place) ? 'an ' : 'a '}${o.subTitle.place.toLowerCase()}`;
         const by = o.sub === 'life' ? 'an ally' : o.sub === 'arcane' ? 'something holding magic (a warded body, a caster, a device; plain bodies walk over it)' : 'an enemy';
-        // D (the spell pass): glyphs get charges by payload runes, with a re-arm delay; Arcane glyphs wait for magic.
-        const charges = ' It holds a Binding, and has one charge per element rune in it, re-arming after a moment between them.';
+        // D (the spell pass): every glyph has the same few charges, with a re-arm delay; Arcane glyphs wait for magic.
+        const charges = ' It holds a Binding, and goes off three times, at half strength each, re-arming after a moment between them. More runes make each one stronger.';
         if (o.drag) return [cap(`${glyphName(o)}line glyph`), `Hold at the cursor, drag, and let go to write a glyph along the line. When ${by} crosses it, it goes off${as} along its whole length.${charges} Release sets it off at once.`];
         return [cap(`${glyphName(o)}glyph`), `A glyph on the ground at the cursor. It arms after a moment and goes off${as} when ${by} steps on it.${charges} Release sets it off at once. Drag before letting go to write a line glyph.`];
       },

@@ -308,9 +308,13 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       if (inner.length) {
         const ic: Cast = sh === 'turret' ? 'force' : 'place', is = compile(inner, ic);
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
-        const k = sh === 'turret' && is.shape === 'missile' ? 0.5 : 1; // a tap: half a charged rock
+        const k = sh !== 'turret' ? STRUCT.glyphPower : is.shape === 'missile' ? 0.5 : 1; // each time a glyph goes off; a tap: half a charged rock
         for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' || x.key === 'burn' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
         note = sub.note === 'CHARGED' ? '' : sub.note;
+        if (sh !== 'turret') {
+          m.push({ key: 'charges', label: 'GOES OFF', v: STRUCT.glyphCharges, unit: ' TIMES' });
+          for (const x of m) if (x.key === 'lasts') x.v *= STRUCT.glyphLasts;
+        }
       }
       if (sh === 'turret') {
         m.push({ key: 'range', label: 'TURRET RANGE', v: STRUCT.turretRange, unit: 'U' });

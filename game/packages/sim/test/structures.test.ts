@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, CASTING, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, CASTING, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -561,16 +561,16 @@ describe('Sigil', () => {
     expect(w.bodies.hp[dry]).toBe(400);
   });
 
-  it('a glyph has one charge per element rune and re-arms between them', () => {
+  it('a glyph goes off three times whatever its runes, re-arming between them', () => {
     const { w, d, dummy } = arena();
     const t = dummy(4, 0);
     d.queue('sigil', 'fire', 'fire').place(4, 0);
     const k = Array.from(w.devices.type).indexOf(DEVICE.glyph);
-    expect(w.devices.charges[k]).toBe(2);
+    expect(w.devices.charges[k]).toBe(STRUCT.glyphCharges);
     d.tick({}, Math.round(60 * STRUCT.glyphArm) + 2);
-    expect(w.devices.charges[k]).toBe(1); // the first went off: it is re-arming
+    expect(w.devices.charges[k]).toBe(STRUCT.glyphCharges - 1); // the first went off: it is re-arming
     expect(devices(w, DEVICE.glyph)).toBe(1);
-    d.tick({}, Math.round(60 * STRUCT.glyphRearm) + 2);
+    d.tick({}, (STRUCT.glyphCharges - 1) * (Math.round(60 * STRUCT.glyphRearm) + 2));
     expect(devices(w, DEVICE.glyph)).toBe(0); // the last charge is spent
     expect(w.bodies.burn[t] + (400 - w.bodies.hp[t])).toBeGreaterThan(0);
   });
@@ -666,13 +666,41 @@ describe('Sigil', () => {
     expect(w.events.length >= 0 && rune(w, 'fire')).toBeLessThan(1);
   });
 
+  it('each time it goes off a glyph hits at glyphPower of the hand cast, and what it leaves lasts glyphLasts of it', () => {
+    const cast = (glyph: boolean, q: Element[]) => {
+      const { w, d, dummy } = arena(), t = dummy(4, 0);
+      if (glyph) d.queue('sigil');
+      d.queue(...q).place(4, 0);
+      const hp = w.bodies.hp[t];
+      let lost = 0;
+      for (let k = 0; k < 150 && !lost; k++) { d.tick({}, 1); lost = hp - w.bodies.hp[t]; } // up to the first blast
+      return lost;
+    };
+    for (const q of [['earth'], ['earth', 'earth', 'earth']] as Element[][]) expect(cast(true, q) / cast(false, q)).toBeCloseTo(STRUCT.glyphPower, 1);
+    const long = (glyph: boolean) => {
+      const { w, d, dummy } = arena();
+      dummy(4, 0);
+      if (glyph) d.queue('sigil');
+      d.queue('water').place(4, 0);
+      let life = 0;
+      for (let k = 0; k < 90; k++) {
+        d.tick();
+        w.zones.type.forEach((z, i) => { if (z === ZONE.rain) life = Math.max(life, w.zones.life[i]); });
+      }
+      return life;
+    };
+    expect(long(true)).toBeGreaterThan(0);
+    // the hand cast's rain is seen a few ticks into its life
+    expect(long(true) / long(false)).toBeCloseTo(STRUCT.glyphLasts, 1);
+  });
+
   it('a glyph arms, then goes off as its Place spell when an enemy is on it', () => {
     const { w, d, dummy } = arena();
     const t = dummy(4, 0);
     d.place(4, 0).queue('sigil', 'fire');
     d.place(4, 0);
     d.tick({}, 90);
-    expect(devices(w, DEVICE.glyph)).toBe(0); // it went off
+    expect(w.devices.charges[Array.from(w.devices.type).indexOf(DEVICE.glyph)]).toBe(STRUCT.glyphCharges - 1); // it went off
     expect(w.bodies.burn[t] + (400 - w.bodies.hp[t])).toBeGreaterThan(0);
   });
 

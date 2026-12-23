@@ -238,7 +238,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
     case 'glyph': case 'lineglyph': {
       const k = spec.shape === 'glyph' ? spawnDevice(w, src, DEVICE.glyph, spec, tx, ty) : spawnDevice(w, src, DEVICE.lineglyph, spec, hx, hy, tx, ty);
       // one charge an element rune; the snare glyph (Sigil alone) has one
-      if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = Math.max(1, runesIn(w.devices.els, k)); }
+      if (k >= 0) { w.devices.timer[k] = T(STRUCT.glyphArm); w.devices.charges[k] = glyphFull(w, k); }
       break;
     }
     case 'weapon': {
@@ -572,12 +572,11 @@ export function tickStructures(w: World): void {
         if (!runesIn(dv.els, k)) b.root[i] = Math.max(b.root[i], T(STRUCT.snareTime)); // the snare glyph (Sigil alone) holds them
         else {
           const spec = deviceSpell(w, k, 'place');
-          // a glyph is the Place spell at glyphPower: the trap earns a little for its delay and its bound rune
-          if (type === DEVICE.glyph) fireSpell(w, owner, spec, 0, dv.x[k], dv.y[k], 0, { ox: dv.x[k], oy: dv.y[k], scale: STRUCT.glyphPower });
-          else for (let f = 0; f <= 2; f++) { const px = dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2, py = dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2; fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower }); }
+          if (type === DEVICE.glyph) fireSpell(w, owner, spec, 0, dv.x[k], dv.y[k], 0, { ox: dv.x[k], oy: dv.y[k], scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts });
+          else for (let f = 0; f <= 2; f++) { const px = dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2, py = dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2; fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts }); }
         }
         burstEvent(w, owner, dv.x[k], dv.y[k], glyphRadiusOf(w, owner) * 1.5, dv.look[k]);
-        // one charge an element rune: it re-arms after glyphRearm, and goes when the last is spent
+        // it re-arms after glyphRearm, and goes when the last is spent
         if (--dv.charges[k] > 0) dv.timer[k] = T(STRUCT.glyphRearm); else dv.type[k] = DEVICE.none;
         break;
       }
@@ -670,7 +669,10 @@ function shockAura(w: World, i: number, n: number): void {
   }
 }
 
-/** Element runes (not Sigil) a device carries: a glyph's charges. */
+/** How many times glyph `k` goes off when new: the snare glyph (no elements) once. */
+export const glyphFull = (w: World, k: number): number => (runesIn(w.devices.els, k) ? STRUCT.glyphCharges : 1);
+
+/** Element runes (not Sigil) a device carries. */
 function runesIn(els: Uint8Array, k: number): number {
   let n = 0;
   for (let e = 0; e < N_EL; e++) if (e !== EL.sigil - 1) n += els[k * N_EL + e];

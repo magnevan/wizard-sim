@@ -5,10 +5,10 @@ topic: Sound
 ---
 # Vines are chopped, not killed
 
-**Decision.** A blow, plain or with an elemental weapon, on the road's thorns, a well's vine knots or a bramble plays a chop into woody stem, one of three. When it gives way the stem cracks and twigs fall, one of two. A spell that only burns, soaks or freezes it plays that element's landing and no chop.
+**Decision.** A blow, plain or with an elemental weapon, on the road's thorns, a well's vine knots or a bramble plays a chop. When it gives way there is one lower chop, then a wooden clack and rattle. A spell that only burns, soaks or freezes it plays that element's landing and no chop.
 
-**Why.** Magne, after a playtest: "Annoying for sounds on thorns". They played the hit for a body, and a goblin's growl and a punch when they fell. Astra made the new sounds by ear.
+**Why.** Magne, after a playtest: "Annoying for sounds on thorns". They played the hit for a body, and a goblin's growl and a punch when they fell.
 
-**Open.** Magne asked for the fix but hasn't heard these yet. By Astra's own ear the twigs land convincingly, but not clearly on stone. To swap one, replace its file in `game/content/audio/sources/made/` and run `npm run audio:bank`.
+**Open.** These are recordings the game already had, because no new sound goes in before Magne has heard it. Astra made a set for this by ear, three chops and two breaks with falling twigs, which waits for his yes.
 
 **How.** `composeVineHit` and `composeVineBreak` in `game/packages/client/src/audio/recipes.ts`; `PLANTS` and `struckBy` in `director.ts`.

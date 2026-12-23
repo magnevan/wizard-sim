@@ -15,6 +15,8 @@ import type { BodyFx } from './fx/infusion';
 const REACH_COL = 0xff5a2a, ARC_COL = 0xfff0c8;
 /** u from her middle that the maul's head goes round as she spins, how wide its arc is drawn, and the turn it trails. */
 const HEAD = 2.5, ARC_WIDE = 0.8, TRAIL = 0.45;
+/** At the main gate the arc is gone by this much of her turn, over the turn before it: the guard she saves sits just past where it would end. */
+const GATE_ARC = { gone: 0.75, over: 0.25 };
 /**
  * Clip times (s) of her moves, as sergeant_moves.py keys them. The smash: the maul is up, sways there, falls, is on the
  * ground, and she leans on it. The kneel: down.
@@ -159,9 +161,10 @@ export class BoutView {
     const gate = gateSwing(w), way = gate >= 0 ? -1 : 1, t = ((gate >= 0 ? gate : st[BS.t]) + alpha) / 60 - YARD_LESSON.wind;
     this.arc.visible = (gate >= 0 || p === BOUT_PHASE.spin) && t > 0 && t < YARD_LESSON.spin + 0.2;
     if (this.arc.visible) {
-      this.arc.rotation.y = -(face + spun(t + YARD_LESSON.wind) * Math.PI * 2 * way);
+      const turned = spun(t + YARD_LESSON.wind);
+      this.arc.rotation.y = -(face + turned * Math.PI * 2 * way);
       this.arc.scale.z = way;
-      this.arc.material.opacity = 0.85 * Math.min(1, t / 0.15, 1 - (t - YARD_LESSON.spin) / 0.2);
+      this.arc.material.opacity = 0.85 * Math.min(1, t / 0.15, 1 - (t - YARD_LESSON.spin) / 0.2, gate >= 0 ? Math.max(0, (GATE_ARC.gone - turned) / GATE_ARC.over) : 1);
     }
 
     const glance = st[BS.glanceT] / T(BOUT.glance);

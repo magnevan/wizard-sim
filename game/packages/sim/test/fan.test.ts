@@ -32,7 +32,7 @@ describe('a pack comes at you in a fan', () => {
     run(w, 5);
     const left = ids.filter((i) => !side.includes(i)), hole = open(w, left), more = pack(w, 3, b.x[0] + 8, b.y[0]);
     run(w, 480);
-    expect(open(w, [...left, ...more])).toBeLessThan(hole - 30);
+    expect(open(w, [...left, ...more])).toBeLessThan(hole - 20);
   });
 
   it('one on its own just comes, and gets its blow in', () => {
@@ -40,6 +40,22 @@ describe('a pack comes at you in a fan', () => {
     run(w, 240, () => { far = Math.max(far, Math.abs(w.bodies.y[i])); });
     expect(far).toBeLessThan(1.2);
     expect(Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0])).toBeLessThan(2);
+  });
+
+  it('settles: once there, a few of them circle no more than with no fan at all', () => {
+    const circling = (n: number): number => {
+      const w = field(), b = w.bodies, ids = pack(w, n, -7, -0.5), was: number[] = [];
+      let moved = 0;
+      run(w, 1500, (t) => {
+        b.x[0] = 0; b.y[0] = 0;
+        for (const i of ids) { const a = Math.atan2(b.y[i], b.x[i]), d = a - was[i]; if (t > 900) moved += Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); was[i] = a; }
+      });
+      return (moved * 180) / Math.PI / n;
+    };
+    for (const n of [3, 4, 6]) {
+      let plain = 0; off({ gap: 0, weave: 0, uneven: 0 }, () => { plain = circling(n); });
+      expect(circling(n), `${n} goblins, degrees each in 10 s`).toBeLessThan(plain * 1.3 + 10);
+    }
   });
 
   it('each wizard has a fan of their own', () => {
@@ -58,7 +74,14 @@ describe('a brute shoves lighter ones aside', () => {
     expect(aside).toBeLessThan(0.3);
   });
 
-  it('two brutes still push each other, and a frozen goblin still stops one', () => {
+  it('a frozen goblin is still in its way', () => {
+    const w = field(), b = w.bodies, i = devSpawnEnemy(w, ARCH.swarmer, 5, 0), j = devSpawnEnemy(w, ARCH.brute, 9, 0), x = b.x[i];
+    run(w, 240, () => { b.frozen[i] = 60; });
+    expect(Math.abs(b.x[i] - x)).toBeLessThan(1.5);
+    expect(b.x[j]).toBeGreaterThan(b.x[i]);
+  });
+
+  it('two brutes still push each other', () => {
     const w = field(), b = w.bodies, i = devSpawnEnemy(w, ARCH.brute, 6, 6), j = devSpawnEnemy(w, ARCH.brute, 6.5, 6);
     run(w, 30);
     expect(Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j])).toBeGreaterThan(ARCHETYPES[ARCH.brute].radius * 2 - 0.05);

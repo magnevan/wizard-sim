@@ -29,9 +29,10 @@ const PART_TURNS = 0.382;
 /** How far enemy i likes to keep from the next one's `room`, u; 0 for whoever only its radius keeps apart. */
 const room = (w: World, i: number): number => (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 ? ARCHETYPES[w.bodies.arch[i]].space ?? 0 : 0);
 
-/** Is enemy i one that enemy j gives way to: a heavy one, coming up against a lighter one? */
+/** Is enemy i one that enemy j gives way to: a heavy one, coming up against a lighter one that can move its feet? */
 const shoves = (w: World, i: number, j: number): boolean =>
-  w.bodies.kind[i] === KIND.enemy && w.bodies.kind[j] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].heavy && !ARCHETYPES[w.bodies.arch[j]].heavy;
+  w.bodies.kind[i] === KIND.enemy && w.bodies.kind[j] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].heavy && !ARCHETYPES[w.bodies.arch[j]].heavy
+  && !w.bodies.frozen[j] && !(w.bodies.root[j] > 0);
 
 /** Does another enemy stand at enemy i's elbow: it has no more room to give, so what it is nearly at is as near as it gets? */
 function crowded(w: World, i: number): boolean {

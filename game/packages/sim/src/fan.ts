@@ -11,7 +11,9 @@ import { ARCHETYPES } from './archetypes';
 import { FAN } from './config';
 import { len } from './geom';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
+import { workAdd } from './work';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 /** A share of 0..1 that is slot i's own, `k` for several of them. */
@@ -20,16 +22,24 @@ const own = (i: number, k: number): number => { const v = i * 0.6180339887 + k *
 /** Slot i's own pace, as a multiple of its archetype's: up to FAN.uneven either way. */
 export const paceOf = (w: World, i: number): number => (ARCHETYPES[w.bodies.arch[i]].fans ? 1 + FAN.uneven * (2 * own(i, 0) - 1) : 1);
 
-// Scratch, worked out afresh by each tick's planFan (not state): how far round its target each body has yet to go, turns.
-const toGo = new Float64Array(MAX_BODIES), bearing = new Float64Array(MAX_BODIES);
+// Scratch, worked out afresh by each tick's planFan (not state): how far round its target each body has yet to go, turns, on its
+// way in (toGo) and once it is there (toEdge: no nearer its neighbours than they are wide, or `spread` would push it off again).
+const toGo = new Float64Array(MAX_BODIES), toEdge = new Float64Array(MAX_BODIES), bearing = new Float64Array(MAX_BODIES);
 const pack: number[] = [];
 const byBearing = (i: number, j: number): number => bearing[i] - bearing[j] || i - j;
+
+/** The angle at which body i and one like it stand clear of each other, both at body t: turns. */
+function elbow(w: World, i: number, t: number): number {
+  const s = Math.min(0.99, (ARCHETYPES[w.bodies.arch[i]].space ?? 0) / (w.bodies.r[i] + keepOut(w, t)));
+  return 2 * atan2Turns(s, Math.sqrt(1 - s * s));
+}
 
 /** Once a tick, before anyone walks: everyone's place in the fan round the body it went for last tick. */
 export function planFan(w: World): void {
   const b = w.bodies, n = b.kind.length;
-  toGo.fill(0);
+  toGo.fill(0); toEdge.fill(0);
   if (!FAN.gap) return;
+  let sum = 0;
   for (let t = 0; t < n; t++) {
     if (b.kind[t] !== KIND.wizard && b.kind[t] !== KIND.ally) continue;
     pack.length = 0;
@@ -41,6 +51,7 @@ export function planFan(w: World): void {
       pack.push(i);
     }
     const m = pack.length;
+    sum += n;
     if (m < 2) continue;
     pack.sort(byBearing);
     // in order round the target from the far side of the widest gap, so nobody has to cross anybody
@@ -49,12 +60,17 @@ export function planFan(w: World): void {
       const gap = k ? bearing[pack[k]] - bearing[pack[k - 1]] : bearing[pack[0]] - bearing[pack[m - 1]] + 1;
       if (gap > widest) { widest = gap; first = k; }
     }
-    const from = bearing[pack[first]], gap = Math.min(FAN.gap / 360, 1 / m);
+    const from = bearing[pack[first]], gap = Math.min(FAN.gap / 360, 1 / m), edge = Math.min(Math.max(gap, elbow(w, pack[0], t)), 1 / m);
     const round = (k: number): number => { const a = bearing[pack[(first + k) % m]] - from; return a < 0 ? a + 1 : a; };
     let mid = 0;
     for (let k = 0; k < m; k++) mid += round(k) / m;
-    for (let k = 0; k < m; k++) toGo[pack[(first + k) % m]] = mid + (k - (m - 1) / 2) * gap - round(k);
+    for (let k = 0; k < m; k++) {
+      const i = pack[(first + k) % m], place = k - (m - 1) / 2, now = round(k);
+      toGo[i] = mid + place * gap - now;
+      toEdge[i] = mid + place * edge - now;
+    }
   }
+  workAdd('fan bodies', sum);
 }
 
 /** Where body i walks now on its way to its target at (tx, ty), `gap` u short of its reach; null: straight there. */
@@ -74,9 +90,9 @@ export function fanSpot(w: World, i: number, tx: number, ty: number, gap: number
 /** Where body i edges to between two blows at its target at (tx, ty): round it, to its own place, once the pack has changed. null: it stays on it. */
 export function fanEdge(w: World, i: number, tx: number, ty: number): [number, number] | null {
   const b = w.bodies;
-  if (Math.abs(toGo[i]) < FAN.settle / 360) return null;
-  const dx = b.x[i] - tx, dy = b.y[i] - ty, turn = Math.max(-0.1, Math.min(0.1, toGo[i])), c = cosTurns(turn), s = sinTurns(turn);
+  const dx = b.x[i] - tx, dy = b.y[i] - ty, turn = Math.max(-0.1, Math.min(0.1, toEdge[i])), c = cosTurns(turn), s = sinTurns(turn);
   const x = tx + dx * c - dy * s, y = ty + dx * s + dy * c;
+  if (Math.abs(toEdge[i]) < FAN.settle / 360 || len(x - b.x[i], y - b.y[i]) < 0.3) return null; // nearer than 0.3 u it wouldn't walk (enemies.ts move)
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
 }
 

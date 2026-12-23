@@ -247,6 +247,7 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
   const b = w.bodies;
   if (len(sx - b.x[i], sy - b.y[i]) > 0.5) {
     if (b.ai[i] !== AI.approach) setAi(w, i, AI.approach);
+    b.target[i] = -1; // it is after nobody (it has no place in anyone's fan)
     turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
     move(w, i, [sx, sy], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]));
     return;

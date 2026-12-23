@@ -421,7 +421,7 @@ export const BODY = {
  * how near they turn their eyes on you (u), how much their paces differ (a share either way) and how far they weave (degrees).
  * Between two blows they edge round to their place when it is more than `settle` degrees off, at `edge` of their walk.
  */
-export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 12, edge: 0.45 };
+export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45 };
 
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to

@@ -67,6 +67,8 @@ describe('the waves that hit', () => {
     expect(inlandAt(w, ...byStore(w, [-24, 54]))).toBeNull();
     expect(inlandAt(w, ...byStore(w, [-11.5, 60.5]))).toBeNull();
     expect(inlandAt(w, ...spot(w))!.in).toBeGreaterThan(1);
+    // (the jetty's paving, over its rubble end and over its north side)
+    expect(inlandAt(w, ...byStore(w, [-14, 55]))!.in).toBeLessThan(STORM.reach); expect(inlandAt(w, ...byStore(w, [-11, 53]))!.in).toBeLessThan(STORM.reach);
   });
 
   it('hold back while the goblins swim to the landing, and come again after', () => {

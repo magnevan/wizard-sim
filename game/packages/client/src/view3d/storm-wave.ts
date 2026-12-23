@@ -13,8 +13,8 @@ import { sceneX, sceneZ } from './scene-map';
 
 /** u between the sheet's points, and over the floor that it lies. */
 const GRID = 0.25, OVER = 0.05;
-/** Points over which it runs down into the sea past the floor's edge. */
-const SKIRT = 5;
+/** Points over which it runs on past the map's floor, down into the sea; points before a step up from which it lies at the step's height, to ride over its lip; and how far it slopes down to that, points u a point, and the highest step that counts. */
+const SKIRT = 6, LIP = 2, SLOPE = 7, FALL = 0.2, STEP = 2;
 /** Pieces of spray to a u of edge. */
 const SPRAY = 26;
 
@@ -147,7 +147,13 @@ export class StormWave {
         const g = ground(x, y);
         ids[j * (nx + 1) + i] = pos.length / 3; pos.push(g.x, Math.max(g.y, level - 0.4) + OVER, g.z); into.push(p.in, p.edge + this.shift);
       }
-      // from the floor's edge it runs on down into the sea, or it would end in the map's square cells
+      const low = pos.slice();
+      for (let k = 0; k < ids.length; k++) if (ids[k] >= 0) for (let dj = -SLOPE; dj <= SLOPE; dj++) for (let di = -SLOPE; di <= SLOPE; di++) {
+        const i = (k % (nx + 1)) + di, j = Math.floor(k / (nx + 1)) + dj, by = i < 0 || j < 0 || i > nx || j > ny ? -1 : ids[j * (nx + 1) + i];
+        if (by >= 0 && low[by * 3 + 1] < low[ids[k] * 3 + 1] + STEP) pos[ids[k] * 3 + 1] = Math.max(pos[ids[k] * 3 + 1], low[by * 3 + 1] - FALL * Math.max(0, Math.hypot(di, dj) - LIP));
+      }
+      // past the map's square cells it lies on as far as the floor is drawn, and from there runs down into the sea
+      const off = new Set<number>();
       let rim: number[] = [];
       for (let k = 0; k < ids.length; k++) if (ids[k] >= 0) rim.push(k);
       for (let r = 1; r <= SKIRT; r++) {
@@ -160,9 +166,10 @@ export class StormWave {
         }
         rim = [];
         for (const [at, from] of next) {
-          const y = pos[from * 3 + 1];
+          const y = pos[from * 3 + 1], g = ground(ox + x0 + (at % (nx + 1)) * GRID, oy + y0 + Math.floor(at / (nx + 1)) * GRID).y, on = !off.has(from) && g > level + 0.1 && g < y + 0.3;
           ids[at] = pos.length / 3; rim.push(at);
-          pos.push(sceneX(ox + x0 + (at % (nx + 1)) * GRID), y + (level - 0.4 - y) / (SKIRT + 1 - r), sceneZ(oy + y0 + Math.floor(at / (nx + 1)) * GRID)); into.push(into[from * 2], into[from * 2 + 1]);
+          if (!on) off.add(ids[at]);
+          pos.push(sceneX(ox + x0 + (at % (nx + 1)) * GRID), on ? g + OVER : off.has(from) || r === SKIRT ? y + (level - 0.4 - y) / (SKIRT + 1 - r) : y, sceneZ(oy + y0 + Math.floor(at / (nx + 1)) * GRID)); into.push(into[from * 2], into[from * 2 + 1]);
         }
       }
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {

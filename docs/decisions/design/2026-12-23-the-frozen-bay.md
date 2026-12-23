@@ -34,4 +34,4 @@ The fight after the ice breaks, health lost by the whole party: Cold rings 33, 1
 
 **Trade-offs.** The last fight is shorter than the 40 s it was drawn for. Test wizards aim well and never hesitate, so it stays until people have played it.
 
-**Still open.** There is no sound yet for the gust, the crack, the crystal or the shutters. Ice, crystal and shutters are plain stand-ins. The opening ends on the causeway for now.
+**Still open.** There is no sound yet for the gust, the crack, the crystal or the shutters. Ice, crystal and shutters are plain stand-ins. Since then the ice's edge has moved north and [the way over to the lighthouse](2026-12-23-the-lighthouse-rock.md) is built; that record has the fight measured again.

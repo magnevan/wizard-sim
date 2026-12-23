@@ -1,25 +1,15 @@
 import * as THREE from 'three';
-import { ARMS, DISPELLED, EL, EV, MAX_SEATS, WARD, wornGlass, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, wornGlass, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
-import type { Batch, RGB } from './standins-batch';
+import type { Batch } from './standins-batch';
 import { sceneX, sceneZ } from '../scene-map';
+import { arcOf, arcOver, coloursOf, dyes, growthOf } from './ward-arc';
 import { surface } from './ward-glass';
 import { FirstUse } from './first-use';
 
-// Same order as the field's coats, followed by physical resistance.
-const dyes: RGB[] = [
-  [1, 0.52, 0.04],
-  [1, 0.12, 0.005],
-  [0.42, 0.82, 1],
-  [0.01, 0.47, 0.83],
-  [0.49, 0.08, 1],
-  [0.13, 0.92, 0.19],
-  [1, 0.026, 0.37],
-  [0.96, 0.69, 0.55],
-  [0.61, 0.31, 0.12],
-];
+/** The coat id (ward-arc.ts dyes) of each resistance column. */
 const resistance = [8, 1, 2, 4, 6];
 /** s: long since raised, or struck. */
 const STANDING = 60;
@@ -53,10 +43,10 @@ export class WardFx {
   private meshes: { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh }[] = [];
   /**
    * One of each look on a mesh that is never drawn, so its program is there before the first wearer and stays after the
-   * last. The loading screen compiles the mirror, each element follows in play, and a mix once it is worn.
+   * last. The loading screen compiles the mirror, and the imbue's elements follow in play.
    * why: code/2026-12-23-shields-ready-soon-after-load
    */
-  private looks = new Map<string, THREE.Mesh>();
+  private looks = new Map<number, THREE.Mesh>();
   /** Those meshes, in no scene (a frame shouldn't walk them), but for the mirror, which the warm-up has to find. */
   private readonly kept = new THREE.Group();
   private readonly shape = new THREE.BufferGeometry();
@@ -68,18 +58,17 @@ export class WardFx {
 
   constructor() {
     for (const name of ['position', 'normal']) this.shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(9), 3));
-    for (let id = 0; id < 8; id++) this.keep(id ? [id] : []);
+    for (const id of [0, ...resistance]) if (id < 8) this.keep(id);
   }
 
-  private keep(ids: number[]): THREE.Mesh {
-    const key = ids.join('.');
-    let mesh = this.looks.get(key);
+  private keep(id: number): THREE.Mesh {
+    let mesh = this.looks.get(id);
     if (!mesh) {
       // (skinned, as a wizard's body is: that is part of the program)
-      mesh = new THREE.SkinnedMesh(this.shape, surface(ids));
+      mesh = new THREE.SkinnedMesh(this.shape, surface(id));
       mesh.name = 'ward.kept'; mesh.visible = false;
-      this.looks.set(key, mesh);
-      if (ids.length) { this.kept.add(mesh); this.firstUse.later(mesh); } else this.group.add(mesh);
+      this.looks.set(id, mesh);
+      if (id) { this.kept.add(mesh); this.firstUse.later(mesh); } else this.group.add(mesh);
     }
     return mesh;
   }
@@ -187,8 +176,8 @@ export class WardFx {
     B.blob(B.glowBuf, x, y, z, 0.42 * k, [3, 2.6, 2], k);
   }
 
-  /** The n-th shell, over `source`, in the surface of these elements. */
-  private skin(n: number, source: THREE.Mesh, ids: number[], name: string): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh } {
+  /** The n-th shell, over `source`, in the surface of coat `id`. */
+  private skin(n: number, source: THREE.Mesh, id: number, name: string): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh } {
     let slot = this.meshes[n];
     if (!slot || slot.source !== source) {
       if (slot) {
@@ -197,7 +186,7 @@ export class WardFx {
       }
       // A shallow clone shares the geometry, skeleton and bind transform.
       // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
-      const material = surface(ids);
+      const material = surface(id);
       const mesh = source.clone(false);
       mesh.material = material;
       mesh.matrixAutoUpdate = false;
@@ -207,7 +196,7 @@ export class WardFx {
       slot = this.meshes[n] = { mesh, material, source };
     } else if (slot.mesh.name !== name) {
       slot.material.dispose();
-      slot.mesh.material = slot.material = surface(ids);
+      slot.mesh.material = slot.material = surface(id);
       slot.mesh.name = name;
     }
     return slot;
@@ -223,16 +212,15 @@ export class WardFx {
       const i = key >> 1,
         faint = key & 1,
         [x, z] = at(i),
-        h = bodyHeight(w, i);
-      const glass = wornGlass(w, i), coat = faint ? [a.dye, 0.65, 0, 0] : glassCoats(glass.els, 0);
-      const worn = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
-      // until its program is ready it wears its lead elements alone, or the bare mirror
-      let ids = worn;
-      while (ids.length && !this.firstUse.ready(this.keep(ids))) ids = ids.slice(0, -1);
-      const name = 'ward.' + (ids.join('.') || (faint ? 'physical' : 'mirror'));
+        grow = growthOf(w, i),
+        h = bodyHeight(w, i) * grow;
+      const glass = wornGlass(w, i);
+      // the imbue takes its element's look (bare until its program is ready), a ward the gold of the plain one
+      const dyed = faint && a.dye < 8 && this.firstUse.ready(this.keep(a.dye)) ? a.dye : 0;
+      const name = 'ward.' + (dyed || (faint ? 'physical' : 'mirror'));
       const source = f.wardMesh?.(i);
       if (!source) continue;
-      const slot = this.skin(used, source, ids, name);
+      const slot = this.skin(used, source, dyed, name);
       used++;
       const { mesh, material } = slot;
       mesh.visible = true;
@@ -248,42 +236,23 @@ export class WardFx {
       U.origin.value.set(sceneX(0), 0, sceneZ(0));
       U.center.value.set(x, y, z, halfHeight);
       const age = Math.max(0, f.t - a.born / 60);
-      if (!faint) spill(B, x, y, z, r, h, age, strength, coat);
       U.uTime.value = f.t;
-      U.coat.value.fromArray(coat);
-      U.state.value.set(strength, age, faint, Number(!faint && !!glass.els[EL.life - 1]));
-      if (coat.length > 4) U.extras.value.set(coat[4], coat[5], coat[6] ?? 0, coat[7] ?? 0);
-      U.dye.value.fromArray(dyes[a.dye]);
+      U.coat.value.set(0, faint ? 0.65 : 0, 0, 0);
+      U.state.value.set(strength, age, faint);
+      U.dye.value.fromArray(dyes[faint ? a.dye : 0]);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
+      const colours = faint || b.downed[i] ? [] : arcOf(w, i);
+      if (colours.length) arcOver(B, x, y - halfHeight, z, f.t, age, strength, dt < 0.25 ? 1 - dt / 0.25 : 0, grow, colours);
       // Each bolt carries a separate glint, even when a second hits before the first ripple fades.
       for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {
         const hit = list[j];
         if (hit.tick !== hit.hit || hit.born !== a.born) continue;
         this.flash(B, f, x, y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
       }
-      if (U.state.value.w) {
-        for (let j = 0; j < 19; j++) {
-          const p = (age * 0.47 + j * 0.013) % 1,
-            angle = j * 2.4 + p * 2;
-          const size = Math.sin(p * Math.PI) * (0.092 + 0.065 * (j % 3));
-          B.blob(
-            B.glowBuf,
-            x + r * Math.cos(angle),
-            y + h * (p - 0.5),
-            z + r * Math.sin(angle),
-            size,
-            [1.2, 1.7, 0.28],
-            strength
-          );
-        }
-      }
     }
     for (const o of f.warded ?? []) {
-      const coat = glassCoats(o.els, 0);
-      let ids = coat.filter((id, j) => j % 2 === 0 && id > 0 && id < 8);
-      while (ids.length && !this.firstUse.ready(this.keep(ids))) ids = ids.slice(0, -1);
-      const { mesh, material } = this.skin(used, o.mesh, ids, 'ward.' + (ids.join('.') || 'mirror')), U = material.uniforms, half = o.h / 2, y = B.ground(o.x, o.z) + half;
+      const { mesh, material } = this.skin(used, o.mesh, 0, 'ward.mirror'), U = material.uniforms, half = o.h / 2, y = B.ground(o.x, o.z) + half;
       used++;
       mesh.visible = true;
       o.mesh.updateWorldMatrix(true, false);
@@ -291,12 +260,13 @@ export class WardFx {
       mesh.matrixWorldNeedsUpdate = true;
       U.origin.value.set(sceneX(0), 0, sceneZ(0));
       U.center.value.set(o.x, y, o.z, half);
-      spill(B, o.x, y, o.z, 0.66, o.h, STANDING, 1, coat);
       U.uTime.value = f.t;
-      U.coat.value.fromArray(coat);
-      U.state.value.set(1, STANDING, 0, 0);
-      U.dye.value.fromArray(dyes[coat[0]]);
+      U.coat.value.set(0, 0, 0, 0);
+      U.state.value.set(1, STANDING, 0);
+      U.dye.value.fromArray(dyes[0]);
       U.strike.value.set(1, -0.08, 0, STANDING);
+      const colours = coloursOf(o.els);
+      if (colours.length) arcOver(B, o.x, y - half, o.z, f.t, STANDING, 1, 0, 1, colours);
     }
     for (; used < this.meshes.length; used++) this.meshes[used].mesh.visible = false;
     for (const e of this.ends) {
@@ -340,81 +310,6 @@ export class WardFx {
           dyes[e.dye],
           fade * 0.55
         );
-      }
-    }
-  }
-}
-
-// Carry a little of the coat beyond the silhouette. The wall-sized features in the
-// glass alone can shrink to subpixel lines on a wizard at the game camera.
-function spill(B: Batch, x: number, y: number, z: number, r: number, h: number, age: number, hold: number, coat: number[]): void {
-  const live = Math.min(1, age * 4) * Math.sqrt(hold);
-  for (let n = 0; n < coat.length; n += 2) {
-    const id = coat[n],
-      power = coat[n + 1];
-    if (!id || id === 5) continue;
-    // Keep a pair of secondary arcs on opposite visible edges, even at low power.
-    const flank = id === 4 && n > 0;
-    const count = flank ? 2 : Math.ceil((id === 4 ? 5 : 19) * power);
-    for (let j = 0; j < count; j++) {
-      const seed = flank ? Math.atan2(B.right.z, B.right.x) + j * Math.PI - 0.47 : j * 2.4 + id;
-      const a = seed + 0.24 * Math.sin(age * 2 + seed);
-      const phase = age * (id === 4 ? 2.4 : 0.65 + 0.14 * Math.cos(seed)) + j * (flank ? 0.5 : 0.618);
-      const p = phase % 1,
-        alpha = live * Math.sin(Math.PI * p);
-      const up = id !== 2 && id !== 3;
-      const radius = r * (0.81 + 0.38 * Math.sin(p * Math.PI));
-      const px = x + radius * Math.cos(a),
-        pz = z + radius * Math.sin(a),
-        py = y + h * (up ? p - 0.5 : 0.5 - p);
-      if (id === 4) {
-        const pts: [number, number, number][] = [];
-        for (let k = 0; k <= 10; k++) {
-          const q = k / 10,
-            angle = a + q * 0.94 + 0.15 * Math.sin(k * 21 + Math.floor(phase * 4));
-          const rad = r * (0.77 + 0.49 * Math.sin(q * Math.PI) + 0.11 * Math.sin(k * 17 + Math.floor(phase * 7)));
-          pts.push([x + rad * Math.cos(angle), y + h * (q - 0.5) * 0.72, z + rad * Math.sin(angle)]);
-        }
-        B.ribbon(B.glowBuf, pts, flank ? 0.27 : 0.19, dyes[id], alpha, [0.33, 0.04, 1], alpha, 0.05);
-        B.ribbon(B.glowBuf, pts, 0.083, [1.5, 1.2, 2], alpha, [1, 1, 1.6], alpha, 0.014);
-      } else if (id === 1) {
-        const rise = alpha * (0.36 + 0.52 * power);
-        const curl = 0.16 * Math.sin(3 * a + 6 * age);
-        const path: [number, number, number][] = [
-          [px, py, pz], [px + curl, py + rise * 0.44, pz], [px - curl * 0.55, py + rise, pz],
-        ];
-        B.ribbon(B.glowBuf, path, 0.21 * alpha, [1.2, 0.12, 0.002], alpha, [1, 0.036, 0.001], 0, 0.008);
-        B.ribbon(B.glowBuf, path, 0.104 * alpha, [2, 1.01, 0.033], alpha, [1.5, 0.32, 0.014], 0, 0.005);
-      } else if (id === 3) {
-        const dy = -(0.16 + 0.36 * power) * alpha;
-        B.ribbon(
-          B.glowBuf,
-          [
-            [px, py, pz],
-            [px + 0.05 * Math.sin(a), py + dy * 0.5, pz],
-            [px, py + dy, pz],
-          ],
-          0.115,
-          dyes[id],
-          alpha,
-          [0.35, 0.92, 1],
-          alpha,
-          0.018
-        );
-        B.blob(B.glowBuf, px, py, pz, 0.13, [0.42, 0.86, 1], alpha);
-      } else {
-        if (id === 7) {
-          // Let vapour boil up at the flanks without masking the robe.
-          const drift = p * (0.38 + 0.17 * Math.sin(a + age));
-          const across = Math.abs((px + drift - x) * B.right.x + (pz - z) * B.right.z);
-          const opacity = alpha * Math.min(1, (across / r) ** 2);
-          B.blob(B.glowBuf, px + drift, py, pz, 0.47 + p * 0.48, [0.29, 0.23, 0.25], opacity * 0.56);
-          B.blob(B.glowBuf, px + drift, py + 0.2, pz, 0.43 + p * 0.42, [1, 0.91, 0.83], opacity * 0.77);
-          continue;
-        }
-        const mist = id === 2;
-        if (mist) B.blob(B.tintBuf, px, py, pz, 0.44, dyes[id], alpha * 0.38);
-        B.blob(B.glowBuf, px, py, pz, mist ? 0.085 : 0.15, dyes[id], alpha);
       }
     }
   }

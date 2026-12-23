@@ -35,6 +35,8 @@ import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
 import { HarborView } from './harbor';
+import { HarborLook } from './harbor-look';
+import { HarborRockView } from './harbor-rock';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { SnowView } from './snow';
@@ -128,6 +130,7 @@ export class View3D implements GameView {
   /** The camera's lead north at the battery's turrets. */
   private readonly batteryLead = new BatteryLead();
   private flameLead = new FlameLead();
+  private harborLook = new HarborLook();
   private readonly courtLook = new CourtLook();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
@@ -151,6 +154,7 @@ export class View3D implements GameView {
   private bram: OldSoldierView | null = null;
   private yardFire: YardFireView | null = null;
   private harbor: HarborView | null = null;
+  private harborRock: HarborRockView | null = null;
   private stormSea: StormSea | null = null;
   private snow: SnowView | null = null;
   private orderly: OrderlyView | null = null;
@@ -626,8 +630,10 @@ export class View3D implements GameView {
       const lean = w.guide ? (this.guide ??= new GuideView(this.scene)).towards(w, (x0 + x1) / 2, (y0 + y1) / 2, dt) : { x: 0, y: 0 };
       // and west to the shield fight's cart, north to its archers (flame-lead.ts)
       const fight = this.flameLead.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
-      this.camera.pull = Math.max(look.pull, fight.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x, y: look.y - north + lean.y + fight.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      // and round the harbor once, then west over the causeway's gap (harbor-look.ts)
+      const bay = this.harborLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x, y: look.y - north + lean.y + fight.y + bay.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -753,6 +759,7 @@ export class View3D implements GameView {
       prof.begin('harbor');
       if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
       if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt); else this.harbor?.hide();
+      if (isHarbor(w)) (this.harborRock ??= new HarborRockView(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.harborRock?.hide();
       if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();
       prof.end();
       prof.begin('basin');

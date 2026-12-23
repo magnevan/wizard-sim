@@ -47,7 +47,7 @@
           "tris": 3920
         },
         "props": {
-          "walked": 110,
+          "walked": 190,
           "updated": 30,
           "calls": 20,
           "tris": 48000
@@ -141,7 +141,7 @@
           "tris": 3920
         },
         "props": {
-          "walked": 110,
+          "walked": 180,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -236,7 +236,7 @@
           "tris": 9750
         },
         "props": {
-          "walked": 120,
+          "walked": 200,
           "updated": 30,
           "calls": 30,
           "tris": 2260
@@ -328,13 +328,13 @@
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 5570
+          "tris": 3710
         },
         "props": {
-          "walked": 100,
+          "walked": 200,
           "updated": 30,
           "calls": 20,
-          "tris": 6570
+          "tris": 69600
         },
         "lamps": {
           "walked": 40,
@@ -426,7 +426,7 @@
           "tris": 9090
         },
         "props": {
-          "walked": 110,
+          "walked": 190,
           "updated": 30,
           "calls": 30,
           "tris": 38400
@@ -520,10 +520,10 @@
           "tris": 4820
         },
         "props": {
-          "walked": 100,
+          "walked": 200,
           "updated": 30,
           "calls": 20,
-          "tris": 6570
+          "tris": 38400
         },
         "lamps": {
           "walked": 40,
@@ -616,7 +616,7 @@
           "tris": 4050
         },
         "props": {
-          "walked": 710,
+          "walked": 880,
           "updated": 70,
           "calls": 70,
           "tris": 231620
@@ -1089,7 +1089,7 @@
           "tris": 4900
         },
         "props": {
-          "walked": 690,
+          "walked": 920,
           "updated": 60,
           "calls": 60,
           "tris": 205130
@@ -1643,6 +1643,22 @@
       "why": "The same 24 landing nodes at the harbor stair, on top of what the dry basin's look added in main (#693): 691 against 690, one node over; calls and triangles there are within budget",
       "raised": [
         "district/harbor stair byCategory.ground.walked: 690 -> 830 (count 691)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The lighthouse's rock, the broken causeway and the rocks round them are about 90 props more on the map (2026-12-23): each is one node, hidden and skipped, since the batches draw it. The lighthouse and its rocks are in sight, or in the sun's shadow box, from the cliff and the harbor's stair.",
+      "raised": [
+        "district/start court byCategory.props.walked: 110 -> 190 (count 158)",
+        "district/court byCategory.props.walked: 110 -> 180 (count 147)",
+        "district/gorge byCategory.props.walked: 120 -> 200 (count 159)",
+        "district/cliff byCategory.props.walked: 100 -> 200 (count 166)",
+        "district/cliff byCategory.props.tris: 6570 -> 69600 (count 57997)",
+        "district/infirmary bend byCategory.props.walked: 110 -> 190 (count 154)",
+        "district/harbor stair byCategory.props.walked: 100 -> 200 (count 160)",
+        "district/harbor stair byCategory.props.tris: 6570 -> 38400 (count 31996)",
+        "opening/start court byCategory.props.walked: 710 -> 880 (count 729)",
+        "opening/guards yard byCategory.props.walked: 690 -> 920 (count 762)"
       ]
     }
   ],

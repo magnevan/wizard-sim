@@ -133,6 +133,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
 - 2026-12-23 · [The Water well burns while you mend it, and its keeper shows you how](design/2026-12-23-the-keeper-in-the-fire.md)
+- 2026-12-23 · [The lighthouse's rock, the broken causeway and the way over](design/2026-12-23-the-lighthouse-rock.md)
 - 2026-12-23 · [The Shield well is a ring of glass shields that swing shut round a ball of light](design/2026-12-23-the-shield-wells-look.md)
 - 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
@@ -185,6 +186,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-23 · [The Regeneration aura is quiet](design/2026-12-23-quiet-regeneration-aura.md)
 - 2026-12-23 · [Several Sigil buffs on one wizard keep their own looks, each fainter](design/2026-12-23-several-buffs-each-fainter.md)
+- 2026-12-23 · [An elemental ward is an arc of light over the head, and Life makes you a little bigger](design/2026-12-23-ward-arc-over-the-head.md)
 - 2026-12-22 · [Archers shoot arrows: wood, iron and pale vanes, twice as fast](design/2026-12-22-archers-shoot-arrows.md)
 - 2026-12-22 · [The start court's teacher and graduates wear cream and navy](design/2026-12-22-court-people-cream-navy.md)
 - 2026-12-22 · [The wall at the ramps' foot gets a sun door, and a band of carved spells above the ramp](design/2026-12-22-ramp-foot-wall.md)
@@ -195,7 +197,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-17 · [Procedural for shape and placement, painted textures for organic surfaces](design/2026-12-17-painted-organic-surfaces.md)
 - 2026-12-13 · [Sigil looks like a chalk diagram that rises; its turret is an obelisk](design/2026-12-13-sigil-chalk-diagram.md)
 - 2026-12-13 · [Stone armour is a ring of orbiting slabs, and enemies stop at it](design/2026-12-13-stone-ward-slabs.md)
-- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md)
+- 2026-12-13 · [Glass wards are a skin on the body, not a bubble](design/2026-12-13-ward-skin-layer.md) · *superseded by [An elemental ward is an arc of light over the head, and Life makes you a little bigger](design/2026-12-23-ward-arc-over-the-head.md)*
 - 2026-12-10 · [Shield with Fire is the same glass, glowing hot](design/2026-12-10-shield-fire-hot-glass.md)
 - 2026-12-09 · [Time of day is set per visit to a place, and night is properly dark](design/2026-12-09-time-of-day-per-visit.md)
 - 2026-12-05 · [Shield's force field is a pane of glass](design/2026-12-05-shield-glass-pane.md)
@@ -517,6 +519,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
+- 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)
 - 2026-12-23 · [Nothing stands inside a building](code/2026-12-23-nothing-in-a-house.md)
 - 2026-12-22 · [The way out of the graduation court is drawn in its paving, and its lawns are railed behind](code/2026-12-22-graduation-court-ground.md)
 - 2026-12-22 · [The guards' yard on the map: a wall that holds its own bank, a closed lawn](code/2026-12-22-guards-yard-on-the-map.md)

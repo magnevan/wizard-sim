@@ -11,6 +11,7 @@
 import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
+import { arcOf, growthOf } from './fx/ward-arc';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
 
@@ -46,8 +47,12 @@ const barred = (w: World, i: number): boolean => {
   if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
+  if (i < MAX_SEATS && w.seats.lifeHp[i] > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
+
+/** How far (px) the health bar over them stands up to clear their ward's arc. */
+const archLift = (w: World, i: number): number => (arcOf(w, i).length ? 7 : 0);
 
 export class HudMarks {
   private pops: Pop[] = [];
@@ -95,16 +100,28 @@ export class HudMarks {
       if (!b.kind[i] || b.downed[i]) continue;
       if (!barred(w, i)) continue;
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
-      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i));
+      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
       if (Number.isNaN(p.x)) continue;
-      const own = normalHp(w, i), sound = b.hp[i] / own; // (a Life ward's extra makes the bar longer, and its colour still tells how hurt they are)
-      const f = Math.max(0, b.hp[i] / b.maxHp[i]), wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : Math.round((12 * b.maxHp[i]) / own), cold = chill > 0.02;
-      const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7;
+      const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
+      const wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
+      const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
+      // a Life ward: a thick gold rim round the bar for as long as it is worn, filled or not
+      if (more > 0) {
+        const h = cold ? 9 : 8;
+        X.rect(c, x - 4, y - 3, wd + 8, h, '#5a2d08'); X.rect(c, x - 3, y - 4, wd + 6, h + 2, '#5a2d08');
+        X.rect(c, x - 3, y - 2, wd + 6, h - 2, '#f0ae24'); X.rect(c, x - 2, y - 3, wd + 4, h, '#f0ae24'); X.rect(c, x - 2, y - 3, wd + 4, 1, '#fff0a8');
+      }
       X.rect(c, x - 1, y - 1, wd + 2, cold ? 5 : 4, '#120e1a'); X.rect(c, x, y, wd, 2, '#3a1420');
-      const fill = Math.max(1, Math.round(wd * f));
+      const fill = Math.max(1, Math.round(wd * sound));
       X.rect(c, x, y, fill, 2, b.team[i] === 1 ? (sound > 0.5 ? '#5fe07a' : sound > 0.25 ? '#e6c84a' : '#e05a5a') : '#e05a5a');
       // the health this burn will still take, if nothing puts it out
-      if (burning > 0) { const left = Math.round(wd * Math.max(0, b.hp[i] - burning) / b.maxHp[i]); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
+      if (burning > 0) { const left = Math.round(wd * Math.max(0, Math.min(1, (b.hp[i] - burning) / own))); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
+      // and its extra health is gold laid over the (then full) bar
+      if (more > 0) {
+        const at = (hp: number): number => Math.round(wd * Math.max(0, Math.min(1, (hp - own) / more))), f = at(b.hp[i]), left = burning > 0 ? at(b.hp[i] - burning) : f;
+        if (f > 0) { X.rect(c, x, y, f, 2, '#ffd048'); X.rect(c, x, y, f, 1, '#fff6c0'); }
+        if (left < f) X.rect(c, x + left, y, f - left, 2, '#ff7a2a');
+      }
       // the frost pool, a 1 px strip that brightens once there's enough for Water to freeze
       if (cold) { X.rect(c, x, y + 2, wd, 1, '#1c2c44'); X.rect(c, x, y + 2, Math.max(1, Math.round(wd * chill)), 1, chill >= STATUS.freezeMin ? X.FROST[1] : X.FROST[3]); }
     }
@@ -133,9 +150,11 @@ export class HudMarks {
       const f = this.pops[k], e = t - f.t0;
       if (e > POP_LIFE || e < -0.1) { this.pops.splice(k, 1); continue; }
       if (b.kind[f.who]) { const [x, y] = v.at(f.who); f.hx = x; f.hy = y; f.placed = true; }
-      const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who)) : v.toHud(f.x, f.y, 2);
+      const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who) * growthOf(w, f.who)) : v.toHud(f.x, f.y, 2);
       if (Number.isNaN(p.x)) continue;
-      const q = Math.max(0, e) / POP_LIFE, px2 = p.x + (rand(f.seed, 1) - 0.5) * 8, py2 = p.y - 14 - easeOut(Math.min(1, q * 1.6)) * 8;
+      // clear of the bars, which stand higher over an arc or in a Life ward's rim
+      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS && w.seats.lifeHp[f.who] > 0 ? 4 : 0) : 0;
+      const q = Math.max(0, e) / POP_LIFE, px2 = p.x + (rand(f.seed, 1) - 0.5) * 8, py2 = p.y - 14 - lift - easeOut(Math.min(1, q * 1.6)) * 8;
       if (q > 0.7 && X.bay(Math.round(px2), Math.round(py2 + e * 60)) < (q - 0.7) / 0.3) continue;
       const str = f.text ? f.text : (f.heal ? '+' : '') + f.n;
       const col = f.text ? '#ffd36b' : f.heal ? X.LIFE[1] : f.n >= 20 ? '#ffd860' : '#f4f0f8';

@@ -557,6 +557,8 @@ export interface Ice {
   state: Int32Array;
   /** Per body: ticks in the water; and for a wizard there, how many it will be, and where they come out. */
   wetT: Int32Array; outT: Int32Array; outX: Float64Array; outY: Float64Array;
+  /** Per seat: the last solid place they stood on (Infinity: none yet). */
+  dryX: Float64Array; dryY: Float64Array;
   /** Per seat: ticks before they can be frozen again. */
   thaw: Int32Array;
   /** Per body: the gust under way has gone over it. */

@@ -36,7 +36,7 @@ log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (118, -139), (121, 
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -128), (196, -129), (203, -122), (203.5, -114.5), water_well]
 to_gate = [water_well, (200, -107.5), (169, -91), (134, -56), cEdge]     # across the basin and down its road
 stairs = [west_end, (-148, -27), stair_top, stair_foot, (-162, 18), icehouse]
-slide, road_top = (-184, -10), (-150, -58)        # just above the rockslide that shuts the cliff road's foot
+slide, road_top = (-184, -10), (-150, -58)        # just above the ice that shuts the cliff road's foot
 climb = [slide, (-184, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
 
 gy, gy_door, gy_turn = (116, -72), (116, -56), (108, -50)      # the guards' yard beside the main gate (greybox.py GY), its steps, the turn off the road
@@ -47,7 +47,7 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
     ('D', 'The ward line to the waterworks', [(log_road, 0)], (138, -150)),
     ('E', 'The waterworks to the harbor', [(to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
-    ('F', 'The cliff road home, from above the rockslide', [(climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
+    ('F', 'The cliff road home, from above the ice', [(climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
 ]
 
 # ---------------------------------------------------------------- the land
@@ -269,10 +269,10 @@ def world(uid, view):
     dn('The harbor', -240, 82, 'ground only · the bay beside you, never below')
     lab('camera zone at the stair top, 3×', -140, -14); lab('the stair:|12 m down', -141, 16); lab('the quay', -162, 30, 'middle')
     lab('the icehouse,|half in the cliff:|its crystal, Cold', -152, -34, 'middle'); lab('the bay: frozen,|goblins walk in over it', -230, 8, 'middle')
-    lab('the causeway,|a gap of 16 u in it', -186, 56, 'middle'); lab('the lamp tower|on its islet', -216, 44, 'middle')
+    lab('the causeway,|a gap of 20 u in it', -190, 56, 'middle'); lab('the lighthouse|on its rock', -239, 48, 'middle')
     # the cliff road
     dn('The cliff road', -214, -84, 'not built · 12 m up from the quay')
-    lab('the rockslide:|shut for now', -192, -12, 'end'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
+    lab('thick ice on|the road’s foot', -192, -12, 'end'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
     lab('archers on the tier above', -218, -70, 'middle'); lab('anchor stones|at each bend', -176, -31)
     lab('a real climb on the cliff face the camera sees best.|You come home by the west gate, not the sea landing', -300, -96, 'start', True)
     return '\n'.join(o)
@@ -287,9 +287,9 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      'The hall is 48 × 32 u, the size the old lecture-hall map was marked about right at. The hall to the yard is a short first walk; the yard to the armillary runs down the north road with the beam ahead.',
      'The courtyard is as built. The hall, the yard’s move into the north quad and the basin’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
     ('west', 'The west side: the harbor and the cliff road', (-308, -104, 322, 264),
-     'The harbor: a stair down the courtyard’s west wall, a quay with the bay on its west side, the icehouse with its Cold crystal, a broken causeway, the lamp tower’s islet. The cliff road’s anchors, rams and archers.',
-     'The quay is 28 × 54 u and the islet 40 u across, with a gap of 16 u in the causeway between them. The cliff road is two straights of about 80 u and a flight, climbing 12 m from the quay’s north end to the west road.',
-     'The user agreed to the harbor’s place from a map (2026-12-23). Its ground is built in plain shapes. A rockslide shuts the cliff road at its foot for now.'),
+     'The harbor: a stair down the courtyard’s west wall, a quay with the bay on its west side, the icehouse with its Cold crystal, a broken causeway, the lighthouse’s rock. The cliff road’s anchors, rams and archers.',
+     'The quay is 28 × 54 u and the lighthouse’s rock about 50 u across, with a gap of 20 u in the causeway between them. The cliff road is two straights of about 80 u and a flight, climbing 12 m from the quay’s north end to the west road.',
+     'The user agreed to the harbor’s place from a map (2026-12-23). Its ground is built in plain shapes. Thick ice shuts the cliff road at its foot.'),
     ('inf', 'The main gate, the road down and the infirmary', (100, -96, 300, 196),
      'The road out of the gate dropping 8.5 m, the well and its vines, 24 cots, the great greenhouse, the fields, the cove.',
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',

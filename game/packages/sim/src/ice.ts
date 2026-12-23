@@ -99,10 +99,12 @@ export const IS = {
   cast: 13,
   /** The harbor's storm (storm.ts): ticks since its newest wave set out, and waves before that one. */
   wave: 14, waves: 15,
+  /** The harbor only: ticks since the first wizard came down the stair (0: nobody yet), which the view's look round runs on; ticks since the cliff road's ice went (0: it lies there); and ticks it still steams from Fire. */
+  look: 16, road: 17, steam: 18,
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(16), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(19), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
 });
 
 export type Box = readonly [number, number, number, number];
@@ -121,6 +123,14 @@ export interface IceSite {
   readonly breath: readonly [number, number]; readonly runs: number; readonly chill: number;
   /** The crystal's middle, u round it that a cast of Fire has to touch, and how near the wizard has to be. */
   readonly crystal: readonly [number, number]; readonly gem: number; readonly by: number;
+  /** s a wizard's own ice lasts with nobody near it. */
+  readonly lasts: number;
+  /** Something Fire only makes steam: may be asked for every cell a cast reaches. */
+  readonly steams?: (w: World, x: number, y: number) => void;
+  /** Land with no way off it on foot yet: whoever went into the water from there comes out elsewhere. */
+  readonly cutOff?: (w: World, x: number, y: number) => boolean;
+  /** Land over the water that it puts a wizard out on as well, once they may be there. */
+  readonly beyond?: (w: World) => Box | undefined;
   /** Per floor cell: 0 no bay, 1 bay, 2 bay the ice never reaches (open water even while the rest is frozen). */
   readonly bay: Uint8Array;
 }
@@ -128,7 +138,7 @@ export interface IceSite {
 function greySite(def: RoomDef): IceSite {
   const gw = Math.round(def.w / CELL), bay = new Uint8Array(gw * Math.round(def.h / CELL));
   for (let c = 0; c < bay.length; c++) bay[c] = onLand(((c % gw) + 0.5) * CELL - def.w / 2, (Math.floor(c / gw) + 0.5) * CELL - def.h / 2) ? 0 : 1;
-  return { land: LAND, near: [-1e6, -1e6, 1e6, 1e6], breath: ICE.breath, runs: 75, chill: ICE.gustChill, crystal: ICE.crystal, gem: 0, by: ICE.by, bay };
+  return { land: LAND, near: [-1e6, -1e6, 1e6, 1e6], breath: ICE.breath, runs: 75, chill: ICE.gustChill, crystal: ICE.crystal, gem: 0, by: ICE.by, lasts: ICE.lasts, bay };
 }
 const sites: [RoomDef, IceSite][] = [];
 /** This world's bay. Only for a world that has w.ice. */
@@ -162,11 +172,12 @@ export function afloat(w: World, i: number): boolean {
 export function touchBay(w: World, c: number, el: number): boolean {
   const o = iceSite(w);
   if (el === EL.fire && (c === cellAt(w, ...o.crystal) || (o.gem && nearGem(w, o, c)))) warmCrystal(w);
+  if (el === EL.fire && o.steams) o.steams(w, ...middle(w, c));
   if (!o.bay[c]) return false;
   const s = w.surf, open = o.bay[c] === 2 || w.ice!.state[IS.open];
   const next = el === EL.cold ? (open ? SURF.floe : SURF.none) : el === EL.fire ? (open ? SURF.none : SURF.hole) : s.kind[c];
   if (next && !s.kind[c]) liveAdd(w, c);
-  if (next !== s.kind[c] || el === EL.cold) s.life[c] = next === SURF.floe ? T(ICE.lasts) : next === SURF.hole ? T(ICE.hole) : 0;
+  if (next !== s.kind[c] || el === EL.cold) s.life[c] = next === SURF.floe ? T(o.lasts) : next === SURF.hole ? T(ICE.hole) : 0;
   s.kind[c] = next;
   return true;
 }
@@ -186,9 +197,10 @@ export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);
-    if (c < 0 || !o.bay[c]) continue;
+    if (c < 0 || (!o.bay[c] && !(o.steams && el === EL.fire))) continue;
     const [px, py] = middle(w, c);
-    if (inside(px, py)) touchFloor(w, c, el);
+    if (!inside(px, py)) continue;
+    if (o.bay[c]) touchFloor(w, c, el); else o.steams!(w, px, py);
   }
 }
 
@@ -200,11 +212,20 @@ export function freezeRound(w: World, x: number, y: number, r: number): void {
   }
 }
 
+/** Where the water puts wizard i out: back where they went in, while that holds them; else the nearest edge. (By the nearest edge alone, whoever teleported past the middle of a gap would come out beyond it.) */
+function wayOut(w: World, i: number): [number, number] {
+  const { dryX, dryY } = w.ice!, x = dryX[i], y = dryY[i];
+  return x < Infinity && !openWater(w, x, y) && !iceSite(w).cutOff?.(w, x, y) ? [x, y] : nearestEdge(w, w.bodies.x[i], w.bodies.y[i]);
+}
+
 /** The nearest place out of the water from (x, y): land or ice, a little in from its edge. */
 export function nearestEdge(w: World, x: number, y: number): [number, number] {
   let best = Infinity, bx = x, by = y;
   const offer = (px: number, py: number): void => { const d = len(px - x, py - y); if (d < best - 1e-9) { best = d; bx = px; by = py; } };
-  for (const [x0, y0, x1, y1] of iceSite(w).land) offer(Math.max(x0 + 0.5, Math.min(x1 - 0.5, x)), Math.max(y0 + 0.5, Math.min(y1 - 0.5, y)));
+  const ashore = ([x0, y0, x1, y1]: Box): void => offer(Math.max(x0 + 0.5, Math.min(x1 - 0.5, x)), Math.max(y0 + 0.5, Math.min(y1 - 0.5, y)));
+  for (const b of iceSite(w).land) ashore(b);
+  const far = iceSite(w).beyond?.(w);
+  if (far) ashore(far);
   if (w.ice!.state[IS.open] || iceSite(w).bay[cellAt(w, x, y)] === 2) {
     // (the list's order isn't state: cells equally near go by their number)
     let c0 = -1;
@@ -219,7 +240,7 @@ export function nearestEdge(w: World, x: number, y: number): [number, number] {
     // a hole in the sheet, or its edge: the nearest whole cell round about
     for (let r = CELL; r < 12 && best > r; r += CELL) for (let k = 0; k < 16; k++) {
       const px = x + RIM[k][0] * r, py = y + RIM[k][1] * r;
-      if (cellAt(w, px, py) >= 0 && !openWater(w, px, py)) offer(px, py);
+      if (cellAt(w, px, py) >= 0 && !openWater(w, px, py) && !iceSite(w).cutOff?.(w, px, py)) offer(px, py);
     }
   }
   return [bx, by];
@@ -328,14 +349,14 @@ export function breakUp(w: World): void {
 
 /** Your ice stays while a wizard on their feet is near it; what nobody is near runs out (surfaces.ts ages it). */
 function keepIce(w: World): void {
-  const b = w.bodies, s = w.surf, up: number[] = [];
+  const b = w.bodies, s = w.surf, { lasts } = iceSite(w), up: number[] = [];
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && b.kind[i] === KIND.wizard && !b.downed[i]) up.push(i);
   workAdd('bay cells', w.live.n * up.length);
   for (let k = 0; k < w.live.n; k++) {
     const c = w.live.cells[k];
     if (s.kind[c] !== SURF.floe) continue;
     const [x, y] = middle(w, c);
-    if (up.some((i) => len(b.x[i] - x, b.y[i] - y) <= ICE.near)) s.life[c] = T(ICE.lasts);
+    if (up.some((i) => len(b.x[i] - x, b.y[i] - y) <= ICE.near)) s.life[c] = T(lasts);
   }
 }
 
@@ -361,11 +382,11 @@ function tickWater(w: World): void {
       drench(w, i); douse(w, i);
       continue;
     }
-    if (!afloat(w, i)) { ice.wetT[i] = 0; continue; }
+    if (!afloat(w, i)) { ice.wetT[i] = 0; if (i < MAX_SEATS && !openWater(w, b.x[i], b.y[i])) { ice.dryX[i] = b.x[i]; ice.dryY[i] = b.y[i]; } continue; }
     if (!ice.wetT[i]) {
       note(w, b.x[i], b.y[i], 1.2);
       if (i < MAX_SEATS) {
-        [ice.outX[i], ice.outY[i]] = nearestEdge(w, b.x[i], b.y[i]);
+        [ice.outX[i], ice.outY[i]] = wayOut(w, i);
         ice.outT[i] = Math.max(T(ICE.dunk), Math.ceil(len(ice.outX[i] - b.x[i], ice.outY[i] - b.y[i]) / (ICE.carry * DT)));
         // funny, not a punishment: it never puts anybody down
         b.hp[i] = Math.max(Math.min(1, b.hp[i]), b.hp[i] - ICE.hurt);

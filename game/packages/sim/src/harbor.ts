@@ -10,7 +10,11 @@
  *   STORE  calm: no more gusts, no more goblins, and Cold comes to everybody. A crowd is on its way over the ice, too far out to fight.
  *   CRACK  somebody has cast Cold, or a while went by: the ice cracks, and goes with the crowd on it.
  *   SWIM   they swim for the quay and climb out at the three places there are, soaked: Cold stops them.
- *   OVER   nobody is left. The bay is open water.
+ *   OVER   nobody is left. The bay is open water, and with Cold a wizard lays their own way over it to the lighthouse's rock,
+ *          past the 20 u the storm has taken out of the causeway.
+ *
+ * The lighthouse is the harbor's other well gone wild: as the first wizard comes down the stair the view looks round once at
+ * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The cliff road starts beside the store, its foot under ice until meltRoad.
  *
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
@@ -38,14 +42,24 @@ import { YF_PHASE, yardFirePhase } from './yard-fire';
 type At = readonly [number, number];
 
 export const BAY = {
-  /** The quay, and the causeway up to its gap: the land the water puts a wizard out on. Not the islet: there is no way off it yet. */
-  land: [[-9, 8, 18, 59], [-14, 51, -8, 57]] as readonly Box[],
+  /** The quay, and the causeway up to its gap: the land the water puts a wizard out on who has nothing to go back to. */
+  land: [[-9, 8, 18, 59], [-15, 52, -8, 58]] as readonly Box[],
+  /** The lighthouse's rock, all of it, and its dry top. Before Cold nobody can walk off it: the water puts whoever got there out at the quay. */
+  rock: [-88, 38, -36, 70] as Box, top: [-88, 38, -66, 64] as Box,
+  /** The part of it that the water puts a wizard out on, once they may be there: the old road over its low end. */
+  ashore: [-62, 52, -42, 58] as Box,
+  /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
+  lasts: 10,
+  /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams, and s it takes to go. */
+  road: [-27.5, -9, -17, 0] as Box, steams: 1.6, melts: 3,
+  /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; and s it takes there and back. */
+  looks: 27, look: 4.2,
   /** What all of this reaches; how far a gust runs; and the stair with the ground beside its top, out of the wind. */
   near: [-150, -4, 24, 112] as Box, runs: 75, lee: [9.6, -4, 24, 45] as Box,
   /** The store's door, and the stair's foot. */
   door: [0, 10] as At, foot: [14, 48] as At,
-  /** Where the ice ends in the south, from west to east (thinFrom): it covers the bay in front of the store. The causeway, its gap and the islet lie in open water. */
-  thin: [[-150, 25], [-36, 27], [-28, 37], [-20, 45], [-9, 49], [30, 50]] as readonly At[],
+  /** Where the ice ends in the south, from west to east (thinFrom): it covers the bay in front of the store, and leaves 25 u of open water round the lighthouse's rock. */
+  thin: [[-144, 11], [-118, 11], [-100, 8], [-82, 12], [-64, 13], [-50, 20], [-37, 22], [-26, 26], [-18, 29], [-9, 35], [30, 36]] as readonly At[],
   /** u round the crystal's middle that Fire has to touch, that X reaches to haul its shutters to, and that a wizard whose Fire counts may stand from it. */
   gem: 2.2, haul: 4.5, by: 10.5,
   /** One-rune Cold hits a gust is worth to a goblin. */
@@ -58,11 +72,11 @@ export const BAY = {
   /** s from their waking to the first gust. */
   firstGust: 2.5,
   /** The next ones: u west of whoever is furthest up the quay, at least so far from the crystal, and between which y (the ice ends south of there). */
-  comes: 28, out: -30, comesY: [13, 27],
+  comes: 28, out: -30, comesY: [9, 22],
   /** s of quiet after the store is calm before Cold comes, and before the crowd sets out. */
   cold: 1.5, crowd: 2,
   /** The crowd's rows: the first one's x as the ice goes, where they set out from, and their middle's y. How near a wizard may come before they go for them. */
-  rowX: -18, rowFrom: 16, rowY: 23, nerve: 6,
+  rowX: -18, rowFrom: 16, rowY: 13, nerve: 6,
   /** u from a wizard who has left the harbor within which goblins still go for them. */
   chases: 25,
   /** s the ice cracks at most, waiting for the crowd to be out on it and for somebody to have come out of the store. */
@@ -92,7 +106,10 @@ function siteOf(def: RoomDef): IceSite {
     const px = (cx + 0.5) * CELL - def.w / 2 - x, py = (cy + 0.5) * CELL - def.h / 2 - y;
     bay[cy * gw + cx] = py > thinFrom(px) ? 2 : 1;
   }
-  return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, bay };
+  return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, lasts: BAY.lasts, bay,
+    steams: (w, px, py) => { if (inBox(BAY.road, px - x, py - y) && roadIced(w)) w.ice!.state[IS.steam] = T(BAY.steams); },
+    beyond: (w) => (harborPhase(w) <= ICE_PHASE.quay ? undefined : box(BAY.ashore)),
+    cutOff: (w, px, py) => harborPhase(w) <= ICE_PHASE.quay && inBox(BAY.rock, px - x, py - y) };
 }
 
 /** Is this world's ice the harbor's, not the grey room's? */
@@ -133,6 +150,41 @@ function lay(w: World): void {
   const st = w.ice!.state;
   st[IS.laid] = 1; st[IS.woke] = 0; st[IS.came] = 0; st[IS.since] = 0; st[IS.front] = 0;
   for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, BAY.spots[k], 1) >= 0) st[IS.came]++;
+}
+
+/** Is the cliff road's foot under the ice? */
+export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.melts);
+/** The ice on the road goes: for whatever is won last at the harbor to call. */
+export function meltRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
+/** Nobody walks through it: whoever is in it is put out on the nearer side of it, the quay's or the road's. */
+function holdRoad(w: World): void {
+  if (!roadIced(w)) return;
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), [x0, y0, x1, y1] = BAY.road;
+  for (let i = 0; i < b.kind.length; i++) {
+    const x = b.x[i] - ox, y = b.y[i] - oy, r = b.r[i];
+    if (b.kind[i] === KIND.none || x < x0 || x > x1 || y < y0 - r || y > y1 + r) continue;
+    b.y[i] = oy + (y > (y0 + y1) / 2 ? y1 + r : y0 - r);
+  }
+}
+function tickRoad(w: World): void {
+  const st = w.ice!.state;
+  if (st[IS.steam]) st[IS.steam]--;
+  if (st[IS.road] && st[IS.road] < T(BAY.melts)) st[IS.road]++;
+}
+
+/** The look round, once: how far along it is, 0..1, or undefined while there is none. */
+export function lookRound(w: World): number | undefined {
+  const t = isHarbor(w) ? w.ice!.state[IS.look] : 0;
+  return t && t < T(BAY.look) ? t / T(BAY.look) : undefined;
+}
+/** Is it under way? It starts as the first wizard is most of the way down the stair. */
+function looking(w: World): boolean {
+  const st = w.ice!.state, [ox, oy] = byStore(w, [0, 0]), [x0, , x1] = BAY.land[0];
+  let down = st[IS.look] > 0;
+  for (let s = 0; s < MAX_SEATS && !down; s++) { const x = w.bodies.x[s] - ox; down = isWizard(w, s) && x > x0 && x < x1 && w.bodies.y[s] - oy > BAY.looks; }
+  if (!down) return false;
+  if (st[IS.look] < T(BAY.look)) st[IS.look]++;
+  return st[IS.look] < T(BAY.look);
 }
 
 /** They stand till somebody has come down to them, or touched one. */
@@ -235,11 +287,12 @@ function tickHarbor(w: World): void {
   const st = w.ice!.state;
   if (st[IS.phase] === ICE_PHASE.still) { if (yardFirePhase(w) === YF_PHASE.out) callHarbor(w); return; }
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
+  tickRoad(w);
   // (the sea at the outer landing rises again by this count)
   if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; return; }
   if (!someone(w)) return; // (left alone it waits as it is)
   if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > BAY.lays) return; lay(w); }
-  if (!st[IS.woke]) { wake(w); return; }
+  if (!st[IS.woke]) { if (!looking(w)) wake(w); return; }
   st[IS.woke]++;
   tickGust(w);
   tickSink(w);
@@ -271,7 +324,7 @@ function raise(w: World): void {
 /** The wind out of the store holds a wizard who walks up the quay to half a wizard's pace: chill can slow them no further by much. */
 function blow(w: World): void {
   const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), most = BODY.walkSpeed * ICE.wind;
-  if (harborPhase(w) !== ICE_PHASE.quay || !w.ice!.state[IS.woke]) return;
+  if (harborPhase(w) !== ICE_PHASE.quay || !w.ice!.state[IS.laid]) return;
   for (let i = 0; i < MAX_SEATS; i++) {
     const x = b.x[i] - ox, y = b.y[i] - oy;
     if (alive(w, i) && -b.vy[i] > most && inBox(BAY.land[0], x, y) && !inBox(BAY.lee, x, y)) b.y[i] += (-b.vy[i] - most) * DT;
@@ -314,22 +367,35 @@ export function withHarbor(m: Mode): Mode {
       m.late?.(w);
       if (!isHarbor(w)) return;
       thawing(w);
+      holdRoad(w); // (from above as well, where nobody is at the harbor yet)
       if (!someone(w)) return;
       blow(w);
       lateIce(w);
       if ((harborPhase(w) === ICE_PHASE.store || harborPhase(w) === ICE_PHASE.crack) && w.events.some((e) => e.kind === 'cast' && e.look === EL.cold && e.who >= 0 && e.who < MAX_SEATS)) w.ice!.state[IS.cast] = 1;
     },
+    feeds: (w, i, id) => (m.feeds?.(w, i, id) ?? 0) + (id === EL.cold && isHarbor(w) && harborPhase(w) !== ICE_PHASE.still && inBox(BAY.near, w.bodies.x[i] - byStore(w, [0, 0])[0], w.bodies.y[i] - byStore(w, [0, 0])[1]) ? ICE.feed : 0),
     noFreeze: (w, i) => (isHarbor(w) && justThawed(w, i)) || (m.noFreeze?.(w, i) ?? false),
     enemies: { ...m.enemies, restAt: (w, i) => (isHarbor(w) ? rest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (isHarbor(w)) iceSpawn(w, i); },
-    checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
+    checkpoints: beforeFreePlay(beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
+      m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
+      if (isHarbor(w)) comeDown(w);
+    } }), { id: 'lighthouse', name: 'The harbor: the way to the lighthouse', apply: (w) => {
       m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
       if (!isHarbor(w)) return;
-      gateWide(w);
-      harborFolkGone(w);
-      callHarbor(w);
-      putParty(w, BAY.foot);
+      comeDown(w);
+      grantRoute(w, EL.cold, ROUTE.cold);
+      const st = w.ice!.state;
+      st[IS.phase] = ICE_PHASE.over; st[IS.open] = st[IS.cast] = st[IS.laid] = st[IS.woke] = 1; st[IS.heat] = ICE.casts; st[IS.look] = T(BAY.look);
+      putParty(w, [BAY.land[1][0] + 4, 55]);
     } }),
   };
+}
+/** The party at the stair's foot, the gate open and the store wild. */
+function comeDown(w: World): void {
+  gateWide(w);
+  harborFolkGone(w);
+  callHarbor(w);
+  putParty(w, BAY.foot);
 }

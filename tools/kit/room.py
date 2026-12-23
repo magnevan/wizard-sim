@@ -449,12 +449,13 @@ def export(name, r=None):
         if not (0 <= cx_ < gw and 0 <= cy_ < gh) or not (walk[cy_, cx_] or low[cy_, cx_]): continue    # in the woods or the sea: nobody comes near
         foot.append(it)
     foot.sort(key=lambda it: (snap(it['y']), snap(it['x']), it['p']))
-    prop_rock = []
+    prop_rock, prop_low = [], []
     for it in foot:
         pc = kit.KIT['pieces'][it['p']]
         k = 1 if 'vary' in pc else it.get('scale', 1)    # a placed piece's own scale; a varied piece blocks at its kit size
         fw, fd = pc['footprint'][0] * k, pc['footprint'][1] * k
         for s in footprint_walls(it['x'], it['y'], it['rot'], fw, fd, pc.get('shape') == 'round', PASSAGES.get(it['p'], ())):
+            if it.get('low'): prop_low.append(len(prop_rock))
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
     for b in r.get('buildings', []):
         for s in building_walls(b):
@@ -492,6 +493,7 @@ def export(name, r=None):
     for s in range(4):
         if starts[s] is None: problems.append(f'no marker start-{s} (seat {s}\'s start)')
 
+    low_rock += [len(rock) + len(cliffs) + i for i in prop_low]     # (a low placed piece: counted on after the walls)
     dummies, portals, altars = ([lists[k][n] for n in sorted(lists[k])] for k in ('dummy', 'portal', 'altar'))
     room = dict(id=name, w=snap(W), h=snap(H), terrain=terrain, rock=rock + [c[0] for c in cliffs], starts=[s for s in starts if s],
                 dummies=dummies, portals=portals, altars=altars, props=[], propRock=prop_rock, markers=markers, regions=regions,

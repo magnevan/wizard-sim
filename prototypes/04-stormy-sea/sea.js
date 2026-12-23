@@ -1,5 +1,6 @@
 import * as THREE from './three.min.js';
 import { waterVertex, waterFragment, sheetVertex, sheetFragment, splashVertex, splashFragment } from './storm-sea.js';
+import { bakeWaves } from './waves.js';
 // The game's camera: 46 degrees down, a 28 degree lens, 30 u of ground top to bottom. The floor is y 0, the wizards' middle is the origin.
 const PW = 1920, PH = 1080, RAD = Math.PI / 180, DIST = 30 * Math.sin(46 * RAD) / (2 * Math.tan(14 * RAD)), WATER = -1.62, SPEED = 5;
 const canvas = document.getElementById('sea');
@@ -62,7 +63,7 @@ function shore() {
 }
 const GO = new THREE.Vector2(0.78, 0.62).normalize(), along = ([x, z]) => x * GO.x + z * GO.y;
 const LAND = along(quay[6]);
-const U = { wSdf: { value: shore() }, wBox: { value: new THREE.Vector4(BOX.x, BOX.z, BOX.w, BOX.h) }, wGo: { value: GO }, wCrest: { value: 0 }, wLam: { value: 10 }, wEvery: { value: 3 }, wCount: { value: 0 }, wLand: { value: LAND },
+const U = { wSdf: { value: shore() }, wBox: { value: new THREE.Vector4(BOX.x, BOX.z, BOX.w, BOX.h) }, wGo: { value: GO }, wCrest: { value: 0 }, wPer: { value: 30 }, wCount: { value: 0 }, wLand: { value: LAND }, wMid: { value: -quay[6][0] * GO.y + quay[6][1] * GO.x },
   wStorm: { value: 1 }, wWild: { value: 0.5 }, wTime: { value: 0 }, wCore: { value: new THREE.Vector2(-21, -7) }, wSun: { value: new THREE.Vector3(-0.72, 0.56, 0.42).normalize() }, wSpeed: { value: SPEED }, wReach: { value: 5 }, uPx: { value: 1000 } };
 // noise baked once: 64 cells each way, 8 texels a cell, repeating. r: three octaves, g and b: one octave each
 function bakeNoise() {
@@ -75,7 +76,14 @@ function bakeNoise() {
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 U.wNoise = { value: bakeNoise() };
-const water = new THREE.Mesh(new THREE.PlaneGeometry(BOX.w, BOX.h, 204, 180).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: waterVertex, fragmentShader: waterFragment }));
+// ---- the open sea: two looping films of waves, big ones and chop, made here once (about half a second)
+const bakeStart = performance.now();
+for (const [k, o] of [['A', { size: 46, loop: 9.6, short: 2.6, long: 22, peak: 11, spread: 9, rms: 0.52, chop: 0.75, fold: 0.6, fade: 2.6, seed: 11 }], ['B', { size: 13, loop: 5.2, short: 0.5, long: 2.6, peak: 2.4, spread: 3, rms: 0.075, chop: 1, fold: 0.5, fade: 0.7, seed: 5 }]]) {
+  const f = bakeWaves({ ...o, n: 128, frames: 48, go: [GO.x, GO.y] }), tex = (d) => { const t = new THREE.DataArrayTexture(d, f.n, f.n, f.frames); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  U['wMove' + k] = { value: tex(f.move) }; U['wSkin' + k] = { value: tex(f.skin) }; U['wFilm' + k] = { value: new THREE.Vector4(1 / f.size, f.frames, 1 / f.loop, f.moveBy) };
+}
+const bakeMs = performance.now() - bakeStart;
+const water = new THREE.Mesh(new THREE.PlaneGeometry(BOX.w, BOX.h, 272, 240).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: waterVertex, fragmentShader: waterFragment, side: THREE.DoubleSide }));   // both sides: a crest can fold over itself
 water.position.set(BOX.x + BOX.w / 2, WATER, BOX.z + BOX.h / 2); water.frustumCulled = false; water.renderOrder = 1; scene.add(water);   // after the floor, so what the floor hides isn't drawn
 // ---- the sheet: a grid over the quay, each point knowing how far the water came to reach it (from the nearest edge that faces the wave)
 {
@@ -100,14 +108,13 @@ water.position.set(BOX.x + BOX.w / 2, WATER, BOX.z + BOX.h / 2); water.frustumCu
   const p = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: splashVertex, fragmentShader: splashFragment })); p.frustumCulled = false; p.renderOrder = 4; scene.add(p);
 }
 // ---- the clock outside the shader: it alone says where the wave is
-export const state = { wild: 0.5, every: 6, storm: 1, stormTo: 1, beat: 0.35, count: 0, time: 0, slow: 1, paused: false };
+export const state = { wild: 0.75, every: 6, storm: 1, stormTo: 1, beat: 0.35, count: 0, time: 0, slow: 1, paused: false };
 export function advance(dt) {
   state.time += dt; state.beat += dt / state.every; while (state.beat >= 1) { state.beat -= 1; state.count++; }
   state.storm += Math.max(-dt / 3, Math.min(dt / 3, state.stormTo - state.storm));
 }
 export function draw() {
-  const n = Math.max(1, Math.round(state.every * SPEED / 10));
-  U.wEvery.value = n; U.wLam.value = state.every * SPEED / n; U.wCount.value = state.count;
+  U.wPer.value = state.every * SPEED; U.wCount.value = state.count;
   U.wCrest.value = LAND + (state.beat - 0.7) * state.every * SPEED;   // it lands seven tenths into each beat
   U.wStorm.value = state.storm; U.wWild.value = state.wild; U.wTime.value = state.time;
   gl.render(scene, cam);
@@ -118,4 +125,4 @@ export function size(w, h, dpr) {
   cam.setViewOffset(PW, PH, x, 0, vw, PH); U.uPx.value = h * dpr / (2 * Math.tan(14 * RAD)) ;
 }
 export const ready = Promise.all([load('./plate.jpg'), load('./mask.png')]).then(([p, m]) => build(p, m));
-export { gl, U, scene, cam, water };
+export { bakeMs, gl, U, scene, cam, water };

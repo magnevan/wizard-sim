@@ -1,5 +1,5 @@
 // The stormy sea as GLSL, written so it can move into the game's kit-water.ts.
-// It reads the shore's distance field the way kit-water.ts does (wSdf), and never its own clock for the wave that hits:
+// The open sea is baked ahead (waves.js). The shore comes from a distance field, as in kit-water.ts (wSdf). It never keeps its own clock for the wave that hits:
 // `wCrest` is that wave's place along `wGo` (u), passed in from outside. wTime only drifts foam and ripples.
 export const NOISE = /* glsl */ `
   uint sHash(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
@@ -13,125 +13,110 @@ export const NOISE = /* glsl */ `
   vec2 tn2(vec2 p){ return texture2D(wNoise,p/64.0).gb; }
 `;
 export const SWELL = /* glsl */ `
-  uniform vec2 wGo;          // the way the swell travels on the ground (unit)
+  uniform vec2 wGo;          // the way the big waves travel on the ground (unit)
   uniform float wCrest;      // where the wave that hits is, along wGo (u): from the game, the same on every screen
-  uniform float wLam;        // from crest to crest (u)
-  uniform float wEvery;      // one crest in this many is a wave that hits
-  uniform float wCount;      // how many have hit so far: keeps each crest its own shape
+  uniform float wPer;        // from one wave that hits to the next (u)
+  uniform float wCount;      // how many have hit so far
   uniform float wLand;       // the stone's edge along wGo (u)
   uniform float wStorm, wWild, wTime;   // 0 calm .. 1 storm; 0 rolling (A) .. 1 wild (C)
-  uniform vec2 wCore;        // the lighthouse: the storm is strongest round it
-  float stormAt(vec2 p){ return wStorm*mix(1.0,0.42,smoothstep(16.0,42.0,distance(p,wCore)+0.5*p.y)); }
-  // where a point is in the train of swells: x crests ahead of the wave that hits, y how much of the storm, z how much the wave that hits has risen here
-  vec3 place(vec2 p){
-    float s=dot(p,wGo), c=dot(p,vec2(-wGo.y,wGo.x));
-    float bend=4.6*(vn(vec2(c*0.095,s*0.03))-0.5)+1.7*(vn(vec2(c*0.30+9.0,s*0.09))-0.5);
-    return vec3((s+bend-wCrest)/wLam, stormAt(p), smoothstep(wLand-17.0,wLand-6.0,s)*(1.0-smoothstep(wLand+7.0,wLand+17.0,s))*smoothstep(0.15,0.6,wStorm)); }
-  // one swell: x height (u), y 0 at the crest .. 1 in the trough, z the side (+1 the face ahead, -1 the back), w how much it is the wave that hits
-  vec4 swell(vec3 at, float c, out float beyond, out float amp, out float id){
-    float k=floor(at.x), f=at.x-k;
-    const float A=0.36;                                    // the face ahead is short and steep, the back long
-    float x=f/A, side=1.0;
-    if(f>A){ x=(1.0-f)/(1.0-A); side=-1.0; k+=1.0; }
-    id=k-wCount*wEvery; float nth=mod(k+0.5,wEvery)-0.5;    // each crest its own number, for good
-    float big=abs(nth)<0.25?at.z:0.0;
-    vec2 n=texture2D(wNoise,vec2(c*0.14+id*5.7,id*3.1)/64.0).gb;   // a crest is higher here, lower there
-    float own=0.25+n.x;
-    amp=mix(0.10+0.06*own, own*mix(0.72,1.05,wWild), at.y);
-    amp=mix(amp,mix(1.95,2.35,wWild)*(0.74+0.42*n.y),big);
-    float cs=0.5+0.5*cos(3.14159*x), h=amp*pow(cs,mix(1.2,1.9,at.y));
-    beyond=side>0.0?0.0:(1.0-f)*wLam;                       // u behind the crest
-    return vec4(h,x,side,big);
-  }`;
-export const waterVertex = /* glsl */ `
+`;
+const SEA = /* glsl */ `
+  precision highp sampler2DArray;
   uniform sampler2D wSdf; uniform vec4 wBox;
-  varying vec2 vP; varying vec3 vN, vAt;
-  ${NOISE}${SWELL}
+  uniform sampler2DArray wMoveA, wMoveB, wSkinA, wSkinB;   // the baked sea (waves.js): A the big waves, B the chop
+  uniform vec4 wFilmA, wFilmB;                              // 1 / size (u), frames, 1 / loop (s), moveBy
+  uniform vec2 wCore;        // the lighthouse: the storm is strongest round it
+  uniform float wMid;        // the landing's middle, across the way the waves go (u)
   float shoreD(vec2 p){ return texture2D(wSdf,(p-wBox.xy)/wBox.zw).r*8.0-4.0; }
-  vec3 lift(vec2 p){ float b,a,i; vec4 w=swell(place(p),dot(p,vec2(-wGo.y,wGo.x)),b,a,i); float d=shoreD(p);
-    float h=w.x; h=min(h,mix(1.45,3.0,smoothstep(0.0,1.6,d))); h*=smoothstep(-1.2,0.5,d);
-    float lean=mix(0.16,0.34,wWild)*h*smoothstep(0.2,1.2,h);
-    return vec3(p.x+wGo.x*lean,h-0.28*stormAt(p),p.y+wGo.y*lean); }
+  float stormAt(vec2 p){ return wStorm*mix(1.0,0.42,smoothstep(16.0,42.0,distance(p,wCore)+0.5*p.y)); }
+  vec4 film(sampler2DArray t, vec2 uv, vec4 f){ float at=fract(wTime*f.z)*f.y, i=floor(at); return mix(texture(t,vec3(uv,i)),texture(t,vec3(uv,mod(i+1.0,f.y))),at-i); }
+  vec2 uvA(vec2 p){ return p*wFilmA.x; }
+  vec2 uvB(vec2 p){ return mat2(0.921,-0.390,0.390,0.921)*p*wFilmB.x; }          // turned, so that the two never repeat together
+  // how tall the baked sea stands, quieter just ahead of the wave that hits so that the eye finds it
+  float tall(float st, float ahead, float g){ return mix(0.10,mix(0.80,1.18,wWild),st)*(1.0-0.55*g*smoothstep(0.5,3.0,ahead)*(1.0-smoothstep(0.2*wPer,0.36*wPer,ahead))); }
+  // the wave that hits is one more swell: it stands up out of the sea near the landing, tallest in front of it, and sinks away to both sides
+  // x its height, y u ahead of its crest (under 0: behind), z how much of it there is here
+  vec3 hitter(vec2 p){
+    float s=dot(p,wGo), c=dot(p,vec2(-wGo.y,wGo.x))-wMid;
+    float turn=ceil((s-wCrest-0.4*wPer)/wPer), nth=mod(wCount-turn,512.0);     // which of the waves this bit of sea belongs to: each keeps its own shape from start to end
+    float bend=3.4*(vn(vec2(c*0.085+nth*3.7,2.5))-0.5)+1.5*(vn(vec2(c*0.27+nth*5.1,7.5))-0.5)-0.012*c*c;
+    float off=s-bend-wCrest-turn*wPer;
+    float g=smoothstep(wLand-19.0,wLand-6.0,s)*(1.0-smoothstep(wLand+6.0,wLand+16.0,s))*(1.0-smoothstep(9.0,21.0,abs(c+2.0*vn(vec2(c*0.2,nth)))))*smoothstep(0.15,0.6,wStorm);
+    float x=clamp(off>0.0?off/3.4:-off/6.5,0.0,1.0), h=0.5+0.5*cos(3.14159*x);
+    return vec3(g*mix(1.75,2.25,wWild)*(0.72+0.5*vn(vec2(c*0.21+nth*7.3,4.5)))*(pow(h,1.55)-0.12),off,g); }
+`;
+export const waterVertex = /* glsl */ `
+  varying vec2 vP; varying vec4 vHit; varying vec3 vH;      // the wave that hits: slope along x and z, u ahead of it, how much; height, its part, the storm
+  ${NOISE}${SWELL}${SEA}
   void main(){
-    vec2 p=(modelMatrix*vec4(position,1.0)).xz; vP=p;
-    vec3 a=lift(p),b=lift(p+vec2(0.3,0)),c=lift(p+vec2(0,0.3));
-    vN=normalize(cross(c-a,b-a)); vAt=place(p); vec3 q=vec3(a.x,a.y+modelMatrix[3].y,a.z);
-    gl_Position=projectionMatrix*viewMatrix*vec4(q,1.0);
+    vec2 p=(modelMatrix*vec4(position,1.0)).xz; vP=p; float st=stormAt(p), d=shoreD(p);
+    vec3 w=hitter(p); vHit=vec4((hitter(p+vec2(0.3,0)).x-w.x)/0.3,(hitter(p+vec2(0,0.3)).x-w.x)/0.3,w.y,w.z);
+    vec3 a=(film(wMoveA,uvA(p),wFilmA).xyz*2.0-1.0)*wFilmA.w, b=(film(wMoveB,uvB(p),wFilmB).xyz*2.0-1.0)*wFilmB.w;
+    b.xz=b.xz*mat2(0.921,-0.390,0.390,0.921);
+    vec3 m=(a+b)*tall(st,w.y,w.z); m.xz*=smoothstep(0.0,2.5,d); m.y+=w.x;
+    m.y=min(m.y,mix(1.45,3.4,smoothstep(0.0,1.6,d)))*smoothstep(-1.2,0.5,d); m.xz+=wGo*0.30*w.x*smoothstep(0.4,1.8,w.x)*smoothstep(0.0,2.0,d);
+    vH=vec3(m.y,w.x,st);
+    gl_Position=projectionMatrix*viewMatrix*vec4(p.x+m.x,m.y-0.28*st+modelMatrix[3].y,p.y+m.z,1.0);
   }`;
 export const waterFragment = /* glsl */ `
   precision highp float;
-  uniform sampler2D wSdf; uniform vec4 wBox; uniform vec3 wSun;
-  varying vec2 vP; varying vec3 vN, vAt;
-  ${NOISE}${SWELL}
-  float shoreD(vec2 p){ return texture2D(wSdf,(p-wBox.xy)/wBox.zw).r*8.0-4.0; }
-  // a lace of foam: bright where two drifting noises cross their middle; "much" 0..1 fills its holes
-  float lace(vec2 p, float much){
-    vec2 q=p+0.9*tn2(p*0.6+4.0)+0.22*tn2(p*3.1);
-    float r=1.0-abs(2.0*tn(q*0.8)-1.0), r2=1.0-abs(2.0*tn(q*1.7+5.0)-1.0);
-    float tear=tn(p*vec2(1.3,2.4)+17.0), n=max(r,r2*0.95)-0.42*(1.0-smoothstep(0.30,0.62,tear))+0.08*(tn(q*7.0)-0.5);
-    return smoothstep(1.0-0.60*much,1.05-0.46*much,n)*smoothstep(0.02,0.12,much); }
+  uniform vec3 wSun;
+  varying vec2 vP; varying vec4 vHit; varying vec3 vH;
+  ${NOISE}${SWELL}${SEA}
   void main(){
-    float s=dot(vP,wGo), c=dot(vP,vec2(-wGo.y,wGo.x)), back,amp,id; vec4 w=swell(vAt,c,back,amp,id); float st=vAt.y, d=shoreD(vP);
-    float x=w.y, ahead=step(0.0,w.z), hit=w.w, k=smoothstep(0.0,1.0,st), lit=dot(normalize(vN),wSun), fine=0.5;
+    float s=dot(vP,wGo), c=dot(vP,vec2(-wGo.y,wGo.x)), d=shoreD(vP), st=vH.z, k=smoothstep(0.0,1.0,st), hit=vHit.w, ahead=vHit.z;
     vec2 drift=wTime*vec2(0.10,0.07); vec3 col=vec3(0.0);
-    // ---- the calm sea (drawn only where it shows)
+    // ---- the surface here: the baked sea, its chop and the wave that hits are one slope, one height and one foam from now on
+    vec4 a=film(wSkinA,uvA(vP),wFilmA), b=film(wSkinB,uvB(vP),wFilmB); float t=tall(st,ahead,hit);
+    vec2 sb=(b.xy*4.0-2.0)*mat2(0.921,-0.390,0.390,0.921), slope=(a.xy*4.0-2.0+sb*0.9)*t+vHit.xy;
+    float pinch=clamp(a.z*2.0-0.5,0.35,1.5); vec3 n=normalize(vec3(-slope.x,mix(1.0,pinch,k),-slope.y));
+    float lit=dot(n,wSun), fall=-dot(slope,wGo), h=vH.x;                       // fall: over 0 on the side that faces where it is going
+    float fine=fb(vec2(c*2.6,s*0.9)-drift*1.7), brush=fb(vec2(c*1.1,s*0.34)+drift);
+    // ---- the calm sea
     if(k<0.5){
       float far=smoothstep(0.0,4.0,d), band=fb(vec2(c*0.16,s*0.42)-drift*1.5);
       vec3 calm=mix(vec3(0.090,0.655,0.640),vec3(0.020,0.390,0.590),far*smoothstep(0.12,0.80,band*0.40+0.60*(1.0-smoothstep(6.0,26.0,distance(vP,vec2(-12.0,-9.0))))));
-      calm*=0.90+0.13*fb(vec2(c*0.30,s*1.1)+drift*2.0)+0.13*(1.0-smoothstep(0.1,1.0,x))*(0.4+0.6*max(ahead,(1.0-smoothstep(0.0,0.5,x))));
+      calm*=0.93+0.13*fb(vec2(c*0.30,s*1.1)+drift*2.0)+1.1*(lit-wSun.y);
       float gl=smoothstep(0.80,0.90,tn(vP*0.42+drift*2.0)); if(gl>0.0) gl*=smoothstep(0.76,0.90,tn(vec2(c*1.5,s*5.0)+wTime*vec2(0.4,0.9)));
       col=calm+vec3(1.0,0.78,0.42)*gl*0.8;
     }
     float foam=0.0;
-    // ---- the storm, by height, face and light
+    // ---- the storm
     if(k>0.05){
-      // brush strokes drawn up the wave: long along the way it goes
-      float brush=fb(vec2(c*1.25,s*0.30)+drift); fine=fb(vec2(c*3.2,s*0.85)-drift*1.7);
-      float up=clamp(w.x/2.1,0.0,1.0), t=clamp(up*1.15+0.30*(brush-0.5)+0.10,0.0,1.0);
-      vec3 deep=vec3(0.020,0.165,0.285), mid=vec3(0.030,0.315,0.430), teal=vec3(0.075,0.560,0.575), glow=mix(vec3(0.26,0.80,0.66),vec3(0.30,0.84,0.40),wWild);
-      vec3 storm=mix(deep,mid,smoothstep(0.02,0.38,t));
-      float over=max(ahead,(1.0-smoothstep(0.0,0.24,x)));                             // the light goes on a little over the top
-      float face=over*(1.0-smoothstep(0.25,0.95,x))*smoothstep(0.12,0.75,amp+0.9*hit);
-      storm=mix(storm,teal,face*smoothstep(0.10,0.52,t+0.30*(fine-0.5)));
-      storm=mix(storm,glow,face*smoothstep(0.30,0.80,up+0.45*(brush-0.5))*(1.0-smoothstep(0.20,0.80,x))*mix(0.60,1.0,wWild));   // light through the thin top
-      storm*=1.0-0.26*smoothstep(mix(0.80,0.62,ahead),1.0,x);                                                              // the dark foot
-      storm*=0.80+0.42*clamp(lit,0.0,1.0); storm+=vec3(0.05,0.055,0.03)*smoothstep(0.55,0.75,fine)*(1.0-up);
-      // toward the sunny side the storm's water clears to turquoise
-      vec3 sunny=mix(vec3(0.03,0.50,0.53),vec3(0.10,0.72,0.64),smoothstep(0.1,0.8,t+0.3*(brush-0.4)));
+      float up=clamp(0.40+h*0.36+0.26*(brush-0.5),0.0,1.0), face=smoothstep(0.05,0.85,fall+0.25*(fine-0.5));
+      vec3 deep=vec3(0.014,0.150,0.265), mid=vec3(0.024,0.340,0.450), teal=vec3(0.070,0.580,0.590), glow=mix(vec3(0.24,0.78,0.64),vec3(0.27,0.80,0.42),wWild);
+      vec3 storm=mix(deep,mid,smoothstep(0.08,0.50,up)); storm=mix(storm,teal,smoothstep(0.38,0.85,up)*(0.30+0.70*face));
+      storm=mix(storm,glow,smoothstep(0.58,1.02,up+0.24*(fine-0.5))*face*0.95);                         // light through the thin top
+      storm*=0.62+0.62*clamp(lit,0.0,1.0);
+      storm+=vec3(0.16,0.25,0.30)*smoothstep(0.62,0.98,n.y+0.10*(fine-0.5))*smoothstep(0.02,0.30,-fall)*0.55;   // the sky on the backs
+      storm+=vec3(1.0,0.80,0.50)*smoothstep(0.955,0.995,dot(n,normalize(wSun+vec3(0.0,0.72,0.69))))*0.35;       // the low sun, on what leans right
+      vec3 sunny=mix(vec3(0.02,0.42,0.47),vec3(0.10,0.72,0.64),smoothstep(0.15,0.9,up))*(0.62+0.62*clamp(lit,0.0,1.0));
       float near=st/max(wStorm,0.001);
       col=mix(col,mix(sunny,storm,smoothstep(0.42,0.85,near)),smoothstep(0.05,0.5,k));
-      // ---- foam. Quiet water ahead of the wave that hits, so it is easy to pick out, however wild the rest
-      float toHit=mod(s-wCrest+8.0,wLam*wEvery)-8.0, g=smoothstep(wLand-17.0,wLand-8.0,s)*(1.0-smoothstep(wLand+3.0,wLand+12.0,s));
-      float hush=1.0-0.88*g*smoothstep(-1.0,1.5,toHit)*(1.0-smoothstep(6.5,10.0,toHit));
-      float size=smoothstep(0.35,1.05,amp);                                  // small crests hardly break
-      // the crest: thick and torn on top, fingers falling down the face. Only looked at near a crest
-      float tip=x*wLam*0.36, off=ahead>0.5?tip:-back;                        // u ahead of this crest: its foam rides with it
-      if(off<2.4&&off>-4.2){
-        float ragged=tn(vec2(c*1.5+id*3.0,off*0.9+wTime*0.5)), fing=tn(vec2(c*0.9+id*3.0,wTime*0.9)), crest;
-        if(ahead>0.5){ float fall=mix(0.26,0.55,wWild)*size+(0.10+0.75*fing*fing)*hit, e=fall*(0.35+1.1*ragged); crest=1.0-smoothstep(e-0.08,e+0.08,tip); }
-        else { float wide=mix(0.45,1.0,wWild)*size+mix(0.30,0.45,wWild)*hit*(0.4+1.2*fing), e=wide*(0.2+1.5*fb(vec2(c*1.1,back*0.9)+vec2(hit,0.0))); crest=1.0-smoothstep(e-0.1,e+0.12,back); }
-        if(crest>0.0){ crest*=smoothstep(0.12,0.42,size+0.55*hit+0.35*(ragged-0.5));
-          crest*=1.0-0.75*smoothstep(0.50,0.74,fb(vec2(c*2.3+id*3.0,off*0.75+wTime*0.4)))*smoothstep(0.15,0.8,max(back,tip*1.3)); foam=crest; }
-      }
-      // what it leaves behind: lace on the water, opening up and thinning as it ages
-      if(foam<0.99){
-        float left=(0.25+0.85*smoothstep(0.22,0.70,tn(vec2(c*0.42,s*0.30)+21.0)))*(1.0-ahead)*exp(-back/mix(2.2,3.8,wWild))*mix(0.62,0.92,wWild)*clamp(size+hit,0.0,1.0);
-        left=max(left,mix(0.10,0.34,wWild)*smoothstep(0.35,0.75,tn(vP*vec2(0.13,0.16)+3.0)));
-        float much=clamp(left*hush,0.0,1.0);
-        if(much>0.02) foam=max(foam,lace(vec2(c*0.62,s*1.05)+0.7*tn2(vP*0.35)+drift*0.6,much)*mix(0.35,1.0,smoothstep(0.42,0.8,near))*0.92);
-        // the wild sea's wind-torn streaks
-        if(wWild>0.01){ float torn=smoothstep(0.35,0.7,tn(vP*0.21+drift))*0.75*hush*wWild; if(torn>0.0) foam=max(foam,torn*smoothstep(0.66,0.80,fb(vec2(c*2.6,s*0.45)+drift*2.0))); }
+      // ---- foam. One amount for all of it: folded water, the chop's own, and what the wave that hits leaves. One pattern then tears it
+      float quiet=1.0-0.8*hit*smoothstep(-0.2,1.2,ahead)*(1.0-smoothstep(0.2*wPer,0.36*wPer,ahead));
+      float old=tn(vec2(c*0.13,s*0.24)-drift*0.3);
+      float much=(max(a.w*mix(0.55,0.95,wWild),mix(0.12,0.46,wWild)*smoothstep(0.38,0.80,old+0.25*a.w))+b.w*0.30*smoothstep(0.05,0.5,a.w+0.35*up))*quiet;   // old foam lies about in long drifts
+      float ragged=tn(vec2(c*1.3,s*0.5)), top=hit*smoothstep(0.9,1.7,vH.y+0.5*ragged);
+      much=max(much,top*(ahead>0.0?1.0-smoothstep(0.15,0.55+1.0*ragged*ragged,ahead):exp(ahead/(2.0+2.0*ragged)))*1.05);
+      much=clamp(much*smoothstep(0.1,0.7,st),0.0,1.0);
+      if(much>0.03){
+        // threads that drift with the water: wide ones, and finer ones that tear the solid parts open
+        vec2 q=vec2(c*0.80,s*1.0)+0.9*tn2(vP*0.45+4.0)+0.28*tn2(vP*2.3);
+        float r=1.0-abs(2.0*tn(q*0.9)-1.0), r2=1.0-abs(2.0*tn(q*2.1+5.0)-1.0), r3=1.0-abs(2.0*tn(q*vec2(5.0,3.4)+9.0)-1.0);
+        float web=0.50*max(r,r2*0.95)+0.24*r3+0.26*fine+0.10*b.w, cut=mix(0.98,0.30,much);
+        foam=smoothstep(cut,cut+mix(0.05,0.14,much),web)*smoothstep(0.03,0.22,much)*(0.80+0.20*smoothstep(0.3,0.8,web));
       }
       foam*=smoothstep(0.05,0.55,k);
     }
     // ---- round stone and posts
     if(d<2.6){
-      float slap=exp(-max(0.0,fract((wCrest-s)/(wLam*wEvery))*wLam*wEvery)/5.0)*wStorm;
+      float slap=exp(-max(0.0,fract((wCrest-s)/wPer)*wPer)/5.0)*wStorm;
       float rim=smoothstep(0.0,0.10,(mix(0.16,0.30,k)+1.1*slap)*(0.10+1.5*tn(vP*1.7+drift*5.0)*tn(vP*0.7-drift*3.0+4.0)*1.6)-d);
       rim*=mix(1.0,smoothstep(0.25,0.50,fb(vP*vec2(2.6,3.4)-drift*3.0)+0.35*(1.0-smoothstep(0.0,0.5,d))),k); foam=max(foam,rim*mix(0.75,0.95,k));
       float ringy=smoothstep(0.90,0.97,0.5+0.5*sin(d*5.0+wTime*1.3+3.0*tn(vP)))*(1.0-smoothstep(0.3,1.1,d))*(1.0-k); foam=max(foam,ringy*0.5);
     }
-    vec3 white=mix(vec3(0.70,0.86,0.86),vec3(1.0,0.975,0.90),clamp(0.35+0.75*lit+0.45*(fine-0.45),0.0,1.0));
+    vec3 white=mix(vec3(0.62,0.80,0.83),vec3(1.0,0.975,0.90),clamp(0.25+0.85*lit+0.45*(fine-0.45),0.0,1.0));
     gl_FragColor=vec4(mix(col,white,foam),1.0);
   }`;
 // The thin sheet that runs over the floor and drains back. aIn: how far the water has come from the edge to get here (u), and where that bit of edge is along wGo.
@@ -142,7 +127,7 @@ export const sheetFragment = /* glsl */ `
   precision highp float; varying float vIn, vS; varying vec2 vP; uniform float wSpeed, wReach;
   ${NOISE}${SWELL}
   void main(){
-    float s=dot(vP,wGo), c=dot(vP,vec2(-wGo.y,wGo.x)), per=wLam*wEvery;
+    float s=dot(vP,wGo), c=dot(vP,vec2(-wGo.y,wGo.x)), per=wPer;
     float gone=wCrest-vS-0.6, age=mod(gone,per)/wSpeed, nth=wCount+floor(gone/per);                          // s since the wave came over the edge here
     float lobes=0.72+0.50*vn(vec2(c*0.36,nth*3.7))+0.18*(tn(vec2(c*1.3,nth+5.0))-0.5)+0.45*(tn(vP*0.75+nth*1.7)-0.5);
     float R=wReach*lobes, inT=1.05, outT=2.5;
@@ -171,7 +156,7 @@ export const splashVertex = /* glsl */ `
   attribute vec4 aRnd; uniform float wSpeed, uPx; varying float vA; varying float vKind; varying float vSeed;
   ${NOISE}${SWELL}
   void main(){
-    vec2 e=aAt.xy; float per=wLam*wEvery, big=step(0.55,aRnd.w);          // 1: a small drop, 0: a puff
+    vec2 e=aAt.xy; float per=wPer, big=step(0.55,aRnd.w);          // 1: a small drop, 0: a puff
     float late=aRnd.x*mix(0.14,0.28,big), age=mod(wCrest-dot(e,wGo)+0.9,per)/wSpeed-late;
     float life=mix(0.85,1.15,big)*(0.7+0.5*aRnd.y), a=age/life;
     float vy=mix(7.4,12.0,big)*(0.22+0.95*aRnd.z)*mix(0.85,1.42,wWild), gr=mix(9.5,15.0,big);

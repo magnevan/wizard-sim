@@ -8,7 +8,7 @@ import { build } from './build.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), soft = process.argv.includes('--soft'), game = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) ?? path.join(here, '../../game'));
 await build(here, game);
 const { launchChrome } = await import(pathToFileURL(path.join(game, 'scripts/serve.mjs')).href);
-const T = { html: 'text/html', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png' }, own = ['bench.html', 'sea.js', 'storm-sea.js', 'three.min.js', 'today.js', 'plate.jpg', 'mask.png'];
+const T = { html: 'text/html', js: 'text/javascript', jpg: 'image/jpeg', png: 'image/png' }, own = ['bench.html', 'sea.js', 'storm-sea.js', 'waves.js', 'three.min.js', 'today.js', 'plate.jpg', 'mask.png'];
 const srv = http.createServer((q, r) => { const f = q.url.split('?')[0].slice(1); if (!own.includes(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[f.split('.').pop()] }); fs.createReadStream(path.join(here, f)).pipe(r); });
 await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const b = await launchChrome({ args: soft ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });

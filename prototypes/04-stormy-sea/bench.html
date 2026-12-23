@@ -12,6 +12,6 @@ S.ready.then(async () => {
   const batch = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { S.advance(6 / n); time.value += .05; S.draw(); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return (performance.now() - t) / n; };
   for (const k in modes) { set(modes[k]); batch(3); out[k] = []; }
   for (let round = 0; round < (quick ? 1 : 12); round++) for (const k in modes) { set(modes[k]); if (!quick) batch(5); out[k].push(batch(quick ? 5 : 60)); await new Promise((r) => setTimeout(r, 30)); }
-  window.result = { card, size: quick ? '1280x720' : '1920x1080', msPerFrame: Object.fromEntries(Object.entries(out).map(([k, v]) => { v.sort((a, b) => a - b); return [k, { middle: +v[v.length >> 1].toFixed(3), low: +v[0].toFixed(3), high: +v.at(-1).toFixed(3) }]; })) };
+  window.result = { card, bakeMs: Math.round(S.bakeMs), size: quick ? '1280x720' : '1920x1080', msPerFrame: Object.fromEntries(Object.entries(out).map(([k, v]) => { v.sort((a, b) => a - b); return [k, { middle: +v[v.length >> 1].toFixed(3), low: +v[0].toFixed(3), high: +v.at(-1).toFixed(3) }]; })) };
 }).catch((e) => { window.result = { error: String(e) }; });
 </script>

@@ -84,6 +84,31 @@ describe('newcomers', () => {
     expect(drawn(cart)).toBe(true);
   });
 
+  test('one dressed anew while it waits is drawn once the new look is ready', () => {
+    const { scene, ready, frames, drawn } = rig(), cart = mesh(), look = new MeshStandardMaterial();
+    scene.add(cart); frames(2);
+    cart.material = look; ready.add(look); frames(3);
+    expect(drawn(cart)).toBe(true);
+  });
+
+  test('programs that never say they are ready give way to the next', () => {
+    const { scene, made, frames } = rig(), carts = [mesh(), mesh(), mesh(), mesh()];
+    scene.add(...carts); frames(300);
+    expect(made).toHaveLength(3);
+    frames(100);
+    expect(made).toEqual(carts);
+  });
+
+  test('says who was drawn before they were ready, but not who was hidden or gone by then', () => {
+    const { n, bodies, frames } = rig(200), [goblin, hid, gone] = [mesh(), mesh(), mesh()];
+    goblin.name = 'goblin'; bodies.add(goblin, hid, gone); frames();
+    expect(n.compiling).toBe(3);
+    hid.visible = false; bodies.remove(gone);
+    const said: string[] = [];
+    for (let i = 0; i < 12; i++) { frames(); said.push(...n.early); }
+    expect(said).toEqual([expect.stringMatching(/^goblin after \d+ ms$/)]);
+  });
+
   test('a body waits no longer on a slow machine', () => {
     const { bodies, frames, drawn } = rig(200), goblin = mesh();
     bodies.add(goblin); frames(9);

@@ -100,7 +100,7 @@ export class Newcomers {
     for (const u of this.units) {
       const late = now - u.since;
       if (u.waits.size && (u.body ? late < BODY_WAIT_MS : late < WAIT_MS || u.frames < WAIT_FRAMES)) { u.frames++; continue; }
-      for (const m of u.waits) this.early.push(`${m.name || materials(m)[0].name || m.type} after ${late.toFixed(0)} ms${this.jobs.get(m)?.out ? '' : ', not handed over'}`);
+      for (const m of u.waits) if (inScene(m, scene, true)) this.early.push(`${m.name || materials(m)[0].name || m.type} after ${late.toFixed(0)} ms${this.jobs.get(m)?.out ? '' : ', not handed over'}`);
       this.units.delete(u);
       for (const [root, w] of this.whole) if (w === u) { this.whole.delete(root); this.met.add(root); }
     }
@@ -129,6 +129,8 @@ export class Newcomers {
       if (this.seen.get(o) !== o.material) {
         this.seen.set(o, o.material);
         for (const m of materials(o)) unhaze(m);
+        const old = this.jobs.get(o);
+        if (old) this.done(old);   // (what it wore before is not waited for)
         this.jobs.set(o, { mesh: o, unit: null, urgent: body || materials(o).every((m) => (m as THREE.MeshBasicMaterial).isMeshBasicMaterial), progs: [], pictures: picturesOf(o).filter((t) => !this.sent.has(t)), at: 0, out: false });
       }
       const job = shown ? this.jobs.get(o) : undefined;
@@ -159,8 +161,9 @@ export class Newcomers {
   private done(job: Job): void { job.unit?.waits.delete(job.mesh); this.jobs.delete(job.mesh); }
 }
 
-function inScene(o: THREE.Object3D, scene: THREE.Scene): boolean {
+/** `shown`: and neither it nor what holds it is hidden. */
+function inScene(o: THREE.Object3D, scene: THREE.Scene, shown = false): boolean {
   let a: THREE.Object3D | null = o;
-  while (a && a !== scene) a = a.parent;
+  while (a && a !== scene) { if (shown && !a.visible) return false; a = a.parent; }
   return !!a;
 }

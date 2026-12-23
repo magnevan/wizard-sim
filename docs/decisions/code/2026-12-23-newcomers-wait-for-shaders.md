@@ -30,4 +30,4 @@ The first waits were too short: drawing something that isn't ready stops the gam
 - Putting everyone in the loading screen's warm-up: a longer load for people met minutes later, and each new prop would have to be remembered.
 - Handing over all of a place's programs at once, as the yard did: the driver takes them in one by one and the frame that draws them waits for all.
 
-**Consequences.** Somebody new can appear a moment late, mostly past the screen's edge, where they join. New props need nothing done for them. The walk over what is outside the world costs a little every frame (`newcomers looked over` in the F7 work counts). Labs, stills and the bench have no hold, so they compile as they draw.
+**Consequences.** Somebody new can appear a moment late, mostly past the screen's edge, where they join; a slow prop up to ten seconds late. New props need nothing done for them. The walk over what is outside the world costs a little every frame (`newcomers looked over` in the F7 work counts). Labs, stills and the bench have no hold, so they compile as they draw.

@@ -46,6 +46,7 @@ import { BatteryView } from './battery';
 import { campBodyFx } from './camp';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
 import { wayfarerBodyFx, wayfarerSeat } from './wayside';
+import { lawnSoldierFx } from './lawn-soldier';
 import { HEAD } from '../captions';
 import { Townsfolk } from './townsfolk';
 import { GuideView, guideBodyFx } from './guide';
@@ -630,7 +631,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)

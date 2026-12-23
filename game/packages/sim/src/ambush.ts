@@ -10,8 +10,9 @@
  *   If the soldier dies, the scrum goes for the nearest foe: the party.
  *
  * It starts as the first wizard comes near, just before the soldier is on screen, and happens once. Nothing waits on it:
- * the soldier can die, and a party that walks away leaves it behind. If he lives he says thanks (the client's words:
- * ambush-text.ts). Its state is w.ambush, not w.enc, which is the battery's fight in the same world.
+ * the soldier can die, and a party that walks away leaves it behind. Healed, he starts and says so (once); with the
+ * goblins down he thanks the party, and as soon as he is well he runs off to the infirmary's camp, down the road the
+ * party came up. Still hurt, he waits for somebody to heal him. why: design/2026-12-23-the-healed-run-off. Its state is w.ambush, not w.enc, which is the battery's fight in the same world.
  * Design: docs/explorations/2026-12-18-walk-b-ambush.md. why: code/2026-12-22-lawn-ambush
  */
 import { ARCH } from './archetypes';
@@ -20,7 +21,9 @@ import { groupHit, groupSeen, joinGroup, ORDER, peel, resetDirector, setOrder, t
 import { len } from './geom';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { spawnAlly, spawnEnemy } from './spawn';
-import { cosTurns, sinTurns } from './trig';
+import { infirmaryWell } from './infirmary';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { DOWN, WAY, onScreen } from './wayside';
 import { KIND, MAX_BODIES, MAX_SEATS, type Ambush, type World } from './world';
 
 /** The director's groups an ambush uses. */
@@ -90,12 +93,18 @@ export const AMBUSH = {
   leash: 40, backAt: 25,
   /** A body with no wizard this near (u) is gone: the party left it behind. Past the start box's corner; for a goblin turned back, just off screen. */
   leaveAt: 50, lostAt: 30,
+  /** The share of his health at which he is well enough to go; s from then till he says where to, and till he sets off; and his pace (times his own). */
+  well: 0.8, says: 2.9, off: 4.2, run: 2.3,
   /** Nobody stays down within this of the soldier's spot (u), even with the battery's fight begun. */
   ground: 30,
 } as const;
 
-/** w.ambush.state slots: AMBUSH_PHASE, and the tick the soldier gave his thanks (0: he hasn't). */
-export const AS = { phase: 0, thanks: 1 } as const;
+/**
+ * w.ambush.state slots: AMBUSH_PHASE; the tick the soldier gave his thanks (0: he hasn't); the tick a wizard first healed
+ * him, and the seat that last did, plus one; ticks since the goblins were down and he well (0: not yet); how many of ROAD's
+ * points he has passed, and ticks on the way to the next.
+ */
+export const AS = { phase: 0, thanks: 1, healed: 2, by: 3, well: 4, leg: 5, legT: 6 } as const;
 export const AMBUSH_PHASE = { waiting: 0, fight: 1, over: 2 } as const;
 /** w.ambush.tag: what a body is in the ambush. */
 export const ATAG = { none: 0, goblin: 1, soldier: 2 } as const;
@@ -104,7 +113,10 @@ export const ATAG = { none: 0, goblin: 1, soldier: 2 } as const;
 const BACK = 3;
 const RULES = ambushRules(AMBUSH.peelAt, AMBUSH.seenFor);
 
-export const newAmbush = (): Ambush => ({ state: new Int32Array(2), tag: new Uint8Array(MAX_BODIES) });
+/** From the lawn down the upper ramp to the ledge with the bench, where DOWN begins (the room's u). */
+const RAMP: readonly (readonly [number, number])[] = [[318, -20], [320, -8], [321, 8], [319.4, 10.8], [312, 11], [290, 12], [284, 12.5], [282.8, 15]];
+
+export const newAmbush = (): Ambush => ({ state: new Int32Array(7), tag: new Uint8Array(MAX_BODIES) });
 
 const spotOf = (def: RoomDef): MarkerDef | undefined => markerOf(def, 'ambush-b');
 /** Does this room have the ambush in it? */
@@ -144,6 +156,56 @@ function seatNear(w: World, i: number, d: number): boolean {
   return false;
 }
 
+/** The way to the infirmary's camp, in the room's u: down the lawn to the ramp the party came up by, then as the hurt on the road go. */
+function roadPoint(w: World, k: number): readonly [number, number] {
+  const well = infirmaryWell(w.def)!, d = k - RAMP.length;
+  return d < 0 ? RAMP[k] : [well.x + DOWN[d][0], well.y + DOWN[d][1]];
+}
+
+/** Is the soldier on his way to the camp? */
+export const soldierOff = (w: World): boolean => !!w.ambush && w.ambush.state[AS.well] >= T(AMBUSH.off);
+/** Is he about to go? His word on where to is due. */
+export const soldierGoing = (w: World): boolean => !!w.ambush && w.ambush.state[AS.well] >= T(AMBUSH.says) && w.ambush.state[AS.well] < T(AMBUSH.says + 1) && ambushSoldier(w) >= 0;
+/** Where body i walks to if it is the soldier on his way (EnemyRules.allyPost), or undefined. */
+export function soldierPost(w: World, i: number): [number, number] | undefined {
+  if (!soldierPasses(w, i)) return undefined;
+  const [x, y] = roadPoint(w, w.ambush!.state[AS.leg]);
+  return [x, y];
+}
+/** Is body i the soldier on his way? He is in nobody's way then (Mode.passes). */
+export const soldierPasses = (w: World, i: number): boolean => soldierOff(w) && w.ambush!.tag[i] === ATAG.soldier;
+
+/** The goblins are down: the soldier turns to whoever healed him, and once he is well, sets off; out of everybody's sight he is gone. */
+function tickLeaving(w: World): void {
+  const st = w.ambush!.state, b = w.bodies, i = ambushSoldier(w), by = st[AS.by] - 1;
+  if (i < 0 || !infirmaryWell(w.def)) return;
+  if (st[AS.well] || b.hp[i] >= AMBUSH.well * b.maxHp[i]) st[AS.well]++;
+  if (!soldierOff(w)) {
+    if (by >= 0 && w.seats.active[by]) b.face[i] = atan2Turns(b.y[by] - b.y[i], b.x[by] - b.x[i]);
+    return;
+  }
+  if (!onScreen(w, b.x[i], b.y[i])) { b.kind[i] = KIND.none; return; }
+  b.speedMult[i] = AMBUSH.run;
+  const [x, y] = roadPoint(w, st[AS.leg]);
+  if (len(b.x[i] - x, b.y[i] - y) < WAY.there || ++st[AS.legT] > T(WAY.patience)) {
+    st[AS.legT] = 0;
+    if (st[AS.leg] < RAMP.length + DOWN.length - 1) st[AS.leg]++;
+  }
+}
+
+/** Last in the step: has a wizard healed the soldier? */
+export function lateAmbush(w: World): void {
+  const st = w.ambush!.state, i = ambushSoldier(w);
+  if (i < 0) return;
+  for (const e of w.events) {
+    if (e.kind !== 'heal' || e.who !== i || e.src === undefined || e.src < 0 || e.src >= MAX_SEATS || !e.amount) continue;
+    if (!st[AS.healed]) st[AS.healed] = w.clock[0];
+    st[AS.by] = e.src + 1;
+  }
+}
+/** Has a wizard healed him within the last second for the first time? */
+export const soldierStartled = (w: World): boolean => !!w.ambush && w.ambush.state[AS.healed] > 0 && w.clock[0] - w.ambush.state[AS.healed] < T(1) && ambushSoldier(w) >= 0;
+
 /** The ambush each tick, before nav and the enemies. */
 export function tickAmbush(w: World): void {
   const a = w.ambush!, st = a.state, b = w.bodies;
@@ -169,6 +231,7 @@ export function tickAmbush(w: World): void {
     if (off > AMBUSH.leash) joinGroup(w, i, BACK);
     else if (b.grp[i] === BACK && off < AMBUSH.backAt) joinGroup(w, i, AMBUSH_GROUP.party);
   }
+  if (st[AS.phase] === AMBUSH_PHASE.over) tickLeaving(w);
   if (st[AS.phase] !== AMBUSH_PHASE.fight) return;
   tickRules(w, RULES);
   if (goblins) return;

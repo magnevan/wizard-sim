@@ -51,7 +51,7 @@ add('runes', {
 
 add('campaign', {
   regen: { text: 'Rune regen when you start the infirmary or battery directly, not through the opening.', reach: 'in:campregen you', works: 'opening.regen' },
-  hardy: { text: 'Wizard health multiplier when you start the infirmary, battery or flame directly.', reach: 'in:hardy you', works: 'body.wizardHp', when: 'room' },
+  hardy: { text: 'Wizard health multiplier when you start the infirmary or battery directly.', reach: 'in:hardy you', works: 'body.wizardHp', when: 'room' },
   sigil: { text: "Bindings the opening starts you with. Applies from its next start.", reach: 'in:ownstyle sigil/* weapon', works: 'casting.bindings casting.bindCooldown' },
 });
 

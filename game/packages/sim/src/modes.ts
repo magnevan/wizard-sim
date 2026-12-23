@@ -182,7 +182,6 @@ const FLAME_MODE: Mode = {
   director: (w) => tickFlame(w),
   // a blade does nothing to a heap: only a spell carrying Fire reaches it
   struck: (w, _src, t) => (w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.heap ? 'skip' : undefined),
-  wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   enemies: {
     holdAt: stamperSpot,
     holdFace: stamperFace,

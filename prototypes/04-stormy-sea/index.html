@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stormy sea at the harbor</title>
+<meta name="claude:search" content="A moving stormy sea seen from above, with two small wizards on a stone landing. Waves roll in, one rises and breaks over the quay, and the water drains back. Sliders change how wild the sea is and how often a wave hits; a switch calms it.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#0b2f45;color:#fdf4e2;font:16px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;min-height:100dvh}
+.stage{position:relative;flex:1 1 auto;min-height:0;display:grid;place-items:center;overflow:hidden}
+canvas{display:block}
+#wait{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+form{flex:none;padding:12px 16px 16px;display:grid;gap:10px 28px;grid-template-columns:1fr;max-width:1100px;width:100%;margin:0 auto}
+label{display:grid;gap:2px}label b{font-weight:600;display:flex;justify-content:space-between}label i{font-style:normal;color:#ffc46b}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:#ff9a3c}
+.row{display:flex;gap:8px}button{flex:1;min-height:44px;border:0;border-radius:8px;background:#17506c;color:inherit;font:600 15px system-ui,sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:#ff9a3c;color:#2a1405}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(min-width:700px){form{grid-template-columns:1fr 1fr}}
+@media(max-height:500px){form{grid-template-columns:1fr 1fr 1.3fr 1fr;gap:12px;padding:4px 12px 6px;font-size:13px;max-width:none;align-items:end}input[type=range]{height:28px}button{min-height:36px;font-size:13px;padding:0 4px}}
+</style></head><body>
+<div class="stage"><canvas id="sea" aria-label="A stormy sea breaking over a harbor landing"></canvas><div id="wait">Loading the sea…</div></div>
+<form>
+<label><b>How wild <i id="wildv"></i></b><input id="wild" type="range" min="0" max="100" value="75"></label>
+<label><b>A wave hits every <i id="everyv"></i></b><input id="every" type="range" min="3" max="12" step="0.5" value="6"></label>
+<div class="row"><button type="button" id="a">A Rolling</button><button type="button" id="ac">Between</button><button type="button" id="c">C Wild</button></div>
+<div class="row"><button type="button" id="calm">Calm</button><button type="button" id="slow">Slow</button><button type="button" id="pause">Pause</button></div>
+</form>
+<script type="module">
+import { state, advance, draw, size, ready } from './sea.js';
+const $ = (i) => document.getElementById(i), stage = document.querySelector('.stage'), film = location.search.includes('film');
+function show() {
+  $('wild').value = state.wild * 100; $('wildv').textContent = state.wild < .02 ? 'A' : state.wild > .98 ? 'C' : `${Math.round(state.wild * 100)}% toward C`;
+  $('every').value = state.every; $('everyv').textContent = `${state.every} s`;
+  for (const [i, on] of [['a', state.wild < .02], ['ac', Math.abs(state.wild - .5) < .01], ['c', state.wild > .98], ['calm', !state.stormTo], ['slow', state.slow < 1], ['pause', state.paused]]) $(i).setAttribute('aria-pressed', on);
+  window.claude?.hot?.snapshot(() => ({ wild: state.wild, every: state.every, stormTo: state.stormTo, slow: state.slow, paused: state.paused }));
+}
+$('wild').oninput = (e) => { state.wild = e.target.value / 100; show(); }; $('every').oninput = (e) => { state.every = +e.target.value; show(); };
+const press = (i, f) => { $(i).onclick = () => { f(); show(); }; };
+press('a', () => { state.wild = 0; }); press('ac', () => { state.wild = .5; }); press('c', () => { state.wild = 1; });
+press('calm', () => { state.stormTo = state.stormTo ? 0 : 1; if (state.paused) state.storm = state.stormTo; }); press('slow', () => { state.slow = state.slow < 1 ? 1 : .3; }); press('pause', () => { state.paused = !state.paused; });
+let sharp = Math.min(devicePixelRatio || 1, 2);
+function fit() { const W = stage.clientWidth, H = stage.clientHeight, w = Math.min(W, H * 16 / 9); $('sea').style.width = w + 'px'; $('sea').style.height = H + 'px'; const h = Math.min(H, w / .62); $('sea').style.height = h + 'px'; size(w, h, sharp); }
+const start = (d) => { Object.assign(state, d || {}); state.storm = state.stormTo; if (matchMedia('(prefers-reduced-motion: reduce)').matches && !film) state.paused = true; show(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+new ResizeObserver(() => { if (!film) { fit(); draw(); } }).observe(stage);
+ready.then(() => {
+  $('wait').remove();
+  if (film) { window.sea = { state, advance, draw, size }; return; }
+  fit(); let last = performance.now(), slowed = 0, n = 0;
+  requestAnimationFrame(function go(now) {
+    const dt = (now - last) / 1000; last = now;
+    if (dt < .25) { n++; slowed += dt; if (n === 45) { if (slowed / n > 1 / 27 && sharp > .8) { sharp *= .8; fit(); } n = slowed = 0; } }   // a slow phone draws fewer pixels
+    if (!state.paused) advance(Math.min(dt, .1) * state.slow); draw(); requestAnimationFrame(go);
+  });
+}).catch((e) => { $('wait').textContent = 'The pictures did not load. Try reloading the page.'; console.error(e); });
+</script></body></html>

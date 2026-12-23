@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-22
 topic: Sim and determinism
+superseded-by: [code/2026-12-22-gate-fight]
 ---
 # The goblin tied at the main gate is a body that is no part of any fight
 

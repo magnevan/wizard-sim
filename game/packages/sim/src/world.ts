@@ -724,8 +724,8 @@ export const cheatsOf = (w: World): CheatState | undefined =>
 
 /** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
-/** The goblin tied at the main gate and its guard (captive.ts): their bodies, and the clock of its throws at the rope. */
-export interface Captive { state: Int32Array }
+/** The fight at the main gate (gate-fight.ts): its bodies, how far it has got, and its clocks. */
+export interface GateFight { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
@@ -773,8 +773,8 @@ export interface World {
   road: Road | null;
   /** People who lead the way (guide.ts): a world whose room has their routes. */
   guide: Guide | null;
-  /** The goblin tied at the main gate (captive.ts): a world whose room has that gate's marker. */
-  captive: Captive | null;
+  /** The fight at the main gate (gate-fight.ts): a world whose room has that gate's marker. */
+  gate: GateFight | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's lesson (yard-lesson.ts), in a drum world. */
@@ -984,7 +984,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, captive: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

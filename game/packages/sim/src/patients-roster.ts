@@ -1,5 +1,5 @@
 /**
- * Who comes to the freed well (patients.ts). A patient's place in this list is their slot in the world's state, and
+ * Bram, and who comes to the freed well from the road (patients.ts). A patient's place in this list is their slot in the world's state, and
  * their id is what a save keeps, so neither changes: new people go at the end. The names are placeholders until the
  * script stage. Spots are u from the well.
  */
@@ -30,8 +30,8 @@ const sitter = (id: string, name: string, model: string, wizards: number, back: 
   ({ id, name, model, sinking: false, wizards, back, spot: [x, y], stand: [x, y], way: [] });
 
 export const PATIENTS: readonly Patient[] = [
-  // the yard's old soldier, on a stretcher by the well before anyone else comes
-  { id: 'old', name: 'Brandt', model: 'old-soldier', sinking: false, wizards: 1, back: 0, spot: [-9, -0.8], stand: [-9, -0.8], way: [] },
+  // the yard's old soldier, alone on a stretcher in the open, by the nearest tent with a row of the hurt (camp.ts)
+  { id: 'old', name: 'Bram', model: 'old-soldier', sinking: false, wizards: 1, back: 0, spot: [-21.2, 2.9], stand: [-21.2, 2.9], way: [] },
   { id: 'shield', name: 'Maren', model: 'wounded2', carries: 'soldier-shield', sinking: true, wizards: 1, back: 0, spot: [-10, 8.5], stand: [-6.8, 6.2],
     way: [[4, 6.6], [-4, 7]], cot: 'cot-n1-3', toCot: [[-11.5, 4], [-15, -1], [-17, -4], [-17.8, -7.5], [-17, -10.2]] },
   { id: 'archer', name: 'Tobin', model: 'wounded', carries: 'soldier-bow', sinking: true, wizards: 1, back: 12, spot: [13, 1], stand: [7.2, -0.6],

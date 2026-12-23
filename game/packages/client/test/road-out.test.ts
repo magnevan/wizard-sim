@@ -21,21 +21,19 @@ describe('the road out of the infirmary', () => {
     syncRoadOut(w);
     expect(ROAD_GLASS.every((m) => m.emissiveIntensity < 0.1)).toBe(true);
     const at = (s: number) => { w.inf!.state[IS.road] = 1 + s * 60; syncRoadOut(w); return lit(); };
-    expect(at(0.7)).toEqual([true, false, false, false, false, false, false]);
-    expect(at(1.4)).toEqual([true, true, false, false, false, false, false]);
-    expect(at(6)).toEqual(Array(7).fill(true));
+    expect(at(0.7)).toEqual([true, false, false, false, false, false]);
+    expect(at(1.4)).toEqual([true, true, false, false, false, false]);
+    expect(at(6)).toEqual(Array(6).fill(true));
     w.inf!.state[IS.road] = 0;   // rolled back to before it
     syncRoadOut(w);
-    expect(lit()).toEqual(Array(7).fill(false));
+    expect(lit()).toEqual(Array(6).fill(false));
   });
 
-  it('has the first two in view of the well, either side of the road', () => {
+  it('has the first in view of the well', () => {
     for (const d of [infirmary, opening]) {
       const ins = d.instances as { src?: string; x: number; y: number }[], well = ins.find((i) => /^(infirmary\.)?well$/.test(i.src ?? ''))!;
-      for (const k of [0, 1]) {
-        const l = ins.find((i) => roadLamp(i.src) === k)!;
-        expect(Math.abs(l.x - well.x)).toBeLessThan(20); expect(Math.abs(l.y - well.y)).toBeLessThan(16);
-      }
+      const l = ins.find((i) => roadLamp(i.src) === 0)!;
+      expect(Math.abs(l.x - well.x)).toBeLessThan(20); expect(Math.abs(l.y - well.y)).toBeLessThan(16);
     }
   });
 
@@ -47,7 +45,7 @@ describe('the road out of the infirmary', () => {
   it('knows its lamps by their piece ids in both rooms', () => {
     for (const d of [infirmary, opening]) {
       const found = (d.instances as { src?: string }[]).map((i) => roadLamp(i.src)).filter((k) => k !== undefined);
-      expect(found.sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      expect(found.sort()).toEqual([0, 1, 2, 3, 4, 5]);
     }
   });
 

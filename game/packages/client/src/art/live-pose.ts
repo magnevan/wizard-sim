@@ -262,6 +262,8 @@ export function deathFrom(slug: string, s: RigState, who: number): { from: numbe
 }
 /** How long (s) a body killed getting up takes to ease from that pose into its fall. */
 export const DEATH_EASE = 0.15;
+/** Art px a model unit is drawn at (view3d/bodies.ts BODY_SCALE, at 16 px a world unit), for a clip's stride. */
+const STRIDE_PX = 17;
 /** Seconds a get-up runs on after the body can act again (RigState.fell ends with it). */
 export const riseTail = (revived: boolean): number => (revived ? RISE.revive : RISE.tail);
 
@@ -281,10 +283,10 @@ function wizardProps(s: RigState): string[] {
 export function livePose(slug: string, s: RigState, who: number): LivePose {
   const meta = liveMeta(slug)!, face = s.faceT, flash = s.flash >= 9;
   const dur = (m: string) => meta.clips[m]?.duration ?? 1;
-  // walk and run go by the distance walked over the clip's stride (art px: model units x the squash x 16 px a unit),
+  // walk and run go by the distance walked over the clip's stride (STRIDE_PX: art px),
   // so the feet stay planted whatever the body's speed
   const step = (m: string) => {
-    const c = meta.clips[m], stride = (c?.stride ?? 1) * 1.15 * 16;
+    const c = meta.clips[m], stride = (c?.stride ?? 1) * STRIDE_PX;
     return (((s.dist / stride) % 1) + 1) % 1 * (c?.duration ?? 1);
   };
   const legs = s.spd >= 1 ? 'run' : 'walk';

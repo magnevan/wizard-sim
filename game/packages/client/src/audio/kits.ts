@@ -172,6 +172,11 @@ export const LIFE_KIT = {
   beamStart: [{ clips: ['y-grace-bow'], gain: 0.3116 }],
   beam: [{ clips: ['y-canopy-flow'], gain: 0.48, loop: true, scatter: true, attack: 0.23, release: 0.24 }],
   place: [{ clips: ['y-grace-bow'], gain: 0.38, rate: 0.89 }],
+  // the healing burst: the beam's bow and leaves in one breath
+  force: [
+    { clips: ['y-grace-bow'], gain: 0.52 },
+    { clips: ['y-canopy-flow'], gain: 0.75, loop: true, scatter: true, attack: 0.05, hold: 0.16, release: 0.42 },
+  ],
   ground: [{ clips: ['y-life-breath'], gain: 0.115, rate: 0.87, loop: true, scatter: true, attack: 0.48, release: 0.52 }],
   tick: [{ clips: ['y-grace-bow'], gain: 0.076, rate: 1.32, hold: 0.065, release: 0.12, cents: 60 }],
   burst: [

@@ -73,7 +73,8 @@ const LIST = [
   { key: 'itHolds', by: 'lineGuard', text: "It's shut. It'll hold!", seconds: 3 },
   { key: 'noWater', by: 'newsGuard', text: "Some got past you! They've got torches, and there's no water!", seconds: 4.5 },
   // the dry basin (basin.ts)
-  { key: 'wellDead', by: 'bucketHand', text: "The well's dead, and we can't get near it!", seconds: 3.5 },
+  { key: 'offMyWell', by: 'wellKeeper', text: "Get them off my well! I can't leave the stone!", seconds: 3.5 },
+  { key: 'nowTheWell', by: 'wellKeeper', text: 'Now the well! Never mind the fire, look at me!', seconds: 3.5 },
   { key: 'itsComing', by: 'bucketHand', text: "It's coming! There's water!", seconds: 3 },
   { key: 'gotAway', by: 'bucketHand', text: "The rest went for the guards' yard! Down the road!", seconds: 3.5 },
   // the yard's fire is out, and the way to the harbor (yard-fire.ts, harbor-folk.ts)

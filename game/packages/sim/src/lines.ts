@@ -67,7 +67,7 @@ const LIST = [
   { key: 'putItUp', by: 'lineGuard', text: "That's Shield. Put one up, you'll want it past here.", seconds: 3.5 },
   { key: 'cantClose', by: 'lineGuard', text: "It can't close! Burn that cart!", seconds: 3 },
   { key: 'stamping', by: 'lineGuard', text: "They're stamping it out!", seconds: 2.5 },
-  { key: 'needLife', by: 'lineGuard', text: "I'm hurt! I need some of that Life!", seconds: 3 },
+  { key: 'needLife', by: 'lineGuard', text: "I'm hurt! Help me up!", seconds: 3 },
   { key: 'itHolds', by: 'lineGuard', text: "It's shut. It'll hold!", seconds: 3 },
   { key: 'gotIn', by: 'youngGuard', text: 'Goblins got in! The sergeant needs hands at the main gate.', seconds: 3.5 },
   { key: 'thisWay', by: 'youngGuardOnWay', text: 'This way!', seconds: 2 },

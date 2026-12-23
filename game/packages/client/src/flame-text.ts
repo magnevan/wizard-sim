@@ -8,11 +8,9 @@ import { THE_END, downPrompt } from './battery-text';
 
 const CLEAR: BatteryPrompt = { head: 'Drive them off the well', keys: [] };
 const STEADY: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x' }] };
-const TO_WELL: BatteryPrompt = { head: 'Go to the well', keys: [] };
 const HANDS: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x', hold: true }] };
 const LIGHT: BatteryPrompt = { head: 'Set the cart alight', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
 const AGAIN: BatteryPrompt = { head: 'It\'s out: light it again', keys: [{ key: 'fire' }, 'then', { key: 'rmb', hold: true }] };
-const HELD: BatteryPrompt = { head: 'Burn them off the cart first', keys: [] };
 const PANE_KEYS: BatteryPrompt['keys'] = [{ key: 'shield' }, 'then', { key: 'shift' }, 'plus', { key: 'lmb' }];
 const TRY: BatteryPrompt = { head: 'Put up a wall of glass', keys: PANE_KEYS };
 const ARROWS: BatteryPrompt = { head: 'Arrows! Drag out your glass', keys: PANE_KEYS };
@@ -41,7 +39,7 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!atFlame(w, i)) return undefined;
   const down = downPrompt(w, i);
   if (down) return down;
-  if (phase === FLAME_PHASE.well) return !wellClear(w) ? (atWell(w, i) ? CLEAR : undefined) : !atWell(w, i) ? TO_WELL : site.grey ? STEADY : HANDS;
+  if (phase === FLAME_PHASE.well) return !atWell(w, i) ? undefined : !wellClear(w) ? CLEAR : site.grey ? STEADY : HANDS;
   if (resting(w)) return f.state[FS.calm] > T(FLAME.landed) ? TRY : undefined;
   if (!glassStopped(w) && !inTheOpen(w, i)) return undefined;
   const knows = !!(f.state[FS.caught] & (1 << i)); // your own glass has caught a volley: nothing more to tell
@@ -50,5 +48,5 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   // how much has burned is the bar's to tell
   if (f.wedge[FW.lit]) return f.state[FS.came] > 0 && f.state[FS.came] < T(FENCE) ? SHIELD : undefined;
   // (with goblins on it, fire goes out again at once)
-  return f.wedge[FW.burned] > 0 ? (cartHeld(w) ? HELD : AGAIN) : b.x[i] - site.x < 0 ? LIGHT : undefined;
+  return f.wedge[FW.burned] > 0 ? (cartHeld(w) ? undefined : AGAIN) : b.x[i] - site.x < 0 ? LIGHT : undefined;
 }

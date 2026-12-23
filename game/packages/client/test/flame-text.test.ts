@@ -13,11 +13,11 @@ const head = (w: World): string | undefined => flamePrompt(w, 0)?.head;
 const atCart = (): World => { const w = open(), st = w.flame!.state; st[FS.phase] = FLAME_PHASE.cart; st[FS.glass] = T(60); st[FS.held] = 1; st[FS.calm] = T(60); stand(w, -28, 5); return w; };
 
 describe('the shield fight\'s prompts', () => {
-  it('steady the well: the key only where X works', () => {
+  it('steady the well: only where X works', () => {
     const w = open(), [x, y] = flameSite(w.def)!.well;
     for (let i = 4; i < w.bodies.kind.length; i++) if (w.flame!.tag[i] !== FTAG.guard && w.flame!.tag[i]) w.bodies.kind[i] = KIND.none;
     stand(w, x + FLAME.wellReach + 0.2, y);
-    expect(head(w)).toBe('Go to the well');
+    expect(head(w)).toBeUndefined();
     stand(w, x + FLAME.wellReach - 0.1, y);
     expect(head(w)).toBe('Steady the well');
   });
@@ -27,7 +27,7 @@ describe('the shield fight\'s prompts', () => {
     w.flame!.wedge[FW.burned] = 0.3;
     expect(head(w)).toBe('It\'s out: light it again');
     w.flame!.tag[spawnEnemy(w, ARCH.swarmer, o.x - 28, o.y - 0.3)] = FTAG.stamper;
-    expect(head(w)).toBe('Burn them off the cart first');
+    expect(head(w)).toBeUndefined();
   });
 
   it('the opening ends here: a while after the wall stands shut, along the strip and down the ramp', () => {

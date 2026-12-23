@@ -346,8 +346,9 @@ describe('recipes', () => {
 
   test('a plant is chopped and breaks, with no punch and no growl', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
-    const names = (arch: number, look: number, ev?: number) => {
+    const names = (arch: number, look: number, ev?: number, kind: number = HIT_KIND.none) => {
       const sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), i = spawnEnemy(w, arch, 0, -3, {});
+      w.bodies.lastKind[i] = kind;
       w.events = [ev ? { tick: w.clock[0], kind: 'fizzle', who: i, x: 0, y: -3, look: arch, ev } : { tick: w.clock[0], kind: 'hit', who: i, src: -1, x: 0, y: -3, amount: 8, look }];
       dir.afterStep(w, () => true); dir.frame(w, ear, 1);
       return sink.plays.flatMap(clipsOf);
@@ -355,6 +356,7 @@ describe('recipes', () => {
     for (const a of [ARCH.thorns, ARCH.vine, ARCH.bramble]) {
       expect(names(a, 0).filter((c) => /^(vine|punch)/.test(c))).toEqual([expect.stringMatching(/^vine-hit-/)]);
       expect(names(a, EL.fire).filter((c) => /^(vine|punch)/.test(c)), 'a spray only burns it').toEqual([]);
+      expect(names(a, EL.cold, undefined, HIT_KIND.melee).filter((c) => /^(vine|punch)/.test(c)), 'an icy blade chops it').toEqual([expect.stringMatching(/^vine-hit-/)]);
       expect(names(a, 0, EV.death)).toEqual([expect.stringMatching(/^vine-break-/)]);
     }
     expect(names(ARCH.swarmer, 0, EV.death).some((c) => c.startsWith('growl'))).toBe(true);

@@ -5,7 +5,7 @@ topic: Sound
 ---
 # Vines are chopped, not killed
 
-**Decision.** A blow on the road's thorns, a well's vine knots or a bramble plays a chop into woody stem, one of three. When it gives way the stem cracks and twigs fall, one of two. A spell that only burns, soaks or freezes it plays that element's landing and no chop.
+**Decision.** A blow, plain or with an elemental weapon, on the road's thorns, a well's vine knots or a bramble plays a chop into woody stem, one of three. When it gives way the stem cracks and twigs fall, one of two. A spell that only burns, soaks or freezes it plays that element's landing and no chop.
 
 **Why.** Magne, after a playtest: "Annoying for sounds on thorns". They played the hit for a body, and a goblin's growl and a punch when they fell. Astra made the new sounds by ear.
 

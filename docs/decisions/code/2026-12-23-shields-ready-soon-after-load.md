@@ -11,7 +11,7 @@ topic: 3D view
 - The pane draws in groups, one material for each set of coats a segment wears. So there are at most the bare glass, seven coats and the pairs, however many shields stand, and never a program for "Fire and Cold on screen".
 - Each look is kept for good on a mesh that is never drawn (`field.pane.kept`, `ward.kept`), so its program stays.
 - The loading screen compiles the bare glass, the mirror ward and the fire coat's haze. The seven coats and seven wards are handed to the driver one at a time from the first frames of play, and a pair when first worn (`FirstUse`, `fx/first-use.ts`).
-- A shield or ward whose program isn't ready draws with its lead coat alone, or bare, until it is.
+- A shield or ward whose program isn't ready draws with its lead coat alone, or bare, until it is, or for 300 drawn frames at most: a driver may never say one is ready before it is drawn.
 - The meshes get a position attribute when they are made. Whether a mesh has one is part of three's program key, so the bare glass used to compile once at load and again at the first shield.
 
 **Rejected.** Compiling all fourteen behind the loading screen: no slower in software drawing, but these shaders have taken Direct3D many seconds before ([code/2026-12-10-pane-shader-per-coats](2026-12-10-pane-shader-per-coats.md)), and a longer load costs everyone for something few need in the first seconds.

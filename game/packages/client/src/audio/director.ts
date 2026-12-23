@@ -133,7 +133,7 @@ const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.brambl
 type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | null;
 const struckBy = (w: World, e: SimEvent): Struck => {
   const sword = bySword(w, e);
-  if (e.kind === 'hit' && e.who >= 0 && w.bodies.kind[e.who] !== KIND.wizard && PLANTS.has(w.bodies.arch[e.who])) return sword || !e.look || e.look === EL.sigil || e.look === EL.earth ? 'chop' : 'plant';
+  if (e.kind === 'hit' && e.who >= 0 && w.bodies.kind[e.who] !== KIND.wizard && PLANTS.has(w.bodies.arch[e.who])) return sword || w.bodies.lastKind[e.who] === HIT_KIND.melee || !e.look || e.look === EL.sigil || e.look === EL.earth ? 'chop' : 'plant';
   return sword ? 'sword' : byArrow(w, e) ? 'arrow' : null;
 };
 

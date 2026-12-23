@@ -7,12 +7,16 @@ import type * as THREE from 'three';
 
 type Prog = { isReady(): boolean };
 
+/** The most frames to wait for one program: a driver may never say one is ready until it is drawn (shader-wait.ts). */
+const PATIENCE = 300;
+
 export class FirstUse {
   /** Off (labs, stills, the bench), everything counts as ready and compiles as it is drawn, so a picture never depends on the driver's speed. */
   hold = false;
   /** Still to hand over, the next first. */
   private queue: THREE.Mesh[] = [];
-  private compiling = new Set<THREE.Mesh>();
+  private compiling: THREE.Mesh | null = null;
+  private waited = 0;
   private done = new WeakSet<THREE.Mesh>();
 
   /** Make `mesh`'s program when there is time. It is never drawn itself, and the stage's warm-up passes it over. */
@@ -28,8 +32,10 @@ export class FirstUse {
 
   /** Once a frame: hand over the next when the last has finished (`program`, of a mesh's material). */
   step(compile: (mesh: THREE.Mesh) => void, program: (m: THREE.Material) => Prog | undefined): void {
-    for (const m of this.compiling) if (program(m.material as THREE.Material)?.isReady() ?? true) { this.compiling.delete(m); this.done.add(m); }
-    const next = this.compiling.size ? undefined : this.queue.shift();
-    if (next) { compile(next); this.compiling.add(next); }
+    const m = this.compiling;
+    if (m && ((program(m.material as THREE.Material)?.isReady() ?? true) || ++this.waited > PATIENCE)) { this.done.add(m); this.compiling = null; }
+    if (this.compiling) return;
+    this.compiling = this.queue.shift() ?? null; this.waited = 0;
+    if (this.compiling) compile(this.compiling);
   }
 }

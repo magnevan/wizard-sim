@@ -21,6 +21,14 @@ describe('first use', () => {
     expect(made[2]).toBe(ms[1]);
   });
 
+  test('one that never says it is ready does not hold up the rest', () => {
+    const { u, ms } = three(), made: Mesh[] = [];
+    u.hold = true;
+    for (let k = 0; k < 1000; k++) u.step((m) => made.push(m), () => ({ isReady: () => false }));
+    expect(made).toEqual(ms);
+    expect(u.ready(ms[0])).toBe(true);
+  });
+
   test('a lab or a still never waits', () => {
     const { u, ms } = three();
     expect(ms.map((m) => u.ready(m))).toEqual([true, true, true]);

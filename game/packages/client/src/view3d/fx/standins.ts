@@ -537,7 +537,8 @@ export class Standins {
   // ---- telegraphs and previews -----------------------------------------------------------------------------------------
   private telegraphs(w: World, t: number): void {
     const b = w.bodies, B = this.batch, enc = w.enc;
-    if (enc.state[0]) for (let p = 0; p < MAX_PORTALS; p++) {
+    // (Survive's portals have their own look: view3d/survive.ts)
+    if (enc.state[0] && !w.run) for (let p = 0; p < MAX_PORTALS; p++) {
       if (!enc.total[p]) continue;
       B.ring(B.tintBuf, enc.px[p], enc.py[p], 0, 1.2, lin('#2a0d33'), 0.6);
       B.circle(B.glowBuf, enc.px[p], enc.py[p], 1.2, 0.12, PORTAL, 0.6 + 0.3 * Math.sin(t * 6 + p));

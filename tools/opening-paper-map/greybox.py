@@ -431,7 +431,7 @@ LOOKOUTS = [
     ('lookout-harbor', 'the head of the harbor stair', (-152, -38), (-200, 23), 'the quay'),
     ('lookout-ward', "the ward line's back gate", (0, -156), (0, -217), 'the pylons'),
 ]
-ROAD_LAMP = {'post': 'lamp-post-iron', 'lantern': 'lantern-gold'}     # one kind all the way to the battery
+ROAD_LAMP = {'post': 'lamp-post-stone', 'lantern': 'lantern-gold'}     # one kind all the way to the battery
 LAMP_REACH = 8       # u: the furthest a lamp stands from its road's middle
 LAMP_EVERY, LAMP_CLEAR = 16, 1.8     # u along the road between lamps, and from a lamp to the nearest paved corner
 def lamps(name, pts, last=None):

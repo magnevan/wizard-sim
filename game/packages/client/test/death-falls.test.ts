@@ -56,7 +56,8 @@ test('a burned body is not thrown, a struck one is', () => {
   const tick = () => { track.beforeStep(w); step(w, [NO_INPUT]); track.afterStep(w); };
   for (let k = 0; k < 30; k++) tick();
   for (const i of [a, c]) { b.hp[i] = 0; b.lastDX[i] = 0; b.lastDY[i] = -1; b.lastKind[i] = HIT_KIND.burst; }
-  b.lastHit[a] = w.clock[0]; b.lastHit[c] = w.clock[0] - 60;
+  b.lastHit[a] = w.clock[0];
+  b.hp[c] = 0.01; b.burn[c] = 60; b.burnPool[c] = 40;   // struck once, long ago; the burn finishes it
   tick();
   expect(falls.map((f) => f.who).sort()).toEqual([a, c].sort());
   const thrown = (i: number) => { const p = falls.find((f) => f.who === i)!.plan!; return Math.hypot(p.dx, p.dy); };

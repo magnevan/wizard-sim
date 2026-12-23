@@ -359,7 +359,7 @@ export class Bodies3D {
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
     const k = deathFrom(slug, f.s, f.who);
-    const last = livePose(slug, f.s, f.who);
+    const last = this.frozenPose.get(f.who) ?? livePose(slug, f.s, f.who);   // (a frozen body dies in the pose it froze in)
     this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });
   }
 
@@ -382,14 +382,20 @@ export class Bodies3D {
   private drawPlanned(d: Fall, plan: FallPlan, s: number, toScene: (x: number, y: number) => THREE.Vector3): void {
     const at = fallAt(plan, s), sink = at ? Math.max(0, at.over - DEATH_HOLD - plan.linger) / DEATH_SINK : 0;
     if (s < 0 || sink > 1) { this.free(d.shown); this.falls.splice(this.falls.indexOf(d), 1); return; }
-    const x = d.x + plan.dx * (at?.gone ?? 0), y = d.y + plan.dy * (at?.gone ?? 0), lift = 0.22 * Math.hypot(plan.dx, plan.dy) * (at?.up ?? 0);
-    d.shown.holder.position.copy(toScene(x, y));
-    d.shown.holder.position.y += lift - sink * sink * 1.2 * this.scale;
+    const high = 0.22 * Math.hypot(plan.dx, plan.dy), down = sink * sink * 1.2 * this.scale, pos = d.shown.holder.position;
+    const spot = (gone: number) => toScene(d.x + plan.dx * gone, d.y + plan.dy * gone);
+    pos.copy(spot(at?.gone ?? 0));
+    pos.y += high * (at?.up ?? 0) - down;
     let p: LivePose = { ...d.last, flash: false };
     if (at) {
-      const run = s - plan.delay, w2 = Math.max(0, 1 - run / FALL_EASE), k = Math.min(1, run / FALL_TURN), turn = plan.face - d.last.face;
-      p = { move: plan.clip, t: at.t, face: d.last.face + Math.atan2(Math.sin(turn), Math.cos(turn)) * k * (2 - k), flash: false,
-        drop: FALLS[plan.clip].from + FALL_EASE * plan.rate, ...(w2 > 0 ? { move2: d.last.move, t2: d.last.t, w2 } : {}) };
+      const run = s - plan.delay, w2 = Math.max(0, 1 - run / FALL_EASE), turn = plan.face - d.last.face;
+      const facing = (r: number) => { const k = Math.min(1, r / FALL_TURN); return d.last.face + Math.atan2(Math.sin(turn), Math.cos(turn)) * k * (2 - k); };
+      p = { move: plan.clip, t: at.t, face: facing(run), flash: false, drop: FALLS[plan.clip].from + FALL_EASE * plan.rate };
+      if (run >= FALL_EASE) {   // what it held stays where it let go
+        const then = fallAt(plan, plan.delay + FALL_EASE)!, q = spot(then.gone);
+        p.left = { x: q.x - pos.x, y: q.y - down - pos.y, z: q.z - pos.z, face: facing(FALL_EASE), up: (high * then.up) / this.scale };
+      }
+      Object.assign(p, w2 > 0 ? { move2: d.last.move, t2: d.last.t, w2 } : {});
     }
     this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0);
   }

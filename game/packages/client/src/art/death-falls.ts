@@ -2,7 +2,7 @@
  * How each body of a crowd falls when it dies (view3d/bodies.ts draws it): which fall clip, which way it is thrown and
  * how far, when it starts and how fast it goes. Bodies killed by one blast share a tick and mostly a pose, so with one
  * clip they fell in step. Only the view reads this. It is worked out from the tick's deaths alone, never from a running
- * random number or an earlier frame, so every player's screen shows the same falls and a rollback shows them again.
+ * random number or an earlier frame, so the same deaths fall the same way on every player's screen.
  * why: code/2026-12-23-crowd-deaths
  */
 import { HIT_KIND } from '@wizard-sim/sim';
@@ -74,7 +74,7 @@ export function planFalls(dead: readonly Death[]): FallPlan[] {
       if (score > best) { best = score; clip = c; }
     }
     const f = FALLS[clip], crowd = dead.length > 1;
-    const turn = f.back ? wrap(way + Math.PI - d.face) : 0;
+    const turn = f.back && !behind ? wrap(way + Math.PI - d.face) : 0;
     const far = b && flat ? (THROW[b.kind] ?? 0) * f.far * d.light * (0.7 + 0.6 * r(1)) * (1 + 0.5 * Math.min(1, b.over)) : 0;
     const to = way + (r(2) - 0.5) * 0.5;
     plans.push({

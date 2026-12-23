@@ -202,6 +202,7 @@ export class BodyTrack {
     this.seenTick = w.clock[0];
     for (const e of w.events) {
       if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0) {
+        if (!e.dot) this.struckAt[e.who] = e.tick;
         // a repeat hit, or one on a burning body (burning is spent as a steady trickle of hits), only glimmers: as full
         // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
@@ -315,6 +316,8 @@ export class BodyTrack {
     }
   }
 
+  /** The tick each body was last hurt by a blow, not by its own burning. */
+  private struckAt = new Int32Array(MAX_BODIES).fill(-99);
   /** The bodies that died in the step being read, waiting for sendFalls. */
   private fallen: { f: Fallen; e: SimEvent }[] = [];
   /** A warband body died: its last rig state is kept for sendFalls. */
@@ -334,7 +337,8 @@ export class BodyTrack {
     if (!this.fallen.length) return;
     const b = w.bodies, up = this.fallen.filter(({ f }) => f.s.fell !== f.s.fell);
     const plans = planFalls(up.map(({ f, e }) => {
-      const struck = b.lastHit[f.who] >= f.tick - 1;   // else a burn finished it, long after the blow
+      // a burn that finishes a body keeps its last blow's direction, however old
+      const struck = b.lastHit[f.who] >= f.tick - 1 && (e.el !== EL.fire || f.tick - this.struckAt[f.who] <= 6);
       // the burst that killed it: the one it was pushed straight away from
       let from = 0;
       if (struck) for (const q of w.events) if (q.kind === 'burst') {

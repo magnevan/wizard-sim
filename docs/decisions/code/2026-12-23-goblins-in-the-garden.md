@@ -19,4 +19,4 @@ topic: Sim and determinism
 
 **Rejected.** A real raider that flees: it could be cornered, hit or left standing. A run played by each client: friends would see it at different times. New panels and a lantern from Meshy: they would not match the ones beside them.
 
-**Consequences.** The run and the clip share their times: changing `GARDEN.trip`, `dive` or `for` means `tools/sprites-3d/garden_moves.py` and an export too. The tower's model is no longer what Meshy made; the script's first argument is that original, in git at `1390d54`.
+**Consequences.** The run and the clip share their times: changing `GARDEN.trip`, `dive` or `for` means `tools/sprites-3d/garden_moves.py` and an export too. The script's first argument is the tower as Meshy made it, in git at `1390d54`; the tower itself is built in code since ([record](2026-12-23-battery-tower-in-code.md)), with the same hook.

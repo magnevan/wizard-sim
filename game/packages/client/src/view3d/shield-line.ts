@@ -36,14 +36,14 @@ const sprung = (k: number): number => (k <= 0 ? 0 : HALF_UP * (1 - (1 - k) ** 2 
 /** The channel's half widths (u): the light's bed, the bronze lip, the stone; and the tops of the stone and the lip. */
 const BED = 0.25, RIM = 0.34, EDGE = 0.72, STONE_H = 0.2, RIM_H = 0.23;
 
-const col = (hex: number, k = 1) => { const c = new T.Color(hex); return [c.r * k, c.g * k, c.b * k] as const; };
-type Rgb = readonly [number, number, number];
-const GOLD = col(0xf4d68a, 1.15), BRONZE = col(0x4a4c34), DARK = col(0x14201f), STEEL = col(0x9a9ea0);
-const STONES = [0xcbb28a, 0xc2a67d, 0xd3bd97, 0xb99d76].map((h) => col(h)), JOINT = col(0x6b5a44);
+export const col = (hex: number, k = 1) => { const c = new T.Color(hex); return [c.r * k, c.g * k, c.b * k] as const; };
+export type Rgb = readonly [number, number, number];
+export const GOLD = col(0xf4d68a, 1.15), BRONZE = col(0x4a4c34), DARK = col(0x14201f), STEEL = col(0x9a9ea0);
+export const STONES = [0xcbb28a, 0xc2a67d, 0xd3bd97, 0xb99d76].map((h) => col(h)), JOINT = col(0x6b5a44);
 const ASLEEP = col(0x1a3c16), LIT: Rgb = [3.2, 3.1, 2.8];
 
 /** Dark green enamel with its gilt line: painted (metalTex's lower half), so its colour here is white. */
-const ENAMEL: Rgb = [1, 1, 1];
+export const ENAMEL: Rgb = [1, 1, 1];
 
 /** A steady pseudo-random number for the painting below. */
 const dice = () => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
@@ -75,7 +75,7 @@ const metalTex = canvasTex(256, 512, (x) => {
   blotch(x, r, 512, 128, 128, 50, 10, '12,30,28', 0.8);
 });
 /** A halo that thins away to nothing, with no edge to it. */
-const haloTex = canvasTex(64, 64, (x) => {
+export const haloTex = canvasTex(64, 64, (x) => {
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${(Math.exp(-((i / 10) ** 2) * 5) - Math.exp(-5)) / (1 - Math.exp(-5))})`);
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
@@ -89,8 +89,8 @@ const stoneTex = canvasTex(256, 256, (x) => {
 });
 for (const t of [metalTex, stoneTex]) if (t) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; }
 
-const STONE = new T.MeshStandardMaterial({ vertexColors: true, map: stoneTex, roughness: 0.92 });
-const METAL = new T.MeshStandardMaterial({ vertexColors: true, map: metalTex, metalness: 0.5, roughness: 0.42 });
+export const STONE = new T.MeshStandardMaterial({ vertexColors: true, map: stoneTex, roughness: 0.92 });
+export const METAL = new T.MeshStandardMaterial({ vertexColors: true, map: metalTex, metalness: 0.5, roughness: 0.42 });
 /** The shade the stone throws on the ground at its foot. */
 const SHADE = new T.MeshBasicMaterial({ color: 0x1a2410, map: haloTex, transparent: true, opacity: 0.75, depthWrite: false });
 const LIGHT = new T.MeshBasicMaterial({ vertexColors: true });
@@ -98,10 +98,10 @@ const LIGHT = new T.MeshBasicMaterial({ vertexColors: true });
 const BURN = new T.MeshBasicMaterial({ vertexColors: true, depthWrite: false });
 const GLOW = new T.MeshBasicMaterial({ vertexColors: true, map: haloTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
 
-type V3 = readonly [number, number, number];
+export type V3 = readonly [number, number, number];
 
 /** Triangles being gathered into one mesh. */
-class Build {
+export class Build {
   readonly p: number[] = []; readonly n: number[] = []; readonly c: number[] = []; readonly uv: number[] = [];
   vert(p: V3, n: V3, c: Rgb, u = 0, v = 0): void { this.p.push(...p); this.n.push(...n); this.c.push(...c); this.uv.push(u, v); }
   /** `metal`: painted from metalTex's halves; otherwise from the stone's grain. */
@@ -181,7 +181,7 @@ const SECTION: readonly (readonly [number, number])[] = [[-1, 0], [-0.76, 0.8], 
 const PANEL = [GOLD, ENAMEL, GOLD, GOLD, ENAMEL, GOLD];
 /** A quad's corners as two triangles, for the east arm and, mirrored, the west one. */
 const ARM_QUAD = [0, 1, 2, 0, 2, 3], ARM_QUAD_W = [0, 2, 1, 0, 3, 2];
-const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+export const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
 /** Numbers written in turn over a mesh's position (and normal, colour) as it moves. */
 class Pen {
@@ -264,24 +264,6 @@ function collar(stone: Build, metal: Build, x: number, g: number, z: number, see
   metal.turn(x, g, z, [[0.55, 0.5], [0.36, 0.46]], 28, () => BRONZE);
   metal.turn(x, g, z, [[0.4, 0.46], [0.4, 0.57], [0.34, 0.57], [0.32, 0.5], [0, 0.48]], 20, (band) => (band === 3 ? DARK : GOLD));
 }
-
-/** A pylon's well, a small cousin of its foot: the same ring and collar with a lamp in the cup, `vessels` little cups standing round it, and a gilt channel `long` u along +x to the pylon. Its lights are the caller's (WELL_AT). */
-export function wellMeshes(vessels: number, long: number): T.Mesh[] {
-  const stone = new Build(), metal = new Build(true);
-  collar(stone, metal, 0, 0, 0, 3);
-  for (let n = 0; n < vessels; n++) {
-    const [x, z] = vesselAt(n, vessels);
-    metal.turn(x, 0.38, z, [[0.1, 0], [0.1, 0.12], [0.19, 0.24], [0.2, 0.36], [0.14, 0.36], [0.12, 0.26], [0, 0.24]], 12, (band) => (band === 1 || band === 2 ? ENAMEL : band > 4 ? DARK : GOLD));
-  }
-  for (const e of [-1, 1]) {
-    const lip: [number, number][] = [[0.1, 0], [0.12, 0.13], [0.22, 0.13], [0.24, 0]];
-    metal.run(1.15, long, 0, 0, e > 0 ? lip : lip.map(([p, q]) => [-p, q] as [number, number]).reverse(), [GOLD]);
-  }
-  return [stone.mesh(STONE), metal.mesh(METAL)].map((m) => { m.castShadow = m.receiveShadow = true; return m; });
-}
-/** The lamp's height and size in the well's cup, and the light's in each vessel, u. */
-export const WELL_AT = { lamp: 0.72, lampR: 0.3, light: 0.74, lightR: 0.15 };
-export const vesselAt = (n: number, of: number): [number, number] => { const a = ((n + 0.5) / of) * Math.PI * 2; return [Math.cos(a) * 0.99, Math.sin(a) * 0.99]; };
 
 /** `scene` puts a sim point in the kit's scene; `heightAt` is the kit's ground under a sim point, NaN where there is none. */
 /** `past`: the pylons beyond the glass's end that stay dark till the shield fight mends them, west to east (flamePylons), and where their channel ends. */

@@ -59,12 +59,14 @@ let MATS: { wall: THREE.Material; trim: THREE.Material; door: THREE.Material } |
 const ART_MATS: Record<string, THREE.Material> = {};
 /** The picture a portal's leaf and carving, or a frieze's panels, are painted in. */
 const artMat = (art: string) => (ART_MATS[art] ??= Object.assign(picture(art, { rough: 0.75, metal: 0, glow: 0.06, plain: 0xdcc9a4, bump: 1.5 }), { side: THREE.DoubleSide }));
+/** The walls' stone. */
+export const masonStone = () => wallStone({ foot: 0.85, moss: MASON.moss, streak: 0.5, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } });
 /** The building system's own wall and dressed stone, and the doorways' door leaves (one set for every wall, so the game's batching merges them). */
 export const masonMats = () => (MATS ??= {
   // the buildings' own cream sandstone in their own colours, the warmth left to the light; each block its own shade with dark
   // joints, the foot darker and mossy, rain streaks under the cornice, so a wall reads weathered at the game's distance
   // (why: code/2026-12-15-masonry-walls-by-rule)
-  wall: wallStone({ foot: 0.85, moss: MASON.moss, streak: 0.5, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } }),
+  wall: masonStone(),
   trim: trimStone({ foot: 0.75, moss: MASON.moss, streak: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, each: true, dark: 0.55 } }),
   // a doorway's leaves: the buildings' own painted arched door (building/place.ts buildingMats)
   door: Object.assign(picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), { side: THREE.DoubleSide }),

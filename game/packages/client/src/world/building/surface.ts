@@ -406,6 +406,8 @@ export type SurfaceOpts = {
 /** The building's wall stone: jointless sandstone, laid by the shader in regular courses, a little moss at its foot
  * where it meets the ground (the contact pass, docs/decisions/code/2026-12-16-contact-at-the-foot.md). */
 export const wallStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xe6e1ee, relief: 1.6, round: 0.07, foot: 0.42, moss: 0.55, blocks: { l: 1.2, h: 0.6, joint: 0.007, shoulder: 0.035, tone: 0.22 }, ...o });
+/** A building's stone or slate, whose head stands over the trees: leaf shade fades out up it (kit-ground.ts CL_FOOT). Not for a wall or railing, whose foot is not its ground. */
+export const leafless = <T extends THREE.Material>(m: T): T => { (m.defines ??= {}).CL_FOOT = ''; return m; };
 /**
  * A plinth's stone: the wall's sandstone a shade darker and rougher than the dressed stone, in lower courses, with more
  * moss at the foot (trim.ts coursesOf). Drawn as the dressed stone's `alt` (trimStone), never a material of its own.

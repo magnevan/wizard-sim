@@ -18,11 +18,11 @@ import { fallMesh } from './kit-fall';
 import { trampleMesh, type TrampleRun } from './kit-trample';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
-import { MASON, masonMats, masonryRuns, type ClimbSpot, type Run, type RunDress, type WallEnd, type WallSeg } from './kit-masonry';
+import { MASON, masonMats, masonStone, masonryRuns, type ClimbSpot, type Run, type RunDress, type WallEnd, type WallSeg } from './kit-masonry';
 import { byFacing, COURSE, flightUpper, PAVE_TINT, roundSteps, type RoundSteps, STEP, stepPlan, stepRuns } from './kit-steps';
 import { rampAt, rampHugs, rampOpen, type Hug } from './kit-ramp';
 import { geometry } from './building/mesh';
-import { trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
+import { gilt, glazing, leafless, trimStone as bTrimStone, wallStone as bWallStone } from './building/surface';
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
@@ -40,6 +40,7 @@ import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
 import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, roadLamp } from './kit-lights';
+import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
@@ -593,6 +594,18 @@ function pipeMats(): PipeMats {
     inside: new THREE.MeshStandardMaterial({ color: 0x2a1c0c, roughness: 0.8, side: THREE.DoubleSide }), stone: saddleStone(),
   });
 }
+let TOWER_MATS: TowerMats | undefined, TOWER_PIPES: PipeMats | undefined;
+/** The battery tower's materials (battery-tower.ts): the walls' stone, the pipes' star, and metals and glass of its own. */
+function towerMats(): TowerMats {
+  const p = pipeMats();
+  if (TOWER_MATS && TOWER_PIPES === p) return TOWER_MATS;   // made again when the pipes' are
+  TOWER_PIPES = p;
+  // (the gilt's own beaten metal, in brass and in old copper)
+  const metal = (color: number, emissive: number, roughness: number) => { const m = gilt(); m.color.setHex(color); m.emissive.setHex(emissive); m.roughness = roughness; return m; };
+  const star = p.band.clone() as THREE.MeshStandardMaterial; star.color.setHex(0xe8dc8c); star.emissive.setHex(0x0e1220);   // (its blue down to the roofs' navy)
+  const copper = metal(0x94483a, 0x30120e, 0.44); copper.defines!.CL_NO_LEAF = '';   // (the dome stands clear of the trees: kit-ground.ts CLOUD_LIGHT)
+  return (TOWER_MATS = { wall: leafless(masonStone()), dressed: leafless(dressedTrim()), gold: gilt(), glass: glazing({ glow: 0.1, sky: 0x8a94d8 }), brass: metal(0xe08f34, 0x4a2608, 0.34), star, copper });
+}
 /**
  * The walls' stone: the painted limestone, world-mapped like every floor and wall of the kit, a buff grey a shade warmer
  * than the picture, so a wall reads apart from the warm paths it holds up. With vertex colours (weathering, each stone's
@@ -1008,8 +1021,8 @@ const UNDER_RAMP = new Set<Inst>(), PIERS_UNDER = new Set<string>(), ALONG_RAMP 
  */
 export const RAMP_RAILS = new Map<Inst, ({ from: number | null; to: number | null; c: number } | null)[]>();
 const RAMP_CORNERS = new Set<Inst>(), RAMP_CORNERS_ENDS = new Set<string>();
-/** A ramp head's corner a wall ends at, and the way of the ramp there (unit, u): the wall's end is cut along the head's line, square to it. */
-const HEAD_ENDS = new Map<string, WallEnd>();
+/** A ramp head's corner a wall ends at, and the way of the ramp there (unit, u): the wall's end is cut along the head's line, square to it. `q`: the other end of the short wall cut across that corner. */
+const HEAD_ENDS = new Map<string, WallEnd & { q: [number, number] }>();
 /** A wall pier's turn where a ramp's rail now runs on straight from it (the corner cut across beside it left out). */
 const PIER_TURN = new Map<string, number>();
 const jkey = (x: number, y: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
@@ -1223,6 +1236,7 @@ function piece(it: Inst): THREE.Group | null {
       g.add(well.group); g.userData.well = well;
       return g;
     }
+    if (kind === 'battery-tower') { g.add(...batteryTower(towerMats()).children); return g; }   // built in code, in the walls' stone
     if (art(g, kind, 0, y)) {
       if (slot !== undefined) coreGlow(g.children[g.children.length - 1], g, k.overgrowth!, slot, M);   // its core dark till cleared
       if (k.shade) { const r = SHADE_R.get(it) ?? (k.shade / 2) * M; if (r > 0) { const sh = groundShade(r / (it.scale ?? 1)); sh.position.y += y; g.add(sh); } } return g; }
@@ -2225,7 +2239,7 @@ const OPEN_SIDE = 0.6;
 function findRampHugs(insts: Inst[]) {
   RAMP_HUGS.clear(); UNDER_RAMP.clear(); PIERS_UNDER.clear(); RAIL_POSTS.clear(); ALONG_RAMP.clear(); RAMP_RAILS.clear(); RAMP_CORNERS.clear(); RAMP_CORNERS_ENDS.clear(); HEAD_ENDS.clear(); PIER_TURN.clear();
   const parapets = insts.filter((i) => i.p.startsWith('edge.parapet') && i.x2 != null && i.low != null), joints = insts.filter((i) => i.p === 'joint.pier' || i.p === 'joint.newel');
-  const edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
+  const cuts: NonNullable<ReturnType<typeof headCut>>[] = [], edges = insts.filter((i) => i.p.startsWith('edge.') && i.x2 != null && i.low != null), cliffs = insts.filter((i) => i.p === 'cliff.face');
   for (const r of insts) {
     if (r.p !== 'connector.flight' || r.style !== 'ramp') continue;
     const hugs = rampHugs(r, edges), open = rampOpen(r, edges, cliffs as { pts?: number[][] }[]);
@@ -2252,9 +2266,15 @@ function findRampHugs(insts: Inst[]) {
     const Wd = Math.hypot(r.x2! - r.x, r.y2! - r.y), ux = (r.x2! - r.x) / Wd, uy = (r.y2! - r.y) / Wd;
     for (const side of [0, 1]) {
       const cut = headCut(r, side, parapets), sg = side ? 1 : -1;
-      if (cut && !RAMP_CORNERS.has(cut.p)) HEAD_ENDS.set(jkey(...cut.at), { way: [r.dx ?? 0, r.dy ?? 0], back: [ux * sg, uy * sg] });
+      if (!cut || RAMP_CORNERS.has(cut.p)) continue;
+      cuts.push(cut);
+      HEAD_ENDS.set(jkey(...cut.at), { way: [r.dx ?? 0, r.dy ?? 0], back: [ux * sg, uy * sg], q: cut.q });
     }
   }
+  // a rail along a wall's end cut across a ramp's head, where another ramp covers the rest of that wall's rail (the turn
+  // between two ramps, one over the other): it guards nothing and joins nothing, so it goes, its two posts with it
+  const meets = (s: Inst, p: Inst, q: [number, number]) => s !== p && Math.abs(s.h - p.h) < 0.05 && (jkey(s.x, s.y) === jkey(...q) || jkey(s.x2!, s.y2!) === jkey(...q)), covered = [...UNDER_RAMP];
+  for (const { p, at, q } of cuts) if (!UNDER_RAMP.has(p) && covered.some((s) => meets(s, p, q)) && !parapets.some((s) => !UNDER_RAMP.has(s) && meets(s, p, q))) { UNDER_RAMP.add(p); PIERS_UNDER.add(jkey(...at)); PIERS_UNDER.add(jkey(...q)); }
 }
 /** A problem the kit found as it built a scene (the map editor shows them with the compiler's own; tests fail on them). */
 export type KitFinding = { code: string; severity: 'warning'; msg: string; at: [number, number]; refs: string[] };
@@ -2299,11 +2319,24 @@ function railFindings(insts: Inst[], G: number): KitFinding[] {
   }
   return out;
 }
+/** u: a piece of wall rail shorter than this that meets no other is a leftover, not a railing (stubFindings). */
+const RAIL_STUB = 2;
+/** Every short piece of a wall's rail that stands by itself, the rest of its wall's rail gone (under a ramp, or never there). One that ends at a cliff closes the gap up to the rock, so it stays. */
+function stubFindings(insts: Inst[], G: number): KitFinding[] {
+  const segs = insts.filter((it) => /^(edge|sweep)\.parapet/.test(it.p) && it.x2 != null && it.low != null && !UNDER_RAMP.has(it)), uses = new Map<string, number>();
+  const rock = insts.filter((i) => i.p === 'cliff.face') as { pts?: number[][] }[];
+  const atRock = (x: number, y: number) => rock.some(({ pts }) => pts?.some((q, i) => { if (!i) return false; const [ax, ay] = pts[i - 1], dx = q[0] - ax, dy = q[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 0.1; }));
+  for (const s of segs) for (const k of [jkey(s.x, s.y), jkey(s.x2!, s.y2!)]) uses.set(k, (uses.get(k) ?? 0) + 1);
+  return segs.filter((s) => Math.hypot(s.x2! - s.x, s.y2! - s.y) < RAIL_STUB && uses.get(jkey(s.x, s.y)) === 1 && uses.get(jkey(s.x2!, s.y2!)) === 1 && !atRock(s.x, s.y) && !atRock(s.x2!, s.y2!)).map((s) => {
+    const at: [number, number] = [(s.x + s.x2!) / 2 / G, (s.y + s.y2!) / 2 / G];
+    return { code: 'rail-stub', severity: 'warning' as const, msg: `a short piece of rail stands by itself at (${at[0].toFixed(1)},${at[1].toFixed(1)})`, at, refs: [String(s.src ?? '')].filter(Boolean) };
+  });
+}
 /** A scene's kit findings (kitFindings), without building it: the ramps' rails worked out as buildKit does. */
 export function sceneFindings(data: KitData): KitFinding[] {
   noteBridgeTails(data.instances);   // (isMasonry reads them)
   findRampHugs(data.instances);
-  return [...railFindings(data.instances, data.G), ...copingFindings(data.instances, data.G)];
+  return [...railFindings(data.instances, data.G), ...stubFindings(data.instances, data.G), ...copingFindings(data.instances, data.G)];
 }
 /**
  * Every retaining wall's open end on a ramp's paving (its head's corner included) that the head rule (HEAD_ENDS) does
@@ -2696,6 +2729,15 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     // against a rising wall: the strip's top, flush under the paving, so no gap shows down into it where the wall's end
     // stops short of the ramp's head (masonry runs cut on the head's line: HEAD_ENDS)
     if (h.kind === 'rise') for (let k = 0; k < N; k++) wall.push({ pts: [P(c0, ts[k], top(ts[k]) - 0.004), P(c0, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k + 1], top(ts[k + 1]) - 0.004), P(c1, ts[k], top(ts[k]) - 0.004)], out: [0, 0, 1] });
+    // and on under that wall's end where it stops short of the head's corner, or the landing's side shows red in the gap
+    const he = h.kind === 'rise' ? HEAD_ENDS.get(jkey(it.x + ax * (side ? W : 0), it.y + ay * (side ? W : 0))) : undefined;
+    if (he) {
+      const cq = (he.q[0] - it.x) * ax + (he.q[1] - it.y) * ay, tq = (he.q[0] - it.x) * ox + (he.q[1] - it.y) * oy, z = top(0) - 0.004;   // (level with the landing along its cut corner, down to the paving beside it)
+      wall.push({ pts: [P(cOut, 0, z), P(cq, tq, z), P(cq, 0, z)], out: [0, 0, 1] }, { pts: [P(cOut, 0, z), P(cOut, tq, top(tq) - 0.004), P(cq, tq, z)], out: [0, 0, 1] });
+      // the landing's side along that cut, where the paving beside it has sloped down a little: a hair in front of it (its stones lie 3 cm proud of its height)
+      const cr = side ? W : 0, dc = Math.abs(cq - cr), D = Math.hypot(dc, tq), nc = (-sg * tq) / D, nt = dc / D, e = 0.01, zt = top(0) + 0.028;
+      wall.push({ pts: [P(cr + nc * e, nt * e, zt), P(cq + nc * e, tq + nt * e, zt), P(cq + nc * e, tq + nt * e, z - 0.6), P(cr + nc * e, nt * e, z - 0.6)], out: [ax * nc + ox * nt, ay * nc + oy * nt, 0] });
+    }
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
     // an open side's own wall stands on a plinth course at its foot, as a building does (wallPlinth)
     if (h.kind === 'drop' || h.kind === 'bank') {
@@ -3084,6 +3126,12 @@ function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number
 }
 /** The 'dressed' stone's face: plain, without the painted relief (its normal map's tooling marks, shifted per stone, read as hatching or wood grain at a slant), each stone its own shade and the joints' rounded shoulders its only relief. */
 const DRESSED = { relief: 0, bump: 0, mottle: 0.5 };
+/** The dressed stone of copings, piers and railings (plainStone 'dressed'), a material of its own. */
+const dressedTrim = (color?: number) => {
+  const m = bTrimStone({ foot: 0, ...DRESSED, ...(color != null ? { color } : {}), blocks: { l: 0.75, h: 0.6, joint: 0.006, shoulder: 0.025, tone: 0.4, dark: 0.55, each: true } });
+  m.shadowSide = THREE.BackSide;   // (closed boxes: they cast from their back faces, so a face the sun grazes is not striped by its own shadow)
+  return m;
+};
 /**
  * The walls' stones (kit-masonry.ts masonMats) for shapes that aren't a run: blocks, joints and tone, without the foot,
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
@@ -3097,9 +3145,8 @@ function plainStone(kind: 'wall' | 'trim' | 'dressed' | 'tread' | 'riser', tint?
     // ('dressed': the trim stone laid face by face, as the building system lays its dressed stone (surface.ts `each`): a
     // coping's run cut into equal stones with joints square to it and no joint along it, a pier's faces in level courses)
     const m = kind === 'wall' ? bWallStone({ foot: 0, blocks: { l: 1.2, h: 0.6, joint: 0.012, shoulder: 0.04, tone: 0.75, dark: 0.45 } })
-      : bTrimStone({ foot: 0, ...(kind === 'dressed' ? DRESSED : {}), ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: kind === 'dressed' ? 0.4 : 0.3, dark: 0.55, each: kind === 'dressed', ...(kind === 'dressed' ? { shoulder: 0.025 } : {}) } });
-    // (the dressed pieces are closed boxes: they cast from their back faces, so a face the sun grazes is not striped by its own shadow)
-    if (kind === 'dressed') m.shadowSide = THREE.BackSide;
+      : kind === 'dressed' ? dressedTrim(tint)
+      : bTrimStone({ foot: 0, ...(tint != null || kind === 'riser' ? { color: kind === 'riser' ? new THREE.Color(tint ?? 0xfff6e0 /* trimStone's own colour */).multiplyScalar(RISER_SHADE).getHex() : tint } : {}), blocks: { l: kind === 'tread' || kind === 'riser' ? STEP.block : 0.75, h: 0.6, joint: 0.006, shoulder: 0.015, tone: 0.3, dark: 0.55, each: false } });
     PLAIN[k] = basin ? basinSteps(m, kind === 'riser', basin.low, basin.rise) : m;
   }
   return PLAIN[k];

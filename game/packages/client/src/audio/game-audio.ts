@@ -99,7 +99,10 @@ export class GameAudio implements SoundSink {
         const r = await fetch(`${this.baseUrl}${id}.ogg`);
         if (!r.ok) throw new Error(String(r.status));
         return r.arrayBuffer();
-      }).then((n) => { this.loaded = n; });
+      }).then((n) => {
+        this.loaded = n;
+        this.director.restartLoops(); // one that began before its clips were in is playing a stand-in that doesn't loop
+      });
     } catch { this.ctx = null; this.engine = null; }
   }
 

@@ -240,6 +240,7 @@ export function waterMesh(rings: Ring[], y: number, size: [number, number], time
   const geo = new THREE.PlaneGeometry(bw, bh, Math.min(256, Math.ceil(bw)), Math.min(256, Math.ceil(bh))).rotateX(-Math.PI / 2);
   // transparent only where it laps up a sandy shore (alpha 1 elsewhere); the polygon offset lets that lap win over the sand it lies on
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+  mat.name = 'water';
   const tl = toward ? Math.hypot(toward[0], toward[1]) : 0;
   const [fx, fy] = toward && tl > 0 ? [(toward[0] / tl) * 0.06, (toward[1] / tl) * 0.06] : flowOf(rings[0]), speed = Math.hypot(fx, fy) * tile, stream = Math.hypot(fx, fy) > 0.03;
   const col = (c: number) => new THREE.Color(c);

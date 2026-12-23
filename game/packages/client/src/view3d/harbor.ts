@@ -1,0 +1,220 @@
+/**
+ * The opening's harbor, drawn (sim harbor.ts): the frozen sheet over the bay with the kit's own water showing wherever it is
+ * open, the sheet cracking and coming apart, the Cold crystal with its shutters, and what the store breathes out. The crystal
+ * and the shutters are plain stand-ins. All of it is read from w.ice, so a rollback needs nothing undone.
+ * Nothing is drawn while nobody is near, and each frame touches only the cells that are lit or were a frame ago.
+ * why: code/2026-12-23-the-bay-on-the-map
+ */
+import * as THREE from 'three';
+import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, workAdd, type World } from '@wizard-sim/sim';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { tag } from '../census';
+import { CRACKS, TRAIL_FRAG, WALL_FRAG, WIND_FRAG } from './ice';
+import { sceneX, sceneZ } from './scene-map';
+
+/** u from the crystal to the nearest wizard within which it is drawn. */
+const NEAR = 130;
+/** u the sheet lies over the water, and s it takes to come apart once it breaks. */
+const OVER = 0.05, PARTS = 2.6;
+/** The breath's height, u. */
+const WALL_H = 3.4;
+/** The crystal's size and glare after none, one, two and three casts of Fire: each shrinks and dims it, and it takes ICE.between to settle. */
+const SWELL = [1.62, 1.36, 1.14, 0.92], GLARE = [1, 0.68, 0.4, 0.12];
+/** The shutters: u to the side of the crystal that they hang, u in front of it, and u wide and tall. */
+const HANGS = 2.4, FRONT = 2.75, LEAF = 2.35, TALL = 3.4;
+
+const SHEET = /* glsl */`
+const vec3 OWN_LIGHT = vec3(.55), SUNLIT = vec3(.28, .42, .62);
+uniform sampler2D uCells; uniform vec4 uBox; uniform float uOpen, uCrack, uApart; varying vec2 vSim;
+${CRACKS}
+vec3 cellsAt(vec2 p) { return texture2D(uCells, (p - uBox.xy) / uBox.zw).rgb; }
+/** Your own ice at p, and any ice. */
+vec2 iceAt(vec2 p) {
+  vec3 c = cellsAt(p); float own = smoothstep(.28, .42, c.r);
+  float old = uOpen > .5 ? step(uApart * 1.3 - .1, cracks(p * .42)) * step(uApart, .999) : 1.;
+  return vec2(own, max(own, old * smoothstep(.42, .55, c.b) * (1. - smoothstep(.3, .45, c.g))));
+}
+/** The sheet's colour at p: nothing where the bay is open. */
+vec3 sheetColour(vec2 p, out float rough) {
+  vec2 q = p + (vec2(vnoise(p * 2.3), vnoise(p * 2.3 + 40.)) - .5) * .5;
+  vec2 ice = iceAt(q);
+  rough = .55;
+  // its south edge has a thickness
+  if (ice.y < .5) { if (iceAt(q - vec2(0., .3)).y < .5) discard; return vec3(.05, .20, .30); }
+  float drift = vnoise(p * .13) * .6 + vnoise(p * .7) * .4;
+  vec3 old = mix(vec3(.04, .16, .42), vec3(.16, .37, .76), smoothstep(.3, .75, drift));
+  old = mix(old, vec3(.40, .66, 1.05), (1. - smoothstep(.0, .03, cracks(p * .14))) * .7);
+  old = mix(old, vec3(.32, .56, .98), (1. - smoothstep(.0, .035, cracks(p * .43 + 7.))) * .3);
+  vec3 col = mix(old, mix(vec3(.20, .46, .86), vec3(.38, .66, 1.05), vnoise(p * 1.7)), ice.x);
+  float going = max(uCrack * (1. - ice.x), ice.x * (1. - smoothstep(.45, .98, cellsAt(q).r)));
+  return mix(col, vec3(.03, .20, .27), (1. - smoothstep(going * .05, going * .13 + .001, cracks(p * mix(.42, 1.1, ice.x)))) * step(.02, going));
+}`;
+
+/** A shared effect's white, bluer: the opening's golden grade turns plain white to cream. */
+const cold = (frag: string): string => frag.replace(/vec3\(\.93?, \.9[78], 1\.\)/g, 'vec3(.58, .78, 1.12)');
+const PASS = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
+const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
+const COLD = new THREE.Color(0x1f9ad8), EMBER = new THREE.Color(0xff7a2c);
+type Ground = (x: number, y: number) => THREE.Vector3;
+
+/** A six-sided crystal standing on 0, u across and u tall. */
+function spike(r: number, h: number): THREE.BufferGeometry {
+  const p: number[] = [], ring = (rr: number, y: number): THREE.Vector3[] => Array.from({ length: 6 }, (_, k) => new THREE.Vector3(Math.cos((k * Math.PI) / 3) * rr, y, Math.sin((k * Math.PI) / 3) * rr));
+  const a = ring(r * 0.8, 0), b = ring(r, h * 0.62), top = new THREE.Vector3(r * 0.15, h, 0);
+  const tri = (...v: THREE.Vector3[]): void => { for (const q of v) p.push(q.x, q.y, q.z); };
+  for (let k = 0; k < 6; k++) { const n = (k + 1) % 6; tri(a[k], b[k], a[n]); tri(a[n], b[k], b[n]); tri(b[k], top, b[n]); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+export class HarborView {
+  private group = tag(new THREE.Group(), 'ground');
+  private cells: THREE.DataTexture;
+  private painted: number[] = [];
+  /** The bay's box in floor cells: x and y of its first, and how many across and down. */
+  private box: [number, number, number, number];
+  private u = { uCells: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() }, uOpen: { value: 0 }, uCrack: { value: 0 }, uApart: { value: 0 } };
+  private breath = { uK: { value: 0 }, uTime: { value: 0 }, uR: { value: 0 } };
+  private windU = { uK: { value: 0 }, uTime: { value: 0 } };
+  private sheet: THREE.Mesh; private wind: THREE.Mesh; private wall: THREE.Mesh; private trail: THREE.Mesh;
+  private crystal: THREE.Mesh;
+  private glass = new THREE.MeshStandardMaterial({ color: 0x2f8fc0, roughness: 0.25, flatShading: true, emissive: 0x49b6e6 });
+  /** Its glow on the floor and over the doorstep: no light, which every lit surface of the map would pay for. */
+  private glow = { uC: { value: new THREE.Color() }, uK: { value: 0 } };
+  private pool: THREE.Mesh;
+  private doors: THREE.Mesh[] = [];
+  /** The kit it was placed on (when that was loaded). */
+  private placed = -1;
+
+  constructor(private parent: THREE.Object3D, w: World) {
+    const { gw, w: W, h: H } = w.dims, r = w.def.regions.find((g) => g.id === 'bay')!, o = iceSite(w), [ox, oy] = byStore(w, [0, 0]);
+    const x0 = Math.round((r.x + W / 2) / CELL), y0 = Math.round((r.y + H / 2) / CELL), nx = Math.round(r.w / CELL), ny = Math.round(r.h / CELL), px = new Uint8Array(nx * ny * 4);
+    this.box = [x0, y0, nx, ny];
+    // (land counts as sheet: it stands over it, and the ice runs in under its edge)
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) px[(y * nx + x) * 4 + 2] = o.bay[(y0 + y) * gw + x0 + x] === 2 ? 0 : 255;
+    this.cells = new THREE.DataTexture(px, nx, ny, THREE.RGBAFormat);
+    this.cells.magFilter = this.cells.minFilter = THREE.LinearFilter;
+    this.cells.needsUpdate = true;
+    this.u.uCells.value = this.cells;
+    this.u.uBox.value.set(r.x, r.y, r.w, r.h);
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.6, transparent: true, depthWrite: false }), shift = `vec2(${(-sceneX(0)).toFixed(3)}, ${(-sceneZ(0)).toFixed(3)})`;
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, this.u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSim;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvSim = position.xz + ${shift};`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SHEET}`)
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat bayRough; diffuseColor.rgb = sheetColour(vSim, bayRough);')
+        // the golden sun would turn it to sand: it takes little of that, and has some light of its own
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * OWN_LIGHT; diffuseColor.rgb *= SUNLIT;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = bayRough;');
+    };
+    // (in 4 u squares: over one great quad, depth and place drift enough to let the water through)
+    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.h, Math.round(r.w / 4), Math.round(r.h / 4)).rotateX(-Math.PI / 2).translate(sceneX(r.x + r.w / 2), 0, sceneZ(r.y + r.h / 2)), mat);
+    this.sheet.receiveShadow = true; this.sheet.renderOrder = -3;
+
+    const gem = (size: number, tall: number, x: number, z: number, lean: number): THREE.BufferGeometry => spike(size, tall).rotateZ(lean).translate(x, 0, z);
+    this.crystal = new THREE.Mesh(mergeGeometries([gem(0.62, 2.5, 0, 0, 0), gem(0.34, 1.35, -0.62, 0.2, 0.32), gem(0.3, 1.1, 0.6, 0.28, -0.36), gem(0.26, 0.8, 0.1, 0.62, -0.1)]), this.glass);
+    this.crystal.castShadow = true;
+    const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), planks = new THREE.Color(0x7a5a3a), iron = new THREE.Color(0x4a4d55);
+    for (const side of [-1, 1]) {
+      const box = (c: THREE.Color, sx: number, sy: number, sz: number, x: number, y: number): THREE.BufferGeometry => {
+        const g = new THREE.BoxGeometry(sx, sy, sz).translate(x, y, 0), n = g.getAttribute('position').count;
+        return g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+      };
+      const mid = (-side * LEAF) / 2, d = new THREE.Mesh(mergeGeometries([box(planks, LEAF, TALL, 0.16, mid, TALL / 2), box(iron, LEAF, 0.22, 0.24, mid, 0.7), box(iron, LEAF, 0.22, 0.24, mid, TALL - 0.7), box(iron, 0.3, TALL + 0.4, 0.3, 0, (TALL + 0.4) / 2)]), wood);
+      d.castShadow = d.receiveShadow = true;
+      d.userData.side = side;
+      this.doors.push(d); this.group.add(d);
+    }
+    const [qx0, qy0, , qy1] = BAY.land[0], qx1 = BAY.lee[0];
+    this.wind = new THREE.Mesh(new THREE.PlaneGeometry(qx1 - qx0, qy1 - qy0).rotateX(-Math.PI / 2).translate(sceneX(ox + (qx0 + qx1) / 2), 0, sceneZ(oy + (qy0 + qy1) / 2)), new THREE.ShaderMaterial({ uniforms: this.windU, transparent: true, depthWrite: false, fragmentShader: cold(WIND_FRAG).replace('smoothstep(0., .08, vUv.x)', 'smoothstep(1., .93, vUv.y) * smoothstep(0., .08, vUv.x)'), vertexShader: PASS }));
+    this.wind.renderOrder = 4;
+    this.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, WALL_H, 96, 1, true).translate(0, WALL_H / 2, 0), new THREE.ShaderMaterial({ uniforms: this.breath, transparent: true, depthWrite: false, side: THREE.DoubleSide, fragmentShader: cold(WALL_FRAG), vertexShader: PASS }));
+    this.trail = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: this.breath, transparent: true, depthWrite: false, fragmentShader: cold(TRAIL_FRAG),
+      vertexShader: 'varying vec2 vR; void main() { vec4 p = modelMatrix * vec4(position, 1.); vR = p.xz - modelMatrix[3].xz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    }));
+    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(13, 17).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: this.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: PASS,
+      fragmentShader: 'varying vec2 vUv; uniform vec3 uC; uniform float uK; void main() { float d = length((vUv - vec2(.5)) * 2.); gl_FragColor = vec4(uC, uK * pow(max(0., 1. - d), 1.6)); }',
+    }));
+    this.pool.renderOrder = 3;
+    for (const m of [this.wall, this.trail]) { m.frustumCulled = false; m.renderOrder = 5; }
+    this.group.add(this.sheet, this.crystal, this.pool, this.wind, this.wall, this.trail);
+  }
+
+  /** Everything at the height of the ground under it, once the kit is there to ask. */
+  private place(w: World, ground: Ground, kit: THREE.Object3D): void {
+    const at = (x: number, y: number): THREE.Vector3 => ground(...byStore(w, [x, y])).clone(), quay = at(0, 20), floor = at(3.4, 3), well = at(0, 0);
+    const bay = at(-28, 30).y, p = new THREE.Vector3();
+    this.sheet.position.y = bay + OVER;
+    // the bay's water heaves higher than the sheet lies: it is drawn first and keeps no depth, and the sheet goes over it, under every effect
+    kit.traverse((o) => {
+      const m = o as THREE.Mesh, mat = m.material as THREE.Material | undefined;
+      if (!m.isMesh || mat?.name !== 'water' || Math.abs(m.getWorldPosition(p).y - bay) > 0.5) return;
+      m.renderOrder = -4; mat.depthWrite = false;
+    });
+    this.crystal.position.copy(well);
+    this.pool.position.set(well.x, floor.y + 0.12, well.z + 3);
+    this.wind.position.y = quay.y + 0.5;
+    for (const m of [this.wall, this.trail]) { m.position.copy(at(0, 2)); m.position.y = quay.y + 0.08; }
+    for (const d of this.doors) d.position.set(well.x + d.userData.side * HANGS, floor.y, well.z + FRONT);
+  }
+
+  sync(w: World, alpha: number, ground: Ground, kit: THREE.Object3D, loadedAt: number): void {
+    const b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
+    let near = false;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.hypot(b.x[s] - ox, b.y[s] - oy) < NEAR) near = true;
+    // (out of the scene while nobody is near, so no frame walks it)
+    if (!near) { this.hide(); return; }
+    if (!this.group.parent) this.parent.add(this.group);
+    if (this.placed !== loadedAt) { this.place(w, ground, kit); this.placed = loadedAt; }
+    const st = w.ice!.state, t = (w.clock[0] + alpha) / 60, p = harborPhase(w), since = (st[IS.since] + alpha) / 60;
+    this.paint(w);
+    this.breath.uTime.value = t;
+    this.u.uOpen.value = st[IS.open];
+    this.u.uCrack.value = p === ICE_PHASE.crack ? Math.min(1, 0.25 + since / ICE.cracks) : p === ICE_PHASE.swim ? 1 : 0;
+    this.u.uApart.value = p === ICE_PHASE.swim ? Math.min(1, since / PARTS) : p >= ICE_PHASE.over ? 1 : 0;
+
+    const wild = p === ICE_PHASE.quay, tell = wild && st[IS.woke] ? gustTell(w) : 0, front = gustFront(w), n = Math.min(ICE.casts, st[IS.heat]);
+    // how far the crystal has settled since the last cast: only then can the next count
+    const done = p === ICE_PHASE.still || p >= ICE_PHASE.crack ? 1 : wild ? (n ? 1 - Math.max(0, st[IS.warmT] - alpha) / T(ICE.between) : 1) : Math.min(1, since / ICE.between), left = n || !wild ? 1 - done : 0;
+    const shut = p === ICE_PHASE.still ? 0 : Math.min(1, st[IS.haul] / T(ICE.haul)), to = wild ? n : ICE.casts, from = wild ? Math.max(0, n - 1) : n ? n - 1 : 0;
+    const level = (of: readonly number[]): number => (p === ICE_PHASE.still ? of[ICE.casts] : of[from] + (of[to] - of[from]) * ease(done));
+    const beat = wild ? 0.035 * Math.sin(t * 5.2) * (1 - n / ICE.casts) + 0.12 * tell : 0, size = level(SWELL) * (1 + beat);
+    this.crystal.scale.setScalar(size);
+    this.crystal.position.x = sceneX(ox) + Math.sin(t * 61) * 0.09 * left; this.crystal.rotation.y = Math.sin(t * 47) * 0.05 * left;
+    this.glass.emissive.copy(COLD).lerp(EMBER, Math.min(1, 1.25 * left));
+    this.glass.emissiveIntensity = level(GLARE) * (0.7 + 0.8 * tell) + 0.7 * left * left;
+    this.glow.uC.value.copy(this.glass.emissive); this.glow.uK.value = 0.3 * level(GLARE) + 0.45 * tell + 0.35 * left;
+    for (const d of this.doors) d.rotation.y = d.userData.side * Math.PI * (1 - ease(shut));
+
+    // for a second before a gust the wind runs back into the store: seen from anywhere on the quay
+    this.wind.visible = wild; this.windU.uK.value = 0.55 - (0.25 * n) / ICE.casts + 0.4 * tell; this.windU.uTime.value = t - 3.2 * tell * ICE.tell;
+    this.wall.visible = this.trail.visible = !!front || tell > 0;
+    // before it comes, the doorway fills with white; then it goes out over the quay and the bay
+    const far = front ? front[1] : 0, r = front ? Math.max(3, far) : 1.5 + 4 * tell, k = front ? Math.max(0, 1 - far / BAY.runs) : tell;
+    this.wall.scale.set(r, front ? 1 : 0.5 + 0.5 * tell, r); this.trail.scale.set(r, 1, r);
+    this.breath.uR.value = r; this.breath.uK.value = front ? 0.35 + 0.65 * k : 0.8 * tell;
+  }
+
+  /** What of the bay differs from the whole: your own ice, and holes. */
+  private paint(w: World): void {
+    const s = w.surf, { gw } = w.dims, px = this.cells.image.data as Uint8Array, [x0, y0, nx, ny] = this.box, bay = iceSite(w).bay;
+    let changed = false;
+    const put = (c: number): void => {
+      const x = (c % gw) - x0, y = Math.floor(c / gw) - y0, q = (y * nx + x) * 4;
+      if (x < 0 || y < 0 || x >= nx || y >= ny) return;
+      const k = s.kind[c], r = k === SURF.floe ? 110 + Math.round(145 * Math.min(1, s.life[c] / T(ICE.fails))) : 0, g = k === SURF.hole ? 255 : 0;
+      if (px[q] !== r || px[q + 1] !== g) { px[q] = r; px[q + 1] = g; changed = true; }
+    };
+    workAdd('bay drawn cells', this.painted.length + w.live.n);
+    for (const c of this.painted) put(c);
+    this.painted.length = 0;
+    for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; if (bay[c]) { put(c); this.painted.push(c); } }
+    if (changed) this.cells.needsUpdate = true;
+  }
+
+  hide(): void { this.group.removeFromParent(); }
+}

@@ -86,7 +86,7 @@ The same evening chill became much stronger in the whole game, on wizards and go
 - **Killing is still slow.**
 - **Crossing on placed circles** takes about 12 s straight from a fight, up from 8, because you walk through your own cold fog. Rings and spray stay under 9 s.
 
-For the harbor: the wind should slow the wizards more than it chills the goblins, or running past them is the answer.
+For the harbor: the wind should slow the wizards more than it chills the goblins, or running past them is the answer. It was tuned that way there: [the fights on the frozen bay](../decisions/design/2026-12-23-the-frozen-bay.md).
 
 ## Still open
 

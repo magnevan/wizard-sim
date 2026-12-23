@@ -11,7 +11,8 @@ import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audi
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devWavesFromStart, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
+import { FireEar } from '../src/audio/fires';
+import { ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devRefillRunes, devWavesFromStart, douseBlazes, floorDisc, kindle, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { demoInput, parseDemo } from '../src/demo';
 
@@ -319,6 +320,94 @@ describe('recipes', () => {
     expect(clips.filter((c) => bell.test(c))).toEqual([]);
   });
 
+  test('a goblin killed by a plain blow dies with no bell and no struck rock; a spell still brings its element', () => {
+    const dies = (el: number, shape: number): string[] => {
+      const s = new FakeSink(), d = new SoundDirector(s, seeded(3)), w = createWorld(7, 1);
+      w.events = [{ tick: 1, kind: 'fizzle', who: 9, x: 1, y: 1, ev: EV.death, look: ARCH.swarmer, el, shape }];
+      d.afterStep(w, () => true); d.frame(w, ear, 1);
+      return s.plays.flatMap(clipsOf);
+    };
+    for (const el of [EL.sigil, EL.earth]) expect(dies(el, HIT_KIND.melee), `melee ${el}`).toEqual([expect.stringMatching(/^growl-/), expect.stringMatching(/^punch-/)]);
+    expect(dies(EL.fire, HIT_KIND.melee)[2]).toMatch(/^fire-/);
+    expect(dies(EL.earth, HIT_KIND.missile)[2]).toMatch(/^(earth-hit|debris)/);
+    expect(clipsOf(composeDeath('small', 'sigil', seeded(1)))).not.toContain('y-sigil');
+  });
+
+  /** Every sound a demo cast makes near a standing brute, by the step it came in (runes, feet and the brute's own left out). */
+  const soundsOf = (spell: string, ticks = 100, foe = false): Map<number, Plan[]> => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), d = parseDemo(spell)!, out = new Map<number, Plan[]>();
+    devRefillRunes(w, 0);
+    if (foe) { w.bodies.x[0] = 0; w.bodies.y[0] = 0; spawnEnemy(w, ARCH.brute, 3, 0); }
+    for (let t = 0; t < ticks; t++) {
+      step(w, [demoInput(w, t, 0, d)]); dir.afterStep(w, () => true); dir.frame(w, ear, t / 60);
+      const now = sink.plays.splice(0).filter((p) => !/^(queue|foot|tell|strike|bind)/.test(p.name));
+      if (now.length) out.set(t, now);
+    }
+    return out;
+  };
+
+  test('a cast is one sound: nothing older plays over it in the same step', () => {
+    for (const el of ELEMENT_NAMES) for (const c of ['area', 'place', 'weapon', 'self', 'force']) {
+      const plans = [...soundsOf(`${el}/${c}@3,0`)].find(([, ps]) => ps.some((p) => /^(kit:(?!tick|land)|blink|[a-z]+:[a-z+]+:\d)/.test(p.name)))?.[1] ?? [];
+      // a heal's tick on you and the bolt's own zap are the spell working
+      expect(plans.filter((p) => p.name !== 'kit:tick' && !(el === 'lightning' && p.name === 'kit:land')).map((p) => p.name).length, `${el}/${c}: ${plans.map((p) => p.name)}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('a Blink is its own sound, and the fire it leaves goes off where you stood', () => {
+    expect([...soundsOf('shield/force@3,0').values()].flat().map((p) => p.name)).toEqual(['blink']);
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), at: [string, number][] = [], d = new SoundDirector(Object.assign(new FakeSink(), { play: (p: Plan, place: { pan: number }) => at.push([p.name, place.pan]) }), seeded(5)), demo = parseDemo('shield,fire/force@9,0')!;
+    devRefillRunes(w, 0); w.bodies.x[0] = 0; w.bodies.y[0] = 0;
+    for (let t = 0; t < 60; t++) { step(w, [demoInput(w, t, 0, demo)]); d.afterStep(w, () => true); d.frame(w, ear, t / 60); }
+    expect(w.bodies.x[0]).toBeGreaterThan(4);
+    const fire = at.filter(([n]) => n === 'impact:fire');
+    expect(fire).toHaveLength(1);
+    expect(Math.abs(fire[0][1])).toBeLessThan(0.05);
+  });
+
+  test('an Arcane cast on yourself is what it strips off, if anything', () => {
+    const w = createWorld(7, 1), s = new FakeSink(), d = new SoundDirector(s, seeded(3)), at = { tick: 1, who: 0, x: 0, y: 0 };
+    w.seats.castId[0] = 4; w.seats.castQueue[0] = EL.arcane; w.seats.castLen[0] = 1;
+    w.events = [{ ...at, kind: 'note', src: 0, ev: EV.dispel, amount: 1 }, { ...at, kind: 'cast', look: EL.arcane }];
+    d.afterStep(w, () => true); d.frame(w, ear, 1);
+    expect(s.plays.map((p) => p.name)).toEqual(['cast:dispel']);
+    w.seats.castId[0] = 2; // the same runes as a blast that strips somebody: both are heard
+    d.afterStep(w, () => true); d.frame(w, ear, 2);
+    expect(s.plays.slice(1).map((p) => p.name).sort()).toEqual(['cast:dispel', 'kit:nova']);
+  });
+
+  test('a held spell touches without a punch, and a zap lands once; a boulder still thuds', () => {
+    for (const el of ['arcane', 'water', 'cold', 'fire', 'lightning']) {
+      const plans = [...soundsOf(`${el}/force@3,0`, 100, true).values()].flat().filter((p) => p.name !== 'hit:plain'); // (the brute's own blow at you)
+      expect(plans.flatMap(clipsOf).filter((c) => c.startsWith('punch')), el).toEqual([]);
+      expect(plans.some((p) => /^(hit:|kit:land)/.test(p.name)), `${el} still lands`).toBe(true);
+      if (el === 'lightning') expect(plans.some((p) => p.name.startsWith('hit:'))).toBe(false);
+    }
+    expect([...soundsOf('earth/force@3,0', 200, true).values()].flat().flatMap(clipsOf).some((c) => c.startsWith('punch'))).toBe(true);
+  });
+
+  test('taking a thing back is one short, quiet sound, however many go', () => {
+    const w = createWorld(7, 1), s = new FakeSink(), d = new SoundDirector(s, seeded(3)), at = { tick: 1, who: 0, x: 0, y: 0 };
+    w.events = [EL.shield, EL.shield, EL.shield].map((look): SimEvent => ({ ...at, kind: 'burst', amount: 0.6, look, ev: EV.dismiss }));
+    w.events.push({ ...at, kind: 'cancel', look: EL.shield });
+    d.afterStep(w, () => true); d.frame(w, ear, 1);
+    expect(s.plays.map((p) => p.name)).toEqual(['dismiss:shield']);
+    for (const el of ['shield', 'sigil'] as const) for (const l of composeDismiss(el).layers) { expect(l.gain).toBeLessThanOrEqual(0.5); expect(l.attack + l.hold + l.release).toBeLessThan(0.35); }
+    w.events = [{ ...at, kind: 'cancel', look: EL.fire }];
+    d.afterStep(w, () => true); d.frame(w, ear, 2);
+    expect(s.plays[1].name).toBe('cancel'); // runes that cancel over nothing still say so
+  });
+
+  test("the healing burst is the beam's bow and leaves, with nothing of the healing ring's over it", () => {
+    for (const [spell, runes] of [['life/weapon', 1], ['life,life,life/weapon', 3]] as const) {
+      const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), d = parseDemo(spell)!;
+      let bursts = 0;
+      for (let t = 0; t < 100; t++) { step(w, [demoInput(w, t, 0, d)]); bursts += w.events.filter((e) => e.kind === 'burst').length; dir.afterStep(w, () => true); dir.frame(w, ear, t / 60); }
+      expect(bursts, `${runes} runes: the sim's burst event came`).toBeGreaterThan(0);
+      expect(sink.plays.filter((p) => !/^(queue|foot)/.test(p.name)).map((p) => [p.name, clipsOf(p)])).toEqual([['kit:force', ['y-grace-bow', 'y-canopy-flow']]]);
+    }
+  });
+
   test("an archer's arrow lands as an arrow, in a body or on the ground, with none of Arcane's sounds", () => {
     const shoot = (x: number, turned = false) => {
       loadRoom('sanctum');
@@ -442,7 +531,7 @@ describe('recipes', () => {
     } finally { useKit('sigil', null); }
   });
   test('dismissing is silent to a kit that has no sound for it', () => {
-    expect(composeDismiss('sigil')).toBeNull();
+    expect(composeDismiss('sigil').name).toBe('dismiss:sigil');
     useKit('sigil', { dismiss: [{ clips: ['fire-catch'], gain: 0.5 }] });
     try { expect(composeDismiss('sigil')?.name).toBe('kit:dismiss'); } finally { useKit('sigil', null); }
   });
@@ -591,6 +680,40 @@ describe('the director', () => {
     d.afterStep(w, () => false);
     d.frame(w, ear, 1);
     expect(s.live.size).toBe(0);
+  });
+  describe('fire', () => {
+    const quiet = () => createWorld(7, 1, { room: 'sanctum', dummies: false });
+    const hear = (ear2: FireEar, w: World, s: number, from: number) => { let r = ear2.hear(w, ear, from); for (let t = 1; t <= s * 60; t++) r = ear2.hear(w, ear, from + t / 60); return r; };
+    test('a body in flames swells in, dies away slowly, and is over', () => {
+      const w = quiet(), e = new FireEar();
+      expect(hear(e, w, 0.1, 0).bodies).toBeNull();
+      w.bodies.burn[0] = 60; w.bodies.burnPool[0] = 20;
+      const lit = hear(e, w, 0.8, 1).bodies!;
+      expect(lit.gain).toBeGreaterThan(0.6);
+      w.bodies.burn[0] = 0;
+      const after = hear(e, w, 0.5, 1.8).bodies!;
+      expect(after.gain).toBeGreaterThan(0.2);
+      expect(after.gain).toBeLessThan(lit.gain);
+      expect(hear(e, w, 4, 2.3).bodies).toBeNull();
+    });
+    test('the fire beside you is where the sound is, whatever burns far away', () => {
+      const w = quiet(), e = new FireEar();
+      floorDisc(w, 3, 0, 1, EL.fire);
+      const alone = hear(e, w, 1, 0).ground!;
+      floorDisc(w, 3, 26, 1, EL.fire);
+      const both = hear(e, w, 2, 1).ground!;
+      expect(Math.abs(both.y - alone.y)).toBeLessThan(5); // the plain middle of the two is 13 u off
+      expect(both.gain).toBeGreaterThanOrEqual(alone.gain);
+    });
+    test("a burning cart or bale crackles; a spell's flash and a snuffed one don't", () => {
+      const w = quiet(), e = new FireEar();
+      kindle(w, 4, 0, 1, 1.5);
+      expect(hear(e, w, 1, 0).ground).toBeNull();
+      kindle(w, 4, 0, 1, 3600);
+      expect(hear(e, w, 1, 1).ground!.gain).toBeGreaterThan(0.4);
+      douseBlazes(w, 4, 0, 1);
+      expect(hear(e, w, 5, 2).ground).toBeNull();
+    });
   });
   test('a paused sim fades its loops, and they come back', () => {
     const s = new FakeSink(), d = new SoundDirector(s), w = world();

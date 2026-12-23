@@ -40,7 +40,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - auras: fire, frost, mist, regeneration, bulldoze, haste, glass cannon, spikes (Ice)
 - **Enemies:**
   - six archetypes with telegraphs: goblin, brute, shieldbearer, archer, grabber, fire imp
-  - steering around rock on flow fields
+  - steering around rock on flow fields; they edge apart at the width they are drawn ([why](../../docs/decisions/code/2026-12-23-elbow-room.md))
   - a wave director with portals, lulls and breathers (waves.ts; the Tune panel's waves)
   - downed wizards are out until the wave ends (in Survive, anyone can Rally them mid-wave)
   - every attack drawn in four beats: telegraph, strike, impact, recovery (client only, `art/enemy-attacks.ts`)

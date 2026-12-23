@@ -126,6 +126,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
+- 2026-12-23 · [The Shield well is a ring of glass shields that swing shut round a ball of light](design/2026-12-23-the-shield-wells-look.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)

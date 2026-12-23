@@ -16,7 +16,7 @@ import { FLAME_MODELS } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { stoneMaterial } from './fx/rock-mesh';
 import { MAX } from './fx/statuses';
-import { vesselAt, wellMeshes, WELL_AT } from './shield-line';
+import { ShieldWell } from './shield-well';
 
 const BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall and at most from either side, and ticks they stay in the ground. */
@@ -29,8 +29,6 @@ const WOOD = new THREE.Color(0xffffff), CHAR = new THREE.Color(0x2c2623);
 const DITCH = [[-42, -34], [-22, 42]] as const, DITCH_DEEP = 3.2;
 /** The ropes on the pylon: at most this many, how far out and how high on its lying arm they are tied, and how high a goblin holds them, u. */
 const ROPES = 4, TIED = [2.5, 0.75] as const, HANDS = 1;
-/** The well's lamp and vessels, lit; and how many vessels stand round it. */
-const LAMP = 0xfff2d8, VESSELS = 6;
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /** The cart's fire, by tongue in the order they catch: u along the cart from its middle, u up, u tall, u in radius. */
@@ -124,9 +122,7 @@ export class FlameView {
   private wood = new THREE.MeshStandardMaterial({ color: WOOD, roughness: 0.95, emissive: 0xff5a10, emissiveIntensity: 0 });
   private fill: THREE.Mesh;
   private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
-  private well = new THREE.Group();
-  private core = new THREE.MeshBasicMaterial({ color: LAMP });
-  private vessels: THREE.MeshBasicMaterial[] = [];
+  private well: ShieldWell;
   private zone: THREE.Mesh[] = [];
   /** The archers' shares of the ground, west to east: the outer two fade out at the stretch's ends. */
   private tints = [[0.6, 0], [0, 0], [0, 0.6]].map(([west, east]) => new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(west, east, 0.3) }));
@@ -136,7 +132,6 @@ export class FlameView {
   private warnedHid = false;
   private safe: THREE.InstancedMesh;
   private ditch: THREE.Mesh[] = [];
-  private feed: THREE.Mesh;
   private arrows: THREE.InstancedMesh;
   private ropes: THREE.Mesh[] = [];
 
@@ -166,21 +161,7 @@ export class FlameView {
     this.light.position.y = 2;
     this.cart.add(this.trunks, this.bar, this.light);
 
-    // no water in it: a dead lamp in the pylon's own metalwork, and round it small vessels that light one after another
-    const dx = site.pylon - site.well[0], dy = FLAME.lineY + 1 - site.well[1], long = Math.hypot(dx, dy) - 0.4;
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(WELL_AT.lampR, 16, 12), this.core), bead = new THREE.SphereGeometry(WELL_AT.lightR, 10, 8);
-    lamp.position.y = WELL_AT.lamp;
-    this.well.add(...wellMeshes(VESSELS, long), lamp);
-    for (let n = 0; n < VESSELS; n++) {
-      const m = new THREE.Mesh(bead, new THREE.MeshBasicMaterial()), [x, z] = vesselAt(n, VESSELS);
-      m.position.set(x, WELL_AT.light, z);
-      this.vessels.push(m.material);
-      this.well.add(m);
-    }
-    // its channel to the pylon, lit once it is steady
-    this.feed = new THREE.Mesh(new THREE.PlaneGeometry(long - 1.15, 0.2).rotateX(-Math.PI / 2).translate((long + 1.15) / 2, 0.07, 0), this.core);
-    this.well.rotation.y = -Math.atan2(dy, dx);
-    this.well.add(this.feed);
+    this.well = new ShieldWell(fx, site.pylon - site.well[0], FLAME.lineY - site.well[1]);
 
     const [a, b] = FLAME.stretch;
     const share = new THREE.PlaneGeometry((b - a) / FLAME.archers.length, DEPTH).rotateX(-Math.PI / 2);
@@ -204,20 +185,20 @@ export class FlameView {
       m.userData.x = (x0 + x1) / 2;
       this.ditch.push(m);
     }
-    this.group.add(this.cart, this.well, ...this.zone, this.warned, this.arrows, this.safe, ...this.ditch, ...this.ropes);
+    this.group.add(this.cart, this.well.group, ...this.zone, this.warned, this.arrows, this.safe, ...this.ditch, ...this.ropes);
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
 
-  hide(): void { this.group.visible = false; this.burn.count = 0; }
+  hide(): void { this.group.visible = false; this.well.hide(); this.burn.count = 0; }
 
-  dispose(): void { this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
+  dispose(): void { this.well.dispose(); this.group.removeFromParent(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.group.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); }); for (const m of [...this.tints, this.warned.material as THREE.MeshBasicMaterial, this.safe.material as THREE.MeshBasicMaterial]) { m.alphaMap?.dispose(); m.dispose(); } }
 
   sync(w: World, now: number, world: (x: number, y: number) => THREE.Vector3): void {
     const f = w.flame, t = now / 1000, o = this.site;
     this.group.visible = flameOn(w);
     this.burn.count = 0;
-    if (!f || !flameOn(w)) return;
+    if (!f || !flameOn(w)) { this.well.hide(); return; }
     // every place here is counted from the fight's origin, as in FLAME
     const ground = (x: number, y: number): THREE.Vector3 => world(o.x + x, o.y + y);
     const coming = cartComing(w);
@@ -250,14 +231,10 @@ export class FlameView {
     this.bar.visible = burned > 0 && burned < 1;
     this.fill.scale.x = Math.max(0.001, BAR * burned);
 
-    this.well.position.copy(ground(o.well[0], o.well[1]));
     for (const m of this.ditch) m.position.copy(ground(m.userData.x as number, 3)).add(new THREE.Vector3(0, -DITCH_DEEP, -6));
-    const steady = f.state[FS.phase] !== FLAME_PHASE.well, hands = Math.min(1, f.state[FS.hands] / T(FLAME.hands));
-    // hands on it light its vessels one after another; the lamp only flickers until all are lit
-    this.core.color.setHex(LAMP).multiplyScalar(steady ? 1.8 : Math.sin(t * 17) * Math.sin(t * 5.3) > 0.4 ? 0.4 : 0.12);
-    this.vessels.forEach((m, n) => m.color.setHex(LAMP).multiplyScalar(steady ? 1.5 : 0.14 + 1.36 * Math.max(0, Math.min(1, hands * VESSELS - n))));
+    const steady = f.state[FS.phase] !== FLAME_PHASE.well;
+    this.well.sync(ground(o.well[0], o.well[1]), o.x + o.well[0], o.y + o.well[1], steady ? 1 : Math.min(1, f.state[FS.hands] / T(FLAME.hands)), steady, t);
     this.haul(w, t, ground);
-    this.feed.visible = steady;
     this.volley(w, ground);
   }
 

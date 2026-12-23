@@ -66,7 +66,7 @@ export function botInput(w: World, i: number, h: Hands, o: Plan = {}): Partial<P
   if (at === FLAME_PHASE.well) {
     if (!wellClear(w)) return near ? { ...go(X(near[0]), Y(near[1]), 1.2), ...aimAt(w, i, near[0], near[1]), ...(near[2] < 1.9 && w.clock[0] % 30 < 6 ? { buttons: BTN.force } : {}) } : go(site.well[0], site.well[1]);
     const d = Math.hypot(bx - site.well[0], by - site.well[1]);
-    return { ...go(site.well[0], site.well[1] + 1.5), ...(d < 2.4 && (!site.grey || w.clock[0] % 20 < 3) ? { buttons: BTN.use } : {}) };
+    return { ...go(site.well[0], site.well[1] + 3), ...(d < 3.6 && (!site.grey || w.clock[0] % 20 < 3) ? { buttons: BTN.use } : {}) };
   }
   if (!glassStopped(w)) return go(FLAME.pylons[1] + 2, 4 + i * 0.7);
   if (o.cross === 'ward' && !s.ward[i] && !st[FS.held] && s.conc[i] > 40) return start('ward');

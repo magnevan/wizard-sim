@@ -43,8 +43,8 @@ import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, W
 export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the well is by the first, the glass stops at the second, the cart lies between the last two. */
   lineY: 0, pylons: [24, 6, -24, -32],
-  /** The first pylon's well, u from it that X reaches, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
-  well: [21, 3], wellReach: 3.5, wellClear: 7, haulers: 3,
+  /** The first pylon's well, u from it that X reaches, u round it that nobody walks into while its shields lie open and once they have closed, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
+  well: [21, 4.4], wellReach: 4.3, wellBody: [2.6, 2.05], wellClear: 7, haulers: 3,
   /** In the opening: s of hands on the well that steady it (each wizard's count), s of quiet at most behind this pylon's own glass before the wall runs on (sooner once somebody has put up a shield, but not before Shield has landed), and how near a goblin on a rope lets a wizard come, u. */
   hands: 2.5, calm: 10, landed: 3, nerve: 5,
   /** u/s the glass runs west once the well is steady. */
@@ -128,7 +128,7 @@ export function flameSite(def: RoomDef): FlameSite | undefined {
   if (def.id === 'flame') return (site = GREY);
   if (!halt || !dark || !end) return (site = undefined);
   const x = halt.x - FLAME.pylons[1];
-  return (site = { x, y: halt.y, pylon: dark.x - x, well: [dark.x - x - 1.5, 3.2], from: end.x - x, grey: false });
+  return (site = { x, y: halt.y, pylon: dark.x - x, well: [dark.x - x - 2, 4.4], from: end.x - x, grey: false });
 }
 const at = (w: World): FlameSite => flameSite(w.def)!;
 /** A world place, counted from the site's origin. */
@@ -286,7 +286,7 @@ function haulers(w: World): void {
     body(w, enemyAt(w, ARCH.swarmer, x, y, { face: k & 1 ? 0 : 0.5 }), FTAG.roped, x, y);
   }
   for (let k = 0; k < all - ropes; k++) {
-    const x = wx - 2.4 + (k % 3) * 2, y = wy - 1.6 + (k >> 1);
+    const x = wx + (k & 1 ? 1 : -1) * (3.2 + (k >> 1) * 0.3), y = wy - 0.8 + (k >> 1) * 1.2;
     body(w, enemyAt(w, ARCH.swarmer, x, y, { face: 0.25 }), FTAG.hauler, x, y);
   }
 }
@@ -780,6 +780,17 @@ function keepIn(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && X(w, b.x[s]) > CART[0] - 3 && X(w, b.x[s]) < CART[1] + 3 && Math.abs(Y(w, b.y[s]) - FLAME.lineY) < FLAME.cartEdge && cartComing(w) === 0) b.y[s] = o.y + FLAME.lineY + (Y(w, b.y[s]) < FLAME.lineY ? -1 : 1) * FLAME.cartEdge;
 }
 
+/** Nobody walks through the well. */
+function keepOffWell(w: World): void {
+  const b = w.bodies, o = at(w), x = o.x + o.well[0], y = o.y + o.well[1];
+  for (let i = 0; i < MAX_BODIES; i++) {
+    if (b.kind[i] !== KIND.wizard && b.kind[i] !== KIND.ally && b.kind[i] !== KIND.enemy) continue;
+    const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy), r = FLAME.wellBody[w.flame!.state[FS.phase] === FLAME_PHASE.well ? 0 : 1] + b.r[i];
+    if (d >= r) continue;
+    b.x[i] = d < 1e-6 ? x : x + (dx / d) * r; b.y[i] = d < 1e-6 ? y + r : y + (dy / d) * r;
+  }
+}
+
 /** The opening's quiet moment: the glass has closed as far as this pylon, and waits there for somebody to try their Shield. */
 export function resting(w: World): boolean {
   const o = at(w), st = w.flame!.state, end = glassEnd(w);
@@ -831,6 +842,7 @@ export function tickFlame(w: World): void {
   const st = w.flame!.state, o = at(w);
   if (!st[FS.on]) { if (wakes(w)) layFlame(w); return; }
   if (o.grey) placeJoiners(w);
+  keepOffWell(w);
   tickGuard(w);
   if (st[FS.phase] === FLAME_PHASE.done) { if (o.grey) st[FS.shut]++; else { scatter(w); tickSlipped(w); } return; }
   keepIn(w);

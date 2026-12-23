@@ -5,7 +5,7 @@
  *
  * - runeMod: 1 to 5 runes change a spell's size, pitch and weight.
  * - ENVS: a reverb profile per kind of place (hall, cave, outdoor), with generated impulse responses.
- * - placeOf: pan and distance from the camera, plus occlusion from walls between the source and your ears.
+ * - placeOf: pan from the camera, distance from you, plus occlusion from walls between the source and your ears.
  * - jitter: random pitch and gain so repeats don't sound mechanical.
  * - Limiter: a voice cap and a per-group gap, so a hundred hits stay pleasant.
  */
@@ -75,7 +75,7 @@ export const ENVS: Readonly<Record<EnvName, EnvProfile>> = {
 };
 
 /** Which profile each room uses. A room that isn't listed gets DEFAULT_ENV. */
-export const ROOM_ENV: Readonly<Record<string, EnvName>> = { sanctum: 'hall', survive: 'outdoor', crossing: 'outdoor', battery: 'outdoor', yard: 'outdoor' };
+export const ROOM_ENV: Readonly<Record<string, EnvName>> = { sanctum: 'hall', opening: 'outdoor', survive: 'outdoor', crossing: 'outdoor', battery: 'outdoor', yard: 'outdoor' };
 export const DEFAULT_ENV: EnvName = 'hall';
 export const envOfRoom = (id: string): EnvName => ROOM_ENV[id.toLowerCase()] ?? DEFAULT_ENV;
 
@@ -147,11 +147,11 @@ export interface Place { pan: number; gain: number; lowpass: number; wet: number
 
 export const CENTRE: Place = { pan: 0, gain: 1, lowpass: OPEN_HZ, wet: 1 };
 
-/** Full volume inside this many world units of the camera's centre (most of a screen), then falling. */
+/** Full volume inside this many world units of you, or of the camera's centre when it looks elsewhere, then falling. */
 const NEAR = 11;
 
 export function placeOf(x: number, y: number, l: Listener, walls: WallSet | null, extra = 0): Place {
-  const dx = x - l.cx, dy = y - l.cy, d = Math.hypot(dx, dy);
+  const dx = x - l.cx, dy = y - l.cy, d = Math.min(Math.hypot(dx, dy), Math.hypot(x - l.earX, y - l.earY));
   const fall = d <= NEAR ? 1 : NEAR / (NEAR + (d - NEAR) * 1.6);
   const o = occlusion(wallsBetween(walls, l.earX, l.earY, x, y) + extra);
   return { pan: clamp(dx / (Math.max(1, l.halfW) * 1.2), -1, 1) * 0.75, gain: fall * o.gain, lowpass: o.lowpass, wet: o.wet };
@@ -256,6 +256,8 @@ export class LoopTable<T> {
     this.live.clear();
     return ids;
   }
+
+  has(id: string): boolean { return this.live.has(id); }
 
   get size(): number { return this.live.size; }
 }

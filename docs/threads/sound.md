@@ -1,6 +1,6 @@
 # Spell sounds, music and ambience
 
-Status: active · Last touched: 2026-12-22 (Life and Arcane in the game, ambience, and the full charge; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
+Status: active · Last touched: 2026-12-23 (Life and Arcane in the game, ambience, and the full charge; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
 Record: [Fire sound](../explorations/2026-11-08-fire-sound.md) (Fire, Sigil) · [sound overnight](../explorations/2026-11-14-sound-overnight.md) (the rest) · [infusion moment](../explorations/2026-11-30-infusion-moment.md) (its sound, round 2) · [sound direction](../presentation/sound.md)
 
 ## Where it stands
@@ -14,7 +14,7 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 - **Music and ambience:** 27 CC0 tracks in the Lab's atmosphere tab; the opening's ambience is built but silent without `?ambience=`, waiting for the user to pick a set ([#38](https://github.com/magnevan/wizard-sim/issues/38)). His first marks: the start court was "mostly white noise", the courtyard's basin "sounds like a river", so no shaped noise and no wide water.
 - **Out of date:** the kits were built for the November element-by-job list. Spell rules D, Steam, Ice, quakes, the Shield rework, Sigil devices and weapons came after; a weapon swing has no sound ([weapons.md](weapons.md)).
 - **Life and Arcane** come from the Astra pass, made in code (`synth.ts`). The user picked Life's parts from four versions on 2026-12-22 ([record](../decisions/design/2026-12-22-life-and-arcane-sounds.md)). The versions stay in the Lab's Life tab.
-- **Fire, the healing burst and plain kills** (2026-12-23): fixed after a playtest ([sounds](../decisions/design/2026-12-23-playtest-sounds.md), [fire](../decisions/code/2026-12-23-fire-heard-as-one.md)). How the whole mix holds up in a crowd is [#716](https://github.com/magnevan/wizard-sim/issues/716).
+- **Fire, the healing burst and plain kills** (2026-12-23): fixed after a playtest ([sounds](../decisions/design/2026-12-23-playtest-sounds.md), [fire](../decisions/code/2026-12-23-fire-heard-as-one.md)). In a crowd, danger to you is heard first ([record](../decisions/code/2026-12-23-danger-heard-first.md)); the user hasn't heard that in play yet.
 - **Full charge** (2026-12-22): in the game. The user picked Latch from three versions Astra made ([record](../decisions/design/2026-12-22-full-charge-latch.md)).
 
 ## Next

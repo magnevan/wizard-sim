@@ -31,6 +31,7 @@ import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 import { FireEar } from './fires';
+import { Crowd, MIX, TIER, type Tier } from './mix';
 
 /** How many of the room's own rock walls lie on the line from the ears to a source (a low bank muffles nothing). */
 function terrainBetween(t: Terrain, ax: number, ay: number, bx: number, by: number): number {
@@ -46,10 +47,12 @@ function terrainBetween(t: Terrain, ax: number, ay: number, bx: number, by: numb
 export interface SoundSink {
   /** False until audio can actually play (before the first input, or with no Web Audio): the director then does nothing. */
   readonly ready: boolean;
-  play(plan: Plan, place: Place, gain: number): void;
-  loop(key: string, plan: Plan, place: Place, gain: number): void;
+  play(plan: Plan, place: Place, gain: number, tier: Tier): void;
+  loop(key: string, plan: Plan, place: Place, gain: number, tier: Tier): void;
   place(key: string, place: Place, gain: number): void;
   stop(key: string): void;
+  /** A short dip of everything that isn't the player's own: a warning at them is sounding. */
+  dip(): void;
   setEnv(env: EnvName): void;
   /** The background's layers and their levels (ambience.ts); one left out fades away. */
   ambience(levels: ReadonlyMap<string, number>): void;
@@ -70,6 +73,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   interaction: { gap: 0.08, max: 3, len: 0.6, prio: 6 },
   impact: { gap: 0.04, max: 5, len: 0.4, prio: 5 },
   attack: { gap: 0.06, max: 5, len: 0.4, prio: 5 },
+  // an enemy winding up at you: the moment to move, so it never waits for a slot that swings have taken
+  warning: { gap: 0.06, max: 5, len: 0.4, prio: 5 },
   zap: { gap: 0.07, max: 3, len: 0.2, prio: 4 },
   // a lap's orbs can strike a tick apart (their ring re-spaces as one is spent): each is heard
   orbstrike: { gap: 0.01, max: 4, len: 0.5, prio: 5 },
@@ -90,13 +95,15 @@ const LATE_MAX_TICKS = 75;
 const STRIDE = 1.7;
 /** At most this many sustained sounds at once, nearest first. */
 const MAX_LOOPS = 10;
+/** One already sounding counts as this much nearer, so two at the same distance don't take turns. */
+const LOOP_STAY = 0.8;
 /** Frames between looks at where you are, for the background: it moves slowly. */
 const AMBIENCE_FRAMES = 12;
 const SILENT: ReadonlyMap<string, number> = new Map();
 /** The sim has stood still this long (s): a pause or a stalled link. Sustained sounds fade until it moves. */
 const STILL_S = 0.2;
 
-interface Req { group: string; key: string; x: number; y: number; make: () => Plan; centred: boolean; gain: number; }
+interface Req { group: string; key: string; x: number; y: number; make: () => Plan; centred: boolean; gain: number; tier: Tier; }
 interface Want { plan: () => Plan; x: number; y: number; gain: number; centred?: boolean; /** What it sounds like as it ends, if not just a fade. */ tail?: () => Plan | null }
 
 const elOf = (id: number | undefined): ElementName | null => (id !== undefined && id >= 1 && id <= N_EL ? elementName(id) as ElementName : null);
@@ -179,6 +186,11 @@ export class SoundDirector {
   readonly limiter = new Limiter();
   private loops = new LoopTable<Want>();
   private pending: Req[] = [];
+  private crowd = new Crowd();
+  /** Whose the event being told is: something you do, or that happens to you, is yours unless its sound says otherwise. */
+  private about: Tier = TIER.near;
+  /** Which seats are played on this screen, as of the last step. */
+  private mine = new Uint8Array(MAX_SEATS);
   /** Recently heard events, for telling a replayed event from a late one: a ring of tick, kind, who. */
   private heard: { tick: number; key: string }[] = [];
   private heardAt = 0;
@@ -241,7 +253,7 @@ export class SoundDirector {
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
     this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset();
-    this.limiter.reset();
+    this.limiter.reset(); this.crowd.reset();
   }
 
   /** After each shown sim step. `isLocal`: seats played on this screen hear their own queue. */
@@ -250,6 +262,7 @@ export class SoundDirector {
     if (tick < this.lastTick) this.reset();
     this.lastTick = tick;
     if (!this.ok()) return;
+    for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
     for (const e of w.events) { this.seen(e); if (!heardIn(w, e)) this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struckBy(w, e)); }
     this.watchMissiles(w);
     this.watchEnemies(w);
@@ -280,12 +293,29 @@ export class SoundDirector {
   /** The infusion's sound without its sim event: the 3D page's demo (?infusion=, view3d/fx/infusion.ts). */
   infuse(delay = 0): void { this.ask('stinger', 0, 0, () => composeInfusion(delay), 1, true); }
 
-  private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = ''): void {
-    if (this.hear && !this.hear(group)) return;
-    this.pending.push({ group, key: group + sub, x, y, make, gain, centred });
+  private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = '', tier: Tier = centred ? TIER.you : this.about): void {
+    if (this.hear && !this.hear(group === 'warning' ? 'attack' : group)) return;
+    // what's yours has its own room: a crowd of the same kind can't use it up
+    this.pending.push({ group, key: group + sub + (tier === TIER.you ? ':you' : ''), x, y, make, gain, centred, tier });
+  }
+
+  private isMine(seat: number | undefined): boolean { return seat !== undefined && seat >= 0 && seat < MAX_SEATS && this.mine[seat] === 1; }
+
+  /** Is enemy i's attack yours to answer? Aimed at you, or starting close enough to catch you. */
+  private threatens(w: World, i: number): boolean {
+    const b = w.bodies;
+    if (this.isMine(b.target[i])) return true;
+    for (let s = 0; s < MAX_SEATS; s++) if (this.mine[s] && Math.hypot(b.x[i] - b.x[s], b.y[i] - b.y[s]) <= MIX.reach) return true;
+    return false;
   }
 
   private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
+    this.about = this.isMine(e.who) ? TIER.you : TIER.near;
+    this.tell(w, e, isLocal, spell, struck);
+    this.about = TIER.near;
+  }
+
+  private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
     switch (e.kind) {
       case 'queue':
@@ -317,7 +347,9 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot || struck === 'zapped') return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword')));
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword')), 1, false, '',
+          // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
+          this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
         return;
       }
       case 'heal': this.ask('heal', x, y, () => composeHeal(r)); return;
@@ -426,9 +458,9 @@ export class SoundDirector {
       if (b.kind[i] !== KIND.enemy || ai === was) continue;
       const kind = ENEMY_NAME[b.arch[i]];
       if (!kind) continue;
-      const x = b.x[i], y = b.y[i];
-      if (ai === AI.windup) this.ask('attack', x, y, () => composeTelegraph(kind, r));
-      else if ((ai === AI.cooldown && was === AI.windup) || ai === AI.dash) this.ask('attack', x, y, () => composeStrike(kind, r));
+      const x = b.x[i], y = b.y[i], tier = this.threatens(w, i) ? TIER.you : TIER.back;
+      if (ai === AI.windup) this.ask(tier === TIER.you ? 'warning' : 'attack', x, y, () => composeTelegraph(kind, r), 1, false, '', tier);
+      else if ((ai === AI.cooldown && was === AI.windup) || ai === AI.dash) this.ask('attack', x, y, () => composeStrike(kind, r), 1, false, '', tier);
     }
   }
 
@@ -459,7 +491,7 @@ export class SoundDirector {
       if (this.walked[i] >= (heavy ? STRIDE * 1.6 : STRIDE)) {
         this.walked[i] = 0;
         const x = b.x[i], y = b.y[i];
-        this.ask('foot', x, y, () => composeFootstep(this.rand, heavy));
+        this.ask('foot', x, y, () => composeFootstep(this.rand, heavy), 1, false, '', this.isMine(i) ? TIER.near : TIER.back);
       }
     }
   }
@@ -490,7 +522,7 @@ export class SoundDirector {
   /** What the state says should be sounding, nearest first. */
   private wanted(w: World, l: Listener): Map<string, Want> {
     const out: [number, string, Want][] = [];
-    const add = (id: string, want: Want) => { if (!this.hear || this.hear(id.split(/[:|]/)[0])) out.push([Math.hypot(want.x - l.cx, want.y - l.cy), id, want]); };
+    const add = (id: string, want: Want) => { if (!this.hear || this.hear(id.split(/[:|]/)[0])) out.push([this.loopTier(id) === TIER.you ? -1 : Math.min(Math.hypot(want.x - l.cx, want.y - l.cy), Math.hypot(want.x - l.earX, want.y - l.earY)) * (this.loops.has(id) ? LOOP_STAY : 1), id, want]); };
     const s = w.seats, b = w.bodies, z = w.zones, m = w.missiles;
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i]) continue;
@@ -591,11 +623,11 @@ export class SoundDirector {
     if (this.pending.length) {
       const reqs = this.pending;
       this.pending = [];
-      if (reqs.length > 1) reqs.sort((a, b) => RULES[b.group].prio - RULES[a.group].prio);
+      if (reqs.length > 1) reqs.sort((a, b) => (b.tier === TIER.you ? 1 : 0) - (a.tier === TIER.you ? 1 : 0) || RULES[b.group].prio - RULES[a.group].prio);
       for (const q of reqs) {
         const place = q.centred ? { pan: 0, gain: 1, lowpass: 20000, wet: 0.4 } : placeAt(q.x, q.y);
         if (place.gain * q.gain < INAUDIBLE) continue;
-        const rule = RULES[q.group], g = this.limiter.admit(q.key, rule, now, rule.len, rule.prio >= 9);
+        const rule = RULES[q.group], g = this.limiter.admit(q.key, rule, now, rule.len, rule.prio >= 9 || q.tier === TIER.you);
         if (!g) continue;
         const j = q.group === 'ui' ? { rate: 1, gain: 1 } : jitter(this.rand);
         const plan = q.make();
@@ -605,7 +637,9 @@ export class SoundDirector {
           layer.rate *= j.rate;
           if (layer.rateTo) layer.rateTo *= j.rate;
         }
-        this.sink.play(plan, place, q.gain * g * j.gain);
+        this.sink.play(plan, place, q.gain * g * j.gain * this.crowd.gain(q.tier, now), q.tier);
+        this.crowd.add(now);
+        if (q.group === 'warning') this.sink.dip();
         this.onPlan?.(plan.name, false);
       }
     }
@@ -620,17 +654,23 @@ export class SoundDirector {
       this.sink.stop(id);
       const t = this.tails.get(id), plan = t && !still ? t.plan() : null;
       this.tails.delete(id);
-      if (t && plan && (!this.hearPlan || this.hearPlan(plan))) { this.sink.play(plan, placeAt(t.x, t.y), 1); this.onPlan?.(plan.name, false); }
+      if (t && plan && (!this.hearPlan || this.hearPlan(plan))) { this.sink.play(plan, placeAt(t.x, t.y), 1, this.loopTier(id)); this.onPlan?.(plan.name, false); }
       this.onPlan?.('', true, id);
     }
     for (const { id, want: q } of d.start) {
       const plan = q.plan();
-      if (!this.hearPlan || this.hearPlan(plan)) { this.sink.loop(id, plan, placeAt(q.x, q.y), q.gain); this.onPlan?.(plan.name, true, id); }
+      if (!this.hearPlan || this.hearPlan(plan)) { this.sink.loop(id, plan, placeAt(q.x, q.y), q.gain, this.loopTier(id)); this.onPlan?.(plan.name, true, id); }
       if (q.tail) this.tails.set(id, { plan: q.tail, x: q.x, y: q.y });
       this.started.set(id, this.frameNow);
     }
     for (const { id, want: q } of d.update) { const t = this.tails.get(id); if (t) { t.x = q.x; t.y = q.y; } }
     if (this.frames % 4 === 0) for (const { id, want: q } of d.update) this.sink.place(id, placeAt(q.x, q.y), q.gain);
+  }
+
+  /** Your own held spell, charge or strain is yours; every other sustained sound is part of the fight. */
+  private loopTier(id: string): Tier {
+    const seat = /^(?:chan|charge|conc):(\d+)\|/.exec(id);
+    return seat && this.isMine(+seat[1]) ? TIER.you : TIER.near;
   }
 
   get loopCount(): number { return this.loops.size; }

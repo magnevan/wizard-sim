@@ -85,14 +85,15 @@ function area(s: Spell): HowLine[] {
 function place(s: Spell): HowLine[] {
   const e = s.form;
   switch (e) {
-    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s, + {shapes.lingerPerRune} of that per extra Fire.']];
+    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s.']];
     case 'water': return [['Damage', 'Half of {damage.water} as it lands, none after. ' + GROW + '.'], ['Rain', 'Soaks fully for {shapes.rainLife} s, then leaves a puddle for {surface.water} s.']];
-    case 'cold': case 'steam': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.'], ...status(e)];
+    case 'cold': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s.'], ...status(e)];
+    case 'steam': return [['Damage', 'None. The cloud only hides.'], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.']];
     case 'ice': return [['Damage', '{damage.ice} × {shapes.caltropPerU} per unit walked in it. ' + GROW + '.'], ['Duration', '{shapes.caltropLife} s, + {shapes.lingerPerRune} of that per extra Ice.'], ...status(e)];
     case 'lightning': return [['Damage', `{damage.lightning} × {shapes.strikePower}. ${GROW}.`], ...status(e)];
     case 'arcane': return [['Damage', `{damage.arcane} × {shapes.arcaneBlast}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
     case 'earth': return [['Damage', `{damage.earth} × {shapes.geyserPower}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
-    case 'life': return (s.els as readonly string[]).includes('lightning') && !(s.els as readonly string[]).includes('earth') && !(s.els as readonly string[]).includes('ice') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.healStrikePower}, once, you included. It then leaps to {shapes.arcJumps} hurt allies, + 1 per Lightning, within {shapes.arcJump} u each, for 80%.']] : [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s to whoever stands in it.']];
+    case 'life': return (s.els as readonly string[]).includes('lightning') && !(s.els as readonly string[]).includes('earth') && !(s.els as readonly string[]).includes('ice') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.healStrikePower}, once, you included. It then leaps to {shapes.arcJumps} hurt allies, + 1 per Lightning, within {shapes.arcJump} u each, for 80%.']] : [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s for {shapes.springLife} s, to whoever stands in it.']];
     default: return [];
   }
 }
@@ -115,10 +116,10 @@ function shield(s: Spell): HowLine[] {
   if (s.cast === 'self') {
     if (has('earth')) return [['HP', '{structures.wardHp}, + {structures.wardHpPerRune} per rune besides Shield, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];
     const upkeep = '{structures.idleDrain} × {structures.wardDrainMult} Concentration a second';
-    if (!els.length) return [['Block', '{structures.wardSoftens} of all damage but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked.`]];
+    if (!els.length) return [['Block', '{structures.wardSoftens} of all damage and effects but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked. Cold and Water runes count as {casting.wardRune} damage.`]];
     const mend: HowLine[] = has('life') ? [['Healing', '{structures.mendPerSec} HPS to the wearer, however many Life runes.']] : [];
     if (els.every((e) => e === 'life')) return [...mend, ['Cost', `${upkeep}.`]];
-    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through.`]];
+    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage.`]];
   }
   if (has('earth')) {
     const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];

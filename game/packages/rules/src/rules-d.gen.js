@@ -120,7 +120,7 @@ const module = { exports: {} };
     { id: 'scald', els: ['water', 'fire'], trait: 'Scald', hit: 'is scalded and wrapped in a mist that blocks sight', aura: ['Steam veil', 'scalding steam around {w} hides {w} from enemies'], coat: 'whoever is shoved is scalded', self: 'The steam scalds {w}, but the mist hides {w}.',
       titles: { force: 'Scalding spray', area: 'Steam burst', place: 'Steam cloud', conjure: 'Scalding burst' },
       // the mix's own Area and Place, whichever of the two leads (the plain cells describe rain, a fire patch...)
-      texts: { area: 'A ring of scalding steam bursts from you.', place: 'A cloud of scalding steam sits at the cursor for about 8 seconds. It scalds whoever stands in it and hides them.' } },
+      texts: { area: 'A ring of scalding steam bursts from you.', place: 'A cloud of steam sits at the cursor for about 8 seconds and hides whoever stands in it. It hurts nobody.' } },
   ];
   const mixesOf = (q) => MIX.filter((m) => m.els.every((e) => q.includes(e)));
 
@@ -412,7 +412,7 @@ const module = { exports: {} };
     steam: {
       force: () => ['Scalding spray', 'A cone of scalding steam that scalds whoever it hits and hides them in the mist from enemies that aim.'],
       area: () => ['Steam burst', 'A ring of scalding steam bursts from you and hangs a moment. It scalds, and it hides you and whoever is near from enemies that aim.'],
-      place: () => ['Steam cloud', 'A cloud of scalding steam at the cursor for about 8 seconds. It scalds whoever stands in it and hides them, so enemies that aim can only fire where they last saw you and melee walks toward that spot. Cold through it condenses it into a soaking drizzle.'],
+      place: () => ['Steam cloud', 'A cloud of steam at the cursor for about 8 seconds. It hurts nobody and hides whoever stands in it, so enemies that aim can only fire where they last saw you and melee walks toward that spot. Cold through it condenses it into a soaking drizzle.'],
       conjure: swing('steam'),
     },
   };

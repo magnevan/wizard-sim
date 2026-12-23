@@ -55,7 +55,7 @@ describe('spoken lines', () => {
 
   it('has her say why they are here to whoever comes onto the floor, and nobody before', () => {
     const w = opening();
-    run(w, T(3));
+    run(w, T(15)); // (the fight at the gate, and she is back at her place)
     expect([captionNow(w), lineBegun(w, 'dangerous')]).toEqual([undefined, false]);
     comeIn(w);
     run(w, 5);

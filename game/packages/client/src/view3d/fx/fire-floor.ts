@@ -53,6 +53,15 @@ float litFor(float ci) { return texelFetch(uAge, ivec2(int(mod(ci, 64.0)), int(c
  * base, red at their tips. Its height follows each cell's burn: up as a cell flares, down over its last second.
  */
 const GAS_STEPS = 24;
+/**
+ * Each patch of fire is a volume of its own, on its own ground and leaning with it, so fires at different heights all
+ * stand on their char (why: code/2026-12-23-fire-floor-patches): the most of them (past it the last takes in the rest); how far apart (u, the bins they are
+ * gathered in) cells still make one patch; the steepest ground a patch follows; and how far
+ * (u) off it a cell lies that is on another level. SMALL: how far a patch's box reaches
+ * from its middle (u) for its flames to stand all over it, and from where on they gather in clusters; how full they stand.
+ */
+const SMALL = { from: 3, to: 4.2, lit: 0.8 };
+const PATCHES = 10, BIN = 3, STEEPEST = 0.6, EDGE = 0.6;
 
 const GAS_COMMON = /* glsl */ `
 ${HASH}
@@ -68,7 +77,7 @@ float ignAt(vec2 xz) {
   }
   return k / 5.0;
 }
-uniform vec3 uBoxC, uBoxH;
+uniform vec3 uBoxC, uBoxH; uniform vec2 uLean; uniform float uSmall;
 `;
 
 const GAS_VERT = /* glsl */ `
@@ -129,7 +138,7 @@ float lickBase(vec3 p, float y) {
   return s * 0.95 - 0.9 * smoothstep(0.7, 1.0, t);
 }
 vec2 gas(vec3 p) {
-  float y = p.y - uGy;
+  float y = p.y - uGy - dot(uLean, p.xz - uBoxC.xz);
   float lick = lickBase(p, y);
   float burn = burnAt(p.xz);
   if (burn < 0.02 && lick < -0.5) return vec2(0.0, 1.0);
@@ -140,7 +149,8 @@ vec2 gas(vec3 p) {
   // (broken by noise, so a cell lighting later as the fire spreads doesn't flare in the grid's square)
   float ig = ignAt(p.xz), ign = sin(3.14159 * clamp(1.0 - ig, 0.0, 1.0)) * step(0.004, ig) * smoothstep(0.25, 0.75, fbm3(vec3(p.xz * 2.2, 11.0)));
   // clusters where the flames gather, drifting slowly; between them only low licks
-  float cl = smoothstep(0.45, 0.75, vnoise3(vec3(p.xz * 0.95, uClock * 0.15 + uSeed * 0.01)));
+  // (a patch no bigger than a cluster always has one: between two it would lie there without a flame)
+  float cl = max(smoothstep(0.45, 0.75, vnoise3(vec3(p.xz * 0.95, uClock * 0.15 + uSeed * 0.01))), uSmall);
   float tall = max(uH * burn * mix(0.3, 1.0, cl) * (0.85 + 0.3 * heatRunes) * (1.0 + 1.3 * ign), 0.05);
   if (y > tall + 0.35 && lick < -0.5) return vec2(0.0, 1.0);
   // tongues: noise climbing through the gas, bent by a slower noise
@@ -354,11 +364,73 @@ vec4 decal(vec3 wp) {
   return vec4(col + glowC, a);
 }`;
 
+interface Box { x0: number; z0: number; x1: number; z1: number }
+/** A patch of fire: the box round its cells (three's x, z) with the flames' reach past them, the ground's height at the box's middle and how it leans, u up per u along x and z. */
+export interface FirePatch extends Box { y: number; leanX: number; leanZ: number }
+
+/** The burning cells gathered into patches, the biggest first. */
+export function patchesOf(g: Pick<SurfGrid, 'burning' | 'count' | 'dims' | 'gridSize'>): FirePatch[] {
+  const L = g.burning.image.data as Float32Array, gw = g.gridSize.x, bins = new Map<number, number[]>();
+  const X = (i: number): number => g.dims.x + ((L[i * 4] % gw) + 0.5) * g.dims.z, Z = (i: number): number => g.dims.y + (Math.floor(L[i * 4] / gw) + 0.5) * g.dims.z;
+  const key = (bx: number, bz: number): number => (bx + 2048) * 4096 + bz + 2048;
+  for (let i = 0; i < g.count; i++) { const k = key(Math.floor(X(i) / BIN), Math.floor(Z(i) / BIN)), b = bins.get(k); if (b) b.push(i); else bins.set(k, [i]); }
+  // bins that touch are one patch
+  const patches: number[][] = [], seen = new Set<number>();
+  for (const first of bins.keys()) {
+    if (seen.has(first)) continue;
+    seen.add(first);
+    const cells: number[] = [], todo = [first];
+    while (todo.length) {
+      const k = todo.pop()!;
+      cells.push(...bins.get(k)!);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const n = k + dx * 4096 + dz; if (bins.has(n) && !seen.has(n)) { seen.add(n); todo.push(n); } }
+    }
+    patches.push(cells);
+  }
+  patches.sort((p, q) => q.length - p.length);
+  if (patches.length > PATCHES) patches.push(patches.splice(PATCHES - 1).flat());
+  // a volume draws every flame inside its box, so patches whose boxes meet are one, or they would be drawn twice
+  const boxOf = (cells: readonly number[]): Box => {
+    const o = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+    for (const i of cells) { const x = X(i), z = Z(i); o.x0 = Math.min(o.x0, x - 1.5); o.x1 = Math.max(o.x1, x + 1.5); o.z0 = Math.min(o.z0, z - 1.5); o.z1 = Math.max(o.z1, z + 1.5); }
+    return o;
+  };
+  const boxes = patches.map(boxOf);
+  for (let i = 0; i < patches.length; i++) for (let k = i + 1; k < patches.length; k++) {
+    const a = boxes[i], b = boxes[k];
+    if (a.x0 >= b.x1 || b.x0 >= a.x1 || a.z0 >= b.z1 || b.z0 >= a.z1) continue;
+    patches[i] = patches[i].concat(patches[k]);
+    boxes[i] = { x0: Math.min(a.x0, b.x0), z0: Math.min(a.z0, b.z0), x1: Math.max(a.x1, b.x1), z1: Math.max(a.z1, b.z1) };
+    patches.splice(k, 1); boxes.splice(k, 1);
+    i = -1; break; // (grown, it may meet others)
+  }
+  /** The plane that lies best on some cells' ground (least squares): its height at (x, z), and how it leans. */
+  const plane = (cells: readonly number[]): { at: (x: number, z: number) => number; leanX: number; leanZ: number } => {
+    let mx = 0, mz = 0, my = 0, xx = 0, zz = 0, xz = 0, xy = 0, zy = 0;
+    for (const i of cells) { mx += X(i) / cells.length; mz += Z(i) / cells.length; my += L[i * 4 + 3] / cells.length; }
+    for (const i of cells) { const x = X(i) - mx, z = Z(i) - mz, y = L[i * 4 + 3] - my; xx += x * x; zz += z * z; xz += x * z; xy += x * y; zy += z * y; }
+    const det = xx * zz - xz * xz, lean = (v: number): number => (det < 1e-3 ? 0 : Math.max(-STEEPEST, Math.min(STEEPEST, v / det)));
+    const leanX = lean(xy * zz - zy * xz), leanZ = lean(zy * xx - xy * xz);
+    return { at: (x, z) => my + leanX * (x - mx) + leanZ * (z - mz), leanX, leanZ };
+  };
+  return patches.map((cells, n) => {
+    const { x0, z0, x1, z1 } = boxes[n], my = cells.reduce((sum, i) => sum + L[i * 4 + 3], 0) / cells.length;
+    let p = plane(cells);
+    // over an edge no plane fits both levels: it stands on the one most of it lies on
+    if (cells.some((i) => Math.abs(p.at(X(i), Z(i)) - L[i * 4 + 3]) > EDGE)) {
+      const up = cells.filter((i) => L[i * 4 + 3] > my), down = cells.filter((i) => L[i * 4 + 3] <= my);
+      p = plane(up.length >= down.length ? up : down);
+    }
+    return { x0, z0, x1, z1, y: p.at((x0 + x1) / 2, (z0 + z1) / 2), leanX: p.leanX, leanZ: p.leanZ };
+  });
+}
+
 export class FireFloor {
   readonly group = new THREE.Group();
   readonly bed: GroundDecal;
   /** The flames: a low volume of burning gas (GAS_FRAG), as the wave's; not a sheet, not a carpet of sprites. */
-  readonly flames: THREE.Mesh;
+  readonly flames = new THREE.Group();
+  private patches: { mesh: THREE.Mesh; gy: THREE.IUniform<number>; lean: THREE.IUniform<THREE.Vector2>; small: THREE.IUniform<number>; c: THREE.IUniform<THREE.Vector3>; h: THREE.IUniform<THREE.Vector3> }[] = [];
   private G: Record<string, THREE.IUniform>;
   private embers: ParticleBatch;
   /** Smoke wisps going out, and the cells they rise from (FLOOR_SMOKE). */
@@ -385,8 +457,14 @@ export class FireFloor {
       uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize }, uOrigin: { value: grid.origin },
     };
     this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks } } }, grid.heightAt);
-    this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uGy: { value: 0 }, uH: { value: FLAME_H }, uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: new THREE.Vector3(1, 1, 1) } };
-    this.flames = gasMesh(this.G);
+    this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uH: { value: FLAME_H } };
+    for (let i = 0; i < PATCHES; i++) {
+      const gy = { value: 0 }, lean = { value: new THREE.Vector2() }, small = { value: 0 }, c = { value: new THREE.Vector3() }, h = { value: new THREE.Vector3(1, 1, 1) };
+      const mesh = gasMesh({ ...this.G, uGy: gy, uLean: lean, uSmall: small, uBoxC: c, uBoxH: h });
+      mesh.visible = i === 0;
+      this.patches.push({ mesh, gy, lean, small, c, h });
+      this.flames.add(mesh);
+    }
     this.embers = new ParticleBatch({ motion: FLOOR_EMBER, look: LOOK_EMBER, cap: MAX_BURNING * EMBERS_PER_CELL, order: 2, uniforms: this.U });
     this.embers.u.uSeed.value = seed + 7; this.bed.u.uSeed.value = seed;   // the bed's underglow follows the gas's clusters
     this.smoke = new ParticleBatch({ motion: FLOOR_SMOKE, look: LOOK_WISP, cap: SMOKE_CELLS * WISPS, order: 1, soft: 0.5, uniforms: { ...this.U, uSmoke: { value: this.smokeList }, uSheet: { value: FIRE_TEX.smokeburn } } });
@@ -409,13 +487,7 @@ export class FireFloor {
     this.bed.u.uChar.value = this.char; this.G.uChar.value = this.char;
     this.bed.cover(box);
     this.flames.visible = !!box && g.count > 0;
-    if (box) {
-      // the gas's box: over everything burning, from the floor to above the tallest tongue
-      const cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2, gy = g.heightAt(cx, cz), H = FLAME_H * 1.5 + 0.4;
-      this.G.uGy.value = gy;
-      (this.G.uBoxC.value as THREE.Vector3).set(cx, gy + H / 2 - 0.1, cz);
-      (this.G.uBoxH.value as THREE.Vector3).set((box.x1 - box.x0) / 2, H / 2, (box.z1 - box.z0) / 2);
-    }
+    if (this.flames.visible) this.standOn(patchesOf(g));
     this.embers.count = g.count * EMBERS_PER_CELL;
     this.smoke.count = this.smokeN * WISPS;
     this.group.visible = !!box;
@@ -436,6 +508,21 @@ export class FireFloor {
       const k = b[4], flick = 0.85 + 0.15 * Math.sin(t * 13 + b[0]) * Math.sin(t * 5.1 + b[1]);
       lights.add(b[0] / k, b[2] / k + 1.0, b[1] / k, 0xff8030, Math.min(5, 0.08 * k) * (b[3] / k) * flick, 6);
     }
+  }
+
+  /** The gas's boxes: one over each patch, from the floor to above the tallest tongue. */
+  private standOn(list: FirePatch[]): void {
+    const H = FLAME_H * 1.5 + 0.4;
+    this.patches.forEach((p, i) => {
+      const q = list[i];
+      p.mesh.visible = !!q;
+      if (!q) return;
+      const hx = (q.x1 - q.x0) / 2, hz = (q.z1 - q.z0) / 2, rise = Math.abs(q.leanX) * hx + Math.abs(q.leanZ) * hz;
+      p.gy.value = q.y; p.lean.value.set(q.leanX, q.leanZ);
+      p.small.value = SMALL.lit * Math.max(0, Math.min(1, (SMALL.to - Math.max(hx, hz)) / (SMALL.to - SMALL.from)));
+      p.c.value.set((q.x0 + q.x1) / 2, q.y + H / 2 - 0.1, (q.z0 + q.z1) / 2);
+      p.h.value.set(hx, H / 2 + rise, hz);
+    });
   }
 
   /**
@@ -504,5 +591,5 @@ export class FireFloor {
     return x0 === Infinity ? null : { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 };
   }
 
-  dispose(): void { this.bed.dispose(); this.flames.geometry.dispose(); (this.flames.material as THREE.Material).dispose(); this.embers.dispose(); this.smoke.dispose(); this.smokeList.dispose(); this.ages.dispose(); this.char?.dispose(); }
+  dispose(): void { this.bed.dispose(); for (const { mesh } of this.patches) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } this.embers.dispose(); this.smoke.dispose(); this.smokeList.dispose(); this.ages.dispose(); this.char?.dispose(); }
 }

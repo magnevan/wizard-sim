@@ -1544,6 +1544,7 @@ export function marginGrass(): THREE.Group | null {
   }
   // weeds in worn paving's joints: short fans and sparse tufts, a long clump in a missing stone's hole
   for (const wd of WEEDS) {
+    if (F.coped?.[Math.floor((wd.y - F.y0) / CELL) * F.nx + Math.floor((wd.x - F.x0) / CELL)]) continue;
     const row = wd.long ? 2 : hash(wd.x + 1.1, wd.y) < 0.5 ? 0 : 3;
     const sp = row * 4 + Math.floor(hash(wd.x + 1.3, wd.y + 5.1) * 4);
     roots.push(wd.x, wd.h * UPM, wd.y);

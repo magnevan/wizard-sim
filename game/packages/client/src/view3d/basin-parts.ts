@@ -46,8 +46,18 @@ function dyed(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   return g.setAttribute('color', new THREE.BufferAttribute(a, 3));
 }
 
-/** The vessels that lean (which, and by how much) until the well is mended. */
-const LEANS: Record<number, number> = { 1: 0.3, 2: -0.13, 6: 0.16 };
+/** `g` drawn in to a point over the first `rings` of the tube round `path`, so water starts as a lip and not a cut end. */
+function thinned(g: THREE.TubeGeometry, path: THREE.Curve<THREE.Vector3>, rings: number): THREE.BufferGeometry {
+  const a = g.attributes.position, { tubularSegments, radialSegments } = g.parameters, p = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < rings; i++) {
+    path.getPointAt(i / tubularSegments, c);
+    for (let j = 0; j <= radialSegments; j++) { const n = i * (radialSegments + 1) + j; p.fromBufferAttribute(a, n).sub(c).multiplyScalar(Math.sqrt(i / rings)).add(c); a.setXYZ(n, p.x, p.y, p.z); }
+  }
+  return g;
+}
+
+/** The vessels that lean out of the ring, or in, until the well is mended (which, and by how much): never sideways, into the next. */
+const LEANS: Record<number, number> = { 1: 0.3, 4: -0.2, 7: 0.24 };
 
 /** The Water well over its round steps. */
 export interface Well { group: THREE.Group; /** `lit`: how many of its vessels glow; `mended`: all of them stand straight again. */ sync(lit: number, mended: boolean): void }
@@ -73,9 +83,9 @@ export function waterWell(): Well {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uLight, uCore;\nvarying float vVessel;')
       // (the same light from top to bottom: a well holds none of its element, so nothing in it may look like a level)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float glow = clamp(uLit - floor(vVessel + 0.5), 0.0, 1.0), facing = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+        float glow = clamp(uLit - floor(vVessel + 0.5), 0.0, 1.0), side = dot(normalize(inverseTransformDirection(normalize(vNormal), viewMatrix).xz + 1e-4), vec2(viewMatrix[0][0], viewMatrix[2][0])), facing = 1.0 - side * side;   // (round the vessel only, so its shoulder is no brighter)
         diffuseColor.rgb *= 1.0 - 0.9 * glow;
-        totalEmissiveRadiance += (uLight * 0.95 + uCore * 1.25 * pow(facing, 7.0)) * glow;`);
+        totalEmissiveRadiance += (uLight * 0.95 + uCore * 0.75 * pow(facing, 3.0)) * glow;`);
   };
   pane.customProgramCacheKey = () => 'water-well';
   // the glow round each: a wider shell of light, strongest where it is seen through deepest
@@ -94,8 +104,7 @@ export function waterWell(): Well {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     for (let n = 0; n < RING.vessels; n++) {
       const a = ((n + 0.5) / RING.vessels) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), lean = mended ? 0 : LEANS[n] ?? 0;
-      // (sideways, along the ring)
-      m.compose(new THREE.Vector3(x * RING.out, RING.floor, z * RING.out), q.setFromAxisAngle(new THREE.Vector3(x, 0, z), lean), one);
+      m.compose(new THREE.Vector3(x * RING.out, RING.floor + r * Math.sin(Math.abs(lean)), z * RING.out), q.setFromAxisAngle(new THREE.Vector3(z, 0, -x), lean), one);
       glass.setMatrixAt(n, m); mounts.setMatrixAt(n, m); halos.setMatrixAt(n, m);
     }
     glass.instanceMatrix.needsUpdate = mounts.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
@@ -112,6 +121,10 @@ export function waterWell(): Well {
  * many buckets hang on it, and u/s it runs. The arm: u back to where it comes out of the chain house's roof, and how high there.
  */
 const CHAIN = { up: 7.2, r: 0.85, down: 17, buckets: 14, pace: 1.6 } as const, ARM = { long: 5.2, low: 5.35 } as const;
+/** u the arm and its trough go on in under the roof. */
+const IN = 0.8;
+
+const AXLE = new THREE.Vector3(0, 0, 1), WHOLE = new THREE.Vector3(1, 1, 1), GONE = new THREE.Vector3(0, 0, 0);
 
 /** The arm out of the chain house (which stands to its -x) with the trough on it, its wheel, and the chain over it with its buckets. */
 export class BucketChain {
@@ -122,6 +135,10 @@ export class BucketChain {
   private trough: THREE.Mesh;
   private run = 0;
   private last = -1;
+  private turning = false;
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private at = new THREE.Vector3();
 
   constructor() {
     const wood = new THREE.MeshStandardMaterial({ color: 0x66503c, roughness: 0.9 }), iron = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.7, metalness: 0.3 }), metal = brass();
@@ -129,10 +146,10 @@ export class BucketChain {
     // (laid along the arm from the wheel's axle back to the roof, then tilted)
     const beam = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
     const arm = (g: THREE.BufferGeometry) => g.rotateZ(slope).translate(0, CHAIN.up, 0);
-    const sides = [-1, 1].map((s) => arm(beam(long + 0.5, 0.5, 0.16, -long / 2 + 0.2, 0, s * 0.55))), floor = arm(beam(long - head, 0.1, 1, -(long + head) / 2, -0.12, 0));
+    const sides = [-1, 1].map((s) => arm(beam(long + 0.5 + IN, 0.5, 0.16, (-long - IN) / 2 + 0.2, 0, s * 0.55))), floor = arm(beam(long - head + IN, 0.1, 1, -(long + head + IN) / 2, -0.12, 0));
     const braces = [-1, 1].map((s) => new THREE.BoxGeometry(3.1, 0.2, 0.16).rotateZ(0.85).translate(-ARM.long + 1.95, ARM.low - 0.85, s * 0.4));
     const straps = [-1, 1].flatMap((s) => [0.1, 0.42, 0.72].map((k) => arm(beam(0.26, 0.6, 0.06, -head - k * (long - head), 0, s * 0.65)))
-      .concat(arm(beam(long + 0.5, 0.07, 0.2, -long / 2 + 0.2, 0.28, s * 0.55)), new THREE.CylinderGeometry(0.42, 0.42, 0.12, 16).rotateX(Math.PI / 2).translate(0, CHAIN.up, s * 0.68), new THREE.CylinderGeometry(0.5, 0.5, 0.12, 16).rotateX(Math.PI / 2).translate(-ARM.long + 1.35, ARM.low + 0.5, s * 0.68)));
+      .concat(arm(beam(long + 0.5 + IN, 0.07, 0.2, (-long - IN) / 2 + 0.2, 0.28, s * 0.55)), new THREE.CylinderGeometry(0.42, 0.42, 0.12, 16).rotateX(Math.PI / 2).translate(0, CHAIN.up, s * 0.68), new THREE.CylinderGeometry(0.5, 0.5, 0.12, 16).rotateX(Math.PI / 2).translate(-ARM.long + 1.35, ARM.low + 0.5, s * 0.68)));
     this.group.add(mesh(mergeGeometries([...sides, floor, ...braces])!, wood), mesh(mergeGeometries(straps)!, metal));
     const rim = [new THREE.TorusGeometry(CHAIN.r - 0.1, 0.12, 8, 26), new THREE.CylinderGeometry(0.18, 0.18, 1.2, 12).rotateX(Math.PI / 2), ...[0, 1, 2].map((k) => beam(2 * CHAIN.r - 0.2, 0.12, 0.12, 0, 0, 0).rotateZ((k * Math.PI) / 3))];
     this.wheel = mesh(mergeGeometries(rim)!, metal);
@@ -143,8 +160,8 @@ export class BucketChain {
     const links = [-1, 1].flatMap((s) => [-1, 1].map((z) => new THREE.BoxGeometry(0.06, CHAIN.down, 0.06).translate(s * CHAIN.r, CHAIN.up - CHAIN.down / 2, z * 0.24)));
     this.group.add(this.wheel, mesh(mergeGeometries(links)!, iron));
     // what the buckets tip out: down onto the trough's head, and along it into the house
-    const path = new THREE.CatmullRomCurve3([new THREE.Vector3(-CHAIN.r * 0.7, CHAIN.up + 0.95, 0), new THREE.Vector3(-head - 0.1, CHAIN.up + 0.45, 0), ...[0.25, 0.6, 1].map((k) => { const x = head + k * (long - head); return new THREE.Vector3(-x * Math.cos(slope), CHAIN.up - x * Math.sin(slope) + 0.08, 0); })]);
-    this.trough = new THREE.Mesh(new THREE.TubeGeometry(path, 30, 0.34, 8).scale(1, 1, 1.25).translate(0, -0.3, 0), running({ value: -1e4 }));
+    const path = new THREE.CatmullRomCurve3([new THREE.Vector3(-CHAIN.r * 0.7, CHAIN.up + 0.95, 0), new THREE.Vector3(-head - 0.1, CHAIN.up + 0.45, 0), ...[0.25, 0.6, 1.2].map((k) => { const x = head + k * (long - head); return new THREE.Vector3(-x * Math.cos(slope), CHAIN.up - x * Math.sin(slope) + 0.08, 0); })]);
+    this.trough = new THREE.Mesh(thinned(new THREE.TubeGeometry(path, 30, 0.34, 8), path, 6).scale(1, 1, 1.25).translate(0, -0.3, 0), running({ value: -1e4 }));
     this.group.add(this.trough);
     const pail = mergeGeometries([dyed(lathe([[0, -0.75], [0.27, -0.75], [0.37, -0.1], [0.31, -0.1], [0.23, -0.6], [0, -0.6]], 10), 0x7d6248), ...[[0.305, -0.6], [0.36, -0.22]].map(([r, y]) => dyed(new THREE.CylinderGeometry(r + 0.012, r - 0.004, 0.08, 10, 1, true).translate(0, y, 0), 0x3c3835)), dyed(new THREE.TorusGeometry(0.34, 0.03, 4, 10, Math.PI).translate(0, -0.12, 0), 0x3c3835)])!;
     this.pails = new THREE.InstancedMesh(pail, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), CHAIN.buckets);
@@ -160,22 +177,23 @@ export class BucketChain {
     const dt = this.last < 0 ? 0 : Math.max(0, Math.min(0.1, t - this.last));
     this.last = t;
     this.trough.visible = turns;
-    if (!turns) return;
-    this.run += dt * CHAIN.pace;
-    this.place(true);
+    if (!turns && !this.turning) return;
+    this.turning = turns;   // (stopped, as after going back to before the well was mended, its buckets hang empty)
+    if (turns) this.run += dt * CHAIN.pace;
+    this.place(turns);
   }
 
   private place(full: boolean): void {
-    const over = Math.PI * CHAIN.r, loop = 2 * CHAIN.down + over, m = new THREE.Matrix4(), q = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1), none = new THREE.Vector3(0, 0, 0), at = new THREE.Vector3();
+    const over = Math.PI * CHAIN.r, loop = 2 * CHAIN.down + over, { m, q, at } = this;
     for (let n = 0; n < CHAIN.buckets; n++) {
       // up on the gorge's side, over the wheel, tipping out toward the house, and down empty
       const s = (this.run + (n * loop) / CHAIN.buckets) % loop, a = Math.max(0, Math.min(1, (s - CHAIN.down) / over)) * Math.PI;
       if (s < CHAIN.down) at.set(CHAIN.r, CHAIN.up - CHAIN.down + s, 0);
       else if (s < CHAIN.down + over) at.set(CHAIN.r * Math.cos(a), CHAIN.up + CHAIN.r * Math.sin(a), 0);
       else at.set(-CHAIN.r, CHAIN.up - (s - CHAIN.down - over), 0);
-      q.setFromAxisAngle(z, 2.2 * Math.sin(a) ** 2);
-      this.pails.setMatrixAt(n, m.compose(at, q, one));
-      this.full.setMatrixAt(n, m.compose(at, q, full && a < 0.7 ? one : none));
+      q.setFromAxisAngle(AXLE, 2.2 * Math.sin(a) ** 2);
+      this.pails.setMatrixAt(n, m.compose(at, q, WHOLE));
+      this.full.setMatrixAt(n, m.compose(at, q, full && a < 0.7 ? WHOLE : GONE));
     }
     this.pails.instanceMatrix.needsUpdate = this.full.instanceMatrix.needsUpdate = true;
     this.wheel.rotation.z = this.run / CHAIN.r;

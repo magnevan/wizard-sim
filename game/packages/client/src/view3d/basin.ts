@@ -12,21 +12,22 @@ import * as THREE from 'three';
 import { BA, BASIN, BASIN_PHASE, BP, KIND, MAX_SEATS, SURF, T, basinLevel, basinPhase, basinSite, basinTicks, byWell, surfAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { TP_TIME, kitMat, kitModel } from '../world/kit-render';
-import { tuftCards } from '../world/kit-ground';
+import { clearEdgeGrass, tuftCards } from '../world/kit-ground';
 import { smokeMesh } from '../world/kit-smoke';
 import { waterMesh } from '../world/kit-water';
 import { model } from '../art/model-pose';
 import { BUCKET_MODEL } from './bodies-track';
 import { BodyBurn } from './fx/body-burn';
 import type { SpellLights } from './fx/lights';
+import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
 import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
 const FULL = 1.05, FIRST = 0.16;
-/** u the sheet's outline is from the basin's middle: up to the wall. */
-const SHEET = 17.2;
-/** The well's light on the stone round it: its colour, u out over the floor of its ring, u up the inside of the vessels, and u out over the grass: faint there, and soon gone, or it would read as a pond round the well. */
+/** u the sheet's outline is from the basin's middle: in behind the wall's face, under its coping. */
+const SHEET = 17.7;
+/** The well's light on the stone round it: its colour, u out over the ring and its steps, u up the inside of the vessels, and u out over the grass: faint there, and soon gone, or it would read as a pond round the well. */
 const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1, GLOW_OUT = 5.7;
 /** The light the mended well throws on the steps and the grass: from the ring's middle and from in front of it (u out from the well, u up, how strong, how far it reaches). */
 const THROWS = [[0, 0, 2.6, 44, 6], [1.4, 2.8, 2.4, 12, 4]] as const;
@@ -48,12 +49,10 @@ const CHANNEL = [[8, -4], [-4, -4], [-8, 0]] as const;
 const BED = 2.6, DEEP = 0.2, LONG = 17;
 /** The stream out of the spout: u up it starts, u/s out and u/s² down (as steep as reads well), u thick. It clears the steps. */
 const POUR = { up: 0.72, ahead: 0.45, out: 5.2, fall: 6, r: 0.25 };
-/** The small fires on the road: u up, u tall, u in radius. */
-const EMBER = [0.3, 0.85, 0.5] as const;
 /** s the cart takes to burn down once the well is steady. */
 const DIES = 2.2;
 /** u from the basin's middle to the nearest wizard within which it is drawn, and from one of the small fires, which lead a good way off. */
-const NEAR = 70, FIRE_NEAR = 45;
+const NEAR = 70, FIRE_NEAR = 45, GLOW_NEAR = 45;
 
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
@@ -62,6 +61,13 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 /** How high the boat's rim is over its keel; which way it lies in the mud (open to the camera) and how deep it floats, u. */
 const BOAT_RIM = 0.95;
 const LIES = 0.3, DRAFT = 0.42;
+
+/** Whether any wizard is within `d` u of (x, y). */
+function within(w: World, x: number, y: number, d: number): boolean {
+  const b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - x, b.y[s] - y) < d) return true;
+  return false;
+}
 
 export class BasinView {
   private group = tag(new THREE.Group(), 'bodies');
@@ -98,12 +104,11 @@ export class BasinView {
   hide(): void { this.group.visible = false; this.burn.count = 0; }
 
   sync(w: World, now: number, ground: Ground): void {
-    const o = basinSite(w.def)!, b = w.bodies, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
-    const within = (x: number, y: number, d: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - x, b.y[s] - y) < d) return true; return false; };
-    const near = within(o.mid[0], o.mid[1], NEAR);
+    const o = basinSite(w.def)!, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
+    const near = within(w, o.mid[0], o.mid[1], NEAR);
     this.water(w, ground);
     this.group.visible = near;
-    this.fire(w, t, ground, near, (x, y) => within(x, y, FIRE_NEAR));
+    this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
     if (!near) return;
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
     // the water rights the boat and lifts it
@@ -118,7 +123,11 @@ export class BasinView {
     this.chain.sync(p >= BASIN_PHASE.lesson, t);
     this.lion.position.copy(ground(...o.spout));
     this.lion.rotation.y = Math.atan2(o.mid[0] - o.spout[0], o.mid[1] - o.spout[1]);
-    this.sedge ??= sedge(this.group, ground, o.mid);
+    if (!this.sedge) {
+      this.sedge = sedge(this.group, ground, o.mid);
+      const { x, z } = this.lion.position;
+      clearEdgeGrass(x - 0.6, x + 3, z - 1.2, 2);   // (under the slab behind the lion)
+    }
     this.sedge.visible = basinLevel(w) < DROWNED;
     const k = steady ? 1 : 0.5 * hands;
     this.glow.visible = k > 0;
@@ -141,10 +150,14 @@ export class BasinView {
     // the small fires that lead there, and the ones the last cinder dropped
     const small = (x: number, y: number, seed: number) => {
       if (!seen(x, y)) return;
-      const n = count++;
-      uP.value[n].set(x, ground(x, y).y + EMBER[0], y, EMBER[1]);
-      uS.value[n].set(1, 0, 0, 0);
-      uS2.value[n].set(0, EMBER[2], seed * 3.1 + 40, 0);
+      const up = ground(x, y).y;
+      for (const [dx, dy, h, r] of TRAIL) {
+        if (count === MAX) return;
+        const n = count++;
+        uP.value[n].set(x + dx, up + 0.15, y + dy, h);
+        uS.value[n].set(1, 0, 0, 0);
+        uS2.value[n].set(0, r, seed * 3.1 + 40 + n * 2.7, 0);
+      }
     };
     if (p === BASIN_PHASE.well) BASIN.fires.forEach((f, n) => { const [x, y] = byWell(w, f); if (surfAt(w, x, y) === SURF.fire) small(x, y, n); });
     for (let n = 0; n < st[BA.drops]; n++) if (st[BA.lit] & (1 << n)) small(w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1], n + 5);
@@ -181,7 +194,7 @@ export class BasinView {
 /** The well's light on what stands round it, from the spell effects' pool (fx/lights.ts), so nothing is compiled for it. */
 export function basinGlow(w: World, lights: SpellLights, height: (x: number, y: number) => number): void {
   const o = w.basin && basinSite(w.def), p = basinPhase(w);
-  if (!o || p < BASIN_PHASE.well) return;
+  if (!o || p < BASIN_PHASE.well || !within(w, o.well[0], o.well[1], GLOW_NEAR)) return;   // (the pool is small: only while somebody could see it)
   const k = p > BASIN_PHASE.well ? 1 : 0.4 * Math.min(1, w.basin!.state[BA.hands] / T(BASIN.hands)), up = height(...o.well);
   for (const [x, y, z, strength, reach] of THROWS) lights.add(o.well[0] + x, up + z, o.well[1] + y, LIGHT, k * strength, reach);
 }
@@ -207,10 +220,11 @@ function boards(): THREE.Mesh {
   m.position.y = DRAFT + 0.14 - BOAT_RIM; m.receiveShadow = true;
   return m;
 }
-/** The block the lion's head is set in, with its coping: the end of the channel. */
+/** The block the lion's head is set in, with its coping, on a slab over the channel's end (w, h, d, u up, u behind the head, u across). It is narrower than the head's own slab, so their sides never lie in one plane. */
+const BLOCK = [[1.8, 1.95, 1.2, 0.8, 0.36, 0], [2.36, 0.24, 1.4, 1.85, 0.4, 0], [3.9, 0.9, 2.4, -0.2, 1, -0.4]] as const;
 function plinth(): THREE.Mesh[] {
   const stone = kitMat('smooth-stone') ?? new THREE.MeshStandardMaterial({ color: 0xc9ab7c, roughness: 0.92 }), back = -LION.back - 0.6 * LION.scale;
-  return [[1.95, 1.95, 1.1, 0.8], [2.2, 0.24, 1.35, 1.85]].map(([w, h, d, y]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stone); m.position.set(0, y, back - 0.45); m.castShadow = m.receiveShadow = true; return m; });
+  return BLOCK.map(([w, h, d, y, z, x]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stone); m.position.set(x, y, back - z); m.castShadow = m.receiveShadow = true; return m; });
 }
 
 /** The kit's handcart into `g`, in wood of its own that can burn black; none until the kit's models are there. */

@@ -288,7 +288,7 @@ RANGES = [
 for x, y, w_, h_, *_ in RANGES: rect('k', x, y, x + w_, y + h_, only='A')
 # a one-cell strip of lawn left between two paved floors is paved over by rule
 # (why: code/2026-12-17-stand-in-blocks-warn)
-pave_slivers(grid, ('H', 'Y', 'G', 'R', 'r'), 'A')
+pave_slivers(grid, ('H', 'Y', 'R', 'r'), 'A')
 for i in range(9):
     if i >= 6: continue  # from the felled timber east the real ones stand (client view3d/shield-line.ts)
     px = 2 * round((-170 + 43 * i) / 2); rect('q' if i in (4, 5) else 'P', px - 2, -218, px, -216)

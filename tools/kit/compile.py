@@ -1346,7 +1346,7 @@ def compile_scene(sc):
             ux, uy = q[0] - p[0], q[1] - p[1]
             up_inside = True if is_line else (ux * (cy - p[1]) - uy * (cx - p[0])) < 0      # the higher (left) side faces the centre
             lowg = [g for g in T if g != tg and abs(T[g]['h'] - lower) < 1e-6]      # (never the run's own terrace: at a seam both sides are at one height)
-            for piece in getattr(z, 'geoms', [z]):
+            for piece in [g for q_ in getattr(z, 'geoms', [z]) for g in getattr(q_, 'geoms', [q_])]:      # (a full circle's ring can come back as a MultiPolygon inside a collection)
                 if piece.geom_type != 'Polygon' or piece.area < 1e-9: continue
                 rp = piece.representative_point()
                 if is_line:     # on the line's higher (left) side: the compiler's edges keep the upper side at cross <= 0

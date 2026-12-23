@@ -11,6 +11,7 @@ import { turnLeaf } from '../world/kit-fence';
 import { SNOW_GLSL, SNOW_U } from '../world/snow';
 import { NOISE_GLSL } from '../world/drift-shade';
 import { yOf } from '../world/kit-render';
+import { freeze } from './kit-batch';
 import { sceneX, sceneZ } from './scene-map';
 
 /** s for the cold to settle on what the open gate shows, how fast (u/s) it is seen to run on from there, and where that starts (u). */
@@ -112,7 +113,7 @@ export class SnowView {
     const mesh = (geo: THREE.BufferGeometry, vertexShader: string, uniforms: Record<string, THREE.IUniform>): THREE.Mesh => {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uTime: this.time, ...uniforms }, vertexShader, fragmentShader: SOFT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.visible = false; m.renderOrder = 4; m.raycast = () => undefined;
-      parent.add(tag(m, 'props'));
+      parent.add(tag(m, 'props')); m.updateWorldMatrix(true, false); freeze(m);
       return m;
     };
     this.flakes = mesh(quads(FLAKES, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), pick(k, 4) ** 2]), FLAKE_VERT, { uAt: this.at, uBox: { value: new THREE.Vector3(...BOX) }, ...SNOW_U });

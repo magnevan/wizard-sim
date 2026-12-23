@@ -13,6 +13,7 @@ import { BodyBurn } from './fx/body-burn';
 import type { BodyFx } from './fx/infusion';
 import { MAX } from './fx/statuses';
 import { BEAT_S, Coat } from './coat';
+import { freeze } from './kit-batch';
 import { UP, smooth, sway } from './patients';
 
 /** The straw's size beside its kit model's, and how each stack is turned (radians): none quite square to the next. */
@@ -101,6 +102,7 @@ export class YardFireView {
     this.group.add(this.coat.mesh, this.breath);
     for (let k = 0; k < BALES.length; k++) { const s = smokeMesh({ z: 0, r: 0.5, puffs: 11, life: 5, rise: 4.8, drift: 2.6, grow: 3.4 }, 1, 11 + k); this.smoke.push(s); this.group.add(s); }
     this.group.visible = false;
+    this.group.matrixAutoUpdate = false;   // (it never moves, so what is frozen in it stays so)
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
@@ -138,7 +140,7 @@ export class YardFireView {
       this.bales?.setMatrixAt(k, this.m.compose(at, this.q, out ? SLUMPED : one));
       this.bales?.setColorAt(k, out ? BURNT : this.col.copy(DRY).lerp(BURNT, fire ? 0.35 : 0));
       const dt = Math.min(1, Math.max(0, t - this.last)), steam = (this.wet[k] = out ? Math.min(1, this.wet[k] + dt / STEAMS.comes) : 0);
-      this.smoke[k].position.set(at.x, at.y + 0.9, at.z);
+      if (!this.smoke[k].userData.frozen) { this.smoke[k].position.set(at.x, at.y + 0.9, at.z); this.smoke[k].updateWorldMatrix(true, true); freeze(this.smoke[k]); }
       tintSmoke(this.smoke[k], this.lit.copy(SOOT[0]).lerp(STEAM[0], steam), this.shade.copy(SOOT[1]).lerp(STEAM[1], steam),
         out ? 0.85 - (0.85 - STEAMS.left) * smooth((since - 8) / STEAMS.thins) : fire ? 0.35 + 0.4 * fire : 0);
       const wide = fire ? (6.5 + 0.3 * Math.sin(t * 11 + k)) * (0.6 + 0.4 * fire) : 0;

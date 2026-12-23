@@ -82,8 +82,8 @@ export const FLAME = {
   onHeap: 1.1,
   /** The archers' places on the far bank. */
   archers: [[-20.2, -11.4], [-18.3, -12.9], [-12.6, -12.4], [-11, -11.2], [-9.1, -12.8], [-1.6, -11.9]],
-  /** The one guard: where he starts, where he holds the cart's east end, and u behind the wizard ahead he keeps. */
-  guard: [25, 7], guardPost: [-23, 1.2], behind: 1.4,
+  /** The one guard: where he starts, where he holds the cart's east end, where he waits once the wall is shut (in the opening), and u behind the wizard ahead he keeps. */
+  guard: [25, 7], guardPost: [-23, 1.2], after: [-19, 4], behind: 1.4,
   /** How far north of the line a goblin may be for the guard to go for it, u. */
   guardReach: 3,
   /** How near the line a wizard gets at the cart: it fills the causeway. */
@@ -127,8 +127,17 @@ const X = (w: World, x: number): number => x - at(w).x;
 const Y = (w: World, y: number): number => y - at(w).y;
 /** Is the fight under way, or over: its pieces are laid? */
 export const flameOn = (w: World): boolean => !!w.flame && w.flame.state[FS.on] === 1;
-/** Is it being fought: downed wizards and starting over are its business, not the battery's? */
-export const flameFought = (w: World): boolean => flameOn(w) && w.flame!.state[FS.phase] !== FLAME_PHASE.done;
+/** Is seat i where the fight is (somebody may leave it unfinished and walk back over the bridge)? */
+export function atFlame(w: World, i: number): boolean {
+  const o = at(w), x = X(w, w.bodies.x[i]);
+  return o.grey || (x > CART[0] - 40 && x < o.pylon + 30 && Math.abs(Y(w, w.bodies.y[i])) < 45);
+}
+/** Is it being fought, with anybody there: downed wizards and starting over are its business, not the battery's? */
+export function flameFought(w: World): boolean {
+  if (!flameOn(w) || w.flame!.state[FS.phase] === FLAME_PHASE.done) return false;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && atFlame(w, s)) return true;
+  return false;
+}
 
 export const FLAME_PHASE = { well: 0, cart: 1, done: 2 } as const;
 /** w.flame.state slots. */
@@ -548,11 +557,14 @@ function rank(w: World, r: number): void {
   cast(close, (k) => crack(w, k, r === FLAME.ranks - 1 ? 1 : 1 / FLAME.ranks));
 }
 
+/** Do the archers loose at whoever is in the open? In the opening also before the wall has stopped, or running ahead of it would skip them. */
+const shooting = (w: World): boolean => glassStopped(w) || (!at(w).grey && w.flame!.state[FS.phase] === FLAME_PHASE.cart);
+
 /** The archers: a shout, a wait, the ranks, and the next shout, for as long as somebody is out in the open and nobody has been at the cart. */
 function volleys(w: World): void {
   const st = w.flame!.state;
-  if (!glassStopped(w)) return;
-  for (let s = 0; s < MAX_SEATS; s++) if (atCart(w, s)) st[FS.held] = 1;
+  if (!shooting(w)) return;
+  if (glassStopped(w)) for (let s = 0; s < MAX_SEATS; s++) if (atCart(w, s)) st[FS.held] = 1;
   if (!FLAME.archers.some((_, n) => archerBody(w, n) >= 0)) { st[FS.volley] = 0; return; } // nobody left to loose
   if (!st[FS.volley]) {
     if (st[FS.held]) return;
@@ -594,7 +606,8 @@ export function lineGuardPost(w: World, i: number): [number, number] | undefined
   const f = w.flame!, b = w.bodies;
   if (f.tag[i] !== FTAG.guard) return undefined;
   if (f.state[FS.phase] === FLAME_PHASE.done && at(w).grey) return spot(w, i);
-  if (f.wedge[FW.lit] || f.state[FS.phase] === FLAME_PHASE.done) return [at(w).x + FLAME.guardPost[0], at(w).y + FLAME.guardPost[1]];
+  if (f.state[FS.phase] === FLAME_PHASE.done) return [at(w).x + FLAME.after[0], at(w).y + FLAME.after[1]];
+  if (f.wedge[FW.lit]) return [at(w).x + FLAME.guardPost[0], at(w).y + FLAME.guardPost[1]];
   let by = -1;
   for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && !b.downed[s] && (by < 0 || b.x[s] < b.x[by])) by = s;
   return by < 0 || f.state[FS.phase] === FLAME_PHASE.well ? spot(w, i) : [b.x[by] + 0.6, b.y[by] + FLAME.behind];
@@ -610,7 +623,7 @@ export function lineGuardMinds(w: World, i: number, t: number): boolean {
  * running straight across costs one fall and is quicker than crossing behind your glass. why: code/2026-12-22-flame-volleys
  */
 function noRiseInTheOpen(w: World): void {
-  if (!glassStopped(w) || w.flame!.state[FS.held]) return;
+  if (!shooting(w) || w.flame!.state[FS.held]) return;
   for (let s = 0; s < MAX_SEATS; s++) if (onStretch(w, s) && risesAlone(w, s)) sinkOf(w)!.falls[s] = 2;
 }
 
@@ -627,7 +640,8 @@ function restart(w: World): void {
   for (let c = 0; c < w.surf.kind.length; c++) if (w.surf.kind[c] === SURF.fire && ours(((c % w.def.w) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.def.w) + 0.5) * CELL - w.dims.h / 2)) w.surf.life[c] = 1;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.tag[i] === FTAG.heap) b.burn[i] = b.burnPool[i] = b.lastHit[i] = 0;
   f.wedge[FW.lit] = 0;
-  st[FS.wave] = -T(FLAME.first); st[FS.out] = st[FS.volley] = st[FS.volleys] = st[FS.held] = st[FS.empty] = st[FS.crossed] = st[FS.came] = 0;
+  st[FS.wave] = -T(FLAME.first); st[FS.out] = st[FS.volley] = st[FS.volleys] = st[FS.held] = st[FS.empty] = st[FS.crossed] = st[FS.came] = st[FS.hands] = 0;
+  if (!glassStopped(w)) st[FS.pushed] = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i]) continue;
     const [x, y] = well && o.grey ? w.starts[i] : well ? [o.x + o.well[0] + 14 + (i & 1) * 2, o.y + 9 + (i >> 1) * 2] : [o.x + FLAME.retry[i][0], o.y + FLAME.retry[i][1]];
@@ -743,7 +757,7 @@ export function tickFlame(w: World): void {
   keepIn(w);
   tickSink(w);
   noRiseInTheOpen(w);
-  if (allDown(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
+  if (flameFought(w) && allDown(w)) { if (++st[FS.out] >= T(FLAME.again)) restart(w); return; }
   st[FS.out] = 0;
   if (st[FS.phase] === FLAME_PHASE.well) { letGo(w); return; }
   st[FS.calm]++;

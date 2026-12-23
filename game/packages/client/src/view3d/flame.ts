@@ -19,6 +19,8 @@ const WOOD = new THREE.Color(0x8a8378), CHAR = new THREE.Color(0x26211e);
 const DITCH = [[-42, -34], [-22, 42]] as const, DITCH_DEEP = 3.2;
 /** The ropes on the pylon: at most this many, how far out and how high on its lying arm they are tied, and how high a goblin holds them, u. */
 const ROPES = 4, TIED = [2.5, 0.75] as const, HANDS = 1;
+/** The well's lamp and vessels, lit; and how many vessels stand round it. */
+const LAMP = 0xfff2d8, VESSELS = 6;
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class FlameView {
@@ -31,7 +33,8 @@ export class FlameView {
   private fill: THREE.Mesh;
   private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
   private well = new THREE.Group();
-  private core = new THREE.MeshBasicMaterial({ color: 0x6ad8ff });
+  private core = new THREE.MeshBasicMaterial({ color: LAMP });
+  private vessels: THREE.MeshBasicMaterial[] = [];
   private zone: THREE.Mesh[] = [];
   private tint = new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false });
   private safe: THREE.InstancedMesh;
@@ -72,19 +75,26 @@ export class FlameView {
     this.light.position.y = 2;
     this.cart.add(this.trunks, ...this.flames, this.bar, this.light);
 
-    const stone = new THREE.MeshStandardMaterial({ color: 0x9a958c, roughness: 0.9 });
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.24, 8, 20).rotateX(Math.PI / 2), stone);
-    rim.position.y = 0.45;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.5, 20, 1, true), stone);
-    base.position.y = 0.25;
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.85, 20).rotateX(-Math.PI / 2), this.core);
-    glow.position.y = 0.4;
+    // no water in it: a low stone socket with a dead lamp, and round it small vessels that light one after another
+    const stone = new THREE.MeshStandardMaterial({ color: 0x8b877f, roughness: 0.9 }), socket = new THREE.MeshStandardMaterial({ color: 0x34332f, roughness: 0.8 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.22, 24), stone), dish = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 20), socket);
+    base.position.y = 0.11; dish.position.y = 0.24;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), this.core);
+    lamp.position.y = 0.42;
+    this.well.add(base, dish, lamp);
+    const cup = new THREE.CylinderGeometry(0.15, 0.12, 0.42, 10);
+    for (let n = 0; n < VESSELS; n++) {
+      const a = (n / VESSELS) * Math.PI * 2, m = new THREE.Mesh(cup, new THREE.MeshBasicMaterial());
+      m.position.set(Math.cos(a) * 0.86, 0.43, Math.sin(a) * 0.86);
+      this.vessels.push(m.material);
+      this.well.add(m);
+    }
     // its feed to the pylon, lit once it is steady
     const dx = site.pylon - site.well[0], dy = FLAME.lineY + 1 - site.well[1], long = Math.hypot(dx, dy);
     this.feed = new THREE.Mesh(new THREE.BoxGeometry(long, 0.06, 0.28).translate(long / 2, 0, 0), this.core);
     this.feed.rotation.y = -Math.atan2(dy, dx);
     this.feed.position.y = 0.06;
-    this.well.add(this.feed, rim, base, glow);
+    this.well.add(this.feed);
 
     const [a, b] = FLAME.stretch;
     const share = new THREE.PlaneGeometry((b - a) / FLAME.archers.length, DEPTH).rotateX(-Math.PI / 2);
@@ -137,8 +147,9 @@ export class FlameView {
     this.well.position.copy(ground(o.well[0], o.well[1]));
     for (const m of this.ditch) m.position.copy(ground(m.userData.x as number, 3)).add(new THREE.Vector3(0, -DITCH_DEEP, -6));
     const steady = f.state[FS.phase] !== FLAME_PHASE.well, hands = Math.min(1, f.state[FS.hands] / T(FLAME.hands));
-    // hands on it bring its light up, the flicker calming as they do
-    this.core.color.setHex(0x6ad8ff).multiplyScalar(steady ? 1.6 : hands * 1.3 + (1 - hands) * (Math.sin(t * 17) * Math.sin(t * 5.3) > 0.4 ? 0.45 : 0.08));
+    // hands on it light its vessels one after another; the lamp only flickers until all are lit
+    this.core.color.setHex(LAMP).multiplyScalar(steady ? 1.8 : Math.sin(t * 17) * Math.sin(t * 5.3) > 0.4 ? 0.4 : 0.12);
+    this.vessels.forEach((m, n) => m.color.setHex(LAMP).multiplyScalar(steady ? 1.5 : 0.14 + 1.36 * Math.max(0, Math.min(1, hands * VESSELS - n))));
     this.haul(w, t, ground);
     this.feed.visible = steady;
     this.volley(w, ground);

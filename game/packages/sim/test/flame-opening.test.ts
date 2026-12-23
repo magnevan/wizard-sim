@@ -1,6 +1,6 @@
 // The shield fight at the opening's dark pylon (flame.ts withFlame): the same fight as the grey room's (flame.test.ts), where the map has it.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, KIND, MAX_SEATS, T, armsRoped, createWorld, flameOn, flameSite, glassEnd, glassStopped, hashWorld, restore, snapshot, step, type World } from '../src';
+import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, KIND, MAX_SEATS, T, armsRoped, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, hashWorld, restore, snapshot, step, type World } from '../src';
 import { inputs, phase, play, put, type Plan } from './flame-play';
 
 const open = (players: number): World => createWorld(3, players, { room: 'opening', checkpoint: 'shield' });
@@ -72,6 +72,32 @@ describe('the shield fight in the opening', () => {
     expect(wait(true)).toBeLessThan(6);
     expect(wait(false)).toBeGreaterThan(FLAME.calm);
   }, 60000);
+
+  it('running ahead of the wall does not skip the archers', () => {
+    const w = open(1), o = site(w);
+    play(w, T(60), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.cart);
+    let fell = false;
+    for (let t = 0; t < T(16) && !fell; t++) { step(w, inputs({ 0: { moveX: -127, moveY: w.bodies.y[0] > o.y + 4.5 ? -30 : 0 } })); fell = !!w.bodies.downed[0]; }
+    expect(fell).toBe(true);
+    expect(w.flame!.state[FS.held]).toBe(0);
+  });
+
+  it('a wizard among the archers when the wall shuts can walk back in by the log road', () => {
+    const w = open(1), o = site(w), b = w.bodies;
+    play(w, T(110), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.done);
+    put(w, 0, o.x - 12, o.y - 12);
+    const go = (x: number, y: number): void => { for (let t = 0; t < T(8); t++) { const dx = o.x + x - b.x[0], dy = o.y + y - b.y[0], d = Math.hypot(dx, dy); if (d < 0.5) return; step(w, inputs({ 0: { moveX: Math.round((dx / d) * 127), moveY: Math.round((dy / d) * 127) } })); } };
+    go(-28, -12); go(-28, 6);
+    expect(b.y[0]).toBeGreaterThan(o.y + 4);
+  }, 60000);
+
+  it('with everybody back over the bridge the fight leaves the fallen to the battery', () => {
+    const w = open(1), o = site(w);
+    step(w, inputs({}));
+    expect(flameFought(w)).toBe(true);
+    put(w, 0, o.x + o.pylon + 60, o.y + 5);
+    expect(flameFought(w)).toBe(false);
+  });
 
   it('archers who fall are replaced, until somebody has been across', () => {
     const w = open(1), o = site(w), b = w.bodies;

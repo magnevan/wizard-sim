@@ -27,7 +27,7 @@ export class FlameLead {
   frame(w: World, cx: number, cy: number, halfX: number, halfY: number, dt: number, viewH: number): { x: number; y: number; pull: number } {
     let tx = 0, ty = 0, pull = 1;
     const o = flameFought(w) ? flameSite(w.def) : undefined, scale = viewH / VIEW_H;
-    if (o && w.flame!.state[FS.phase] === FLAME_PHASE.cart) {
+    if (o && Math.abs(cy - o.y) < 45 && cx - o.x < o.pylon + 30 && w.flame!.state[FS.phase] === FLAME_PHASE.cart) {
       const to = (CART[0] + CART[1]) / 2 - (cx - o.x), x = cx - o.x;
       this.rested = glassStopped(w) ? this.rested + dt : 0;
       const slam = cartComing(w) !== undefined && this.rested < SLAM.s && !w.flame!.state[FS.held], more = slam ? 1 : 0;

@@ -15,7 +15,7 @@ import { GLASS } from './battery-glass';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
-import { FLAME, FS, FW, flameFought, glassStopped, resting } from './flame';
+import { FLAME, FLAME_PHASE, FS, FW, flameFought, flameOn, glassStopped, resting } from './flame';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
 import { LINES, lineId, linePlace, type Line, type LineKey } from './lines';
@@ -369,6 +369,7 @@ function tellBattery(w: World): void {
 
 /** The soldier at the shield fight: as Shield has landed, as the wall stops at the cart, and as the first goblins get at its fire. */
 function tellShield(w: World): void {
+  if (flameOn(w) && w.flame!.state[FS.phase] === FLAME_PHASE.done) unsay(w, 'stamping');
   if (!flameFought(w)) return;
   const st = w.flame!.state;
   if (resting(w) && st[FS.calm] >= T(FLAME.landed)) say(w, 'putItUp', 2, { first: true });

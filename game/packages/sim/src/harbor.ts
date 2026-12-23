@@ -31,6 +31,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
+import { tickStorm } from './storm';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
@@ -234,7 +235,9 @@ function tickHarbor(w: World): void {
   const st = w.ice!.state;
   if (st[IS.phase] === ICE_PHASE.still) { if (yardFirePhase(w) === YF_PHASE.out) callHarbor(w); return; }
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
-  if (st[IS.phase] === ICE_PHASE.over || !someone(w)) return; // (left alone it waits as it is)
+  // (the sea at the outer landing rises again by this count)
+  if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; return; }
+  if (!someone(w)) return; // (left alone it waits as it is)
   if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > BAY.lays) return; lay(w); }
   if (!st[IS.woke]) { wake(w); return; }
   st[IS.woke]++;
@@ -306,7 +309,7 @@ export function withHarbor(m: Mode): Mode {
       w.ice.state[IS.phase] = ICE_PHASE.still; w.ice.state[IS.open] = 1;
     },
     press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) press(w, inputs); },
-    director: (w) => { m.director(w); if (isHarbor(w)) tickHarbor(w); },
+    director: (w) => { m.director(w); if (isHarbor(w)) { tickHarbor(w); if (someone(w)) tickStorm(w); } },
     late: (w) => {
       m.late?.(w);
       if (!isHarbor(w)) return;

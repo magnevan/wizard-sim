@@ -227,7 +227,7 @@ function gameFiles(): Plugin {
         ...['src/main3d.ts', 'src/loading-screen.ts', 'src/world/building/trim.ts', 'src/world/building/range.ts', 'mouldings.json', 'meshopt_simplifier.js'].flatMap(code),
         'basis/basis_transcoder.js', 'basis/basis_transcoder.wasm',
         // effects, buildings' surfaces (world/building/surface.ts), laid stones and foliage, everybody's models
-        ...art((p) => /^generated\/(fx|textures\/(relief|decor))\//.test(p) || /^generated\/textures\/((ashlar|limestone|sandstone|sandstone-plain|slate|deck|foliage-\w+)|src\/stones-\w+)\.png$/.test(p) || /^assets\/(models\/[^~]*|wizard-arms\.glb|garden\/lantern\.glb|yard\/drill\.glb)$/.test(p)),
+        ...art((p) => /^generated\/(fx|textures\/(relief|decor))\//.test(p) || /^generated\/textures\/((ashlar|limestone|sandstone|sandstone-plain|slate|deck|foliage-\w+)|src\/stones-\w+)\.png$/.test(p) || /^assets\/(models\/[^~]*|wizard-arms\.glb|garden\/lantern\.glb|yard\/drill\.glb|torchbearer\/gear\.glb)$/.test(p)),
       ]);
       const rooms = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths }]) => {
         // (a texture with a .ktx2 twin is only its fallback: world/tex-ktx2.ts)

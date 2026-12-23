@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-13
 topic: Visuals and deaths
+superseded-by: design/2026-12-23-ward-arc-over-the-head
 ---
 # Glass wards are a skin on the body, not a bubble
 

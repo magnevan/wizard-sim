@@ -284,6 +284,16 @@ const SHOTS: Record<string, Shot> = {
   // stone armour with goblins hitting from three sides: slabs hold still and keep their grain (?shot=slabs, game camera)
   slabs: { wiz: [[145, 137], [154, 139]], gob: [[143, 134.8], [147.4, 135.2], [145, 139.6]], face: 0.75, spell: 'shield+earth+earth/self', at: [145, 137], ticks: 150 },
   chwall: { wiz: [[145, 137], [154, 139]], gob: [], face: 0.75, spell: 'shield+earth+arcane/drag', at: [150, 132], ticks: 100 },
+  // four warded wizards in a fight: Fire, Water + Arcane, Fire + Lightning + Arcane, Life (view3d/fx/ward.ts)
+  'ward-fight': {
+    wiz: [[141.5, 134], [145.5, 136.5], [150, 134], [146, 131.5]], gob: [[139, 129], [142, 128], [146, 126.5], [149, 128], [152.5, 129.5], [138, 132], [154, 133], [144, 126.5]], face: 0.75, ticks: 190,
+    casts: [{ spell: 'shield+fire+fire/self;fire+fire/force', at: [140, 129] }, { spell: 'shield+water+arcane/self;cold+cold/force', at: [145, 129] }, { spell: 'shield+fire+lightning+arcane/self;lightning+lightning/force', at: [152, 129] }, { spell: 'shield+life/self;x/strike', at: [146, 128] }],
+  },
+  // Life wards side by side: one rune, healed into by a friend's beam as it steps on; two runes; Life + Fire (the gold rim and the extra health, view3d/hud-marks.ts)
+  'ward-life': {
+    wiz: [[143, 133], [147, 133], [151, 133], [143, 137]], gob: [], face: 0.75, ticks: 60,
+    casts: [{ spell: 'shield+life/self;x/wait', at: [143, 129] }, { spell: 'shield+life+life/self;x/wait', at: [147, 129] }, { spell: 'shield+life+fire/self;x/wait', at: [151, 129] }, { spell: 'life+life/force', at: [143, 133], lag: 40 }],
+  },
   // a wizard in a steam cloud on the plaza, goblins outside it with nobody to go for (the "?" over them, view3d/hud-marks.ts)
   steam: { wiz: [[145, 137], [163, 139]], gob: [[137, 134], [139, 131.5], [152.5, 133], [153, 137.5]], face: 0.75, spell: 'water+fire/place', at: [145, 137], ticks: 75 },
   // the same with the Steam veil worn (Sigil + Water + Fire on yourself): the cloud goes where the wizard goes

@@ -21,6 +21,7 @@ import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, s
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
+import { growthOf } from './fx/ward-arc';
 import type { BodyFx } from './fx/infusion';
 import type { Limb } from './body-pick';
 
@@ -41,7 +42,7 @@ const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 
 const WARDROBE = ['wizard', 'raider-hooded'];
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
-interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null }
+interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number }
 interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; last: LivePose; shown: Shown }
 
 /**
@@ -167,6 +168,10 @@ export class Bodies3D {
         if (fx?.props) p.props = fx.props;
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
+        // a Life ward's extra health: they stand a little taller while it lasts (the picture only: they are as easy to hit as before)
+        const big = growthOf(real, i);
+        sh.grow = sh.grownAt === undefined ? big : big + (sh.grow! - big) * Math.exp(-6 * Math.min(0.1, Math.abs(ct - sh.grownAt)));
+        sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
@@ -383,7 +388,7 @@ export class Bodies3D {
 
   private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0, frozen = 0, size = 1): void {
     const inst = sh.inst!;
-    sh.holder.scale.setScalar(this.scale * size);
+    sh.holder.scale.setScalar(this.scale * size * (sh.grow ?? 1));
     sh.holder.updateMatrixWorld(true);
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);

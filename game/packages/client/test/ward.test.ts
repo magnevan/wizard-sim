@@ -1,6 +1,7 @@
 import { test, expect } from 'vitest';
-import { WARD, createWorld } from '@wizard-sim/sim';
+import { EL, WARD, createWorld } from '@wizard-sim/sim';
 import { WardFx } from '../src/view3d/fx/ward';
+import { arcOf, dyes, flow, growthOf } from '../src/view3d/fx/ward-arc';
 
 test('a ward flashes on contact and a stronger imbue changes colour independently', () => {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), fx = new WardFx();
@@ -20,4 +21,31 @@ test('a ward flashes on contact and a stronger imbue changes colour independentl
   fx.rewind(0);
   expect(fx['log'].get(1)!.at(-1)?.dye).toBe(1);
   fx.dispose();
+});
+
+test('an elemental ward shows its colours over the head, Life shows as size', () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), s = w.seats;
+  const wear = (...els: number[]) => { s.wardEls.fill(0); for (const e of els) s.wardEls[e - 1]++; return arcOf(w, 0); };
+  expect(wear(EL.fire)).toEqual([]);   // no ward up
+  s.ward[0] = WARD.ward;
+  expect(wear()).toEqual([]);
+  expect(wear(EL.life)).toEqual([]);
+  expect(wear(EL.fire)).toEqual([1]);
+  expect(wear(EL.life, EL.life, EL.lightning, EL.arcane, EL.arcane)).toEqual([6, 4]);
+  expect(growthOf(w, 0)).toBe(1);
+  s.lifeHp[0] = 50;
+  w.bodies.maxHp[0] += 50;
+  const one = growthOf(w, 0);
+  expect(one).toBeGreaterThan(1.05);
+  s.lifeHp[0] = 500;
+  w.bodies.maxHp[0] += 450;
+  expect(growthOf(w, 0)).toBeGreaterThan(one);
+  expect(growthOf(w, 0)).toBeLessThan(1.2);
+});
+
+test("a mixed ward's colours flow into each other without a jump, round and round", () => {
+  expect(flow([1], 0.7)).toEqual(dyes[1]);
+  expect(flow([1, 6], 0)).toEqual(dyes[1]);
+  flow([3, 6], -0.4).forEach((c, k) => expect(c).toBeCloseTo(flow([3, 6], 0.6)[k]));
+  for (let p = 0; p < 1; p += 0.01) flow([1, 4, 6], p).forEach((c, k) => expect(Math.abs(c - flow([1, 4, 6], p + 0.01)[k])).toBeLessThan(0.15));
 });

@@ -1,7 +1,7 @@
 // What extra runes do, after the rune-scaling audit (docs/explorations/2026-11-07-rune-scaling.md).
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { ARCH, BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, compile, createWorld, elementId, normalHp, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, USED, compile, createWorld, elementId, normalHp, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { energyLoad } from '../src/walls';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
@@ -101,15 +101,34 @@ describe('rune scaling', () => {
       return { w, go, queue, b: w.bodies, s: w.seats };
     };
 
-    it('raises max health by wardLife a Life rune, empty until healed, in a mix and in stone armour too', () => {
+    it('raises max health by wardLife a Life rune, heals a little as it is cast and is filled by healing, in a mix and in stone armour too', () => {
       for (const q of [['shield', 'life'], ['shield', 'life', 'life', 'life', 'life'], ['shield', 'fire', 'life'], ['shield', 'earth', 'life']] as Element[][]) {
         const { w, go, queue, b } = warded(q), n = q.filter((e) => e === 'life').length;
         expect(b.maxHp[1], q.join()).toBeCloseTo(100 * (1 + STRUCT.wardLife * n));
-        expect(b.hp[1], q.join()).toBe(100);
+        expect(b.hp[1], q.join()).toBeCloseTo(100 + STRUCT.wardLifeHeal * n);
         expect(normalHp(w, 1)).toBeCloseTo(100);
         queue(['life']); go({ buttons: BTN.force }, 90); // a beam at a friend who would otherwise be full
-        expect(b.hp[1], q.join()).toBeGreaterThan(110);
+        expect(b.hp[1], q.join()).toBeGreaterThan(110 + STRUCT.wardLifeHeal * n);
       }
+    });
+
+    it('mends the hurt first as it is cast', () => {
+      const cast = (hp: number) => {
+        const { w, go, queue } = scene(3);
+        w.bodies.hp[1] = hp;
+        queue(['shield', 'life']); go({ buttons: BTN.self }, 2); go({}, 60);
+        expect(w.seats.ward[1]).toBeGreaterThan(0);
+        return w.bodies.hp[1];
+      };
+      expect(cast(40)).toBeCloseTo(40 + STRUCT.wardLifeHeal);
+    });
+
+    it('does not count as having healed yourself, on yourself', () => {
+      const { w, go, queue } = scene(-6);
+      w.bodies.hp[0] = 40;
+      queue(['shield', 'life']); go({ aimX: 32, buttons: BTN.self }, 2); go({ aimX: 32 }, 60);
+      expect(w.bodies.hp[0]).toBeGreaterThanOrEqual(40 + STRUCT.wardLifeHeal);
+      expect(w.seats.used[0] & USED.healSelf).toBe(0);
     });
 
     it('takes only what is above the new max when another ward replaces it', () => {

@@ -553,8 +553,8 @@ export const STRUCT = {
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67,
-  /** Life in a ward (or in stone armour): the share of the wearer's normal max health each Life rune adds while it stands. The extra starts empty. why: design/2026-12-23-life-ward-raises-max-health */
-  wardLife: 0.5,
+  /** Life in a ward (or in stone armour): the share of the wearer's normal max health each Life rune adds while it stands. Casting it heals them wardLifeHeal a Life rune, so there is some extra at once; the rest starts empty. why: design/2026-12-23-life-ward-raises-max-health */
+  wardLife: 0.5, wardLifeHeal: 10,
   /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, and pays less for it. why: design/2026-12-23-playtest-numbers */
   wardSoftens: 0.75,
   /** Coat budget a coated force field starts each segment with, a rune of coat; each bite on an enemy spends coatBite of it: ten bites (five seconds of one enemy pressing on it) a rune, then it is a plain barrier. why: code/2026-12-21-shield-rework */

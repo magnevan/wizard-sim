@@ -147,6 +147,13 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   s.ward[k] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
   s.wardEls.set(restCounts(spec), k * N_EL);
   s.wardHp[k] = s.wardMax[k] = STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
+  // a little healing at once, into the extra health if they had no hurt to mend; not for the downed, whom a ward never healed up
+  const b = w.bodies, life = s.wardEls[k * N_EL + EL.life - 1];
+  if (!life || b.downed[i] || b.hp[i] <= 0) return;
+  settleWardLife(w, i);
+  const h = Math.min(STRUCT.wardLifeHeal * life, b.maxHp[i] - b.hp[i]);
+  // (your own names no healer: the prompts that teach healing yourself wait for a real Life cast)
+  if (h > 0) { b.hp[i] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by === i ? -1 : by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
 }
 
 // ---- Sigil -------------------------------------------------------------------------------------

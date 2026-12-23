@@ -2,7 +2,7 @@
 """Cuts Astra's HUD kit sheets into the transparent WebP pieces the painted HUD loads.
 
 Usage: python3 tools/hud-kit/cut.py [SHEET_DIR] [OUT_DIR]
-  SHEET_DIR  holds kit.png, icons.png (4x3, #ff00ff) and bindings2.png (4x2, #00ff00);
+  SHEET_DIR  holds kit.png, extra-life.png (a rim over a fill), icons.png (4x3, #ff00ff) and bindings2.png (4x2, #00ff00);
              default /mnt/project-files/astra/2026-12-21-spell-hud/kit
   OUT_DIR    default game/packages/client/public/hud
 
@@ -127,6 +127,11 @@ def main():
     }
     for name, size in sizes.items():
         save(cut[name], name, size)
+    # a Life ward's rim, hollow, and the fill for the extra health, one above the other
+    life = load('extra-life.png')
+    half = 330  # the row between them
+    save(trim(key_magenta(life[:half], False)), 'rim-life', (456, 68))
+    save(trim(key_magenta(life[half:], False)), 'fill-life', (300, 38))
     # icons: every one centred in a square as big as the biggest, so their relative sizes are Astra's
     for sheet, cols, rows, names, keyer in (
         ('icons.png', 4, 3, ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam', 'health'], lambda a: key_magenta(a, False)),

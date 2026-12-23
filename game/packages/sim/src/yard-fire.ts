@@ -2,7 +2,7 @@
  * The guards' yard on fire (docs/campaign/canon.md): the fight in which Water is the answer. The old soldier the drum hurt is
  * back at his post, beating at burning straw, and small burning creatures (cinders) carry the fire from bale to bale towards him.
  *
- *   COLD   nothing of it is there. It has to be called (callYardFire): the basin's end will do that, today only its checkpoint.
+ *   COLD   nothing of it is there. It has to be called (callYardFire): the dry basin does that as it begins to fill (basin.ts).
  *   LIT    called, and laid once a wizard comes near: bales burn, cinders sit in them, he beats at his. Nothing gets worse
  *          and nothing hurts him until a wizard has him in the picture, or puts out a bale or a cinder.
  *   FIGHT  from each burning bale a cinder sets off now and then with burning straw for the next one on the way to him (NEXT),
@@ -16,6 +16,7 @@
  * All of it lives in w.yardFire and runs inside step(). why: code/2026-12-23-the-yard-on-fire
  */
 import { ARCH } from './archetypes';
+import { basinFull } from './basin';
 import { kindle } from './blazes';
 import type { Blow } from './blows';
 import { T } from './config';
@@ -349,6 +350,7 @@ export function withYardFire(m: Mode): Mode {
   const start: Checkpoint = { id: 'yard-fire', name: 'The guards\' yard on fire', apply: (w) => {
     shield?.apply(w);
     flameWon(w);
+    basinFull(w);
     grantRoute(w, EL.water, ROUTE.water);
     callYardFire(w);
     again(w);

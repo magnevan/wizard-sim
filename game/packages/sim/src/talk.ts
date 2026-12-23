@@ -13,6 +13,7 @@ import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './batt
 import { BSTEP, askLight } from './battery-waves';
 import { BOUT_PHASE, BS, faceHer } from './bout';
 import { GLASS } from './battery-glass';
+import { BASIN_PHASE, basinPhase, bucketHand } from './basin';
 import { T } from './config';
 import { DID, DRUM_PHASE, DS, drumAt, drumCounted, drumOver, drumStopped, practiceDrum } from './drum';
 import { sergeantAway } from './gate-fight';
@@ -391,12 +392,22 @@ function tellShield(w: World): void {
   if (w.flame!.wedge[FW.stamp] > 0 && st[FS.held]) say(w, 'stamping', 1.5, { first: true });
 }
 
+/** The bucket people at the dry basin: as somebody comes up to them, as the water starts to fill it, and once it is full. */
+function tellBasin(w: World): void {
+  const p = basinPhase(w), i = bucketHand(w, 0);
+  if (i < 0) return;
+  if (p === BASIN_PHASE.well) { const s = nearestSeat(w, w.bodies.x[i], w.bodies.y[i]); if (s >= 0 && framed(w, s, [w.bodies.x[i], w.bodies.y[i]])) say(w, 'wellDead', 4, { first: true }); }
+  if (p === BASIN_PHASE.calm) unsay(w, 'wellDead');
+  if (p === BASIN_PHASE.fill) say(w, 'itsComing', 3, { first: true });
+  if (p >= BASIN_PHASE.run) say(w, 'gotAway', 4, { first: true });
+}
+
 /** A world whose places speak: the drill in the yard and the road to the infirmary. */
 export function withTalk(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.talk = newTalk(); },
-    director: (w) => { m.director(w); tellYard(w); tellRoad(w); tellBattery(w); tellShield(w); tickTalk(w); },
+    director: (w) => { m.director(w); tellYard(w); tellRoad(w); tellBattery(w); tellShield(w); tellBasin(w); tickTalk(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), w.talk!],
   };
 }

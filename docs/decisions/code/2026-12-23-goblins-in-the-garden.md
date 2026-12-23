@@ -12,7 +12,7 @@ topic: Sim and determinism
 - Its place is a function of the ticks since it set off (`GARDEN.line`), plus an eased step to the side for a wizard in its way. The step shrinks to nothing at the bushes, so it is always gone on time.
 - It sets off when a wizard on the guard's route is past the tower and has the hook, the stumble and the bushes in the picture. A friend close behind is waited for, but only for the first few steps of whoever is ahead: waiting longer would lose it for them.
 - The client draws it with one clip, `lug`, as long as the run and never looped, so the stumble, the brass coming off and the dive fall on the sim's own ticks. The brass, its bounce and the leaves are worked out from `w.garden` each frame.
-- The guard's look is a turn added to chest, neck and head after his clip (`LivePose.glance`), so he goes on running or standing.
+- The guard's look is a turn added to chest, neck and head after his clip (`LivePose.glance`), so he goes on running or standing. It goes round by the shoulder nearest the camera: the shorter way showed only his hair.
 - The lantern was part of the battery tower's one mesh. `tools/kit/tower_lantern.py` cuts it out once, puts a hook and a torn chain in its place, and writes both files. The same lantern is the goblin's prop and the brass on the road.
 - On the map: a railing's `bent` spans (`fences.py`, `kit-fence.ts`) and a `trample` object (`compile.py`, `kit-trample.ts`). The bent panels keep their low wall, and so the railing's collision.
 

@@ -18,18 +18,18 @@ export function gardenBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
 }
 
 /** s into its run that the guard starts to look, that he looks for, and that his head takes to go round and back; and as far as it goes (radians). */
-const LOOK = { from: 0.45, for: 2.1, ease: 0.28, most: 2.1 };
+const LOOK = { from: 0.05, for: 1.35, ease: 0.24, most: 2.1 };
 const ease = (u: number): number => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /** How far body i looks round at it (radians, + to its right), over what it is doing. */
 export function gardenGlance(w: World, i: number, alpha = 0): number {
   const n = gardenTicks(w), t = (n + alpha) / 60;
   if (n < 0 || t < LOOK.from) return 0;
-  const b = w.bodies, g = gardenBody(w), off = (x: number, y: number) => wrap(Math.atan2(y - b.y[i], x - b.x[i]) - b.face[i] * Math.PI * 2);
+  const b = w.bodies, g = gardenBody(w);
   if (g < 0) return 0;
-  // round the side the bushes are on, so his head never swings the other way about as it passes behind him
-  const end = gardenAt(w.def, GARDEN.for), side = Math.sign(off(end.x, end.y)) || 1, to = off(b.x[g], b.y[g]);
-  const far = Math.sign(to) === side ? Math.min(LOOK.most, Math.abs(to)) : Math.abs(to) < Math.PI / 2 ? 0 : LOOK.most;
+  // it comes out behind him: he looks back over the shoulder on the camera's side, or all one sees is his hair
+  const face = b.face[i] * Math.PI * 2, side = Math.cos(face) < 0 ? -1 : 1, to = wrap(Math.atan2(b.y[g] - b.y[i], b.x[g] - b.x[i]) - face), off = Math.abs(to);
+  const far = Math.sign(to) === side ? Math.min(LOOK.most, off) : LOOK.most * ease((off - 1) / 0.6);
   return side * far * ease((t - LOOK.from) / LOOK.ease) * (1 - ease((t - LOOK.from - LOOK.for + LOOK.ease) / LOOK.ease));
 }
 

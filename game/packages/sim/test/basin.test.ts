@@ -153,6 +153,45 @@ describe('the dry basin', () => {
     expect(surfAt(w, ...drop(0))).not.toBe(SURF.fire);
   });
 
+  it('a party that all goes down gets up to the same fight', () => {
+    const w = atBasin(2);
+    idle(w, 0.5);
+    const n = cinders(w).length;
+    for (const s of [0, 1]) { put(w, s, ...byWell(w, [-20, -10 - s])); w.bodies.hp[s] = -5; w.bodies.downed[s] = 1; }
+    idle(w, 5);
+    expect([w.bodies.downed[0], w.bodies.downed[1]]).toEqual([0, 0]);
+    expect(cinders(w)).toHaveLength(n);
+    expect(phase(w)).toBe(BASIN_PHASE.well);
+  });
+
+  it('one cinder left anywhere in the cart keeps the well shut, and the cart draws them however many flames there have been', () => {
+    const w = atBasin();
+    idle(w, 0.1);
+    clear(w);
+    const [cx, cy] = byWell(w, BASIN.cart), [ox, oy] = basinSite(w.def)!.well, l = Math.hypot(cx - ox, cy - oy);
+    w.basin!.tag[spawnEnemy(w, ARCH.cinder, cx + ((cx - ox) / l) * 1.8, cy + ((cy - oy) / l) * 1.8)] = BTAG.pack;
+    expect(basinWellClear(w)).toBe(false);
+    for (let k = 0; k < 14; k++) kindle(w, ...byWell(w, [-60 - k, -30]), 1, 5);
+    idle(w, 0.1);
+    expect([...w.blazes.x.keys()].some((k) => w.blazes.until[k] > w.clock[0] && Math.hypot(w.blazes.x[k] - cx, w.blazes.y[k] - cy) < 0.1)).toBe(true);
+  });
+
+  it('the trail waits for a friend who has fallen behind, and the last one does not wait for a party ahead of it', () => {
+    const w = mended(), st = w.basin!.state;
+    at(w, BASIN.way[0]);
+    st[BA.phase] = BASIN_PHASE.fill;
+    idle(w, BASIN.fill + 6);
+    const lit = st[BA.lit];
+    expect(lit).toBeGreaterThan(0);
+    w.bodies.hp[0] = -5; w.bodies.downed[0] = 1;
+    idle(w, 1.5);
+    expect(st[BA.lit] & lit).toBe(lit);
+    w.bodies.hp[0] = 100; w.bodies.downed[0] = 0;
+    at(w, BASIN.way[BASIN.way.length - 1]);
+    idle(w, 30);
+    expect(phase(w)).toBe(BASIN_PHASE.done);
+  });
+
   it('a rollback replays it the same', () => {
     const w = atBasin(2);
     play(w, T(8), () => false);
@@ -162,5 +201,15 @@ describe('the dry basin', () => {
     restore(w, snap);
     play(w, T(5), () => false);
     expect(hashWorld(w)).toBe(h);
+    const run = mended();
+    at(run, BASIN.way[0]);
+    run.basin!.state[BA.phase] = BASIN_PHASE.fill;
+    idle(run, BASIN.fill - 1);
+    const mid = snapshot(run);
+    idle(run, 6);
+    const after = hashWorld(run);
+    restore(run, mid);
+    idle(run, 6);
+    expect(hashWorld(run)).toBe(after);
   });
 });

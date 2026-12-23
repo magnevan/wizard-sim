@@ -5,7 +5,7 @@
  *   WELL    a handcart burns against the well with cinders sitting in it. Hit them, shut them out with glass, or draw them off
  *           with a newer flame; then hands on the well steady it.
  *   CALM    the cart falls to ash, whatever cinders are left bolt under the stranded boat, and Water reaches everybody.
- *   LESSON  the chain turns and the channel runs. The first water creeps in from the spout; two cinders come out from under the
+ *   LESSON  the chain turns and the channel runs. The first water creeps in from under the spout; two cinders come out from under the
  *           boat and shrink back from it. It waits until one has been put out by Water, or both are gone, or a while has passed.
  *   FILL    the basin fills, and takes whatever burns in it.
  *   RUN     one that was hiding in the chain house shoots out past the well and off down the road south, dropping fires. It keeps in sight of
@@ -51,8 +51,10 @@ export const BASIN = {
   fires: [[-23, -6.8], [-15, -13.2]], relight: 6,
   /** u from the basin's middle within which a wizard has its water at work. */
   soakNear: 50,
+  /** u from the spout, toward the basin's middle, that its stream lands: the water spreads from there. */
+  lands: 4.3,
   /** s of quiet before the chain turns, s until its water is at the spout, and then u/s the first of it creeps and how far it comes before it waits. */
-  calm: 4.5, channel: 2.5, creep: 0.9, holds: 5.5,
+  calm: 4.5, channel: 2.5, creep: 0.9, holds: 3.6,
   /** s it waits for a cinder to be put out by Water; s the basin takes to fill, and into that the last one runs. */
   waits: 30, fill: 8, bolts: 5,
   /** The stranded boat, counted from the well; the two that come out from under it; and how near a wizard makes them fight, u. */
@@ -91,21 +93,23 @@ export const BA = {
 } as const;
 /** Fires the runner can drop. */
 const DROPS = 24;
-/** w.basin.at slots: how far the water has come from the spout, u, and where the runner dropped its fires (x, y each). */
+/** w.basin.at slots: how far the water has come from where the spout's stream lands, u, and where the runner dropped its fires (x, y each). */
 export const BP = { front: 0, drops: 1 } as const;
 /** w.basin.tag: what a cinder is here. */
 export const BTAG = { none: 0, pack: 1, last: 2, runner: 3 } as const;
 
 export const newBasin = (): Basin => ({ state: new Int32Array(11), at: new Float64Array(BP.drops + 2 * DROPS), tag: new Uint8Array(MAX_BODIES) });
 
-export interface BasinSite { readonly well: Pt; readonly spout: Pt; readonly mid: Pt }
+export interface BasinSite { readonly well: Pt; readonly spout: Pt; readonly mid: Pt; readonly lands: Pt }
 let siteDef: RoomDef | undefined, site: BasinSite | undefined;
 /** This room's basin, or undefined where it has none. */
 export function basinSite(def: RoomDef): BasinSite | undefined {
   if (def === siteDef) return site;
   const well = markerOf(def, 'water-well'), spout = markerOf(def, 'basin-spout');
   siteDef = def;
-  return (site = well && spout ? { well: [well.x, well.y], spout: [spout.x, spout.y], mid: [well.x + BASIN.mid[0], well.y + BASIN.mid[1]] } : undefined);
+  if (!well || !spout) return (site = undefined);
+  const mid: Pt = [well.x + BASIN.mid[0], well.y + BASIN.mid[1]], dx = mid[0] - spout.x, dy = mid[1] - spout.y, l = len(dx, dy);
+  return (site = { well: [well.x, well.y], spout: [spout.x, spout.y], mid, lands: [spout.x + (dx / l) * BASIN.lands, spout.y + (dy / l) * BASIN.lands] });
 }
 /** A place counted from the well, in the world. */
 export function byWell(w: World, [x, y]: Pt): [number, number] { const o = basinSite(w.def)!.well; return [o[0] + x, o[1] + y]; }
@@ -120,7 +124,7 @@ export function basinLevel(w: World): number {
 /** Is (x, y) under the water that has come in so far? */
 export function inPond(w: World, x: number, y: number): boolean {
   const o = basinSite(w.def), front = w.basin?.at[BP.front] ?? 0;
-  return !!o && front > 0 && len(x - o.mid[0], y - o.mid[1]) < BASIN.pond && len(x - o.spout[0], y - o.spout[1]) < front;
+  return !!o && front > 0 && len(x - o.mid[0], y - o.mid[1]) < BASIN.pond && len(x - o.lands[0], y - o.lands[1]) < front;
 }
 
 const up = (w: World, s: number): boolean => w.seats.active[s] !== 0 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s];
@@ -132,10 +136,10 @@ function nearestWizard(w: World, x: number, y: number): number {
 }
 const isCinder = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.cinder && w.bodies.hp[i] > 0;
 
-/** Is the well free to steady: no cinder near it? */
+/** Is the well free to steady: no cinder near it, or in the cart, which reaches a little further? */
 export function basinWellClear(w: World): boolean {
-  const [x, y] = basinSite(w.def)!.well, b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isCinder(w, i) && len(b.x[i] - x, b.y[i] - y) < BASIN.clear) return false;
+  const [x, y] = basinSite(w.def)!.well, [cx, cy] = byWell(w, BASIN.cart), b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isCinder(w, i) && (len(b.x[i] - x, b.y[i] - y) < BASIN.clear || len(b.x[i] - cx, b.y[i] - cy) < BASIN.flame)) return false;
   return true;
 }
 /** Is wizard i near enough to the well for X? */
@@ -167,12 +171,20 @@ function cinder(w: World, tag: number, x: number, y: number): number {
   return i;
 }
 
+/** Whose flame the cart's is in the blazes: nobody's. */
+const CART_FIRE = MAX_BODIES;
+/** Other flames can push the cart's out of the short list while it still burns: back it goes. */
+function keepLit(w: World): void {
+  for (let k = 0; k < MAX_BLAZES; k++) if (w.blazes.src[k] === CART_FIRE && w.blazes.until[k] > w.clock[0]) return;
+  kindle(w, ...byWell(w, BASIN.cart), BASIN.flame, 3600, { src: CART_FIRE });
+}
+
 /** The cart alight and the pack in it, and the bucket people on their way there. */
 function lay(w: World): void {
   const st = w.basin!.state, [cx, cy] = byWell(w, BASIN.cart);
   let n = BASIN.pack - BASIN.packPer;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n += BASIN.packPer;
-  kindle(w, cx, cy, BASIN.flame, 3600);
+  kindle(w, cx, cy, BASIN.flame, 3600, { src: CART_FIRE });
   for (let k = 0; k < n; k++) {
     // a sunflower's spacing, so they start apart
     const r = 1.6 * Math.sqrt((k + 0.5) / n), a = k * 0.381966;
@@ -235,7 +247,8 @@ function runOn(w: World): void {
     go(w, BASIN_PHASE.done);
     return;
   }
-  const d = nearestWizard(w, b.x[i], b.y[i]), leg = st[BA.leg];
+  // (it waits for whoever is behind it, not for a party that has gone ahead)
+  const near = nearestWizard(w, b.x[i], b.y[i]), d = near >= BASIN.close && passed(w, b.x[i], b.y[i]) ? BASIN.close : near, leg = st[BA.leg];
   const pace = leg <= BASIN.dash || leg === BASIN.way.length - 1 || d < BASIN.close ? BASIN.bolt : d < BASIN.far ? BASIN.run : d < BASIN.lost ? BASIN.dawdle : 0;
   b.speedMult[i] = pace / a;
   const n = st[BA.drops], [fx, fy] = n ? [g.at[BP.drops + 2 * n - 2], g.at[BP.drops + 2 * n - 1]] : byWell(w, BASIN.way[0]);
@@ -258,12 +271,19 @@ function along(w: World, x: number, y: number): number {
   return at;
 }
 
-/** The fires the runner dropped are fed until every wizard who is up is past them, or somebody has put them out. */
+/** Is any wizard who is up further along the runner's way than (x, y)? */
+function passed(w: World, x: number, y: number): boolean {
+  const here = along(w, x, y) + BASIN.past;
+  for (let s = 0; s < MAX_SEATS; s++) if (up(w, s) && along(w, w.bodies.x[s], w.bodies.y[s]) > here) return true;
+  return false;
+}
+
+/** The fires the runner dropped are fed until every wizard, fallen ones too, is past them, or somebody has put them out. */
 function feed(w: World): void {
   const st = w.basin!.state, at = w.basin!.at, b = w.bodies;
   if (!st[BA.lit] || w.clock[0] % T(BASIN.feed)) return;
   let last = Infinity;
-  for (let s = 0; s < MAX_SEATS; s++) if (up(w, s)) last = Math.min(last, along(w, b.x[s], b.y[s]));
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) last = Math.min(last, along(w, b.x[s], b.y[s]));
   for (let n = 0; n < st[BA.drops]; n++) {
     if (!(st[BA.lit] & (1 << n))) continue;
     const x = at[BP.drops + 2 * n], y = at[BP.drops + 2 * n + 1];
@@ -305,6 +325,7 @@ export function tickBasin(w: World): void {
     case BASIN_PHASE.well:
       if (t % T(BASIN.relight) === 1) for (const f of BASIN.fires) floorDisc(w, ...byWell(w, f), 0.8, EL.fire);
       keepOff(w);
+      keepLit(w);
       return;
     case BASIN_PHASE.calm: {
       const [x, y] = byWell(w, BASIN.boat);

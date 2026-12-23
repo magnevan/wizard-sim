@@ -13,7 +13,7 @@ topic: The opening and the battery
 - **Mending has no clock.** Hold X by the well once nothing burns near it: 2.5 s, everybody's hands count.
 - **Then it is quiet.** The fire dies, nothing hurts you, and Water reaches everyone. Four seconds later the chain turns and the channel runs.
 - **Two creatures come out from under a stranded boat,** at the edge of the first small water. This is where Water is learned: a second of spray puts one out, against a second and a half of blows. Nobody says so. The water waits there until one has been put out by Water, both are gone, or half a minute is up.
-- **The basin fills in 8 s** and puts out everything in it. The boat lifts and floats. Wading is harmless.
+- **The basin fills in 8 s** from where the stream lands, and puts out everything in it. The boat lifts and floats. Wading is harmless.
 - **One more shoots out of the chain house** and off down the road south, dropping small fires. Each burns until the last wizard is past it, so the trail still points the way for whoever climbs out late. It slows when you fall behind and bolts when you come close, so it stays in sight all the way to the guards' yard, about 20 s. It can be caught, and nothing depends on it.
 - **People run the same way you do.** Two bucket carriers run in beside you, stop short of the heat, and draw water once there is some. They say three short things: that the well is dead, that the water is coming, and where the rest went.
 - **Two prompts in the whole stop:** hold X at the well, and Water's keys until you have cast it.
@@ -23,11 +23,11 @@ topic: The opening and the battery
 
 | Wizards | Blade alone | Lure |
 |---|---|---|
-| 1 | 12.8 s (59 s) | 0.9 s (48 s) |
-| 2 | 9.5 s (54 s) | 1.2 s (46 s) |
-| 4 | 5.5 s (50 s) | 1.0 s (46 s) |
+| 1 | 16.3 s (61 s) | 0.9 s (46 s) |
+| 2 | 9.5 s (52 s) | 1.2 s (44 s) |
+| 4 | 5.5 s (48 s) | 1.0 s (44 s) |
 
-One wizard alone keeps 85 of 100 health. With four blades swinging at one heap a script can be knocked down, by its friends' blades and not by the cinders.
+One wizard alone keeps 82 of 100 health. With four blades swinging at one heap a script can be knocked down, by its friends' blades and not by the cinders.
 
 **Trade-off.** Someone who only swings the blade can finish the stop without ever casting Water at a creature. That is accepted: the wait gives them the chance and the time, and the burning yard comes next.
 

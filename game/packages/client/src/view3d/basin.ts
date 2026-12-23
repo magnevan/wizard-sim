@@ -39,7 +39,7 @@ const EMBER = [0.3, 0.85, 0.5] as const;
 /** s the cart takes to burn down once the well is steady. */
 const DIES = 2.2;
 /** u from the basin's middle within which it is drawn. */
-const NEAR = 70;
+const NEAR = 100;
 
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
@@ -58,6 +58,7 @@ function handcart(wood: THREE.Material): THREE.Group {
   g.add(box(wood, 1.8, 0.1, 1.1, 0, 0.6, 0), box(wood, 1.8, 0.35, 0.08, 0, 0.8, 0.52), box(wood, 1.8, 0.35, 0.08, 0, 0.8, -0.52));
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(wheel, wood); w.position.set(-0.2, 0.44, s * 0.66); w.castShadow = true;
+    w.add(box(wood, 0.8, 0.07, 0.05, 0, 0, 0, 0.5), box(wood, 0.8, 0.07, 0.05, 0, 0, 0, 0.5 + Math.PI / 2));
     g.add(w, box(wood, 1.3, 0.08, 0.08, 1.4, 0.45, s * 0.4, -0.25));
   }
   for (const [x, z] of [[-0.5, 0.2], [0.1, -0.2], [0.5, 0.25]]) { const p = new THREE.Mesh(pail, wood); p.position.set(x, 0.85, z); p.castShadow = true; g.add(p); }
@@ -72,8 +73,11 @@ function boat(): THREE.Group {
   const shell = new THREE.Mesh(hull.scale(2.4, 0.95, 1), wood), rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 28).rotateX(Math.PI / 2).scale(2.4, 1, 1), wood);
   shell.castShadow = shell.receiveShadow = rim.castShadow = true;
   const g = new THREE.Group();
-  g.add(shell, rim, box(wood, 0.35, 0.07, 1.85, 0.5, -0.2, 0), box(wood, 0.35, 0.07, 1.7, -0.9, -0.2, 0), box(wood, 3, 0.16, 0.12, 0, -0.95, 0));
-  g.add(box(wood, 3.4, 0.06, 1.3, 0, -0.45, 0));
+  g.add(shell, rim, box(wood, 0.35, 0.07, 1.74, 0.5, -0.1, 0), box(wood, 0.35, 0.07, 1.6, -0.9, -0.1, 0));
+  // its floor boards, over the water it floats in, and its keel along the hull's curve
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.9, 0.05, 28).scale(2.4, 1, 1), new THREE.MeshStandardMaterial({ color: 0x7d5f3c, roughness: 0.95 })); floor.position.y = -0.27; floor.receiveShadow = true;
+  const keel = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 24, Math.PI).rotateZ(Math.PI).scale(2.42, 0.98, 1), wood);
+  g.add(floor, keel);
   const out = new THREE.Group();
   out.add(g);
   return out;
@@ -120,6 +124,7 @@ export class BasinView {
     const o = basinSite(w.def)!, b = w.bodies, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
     let near = false;
     for (let s = 0; s < MAX_SEATS; s++) near ||= b.kind[s] === KIND.wizard && Math.hypot(b.x[s] - o.mid[0], b.y[s] - o.mid[1]) < NEAR;
+    this.water(w, ground);
     this.group.visible = near;
     this.burn.count = 0;
     if (!near) return;
@@ -138,7 +143,6 @@ export class BasinView {
     const k = steady ? 1 : 0.5 * hands;
     this.glow.visible = k > 0;
     for (const m of this.glow.children) ((m as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uK.value = k * (0.92 + 0.08 * Math.sin(t * 1.7));
-    this.water(w, ground);
   }
 
   /** The cart alight, and what is left of it: before anybody comes it stands there burning already. */
@@ -170,13 +174,13 @@ export class BasinView {
     this.burn.count = count;
   }
 
-  /** The channel's water and the basin's, each made the first time it runs. */
+  /** The channel's water, the stream and the basin's: made with the room, unseen, so their shaders are ready by the time they run. */
   private water(w: World, ground: Ground): void {
     const o = basinSite(w.def)!, p = basinPhase(w), front = w.basin!.at[BP.front], runs = p >= BASIN_PHASE.lesson;
-    if (runs && !this.sheet) {
+    if (!this.sheet) {
       const m = ground(...o.mid), s = ground(...o.spout), at = CHANNEL.map(([x, y]) => ground(o.well[0] + x, o.well[1] + y));
       const ring = Array.from({ length: 64 }, (_, i): [number, number] => { const a = (i / 64) * Math.PI * 2; return [m.x + Math.cos(a) * SHEET, m.z + Math.sin(a) * SHEET]; });
-      this.sheet = creeping(waterMesh([ring], 0, [1e4, 1e4], TP_TIME), s, m.y);
+      this.sheet = creeping(waterMesh([ring], 0, [1e4, 1e4], TP_TIME), ground(...o.lands), m.y);
       this.run = creeping(waterMesh([ribbon(at.map((q): Pt => [q.x, q.z]), BED)], 0, [1e4, 1e4], TP_TIME, 8, undefined, [-1, 0.2]), at[0], Math.min(...at.map((q) => q.y)) + DEEP);
       this.pour = new Pour(s, m);
       this.group.add(this.sheet.group, this.run.group, this.pour.group);
@@ -232,12 +236,14 @@ class Pour {
         vec3 c = mix(vec3(0.02, 0.42, 0.5), vec3(0.12, 0.66, 0.68), 0.5 + 0.5 * vN.y);
         gl_FragColor = vec4(mix(c, vec3(0.86, 0.95, 0.93), white), 1.0);
       }` }));
-    this.foam = new THREE.Mesh(new THREE.CircleGeometry(1.15, 28).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms, vertexShader, transparent: true, depthWrite: false, fragmentShader: `
+    this.foam = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms, vertexShader, transparent: true, depthWrite: false, fragmentShader: `
       uniform float uT; varying vec2 vUv; varying vec3 vW, vN; ${noise}
       void main() {
         vec2 q = vUv - 0.5; float d = length(q) * 2.0, a = atan(q.y, q.x);
-        float puff = n2(vec2(a * 2.2 + 9.0, d * 5.0 - uT * 1.6)) * 0.6 + n2(vW.xz * 4.0 + uT * 0.4) * 0.4;
-        gl_FragColor = vec4(vec3(0.88, 0.95, 0.93), smoothstep(0.02, 0.16, puff + 0.42 - 0.95 * d));
+        float s = mod(uT, 200.0); vec2 w = q / max(d, 0.08);   // (noise drifting outward, with no seam round the back)
+        float puff = n2(w * 5.0 + vec2(d * 4.0 - s * 1.6, 3.0)) * 0.55 + n2(w * 9.0 + vec2(7.0, d * 8.0 - s * 2.4)) * 0.45;
+        float core = smoothstep(0.55, 0.1, d + 0.6 * (puff - 0.5)), lace = smoothstep(0.5, 0.8, puff) * smoothstep(1.0, 0.5, d);
+        gl_FragColor = vec4(vec3(0.86, 0.95, 0.93), min(0.92, core + 0.6 * lace));
       }` }));
     this.foam.renderOrder = 3;
     this.group.add(stream, this.foam);
@@ -248,7 +254,7 @@ class Pour {
     this.group.visible = on;
     this.low.value = low;
     const u = POUR.out * Math.sqrt((2 * Math.max(0.05, this.top - low)) / POUR.fall);
-    this.foam.position.set(this.from.x + this.out.x * u, low + 0.05, this.from.z + this.out.y * u);
+    this.foam.position.set(this.from.x + this.out.x * u, low + 0.12, this.from.z + this.out.y * u);
   }
 }
 
@@ -262,11 +268,14 @@ function creeping(body: THREE.Object3D, from: THREE.Vector3, y: number): Creep {
   mat.onBeforeCompile = (sh, r) => {
     made(sh, r);
     Object.assign(sh.uniforms, { bnFront: front, bnFrom: { value: new THREE.Vector2(from.x, from.z) } });
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float bnFront;\nuniform vec2 bnFrom;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float bnFront;\nuniform vec2 bnFrom;\nfloat bnWet = 0.0;')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n        if (bnWet > 0.0) diffuseColor.a = 0.5 * bnWet;')
       .replace('diffuseColor.rgb = c;', `
         float bnD = bnFront * (0.86 + 0.28 * valueNoise(normalize(vWPos.xz - bnFrom + 1e-4) * 2.6 + 7.0)) + 0.5 * valueNoise(vWPos.xz * 1.7 + t * 0.25) - distance(vWPos.xz, bnFrom);
-        if (bnD < 0.0) discard;
-        c = mix(c, wFoamC, 0.85 * (1.0 - smoothstep(0.1, 0.45, bnD - 0.35 * valueNoise(vWPos.xz * 5.0 - t * 0.4))));
+        if (bnD < -0.7) discard;
+        float bnLace = valueNoise(vWPos.xz * 5.0 - t * 0.4);
+        c = mix(c, wFoamC, 0.85 * (1.0 - smoothstep(0.05, 0.6, bnD - 0.5 * bnLace)) * mix(0.6, 1.0, bnLace));
+        if (bnD < 0.0) { bnWet = 1.0 + bnD / 0.7; c = vec3(0.05, 0.035, 0.03); }   // the mud it has just wetted
         diffuseColor.rgb = c;`);
   };
   mat.customProgramCacheKey = () => `${key()}|creeps`;

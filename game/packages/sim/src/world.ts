@@ -335,9 +335,11 @@ export const EV = {
    * burst, an arm folded (who: the arm), a straw goblin was knocked down, it broke loose, it stopped.
    */
   drumRing: 30, drumCrack: 31, drumBurst: 32, drumFold: 33, strawDown: 34, drumLoose: 35, drumStop: 36,
-  /** Notes from the sergeant's exercise (line-bout.ts): a Heavy rocked her, a blow glanced off (who: the seat). */
-  boutRock: 37, boutRing: 38,
-  /** Notes from the teaching court (teaching.ts): a blade lit (who: the seat), the bench failing, and its burst. */
+  /** A straw goblin flew off the drum as it broke loose. */
+  drumFling: 37,
+  /** A note from the sergeant's lesson (bout.ts): a blow glanced off her (who: the seat). */
+  boutRing: 38,
+  /** Notes from the teaching court (teaching.ts): a lantern lit (who: the seat, -1 the first graduate's), the bench failing, and its burst. */
   benchChime: 39, benchDie: 40, benchBurst: 41,
   /**
    * Notes from the battery's end: the failing well coughs (battery-waves.ts), the returning glass reaches a pylon, and it
@@ -510,7 +512,7 @@ export const PICK_LOG = 32;
 export interface Drum {
   /** DS slots. */
   state: Int32Array;
-  /** DA slots: the arms' angle and speed (turns, turns a tick), the wild turn's period and the shudder's length (s). */
+  /** DA slots: the arms' angle and speed (turns, turns a tick), the wild turn's period and the shudder's length (s), and the angle a goblin flew off at. */
   arm: Float64Array;
   /** Each straw's body slot (-1: down), ticks until it swings up, when it was last knocked down (tick + 1) and by whom. */
   slot: Int16Array; downT: Int32Array; downAt: Int32Array; by: Int8Array;
@@ -537,14 +539,12 @@ export interface Flame extends Sinks {
   crackBorn: Float64Array;
 }
 
-/** The sergeant's exercise (bout.ts, line-bout.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
+/** The sergeant's lesson (bout.ts, yard-lesson.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
 export interface Bout {
   /** BS slots. */
   state: Int32Array;
   /** Per seat: BOUT_SEAT bits, and ticks since any input and since they were on the yard's floor. */
   seat: Uint8Array; idleT: Int32Array; offT: Int32Array;
-  /** How far a Heavy throws her (u). */
-  aim: Float64Array;
   /** Where the old soldier is. */
   at: Float64Array;
 }
@@ -726,8 +726,8 @@ export interface Captive { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
-/** The teaching court's bench (teaching.ts): its phase, what each seat has done there, and where it began. */
-export interface Teach { state: Int32Array; seat: Uint8Array; from: Float64Array; lit: Int32Array }
+/** The teaching court's bench (teaching.ts): its phase, and what each seat has done there. */
+export interface Teach { state: Int32Array; seat: Uint8Array; lit: Int32Array }
 
 export interface World {
   /** The play area (not state: fixed by the room, see Dims). */
@@ -766,7 +766,7 @@ export interface World {
   inf: Infirmary | null;
   /** Walk B's ambush (ambush.ts): the opening's one world only. */
   ambush: Ambush | null;
-  /** The road to the infirmary's straw and thorns (road.ts): a world whose room has their markers. */
+  /** The thorns on the road to the infirmary (road.ts): a world whose room has their markers. */
   road: Road | null;
   /** People who lead the way (guide.ts): a world whose room has their routes. */
   guide: Guide | null;
@@ -774,7 +774,7 @@ export interface World {
   captive: Captive | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
-  /** The sergeant's exercise (line-bout.ts), in a drum world. */
+  /** The sergeant's lesson (yard-lesson.ts), in a drum world. */
   bout: Bout | null;
   /** Guarding a flame (flame.ts). Only a flame world has one. */
   flame: Flame | null;

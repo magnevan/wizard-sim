@@ -97,8 +97,8 @@ export const CASTING = {
   blinkCost: 25,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
-  /** A specific ward (Shield + elements) drains a third of that a point it absorbs: it only covers what its elements resist. */
-  wardSpecific: 0.33,
+  /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */
+  wardSpecific: 1,
   /** Raising a barrier or force field costs this lump at the cast (the cast needs Concentration above reserve + lump): walls are not free to spam. */
   barrierLump: 15,
   /** A barrier then drains a quarter of that a point of a blow it takes, on top of the idle drain. */
@@ -508,13 +508,14 @@ export const STRUCT = {
   idleDrain: 0.75, wardDrainMult: 2, reserve: 12.5,
   /**
    * Wards (a ward is a battery that can wear out if overloaded). An
-   * elemental ward stops wardSoftens of an element with its first rune of it and gives wardPerRune resistance points for each one after, on the guards' and the imbue's hyperbolic
-   * scale and added to them (1 / 2 / 3 runes: 75 / 79 / 81 % less), and never decays. It has no HP of its own: what it
-   * absorbs drains its caster's Concentration, CASTING.wardSpecific a point, on top of the idle drain, and at the reserve floor it
+   * elemental ward stops wardSoftens of an element with its first rune of it, and n runes let through an n-th of what one does
+   * (1 / 2 / 3 / 4 runes: a quarter, an eighth, a twelfth, a sixteenth), as resistance points added to the guards' and the imbue's
+   * (walls.ts wardResist). It never decays. It has no HP of its own: a hit on it drains its caster's Concentration,
+   * CASTING.wardSpecific for each point that gets through, on top of the idle drain, and at the reserve floor it
    * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
    */
   wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67, mendPerSec: 2,
-  /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, for a third of the Concentration (CASTING.wardSpecific). why: design/2026-12-23-playtest-numbers */
+  /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, for a third of the Concentration. why: design/2026-12-23-playtest-numbers */
   wardSoftens: 0.75,
   /** Coat budget a coated force field starts each segment with, a rune of coat; each bite on an enemy spends coatBite of it: ten bites (five seconds of one enemy pressing on it) a rune, then it is a plain barrier. why: code/2026-12-21-shield-rework */
   coatPerRune: 30, coatBite: 3,

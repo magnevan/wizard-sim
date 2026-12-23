@@ -37,11 +37,21 @@ describe('wards: general and specific', () => {
     applyHit(w, 1, els({ fire: 1 }), 0, opts(0));
     const took = hp - w.bodies.hp[1];
     expect(took).toBeCloseTo(DAMAGE.fire * (1 - STRUCT.wardSoftens), 4);
-    expect(CASTING.wardSpecific).toBeLessThan(0.5);
-    expect(c - s.conc[0]).toBeCloseTo(CASTING.wardSpecific * (DAMAGE.fire - took), 4);
+    expect(c - s.conc[0]).toBeCloseTo(CASTING.wardSpecific * took, 4);
     const hp2 = w.bodies.hp[1];
     applyHit(w, 1, els({ cold: 1 }), 0, opts(0));
     expect(hp2 - w.bodies.hp[1]).toBeCloseTo(DAMAGE.cold, 4);
+  });
+
+  it('every rune of an element a ward has makes both your health and Concentration last as much longer as the first', () => {
+    const lost = (n: number): number[] => {
+      const w = world(), s = w.seats;
+      s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.fire - 1] = n;
+      const c = s.conc[0], hp = w.bodies.hp[1];
+      applyHit(w, 1, els({ fire: 1 }), 0, opts(0));
+      return [hp - w.bodies.hp[1], c - s.conc[0]];
+    };
+    for (const n of [1, 2, 3, 4]) for (const x of lost(n)) expect(x).toBeCloseTo(DAMAGE.fire / (4 * n), 4);
   });
 
   it('a general ward softens a physical blow by its share and pays for it; a specific ward lets it through', () => {

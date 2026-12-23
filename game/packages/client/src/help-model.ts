@@ -299,7 +299,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       if (queue.every((e) => e === 'shield')) { m.push({ key: 'resist', label: 'BLOCKS', v: Math.round(100 * STRUCT.wardSoftens), unit: '%' }); break; }
       if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'ARMOUR HP', v: STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1), unit: '' }); break; }
       const most = Math.max(0, ...ELS.filter((e) => e !== 'life' && e !== 'shield').map((e) => count(spec, e)));
-      if (most) m.push({ key: 'resist', label: 'RESIST', v: Math.round(100 * (1 - 1 / (1 / (1 - STRUCT.wardSoftens) + STRUCT.wardPerRune * (most - 1)))), unit: '%' });
+      if (most) m.push({ key: 'resist', label: 'RESIST', v: Math.round(100 * (1 - (1 - STRUCT.wardSoftens) / most)), unit: '%' });
       break;
     }
     case 'guard': m.push({ key: 'size', label: 'GUARD HP AND RETREAT', v: 100 * (1 + ARMS.runeSize * (Math.max(1, spec.power - 1) - 1)), unit: '%' }); break;

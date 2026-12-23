@@ -128,7 +128,7 @@ export function wardGeneral(w: World, seat: number): boolean {
 }
 
 /**
- * The resistance points seat `seat`'s ward gives against element `id`: a general ward's share for the first rune of it, wardPerRune more for each one after. Cold's chill and an Ice coat
+ * The resistance points seat `seat`'s ward gives against element `id` (wardResist). Cold's chill and an Ice coat
  * are one family against Cold; Ice's impact is matter, which only an Ice coat meets (a Cold coat refuses its chill, not its stab).
  * why: code/2026-12-21-water-states
  */

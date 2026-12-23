@@ -168,7 +168,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
   const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
-  let dmg = 0, absorbed = 0, fireD = 0; // Fire's share, for the burn pool
+  let dmg = 0, absorbed = 0, leaked = 0, fireD = 0; // what a ward held off and what came through it; Fire's share, for the burn pool
   const form = formOf(els, at), deep = o.arm ? deepest(els, at, form) : 0;
   for (let id = 1; id <= N_EL; id++) {
     const n = c(els, at, id);
@@ -187,15 +187,16 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       const col = physical ? RES.physical : colOf(id), plain = col >= 0 ? d * taken(w, t, col) : d;
       d = xw ? d * takenPlus(w, t, col, xw) : general ? plain * (1 - STRUCT.wardSoftens) : plain;
       absorbed += plain - d;
+      if (xw) leaked += d;
     }
     if (id === EL.fire) fireD = d;
     dmg += d;
   }
-  dmg *= o.scale; absorbed *= o.scale;
+  dmg *= o.scale; absorbed *= o.scale; leaked *= o.scale;
   if (absorbed > 0 && tSeat >= 0) {
     // a ward is a battery: what it absorbs drains its caster's Concentration (structures.ts breaks it at the floor); a general one
-    // pays full, a point for a point. A ward nobody holds (Charm's) wears out on its own cushion instead.
-    if (s.wardBy[tSeat] >= 0) drainShield(w, s.wardBy[tSeat], (general ? CASTING.wardGeneral : CASTING.wardSpecific) * absorbed);
+    // pays a point for each it stops, a specific one for each that gets through. A ward nobody holds (Charm's) wears out on its own cushion instead.
+    if (s.wardBy[tSeat] >= 0) drainShield(w, s.wardBy[tSeat], general ? CASTING.wardGeneral * absorbed : CASTING.wardSpecific * leaked);
     else if ((s.wardHp[tSeat] -= absorbed) <= 0) s.ward[tSeat] = WARD.none;
   }
   if (opened(w, tSeat)) dmg *= OPENING.taken; // Opening: the deep field leaves you open
@@ -371,9 +372,9 @@ export function tickStatuses(w: World): void {
       b.burn[i] = burnt > 0 ? burnTicks(b.burnPool[i], b.burnRate[i]) : b.burn[i] - 1; // alight with nothing to burn: only the clock runs
       // A ward made with Fire (or stone armour coated in it) resists the burning too.
       const wk = i < MAX_SEATS ? w.seats.ward[i] : WARD.none, xw = wk === WARD.ward || wk === WARD.stone ? wardPoints(w, i, EL.fire) : 0;
-      const plain = burnt * taken(w, i, RES.fire), got = xw ? burnt * takenPlus(w, i, RES.fire, xw) : plain;
+      const got = burnt * (xw ? takenPlus(w, i, RES.fire, xw) : taken(w, i, RES.fire));
       b.hp[i] -= got;
-      if (xw && wk === WARD.ward) drainShield(w, w.seats.wardBy[i], CASTING.wardSpecific * (plain - got)); // the battery pays for the burn it holds off
+      if (xw && wk === WARD.ward) drainShield(w, w.seats.wardBy[i], CASTING.wardSpecific * got); // the battery pays for the burn as for a hit
       if (b.hp[i] <= 0) b.lastEl[i] = EL.fire; // burned to death
       b.lastHit[i] = w.clock[0];
       // Credit the fire to whoever lit it, twice a second (meters; the view's damage pops), by the clock: the time left can stand still.

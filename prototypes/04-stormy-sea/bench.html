@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><canvas id="sea"></canvas><script type="module">
+import * as S from './sea.js'; import * as THREE from './three.min.js'; import * as K from './today.js';
+const quick = location.search.includes('quick');
+S.ready.then(async () => {
+  const g = S.gl.getContext(), px = new Uint8Array(4), dbg = g.getExtension('WEBGL_debug_renderer_info'), card = g.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : g.RENDERER);
+  S.size(quick ? 1280 : 1920, quick ? 720 : 1080, 1); K.setWaterColours(K.MOODS.golden.water);
+  const time = { value: 0 }, now = K.waterMesh([[[-34, -32], [34, -32], [34, 28], [-34, 28]]], -1.62, [500, 500], time); now.renderOrder = 1; S.scene.add(now);
+  S.scene.add(new THREE.DirectionalLight(0xffc278, 3), new THREE.HemisphereLight(0xb8aec8, 0x6a5848, 1)); K.MOOD_U.mdSun.value.set(-.8, .55, .25, 4.5);
+  const fx = S.scene.children.filter((o) => o.renderOrder === 2 || o.renderOrder === 4), modes = { 'place only': [0, 0, 0], today: [0, 1, 0], calm: [1, 0, 1, 0, 0], A: [1, 0, 1, 0, 1], '60% to C': [1, 0, 1, .6, 1], C: [1, 0, 1, 1, 1] }, out = {};
+  // a batch of frames over one whole wave (6 s), then one pixel read back, so the time holds all the drawing, splash and sheet too
+  const set = ([w, t, f, wild = 0, storm = 1]) => { S.water.visible = !!w; now.visible = !!t; for (const o of fx) o.visible = !!f; Object.assign(S.state, { wild, storm, stormTo: storm, beat: .55 }); };
+  const batch = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { S.advance(6 / n); time.value += .05; S.draw(); } g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return (performance.now() - t) / n; };
+  for (const k in modes) { set(modes[k]); batch(3); out[k] = []; }
+  for (let round = 0; round < (quick ? 1 : 12); round++) for (const k in modes) { set(modes[k]); if (!quick) batch(5); out[k].push(batch(quick ? 5 : 60)); await new Promise((r) => setTimeout(r, 30)); }
+  window.result = { card, bakeMs: Math.round(S.bakeMs), size: quick ? '1280x720' : '1920x1080', msPerFrame: Object.fromEntries(Object.entries(out).map(([k, v]) => { v.sort((a, b) => a - b); return [k, { middle: +v[v.length >> 1].toFixed(3), low: +v[0].toFixed(3), high: +v.at(-1).toFixed(3) }]; })) };
+}).catch((e) => { window.result = { error: String(e) }; });
+</script>

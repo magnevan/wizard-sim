@@ -30,6 +30,8 @@ export const STEP = {
   cheek: 0.24,    // a cheek's width along the run, beyond its end
   lip: 0.03,      // how far a cheek's top stands above the nosings and the upper floor
 };
+/** A basin's bank, in metres: a coping (its breadth back from the edge, its thickness, and how far it stands out and up) on one upright face, down to a rough ledge at its foot (its height and breadth). */
+export const BANK = { back: 0.75, cap: 0.16, out: 0.05, proud: 0.06, ledge: 0.27, foot: 0.24 };
 
 const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const len = (a: Pt) => Math.hypot(a[0], a[1]);
@@ -221,7 +223,11 @@ export function outsideOf(line: Pt[], traced: Pt[], closed: boolean, reach = STE
 }
 
 /** The stair profile, [out, up] in metres from the edge's line at the lower floor: from under the upper floor's edge, its back foot, out along its bottom, up the last riser, then tread by tread back up to the top. `tread`: each one's depth (a terrace's own, where its scene gives one). */
-export function stairProfile(drop: number, tread = STEP.tread): { prof: Pt[]; reach: number; n: number; rise: number } {
+export function stairProfile(drop: number, tread = STEP.tread, bank = false): { prof: Pt[]; reach: number; n: number; rise: number } {
+  if (bank) {
+    const { back, cap, out, proud, ledge, foot } = BANK, top = drop + proud;
+    return { prof: [[-back, -STEP.under], [foot, -STEP.under], [foot, ledge], [0, ledge], [0, top - cap], [out, top - cap], [out, top], [-back, top]], reach: foot, n: 2, rise: ledge };
+  }
   const n = Math.max(2, Math.round(drop / STEP.rise)), rise = drop / n, reach = (n - 1) * tread;
   const prof: Pt[] = [[-STEP.back, -STEP.under], [reach, -STEP.under]];
   for (let k = n - 1; k >= 1; k--) prof.push([k * tread, drop - k * rise], [(k - 1) * tread, drop - k * rise]);
@@ -284,9 +290,9 @@ export function mitres(pts: Pt[], closed: boolean): Pt[] {
 /**
  * How far back (in the profile's own measure along each mitre) the top course must reach at each point of the line
  * to lie over the traced edge: the distance to the edge back along the mitre, a margin past it, never less than
- * STEP.back, and the most of each point and its neighbours (so the course covers the edge between them too).
+ * `least`, and the most of each point and its neighbours (so the course covers the edge between them too).
  */
-function backTo(line: Pt[], ms: Pt[], traced: Pt[], closed: boolean): number[] {
+function backTo(line: Pt[], ms: Pt[], traced: Pt[], closed: boolean, least = STEP.back): number[] {
   const segs: [Pt, Pt][] = [];
   for (let i = 0; i + 1 < traced.length; i++) segs.push([traced[i], traced[i + 1]]);
   if (closed) segs.push([traced[traced.length - 1], traced[0]]);
@@ -299,7 +305,7 @@ function backTo(line: Pt[], ms: Pt[], traced: Pt[], closed: boolean): number[] {
       const w = sub(a, p), u = (w[0] * e[1] - w[1] * e[0]) / den, v = (w[0] * d[1] - w[1] * d[0]) / den;
       if (u >= -1e-6 && v >= -1e-6 && v <= 1 + 1e-6) t = Math.min(t, u);
     }
-    return t < 2 ? Math.max(STEP.back, (t + STEP.past) / ml) : STEP.back;
+    return t < 2 ? Math.max(least, (t + STEP.past) / ml) : least;
   });
   const n = raw.length;
   // and the traced edge's own corners, which can stand back between two points' rays: the stretch in front of each
@@ -388,11 +394,11 @@ const SQUARE_EASE = 1.2;
  * The top course of each stretch reaches back over the traced edge (backTo), so no slot opens between the floor and
  * the steps where the line was moved out. `line` is the swept line, `traced` the run's own (both metres, the line's way).
  */
-export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: number; segs?: WallSeg[] }, keep: Pt[] = [], pin: Ends = NO_ENDS): { stretches: Face[][]; ends: [Face[], Face[]]; line: Pt[]; traced: Pt[]; prof: Pt[] } {
+export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: number; segs?: WallSeg[] }, keep: Pt[] = [], pin: Ends = NO_ENDS, bank = false): { stretches: Face[][]; ends: [Face[], Face[]]; line: Pt[]; traced: Pt[]; prof: Pt[] } {
   const drop = r.h - r.low, traced = [...r.pts].reverse().map((p): Pt => [p[0] / M, p[1] / M]);
   const none = { stretches: [], ends: [[], []] as [Face[], Face[]], line: [], traced, prof: [] };
   if (drop < 0.05) return none;
-  const { prof, reach, rise } = stairProfile(drop, (r.segs?.[0] as { tread?: number } | undefined)?.tread);
+  const { prof, reach, rise } = stairProfile(drop, (r.segs?.[0] as { tread?: number } | undefined)?.tread, bank);
   // (the sections run with the lower floor on their left; sweep's out side is its right: so the line backwards)
   // (swept sections are arcs already: only the cell-traced ones are fitted with straights)
   const pts = stepLine(r.pts, r.closed, reach, keep, pin, r.segs?.map((s) => !(s as { p?: string }).p?.startsWith('sweep.')));
@@ -402,7 +408,7 @@ export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: nu
   // laid in stones along the run: u along it, each face of the profile one course (a tread and its riser a course apiece, their joints staggered)
   const at: number[] = [0];
   for (let i = 1; i <= n; i++) at.push(at[i - 1] + len(sub(pts[i % n], pts[i - 1])));
-  const ms = mitres(pts, r.closed), back = squareBack(pts, ms, backTo(pts, ms, traced, r.closed), r.closed), top = drop + STEP.proud;
+  const ms = mitres(pts, r.closed), back = squareBack(pts, ms, backTo(pts, ms, traced, r.closed, bank ? BANK.back : undefined), r.closed), top = drop + (bank ? BANK.proud : STEP.proud);
   const stretches: Face[][] = [];
   for (let i = 0; i < count; i++) {
     const fs = body.slice(i * J, (i + 1) * J), k = (i + 1) % n;
@@ -420,8 +426,9 @@ export function stepRunParts(r: { pts: Pt[]; closed: boolean; h: number; low: nu
     const cheek: Pt[] = [[-STEP.back, -STEP.under], [reach + 0.06, -STEP.under], [reach + 0.06, rise + STEP.lip], [0, top + STEP.lip], [-STEP.back, top + STEP.lip]];
     const d0 = unit(sub(pts[1], pts[0])), d1 = unit(sub(pts[n - 1], pts[n - 2])), w = STEP.cheek;
     // (the line's start is the traced line's last point)
-    if (pin.last) ends[0].push(caps[0]); else ends[0].push(...sweep({ pts: [[pts[0][0] - d0[0] * w, pts[0][1] - d0[1] * w], pts[0]], closed: false }, cheek, 0));
-    if (pin.first) ends[1].push(caps[1]); else ends[1].push(...sweep({ pts: [pts[n - 1], [pts[n - 1][0] + d1[0] * w, pts[n - 1][1] + d1[1] * w]], closed: false }, cheek, 0));
+    // (and a basin's bank is cut off square: a flight stands against it there)
+    if (pin.last || bank) ends[0].push(caps[0]); else ends[0].push(...sweep({ pts: [[pts[0][0] - d0[0] * w, pts[0][1] - d0[1] * w], pts[0]], closed: false }, cheek, 0));
+    if (pin.first || bank) ends[1].push(caps[1]); else ends[1].push(...sweep({ pts: [pts[n - 1], [pts[n - 1][0] + d1[0] * w, pts[n - 1][1] + d1[1] * w]], closed: false }, cheek, 0));
   }
   return { stretches, ends, line: pts, traced, prof };
 }
@@ -443,7 +450,7 @@ export const PAVE_TINT: Record<string, number> = { cobble: 0xffd2c2 };
 const TOUCH = 5;
 
 /** A scene's step runs as drawn: each run, the corners of its upper floor near it, the material it takes its tint from (its upper and lower floors' by tintOf, or the longest run's it touches), and which of its ends another run shares. */
-export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; polys: number[][][][] }[] = []): { r: Run; keep: Pt[]; upper?: string; pin: Ends }[] {
+export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; polys: number[][][][] }[] = []): { r: Run; keep: Pt[]; upper?: string; pin: Ends; bank: boolean }[] {
   const runs = wallRuns(segs), key = (p: Pt) => `${Math.round(p[0] * 100)},${Math.round(p[1] * 100)}`, seen = new Map<string, number>();
   for (const r of runs) if (!r.closed) for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) seen.set(key(p), (seen.get(key(p)) ?? 0) + 1);
   const plan = runs.map((r) => {
@@ -452,7 +459,8 @@ export function stepPlan(segs: WallSeg[], floors: { h: number; mat?: string; pol
     const ups = floors.filter((f) => Math.abs(f.h - r.h) < 1e-6).map((f) => ({ mat: f.mat, pts: f.polys.flat().flat().map((p): Pt => [p[0], p[1]]).filter(near) }));
     const upper = ups.reduce<{ mat?: string; pts: Pt[] } | undefined>((b, u) => (u.pts.length > (b?.pts.length ?? 0) ? u : b), undefined);
     const shared = (p: Pt) => !r.closed && (seen.get(key(p)) ?? 0) > 1;
-    return { r, keep: ups.flatMap((u) => u.pts), upper: tintOf(upper?.mat, nearestFloor(floors, r.low, r.pts)), pin: { first: shared(r.pts[0]), last: shared(r.pts[r.pts.length - 1]) } };
+    const under = nearestFloor(floors, r.low, r.pts);
+    return { r, bank: under === 'basin', keep: ups.flatMap((u) => u.pts), upper: tintOf(upper?.mat, under), pin: { first: shared(r.pts[0]), last: shared(r.pts[r.pts.length - 1]) } };
   });
   // runs that touch (an end of one within TOUCH of the other) are one place's steps: all in the tint of the longest of them
   const root = plan.map((_, i) => i), find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
@@ -580,6 +588,42 @@ function contactLine(foot: { p: Pt; out: Pt }[], closed: boolean, y: number): TH
   return mesh;
 }
 
+/** Steps all round a small round floor (compile.py round_steps): its middle (u), the floor's edge (u), its height and the ground's (m), how many, and each tread (m). */
+export interface RoundSteps { x: number; y: number; r: number; h: number; low: number; n: number; tread: number }
+/** How many sides a round flight has, and m across each ring of stones its floor is laid in. */
+const SIDES = 48, RING = 0.42;
+
+/** A round flight's faces, in metres from its middle at its ground: riser and tread by turns, a course apiece, then the floor in rings of stones. */
+export function roundFaces({ r, h, low, n, tread }: RoundSteps): Face[] {
+  const top = r / M, rise = (h - low) / n, out: Face[] = [];
+  // (radius, height) from the foot up to the middle
+  const line: Pt[] = [[top + (n - 1) * tread, -STEP.under]];
+  for (let k = n - 1; k >= 0; k--) line.push([top + k * tread, (n - k) * rise], [top + Math.max(0, k - 1) * tread, (n - k) * rise]);
+  line.pop();
+  for (let q = top - RING; q > 0; q -= RING) line.push([q, h - low]);
+  line.push([0, h - low]);
+  const at = (k: number, [q, z]: Pt): [number, number, number] => { const a = (k / SIDES) * Math.PI * 2; return [q * Math.cos(a), q * Math.sin(a), z]; };
+  for (let j = 0; j + 1 < line.length; j++) {
+    const a = line[j], b = line[j + 1], arc = (Math.PI * 2 * a[0]) / SIDES;
+    for (let k = 0; k < SIDES; k++) {
+      const u = [k * arc, (k + 1) * arc], v = [j * COURSE, (j + 1) * COURSE];
+      const pts = [at(k, a), at(k + 1, a), at(k + 1, b), at(k, b)], uv: Pt[] = [[u[0], v[0]], [u[1], v[0]], [u[1], v[1]], [u[0], v[1]]];
+      const m = ((k + 0.5) / SIDES) * Math.PI * 2, out3: [number, number, number] = a[0] === b[0] ? [Math.cos(m), Math.sin(m), 0] : [0, 0, 1];
+      out.push({ pts: b[0] ? pts : pts.slice(0, 3), uv: b[0] ? uv : uv.slice(0, 3), out: out3 });
+    }
+  }
+  return out;
+}
+
+/** A round flight, drawn: its treads and its risers, stood on. */
+export function roundSteps(s: RoundSteps, yOf: (m: number) => number, matFor: (riser: boolean) => THREE.Material): THREE.Mesh[] {
+  return byFacing(geometry(roundFaces(s))).map((geo, k) => {
+    const m = new THREE.Mesh(geo, matFor(k === 1));
+    m.position.set(s.x, yOf(s.low), s.y); m.receiveShadow = true; m.name = 'steps'; m.userData.walk = true;
+    return m;
+  });
+}
+
 /** How long a piece of a run's mesh is at most (m): each piece its own mesh, so a ground-height test near the steps raycasts only the piece under it. */
 const CHUNK = 4;
 
@@ -605,8 +649,8 @@ export function byFacing(g: THREE.BufferGeometry): [THREE.BufferGeometry, THREE.
 export function stepRuns(plan: ReturnType<typeof stepPlan>, yOf: (m: number) => number, matFor: (upper: string | undefined, riser: boolean, r: { h: number; low: number }) => THREE.Material): THREE.Group & { userData: { feet: FootTuft[] } } {
   const g = new THREE.Group() as THREE.Group & { userData: { feet: FootTuft[] } }, feet: FootTuft[] = [];
   g.userData.feet = feet;
-  for (const { r, keep, upper, pin } of plan) {
-    const { stretches, ends, line, prof } = stepRunParts(r, keep, pin);
+  for (const { r, keep, upper, pin, bank } of plan) {
+    const { stretches, ends, line, prof } = stepRunParts(r, keep, pin, bank);
     if (!stretches.length) continue;
     const foot = stepFoot(line, prof[1][0], r.closed);
     feet.push(...footTufts(foot, r.closed, r.low));

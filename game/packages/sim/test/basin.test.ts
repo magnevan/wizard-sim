@@ -57,6 +57,25 @@ describe('the dry basin', () => {
     expect(basinWellClear(w)).toBe(false);
   });
 
+  it('the last two leave the burning cart for the nearest wizard, and a newer flame still draws them', () => {
+    const w = atBasin(), [cx, cy] = byWell(w, BASIN.cart), b = w.bodies;
+    const inCart = (): number => cinders(w).filter((i) => Math.hypot(b.x[i] - cx, b.y[i] - cy) < BASIN.flame).length;
+    at(w, [2, 12]);
+    idle(w, 1);
+    expect(inCart()).toBe(BASIN.pack);
+    cinders(w).slice(BASIN.few + 1).forEach((i) => { b.kind[i] = KIND.none; });
+    idle(w, 2);
+    expect(inCart()).toBe(BASIN.few + 1);
+    b.kind[cinders(w)[0]] = KIND.none;
+    idle(w, 2);
+    expect(inCart()).toBe(0);
+    for (const i of cinders(w)) expect(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])).toBeLessThan(3);
+    const [x, y] = byWell(w, [12, 12]);
+    kindle(w, x, y, 1.5, 5);
+    idle(w, 3);
+    for (const i of cinders(w)) expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(2.2);
+  });
+
   it('hands steady the well only once no cinder is by it', () => {
     const w = atBasin();
     step(w, inputs({}));

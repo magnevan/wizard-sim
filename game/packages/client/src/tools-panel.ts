@@ -102,7 +102,8 @@ export class ToolsPanel extends DebugPanel {
     let x = w.bodies.x[0] + 3, y = w.bodies.y[0];
     const c = this.cursor();
     if (c) ({ x, y } = this.camera.screenToWorld(c.x, c.y));
-    if (what !== 'drill') { this.cheat({ do: what, arg: this.arch, x, y }); return; }
+    // the list's 0 is the training dummy, which is no archetype
+    if (what !== 'drill') { this.cheat({ do: what === 'spawn' && !this.arch ? 'dummy' : what, arg: this.arch, x, y }); return; }
     if (this.online()) { this.say('The director drill works offline only.'); return; }
     const hx = w.dims.w / 2 - 0.6, hy = w.dims.h / 2 - 0.6;
     devDirectorDrill(w, Math.max(-hx, Math.min(hx, x)), Math.max(-hy, Math.min(hy, y)));
@@ -151,6 +152,8 @@ export class ToolsPanel extends DebugPanel {
     const sp = h('div', 'tune-line');
     const sel = h('select');
     ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
+    const dummy = h('option', '', 'Training dummy (never dies)'); dummy.value = '0'; sel.appendChild(dummy);
+    sel.value = String(this.arch);
     sel.addEventListener('change', () => { this.arch = Number(sel.value); });
     const spawnB = h('button', '', 'Spawn at cursor'); spawnB.title = 'N while the panel is open'; spawnB.dataset.cheat = 'spawn';
     spawnB.addEventListener('click', () => this.spawn());
@@ -201,7 +204,7 @@ export class ToolsPanel extends DebugPanel {
       return { ...c, lab, box };
     });
     const once = h('div', 'tune-line');
-    once.append(forWho('Refill runes', 'refill'), forWho('Heal', 'heal', 'Full health, on their feet, no burn, chill or stun'), forWho('Clear enemies', 'clear', 'Every enemy and ally, whoever is picked'));
+    once.append(forWho('Refill runes', 'refill'), forWho('Heal', 'heal', 'Full health, on their feet, no burn, chill or stun'), forWho('Clear enemies', 'clear', 'Every enemy, ally and spawned dummy, whoever is picked'));
     body.append(pick, toggles, once);
     this.syncs.push(() => {
       const w = this.world;

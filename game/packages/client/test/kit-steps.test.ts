@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as fs from 'fs';
-import { contactBand, fitStraights, flightUpper, footTufts, mitres, smoothLine, squareBack, stairProfile, stepFoot, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP, tintOf } from '../src/world/kit-steps';
+import { BANK, contactBand, fitStraights, flightUpper, footTufts, mitres, roundFaces, smoothLine, squareBack, stairProfile, stepFoot, stepLine, stepPlan, stepRunFaces, stepRunParts, STEP, tintOf } from '../src/world/kit-steps';
 import type { Run } from '../src/world/kit-masonry';
 import type { WallSeg } from '../src/world/kit-masonry';
 import type { Pt } from '../src/world/building/model';
@@ -280,5 +280,19 @@ describe('steps as runs', () => {
     expect(t.length).toBeGreaterThanOrEqual(Math.floor(2 / (0.26 * 0.6)));
     expect(t.length).toBeLessThanOrEqual(Math.ceil(2 / (0.26 * 0.6)) + 1);
     for (let k = 1; k < t.length; k++) expect(t[k].x - t[k - 1].x).toBeCloseTo(0.26, 3);
+  });
+});
+
+describe('a basin and round steps', () => {
+  test('a basin\'s bank is one upright face from its ledge up to a coping that stands out over it', () => {
+    const { prof, reach } = stairProfile(0.9, undefined, true), face = prof.filter((p) => p[0] === 0).map((p) => p[1]);
+    expect(Math.max(...face) - Math.min(...face)).toBeGreaterThan(0.45);
+    expect(reach).toBe(BANK.foot);
+    expect(Math.max(...prof.map((p) => p[1]))).toBeCloseTo(0.9 + BANK.proud);
+  });
+  test('round steps climb evenly from their ground to their floor', () => {
+    const up = roundFaces({ x: 0, y: 0, r: 2.7, h: 0.6, low: 0, n: 4, tread: 0.2 }).filter((f) => f.out[2] === 1);
+    expect([...new Set(up.map((f) => +f.pts[0][2].toFixed(3)))]).toEqual([0.15, 0.3, 0.45, 0.6]);
+    expect(Math.max(...up.flatMap((f) => f.pts.map((p) => Math.hypot(p[0], p[1]))))).toBeCloseTo(2.7 * 0.6 + 0.6);
   });
 });

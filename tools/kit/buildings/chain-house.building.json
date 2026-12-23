@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "chain-house",
  "cell": 1.2,
- "notes": "A plain stand-in for the chain house at the gorge's brink by the academy's basin (tools/opening-paper-map/greybox.py): 5 u by 4, one storey under a gable, a door to the well and one to the road. Its real look, with the wheel and the chain of buckets, comes later. Stonework from battery-store.",
+ "notes": "The chain house at the gorge's brink by the academy's basin (tools/opening-paper-map/greybox.py): 5 u by 4, one storey under a gable, open on every side in an arch, so you see through it, over a raised floor nobody walks on. The arm over the gorge, its wheel and the chain of buckets move and are the game's (view3d/basin-parts.ts BucketChain). Stonework from battery-store.",
  "volumes": [
   {
    "id": "h",
@@ -30,7 +30,7 @@
    "roof": {
     "kind": "gable",
     "pitch": 42,
-    "axis": "x",
+    "axis": "y",
     "edge": 0,
     "eave": 0.3,
     "verge": 0.25,
@@ -71,27 +71,54 @@
      "strip": true
     }
    ],
-   "openings": [
-    {
-     "id": "o1",
-     "name": "door",
-     "kind": "door",
-     "walls": [
-      0,
-      2
-     ],
-     "count": 1,
-     "width": 1.3,
-     "height": 2.0,
-     "sill": 0,
-     "head": "low",
-     "depth": 0.4,
-     "frame": 0.1,
-     "mullions": 0,
-     "hood": true,
-     "keystone": false
-    }
+   "openings": [],
+   "features": [],
+   "arcade": {
+    "bay": 3.0,
+    "pier": 0.45,
+    "thick": 0.4,
+    "spring": 1.3,
+    "head": "round",
+    "hood": true,
+    "impost": true
+   }
+  },
+  {
+   "id": "floor",
+   "name": "raised floor",
+   "poly": [
+    [
+     0.2,
+     0.2
+    ],
+    [
+     2.3,
+     0.2
+    ],
+    [
+     2.3,
+     1.8
+    ],
+    [
+     0.2,
+     1.8
+    ]
    ],
+   "base": 0,
+   "top": 0.22,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0.0,
+    "verge": 0.0,
+    "thick": 0.03,
+    "cap": 0
+   },
+   "courses": [],
+   "piers": [],
+   "openings": [],
    "features": []
   }
  ]

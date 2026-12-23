@@ -53,6 +53,20 @@ describe('cheats', () => {
     expect(w.bodies.x[i]).toBeLessThan(w.dims.w / 2);
   });
 
+  it('spawns a training dummy that outlives any blow, and Clear takes it but not the room\'s own', () => {
+    const w = createWorld(3, 1, { room: 'sanctum' });
+    const count = () => w.bodies.kind.filter((k) => k === KIND.dummy).length;
+    const own = count();
+    applyCheat(w, { do: 'dummy', x: 2, y: 3 });
+    expect(count()).toBe(own + 1);
+    const i = w.bodies.kind.lastIndexOf(KIND.dummy);
+    w.bodies.hp[i] = -1e4;
+    step(w, [NO_INPUT]);
+    expect([w.bodies.kind[i], w.bodies.hp[i]]).toEqual([KIND.dummy, 1]);
+    applyCheat(w, { do: 'clear' });
+    expect(count()).toBe(own);
+  });
+
   it('gives a rune to one player, full, and takes it again', () => {
     const w = campaign(), at = 1 * N_EL + EL.fire - 1;
     expect(runeMax(w, 1, EL.fire)).toBe(0);

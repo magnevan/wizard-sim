@@ -97,8 +97,8 @@ export interface Bodies {
   hp: Float64Array; maxHp: Float64Array;
   /** Facing in turns. */
   face: Float64Array;
-  // Statuses, in ticks left (chill is how full the frost pool is, 0..1; burnPool is the damage still to burn).
-  burnPool: Float64Array;
+  // Statuses, in ticks left (chill is how full the frost pool is, 0..1; burnPool is the damage still to burn, burnRate what it spends a tick).
+  burnPool: Float64Array; burnRate: Float64Array;
   wet: Int32Array; burn: Int32Array; frozen: Int32Array; stun: Int32Array; down: Int32Array;
   /** A heal's lent resistance (guards.ts bless): r per resistance column (5 a body), and ticks left. */
   bless: Float64Array; blessT: Int32Array;
@@ -733,6 +733,8 @@ export const cheatsOf = (w: World): CheatState | undefined =>
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
 /** The fight at the main gate (gate-fight.ts): its bodies, how far it has got, and its clocks. */
 export interface GateFight { state: Int32Array }
+/** The goblin with the lantern (garden.ts): its body, how far it has got, and where it ran. */
+export interface Garden { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
 export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; told: Int32Array }
 
@@ -784,6 +786,8 @@ export interface World {
   guide: Guide | null;
   /** The fight at the main gate (gate-fight.ts): a world whose room has that gate's marker. */
   gate: GateFight | null;
+  /** The goblin with the lantern (garden.ts): a world whose room has the marker under the tower's hook. */
+  garden: Garden | null;
   /** The practice drum's state (drum.ts). Only a drum world has one. */
   drum: Drum | null;
   /** The sergeant's lesson (yard-lesson.ts), in a drum world. */
@@ -808,7 +812,7 @@ function bodies(n: number): Bodies {
   return {
     kind: u8(n), team: u8(n), x: f64(n), y: f64(n), vx: f64(n), vy: f64(n), kx: f64(n), ky: f64(n), r: f64(n),
     hp: f64(n), maxHp: f64(n), face: f64(n),
-    burnPool: f64(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), lastHit: i32(n),
+    burnPool: f64(n), burnRate: f64(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), lastHit: i32(n),
     arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n), seenT: new Int16Array(n).fill(-1), seenX: f64(n), seenY: f64(n),
     holding: new Int16Array(n).fill(-1), grabHp: f64(n), heldBy: new Int16Array(n).fill(-1),
     slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n).fill(-1), slamAt: i32(n),
@@ -995,7 +999,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, drum: null, bout: null, flame: null, basin: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, basin: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

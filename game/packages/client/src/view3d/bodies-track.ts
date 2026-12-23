@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { CAMP, PATIENTS, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, WEST_LEAD, leadWho, gateWho, bucketHandOf, type GateWho,
+import { bucketHandOf, CAMP, PATIENTS, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
   AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
 } from '@wizard-sim/sim';
@@ -87,6 +87,8 @@ const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[i
 /** Patient k's model. */
 /** What the people who lead the way are drawn with, in the sim's order (guide.ts LEADERS). */
 const LEADER_MODEL = ['young-soldier~guard', 'nurse', 'guard'];
+/** Who the shield fight brings (sim flame.ts, slipped.ts): the archers, the goblins at the cart, and the young guard with the news. */
+export const FLAME_MODELS = ['archer', 'raider-hooded', 'raider-goggles', LEADER_MODEL[0]];
 /** Leader n's model: who leads west is one of the patients, or the guard. */
 const leaderModel = (w: World, n: number): string => (n === WEST_LEAD && leadWho(w) >= 0 ? patientModel(leadWho(w)) : LEADER_MODEL[n]);
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);
@@ -371,8 +373,8 @@ export class BodyTrack {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
-    const here = who >= 0 ? who : comradeAt(w, i), lead = leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : asleep >= 0 ? CAMP[asleep].model : wayfarerModel(wayfarerOf(w, i));
+    const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
+    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

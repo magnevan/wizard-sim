@@ -12,6 +12,7 @@
  *   capped tops (a ball on gate and end piers); an iron gate;
  * - paling: a wooden paling: square posts with pointed heads, two rails, pointed pales; a paling gate with a brace;
  * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate;
+ *   (a run's `bent` spans are bent down over it by somebody climbing in: bentIron);
  * - ringwall: a yard's low wall, broad and coped, its bends mitred with no pier on them, piers only at its ends and gates;
  * - gatewall: a gate lodge's low wall: the garden wall lower, with a pier and a sunk panel on each face every bay;
  * - gateway: a road's open gate between two lodges (buildings the run stops at): only its grand leaves are drawn, tall,
@@ -29,8 +30,8 @@ import * as THREE from 'three';
  * picture on the parts' own UVs, so its grain runs along each pale. Missing ones draw in plain colour.
  */
 export type FenceArt = { stone?: THREE.Material; wall?: THREE.Material; dressed?: THREE.Material; wood?: THREE.Texture | null };
-/** A fence.run as compiled (see fences.py): posts [x, y, ground before, ground after, kind, angle], spans [x0, y0, g0, x1, y1, g1], gates [x0, y0, x1, y1, g, kind, shut, swing?]. */
-export type FenceRun = { style: string; hm: number; thick: number; src?: string; posts: (number | string)[][]; spans: number[][]; gates: (number | string)[][] };
+/** A fence.run as compiled (see fences.py): posts [x, y, ground before, ground after, kind, angle], spans [x0, y0, g0, x1, y1, g1], gates [x0, y0, x1, y1, g, kind, shut, swing?]; bent: the spans whose railing is bent down to the run's left. */
+export type FenceRun = { style: string; hm: number; thick: number; src?: string; posts: (number | string)[][]; spans: number[][]; gates: (number | string)[][]; bent?: number[] };
 
 const M = 1 / 0.6;                  // u per metre (kit-render's yOf)
 const SWING = THREE.MathUtils.degToRad(75);
@@ -231,7 +232,7 @@ const tone = (hex: number, rnd: () => number, spread: number, warm = 0) => {
 };
 
 type Parts = { stone: Mesher; wall: Mesher; dressed: Mesher; wood: Mesher; iron: Mesher };
-type Post = { x: number; y: number; gA: number; gB: number; kind: string; ang: number };
+type Post = { x: number; y: number; gA: number; gB: number; kind: string; ang: number; /** Its cap has been knocked off, to the run's left. */ bare?: boolean };
 
 /** The run's meshes: one per material, in scene coordinates. */
 export function fenceMesh(run: FenceRun, art: FenceArt): THREE.Group {
@@ -241,14 +242,16 @@ export function fenceMesh(run: FenceRun, art: FenceArt): THREE.Group {
   const posts: Post[] = run.posts.map((p) => ({ x: +p[0], y: +p[1], gA: +p[2], gB: +p[3], kind: String(p[4]), ang: +p[5] }));
   const postAt = (x: number, y: number) => posts.find((p) => Math.hypot(p.x - x, p.y - y) < 1e-3);
   const style = STYLES[run.style] ?? STYLES.field;
-  for (const s of run.spans) {
+  const bent = new Set(run.bent), bentAt = (x: number, y: number) => run.spans.filter((s, k) => bent.has(k) && (Math.hypot(s[0] - x, s[1] - y) < 1e-3 || Math.hypot(s[3] - x, s[4] - y) < 1e-3)).length;
+  if (bent.size) for (const p of posts) p.bare = bentAt(p.x, p.y) > 1;
+  for (const [n, s] of run.spans.entries()) {
     const L = Math.hypot(s[3] - s[0], s[4] - s[1]);
     if (L < 1e-4) continue;
     const f: Frame = { ox: s[0], oz: s[1], dx: (s[3] - s[0]) / L, dz: (s[4] - s[1]) / L };
     // a step is the high side's end (finished like a free end) and the low side's run on under it
     const kindAt = (p: Post | undefined, own: number, other: number) => (!p ? 'end' : p.kind !== 'step' ? p.kind : own > other ? 'step-high' : 'step-low');
     const p0 = postAt(s[0], s[1]), p1 = postAt(s[3], s[4]);
-    style.span(parts, f, L, s[2], s[5], kindAt(p0, p0?.gB ?? 0, p0?.gA ?? 0), kindAt(p1, p1?.gA ?? 0, p1?.gB ?? 0), run, rnd);
+    style.span(parts, f, L, s[2], s[5], kindAt(p0, p0?.gB ?? 0, p0?.gA ?? 0), kindAt(p1, p1?.gA ?? 0, p1?.gB ?? 0), run, rnd, bent.has(n) ? (p1?.bare ? 1 : -1) : 0);
   }
   for (const p of posts) style.post(parts, p, run, rnd);
   for (const gt of run.gates) {
@@ -292,7 +295,7 @@ function fenceMats(art: FenceArt): Record<keyof Parts, THREE.Material> {
 
 /** What a style draws: a solid span between two stations, a post or pier at a station, and a gate's leaves in its opening. */
 type Style = {
-  span(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number): void;
+  span(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number, bent?: number): void;
   post(P: Parts, p: Post, run: FenceRun, rnd: () => number): void;
   gate(P: Parts, f: Frame, L: number, g: number, kind: string, shut: boolean, run: FenceRun, rnd: () => number, swing?: number): void;
 };
@@ -485,8 +488,16 @@ function pier(P: Parts, p: Post, half: number, above: number, rnd: () => number,
   const g = Math.max(p.gA, p.gB), lo = Math.min(p.gA, p.gB) - 0.2, top = g + run.hm + above;
   soft(P.dressed, f, 0, 0, half + 0.05 * M, half + 0.05 * M, Y(lo), Y(g + 0.5), tone(DRESS, rnd, 0.04));
   soft(P.dressed, f, 0, 0, half, half, Y(g + 0.5), Y(top - 0.16), tone(DRESS, rnd, 0.05, 0.02));
-  soft(P.dressed, f, 0, 0, half + 0.07 * M, half + 0.07 * M, Y(top - 0.16), Y(top), tone(DRESS, rnd, 0.04), 0.035 * M);
-  point(P.dressed, f, 0, 0, half + 0.03 * M, half + 0.03 * M, Y(top), Y(top + 0.16), tone(DRESS, rnd, 0.04));
+  // (a cap knocked off lies on the ground, tipped onto its edge)
+  const cap = p.bare ? new Mesher(4) : P.dressed;
+  soft(cap, f, 0, 0, half + 0.07 * M, half + 0.07 * M, Y(top - 0.16), Y(top), tone(DRESS, rnd, 0.04), 0.035 * M);
+  point(cap, f, 0, 0, half + 0.03 * M, half + 0.03 * M, Y(top), Y(top + 0.16), tone(DRESS, rnd, 0.04));
+  if (p.bare) {
+    const m = new THREE.Matrix4().makeTranslation(at(f, -0.9, 2.6, Y(g) + half * 0.75)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.95, 0.5, 0.15))).multiply(new THREE.Matrix4().makeTranslation(-p.x, -Y(top - 0.05), -p.y));
+    const v = new THREE.Vector3(), turn = new THREE.Matrix3().setFromMatrix4(m), Q = P.dressed;
+    for (let i = 0; i < cap.p.length; i += 3) { Q.p.push(...v.fromArray(cap.p, i).applyMatrix4(m).toArray()); Q.n.push(...v.fromArray(cap.n, i).applyMatrix3(turn).toArray()); }
+    Q.c.push(...cap.c); Q.uv.push(...cap.uv);
+  }
   if ((p.kind === 'gate' || p.kind === 'end') && ballR > 0) {
     upright(P.dressed, f, 0, 0, ballR * 0.45, ballR * 0.45, Y(top + 0.1), Y(top + 0.2), tone(DRESS, rnd, 0.04));
     ball(P.dressed, f, 0, 0, Y(top + 0.2) + ballR, ballR, tone(DRESS, rnd, 0.05));
@@ -643,7 +654,36 @@ function palingGate(P: Parts, f: Frame, L: number, g: number, shut: boolean, run
 }
 
 // ---- the railing: a stone plinth, iron bars with spear heads, stone piers ----
-function railingSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
+/** A square bar from a to b, half its thickness r. */
+function rod(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, r: number, col: THREE.Color, tip = 1) {
+  const d = new THREE.Vector3().subVectors(b, a).normalize(), u = new THREE.Vector3(0, 1, 0).cross(d);
+  if (u.lengthSq() < 1e-4) u.set(1, 0, 0);
+  u.normalize();
+  const w = new THREE.Vector3().crossVectors(d, u);
+  const ring = (o: THREE.Vector3, k: number) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([p, q]) => o.clone().addScaledVector(u, p * k).addScaledVector(w, q * k));
+  const A = ring(a, r), B = ring(b, r * tip);
+  for (let k = 0; k < 4; k++) { const n = (k + 1) % 4; m.tri(A[k], A[n], B[n], col); m.tri(A[k], B[n], B[k], col); }
+}
+/**
+ * A railing's iron after small climbers have pulled it down (span s from ia to ib): it still hangs from the pier at one end (`free` 1: the
+ * s end is free, -1: the start) and leans over the wall more and more toward the other, where its spears touch the grass.
+ */
+const LEAN = 1.95;   // rad at the free end
+function bentIron(P: Parts, f: Frame, ia: number, ib: number, wall: number, top: number, t: number, free: number, rnd: () => number) {
+  const iron = new THREE.Color(0x2b2d31), r = 0.018 * M, n = Math.max(4, Math.round((ib - ia) / (FENCE.railing.bar * M)));
+  // where the iron h u over the wall has gone, at s
+  const gone = (s: number, h: number, more = 0) => {
+    const u = free > 0 ? (s - ia) / (ib - ia) : (ib - s) / (ib - ia), k = Math.min(1, Math.max(0, (u - 0.04) / 0.7)), a = LEAN * k * k * (3 - 2 * k) + more;
+    return at(f, s - free * h * 0.22 * k, (t + 0.05) * k + h * Math.sin(a), Y(wall) + Math.max(-Y(wall) + 0.06, h * Math.cos(a)));
+  };
+  for (const h of [Y(0.105), Y(top - wall - 0.175)]) for (let k = 0; k < n; k++) rod(P.iron, gone(ia + ((ib - ia) * k) / n, h), gone(ia + ((ib - ia) * (k + 1)) / n, h), 0.028 * M, iron);
+  for (let k = 0; k < n; k++) {
+    const s = ia + ((k + 0.5) * (ib - ia)) / n, more = (rnd() - 0.5) * 0.24 * Math.min(1, 3 * (free > 0 ? k : n - 1 - k) / n), h = Y(top - wall - 0.04);
+    const a = gone(s, 0, more), b = gone(s + (rnd() - 0.5) * 0.1, h, more), d = new THREE.Vector3().subVectors(b, a).normalize();
+    rod(P.iron, a, b, r, iron); rod(P.iron, b, b.clone().addScaledVector(d, 0.14 * M), r * 2, iron, 0.05);
+  }
+}
+function railingSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number, bent = 0) {
   const R = FENCE.railing, t = run.thick / 2, H = run.hm, half = R.pier * M;
   const a0 = stop(k0, half * 0.9), b0 = L - stop(k1, half * 0.9);
   const iron = new THREE.Color(0x2b2d31), r = 0.016 * M;
@@ -655,6 +695,7 @@ function railingSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: 
     block(P.dressed, f, { s0: a, s1: b, c0: -t - 0.04 * M, c1: t + 0.04 * M, b0: Y(pt - 0.08), b1: Y(pt - 0.08), t0: Y(pt), t1: Y(pt), cT0: -t, cT1: t }, tone(DRESS, rnd, 0.04));
     // the iron, from pier face to pier face
     const ia = s0 <= a0 + 1e-6 ? a0 : a, ib = s1 >= b0 - 1e-6 ? b0 : b;
+    if (bent) { bentIron(P, f, ia, ib, pt, base + H, t, bent, rnd); continue; }
     for (const y of [pt + 0.08, base + H - 0.2]) upright(P.iron, f, (ia + ib) / 2, 0, (ib - ia) / 2, 0.025 * M, Y(y), Y(y + 0.05), iron);
     const n = Math.max(1, Math.round((ib - ia) / (R.bar * M)));
     for (let k = 0; k < n; k++) {

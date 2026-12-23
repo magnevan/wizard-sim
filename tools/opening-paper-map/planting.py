@@ -40,7 +40,7 @@ KIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit')
 
 MEADOW = ('A',)        # the academy plateau's meadow
 ROOM = {'setpiece.tree-cherry': 2.0, 'setpiece.tree-bloom': 2.0, 'setpiece.tree-birch': 1.6, 'setpiece.tree-wisteria': 2.0,
-        'setpiece.bush-yellow': 1.0, 'setpiece.bush-lilac': 1.0, 'setpiece.bush-pink': 1.0, 'setpiece.bush-white': 0.8,
+        'setpiece.bush-laurel': 1.6, 'setpiece.bush-yellow': 1.0, 'setpiece.bush-lilac': 1.0, 'setpiece.bush-pink': 1.0, 'setpiece.bush-white': 0.8,
         'setpiece.lavender': 1.0, 'setpiece.meadow-flowers': 1.0, 'setpiece.topiary': 0.6, 'setpiece.flowerbed': 2.5, 'setpiece.flowerbed-long': 5.0}
 TREES = ['setpiece.tree-cherry', 'setpiece.tree-bloom', 'setpiece.tree-birch']   # mixed size: 5, 3.6 and 7.5 m
 FEET = ['setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.bush-white']

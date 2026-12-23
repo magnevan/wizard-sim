@@ -15,6 +15,8 @@ topic: Sim and determinism
 
 **How it is drawn** (`view3d/basin.ts`). One sheet of the kit's own water, laid flat at load. The shader drops whatever lies past the front, with a line of foam along the cut. Moving the sheet's own points instead left a sawtooth edge as coarse as the mesh. The sheet's rings are in the scene's coordinates, because the kit's water reads its shore by world position.
 
+**The marks at the screen's edge** left foes unmarked only above the rune bar, so a creature in plain sight beside the bar still had a red arrow. Now nothing in sight to the left or right of the bar is marked, in any room.
+
 **The runner's pace** is set each tick from how far the nearest wizard is, rather than from a chase of its own: the same number that keeps it in sight for one slow walker holds it for four.
 
 **Rejected.** Wet cells; a flood fill round whatever stands in the basin (nothing stands in it but the boat, which floats).

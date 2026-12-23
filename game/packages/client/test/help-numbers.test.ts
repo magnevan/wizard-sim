@@ -31,10 +31,22 @@ function cast(q: Element[], buttons: number, hold: number, friend: boolean, from
 }
 const said = (q: Element[], c: Parameters<typeof spellNumbers>[1]): number => spellNumbers(q, c).metrics.filter((m) => m.key.startsWith('dmg:') || m.key === 'heal').reduce((s, m) => s + m.v, 0);
 
-/** Burning damage is told apart from the hit on the panel (BURN FROM), so nothing burns here. */
-const burn = { base: STATUS.burnBase, fire: STATUS.burnShareFire, rest: STATUS.burnShareRest };
-beforeAll(() => { Object.assign(STATUS, { burnBase: 0, burnShareFire: 0, burnShareRest: 0 }); });
-afterAll(() => { Object.assign(STATUS, { burnBase: burn.base, burnShareFire: burn.fire, burnShareRest: burn.rest }); });
+/** Burning damage is told apart from the hit on the panel (BURN), so nothing burns here. */
+const burn = STATUS.burnShareFire;
+beforeAll(() => { STATUS.burnShareFire = 0; });
+afterAll(() => { STATUS.burnShareFire = burn; });
+
+it("the panel's BURN is what a Fire hit leaves burning", () => {
+  STATUS.burnShareFire = burn;
+  try {
+    const w = stage(false);
+    for (const e of ['fire', 'fire'] as Element[]) step(w, [quantize({ ...NO_INPUT, press0: elementId(e), aimX: 64 })]);
+    let peak = 0;
+    for (let t = 0; t < 60; t++) { step(w, [quantize({ ...NO_INPUT, aimX: 64, buttons: t < 8 ? BTN.weapon : 0 })]); peak = Math.max(peak, w.bodies.burnPool[TARGET]); }
+    const b = spellNumbers(['fire', 'fire'], 'conjure').metrics.find((m) => m.key === 'burn')!;
+    expect(peak / b.v).toBeCloseTo(1, 1);
+  } finally { STATUS.burnShareFire = 0; }
+});
 
 describe('the numbers on the F1 panel are the sim\'s', () => {
   for (const [q, friend] of [

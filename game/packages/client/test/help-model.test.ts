@@ -79,9 +79,9 @@ describe('help panel model: queue -> rows', () => {
 
   it('+1 rune: what one more rune of the lead element changes', () => {
     const scale = (q: Element[], k: number) => helpModel(q, bare).rows[k].scale;
-    expect(scale(['fire'], 0)).toBe('+1 FIRE: DMG ×1.77, RANGE +1U, WIDTH +28%, WIND-UP +0.03S');
-    expect(scale(['arcane'], 1)).toBe('+1 ARCANE: DMG ×1.7, RADIUS +0.6U, WIND-UP +0.03S');
-    expect(scale(['arcane'], 0)).toBe('+1 ARCANE: DMG ×1.7, WIND-UP +0.03S'); // a beam's runes buy power; upkeep pays for time
+    expect(scale(['fire'], 0)).toBe('+1 FIRE: DMG ×2.2, RANGE +1U, WIDTH +28%, WIND-UP +0.03S');
+    expect(scale(['arcane'], 1)).toBe('+1 ARCANE: DMG ×2.2, RADIUS +0.6U, WIND-UP +0.03S');
+    expect(scale(['arcane'], 0)).toBe('+1 ARCANE: DMG ×2.2, WIND-UP +0.03S'); // a beam's runes buy power; upkeep pays for time
     expect(scale(['life'], 0)).toBe('+1 LIFE: HEAL ×2, WIND-UP +0.03S');
     expect(helpModel(['water'], bare).rows[0].stats.join(' ')).toMatch(/PUSH 18U\/S A SECOND/);
     expect(scale(['earth'], 0)).toMatch(/^\+1 EARTH: DMG ×2.5/);

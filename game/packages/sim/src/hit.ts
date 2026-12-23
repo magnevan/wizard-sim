@@ -168,7 +168,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
   const ward = tSeat >= 0 && !arcane && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
-  let dmg = 0, absorbed = 0, fireD = 0, allD = 0; // Fire's share and the whole, for the burn pool
+  let dmg = 0, absorbed = 0, fireD = 0; // Fire's share, for the burn pool
   const form = formOf(els, at), deep = o.arm ? deepest(els, at, form) : 0;
   for (let id = 1; id <= N_EL; id++) {
     const n = c(els, at, id);
@@ -176,7 +176,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // Earth's steep curve is Rock's alone, the hard-to-land single missile; its quake, geyser and burst hit a crowd, so they grow
     // like the other forms
     const curveForm = form === EL.earth && hitKind !== HIT_KIND.missile ? 0 : form;
-    let d = DAMAGE[elementName(id)] * (o.arm ? weaponRunes(n, id === deep) : id === form && n > 1 ? formCurve(curveForm, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : n);
+    let d = DAMAGE[elementName(id)] * (o.arm ? weaponRunes(n, id === deep) : id === form && n > 1 ? formCurve(curveForm, n, COMBAT.rockExp, COMBAT.formScaling) : n);
     if (arch && id === EL.fire && arch.fireMult !== undefined) d *= arch.fireMult;
     if (arch && (id === EL.cold || id === EL.ice) && arch.coldMult !== undefined) d *= arch.coldMult;
     if (arch?.onlyFire && id !== EL.fire) d = 0; // a bramble: only fire hurts it
@@ -188,7 +188,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       d = xw ? d * takenPlus(w, t, col, xw) : general ? plain * (1 - STRUCT.wardSoftens) : plain;
       absorbed += plain - d;
     }
-    allD += d; if (id === EL.fire) fireD = d;
+    if (id === EL.fire) fireD = d;
     dmg += d;
   }
   dmg *= o.scale; absorbed *= o.scale;
@@ -238,8 +238,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (b.frozen[t] || b.chill[t] > 0) { b.frozen[t] = 0; b.chill[t] = 0; }
     else if (b.wet[t] && !water) dry(w, t, fire * STATUS.dryPerRune * o.scale); // each Fire rune dries some: a soaked body takes more
     else if ((!water || o.scald) && !arch?.burnImmune && !(guard && unburnable(w, tSeat))) {
-      // Any touch lights it (a small base); most of Fire's own damage burns on, so more Fire burns hotter, and a little of what it rode in on.
-      ignite(w, t, ((b.burn[t] ? 0 : STATUS.burnBase) + (fireD * STATUS.burnShareFire + (allD - fireD) * STATUS.burnShareRest) * o.scale) * (o.scald ? STATUS.steamBurn : 1), o.source);
+      // Fire's own damage burns on, and only that: what it rode in on brings its own status
+      ignite(w, t, fireD * STATUS.burnShareFire * o.scale * (o.scald ? STATUS.steamBurn : 1), o.source);
     }
   }
   const noChill = guard > 0 && warm(w, tSeat);
@@ -288,12 +288,17 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   return dmg;
 }
 
-/** Adds to a body's burn: `amount` more damage to burn, over at least `ticks` from now. A body not burning starts from nothing. */
+/**
+ * Adds `amount` of damage to a body's burn, to be spent within `ticks` of now if that burns hotter than it already does; if not, the
+ * burn keeps its rate and lasts longer. A body not burning starts from nothing.
+ */
 export function ignite(w: World, t: number, amount: number, src: number, ticks = T(STATUS.burn)): void {
   const b = w.bodies;
-  if (!b.burn[t]) b.burnPool[t] = 0; // a douse leaves the old pool behind
-  b.burnPool[t] = Math.min(STATUS.burnCap, b.burnPool[t] + amount);
-  b.burn[t] = Math.max(b.burn[t], ticks);
+  if (amount <= 0) return;
+  if (!b.burn[t]) b.burnPool[t] = b.burnRate[t] = 0; // a douse leaves the old pool behind
+  b.burnPool[t] += amount;
+  b.burnRate[t] = Math.max(b.burnRate[t], b.burnPool[t] / Math.max(b.burn[t], ticks));
+  b.burn[t] = burnTicks(b.burnPool[t], b.burnRate[t]);
   b.burnSrc[t] = src;
 }
 
@@ -346,6 +351,9 @@ export function addKnock(w: World, t: number, dx: number, dy: number, speed: num
   w.bodies.ky[t] += dy * speed;
 }
 
+/** Ticks a pool lasts at `rate` a tick, a rounding error of a tick forgiven. */
+const burnTicks = (pool: number, rate: number): number => Math.ceil(pool / rate - 1e-6);
+
 /** Ticks statuses down and applies burning. Called once per step for every body. */
 export function tickStatuses(w: World): void {
   const b = w.bodies;
@@ -357,9 +365,10 @@ export function tickStatuses(w: World): void {
       w.events.push({ tick: w.clock[0], kind: 'hit', who: i, x: b.x[i], y: b.y[i], amount: 0, ev: EV.doused, text: 'Out' });
     }
     if (b.burn[i] > 0) {
-      const burnt = b.burnPool[i] / b.burn[i]; // spent evenly over what's left, so a bigger pool burns hotter
+      if (!b.burnRate[i]) b.burnRate[i] = b.burnPool[i] / b.burn[i]; // set alight by hand (a scripted fire): spent evenly
+      const burnt = Math.min(b.burnPool[i], b.burnRate[i]);
       b.burnPool[i] -= burnt;
-      b.burn[i]--;
+      b.burn[i] = burnt > 0 ? burnTicks(b.burnPool[i], b.burnRate[i]) : b.burn[i] - 1; // alight with nothing to burn: only the clock runs
       // A ward made with Fire (or stone armour coated in it) resists the burning too.
       const wk = i < MAX_SEATS ? w.seats.ward[i] : WARD.none, xw = wk === WARD.ward || wk === WARD.stone ? wardPoints(w, i, EL.fire) : 0;
       const plain = burnt * taken(w, i, RES.fire), got = xw ? burnt * takenPlus(w, i, RES.fire, xw) : plain;
@@ -367,9 +376,9 @@ export function tickStatuses(w: World): void {
       if (xw && wk === WARD.ward) drainShield(w, w.seats.wardBy[i], CASTING.wardSpecific * (plain - got)); // the battery pays for the burn it holds off
       if (b.hp[i] <= 0) b.lastEl[i] = EL.fire; // burned to death
       b.lastHit[i] = w.clock[0];
-      // Credit the fire to whoever lit it, twice a second (meters; the view's damage pops).
-      if (b.burn[i] % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: b.burnSrc[i], x: b.x[i], y: b.y[i], amount: burnt * 30, look: EL.fire, dot: 1 });
-    } else b.burnSrc[i] = -1;
+      // Credit the fire to whoever lit it, twice a second (meters; the view's damage pops), by the clock: the time left can stand still.
+      if ((w.clock[0] + i) % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: b.burnSrc[i], x: b.x[i], y: b.y[i], amount: burnt * 30, look: EL.fire, dot: 1 });
+    } else { b.burnSrc[i] = -1; b.burnRate[i] = 0; }
     // Soak drains; wet is on while any is left. Code that dries a body sets wet to 0, and the soak goes with it.
     // (wet set directly, with no soak, counts as soaked through)
     if (b.wet[i] > 0) { if (b.soak[i] <= 0) b.soak[i] = 1; b.soak[i] -= STATUS.soakDecay / 60; if (b.soak[i] <= 0) { b.soak[i] = 0; b.wet[i] = 0; } }

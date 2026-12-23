@@ -48,7 +48,7 @@ export const BASIN = {
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */
   foot: [-35, -12], wake: 30,
   /** Small fires on the way there, counted from the well, laid again every so many s until the well is steady. */
-  fires: [[-31.5, -15], [-23, -6.8], [-15, -13.2]], relight: 6,
+  fires: [[-23, -6.8], [-15, -13.2]], relight: 6,
   /** u from the basin's middle within which a wizard has its water at work. */
   soakNear: 50,
   /** s of quiet before the chain turns, s until its water is at the spout, and then u/s the first of it creeps and how far it comes before it waits. */

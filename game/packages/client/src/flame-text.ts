@@ -2,7 +2,7 @@
  * The flame room's prompts (sim flame.ts), grey-test simple: the next move as keys over a few words. The words are
  * placeholders.
  */
-import { FLAME, FLAME_PHASE, FS, FW, MAX_SEATS, T, archerOver, arrowsOf, atFlame, atWell, cartHeld, flameOn, flameSite, glassStopped, inTheOpen, resting, shelter, volleyLeft, wellClear, type World } from '@wizard-sim/sim';
+import { FLAME, FLAME_PHASE, FS, FW, MAX_SEATS, T, archerOver, arrowsOf, atFlame, atWell, cartHeld, crossing, flameOn, flameSite, glassStopped, inTheOpen, resting, shelter, volleyLeft, wellClear, type World } from '@wizard-sim/sim';
 import type { BatteryPrompt } from './battery-text';
 import { downPrompt } from './battery-text';
 
@@ -35,6 +35,7 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   if (phase === FLAME_PHASE.well) return !atWell(w, i) ? undefined : !wellClear(w) ? CLEAR : site.grey ? STEADY : HANDS;
   if (resting(w)) return f.state[FS.calm] > T(FLAME.landed) ? TRY : undefined;
   if (!glassStopped(w) && !inTheOpen(w, i)) return undefined;
+  if (crossing(w)) return undefined; // something is running in: look up
   const knows = !!(f.state[FS.caught] & (1 << i)); // your own glass has caught a volley: nothing more to tell
   if (inTheOpen(w, i) && (!f.state[FS.held] || volleyLeft(w) > 0)) return knows ? undefined : volleyLeft(w) <= 0 ? RUN : shelter(w, b.x[i], b.y[i]) >= 0 || stoppedAt(w, b.x[i]) ? COVERED : ARROWS;
   if (f.wedge[FW.lit] && !f.state[FS.held]) return knows ? undefined : RUN;

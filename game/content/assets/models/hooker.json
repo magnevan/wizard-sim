@@ -35,6 +35,10 @@
   "fallside": {
    "source": "Shot_and_Slow_Fall_Backward",
    "duration": 4.4
+  },
+  "lug": {
+   "source": "lug",
+   "duration": 2.7083
   }
  },
  "attacks": [
@@ -57,7 +61,22 @@
    "name": "hook",
    "bone": "RightHand",
    "drop": true
+  },
+  {
+   "node": "lantern carrier",
+   "name": "lantern",
+   "bone": "Spine02",
+   "drop": false
+  },
+  {
+   "node": "lantern-cap carrier",
+   "name": "lantern-cap",
+   "bone": "Spine02",
+   "drop": false
   }
+ ],
+ "show": [
+  "hook"
  ],
  "tris": 5000,
  "bones": [

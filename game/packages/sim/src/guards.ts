@@ -494,11 +494,11 @@ function floorLine(w: World, x1: number, y1: number, x2: number, y2: number, el:
   }
 }
 
-/** Can body i stand at (x, y): in the arena, not in rock, not on another body? */
+/** Can body i stand at (x, y): in the arena, not in rock or on water, not on another body? */
 function free(w: World, i: number, x: number, y: number): boolean {
   const b = w.bodies, r = b.r[i];
   if (Math.abs(x) > w.dims.w / 2 - r || Math.abs(y) > w.dims.h / 2 - r) return false;
-  if (isRockHit(w, wallAt(w, x, y, r))) return false;
+  if (w.terrain.water[cellAt(w, x, y)] || isRockHit(w, wallAt(w, x, y, r, -1, true))) return false;
   for (let j = 0; j < b.kind.length; j++) if (j !== i && inWay(w, j) && len(b.x[j] - x, b.y[j] - y) < b.r[j] + r) return false;
   return true;
 }

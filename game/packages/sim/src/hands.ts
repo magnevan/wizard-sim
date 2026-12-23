@@ -131,7 +131,7 @@ export function heavy(w: World, i: number, face: number, charge: number): void {
 function dash(w: World, i: number, face: number, k: number): void {
   const b = w.bodies, x = b.x[i], y = b.y[i], dx = cosTurns(face), dy = sinTurns(face);
   let reach = (STRUCT.reach.cold ?? 2.8) * ARMS.dashMult;
-  const [wd, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i]);
+  const [wd, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i], true);
   if (wk >= 0) reach = Math.max(0, wd - b.r[i]);
   const p = weaponPayload(w.seats.weaponEls, i);
   // bodies along the lane, nearest first

@@ -210,14 +210,16 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   }
 }
 
-/** The first wall a ray hits within `reach`: [distance, wall slot or TERRAIN_HIT] or [reach, -1]. */
-export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number, reach: number, team = -1): [number, number] {
+/** The first wall a ray hits within `reach`: [distance, wall slot or TERRAIN_HIT] or [reach, -1]. A shot's ray flies over low water; `feet`: a body's own way, which its banks stop. */
+export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number, reach: number, team = -1, feet = false): [number, number] {
   const wl = w.walls, tr = w.terrain, pad = STRUCT.wallThickness;
   let best = reach, hit = -1;
   // Terrain first, as the room's segments always came first. A hit is within reach + pad along the ray, and within pad of it.
   const n = terrainAlong(tr, ox, oy, ox + dx * (reach + pad), oy + dy * (reach + pad), pad);
   for (let q = 0; q < n; q++) {
-    const k = tr.out[q], t = raySeg(ox, oy, dx, dy, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k], pad);
+    const k = tr.out[q];
+    if (tr.low[k] && !feet) continue;
+    const t = raySeg(ox, oy, dx, dy, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k], pad);
     if (t >= 0 && t < best) { best = t; hit = TERRAIN_HIT; }
   }
   for (let k = 0; k < MAX_WALLS; k++) {
@@ -228,11 +230,12 @@ export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number
   return [best, hit];
 }
 
-/** The rock or barrier a missile at (x, y) with radius r touches (a wall slot or TERRAIN_HIT), or -1. Rock stops everyone's shots; a barrier only the other team's (`team`: the shooter's, -1 for anyone). */
-export function wallAt(w: World, x: number, y: number, r: number, team = -1): number {
+/** The rock or barrier a missile at (x, y) with radius r touches (a wall slot or TERRAIN_HIT), or -1. Rock stops everyone's shots; a barrier only the other team's (`team`: the shooter's, -1 for anyone). `feet`: a body standing there, which low water's banks stop too. */
+export function wallAt(w: World, x: number, y: number, r: number, team = -1, feet = false): number {
   const wl = w.walls, tr = w.terrain, reach = r + STRUCT.wallThickness;
   for (let q = 0, n = terrainNear(tr, x, y, reach); q < n; q++) {
     const k = tr.out[q];
+    if (tr.low[k] && !feet) continue;
     if (segLen(x, y, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]) <= reach) return TERRAIN_HIT;
   }
   for (let k = 0; k < MAX_WALLS; k++) {

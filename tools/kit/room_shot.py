@@ -51,7 +51,7 @@ def main():
             x, y = cx * rm.CELL - W / 2, cy * rm.CELL - H / 2
             if x + rm.CELL < x0 or x > x1 or y + rm.CELL < y0 or y > y1: continue
             px, py = S(x, y)
-            if ch == '#': d.rectangle([px, py, px + cs, py + cs], fill=(0, 0, 0, 110))
+            if ch in '#~': d.rectangle([px, py, px + cs, py + cs], fill=(0, 0, 0, 110))
             elif hrows[cy][cx] == '/': d.rectangle([px, py, px + cs, py + cs], fill=(255, 220, 40, 120))
     first_cliff = len(room['rock']) - len(room['height']['cliffs'])
     lw = max(1, int(scale / 4))

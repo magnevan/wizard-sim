@@ -7,10 +7,10 @@ import { GRID_PX, PX_PER_UNIT, layerOf, fieldOf, loadProps, loadTags, roomId, to
 import { derivedRooms, loadSceneRooms, sceneRoom } from './scene-room.mjs';
 
 /** Terrain: IntGrid value identifier -> the character in a room's terrain rows. 0 (unpainted) is floor. */
-export const TERRAIN_CHARS = { floor: '.', rock: '#', void: '_' };
-export const FLOOR = TERRAIN_CHARS.floor, ROCK = TERRAIN_CHARS.rock, VOID = TERRAIN_CHARS.void;
+export const TERRAIN_CHARS = { floor: '.', rock: '#', void: '_', low: '~' };
+export const FLOOR = TERRAIN_CHARS.floor, ROCK = TERRAIN_CHARS.rock, VOID = TERRAIN_CHARS.void, LOW = TERRAIN_CHARS.low;
 /** Rock and void both stop everything; void is outside the room's outline and is drawn as nothing. */
-export const isBlocked = (ch) => ch === ROCK || ch === VOID;
+export const isBlocked = (ch) => ch === ROCK || ch === VOID || ch === LOW;
 
 /**
  * Ground: IntGrid value identifier -> the character in a room's ground rows. 0 (unpainted) is '.'.
@@ -432,6 +432,7 @@ export function emitRoom(r) {
   out.push(`  propRock: ${pts(r.propRock, 3)},`);
   out.push(r.markers.length ? `  markers: [\n${r.markers.map((m) => `    { id: '${m.id}', x: ${num(m.x)}, y: ${num(m.y)}${m.tag ? `, tag: '${m.tag}'` : ''} },`).join('\n')}\n  ],` : '  markers: [],');
   out.push(r.regions.length ? `  regions: [\n${r.regions.map((g) => `    { id: '${g.id}', x: ${num(g.x)}, y: ${num(g.y)}, w: ${num(g.w)}, h: ${num(g.h)} },`).join('\n')}\n  ],` : '  regions: [],');
+  if (r.low) out.push(`  low: [${r.low.map(num).join(', ')}],`);
   if (r.height) {
     out.push('  height: {', `    metres: [${r.height.metres.map(num).join(', ')}],`, `    // tiers '0'-'9', 'a'-'z', 'A'-'Z'; '${STAIR}' stair. The last ${r.height.cliffs.length} rock walls are the cliffs, each [upper, lower] in cliffs`, '    rows: [');
     for (const row of r.height.rows) out.push(`      '${row}',`);

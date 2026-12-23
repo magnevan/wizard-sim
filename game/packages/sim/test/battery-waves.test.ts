@@ -51,7 +51,7 @@ describe('the battery\'s lesson', () => {
     take(w);
     expect(w.enc.state[1]).toBe(BSTEP.ring);
     idle(w, 14);
-    for (const i of enemies(w)) expect(Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0])).toBeLessThan(4);
+    for (const i of enemies(w)) expect(Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0])).toBeLessThan(5.2); // two ranks, well inside a nova
   });
 
   it('then the flamethrower, Place and the brute, each once the last is cleared, from the gap nearest the defence', () => {

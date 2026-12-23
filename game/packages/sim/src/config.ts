@@ -407,6 +407,11 @@ export const BODY = {
   castWalk: 0.5,
   dummyHp: 400, dummyRadius: 0.5, dummyResetAfter: 3,
   friction: 0.25, // fraction of the gap to the wanted velocity closed per tick
+  /**
+   * Enemies edge apart until they no longer look inside each other (body-ticks.ts spread): the share of the overlap closed
+   * a tick, the fastest it moves one (u/s), and the share of that for one planted in a blow. why: code/2026-12-23-elbow-room
+   */
+  spread: 0.4, spreadSpeed: 6, spreadPlanted: 0.05,
 };
 
 /**

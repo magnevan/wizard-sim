@@ -46,6 +46,7 @@ import { spawnEnemy } from './spawn';
 import { snuffFloor } from './surfaces';
 import { inFight, remaining, runScript, type Script } from './encounter';
 import { flameFought } from './flame';
+import { nearEnough } from './body-ticks';
 import { getUp } from './rally';
 import { allDown, forgetFalls, tickSink } from './sink';
 import type { Checkpoint } from './mode';
@@ -134,13 +135,13 @@ export function holdSpot(w: World, i: number, t: number): [number, number] {
     const [x, y] = towersOf(w)[k];
     if (w.enc.state[1] === BSTEP.arrive) return [x + across, siteOf(w.def).wallY - 1.2];
     const dx = w.bodies.x[i] - x, dy = w.bodies.y[i] - y, r = len(dx, dy) || 1;
-    return [x + 3.8 * dx / r, y + 3.8 * dy / r];
+    return nearEnough(w, i, 1.3, x + 3.8 * dx / r, y + 3.8 * dy / r);
   }
   if (t < 0 && w.enc.state[1] === BSTEP.arrive) {
     const s = stakeOf(w, k);
     if (s) return [s[0] + across * 1.2, s[1] - BWAVES.stakeStand];
   }
-  return [towersOf(w)[k][0] + across, siteOf(w.def).wallY - BWAVES.wallStand];
+  return nearEnough(w, i, 1.3, towersOf(w)[k][0] + across, siteOf(w.def).wallY - BWAVES.wallStand);
 }
 
 /**

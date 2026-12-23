@@ -84,8 +84,8 @@ export class YardFireView {
   /** How far each one's smoke has turned to steam (0 to 1), eased for the eye alone, and the time it was last drawn. */
   private wet = BALES.map(() => 0);
   private last = 0;
-  /** His breath, once the cold is on him. */
-  private breath = smokeMesh({ z: 0, r: 0.07, puffs: 3, life: 2.4, rise: 0.28, drift: 0.5, grow: 0.42, lit: '#ffffff', shade: '#dfe9f4' }, 1, 5);
+  /** His breath, once the cold is on him: a puff each 1.3 s, out ahead of him towards the gate. */
+  private breath = smokeMesh({ z: 0, r: 0.11, puffs: 2, life: 2.6, rise: 0.4, drift: -1.1, grow: 0.95 }, 1, 5);
   private lit = new THREE.Color();
   private shade = new THREE.Color();
   private m = new THREE.Matrix4();
@@ -103,6 +103,7 @@ export class YardFireView {
     this.bundles.castShadow = true;
     this.group.add(this.coat.mesh, this.still); this.still.add(this.breath);
     for (let k = 0; k < BALES.length; k++) { const s = smokeMesh({ z: 0, r: 0.5, puffs: 11, life: 5, rise: 4.8, drift: 2.6, grow: 3.4 }, 1, 11 + k); this.smoke.push(s); this.still.add(s); }
+    tintSmoke(this.breath, this.lit.set('#ffffff'), this.shade.set('#dfe9f4'), 0.6);
     freeze(this.still);
     this.group.visible = false;
     this.group.matrixAutoUpdate = false;   // (or `still` would count as moved)
@@ -158,7 +159,7 @@ export class YardFireView {
       this.coat.sync(t, fists[0], fists[1], blow ? t % BEAT_S : null, ahead, at.y, { x: straw.x, z: straw.z, r: STACK[0], top: straw.y + STACK[1] * (f.out[0] ? SLUMPED.y : 1) });
     } else this.coat.hide();
     this.breath.visible = bram >= 0 && bramBeat(w)[0] >= BEAT.wonder;
-    if (this.breath.visible) { const at = ground(...drawnAt(bram)), a = w.bodies.face[bram] * Math.PI * 2; this.breath.position.set(at.x + Math.cos(a) * 0.42, at.y + 1.62, at.z + Math.sin(a) * 0.42); this.breath.updateWorldMatrix(false, false); }
+    if (this.breath.visible) { const at = ground(...drawnAt(bram)), a = w.bodies.face[bram] * Math.PI * 2; this.breath.position.set(at.x + Math.cos(a) * 0.55, at.y + 1.55, at.z + Math.sin(a) * 0.55); this.breath.updateWorldMatrix(false, false); }
     let held = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES && held < CARRIED; i++) {
       if (w.bodies.kind[i] !== KIND.enemy || bringsTo(w, i) < 0) continue;

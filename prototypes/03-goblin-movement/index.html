@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goblin movement trial</title>
+<meta name="claude:search" content="A playable top-down trial of six ways goblins can walk at a wizard: straight, uneven, spreading round you, cutting you off, skulking, and a mix. Walk with the mouse, set off a fire ring, and pick a style. Below, six small arenas play the same scene side by side, with measured numbers. An enemy AI movement comparison on green grass.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7ee,#141a10);--ink:light-dark(#1b2413,#eef2e2);--soft:light-dark(#4e5a42,#b3bfa2);--field:light-dark(#dde5c8,#202a18);--line:light-dark(#b9c6a0,#3b4a2e);--hot:#c8361d;--on:light-dark(#24401a,#cfe59f);--onink:light-dark(#fff,#16200e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+section{padding:clamp(18px,3vw,44px) max(4vw,16px)}section>*{max-width:1240px;margin-inline:auto}
+h1,h2{font-family:Alegreya,Georgia,serif;line-height:1.05;margin:0 auto 10px}h1{font-size:clamp(32px,4.6vw,46px)}h2{font-size:clamp(26px,3.4vw,36px)}
+p{margin:0 auto 14px}.say{max-width:1240px}.say span{display:block;max-width:68ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+button{font:500 16px "Alegreya Sans",system-ui,sans-serif;min-height:44px;padding:0 15px;border:1.5px solid var(--line);border-radius:7px;background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+canvas{display:block;width:100%;border-radius:8px;touch-action:none}#big{height:min(58vh,560px);min-height:330px;cursor:crosshair}
+.six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.six canvas{aspect-ratio:1.25}.six b{display:block;margin:6px 0 0;font-size:18px}.six small{font-size:15px;color:var(--soft);display:block;line-height:1.35}
+@media(max-width:640px){.six{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.field{background:var(--field)}.bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}@media(max-width:760px){.bars{grid-template-columns:1fr}}
+.bars h3{font-size:19px;margin:0 0 2px}.bars p{font-size:15px;color:var(--soft);line-height:1.35}.bar{display:grid;grid-template-columns:86px 1fr 62px;gap:8px;align-items:center;font-size:16px;margin:5px 0}.bar i{height:18px;background:var(--on);border-radius:3px;display:block}.bar.spread{font-weight:700}.bar.spread i{background:var(--hot)}
+.gap{width:14px}#hits{margin-left:auto;font-weight:700}
+</style></head><body>
+<section><h1>How should goblins come at you?</h1>
+<p class="say"><span>The game's own rules, drawn from above. Press and hold to walk; right click or Space sets off a fire ring. You can't die. Pick a style to start that fight.</span></p>
+<div class="row" id="styles"></div><canvas id="big"></canvas>
+<div class="row" style="margin-top:12px" id="opts"></div></section>
+<section class="field"><h2>The same fight, side by side</h2><div class="row" id="scenes"></div><div class="six" id="six"></div></section>
+<section><h2>What each one does to the fight</h2><p class="say"><span>Ten goblins starting 13 u away, eight directions, 20 seconds each, played by a script.</span></p><div class="bars" id="bars"></div></section>
+<script type="module">
+import { STYLES, WALK, KIND, NO_INPUT, quantize, make, group, tick, roleOf } from './lab.js';
+const NUM = {"today": {"inOneBlast": 98, "hits": 48, "never": 76}, "uneven": {"inOneBlast": 98, "hits": 48, "never": 78}, "spread": {"inOneBlast": 64, "hits": 45, "never": 0}, "cutoff": {"inOneBlast": 97, "hits": 46, "never": 46}, "skulk": {"inOneBlast": 81, "hits": 36, "never": 81}, "mixed": {"inOneBlast": 57, "hits": 42, "never": 8}};
+const NAME = { today: 'Today', uneven: 'Uneven', spread: 'Spread', cutoff: 'Cut-off', skulk: 'Skulk', mixed: 'Mixed' };
+const SAY = { today: 'Everyone walks straight at you, at one speed.', uneven: 'Each has its own pace and a slight weave.', spread: 'Each keeps a gap to its neighbours, so a crowd opens round you.', cutoff: 'Half of them head for where you are going.', skulk: 'Two in three stop short, sidle and watch, then rush in.', mixed: 'All spread. A third skulk, a third cut you off, a third just come.' };
+const $ = (id) => document.getElementById(id);
+const picks = (box, list, now, on) => { const bs = list.map(([k, label]) => { const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', k === now); b.onclick = () => { bs.forEach((q) => q.setAttribute('aria-pressed', q === b)); on(k); }; box.append(b); return b; }); return bs; };
+const trailsOf = new WeakMap();
+function follow(l) { let tr = trailsOf.get(l); if (!tr) trailsOf.set(l, tr = { path: new Map(), dead: [], boom: [] }); const b = l.w.bodies;
+  for (let i = 4; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) { let p = tr.path.get(i); if (!p) tr.path.set(i, p = []); if (l.t % 4 === 0) { p.push(b.x[i], b.y[i]); if (p.length > 160) p.splice(0, 2); } } else tr.path.delete(i);
+  for (const e of l.w.events) { if (e.text === 'dies') tr.dead.push([e.x, e.y, l.t]); if (e.kind === 'burst') tr.boom.push([e.x, e.y, e.amount || 3, l.t]); }
+  tr.dead = tr.dead.filter((d) => l.t - d[2] < 90); tr.boom = tr.boom.filter((d) => l.t - d[3] < 24); return tr; }
+function draw(cv, l, unit, trails) {
+  const r = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
+  const c = cv.getContext('2d'), b = l.w.bodies, tr = trailsOf.get(l) || follow(l), s = Math.max(H / unit, 8);
+  c.setTransform(r, 0, 0, r, 0, 0); c.fillStyle = '#6f8d4a'; c.fillRect(0, 0, W, H);
+  const X = (x) => W / 2 + (x - l.cx) * s, Y = (y) => H / 2 + (y - l.cy) * s;
+  c.fillStyle = '#7b9a54'; for (let gx = Math.floor((l.cx - W / 2 / s) / 3); gx <= (l.cx + W / 2 / s) / 3; gx++) for (let gy = Math.floor((l.cy - H / 2 / s) / 3); gy <= (l.cy + H / 2 / s) / 3; gy++) if ((gx + gy) & 1) c.fillRect(X(gx * 3), Y(gy * 3), 3 * s + 0.5, 3 * s + 0.5);
+  c.strokeStyle = '#5d5a50'; c.lineCap = 'round'; c.lineWidth = 0.7 * s; const t = l.w.terrain; c.beginPath(); for (let k = 0; k < t.n; k++) if (Math.abs(t.x1[k] - l.cx) < 30 && Math.abs(t.y1[k] - l.cy) < 30) { c.moveTo(X(t.x1[k]), Y(t.y1[k])); c.lineTo(X(t.x2[k]), Y(t.y2[k])); } c.stroke();
+  if (trails) { c.lineWidth = Math.max(1.5, 0.09 * s); c.strokeStyle = 'rgba(255,252,220,.62)'; for (const p of tr.path.values()) { c.beginPath(); for (let k = 0; k < p.length; k += 2) k ? c.lineTo(X(p[k]), Y(p[k + 1])) : c.moveTo(X(p[k]), Y(p[k + 1])); c.stroke(); } }
+  for (const d of tr.dead) { c.globalAlpha = 1 - (l.t - d[2]) / 90; c.fillStyle = '#3f4f27'; c.beginPath(); c.ellipse(X(d[0]), Y(d[1]), 0.6 * s, 0.3 * s, 0.5, 0, 7); c.fill(); } c.globalAlpha = 1;
+  const blob = (x, y, rad, face, col, fn) => { c.save(); c.translate(X(x), Y(y)); c.fillStyle = 'rgba(20,30,10,.28)'; c.beginPath(); c.ellipse(0.12 * s, 0.16 * s, rad * s, rad * s, 0, 0, 7); c.fill(); c.rotate(face * Math.PI * 2); c.scale(s, s); fn(col); c.restore(); };
+  for (let i = 4; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) blob(b.x[i], b.y[i], 0.45, b.face[i], 0, () => {
+    const wind = b.ai[i] === 1, bob = b.vx[i] || b.vy[i] ? Math.sin(l.t * 0.35 + i) * 0.08 : 0;
+    c.fillStyle = '#7a5230'; c.beginPath(); c.ellipse(-0.05, 0, 0.3, 0.44, 0, 0, 7); c.fill(); // jerkin
+    c.strokeStyle = '#4c3018'; c.lineWidth = 0.11; c.beginPath(); c.moveTo(0.1, 0.36); c.lineTo(wind ? 0.05 : 0.6, wind ? 0.85 : 0.42 + bob); c.stroke(); // club
+    c.fillStyle = '#a9c94a'; c.beginPath(); c.moveTo(0, -0.18); c.lineTo(-0.12, -0.62); c.lineTo(0.2, -0.2); c.moveTo(0, 0.18); c.lineTo(-0.12, 0.62); c.lineTo(0.2, 0.2); c.fill(); c.beginPath(); c.arc(0.08, 0, 0.26, 0, 7); c.fill();
+    c.fillStyle = wind ? '#ff3b1d' : '#22300f'; c.beginPath(); c.arc(0.24, -0.1, 0.055, 0, 7); c.arc(0.24, 0.1, 0.055, 0, 7); c.fill(); });
+  blob(b.x[0], b.y[0], 0.55, b.face[0], 0, () => { c.fillStyle = '#7f1d2b'; c.beginPath(); c.ellipse(-0.05, 0, 0.42, 0.52, 0, 0, 7); c.fill(); c.fillStyle = '#b52a3c'; c.beginPath(); c.arc(0, 0, 0.44, 0, 7); c.fill(); c.fillStyle = '#d9485a'; c.beginPath(); c.moveTo(0.12, -0.24); c.lineTo(-0.62, 0.1); c.lineTo(0.12, 0.24); c.fill(); });
+  for (const e of tr.boom) { const k = (l.t - e[3]) / 24; c.globalAlpha = 1 - k; c.strokeStyle = '#ffb02e'; c.lineWidth = 0.4 * s; c.beginPath(); c.arc(X(e[0]), Y(e[1]), e[2] * s * Math.min(1, 0.35 + k), 0, 7); c.stroke(); } c.globalAlpha = 1;
+}
+const alive = (l) => { let n = 0; for (let i = 4; i < l.w.bodies.kind.length; i++) if (l.w.bodies.kind[i] === KIND.enemy) n++; return n; };
+const eye = (l) => { l.cx = l.w.bodies.x[0]; l.cy = l.w.bodies.y[0]; };
+// the big one
+let style = 'spread', size = 8, trails = true, walls = false, me, wait = 0, waves = 0, cast = 0;
+const start = () => { me = make(style, walls); eye(me); group(me, size, 12, -0.5); waves = 1; wait = 0; };
+picks($('styles'), STYLES.map((s) => [s, NAME[s]]), style, (s) => { style = s; start(); });
+const o = $('opts'), lab = document.createElement('span'); lab.textContent = 'Goblins'; o.append(lab); picks(o, [[3, '3'], [8, '8'], [16, '16']], size, (n) => { size = n; start(); });
+const tb = document.createElement('button'); tb.textContent = 'Show paths'; tb.setAttribute('aria-pressed', true); tb.onclick = () => { trails = !trails; tb.setAttribute('aria-pressed', trails); }; o.append(tb);
+const wb = document.createElement('button'); wb.textContent = 'Walls'; wb.setAttribute('aria-pressed', false); wb.onclick = () => { walls = !walls; wb.setAttribute('aria-pressed', walls); start(); }; o.append(wb);
+const fb = document.createElement('button'); fb.textContent = 'Fire ring'; fb.onclick = () => { cast ||= 1; }; o.append(fb);
+const more = document.createElement('button'); more.textContent = 'Send more'; more.onclick = () => group(me, size, 12, waves++ * 2.2); o.append(more); const hits = document.createElement('span'); hits.id = 'hits'; o.append(hits);
+const big = $('big'), mouse = { x: 1, y: 0, down: false };
+const at = (e) => { const r = big.getBoundingClientRect(); mouse.x = e.clientX - r.left - r.width / 2; mouse.y = e.clientY - r.top - r.height / 2; };
+big.addEventListener('pointermove', at); big.addEventListener('pointerdown', (e) => { at(e); if (e.button === 2) cast = 1; else { mouse.down = true; big.setPointerCapture(e.pointerId); } });
+for (const k of ['pointerup', 'pointercancel']) big.addEventListener(k, (e) => { if (e.button !== 2) mouse.down = false; }); big.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))) { e.preventDefault(); cast = 1; } });
+function mine() {
+  const d = Math.hypot(mouse.x, mouse.y), inp = { ...NO_INPUT, aimX: mouse.x, aimY: mouse.y };
+  if (mouse.down && d > 12) { inp.moveX = mouse.x / d * 127; inp.moveY = mouse.y / d * 127; }
+  if (cast) { inp.aimX = inp.aimY = 0; if (cast <= 6) { if (cast % 2) inp.press0 = CAST.fire; } else if (cast <= 11) inp.buttons = CAST.btn; else if (cast > 14) cast = -1; cast++; }
+  tick(me, quantize(inp)); follow(me); if (!alive(me) && ++wait > 70) { wait = 0; group(me, size, 12, waves++ * 2.2); }
+}
+import { CAST } from './lab.js';
+// the six
+const SCENES = { still: ['You stand still', () => [0, 0]], fro: ['You walk to and fro', (t) => [Math.floor(t / 90) % 2 ? 0.7 : -0.7, 0]], ring: ['You run in a wide ring', (t) => [Math.cos(t / 60 * WALK / 7), Math.sin(t / 60 * WALK / 7)]] };
+let scene = 'still', labs = []; const cvs = STYLES.map((s) => { const f = document.createElement('div'); const c = document.createElement('canvas'), b = document.createElement('b'), t = document.createElement('small'); b.textContent = NAME[s]; t.textContent = SAY[s]; f.append(c, b, t); $('six').append(f); return c; });
+const again = () => { labs = STYLES.map((s) => { const l = make(s); eye(l); if (scene === 'ring') l.cy += 7; group(l, 8, 10, -0.6); return l; }); };
+picks($('scenes'), Object.entries(SCENES).map(([k, v]) => [k, v[0]]), scene, (k) => { scene = k; again(); });
+const six = () => { if (labs[0].t > 720) again(); for (const l of labs) { const [x, y] = SCENES[scene][1](l.t); tick(l, quantize({ ...NO_INPUT, moveX: x * 127, moveY: y * 127, aimX: 64 })); follow(l); } };
+start(); again();
+const BARS = [['inOneBlast', 'Caught by one blast', 'Goblins within 2 u of the most crowded one, on average, while you walk to and fro.', '%'], ['never', 'Never get to you', 'Share still behind you after 20 seconds, while you run in a wide ring.', '%'], ['hits', 'Blows you take in 20 seconds', 'While you walk to and fro and never fight back.', '']];
+$('bars').innerHTML = BARS.map(([k, h, p, u]) => { const top = Math.max(...STYLES.map((s) => NUM[s]?.[k] ?? 0)) || 1; return `<div><h3>${h}</h3><p>${p}</p>${STYLES.map((s) => `<div class="bar ${s}"><span>${NAME[s]}</span><i style="width:${(NUM[s]?.[k] ?? 0) / top * 100}%"></i><span>${NUM[s]?.[k] ?? ''}${u}</span></div>`).join('')}</div>`; }).join('');
+let last = 0, debt = 0, shown = false; new IntersectionObserver((e) => { shown = e[0].isIntersecting; }).observe($('six'));
+let bigOn = true; new IntersectionObserver((e) => { bigOn = e[0].isIntersecting; }).observe(big);
+export const run = (n) => { while (n-- > 0) { if (bigOn) mine(); if (shown) six(); } paint(); };
+function paint() { if (bigOn) { me.cx += (me.w.bodies.x[0] - me.cx) * 0.12; me.cy += (me.w.bodies.y[0] - me.cy) * 0.12; draw(big, me, 17, trails); hits.textContent = `Blows taken: ${me.bites}`; } if (shown) labs.forEach((l, k) => draw(cvs[k], l, scene === 'ring' ? 23 : 17, true)); }
+globalThis.trial = { run, force: () => { bigOn = shown = true; }, set: (k) => { scene = k; again(); } };
+function frame(now) { debt = Math.min(debt + (now - last) * 0.06, 4); last = now; let n = Math.floor(debt); debt -= n; if (n) run(n); if (!globalThis.stopped) requestAnimationFrame(frame); }
+requestAnimationFrame((t) => { last = t; frame(t); });
+</script></body></html>

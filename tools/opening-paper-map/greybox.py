@@ -177,7 +177,7 @@ ROADS = [
     [(0, -150), (0, -90)],                                                                                    # the north road
     [cEdge, (160, -62), (225, -58), (260, -58), (260, -50)],                                                  # A: the main gate to the bridge
     [(390, -50), (390, -92), (326, -156), (298, -156)],                                                       # B: the plateau east of the gorge
-    [(57, -80), (74, -110), (118, -128), (170, -128), (208, -128)],                                           # D: the gorge path, to the chain house's door
+    [(57, -80), (74, -110), (118, -128), (170, -128), (214, -128)],                                           # D: the gorge path, to the chain house's door
     [(168, -90), (133, -55)],                                                                                 # E: from the basin straight (45 degrees) to walk A by the main gate
     [(-95, -47), west_end, (-152, -36)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
 ]
@@ -215,6 +215,8 @@ from road_fillet import fillet, pave_slivers  # noqa: E402
 fillet(grid, 'R', 3, 'A')  # rounded junctions, no sliver islands between road legs
 for r in SHORE_ROADS: line('r', straight_legs(r), 4, only='E')
 trim_points('R', 'A')
+# road D ends at the chain house: its north edge turns in at 45 degrees to the house's north door, and the brink past it is lawn
+paint('A', lambda p: 208 <= p[0] <= 220 and -134 <= p[1] <= -124 and p[1] < p[0] - 340, only='R')
 trim_points('r', 'E')
 # one road from the infirmary camp's east edge to the battery: the shore road's stone and width, meeting the camp's own
 # paving straight across. The world scene keeps these corners over the infirmary's place (opening.world.json `keep`)

@@ -3014,9 +3014,11 @@ const RISER_SHADE = 0.72;
  * moss and streaks a run measures from its own ground (these shapes' origin is the scene's). (A mirrored shape needs
  * nothing more: three turns its winding, and so does view3d/kit-batch.ts when it merges one.)
  */
+/** How high the water stood on a dry basin's steps, in their rises from its floor: between two treads, so the line falls on a riser. */
+const WATERLINE = 4.5;
 /**
- * A dry basin's steps (kit-ground.ts groundBasin): m, their stone, with the basin's silt lying on the bottom two treads
- * and its damp darkening them and fading out over the next two. low: the basin floor's height, rise: a step's (scene
+ * A dry basin's steps (kit-ground.ts groundBasin): m, their stone, with the basin's mud lying on the bottom two treads
+ * and all of it dark and wet up to the waterline. low: the basin floor's height, rise: a step's (scene
  * units). Measured from the world position, so it holds once the game merges the steps into world space.
  * why: code/2026-12-17-dry-basin
  */
@@ -3031,10 +3033,14 @@ function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float hh = vBsW.y - bsLow;
           float pn = fract(sin(dot(floor(vBsW.xz * 1.7), vec2(12.9898, 78.233))) * 43758.5453) * 0.5 + 0.5 * (0.5 + 0.5 * sin(vBsW.x * 2.3 + vBsW.z * 1.7));
-          float silt = (1.0 - smoothstep(1.6 * bsRise, 2.3 * bsRise, hh)) * smoothstep(0.15, 0.45, pn) * ${riser ? '0.5' : '0.9'};
-          float damp = 1.0 - smoothstep(1.8 * bsRise, 4.2 * bsRise, hh);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.6, 0.56), damp);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.41, 0.28) * (0.9 + 0.2 * pn), silt); }`);
+          // under the waterline (WATERLINE rises up, wavering a little) the stone is dark, wet and green toward the
+          // line; the mud lies on the bottom treads
+          float hr = hh / bsRise + 0.12 * sin(vBsW.x * 1.3 + 2.0 * sin(vBsW.z * 0.9)), line = ${WATERLINE.toFixed(2)};
+          float under = 1.0 - smoothstep(line - 0.06, line + 0.06, hr);
+          float weed = under * smoothstep(line - 1.9, line - 0.2, hr);
+          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.1, 0.11, 0.135), vec3(0.055, 0.085, 0.055), weed), under);
+          float silt = (1.0 - smoothstep(1.2, 2.6, hr)) * smoothstep(0.05, 0.45, pn) * ${riser ? '0.5' : '0.9'};
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.058, 0.052) * (0.9 + 0.2 * pn), silt); }`);
   };
   m.customProgramCacheKey = () => `${key()}|basin${riser ? 'r' : 't'}`;
   return m;

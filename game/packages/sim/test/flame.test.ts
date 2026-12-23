@@ -191,9 +191,63 @@ describe('the volleys', () => {
     expect(panes(w).length).toBe(n);
   });
 
-  it('stop once the cart is alight', () => {
-    const w = atStretch(), hands = party(1);
-    expect(until(w, 60, lit, hands)).toBe(true);
+  it('a pane right in front of the archers stops one volley, and breaks', () => {
+    const w = atStretch();
+    put(w, 0, -8, 5);
+    const hp = w.bodies.hp[0], [first, last] = [FLAME.archers[0], FLAME.archers[5]];
+    drag(w, last[0] + 1, last[1] + 2, first[0] - 1, first[1] + 2);
+    expect(panes(w).length).toBeGreaterThan(0);
+    let hits = 0, broke = false;
+    until(w, 5, (x) => { for (const e of x.events) if ('ev' in e) { if (e.ev === EV.wallHit) hits++; if (e.ev === EV.wallBreak) broke = true; } return x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan); }, []);
+    expect([w.bodies.hp[0], hits, broke, panes(w).length]).toEqual([hp, FLAME.archers.length * FLAME.ranks, true, 0]);
+    until(w, 6, (x) => x.bodies.hp[0] < hp, []);
+    expect(w.bodies.hp[0]).toBeLessThan(hp); // the next one lands
+  });
+
+  it('a pane that comes up halfway through a volley breaks with it, so the next one lands whole', () => {
+    const w = atStretch(), [ax, ay] = FLAME.archers[3], late = (x: World) => x.flame!.state[FS.volley] === warnTicks(x) + 25;
+    put(w, 0, -8, 5);
+    until(w, 5, late, []);
+    const wl = w.walls;
+    wl.type[40] = WALL.barrier; wl.owner[40] = 0; wl.born[40] = w.clock[0]; wl.x1[40] = ax - 1; wl.x2[40] = ax + 1; wl.y1[40] = wl.y2[40] = ay + 2; wl.els[40 * N_EL + EL.shield - 1] = 1;
+    step(w, inputs({}));
+    expect(wl.type[40]).toBe(WALL.barrier);
+    until(w, 2, (x) => x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan), []);
+    expect(wl.type[40]).toBe(WALL.none);
+  });
+
+  it('an archer off fighting a wizard who crossed looses no arrows with the others', () => {
+    const w = atStretch(2);
+    put(w, 0, FLAME.archers[3][0], 5); put(w, 1, 20, 8);
+    const i = bodies(w, FTAG.archer)[3], hp = w.bodies.hp[0];
+    until(w, 5, (x) => { put(x, i, FLAME.archers[3][0], -20); return x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan); }, []);
+    expect(w.bodies.hp[0]).toBe(hp);
+  });
+
+  it('a short pane in front of one archer stops only their share', () => {
+    const lost = (x: number): number => {
+      const w = atStretch(), [ax, ay] = FLAME.archers[3], hp = w.bodies.hp[0];
+      put(w, 0, x, 5);
+      drag(w, ax + 1, ay + 2, ax - 1, ay + 2);
+      until(w, 5, (v) => v.flame!.state[FS.volley] > warnTicks(v) + T(FLAME.rankSpan), []);
+      return hp - w.bodies.hp[0];
+    };
+    expect(lost(-6)).toBe(0);
+    expect(lost(-15)).toBeGreaterThan(0);
+  });
+
+  it('go on while the cart burns with nobody at it', () => {
+    const w = atStretch();
+    put(w, 0, -8, 5);
+    w.flame!.wedge[FW.lit] = 1;
+    for (let t = 0; t < T(3.8); t++) step(w, inputs({}));
+    expect(w.bodies.hp[0]).toBeLessThan(w.bodies.maxHp[0] * 0.5);
+  });
+
+  it('stop once somebody is at the cart', () => {
+    const w = atStretch();
+    put(w, 0, -23, 5);
+    step(w, inputs({}));
     const n = w.flame!.state[FS.volleys];
     put(w, 0, -8, 5);
     for (let t = 0; t < T(8); t++) step(w, inputs({}));
@@ -202,6 +256,20 @@ describe('the volleys', () => {
 });
 
 describe('the cart', () => {
+  it('lit from behind the closed glass it gets a start, and burns through only once somebody is at it', () => {
+    const w = atStretch();
+    put(w, 0, 7, 4);
+    for (let t = 0; t < T(30); t++) {
+      const c = t % 180, el = c < 1 ? EL.fire : c === 1 ? EL.shield : 0;
+      step(w, inputs({ 0: { ...aimAt(w, 0, c < 30 ? CART[1] + 1 : CART[0] + 1, -0.8), ...(el ? { press0: el } : {}), ...(c > 3 && c < 40 ? { buttons: BTN.area } : {}) } }));
+    }
+    expect([burned(w), phase(w)]).toEqual([FLAME.unattended, FLAME_PHASE.cart]);
+    put(w, 0, -28, 5);
+    w.flame!.wedge[FW.lit] = 1;
+    for (let t = 0; t < 30; t++) step(w, inputs({}));
+    expect(burned(w)).toBeGreaterThan(FLAME.unattended);
+  });
+
   it('a scripted party of one, two and four clears the room', () => {
     const left: number[] = [];
     for (const n of [1, 2, 4]) {

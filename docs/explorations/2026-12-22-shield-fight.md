@@ -10,7 +10,7 @@ Design, 2026-12-22, after two rounds with seven fresh critics and the opening's 
 2. **Get Shield.** The pylon rings and the rune comes to you. Here it only puts up a pane of glass.
 3. **Run beside the wall** as it springs up and goes west. Small burning things move among the trees outside. Nothing attacks.
 4. **The wall can't close.** A log cart bursts from the trees and stops on the causeway, the one way over the ditch. The glass halts about 24 u short (30 in the grey room), and burning things run through and away south, too fast to catch. The guard: "Fire won't touch them! Shut the gap before they all come in!"
-5. **Cross to the cart.** A row of archers on the ditch's far bank looses together. A shout, the ground marked, about two seconds, then it lands. Run, plant, wait, run. They stop once the cart is lit.
+5. **Cross to the cart.** A row of archers on the ditch's far bank looses together. A shout, the ground marked, about two seconds, then it lands. Run, plant, wait, run. They stop once somebody is at the cart.
 6. **Guard the fire (under a minute).** Goblins come over the causeway to put it out. A guard holds one end, your pane covers the rest.
 7. **The wall shuts.** The burning things still outside smack into it.
 
@@ -38,13 +38,13 @@ Alone, every step works with one pane. A friend who can't manage the glass shelt
 
 Scripted wizards, not hands ([how it is built](../decisions/code/2026-12-22-flame-volleys.md)):
 
-| Across the open stretch, alone | Health lost of 200 |
+| Across the open stretch, alone (measured at 200 health; it is 100 now, and arrows halved with it) | Health lost of 200 |
 |---|---|
 | Walks straight | goes down before the cart, every time |
 | Hops once a volley | 120 |
 | Plants a pane at each shout | 0 |
 
-At the fire, a pane beyond the cart takes the burn from 25 s (put out 3 times) to 15 s (never) alone, and from 42 s to 17 s for four.
+At the fire, at 100 health, the cart takes 20 s with a pane beyond it and 25 s without for one wizard, 25 s and 38 s for two. For four a pane made no difference (37 s, three falls either way), so four need another look when the fight moves to its real place.
 
 Not in the grey room: the ropes, the cart bursting out, the burning things, the young guard. The guard takes no arrows there, because he is slower than you.
 

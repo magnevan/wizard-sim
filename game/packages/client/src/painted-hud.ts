@@ -69,7 +69,7 @@ class Bar {
     (this.root.firstChild as HTMLElement).style.cssText += 'left:0;top:0;width:206px;height:26px';
   }
   /** Back to no animation (the HUD was hidden): the next `set` snaps. */
-  reset(): void { this.d.forget(); this.q = [-1, -1, -1]; }
+  reset(): void { this.d.forget(); this.q = [-1, -1, -1]; this.want?.classList.remove('on'); }
   /** `k` 0..1 now, `dt` seconds since the last call. */
   set(k: number, low: boolean, dt: number): void {
     const d = this.d;
@@ -94,7 +94,11 @@ class Bar {
   }
   /** One flash over the stretch from share `from` to share `to`: what a refused cast was short of. */
   lack(from: number, to: number): void {
-    if (!this.want) { this.want = mk('div', 'want'); this.root.append(this.want); }
+    if (!this.want) {
+      const made = this.want = mk('div', 'want');
+      made.addEventListener('animationend', () => made.classList.remove('on')); // or a HUD shown again would replay it
+      this.root.append(made);
+    }
     const e = this.want;
     e.style.left = `${4 + from * 198}px`; e.style.width = `${Math.max(2, (to - from) * 198)}px`;
     e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); // restarts the animation on a second refusal

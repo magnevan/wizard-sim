@@ -28,6 +28,7 @@ FAIR, TAN, BROWN, DARK = (236, 178, 146), (206, 142, 100), (156, 98, 66), (104, 
 
 # paint: region -> colour. wraps: where a bandage goes round (a limb's bone and the stretch of it, or 'brow'); `bare`
 # takes off the bandages the body came with. shapes: shape keys. build: wider, taller.
+# rime: a second look, `<look>-rime`, with snow caught on them (the number: its noise).
 LOOKS = {
     'wounded': {
         'pair-1': {'paint': {'hair': (112, 70, 44), 'skin': TAN, 'cream': (112, 66, 62), 'legs': (72, 70, 74)}, 'bare': True, 'wraps': [('LeftLeg', 0.1, 0.9), ('brow', 0.62, 0.8)], 'shapes': ['crop'], 'build': (1, 1)},
@@ -36,6 +37,9 @@ LOOKS = {
         'archer': {'paint': {'hair': (38, 32, 34), 'skin': DARK, 'cream': (100, 112, 74)}, 'shapes': ['beard'], 'build': (1, 1.03)},
         'wick': {'paint': {'hair': (176, 92, 48), 'skin': FAIR, 'cream': (134, 142, 148)}, 'bare': True, 'wraps': [('LeftForeArm', 0.1, 0.9)], 'shapes': ['full'], 'build': (0.96, 0.98)},
         'rolf': {'paint': {'hair': (150, 146, 142), 'skin': TAN, 'cream': (128, 96, 70)}, 'bare': True, 'wraps': [('RightForeArm', 0.0, 0.8), ('brow', 0.62, 0.8)], 'shapes': ['beard', 'crop'], 'build': (1.05, 1.0)},
+        # the harbor's people (sim harbor-folk.ts), in dockers' navy, oilskin and cook's white
+        'dock-cook': {'paint': {'hair': (58, 44, 38), 'skin': TAN, 'cream': (232, 228, 216), 'legs': (66, 78, 98)}, 'bare': True, 'shapes': ['beard'], 'build': (1.12, 0.96), 'rime': 1},
+        'dock-porter': {'paint': {'hair': (132, 76, 42), 'skin': FAIR, 'cream': (44, 64, 98), 'legs': (84, 72, 60)}, 'bare': True, 'shapes': ['full', 'beard'], 'build': (1.1, 1.05), 'rime': 2},
         'perrin': {'paint': {'hair': (204, 172, 112), 'skin': FAIR, 'cream': (226, 212, 186), 'legs': (92, 90, 100)}, 'bare': True, 'wraps': [('RightLeg', 0.1, 0.9)], 'shapes': ['full'], 'build': (0.97, 1.03)},
     },
     'wounded2': {
@@ -46,6 +50,8 @@ LOOKS = {
         'third': {'paint': {'hair': (172, 172, 180), 'skin': BROWN, 'cream': (142, 70, 58)}, 'bare': True, 'wraps': [('LeftForeArm', 0.0, 0.9), ('RightLeg', 0.1, 0.8)], 'shapes': ['no-braid', 'bun'], 'build': (1, 1)},
         'hanne': {'paint': {'hair': (52, 38, 38), 'skin': TAN, 'cream': (186, 142, 78)}, 'bare': True, 'wraps': [('RightForeArm', 0.0, 0.9)], 'shapes': ['no-braid', 'bun'], 'build': (0.98, 0.97)},
         'corin': {'paint': {'hair': (122, 74, 42), 'skin': FAIR, 'cream': (204, 196, 186), 'legs': (72, 52, 40)}, 'shapes': ['no-braid', 'crop'], 'build': (1.03, 1.0)},
+        'dock-net': {'paint': {'hair': (196, 150, 84), 'cream': (196, 150, 52), 'legs': (58, 66, 84)}, 'bare': True, 'shapes': [], 'build': (1.0, 1.0), 'rime': 3},
+        'dock-sister': {'paint': {'hair': (150, 64, 40), 'skin': FAIR, 'cream': (62, 98, 104), 'legs': (66, 58, 60)}, 'bare': True, 'shapes': ['no-braid', 'bun'], 'build': (0.97, 0.98), 'rime': 4},
         'anselm': {'paint': {'hair': (62, 52, 50), 'skin': DARK, 'cream': (160, 104, 82)}, 'bare': True, 'wraps': [('brow', 0.5, 0.72)], 'shapes': ['no-braid', 'crop'], 'build': (1.0, 1.05)},
     },
     'young-soldier': {
@@ -55,6 +61,8 @@ LOOKS = {
         'joss': {'paint': {}, 'wraps': [('RightForeArm', 0.1, 0.95), ('brow', 0.38, 0.52)], 'shapes': [], 'build': (0.97, 0.97)},
         # the young guard who leads the way (sim guide.ts): the academy's blue tabard with its gold star, to be found at a glance
         'guard': {'paint': {'vest': (38, 82, 190), 'cream': (244, 238, 220)}, 'star': (240, 190, 60), 'shapes': [], 'build': (1.1, 1.1)},
+        'dock-boy': {'paint': {'hair': (150, 64, 40), 'skin': FAIR, 'vest': (150, 118, 66), 'cream': (206, 200, 186)}, 'shapes': ['crop'], 'build': (0.88, 0.88), 'rime': 5},
+        'dock-worker': {'paint': {'hair': (40, 34, 34), 'skin': BROWN, 'vest': (196, 150, 52), 'cream': (54, 70, 100), 'legs': (56, 60, 74)}, 'shapes': [], 'build': (1.04, 1.03), 'rime': 6},
         'bette': {'paint': {'hair': (140, 112, 82), 'skin': FAIR, 'vest': (96, 100, 78)}, 'wraps': [('LeftForeArm', 0.1, 0.95), ('LeftLeg', 0.0, 0.5)], 'shapes': ['crop'], 'build': (0.95, 0.96)},
     },
 }
@@ -134,6 +142,15 @@ def _star(px, on, at, x, z, colour):
     px[on & (r < 0.045 + (long - 0.045) * (1 - ray) ** 2)] = np.array(colour, np.float32) / 255
 
 
+def _rime(px, up, tri, at, seed):
+    """Snow and rime caught on what looks up, hair and shoulders most, broken up by a noise of its own (`seed`). `up`: how much each texel looks up, -1 to 1."""
+    n = sum(np.roll(np.roll(up, y, 0), x, 1) for y in (-3, 0, 3) for x in (-3, 0, 3)) / 9
+    a = at * 9 + seed * 7.3; lump = np.sin(a[..., 0] + 1.7 * np.sin(a[..., 1] * 1.3)) * np.sin(a[..., 2] * 1.1 + 1.3 * np.sin(a[..., 0] * 0.9))
+    fine = np.random.default_rng(seed).random(n.shape, np.float32); fine = sum(np.roll(np.roll(fine, y, 0), x, 1) for y in (0, 1) for x in (0, 1)) / 4
+    k = np.clip((n + 0.32 * lump + 0.9 * (fine - 0.5) - 0.18) / 0.4, 0, 1)[..., None] * (tri >= 0)[..., None] * 0.92
+    px[:] = px * (1 - k) + np.array((226, 238, 252), np.float32) / 255 * k
+
+
 def run(mesh, arm, slug, out):
     """Adds the shapes to `mesh`, writes the looks' textures beside `out`, and returns the model's `looks` meta."""
     me = mesh.data; regions = REGIONS[slug]; hair_i = NAMES.index('hair')
@@ -142,6 +159,7 @@ def run(mesh, arm, slug, out):
     w, h = src.size; px = np.array(src.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
     base = px.reshape(SIZE, h // SIZE, SIZE, w // SIZE, 3).mean((1, 3))
     tri, at = _raster(mesh, SIZE)
+    looks_up = np.array([(mesh.matrix_world.to_3x3() @ t.normal).normalized().z for t in me.loop_triangles] + [0.0], np.float32)[tri]
     gname = {g.index: g.name for g in mesh.vertex_groups}
     dom = [gname[max(v.groups, key=lambda g: g.weight).group] if v.groups else '' for v in me.vertices]
     heads = ('Head', 'headfront', 'head_end', 'neck') + (('RightShoulder', 'LeftShoulder', 'Spine01', 'Spine02') if slug == 'wounded2' else ())   # (her braid hangs over the shoulder)
@@ -246,11 +264,12 @@ def run(mesh, arm, slug, out):
                 p, q = np.array(_bone(arm, bone)), np.array(_bone(arm, bone[:4 if bone[0] == 'L' else 5] + nxt)); ax = q - p
                 along = ((at - p) @ ax) / (ax @ ax) + 0.05 * np.sin(np.arctan2(at[..., 1] - p[1], at[..., 2 if nxt == 'Hand' else 0] - p[2 if nxt == 'Hand' else 0]))
                 _wrap(px, np.isin(where, (bone, bone[:4 if bone[0] == 'L' else 5] + nxt)), along, a, b, 6)
-        path = os.path.splitext(out)[0] + f'~{look}.jpg'
-        save = bpy.data.images.new(f'{slug}~{look}', SIZE, SIZE); full = np.ones((SIZE, SIZE, 4), np.float32); full[..., :3] = px
-        save.pixels[:] = full.ravel(); save.filepath_raw = path; save.file_format = 'JPEG'; save.save(quality=80)
-        bpy.data.images.remove(save)
-        meta[look] = {'shapes': d['shapes'], 'build': list(d['build'])}
+        for name in (look, f'{look}-rime') if 'rime' in d else (look,):
+            if name != look: _rime(px, looks_up, tri, at, d['rime'])
+            save = bpy.data.images.new(f'{slug}~{name}', SIZE, SIZE); full = np.ones((SIZE, SIZE, 4), np.float32); full[..., :3] = px
+            save.pixels[:] = full.ravel(); save.filepath_raw = os.path.splitext(out)[0] + f'~{name}.jpg'; save.file_format = 'JPEG'; save.save(quality=80)
+            bpy.data.images.remove(save)
+            meta[name] = {'shapes': d['shapes'], 'build': list(d['build'])}
     print('looks', slug, {n: int((region == i).sum()) for i, n in enumerate(NAMES)}, 'hair verts', int(hair.sum()), 'added', len(me.vertices) - n0)
     return meta
 

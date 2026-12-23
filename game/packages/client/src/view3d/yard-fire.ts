@@ -5,13 +5,15 @@
  * w.yardFire, so a rollback needs nothing undone. The cinders are drawn by cinders.ts, which asks yardLeap for the way in.
  */
 import * as THREE from 'three';
-import { BALES, KIND, MAX_BODIES, MAX_SEATS, YARD_FIRE, YF, baleAt, baleFire, bramBeats, bringsTo, drumAt, fireBram, yardFireLaid, T, type World } from '@wizard-sim/sim';
+import { YF_PHASE, yardFirePhase, BEAT, bramAtGate, bramBeat, BALES, KIND, MAX_BODIES, MAX_SEATS, YARD_FIRE, YF, baleAt, baleFire, bramBeats, bringsTo, drumAt, fireBram, yardFireLaid, T, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
+import { smokeMesh, tintSmoke } from '../world/kit-smoke';
 import { BodyBurn } from './fx/body-burn';
 import type { BodyFx } from './fx/infusion';
 import { MAX } from './fx/statuses';
 import { BEAT_S, Coat } from './coat';
+import { freeze } from './kit-batch';
 import { UP, smooth, sway } from './patients';
 
 /** The straw's size beside its kit model's, and how each stack is turned (radians): none quite square to the next. */
@@ -27,6 +29,12 @@ const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE
 
 /** s of the old soldier's `point` clip, and s he takes to go down. */
 const POINT_S = 1.25, DOWN_S = 0.8;
+/** s of his `push` clip, and the way he faces into the leaf he pushes (rad): it swings away from him. */
+const PUSH_S = 1;
+const gateWay = (w: World): number => Math.PI - (w.mainGate?.at[0] ?? 0) * (Math.PI / 2);
+/** Smoke off the burning straw, and the steam off it once it is out: lit and shaded; s the steam takes to come, stay and thin to what is left. */
+const SOOT = [new THREE.Color('#8d8078'), new THREE.Color('#3a3336')] as const, STEAM = [new THREE.Color(1.5, 1.55, 1.7), new THREE.Color(0.75, 0.86, 1.05)] as const;
+const STEAMS = { comes: 1.2, thins: 40, left: 0.3 };
 /** The straw his coat comes down on: its radius and top (u). */
 const STACK = [1, 1.2] as const;
 /** u from the middle of his straw that he can still beat at it: a cinder that shoves him doesn't stop him. */
@@ -40,7 +48,10 @@ export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const play = (move: string, t: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move, t });
   if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
   if (st[YF.sat] > 0) { const d = smooth((st[YF.sat] + alpha) / 60 / DOWN_S); return play('standup', d < 1 ? UP.feet + (UP.sit - UP.feet) * d : sway(UP.sit, UP.sit + 0.25, 2.2, now)); }
-  if (st[YF.stood] > 0) return play('point', now % POINT_S);
+  const [beat, since] = bramBeat(w);
+  if (beat === BEAT.push) return { ...play('push', now % PUSH_S), turn: gateWay(w) - w.bodies.face[i] * Math.PI * 2 };
+  if (bramAtGate(w)) return play('point', now % POINT_S);
+  if (beat === BEAT.wonder) return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], glance: -0.5 * smooth(since / 0.8) };
   if (beating(w, i)) {   // turned to the straw, however he was shoved
     const [x, y] = baleAt(w, 0), b = w.bodies;
     return { ...play('beat', now % BEAT_S), turn: Math.atan2(y - b.y[i], x - b.x[i]) - b.face[i] * Math.PI * 2 };
@@ -59,6 +70,8 @@ export function yardLeap(w: World, i: number, alpha: number): { x: number; y: nu
 
 export class YardFireView {
   private group = tag(new THREE.Group(), 'props');
+  /** What stands where it is: no frame looks for moves in it (whoever places a part of it updates that part's matrix). */
+  private still = new THREE.Group();
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
   private burn = new BodyBurn(MAX, this.gas);
   /** The kit's own straw, once it has loaded. */
@@ -66,6 +79,15 @@ export class YardFireView {
   private bundles: THREE.InstancedMesh;
   private coat = new Coat();
   private glow: THREE.InstancedMesh;
+  /** Over each stack. */
+  private smoke: THREE.Mesh[] = [];
+  /** How far each one's smoke has turned to steam (0 to 1), eased for the eye alone, and the time it was last drawn. */
+  private wet = BALES.map(() => 0);
+  private last = 0;
+  /** His breath, once the cold is on him: a puff each 1.3 s, out ahead of him towards the gate. */
+  private breath = smokeMesh({ z: 0, r: 0.11, puffs: 2, life: 2.6, rise: 0.4, drift: -1.1, grow: 0.95 }, 1, 5);
+  private lit = new THREE.Color();
+  private shade = new THREE.Color();
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private col = new THREE.Color();
@@ -77,10 +99,14 @@ export class YardFireView {
     const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
     r.addColorStop(0, 'rgba(255,150,50,1)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
     this.glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42 }), BALES.length);
-    for (const o of [this.bundles, this.glow]) { o.frustumCulled = false; this.group.add(o); }
+    for (const o of [this.bundles, this.glow]) { o.frustumCulled = false; this.still.add(o); }
     this.bundles.castShadow = true;
-    this.group.add(this.coat.mesh);
+    this.group.add(this.coat.mesh, this.still); this.still.add(this.breath);
+    for (let k = 0; k < BALES.length; k++) { const s = smokeMesh({ z: 0, r: 0.5, puffs: 11, life: 5, rise: 4.8, drift: 2.6, grow: 3.4 }, 1, 11 + k); this.smoke.push(s); this.still.add(s); }
+    tintSmoke(this.breath, this.lit.set('#ffffff'), this.shade.set('#dfe9f4'), 0.6);
+    freeze(this.still);
     this.group.visible = false;
+    this.group.matrixAutoUpdate = false;   // (or `still` would count as moved)
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
@@ -97,7 +123,7 @@ export class YardFireView {
     this.bales = new THREE.InstancedMesh(m.geometry.clone().applyMatrix4(m.matrixWorld).scale(SIZE, SIZE, SIZE), m.material, BALES.length);
     this.bales.frustumCulled = false; this.bales.castShadow = this.bales.receiveShadow = true;
     for (let k = 0; k < BALES.length; k++) this.bales.setColorAt(k, DRY);
-    this.group.add(this.bales);
+    this.still.add(this.bales);
   }
 
   hide(): void { this.group.visible = false; this.burn.count = 0; this.coat.hide(); }
@@ -111,21 +137,29 @@ export class YardFireView {
     };
     this.group.visible = true;
     uClock.value = t;
+    const since = yardFirePhase(w) === YF_PHASE.out ? f.state[YF.t] / 60 : 0;   // s since the last of it was out
     for (let k = 0; k < BALES.length; k++) {
       const [x, y] = baleAt(w, k), at = ground(x, y), fire = baleFire(w, k), a = TURNED[k], c = Math.cos(a), s = Math.sin(a), out = f.out[k] === 1;
       this.q.setFromAxisAngle(up, a);
       this.bales?.setMatrixAt(k, this.m.compose(at, this.q, out ? SLUMPED : one));
       this.bales?.setColorAt(k, out ? BURNT : this.col.copy(DRY).lerp(BURNT, fire ? 0.35 : 0));
+      const dt = Math.min(1, Math.max(0, t - this.last)), steam = (this.wet[k] = out ? Math.min(1, this.wet[k] + dt / STEAMS.comes) : 0);
+      this.smoke[k].position.set(at.x, at.y + 0.9, at.z); this.smoke[k].updateWorldMatrix(false, false);
+      tintSmoke(this.smoke[k], this.lit.copy(SOOT[0]).lerp(STEAM[0], steam), this.shade.copy(SOOT[1]).lerp(STEAM[1], steam),
+        out ? 0.85 - (0.85 - STEAMS.left) * smooth((since - 8) / STEAMS.thins) : fire ? 0.35 + 0.4 * fire : 0);
       const wide = fire ? (6.5 + 0.3 * Math.sin(t * 11 + k)) * (0.6 + 0.4 * fire) : 0;
       this.glow.setMatrixAt(k, this.m.makeScale(wide, 1, wide).setPosition(at.x, at.y + 0.06, at.z));
       if (fire) for (const [dx, dy, dz, high, r] of TONGUES) tongue(x + c * dx + s * dz, at.y + dy, y - s * dx + c * dz, high * (0.35 + 0.65 * fire), r, Math.max(0.25, fire));
     }
+    this.last = t;
     const bram = fireBram(w), fists = bram >= 0 ? fistsOf(bram) : null;
     if (fists) {
       const [bx, by] = baleAt(w, 0), straw = ground(bx, by), at = ground(...drawnAt(bram)), blow = beating(w, bram), a = w.bodies.face[bram] * Math.PI * 2;
       const ahead = blow ? straw.clone().sub(at).setY(0).normalize() : new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
       this.coat.sync(t, fists[0], fists[1], blow ? t % BEAT_S : null, ahead, at.y, { x: straw.x, z: straw.z, r: STACK[0], top: straw.y + STACK[1] * (f.out[0] ? SLUMPED.y : 1) });
     } else this.coat.hide();
+    this.breath.visible = bram >= 0 && bramBeat(w)[0] >= BEAT.wonder;
+    if (this.breath.visible) { const at = ground(...drawnAt(bram)), a = w.bodies.face[bram] * Math.PI * 2; this.breath.position.set(at.x + Math.cos(a) * 0.55, at.y + 1.55, at.z + Math.sin(a) * 0.55); this.breath.updateWorldMatrix(false, false); }
     let held = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES && held < CARRIED; i++) {
       if (w.bodies.kind[i] !== KIND.enemy || bringsTo(w, i) < 0) continue;

@@ -756,6 +756,10 @@ export const cheatsOf = (w: World): CheatState | undefined =>
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
 /** The fight at the main gate (gate-fight.ts): its bodies, how far it has got, and its clocks. */
 export interface GateFight { state: Int32Array }
+/** The main gate (main-gate.ts): MG slots, and how far each leaf is open, 0 to 1 (north, south). */
+export interface MainGate { state: Int32Array; at: Float64Array }
+/** The harbor's people (harbor-folk.ts): per person how far they have got, their body or -1, u along their way, whether they are thawed or well, and ticks without getting on. */
+export interface HarborFolk { phase: Uint8Array; slot: Int16Array; s: Float64Array; warm: Uint8Array; stuck: Int32Array }
 /** The goblin with the lantern (garden.ts): its body, how far it has got, and where it ran. */
 export interface Garden { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
@@ -823,6 +827,9 @@ export interface World {
   basin: Basin | null;
   /** The guards' yard on fire (yard-fire.ts): the opening's one world only. */
   yardFire: YardFire | null;
+  /** The main gate (main-gate.ts) and the harbor's people (harbor-folk.ts): a world with the burning yard and that gate. */
+  mainGate: MainGate | null;
+  harbor: HarborFolk | null;
   /** Spoken lines (talk.ts): the opening's one world only. */
   talk: Talk | null;
   /** The teaching court (teaching.ts): the opening's one world only. */
@@ -1027,7 +1034,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, basin: null, yardFire: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

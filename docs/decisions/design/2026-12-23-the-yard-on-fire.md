@@ -28,7 +28,7 @@ topic: The opening and the battery
 
 With the blade alone Bram usually goes down once on the way.
 
-**State.** The fight is playable from its checkpoint ("The guards' yard on fire", `?at=yard-fire`). It starts as [the dry basin](2026-12-23-the-fight-at-the-water-well.md) begins to fill. At the main gate the words say that the opening ends there for now: the gate itself belongs to the way to the harbor, which isn't planned yet. The approved picture's look comes next.
+**State.** The fight is playable from its checkpoint ("The guards' yard on fire", `?at=yard-fire`). It starts as [the dry basin](2026-12-23-the-fight-at-the-water-well.md) begins to fill. How it ends, and the main gate he opens afterwards, is [its own record](2026-12-23-the-gate-onto-the-snow.md). The approved picture's look comes next.
 
 **Rejected.** A fire that spreads by itself ([not strong enough](2026-12-10-waterworks-fire-creatures-not-spreading-fire.md)); luring the creatures away with Fire as the intended way ("I don't think we have to lean too heavy on the fire lures concept, you could also just hit them"), though a new flame still draws them; Bram dying, or the fight being lost because you walked slowly.
 

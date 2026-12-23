@@ -137,6 +137,40 @@
     1.0
    ]
   },
+  "dock-net": {
+   "shapes": [],
+   "build": [
+    1.0,
+    1.0
+   ]
+  },
+  "dock-net-rime": {
+   "shapes": [],
+   "build": [
+    1.0,
+    1.0
+   ]
+  },
+  "dock-sister": {
+   "shapes": [
+    "no-braid",
+    "bun"
+   ],
+   "build": [
+    0.97,
+    0.98
+   ]
+  },
+  "dock-sister-rime": {
+   "shapes": [
+    "no-braid",
+    "bun"
+   ],
+   "build": [
+    0.97,
+    0.98
+   ]
+  },
   "anselm": {
    "shapes": [
     "no-braid",

@@ -98,7 +98,8 @@ describe('the guards\' yard on fire', () => {
     for (const k of burningBales(w)) { w.yardFire!.beat[k] = 1; w.yardFire!.beatT[k] = 9; }
     watch(w, 0.2);
     expect(yardFirePhase(w)).toBe(YF_PHASE.out);
-    watch(w, 30, () => bramAtGate(w));
+    const go = (n: number): void => { for (let t = 0; t < T(n) && !bramAtGate(w); t++) { const i = fireBram(w); put(w, 0, Math.max(47, w.bodies.x[i]), w.bodies.y[i] + 3); step(w, idle); } }; // beside him
+    go(40);
     expect(bramAtGate(w)).toBe(true);
     watch(w, 1);
     expect([w.bodies.face[fireBram(w)], w.yardFire!.state[YF.stood] > 30]).toEqual([YARD_FIRE.wayOn, true]);

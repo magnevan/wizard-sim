@@ -15,7 +15,7 @@ The battery's crystal runs the lotuses and the wall. It bursts, and its Fire goe
 
 At the ward line each stretch of wall has its own small well under a pylon. Goblins pull that pylon out of true, and once you mend it they jam the wall with a log cart. The guards keep a strip of grass cleared along the wall, with a log road out through it. Small burning creatures get in through the gap, and Fire doesn't hurt them: it draws them, and they sit in the newest flame they can see. Water puts them out. ([Record](../decisions/design/2026-12-23-fire-draws-the-cinders.md), approved 2026-12-23.) The young guard who fetched you to the gate comes up the ramp to say so: some got past you, and there is no water. ([Record](../decisions/design/2026-12-23-what-got-past-the-wall.md), approved 2026-12-23.) The academy's water has stopped. The emergency is not even half over when the wall shuts. ([Record](../decisions/design/2026-12-22-shield-fight.md).)
 
-With the water back, the guards' yard is on fire. Bram, the old soldier you hurt with the drum and later healed, is fighting the fire alone. ([Record](../decisions/design/2026-12-23-the-yard-on-fire.md), approved 2026-12-23.)
+With the water back, the guards' yard is on fire. Bram, the old soldier you hurt with the drum and later healed, is fighting the fire alone. ([Record](../decisions/design/2026-12-23-the-yard-on-fire.md), approved 2026-12-23.) Then he opens the main gate for you, and it is snowing in the courtyard in summer. The harbor's people run out past you. ([Record](../decisions/design/2026-12-23-the-gate-onto-the-snow.md), story and picture approved 2026-12-23.)
 
 ### Tone and shape
 

@@ -80,8 +80,8 @@ export function modelOf(s: RigState): string | null {
   return s.variant === 1 ? 'raider-goggles' : 'raider-hooded';
 }
 
-/** The goblins with torches (torchbearers.ts): the model they borrow until they have one of their own, and how much smaller than a goblin they are. */
-export const TORCHBEARER = { model: 'raider-goggles', size: 0.8 } as const;
+/** The goblins with torches (torchbearers.ts), and how much smaller than a goblin they are. */
+export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
 const GATE_MODEL: Readonly<Record<GateWho, string>> = { goblin: 'raider-hooded', guard: 'young-soldier~gate' };
 /** The bucket people at the dry basin (sim basin.ts). */
@@ -92,7 +92,7 @@ const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[i
 /** What the people who lead the way are drawn with, in the sim's order (guide.ts LEADERS). */
 const LEADER_MODEL = ['young-soldier~guard', 'nurse', 'guard'];
 /** Who the shield fight brings (sim flame.ts, slipped.ts): the archers, the goblins at the cart, and the young guard with the news. */
-export const FLAME_MODELS = ['archer', 'raider-hooded', 'raider-goggles', LEADER_MODEL[0]];
+export const FLAME_MODELS = ['archer', 'raider-hooded', 'raider-goggles', TORCHBEARER.model, LEADER_MODEL[0]];
 /** Leader n's model: who leads west is one of the patients, or the guard. */
 const leaderModel = (w: World, n: number): string => (n === WEST_LEAD && leadWho(w) >= 0 ? patientModel(leadWho(w)) : LEADER_MODEL[n]);
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);

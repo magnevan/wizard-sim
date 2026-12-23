@@ -27,7 +27,7 @@ import { socketHeight, turretSpell } from './turret';
  */
 import { shotKind } from './weapons';
 import { prof } from '../../profiler';
-import { WardFx } from './ward';
+import { WardFx, type Warded } from './ward';
 import { aimedAt } from '../patients';
 import * as THREE from 'three';
 import {
@@ -106,6 +106,8 @@ export interface StandinFrame {
   lights?: SpellLights | null;
   /** Body i's drawn mesh, for the layered ward skin to shell over. */
   wardMesh?: (i: number) => THREE.Mesh | null;
+  /** Those warded who are no bodies of the sim's. */
+  warded?: readonly Warded[];
   staffTip?: (i: number) => THREE.Vector3 | null;
   castAt?: (i: number) => [number, number, number] | null;
   /** Where body i is drawn (sim u), if the host interpolates; else its sim spot. */

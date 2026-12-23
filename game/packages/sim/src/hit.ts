@@ -419,7 +419,7 @@ export function tickStatuses(w: World): void {
       if (b.hp[i] <= 0) { b.lastEl[i] = b.scald[i] ? EL.water : EL.fire; b.lastMix[i] = b.scald[i]; } // burned to death, or scalded
       b.lastHit[i] = w.clock[0];
       // Credit the fire to whoever lit it, twice a second (meters; the view's damage pops), by the clock: the time left can stand still.
-      if ((w.clock[0] + i) % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: b.burnSrc[i], x: b.x[i], y: b.y[i], amount: burnt * 30, look: b.scald[i] ? EL.water : EL.fire, dot: 1 });
+      if ((w.clock[0] + i) % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: b.burnSrc[i], x: b.x[i], y: b.y[i], amount: got * 30, look: b.scald[i] ? EL.water : EL.fire, dot: 1 });
     } else { b.burnSrc[i] = -1; b.burnRate[i] = 0; b.scald[i] = 0; }
     // Soak drains; wet is on while any is left. Code that dries a body sets wet to 0, and the soak goes with it.
     // (wet set directly, with no soak, counts as soaked through)

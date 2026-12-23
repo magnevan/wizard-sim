@@ -156,14 +156,14 @@ def write_clips(sc, arm, made):
     for pb in arm.pose.bones: pb.matrix_basis = Matrix()
 
 
-def close_fists(arm, mesh, sides=('Right', 'Left')):
-    """Curls the fingers round the haft: past the palm each hand's skin is wound round a line across it."""
+def close_fists(arm, mesh, sides=('Right', 'Left'), size=1.0):
+    """Curls the fingers round the haft: past the palm each hand's skin is wound round a line across it. `size`: the hand's, against the sergeant's."""
     for side in sides:
         b = arm.data.bones[side + 'Hand']
         F = rest_frame(arm, side + 'Hand').to_4x4(); F.translation = b.head_local
         inv = F.inverted(); palm = 1 if side == 'Right' else -1
         gi = {mesh.vertex_groups[n].index for n in (side + 'Hand', side + 'Hand_End') if n in mesh.vertex_groups}
-        R, x0 = FIST['palm'], FIST['along']
+        R, x0 = FIST['palm'] * size, FIST['along'] * size
         for v in mesh.data.vertices:
             if sum(g.weight for g in v.groups if g.group in gi) < 0.5: continue
             p = inv @ v.co

@@ -1835,7 +1835,7 @@
    ]
   },
   {
-   "archetype": "Cinder",
+   "archetype": "Torchbearer",
    "hp": 18,
    "spells": [
     {
@@ -2147,7 +2147,7 @@
    "speed": 0
   },
   {
-   "archetype": "Cinder",
+   "archetype": "Torchbearer",
    "damage": 2,
    "cycle": 3.1,
    "dps": 0.6,

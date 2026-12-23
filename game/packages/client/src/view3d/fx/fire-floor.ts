@@ -267,13 +267,16 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(fireRamp(col.x) * 0.9 * m, m * 0.9) * col.w;
 }`;
 
+/** A round of steps (sim x, y; radius, u) the bed leaves clean: laid over steps finer than its grid it would show only between them, in stripes. */
+export const BARE_STEPS = { value: new THREE.Vector3() };
+
 /**
  * The bed: char (uChar g: 1 burning, fading after it goes out) with a ragged rim; under the flames, the painted cracks
  * glow, brightest in the patch's middle, flickering, coming up as the cell flares (uChar r) and dimming as it dies.
  */
 const BED = /* glsl */ `
 ${CELL_GLSL}
-uniform sampler2D uChar, uCracks; uniform float uClock;
+uniform sampler2D uChar, uCracks; uniform float uClock; uniform vec3 uBare;
 float ignAt(vec2 xz) {
   float k = 0.0;
   for (int i = 0; i < 5; i++) {
@@ -303,6 +306,7 @@ vec2 charNear(vec2 xz) {
   return vec2(k / 4.0, mx);
 }
 vec4 decal(vec3 wp) {
+  if (distance(wp.xz, uBare.xy) < uBare.z) return vec4(0.0);
   vec2 guv = (wp.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
   vec3 ch3 = texture(uChar, guv).rgb;
   vec2 ch = ch3.rg;
@@ -456,7 +460,7 @@ export class FireFloor {
     this.U = {
       uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize }, uOrigin: { value: grid.origin },
     };
-    this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks } } }, grid.heightAt);
+    this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks }, uBare: BARE_STEPS } }, grid.heightAt);
     this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uH: { value: FLAME_H } };
     for (let i = 0; i < PATCHES; i++) {
       const gy = { value: 0 }, lean = { value: new THREE.Vector2() }, small = { value: 0 }, c = { value: new THREE.Vector3() }, h = { value: new THREE.Vector3(1, 1, 1) };

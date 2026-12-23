@@ -68,6 +68,7 @@ import { loadTiming } from '../load-timing';
 import { applyFxOff, fxOff } from './fx-off';
 import { sceneX, sceneZ } from './scene-map';
 import { prof } from '../profiler';
+import type { Warded } from './fx/ward';
 
 /** What the view hands each frame besides the world. */
 export interface SpellFrame {
@@ -80,6 +81,8 @@ export interface SpellFrame {
   groundY?: number;
   /** Where body i is drawn (sim u), when the view interpolates. */
   wardMesh?: (i: number) => THREE.Mesh | null;
+  /** Those warded who are no bodies of the sim's. */
+  warded?: readonly Warded[];
   guardAt?: Bodies3D['guardAt'];
   weaponAt?: Bodies3D['weaponAt'];
   weaponBase?: Bodies3D['weaponBase'];
@@ -482,7 +485,7 @@ export class Spells3D {
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
-    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
+    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
     basinGlow(w, this.lights, (x, y) => this.simHeight(x, y));

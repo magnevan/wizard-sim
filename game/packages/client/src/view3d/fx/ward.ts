@@ -5,12 +5,14 @@ import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
 import type { Batch, RGB } from './standins-batch';
 import { sceneX, sceneZ } from '../scene-map';
-import { arcOf, arcOver, dyes, growthOf } from './ward-arc';
+import { arcOf, arcOver, coloursOf, dyes, growthOf } from './ward-arc';
 import { surface } from './ward-glass';
 import { FirstUse } from './first-use';
 
 /** The coat id (ward-arc.ts dyes) of each resistance column. */
 const resistance = [8, 1, 2, 4, 6];
+/** s: long since raised, or struck. */
+const STANDING = 60;
 interface Contact { dx: number; dz: number }
 interface Skin extends Contact {
   tick: number;
@@ -35,6 +37,8 @@ interface Break extends Contact {
   simultaneous?: Contact[];
 }
 type At = (i: number) => [number, number];
+/** Somebody warded who is no body of the sim's (the Water well's keeper): their skinned mesh, where they stand (sim u), how tall they are, u, and the ward's runes by element. */
+export interface Warded { readonly mesh: THREE.Mesh; readonly x: number; readonly z: number; readonly h: number; readonly els: Uint8Array }
 
 export class WardFx {
   readonly group = new THREE.Group();
@@ -174,6 +178,32 @@ export class WardFx {
     B.blob(B.glowBuf, x, y, z, 0.42 * k, [3, 2.6, 2], k);
   }
 
+  /** The n-th shell, over `source`, in the surface of coat `id`. */
+  private skin(n: number, source: THREE.Mesh, id: number, name: string): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; source: THREE.Mesh } {
+    let slot = this.meshes[n];
+    if (!slot || slot.source !== source) {
+      if (slot) {
+        this.group.remove(slot.mesh);
+        slot.material.dispose();
+      }
+      // A shallow clone shares the geometry, skeleton and bind transform.
+      // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
+      const material = surface(id);
+      const mesh = source.clone(false);
+      mesh.material = material;
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = mesh.receiveShadow = false;
+      mesh.name = name;
+      this.group.add(mesh);
+      slot = this.meshes[n] = { mesh, material, source };
+    } else if (slot.mesh.name !== name) {
+      slot.material.dispose();
+      slot.mesh.material = slot.material = surface(id);
+      slot.mesh.name = name;
+    }
+    return slot;
+  }
+
   draw(w: World, f: StandinFrame, at: At, B: Batch): void {
     const s = w.seats,
       b = w.bodies;
@@ -192,27 +222,7 @@ export class WardFx {
       const name = 'ward.' + (dyed || (faint ? 'physical' : 'mirror'));
       const source = f.wardMesh?.(i);
       if (!source) continue;
-      let slot = this.meshes[used];
-      if (!slot || slot.source !== source) {
-        if (slot) {
-          this.group.remove(slot.mesh);
-          slot.material.dispose();
-        }
-        // A shallow clone shares the geometry, skeleton and bind transform.
-        // Keep its matrix in scene space for skinning, then shift into FX space in GLSL.
-        const material = surface(dyed);
-        const mesh = source.clone(false);
-        mesh.material = material;
-        mesh.matrixAutoUpdate = false;
-        mesh.castShadow = mesh.receiveShadow = false;
-        mesh.name = name;
-        this.group.add(mesh);
-        slot = this.meshes[used] = { mesh, material, source };
-      } else if (slot.mesh.name !== name) {
-        slot.material.dispose();
-        slot.mesh.material = slot.material = surface(dyed);
-        slot.mesh.name = name;
-      }
+      const slot = this.skin(used, source, dyed, name);
       used++;
       const { mesh, material } = slot;
       mesh.visible = true;
@@ -242,6 +252,23 @@ export class WardFx {
         if (hit.tick !== hit.hit || hit.born !== a.born) continue;
         this.flash(B, f, x, y, z, r, hit, Math.max(0, f.t - hit.tick / 60), faint ? 0.45 : 1);
       }
+    }
+    for (const o of f.warded ?? []) {
+      const { mesh, material } = this.skin(used, o.mesh, 0, 'ward.mirror'), U = material.uniforms, half = o.h / 2, y = B.ground(o.x, o.z) + half;
+      used++;
+      mesh.visible = true;
+      o.mesh.updateWorldMatrix(true, false);
+      mesh.matrix.copy(o.mesh.matrixWorld);
+      mesh.matrixWorldNeedsUpdate = true;
+      U.origin.value.set(sceneX(0), 0, sceneZ(0));
+      U.center.value.set(o.x, y, o.z, half);
+      U.uTime.value = f.t;
+      U.coat.value.set(0, 0, 0, 0);
+      U.state.value.set(1, STANDING, 0);
+      U.dye.value.fromArray(dyes[0]);
+      U.strike.value.set(1, -0.08, 0, STANDING);
+      const colours = coloursOf(o.els);
+      if (colours.length) arcOver(B, o.x, y - half, o.z, f.t, STANDING, 1, 0, 1, colours);
     }
     for (; used < this.meshes.length; used++) this.meshes[used].mesh.visible = false;
     for (const e of this.ends) {

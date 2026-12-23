@@ -27,7 +27,12 @@ const light = dyes.map((c, id): RGB => (id === 2 ? [0.25, 0.62, 1] : id === 3 ? 
 /** The coat ids whose colours stand over body i's head, the strongest first, all the wards they wear taken together; none for plain or Life wards. */
 export function arcOf(w: World, i: number): number[] {
   if (i >= MAX_SEATS) return [];
-  return glassCoats(wornGlass(w, i).els, 0).filter((id, j) => j % 2 === 0 && id > 0 && id !== LIFE);
+  return coloursOf(wornGlass(w, i).els);
+}
+
+/** The same for a ward of these runes, by element. */
+export function coloursOf(els: Parameters<typeof glassCoats>[0]): number[] {
+  return glassCoats(els, 0).filter((id, j) => j % 2 === 0 && id > 0 && id !== LIFE);
 }
 
 /** How much bigger than itself body i is drawn: a Life ward's extra health, one rune 9 %, never past 20 %. */

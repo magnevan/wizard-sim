@@ -9,7 +9,7 @@
  * why: code/2026-12-23-the-pond-is-a-rule
  */
 import * as THREE from 'three';
-import { BA, BASIN, BASIN_PHASE, BP, KIND, MAX_SEATS, SURF, T, basinLevel, basinPhase, basinSite, basinTicks, byWell, surfAt, type World } from '@wizard-sim/sim';
+import { BA, BASIN, BASIN_PHASE, BP, basinStoneLit, KIND, MAX_SEATS, SURF, T, basinLevel, basinPhase, basinSite, basinTicks, byWell, surfAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { TP_TIME, kitMat, kitModel } from '../world/kit-render';
 import { clearEdgeGrass, tuftCards } from '../world/kit-ground';
@@ -18,9 +18,13 @@ import { waterMesh } from '../world/kit-water';
 import { model } from '../art/model-pose';
 import { BUCKET_MODEL } from './bodies-track';
 import { BodyBurn } from './fx/body-burn';
+import { BARE_STEPS } from './fx/fire-floor';
 import type { SpellLights } from './fx/lights';
+import type { Warded } from './fx/ward';
 import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
+import { Keeper } from './keeper';
+import { Scorch } from './basin-scorch';
 import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
@@ -41,6 +45,15 @@ const LION = { scale: 1.15, back: 0.25, sunk: 0.12, stone: 0xd2ad78 } as const;
 const CART = 0.72;
 /** The smoke off what is left of it (m, s): two thin threads. */
 const SMOKE = { z: 0, r: 0.12, puffs: 7, life: 5, rise: 1.9, drift: 0.7, grow: 0.75, lit: '#c9c4bd', shade: '#77747a' } as const;
+/** u from the well's middle to the foot of its steps, which the fire laps at but doesn't char. */
+const STEPS = 3.5;
+/** Tongues standing in the fire round the well (sim basin.ts BASIN.burns), counted from the well: x, y, u tall, u in radius. Tallest and closest between the cart and the steps. */
+const ROUND = [
+  [-3.9, 2.2, 1.7, 0.55], [-2.9, 2.5, 1.5, 0.5], [-1.6, 3.9, 1.9, 0.6], [-0.7, 4.6, 1.5, 0.55], [-1.7, 5.1, 1.3, 0.5], [0.5, 4.2, 1.7, 0.55], [1.5, 4.7, 1.25, 0.5], [0.5, 5.6, 1.1, 0.45],
+  [-4.6, 3.4, 1.2, 0.45], [-4.4, 0.8, 1.4, 0.5], [-4.5, -0.9, 0.95, 0.42], [-3.2, -3.2, 1.05, 0.45], [2.3, 3.6, 1.2, 0.45], [4.1, 2.3, 1.4, 0.5], [4.7, 0.9, 1.05, 0.45], [4.5, -1, 0.85, 0.4],
+  [2.9, -3.5, 0.95, 0.42], [0.4, -4.4, 0.8, 0.4], 
+  [5.3, 2.5, 1.3, 0.48], [6.4, 2.2, 1.45, 0.5], [7.6, 2.5, 1.6, 0.52], [8.3, 3.5, 1.5, 0.5], [7.8, 4.4, 1.05, 0.42], [8.5, 5.1, 1.2, 0.45], [7.9, 6.1, 0.85, 0.4], [7.7, 7.1, 0.5, 0.32], [2.6, 7.1, 0.5, 0.32],
+] as const;
 /** The cart's fire: u along it, u up, u tall, u in radius. Low, and BEHIND u to the far side of it, so the torchbearers in it stand dark before it. */
 const FIRES = [[0.8, 0.7, 0.75, 0.45], [-0.8, 0.7, 0.65, 0.45], [0, 0.85, 0.9, 0.5]] as const, BEHIND = 0.4;
 /** The channel from the chain house to the spout, counted from the well. */
@@ -85,6 +98,8 @@ export class BasinView {
   private lion = new THREE.Group();
   private well = waterWell();
   private chain = new BucketChain();
+  private keeper = new Keeper();
+  private scorch: Scorch | null = null;
   private glow = glowing();
   private pour: Pour | null = null;
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
@@ -93,7 +108,7 @@ export class BasinView {
   private sheet: Creep | null = null;
   private run: Creep | null = null;
 
-  constructor(parent: THREE.Object3D, fx: THREE.Object3D) {
+  constructor(parent: THREE.Object3D, private fx: THREE.Object3D) {
     this.well.group.add(this.glow);
     const hull = new THREE.Group();
     basinModel('boat', (m) => { m.position.y = -BOAT_RIM; hull.add(m); });
@@ -108,13 +123,20 @@ export class BasinView {
     fx.add(this.burn.mesh);
   }
 
-  hide(): void { this.group.visible = false; this.burn.count = 0; }
+  /** Whom the keeper's stone wards, while she can be seen. */
+  warded(): readonly Warded[] { return this.group.visible ? this.keeper.warded : []; }
+
+  hide(): void { BARE_STEPS.value.z = 0; this.group.visible = false; this.scorch?.sync(0); this.burn.count = 0; }
 
   sync(w: World, now: number, ground: Ground): void {
     const o = basinSite(w.def)!, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
     const near = within(w, o.mid[0], o.mid[1], NEAR);
     this.water(w, ground);
+    if (!near) this.scorch?.sync(0);
     this.group.visible = near;
+    // out of the scene while nobody is near: a hidden group's matrices would still be updated every frame
+    if (near !== !!this.keeper.group.parent) { if (near) this.group.add(this.keeper.group); else this.keeper.group.removeFromParent(); }
+    BARE_STEPS.value.set(o.well[0], o.well[1], STEPS);
     this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
     if (!near) return;
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
@@ -128,6 +150,7 @@ export class BasinView {
     this.well.sync(steady ? RING.vessels : hands * RING.vessels, steady);
     this.chain.group.position.copy(ground(o.well[0] + CHAIN_AT[0] - ARM_FOOT, o.well[1] + CHAIN_AT[1])).x += ARM_FOOT;
     this.chain.sync(p >= BASIN_PHASE.lesson, t);
+    this.keeper.sync(w, t, ground, basinStoneLit(w) ? 1 : 0);
     this.lion.position.copy(ground(...o.spout));
     this.lion.rotation.y = Math.atan2(o.mid[0] - o.spout[0], o.mid[1] - o.spout[1]);
     if (!this.sedge) {
@@ -143,12 +166,14 @@ export class BasinView {
 
   /** The cart alight, and what is left of it: before anybody comes it stands there burning already. */
   private fire(w: World, t: number, ground: Ground, near: boolean, seen: (x: number, y: number) => boolean): void {
-    const [cx, cy] = byWell(w, BASIN.cart), p = basinPhase(w), at = ground(cx, cy);
+    const [cx, cy] = byWell(w, BASIN.cart), o = basinSite(w.def)!.well, p = basinPhase(w), at = ground(cx, cy);
     const left = p <= BASIN_PHASE.well ? 1 : p === BASIN_PHASE.calm ? 1 - ease(basinTicks(w) / T(DIES)) : 0;
     this.cart.position.copy(at);
     if (!this.wood.length && (this.wood = cart(this.cart)).length) this.lion.add(...plinth());   // (once the kit's art is there)
     this.smoke.position.copy(at);
     this.smoke.visible = left < 0.5;
+    if (near && !this.scorch && this.wood.length) this.fx.add((this.scorch = new Scorch(o, STEPS, (x, y) => ground(x, y).y)).mesh);
+    if (near) this.scorch?.sync(0.72 + 0.28 * left);
     this.cart.scale.y = 0.62 + 0.38 * left;   // (burnt through, it sags and stays there)
     for (const m of this.wood) { m.color.setScalar(0.035 + 0.365 * left); m.emissiveIntensity = 0.1 * left; }
     const { uP, uS, uS2, uClock } = this.gas, st = w.basin!.state;
@@ -168,6 +193,13 @@ export class BasinView {
     };
     if (p === BASIN_PHASE.well) BASIN.fires.forEach((f, n) => { const [x, y] = byWell(w, f); if (surfAt(w, x, y) === SURF.fire) small(x, y, n); });
     for (let n = 0; n < st[BA.drops]; n++) if (st[BA.lit] & (1 << n)) small(w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1], n + 5);
+    if (near && left > 0.02 && p >= BASIN_PHASE.well) ROUND.forEach(([x, y, h, r], k) => {
+      if (count === MAX || (p === BASIN_PHASE.well && surfAt(w, o[0] + x, o[1] + y) !== SURF.fire)) return;
+      const n = count++;
+      uP.value[n].set(o[0] + x, ground(o[0] + x, o[1] + y).y + 0.1, o[1] + y, h * (0.3 + 0.7 * left));
+      uS.value[n].set(Math.max(0.1, left), 0, 0, 0);
+      uS2.value[n].set(0, r, k * 1.9 + 70, 0);
+    });
     if (near && left > 0.02) FIRES.forEach(([x, y, h, r], k) => {
       const n = count++;
       uP.value[n].set(cx + x, at.y + y * this.cart.scale.y, cy - BEHIND, h * (0.3 + 0.7 * left));

@@ -30,7 +30,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { auraHolder, coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic, opened } from './held';
-import { endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
+import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
@@ -377,7 +377,7 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     const d = segDist(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
     if (d < bd) { bd = d; best = k; }
   }
-  if ((s.ward[seat] || s.guard[seat]) && len(x - b.x[seat], y - b.y[seat]) < bd) {
+  if ((s.guard[seat] || wardsOn(w, seat).some((k) => s.wardBy[k] !== LENT)) && len(x - b.x[seat], y - b.y[seat]) < bd) {
     const own = wardFrom(w, seat, seat);
     if (own >= 0) endWard(w, own); else if (!s.guard[seat]) dropWard(w, seat);
     s.guard[seat] = 0;

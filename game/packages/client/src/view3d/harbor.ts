@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, workAdd, type World } from '@wizard-sim/sim';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { CRACKS, TRAIL_FRAG, WALL_FRAG, WIND_FRAG } from './ice';
 import { sceneX, sceneZ } from './scene-map';
@@ -78,16 +79,16 @@ export class HarborView {
   private breath = { uK: { value: 0 }, uTime: { value: 0 }, uR: { value: 0 } };
   private windU = { uK: { value: 0 }, uTime: { value: 0 } };
   private sheet: THREE.Mesh; private wind: THREE.Mesh; private wall: THREE.Mesh; private trail: THREE.Mesh;
-  private crystal = new THREE.Group();
+  private crystal: THREE.Mesh;
   private glass = new THREE.MeshStandardMaterial({ color: 0x2f8fc0, roughness: 0.25, flatShading: true, emissive: 0x49b6e6 });
   /** Its glow on the floor and over the doorstep: no light, which every lit surface of the map would pay for. */
   private glow = { uC: { value: new THREE.Color() }, uK: { value: 0 } };
   private pool: THREE.Mesh;
-  private doors: THREE.Group[] = [];
+  private doors: THREE.Mesh[] = [];
   /** The kit it was placed on (when that was loaded). */
   private placed = -1;
 
-  constructor(parent: THREE.Object3D, w: World) {
+  constructor(private parent: THREE.Object3D, w: World) {
     const { gw, w: W, h: H } = w.dims, r = w.def.regions.find((g) => g.id === 'bay')!, o = iceSite(w), [ox, oy] = byStore(w, [0, 0]);
     const x0 = Math.round((r.x + W / 2) / CELL), y0 = Math.round((r.y + H / 2) / CELL), nx = Math.round(r.w / CELL), ny = Math.round(r.h / CELL), px = new Uint8Array(nx * ny * 4);
     this.box = [x0, y0, nx, ny];
@@ -112,13 +113,17 @@ export class HarborView {
     this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.h, Math.round(r.w / 4), Math.round(r.h / 4)).rotateX(-Math.PI / 2).translate(sceneX(r.x + r.w / 2), 0, sceneZ(r.y + r.h / 2)), mat);
     this.sheet.receiveShadow = true; this.sheet.renderOrder = -3;
 
-    const gem = (size: number, tall: number, x: number, z: number, lean: number): void => { const m = new THREE.Mesh(spike(size, tall), this.glass); m.position.set(x, 0, z); m.rotation.z = lean; m.castShadow = true; this.crystal.add(m); };
-    gem(0.62, 2.5, 0, 0, 0); gem(0.34, 1.35, -0.62, 0.2, 0.32); gem(0.3, 1.1, 0.6, 0.28, -0.36); gem(0.26, 0.8, 0.1, 0.62, -0.1);
-    const planks = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.95 }), iron = new THREE.MeshStandardMaterial({ color: 0x4a4d55, roughness: 0.7 });
+    const gem = (size: number, tall: number, x: number, z: number, lean: number): THREE.BufferGeometry => spike(size, tall).rotateZ(lean).translate(x, 0, z);
+    this.crystal = new THREE.Mesh(mergeGeometries([gem(0.62, 2.5, 0, 0, 0), gem(0.34, 1.35, -0.62, 0.2, 0.32), gem(0.3, 1.1, 0.6, 0.28, -0.36), gem(0.26, 0.8, 0.1, 0.62, -0.1)]), this.glass);
+    this.crystal.castShadow = true;
+    const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), planks = new THREE.Color(0x7a5a3a), iron = new THREE.Color(0x4a4d55);
     for (const side of [-1, 1]) {
-      const d = new THREE.Group(), add = (m: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number): void => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, 0), m); b.castShadow = b.receiveShadow = true; d.add(b); };
-      add(planks, LEAF, TALL, 0.16, (-side * LEAF) / 2, TALL / 2); add(iron, LEAF, 0.22, 0.24, (-side * LEAF) / 2, 0.7); add(iron, LEAF, 0.22, 0.24, (-side * LEAF) / 2, TALL - 0.7);
-      add(iron, 0.3, TALL + 0.4, 0.3, 0, (TALL + 0.4) / 2);
+      const box = (c: THREE.Color, sx: number, sy: number, sz: number, x: number, y: number): THREE.BufferGeometry => {
+        const g = new THREE.BoxGeometry(sx, sy, sz).translate(x, y, 0), n = g.getAttribute('position').count;
+        return g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
+      };
+      const mid = (-side * LEAF) / 2, d = new THREE.Mesh(mergeGeometries([box(planks, LEAF, TALL, 0.16, mid, TALL / 2), box(iron, LEAF, 0.22, 0.24, mid, 0.7), box(iron, LEAF, 0.22, 0.24, mid, TALL - 0.7), box(iron, 0.3, TALL + 0.4, 0.3, 0, (TALL + 0.4) / 2)]), wood);
+      d.castShadow = d.receiveShadow = true;
       d.userData.side = side;
       this.doors.push(d); this.group.add(d);
     }
@@ -137,7 +142,6 @@ export class HarborView {
     this.pool.renderOrder = 3;
     for (const m of [this.wall, this.trail]) { m.frustumCulled = false; m.renderOrder = 5; }
     this.group.add(this.sheet, this.crystal, this.pool, this.wind, this.wall, this.trail);
-    parent.add(this.group);
   }
 
   /** Everything at the height of the ground under it, once the kit is there to ask. */
@@ -162,8 +166,9 @@ export class HarborView {
     const b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
     let near = false;
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.hypot(b.x[s] - ox, b.y[s] - oy) < NEAR) near = true;
-    this.group.visible = near;
-    if (!near) return;
+    // (out of the scene while nobody is near, so no frame walks it)
+    if (!near) { this.hide(); return; }
+    if (!this.group.parent) this.parent.add(this.group);
     if (this.placed !== loadedAt) { this.place(w, ground, kit); this.placed = loadedAt; }
     const st = w.ice!.state, t = (w.clock[0] + alpha) / 60, p = harborPhase(w), since = (st[IS.since] + alpha) / 60;
     this.paint(w);
@@ -211,5 +216,5 @@ export class HarborView {
     if (changed) this.cells.needsUpdate = true;
   }
 
-  hide(): void { this.group.visible = false; }
+  hide(): void { this.group.removeFromParent(); }
 }

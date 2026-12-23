@@ -44,7 +44,7 @@ export const BAY = {
   /** The store's door, and the stair's foot. */
   door: [0, 10] as At, foot: [14, 48] as At,
   /** Where the ice ends in the south, from west to east (thinFrom): it covers the bay in front of the store. The causeway, its gap and the islet lie in open water. */
-  thin: [[-150, 42], [-75, 40], [-45, 40.5], [-24, 45], [-9, 49], [30, 50]] as readonly At[],
+  thin: [[-150, 25], [-36, 27], [-28, 37], [-20, 45], [-9, 49], [30, 50]] as readonly At[],
   /** u round the crystal's middle that Fire has to touch, that X reaches to haul its shutters to, and that a wizard whose Fire counts may stand from it. */
   gem: 2.2, haul: 4.5, by: 10.5,
   /** One-rune Cold hits a gust is worth to a goblin. */
@@ -162,8 +162,8 @@ function walkIn(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && (lead < 0 || b.y[s] < b.y[lead])) lead = s;
   st[IS.since] = 0;
   if (lead < 0) return;
-  const y = Math.max(BAY.comesY[0], Math.min(BAY.comesY[1], b.y[lead] - oy - 3)) + (st[IS.came] % 4) * 2;
-  if (goblin(w, [Math.min(BAY.out, b.x[lead] - ox - BAY.comes), y], 3) >= 0) st[IS.came]++;
+  const x = Math.min(BAY.out, b.x[lead] - ox - BAY.comes), y = Math.max(BAY.comesY[0], Math.min(BAY.comesY[1], b.y[lead] - oy - 3)) + (st[IS.came] % 4) * 2;
+  if (goblin(w, [x, Math.min(y, thinFrom(x) - 1.5)], 3) >= 0) st[IS.came]++;
 }
 
 const abreast = (w: World): number => ICE.row[0] + ICE.row[1] * (party(w) - 1);

@@ -27,7 +27,7 @@ describe('the bay on the map', () => {
     expect(openWater(w, ...byStore(w, [-30, 30]))).toBe(false);
     expect(openWater(w, ...byStore(w, [0, 75]))).toBe(true);
     // (all round the islet, and between it and the causeway)
-    for (const [x, y] of [[-25, 48], [-25, 60], [-32, 54], [-30, 47], [-74, 45], [-75, 60], [-58, 76]]) expect(openWater(w, ...byStore(w, [x, y])), `${x},${y}`).toBe(true);
+    for (let x = -80; x < -15; x += 3) for (let y = 47; y < 80; y += 3) { const p = byStore(w, [x, y]); if (iceSite(w).bay[cellAt(w, ...p)]) expect(openWater(w, ...p), `${x},${y}`).toBe(true); }
   });
 
   it('lets nobody walk over the ice to the islet or the causeway', () => {
@@ -36,9 +36,12 @@ describe('the bay on the map', () => {
     const seen = new Set([at(-30, 30)]), todo = [...seen];
     for (let c = todo.pop(); c !== undefined; c = todo.pop()) for (const d of [1, -1, gw, -gw]) if (bay[c + d] === 1 && !seen.has(c + d)) { seen.add(c + d); todo.push(c + d); }
     const south = Math.max(...[...seen].map((c) => (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy));
-    expect(seen.size).toBeGreaterThan(4000);
+    expect(seen.size).toBeGreaterThan(2500);
     expect(south).toBeLessThan(49);
-    for (const c of seen) { const x = ((c % gw) + 0.5) * CELL - w.dims.w / 2 - ox, y = (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy; if (x < -40 && x > -78 && y > 42) throw new Error(`ice at ${x},${y}`); }
+    const near: string[] = [];
+    // (the islet's foot, rocks and all, reaches from -78 to -33)
+    for (const c of seen) { const x = ((c % gw) + 0.5) * CELL - w.dims.w / 2 - ox, y = (Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2 - oy; if (Math.hypot(Math.max(-78 - x, 0, x + 33), Math.max(0, 39 - y)) < 6) near.push(`${x},${y}`); }
+    expect(near).toEqual([]);
   });
 
   it('puts whoever falls in anywhere back on ground they can stand and walk on', () => {

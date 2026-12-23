@@ -1775,6 +1775,7 @@ def compile_scene(sc):
                         own = random.Random(f"{s_['id']}:{px:.3f}:{py:.3f}")
                         pc_ = own.choice(low)
                         it_ = dict(p=pc_, x=it_['x'], y=it_['y'], h=it_['h'], rot=it_['rot'], src=s_['id'], **vary(pc_, own))
+                        if in_a_building(it_, inside): xx += step; continue   # (a shrub can be wider than the tree it replaces)
                     inst.append(it_)
                     n += 1
                 xx += step

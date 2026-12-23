@@ -23,6 +23,7 @@ import { BS } from './bout';
 import { T } from './config';
 import { DRUM_PHASE, DS, drumOver } from './drum';
 import { turnToward } from './enemies';
+import { gateFightOn, gateSpot } from './gate-fight';
 import { len } from './geom';
 import type { PlayerInput } from './input';
 import type { Checkpoint, Mode } from './mode';
@@ -64,6 +65,8 @@ export const LEAD = {
   flinch: 0.7, shove: 3,
   /** u short of standing thorns where they stop, how near their way a knot closes it, and u past the clump they run once it is cut, wherever the wizards are. */
   thorns: 2.5, wide: 0.85, through: 6,
+  /** u short of the fight at the main gate that the young guard waits for it to be over. */
+  clear: 5,
   /** s after the yard's drill is over before the orderly sets off, so the sergeant has sent you with her. */
   after: 6,
   /** s after the drill at which the orderly sets off even if the sergeant never sent you with her. */
@@ -201,6 +204,9 @@ function thornStop(w: World, r: LeadRoute, s: number, behind: number): number {
   return stop;
 }
 
+/** Where the young guard stands clear of the fight at the main gate. */
+const fightStop = (w: World, r: LeadRoute): number => routeAt(r, ...gateSpot(w.def, 'guard')) - LEAD.clear;
+
 function say1(w: World, n: number, bit: number, key: LineKey, wait: number): void {
   const st = w.guide!.state, k = n * N_LS + LS.said;
   if (st[k] & bit) return;
@@ -212,7 +218,7 @@ const SAID = { came: 1, mends: 4, there: 8, thorns: 16, sergeant: 32 } as const;
 /** Has wizard `seat` the sergeant in view, before she has begun with anybody? */
 function seesHer(w: World, seat: number): boolean {
   const her = lessonAwaits(w) ? w.bout!.state[BS.her] : -1, b = w.bodies;
-  return her >= 0 && seat >= 0 && len(b.x[seat] - b.x[her], b.y[seat] - b.y[her]) < LEAD.sees;
+  return her >= 0 && !gateFightOn(w) && seat >= 0 && len(b.x[seat] - b.x[her], b.y[seat] - b.y[her]) < LEAD.sees;
 }
 
 /** Is leader n's start due, and where along the route they come into the world. */
@@ -277,14 +283,14 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   // his news once he is up the walk, after the teacher has spoken
   // (after the teacher's word on the lamps, which is asked for as the beat dies; 'This way' waits for her to send you)
   if (n === LEAD_GUARD && w.teach?.state[TS.phase] === LESSON_PHASE.dead && (s < LEAD.news || phase !== LEAD_PHASE.coming)) say1(w, n, SAID.came, 'gotIn', 12);
-  // who she is, as the hindmost first sees her and before he calls to her (nothing to explain once she has begun)
+  // who she is, as the hindmost first sees her, once her fight at the gate is over (nothing to explain once she has begun)
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming && seesHer(w, hind.seat)) say1(w, n, SAID.sergeant, 'theSergeant', 6);
   const go = () => { st[o + LS.going] = 1; };
   let goal = s;
   if (phase === LEAD_PHASE.coming) { goal = 0; go(); }
   else if (phase === LEAD_PHASE.lead || phase === LEAD_PHASE.back) {
     // the thorns that held them up are cut: on through, wherever the wizards stand
-    const stop = thornStop(w, r, s, hind.s), end = Math.min(total, stop);
+    const stop = thornStop(w, r, s, hind.s), end = Math.min(total, stop, n === LEAD_GUARD && gateFightOn(w) ? fightStop(w, r) : Infinity);
     if (stop === Infinity && pos[p + LP.thorns]) {
       pos[p + LP.past] = pos[p + LP.thorns] + LEAD.thorns + LEAD.through; pos[p + LP.thorns] = 0;
       phase = LEAD_PHASE.lead; pos[p + LP.mark] = hind.s; go();
@@ -320,10 +326,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
     goal = total; go();
     if (n === WEST_LEAD) say1(w, n, SAID.there, 'itsDead', 6);
     else if (n !== LEAD_GUARD) say1(w, n, SAID.there, 'hereWeAre', 6);
-    else if (lessonAwaits(w)) { // (else somebody is on her floor already, and she has seen them)
-      say1(w, n, SAID.sergeant, 'theSergeant', 6); // wherever she is: first who she is, then the call
-      say1(w, n, SAID.there, 'helpHere', 7);
-    }
+    else if (lessonAwaits(w)) say1(w, n, SAID.sergeant, 'theSergeant', 6); // wherever she is (else somebody is on her floor already, and she has seen them)
   }
 
   // stuck against something: taken up the route a little
@@ -334,10 +337,11 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   st[o + LS.phase] = phase;
   pos[p + LP.s] = s;
   pos[p + LP.goal] = goal;
-  // standing, they look back for you
+  // standing, they look back for you, and the guard at the fight in his way
   const stands = Math.abs(goal - s) < 0.5;
   st[o + LS.stood] = stands ? st[o + LS.stood] + 1 : 0;
-  if (stands && hind.seat >= 0) turnToward(w, i, atan2Turns(b.y[hind.seat] - b.y[i], b.x[hind.seat] - b.x[i]));
+  const [lx, ly] = n === LEAD_GUARD && gateFightOn(w) && s > fightStop(w, r) - 1 ? gateSpot(w.def, 'goblin') : hind.seat >= 0 ? [b.x[hind.seat], b.y[hind.seat]] : [b.x[i], b.y[i]];
+  if (stands && (lx !== b.x[i] || ly !== b.y[i])) turnToward(w, i, atan2Turns(ly - b.y[i], lx - b.x[i]));
 
   if (n === LEAD_GUARD && phase !== LEAD_PHASE.coming) {
     if (lineDone(w, 'postings')) say1(w, n, SAID.came << 8, 'thisWay', 10);

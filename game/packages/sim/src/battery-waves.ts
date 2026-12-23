@@ -91,8 +91,8 @@ export const BWAVES = {
   footStand: 15,
   /** How many times their own pace the enemies on foot come at, till they are this near a wizard (u). */
   rush: 1.5, rushTo: 15,
-  /** u round the crystal at which it puts down whoever was at a defence, and the turns between two of them. */
-  arc: 5.5, arcGap: 0.09,
+  /** u round the crystal at which it puts down whoever was at a defence, the turns between two of them, and the turns the two sides keep from due north, where the crystal's frame would hide them. */
+  arc: 5.5, arcGap: 0.08, arcOff: 0.06,
   /** Archers here keep this far off their defence's muzzle: past the flamethrower, inside Place's 18. */
   archerStandoff: 13,
   /** How far out from the wall's line enemies stand to batter it, and north of the stakes they hack at. */
@@ -241,7 +241,7 @@ function burst(w: World): void {
   at.sort((p, q) => towers[d.drive[p]][0] - towers[d.drive[q]][0]);
   at.forEach((i, k) => {
     if (well) {
-      const a = 0.75 + (k - (at.length - 1) / 2) * BWAVES.arcGap;
+      const o = k - (at.length - 1) / 2, a = 0.75 + o * BWAVES.arcGap + (o < 0 ? -1 : 1) * BWAVES.arcOff;
       d.homeX[i] = well[0] + cosTurns(a) * BWAVES.arc; d.homeY[i] = well[1] + sinTurns(a) * BWAVES.arc;
     }
     stepAway(w, i);

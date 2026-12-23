@@ -409,9 +409,9 @@ objects = [
     # a compass set in the paving where the ramps from the academy come down to the shore road (tools/kit/roundels.py; #254)
     {'kind': 'roundel', 'id': 'compass-shore', 'name': 'a compass in the paving at the ramps\' foot', 'design': 'compass', 'at': [cx(260), cy(-41)]},
     # (east of x 110: the court place's rectangle ends there and compose drops district objects inside it; the north
-    # corner is the junction's fillet, so both lamps stand on the south side, the bench between them; the lamps on the
+    # corner is the junction's fillet, so the lamp stands on the south side, the bench west of it; the lamp on the
     # road's paving, inside compile's LAMP_VERGE)
-    {'kind': 'vignette', 'id': 'lamp-junction-w', 'piece': 'dress.lamp', 'at': [cx(112), cy(-44.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, west"},
+    # (none west of the bench: it stood between the camera and the fight at the main gate, sim gate-fight.ts)
     {'kind': 'vignette', 'id': 'lamp-junction-e', 'piece': 'dress.lamp', 'at': [cx(122), cy(-48.2)], 'front': 'N', 'name': "a lamp at walk A's junction with the cistern road, east"},
     {'kind': 'vignette', 'id': 'bench-junction', 'piece': 'dress.bench', 'at': [cx(117), cy(-46.1)], 'front': 'N', 'name': "a bench at walk A's junction, facing the road"},   # (on the paving's edge, as the lamps: on the verge it read as a seat dumped on the lawn, A-08)
     {'kind': 'vignette', 'id': 'bench-shore', 'piece': 'dress.bench', 'at': [cx(396), cy(-5)], 'front': 'W', 'name': "a bench where the shore walk widens, facing the road"},

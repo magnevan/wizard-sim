@@ -4,7 +4,7 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, T, WELL, captionNow, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, captionNow, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 const CSS = `
@@ -38,9 +38,8 @@ export const HEAD = 2.8;
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
-/** u: how much of the battery's crystal and its stone the words keep off, from its burst until it runs again. */
-const CRYSTAL = { high: 4.5, half: 2 };
-const crystalShows = (w: World): boolean => wellDry(w) && w.battery!.wellT[2] < T(WELL.relit);
+/** u: how much of the battery's crystal and its stone the words keep off, once it has burst; and how high its arms stand, where a box at the view's edge would read as the crystal's own words. */
+const CRYSTAL = { high: 4.5, half: 2, arms: 7.5 };
 /** Per s: how fast the box moves over when it changes side. */
 const EASE = 16;
 
@@ -97,12 +96,14 @@ export class Captions {
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
     // what the words are about
-    const well = w.battery && crystalShows(w) ? siteOf(w.def).well : undefined;
+    const well = wellDry(w) ? siteOf(w.def).well : undefined;
     if (well) {
       const top = v.toScreen(well[0], well[1], CRYSTAL.high), foot = v.toScreen(well[0], well[1] + CRYSTAL.half, 0), side = v.toScreen(well[0] + CRYSTAL.half, well[1], 0).x - top.x;
       keep.push({ x0: top.x - side, y0: top.y, x1: top.x + side, y1: foot.y });
     }
-    const past: Rect[] = [], person = (x: number, y: number) => {
+    const past: Rect[] = [], arms = well && keep.at(-1)!;
+    if (arms) past.push({ ...arms, y0: v.toScreen(well[0], well[1], CRYSTAL.arms).y });
+    const person = (x: number, y: number) => {
       const top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
       past.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     };

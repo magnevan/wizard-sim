@@ -135,7 +135,8 @@ describe('the crystal giving out (beats 5 to 7)', () => {
     expect(w.battery!.drive[0]).toBe(-1);
     expect(Math.hypot(w.bodies.x[0] - wx, w.bodies.y[0] - wy)).toBeCloseTo(BWAVES.arc, 1);
     expect(w.bodies.y[0]).toBeLessThan(wy - 4);
-    expect(w.bodies.face[0]).toBeCloseTo(0.25, 2);
+    expect(Math.abs(w.bodies.x[0] - wx)).toBeGreaterThan(1.5); // alone, you aren't hidden behind its frame
+    expect(w.bodies.face[0]).toBeCloseTo(Math.atan2(wy - w.bodies.y[0], wx - w.bodies.x[0]) / (2 * Math.PI), 2);
     expect(pedestalNear(w, 0)).toBe(-1);
     expect(runeMax(w, 0, EL.fire)).toBe(0); // dark, until its Fire lands
     idle(w, WELL.gutter);

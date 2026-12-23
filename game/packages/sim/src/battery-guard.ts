@@ -193,7 +193,7 @@ function leaveYard(w: World): void {
 }
 
 /** Her step toward (x, y), to `near` u from it; true once she is there. */
-function stride(w: World, her: number, x: number, y: number, near: number, speed: number): boolean {
+export function stride(w: World, her: number, x: number, y: number, near: number, speed: number): boolean {
   const b = w.bodies, dx = x - b.x[her], dy = y - b.y[her], d = len(dx, dy);
   if (d <= near + 0.05) return true;
   const [ux, uy] = steer(w, her, x, y, -1), step = Math.min(speed / 60, d - near);

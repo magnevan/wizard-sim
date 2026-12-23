@@ -285,7 +285,7 @@ const SHOTS: Record<string, Shot> = {
     wiz: [[141.5, 134], [145.5, 136.5], [150, 134], [146, 131.5]], gob: [[139, 129], [142, 128], [146, 126.5], [149, 128], [152.5, 129.5], [138, 132], [154, 133], [144, 126.5]], face: 0.75, ticks: 190,
     casts: [{ spell: 'shield+fire+fire/self;fire+fire/force', at: [140, 129] }, { spell: 'shield+water+arcane/self;cold+cold/force', at: [145, 129] }, { spell: 'shield+fire+lightning+arcane/self;lightning+lightning/force', at: [152, 129] }, { spell: 'shield+life/self;x/strike', at: [146, 128] }],
   },
-  // Life wards side by side: one rune, healed into by a friend's beam as it steps on; two runes; Life + Fire (the extra's own bar, view3d/hud-marks.ts)
+  // Life wards side by side: one rune, healed into by a friend's beam as it steps on; two runes; Life + Fire (the gold rim and the extra health, view3d/hud-marks.ts)
   'ward-life': {
     wiz: [[143, 133], [147, 133], [151, 133], [143, 137]], gob: [], face: 0.75, ticks: 60,
     casts: [{ spell: 'shield+life/self;x/wait', at: [143, 129] }, { spell: 'shield+life+life/self;x/wait', at: [147, 129] }, { spell: 'shield+life+fire/self;x/wait', at: [151, 129] }, { spell: 'life+life/force', at: [143, 133], lag: 40 }],

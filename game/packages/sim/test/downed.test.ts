@@ -5,6 +5,8 @@ import { BWAVES } from '../src/battery-waves';
 import { siteOf } from '../src/battery';
 import { nearest } from '../src/effects';
 import { applyHit } from '../src/hit';
+import { castStructure } from '../src/structures';
+import { compile } from '../src/compile';
 import { N_EL } from '../src/elements';
 
 const NONE = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
@@ -193,6 +195,14 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     fall(w, 1); step(w, busy()); step(w, busy());
     expect([s.ward[1], b.maxHp[1]]).toEqual([WARD.none, max]);
     expect(b.hp[1]).toBeCloseTo(-SINK.start * max, 0);
+  });
+
+  it('a Life ward cast on somebody down waits: it heals nobody up', () => {
+    const w = pair(), b = w.bodies, max = b.maxHp[1];
+    fall(w, 1); step(w, busy()); step(w, busy());
+    const hp = b.hp[1];
+    castStructure(w, 0, compile(['shield', 'life'], 'self'), 0, b.x[1], b.y[1], 0, 0, 1);
+    expect([w.seats.ward[1], b.hp[1], b.maxHp[1]]).toEqual([WARD.ward, hp, max]);
   });
 
   it('nothing heals or picks whoever is out', () => {

@@ -32,8 +32,12 @@ const CSS = `
 .ph .bar.debt .fill { filter: hue-rotate(-38deg) saturate(.8) brightness(.8); }
 .ph .bar.debt.out .fill { filter: grayscale(1) brightness(.85); }
 .ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
-.ph .more { position: absolute; height: 14px; box-sizing: border-box; border: 2px solid #f0c65a; border-radius: 4px; background: #2f5c28; box-shadow: 0 0 5px #0009; display: none; overflow: hidden; }
-.ph .more s { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: 0 50%; background: linear-gradient(#ecffd2, #8fe06a); }
+.ph .more { position: absolute; width: 214px; height: 34px; display: none; }
+.ph .more i { position: absolute; inset: 0; border-radius: 17px; padding: 6px; background: linear-gradient(#fff6c8, #f3b93a 30%, #8f4f0c 62%, #e9ab3c 85%, #ffe9a0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.ph .more { filter: drop-shadow(0 0 1px #2a1204) drop-shadow(0 0 5px #ffb52acc); }
+.ph .more::before, .ph .more::after { content: ''; position: absolute; z-index: 1; top: 10px; width: 14px; height: 14px; transform: rotate(45deg); background: linear-gradient(135deg, #fffbe0, #ffc93c 45%, #a35c0c); border: 1px solid #4a2408; }
+.ph .more::before { left: -5px; } .ph .more::after { right: -5px; }
+.ph .more s { position: absolute; left: 6px; top: 6px; width: 202px; height: 22px; border-radius: 11px; box-shadow: inset 0 0 0 2px #4a2408; background: linear-gradient(#fffef0, #ffe98f 40%, #f2bf45 75%, #ffdf80); }
 .ph .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; pointer-events: none; }
 .ph .bar .want.on { animation: ph-want .5s ease-out; }
 @keyframes ph-want { 0%, 55% { opacity: .85; } }

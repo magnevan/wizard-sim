@@ -6,6 +6,7 @@
  * stands on its middle to take it. why: code/2026-12-23-survive-altars-low
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAX_PORTALS, MAX_SEATS, N_ALTARS, PHASE_ENC, PU, SURVIVE_TIMES, T, elementName, type World } from '@wizard-sim/sim';
 import { TEAMS } from '../art/px';
 import { perkOf } from '../art/perks';
@@ -127,7 +128,7 @@ class Altar {
     // gilt let into the top: a ring round the light, and a stud at each corner of the wider step
     const band = new THREE.Mesh(new THREE.RingGeometry(STEP_R * 0.64, STEP_R * 0.71, RING_SEG).rotateX(-Math.PI / 2).translate(0, STEP_H + 0.012, 0), gilt);
     band.receiveShadow = true;
-    const studs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Mesh(new THREE.OctahedronGeometry(0.11).scale(1, 0.7, 1).translate(Math.cos((i * Math.PI) / 4) * 1.38, FOOT_H, Math.sin((i * Math.PI) / 4) * 1.38), gilt));
+    const studs = new THREE.Mesh(mergeGeometries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.OctahedronGeometry(0.11).scale(1, 0.7, 1).translate(Math.cos((i * Math.PI) / 4) * 1.38, FOOT_H, Math.sin((i * Math.PI) / 4) * 1.38)))!, gilt);
     const light = new THREE.Mesh(new THREE.CylinderGeometry(SHAFT_TOP, STEP_R * 0.55, SHAFT_H, 24, 1, true).translate(0, STEP_H + SHAFT_H / 2, 0), this.shaft);
     this.halo.scale.set(3.1, 3.1, 1); this.halo.renderOrder = -1;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(STEP_R * 0.62, 32).rotateX(-Math.PI / 2).translate(0, STEP_H + 0.02, 0), this.glow);
@@ -141,7 +142,7 @@ class Altar {
     this.words.width = 512; this.words.height = 86;
     this.wordsTex.colorSpace = THREE.SRGBColorSpace;
     this.name.material.map = this.wordsTex;
-    this.group.add(foot, step, band, ...studs, disc, light, this.halo, this.motes.points, this.fill, this.pic, this.name, ...this.beads);
+    this.group.add(foot, step, band, studs, disc, light, this.halo, this.motes.points, this.fill, this.pic, this.name, ...this.beads);
   }
 
   sync(w: World, a: number, t: number, ground: Ground): void {

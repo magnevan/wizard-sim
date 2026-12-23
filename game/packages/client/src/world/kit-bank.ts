@@ -5,15 +5,18 @@
  * why: code/2026-12-23-low-banks
  */
 import type { Scree } from './kit-ground';
+import type { FootTuft } from './kit-steps';
 
 /** m: a drop under this is a low bank (compile.py CLIFF_MIN: from there on it's a cliff). */
 export const BANK_MAX = 2;
 /**
  * The boulders: how far apart (u) the places along the waterline are; the share of them that hold a stone where a
- * group is; the stones' radius (u), least and most; how far out into the water (u); and how clear (u) of paving and
- * bridges they keep.
+ * group is; the stones' radius (u), least and most; how far out into the water (u); how clear (u) of paving and
+ * bridges they keep; and the share that have a smaller one lying above them on the slope.
  */
-export const BANK = { every: 1.15, share: 0.72, r: [0.32, 0.95] as [number, number], out: [0.45, 1.25] as [number, number], clear: 1.5 };
+export const BANK = { every: 1, share: 0.95, r: [0.34, 1.2] as [number, number], out: [0.5, 1.25] as [number, number], clear: 1.4, above: 0.45 };
+/** The grass hanging over the bank's edge: how far apart (u) the tufts are, the share of places that have one, their size. */
+export const FRINGE = { every: 0.55, share: 0.8, size: [1.2, 2] as [number, number] };
 
 type Ring = number[][];
 export type BankFloor = { h: number; mat: string; polys: Ring[][] };
@@ -26,36 +29,52 @@ const inRing = (r: Ring, x: number, y: number): boolean => {
 };
 const onFloor = (f: BankFloor, x: number, y: number): boolean => f.polys.some(([outer, ...holes]) => inRing(outer, x, y) && !holes.some((h) => inRing(h, x, y)));
 
-/** The boulders along every low bank of the scene; `lawn` says which floors are lawns. */
-export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => boolean): Scree[] {
-  const out: Scree[] = [], lawns = floors.filter((f) => lawn(f.mat)), hard = floors.filter((f) => f.mat !== 'water' && !lawn(f.mat));
-  for (const w of floors) if (w.mat === 'water') for (const ring of w.polys.flat()) {
-    const over = lawns.filter((f) => f.h - w.h > 0.35 && f.h - w.h < BANK_MAX);
-    if (!over.length) continue;
-    let along = 0;   // u walked round the ring, for the next place
-    for (let i = 0; i < ring.length; i++) {
-      const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length], len = Math.hypot(bx - ax, by - ay);
-      if (len < 1e-6) continue;
-      const dx = (bx - ax) / len, dy = (by - ay) / len;
-      for (; along < len; along += BANK.every) {
-        const px = ax + dx * along, py = ay + dy * along, side = onFloor(w, px - dy * 0.1, py + dx * 0.1) ? 1 : -1, nx = -dy * side, ny = dx * side;   // n: out over the water
-        // in groups: a slow wave along the bank says where they gather
-        const group = 0.5 + 0.5 * Math.sin(px * 0.43 + 1.9 * Math.sin(py * 0.31));
-        if (hash(px, py) > BANK.share * (0.25 + 0.75 * group)) continue;
-        if (!over.some((f) => onFloor(f, px - nx * 0.3, py - ny * 0.3))) continue;
-        const near = [0, 1, 2, 3, 4, 5, 6, 7].some((k) => { const a = (k * Math.PI) / 4, x = px + Math.cos(a) * BANK.clear, y = py + Math.sin(a) * BANK.clear; return hard.some((f) => onFloor(f, x, y)); });
-        if (near) continue;
-        const big = hash(py, px + 3.1), r = BANK.r[0] + (BANK.r[1] - BANK.r[0]) * big * big * (0.5 + 0.5 * group), o = BANK.out[0] + (BANK.out[1] - BANK.out[0]) * hash(px + 7.7, py);
-        out.push({ x: px + nx * o, y: py + ny * o, h: w.h, r, seed: hash(px + 1.3, py + 9.1) });
+type Place = { x: number; y: number; /** the way out over the water */ nx: number; ny: number; /** the lawn's height and the water's (m) */ h: number; low: number };
+/** Every place, `every` u apart, where a lawn stands less than BANK_MAX over water; `lawn` says which floors are lawns. */
+function* waterside(floors: readonly BankFloor[], lawn: (mat: string) => boolean, every: number): Generator<Place> {
+  for (const w of floors) if (w.mat === 'water') {
+    const over = floors.filter((f) => lawn(f.mat) && f.h - w.h > 0.35 && f.h - w.h < BANK_MAX);
+    if (over.length) for (const ring of w.polys.flat()) {
+      let along = 0;   // u walked round the ring, for the next place
+      for (let i = 0; i < ring.length; i++) {
+        const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length], len = Math.hypot(bx - ax, by - ay);
+        if (len < 1e-6) continue;
+        const dx = (bx - ax) / len, dy = (by - ay) / len;
+        for (; along < len; along += every) {
+          const x = ax + dx * along, y = ay + dy * along, side = onFloor(w, x - dy * 0.1, y + dx * 0.1) ? 1 : -1, nx = -dy * side, ny = dx * side;
+          const top = over.find((f) => onFloor(f, x - nx * 0.3, y - ny * 0.3));
+          if (top) yield { x, y, nx, ny, h: top.h, low: w.h };
+        }
+        along -= len;
       }
-      along -= len;
     }
+  }
+}
+
+/** The boulders along every low bank of the scene. */
+export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => boolean): Scree[] {
+  const out: Scree[] = [], hard = floors.filter((f) => f.mat !== 'water' && !lawn(f.mat));
+  for (const p of waterside(floors, lawn, BANK.every)) {
+    // in groups: a slow wave along the bank says where they gather
+    const group = 0.5 + 0.5 * Math.sin(p.x * 0.43 + 1.9 * Math.sin(p.y * 0.31));
+    if (hash(p.x, p.y) > BANK.share * (0.35 + 0.65 * group)) continue;
+    if ([0, 1, 2, 3, 4, 5, 6, 7].some((k) => { const a = (k * Math.PI) / 4, x = p.x + Math.cos(a) * BANK.clear, y = p.y + Math.sin(a) * BANK.clear; return hard.some((f) => onFloor(f, x, y)); })) continue;
+    const big = hash(p.y, p.x + 3.1), r = BANK.r[0] + (BANK.r[1] - BANK.r[0]) * big * big * (0.4 + 0.6 * group), o = BANK.out[0] + (BANK.out[1] - BANK.out[0]) * hash(p.x + 7.7, p.y);
+    out.push({ x: p.x + p.nx * o, y: p.y + p.ny * o, h: p.low, r, seed: hash(p.x + 1.3, p.y + 9.1) });
+    if (hash(p.x + 5.5, p.y + 2.2) < BANK.above * group) out.push({ x: p.x + p.nx * 0.4 - p.ny * r, y: p.y + p.ny * 0.4 + p.nx * r, h: p.low + (p.h - p.low) * 0.45, r: BANK.r[0] + 0.25 * big, seed: hash(p.x + 4.3, p.y + 6.1) });
   }
   return out;
 }
 
-/** The bank's earth: how far out (u) its foot stands from the lawn's edge, how rough it is (u), and how finely it is cut (u along, rows down). */
-export const SLOPE = { out: 0.95, rough: 0.34, along: 0.8, rows: 4 };
+/** The grass rooted at every low bank's edge, hanging out over the earth, so the lawn doesn't end in a ruled line. */
+export function bankFringe(floors: readonly BankFloor[], lawn: (mat: string) => boolean): FootTuft[] {
+  const out: FootTuft[] = [];
+  for (const p of waterside(floors, lawn, FRINGE.every)) if (hash(p.x * 3.1, p.y * 1.7) < FRINGE.share) out.push({ x: p.x - p.nx * 0.12, y: p.y - p.ny * 0.12, h: p.h, nx: p.nx, ny: p.ny, s: FRINGE.size[0] + (FRINGE.size[1] - FRINGE.size[0]) * hash(p.x * 2.3, p.y * 0.9) });
+  return out;
+}
+
+/** The bank's earth: how far out (u) its foot stands from the lawn's edge, how rough it is (u), how fine its lumps are (1/u), and how finely it is cut (u along, rows down). */
+export const SLOPE = { out: 0.95, rough: 0.8, lumps: 0.85, along: 0.45, rows: 5 };
 /** Smooth noise 0..1 over the plan and the height. */
 const lumps = (x: number, y: number, z: number): number => {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t: number) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k);
@@ -64,12 +83,12 @@ const lumps = (x: number, y: number, z: number): number => {
 };
 /**
  * A low bank's side: earth falling away from the lawn's edge to a foot out in the water, lumpy, its corners rounded by
- * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. An edge `skip` answers for draws nothing; one that `walled`
- * answers for has a wall, a kerb or steps of its own in front of it, so its side stays upright behind them.
+ * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. `foot` gives an edge's lower
+ * ground (three's y), or null where no bank belongs (a wall, a cliff, another floor at the same height): that edge is
+ * left out. The slope leans nowhere at a corner `pinned` answers for (a wall or a bridge starts there).
  */
-type Along = (ax: number, ay: number, bx: number, by: number) => boolean;
-export function bankSide(rings: readonly Ring[], top: number, bottom: number, skip: Along, walled: Along): { pos: number[]; index: number[]; soil: number[] } {
-  const pos: number[] = [], index: number[] = [], soil: number[] = [], drop = top - bottom, R = SLOPE.rows;
+export function bankSide(rings: readonly Ring[], top: number, bottom: number, foot: (ax: number, ay: number, bx: number, by: number, nx: number, ny: number) => number | null, pinned: (x: number, y: number) => boolean): { pos: number[]; index: number[]; soil: number[] } {
+  const pos: number[] = [], index: number[] = [], soil: number[] = [], R = SLOPE.rows;
   const inside = (x: number, y: number) => rings.reduce((on, r) => on !== inRing(r, x, y), false);
   for (const ring of rings) {
     const n = ring.length, dir = ring.map(([ax, ay], i): [number, number] | null => {
@@ -83,24 +102,25 @@ export function bankSide(rings: readonly Ring[], top: number, bottom: number, sk
       const a = dir[(i + n - 1) % n] ?? dir[i], b = dir[i] ?? a; if (!a || !b) return [0, 0];
       const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1; return [x / l, y / l];
     };
-    // how far the slope may lean out at each corner: not at all beside a wall
-    const stiff = ring.map(([ax, ay], i) => walled(ax, ay, ...(ring[(i + 1) % n] as [number, number]))), lean = ring.map((_, i) => (stiff[i] || stiff[(i + n - 1) % n] ? 0 : 1));
     for (let i = 0; i < n; i++) {
-      const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % n], len = Math.hypot(bx - ax, by - ay);
-      if (len < 1e-6 || skip(ax, ay, bx, by)) continue;
-      const c0 = corner(i), c1 = corner((i + 1) % n), cuts = Math.max(1, Math.ceil(len / SLOPE.along)), base = pos.length / 3;
+      const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % n], len = Math.hypot(bx - ax, by - ay), out = dir[i];
+      const low = out && foot(ax, ay, bx, by, out[0], out[1]);
+      if (!out || low == null) continue;
+      const c0 = corner(i), c1 = corner((i + 1) % n), f0 = pinned(ax, ay) ? 0 : 1, f1 = pinned(bx, by) ? 0 : 1, cuts = Math.max(2, Math.ceil(len / SLOPE.along)), base = pos.length / 3;
       for (let k = 0; k <= cuts; k++) {
         const t = k / cuts, px = ax + (bx - ax) * t, py = ay + (by - ay) * t, dx = c0[0] + (c1[0] - c0[0]) * t, dy = c0[1] + (c1[1] - c0[1]) * t;
-        // (an edge with a wall at one end eases out of it; one between two walls, still open itself, leans in its middle)
-        const free = stiff[i] ? 0 : Math.max(lean[i] * (1 - t) + lean[(i + 1) % n] * t, Math.sin(Math.PI * t) * 0.6);
+        const free = Math.max(f0 * (1 - t) + f1 * t, Math.sin(Math.PI * t) * 0.6);   // (from a pinned corner it eases out)
+        let o = 0;
         for (let j = 0; j <= R; j++) {
-          const d = j / R, o = free * (SLOPE.out * d ** 1.4 + (lumps(px * 0.9, py * 0.9, d * 3) - 0.35) * SLOPE.rough * Math.min(1, d * 2));
-          pos.push(px + dx * Math.max(0, o), top - drop * d, py + dy * Math.max(0, o)); soil.push(1.1 + 0.9 * d);
+          const d = j / R;
+          o = Math.max(0, free * (SLOPE.out * d ** 1.2 + (lumps(px * SLOPE.lumps, py * SLOPE.lumps, d * 2.2) - 0.45) * SLOPE.rough * Math.min(1, d * 2.5)));
+          pos.push(px + dx * o, top - (top - low) * d, py + dy * o); soil.push(1 + 0.8 * d);
         }
+        pos.push(px + dx * o, bottom, py + dy * o); soil.push(1.8);   // and on down under the water
       }
-      const out = dir[i]!, turn = (bx - ax) * out[1] - (by - ay) * out[0] > 0;   // so its faces look out over the water
-      for (let k = 0; k < cuts; k++) for (let j = 0; j < R; j++) {
-        const a = base + k * (R + 1) + j, b = a + R + 1;
+      const turn = (bx - ax) * out[1] - (by - ay) * out[0] > 0, row = R + 2;   // so its faces look out over the water
+      for (let k = 0; k < cuts; k++) for (let j = 0; j <= R; j++) {
+        const a = base + k * row + j, b = a + row;
         if (turn) index.push(a, a + 1, b, b, a + 1, b + 1); else index.push(a, b, a + 1, b, b + 1, a + 1);
       }
     }

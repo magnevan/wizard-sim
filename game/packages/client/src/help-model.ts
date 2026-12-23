@@ -294,6 +294,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       break;
     }
     case 'ward': {
+      if (count(spec, 'life')) m.push({ key: 'life', label: 'MAX HEALTH', v: Math.round(100 * STRUCT.wardLife * count(spec, 'life')), unit: '%' });
       if (queue.every((e) => e === 'shield')) { m.push({ key: 'resist', label: 'BLOCKS', v: Math.round(100 * STRUCT.wardSoftens), unit: '%' }); break; }
       if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'ARMOUR HP', v: STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1), unit: '' }); break; }
       const most = Math.max(0, ...ELS.filter((e) => e !== 'life' && e !== 'shield').map((e) => count(spec, e)));

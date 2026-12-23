@@ -115,6 +115,14 @@ describe('a hit, element by element', () => {
     expect(stone.seats.wardHp[0]).toBeCloseTo(60 - DAMAGE.lightning, 5);
   });
 
+  it('gear with Arcane in it still meets no ward or stone armour', () => {
+    for (const kind of [WARD.ward, WARD.stone]) {
+      const w = ward(world(), kind, { shield: 1 });
+      expect(applyHit(w, 0, els({ arcane: 1, lightning: 1 }), 0, opts({ spell: false }))).toBeCloseTo(GEAR.arcane + GEAR.lightning, 5);
+      expect(w.seats.wardHp[0]).toBe(60);
+    }
+  });
+
   it('each Arcane rune disrupts by the same, whatever it is mixed with', () => {
     const taken = (o: Partial<Record<Element, number>>, scale = 1) => { const w = world(); w.seats.aura[0] = 60000; applyHit(w, 0, els(o), 0, opts({ scale })); return 60000 - w.seats.aura[0]; };
     const one = taken({ arcane: 1 });

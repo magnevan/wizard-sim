@@ -8,7 +8,7 @@ topic: Spell grammar and elements
 **Decision.** A cast spell's damage is its elements' damage times one number for the form. A plain rune does 10. Lightning and Earth sit on it; Fire does 6 and burns for as much again and more, the biggest in all; Arcane 9, Cold 5, Water 4; Ice, which is two runes, 24 (`DAMAGE` in `config.ts`). The forms (`SHAPES`): ring 2, delayed blast 1.8, burst and strike 1.6, a tapped rock 1.4, a fully charged one 3.2. A form's number counts for the whole spell, mixed-in runes and effects included.
 
 - **Arcane rings charge:** 0.9 tapped, 3 fully charged (2.4 as a burst), over 0.6 × √n s.
-- **A fully charged plain rock splashes** whoever stands within about 1.5 u of where it breaks for 40 % of the hit. Only the body it struck can be knocked down.
+- **A fully charged plain rock splashes** whoever stands within about 1.5 u of the body it strikes (or of where it breaks) for 40 % of the hit. Only the body it struck can be knocked down.
 - **Ice pierces and shatters:** a shard goes through to one more body at 60 %, and an Ice spell breaks a frozen body for double.
 - **A scald is steam's burn:** 0.95 of what the Fire would burn, steam and no flames on the body. Cold stops it, Water doesn't.
 - **Bursts reach 8 u at most,** however many runes are in them. Heals aren't capped.

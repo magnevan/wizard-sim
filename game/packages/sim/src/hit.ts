@@ -163,11 +163,12 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
 
   // A ward resists the elements it was made with (stone armour: Earth, the physical, plus its coats); Arcane has no element to
-  // refuse, so its own share of a hit meets no ward (an Arcane coat resists its disruption instead, held.ts) and the rest of the spell does. Blows and arrows pass a specific ward
+  // refuse, so its own share of a hit meets no ward (an Arcane coat resists its disruption instead, held.ts) and the rest of the spell does; gear with Arcane in it
+  // still meets none at all. Blows and arrows pass a specific ward
   // (stone armour is the ward against them), but a general ward (Shield alone) softens every element and every blow a little.
   // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
-  const ward = tSeat >= 0 && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
+  const ward = tSeat >= 0 && (o.spell || !arcane) && !(blowHit && s.ward[tSeat] === WARD.ward && !wardGeneral(w, tSeat)) ? s.ward[tSeat] : WARD.none;
   const general = ward === WARD.ward && wardGeneral(w, tSeat);
   /** The share of element `id`'s own effect a ward lets through: as much as of its damage. why: design/2026-12-23-wards-stop-effects-too */
   const past = (id: number): number => (general ? 1 - STRUCT.wardSoftens : ward === WARD.ward ? 1 / (1 + wardPoints(w, tSeat, id)) : 1);

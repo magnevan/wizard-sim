@@ -211,7 +211,8 @@ export class EarthImpacts {
       for (const [k, v] of Object.entries(o)) u[k].value = v;
     };
     // the aftermath (docs/explorations/2026-11-26-spell-effects-lessons.md: what's left lingers): the dust hangs and settles slowly, the gravel stays
-    set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, R * 0.15);
+    set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, i.splash ? 0 : R * 0.15);
+    if (i.splash) D.ring.u.uR.value = i.splash / 1.3;   // thrown forward, but no further than about where the splash hurts
     if (i.splash) {
       set(D.shock, true, 1.1, { uTube: 0.4 + 0.05 * i.n, uRate: 9, uR0: 0.25 }, g);
       (D.shock.u.uDir.value as THREE.Vector2).set(0, 0);   // even all round: the shape reaches EVEN of uR with no direction

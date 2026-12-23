@@ -98,6 +98,7 @@ export function tickMissiles(w: World): void {
         hit(w, i, p, hitOpts(p, m.owner[j], m.scale[j], ux, uy, 1, true));
         setHitKind(HIT_KIND.other);
         m.lastHit[j] = i;
+        if (splashes(w, j) && !carriedRunes(w, j)) { m.x[j] = b.x[i]; m.y[j] = b.y[i]; } // a plain rock's splash is even round whoever it struck
         // The spear's javelin pins what it hits and frosts the ground there.
         if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
         if (p.mod === 'burst' && !splashes(w, j)) disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);

@@ -77,4 +77,20 @@ describe('marks at the edge', () => {
     expect(Math.hypot(foe.x - friend.x, foe.y - friend.y)).toBeGreaterThan(40);
     expect(foe.x).toBe(friend.x); expect(friend.y).toBeCloseTo(300);
   });
+  it('keeps every two apart, friends together and under a panel too', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    w.bodies.x[0] = -90; w.bodies.y[0] = -44; w.bodies.x[1] = -90; w.bodies.y[1] = -45;
+    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.x[i] = -90; w.bodies.y[i] = -60 + (i - 10) * 9; }
+    const list = { x0: 10, y0: 10, x1: 250, y1: 100 }, tip = { x0: 300, y0: 520, x1: 700, y1: 560 };
+    const all = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]);
+    expect(all.filter((m) => m.kind === 'wizard')).toHaveLength(2);
+    all.forEach((m, i) => {
+      expect(m.x < 250 && m.y < 130, `${m.x},${m.y} is under the list`).toBe(false);
+      for (const o of all.slice(i + 1)) expect(Math.hypot(m.x - o.x, m.y - o.y)).toBeGreaterThanOrEqual(46);
+    });
+    w.bodies.x[0] = 0; w.bodies.y[0] = 0; w.bodies.x[1] = 0; w.bodies.y[1] = 90;
+    const down = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]).find((m) => m.kind === 'wizard')!;
+    expect(down.y).toBeLessThan(490);
+  });
 });

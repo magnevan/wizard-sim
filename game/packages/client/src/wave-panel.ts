@@ -20,16 +20,19 @@ const CSS = `
 .wv .top.hot b { color: #fff; animation: wv-hot .5s ease-in-out infinite alternate; }
 @keyframes wv-hot { to { color: #ffb347; } }
 .wv .own { position: absolute; left: .7em; top: .7em; display: flex; flex-direction: column; gap: .35em; align-items: flex-start; }
+.wv .own .row { max-width: 19vw; flex-wrap: wrap; }
 .wv .row { display: flex; align-items: center; gap: .3em; padding: .2em .55em .2em .25em; border-radius: .6em; }
-.wv .who { flex: none; display: inline-block; min-width: 1.75em; padding: .12em .3em; box-sizing: border-box; border-radius: .4em; text-align: center; font-weight: 700; font-size: .82em; text-shadow: 0 .06em .1em #000; }
+.wv .who { flex: none; display: inline-block; min-width: 1.75em; padding: .12em .3em; box-sizing: border-box; border-radius: .4em; text-align: center; font-weight: 700; font-size: .82em; color: #fff3d8; text-shadow: 0 .06em .1em #000; }
 .wv .pk { display: inline-flex; align-items: center; gap: .1em; }
 .wv .pk img { position: static; width: 1.6em; height: 1.6em; filter: drop-shadow(0 .08em .1em #000); }
 .wv .pk.deep img { box-sizing: border-box; padding: .16em; border: .1em solid #ffcf7a; border-radius: 50%; background: #0006; }
-.wv .pk i { font: 700 .8em Georgia, serif; }
-.wv .over { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: 34em; max-width: 88vw; box-sizing: border-box; padding: 1.3em 1.8em 1.2em; border-radius: 1em; text-align: center; }
+.wv .own .pk + .pk { margin-left: .25em; }
+.wv .pk i { margin-left: -.05em; font: 700 .8em Georgia, serif; }
+.wv .over { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: 34em; max-width: 88vw; box-sizing: border-box; padding: 1.3em 1.8em 1.2em; border-radius: 1em; text-align: center; background: linear-gradient(#2c1a2a, #180c17); border-width: .16em; box-shadow: 0 .4em 1.4em #000b, inset 0 0 0 .12em #0a050a, inset 0 0 0 .2em #ffcf7a55, inset 0 .1em 1.2em #ffcf8a1c; }
 .wv .over h2 { margin: 0; font-size: 2.1em; line-height: 1.15; color: #ff9b85; text-shadow: 0 .06em .2em #000; }
 .wv .over .n { font-size: 1.3em; color: #ffdf9a; margin-top: .3em; }
 .wv .over .at { color: #cdbba9; margin-bottom: .8em; }
+.wv .over .rows { width: fit-content; margin: 0 auto; }
 .wv .over .row { flex-wrap: wrap; gap: .3em .8em; padding: .25em 0; }
 .wv .over .pk { gap: .3em; }
 .wv .over .go { margin-top: .9em; color: #fff3d8; }
@@ -104,12 +107,12 @@ export class WavePanel {
   private card(w: World, ready: boolean): void {
     const r = w.run!, n = r.state[1], go = el('div', ready ? 'go on' : 'go', ready ? 'Space: new run' : '…');
     const rows = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]).map((s) => { const p = picksOf(w, s); return el('div', 'row', this.who(s), ...(p.length ? p.map((q) => this.pick(q, true)) : ['No power-ups'])); });
-    this.over.replaceChildren(el('h2', '', 'The wizards fell'), el('div', 'n', `Waves survived: ${n}`), el('div', 'at', `Fell on wave ${r.state[4]}`), ...rows, go);
+    this.over.replaceChildren(el('h2', '', 'The wizards fell'), el('div', 'n', `Waves survived: ${n}`), el('div', 'at', `Fell on wave ${r.state[4]}`), el('div', 'rows', ...rows), go);
   }
 
   private who(s: number): HTMLElement {
     const t = TEAMS[s % TEAMS.length], e = el('span', 'who', `P${s + 1}`);
-    e.style.background = t.dark; e.style.color = t.light;
+    e.style.background = t.dark;
     return e;
   }
 

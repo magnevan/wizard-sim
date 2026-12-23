@@ -16,7 +16,7 @@ import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
-import { edgeMarks, paintMarks, type EdgeCamera } from '../edge-marks-core';
+import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
 import { HudMarks } from './hud-marks';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
@@ -46,12 +46,16 @@ export class Hud3D {
   /** The way to the well's crystal (DOM). */
   private readonly goal: GoalArrow;
   private paintBox = { x: 0, y: 0, w: 0, h: 0 };
+  /** The marks at the view's edge: their own canvas, at the screen's full resolution, on the page only while there are any. */
+  private readonly edge = document.createElement('canvas');
+  private readonly edgeCtx: CanvasRenderingContext2D;
   private art = X.canvas(1, 1);
   private out: CanvasRenderingContext2D;
   /** Screen px per HUD px. */
   base = 1;
   hudW = 1;
   hudH = 1;
+  private dpr = 1;
   private sw = 1;
   private sh = 1;
   private lastTick = 0;
@@ -61,6 +65,9 @@ export class Hud3D {
   constructor(private canvas: HTMLCanvasElement) {
     this.out = canvas.getContext('2d')!;
     canvas.style.imageRendering = 'pixelated';
+    this.edge.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+    this.edgeCtx = this.edge.getContext('2d')!;
+    canvas.after(this.edge);
     this.paint = new PaintedHud(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
@@ -77,6 +84,8 @@ export class Hud3D {
     this.sw = screenW; this.sh = screenH;
     this.base = Math.max(1, Math.floor(screenH / 270));
     this.hudW = Math.ceil(screenW / this.base); this.hudH = Math.ceil(screenH / this.base);
+    const d = this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.edge.width = Math.round(screenW * d); this.edge.height = Math.round(screenH * d);
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH);
@@ -111,7 +120,8 @@ export class Hud3D {
       playRect: () => play,
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
-    const edge = this.sh / 1080, marks = edgeMarks(w, edgeCam, edge, at, this.waves.covers());
+    const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = this.waves.covers();
+    this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers), size, ct);
     const away = wellAway(w, this.seat), well = away >= WELL.repairSee && away < Infinity ? siteOf(w.def).well : undefined;
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
@@ -129,7 +139,15 @@ export class Hud3D {
     o.clearRect(0, 0, this.canvas.width, this.canvas.height);
     o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, this.hudW * k, this.hudH * k);
-    paintMarks(o, marks, Math.max(0.7, edge), ct);
+  }
+
+  private drawEdge(marks: readonly EdgeMark[], size: number, ct: number): void {
+    const show = marks.length ? '' : 'none', c = this.edgeCtx;
+    if (this.edge.style.display !== show) this.edge.style.display = show;
+    if (!marks.length) return;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.edge.width, this.edge.height);
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    paintMarks(c, marks, size, ct);
   }
 
   /**

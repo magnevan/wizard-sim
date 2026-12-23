@@ -62,10 +62,10 @@ const SHOTS: Record<string, Shot> = {
   'survive-lull': { room: 'survive', wiz: [], gob: [], run: 'lull', ticks: 90 },
   'survive-fight': { room: 'survive', wiz: [], gob: [], run: 'fight', ticks: 600 },
   'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 95 },
-  // and its places with nobody about: the bridge, the ford, the garden, the mill
   // the HUD: power-ups taken, a friend, gates and foes off screen; and the run's last card
   'survive-apart': { room: 'survive', wiz: [], gob: [], run: 'apart', ticks: 400 },
   'survive-over': { room: 'survive', wiz: [], gob: [], run: 'over', ticks: 100 },
+  // and its places with nobody about: the bridge, the ford, the garden, the mill
   'survive-bridge': { room: 'survive', wiz: [[80, 53], [83, 53]], gob: [], face: 0.25 },
   'survive-ford': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [], face: 0.25 },
   'survive-garden': { room: 'survive', wiz: [[27, 29], [31, 29]], gob: [], face: 0.25 },

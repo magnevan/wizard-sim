@@ -85,6 +85,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Rooms, Survive, death
 
 - 2026-12-22 · [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)
+- 2026-12-22 · [Survive is fought in an empty well town split by a river](design/2026-12-22-survive-river-crossing.md)
 
 ### The opening and the battery
 
@@ -234,6 +235,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-23 · [A low bank is sloping earth with boulders, not a small cliff](code/2026-12-23-low-banks.md)
+- 2026-12-23 · [The mill's wheel is made in code](code/2026-12-23-mill-wheel.md)
+- 2026-12-23 · [Survive's altars stay low, and their light isn't additive](code/2026-12-23-survive-altars-low.md)
 - 2026-12-22 · [Pink flowers mark what a blade can cut, and a knot loses a loop at every blow](code/2026-12-22-a-knot-answers-every-blow.md)
 - 2026-12-22 · [The battery's crystal is built in code and drawn from one state function](code/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [Whoever walks along a ramp's wall is drawn beside it, and stands clear of it](code/2026-12-22-beside-a-ramp-is-not-on-it.md)

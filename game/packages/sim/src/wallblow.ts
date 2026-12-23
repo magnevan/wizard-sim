@@ -6,7 +6,7 @@
 import { compile, WALL } from './compile';
 import { STRUCT, T } from './config';
 import { EL, N_EL, queueFromCounts } from './elements';
-import { hit, hitOpts, payloadOf, stored } from './payload';
+import { hit, hitOpts, spellPayload, stored } from './payload';
 import { damageWall, spendCoat } from './walls';
 import { alive, type World } from './world';
 
@@ -30,7 +30,7 @@ export function coatBite(w: World, k: number, i: number): boolean {
   const wl = w.walls;
   if (wl.type[k] !== WALL.curtain || wl.owner[k] < 0 || !alive(w, i) || !harmOf(w, k)) return false;
   const harm = HARM.slice();
-  hit(w, i, stored(harm, 0, 0, 0, 0), hitOpts(payloadOf(compile(queueFromCounts(harm), 'place')), wl.owner[k], STRUCT.fieldBite));
+  hit(w, i, stored(harm, 0, 0, 0, 0), { ...hitOpts(spellPayload(compile(queueFromCounts(harm), 'place')), wl.owner[k], STRUCT.fieldBite), shatter: false });
   wl.bit[k] = w.clock[0];
   wl.hp[k] -= STRUCT.coatBite;
   if (wl.hp[k] <= 0) spendCoat(w, k);

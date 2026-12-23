@@ -12,7 +12,7 @@ topic: Spell grammar and elements
 - **Ice pierces and shatters:** a shard goes through to one more body at 60 %, and an Ice spell breaks a frozen body for double.
 - **A scald is steam's burn:** 0.95 of what the Fire would burn, steam and no flames on the body. Cold stops it, Water doesn't.
 - **Bursts reach 8 u at most,** however many runes are in them. Heals aren't capped.
-- **What isn't a cast spell keeps its old numbers** (`GEAR`): weapons, orbs, auras, ice walls, coated shields, spells on yourself. Weapons come last (#5).
+- **Weapons, guards and spells on yourself keep their old numbers** (`GEAR`). Orbs, auras, ice walls and coated shields [followed the same day](2026-12-23-orbs-and-auras-on-the-baseline.md).
 
 **Why.** The user noticed the flamethrower scaled poorly and asked for one baseline rune, with elements and forms as modifiers on it: "Fire is meant to be the biggest baseline", a thrown rock's extra "should come from the form not the element", and Arcane "more like 10, like lightning, except if its wielded against magic". Standing close pays more than casting from safety, so the ring beats the delayed blast. For the charged rock they asked that "some of the benefit could come from a splash". A tapped Arcane ring near a ring's strength was "op", for half the runes of the others.
 

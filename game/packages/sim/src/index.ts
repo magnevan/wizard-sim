@@ -31,7 +31,7 @@ export { chargeReach, closePower, placeRadius, ringRadius } from './effects';
 export { opened, siphonTarget } from './held';
 export { HIT_KIND, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
-export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbBlast, orbitAngle } from './structures';
+export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay } from './walls';
 export { step } from './step';
 export { baskingIn, looseArrow, lostInSteam } from './enemies';

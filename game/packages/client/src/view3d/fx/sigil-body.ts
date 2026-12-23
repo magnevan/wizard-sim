@@ -139,6 +139,7 @@ export class BodySigils {
 function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, cycle: number, vx: number, vz: number) {
   const g = B.ground(x, z);
   const k = power * (0.94 + 0.06 * Math.cos(tau * cycle));
+  if (id === EL.life) return regeneration(B, x, g, z, t, k, pal);
   B.ring(B.tintBuf, x, z, 0, 1.48, pal.deep, 0.78 * k, pal.mid, 0);
   B.blob(B.glowBuf, x, g + 0.4, z, 1.38, pal.mid, 0.42 * k);
 
@@ -166,14 +167,33 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
     B.ribbon(B.veilBuf, fold, 1.05 * width, pal.deep, 0.71 * strength, pal.mid, 0, 0.01);
     B.ribbon(B.veilBuf, fold, 0.64 * width, pal.mid, 0.86 * strength, pal.mid, 0, 0.02);
     B.ribbon(B.veilBuf, fold, 0.15 * width, hot, strength, pal.mid, 0.32 * strength, 0.002);
+  }
+}
+
+/**
+ * Regeneration (Sigil + Life on a wizard) stays on for a long time, so it is quiet: a faint green on the floor, a few
+ * thin threads rising slowly from the hem, and a small plus now and then.
+ * why: design/2026-12-23-quiet-regeneration-aura
+ */
+function regeneration(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal) {
+  B.ring(B.tintBuf, x, z, 0, 1.25, pal.deep, 0.5 * k, pal.mid, 0);
+  B.blob(B.glowBuf, x, g + 0.3, z, 1.05, pal.mid, 0.13 * k);
+  for (let i = 0; i < 6; i++) {
+    const phase = t * (0.3 + 0.14 * hash(i + 19)) + hash(i + 71);
+    const f = phase % 1, seed = i + 97 * Math.floor(phase);
+    const a = tau * (i + 0.6 * hash(seed)) / 6;
+    const height = (1 + 1.1 * hash(seed + 47)) * (1 - 0.45 * Math.max(0, Math.sin(a)));
+    const foot = f ** 2, tip = 1 - (1 - f) ** 2;
+    const path = (v: number) => polar(x, g + 0.08 + v * height, z, 0.74 + 0.12 * Math.sin(3 * v + seed), a + 0.7 * v);
+    const thread = Array.from({ length: 10 }, (_, j) => path(foot + (tip - foot) * j / 9));
+    const strength = k * Math.sin(Math.PI * f);
+    B.ribbon(B.veilBuf, thread, 0.4, pal.mid, 0.72 * strength, pal.mid, 0, 0.02);
+    B.ribbon(B.veilBuf, thread, 0.1, pal.light, 0.95 * strength, pal.mid, 0.2 * strength, 0.005);
+    if (i % 2) continue;
     const p = path(tip);
-    const glint = k * Math.sin(Math.PI * f);
-    if (id === EL.life) {
-      B.blob(B.glowBuf, ...p, 0.16, pal.mid, 0.8 * glint);
-      for (const [dx, dy] of [[0.15, 0], [0, 0.15]]) {
-        const arm = (s: number): V3 => [p[0] + s * dx, p[1] + s * dy, p[2] - s * dy * 0.7];
-        B.ribbon(B.veilBuf, [arm(-1), arm(1)], 0.101, hot, glint);
-      }
+    for (const [dx, dy] of [[0.12, 0], [0, 0.12]]) {
+      const arm = (s: number): V3 => [p[0] + s * dx, p[1] + s * dy, p[2] - s * dy * 0.7];
+      B.ribbon(B.veilBuf, [arm(-1), arm(1)], 0.085, pal.light, 0.95 * strength);
     }
   }
 }

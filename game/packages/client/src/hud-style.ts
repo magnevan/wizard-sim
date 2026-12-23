@@ -32,6 +32,12 @@ const CSS = `
 .ph .bar.debt .fill { filter: hue-rotate(-38deg) saturate(.8) brightness(.8); }
 .ph .bar.debt.out .fill { filter: grayscale(1) brightness(.85); }
 .ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
+.ph .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; pointer-events: none; }
+.ph .bar .want.on { animation: ph-want .5s ease-out; }
+@keyframes ph-want { 0%, 55% { opacity: .85; } }
+.ph .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; pointer-events: none; }
+.ph .bar .want.on { animation: ph-want .5s ease-out; }
+@keyframes ph-want { 0%, 55% { opacity: .85; } }
 .ph .bar .chunk { filter: brightness(1.9) saturate(.45); opacity: .9; }
 .ph .bar .lead { filter: brightness(1.8) saturate(.8) drop-shadow(0 0 3px #fff); }
 .ph .bar .glow { position: absolute; left: 4px; top: 4px; width: 198px; height: 18px; opacity: 0; pointer-events: none; mix-blend-mode: screen; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, CASTING, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  BTN, CASTING, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -502,6 +502,21 @@ describe('casting styles: what each thing costs', () => {
     w.seats.conc[0] = STRUCT.reserve + CASTING.barrierLump - 1;
     d.aimAt(ARC, 0).queue('shield').cast(BTN.area, 20, 1);
     expect(walls(w, WALL.barrier)).toBe(0);
+  });
+
+  it('a held Place says it is short until enough Concentration is back, and a release before that says how much it needed', () => {
+    const { w, d } = arena();
+    w.seats.conc[0] = STRUCT.reserve + CASTING.barrierLump - 5;
+    d.aimAt(ARC, 0).queue('shield').tick({ buttons: BTN.area }, 2);
+    expect(heldPlace(w, 0)).toMatchObject({ short: true, spec: { shape: 'arcwall' } });
+    d.tick({ buttons: BTN.area }, 60); // 10 a second brings it past the lump
+    expect(heldPlace(w, 0)!.short).toBe(false);
+    w.seats.conc[0] = STRUCT.reserve;
+    d.tick({});
+    expect(w.events.find((e) => e.kind === 'dry')?.amount).toBe(STRUCT.reserve + CASTING.barrierLump);
+    expect(walls(w, WALL.barrier)).toBe(0);
+    expect(w.seats.queueLen[0]).toBe(1); // the queue stays
+    expect(heldPlace(w, 0)).toBeNull();
   });
 });
 

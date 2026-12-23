@@ -45,7 +45,4 @@ export class BarDelta {
     this.lead = k - this.fill > DELTA.minChange ? k : this.fill; // a steady regen trickle shows no lead
     this.flash = Math.max(0, this.flash - dt / DELTA.flash);
   }
-
-  /** Whether anything is still moving (a bar at rest needs no style writes). */
-  get moving(): boolean { return this.fill !== this.target || this.chunk !== this.fill || this.lead !== this.fill || this.flash > 0; }
 }

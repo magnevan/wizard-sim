@@ -57,6 +57,7 @@ class Bar {
   private q = [-1, -1, -1]; private fq = 0; private fs = 0;
   private low = false;
   tick: HTMLElement | null = null;
+  private want: HTMLElement | null = null;
   /** `debt`: a bar laid over another's trough, that grows from its right end to the left. */
   constructor(fillName: string, private readonly debt = false) {
     this.fill = img(fillName, 'fill');
@@ -73,15 +74,15 @@ class Bar {
   set(k: number, low: boolean, dt: number): void {
     const d = this.d;
     d.step(Math.max(0, Math.min(1, k)), dt);
-    if (d.moving || this.q[0] < 0) {
-      this.clip(0, this.fill, d.fill); this.clip(1, this.chunk, d.chunk); this.clip(2, this.lead, d.lead);
-      const f = Math.round(d.flash * 10), top = Math.max(d.chunk, d.lead, d.fill);
-      if (f !== this.fq || (f > 0 && d.flashSign !== this.fs)) {
-        this.fq = f; this.fs = d.flashSign;
-        this.glow.style.opacity = String(f * 0.05);
-        this.glow.style.background = (d.flashSign < 0) === this.debt ? '#ffffff' : '#ff6a5a'; // (less debt is the good news)
-        this.glow.style.clipPath = this.cut(Math.round(top * 200));
-      }
+    // Every frame: each write is skipped when what it draws hasn't changed. A slow gain lands on its target inside the step,
+    // so "still moving?" can't say whether the bar on screen is out of date.
+    this.clip(0, this.fill, d.fill); this.clip(1, this.chunk, d.chunk); this.clip(2, this.lead, d.lead);
+    const f = Math.round(d.flash * 10), top = Math.max(d.chunk, d.lead, d.fill);
+    if (f !== this.fq || (f > 0 && d.flashSign !== this.fs)) {
+      this.fq = f; this.fs = d.flashSign;
+      this.glow.style.opacity = String(f * 0.05);
+      this.glow.style.background = (d.flashSign < 0) === this.debt ? '#ffffff' : '#ff6a5a'; // (less debt is the good news)
+      this.glow.style.clipPath = this.cut(Math.round(top * 200));
     }
     if (low !== this.low) { this.low = low; this.root.classList.toggle('low', low); }
   }
@@ -90,6 +91,13 @@ class Bar {
   private clip(n: number, e: HTMLElement, k: number): void {
     const q = Math.round(k * 200);
     if (q !== this.q[n]) { this.q[n] = q; e.style.clipPath = q >= 200 ? '' : this.cut(q); }
+  }
+  /** One flash over the stretch from share `from` to share `to`: what a refused cast was short of. */
+  lack(from: number, to: number): void {
+    if (!this.want) { this.want = mk('div', 'want'); this.root.append(this.want); }
+    const e = this.want;
+    e.style.left = `${4 + from * 198}px`; e.style.width = `${Math.max(2, (to - from) * 198)}px`;
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); // restarts the animation on a second refusal
   }
   /** The reserve tick at share k of the bar (moved, not re-made, when the bar's max changes). */
   addTick(k: number): void { if (!this.tick) { this.tick = mk('div', 'tick'); this.root.append(this.tick); } this.tick.style.left = `${4 + k * 198 - 1}px`; }
@@ -274,6 +282,12 @@ export class PaintedHud {
     let p = this.centres.get(key);
     if (!p) { const b = c.root.getBoundingClientRect(); p = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; if (this.centres.size > 64) this.centres.clear(); this.centres.set(key, p); }
     return p;
+  }
+
+  /** A Shield cast of seat i was refused for Concentration: one flash on the bar over the stretch it was short of. */
+  shieldShort(w: World, i: number, need: number): void {
+    const max = concMax(w, i);
+    if (max > 0) this.conc.lack(Math.max(0, w.seats.conc[i]) / max, Math.min(1, need / max));
   }
 
   /** One frame: shows what the seat's world says. Writes only what changed. */

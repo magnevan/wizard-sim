@@ -33,7 +33,7 @@ import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueHalf, imbueLine, imbueReach, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, chargeReach, heldShare,
-  placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
+  heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -74,6 +74,8 @@ const WHITE: RGB = [1, 1, 1];
 const ROCK_COL: RGB = lin('#8a6a48'), ROCK_TOP: RGB = lin('#b8946a'), ICE_COL: RGB = lin('#a8dcef'), ICE_TOP: RGB = lin('#e8fbff');
 /** A force field's preview: pale glass like the wall itself, so it shows on grass, stone and a warning's orange alike (Shield's gold vanished there). */
 const GLASS_COL: RGB = [0.72, 0.95, 1];
+/** A refused cast's colour (the HUD caps' red flash), and the preview's dashes (u). */
+const REFUSED: RGB = lin('#ff3040'), BROKEN = { period: 0.6, dash: 0.55 };
 /** An element id's colours (0: the bare staff's grey-white). */
 export const palOf = (id: number): Pal => PALS[id] ?? PALS[EL.arcane];
 const scale = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
@@ -563,6 +565,17 @@ export class Standins {
     }
   }
 
+  /** Dashes from a to b, faint: a wall that would be refused. */
+  private brokenLine(a: [number, number], b: [number, number]): void {
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / BROKEN.period));
+    for (let q = 0; q < n; q++) {
+      const k = q / n, m = (q + BROKEN.dash) / n;
+      const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k, ex = a[0] + (b[0] - a[0]) * m, ey = a[1] + (b[1] - a[1]) * m;
+      this.batch.strip(this.batch.aimBuf, x, y, ex, ey, 0.3, REFUSED, 0.9);
+      this.batch.sheet(this.batch.aimBuf, x, y, ex, ey, 0.7, REFUSED, 0.4, REFUSED, 0.05); // a stump of a wall, so it shows on any floor
+    }
+  }
+
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, B = this.batch, t = f.t;
     // every seat's held imbued burst (Shift+RMB held): its ring on yourself, else its cone or line toward the aim
@@ -605,14 +618,15 @@ export class Standins {
       reticle();
       return;
     }
-    const drag = s.dragged[i] === 1, onMe = !drag && dd <= SHAPES.selfAim;
-    let spec: SpellSpec;
-    try { spec = compile(queueOf(w, i), 'place', { drag }); } catch { return; }
-    if (onMe && (spec.form === EL.shield || spec.form === EL.sigil)) { try { spec = compile(queueOf(w, i), 'area'); } catch { return; } }
-    if (spec.shape === 'todo') return;
+    let placing: ReturnType<typeof heldPlace>;
+    try { placing = heldPlace(w, i); } catch { return; }
+    if (!placing || placing.spec.shape === 'todo') return;
+    const { spec, short } = placing;
     const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? GLASS_COL : P.mid;
+    // A wall you couldn't pay for is drawn faint and broken, in the HUD's colour for a refused cast, until enough is back.
     const ghostWall = (pts: [number, number][]) => {
       for (let k = 0; k + 1 < pts.length; k++) {
+        if (short) { this.brokenLine(pts[k], pts[k + 1]); continue; }
         B.strip(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.95);
         B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.9 + 0.1 * Math.sin(t * 6)), mat, 0.5, mat, 0.3);
       }
@@ -623,6 +637,7 @@ export class Standins {
     }
     if (spec.shape === 'ring') {
       const r = STRUCT.ringRadius;
+      if (short) { ghostWall(Array.from({ length: STRUCT.ringSegs + 1 }, (_, q): [number, number] => [bx + Math.cos((q * TAU) / STRUCT.ringSegs) * r, by + Math.sin((q * TAU) / STRUCT.ringSegs) * r])); return; }
       B.circle(B.aimBuf, bx, by, r, 0.12, mat, 0.8); B.circle(B.aimBuf, bx, by, r * 1.12, 0.06, mat, 0.35);
       return;
     }

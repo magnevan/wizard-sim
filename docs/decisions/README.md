@@ -26,6 +26,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
+- 2026-12-23 · [A wall you can't pay for is previewed red and broken](design/2026-12-23-unaffordable-wall-preview.md) · *proposed*
 
 ## Design
 
@@ -72,6 +73,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Shield and walls
 
 - 2026-12-23 · [A Shield wall goes anywhere you can point, and a drag is always straight](design/2026-12-23-shield-walls-anywhere.md)
+- 2026-12-23 · [A wall you can't pay for is previewed red and broken](design/2026-12-23-unaffordable-wall-preview.md) · *proposed*
 
 ### Sigil, devices, the Double
 

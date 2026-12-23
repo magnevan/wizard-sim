@@ -9,7 +9,7 @@
  */
 import { graduateSpots } from './teaching';
 import * as THREE from 'three';
-import { WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
+import { EL, WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
 import { HudCore } from '../hud-core';
@@ -99,6 +99,7 @@ export class Hud3D {
     for (const e of w.events) {
       this.core.onEvent(e.kind, e.who, e.look, e.text, t);
       this.marks.onEvent(e.kind, e.who, e.x, e.y, e.amount, e.text, e.tick, t);
+      if (e.kind === 'dry' && e.look === EL.shield && e.amount && e.who === this.core.seat) this.paint.shieldShort(w, e.who, e.amount);
       if (e.kind === 'cast' && e.who === this.core.seat) for (let k = 0; k < s.castLen[e.who]; k++) this.core.spent(s.castQueue[e.who * 5 + k], t);
     }
   }

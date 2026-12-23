@@ -209,10 +209,10 @@ export class TorchbearersView {
     fx.add(this.flames.mesh, this.steam.mesh);
   }
 
-  /** After each step, a replayed one too: what this tick brings replaces what was kept of it, so a kill a rewind took back leaves nothing. */
+  /** After each step, a replayed one too: what this tick brings replaces what was kept of it, so a kill a rewind took back leaves nothing; nor does one from a world whose clock was further on. */
   afterStep(w: World): void {
     const tick = w.clock[0];
-    if (this.off.length) this.off.items = this.off.items.filter((d) => d.tick !== tick);
+    if (this.off.length) this.off.items = this.off.items.filter((d) => d.tick < tick);
     for (const e of w.events) {
       if (e.kind !== 'fizzle' || e.ev !== EV.death || e.look !== ARCH.torchbearer || e.el !== EL.water) continue;
       const dx = e.x2 ?? 0, dy = e.y2 ?? 0;

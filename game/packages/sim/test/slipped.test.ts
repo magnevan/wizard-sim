@@ -53,6 +53,23 @@ describe('what gets past the wall', () => {
     expect(burns(w, 0)).toBe(false); // let go once everybody is past
   }, 60000);
 
+  it('what a party throws at the cart does those at it no harm, wet or burning', () => {
+    const w = giving(-28, 4), b = w.bodies;
+    while (tagged(w, FTAG.late).length || !tagged(w, FTAG.slipped).length) {
+      for (const i of tagged(w, FTAG.late)) { b.hp[i] = 1; b.burn[i] = T(3); b.burnPool[i] = 20; b.wet[i] = T(3); b.soak[i] = 0.9; }
+      step(w, inputs({}));
+    }
+    const three = tagged(w, FTAG.slipped);
+    expect(three.length).toBe(3);
+    expect(three.map((i) => [b.hp[i], b.burn[i], b.wet[i]])).toEqual(three.map((i) => [b.maxHp[i], 0, 0]));
+  }, 60000);
+
+  it('one kept from the fire makes off once the wall has passed', () => {
+    const w = giving(-28, 4), o = site(w);
+    for (let t = 0; t < T(SLIPPED.barred + 0.2); t++) { for (const i of tagged(w, FTAG.late)) put(w, i, o.x - 28, o.y - 9); step(w, inputs({})); }
+    expect([tagged(w, FTAG.late), tagged(w, FTAG.slipped)]).toEqual([[], []]);
+  }, 60000);
+
   it('killed on the way, the fires they dropped stay and one burns at the bend', () => {
     const w = giving(-28, 4), o = site(w);
     wait(w, 4);

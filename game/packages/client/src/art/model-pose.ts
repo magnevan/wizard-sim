@@ -651,7 +651,6 @@ function rodBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void 
 }
 
 const GLANCE = [['Spine02', 0.3], ['neck', 0.3], ['Head', 0.4]] as const;
-/** Turns the chest, neck and head about the vertical, each its share of `by`. */
 /** Turns `bone` by `q`, a turn in the world's frame. */
 function turnBone(bone: THREE.Object3D, q: THREE.Quaternion): void {
   const up = bone.parent!.getWorldQuaternion(bq);
@@ -685,6 +684,7 @@ function reach(inst: Inst, left: number, right: number, up: number): void {
   }
 }
 const STOOP = [['Spine02', 0.4], ['Spine01', 0.35], ['Spine', 0.25], ['Head', -0.85]] as const;
+/** Turns the chest, neck and head about the vertical, each its share of `by`. */
 function glance(inst: Inst, by: number): void {
   for (const [name, share] of GLANCE) {
     const bone = inst.root.getObjectByName(name);

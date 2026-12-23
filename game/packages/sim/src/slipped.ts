@@ -80,10 +80,15 @@ function atFire(w: World, i: number): void {
   const f = w.flame!, b = w.bodies, o = flameSite(w.def)!, x = b.x[i] - o.x, y = b.y[i] - o.y;
   if (len(x - f.spotX[i], y - f.spotY[i]) < SLIPPED.reach) b.face[i] = atan2Turns(FLAME.lineY - 1 - y, mid() + (x - mid()) / 2 - x);
 }
+/** What a party throws at the cart does those at it no harm: three get in, whoever burns it. */
+function unharmed(w: World, i: number): void {
+  const b = w.bodies;
+  b.hp[i] = b.maxHp[i]; b.burn[i] = b.burnPool[i] = b.wet[i] = b.soak[i] = 0;
+}
 /** The cart is nearly through: they come for its fire. */
 function come(w: World): void {
-  const f = w.flame!, b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (waitsForFire(w, i)) { b.hp[i] = b.maxHp[i]; b.burn[i] = b.burnPool[i] = 0; atFire(w, i); }
+  const f = w.flame!;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (waitsForFire(w, i)) { unharmed(w, i); atFire(w, i); }
   if (f.state[FS.drawn] || !f.wedge[FW.lit] || f.wedge[FW.burned] < SLIPPED.come) return;
   f.state[FS.drawn] = 1;
   SLIPPED.seats.forEach((_, k) => send(w, k));
@@ -124,13 +129,18 @@ function pace(w: World, x: number, y: number, u: number): number {
   return d < SLIPPED.close || d === Infinity ? SLIPPED.bolt : d < SLIPPED.far ? SLIPPED.run : d < SLIPPED.lost ? SLIPPED.dawdle : 0;
 }
 
+/** Left outside the wall, it makes off with the others (flame.ts scatter). */
+function leave(w: World, i: number): void { w.flame!.tag[i] = FTAG.pusher; w.bodies.speedMult[i] = 1; }
+
 /** Those on their way: each drops the fires it passes. Returns how many there are. */
 function runOn(w: World): number {
   const f = w.flame!, st = f.state, b = w.bodies, o = flameSite(w.def)!, end = SLIPPED.way[SLIPPED.way.length - 1];
   let n = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (tagged(w, FTAG.late, i)) {
+      if (st[FS.shut] > T(SLIPPED.barred)) { leave(w, i); continue; } // (something kept it from the fire)
       n++;
+      unharmed(w, i);
       const k = which(w, i);
       if (k === SLIPPED.seats.length - 1 && st[FS.shut] > T(SLIPPED.catches[k - 1])) { f.spotX[i] = mid() + SLIPPED.next[0]; f.spotY[i] = FLAME.lineY + SLIPPED.next[1]; }
       atFire(w, i);
@@ -140,7 +150,7 @@ function runOn(w: World): number {
     }
     if (!tagged(w, FTAG.slipped, i)) continue;
     const x = b.x[i] - o.x, y = b.y[i] - o.y;
-    if (y < FLAME.lineY && st[FS.shut] > T(SLIPPED.barred)) { f.tag[i] = FTAG.pusher; b.speedMult[i] = 1; continue; } // (flame.ts scatter)
+    if (y < FLAME.lineY && st[FS.shut] > T(SLIPPED.barred)) { leave(w, i); continue; }
     if (len(x - end[0], y - end[1]) < 1.5) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; continue; }
     // straight over the line first, wherever at the cart it stood
     const u = y < FLAME.lineY + 1 ? 0 : alongWay(x, y);

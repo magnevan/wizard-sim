@@ -183,7 +183,7 @@ const SHOTS: Record<string, Shot> = {
   'down-healing': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'healing' },
   'down-friend': { room: 'opening', wiz: [[609, 114.5], [603, 113]], gob: [], down: 'friend' },
   'down-out': { room: 'opening', wiz: [[603, 113], [609, 114.5]], gob: [], down: 'out' },
-  // the torchbearers (view3d/torchbearers.ts): coming for you, sitting in a fire, one put out by Water; &shotTicks= or window.__advance
+  // the torchbearers (view3d/torchbearers.ts): coming for you, round a fire, one put out by Water; &shotTicks= or window.__advance
   'torchbearer-run': { room: 'opening', wiz: [[226, 182], [229, 184]], gob: [], torchbearers: [[218, 177], [220, 181], [216, 182], [221, 176], [233, 176], [234, 180]], face: 0.5, ticks: 45 },
   'torchbearer-fire': { room: 'opening', wiz: [[226, 183], [229, 185]], gob: [], torchbearers: [[215, 178], [219, 175], [214, 182], [222, 176], [225, 175], [217, 184]], blaze: [221, 180], face: 0.55, ticks: 200 },
   'torchbearer-out': { room: 'opening', wiz: [[226, 182], [229, 185]], gob: [], torchbearers: [[220.5, 182], [218, 178], [221, 187]], casts: [{ spell: 'water/force', at: [220.5, 182] }], face: 0.5, ticks: 0 },

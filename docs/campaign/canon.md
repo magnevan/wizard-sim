@@ -15,6 +15,8 @@ The battery's crystal runs the lotuses and the wall. It bursts, and its Fire goe
 
 At the ward line each stretch of wall has its own small well under a pylon. Goblins pull that pylon out of true, and once you mend it they jam the wall with a log cart. The guards keep a strip of grass cleared along the wall, with a log road out through it. Small burning creatures get in through the gap, and Fire doesn't hurt them: it draws them, and they sit in the newest flame they can see. Water puts them out. ([Record](../decisions/design/2026-12-23-fire-draws-the-cinders.md), approved 2026-12-23.) The academy's water has stopped. The emergency is not even half over when the wall shuts. ([Record](../decisions/design/2026-12-22-shield-fight.md).)
 
+With the water back, the guards' yard is on fire. Bram, the old soldier you hurt with the drum and later healed, is fighting the fire alone. ([Record](../decisions/design/2026-12-23-the-yard-on-fire.md), approved 2026-12-23.)
+
 ### Tone and shape
 
 - Classic fantasy with a light touch: warmth and the odd dry joke, not slapstick. Friendly fire makes its own comedy. (`vision.md` pillar 5; "Your Go" rejected as "too goofy and slapstick".)

@@ -106,6 +106,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The shield fight in the opening: Shield comes in the quiet, and glass is the easy way across](design/2026-12-23-shield-fight-in-the-opening.md)
 - 2026-12-23 · [The shield fight stands just past the bridge, between a dry gully and a raised strip](design/2026-12-23-shield-fight-on-the-map.md)
 - 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
+- 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)
 - 2026-12-22 · [Placeholder: downed in the battery's fight, you can get up again](design/2026-12-22-downed-in-the-battery.md) · *superseded by [Out of health you sink below zero, and healing brings you back](design/2026-12-22-healed-back-from-below-zero.md)*
@@ -199,6 +200,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
+- 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)
 - 2026-12-22 · [Which caption shows is sim state, read off the world](code/2026-12-22-captions-in-state.md)
 - 2026-12-22 · [Cheats travel in the player's input](code/2026-12-22-cheats-in-the-input.md)

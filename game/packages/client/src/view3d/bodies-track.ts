@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { CAMP, PATIENTS, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, WEST_LEAD, leadWho, gateWho, type GateWho,
+import { CAMP, OLD, PATIENTS, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, WEST_LEAD, leadWho, gateWho, type GateWho,
   AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
 } from '@wizard-sim/sim';
@@ -324,7 +324,7 @@ export class BodyTrack {
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
     // a cut vine or thorn knot draws back with its vines; the drum draws its own straw
-    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.cinder) return;
+    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.cinder || a === ARCH.bale) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
@@ -370,7 +370,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : asleep >= 0 ? CAMP[asleep].model : wayfarerModel(wayfarerOf(w, i));
+    s.slug = fireBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : asleep >= 0 ? CAMP[asleep].model : wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

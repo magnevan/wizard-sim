@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { flameOn, flameSite, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { yardFireCalled, yardFireLaid, flameOn, flameSite, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -31,6 +31,7 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
 import { FlameView, flameBodyFx } from './flame';
+import { YardFireView, yardFireBodyFx, yardLeap } from './yard-fire';
 import { CindersView, anyCinder } from './cinders';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
@@ -98,7 +99,7 @@ const WIZ_H = 2.7;
 
 const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
 /** The yard's young one, while he is the guard who fetches you (guide.ts). */
-const YOUNG_SOLDIER = 'young-soldier';
+const YOUNG_SOLDIER = 'young-soldier', SLING_SOLDIER = 'sling-soldier';
 
 /** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
 const LATE_LIGHTS = new Set(['drum']);
@@ -135,6 +136,7 @@ export class View3D implements GameView {
   private gateShield: GateShield | null = null;
   /** The yard's old soldier (view3d/old-soldier.ts). */
   private bram: OldSoldierView | null = null;
+  private yardFire: YardFireView | null = null;
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
   private gateFight: GateFightView | null = null;
@@ -273,6 +275,7 @@ export class View3D implements GameView {
   private gone(w: World): string[] {
     const out: string[] = [];
     if (w.guide && leadPhase(w, LEAD_GUARD) !== LEAD_PHASE.off) out.push(YOUNG_SOLDIER);
+    if (yardFireCalled(w)) out.push(YOUNG_SOLDIER, SLING_SOLDIER);   // Bram is alone with the fire
     return out;
   }
 
@@ -616,7 +619,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -720,7 +723,10 @@ export class View3D implements GameView {
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
       // the burning creatures, made with the room where they come so that their shaders are ready
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
-      this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground);
+      this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));
+      // the burning yard, made with the room for its shaders
+      if (w.yardFire) this.yardFire ??= new YardFireView(this.scene, this.spells.stage.scene);
+      if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground); else this.yardFire?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);
@@ -730,9 +736,9 @@ export class View3D implements GameView {
         const fresh = !this.drum, had = this.scene.children.length;
         (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
-        if (yardLaid(w) && !oldSoldierHere(w)) (this.bram ??= new OldSoldierView(this.scene)).sync(w, alpha, ground); else this.bram?.hide();
+        if (yardLaid(w) && !oldSoldierHere(w) && !yardFireCalled(w)) (this.bram ??= new OldSoldierView(this.scene)).sync(w, alpha, ground); else this.bram?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
-        if (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
+        if (!yardFireCalled(w) && (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off)) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
         else this.orderly?.hide();
         // walked up to, their hidden parts (sparks, scorch, her swing) are handed over now, not as the drum breaks (a load's warm-up has them otherwise)
         if (fresh && !this.spells.stage.busy) this.spells.stage.warmFirst(this.renderer, this.camera.cam, this.scene, this.scene.children.slice(had));

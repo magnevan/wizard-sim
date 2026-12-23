@@ -840,6 +840,18 @@ export function tickFlame(w: World): void {
   volleys(w);
 }
 
+/** The fight won and its wall shut from end to end, for a start past it. */
+export function flameWon(w: World): void {
+  const st = w.flame?.state;
+  if (!st) return;
+  st[FS.on] = 1;
+  grantRoute(w, EL.shield, ROUTE.shield);
+  burned(w);
+  st[FS.shut] = T((FLAME.pylons[1] - shutAt(w)) / FLAME.shutPace) + 1;
+  closeGlass(w, 1, glassEnd(w), at(w).from);
+  w.events.length = 0;
+}
+
 /** The route's checkpoints with one more: free play stays the last. */
 const beforeFreePlay = (all: readonly Checkpoint[], one: Checkpoint): Checkpoint[] => [...all.filter((c) => c.id !== 'freeplay'), one, ...all.filter((c) => c.id === 'freeplay')];
 

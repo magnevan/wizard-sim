@@ -541,6 +541,16 @@ export interface Flame extends Sinks {
   crackBorn: Float64Array;
 }
 
+/** The guards' yard on fire (yard-fire.ts). */
+export interface YardFire {
+  /** YF slots. */
+  state: Int32Array;
+  /** Per bale: its body, the tick it was lit plus one (0: not burning), whether it is out for good, the share of its fire beaten down and ticks before that comes back, and ticks since one last set off from it. */
+  slot: Int16Array; lit: Int32Array; out: Uint8Array; beat: Float64Array; beatT: Int32Array; carryT: Int32Array;
+  /** Per body, for its cinders: the bale it keeps to and the one it takes burning straw to, plus one (0: none), and the tick it came, plus one. */
+  home: Uint8Array; bring: Uint8Array; came: Int32Array;
+}
+
 /** The sergeant's lesson (bout.ts, yard-lesson.ts): her phase and clocks, what each seat has shown, and how long since they were at it. */
 export interface Bout {
   /** BS slots. */
@@ -787,6 +797,8 @@ export interface World {
   bout: Bout | null;
   /** Guarding a flame (flame.ts). Only a flame world has one. */
   flame: Flame | null;
+  /** The guards' yard on fire (yard-fire.ts): the opening's one world only. */
+  yardFire: YardFire | null;
   /** Spoken lines (talk.ts): the opening's one world only. */
   talk: Talk | null;
   /** The teaching court (teaching.ts): the opening's one world only. */
@@ -990,7 +1002,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, drum: null, bout: null, flame: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, drum: null, bout: null, flame: null, yardFire: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

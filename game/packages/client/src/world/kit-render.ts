@@ -2721,11 +2721,11 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
   const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)) : []));
-  // low banks (kit-bank.ts): a lawn's edge with no piece on it, over ground less than BANK_MAX lower
+  // low banks (kit-bank.ts): a lawn's edge with no piece on it, over water less than BANK_MAX lower
   const edged = data.instances.flatMap((it) => (/^(edge|sweep)\./.test(it.p) && it.x2 != null ? [[it.x, it.y, it.x2, it.y2!]] : [])), ends = new Set(edged.flatMap(([a, b, c, d]) => [jkey(a, b), jkey(c, d)]));
   const bankOf = (f: Floor): Bank | null => {
-    const under = data.floors.filter((l) => f.h - l.h > 0.35 && f.h - l.h < BANK_MAX);
-    if (!waters.length || !under.length || !VARY.has(f.mat)) return null;
+    const under = waters.filter((l) => f.h - l.h > 0.35 && f.h - l.h < BANK_MAX);
+    if (!under.length || !VARY.has(f.mat)) return null;
     return {
       pinned: (x, y) => ends.has(jkey(x, y)),
       foot: (ax, ay, bx, by) => {

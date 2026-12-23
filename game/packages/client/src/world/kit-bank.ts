@@ -83,8 +83,8 @@ const lumps = (x: number, y: number, z: number): number => {
 };
 /**
  * A low bank's side: earth falling away from the lawn's edge to a foot out in the water, lumpy, its corners rounded by
- * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. `foot` gives an edge's lower
- * ground (three's y), or null where no bank belongs (a wall, a cliff, another floor at the same height): that edge is
+ * the slope. `rings`: a floor's outline and its holes; `top` and `bottom` in three's y. `foot` gives the height of the
+ * water below an edge (three's y), or null where no bank belongs (a wall, a cliff, another floor at the same height): that edge is
  * left out. The slope leans nowhere at a corner `pinned` answers for (a wall or a bridge starts there).
  */
 export function bankSide(rings: readonly Ring[], top: number, bottom: number, foot: (ax: number, ay: number, bx: number, by: number, nx: number, ny: number) => number | null, pinned: (x: number, y: number) => boolean): { pos: number[]; index: number[]; soil: number[] } {

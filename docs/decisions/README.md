@@ -209,6 +209,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The goblin with the lantern runs by the clock, along a line, round whoever stands in it](code/2026-12-23-goblins-in-the-garden.md)
 - 2026-12-23 · [Your own force field never hides a target; a walled-off brute slams the wall](code/2026-12-23-own-fields-and-walled-brutes.md)
 - 2026-12-23 · [The sim remembers which casts each wizard has used](code/2026-12-23-prompts-gone-once-used.md)
+- 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
 - 2026-12-22 · [The armillary's silence is read off the drum, and only sound and view change](code/2026-12-22-armillary-silence.md)

@@ -2,6 +2,9 @@
  * How a pack comes at you: each goblin takes a place in a fan round its target instead of walking straight in, so three
  * come from one side and nine from all round, and each walks at its own pace with a slight weave.
  *
+ * Only so many fit round one body (FAN.fit): the nearest go in, and the rest prowl a few steps off until a place comes free,
+ * or go for somebody else with room.
+ *
  * It only bends the path. Close up they come straight in; one with no clear way to its target, or to where the bend
  * would take it, walks by the nav field as ever; and an order or a mode's post never comes here (enemies.ts).
  * Everything follows from where the bodies stand, their slots and the clock, so it adds nothing to a world's state.
@@ -14,7 +17,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
 import { workAdd } from './work';
-import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { AI, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 /** A share of 0..1 that is slot i's own, `k` for several of them. */
 const own = (i: number, k: number): number => { const v = i * 0.6180339887 + k * 0.3819660113; return v - Math.floor(v); };
@@ -24,8 +27,11 @@ export const paceOf = (w: World, i: number): number => (ARCHETYPES[w.bodies.arch
 
 // Scratch, worked out afresh by each tick's planFan (not state): how far round its target each body has yet to go, turns, on its
 // way in (toGo) and once it is there (toEdge: no nearer its neighbours than they are wide, or `spread` would push it off again).
-const toGo = new Float64Array(MAX_BODIES), toEdge = new Float64Array(MAX_BODIES), bearing = new Float64Array(MAX_BODIES);
-const comers: number[] = [], pack: number[] = [];
+const toGo = new Float64Array(MAX_BODIES), toEdge = new Float64Array(MAX_BODIES), bearing = new Float64Array(MAX_BODIES), near = new Float64Array(MAX_BODIES);
+/** Whether each body has to wait for a place at its target, and how many are going in at each. */
+const waits = new Uint8Array(MAX_BODIES), goingIn = new Uint8Array(MAX_BODIES);
+const comers: number[] = [], pack: number[] = [], out: number[] = [];
+const byNear = (i: number, j: number): number => near[i] - near[j] || i - j;
 const byBearing = (i: number, j: number): number => bearing[i] - bearing[j] || i - j;
 
 /** The angle at which body i and one like it stand clear of each other, both at body t: turns. */
@@ -37,7 +43,7 @@ function elbow(w: World, i: number, t: number): number {
 /** Once a tick, before anyone walks: everyone's place in the fan round the body it went for last tick. */
 export function planFan(w: World): void {
   const b = w.bodies, n = b.kind.length;
-  toGo.fill(0); toEdge.fill(0);
+  toGo.fill(0); toEdge.fill(0); waits.fill(0); goingIn.fill(0);
   if (!FAN.gap) return;
   comers.length = 0;
   for (let i = MAX_SEATS; i < n; i++) if (b.kind[i] === KIND.enemy && b.target[i] >= 0 && ARCHETYPES[b.arch[i]].fans) comers.push(i);
@@ -45,35 +51,70 @@ export function planFan(w: World): void {
   let asked = 0;
   for (let t = 0; t < n; t++) {
     if (b.kind[t] !== KIND.wizard && b.kind[t] !== KIND.ally) continue;
-    pack.length = 0;
+    pack.length = 0; out.length = 0;
     asked += comers.length;
     for (const i of comers) {
       if (b.target[i] !== t) continue;
-      const dx = b.x[i] - b.x[t], dy = b.y[i] - b.y[t];
-      if (len(dx, dy) > FAN.from) continue;
+      const dx = b.x[i] - b.x[t], dy = b.y[i] - b.y[t], d = len(dx, dy);
+      if (d > FAN.from) continue;
       bearing[i] = atan2Turns(dy, dx);
+      near[i] = d - (b.ai[i] === AI.approach ? 0 : FAN.keep); // one already at its blows keeps its place
       pack.push(i);
     }
-    const m = pack.length;
-    if (m < 2) continue;
-    pack.sort(byBearing);
-    // in order round the target from the far side of the widest gap, so nobody has to cross anybody
-    let first = 0, widest = -1;
-    for (let k = 0; k < m; k++) {
-      const gap = k ? bearing[pack[k]] - bearing[pack[k - 1]] : bearing[pack[0]] - bearing[pack[m - 1]] + 1;
-      if (gap > widest) { widest = gap; first = k; }
+    if (FAN.fit && pack.length > FAN.fit) {
+      pack.sort(byNear);
+      for (let k = FAN.fit; k < pack.length; k++) { waits[pack[k]] = 1; out.push(pack[k]); }
+      pack.length = FAN.fit;
     }
-    const from = bearing[pack[first]], gap = Math.min(FAN.gap / 360, 1 / m), edge = Math.min(Math.max(gap, elbow(w, pack[0], t)), 1 / m);
-    const round = (k: number): number => { const a = bearing[pack[(first + k) % m]] - from; return a < 0 ? a + 1 : a; };
-    let mid = 0;
-    for (let k = 0; k < m; k++) mid += round(k) / m;
-    for (let k = 0; k < m; k++) {
-      const i = pack[(first + k) % m], place = k - (m - 1) / 2, now = round(k);
-      toGo[i] = mid + place * gap - now;
-      toEdge[i] = mid + place * edge - now;
-    }
+    goingIn[t] = pack.length;
+    places(w, t, pack);
+    places(w, t, out);
   }
   workAdd('fan bodies', asked);
+}
+
+/** Everyone's place in the fan that `pack` makes round body t. */
+function places(w: World, t: number, pack: number[]): void {
+  const m = pack.length;
+  if (m < 2) return;
+  pack.sort(byBearing);
+  // in order round the target from the far side of the widest gap, so nobody has to cross anybody
+  let first = 0, widest = -1;
+  for (let k = 0; k < m; k++) {
+    const gap = k ? bearing[pack[k]] - bearing[pack[k - 1]] : bearing[pack[0]] - bearing[pack[m - 1]] + 1;
+    if (gap > widest) { widest = gap; first = k; }
+  }
+  const from = bearing[pack[first]], gap = Math.min(FAN.gap / 360, 1 / m), edge = Math.min(Math.max(gap, elbow(w, pack[0], t)), 1 / m);
+  const round = (k: number): number => { const a = bearing[pack[(first + k) % m]] - from; return a < 0 ? a + 1 : a; };
+  let mid = 0;
+  for (let k = 0; k < m; k++) mid += round(k) / m;
+  for (let k = 0; k < m; k++) {
+    const i = pack[(first + k) % m], place = k - (m - 1) / 2, now = round(k);
+    toGo[i] = mid + place * gap - now;
+    toEdge[i] = mid + place * edge - now;
+  }
+}
+
+/** Does body i have to wait for a place at its target? */
+export const waiting = (i: number): boolean => waits[i] === 1;
+
+/** How much further off body t seems to goblin i for having no room (u): one that goes in there already sees none of it. */
+export const crowdedOut = (w: World, i: number, t: number): number =>
+  (FAN.fit && ARCHETYPES[w.bodies.arch[i]].fans && goingIn[t] >= FAN.fit && (w.bodies.target[i] !== t || waits[i]) ? FAN.detour : 0);
+
+/**
+ * Where body i, waiting, goes while its target is at (tx, ty): its own distance off and its own place in the ring of those who
+ * wait, moving on a little every couple of seconds and standing to watch in between (so it needs no side step). `walked`: it
+ * was on its way already. null: it stands, or it is still far out and comes on as ever (`far`).
+ */
+export function prowl(w: World, i: number, tx: number, ty: number, walked: boolean): { spot: [number, number] | null; far: boolean } {
+  const b = w.bodies, dx = b.x[i] - tx, dy = b.y[i] - ty, d = len(dx, dy) || 1, r = FAN.ring + 1.2 * own(i, 3);
+  if (d > r + 2) return { spot: null, far: true };
+  const beat = Math.floor(w.clock[0] / (110 + 70 * own(i, 4)) + own(i, 5)), hop = 0.07 * (2 * own(i + beat * 7, 6) - 1);
+  const turn = Math.max(-0.12, Math.min(0.12, toGo[i] + hop)), c = cosTurns(turn), s = sinTurns(turn);
+  const x = tx + ((dx * c - dy * s) / d) * r, y = ty + ((dx * s + dy * c) / d) * r;
+  const go = len(x - b.x[i], y - b.y[i]) > (walked ? 0.3 : 1) && clearWay(w, b.x[i], b.y[i], x, y);
+  return { spot: go ? [x, y] : null, far: false };
 }
 
 /** Where body i walks now on its way to its target at (tx, ty), `gap` u short of its reach; null: straight there. */

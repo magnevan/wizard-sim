@@ -22,4 +22,4 @@ topic: Sim and determinism
 
 **Rejected.** A slot kept per goblin (state in `buffers()`, and cases for every death and arrival). A general push by weight between all enemies: only the brute was asked for, and it would change every mixed crowd. A frozen or rooted goblin still stands in a brute's way as before.
 
-**Consequences.** The hash trails of the battery's lesson and Survive changed on purpose. Everyone in a fan still presses in when there is no room; crowding is next and can hang on the same order.
+**Consequences.** The hash trails of the battery's lesson and Survive changed on purpose. [Room for six](2026-12-23-room-for-six.md) hangs on the same order.

@@ -594,6 +594,10 @@ add('fan', {
   uneven: { text: 'How much their walk speeds differ (0.12 = up to 12% faster or slower).', reach: 'enemy:swarmer', works: 'enemy.swarmer.speed' },
   weave: { text: 'How far they sway off their path (degrees).', reach: 'enemy:swarmer', works: 'fan.straight' },
   settle: { text: 'Between blows, they edge round to their place once it is more than this many degrees off (under about 22 changes nothing: too short a step).', reach: 'enemy:swarmer', works: 'fan.edge' },
+  fit: { text: 'How many goblins go in at one wizard at once. The rest prowl round, or go for somebody with room. 0 = all go in.', reach: 'enemy:swarmer', works: 'fan.ring fan.detour' },
+  keep: { text: 'Head start (u) a goblin already fighting you has over the rest when places are given out. Low = they swap more.', reach: 'enemy:swarmer', works: 'fan.fit' },
+  ring: { text: 'How far off (u) the ones with no room prowl.', reach: 'enemy:swarmer', works: 'fan.fit' },
+  detour: { text: 'How much further (u) one with no room walks to fight somebody else instead.', reach: 'enemy:swarmer', works: 'fan.fit' },
   edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
 });
 

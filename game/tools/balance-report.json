@@ -2203,10 +2203,10 @@
    "cleared": 5,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 6.5,
-   "wipes": 2.8,
-   "kills": 43.5,
-   "damageTaken": 1622,
+   "downs": 6.8,
+   "wipes": 3,
+   "kills": 44,
+   "damageTaken": 1713.3,
    "clearSeconds": [
     13.5,
     10.8,
@@ -2257,7 +2257,7 @@
    "downs": 7,
    "wipes": 3,
    "kills": 35,
-   "damageTaken": 1542.3,
+   "damageTaken": 1538.3,
    "clearSeconds": [
     11,
     23.2,

@@ -47,7 +47,7 @@ function force(s: Spell): HowLine[] {
   const e = s.form, has = (x: string): boolean => (s.els as readonly string[]).includes(x);
   if (e === 'life') {
     if (has('earth')) return [['Healing', '{combat.healPerLife} per Life rune to everyone round the impact; 70% of that on a tap.'], ['Charge', '{charge.fullSec} s × √runes. A tap spends {charge.minShare} of the runes.']];
-    if (has('ice')) return [['Healing', '{shapes.shardCount} shards, + 1 per Ice, each {combat.healPerLife} per Life rune × {shapes.healShardPower}.'], ['Homing', 'Shards turn toward hurt allies within {shapes.healSeekRange} u.']];
+    if (has('ice')) return [['HPS', '{combat.healPerLife} per Life rune × {shapes.healStreamPower} × {combat.channelRate}, split over {shapes.streamRate} shards a second. Each extra Ice: + {combat.formScaling} as many shards, each healing the same.'], held(s)];
     if (has('lightning')) return [['Healing', 'Per zap: {combat.healPerLife} per Life rune × {shapes.chainHealPower}, every {shapes.arcInterval} s. Jumps heal 80%.'], held(s)];
     const spray = has('fire') || has('water') || has('cold') || has('steam');
     return [['HPS', `{combat.healPerLife} per Life rune × {combat.channelRate}${spray ? '. Everyone behind the nearest target gets {combat.sprayFalloff} of it.' : ' × {shapes.lifeBeamPower}.'}`], held(s)];
@@ -92,15 +92,15 @@ function place(s: Spell): HowLine[] {
     case 'lightning': return [['Damage', `{damage.lightning} × {shapes.strikePower}. ${GROW}.`], ...status(e)];
     case 'arcane': return [['Damage', `{damage.arcane} × {shapes.arcaneBlast}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
     case 'earth': return [['Damage', `{damage.earth} × {shapes.geyserPower}, after {shapes.delayedBlast} s. ${GROW}.`], ...status(e)];
-    case 'life': return [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s to whoever stands in it.']];
+    case 'life': return (s.els as readonly string[]).includes('lightning') && !(s.els as readonly string[]).includes('earth') && !(s.els as readonly string[]).includes('ice') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.healStrikePower}, once, you included. It then leaps to {shapes.arcJumps} hurt allies, + 1 per Lightning, within {shapes.arcJump} u each, for 80%.']] : [['Healing', '35% of {combat.healPerLife} per Life rune every 0.5 s to whoever stands in it.']];
     default: return [];
   }
 }
 
 function burst(s: Spell): HowLine[] {
   const e = s.form;
-  if (e === 'life') return (s.els as readonly string[]).includes('earth') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.imbuePower} to everyone along the line.']] : [['Healing', '{combat.healPerLife} per Life rune × {shapes.palmPower}, once.']];
-  const stretch: HowLine = ['Shape', `Aimed further out its range grows up to × {shapes.imbueFarReach}${e === 'earth' ? '' : ', and it gets narrower'}.`];
+  const stretch: HowLine = ['Shape', `Aimed further out its range grows up to × {shapes.imbueFarReach}${e === 'earth' || (e === 'life' && (s.els as readonly string[]).includes('earth')) ? '' : ', and it gets narrower'}.`];
+  if (e === 'life') return (s.els as readonly string[]).includes('earth') ? [['Healing', '{combat.healPerLife} per Life rune × {shapes.imbuePower} to everyone along the line.'], stretch] : [['Healing', '{combat.healPerLife} per Life rune × {shapes.palmPower}, once.'], stretch];
   if (e === 'lightning') return [['Damage', `{damage.lightning} × {shapes.forkPower} to the nearest {shapes.forkTargets} targets; each bolt jumps once for {damage.lightning} × {shapes.forkJump}. ${GROW}.`], stretch, ...status(e)];
   const out: HowLine[] = [blastHit(e, ' × {shapes.imbuePower}')];
   if (e === 'arcane') out.push(['Charge', '{charge.fullSec} s × √runes. A tap hits at {charge.minShare} strength.']);
@@ -118,7 +118,7 @@ function shield(s: Spell): HowLine[] {
     if (!els.length) return [['Block', '{structures.wardSoftens} of all damage but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked.`]];
     const mend: HowLine[] = has('life') ? [['Healing', '{structures.mendPerSec} HPS to the wearer, however many Life runes.']] : [];
     if (els.every((e) => e === 'life')) return [...mend, ['Cost', `${upkeep}.`]];
-    return [...mend, ['Block', has('arcane') ? 'Resists disruption, not Arcane damage: {structures.wardPerRune} resistance per rune.' : 'Only its own elements: {structures.wardPerRune} resistance per rune. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point blocked.`]];
+    return [...mend, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage, + {structures.wardPerRune} resistance per extra rune.' : '{structures.wardSoftens} of its own elements, + {structures.wardPerRune} resistance per extra rune. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point blocked.`]];
   }
   if (has('earth')) {
     const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];
@@ -224,7 +224,7 @@ function sigil(s: Spell): HowLine[] {
   if (!e) return [['Effect', 'Snares whoever steps on it for {structures.snareTime} s.']];
   if (s.cast === 'force') return [
     ['Fire rate', 'Your turrets spend at most {structures.turretShare} of your {!runes.regen}. A shot costs {structures.turretShotCost} of the spell\'s runes.'],
-    ['Shots', e === 'earth' || (e === 'life' && els.includes('earth')) ? 'Uncharged, as a tap.' : e === 'life' && els.includes('ice') ? 'One volley at a time.' : 'Holds the spell for {rhythm.naturalChannel} s, then rests. Its DPS below is while it fires.'],
+    ['Shots', e === 'earth' || (e === 'life' && els.includes('earth')) ? 'Uncharged, as a tap.' : 'Holds the spell for {rhythm.naturalChannel} s, then rests. Its DPS below is while it fires.'],
   ];
   // what lingers keeps its own strength
   const power = e === 'ice' || e === 'life' ? '' : ` Its hit as it goes off is × {structures.glyphPower}${e === 'lightning' || e === 'arcane' || e === 'earth' ? '' : '; what it leaves behind is not'}.`;

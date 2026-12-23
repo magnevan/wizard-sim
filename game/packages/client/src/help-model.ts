@@ -10,7 +10,7 @@
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
 import {
   ARMS, CASTING, COMBAT, DAMAGE, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  WALL, compile, elementName, formCurve, imbueReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
+  CHARGE, WALL, compile, oneShotBlast, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 
@@ -98,13 +98,17 @@ const sentences = (t: string): string[] => t.split(/(?<=[.!?])\s+/).filter(Boole
 export function shortText(d: SpellDescriptor): string {
   if (d.id === 'elements/self') {
     // the elements simply hit you: each trait says what it does to you
-    return d.payload.map((p) => `${p.trait}: ${lower1(p.text)}`).join(' ') || sentences(d.text)[0];
+    return each(d) || sentences(d.text)[0];
   }
+  // an aura is described by what each of its elements does
+  if (d.id === 'sigil/self' && d.payload.length) return each(d);
   const s = sentences(d.text);
   let out = s[0] ?? '';
-  if (s[1] && out.length + s[1].length < 120) out += ' ' + s[1];
+  if (s[1] && out.length + s[1].length < 150) out += ' ' + s[1];
   return out;
 }
+/** What each element of a Self cast does, named when there are more than one. */
+const each = (d: SpellDescriptor): string => (d.payload.length === 1 ? d.payload[0].text : d.payload.map((p) => `${p.trait}: ${lower1(p.text)}`).join(' '));
 const lower1 = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
 
 /** Splits text into lines of at most `cols` characters, at spaces (a longer word is cut). */
@@ -133,17 +137,35 @@ export function clip(lines: string[], max: number, cols: number): string[] {
 // ---- spell stats --------------------------------------------------------------------------
 
 /**
- * How hard one hit lands, against the per-rune table (the scales in fireSpell, channelTick and the
- * zones). Channels are per second: beams and sprays hit every tick at channelRate, an arc zaps at
- * 0.5 every arcInterval, a spring heals at 0.35 every half second.
+ * How hard one hit of a spell lands against the per-rune table: the scales in fireSpell, channelTick and the zones
+ * (help-numbers.test.ts casts the spells and compares). Channels are per second: beams and sprays hit every tick at channelRate,
+ * an arc zaps every arcInterval, a spring heals every half second. A charged cast counts as fully charged.
  */
-const SHAPE_SCALE: Partial<Record<SpellSpec['shape'], number>> = {
-  patch: 0.5, strike: 1.2, discharge: 0.8, palm: 1.2, geyser: 1.3, spring: 0.7,
-  beam: COMBAT.channelRate, spray: COMBAT.channelRate, arc: 0.5 / SHAPES.arcInterval, stream: COMBAT.channelRate * SHAPES.streamPower,
-};
+function hitScale(spec: SpellSpec): number {
+  const S = SHAPES, h = spec.heal, blast = oneShotBlast(spec), close = !h && (spec.form === EL.earth || spec.form === EL.arcane) ? S.closePower : 1;
+  const steam = spec.scald ? STATUS.steamDamage : 1;
+  switch (spec.shape) {
+    case 'beam': return COMBAT.channelRate * (h ? S.lifeBeamPower : 1) * steam;
+    case 'spray': return COMBAT.channelRate * steam;
+    case 'arc': return ((h ? S.chainHealPower : S.arcPower) / S.arcInterval) * steam;
+    // a healing stream's rate grows by the Ice lent to it, each shard healing the same
+    case 'stream': return COMBAT.channelRate * (h ? S.healStreamPower * formCurve(EL.ice, spec.sizeN, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : S.streamPower) * steam;
+    case 'missile': return (spec.freeze && !h ? 3 * S.iceShardShare : 1) * steam;
+    case 'nova': case 'quake': return (h ? S.healRingPower : blast * close) * steam;
+    case 'imbue': return (spec.form === EL.lightning ? S.forkPower : blast * close * S.imbuePower) * steam;
+    case 'palm': return S.palmPower;
+    case 'discharge': return S.dischargePower * steam;
+    case 'strike': return (h ? S.healStrikePower : S.strikePower) * steam;
+    case 'patch': return 0.5 * steam;
+    case 'blast': return blast * steam;
+    case 'geyser': return blast * S.geyserPower * steam;
+    case 'spring': return 0.7;
+    default: return 1;
+  }
+}
 const PER_SECOND = new Set<SpellSpec['shape']>(['beam', 'spray', 'arc', 'stream', 'spring']);
 /** Shapes that hit with their own payload when cast. Devices and structures are handled one by one. */
-const HITS = new Set<SpellSpec['shape']>(['beam', 'spray', 'arc', 'missile', 'shards', 'stream', 'nova', 'quake', 'discharge', 'patch', 'blast', 'geyser', 'strike', 'spring', 'palm', 'imbue', 'wave']);
+const HITS = new Set<SpellSpec['shape']>(['beam', 'spray', 'arc', 'missile', 'stream', 'nova', 'quake', 'discharge', 'patch', 'blast', 'geyser', 'strike', 'spring', 'palm', 'imbue', 'wave']);
 
 /** One number about a spell: shown in the stats line (unless hidden) and compared by the +1 rune line. */
 export interface Metric {
@@ -172,10 +194,11 @@ const count = (spec: SpellSpec, e: Element): number => spec.counts[EL_ID(e) - 1]
 function payload(spec: SpellSpec, k: number, unit: string, out: Metric[], arm = false): void {
   if (spec.heal) { out.push({ key: 'heal', label: 'HEALS', v: COMBAT.healPerLife * count(spec, 'life') * k, unit }); return; }
   const deep = arm ? deepest(spec.counts, 0, spec.form) : 0;
+  const curve = spec.form === EL.earth && spec.shape !== 'missile' ? 0 : spec.form; // only a Rock itself steepens (hit.ts)
   for (const e of ELS) {
     const c = count(spec, e);
     if (!c || !DAMAGE[e]) continue;
-    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(spec.form, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
+    const id = EL_ID(e), mult = arm ? weaponRunes(c, id === deep) : id === spec.form && c > 1 ? (formCurve(curve, c, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling)) : c;
     out.push({ key: 'dmg:' + e, label: name(e).toUpperCase(), v: DAMAGE[e] * mult * k, unit });
   }
 }
@@ -220,18 +243,11 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
   let note = '';
   // Ice Place is caltrops, which don't hit when they land (effects.ts, case 'patch')
   const caltrops = sh === 'patch' && spec.form === EL_ID('ice');
+  if (caltrops) payload(spec, SHAPES.caltropPerU, ' A UNIT WALKED', m);
   if (HITS.has(sh) && !caltrops) {
     const unit = PER_SECOND.has(sh) ? '/S' : '';
-    let k = SHAPE_SCALE[sh] ?? 1;
-    if (sh === 'shards') {
-      // the whole volley, if every shard hits
-      const shards = SHAPES.shardCount + spec.sizeN;
-      k = SHAPES.shardPower * shards;
-      note = 'ALL SHARDS';
-      m.push({ key: 'shards', label: 'SHARDS', v: shards, unit: '', hidden: true });
-    }
-    if (sh === 'missile') note = 'CHARGED';
-    payload(spec, k, unit, m);
+    if (sh === 'missile') note = spec.freeze && !spec.heal ? 'CHARGED, ALL 3 SHARDS' : 'CHARGED';
+    payload(spec, hitScale(spec), unit, m);
     statuses(spec, m);
     if (spec.mod === 'push') m.push({ key: 'push', label: 'PUSH', v: SHAPES.push * count(spec, 'water') * (spec.channel ? COMBAT.channelStatus : 1), unit: spec.channel ? 'U/S A SECOND' : 'U/S' });
   }
@@ -263,10 +279,10 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     }
     case 'blast': reach('RADIUS', 2 + 0.4 * n); m.push({ key: 'fuse', label: 'FUSE', v: SHAPES.delayedBlast, unit: 'S' }); break;
     case 'geyser': reach('RADIUS', 0.9 + 0.4 * n); m.push({ key: 'fuse', label: 'FUSE', v: SHAPES.delayedBlast, unit: 'S' }); break;
-    case 'spring': reach('RADIUS', 1.4 + 0.4 * n); lasts(6 + 2 * n); break;
-    case 'strike': reach('RADIUS', 0.9); break;
+    case 'spring': reach('RADIUS', 1.8 + 0.4 * n); lasts(6 + 2 * n); break;
+    case 'strike': reach('RADIUS', 0.9); if (spec.heal) m.push({ key: 'jumps', label: 'LEAPS', v: SHAPES.arcJumps + count(spec, 'lightning'), unit: '' }); break;
     case 'imbue': reach('REACH', imbueReach(spec)); break;
-    case 'blink': reach('UP TO', STRUCT.blinkRange); break;
+    case 'palm': reach('REACH', palmReach(spec)); break;
     case 'wave': m.push({ key: 'width', label: 'WIDTH', v: 2 * (STRUCT.waveHalf + STRUCT.waveHalfPerRune * (spec.formN - 1)), unit: 'U' }); break;
     case 'arcwall': case 'drawnwall': case 'ring': {
       // as the sim's wallHp (structures.ts) and wall lives
@@ -278,9 +294,10 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       break;
     }
     case 'ward': {
+      if (queue.every((e) => e === 'shield')) { m.push({ key: 'resist', label: 'BLOCKS', v: Math.round(100 * STRUCT.wardSoftens), unit: '%' }); break; }
       if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'ARMOUR HP', v: STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1), unit: '' }); break; }
-      const most = Math.max(0, ...rest(queue).filter((e) => e !== 'life' && e !== 'shield').map((e) => count(spec, e)));
-      if (most) m.push({ key: 'resist', label: 'RESIST', v: Math.round(100 * (1 - 1 / (1 + STRUCT.wardPerRune * most))), unit: '%' });
+      const most = Math.max(0, ...ELS.filter((e) => e !== 'life' && e !== 'shield').map((e) => count(spec, e)));
+      if (most) m.push({ key: 'resist', label: 'RESIST', v: Math.round(100 * (1 - 1 / (1 / (1 - STRUCT.wardSoftens) + STRUCT.wardPerRune * (most - 1)))), unit: '%' });
       break;
     }
     case 'guard': m.push({ key: 'size', label: 'GUARD HP AND RETREAT', v: 100 * (1 + ARMS.runeSize * (Math.max(1, spec.power - 1) - 1)), unit: '%' }); break;
@@ -291,7 +308,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
         const ic: Cast = sh === 'turret' ? 'force' : 'place', is = compile(inner, ic);
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
         const k = sh === 'turret' && is.shape === 'missile' ? 0.5 : 1; // a tap: half a charged rock
-        for (const x of sub.metrics) if (x.key !== 'windup') m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
+        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.v });
         note = sub.note === 'CHARGED' ? '' : sub.note;
       }
       if (sh === 'turret') {
@@ -302,7 +319,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     }
     case 'orbitals': {
       const inner = rest(queue), orbs = Math.max(1, inner.length);
-      if (inner.length) payload(compile(inner, 'force'), 1.2 / Math.max(1, orbs * 0.5), '', m);
+      if (inner.length) { const shot = compile(inner, 'force'); payload({ ...shot, shape: 'orbitals' }, (STRUCT.orbitPower * oneShotBlast(shot) * (shot.scald ? STATUS.steamDamage : 1)) / spec.counts.reduce((t, c, k) => t + (k === EL.sigil - 1 ? 0 : c), 0), '', m); }
       m.push({ key: 'orbs', label: 'ORBS', v: orbs, unit: '' });
       note = 'AN ORB';
       break;
@@ -318,10 +335,11 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       // every half second (structures.ts): Life regenerates the wearer, Cold chills, Earth shoves; Fire, Haste and Glass don't grow
       const life = count(spec, 'life'), cold = count(spec, 'cold'), earth = count(spec, 'earth'), ice = count(spec, 'ice');
       if (ice) m.push({ key: 'spike', label: 'SPIKES', v: 2 * DAMAGE.ice * STRUCT.spikeAura * ice, unit: '/S' }); // the Spike aura stabs twice a second
-      if (life) m.push({ key: 'regen', label: 'REGEN', v: 6 * life, unit: '/S' });
+      if (life) m.push({ key: 'regen', label: 'REGEN', v: 2 * STRUCT.regenAura * life, unit: '/S' });
       if (cold) m.push({ key: 'chill', label: 'FROST', v: 5 * cold, unit: '/S' });
       if (earth) m.push({ key: 'shove', label: 'SHOVE', v: 6 * earth, unit: 'U/S' });
-      lasts(STRUCT.auraTime); reach('RADIUS', STRUCT.auraRadius);
+      lasts(STRUCT.auraTime);
+      if (queue.some((e) => e !== 'sigil' && e !== 'life' && e !== 'arcane')) reach('RADIUS', STRUCT.auraRadius); // Haste, Regeneration and Opening are the wearer's alone
       break;
     }
     default: break;
@@ -350,7 +368,7 @@ export function spellStats(queue: readonly Element[], cast: Cast, d: SpellDescri
   for (const x of metrics) if (!isDmg(x) && x.key !== 'heal' && !x.hidden) out.push(fmt(x));
   const free = metrics.find((x) => x.key === 'free');
   if (spec.channel && free) out.push(`HOLD: CHANNEL, FREE ${n1(free.v)}S THEN ${RHYTHM.upkeep}/S`);
-  if (spec.charge) out.push(`HOLD: CHARGE UP TO ${RHYTHM.chargeMax}S`);
+  if (spec.charge || (spec.form === EL.arcane && (spec.shape === 'nova' || spec.shape === 'imbue'))) out.push(`HOLD: CHARGE UP TO ${n1(CHARGE.fullSec * Math.sqrt(spec.power))}S`);
   return out;
 }
 
@@ -443,7 +461,7 @@ export const WEAPONS: Record<string, WeaponInfo> = {
   sigil: { name: 'Plain blade', strike: 'A plain slash: physical only.', heavy: 'Hold, then let go, for a harder, wider blow.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   fire: { name: 'Flame sword', strike: 'A slash that sets the target alight.', heavy: 'Sends a crescent of flame rolling forward, setting alight what it hits.', specialName: 'Sweep', special: 'Swings all the way round you.' },
   earth: { name: 'Stone maul', strike: 'A slow, heavy blow that knocks back.', heavy: 'Splits the ground down one lane, often knocking down whoever is in it.', specialName: 'Sweep', special: 'Swings all the way round you.' },
-  ice: { name: 'Ice bow', strike: 'One quick icicle, the quickest shot of any weapon.', heavy: 'Hold to draw a lance, one big icicle that pierces its whole line and grows as you draw.', specialName: 'Splinter shot', special: 'Fires an icicle at the cursor that bursts into flying shards.' },
+  ice: { name: 'Ice bow', strike: 'One quick icicle, the quickest shot of any weapon.', heavy: 'Hold to draw a lance, one big icicle that pierces its whole line and grows as you draw.', specialName: 'Hail', special: 'Lobs an arrow at the cursor, and icicles rain down on the spot.' },
 };
 
 interface GuardInfo { name: string; el: Element; defend: string; retreatName: string; retreat: string; dist: number }

@@ -10,7 +10,7 @@
 import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
-import { drainShield, wardCoat } from './walls';
+import { auraHolder, drainShield, wardCoat } from './walls';
 import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
 import { WALL } from './compile';
 
@@ -18,7 +18,7 @@ import { WALL } from './compile';
 export const HELD = { field: 1, ward: 2, turret: 3, glyph: 4, orbital: 5, weapon: 6, aura: 7, motes: 8, imbue: 9 } as const;
 
 /**
- * Everything seat pays for that Arcane can reach: [kind (HELD), slot]. The slot is the wall, the seat a ward is worn by,
+ * Everything seat pays for that Arcane can reach: [kind (HELD), slot]. The slot is the wall, the seat a ward or an aura is worn by,
  * or the device; 0 for the rest. Matter and released effects are absent by design. For the HUD and the tests; the sim's
  * hits go straight to what they struck.
  */
@@ -31,7 +31,7 @@ export function heldMagic(w: World, seat: number): [number, number][] {
     out.push([dv.type[k] === DEVICE.turret ? HELD.turret : dv.type[k] === DEVICE.orbital ? HELD.orbital : HELD.glyph, k]);
   }
   if (s.weapon[seat] && s.weaponUses[seat] > 0) out.push([HELD.weapon, 0]);
-  if (s.aura[seat] > 0) out.push([HELD.aura, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) if (s.aura[j] > 0 && auraHolder(w, j) === seat) out.push([HELD.aura, j]);
   if (s.motes[seat] > 0) out.push([HELD.motes, 0]);
   if (w.bodies.blessT[seat] > 0) out.push([HELD.imbue, 0]);
   return out;

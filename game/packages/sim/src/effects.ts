@@ -12,7 +12,7 @@ import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
 import { clipRay, disruptOf, fieldAlong, isRockHit, magicOf, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
-import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch } from './compile';
+import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded } from './guards';
 import { ARCHETYPES } from './archetypes';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
@@ -38,6 +38,17 @@ export function placeRadius(w: World, src: number, spec: SpellSpec): number {
     default: return 1.4;
   }
 }
+
+/** How far a ring cast on yourself reaches, u (the nova, the Earthquake, the Discharge; a fixture's own ring), at the `share` it was charged to. */
+export function ringRadius(w: World, src: number, spec: SpellSpec, share = 1): number {
+  const n = spec.formN;
+  if (spec.shape === 'discharge') return 4 + n;
+  const full = (possessed(w, src) ? possession(w).ring : spec.shape === 'quake' ? SHAPES.novaRadius + 1 : SHAPES.novaRadius) + SHAPES.novaPerRune * (n - 1);
+  return full * chargeReach(share);
+}
+
+/** A charged cast's reach at the `share` it was charged to: CHARGE.minReach of it at the least. */
+export const chargeReach = (share: number): number => (share < 1 ? CHARGE.minReach + (1 - CHARGE.minReach) * share : 1);
 
 /** Lightning on water surges through everyone standing in water nearby. */
 function surge(w: World, x: number, y: number, p: Payload, src: number): void {
@@ -105,7 +116,7 @@ export interface FireExtra {
 /** The share of a charged cast's runes spent (and of its strength) at `charge` 0..1 held: CHARGE.minShare at a tap, all of them at full. */
 export const chargeShare = (charge: number): number => CHARGE.minShare + (1 - CHARGE.minShare) * Math.max(0, Math.min(1, charge));
 
-/** A one-shot cast's multiplier: flat for Arcane and Ice; for Fire, Cold and a Steam-led spell it also turns the spray's square-root curve into COMBAT.formScaling a rune; 1 for the rest. */
+/** A one-shot cast's multiplier: flat for Arcane and Ice; for Fire, Cold and a Steam-led spell it also turns the spray's curve (COMBAT.sprayExp) into COMBAT.formScaling a rune; 1 for the rest. */
 export function oneShotBlast(spec: SpellSpec): number {
   const n = spec.formN;
   // Arcane and Ice grow by COMBAT.formScaling in the hit itself (elements.ts formCurve), so they take a flat bonus here
@@ -113,14 +124,16 @@ export function oneShotBlast(spec: SpellSpec): number {
   if (spec.form === EL.arcane && !spec.heal) return SHAPES.arcaneBlast;
   if (spec.form === EL.ice) return SHAPES.iceBlast;
   const blastBase = spec.form === EL.fire || (spec.scald && spec.form === EL.water) ? SHAPES.fireBlast : spec.form === EL.cold && !spec.freeze ? SHAPES.coldBlast : 0;
-  return blastBase ? (blastBase * (1 + COMBAT.formScaling * (n - 1))) / Math.sqrt(n) : 1;
+  return blastBase ? (blastBase * (1 + COMBAT.formScaling * (n - 1))) / formCurve(EL.fire, n, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling) : 1;
 }
+
+/** How far src's burst stretches, 0..1: aimed further out it grows longer and narrower (a seat's own aim; anything else casts it unstretched). */
+const stretchOf = (w: World, src: number): number => (src < MAX_SEATS && w.seats.active[src] ? imbueStretch(len(w.seats.aimX[src], w.seats.aimY[src])) : 0);
 
 /** The imbued burst: every queued element at full power in a short cone in front of you, as Magicka's imbue-and-release. Nothing stays in hand. `k` is the caster's scale, `power` the hit's (k x blast x close). */
 function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y: number, face: number, dx: number, dy: number, k: number, power: number, share = 1): void {
-  // aimed further out, the cone stretches: longer and narrower (a seat's own aim; anything else casts it unstretched)
-  const st = src < MAX_SEATS && w.seats.active[src] ? imbueStretch(len(w.seats.aimX[src], w.seats.aimY[src])) : 0;
-  const b = w.bodies, reach = imbueReach(spec, st) * (share < 1 ? CHARGE.minReach + (1 - CHARGE.minReach) * share : 1), half = imbueHalf(st);
+  const st = stretchOf(w, src);
+  const b = w.bodies, reach = imbueReach(spec, st) * chargeReach(share), half = imbueHalf(st);
   if (spec.form === EL.lightning) fork(w, src, spec, face, reach, k, half);
   else {
     setHitKind(HIT_KIND.burst);
@@ -149,8 +162,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
   const b = w.bodies, x = ex.ox ?? b.x[src], y = ex.oy ?? b.y[src];
   const dx = cosTurns(face), dy = sinTurns(face);
   const n = spec.formN, p = payloadOf(spec), k = ex.scale ?? 1;
-  // Fire's and Cold's one-shot casts: their table damage is a spray's per-second rate on the sqrt curve, so a
-  // single blast needs its own multiplier, and it pays +70 % a rune like Arcane's nova rather than sqrt(n).
+  // Fire's and Cold's one-shot casts: their table damage is a spray's per-second rate on the spray's curve, so a
+  // single blast needs its own multiplier, and it pays +70 % a rune like Arcane's nova rather than n ^ sprayExp.
   // (Steam, Water + Fire, takes Fire's blast whichever of the two leads: its hits are scaled down in hit.ts instead.
   // Mixed into another element's spell it takes none: why: design/2026-12-22-steam-mixed-in-no-blast)
   const blast = oneShotBlast(spec);
@@ -188,26 +201,12 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       break;
     }
-    case 'shards': {
-      const count = SHAPES.shardCount + spec.sizeN; // for a Life spell, more Cold lends more shards
-      // every shard at the same power; extra shards pack the same fan denser rather than widening it,
-      // so it's a shotgun: up close every shard lands
-      const spread = (SHAPES.shardSpread * SHAPES.shardCount) / count;
-      for (let j = 0; j < count; j++) {
-        const a = face + (j - (count - 1) / 2) * spread;
-        const m = spawnMissile(w, src, p, cosTurns(a), sinTurns(a), 2, (spec.heal ? SHAPES.healShardPower : SHAPES.shardPower) * k, 0, 0, ex.ox, ex.oy);
-        // Ice's identity is quick flight: its shards fly faster than other missiles (Life's healing shards don't)
-        if (m >= 0 && spec.form === EL.ice) { w.missiles.vx[m] *= SHAPES.iceFlight; w.missiles.vy[m] *= SHAPES.iceFlight; }
-      }
-      break;
-    }
     case 'imbue': case 'nova': case 'quake': {
       // a fixture has one close-range blast: the Weapon's burst and the Area ring both make its half-ring (the battery's defences)
       const fixed = possessed(w, src);
       const sh = ex.share ?? 1;
       if (spec.shape === 'imbue' && !fixed) { imbue(w, src, p, spec, x, y, face, dx, dy, k, k * blast * close * sh, ex.share); break; }
-      const full = (fixed ? possession(w).ring : spec.shape === 'quake' ? SHAPES.novaRadius + 1 : SHAPES.novaRadius) + SHAPES.novaPerRune * (n - 1);
-      const r = full * (sh < 1 ? CHARGE.minReach + (1 - CHARGE.minReach) * sh : 1);
+      const r = ringRadius(w, src, spec, sh);
       // Leaves the floor alone: a floor laid round you soaks or burns you, the caster (Place is for floors).
       // Area is the close, risky cast, so a spray element's ring is its strongest instant hit on its own axis:
       // the Frost ring chills harder, the Splash ring pushes further. The Fire ring's burst is already that.
@@ -221,7 +220,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     }
     case 'discharge':
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= 4 + n) zap(w, src, i, p, SHAPES.dischargePower * k);
+        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec)) zap(w, src, i, p, SHAPES.dischargePower * k);
       }
       break;
     case 'patch': {
@@ -273,21 +272,25 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(6 + 2 * n) * lingerLife(w, src)), 0); break;
     case 'strike':
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
+      if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
       disc(w, p, src, tx, ty, placeRadius(w, src, spec), SHAPES.strikePower * k, -1);
       surge(w, tx, ty, p, src);
       break;
     case 'swing': // an empty Weapon cast: the bare staff's shove (your hands' moves go through heldBlow)
       weaponBlow(w, src, face, { ...blowOf('staff'), scale: k, look: 0, p: null, move: 'strike', ox: ex.ox, oy: ex.oy });
       break;
-    case 'palm':
+    case 'palm': {
+      // aimed further out it stretches, as the other bursts do. The event marks its middle: `amount` half its reach, `half` its half-angle
+      const st = stretchOf(w, src), reach = palmReach(spec, st), half = palmHalf(st);
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && inCone(x, y, face, 0.08, 3, b.x[i], b.y[i], b.r[i])) hit(w, i, p, hitOpts(p, src, SHAPES.palmPower * k, dx, dy));
+        if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) hit(w, i, p, hitOpts(p, src, SHAPES.palmPower * k, dx, dy));
       }
-      burstEvent(w, src, x + dx * 1.5, y + dy * 1.5, 1.5, EL.life);
+      w.events.push({ tick: w.clock[0], kind: 'burst', who: src, x: x + dx * reach / 2, y: y + dy * reach / 2, amount: reach / 2, half, look: EL.life });
       break;
+    }
     case 'self': selfHit(w, src, spec, ex.on ?? src); break;
     case 'blink': {
-      // To the cursor (tx, ty, already clamped to blinkRange), or the nearest free spot short of it.
+      // To the cursor (tx, ty), or the nearest free spot short of it.
       const r = b.r[src];
       let nx = Math.max(-w.dims.w / 2 + r, Math.min(w.dims.w / 2 - r, tx));
       let ny = Math.max(-w.dims.h / 2 + r, Math.min(w.dims.h / 2 - r, ty));
@@ -313,6 +316,25 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     }
     case 'todo': w.events.push({ tick: w.clock[0], kind: 'todo', who: src, x, y, text: spec.title }); break;
     default: break;
+  }
+}
+
+/**
+ * Life + Lightning placed: the bolt heals whoever it lands on, you too, then leaps on from there to the nearest hurt ally and from
+ * ally to ally as Chain heal does (arcJumps, one more an extra Lightning), each leap at 80 %. Landing beside somebody is enough to reach them.
+ */
+function healStrike(w: World, src: number, spec: SpellSpec, p: Payload, x: number, y: number, k: number): void {
+  const b = w.bodies, team = b.team[src], done: number[] = [];
+  disc(w, p, src, x, y, placeRadius(w, src, spec), SHAPES.healStrikePower * k, -1, undefined, 1, done);
+  for (let j = SHAPES.arcJumps + spec.counts[EL.lightning - 1]; j > 0; j--) {
+    const next = jumpTarget(w, x, y, SHAPES.arcJump, done, team, team);
+    if (next < 0) return;
+    const dx = b.x[next] - x, dy = b.y[next] - y, d = len(dx, dy) || 1;
+    w.events.push({ tick: w.clock[0], kind: 'zap', who: -1, x, y, x2: b.x[next], y2: b.y[next], look: p.look });
+    setHitKind(HIT_KIND.arc);
+    hit(w, next, p, hitOpts(p, src, SHAPES.healStrikePower * k * 0.8, dx / d, dy / d));
+    done.push(next);
+    x = b.x[next]; y = b.y[next];
   }
 }
 
@@ -475,9 +497,11 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
 
 /**
  * One tick of a channel (beam, spray, arc) from body `src`, aimed at `face`. With `from`, it runs from a
- * turret's spot (or the Echo's): the hits are still `src`'s, but the channel keeps its own clock and its own far end.
+ * turret's spot (or the Echo's): the hits are still `src`'s, but the channel keeps its own clock and its own far end. A
+ * turret also gives how far off its target is (`aimD`).
  */
-export function channelTick(w: World, src: number, spec: SpellSpec, face: number, from?: { x: number; y: number; t: number; end: (ex: number, ey: number) => void }): void {
+export function channelTick(w: World, src: number, spec: SpellSpec, face: number, from?: { x: number; y: number; t: number; aimD?: number; end: (ex: number, ey: number) => void }): void {
+  const mends = spec.heal && from?.aimD !== undefined; // a healing turret mends its owner too; your own hands and your Echo never do
   const b = w.bodies, s = w.seats, x = from ? from.x : b.x[src], y = from ? from.y : b.y[src], p = payloadOf(spec);
   const dx = cosTurns(face), dy = sinTurns(face);
   const rate = COMBAT.channelRate * DT;
@@ -488,7 +512,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
   if (spec.shape === 'beam') {
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || i === src) continue;
+      if (!alive(w, i) || (i === src && !mends)) continue;
       const d = rayCircle(x, y, dx, dy, b.x[i], b.y[i], b.r[i] + SHAPES.beamWidth / 2);
       if (d >= 0 && d < reach) { reach = d; target = i; }
     }
@@ -523,7 +547,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // a fixture's stream may also splash round where it lands (a defence's: what's at the foot of the wall burns, battery.ts)
     const splash = possessed(w, src) ? possession(w).splash : 0, lx = x + dx * wallD, ly = y + dy * wallD;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || i === src) continue;
+      if (!alive(w, i) || (i === src && !mends)) continue;
       const near = splash > 0 && len(b.x[i] - lx, b.y[i] - ly) <= splash + b.r[i];
       if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i, b.team[src])) inside.push(i);
     }
@@ -545,18 +569,20 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // beat by up to half of streamJitter of the gap between shots (a hash of its number), so the beat doesn't show
     // (the first leaves at once).
     setEnd(x + dx * SHAPES.streamRange, y + dy * SHAPES.streamRange);
-    const grow = formCurve(EL.ice, Math.max(1, spec.formN), COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling), rate = SHAPES.streamRate * grow;
+    // A heal's (Life + Ice) lanes and rate go by the Ice lent to it, and each shard heals the same, so more Ice heals more.
+    const ice = Math.max(1, spec.sizeN);
+    const grow = formCurve(EL.ice, ice, COMBAT.sprayExp, COMBAT.rockExp, COMBAT.formScaling), rate = SHAPES.streamRate * grow;
     const fire = (shot: number): void => {
     const settle = Math.min(1, t / T(SHAPES.streamSettle));
     const spread = SHAPES.streamSpread + (SHAPES.streamSettled - SHAPES.streamSpread) * settle;
     const a = face + spread * (2 * ((shot * 0.618034) % 1) - 1);
-    const scale = (COMBAT.channelRate * SHAPES.streamPower) / rate;
+    const scale = (COMBAT.channelRate * (spec.heal ? SHAPES.healStreamPower / SHAPES.streamRate : SHAPES.streamPower / rate));
     const full = SHAPES.missileSpeed * SHAPES.iceFlight;
     // Each shard comes down on the ground round the aim point and ends there, rather than
     // flying on and crossing over
     // each other: its landing point is the aim, scattered up to streamLandAlong u past it and streamLandAcross u across
     // it by a hash of the shot (pure, no rng; never short of the aim, so what you aim at is hit), and it steers onto that point (tickMissiles: PF.land ends it there).
-    const aimD = !from && src < MAX_SEATS ? streamAimD(w, src) : 6; // a turret or the Echo: a mid-range bow
+    const aimD = !from && src < MAX_SEATS ? streamAimD(w, src) : from?.aimD ?? 6; // a turret: its target; the Echo: a mid-range bow
     const ax = cosTurns(a), ay = sinTurns(a);
     const along = aimD + SHAPES.streamLandAlong * shotHash(shot, 3), across = SHAPES.streamLandAcross * (2 * shotHash(shot, 4) - 1);
     const tx = x + ax * along - ay * across, ty = y + ay * along + ax * across;
@@ -564,6 +590,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       const m = spawnMissile(w, src, p, ax, ay, 2, scale, 0, 0, from?.x, from?.y);
       if (m >= 0) {
         const mm = w.missiles;
+        if (!mends) mm.lastHit[m] = src;
         mm.vx[m] = ax * full; mm.vy[m] = ay * full; mm.life[m] = T(SHAPES.streamRange / full);
         mm.tx[m] = tx; mm.ty[m] = ty; mm.arcL[m] = -1; mm.flags[m] |= PF.land;
       }
@@ -572,11 +599,12 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // The arc: out from your side in the lane's direction (the outer lanes behind you), a float straight on, then a turn
     // of at least streamArcRadius round onto the cursor, then a race to it (tickMissiles: steerArc). The shards take
     // turns across 2, 4 or 6 lanes by the Ice in the spell.
-    const lane = streamLane(spec.formN, streamLaneOf(spec.formN, shot), aimD), { out, radius } = lane, turn = lane.turn + SHAPES.streamArcJitter * (2 * shotHash(shot, 2) - 1);
+    const lane = streamLane(ice, streamLaneOf(ice, shot), aimD), { out, radius } = lane, turn = lane.turn + SHAPES.streamArcJitter * (2 * shotHash(shot, 2) - 1);
     const hx = ax * cosTurns(turn) - ay * sinTurns(turn), hy = ax * sinTurns(turn) + ay * cosTurns(turn);
     const m = spawnMissile(w, src, p, hx, hy, 2, scale, 0, 0, from?.x, from?.y);
     if (m >= 0) {
       const mm = w.missiles, v0 = full * SHAPES.streamArcStart;
+      if (!mends) mm.lastHit[m] = src;
       mm.tx[m] = tx; mm.ty[m] = ty; mm.arcL[m] = out; mm.arcR[m] = arcRadius(mm.x[m], mm.y[m], hx, hy, tx, ty, out, radius);
       mm.flags[m] |= PF.arc | PF.land; mm.life[m] = T(SHAPES.streamRange / full + 2); // the float and the turn (behind you, for the outer lanes)
       mm.vx[m] = hx * v0; mm.vy[m] = hy * v0;

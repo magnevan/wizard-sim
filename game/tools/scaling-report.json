@@ -22,49 +22,49 @@
      "n": 2,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 57.7,
-     "crowd": 202.7,
+     "value": 71.1,
+     "crowd": 248.1,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 28.9,
-     "perSecond": 19.6,
-     "gain": 1.37
+     "perRune": 35.5,
+     "perSecond": 24.1,
+     "gain": 1.68
     },
     {
      "n": 3,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 69,
-     "crowd": 240.8,
+     "value": 97.5,
+     "crowd": 337.8,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 23,
-     "perSecond": 23.2,
-     "gain": 1.19
+     "perRune": 32.5,
+     "perSecond": 32.9,
+     "gain": 1.37
     },
     {
      "n": 4,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 78,
-     "crowd": 271.6,
+     "value": 122.4,
+     "crowd": 422.6,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 19.5,
-     "perSecond": 26.1,
-     "gain": 1.13
+     "perRune": 30.6,
+     "perSecond": 41,
+     "gain": 1.26
     },
     {
      "n": 5,
      "title": "Flamethrower",
      "shape": "spray",
-     "value": 85.6,
-     "crowd": 297.5,
+     "value": 146.1,
+     "crowd": 503.3,
      "runes": 5,
      "seconds": 3,
-     "perRune": 17.1,
-     "perSecond": 28.5,
-     "gain": 1.1
+     "perRune": 29.2,
+     "perSecond": 48.7,
+     "gain": 1.19
     }
    ]
   },
@@ -156,49 +156,49 @@
      "n": 2,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 102.1,
-     "crowd": 510.3,
+     "value": 104.7,
+     "crowd": 523.3,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 51,
-     "perSecond": 113.4,
-     "gain": 1.85
+     "perRune": 52.3,
+     "perSecond": 116.3,
+     "gain": 1.9
     },
     {
      "n": 3,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 147.9,
-     "crowd": 739.4,
+     "value": 153.5,
+     "crowd": 767.5,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 49.3,
-     "perSecond": 155.7,
-     "gain": 1.45
+     "perRune": 51.2,
+     "perSecond": 161.6,
+     "gain": 1.47
     },
     {
      "n": 4,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 193,
-     "crowd": 965.2,
+     "value": 201.9,
+     "crowd": 1009.6,
      "runes": 4,
      "seconds": 1,
-     "perRune": 48.3,
-     "perSecond": 193,
-     "gain": 1.31
+     "perRune": 50.5,
+     "perSecond": 201.9,
+     "gain": 1.32
     },
     {
      "n": 5,
      "title": "Fire patch",
      "shape": "patch",
-     "value": 237.7,
-     "crowd": 1188.7,
+     "value": 250,
+     "crowd": 1249.9,
      "runes": 5,
      "seconds": 1.05,
-     "perRune": 47.5,
-     "perSecond": 226.4,
-     "gain": 1.23
+     "perRune": 50,
+     "perSecond": 238.1,
+     "gain": 1.24
     }
    ]
   },
@@ -223,49 +223,49 @@
      "n": 2,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 17.9,
-     "crowd": 60.9,
+     "value": 22.4,
+     "crowd": 76,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 9,
-     "perSecond": 6.1,
-     "gain": 1.4
+     "perRune": 11.2,
+     "perSecond": 7.6,
+     "gain": 1.75
     },
     {
      "n": 3,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 21.7,
-     "crowd": 73.6,
+     "value": 31.2,
+     "crowd": 105.9,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 7.2,
-     "perSecond": 7.3,
-     "gain": 1.21
+     "perRune": 10.4,
+     "perSecond": 10.5,
+     "gain": 1.39
     },
     {
      "n": 4,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 24.7,
-     "crowd": 83.9,
+     "value": 39.5,
+     "crowd": 134.2,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 6.2,
-     "perSecond": 8.3,
-     "gain": 1.14
+     "perRune": 9.9,
+     "perSecond": 13.2,
+     "gain": 1.27
     },
     {
      "n": 5,
      "title": "Frost spray",
      "shape": "spray",
-     "value": 27.2,
-     "crowd": 92.5,
+     "value": 47.4,
+     "crowd": 161.1,
      "runes": 5,
      "seconds": 3,
-     "perRune": 5.4,
-     "perSecond": 9.1,
-     "gain": 1.1
+     "perRune": 9.5,
+     "perSecond": 15.8,
+     "gain": 1.2
     }
    ]
   },
@@ -357,49 +357,49 @@
      "n": 2,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 37.1,
-     "crowd": 185.6,
+     "value": 46.3,
+     "crowd": 231.7,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 18.6,
-     "perSecond": 41.2,
-     "gain": 1.65
+     "perRune": 23.2,
+     "perSecond": 51.5,
+     "gain": 2.06
     },
     {
      "n": 3,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 52,
-     "crowd": 259.8,
+     "value": 74.8,
+     "crowd": 373.9,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 17.3,
-     "perSecond": 54.7,
-     "gain": 1.4
+     "perRune": 24.9,
+     "perSecond": 78.7,
+     "gain": 1.61
     },
     {
      "n": 4,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 67.5,
-     "crowd": 337.5,
+     "value": 108,
+     "crowd": 540,
      "runes": 4,
      "seconds": 1,
-     "perRune": 16.9,
-     "perSecond": 67.5,
-     "gain": 1.3
+     "perRune": 27,
+     "perSecond": 108,
+     "gain": 1.44
     },
     {
      "n": 5,
      "title": "Freezing fog",
      "shape": "patch",
-     "value": 83.9,
-     "crowd": 419.3,
+     "value": 146,
+     "crowd": 730.2,
      "runes": 5,
      "seconds": 1.05,
-     "perRune": 16.8,
-     "perSecond": 79.9,
-     "gain": 1.24
+     "perRune": 29.2,
+     "perSecond": 139.1,
+     "gain": 1.35
     }
    ]
   },
@@ -424,49 +424,49 @@
      "n": 2,
      "title": "Water spray",
      "shape": "spray",
-     "value": 6.2,
-     "crowd": 22.2,
+     "value": 8.2,
+     "crowd": 29.1,
      "runes": 2,
      "seconds": 2.95,
-     "perRune": 3.1,
-     "perSecond": 2.1,
-     "gain": 0.89
+     "perRune": 4.1,
+     "perSecond": 2.8,
+     "gain": 1.18
     },
     {
      "n": 3,
      "title": "Water spray",
      "shape": "spray",
-     "value": 6.1,
-     "crowd": 21.4,
+     "value": 9.6,
+     "crowd": 33.4,
      "runes": 3,
      "seconds": 2.97,
-     "perRune": 2,
-     "perSecond": 2.1,
-     "gain": 0.98
+     "perRune": 3.2,
+     "perSecond": 3.2,
+     "gain": 1.17
     },
     {
      "n": 4,
      "title": "Water spray",
      "shape": "spray",
-     "value": 6.3,
-     "crowd": 21.5,
+     "value": 11.1,
+     "crowd": 38.3,
      "runes": 4,
      "seconds": 2.98,
-     "perRune": 1.6,
-     "perSecond": 2.1,
-     "gain": 1.02
+     "perRune": 2.8,
+     "perSecond": 3.7,
+     "gain": 1.15
     },
     {
      "n": 5,
      "title": "Water spray",
      "shape": "spray",
-     "value": 6.4,
-     "crowd": 22,
+     "value": 12.7,
+     "crowd": 43.1,
      "runes": 5,
      "seconds": 3,
-     "perRune": 1.3,
-     "perSecond": 2.1,
-     "gain": 1.02
+     "perRune": 2.5,
+     "perSecond": 4.2,
+     "gain": 1.15
     }
    ]
   },
@@ -491,49 +491,49 @@
      "n": 2,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 5.7,
-     "crowd": 28.3,
+     "value": 7.1,
+     "crowd": 35.3,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 2.8,
-     "perSecond": 13.1,
-     "gain": 1.41
+     "perRune": 3.5,
+     "perSecond": 16.3,
+     "gain": 1.77
     },
     {
      "n": 3,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 6.9,
-     "crowd": 34.6,
+     "value": 10,
+     "crowd": 49.9,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 2.3,
-     "perSecond": 14.3,
-     "gain": 1.22
+     "perRune": 3.3,
+     "perSecond": 20.6,
+     "gain": 1.41
     },
     {
      "n": 4,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 8,
-     "crowd": 40,
+     "value": 12.8,
+     "crowd": 64,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 2,
-     "perSecond": 15,
-     "gain": 1.15
+     "perRune": 3.2,
+     "perSecond": 24,
+     "gain": 1.28
     },
     {
      "n": 5,
      "title": "Splash ring",
      "shape": "nova",
-     "value": 8.9,
-     "crowd": 44.7,
+     "value": 15.6,
+     "crowd": 77.9,
      "runes": 5,
      "seconds": 0.58,
-     "perRune": 1.8,
-     "perSecond": 15.3,
-     "gain": 1.12
+     "perRune": 3.1,
+     "perSecond": 26.7,
+     "gain": 1.22
     }
    ]
   },
@@ -558,49 +558,49 @@
      "n": 2,
      "title": "Rain",
      "shape": "patch",
-     "value": 2.8,
-     "crowd": 14.1,
+     "value": 3.5,
+     "crowd": 17.7,
      "runes": 2,
      "seconds": 0.9,
-     "perRune": 1.4,
-     "perSecond": 3.1,
-     "gain": 1.41
+     "perRune": 1.8,
+     "perSecond": 3.9,
+     "gain": 1.77
     },
     {
      "n": 3,
      "title": "Rain",
      "shape": "patch",
-     "value": 3.5,
-     "crowd": 17.3,
+     "value": 5,
+     "crowd": 24.9,
      "runes": 3,
      "seconds": 0.95,
-     "perRune": 1.2,
-     "perSecond": 3.6,
-     "gain": 1.22
+     "perRune": 1.7,
+     "perSecond": 5.2,
+     "gain": 1.41
     },
     {
      "n": 4,
      "title": "Rain",
      "shape": "patch",
-     "value": 4,
-     "crowd": 20,
+     "value": 6.4,
+     "crowd": 32,
      "runes": 4,
      "seconds": 1,
-     "perRune": 1,
-     "perSecond": 4,
-     "gain": 1.15
+     "perRune": 1.6,
+     "perSecond": 6.4,
+     "gain": 1.28
     },
     {
      "n": 5,
      "title": "Rain",
      "shape": "patch",
-     "value": 4.5,
-     "crowd": 22.4,
+     "value": 7.8,
+     "crowd": 38.9,
      "runes": 5,
      "seconds": 1.05,
-     "perRune": 0.9,
-     "perSecond": 4.3,
-     "gain": 1.12
+     "perRune": 1.6,
+     "perSecond": 7.4,
+     "gain": 1.22
     }
    ]
   },
@@ -1420,10 +1420,10 @@
     {
      "add": "fire",
      "title": "Flamethrower",
-     "value": 57.7,
-     "crowd": 202.7,
-     "gain": 1.37,
-     "crowdGain": 1.35
+     "value": 71.1,
+     "crowd": 248.1,
+     "gain": 1.68,
+     "crowdGain": 1.65
     }
    ]
   },
@@ -1454,10 +1454,10 @@
     {
      "add": "fire",
      "title": "Fire patch",
-     "value": 102.1,
-     "crowd": 510.3,
-     "gain": 1.85,
-     "crowdGain": 1.85
+     "value": 104.7,
+     "crowd": 523.3,
+     "gain": 1.9,
+     "crowdGain": 1.9
     }
    ]
   },
@@ -1471,10 +1471,10 @@
     {
      "add": "cold",
      "title": "Frost spray",
-     "value": 17.9,
-     "crowd": 60.9,
-     "gain": 1.4,
-     "crowdGain": 1.4
+     "value": 22.4,
+     "crowd": 76,
+     "gain": 1.75,
+     "crowdGain": 1.75
     }
    ]
   },
@@ -1505,10 +1505,10 @@
     {
      "add": "cold",
      "title": "Freezing fog",
-     "value": 37.1,
-     "crowd": 185.6,
-     "gain": 1.65,
-     "crowdGain": 1.65
+     "value": 46.3,
+     "crowd": 231.7,
+     "gain": 2.06,
+     "crowdGain": 2.06
     }
    ]
   },
@@ -1522,10 +1522,10 @@
     {
      "add": "water",
      "title": "Water spray",
-     "value": 6.2,
-     "crowd": 22.2,
-     "gain": 0.89,
-     "crowdGain": 0.85
+     "value": 8.2,
+     "crowd": 29.1,
+     "gain": 1.18,
+     "crowdGain": 1.11
     }
    ]
   },
@@ -1539,10 +1539,10 @@
     {
      "add": "water",
      "title": "Splash ring",
-     "value": 5.7,
-     "crowd": 28.3,
-     "gain": 1.41,
-     "crowdGain": 1.41
+     "value": 7.1,
+     "crowd": 35.3,
+     "gain": 1.77,
+     "crowdGain": 1.77
     }
    ]
   },
@@ -1556,10 +1556,10 @@
     {
      "add": "water",
      "title": "Rain",
-     "value": 2.8,
-     "crowd": 14.1,
-     "gain": 1.41,
-     "crowdGain": 1.41
+     "value": 3.5,
+     "crowd": 17.7,
+     "gain": 1.77,
+     "crowdGain": 1.77
     }
    ]
   },
@@ -2103,10 +2103,10 @@
     },
     {
      "add": "lightning",
-     "title": "Healing spring",
-     "value": 78.4,
+     "title": "Healing bolt",
+     "value": 28,
      "crowd": 0,
-     "gain": 1,
+     "gain": 0.36,
      "crowdGain": null
     },
     {

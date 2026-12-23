@@ -22,8 +22,8 @@ export const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8
 const LAYER_1: Element[] = ['water', 'life', 'shield', 'cold'];
 const LAYER_2: Element[] = ['lightning', 'arcane', 'sigil', 'fire'];
 const MOVE_DEADZONE = 0.22, AIM_DEADZONE = 0.3;
-/** Aim reticle distance: 2.5 u at a light tilt, up to the Place range at full tilt. */
-const AIM_MIN = 2.5, AIM_MAX = 9;
+/** Aim reticle distance: 2.5 u at a light tilt, about to the view's edge at full tilt. */
+const AIM_MIN = 2.5, AIM_MAX = 14;
 
 /** A stick pushed up means up on the screen, which is diagonal in the world. */
 function screenStick([u, v]: [number, number]): [number, number] { return [toX(u, v), toY(u, v)]; }
@@ -58,7 +58,7 @@ export function padStep(mem: PadMemory, cur: PadState): PlayerInput {
 
   const [rx, ry] = screenStick(stick(cur.axes, 2, AIM_DEADZONE));
   const tilt = Math.hypot(rx, ry);
-  if (tilt > 0) { const d = AIM_MIN + (AIM_MAX - AIM_MIN) * Math.min(1, tilt); mem.aimX = (rx / tilt) * d; mem.aimY = (ry / tilt) * d; }
+  if (tilt > 0) { const d = AIM_MIN + (AIM_MAX - AIM_MIN) * Math.min(1, tilt) ** 2; mem.aimX = (rx / tilt) * d; mem.aimY = (ry / tilt) * d; }
   const [mx, my] = screenStick(stick(cur.axes, 0, MOVE_DEADZONE));
   mem.prev = cur;
   return quantize({ buttons, press0: presses[0] ?? 0, press1: presses[1] ?? 0, moveX: mx * 127, moveY: my * 127, aimX: mem.aimX / AIM_UNIT, aimY: mem.aimY / AIM_UNIT });

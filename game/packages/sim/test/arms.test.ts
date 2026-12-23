@@ -433,7 +433,7 @@ describe('weapons: Heavies and Specials', () => {
     const ally = new Driver(w, 1);
     const uses = w.seats.weaponUses[0];
     d.aimAt(3, 0);
-    for (let k = 0; k < 120; k++) step(w, [d.input({ buttons: BTN.force }), ally.input({ moveX: 60 }), NO_INPUT, NO_INPUT]);
+    for (let k = 0; k < 120; k++) step(w, [d.input({ buttons: BTN.force }), ally.input({ moveX: 45 }), NO_INPUT, NO_INPUT]);
     expect(w.seats.linkTo[0]).toBe(1);
     expect(w.bodies.hp[1]).toBeGreaterThan(55);
     expect(w.seats.weaponUses[0]).toBeLessThanOrEqual(uses - 1);
@@ -505,12 +505,12 @@ describe('the Ice bow (Sigil + Water + Cold)', () => {
     expect(w.seats.weaponUses[0]).toBe(uses - 2);
   });
 
-  it('Hail lands no further than hailRange away', () => {
+  it('Hail lands at the cursor however far, no further than the cursor goes', () => {
     const { w, d } = arena();
     d.aimAt(30, 0).conjure('sigil', 'water', 'cold');
     d.tick({ buttons: BTN.area }).tick({}, 2);
     const k = Array.from(w.zones.type).indexOf(ZONE.hail);
-    expect(w.zones.x[k]).toBeCloseTo(ARMS.hailRange, 3);
+    expect(w.zones.x[k]).toBeCloseTo(w.bodies.x[0] + 30, 1);
   });
 });
 

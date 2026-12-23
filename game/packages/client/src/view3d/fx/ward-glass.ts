@@ -110,7 +110,8 @@ const fragment = (ids: number[]) => /* glsl */ `
 ${glassLayers(ids)}
 ${worn(ids)}
 uniform vec4 state, strike, extras;
-uniform vec3 dye, dyeB;
+uniform vec3 dye, hues[4];
+uniform float hueN;
 uniform float outer;
 ${wardKnobs.glsl}
 varying vec3 shell;
@@ -189,21 +190,20 @@ void main(){
     }
   }
   if (coated && uKLook > .5) {
-    // which element a place on the glass belongs to: a lone element takes it all, a mix takes turns round the body
-    float turn = u/9.11*6.;
-    float two = ${ids.length > 1 ? '1.' : '0.'}*smoothstep(-.12,.12,sin(3.14159*(turn+.35*y)));
-    vec3 tint = mix(dye,dyeB,two);
+    // a mix's colours flow into each other round the body and up it
+    float turn = fract(u/9.11+.9*h-uTime*.16)*max(1.,hueN), part = floor(turn);
+    int from = int(part), to = int(mod(part+1.,max(1.,hueN)));
+    vec3 tint = mix(hues[from],hues[to],smoothstep(.25,.75,turn-part));
     vec3 gold = vec3(1.,.69,.25), light = mix(tint,vec3(1.),.62);
-    float beat = state.w > .5 ? 1.+.22*pow(max(0.,sin(uTime*2.6)),6.) : 1.;
     if (outer > .01) {
       // the shimmer: slow light and dark running round the outline, with a glint now and then
       float run = vnoise(vec2(u*1.3,y*1.1-uTime*1.1))*.65+vnoise(vec2(u*3.1+7.,y*2.6+uTime*1.7))*.35;
       float glow = smoothstep(.25,.75,run), hot = smoothstep(.62,.8,run);
-      if (outer < .05) { col = mix(tint*1.25,light,.05+.5*hot)*(.8+.4*glow)*beat; a = .86+.14*glow; }
-      else if (outer < .1) { a = (.55+.3*glow)*beat; col = tint*a*1.15; }
-      else { a = (.2+.25*glow)*beat; col = tint*a*1.15; }
+      if (outer < .05) { col = mix(tint*1.25,light,.05+.5*hot)*(.8+.4*glow); a = .86+.14*glow; }
+      else if (outer < .1) { a = (.55+.3*glow); col = tint*a*1.15; }
+      else { a = (.2+.25*glow); col = tint*a*1.15; }
       col += light*(flash*1.4+shock);
-    } else if (abs(uKLook-2.) > .5) {
+    } else if (abs(uKLook-2.) > .5 || hueN < .5) {
       col = gold*(.036+border*.92+fresnel*1.4)+vec3(1.,.86,.53)*(shine+lip*.65+.23*sky);
       a = .04+.46*border+.27*shine;
     } else {
@@ -228,7 +228,8 @@ export function surface(ids: number[]) {
     strike: { value: new THREE.Vector4() },
     coat: { value: new THREE.Vector4() },
     dye: { value: new THREE.Vector3() },
-    dyeB: { value: new THREE.Vector3() },
+    hues: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+    hueN: { value: 0 },
     outer: { value: 0 },
     ...wardKnobs.u,
     uTime: { value: 0 },

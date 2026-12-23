@@ -21,6 +21,8 @@ const dyes: RGB[] = [
   [0.61, 0.31, 0.12],
 ];
 const resistance = [8, 1, 2, 4, 6];
+/** Life's coat id: it has no colour of its own here, since the wizard grows (bodies.ts) and the health bar gets a segment (hud-marks.ts). */
+const LIFE = 5;
 interface Contact { dx: number; dz: number }
 interface Skin extends Contact {
   tick: number;
@@ -244,10 +246,12 @@ export class WardFx {
       U.state.value.set(strength, age, faint, Number(!faint && !!s.wardEls[i * N_EL + EL.life - 1]));
       if (coat.length > 4) U.extras.value.set(coat[4], coat[5], coat[6] ?? 0, coat[7] ?? 0);
       U.dye.value.fromArray(dyes[a.dye]);
-      U.dyeB.value.fromArray(dyes[coat[2] || a.dye]);
+      const hues = worn.filter((id) => id !== LIFE);
+      hues.slice(0, 4).forEach((id, n) => U.hues.value[n].fromArray(dyes[id]));
+      U.hueN.value = Math.min(4, hues.length);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
-      const outside = !faint && worn.length > 0 && wardKnobs.k.uKLook.v === 2;
+      const outside = !faint && hues.length > 0 && wardKnobs.k.uKLook.v === 2;
       // each shell lays down its depth first and then colours only its nearest layer, so folds never show through each other
       if (outside && !slot.outer) slot.outer = [0.15, 0.09, 0.04].flatMap((d, n) => [false, true].map((ink) => {
         const o = source.clone(false), m = surface(ids);
@@ -259,11 +263,11 @@ export class WardFx {
         return o;
       }));
       for (const o of slot.outer ?? []) { o.visible = outside; o.matrix.copy(mesh.matrix); o.matrixWorldNeedsUpdate = true; }
-      if (!faint && worn.length) {
+      if (!faint && hues.length) {
         const look = wardKnobs.k.uKLook.v;
-        if (look === 1) arcOver(B, x, y - halfHeight, z, f.t, age, strength, worn);
-        if (look === 3) ringRound(B, x, y - halfHeight, z, f.t, age, strength, worn);
-        if (look === 4) ringFeet(B, x, z, f.t, age, strength, worn);
+        if (look === 1) arcOver(B, x, y - halfHeight, z, f.t, age, strength, hues);
+        if (look === 3) ringRound(B, x, y - halfHeight, z, f.t, age, strength, hues);
+        if (look === 4) ringFeet(B, x, z, f.t, age, strength, hues);
       }
       // Each bolt carries a separate glint, even when a second hits before the first ripple fades.
       for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {
@@ -353,10 +357,10 @@ function smooth(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 /** A curve of light: `on(a, r)` places angle a at r u off its middle line; bright in the middle, soft at both sides, `k(f)` its width and strength along it (f 0..1). */
-function lightCurve(B: Batch, on: (a: number, r: number) => V3, a0: number, a1: number, dye: RGB, live: number, w: number, k: (f: number) => number, hot: (f: number) => number): void {
+function lightCurve(B: Batch, on: (a: number, r: number) => V3, a0: number, a1: number, dyeAt: RGB | ((f: number) => RGB), live: number, w: number, k: (f: number) => number, hot: (f: number) => number): void {
   const N = 40, prof: [number, number, number][] = [[-1, 0, 0], [-0.3, 0.42, 0.95], [0, 0.5, 1], [0.3, 0.42, 0.95], [1, 0, 0]];
   for (let j = 0; j < N; j++) {
-    const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = k(f0), k1 = k(f1), a = live * Math.min(1, 1.3 * k(m)), h = hot(m);
+    const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = k(f0), k1 = k(f1), a = live * Math.min(1, 1.3 * k(m)), h = hot(m), dye = typeof dyeAt === 'function' ? dyeAt(m) : dyeAt;
     if (a < 0.01) continue;
     const p0 = a0 + (a1 - a0) * f0, p1 = a0 + (a1 - a0) * f1;
     const quads = (buf: Batch['glowBuf'], scale: number, col: RGB, gain: number, c: 1 | 2): void => {
@@ -373,16 +377,23 @@ function lightCurve(B: Batch, on: (a: number, r: number) => V3, a0: number, a1: 
 /** A light running along a curve at f = p (0..1). */
 const runner = (p: number, wide = 0.12) => (f: number): number => { const d = Math.abs(((f - p + 1.5) % 1) - 0.5); return Math.exp(-((d / wide) ** 2)); };
 
-/** A half arc over the head per element. */
+/** The colour at p (turns, any number) of a loop through the worn elements, each held a while and then melting into the next. */
+function flow(ids: number[], p: number): RGB {
+  const at = (((p % 1) + 1) % 1) * ids.length, n = Math.floor(at), e = Math.max(0, Math.min(1, (at - n - 0.25) * 2)), k = e * e * (3 - 2 * e);
+  const a = dyes[ids[n % ids.length]], b = dyes[ids[(n + 1) % ids.length]];
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+/** A half arc over the head. A mix's colours flow along it. */
 function arcOver(B: Batch, x: number, g: number, z: number, t: number, age: number, hold: number, ids: number[]): void {
   const R = B.right, U = B.up, open = 1 - (1 - Math.min(1, age / 0.35)) ** 3, live = open * Math.sqrt(hold);
-  ids.forEach((id, n) => {
-    const on = (a: number, r: number): V3 => {
-      const q = 1.2 + 0.25 * n + r, c = q * Math.sin(a), s = q * Math.cos(a);
-      return [x + R.x * c + U.x * s, g + 1.55 + R.y * c + U.y * s, z + R.z * c + U.z * s];
-    };
-    lightCurve(B, on, -1.2 * open, 1.2 * open, dyes[id], live * (0.9 + 0.1 * Math.sin(2.2 * t + n)), 0.115, (f) => Math.sin(Math.PI * f) ** 0.8, runner(-0.2 + 1.4 * ((t * 0.4 + 0.5 * n) % 1)));
-  });
+  // drawn a step nearer the camera, or a goblin right behind the wizard covers half of it
+  const d = new THREE.Vector3(B.eye.x - x, B.eye.y - g - 2.5, B.eye.z - z).normalize().multiplyScalar(1.2);
+  x += d.x; g += d.y; z += d.z;
+  const on = (a: number, r: number): V3 => {
+    const q = 1.2 + r, c = q * Math.sin(a), s = q * Math.cos(a);
+    return [x + R.x * c + U.x * s, g + 1.55 + R.y * c + U.y * s, z + R.z * c + U.z * s];
+  };
+  lightCurve(B, on, -1.2 * open, 1.2 * open, (f) => flow(ids, f - 0.16 * t), live * (0.9 + 0.1 * Math.sin(2.2 * t)), 0.15, (f) => Math.sin(Math.PI * f) ** 0.8, runner(-0.2 + 1.4 * ((t * 0.4) % 1)));
 }
 /** A slim ring round the shoulders, tilting slowly; the body hides its far side. A mix shares one ring. */
 function ringRound(B: Batch, x: number, g: number, z: number, t: number, age: number, hold: number, ids: number[]): void {

@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { ARCH, EL, KIND, MAX_BODIES, type World } from '@wizard-sim/sim';
+import { ARCH, EL, KIND, MAX_BODIES, MAX_SEATS, normalHp, type World } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
@@ -41,7 +41,7 @@ const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 
 const WARDROBE = ['wizard', 'raider-hooded'];
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
-interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null }
+interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow: number; grownAt: number }
 interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; last: LivePose; shown: Shown }
 
 /**
@@ -160,6 +160,10 @@ export class Bodies3D {
         if (fx?.props) p.props = fx.props;
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
+        // a Life ward's extra health: they stand a little taller while it lasts (the picture only: they are as easy to hit as before)
+        const more = i < MAX_SEATS && b.hp[i] > 0 ? real.seats.lifeHp[i] / Math.max(1, normalHp(real, i)) : 0, big = 1 + 0.2 * (1 - Math.exp(-1.2 * more));
+        sh.grow = sh.grownAt < 0 ? big : big + (sh.grow - big) * Math.exp(-6 * Math.min(0.1, Math.abs(ct - sh.grownAt)));
+        sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
@@ -278,7 +282,7 @@ export class Bodies3D {
     let sh = this.shown[i];
     if (sh && sh.slug !== slug) { this.release(i); sh = null; }
     if (!sh) {
-      sh = { holder: new THREE.Group(), slug, inst: null, stand: null };
+      sh = { holder: new THREE.Group(), slug, inst: null, stand: null, grow: 1, grownAt: -1 };
       if (slug) sh.inst = this.copyOf(slug);
       if (sh.inst) sh.holder.add(sh.inst.root);
       else sh.stand = this.standIn(kind, r);
@@ -339,7 +343,7 @@ export class Bodies3D {
 
   private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0, frozen = 0): void {
     const inst = sh.inst!;
-    sh.holder.scale.setScalar(this.scale);
+    sh.holder.scale.setScalar(this.scale * sh.grow);
     sh.holder.updateMatrixWorld(true);
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);
@@ -369,7 +373,7 @@ export class Bodies3D {
     // killed in a knockdown: it stays down, or sinks back from the get-up
     const k = deathFrom(slug, f.s, f.who);
     const last = this.frozenPose.get(f.who) ?? livePose(slug, f.s, f.who);   // (a frozen body dies in the pose it froze in)
-    this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });
+    this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null, grow: 1, grownAt: -1 } });
   }
 
   private drawFalls(ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {

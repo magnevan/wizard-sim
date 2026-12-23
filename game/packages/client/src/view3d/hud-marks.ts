@@ -8,12 +8,16 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, EL, N_EL, WARD, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
+import { wardKnobs } from './fx/ward-glass';
 import * as X from '../art/px';
 import { clamp, easeOut, rand } from '../art/util';
 
+/** Whether an elemental ward's arc stands over their head, which the health bar then clears. */
+const arched = (w: World, i: number): boolean => wardKnobs.k.uKLook.v === 1 && i < MAX_SEATS && w.seats.ward[i] === WARD.ward
+  && [EL.fire, EL.water, EL.cold, EL.ice, EL.lightning, EL.arcane].some((e) => w.seats.wardEls[i * N_EL + e - 1] > 0);
 /** What the marks need from the view: a body's drawn spot (sim u), and a sim point at a height over the ground -> HUD px. */
 export interface MarkView {
   at(i: number): [number, number];
@@ -99,10 +103,13 @@ export class HudMarks {
       if (Number.isNaN(p.x)) continue;
       const own = normalHp(w, i), sound = b.hp[i] / own; // (a Life ward's extra makes the bar longer, and its colour still tells how hurt they are)
       const f = Math.max(0, b.hp[i] / b.maxHp[i]), wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : Math.round((12 * b.maxHp[i]) / own), cold = chill > 0.02;
-      const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7;
+      const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - (arched(w, i) ? 5 : 0);
       X.rect(c, x - 1, y - 1, wd + 2, cold ? 5 : 4, '#120e1a'); X.rect(c, x, y, wd, 2, '#3a1420');
       const fill = Math.max(1, Math.round(wd * f));
       X.rect(c, x, y, fill, 2, b.team[i] === 1 ? (sound > 0.5 ? '#5fe07a' : sound > 0.25 ? '#e6c84a' : '#e05a5a') : '#e05a5a');
+      // a Life ward's extra is a segment of its own past their normal health: a notch, and a paler green while it holds any
+      const mark = Math.round((wd * own) / b.maxHp[i]);
+      if (mark < wd) { if (fill > mark) X.rect(c, x + mark, y, fill - mark, 2, '#c6f7a8'); X.rect(c, x + mark, y - 1, 1, 3, '#120e1a'); }
       // the health this burn will still take, if nothing puts it out
       if (burning > 0) { const left = Math.round(wd * Math.max(0, b.hp[i] - burning) / b.maxHp[i]); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
       // the frost pool, a 1 px strip that brightens once there's enough for Water to freeze

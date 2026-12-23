@@ -21,8 +21,8 @@ export const dyes: RGB[] = [
   [0.61, 0.31, 0.12],
 ];
 const LIFE = 5;
-/** The same in the arc, but for a deeper Cold: the glass's pale one is lost on pale stone. */
-const light = dyes.map((c, id): RGB => (id === 2 ? [0.2, 0.55, 1] : c));
+/** The same in the arc, but for a deeper Cold, since the glass's pale one is lost on pale stone, and a deeper Water, to tell it from Cold. */
+const light = dyes.map((c, id): RGB => (id === 2 ? [0.25, 0.62, 1] : id === 3 ? [0, 0.28, 0.85] : c));
 
 /** The coat ids whose colours stand over body i's head, the strongest first, all the wards they wear taken together; none for plain or Life wards. */
 export function arcOf(w: World, i: number): number[] {
@@ -36,9 +36,9 @@ export function growthOf(w: World, i: number): number {
   return extra > 0 ? 1 + 0.2 * (1 - Math.exp((-1.2 * extra) / Math.max(1, normalHp(w, i)))) : 1;
 }
 
-/** The colour at p (turns, any number) of a loop through the elements, each held a while and then melting into the next. */
+/** The colour at p (turns, any number) of a loop through the elements, each melting into the next. */
 export function flow(ids: number[], p: number): RGB {
-  const at = (((p % 1) + 1) % 1) * ids.length, n = Math.floor(at), e = Math.max(0, Math.min(1, (at - n - 0.25) * 2)), k = e * e * (3 - 2 * e);
+  const at = (((p % 1) + 1) % 1) * ids.length, n = Math.floor(at), e = Math.max(0, Math.min(1, (at - n - 0.1) / 0.8)), k = e * e * (3 - 2 * e);
   const a = light[ids[n % ids.length]], b = light[ids[(n + 1) % ids.length]];
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
@@ -67,7 +67,7 @@ export function arcOver(B: Batch, x: number, g: number, z: number, t: number, ag
   const glint = -0.2 + 1.4 * ((t * 0.4) % 1);   // a light that runs along it now and then
   for (let j = 0; j < N; j++) {
     const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = thick(f0), k1 = thick(f1), a = live * Math.min(1, 1.3 * thick(m));
-    const h = Math.min(1, Math.exp(-(((m - glint) / 0.12) ** 2)) + hit), dye = flow(ids, m - 0.16 * t);
+    const h = Math.min(1, Math.exp(-(((m - glint) / 0.09) ** 2)) * 0.6 + 0.5 * hit), dye = flow(ids, m - 0.16 * t);
     const p0 = HALF * open * (2 * f0 - 1), p1 = HALF * open * (2 * f1 - 1);
     const strip = (buf: Batch['glowBuf'], wide: number, col: RGB, gain: number, c: 1 | 2): void => {
       for (let n = 0; n + 1 < ACROSS.length; n++) {

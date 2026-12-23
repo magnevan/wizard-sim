@@ -229,12 +229,12 @@ export class WardFx {
       U.center.value.set(x, y, z, halfHeight);
       const age = Math.max(0, f.t - a.born / 60);
       U.uTime.value = f.t;
-      U.coat.value.set(faint ? a.dye : 0, 0.65, 0, 0);
+      U.coat.value.set(0, faint ? 0.65 : 0, 0, 0);
       U.state.value.set(strength, age, faint);
       U.dye.value.fromArray(dyes[faint ? a.dye : 0]);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
-      const colours = faint ? [] : arcOf(w, i);
+      const colours = faint || b.downed[i] ? [] : arcOf(w, i);
       if (colours.length) arcOver(B, x, y - halfHeight, z, f.t, age, strength, dt < 0.25 ? 1 - dt / 0.25 : 0, grow, colours);
       // Each bolt carries a separate glint, even when a second hits before the first ripple fades.
       for (let j = list.length - 1; j >= 0 && list[j].tick >= (f.t - 0.18) * 60; j--) {

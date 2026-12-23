@@ -45,7 +45,7 @@ test('an elemental ward shows its colours over the head, Life shows as size', ()
 
 test("a mixed ward's colours flow into each other without a jump, round and round", () => {
   expect(flow([1], 0.7)).toEqual(dyes[1]);
-  expect(flow([3, 6], 0)).toEqual(dyes[3]);
-  expect(flow([3, 6], -0.4)).toEqual(flow([3, 6], 0.6));
+  expect(flow([1, 6], 0)).toEqual(dyes[1]);
+  flow([3, 6], -0.4).forEach((c, k) => expect(c).toBeCloseTo(flow([3, 6], 0.6)[k]));
   for (let p = 0; p < 1; p += 0.01) flow([1, 4, 6], p).forEach((c, k) => expect(Math.abs(c - flow([1, 4, 6], p + 0.01)[k])).toBeLessThan(0.15));
 });

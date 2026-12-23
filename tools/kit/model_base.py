@@ -105,6 +105,9 @@ def _base(path, mtime):
 def base(name, piece=None):
     """The outline the model `name` stands on, in its own frame (shapely, u); else, with no model, the stand-in's
     plinth from the kit.json piece (its footprint 1.12 times over, as kit-render.ts draws it); None without either."""
+    if piece and piece.get('base'):   # (built in code, no model to read: the round foot's width, u)
+        a = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+        return Polygon(np.c_[np.cos(a), np.sin(a)] * piece['base'] / 2)
     path = os.path.join(MODELS, f'{name}.glb')
     if os.path.exists(path):
         g = _base(os.path.abspath(path), os.path.getmtime(path))

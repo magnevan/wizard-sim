@@ -128,7 +128,7 @@ describe('the volleys', () => {
 
   it('one volley taken in the open does not put a wizard down', () => {
     const w = atStretch();
-    put(w, 0, -8, 5);
+    put(w, 0, -8, 5); w.bodies.hp[0] = w.bodies.maxHp[0];
     until(w, 5, (x) => x.flame!.state[FS.volley] > warnTicks(x) + T(FLAME.rankSpan), []);
     expect(w.bodies.downed[0]).toBe(0);
     expect(w.bodies.hp[0]).toBeLessThan(w.bodies.maxHp[0] * 0.5);

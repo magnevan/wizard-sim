@@ -10,7 +10,7 @@ import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
 import { expand, footings } from './features';
 import { lanternGlass, lanternGlow, lanternIron } from '../kit-lights';
-import { emblems, gilt, paints, picture, plaque, glazing, surface, trimStone, wallStone } from './surface';
+import { emblems, gilt, paints, picture, plaque, glazing, leafless, surface, trimStone, wallStone } from './surface';
 
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
 /**
@@ -21,7 +21,7 @@ export type BuildingMats = Parameters<typeof volumeGroup>[2];
 export const roofSlate = () => surface('slate', { color: 0xd4d2de, roughness: 0.72, mottle: 1.3, relief: 1.5, bump: 1.7 });
 /** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. */
 export const buildingMats = (): BuildingMats => { const m = {
-  wall: wallStone(), trim: trimStone(), roof: roofSlate(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
+  wall: leafless(wallStone()), trim: leafless(trimStone()), roof: leafless(roofSlate()), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
   glass: glazing(), iron: lanternIron(), lit: lanternGlass(), glow: lanternGlow(),
 }; return { ...m, named: paints(m) }; };
 

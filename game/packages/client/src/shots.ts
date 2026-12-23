@@ -617,22 +617,23 @@ function stageBasin(world: World, view: View3D, ticks: number): () => void {
 }
 
 /**
- * The grey ice room, played: at the quay seat 0 throws Water at chilled goblins; once the ice has broken it stops the
+ * The grey ice room, played: up the quay seat 0 throws Water at chilled goblins on the way to the door, and at the store it calms the crystal with Fire; once the ice has broken it stops the
  * swimmers with Cold; at the gap it lays its way over with everybody behind. The others stand by or follow. Returns its next tick.
  */
 function stageIce(world: World, view: View3D, what: NonNullable<Shot['ice']>, ticks: number): () => void {
-  const b = world.bodies, st = world.ice!.state, el = what === 'quay' ? EL.water : EL.cold;
-  if (what !== 'quay') world.mode.checkpoints!.find((c) => c.id === (what === 'cross' ? 'gap' : 'cold'))!.apply(world);
+  const b = world.bodies, st = world.ice!.state, el = what === 'quay' ? EL.water : what === 'store' ? EL.fire : EL.cold;
+  if (what === 'swim' || what === 'cross') world.mode.checkpoints!.find((c) => c.id === (what === 'cross' ? 'gap' : 'cold'))!.apply(world);
   if (what === 'swim') { grantRoute(world, EL.cold, 1); st[IS.gust] = T(9999); st[IS.phase] = ICE_PHASE.crack; st[IS.since] = 0; }
-  for (let i = 0; i < MAX_SEATS; i++) { b.x[i] = what === 'cross' ? 2 + i * 2.2 : 15.5 + (i >> 1) * 2; b.y[i] = what === 'cross' ? 0 : (what === 'swim' ? 7 : -1) + (i & 1) * 3; b.face[i] = 0.5; }
+  for (let i = 0; i < MAX_SEATS; i++) { if (what === 'quay') break; b.x[i] = what === 'cross' ? 2 + i * 2.2 : 15.5 + (i >> 1) * 2; b.y[i] = what === 'cross' ? 0 : 7 + (i & 1) * 3; b.face[i] = 0.5; }
   if (what === 'store') for (let i = 0; i < MAX_SEATS; i++) { b.x[i] = ICE.store[0] - 1 + i * 2; b.y[i] = ICE.store[1] + 3; b.face[i] = 0.75; }
   let k = 0, at = -1, tx = 0, ty = 0;
   const next = () => {
-    if (what !== 'store' && at < 0 && world.seats.runes[el - 1] >= 1) {
+    if (at < 0 && world.seats.runes[el - 1] >= 1) {
       let best = 11;
-      if (what !== 'cross') for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      if (what === 'store') { [tx, ty] = ICE.crystal; if (k > 200 && !st[IS.warmT]) at = 0; }
+      else if (what !== 'cross') for (let i = MAX_SEATS; i < b.kind.length; i++) {
         const d = Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]);
-        if (b.kind[i] === KIND.enemy && !b.frozen[i] && d < best && (what === 'swim' || b.chill[i] > 0.3)) { best = d; tx = b.x[i] - 0.4; ty = b.y[i]; at = 0; }
+        if (b.kind[i] === KIND.enemy && !b.frozen[i] && d < best && (what === 'swim' || b.chill[i] > 0.3 || (d > 3 && st[IS.gust] < 90))) { best = d; tx = b.x[i] - 0.4; ty = b.y[i]; at = 0; }
       } else {
         let edge = 0; while (edge < 9 && !openWater(world, b.x[0] - edge, 0)) edge += 0.25;
         if (edge < 3) { tx = b.x[0] - edge - 1.7; ty = 0; at = 0; }
@@ -643,8 +644,9 @@ function stageIce(world: World, view: View3D, what: NonNullable<Shot['ice']>, ti
     const inputs = Array.from({ length: MAX_SEATS }, (_, i) => {
       b.hp[i] = Math.max(b.hp[i], 60);
       const go = what === 'cross' && (i ? b.x[i] - b.x[0] > i * 2.2 : !openWater(world, b.x[0] - 1.2, 0)) ? -127 : 0;
+      const up = what === 'quay' && b.y[i] > ICE.store[1] + 1 + (i >> 1) ? -127 : 0;
       const [ax, ay] = i || c < 0 ? [-5, 0] : [tx - b.x[0], ty - b.y[0]];
-      return quantize({ ...NO_INPUT, moveX: go, aimX: ax / AIM_UNIT, aimY: ay / AIM_UNIT, press0: !i && c === 0 ? el : 0, buttons: !i && c > 1 && c < 8 ? BTN.area : 0 });
+      return quantize({ ...NO_INPUT, moveX: go, moveY: up, aimX: ax / AIM_UNIT, aimY: ay / AIM_UNIT, press0: !i && c === 0 ? el : 0, buttons: !i && c > 1 && c < 8 ? BTN.area : 0 });
     });
     view.beforeStep(world); step(world, inputs); view.afterStep(world);
     k++;

@@ -79,12 +79,22 @@ PEOPLE = {
         'after': ('graduate-2-clips/animation.glb', 'confused_scratch', 0, None, False, 'hilt'),
         'walking': ('graduate-2-rig/walking.glb', None, 0, None, False, 'hilt'),
     },
+    # the water well's keeper, a wrench in her right hand: `shake`, `point` and `mend` have their arms from KEEPER
+    'well-keeper': {
+        'idle': ('well-keeper-clips/animation.glb', 'long_breathe', 0, 2.5, True, None),
+        'say': ('well-keeper-clips/animation.glb', 'stand_talking', 3.2, 8.2, True, None),
+        'shake': ('well-keeper-clips/animation.glb', 'stand_talking', 0, 1.2, True, None),
+        'point': ('well-keeper-clips/animation.glb', 'stand_talking', 0, 1.2, True, None),
+        'mend': ('well-keeper-clips/animation.glb', 'long_breathe', 0, 1.2, True, None),
+        'walking': ('well-keeper-rig/walking.glb', None, 0, None, False, None),
+    },
 }
 LEFT, RIGHT = ('LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'), ('RightShoulder', 'RightArm', 'RightForeArm', 'RightHand')
 HOLDS = {'sling': LEFT, 'clutch': LEFT + RIGHT, 'board': LEFT, 'hilt': LEFT, 'clasp': LEFT + RIGHT}
 TAKEN = {'clasp': ('graduate-1-shock/animation.glb', 0.42)}   # holds taken from a clip as it stands at that second
 # whose hands are closed, and which: the graduates' for the hilt, the old soldier's right for his practice sword
-FISTS = {'graduate-1': ('Right', 'Left'), 'graduate-2': ('Right', 'Left'), 'old-soldier': ('Right',)}
+FISTS = {'graduate-1': ('Right', 'Left'), 'graduate-2': ('Right', 'Left'), 'old-soldier': ('Right',), 'well-keeper': ('Right',)}
+HANDS = {'well-keeper': 0.5}   # hands smaller than the sergeant's, as shares of hers
 # hair tinted after Meshy (its texture's red, green and blue times these): the court's golden light turns brown to red
 HAIR = {'graduate-1': (0.36, 0.40, 0.50), 'graduate-2': (0.66, 0.80, 0.98)}
 # a pointed hat, as metres on the bind pose: where the brim's middle is on the head, how far it tips back (degrees), its crown's
@@ -135,6 +145,22 @@ def wave_high(arm, s):
     k = max(0.0, min(1.0, s / 0.25, (2.2 - s) / 0.25)); swing = math.sin((s - 0.25) / 1.7 * 3 * math.tau)
     at = arm.pose.bones['RightArm'].head + Vector((-0.28 + 0.18 * swing, -0.08, 0.66 - 0.04 * abs(swing)))
     solve(arm, 'Right', frame((0.8 * swing - 0.35, -0.1, 1), (1, 0, 0)), at, k * k * (3 - 2 * k))
+
+
+def keeper(arm, name, s, long):
+    """The well's keeper: the wrench shaken overhead (`shake`, and slower while her other arm points at what's wrong,
+    `point`), or turned on a nut in front of her (`mend`), all in whole swings of a loop `long` s long."""
+    pose = arm.pose.bones; mid = (pose['LeftArm'].head + pose['RightArm'].head) / 2; turn = math.tau * s / long
+    if name == 'mend':   # a pull down, and the wrench lifted back for the next
+        u = 0.5 - 0.5 * math.cos(2 * turn)
+        solve(arm, 'Right', frame((0.25, -1, 0.15 - 0.5 * u), (0.9, 0.2, 0.2)), mid + Vector((-0.12, -0.36, 0.02 - 0.2 * u)), 1)
+        solve(arm, 'Left', frame((-0.25, -1, 0.1), (0.95, -0.25, 0)), mid + Vector((0.16, -0.34, -0.1)), 1)
+        return
+    n = 3 if name == 'shake' else 1; k = math.cos(n * turn)
+    at = pose['RightArm'].head + Vector((-0.24, -0.12 - 0.07 * k, 0.42 - 0.05 * k))
+    solve(arm, 'Right', frame((-0.1, -0.35 - 0.35 * k, 1), (0.9, 0.3, 0.1)), at, 1)
+    if name == 'point':   # straight out to her left and a little ahead, jabbed as she shakes
+        solve(arm, 'Left', frame((0.75, -0.65, 0.02), (0.1, 0.1, -1)), pose['LeftArm'].head + Vector((0.75, -0.65, 0.02)) * (0.44 + 0.03 * k), 1)
 
 
 def offer(arm, s, times):
@@ -358,6 +384,9 @@ def main():
             show(act, min(t0 + i / FPS, t1))
             for b, m in held.get(how, {}).items(): pose[b].matrix_basis = m
             if (slug, name) == ('young-soldier', 'wave'): wave_high(arm, i / FPS); bpy.context.view_layer.update()
+            if slug == 'well-keeper' and name in ('shake', 'point', 'mend'):
+                # (they rest at both ends, where the clip turns back)
+                bpy.context.view_layer.update(); keeper(arm, name, i / FPS, n / FPS)
             if (slug, name) in NOD:
                 head = pose['Head']; head.matrix_basis = head.matrix_basis @ Matrix.Rotation(math.radians(NOD[slug, name]), 4, 'X')
             if (slug, name) in OFFERS: offer(arm, i / FPS, OFFERS[slug, name])
@@ -365,7 +394,7 @@ def main():
         if swing: frames += frames[-2:0:-1] + frames[:1]
         print(f'{slug} {name}: {(len(frames) - 1) / FPS:.2f} s')
     write_clips(sc, arm, made)
-    if slug in FISTS: close_fists(arm, mesh, FISTS[slug])
+    if slug in FISTS: close_fists(arm, mesh, FISTS[slug], HANDS.get(slug, 1.0))
     if slug in HATS: part_boots(mesh); hat(mesh, **HATS[slug])
     for img in bpy.data.images:
         if img.size[0] > 1024: img.scale(1024, 1024)

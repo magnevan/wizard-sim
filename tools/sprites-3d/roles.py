@@ -64,7 +64,9 @@ ROLES = {
         'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall', 'rise', 'beat', 'point', 'push'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp', 'idle', 'wave', 'leg', 'ward', 'draped'),
         'sling-soldier': ('sit', 'tense'),
         # the start court's teacher and two graduates (view3d/teaching.ts)
-        'master': ('read', 'say'), 'graduate-1': ('watch', 'after', 'cheer'), 'graduate-2': ('watch', 'after', 'cheer')}.items()},
+        'master': ('read', 'say'), 'graduate-1': ('watch', 'after', 'cheer'), 'graduate-2': ('watch', 'after', 'cheer'),
+        # the water well's keeper
+        'well-keeper': ('idle', 'say', 'shake', 'point', 'mend')}.items()},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
                       'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe', 'point': 'point'}},
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)

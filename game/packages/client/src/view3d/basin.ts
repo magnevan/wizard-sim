@@ -21,6 +21,7 @@ import { BodyBurn } from './fx/body-burn';
 import type { SpellLights } from './fx/lights';
 import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
+import { Keeper } from './keeper';
 import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
@@ -85,6 +86,7 @@ export class BasinView {
   private lion = new THREE.Group();
   private well = waterWell();
   private chain = new BucketChain();
+  private keeper = new Keeper();
   private glow = glowing();
   private pour: Pour | null = null;
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
@@ -103,7 +105,7 @@ export class BasinView {
     this.cart.rotation.y = -0.6;
     this.boat.rotation.y = 0.5;
     for (const x of [-0.6, 0.5]) { const m = smokeMesh(SMOKE, 1 / 0.6, 3 + x); m.position.set(x, 1, 0); this.smoke.add(m); }
-    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.well.group, this.chain.group);
+    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.well.group, this.chain.group, this.keeper.group);
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
@@ -128,6 +130,7 @@ export class BasinView {
     this.well.sync(steady ? RING.vessels : hands * RING.vessels, steady);
     this.chain.group.position.copy(ground(o.well[0] + CHAIN_AT[0] - ARM_FOOT, o.well[1] + CHAIN_AT[1])).x += ARM_FOOT;
     this.chain.sync(p >= BASIN_PHASE.lesson, t);
+    this.keeper.sync(w, t, ground, 1);
     this.lion.position.copy(ground(...o.spout));
     this.lion.rotation.y = Math.atan2(o.mid[0] - o.spout[0], o.mid[1] - o.spout[1]);
     if (!this.sedge) {

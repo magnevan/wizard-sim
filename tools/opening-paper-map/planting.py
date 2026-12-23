@@ -171,7 +171,8 @@ STRETCHES = [
     dict(id='s-yrim', name='the drill yard rim', built=True, seed=15, sheet='yard',
          line=[(-150, -177), (-80, -177)],
          # the yard's gate from walk S (the gates builder's pillar); the rack by the armoury; the stations
-         keep=[((-64, -117), 7), ((-150, -127), 4)],
+         # (the last two: the pit's circles round its paving out past the corners the planting reads)
+         keep=[((-64, -117), 7), ((-150, -127), 4), ((-81, -136), 1.5), ((-80, -132), 1.5)],
          rules=[
              # trees outside the rim on the north only, behind the ranges, where their crowns show over the roofs
              dict(kind='groves', side='far', ground=('H', 'M', 'L'), off=0.0, every=16.0, phase=4.0, slide=6.0, back=6.0),

@@ -43,6 +43,7 @@
     "audit:shaders": "npm run build && node scripts/shader-audit.mjs",
     "check:loading": "npm run build && node scripts/loading-check.mjs",
     "check:report": "npm run build && node scripts/report-check.mjs",
+    "walk:spikes": "node scripts/walk-spikes.mjs",
     "report": "node scripts/read-report.mjs",
     "check:webrtc": "npm run build && node scripts/lobby-e2e.mjs --webrtc",
     "check:lobby": "npm run build && node scripts/lobby-e2e.mjs",

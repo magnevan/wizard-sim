@@ -29,6 +29,11 @@ const PART_TURNS = 0.382;
 /** How far enemy i likes to keep from the next one's `room`, u; 0 for whoever only its radius keeps apart. */
 const room = (w: World, i: number): number => (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 ? ARCHETYPES[w.bodies.arch[i]].space ?? 0 : 0);
 
+/** Is enemy i one that enemy j gives way to: a heavy one, coming up against a lighter one that can move its feet? */
+const shoves = (w: World, i: number, j: number): boolean =>
+  w.bodies.kind[i] === KIND.enemy && w.bodies.kind[j] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].heavy && !ARCHETYPES[w.bodies.arch[j]].heavy
+  && !w.bodies.frozen[j] && !(w.bodies.root[j] > 0);
+
 /** Does another enemy stand at enemy i's elbow: it has no more room to give, so what it is nearly at is as near as it gets? */
 function crowded(w: World, i: number): boolean {
   const b = w.bodies, ri = room(w, i);
@@ -67,8 +72,9 @@ function spread(w: World): void {
       if (over <= 0) continue;
       if (d < 1e-6) { dx = cosTurns(i * PART_TURNS); dy = sinTurns(i * PART_TURNS); d = 1; }
       const k = (over * BODY.spread) / 2 / d;
-      spreadX[i] -= dx * k; spreadY[i] -= dy * k;
-      spreadX[j] += dx * k; spreadY[j] += dy * k;
+      const ki = shoves(w, i, j) ? 0 : shoves(w, j, i) ? 2 * k : k, kj = 2 * k - ki; // a heavy one's neighbour makes all the room
+      spreadX[i] -= dx * ki; spreadY[i] -= dy * ki;
+      spreadX[j] += dx * kj; spreadY[j] += dy * kj;
     }
   }
   for (let i = MAX_SEATS; i < n; i++) {
@@ -95,6 +101,7 @@ export function collide(w: World): void {
       // Stone armour's slabs are a wall for the enemy, not a shove on the wearer: only real body contact moves the wearer.
       // why: code/2026-12-21-slab-spacing
       if (d >= b.r[i] + b.r[j]) { if (ri !== b.r[i]) wi = 0; if (rj !== b.r[j]) wj = 0; }
+      if (wi && wj) { if (shoves(w, i, j)) wi = 0; else if (shoves(w, j, i)) wj = 0; }
       if (i < MAX_SEATS && w.mode.givesWay?.(w, j)) wi = 0;
       const tot = wi + wj || 1, push = min - d, ux = dx / d, uy = dy / d;
       b.x[i] -= (ux * push * wi) / tot; b.y[i] -= (uy * push * wi) / tot;

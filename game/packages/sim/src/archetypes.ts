@@ -14,6 +14,10 @@ export interface Archetype {
   radius: number; hp: number; speed: number;
   /** Half the width it is drawn at, u: how far an enemy likes to keep from the next one's (body-ticks.ts spread). None: only `radius` keeps them apart. */
   space?: number;
+  /** Shoves lighter enemies out of its way, and is never shoved by them (body-ticks.ts). */
+  heavy?: boolean;
+  /** Comes at you in a fan with the others of its kind, each at its own pace, not straight in (fan.ts). */
+  fans?: boolean;
   attack: number;
   /** Start the wind-up within this gap (bolt and grab: distance). */
   reach: number;
@@ -57,8 +61,8 @@ export interface Archetype {
 
 export const ARCHETYPES: readonly Archetype[] = [
   { id: 'none', name: '', question: '', radius: 0.4, hp: 1, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
-  { id: 'swarmer', name: 'Goblin', question: 'Can you hit many at once?', radius: 0.3, space: 0.55, hp: 30, speed: 3.2, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
-  { id: 'brute', name: 'Brute', question: 'Can you sustain damage and protect its target?', radius: 0.85, space: 1.1, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14 },
+  { id: 'swarmer', name: 'Goblin', question: 'Can you hit many at once?', radius: 0.3, space: 0.55, fans: true, hp: 30, speed: 3.2, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
+  { id: 'brute', name: 'Brute', question: 'Can you sustain damage and protect its target?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14 },
   { id: 'shieldbearer', name: 'Shieldbearer', question: 'Can you go around?', radius: 0.55, space: 0.7, hp: 135, speed: 2.2, attack: ATTACK.melee, reach: 0.4, windup: 0.8, cooldown: 1.2, damage: 18, knockback: 8, guard: { half: 0.18, turnRate: 0.24 } },
   { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, space: 0.55, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 12, keepAway: 8 } },
   { id: 'grabber', name: 'Grabber', question: 'Can you rescue?', radius: 0.45, space: 0.6, hp: 90, speed: 2.8, attack: ATTACK.grab, reach: 5, windup: 0.8, cooldown: 3, damage: 13, knockback: 9, grab: { dashSpeed: 12, dashTime: 0.55, dragSpeed: 2.3, hold: 3.5, breakDamage: 25 } },

@@ -42,6 +42,8 @@ const SHOTS = [
   // twelve goblins crowding a wizard (--only pack-20,pack-12)
   { name: 'pack-20', q: 'shot=pack&cam=20&local=0' },
   { name: 'pack-12', q: 'shot=pack&cam=12&local=0' },
+  { name: 'pack-come', q: 'shot=pack-come&cam=20&local=0' },
+  { name: 'pack-brute', q: 'shot=pack-brute&cam=20&local=0' },
   // the director's drill (sim director-drill.ts) with each goblin's group and order over it (--only director-26)
   { name: 'director-26', q: 'shot=director&cam=26&local=0&orders=1' },
   // Survive's river crossing (--only survive-lull,survive-fight,survive-altars,survive-apart,survive-over, or its places: survive-bridge,survive-ford,survive-garden,survive-mill)

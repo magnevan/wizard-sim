@@ -63,6 +63,8 @@ export interface LivePose {
    * other move, and is thrown only this share as high above standing as the clip throws it.
    */
   knock?: number;
+  /** A death: when its held props let go (s into its clip); a fall other than `death` must say. */
+  drop?: number;
   /** The clock for blending (s); by default the page's. */
   now?: number;
   /** A jab: how far (model units) the shaft slides forward through the hands, along the facing. */
@@ -581,7 +583,7 @@ function expQ(x: number, y: number, z: number, out: THREE.Quaternion): THREE.Qua
  * pass 1: the soft props, after softProps aims them). Pass 0 also advances the springs and notices a transition.
  */
 /** A death (or a wizard out of health): the props drop and nothing blends. A knockdown plays the same clip but gets up again. */
-const dying = (p: LivePose): boolean => p.move === 'death' && p.knock === undefined;
+const dying = (p: LivePose): boolean => p.drop !== undefined || (p.move === 'death' && p.knock === undefined);
 function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1, looping: boolean): void {
   const N = inst.blendNodes.length, lo = pass ? inst.nBones : 0, hi = pass ? N : inst.nBones;
   if (!key || p.hl === undefined || dying(p)) { if (key && pass === 0) blends.delete(key); return; }
@@ -667,7 +669,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   // a held prop lets go early in the death and falls beside the body (dropProps): where it was when it let go
   // (in a knockdown only a strapped guard does: he keeps hold of the rest, and it is lifted back as he gets up)
   const shed = p.knock !== undefined && inst.drops.some((d) => d.slide && d.node.visible);
-  const fall = (dying(p) || shed) && inst.drops.length ? Math.min(DROP_AT, p.t) : -1;
+  const fall = (dying(p) || shed) && inst.drops.length ? Math.min(p.drop ?? DROP_AT, p.t) : -1;
   if (fall >= 0) {
     play(inst, [[clipName, 1, fall]]);
     place(inst, m, p);
@@ -685,7 +687,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   ]);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.toArray(inst.rawQ, j * 4); inst.blendNodes[j].position.toArray(inst.rawP, j * 3); }
   const sling = p.sling ?? (p.move === 'shoot' ? 1 : 0);
-  pinGuardArm(inst, p.move === 'death' || p.move === 'block' || p.move === 'brace' || sling ? 0 : 1 - (p.guardUp ?? 0));
+  pinGuardArm(inst, dying(p) || p.move === 'death' || p.move === 'block' || p.move === 'brace' || sling ? 0 : 1 - (p.guardUp ?? 0));
   if (p.turn && inst.hips?.parent) {   // the body turned about the vertical, in the hips' parent's frame
     inst.hips.parent.updateWorldMatrix(true, false);
     v1.set(0, 1, 0).applyQuaternion(inst.hips.parent.getWorldQuaternion(bq).invert());

@@ -183,8 +183,9 @@ export const DAMAGE: Record<Element, number> = {
   steam: 0, // never in a payload: a Steam rune hits as a Water and a Fire, scalding (elements.ts payloadCounts)
 };
 /**
- * The same for everything that hits with an element but isn't a cast spell, and so has no form's number: weapons, orbs, auras, ice walls,
- * coated shields and enemies' arrows. A Steam rune's two parts are scaled by STATUS.steamDamage.
+ * The same for what hits with an element but isn't a spell or a thing one makes: weapons, guards, spells on yourself and
+ * enemies' arrows. Weapons differ on purpose (ARMS.deepRune). A Steam rune's two parts are scaled by STATUS.steamDamage.
+ * why: design/2026-12-23-orbs-and-auras-on-the-baseline
  */
 export const GEAR: Record<Element, number> = {
   water: 4, life: 0, shield: 0, cold: 5, lightning: 10, arcane: 16, sigil: 0, fire: 6, earth: 28, ice: 16, steam: 0,
@@ -237,10 +238,9 @@ export const STATUS = {
   burn: 4, burnShareFire: 1.75,
   /**
    * Burn-only sources, per Fire rune in them. A fire floor lights you for burnFloorTouch on contact, then adds burnFloorRate
-   * a second while you stand in it (a brush is forgivable, standing in fire isn't). A fire aura adds
-   * burnAura each half second. A thorn's contact is flat.
+   * a second while you stand in it (a brush is forgivable, standing in fire isn't). A thorn's contact is flat.
    */
-  burnFloorTouch: 6, burnFloorRate: 4, burnAura: 3, burnContact: 30,
+  burnFloorTouch: 6, burnFloorRate: 4, burnContact: 30,
   /**
    * Chill is how full a body's frost pool is, 0..1. The pool holds chillPool x sqrt(max HP) frost damage, so big
    * bodies take more but never become unfreezable. It drains chillDecay of the whole pool a second, even under fire,
@@ -281,7 +281,7 @@ export const STATUS = {
   /**
    * Steam (Water + Fire in one spell) never soaks. What it leaves is a scald: the burn's pool with no flames, so Water doesn't put
    * it out (Cold does). A steam spell deals its runes' damage in full and scalds for scaldShare of the burn its Fire would light;
-   * steam from anything else (a veil, a weapon) deals steamDamage and steamBurn of them.
+   * steam from a weapon or a spell on yourself deals steamDamage and steamBurn of them.
    */
   scaldShare: 0.95, steamDamage: 0.8, steamBurn: 0.75,
   /**
@@ -527,10 +527,10 @@ export const STRUCT = {
   /** Rock walls stand this long (s), plus rockLifePerEarth per extra Earth, crumbling over the last rockCrumble s. */
   rockLife: 25, rockLifePerEarth: 5, rockCrumble: 3,
   /** Ice walls (Shield + Ice): a spike barrier, weaker and shorter-lived than rock, that stabs whoever presses against it
-   * (spikeScale of its payload each half second). Fire melts it: iceMelt times the damage. */
-  iceHp: 70, iceHpPerRune: 25, iceLife: 15, iceLifePerRune: 3, iceMeltAway: 2, spikeScale: 0.6, iceMelt: 2.5,
-  /** The Spike aura (Sigil + Ice on yourself): each half second, an Ice hit at this scale per Ice rune on enemies close by. */
-  spikeAura: 0.2,
+   * (touchPower of its payload each half second). Fire melts it: iceMelt times the damage. */
+  iceHp: 70, iceHpPerRune: 25, iceLife: 15, iceLifePerRune: 3, iceMeltAway: 2, iceMelt: 2.5,
+  /** A wall's elements on whoever touches it, each half second: an ice wall's spikes, a coat on rock. */
+  touchPower: 0.4,
   wallThickness: 0.25,
   /** Enemies path through a barrier as if it were this many units of extra walking a cell (nav.ts), so a pack breaks through when going round is longer. */
   barrierDetour: 4,
@@ -577,12 +577,15 @@ export const STRUCT = {
   glyphPower: 0.5, glyphLasts: 0.5,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 3 u, so a foe is struck about 4 u from you, not when it walks into the orb. why: design/2026-12-23-playtest-numbers */
   orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 3,
-  /** All the orbs one orbital cast makes strike this many times its spell between them, as a glyph's three do (glyphCharges x glyphPower); your ring holds at most orbitMax orbs, and holds one Binding. */
-  orbFire: 2, orbIce: 2, orbArcane: 1.6, orbCold: 1.6, // an orb's one hit, times GEAR's damage: orbs keep their strength of before the forms had one number each
+  /** All the orbs one orbital cast makes strike this many times orbPower between them, as a glyph's three do (glyphCharges x glyphPower); your ring holds at most orbitMax orbs, and holds one Binding. */
+  orbPower: 1.6, // an orb's form number, a burst's or a strike's: one hit close by
   orbitPower: 1.5, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
   auraTime: 12, auraRadius: 2.5,
-  /** The Steam veil (Sigil + Water + Fire on yourself): each half second a scalding hit on enemies in auraRadius, at this scale per Steam rune: as hard as Fire's aura burn (burnAura 3 over 1.5 s), but the Water's soak is gone. */
-  steamAura: 0.25,
+  /**
+   * What an aura that hurts (Fire, Ice, Steam) does each half second to everyone near it, as a form's number: Fire's all as burn.
+   * Lightning's is shockAura, higher because it arcs to one body at a time. why: design/2026-12-23-orbs-and-auras-on-the-baseline
+   */
+  auraPower: 0.2,
   /**
    * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
    * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.
@@ -593,7 +596,7 @@ export const STRUCT = {
   regenAura: 2,
   /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
   hasteMult: 2,
-  /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale per Lightning rune. */
+  /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale. */
   shockAura: 0.35,
   weaponUses: 30, motes: 3, moteRefund: 0.5,
   /** A Shield + elements Blink leaves the elements' Area spell where you stood, at this share of its power (the blink is the rest of its worth). */

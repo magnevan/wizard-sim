@@ -15,7 +15,7 @@ export interface Payload {
   heal: boolean; scald: boolean; freeze: boolean;
   /** From a conjured weapon: its damage grows with depth, not width (hit.ts weaponRunes). */
   arm?: boolean;
-  /** From a cast spell: it hits by DAMAGE and its form's number; anything else by GEAR. */
+  /** From a spell, or an orb, aura or wall one made: it hits by DAMAGE and its form's number; anything else by GEAR. */
   spell?: boolean;
   mod: Mod;
   look: number;

@@ -13,4 +13,4 @@ topic: Spell grammar and elements
 
 **Rejected.** Extra damage to whoever holds magic: the user agreed that ignoring wards and disrupting is edge enough.
 
-**Record.** Thread "Decide how spells scale with runes", 2026-12-23. Weapons and other gear with Arcane in them keep the old rule.
+**Record.** Thread "Decide how spells scale with runes", 2026-12-23. Weapons with Arcane in them keep the old rule.

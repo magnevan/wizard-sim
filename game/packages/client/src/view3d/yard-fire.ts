@@ -29,8 +29,9 @@ const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE
 const POINT_S = 1.25, DOWN_S = 0.8;
 /** The straw his coat comes down on: its radius and top (u). */
 const STACK = [1, 1.2] as const;
-/** Is he beating at his bale, his coat in both hands? Wherever he stands within reach of it: a cinder that shoves him doesn't stop him. */
+/** u from the middle of his straw that he can still beat at it: a cinder that shoves him doesn't stop him. */
 const REACH = 2.9;
+/** Is he beating at his bale, his coat in both hands? */
 const beating = (w: World, i: number): boolean => { const [x, y] = baleAt(w, 0); return bramBeats(w) && w.yardFire!.state[YF.rising] === 0 && Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y) < REACH; };
 /** The old soldier's pose while he beats at the fire, sits hurt or gets up, and points on from the main gate; elsewhere he stands and walks as any body. */
 export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
@@ -40,7 +41,10 @@ export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
   if (st[YF.sat] > 0) { const d = smooth((st[YF.sat] + alpha) / 60 / DOWN_S); return play('standup', d < 1 ? UP.feet + (UP.sit - UP.feet) * d : sway(UP.sit, UP.sit + 0.25, 2.2, now)); }
   if (st[YF.stood] > 0) return play('point', now % POINT_S);
-  if (beating(w, i)) return play('beat', now % BEAT_S);
+  if (beating(w, i)) {   // turned to the straw, however he was shoved
+    const [x, y] = baleAt(w, 0), b = w.bodies;
+    return { ...play('beat', now % BEAT_S), turn: Math.atan2(y - b.y[i], x - b.x[i]) - b.face[i] * Math.PI * 2 };
+  }
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
 }
 

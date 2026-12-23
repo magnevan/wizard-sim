@@ -32,6 +32,9 @@ export class Coat {
   private at = new Float32Array(ACROSS * DOWN * 3);
   private t = NaN;
   private both = 1;
+  /** The last moment of a blow and the way it went, held while he lets go with one hand. */
+  private beat = 0;
+  private way = new THREE.Vector3(1, 0, 0);
 
   constructor() {
     const g = new THREE.PlaneGeometry(1, 1, ACROSS - 1, DOWN - 1);
@@ -47,9 +50,12 @@ export class Coat {
     const gap = t - this.t, to = beat === null ? 0 : 1;
     this.both = gap >= 0 && gap < 0.5 ? Math.min(1, Math.max(0, this.both + (to ? gap : -gap) / REGRIP)) : to;
     this.t = t;
-    const k = this.both * this.both * (3 - 2 * this.both), side = new THREE.Vector3(-ahead.z, 0, ahead.x), high = LONG / (DOWN - 1), p = new THREE.Vector3(), q = new THREE.Vector3();
+    const k = this.both * this.both * (3 - 2 * this.both), high = LONG / (DOWN - 1), p = new THREE.Vector3(), q = new THREE.Vector3();
+    if (beat !== null || !this.both) { this.beat = beat ?? 0; this.way.copy(ahead); }
+    ahead = this.way;
+    const side = new THREE.Vector3(-ahead.z, 0, ahead.x);
     // the line down its middle, from between the fists; and the one that hangs from the left hand
-    const line = left.clone().add(right).multiplyScalar(0.5), hang = left.clone(), s = beat ?? 0;
+    const line = left.clone().add(right).multiplyScalar(0.5), hang = left.clone(), s = this.beat;
     for (let r = 0; r < DOWN; r++) {
       const u = r / (DOWN - 1), w = wayAt(s, u), sway = Math.sin(t * 2.2 - u * 1.5) * 0.05;
       if (r) {
@@ -66,7 +72,7 @@ export class Coat {
         p.copy(line).addScaledVector(side, v * wide).addScaledVector(ahead, -Math.sin(w) * wave); p.y += Math.cos(w) * wave;
         if (Math.hypot(p.x - under.x, p.z - under.z) < under.r) p.y = Math.max(p.y, under.top + 0.04);
         if (r === 0) p.y -= 0.08 * (1 - 4 * v * v);
-const round = v * Math.PI * 2, thick = narrow * (1 + FOLD * Math.sin(round * 5));   // gathered all round the hand
+        const round = v * Math.PI * 2, thick = narrow * (1 + FOLD * Math.sin(round * 5));   // gathered all round the hand
         q.copy(hang).addScaledVector(side, Math.sin(round) * thick - CLEAR * Math.min(1, u * 3)).addScaledVector(ahead, Math.cos(round) * thick);
         q.lerp(p, k).toArray(this.at, (r * ACROSS + c) * 3);
       }

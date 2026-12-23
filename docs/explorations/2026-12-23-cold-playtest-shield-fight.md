@@ -17,7 +17,7 @@ Yes. Both said, in order and unprompted: the wall is dark because of the well, t
 
 - **The glass is the easy way.** Player 1 crossed behind two panes, player 2 behind one and then with a Blink. On the pale strip behind it: "like a proper shelter", "Great drama".
 - **Nobody tried to kill the archers.** Player 1: "a hazard to get past, not enemies to fight". Player 2 said they couldn't reach them.
-- **What the impatient one tried instead:** ran on through the first shout (lost 80 of 90), then found Blink by pressing the right button with Shield queued, and jumped 17 u to the cart. "My favourite discovery." The game took it well. They didn't try a ward on themselves, or Fire on the archers.
+- **What the impatient one tried instead:** found Blink (the right button with Shield queued) while the wall was still running, ran on through the first shout anyway (lost 80 of 90), then healed behind a pane and Blinked 17 u to the cart. "My favourite discovery." The game took it well. They didn't try a ward on themselves, or Fire on the archers.
 - **Nobody stood behind glass with nothing to do.** They healed, or drew the next pane.
 
 ## What to fix, worst first
@@ -41,7 +41,7 @@ Smaller, not filed: neither thought the well looks like a well until the prompt 
 
 ## Seconds for each part
 
-From the log, in game time, from the first goblin at the pylon coming awake. The design's measure with scripts was 50 to 75 s to the wall shut.
+From the log, in game time, from the first goblin at the pylon coming awake. The design's measure with scripts was 50 to 75 s to the wall shut. Rounded, so a column may add up to a second more.
 
 | Part | Player 1 | Player 2 |
 |---|---|---|
@@ -62,7 +62,9 @@ From the log, in game time, from the first goblin at the pylon coming awake. The
 
 ## What didn't hold
 
-- *Healing at 10 health made green glass in the gully instead* (player 2): the test breaks a move off when you are badly hurt, and that left a drag half done.
+Things they reported that came from the test, or that the replay contradicts:
+
+- *Healing at 10 health made green glass in the gully instead* (player 2): the test cuts a move short when a player is badly hurt, and that left their drag half done.
 - *Player 1's guide was badly burned at the well* (player 1): the guide lost no health. The other soldier's wounds were mostly the goblins'.
 
 ## How cold they were

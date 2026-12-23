@@ -254,6 +254,8 @@ export class PinsSlot {
     addEventListener('keyup', (e) => { if (this.lazy.real?.typing()) e.stopImmediatePropagation(); }, true);
   }
   get open(): boolean { return !!this.lazy.real?.open; }
+  /** A note is being written in single player: the sim stands still (main3d.ts). */
+  get holding(): boolean { return !!this.lazy.real?.holding; }
   toggle(): void { if (this.open) this.lazy.real!.hide(); else void this.lazy.load().then((p) => p.show()); }
   frame(): void { this.lazy.real?.frame(); }
 }

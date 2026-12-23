@@ -12,19 +12,22 @@
  * Drop-out and rejoin (topic "nc", every message carries m: match):
  *   ready   {f}                          this page has loaded the match's room (holdStarts: nobody steps before all have)
  *   bye     {f}                          a page leaving on purpose (Leave, closing the tab)
- *   lost    {f, seat, have, tail}        seat went quiet for 2.5 s (or said bye): we stopped listening,
+ *   lost    {f, e, seat, have, tail}     seat went quiet for 2.5 s (or said bye): we stopped listening,
  *                                        we hold its inputs up to `have`, and here are the last ones
- *   drop    {seat, end, tail, side}      the coordinator's call, once every live seat reported (or
+ *   drop    {f, e, seat, end, tail, side}  the coordinator's call, once every live seat reported (or
  *                                        after a second): seat is gone from `end`, the highest tick
  *                                        anyone held, so nobody needs to forget an input
- *   rejoin  {peer, version, maps, tuning}  a page asks for an empty seat
- *   resume  {seat, at, since, peer}      the coordinator gives it: that seat plays again from `at`
+ *   rejoin  {peer, to, n, version, maps, tuning}  a page asks `to` (whose call it heard) for an empty seat; n counts its tries at coming back
+ *   resume  {f, e, seat, at, since, peer}  the coordinator gives it: that seat plays again from `at`
  *   welcome {to, seat, at, players, room, delay, tick, snap, inputs, gone}   the world for the newcomer
  * The coordinator is the lowest seat still playing, so it changes by itself when the host leaves.
  *
- * A link that goes quiet both ways makes each side drop the other, and two worlds run on. A drop and the rejoin call
- * carry the sender's `side`, so once the pages hear each other again one side steps down and rejoins the other
- * (split). One side only: with both gone the match would start over. why: code/2026-12-23-one-side-steps-down
+ * A link that goes quiet both ways makes each side drop the other, and two worlds run on. A drop carries the sender's
+ * `side`, and while a seat is empty every page repeats its own,
+ *   side    {f, e, side}                 the seats f still plays with, and its tick
+ * so once the pages hear each other again one side steps down and rejoins the other (split). One side only: with both
+ * gone the match would start over. `lost`, `drop`, `resume` and `side` say who speaks and from when it plays (f, e):
+ * word from a seat we dropped, or from before it came back, changes nothing here. why: code/2026-12-23-one-side-steps-down
  *
  * Everyone must run the same build, or the worlds drift apart, so a join is refused on a mismatch:
  * of NET_VERSION, of `build` (SIM_BUILD: a hash of the sim, rules and net code, vite.config.ts), or of `maps` (the
@@ -42,7 +45,7 @@ import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
 import { LinkSim, PRESETS } from './linksim';
-import { MAX_SEATS, inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type Side, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
+import { MAX_SEATS, inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type Sender, type Side, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
 import type { NetNow } from '../match-log';
 import type { RtcBus } from './webrtc';
 import type { Room } from './lobby';
@@ -53,6 +56,11 @@ export const NET_VERSION = 5;
 export const NET_DELAY = 2;
 /** How far rollback may rewind (1 s): past that, a peer waits for the slowest. */
 const ROLLBACK_WINDOW = 60;
+/**
+ * How many of a lost seat's last inputs each page reports. Another page can be behind on that seat by the whole window and both
+ * pages' input delay: one tick short, and it waits for that input for ever. (rollback.ts keeps the last 130 confirmed.)
+ */
+const TAIL = 128;
 /** How often each peer sends (the room allows about 40 messages a second per sender; pings share it). */
 const FLUSH_MS = 33;
 const PING_MS = 1000;
@@ -65,6 +73,8 @@ const SILENT_MS = 2500;
  * telling the healthy players they were the ones who left).
  */
 const STALL_MS = 500;
+/** A match that has stood still this long (longer than any drop takes) is stuck: whoever isn't its coordinator comes in anew. */
+const STUCK_MS = 7000;
 /** The coordinator decides a drop once every live seat has reported, or this long after the first report. */
 const DECIDE_MS = 1000;
 /** A match held at its start gives up on a page that still hasn't loaded after this long. */
@@ -75,10 +85,10 @@ const READY_MS = 5000;
 const REJOIN_MS = 15_000;
 /** A newcomer's seat starts this many ticks after the coordinator's present, so the news reaches everyone first. */
 const RESUME_AHEAD = 45;
-/** Of two equal sides of a split match, the one this many ticks further along goes on (the other's page slept); closer than that, the lowest seat's. */
-const FAR_AHEAD = 600;
-/** A page just (back) in a match ignores rejoin calls for this long: one sent before its seat was given can come after. */
-const SETTLE_MS = 3000;
+/** What was said during an outage arrives all at once, oldest first or shuffled: wait this long and judge by the newest. */
+const JUDGE_MS = 400;
+/** A page asking for a seat turns to another page's call once the one it asks has been silent this long. */
+const ASK_OTHER_MS = 4000;
 
 /** A transport whose seat is set once it's known (a rejoining page learns it from the welcome). */
 type SeatTransport = Omit<Transport, 'self'> & { self: number; since: number };
@@ -94,7 +104,7 @@ const esc = (v: unknown): string => String(v).replace(/[&<>"']/g, (c) => ({ '&':
  * `since`: the tick a seat plays from, as our session has it. A packet from before its page rejoined can still wait here
  * when the seat is given back, with inputs and hashes of the world that page gave up: it is thrown away.
  */
-function busTransport(bus: Bus, match: string, link: LinkSim, heard: (seat: number) => void, live: (t: SeatTransport) => boolean, since: (seat: number) => number): SeatTransport {
+function busTransport(bus: Bus, match: string, link: LinkSim, heard: (seat: number, e: number) => void, live: (t: SeatTransport) => boolean, since: (seat: number) => number): SeatTransport {
   const inbox: { from: number; e: number; data: Uint8Array }[] = [];
   const t = {
     self: -1,
@@ -108,7 +118,7 @@ function busTransport(bus: Bus, match: string, link: LinkSim, heard: (seat: numb
     const m = raw as { m?: string; f?: number; e?: number; d?: string };
     if (m?.m !== match || typeof m.f !== 'number' || typeof m.e !== 'number' || m.f === t.self || typeof m.d !== 'string') return;
     const f = m.f, e = m.e, d = m.d;
-    link.pass(() => { if (!live(t)) return; try { inbox.push({ from: f, e, data: fromB64(d) }); heard(f); } catch { /* malformed: ignore */ } });
+    link.pass(() => { if (!live(t)) return; try { inbox.push({ from: f, e, data: fromB64(d) }); heard(f, e); } catch { /* malformed: ignore */ } });
   });
   const out = (data: Uint8Array) => { const d = toB64(data); link.pass(() => bus.emit('ls', { m: match, f: t.self, e: t.since, d })); };
   return t;
@@ -134,7 +144,7 @@ export class NetPlay {
   players = 1;
   match = '';
   /** Matches others are hosting, by match id, with when we last heard of them. */
-  private open = new Map<string, HostMsg & { seen: number }>();
+  private open = new Map<string, HostMsg & { seen: number; from: string }>();
   private hostTimer = 0;
   /** Where in the room the next match starts (setRoom, switchRoom), or the current match started. */
   private checkpoint: string | undefined = undefined;
@@ -193,16 +203,21 @@ export class NetPlay {
   private reports = new Map<number, { first: number; by: Map<number, { have: number; tail: string }> }>();
   private lastReport = 0;
   /** Rejoining a match: its transport (created early, so no packet is missed), and when we last asked. */
-  private rejoin: { match: string; transport: SeatTransport; asked: number; since: number; answered?: boolean } | null = null;
+  private rejoin: { match: string; transport: SeatTransport; to: string; toSeen: number; n: number; asked: number; since: number; answered?: boolean } | null = null;
   private transport: (SeatTransport) | null = null;
-  /** The tick this page's seat plays from (0, or where it rejoined): a drop that ends before it is old news. */
+  /** The tick this page's seat plays from (0, or where it rejoined): what others said about it before that is old news. */
   private seatFrom = 0;
   /** The match we were last dropped from. */
   private droppedFrom = '';
-  /** When this match's first pump was, on pump()'s clock (-1 before it). */
-  private playingSince = -1;
-  /** Seats given back whose page hasn't been heard yet, and the welcome it was sent (null while it is being packed). */
-  private admitted = new Map<number, { at: number; welcome: Welcome | null }>();
+  /** Seats given back: from which tick, for which try (n), the welcome sent (null while it is being packed), and whether the page came in with it. */
+  private admitted = new Map<number, { at: number; n: number; welcome: Welcome | null; used: boolean }>();
+  private tries = 0;
+  private lastSide = 0;
+  private saidSide = '';
+  /** What pages playing without us said last, by seat, until it is judged (apart). */
+  private others = { since: 0, by: new Map<number, Sender & { side: Side }>() };
+  /** The tick last seen, and when it last moved, on pump()'s clock. */
+  private moved = { tick: -1, at: 0 };
   /** How far our own world was when we stepped down: where to start if the match we meant to rejoin is gone too. */
   private reached: { room: string; checkpoint: string; party: PartyState | undefined } | null = null;
   private lastAnnounce = 0;
@@ -341,7 +356,7 @@ export class NetPlay {
     if (!h || this.state !== 'off') return;
     if (h.version !== NET_VERSION || h.build !== SIM_BUILD) { this.message = `That host runs a different version of the game (build ${h.build ?? 'older'}, yours ${SIM_BUILD}): you would drift apart at the first step. Both players need the same build.`; this.render(); return; }
     if (h.maps !== CONTENT_HASH) { this.message = 'That host has different maps (another version of the game).'; this.render(); return; }
-    if (h.rejoin) { this.askRejoin(match); return; }
+    if (h.rejoin) { this.askRejoin(match, h.from); return; }
     this.match = match; this.state = 'joining';
     this.bus.emit('lobby', { t: 'join', match, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash() } satisfies JoinMsg);
     this.render();
@@ -456,16 +471,17 @@ export class NetPlay {
   private lobby(m: LobbyMsg, from: string): void {
     if (this.lobbyRoom && !this.lobbyRoom.members.some((x) => x.id === from)) return; // a page the room turned away is still connected
     if (m.t === 'host') {
-      if (m.match === this.match && this.state === 'playing') { // our own match's rejoin call: from our side, or from another
-        if (m.side && !m.side.live.includes(this.seat) && this.playingSince >= 0 && this.now - this.playingSince > SETTLE_MS) this.split(m.side);
-        return;
-      }
-      this.open.set(m.match, { ...m, seen: Date.now() });
+      if (m.match === this.match && this.state === 'playing') return; // our own match's rejoin call
+      this.open.set(m.match, { ...m, seen: Date.now(), from });
       // A joiner waiting on this host sees itself in the list once accepted.
       if (this.state === 'joining' && m.match === this.match && Array.isArray(m.players)) this.joinedPlayers = m.players.slice(0, 4);
       if (this.awaiting && m.rejoin && this.state === 'joining' && m.version === NET_VERSION && m.build === SIM_BUILD && m.maps === CONTENT_HASH) {
         this.awaiting = false;
-        this.askRejoin(m.match);
+        this.askRejoin(m.match, from);
+      } else if (m.rejoin && this.rejoin?.match === m.match && !this.rejoin.answered) {
+        const r = this.rejoin, t = performance.now();
+        if (from === r.to) r.toSeen = t;
+        else if (t - r.toSeen > ASK_OTHER_MS) { r.to = from; r.toSeen = t; }
       }
       this.render();
     } else if (m.t === 'join' && this.state === 'hosting' && m.match === this.match) {
@@ -487,10 +503,24 @@ export class NetPlay {
   }
 
   private newTransport(match: string): SeatTransport {
-    return busTransport(this.bus, match, this.link, (f) => { if (this.heard[f] !== undefined) this.heard[f] = Math.max(this.heard[f], this.now); },
+    return busTransport(this.bus, match, this.link, (f, e) => {
+        if (!this.session || this.sinceOf(f) !== e) return; // from the world it gave up: not a sign of life in this one
+        if (this.heard[f] !== undefined) this.heard[f] = Math.max(this.heard[f], this.now);
+        const a = this.admitted.get(f);
+        if (a?.at === e) a.used = true;
+      },
       (t) => t === this.transport || t === this.rejoin?.transport,
-      (p) => { const until = this.session?.goneSeats()[p]?.until ?? 0; return until === Infinity ? -1 : until; });
+      (p) => this.sinceOf(p));
   }
+
+  /** The tick seat p plays from, as we have it (0, or where it rejoined); -1 while it is empty. */
+  private sinceOf(p: number): number {
+    const until = this.session?.goneSeats()[p]?.until ?? 0;
+    return until === Infinity ? -1 : until;
+  }
+  private get me(): Sender { return { f: this.seat, e: this.seatFrom }; }
+  /** Is the sender playing with us, and speaking since it last came in? */
+  private withUs(m: Sender): boolean { return !this.session!.isOut(m.f) && this.sinceOf(m.f) === m.e; }
 
   private begin(m: StartMsg): void {
     const seq = ++this.beginSeq; // a later begin, or leaving, cancels one still waiting for its layout
@@ -532,7 +562,7 @@ export class NetPlay {
 
   private playing(message: string): void {
     this.state = 'playing';
-    this.heard = []; this.playingSince = -1; this.admitted.clear();
+    this.heard = []; this.moved = { tick: -1, at: 0 }; this.saidSide = ''; this.others.by.clear(); this.admitted.clear();
     this.message = message;
     // Hand the keyboard back to the game: focus left on a panel button would swallow every key.
     if (document.activeElement && this.el.contains?.(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -567,9 +597,9 @@ export class NetPlay {
   private report(p: number): void {
     const s = this.session!;
     const have = s.heldFrom(p);
-    const tail = toB64(s.inputsOf(p, Math.max(0, have - 64), have));
+    const tail = toB64(s.inputsOf(p, Math.max(0, have - TAIL), have));
     this.reports.get(p)!.by.set(this.seat, { have, tail });
-    this.bus.emit('nc', { t: 'lost', m: this.match, f: this.seat, seat: p, have, tail } satisfies Control);
+    this.bus.emit('nc', { t: 'lost', m: this.match, ...this.me, seat: p, have, tail } satisfies Control);
   }
 
   private async control(m: Control): Promise<void> {
@@ -587,21 +617,26 @@ export class NetPlay {
     }
     if (m.t === 'bye' && m.f !== this.seat && !s.isOut(m.f)) this.lose(m.f);
     else if (m.t === 'lost' && m.seat !== this.seat) {
-      if (s.isOut(m.f)) return; // the other side of a split speaks for itself only
+      if (!this.withUs(m)) return; // the other side of a split speaks for itself only
       if (!s.isOut(m.seat)) this.lose(m.seat); // someone else noticed first: agree
       this.reports.get(m.seat)?.by.set(m.f, { have: m.have, tail: m.tail });
     } else if (m.t === 'drop') {
-      if (m.seat === this.seat && m.end < this.seatFrom) return; // a late copy, from before we came back
-      if (!m.side.live.includes(this.seat)) { if (this.heldNow) this.dropped(); else this.split(m.side); return; }
-      if (m.seat === this.seat || m.end < (s.goneSeats()[m.seat]?.until ?? 0)) return; // already applied, or from before the seat was given back
+      if (!m.side.live.includes(this.seat)) { this.apart(m); return; }
+      // Ours to follow only from a page that plays with us, and once: not already applied, nor from before the seat was given back.
+      if (!this.withUs(m) || m.seat === this.seat || m.end < (s.goneSeats()[m.seat]?.until ?? 0)) return;
+      if (!s.canChange(m.end)) { this.dropped(); return; } // we played on past it: their world is the match's
       if (this.heldNow) this.heldDrops.push(m);
       s.dropSeat(m.seat, m.end, fromB64(m.tail));
       this.reports.delete(m.seat);
       this.release();
       this.message = `${this.who(m.seat)} disconnected. Their seat is kept for them.`;
+    } else if (m.t === 'side') {
+      if (!m.side.live.includes(this.seat)) this.apart(m);
     } else if (m.t === 'resume') {
+      if (!this.withUs(m)) return;
       // (it is sent three times: a later copy would throw away the inputs the seat has sent since, which it won't send again)
       if (m.seat === this.seat || s.goneSeats()[m.seat]?.until === m.at) return;
+      if (!s.canChange(m.at)) { this.dropped(); return; }
       this.heldDrops = this.heldDrops.filter((d) => d.seat !== m.seat);
       s.resumeSeat(m.seat, m.at, m.since);
       this.joinedPlayers[m.seat] = m.peer;
@@ -610,8 +645,8 @@ export class NetPlay {
     } else if (m.t === 'tune') {
       this.addTune({ n: m.n, at: m.at, map: m.map });
     } else if (m.t === 'rejoin') {
-      if (this.coordinator() !== this.seat || m.version !== NET_VERSION || m.build !== SIM_BUILD || m.maps !== CONTENT_HASH) return;
-      await this.admit(m.peer);
+      if (m.to !== this.bus.self || this.coordinator() !== this.seat || m.version !== NET_VERSION || m.build !== SIM_BUILD || m.maps !== CONTENT_HASH) return;
+      await this.admit(m.peer, m.n);
     }
   }
 
@@ -621,20 +656,40 @@ export class NetPlay {
     return { live: Array.from({ length: this.players }, (_, p) => p).filter((p) => !s.isOut(p)), tick: s.tick };
   }
 
+  /** A page of our match says it plays without us: kept, the newest of each page, and judged in a moment (judge). */
+  private apart(m: Sender & { side: Side }): void {
+    if (this.heldNow) { this.dropped(); return; }
+    if (m.side.tick < this.seatFrom || m.side.live.some((p) => p >= this.players)) return; // from before we came back
+    const was = this.others.by.get(m.f);
+    if (!this.others.by.size) this.others.since = this.now;
+    if (!was || m.e > was.e || (m.e === was.e && m.side.tick >= was.side.tick)) this.others.by.set(m.f, { f: m.f, e: m.e, side: m.side });
+  }
+
+  private judge(now: number): void {
+    if (!this.others.by.size || now - this.others.since < JUDGE_MS) return;
+    const said = [...this.others.by.values()];
+    this.others.by.clear();
+    for (const m of said) {
+      // Old news: from before the sender came back, or about a seat just given back.
+      if (!this.session!.isOut(m.f) && this.sinceOf(m.f) !== m.e) continue;
+      if (m.side.live.some((p) => (this.heard[p] ?? 0) > now)) continue;
+      this.split(m.side.live);
+      if (this.state !== 'playing') return;
+    }
+  }
+
   /**
-   * Pages of our match go on without us, on a world of their own: one side must step down and rejoin the other. The
-   * larger goes on; of two as large, a side that never noticed the split gives way, then the one far behind, then the
-   * one without the lowest seat. Each page judges alone, and must never come out so that both sides step down.
+   * The pages of `theirs` go on without us, on a world of their own: one side must step down and rejoin the other. The
+   * larger goes on; of two as large, a side that never noticed the split gives way, then the one without the lowest
+   * seat. Each page judges alone, so the order must never let both sides step down.
    */
-  private split(theirs: Side): void {
+  private split(theirs: number[]): void {
     const s = this.session!;
-    if (theirs.live.some((p) => p >= this.players || (this.heard[p] ?? 0) > this.now)) return; // a seat just given back: old news
-    const mine = this.side(), ours = mine.live.filter((p) => !theirs.live.includes(p));
-    const noticed = theirs.live.every((p) => s.isOut(p)), ahead = mine.tick - theirs.tick;
-    const stay = ours.length !== theirs.live.length ? ours.length > theirs.live.length
-      : noticed && (Math.abs(ahead) > FAR_AHEAD ? ahead > 0 : Math.min(...ours) < Math.min(...theirs.live));
+    const ours = this.side().live.filter((p) => !theirs.includes(p));
+    const stay = ours.length !== theirs.length ? ours.length > theirs.length
+      : theirs.every((p) => s.isOut(p)) && Math.min(...ours) < Math.min(...theirs);
     if (!stay) { this.dropped(); return; }
-    for (const p of theirs.live) if (!s.isOut(p)) this.lose(p); // so they hear from us that we go on without them
+    for (const p of theirs) if (!s.isOut(p)) this.lose(p); // so they hear from us that we go on without them
   }
 
   /** Coordinator: decide a drop once everyone still playing has reported, or after DECIDE_MS. */
@@ -646,7 +701,7 @@ export class NetPlay {
       if (!live.every((q) => r.by.has(q)) && now - r.first < DECIDE_MS) continue;
       let best = { have: -1, tail: '' };
       for (const x of r.by.values()) if (x.have > best.have) best = x;
-      const msg = { t: 'drop', m: this.match, seat: p, end: best.have, tail: best.tail, side: this.side() } satisfies Control;
+      const msg = { t: 'drop', m: this.match, ...this.me, seat: p, end: best.have, tail: best.tail, side: this.side() } satisfies Control;
       for (const ms of [0, 300, 800]) setTimeout(() => { if (this.session === s) this.bus.emit('nc', msg); }, ms); // (not once we've stepped down)
       if (this.heldNow) this.heldDrops.push(msg);
       s.dropSeat(p, best.have, fromB64(best.tail));
@@ -671,8 +726,8 @@ export class NetPlay {
   }
 
   /** Ask the match's coordinator for an empty seat (repeated until it answers). */
-  private askRejoin(match: string): void {
-    this.rejoin = { match, transport: this.newTransport(match), asked: 0, since: performance.now() };
+  private askRejoin(match: string, to: string): void {
+    this.rejoin = { match, transport: this.newTransport(match), to, toSeen: performance.now(), n: ++this.tries, asked: 0, since: performance.now() };
     this.state = 'joining';
     this.message = 'Rejoining…';
     this.sendRejoin();
@@ -682,22 +737,26 @@ export class NetPlay {
   private sendRejoin(): void {
     if (!this.rejoin) return;
     this.rejoin.asked = performance.now();
-    this.bus.emit('nc', { t: 'rejoin', m: this.rejoin.match, peer: this.bus.self, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash() } satisfies Control);
+    this.bus.emit('nc', { t: 'rejoin', m: this.rejoin.match, peer: this.bus.self, to: this.rejoin.to, n: this.rejoin.n, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash() } satisfies Control);
   }
 
   /** Coordinator: give a newcomer the first empty seat, from a little ahead of now. */
-  private async admit(peer: string): Promise<void> {
+  private async admit(peer: string, n: number): Promise<void> {
     const s = this.session!;
     if (this.heldNow) return; // not begun yet: the request repeats
     const gone = s.goneSeats();
     let seat = this.joinedPlayers.indexOf(peer);
     const back = this.admitted.get(seat);
     if (back && gone[seat]?.until === back.at) {
-      // It asks again, its welcome lost or still on the way: a second seat time would leave its page and ours apart.
-      if (back.welcome && s.heldFrom(seat) === back.at) this.bus.emit('nc', back.welcome);
+      // The same try again, its welcome lost or still on the way: a second seat time would leave its page and ours apart.
+      if (n <= back.n) { if (n === back.n && back.welcome && !back.used) this.bus.emit('nc', back.welcome); }
+      // A new try: it came in and stepped down since. Empty the seat first; it asks again.
+      else if (!s.isOut(seat)) this.lose(seat);
       return;
     }
-    if (seat < 0 || !gone[seat]) seat = gone.findIndex((g) => g?.until === Infinity);
+    // Its own seat isn't empty yet: it left before we noticed. Empty it, and it asks again; another player's empty seat isn't for it.
+    if (seat >= 0 && seat !== this.seat && gone[seat]?.until !== Infinity) { if (!s.isOut(seat)) this.lose(seat); return; }
+    if (seat < 0) seat = gone.findIndex((g) => g?.until === Infinity);
     if (seat < 0) return;
     const at = s.tick + RESUME_AHEAD;
     s.resumeSeat(seat, at, s.tick);
@@ -706,9 +765,9 @@ export class NetPlay {
     this.heldDrops = this.heldDrops.filter((d) => d.seat !== seat);
     this.joinedPlayers[seat] = peer;
     this.heard[seat] = this.now + 3000;
-    const entry: { at: number; welcome: Welcome | null } = { at, welcome: null };
+    const entry: { at: number; n: number; welcome: Welcome | null; used: boolean } = { at, n, welcome: null, used: false };
     this.admitted.set(seat, entry);
-    const resume = { t: 'resume', m: this.match, seat, at, since: h.tick, peer } satisfies Control;
+    const resume = { t: 'resume', m: this.match, ...this.me, seat, at, since: h.tick, peer } satisfies Control;
     for (const ms of [0, 300, 800]) setTimeout(() => this.bus.emit('nc', resume), ms);
     const snap = await packSnap(h.snap);
     if (this.session !== s) return; // left (or moved the match) while the snapshot packed: that match isn't ours to hand out
@@ -766,11 +825,13 @@ export class NetPlay {
     this.now = now;
     const s = this.session;
     if (!s) return;
-    if (this.playingSince < 0) this.playingSince = now;
     for (let p = 0; p < this.players; p++) this.heard[p] ??= now;
     if (this.heldNow) this.heldMs += Math.min(100, now - (this.lastPump || now));
     if (this.lastPump && now - this.lastPump > STALL_MS) for (let p = 0; p < this.players; p++) this.heard[p] = Math.max(this.heard[p], now);
+    if (s.tick !== this.moved.tick || this.heldNow || now - this.lastPump > STALL_MS) this.moved = { tick: s.tick, at: now };
     this.lastPump = now;
+    // The lowest seat of all is always its own coordinator, so somebody always stays.
+    if (now - this.moved.at > STUCK_MS && this.coordinator() !== this.seat) { this.dropped(); return; }
     s.poll();
     if (this.readySeats.has(this.seat) && now < this.readyUntil && now - this.lastReady > 300) { this.lastReady = now; this.bus.emit('nc', { t: 'ready', m: this.match, f: this.seat } satisfies Control); }
     if (send) this.flush(now);
@@ -785,10 +846,17 @@ export class NetPlay {
     }
     if (this.reports.size && now - this.lastReport > 500) { this.lastReport = now; for (const p of this.reports.keys()) this.report(p); }
     this.decide(now);
+    this.judge(now);
+    if (this.session !== s) return;
+    const side = this.side(), live = side.live.join();
+    if (!this.heldNow && (live !== this.saidSide || (side.live.length < this.players && now - this.lastSide > 1500))) {
+      this.lastSide = now; this.saidSide = live;
+      this.bus.emit('nc', { t: 'side', m: this.match, ...this.me, side } satisfies Control);
+    }
     // An empty seat: say so in the lobby, so a dropped player (or anyone) can take it. Not while the match is held: a page still loading must take the start, not the empty seat.
     if (!this.heldNow && this.coordinator() === this.seat && s.goneSeats().some((g) => g?.until === Infinity) && now - this.lastAnnounce > 1500) {
       this.lastAnnounce = now;
-      this.bus.emit('lobby', { t: 'host', match: this.match, name: `Wizard ${this.bus.self.slice(0, 4)}`, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash(), room: this.room, players: this.joinedPlayers, rejoin: true, side: this.side() } satisfies HostMsg);
+      this.bus.emit('lobby', { t: 'host', match: this.match, name: `Wizard ${this.bus.self.slice(0, 4)}`, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash(), room: this.room, players: this.joinedPlayers, rejoin: true } satisfies HostMsg);
     }
     if (now - this.stat.at >= 1000) {
       this.stat.rewindsPerS = (s.replayed - this.stat.replayed) / ((now - this.stat.at) / 1000 || 1);

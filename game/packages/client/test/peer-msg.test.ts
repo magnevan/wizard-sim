@@ -18,8 +18,8 @@ describe('peer messages', () => {
     for (const m of [host, { ...host, rejoin: true }, { t: 'join', match: 'abc123', version: 3, maps: 7, tuning: 0 }, start, { ...start, prev: 'old', checkpoint: 'gate', party: { v: 1, pools: { fire: 2 } }, cheats }])
       if (parseLobby(m) !== m) bad.push(JSON.stringify(m));
     for (const m of [
-      { t: 'bye', m: 'abc123', f: 1 }, { t: 'lost', m: 'abc123', f: 0, seat: 1, have: -1, tail }, { t: 'drop', m: 'abc123', seat: 1, end: 50, tail, side: { live: [0, 2], tick: 60 } },
-      { t: 'rejoin', m: 'abc123', peer: 'bbbb', version: 3, build: 'x1', maps: 7, tuning: 0 }, { t: 'resume', m: 'abc123', seat: 1, at: 90, since: 40, peer: 'bbbb' },
+      { t: 'bye', m: 'abc123', f: 1 }, { t: 'lost', m: 'abc123', f: 0, e: 0, seat: 1, have: -1, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [0, 2], tick: 60 } },
+      { t: 'rejoin', m: 'abc123', peer: 'bbbb', to: 'aaaa', n: 1, version: 3, build: 'x1', maps: 7, tuning: 0 }, { t: 'resume', m: 'abc123', f: 0, e: 0, seat: 1, at: 90, since: 40, peer: 'bbbb' },
       { t: 'tune', m: 'abc123', n: 1, at: 80, map: { a: 1 } }, welcome,
     ]) if (parseControl(m) !== m) bad.push(JSON.stringify(m));
     expect(bad).toEqual([]);
@@ -32,7 +32,7 @@ describe('peer messages', () => {
       { ...start, party: { v: 1, pools: { fire: 1e9 } } }, { ...start, delay: 1e6 }, { ...start, cheats: { ...cheats, runes: [1] } }, { ...start, cheats: { ...cheats, flags: [0, 0, 0, 'x'] } }, { t: 'nope', match: 'abc123' }];
     for (const m of lobby) if (parseLobby(m)) passed.push(JSON.stringify(m));
     const control = [{ t: 'bye', m: 'abc123' }, { t: 'bye', m: 'abc123', f: 9 }, { t: 'bye', m: 'abc123', f: 0.5 }, { t: 'lost', m: 'abc123', f: 0, seat: 1, have: 5, tail: '***' },
-      { t: 'drop', m: 'abc123', seat: 1, end: 50, tail: 'A'.repeat(1 << 20), side: { live: [0], tick: 60 } }, { t: 'drop', m: 'abc123', seat: 1, end: 50, tail }, { t: 'drop', m: 'abc123', seat: 1, end: 50, tail, side: { live: [9], tick: 60 } }, { t: 'tune', m: 'abc123', n: 1, at: 80, map: [] },
+      { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail: 'A'.repeat(1 << 20), side: { live: [0], tick: 60 } }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [9], tick: 60 } }, { t: 'tune', m: 'abc123', n: 1, at: 80, map: [] },
       { ...welcome, seat: 2 }, { ...welcome, gone: [null, null, null] }, { ...welcome, gone: [{ from: 0, until: NaN }] }, { ...welcome, snap: 'A'.repeat(5 << 20) },
       { ...welcome, tunes: [{ n: 0, at: 0 }] }, { ...welcome, m: undefined }];
     for (const m of control) if (parseControl(m)) passed.push(JSON.stringify(m).slice(0, 120));

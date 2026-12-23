@@ -8,9 +8,11 @@ import type { Gone } from '@wizard-sim/net';
 import { INPUT_BYTES, N_EL, surfEntryFits, type CheatState, type PartyState, type Snapshot } from '@wizard-sim/sim';
 import { fromB64, toB64 } from './bus';
 
-/** Who the sender of a drop or a rejoin call still plays with (seats, its own included), and how far its world is. */
+/** The seats a page still plays with, its own included, and how far its world is. */
 export interface Side { live: number[]; tick: number }
-export interface HostMsg { t: 'host'; match: string; name: string; version: number; build?: string; maps: number; tuning: number; room: string; players: string[]; rejoin?: boolean; side?: Side }
+/** Who says it: a seat, and the tick it plays from (0, or where it rejoined), so word from before it came back can be told apart. */
+export interface Sender { f: number; e: number }
+export interface HostMsg { t: 'host'; match: string; name: string; version: number; build?: string; maps: number; tuning: number; room: string; players: string[]; rejoin?: boolean }
 export interface JoinMsg { t: 'join'; match: string; version: number; build?: string; maps: number; tuning: number }
 /**
  * A match begins: in `room`, from its mode's `checkpoint` when one is named (the host's chapter jump, or a save).
@@ -25,10 +27,11 @@ export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at
 export type Control =
   | { t: 'bye'; m: string; f: number }
   | { t: 'ready'; m: string; f: number }
-  | { t: 'lost'; m: string; f: number; seat: number; have: number; tail: string }
-  | { t: 'drop'; m: string; seat: number; end: number; tail: string; side: Side }
-  | { t: 'rejoin'; m: string; peer: string; version: number; build?: string; maps: number; tuning: number }
-  | { t: 'resume'; m: string; seat: number; at: number; since: number; peer: string }
+  | ({ t: 'lost'; m: string } & Sender & { seat: number; have: number; tail: string })
+  | ({ t: 'drop'; m: string } & Sender & { seat: number; end: number; tail: string; side: Side })
+  | ({ t: 'side'; m: string } & Sender & { side: Side })
+  | { t: 'rejoin'; m: string; peer: string; to: string; n: number; version: number; build?: string; maps: number; tuning: number }
+  | ({ t: 'resume'; m: string } & Sender & { seat: number; at: number; since: number; peer: string })
   | ({ t: 'tune'; m: string } & TuneAt)
   | Welcome;
 
@@ -58,6 +61,7 @@ const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const b64 = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max && v.length % 4 === 0 && B64.test(v);
 const players = (v: unknown): v is string[] => Array.isArray(v) && v.length >= 1 && v.length <= MAX_SEATS && v.every(str);
 
+const sender = (v: Obj) => seat(v.f) && tick(v.e);
 const side = (v: unknown): v is Side => isObj(v) && Array.isArray(v.live) && v.live.length >= 1 && v.live.length <= MAX_SEATS && v.live.every(seat) && tick(v.tick);
 
 function tuningMap(v: unknown): v is Record<string, number> {
@@ -89,7 +93,7 @@ export function parseLobby(raw: unknown): LobbyMsg | null {
   const m = raw;
   switch (m.t) {
     case 'host':
-      return str(m.name) && versions(m) && str(m.room) && players(m.players) && (m.rejoin === undefined || typeof m.rejoin === 'boolean') && (m.side === undefined || side(m.side)) ? (m as unknown as HostMsg) : null;
+      return str(m.name) && versions(m) && str(m.room) && players(m.players) && (m.rejoin === undefined || typeof m.rejoin === 'boolean') ? (m as unknown as HostMsg) : null;
     case 'join':
       return versions(m) ? (m as unknown as JoinMsg) : null;
     case 'start':
@@ -107,10 +111,11 @@ export function parseControl(raw: unknown): Control | null {
   let ok: boolean;
   switch (m.t) {
     case 'bye': case 'ready': ok = seat(m.f); break;
-    case 'lost': ok = seat(m.f) && seat(m.seat) && tick(m.have) && b64(m.tail, MAX_TAIL_B64); break;
-    case 'drop': ok = seat(m.seat) && tick(m.end) && b64(m.tail, MAX_TAIL_B64) && side(m.side); break;
-    case 'rejoin': ok = str(m.peer) && versions(m); break;
-    case 'resume': ok = seat(m.seat) && tick(m.at) && tick(m.since) && str(m.peer); break;
+    case 'lost': ok = sender(m) && seat(m.seat) && tick(m.have) && b64(m.tail, MAX_TAIL_B64); break;
+    case 'side': ok = sender(m) && side(m.side); break;
+    case 'drop': ok = sender(m) && seat(m.seat) && tick(m.end) && b64(m.tail, MAX_TAIL_B64) && side(m.side); break;
+    case 'rejoin': ok = str(m.peer) && str(m.to) && int(m.n, 0, 0x7fffffff) && versions(m); break;
+    case 'resume': ok = sender(m) && seat(m.seat) && tick(m.at) && tick(m.since) && str(m.peer); break;
     case 'tune': ok = tuneAt(m); break;
     case 'welcome':
       ok = str(m.to) && seat(m.seat) && players(m.players) && (m.seat as number) < m.players.length && tick(m.at) && str(m.room) && int(m.delay, 0, 30)

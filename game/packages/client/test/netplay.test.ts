@@ -409,8 +409,7 @@ describe('online co-op over the bus', () => {
     m.play(4500);
     m.play(2000, [0]); // the page that goes on freezes a while, so the other's world is ahead of the tick its seat will come back at
     m.heal(); // and everything lands before its next frame
-    await vi.waitFor(() => { m.play(17); expect(b.state).toBe('playing'); }, { timeout: 5000 });
-    expect(b.message).toMatch(/Rejoined/);
+    await vi.waitFor(() => { m.play(17); expect(b.message).toMatch(/Rejoined/); }, { timeout: 5000 });
     m.play(5000);
     expect([a.state, b.state]).toEqual(['playing', 'playing']);
     expect([...a.session!.desyncs, ...b.session!.desyncs]).toEqual([]);

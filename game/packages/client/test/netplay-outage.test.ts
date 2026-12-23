@@ -1,0 +1,145 @@
+/**
+ * Links between pages going quiet and coming back, as WebRTC has it: what was said meanwhile lands all at once, in order
+ * or shuffled. Two to four real NetPlay pages on delayed links must end up in the match they started, together and in step.
+ * To search further, raise the seeds. why: code/2026-12-23-one-side-steps-down
+ */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { NO_INPUT, createWorld, quantize } from '@wizard-sim/sim';
+import { subscribe, type Bus, type Handlers } from '../src/net/bus';
+import type { NetPlay } from '../src/net/netplay';
+
+const el = () => ({ style: {}, dataset: {}, innerHTML: '', addEventListener: () => {}, id: '' });
+vi.stubGlobal('document', { createElement: el, body: { appendChild: () => {} } });
+vi.stubGlobal('window', { setInterval: () => 0, addEventListener: () => {} });
+
+/** Snapshots being packed or unpacked, which takes real time: a frame waits for them. */
+const zip = vi.hoisted(() => ({ busy: 0 }));
+vi.mock('../src/net/peer-msg', async (original) => {
+  const m = await original<typeof import('../src/net/peer-msg')>();
+  const counted = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { zip.busy++; try { return await f(...a); } finally { zip.busy--; } };
+  return { ...m, packSnap: counted(m.packSnap), unpackSnap: counted(m.unpackSnap) };
+});
+
+let clock = 1000;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+});
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+
+type Link = [number, number];
+const FRAME = 17, LATENCY = 20;
+
+async function party(n: number, seed: number, shuffled = false) {
+  const { NetPlay } = await import('../src/net/netplay');
+  let r = seed * 7919 + 1;
+  const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const ids = ['aaaa', 'bbbb', 'cccc', 'dddd'].slice(0, n);
+  const key = (a: number, b: number) => (a < b ? `${a}${b}` : `${b}${a}`);
+  const cut = new Set<string>();
+  let held: { key: string; run: () => void }[] = [], delayed = false;
+  const ears: Handlers[] = ids.map(() => new Map());
+  const worlds = ids.map((_, i) => createWorld(i + 1, 1));
+  const pages: NetPlay[] = ids.map((id, i) => new NetPlay({
+    kind: 'broadcast', self: id,
+    on: (topic, fn) => subscribe(ears[i], topic, fn),
+    emit: (topic, data) => ids.forEach((_, j) => {
+      if (j === i) return;
+      const copy = structuredClone(data);
+      const run = () => { for (const fn of ears[j].get(topic) ?? []) fn(copy, id); };
+      const land = () => { if (cut.has(key(i, j))) held.push({ key: key(i, j), run }); else run(); };
+      if (delayed) setTimeout(land, LATENCY + rnd() * LATENCY); else land();
+    }),
+  } satisfies Bus, worlds[i], 'court', () => {}));
+  pages[0].host();
+  vi.advanceTimersByTime(1700);
+  for (const p of pages.slice(1)) p.join(p.lobbyView().matches[0].match);
+  pages[0].start();
+  vi.advanceTimersByTime(1700);
+  const match = pages[0].match;
+  delayed = true;
+  // the lobby's room, as far as coming back needs it (net/lobby.ts)
+  pages.forEach((p, i) => {
+    (p as unknown as { lobbyRoom: unknown }).lobbyRoom = {
+      members: ids.map((id) => ({ id, name: id })), isHost: i === 0, host: ids[0], code: 'ABCD', nameOf: (id: string) => id, began: () => {},
+      get othersPlaying() { return pages.some((q, j) => j !== i && q.state === 'playing'); },
+    };
+  });
+
+  let now = 0;
+  const play = async (ms: number) => {
+    for (const end = now + ms; now < end;) {
+      now += FRAME; clock += FRAME;
+      pages.forEach((p, i) => {
+        p.pump(now);
+        const s = p.session, w = worlds[i];
+        if (!s) return;
+        for (let k = 1 + Math.max(0, Math.min(6, s.lag - 2)); k > 0; k--) {
+          while (s.nextScheduled <= w.clock[0] + s.delay) s.pushLocal(quantize({ ...NO_INPUT, moveX: [60, -60, 30, -30][p.seat], aimX: 64, aimY: 0 }));
+          s.advance(1);
+        }
+      });
+      vi.advanceTimersByTime(FRAME);
+      do await new Promise((done) => setImmediate(done)); while (zip.busy);
+    }
+  };
+  const sever = (links: Link[]) => { for (const [a, b] of links) cut.add(key(a, b)); };
+  const heal = (links: Link[]) => {
+    for (const [a, b] of links) {
+      const k = key(a, b), mine = held.filter((h) => h.key === k);
+      cut.delete(k);
+      held = held.filter((h) => h.key !== k);
+      if (shuffled) mine.sort(() => rnd() - 0.5);
+      for (const h of mine) h.run();
+    }
+  };
+  /** Everyone plays the match they began, with everyone, in step, and it moves. */
+  const together = async () => {
+    const at = worlds.map((w) => w.clock[0]);
+    await play(1000);
+    expect(pages.map((p) => [p.state, p.match, p.lobbyView().seats.map((x) => x.status).filter((x) => x !== 'you' && x !== 'here'), p.session?.desyncs ?? null]))
+      .toEqual(pages.map(() => ['playing', match, [], []]));
+    worlds.forEach((w, i) => expect(w.clock[0] - at[i]).toBeGreaterThan(40));
+    expect(new Set(pages.map((p) => p.seat)).size).toBe(n);
+  };
+  return { play, sever, heal, together, rnd };
+}
+
+const HALVES: Link[] = [[0, 2], [0, 3], [1, 2], [1, 3]];
+
+it.each([2660, 3140])('four players split two against two for %i ms', async (ms) => {
+  const m = await party(4, ms);
+  await m.play(1500);
+  m.sever(HALVES);
+  await m.play(ms);
+  m.heal(HALVES);
+  await m.play(12000);
+  await m.together();
+}, 30_000);
+
+it.each([3300, 4800, 6000])('three players, and only the link between two of them stalls for %i ms', async (ms) => {
+  const m = await party(3, ms);
+  await m.play(1500);
+  m.sever([[0, 1]]);
+  await m.play(ms);
+  m.heal([[0, 1]]);
+  await m.play(12000);
+  await m.together();
+}, 30_000);
+
+// Seeds that froze, split or restarted a match while this was built, and a few beside them.
+it.each([7, 11, 17, 44, 116, 125, 308, 319])('random links go twice (seed %i)', async (seed) => {
+  const n = 2 + (seed % 3), m = await party(n, seed, seed % 2 === 0);
+  await m.play(1500);
+  const links: Link[] = [];
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (m.rnd() < 0.5) links.push([a, b]);
+  if (!links.length) links.push([0, 1]);
+  m.sever(links);
+  await m.play(2400 + m.rnd() * 5000);
+  for (const l of links) { m.heal([l]); await m.play(m.rnd() * 3000); }
+  m.sever(links);
+  await m.play(500 + m.rnd() * 9000);
+  m.heal(links);
+  await m.play(20000);
+  await m.together();
+}, 60_000);

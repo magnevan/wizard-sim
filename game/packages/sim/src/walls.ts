@@ -75,7 +75,7 @@ const blocksShots = (w: World, k: number) => solidWall(w.walls.type[k]) || isFie
 /** Does wall k stop something of `team` (-1: anyone's)? A force field lets its own team through. */
 const stops = (w: World, k: number, team: number): boolean => blocksShots(w, k) && !(team >= 0 && isField(w, k) && fieldTeam(w, k) === team);
 
-/** Resistance points a coated force field has against element id: STRUCT.wardPerRune a rune of it, as a ward (Cold and Ice one family). */
+/** Resistance points a coated force field has against element id: STRUCT.wardPerRune a rune of it (Cold and Ice one family). */
 function fieldPoints(w: World, k: number, id: number): number {
   if (w.walls.type[k] !== WALL.curtain) return 0;
   const e = w.walls.els, at = k * N_EL;
@@ -131,8 +131,8 @@ export function disruptShare(els: Uint8Array, at: number): number {
   return all > 0 ? arcane / all : 0;
 }
 
-/** The resistance points a ward's `n` runes of an element give: the first turns away as much of it as a general ward does of everything (and pays far less for it), and each one after adds wardPerRune. */
-export const wardResist = (n: number): number => (n ? STRUCT.wardSoftens / (1 - STRUCT.wardSoftens) + (n - 1) * STRUCT.wardPerRune : 0);
+/** The resistance points a ward's `n` runes of an element give: one turns away as much of it as a general ward does of everything, and n let through an n-th of what one does. why: design/2026-12-23-wards-count-every-rune */
+export const wardResist = (n: number): number => (n ? n / (1 - STRUCT.wardSoftens) - 1 : 0);
 
 /** Disruption's share that gets through seat t's ward: 1 / (1 + wardResist of its Arcane runes). */
 export function wardCoat(w: World, t: number): number {

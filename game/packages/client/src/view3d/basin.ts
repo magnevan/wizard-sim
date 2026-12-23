@@ -62,10 +62,10 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const BOAT_RIM = 0.95;
 const LIES = 0.3, DRAFT = 0.42;
 /** It lies keel up over whoever hides under it. The two who come out lift it to look, u up and radians over, and throw it off them: s each takes, and u it goes up. It lands the right way up. */
-const LIFT = { up: 1.2, over: 0.5, rises: 0.35, falls: 0.6, high: 1.3 };
+const LIFT = { up: 1.25, over: 0.95, rises: 0.35, falls: 0.6, high: 1.3 };
 /** How far they have lifted it, and how far it has come round since they threw it off, 0 to 1 each. */
-function lifted(w: World, t: number): [number, number] {
-  const p = basinPhase(w), s = p > BASIN_PHASE.lesson ? Infinity : p < BASIN_PHASE.lesson ? -1 : t - (w.clock[0] - w.basin!.state[BA.t]) / 60;
+export function lifted(w: World): [number, number] {
+  const p = basinPhase(w), s = p > BASIN_PHASE.lesson ? Infinity : p < BASIN_PHASE.lesson ? -1 : w.basin!.state[BA.t] / 60;
   return [ease(s / LIFT.rises), Math.max(0, Math.min(1, (s - BASIN.peeks) / LIFT.falls))];
 }
 
@@ -119,7 +119,7 @@ export class BasinView {
     if (!near) return;
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
     // the water rights the boat and lifts it
-    const hull = this.boat.children[0], full = ease(basinLevel(w)), floats = ease(full * 1.6 - 0.6), [up, over] = lifted(w, t);
+    const hull = this.boat.children[0], full = ease(basinLevel(w)), floats = ease(full * 1.6 - 0.6), [up, over] = lifted(w);
     this.boat.position.copy(ground(...byWell(w, BASIN.boat)));
     hull.rotation.x = (over < 1 ? Math.PI + LIFT.over * up + (Math.PI + LIES - LIFT.over) * over : LIES * (1 - floats)) + 0.04 * floats * Math.sin(t * 1.1);
     hull.position.y = (over < 1 ? (0.05 + LIFT.up * up) * (1 - over) + 0.62 * over + LIFT.high * 4 * over * (1 - over) : 0.62) + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);

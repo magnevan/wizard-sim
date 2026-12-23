@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, basinPhase, bringsTo, clipRay, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, basinPhase, bringsTo, byWell, clipRay, type World } from '@wizard-sim/sim';
 import { model, type Inst, type LivePose } from '../art/model-pose';
 import { pathTime } from '../art/live-pose';
 import { tag } from '../census';
@@ -20,6 +20,7 @@ import { ParticleBatch } from './fx/particles';
 import { TickList } from './fx/tick-list';
 import { simX, simY } from './scene-map';
 import { yardLeap } from './yard-fire';
+import { lifted } from './basin';
 
 /** Drawn at once, alive and running off; how many flames and puffs of steam each has. */
 const MAX = 40, MAX_OFF = 20, FLAMES = 16, PUFFS = 14;
@@ -28,7 +29,9 @@ const STEAM = 1.5;
 const TAU = Math.PI * 2;
 
 /** How far it stoops (radians) and how high its torch arm points; the same with straw held over its head, reaching into the cart's fire, and under the boat it lifts. */
-const HOLDS = { stoop: 0.5, torch: 1.2, carry: 1.35, snatch: [0.75, -0.35], lift: [0.75, 0.75] } as const;
+const HOLDS = { stoop: 0.5, torch: 1.2, carry: 1.35, snatch: [0.75, -0.35], lift: [0.6, 0.35] } as const;
+/** Under the boat before they lift it: u from the boat's middle, and u they keep down for the hull to cover them; how big their flames are under it. */
+const HIDES = { near: 1.6, down: 1, flame: 0.45 } as const;
 /** One beaten by Water, s: down, up on its feet by, and the run eased into over; u it is bowled over; u/s it runs; the clip of its fall by the time; s it takes to vanish at the end. */
 const OFF = { up: 1.25, lies: 0.7, eases: 0.3, thrown: 0.9, speed: 7.5, falls: [[0, 0.2], [0.3, 1], [0.7, 1.75]], rises: [0.1, 1.35], goes: 0.3 } as const;
 /** Its way out: u it looks for a wall, by how many ways; u it counts a way worse that leads at a wizard; u long and high it hops; u it runs on beyond, and has to be able to. */
@@ -42,6 +45,13 @@ const isBearer = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.ene
 const emptyHanded = (w: World, i: number): boolean => w.flame?.tag[i] === FTAG.late;
 /** Is it one of the two under the boat as the water comes, lifting it to look out (sim basin.ts)? */
 const peeks = (w: World, i: number): boolean => !!w.basin && w.basin.tag[i] === BTAG.last && basinPhase(w) === BASIN_PHASE.lesson && w.basin.state[BA.t] < T(BASIN.peeks);
+/** How far down it keeps, u: under the stranded boat, until that is lifted. */
+function hides(w: World, i: number): number {
+  if (peeks(w, i)) return HIDES.down * (1 - lifted(w)[0]);
+  if (!w.basin || basinPhase(w) !== BASIN_PHASE.calm) return 0;
+  const [x, y] = byWell(w, BASIN.boat), d = Math.hypot(w.bodies.x[i] - x, w.bodies.y[i] - y);
+  return HIDES.down * Math.max(0, Math.min(1, 2 * (1 - d / HIDES.near)));
+}
 /** Can a torch be seen in its hand, and does it burn? */
 const bare = (w: World, i: number): boolean => emptyHanded(w, i) || bringsTo(w, i) >= 0;
 
@@ -49,7 +59,7 @@ const bare = (w: World, i: number): boolean => emptyHanded(w, i) || bringsTo(w, 
 export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | null {
   if (!isBearer(w, i)) return null;
   const b = w.bodies, leap = yardLeap(w, i, alpha), t = (b.aiT[i] + alpha) / 60, ai = b.ai[i];
-  const fx: BodyFx = { lift: leap?.up ?? 0, ...(leap ? { off: [leap.x, leap.y] as const } : {}), lean: 0, away: [1, 0], flash: 0, props: [] };
+  const fx: BodyFx = { lift: (leap?.up ?? 0) - hides(w, i), ...(leap ? { off: [leap.x, leap.y] as const } : {}), lean: 0, away: [1, 0], flash: 0, props: [] };
   if (b.down[i] > 0) return fx;
   const free = ai === AI.windup ? 1 - Math.min(1, t / 0.15) : ai === AI.cooldown ? Math.max(0, Math.min(1, (t - 0.35) / 0.3)) : 1;
   if (peeks(w, i)) return { ...fx, stoop: HOLDS.lift[0], reach: [1, 1, HOLDS.lift[1]] };
@@ -217,8 +227,8 @@ export class TorchbearersView {
     for (const p of this.puff) p.w = 99;
     for (const d of bodies.drawn(w, ARCH.torchbearer)) {
       if (n >= MAX) break;
-      const alive = d.dead < 0, lit = alive ? (b.frozen[d.who] ? 0 : Math.max(0.15, 1 - 0.95 * d.wet)) : Math.max(0, 1 - d.dead / 0.4), empty = alive && bare(w, d.who);
-      const tip = this.gear(d.inst, d.wet, !empty, d.dead < 0 ? 0 : Math.min(1, d.dead / 0.4), d.dead);
+      const alive = d.dead < 0, low = alive && peeks(w, d.who), lit = alive ? (b.frozen[d.who] ? 0 : Math.max(0.15, 1 - 0.95 * d.wet)) * (low ? HIDES.flame * lifted(w)[0] : 1) : Math.max(0, 1 - d.dead / 0.4), empty = alive && bare(w, d.who);
+      const tip = this.gear(d.inst, d.wet, !empty, d.dead < 0 ? 0 : Math.min(1, d.dead / 0.4), d.dead, 1, low ? 0.1 : 0.9);
       if (!tip) continue;
       const speed = alive && !still(w, d.who) ? Math.hypot(b.vx[d.who], b.vy[d.who]) : 0;
       this.at[n].set(simX(tip.x), tip.y, simY(tip.z), empty ? 0 : lit);
@@ -249,8 +259,8 @@ export class TorchbearersView {
     this.flames.dispose(); this.steam.dispose();
   }
 
-  /** The straw and the torch on a posed body, `wet` 0..1, `dead` s since it fell (-1: it stands), `size` 1 but as it vanishes. Returns the torch's tip (scene u). */
-  private gear(inst: Inst, wet: number, torch: boolean, let_go: number, dead: number, size = 1): THREE.Vector3 | null {
+  /** The straw and the torch on a posed body, `wet` 0..1, `dead` s since it fell (-1: it stands), `size` 1 but as it vanishes, `upright` how far the torch is kept so. Returns the torch's tip (scene u). */
+  private gear(inst: Inst, wet: number, torch: boolean, let_go: number, dead: number, size = 1, upright = 0.9): THREE.Vector3 | null {
     inst.root.updateWorldMatrix(true, true);
     const joint = (name: string): THREE.Vector3 | null => inst.root.getObjectByName(name)?.getWorldPosition(new THREE.Vector3()) ?? null;
     const hips = joint('Hips'), neck = joint('neck'), left = joint('LeftArm'), right = joint('RightArm'), elbow = joint('RightForeArm'), hand = joint('RightHand');
@@ -264,7 +274,7 @@ export class TorchbearersView {
     // the torch follows the forearm, and is kept rather upright while it is held
     const along = hand.clone().sub(elbow).normalize();
     const grip = hand.clone().addScaledVector(along, 0.1);
-    along.addScaledVector(UP, 0.9 * (1 - let_go)).normalize();
+    along.addScaledVector(UP, upright * (1 - let_go)).normalize();
     if (dead > 0) along.y *= 1 - let_go;
     along.normalize();
     if (torch) {

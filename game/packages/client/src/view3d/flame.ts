@@ -220,7 +220,7 @@ export class FlameView {
     // ash: what is left lies flat and black
     this.trunks.scale.y = 1 - 0.35 * burned - 0.3 * (1 - standing(w));
     this.wood.color.copy(WOOD).lerp(CHAR, Math.min(1, burned * 1.4));
-    this.wood.emissiveIntensity = lit ? (stamped ? 0.03 : 0.08 + 0.03 * Math.sin(t * 9)) : 0;
+    this.wood.emissiveIntensity = lit ? (stamped ? 0.03 : (0.08 + 0.03 * Math.sin(t * 9)) * (left ? 0.3 * left : 1)) : 0;
     if (lit) {
       // the same burning gas as on a burning body, a tongue at each FIRES spot, spreading as the cart burns; stamped, it shrinks to its roots
       const { uP, uS, uS2, uClock } = this.gas, up = this.cart.position.y;

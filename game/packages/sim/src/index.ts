@@ -65,7 +65,7 @@ export { DRILL, DRILL_RULES, stageDrill } from './director-drill';
 export * from './drum';
 export * from './flame';
 export * from './orderly';
-export { CAPTIVE, captiveBody, captiveOf, captiveSpot, captiveStrain, type CaptiveWho } from './captive';
+export { GATE_FIGHT, GATE_PHASE, barrelSpot, gateBeat, gateBody, gatePhase, gateSince, gateSpot, gateSwing, gateTicks, gateWho, sergeantAway, type GateWho } from './gate-fight';
 export { LEAD, LEADERS, LEAD_PHASE, LEAD_GUARD, ORDERLY_LEAD, WEST_LEAD, leadWho, leadRoutes, routeAt, routePoint, leadPhase, leadBody, leadFlinch, leadWaiting, leadAlong, leaderOf, type LeadRoute } from './guide';
 export * from './bout';
 export * from './yard-lesson';

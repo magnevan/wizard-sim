@@ -9,7 +9,7 @@ supersedes: design/2026-12-22-glass-runs-west
 **Decision.** One thing happens at a time at the battery's end, and each is shown before it is asked for.
 
 1. **It fails where you can see it.** Each of the last three groups you beat takes a step off the crystal, your lotus and the line that feeds it. They refill slower, never so slow that the last goblin can't be killed.
-2. **It bursts with the field clear.** The last goblin falls. For one breath nothing happens and the view turns to the crystal, then it bursts. Everyone in a lotus is put down in an arc north of it, facing it. Whoever is down gets up. The lotuses close and the lines go dark.
+2. **It bursts with the field clear.** The last goblin falls. For one breath nothing happens and the view turns to the crystal, then it bursts. Everyone in a lotus is put down in an arc north of it, facing it, nobody straight behind its frame. Whoever is down gets up. The lotuses close and the lines go dark.
 3. **Fire comes in the quiet.** A ball of its fire flies to each wizard, one after another, wherever they are. Nothing can hurt anybody until the last has landed. Then the Fire key lights.
 4. **Then the fight on foot.** The goblins left the trees at the burst, at a run, and reach you about 9 s after it.
 5. **The sergeant comes with the second group**, calling "Keep at them! I've got the gate!". No horn sounds here. She runs as far as the goblin nearest a wizard, up to the furthest lotus, so you see her arrive wherever you fight.

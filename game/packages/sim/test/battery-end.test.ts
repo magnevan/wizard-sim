@@ -28,7 +28,7 @@ describe('the burst', () => {
     step(w, NONE.map((o, s) => (s < 3 ? { ...o, buttons: BTN.use } : o)));
     expect([...w.battery!.drive]).toEqual([2, 0, 1, -1]);
     until(w, () => wellDry(w), 60, () => { if (w.clock[0] % 60 === 0) for (let i = 4; i < b.kind.length; i++) if (inFight(w, i)) b.kind[i] = KIND.none; return NONE; });
-    for (let s = 0; s < 3; s++) { expect(b.y[s]).toBeLessThan(wy - 4); expect(Math.cos(b.face[s] * Math.PI * 2) * (wx - b.x[s]) + Math.sin(b.face[s] * Math.PI * 2) * (wy - b.y[s])).toBeGreaterThan(5); }
+    for (let s = 0; s < 3; s++) { expect(b.y[s]).toBeLessThan(wy - 3); expect(Math.abs(b.x[s] - wx)).toBeGreaterThan(1.5); /* not hidden behind its frame */ expect(Math.cos(b.face[s] * Math.PI * 2) * (wx - b.x[s]) + Math.sin(b.face[s] * Math.PI * 2) * (wy - b.y[s])).toBeGreaterThan(5); }
     expect(b.x[1]).toBeLessThan(b.x[2] - 1); expect(b.x[2]).toBeLessThan(b.x[0] - 1); // as they stood, west to east
     expect(b.y[3]).toBeGreaterThan(wy + 30);
     until(w, () => infused(w), 8);

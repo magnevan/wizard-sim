@@ -571,7 +571,7 @@
   "opening": {
     "start court": {
       "work": {
-        "ray tris aim": 17001,
+        "ray tris aim": 18815,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
@@ -671,7 +671,7 @@
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 401,
-        "ray tris aim /tick": 1725,
+        "ray tris aim /tick": 1930,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -1579,20 +1579,37 @@
         "district/start court byCategory.lamps.tris: 20 -> 3940 (count 3283)",
         "opening/start court work.ray tris aim /tick: 1625 -> 1792 (count 1629)"
       ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The shield fight's gully wanders between ragged lips and is wide enough for its dark floor to show: more triangles in the one ground mesh an aim ray tests",
+      "raised": [
+        "opening/start court work.ray tris aim: 17001 -> 18815 (count 17104)",
+        "opening/main gate work.ray tris aim /tick: 1725 -> 1930 (count 1754)"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "why": "The shield fight's gully wanders between ragged lips and is wide enough for its dark floor to show: more triangles in the one ground mesh an aim ray tests",
+      "raised": [
+        "crop/district tris: 19550 -> 19870 (gap 19864)",
+        "crop/opening work.ray tris aim: 3680 -> 3750 (gap 3750)",
+        "crop/opening work.ray tris aim /tick: 370 -> 380 (gap 375)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 19550,
+      "tris": 19870,
       "work.ray tris aim": 4230,
       "work.ray tris aim /tick": 430
     },
     "opening": {
       "walked": 2480,
       "tris": 121530,
-      "work.ray tris aim": 3680,
-      "work.ray tris aim /tick": 370
+      "work.ray tris aim": 3750,
+      "work.ray tris aim /tick": 380
     }
   }
 }

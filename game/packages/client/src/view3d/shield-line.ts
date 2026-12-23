@@ -255,6 +255,34 @@ function pose(p: Pylon, z: number, arms: number, lit: number, sprung: readonly [
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) h.put(p.x + a * s, by + b * sy + Math.sin(PITCH) * near, z + b * sz + Math.cos(PITCH) * near);
 }
 
+/** A pylon's foot: a stone ring, and in it a bronze collar with its cup. */
+function collar(stone: Build, metal: Build, x: number, g: number, z: number, seed: number): void {
+  stone.turn(x, g, z, [[1.2, -0.3], [1.2, 0.24], [1.12, 0.31], [0.86, 0.31]], 32, (_, k) => STONES[(Math.floor(k / 4) * 7 + seed) % 4]);
+  metal.turn(x, g, z, [[0.92, 0.2], [0.92, 0.37], [0.86, 0.41]], 28, () => GOLD);
+  metal.turn(x, g, z, [[0.86, 0.41], [0.68, 0.5]], 28, (_, k) => (k % 7 === 3 ? GOLD : ENAMEL));
+  metal.turn(x, g, z, [[0.68, 0.5], [0.66, 0.56], [0.57, 0.56], [0.55, 0.5]], 28, () => GOLD);
+  metal.turn(x, g, z, [[0.55, 0.5], [0.36, 0.46]], 28, () => BRONZE);
+  metal.turn(x, g, z, [[0.4, 0.46], [0.4, 0.57], [0.34, 0.57], [0.32, 0.5], [0, 0.48]], 20, (band) => (band === 3 ? DARK : GOLD));
+}
+
+/** A pylon's well, a small cousin of its foot: the same ring and collar with a lamp in the cup, `vessels` little cups standing round it, and a gilt channel `long` u along +x to the pylon. Its lights are the caller's (WELL_AT). */
+export function wellMeshes(vessels: number, long: number): T.Mesh[] {
+  const stone = new Build(), metal = new Build(true);
+  collar(stone, metal, 0, 0, 0, 3);
+  for (let n = 0; n < vessels; n++) {
+    const [x, z] = vesselAt(n, vessels);
+    metal.turn(x, 0.38, z, [[0.1, 0], [0.1, 0.12], [0.19, 0.24], [0.2, 0.36], [0.14, 0.36], [0.12, 0.26], [0, 0.24]], 12, (band) => (band === 1 || band === 2 ? ENAMEL : band > 4 ? DARK : GOLD));
+  }
+  for (const e of [-1, 1]) {
+    const lip: [number, number][] = [[0.1, 0], [0.12, 0.13], [0.22, 0.13], [0.24, 0]];
+    metal.run(1.15, long, 0, 0, e > 0 ? lip : lip.map(([p, q]) => [-p, q] as [number, number]).reverse(), [GOLD]);
+  }
+  return [stone.mesh(STONE), metal.mesh(METAL)].map((m) => { m.castShadow = m.receiveShadow = true; return m; });
+}
+/** The lamp's height and size in the well's cup, and the light's in each vessel, u. */
+export const WELL_AT = { lamp: 0.72, lampR: 0.3, light: 0.74, lightR: 0.15 };
+export const vesselAt = (n: number, of: number): [number, number] => { const a = ((n + 0.5) / of) * Math.PI * 2; return [Math.cos(a) * 0.99, Math.sin(a) * 0.99]; };
+
 /** `scene` puts a sim point in the kit's scene; `heightAt` is the kit's ground under a sim point, NaN where there is none. */
 /** `past`: the pylons beyond the glass's end that stay dark till the shield fight mends them, west to east (flamePylons), and where their channel ends. */
 export function shieldLine(site: BatterySite, past: { at: readonly number[]; from: number } | undefined, scene: (x: number, y: number) => T.Vector3, heightAt: HeightAt) {
@@ -332,12 +360,7 @@ export function shieldLine(site: BatterySite, past: { at: readonly number[]; fro
         for (const [q, v] of [[p(a0, 1.12), 0.5], [p(a1, 1.62), 0], [p(a0, 1.62), 0], [p(a0, 1.12), 0.5], [p(a1, 1.12), 0.5], [p(a1, 1.62), 0]] as const) shade.vert(q, [0, 1, 0], ASLEEP, 0.5, v);
         if (Math.abs(Math.sin(a0)) > 0.55) foot(px + Math.cos(a0) * 1.24, z + Math.sin(a0) * 1.32, px * 7 + k);
       }
-      stone.turn(X, g, z, [[1.2, -0.3], [1.2, 0.24], [1.12, 0.31], [0.86, 0.31]], 32, (_, k) => STONES[(Math.floor(k / 4) * 7 + Math.floor(px)) % 4]);
-      metal.turn(X, g, z, [[0.92, 0.2], [0.92, 0.37], [0.86, 0.41]], 28, () => GOLD);
-      metal.turn(X, g, z, [[0.86, 0.41], [0.68, 0.5]], 28, (_, k) => (k % 7 === 3 ? GOLD : ENAMEL));
-      metal.turn(X, g, z, [[0.68, 0.5], [0.66, 0.56], [0.57, 0.56], [0.55, 0.5]], 28, () => GOLD);
-      metal.turn(X, g, z, [[0.55, 0.5], [0.36, 0.46]], 28, () => BRONZE);
-      metal.turn(X, g, z, [[0.4, 0.46], [0.4, 0.57], [0.34, 0.57], [0.32, 0.5], [0, 0.48]], 20, (band) => (band === 3 ? DARK : GOLD));
+      collar(stone, metal, X, g, z, Math.floor(px));
       for (const e of [-1, 1]) metal.run(X + e * HINGE - 0.13, X + e * HINGE + 0.13, g, z, [[-0.2, 0.4], [-0.2, 0.58], [-0.1, 0.68], [0.1, 0.68], [0.2, 0.58], [0.2, 0.4]], [BRONZE, GOLD]);
       own.push({ x: X, g, metalAt: metal.p.length / 3, lightAt: light.p.length / 3, glowAt: glow.p.length / 3 });
       for (let e = 0; e < 2; e++) for (let i = 0; i < RINGS; i++) for (let j = 0; j < SECTION.length; j++) {

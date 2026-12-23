@@ -21,8 +21,8 @@ import { BodyFrost } from './body-frost';
 import { type SpellLights } from './lights';
 import { bodyHeight } from '../hud-marks';
 
-/** Bodies with a status drawn at once (the rest wait; a screen rarely has more). */
-const MAX = 40;
+/** Bodies with a status drawn at once (the rest wait; a screen rarely has more). The log cart's fire is made for as many (view3d/flame.ts), so the two share a program. */
+export const MAX = 40;
 
 const COMMON = /* glsl */ `
 uniform vec4 uP[${MAX}];   // x, ground, z (sim y), drawn height

@@ -1613,7 +1613,7 @@ def compile_scene(sc):
     for f in flights:
         inst.append(dict(p='connector.flight', x=f['a'][0] * G, y=f['a'][1] * G, x2=f['b'][0] * G, y2=f['b'][1] * G,
                          dx=f['dx'], dy=f['dy'], len=f['length'] * G, n=f['n'], h=f['top_h'], low=f['bot_h'], rot=0, name=f['name'], src=f['id'],
-                         **({'style': 'ramp', 'mat': T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road'} if f.get('style') == 'ramp' else {})))   # a ramp is paved as the ground at its foot, or as a road
+                         **({'style': 'ramp', 'mat': f.get('mat') or (T[f['bottom']]['mat'] if T[f['bottom']]['mat'] in RAMP_PAVED else 'road')} if f.get('style') == 'ramp' else {})))   # a ramp is paved as it says (`mat`), as the ground at its foot, or as a road
 
     # ---- vignettes: on flat ground, clear of flights and their landings ----
     fl_zones, fl_paths = [], []

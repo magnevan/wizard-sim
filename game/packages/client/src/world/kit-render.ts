@@ -272,7 +272,7 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
  * it reads as a low wall. So its rock goes dark with depth: where (share of the drop, from its top) the shade starts
  * and is full, and what the rock is multiplied by there. why: code/2026-12-23-gully-goes-dark
  */
-export const GULLY = { from: 0.02, to: 0.4, tone: [0.035, 0.035, 0.07] };
+export const GULLY = { from: 0, to: 0.3, tone: [0.035, 0.035, 0.07] };
 /** GULLY's shade on a material, for a drop from y1 to y0 (three's y). */
 function gullyShade(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.MeshStandardMaterial {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), at = (t: number) => (y1 + (y0 - y1) * t).toFixed(3);
@@ -1501,7 +1501,6 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false, sink 
   const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink), long = pts.reduce((l, p, i) => l + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
   const run = ((sh < LOW_RUN.under || long <= LOW_RUN.short) && ART['cliff-run-light']) || ART['cliff-run'];
   for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset, sink, stop)) {
-    if (gully && dx < -0.3) continue;   // a gully's near wall faces north, away from a camera that never turns
     const o = run.clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
     f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
       .setPosition(p[0] + dx * t, y0, p[1] + dy * t);

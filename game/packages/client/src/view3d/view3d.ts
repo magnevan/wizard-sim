@@ -30,7 +30,7 @@ import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { DrumView } from './drum';
-import { FlameView } from './flame';
+import { FlameView, flameBodyFx } from './flame';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
 import { loadYard } from './yard-models';
@@ -613,7 +613,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -714,7 +714,7 @@ export class View3D implements GameView {
       if (w.run) (this.survive ??= new SurviveView(this.scene)).sync(w, now, ground); else this.survive?.hide();
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
-      if (fight) (this.flame ??= new FlameView(this.scene, fight)).sync(w, now, ground); else this.flame?.hide();
+      if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

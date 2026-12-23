@@ -79,7 +79,7 @@ The same evening chill became much stronger in the whole game, on wizards and go
 |---|---|---|---|---|
 | 1 | 24 s, 15, 8 | 24 s, 58, 8 | not done in 90 s | not done in 90 s |
 | 2 | 27 s, 26, 13 | 24 s, 42, 11 | 74 s, 359, 29 | not done in 90 s |
-| 4 | 25 s, 31, 18 | 23 s, 32, 17 | 36 s, 145, 26 | 43 s, 234, 27 |
+| 4 | 24 s, 31, 18 | 23 s, 32, 17 | 36 s, 145, 26 | 43 s, 234, 27 |
 
 - **Running got safer, freezing didn't.** The likely reason is that a gust slows the goblins too, so fewer catch a runner. Freezing still saves most of the health for one wizard and over a third for two. **For four it saves nothing.**
 - **A harder gust makes it worse.** At two Cold hits everybody takes about 30 s, and running costs 14 to 20 health: about what freezing costs, and half as much with four.

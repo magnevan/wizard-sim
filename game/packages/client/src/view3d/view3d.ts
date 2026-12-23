@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -33,6 +33,7 @@ import { DrumView } from './drum';
 import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
+import { HarborView } from './harbor';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
@@ -146,6 +147,7 @@ export class View3D implements GameView {
   /** The yard's old soldier (view3d/old-soldier.ts). */
   private bram: OldSoldierView | null = null;
   private yardFire: YardFireView | null = null;
+  private harbor: HarborView | null = null;
   private snow: SnowView | null = null;
   private orderly: OrderlyView | null = null;
   private guide: GuideView | null = null;
@@ -734,7 +736,8 @@ export class View3D implements GameView {
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
       if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
-      if (w.ice) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
+      if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
+      if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt); else this.harbor?.hide();
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
       // what the goblins with torches carry, made with the room where they come so that its shaders are ready
       if (!this.torchbearers && (w.flame || anyTorchbearer(w))) this.torchbearers = new TorchbearersView(this.scene, this.spells.stage.scene);

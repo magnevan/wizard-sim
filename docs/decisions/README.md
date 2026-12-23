@@ -46,6 +46,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
 - 2026-12-23 · [Chill slows by half from one rune and by 80 % at most](design/2026-12-23-chill-is-worth-the-damage.md)
 - 2026-12-23 · [A rune has a baseline, the form multiplies it](design/2026-12-23-element-times-form.md)
+- 2026-12-23 · [A shape you hold on the floor follows the floor](design/2026-12-23-floor-shapes-follow-the-floor.md)
 - 2026-12-23 · [Every glyph goes off three times, and runes make each blast stronger](design/2026-12-23-glyphs-go-off-three-times.md)
 - 2026-12-23 · [Fire patches, fogs and springs get stronger and wider with runes, not longer](design/2026-12-23-ground-spells-last-the-same.md)
 - 2026-12-23 · [Extra Earth keeps you down longer](design/2026-12-23-more-earth-longer-knockdown.md)
@@ -123,6 +124,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The basin has one upright wall and one flight of steps, and its well is an open ring of glass vessels](design/2026-12-23-the-basins-look.md)
 - 2026-12-23 · [The Water stop is the academy's basin, run dry, with its well beside it at the gorge's edge](design/2026-12-23-the-dry-basin.md)
 - 2026-12-23 · [The fight at the Water well: clear it any way you like, then Water does it best](design/2026-12-23-the-fight-at-the-water-well.md)
+- 2026-12-23 · [The fights on the frozen bay](design/2026-12-23-the-frozen-bay.md)
 - 2026-12-23 · [Bram opens the main gate, and it is winter inside](design/2026-12-23-the-gate-onto-the-snow.md)
 - 2026-12-23 · [The harbor lies along the courtyard's west wall, with the bay beside you](design/2026-12-23-the-harbor-under-the-west-wall.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
@@ -191,6 +193,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)
 - 2026-12-23 · [Vines are chopped, not killed](design/2026-12-23-vines-sound-like-vines.md)
 - 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)
 - 2026-12-22 · [A full charge sounds like a catch snapping shut](design/2026-12-22-full-charge-latch.md)
@@ -229,6 +232,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [Who goes in is the nearest six, asked again each tick](code/2026-12-23-room-for-six.md)
 - 2026-12-23 · [Shots fly over low water](code/2026-12-23-shots-over-low-water.md)
 - 2026-12-23 · [Whose turn it is to skulk follows from the clock](code/2026-12-23-skulking-by-the-clock.md)
+- 2026-12-23 · [The harbor's bay is a region of the map, and shares the grey room's ice](code/2026-12-23-the-bay-on-the-map.md)
 - 2026-12-23 · [The main gate shuts by holding bodies on a line, not by changing the room's walls](code/2026-12-23-the-gate-shuts.md)
 - 2026-12-23 · [The basin's water is a circle that grows, not wet floor](code/2026-12-23-the-pond-is-a-rule.md)
 - 2026-12-23 · [The burning yard is a mode of its own, and its straw is bodies](code/2026-12-23-the-yard-on-fire.md)
@@ -484,6 +488,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Audio
 
+- 2026-12-23 · [Fire is two crackles that swell and die, not clips that start and stop](code/2026-12-23-fire-heard-as-one.md)
 - 2026-12-22 · [Ambience is shared layers whose levels follow where you stand](code/2026-12-22-ambience-layers.md)
 - 2026-12-22 · [Spell rule set D sounds go in on Astra's pick, to be judged in play](code/2026-12-22-rule-d-sounds.md)
 

@@ -729,7 +729,7 @@ export class View3D implements GameView {
       if (!this.cinders && (w.flame || anyCinder(w))) this.cinders = new CindersView(this.scene, this.spells.stage.scene);
       this.cinders?.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => yardLeap(w, i, alpha));
       // the burning yard, made with the room for its shaders
-      if (w.yardFire) this.yardFire ??= new YardFireView(this.scene, this.spells.stage.scene);
+      if (w.yardFire) (this.yardFire ??= new YardFireView(this.scene, this.spells.stage.scene)).load();
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground); else this.yardFire?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

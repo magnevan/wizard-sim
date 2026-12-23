@@ -26,13 +26,16 @@ const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE
 
 /** s of the old soldier's `strike` clip, and s he takes to go down. */
 const STRIKE_S = 1.5, DOWN_S = 0.8;
-/** The old soldier's pose while he beats at the fire, sits hurt or gets up; elsewhere he stands and walks as any body. */
+/** s into his `teach` clip that his arm is out, held there. */
+const POINTS = 1.6;
+/** The old soldier's pose while he beats at the fire, sits hurt or gets up, and points on from the main gate; elsewhere he stands and walks as any body. */
 export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!yardFireLaid(w) || fireBram(w) !== i) return null;
   const st = w.yardFire!.state, now = (w.clock[0] + alpha) / 60, b = w.bodies;
   const play = (move: string, t: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], move, t });
   if (st[YF.rising] > 0) return play('standup', UP.sit + (UP.feet - UP.sit) * smooth(1 - (st[YF.rising] - alpha) / T(YARD_FIRE.rises)));
   if (st[YF.sat] > 0) { const d = smooth((st[YF.sat] + alpha) / 60 / DOWN_S); return play('standup', d < 1 ? UP.feet + (UP.sit - UP.feet) * d : sway(UP.sit, UP.sit + 0.25, 2.2, now)); }
+  if (st[YF.stood] > 0) return play('teach', Math.min((st[YF.stood] + alpha) / 60, POINTS));
   if (bramBeats(w) && Math.hypot(b.vx[i], b.vy[i]) < 0.1) return play('strike', now % STRIKE_S);
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
 }
@@ -72,7 +75,9 @@ export class YardFireView {
     fx.add(this.burn.mesh);
   }
 
-  private stack(): void {
+  /** Its straw, as soon as the kit's models are there: before anybody comes near, so that its shader is ready. */
+  load(): void {
+    if (this.bales) return;
     let found: THREE.Mesh | null = null;
     const kit = kitModel('straw-bales');
     kit?.updateMatrixWorld(true);
@@ -81,6 +86,7 @@ export class YardFireView {
     const m = found as THREE.Mesh;
     this.bales = new THREE.InstancedMesh(m.geometry.clone().applyMatrix4(m.matrixWorld).scale(SIZE, SIZE, SIZE), m.material, BALES.length);
     this.bales.frustumCulled = false; this.bales.castShadow = this.bales.receiveShadow = true;
+    for (let k = 0; k < BALES.length; k++) this.bales.setColorAt(k, DRY);
     this.group.add(this.bales);
   }
 
@@ -94,7 +100,6 @@ export class YardFireView {
       uP.value[n].set(x, y, z, high); uS.value[n].set(k, 0, 0, 0); uS2.value[n].set(0, r, n * 2.7, 0); n++;
     };
     this.group.visible = true;
-    if (!this.bales) this.stack();
     uClock.value = t;
     for (let k = 0; k < BALES.length; k++) {
       const [x, y] = baleAt(w, k), at = ground(x, y), fire = baleFire(w, k), a = TURNED[k], c = Math.cos(a), s = Math.sin(a), out = f.out[k] === 1;

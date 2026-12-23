@@ -94,7 +94,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.bale) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders: no threat
+    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders: no threat
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);

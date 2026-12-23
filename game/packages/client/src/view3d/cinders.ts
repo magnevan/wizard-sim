@@ -14,7 +14,7 @@ import { ParticleBatch } from './fx/particles';
 import { TickList } from './fx/tick-list';
 
 /** Drawn at once, alive and dead; what one is made of, and how many flames and puffs of steam it has. */
-const MAX = 24, MAX_DEAD = 12, PARTS = 8, FLAMES = 16, PUFFS = 14;
+const MAX = 34, MAX_DEAD = 12, PARTS = 8, FLAMES = 16, PUFFS = 14;
 /** s a dead one lies there, over the last of which it shrinks away; s its steam rises. */
 const LIES = 5, GOES = 0.8, STEAM = 1.5;
 /** u a stride covers; s a turn takes to ease in. */

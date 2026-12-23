@@ -36,30 +36,30 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { KIND, MAX_BODIES, MAX_SEATS, type World, type YardFire } from './world';
 import { yardNear, yardSteps } from './yard-gate';
 
-/** The bales, u from the drum's middle: his own by the north wall, then two ways round to it, west (1, 2, 3) and east (4, 5, 6). */
-export const BALES: readonly (readonly [number, number])[] = [[2.5, -8.2], [-8.5, 6], [-10.8, -1.5], [-6, -8.8], [8, 7.5], [11, 1.5], [9.5, -5.5]];
+/** The bales, u from the drum's middle: his own right of it, in the picture as you come up the steps, then two ways round to it: west (1, 2, 3, 6) and east (4, 5). */
+export const BALES: readonly (readonly [number, number])[] = [[8.3, -2.6], [-8.5, 6], [-10.8, -1.5], [-6, -8.8], [7.5, 8.2], [11, 3], [2.5, -9.5]];
 /** The bale a pack carries its fire to next. */
-const NEXT: readonly number[] = [-1, 2, 3, 0, 5, 6, 0];
+const NEXT: readonly number[] = [-1, 2, 3, 6, 5, 0, 0];
 
 export const YARD_FIRE = {
-  /** Which bales burn at the start: his and one more for a wizard alone, the third for more; and the cinders in his, and in each of the others. */
-  alone: [0, 1], more: [0, 1, 4], his: 2, pack: 3,
+  /** Which bales burn at the start, by how many wizards; and the cinders in his, and in each of the others. */
+  start: [[0, 1], [0, 1, 4], [0, 1, 4, 2], [0, 1, 4, 2, 6]], his: 2, pack: 3,
   /** Bales' radius and u their flame reaches. */
   bale: 1, flame: 1,
   /** The soak that puts a bale out: its health is a body's no blow should kill, so it soaks slowly and needs little of it. */
-  soaked: 0.13,
+  soaked: 0.05,
   /** The share of a bale's fire one blow beats down, and s after the last that it starts to come back, and takes to. */
   blow: 0.2, again: 2.5, regrow: 8,
   /** s from the fight's start, and from a pack's coming to a bale, that one of it sets off with straw; how much sooner for each wizard past the first (a share). */
   carry: 9, sooner: 0.15,
-  /** Cinders over the wall in each wave, and more for each wizard past the first; s after the last one (or the start) that a wave comes at the latest, and with how many left it comes at once, but never sooner than `gap` s (shared among the wizards), nor while it would make more than `most` of them. */
-  waves: [4, 5, 5, 6], perWizard: 3, every: 14, few: 1, gap: 5, most: 22,
+  /** Cinders over the wall in each wave, and more for each wizard past the first; s after the last one (or the start) that a wave comes at the latest, and with how many left it comes at once, but never sooner than `gap` s (by how many wizards), nor while it would make more than `most` of them. */
+  waves: [4, 5, 5, 6], perWizard: 5, every: 14, few: 1, gap: [5.6, 5.4, 4.5, 4.5], most: 34,
   /** u from the middle that they come in, and s they are in the air (the view's). */
   rim: 12.8, leap: 0.6,
   /** His place, u from his bale's middle; his health's share of a body's; the share healed to that gets him up, and s that takes; how far a push moves him, u/s. */
-  stands: [1.9, 0.5], hp: 0.6, mended: 0.4, rises: 0.9, nudge: 2,
-  /** s of quiet after the last fire before he sets off. */
-  breath: 2.5,
+  stands: [1.8, 0.7], hp: 0.6, mended: 0.4, rises: 0.9, nudge: 2,
+  /** s of quiet after the last fire before he sets off, and the way he points from the main gate (turns): on, away from the yard. */
+  breath: 2.5, wayOn: 0.25,
   /** s with everyone down before they are up again at the steps. */
   retry: 2.5,
 } as const;
@@ -78,8 +78,10 @@ export const YF = {
   bram: 5, sat: 6, rising: 7, leg: 8,
   /** Ticks with everybody down. */
   down: 9,
+  /** How many cinders it was laid with, and ticks he has stood at the main gate. */
+  first: 10, stood: 11,
 } as const;
-const YF_LEN = 10;
+const YF_LEN = 12;
 
 export const newYardFire = (): YardFire => ({
   state: new Int32Array(YF_LEN), slot: new Int16Array(BALES.length).fill(-1), lit: new Int32Array(BALES.length), out: new Uint8Array(BALES.length),
@@ -105,8 +107,9 @@ export function baleFire(w: World, k: number): number {
   const f = w.yardFire!;
   return f.lit[k] ? Math.max(0, Math.min(1 - f.beat[k], 1 - soakOf(w, f.slot[k]) / YARD_FIRE.soaked)) : 0;
 }
+const isBale = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.bale;
 /** Which bale body i is, or -1. */
-export const baleOf = (w: World, i: number): number => (yardFireLaid(w) && i >= MAX_SEATS ? w.yardFire!.slot.indexOf(i) : -1);
+export const baleOf = (w: World, i: number): number => (yardFireLaid(w) && isBale(w, i) ? w.yardFire!.slot.indexOf(i) : -1);
 
 /** His body, or -1. */
 export function fireBram(w: World): number {
@@ -143,13 +146,13 @@ function cinder(w: World, x: number, y: number, home: number, bring = -1): void 
 
 function light(w: World, k: number): void {
   const f = w.yardFire!, [x, y] = baleAt(w, k);
-  if (f.lit[k] || f.out[k]) return;
+  if (f.lit[k] || f.out[k] || f.state[YF.phase] === YF_PHASE.out) return;
   f.lit[k] = w.clock[0] + 1; f.carryT[k] = 0; f.beat[k] = 0;
   kindle(w, x, y, YARD_FIRE.flame, 3600);
 }
 
 function lay(w: World): void {
-  const f = w.yardFire!, burning: readonly number[] = party(w) > 1 ? YARD_FIRE.more : YARD_FIRE.alone;
+  const f = w.yardFire!, burning: readonly number[] = YARD_FIRE.start[party(w) - 1];
   f.state[YF.laid] = 1;
   for (let k = 0; k < BALES.length; k++) f.slot[k] = spawnEnemy(w, ARCH.bale, ...baleAt(w, k));
   for (const k of burning) {
@@ -157,6 +160,7 @@ function lay(w: World): void {
     light(w, k);
     for (let c = 0; c < n; c++) cinder(w, x - 0.7 + c * 0.7, y - 0.3, k);
   }
+  f.state[YF.first] = cindersLeft(w);
   const [bx, by] = baleAt(w, 0), i = spawnAlly(w, ARCH.patient, bx + YARD_FIRE.stands[0], by + YARD_FIRE.stands[1], { face: 0.5 });
   if (i < 0) return;
   w.bodies.hp[i] = w.bodies.maxHp[i] * YARD_FIRE.hp;
@@ -176,6 +180,7 @@ const isBaleBlaze = (w: World, q: number): number => { for (let k = 0; k < BALES
 function burnBales(w: World): void {
   const f = w.yardFire!, b = w.bodies;
   for (let k = 0; k < BALES.length; k++) {
+    if (!isBale(w, f.slot[k])) f.slot[k] = spawnEnemy(w, ARCH.bale, ...baleAt(w, k)); // (the Tools panel clears them; or there was no room)
     const i = f.slot[k];
     if (i < 0) continue;
     if (b.burn[i] > 0) light(w, k);
@@ -278,7 +283,7 @@ export const bramAtGate = (w: World): boolean => { const i = fireBram(w), to = w
 function noticed(w: World): boolean {
   const f = w.yardFire!, b = w.bodies, i = fireBram(w);
   for (let s = 0; s < MAX_SEATS; s++) if (i >= 0 && w.seats.active[s] && b.kind[s] === KIND.wizard && framed(w, s, [b.x[i], b.y[i]])) return true;
-  return f.out.some((o) => o) || cindersLeft(w) < YARD_FIRE.his + YARD_FIRE.pack;
+  return f.out.some((o) => o) || cindersLeft(w) < f.state[YF.first];
 }
 
 function again(w: World): void {
@@ -301,7 +306,7 @@ function tickYardFire(w: World): void {
   st[YF.t]++;
   tickBram(w);
   burnBales(w);
-  if (st[YF.phase] === YF_PHASE.out) return;
+  if (st[YF.phase] === YF_PHASE.out) { if (bramAtGate(w)) st[YF.stood]++; return; }
   tickSink(w);
   st[YF.down] = allDown(w) ? st[YF.down] + 1 : 0;
   if (st[YF.down] >= T(YARD_FIRE.retry)) { st[YF.down] = 0; again(w); }
@@ -310,7 +315,7 @@ function tickYardFire(w: World): void {
   st[YF.waveT]++;
   const left = cindersLeft(w), more = st[YF.waves] < YARD_FIRE.waves.length;
   const size = more ? waveSize(w) : 0;
-  if (more && left + size <= YARD_FIRE.most && (st[YF.waveT] >= T(YARD_FIRE.every) || (left <= YARD_FIRE.few && st[YF.waveT] >= T(YARD_FIRE.gap / party(w))))) wave(w);
+  if (more && left + size <= YARD_FIRE.most && (st[YF.waveT] >= T(YARD_FIRE.every) || (left <= YARD_FIRE.few && st[YF.waveT] >= T(YARD_FIRE.gap[party(w) - 1])))) wave(w);
   if (more || left || f.lit.some((l) => l)) return;
   for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.bodies.downed[s]) getUp(w, s, 0.5);
   forgetFalls(w);
@@ -355,7 +360,7 @@ export function withYardFire(m: Mode): Mode {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (w.drum && w.battery) w.yardFire = newYardFire(); },
     director: (w) => { m.director(w); if (w.yardFire) tickYardFire(w); },
-    late: (w) => { m.late?.(w); if (mine(w) && yardNear(w)) keepOff(w); },
+    late: (w) => { m.late?.(w); if (!mine(w) || !yardNear(w)) return; keepOff(w); if (bramAtGate(w)) w.bodies.face[fireBram(w)] = YARD_FIRE.wayOn; },
     struck: (w, src, t, o) => (mine(w) && baleOf(w, t) >= 0 ? struckBale(w, t, o) : m.struck?.(w, src, t, o)),
     spares: (w, i) => (mine(w) && isBram(w, i)) || (m.spares?.(w, i) ?? false),
     unhurt: (w, i) => (mine(w) && isBram(w, i) && (bramSits(w) || yardFirePhase(w) !== YF_PHASE.fight)) || (m.unhurt?.(w, i) ?? false),

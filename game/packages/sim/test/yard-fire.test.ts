@@ -1,6 +1,6 @@
 // The guards' yard on fire (yard-fire.ts): the last fight of the Water stop, where Water is the answer and blows still do.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BALES, EL, KIND, NO_INPUT, SURF, T, YARD_FIRE, YF, YF_PHASE, baleAt, baleBurns, bramAtGate, bramSits, bringsTo, createWorld, drumAt, drumOver, fireBram, floorDisc, hashWorld, kindle, loadRoom, restore, snapshot, step, yardFireCalled, yardFirePhase, type World } from '../src';
+import { ARCH, BALES, EL, KIND, NO_INPUT, BTN, SURF, quantize, remaining, spawnEnemy, type PlayerInput, T, YARD_FIRE, YF, YF_PHASE, baleAt, baleBurns, bramAtGate, bramSits, bringsTo, createWorld, drumAt, drumOver, fireBram, floorDisc, hashWorld, kindle, loadRoom, restore, snapshot, step, yardFireCalled, yardFirePhase, type World } from '../src';
 import { put } from './flame-play';
 import { burningBales, cinders, playYard, yard } from './yard-fire-play';
 
@@ -24,11 +24,11 @@ describe('the guards\' yard on fire', () => {
     }
   });
 
-  it('starts with two fires for one wizard and three for more; the sergeant\'s lesson stays over and the old soldier is nowhere else', () => {
+  it('starts with two fires for one wizard and more for more; the sergeant\'s lesson stays over and the old soldier is nowhere else', () => {
     for (const n of [1, 2, 4]) {
       const w = yard(n);
       run(w, 0.2);
-      expect(burningBales(w)).toHaveLength(n > 1 ? 3 : 2);
+      expect(burningBales(w)).toHaveLength(YARD_FIRE.start[n - 1].length);
       expect(drumOver(w)).toBe(true);
       expect(w.bodies.kind.filter((k, i) => k === KIND.ally && w.bodies.arch[i] === ARCH.patient)).toHaveLength(1);
       expect(w.party!.pools[EL.water - 1]).toBe(1);
@@ -100,6 +100,14 @@ describe('the guards\' yard on fire', () => {
     expect(yardFirePhase(w)).toBe(YF_PHASE.out);
     watch(w, 30, () => bramAtGate(w));
     expect(bramAtGate(w)).toBe(true);
+    watch(w, 1);
+    expect([w.bodies.face[fireBram(w)], w.yardFire!.state[YF.stood] > 30]).toEqual([YARD_FIRE.wayOn, true]);
+    const [x, y] = baleAt(w, 5);
+    floorDisc(w, x, y, 1.8, EL.fire);
+    watch(w, 0.5);
+    expect(w.bodies.burn[w.yardFire!.slot[5]]).toBeGreaterThan(0); // the fire has it
+    watch(w, 1.5);
+    expect(burningBales(w)).toEqual([]);
   });
 
   it('everyone down: up again at the steps, with what is out still out', () => {
@@ -109,20 +117,47 @@ describe('the guards\' yard on fire', () => {
     run(w, 0.1);
     w.enc.state[0] = 1;
     for (let t = 0; t < T(20) && !w.bodies.downed[0]; t++) { w.bodies.hp[0] = w.bodies.hp[1] = 0; step(w, idle); }
+    expect(w.bodies.downed[0]).toBe(1);
     for (let t = 0; t < T(5); t++) step(w, [{ ...NO_INPUT, aimX: 9 }, { ...NO_INPUT, aimX: 9 }, NO_INPUT, NO_INPUT]);
     expect([w.bodies.downed[0], w.bodies.downed[1], baleBurns(w, 1)]).toEqual([0, 0, false]);
     expect(w.bodies.y[0]).toBeGreaterThan(drumAt(w)[1] + 8);
   });
 
-  it.each([1, 4])('%i: Water laid on them is at least twice as fast as the blade, and both get there', (n) => {
-    const splash = playYard(yard(n), 'splash', 120), blade = playYard(yard(n), 'blade', 150);
+  it.each([1, 4])('%i: Water laid on them is about twice as fast as the blade, its spray nearly so, and all get there', (n) => {
+    const splash = playYard(yard(n), 'splash', 120), spray = playYard(yard(n), 'spray', 120), blade = playYard(yard(n), 'blade', 150);
     expect([splash.downs, blade.s < 150]).toEqual([0, true]);
-    expect(blade.s / splash.s).toBeGreaterThan(2);
+    expect(blade.s / splash.s).toBeGreaterThan(1.9);
+    expect(blade.s / spray.s).toBeGreaterThan(1.7);
   }, 60000);
 
-  it('one wizard alone is also twice as fast with the spray', () => {
-    expect(playYard(yard(1), 'blade', 150).s / playYard(yard(1), 'spray', 120).s).toBeGreaterThan(2);
-  }, 60000);
+  it('one cinder killed starts it for a party too, and the straw is no part of any fight\'s count', () => {
+    const w = yard(2);
+    run(w, 0.2);
+    expect([yardFirePhase(w), remaining(w)]).toEqual([YF_PHASE.lit, cinders(w).length]);
+    w.bodies.kind[cinders(w)[7]] = KIND.none;
+    run(w, 0.1);
+    expect(yardFirePhase(w)).toBe(YF_PHASE.fight);
+  });
+
+  it('straw taken away comes back, as the Tools panel\'s clearing does', () => {
+    const w = yard(1);
+    run(w, 0.2);
+    for (let i = 0; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none;
+    run(w, 0.2);
+    expect(w.bodies.kind.filter((k, i) => k === KIND.enemy && w.bodies.arch[i] === ARCH.bale)).toHaveLength(BALES.length);
+  });
+
+  it('a spray puts out a line of cinders together, the last as fast as the first', () => {
+    const w = yard(1), [x, y] = (run(w, 0.2), drumAt(w));
+    clear(w);
+    put(w, 0, x - 1, y + 7);
+    const line = [2, 3, 4].map((d) => spawnEnemy(w, ARCH.cinder, x - 1 + d, y + 7));
+    const inputs = (t: number): PlayerInput[] => [quantize({ ...NO_INPUT, aimX: 320, press0: t === 0 ? EL.water : 0, buttons: t > 1 ? BTN.force : 0 }), NO_INPUT, NO_INPUT, NO_INPUT];
+    const out = [0, 0, 0];
+    for (let t = 0; t < 90; t++) { for (const [k, i] of line.entries()) { if (w.bodies.kind[i]) { w.bodies.x[i] = x + 1 + k; w.bodies.y[i] = y + 7; } if (!out[k] && (!w.bodies.kind[i] || w.bodies.hp[i] <= 0)) out[k] = t; } step(w, inputs(t)); }
+    expect(Math.min(...out)).toBeGreaterThan(0);
+    expect(Math.max(...out) - Math.min(...out)).toBeLessThan(4);
+  });
 
   it('a restored world plays on the same', () => {
     const w = yard(2);

@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal } from '@wizard-sim/sim';
+import { PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, DRUM_PHASE, ARCH, ARCHETYPES, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_BODIES, MAX_WALLS, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -24,7 +24,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' }
+export interface Shot { room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; then?: [number, number][]; say?: LineKey; repair?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'tents' | 'ward' | 'way' | 'down'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -63,6 +63,9 @@ const SHOTS: Record<string, Shot> = {
   'survive-fight': { room: 'survive', wiz: [], gob: [], run: 'fight', ticks: 600 },
   'survive-altars': { room: 'survive', wiz: [], gob: [], run: 'altars', ticks: 95 },
   // and its places with nobody about: the bridge, the ford, the garden, the mill
+  // the HUD: power-ups taken, a friend, gates and foes off screen; and the run's last card
+  'survive-apart': { room: 'survive', wiz: [], gob: [], run: 'apart', ticks: 400 },
+  'survive-over': { room: 'survive', wiz: [], gob: [], run: 'over', ticks: 100 },
   'survive-bridge': { room: 'survive', wiz: [[80, 53], [83, 53]], gob: [], face: 0.25 },
   'survive-ford': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [], face: 0.25 },
   'survive-garden': { room: 'survive', wiz: [[27, 29], [31, 29]], gob: [], face: 0.25 },
@@ -346,7 +349,7 @@ function stageHurt(world: World, view: View3D, moment: NonNullable<Shot['hurt']>
 
 /** Survive played by bots that can't die, to a moment of its first wave. */
 function stageRun(world: World, view: View3D, to: NonNullable<Shot['run']>, ticks: number): void {
-  const phase = { lull: PHASE_ENC.lull, fight: PHASE_ENC.wave, altars: PHASE_ENC.pick }[to];
+  const phase = { lull: PHASE_ENC.lull, fight: PHASE_ENC.wave, altars: PHASE_ENC.pick, apart: PHASE_ENC.wave, over: PHASE_ENC.wave }[to];
   const seats = Array.from({ length: MAX_SEATS }, (_, s) => s), mem = seats.map(() => newBotMemory());
   const tick = (drawn: boolean) => {
     const inputs = seats.map((s) => { if (world.bodies.kind[s] !== KIND.wizard) return NO_INPUT; devHeal(world, s); return botInput(world, s, mem[s]); });
@@ -358,7 +361,13 @@ function stageRun(world: World, view: View3D, to: NonNullable<Shot['run']>, tick
   // (put before what there is to see: the pick's altars, the first portal)
   const r = world.run!, e = world.enc, p = e.total.findIndex((n) => n > 0);
   const [x, y] = to === 'altars' ? [r.ax[1], r.ay[1] + 3.5] : [e.px[p], e.py[p] + 4];
-  if (to !== 'fight') seats.forEach((s) => { if (world.bodies.kind[s] === KIND.wizard) { world.bodies.x[s] = x + s * 2 - 1; world.bodies.y[s] = y; } });
+  if (to === 'apart' || to === 'over') {
+    const took = [[PU.pyre, 0], [PU.wellspring, 0], [PU.pyre, 0], [PU.quickstep, 0], [PU.deepEl, EL.fire], [PU.clockwork, 0]];
+    took.forEach(([pu, el], k) => { const s = k % 2, at = s * PICK_LOG + r.logN[s]++; r.log[at] = pu; r.logEl[at] = el; });
+  }
+  if (to === 'over') { e.state[0] = PHASE_ENC.over; r.state[1] = 6; r.state[4] = 7; }
+  if (to === 'apart') { world.bodies.x[1] = world.bodies.x[0] + 60; }
+  else if (to !== 'fight') seats.forEach((s) => { if (world.bodies.kind[s] === KIND.wizard) { world.bodies.x[s] = x + s * 2 - 1; world.bodies.y[s] = y; } });
   for (let k = 0; k < ticks; k++) tick(k > ticks - T(1.5));
 }
 

@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAX_PORTALS, MAX_SEATS, N_ALTARS, PHASE_ENC, PU, SURVIVE_TIMES, T, elementName, type World } from '@wizard-sim/sim';
+import { MAX_PORTALS, MAX_SEATS, N_ALTARS, PHASE_ENC, SURVIVE_TIMES, T, type World } from '@wizard-sim/sim';
 import { TEAMS } from '../art/px';
 import { perkOf } from '../art/perks';
 import { hudUrl } from '../hud-style';
@@ -25,12 +25,6 @@ const PORTAL_W = 3.4, PORTAL_H = 5.2;
 /** Sparks over a portal, motes over an altar; the seconds one lives. */
 const SPARKS = 16, MOTES = 9, SPARK_LIFE = 1.9;
 const RING_SEG = 48;
-
-/** The painted HUD picture that stands for each power-up; Deep takes its element's. */
-const ART: Record<number, string> = {
-  [PU.three]: 'ring-lit', [PU.wellspring]: 'water', [PU.shieldSigil]: 'sigil', [PU.bedrock]: 'b-rockwall', [PU.pyre]: 'fire', [PU.charm]: 'shield',
-  [PU.clockwork]: 'b-turret', [PU.echo]: 'arcane', [PU.lingering]: 'b-glyph', [PU.quickstep]: 'b-haste', [PU.glass]: 'health',
-};
 
 const pictures = new Map<string, THREE.Texture>();
 function picture(name: string): THREE.Texture {
@@ -172,7 +166,7 @@ class Altar {
     if (key === this.shown) return;
     this.shown = key;
     const p = perkOf(pu, el), x = this.words.getContext('2d')!;
-    this.pic.material.map = picture(pu === PU.deepEl ? elementName(el) : ART[pu] ?? 'sigil'); this.pic.material.needsUpdate = true;
+    this.pic.material.map = picture(p.picture); this.pic.material.needsUpdate = true;
     const lit = rich(p.ramp[1]);
     this.glow.color.copy(lit); this.halo.material.color.copy(lit); (this.shaft.uniforms.uCol.value as THREE.Color).copy(lit); this.motes.points.material.color.set(p.ramp[1]);
     x.clearRect(0, 0, 512, 86);

@@ -71,6 +71,7 @@ export class KeyboardMouse {
       if (e.shiftKey) { if (swap) this.held &= ~BTN.weapon; this.held |= BTN.area; this.placeFrom = null; } else this.walking = true;
     }
     if (down & 2) {
+      this.onFloor = 0;   // a new press aims for itself, though the last cast is still winding up
       const swap = this.queued && (this.held & BTN.area) !== 0;
       if (swap) this.held &= ~BTN.area;
       this.held |= e.shiftKey || swap ? BTN.weapon : BTN.force;

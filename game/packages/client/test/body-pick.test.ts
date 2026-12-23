@@ -141,3 +141,12 @@ it('still aims a held beam at the body', () => {
   r.queue(1); r.at.body = 9; r.buttons(2);
   expect(r.aim().slice(0, 2)).toEqual([5, 0]);
 });
+
+it('aims a Strike at the body, though a turret let go just before is still winding up', () => {
+  const r = rig(), s = r.w.seats;
+  r.queue(1, 'sigil'); r.at.body = 9; r.buttons(2); r.aim(); r.buttons(0);
+  r.queue(0); s.phase[0] = PHASE.windup; s.castId[0] = CAST_ID.force;
+  expect(r.aim().slice(0, 2)).toEqual([5, -2]);
+  r.buttons(2); s.prevButtons[0] = BTN.force;
+  expect(r.aim().slice(0, 2)).toEqual([5, 0]);
+});

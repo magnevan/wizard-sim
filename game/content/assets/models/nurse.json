@@ -5,12 +5,12 @@
   "walk": {
    "source": "Armature|walking_man|baselayer",
    "duration": 1.0333,
-   "stride": 1.5717
+   "stride": 1.6545
   },
   "run": {
    "source": "Armature|running|baselayer",
    "duration": 0.6333,
-   "stride": 1.9269
+   "stride": 3.4443
   },
   "idle": {
    "source": "Idle",

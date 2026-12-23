@@ -20,4 +20,6 @@ topic: Sim and determinism
 
 **Rejected.** The `idle` clip for anyone standing and facing you: it swings the body about 100 degrees to each side, so they look behind them. They sway between two moments of a clip that faces ahead instead. Leaning the two whole bodies together: from the game's camera they read as two people standing side by side.
 
+**Since.** The two distances of the first point gave way to [keeping the wizard's pace](2026-12-23-guides-keep-your-pace.md); the rest stands.
+
 **Consequences.** The pair's pose only fits at their distance, so moving one means making the clips again. In #566 the exact cause in Magne's game wasn't reproduced; a knot off to the side and a leader on their way back are the two ways found to miss a cut, and both have tests.

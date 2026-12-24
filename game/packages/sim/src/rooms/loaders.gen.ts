@@ -22,6 +22,7 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   flame: () => import('./flame.gen').then((m) => m.ROOM),
   ice: () => import('./ice.gen').then((m) => m.ROOM),
   opening: () => import('./opening.gen').then((m) => m.ROOM),
+  portals: () => import('./portals.gen').then((m) => m.ROOM),
   practice: () => import('./practice.gen').then((m) => m.ROOM),
   drum: () => import('./drum.gen').then((m) => m.ROOM),
 };

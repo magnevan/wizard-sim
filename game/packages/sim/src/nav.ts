@@ -17,11 +17,13 @@ import { solidWall } from './compile';
 import { CELL, STRUCT, T } from './config';
 import { len } from './geom';
 import { terrainAlong, terrainNear, type Terrain } from './terrain';
-import { isField, segLen, segT } from './walls';
+import { isEnemyGlass, isField, segLen, segT } from './walls';
 import { KIND, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
 
+/** Is wall k a force field that stops enemies: a wizard's or the place's, not one of their own? */
+const foeField = (w: World, k: number): boolean => isField(w, k) && !isEnemyGlass(w, k);
 /** What stops an enemy's feet: rock and ice, and the players' barriers (force fields). Only enemies steer by this grid. */
-export const enemyWall = (w: World, k: number): boolean => solidWall(w.walls.type[k]) || isField(w, k);
+export const enemyWall = (w: World, k: number): boolean => solidWall(w.walls.type[k]) || foeField(w, k);
 
 const INF = 0x3fffffff;
 /** A field value for a cell the flood didn't reach but whose pocket runs off the window's edge: the way may lie outside. */
@@ -91,7 +93,7 @@ function rebuildBlocked(w: World, s: number): void {
   for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   // Barriers stop enemies too, but they can be broken: the field goes through them at a price, so a pack takes
   // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long
-  for (let k = 0; k < MAX_WALLS; k++) if (isField(w, k)) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
+  for (let k = 0; k < MAX_WALLS; k++) if (foeField(w, k)) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
 }
 
 // Dial's bucket queue: edge costs are small integers, so a ring of buckets one per distance (more buckets than the

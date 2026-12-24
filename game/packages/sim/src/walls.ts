@@ -11,13 +11,14 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
-import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE } from './config';
+import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE, T } from './config';
 import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
 import { terrainAlong, terrainNear } from './terrain';
 import { ARCHETYPES } from './archetypes';
 import { auraHolder, aurasOn } from './auras';
+import { HEX, hitGlass } from './enemy-magic';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, type Bodies, type World } from './world';
 
@@ -73,6 +74,32 @@ export const rayHitsSeg = (ox: number, oy: number, dx: number, dy: number, x1: n
  */
 export const isField = (w: World, k: number): boolean => k < MAX_WALLS && (w.walls.type[k] === WALL.barrier || (w.walls.type[k] === WALL.curtain && w.walls.owner[k] >= 0));
 const fieldTeam = (w: World, k: number) => w.walls.owner[k] === TERRAIN ? TEAM.players : w.bodies.team[w.walls.owner[k]];
+/** Is wall k a pane of glass held by an enemy's body (enemy-magic.ts)? Its pool is Walls.hp. */
+export const isEnemyGlass = (w: World, k: number): boolean => k < MAX_WALLS && w.walls.type[k] === WALL.barrier && w.walls.owner[k] >= MAX_SEATS;
+/** The pane enemy body i holds, or -1. */
+export function paneOf(w: World, i: number): number {
+  const wl = w.walls;
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === i && isEnemyGlass(w, k)) return k;
+  return -1;
+}
+/** An enemy's pane k is gone: burst, or let go by whoever held it (`let`). It is a while before he raises another. */
+export function breakGlass(w: World, k: number, letGo = false): void {
+  const wl = w.walls, i = wl.owner[k];
+  if (w.magic) w.magic.glassT[i] = T(HEX.again);
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield, ev: letGo ? EV.dismiss : EV.wallBreak });
+  wl.type[k] = WALL.none;
+}
+/** The enemies' pane that stands between (ax, ay) and (bx, by), or -1. */
+export function glassBetween(w: World, ax: number, ay: number, bx: number, by: number): number {
+  const wl = w.walls, d = len(bx - ax, by - ay);
+  if (d < 1e-6) return -1;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (!isEnemyGlass(w, k)) continue;
+    const t = rayHitsSeg(ax, ay, (bx - ax) / d, (by - ay) / d, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+    if (t >= 0 && t < d) return k;
+  }
+  return -1;
+}
 const blocksShots = (w: World, k: number) => solidWall(w.walls.type[k]) || isField(w, k);
 /** Does wall k stop something of `team` (-1: anyone's)? A force field lets its own team through. */
 const stops = (w: World, k: number, team: number): boolean => blocksShots(w, k) && !(team >= 0 && isField(w, k) && fieldTeam(w, k) === team);
@@ -201,6 +228,7 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0, look: fire > 0 ? EL.fire : 0 });
+  if (isEnemyGlass(w, k)) { hitGlass(w, k, dmg, disrupt); return; }
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
   if (!solidWall(wl.type[k])) { drainShield(w, wl.owner[k], CASTING.barrierBlow * dmg + DISRUPT.shield * disrupt / (1 + fieldPoints(w, k, EL.arcane))); return; }
@@ -280,7 +308,7 @@ export function collideWalls(w: World): void {
   if (!nr && !tr.n) return;
   const out = tr.out;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].inStone)) continue;
+    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane))) continue;
     const min = b.r[i] + STRUCT.wallThickness;
     let n = terrainNear(tr, b.x[i], b.y[i], min);
     for (let q = 0; q < n; q++) {

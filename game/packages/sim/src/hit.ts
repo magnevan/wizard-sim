@@ -11,6 +11,7 @@ import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
 import { disruptShare } from './walls';
 import { disruptSeat } from './held';
+import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
 import { openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
@@ -143,6 +144,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     const k = guardBeam(w, tSeat, src, els, at, o.scale, o.dirX, o.dirY, o.spell);
     if (k === 0) return 0;
     if (k !== 1) o = { ...o, scale: o.scale * k };
+  }
+  // A portal's tear: Arcane from the other side shuts it, and nothing else touches it (enemy-magic.ts).
+  if (arch?.onlyArcane) {
+    if (arcane && !o.heal && w.magic?.tear[t] && !(src >= 0 && b.team[src] === b.team[t])) shutRift(w, w.magic.tear[t] - 1);
+    return 0;
   }
   // Enemy blows and arrows are physical, whatever they carry.
   const physical = src >= MAX_SEATS && b.kind[src] === KIND.enemy;
@@ -313,7 +319,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   payWards(w, bills); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
-  if (arcane && tSeat >= 0 && dmg > 0) disruptSeat(w, tSeat, o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * o.scale : dmg * disruptShare(els, at));
+  if (arcane && dmg > 0) {
+    const d = o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * o.scale : dmg * disruptShare(els, at);
+    if (tSeat >= 0) disruptSeat(w, tSeat, d);
+    else if (w.magic && !(src >= 0 && b.team[src] === b.team[t])) disruptEnemy(w, t, d);
+  }
   dmg += phys + price;
   b.hp[t] -= dmg;
   if (dmg > 0) { b.lastHit[t] = tick; b.lastEl[t] = form || EL.earth; b.lastDX[t] = o.dirX; b.lastDY[t] = o.dirY; b.lastMix[t] = o.scald ? 1 : o.freeze ? 2 : 0; b.lastKind[t] = hitKind; }

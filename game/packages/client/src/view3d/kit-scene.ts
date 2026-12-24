@@ -50,6 +50,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   drum: () => import('../world/kit-practice.json'), // the practice ground with the drum on it (content's DERIVED_ROOMS)
   flame: () => import('../world/kit-flame.json'),
   ice: () => import('../world/kit-ice.json'),
+  portals: () => import('../world/kit-portals.json'),
   crossing: () => import('../world/kit-crossing.json'),
   infirmary: () => import('../world/kit-infirmary.json'),
   buildings: () => import('../world/kit-buildings.json'),

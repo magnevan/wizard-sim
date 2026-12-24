@@ -18,7 +18,6 @@
  *   Weapon a conjured weapon (Stone maul, Arcane hook...). Alone: the sculpting wand.
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
-import { ARCHETYPES } from './archetypes';
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
@@ -28,13 +27,14 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { isTear, passesTear } from './enemy-magic';
 import { coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
 import { auraHolder, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard } from './guards';
-import { EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -592,7 +592,7 @@ export function tickStructures(w: World): void {
         if (!alive(w, i)) continue;
         if (allies ? b.team[i] !== b.team[owner] : b.team[i] === b.team[owner]) continue;
         const d = type === DEVICE.glyph ? len(b.x[i] - dv.x[k], b.y[i] - dv.y[k]) : segDist(b.x[i], b.y[i], dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0];
-        if (d > glyphRadiusOf(w, owner) + b.r[i]) continue;
+        if (d > glyphRadiusOf(w, owner) + b.r[i] || passesTear(w, i, dv.els, k)) continue;
         if (dormant && !holdsMagic(w, i)) continue; // an Arcane glyph sleeps under bodies that hold no magic
         if (!runesIn(dv.els, k)) b.root[i] = Math.max(b.root[i], T(STRUCT.snareTime)); // the snare glyph (Sigil alone) holds them
         else {
@@ -611,7 +611,7 @@ export function tickStructures(w: World): void {
       const n = dv.charges[k];
       for (let o = 0; o < n; o++) {
         const a = orbitAngle(w, k, o), ox = b.x[owner] + cosTurns(a) * STRUCT.orbitRadius, oy = b.y[owner] + sinTurns(a) * STRUCT.orbitRadius;
-        const target = dv.heal[k] ? nearest(w, ox, oy, STRUCT.orbitStrike, [owner], b.team[owner]) : nearestFoe(w, ox, oy, STRUCT.orbitStrike, owner);
+        const target = dv.heal[k] ? nearest(w, ox, oy, STRUCT.orbitStrike, [owner], b.team[owner]) : nearestFoe(w, ox, oy, STRUCT.orbitStrike, owner, dv.els[k * N_EL + EL.arcane - 1] > 0);
         if (target < 0) continue;
         const spec = deviceSpell(w, k, 'force');
         const p = spellPayload(spec);
@@ -651,7 +651,7 @@ function pulseAura(w: World, i: number, at: number): void {
   const steam = Math.min(fire, water); // the Steam veil: Water and Fire together scald and hide, instead of soaking and burning (why: code/2026-12-21-water-states)
   if (shock) shockAura(w, i, shock);
   for (let t = 0; t < b.kind.length; t++) {
-    if (!alive(w, t)) continue;
+    if (!alive(w, t) || isTear(w, t)) continue;
     const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
     if (d > STRUCT.auraRadius + b.r[t]) continue;
     const foe = b.team[t] !== b.team[i];
@@ -819,11 +819,11 @@ export function fullMask(w: World, seat: number): number {
   return m;
 }
 
-function nearestFoe(w: World, x: number, y: number, r: number, owner: number): number {
+function nearestFoe(w: World, x: number, y: number, r: number, owner: number, tears = false): number {
   const b = w.bodies;
   let best = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === owner || b.team[i] === b.team[owner] || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].onlyArcane)) continue; // (a turret shoots at whoever holds a portal, not at it)
+    if (!alive(w, i) || i === owner || b.team[i] === b.team[owner] || (!tears && isTear(w, i))) continue; // (a turret shoots at whoever holds a portal, not at it)
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d < bd) { bd = d; best = i; }
   }

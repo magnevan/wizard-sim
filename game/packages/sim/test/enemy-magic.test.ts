@@ -1,10 +1,9 @@
 /** Magic that enemies hold (enemy-magic.ts), in its test room (portals.ts), by real inputs. */
 import { describe, expect, it } from 'vitest';
 import {
-  AIM_UNIT, ARCH, BTN, EL, EV, HEX, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, RIFT, RITE, T, buffers, createWorld, devSpawnAlly, devSpawnEnemy, holderSpot, quantize, restore, riftHeld, snapshot, startRite, step,
+  AIM_UNIT, ARCH, BTN, DEVICE, EL, EV, HEX, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, RIFT, RITE, T, buffers, createWorld, devSpawnAlly, devSpawnEnemy, holdRift, holderSpot, isEnemyGlass, layRift, paneOf, quantize, restore, riftHeld, snapshot, startRite, step,
   type PlayerInput, type World,
 } from '../src';
-import { paneOf } from '../src/walls';
 
 const room = (checkpoint?: string, players = 1): World => createWorld(7, players, { room: 'portals', checkpoint });
 const enemies = (w: World, arch: number): number[] => [...w.bodies.kind.keys()].filter((i) => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0);
@@ -68,6 +67,16 @@ describe('a shaman behind his glass', () => {
     cast(w, [EL.fire], BTN.force, w.bodies.x[sh], w.bodies.y[sh], 30, 1);
     expect(w.bodies.hp[sh]).toBe(hp);
     expect(w.walls.hp[k]).toBeLessThan(HEX.pool);
+    w.walls.type[k] = 0; w.magic!.glassT[sh] = T(HEX.again);
+    cast(w, [EL.fire], BTN.force, w.bodies.x[sh], w.bodies.y[sh], 30, 1);
+    expect(w.bodies.hp[sh]).toBeLessThan(hp);
+  });
+
+  it('is drained once by a burst that reaches him too', () => {
+    const { w, sh, k } = glassed(1.2);
+    cast(w, [EL.arcane], BTN.weapon, w.bodies.x[sh], w.bodies.y[sh], 1, 20);
+    expect(w.walls.hp[k]).toBeLessThan(HEX.pool);
+    expect(w.walls.hp[k]).toBeGreaterThan(0);
   });
 
   it('is drained fast by Arcane and slowly by anything else', () => {
@@ -101,8 +110,18 @@ describe('a shaman behind his glass', () => {
 
   it('never outlives a cleared room: no pane is left without its owner', () => {
     const { w } = glassed();
-    startRite(w, RITE.portal); run(w, 2);
-    for (let k = 0; k < MAX_WALLS; k++) if (w.walls.type[k] && w.walls.owner[k] >= MAX_SEATS) expect(w.bodies.arch[w.walls.owner[k]]).toBe(ARCH.shaman);
+    startRite(w, RITE.portal); // its shaman may well take the old one's slot
+    for (let k = 0; k < MAX_WALLS; k++) expect(isEnemyGlass(w, k)).toBe(false);
+  });
+
+  it('is let go by a shaman sent to a portal, who raises another there', () => {
+    const { w, sh } = glassed(8), b = w.bodies;
+    layRift(w, 0, 0, -16, 0.25, 1.6, 0); holdRift(w, 0, 1, sh);
+    run(w, T(12), {}, () => { b.hp[0] = 100; put(w, 0, 0, -8); });
+    expect(w.magic!.st[0]).toBe(RIFT.open);
+    const k = paneOf(w, sh), wl = w.walls;
+    expect(k).toBeGreaterThanOrEqual(0);
+    expect(Math.hypot((wl.x1[k] + wl.x2[k]) / 2 - b.x[sh], (wl.y1[k] + wl.y2[k]) / 2 - b.y[sh])).toBeLessThan(HEX.ahead + HEX.stray);
   });
 
   it('a soldier on your side beats it down', () => {
@@ -139,7 +158,7 @@ describe('a portal', () => {
 
   // where the wizard stands, u south of the portal, and how it is cast: one rune each time
   const forms: [string, number, number, number, number?][] = [
-    ['a beam', BTN.force, 7, 12], ['a glyph', BTN.area, 7, 30, 120], ['a burst', BTN.weapon, 2.4, 40, 40],
+    ['a beam', BTN.force, 7, 12], ['a cast placed on it', BTN.area, 7, 30, 120], ['a burst', BTN.weapon, 2.4, 40, 40],
   ];
   it.each(forms)('is shut by one Arcane hit of %s, which bursts its holders\' glass', (_name, button, dist, hold, after = 20) => {
     const w = opened('wide'), two = enemies(w, ARCH.shaman), b = w.bodies;
@@ -182,11 +201,53 @@ describe('a portal', () => {
     }
   });
 
-  it('brings nobody through while its holder is frozen or stunned', () => {
+  it.each(['frozen', 'stun'] as const)('brings nobody through while its holder is held (%s)', (how) => {
     const w = opened('portal'), [sh] = enemies(w, ARCH.shaman);
     clearGoblins(w);
-    run(w, T(4), {}, () => { put(w, 0, 0, 14); w.bodies.hp[0] = 100; w.bodies.stun[sh] = 30; });
+    run(w, T(4), {}, () => { put(w, 0, 0, 14); w.bodies.hp[0] = 100; w.bodies[how][sh] = 30; });
     expect(enemies(w, ARCH.swarmer)).toHaveLength(0);
+  });
+
+  /** An open portal with nobody by it, and somebody far off still up. */
+  const alone = (): World => {
+    const w = opened('portal');
+    devSpawnEnemy(w, ARCH.brute, 28, -18);
+    w.bodies.kind[enemies(w, ARCH.shaman)[0]] = KIND.none; clearGoblins(w);
+    for (const i of enemies(w, ARCH.brute)) w.bodies.stun[i] = T(60);
+    return w;
+  };
+
+  it('wakes a glyph of Arcane laid at it, which shuts it, and no other', () => {
+    for (const els of [[EL.sigil], [EL.sigil, EL.fire], [EL.sigil, EL.arcane]]) {
+      const w = alone(), dv = w.devices, glyph = () => [...dv.type.keys()].find((k) => dv.type[k] === DEVICE.glyph) ?? -1;
+      put(w, 0, 0, -8);
+      cast(w, els, BTN.area, 0, -11.5, 10, 25);
+      const k = glyph(), full = dv.charges[k];
+      expect(k).toBeGreaterThanOrEqual(0);
+      run(w, T(5), {}, () => { put(w, 0, 0, 14); });
+      if (els[1] === EL.arcane) expect(w.magic!.st[0]).toBe(RIFT.shut);
+      else { expect(w.magic!.st[0]).toBe(RIFT.open); expect(dv.charges[k]).toBe(full); }
+    }
+  });
+
+  it('stays where it is under a wizard\'s wall, and never burns or gets wet', () => {
+    const w = alone(), b = w.bodies, tears = enemies(w, ARCH.tear), at = tears.map((i) => [b.x[i], b.y[i]]);
+    put(w, 0, 0, -9);
+    cast(w, [EL.shield, EL.earth], BTN.area, 0, -13, 2, 60);
+    cast(w, [EL.fire], BTN.area, 0, -13, 2, 60);
+    cast(w, [EL.water], BTN.area, 0, -13, 2, 60);
+    expect(tears.map((i) => [b.x[i], b.y[i]])).toEqual(at);
+    for (const i of tears) expect([b.burn[i], b.wet[i], b.chill[i]]).toEqual([0, 0, 0]);
+  });
+
+  it('is no target for a blade without Arcane: a swing still finds the goblin beside it', () => {
+    const w = alone(), b = w.bodies, g = devSpawnEnemy(w, ARCH.brute, 1.9, -11.2);
+    put(w, 0, 0, -11.2);
+    b.stun[g] = T(20); const hp = b.hp[g];
+    cast(w, [EL.sigil, EL.fire], BTN.weapon, 1.9, -11.2, 1, 45);
+    b.stun[g] = T(20); put(w, g, 1.9, -11.2); b.hp[g] = hp;
+    cast(w, [], BTN.force, 0.7, -12.9, 2, 40);
+    expect(b.hp[g]).toBeLessThan(hp);
   });
 
   it('falls back to a rip when whoever is hauling it dies', () => {

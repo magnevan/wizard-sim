@@ -9,6 +9,7 @@ import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
+import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
 import { EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
@@ -127,7 +128,7 @@ function passedOver(w: World, src: number, x: number, y: number, face: number, o
   const b = w.bodies;
   let best = -1, off = Infinity;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src || b.team[i] === b.team[src] || hopSafe(w, i)) continue;
+    if (!alive(w, i) || i === src || b.team[i] === b.team[src] || hopSafe(w, i) || passesTear(w, i, w.seats.weaponEls, src)) continue;
     if (inCone(x, y, face, o.half, o.reach, b.x[i], b.y[i], b.r[i])) return -1;
     if (!inCone(x, y, face, swing, o.reach + ARMS.swingSlack, b.x[i], b.y[i], b.r[i])) continue;
     // what you didn't aim at isn't hit through a wall (what you did aim at is, as ever)

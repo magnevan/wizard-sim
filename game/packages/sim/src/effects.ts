@@ -18,7 +18,7 @@ import { ARCHETYPES } from './archetypes';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
-import { disruptPanes, passesTear } from './enemy-magic';
+import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay } from './ice';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
@@ -71,7 +71,8 @@ function surge(w: World, x: number, y: number, p: Payload, src: number): void {
  * `push` multiplies its push, which doesn't go by the scale.
  * `struck`, when given, collects the bodies hit, in body order. */
 export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, push = 1, struck?: number[]): void {
-  const b = w.bodies;
+  const b = w.bodies, arc = disruptOf(p.counts, p.at, scale, p.spell);
+  if (arc > 0 && w.magic) struck ??= [];
   setHitKind(HIT_KIND.burst);
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === skip || (northOf !== undefined && b.y[i] > northOf)) continue;
@@ -82,10 +83,9 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
     hit(w, i, p, o);
     struck?.push(i);
   }
-  const arc = disruptOf(p.counts, p.at, scale, p.spell);
   if (arc > 0 && !p.heal) {
     disruptDevices(w, src, x, y, r, arc); // an Arcane burst strips the devices it catches
-    disruptPanes(w, src, arc, (px, py) => len(px - x, py - y) <= r); // and enemies' glass
+    disruptPanes(w, src, arc, struck ?? [], (px, py) => len(px - x, py - y) <= r); // and enemies' glass
   }
   if (!p.heal && (p.counts[p.at * N_EL + EL.cold - 1] || p.counts[p.at * N_EL + EL.ice - 1])) coolSteam(w, x, y, r); // Cold through steam: drizzle
 }
@@ -155,7 +155,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       struck.push(i);
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
-    if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), (px, py) => inCone(x, y, face, half, reach, px, py));
+    if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => inCone(x, y, face, half, reach, px, py));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => inCone(x, y, face, half, reach, px, py));
   }
   if (flames(spec)) kindle(w, x + dx * reach * 0.6, y + dy * reach * 0.6, 1, FLASH);
@@ -349,7 +349,7 @@ function freeSpot(w: World, self: number, x: number, y: number): boolean {
   if (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] !== '.') return false;
   if (isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;
   for (let i = 0; i < b.kind.length; i++) {
-    if (i === self || !alive(w, i)) continue;
+    if (i === self || !alive(w, i) || isTear(w, i)) continue;
     if (len(b.x[i] - x, b.y[i] - y) < b.r[i] + b.r[self]) return false;
   }
   return true;

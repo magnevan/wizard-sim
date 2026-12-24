@@ -308,7 +308,7 @@ export function collideWalls(w: World): void {
   if (!nr && !tr.n) return;
   const out = tr.out;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].inStone)) continue;
+    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane))) continue;
     const min = b.r[i] + STRUCT.wallThickness;
     let n = terrainNear(tr, b.x[i], b.y[i], min);
     for (let q = 0; q < n; q++) {

@@ -10,7 +10,7 @@
  *            on a holder's glass, undoes the lot: the portal shuts, the glass bursts, the holders reel.
  *
  * What spells meet of a portal is a row of bodies across it (ARCH.tear, Archetype.onlyArcane), so whatever form Arcane takes finds it;
- * everything else goes through as if it weren't there. A mode has all this by `withEnemyMagic`, and lays its portals with `layRift`.
+ * everything else goes through as if it weren't there. What picks its own target (a turret, lightning's jumps) picks the holders. A mode has all this by `withEnemyMagic`, and lays its portals with `layRift`.
  * why: code/2026-12-24-enemies-hold-magic
  */
 import { ARCH, ARCHETYPES } from './archetypes';
@@ -29,6 +29,8 @@ export const HEX = {
   pool: 8, wide: 2.8, ahead: 1.3,
   /** u to the nearest wizard or ally at which he raises it, and past which one with no portal lets it go and follows. */
   raise: 11, lets: 14,
+  /** How much further than `ahead` he can be from it before he lets it go, u. */
+  stray: 1,
   /** s after a pane has gone before he raises another, and after one he let go himself. */
   again: 8, soon: 1,
   /** s a rip takes to haul open, and s the holders reel when it is shut on them. */
@@ -120,13 +122,13 @@ export function shutRift(w: World, k: number): void {
   }
 }
 
-/** Does body i, an enemy, hold magic Arcane can reach: glass, or a portal? */
-export const enemyHolds = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (paneOf(w, i) >= 0 || riftHeldBy(w, i) >= 0);
+/** Does body i, an enemy, hold magic Arcane can reach (glass, or a portal), or is it a portal itself? */
+export const enemyHolds = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (paneOf(w, i) >= 0 || riftHeldBy(w, i) >= 0 || !!w.magic?.tear[i]);
 
 /** Enemy body i has been hit with disruption `d`: a portal it holds shuts and all it held goes, or its glass drains. Returns the D that met something, as held.ts disruptSeat does. */
 export function disruptEnemy(w: World, i: number, d: number): number {
   if (d <= 0 || !enemyHolds(w, i)) return 0;
-  const k = riftHeldBy(w, i);
+  const k = w.magic!.tear[i] ? w.magic!.tear[i] - 1 : riftHeldBy(w, i);
   if (k >= 0) { shutRift(w, k); return d; }
   const pane = paneOf(w, i), took = Math.min(d, w.walls.hp[pane] / DISRUPT.shield);
   drainGlass(w, pane, DISRUPT.shield * d);
@@ -145,12 +147,12 @@ export function hitGlass(w: World, k: number, dmg: number, disrupt: number): voi
   drainGlass(w, k, CASTING.barrierBlow * dmg + DISRUPT.shield * disrupt);
 }
 
-/** Arcane of disruption `d` from body `src` lands on an area: the enemies' panes that reach into it (`inside`, asked at points along each) take it. */
-export function disruptPanes(w: World, src: number, d: number, inside: (x: number, y: number) => boolean): void {
+/** Arcane of disruption `d` from body `src` lands on an area: the enemies' panes that reach into it (`inside`, asked at points along each) take it. Not those of `struck`, the bodies it hit: theirs have (disruptEnemy). */
+export function disruptPanes(w: World, src: number, d: number, struck: readonly number[], inside: (x: number, y: number) => boolean): void {
   if (!w.magic || d <= 0 || w.bodies.team[src] === TEAM.enemies) return;
   const wl = w.walls;
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!isEnemyGlass(w, k)) continue;
+    if (!isEnemyGlass(w, k) || struck.includes(wl.owner[k])) continue;
     for (let n = 0; n <= 4; n++) {
       const x = wl.x1[k] + ((wl.x2[k] - wl.x1[k]) * n) / 4, y = wl.y1[k] + ((wl.y2[k] - wl.y1[k]) * n) / 4;
       if (inside(x, y)) { damageWall(w, k, 0, 0, x, y, d); break; }
@@ -213,7 +215,10 @@ export function tickMagic(w: World): void {
   }
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (!isShaman(w, i)) continue;
-    const pane = paneOf(w, i), holds = riftOf(w, i);
+    const holds = riftOf(w, i);
+    let pane = paneOf(w, i);
+    // sent or thrown away from his glass, he has let go of it
+    if (pane >= 0 && strayed(w, i, pane)) { breakGlass(w, pane, true); m.glassT[i] = T(HEX.soon); pane = -1; }
     if (holds >= 0 && riftHeld(w, holds)) b.face[i] = m.face[holds];
     if (m.glassT[i] > 0) { m.glassT[i]--; continue; }
     if (!canAct(w, i)) continue;
@@ -222,6 +227,12 @@ export function tickMagic(w: World): void {
     // one sent to a portal gets there first
     if (t >= 0 && d <= HEX.raise && (holds < 0 || riftHeldBy(w, i) >= 0)) raiseGlass(w, i, t);
   }
+}
+
+/** Is body i too far from its pane k to be behind it? */
+function strayed(w: World, i: number, k: number): boolean {
+  const wl = w.walls, b = w.bodies;
+  return len((wl.x1[k] + wl.x2[k]) / 2 - b.x[i], (wl.y1[k] + wl.y2[k]) / 2 - b.y[i]) > HEX.ahead + HEX.stray;
 }
 
 /** The rift shaman i has been sent to, whether he has hold of it yet or not; -1 for none. */
@@ -253,8 +264,13 @@ function comeThrough(w: World, k: number): void {
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.riftOut, who: i, x: b.x[i], y: b.y[i], look: EL.arcane });
 }
 
-/** Forgets what body slot i was. */
-function forget(w: World, i: number): void { const m = w.magic!; m.tear[i] = m.from[i] = 0; m.glassT[i] = 0; }
+/** Forgets what body slot i was, and lets go of what it held. */
+function forget(w: World, i: number): void {
+  const m = w.magic!, pane = paneOf(w, i);
+  if (pane >= 0) breakGlass(w, pane, true);
+  for (let n = 0; n < m.by.length; n++) if (m.by[n] === i) m.by[n] = -1;
+  m.tear[i] = m.from[i] = 0; m.glassT[i] = 0;
+}
 
 /** A mode whose shamans raise glass and hold portals. */
 export function withEnemyMagic(mode: Mode): Mode {
@@ -277,6 +293,7 @@ export function withEnemyMagic(mode: Mode): Mode {
   };
 }
 
-/** Is body i something only Arcane can touch, and is there none in what is about to meet it (els at `at`)? Then it goes through. */
-export const passesTear = (w: World, i: number, els: Uint8Array, at: number): boolean =>
-  w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].onlyArcane && !els[at * N_EL + EL.arcane - 1];
+/** Is body i a piece of a portal: something only Arcane can touch? */
+export const isTear = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[i]].onlyArcane;
+/** Is body i such a piece, with no Arcane in what is about to meet it (els at `at`)? Then it goes through. */
+export const passesTear = (w: World, i: number, els: Uint8Array, at: number): boolean => isTear(w, i) && !els[at * N_EL + EL.arcane - 1];

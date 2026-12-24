@@ -343,6 +343,19 @@ export function shamanBodyFx(w: World, i: number): BodyFx | null {
   return { ...base, stoop: 0.18, reach: holds ? [0.95, 1, 0.75 + sway] : [0.25, 1, 0.45 + sway + up] };
 }
 
+const JOINTS = ['neck', 'Head', 'LeftArm', 'RightArm', 'RightForeArm', 'RightHand'];
+const AT = JOINTS.map(() => new THREE.Vector3()); // scratch, one a joint
+const found = new WeakMap<THREE.Object3D, THREE.Object3D[] | null>();
+/** The joints a shaman's crest and staff hang on, looked up once for each drawn body; null for a body without them. */
+function jointsOf(root: THREE.Object3D): THREE.Object3D[] | null {
+  let its = found.get(root);
+  if (its === undefined) {
+    const all = JOINTS.map((n) => root.getObjectByName(n));
+    found.set(root, its = all.every((j) => j) ? all as THREE.Object3D[] : null);
+  }
+  return its;
+}
+
 export class EnemyMagicView {
   private readonly root = new THREE.Group();
   private readonly panes: Pane[] = [];
@@ -356,6 +369,7 @@ export class EnemyMagicView {
   private readonly outs = new TickList<{ tick: number; who: number; dx: number; dy: number }>((r) => r, () => STEP.s);
   /** Every pane as the last step left it, to know where one that went had stood. */
   private stood = new Map<number, { born: number; x1: number; y1: number; x2: number; y2: number }>();
+  private spare: typeof this.stood = new Map();
   private last = 0;
 
   constructor(parent: THREE.Object3D) {
@@ -379,7 +393,8 @@ export class EnemyMagicView {
       const was = e.ev === EV.wallHit ? this.stood.get(e.who) : undefined;
       if (was) this.blows.push({ tick, owner: e.who * 1e7 + was.born, x: e.x ?? 0, y: e.y ?? 0, hard: Math.min(1, 0.35 + (e.amount ?? 0) * 0.06) });
     }
-    const now: typeof this.stood = new Map();
+    const now = this.spare;
+    now.clear();
     for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) now.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
     for (const [k, p] of this.stood) {
       if (now.get(k)?.born === p.born) continue;
@@ -388,7 +403,7 @@ export class EnemyMagicView {
       const hit = this.blowOn(k, p.born);
       this.ends.push({ tick, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, broke: gone.ev === EV.wallBreak, fromX: hit?.x ?? mx, fromY: hit?.y ?? my });
     }
-    this.stood = now;
+    this.spare = this.stood; this.stood = now;
     this.blows.prune(tick); this.ends.prune(tick); this.outs.prune(tick);
   }
 
@@ -434,9 +449,9 @@ export class EnemyMagicView {
     for (const d of bodies.drawn(w, ARCH.shaman)) {
       if (n >= SHAMANS) break;
       d.inst.root.updateWorldMatrix(true, true);
-      const joint = (name: string): THREE.Vector3 | null => d.inst.root.getObjectByName(name)?.getWorldPosition(new THREE.Vector3()) ?? null;
-      const neck = joint('neck'), head = joint('Head'), left = joint('LeftArm'), right = joint('RightArm'), elbow = joint('RightForeArm'), hand = joint('RightHand');
-      if (!neck || !head || !left || !right || !elbow || !hand) continue;
+      const joints = jointsOf(d.inst.root);
+      if (!joints) continue;
+      const [neck, head, left, right, elbow, hand] = joints.map((j, q) => j.getWorldPosition(AT[q]));
       const up = head.clone().sub(neck).normalize(), side = right.clone().sub(left), ahead = up.clone().cross(side).normalize();
       side.crossVectors(ahead, up);
       // it stands up off a bowed head, leaning back, so the fan is seen from above too

@@ -325,6 +325,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
+- 2026-12-24 · [A mesh that spans the map is drawn a tile at a time](code/2026-12-24-ground-in-tiles.md)
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)
 - 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)

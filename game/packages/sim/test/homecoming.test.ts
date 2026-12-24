@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -42,7 +42,7 @@ describe('the way back', () => {
 
   it('lights the first lamps by itself, with the view on them, and the rest a little ahead of whoever walks there', () => {
     const w = won();
-    idle(w, HOME.looked + 6);
+    idle(w, HOME.latest);
     expect(homeLook(w)).toBeUndefined();
     expect(lit(w)).toBe(HOME.first);
     expect(homeLamp(w, 0)).toBeGreaterThan(homeLamp(w, HOME.first - 1));
@@ -122,6 +122,62 @@ describe('the way back', () => {
     expect(Math.hypot(b.x[i] - at[2], b.y[i] - at[3])).toBeLessThan(0.1);
   });
 
+  it('has the two of them lead the way when nobody does: she waves, they walk to the stair\'s foot and wait there, and the first lamps catch as they get there', () => {
+    const w = won(), b = w.bodies, two = [ringSergeant(w), courtBram(w)], from = two.map((i) => [b.x[i], b.y[i]]);
+    const foot = HOME.walkers.map((o) => byRing(w, o.foot)), moved = (k: number): number => Math.hypot(b.x[two[k]] - from[k][0], b.y[two[k]] - from[k][1]), off = (k: number): number => Math.hypot(b.x[two[k]] - foot[k][0], b.y[two[k]] - foot[k][1]);
+    idle(w, HOME.lead.looks + 0.8);
+    const [mx, my] = byRing(w, [0, 0]);
+    expect(Math.cos(b.face[two[0]] * Math.PI * 2 - Math.atan2(my - b.y[two[0]], mx - b.x[two[0]]))).toBeGreaterThan(0.95);
+    expect(homeWave(w)).toBeUndefined();
+    idle(w, 1);
+    expect(homeWave(w)).toBeGreaterThan(0);
+    idle(w, HOME.lead.waved - HOME.lead.looks - 2);
+    expect([moved(0), moved(1)].every((d) => d < 0.2)).toBe(true);
+    let t = homeFor(w);
+    while (homeLamp(w, 0) < 0 && t < 40) { idle(w, 0.1); t = homeFor(w); }
+    expect(t).toBeLessThan(HOME.latest);
+    expect(off(0)).toBeLessThan(3);
+    idle(w, 5);
+    expect([off(0) < 0.3, off(1) < 0.3]).toEqual([true, true]);
+    expect(w.home!.state[HS.foot]).toBeGreaterThan(0);
+    // (and they stay, turned to the party, and she waves again)
+    let waves = 0;
+    for (let k = 0; k < 120; k++) { const was = homeWave(w); idle(w, 0.1); if (was === undefined && homeWave(w) !== undefined) waves++; }
+    expect(waves).toBeGreaterThan(1);
+    expect([off(0) < 0.3, off(1) < 0.3]).toEqual([true, true]);
+    expect(Math.cos(b.face[two[0]] * Math.PI * 2 - Math.atan2(b.y[0] - b.y[two[0]], b.x[0] - b.x[two[0]]))).toBeGreaterThan(0.95);
+  });
+
+  it('has the two join whoever follows them, once and for all, and never stand and wait again', () => {
+    for (const wait of [0, 7, 9, 20]) {
+      const w = won(), b = w.bodies, two = [ringSergeant(w), courtBram(w)], go = walker(w, 0);
+      idle(w, wait);
+      let joined = -1, most = 0;
+      for (let t = 0; t < T(32) && lanternFor(w, 0) < 0; t++) {
+        step(w, inputs({ 0: go() }));
+        const s = [0, 1].map((k) => w.home!.walk[k]);
+        if (joined < 0 && s.every((x) => x >= WALK.walks)) joined = t;
+        if (joined >= 0) expect(Math.min(...s)).toBeGreaterThanOrEqual(WALK.walks);
+        if (wait === 0) expect(s.includes(WALK.leads)).toBe(false);
+        if (joined >= 0 && t > joined + T(3)) most = Math.max(most, ...two.map((i) => Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])));
+        if (wait === 0) expect(homeWave(w)).toBeUndefined();
+      }
+      expect(joined, `${wait}`).toBeGreaterThanOrEqual(0);
+      expect(joined, `${wait}`).toBeLessThan(T(14));
+      expect(most, `${wait}`).toBeLessThan(16);
+    }
+  });
+
+  it('lights a wizard\'s lantern from either end of the bench too, and not from further off', () => {
+    const bench = benchAt(won())!, y = bench.y - HOME.bench.north;
+    for (const [dx, lights] of [[-4.2, true], [4.2, true], [-6, false], [6, false]] as const) {
+      const w = won();
+      put(w, 0, bench.x + dx, y);
+      idle(w, 0.2);
+      expect(lanternFor(w, 0) >= 0, `${dx}`).toBe(lights);
+    }
+  });
+
   it('is called by the teacher once, and only near the star', () => {
     const w = won(), bench = benchAt(w)!;
     idle(w, 1);
@@ -154,6 +210,7 @@ describe('the way back', () => {
   it('puts whoever joins on the way beside the foremost, so that the lamps and the sergeant stay with the party', () => {
     const w = won();
     idle(w, 8);
+    idle(w, 16);   // (she and Bram are at the stair's foot)
     const lamps = lit(w), her = ringSergeant(w), x = w.bodies.x[her], y = w.bodies.y[her];
     step(w, [NO_INPUT, { ...NO_INPUT, buttons: BTN.join }, NO_INPUT, NO_INPUT]);
     expect(w.seats.active[1]).toBe(1);

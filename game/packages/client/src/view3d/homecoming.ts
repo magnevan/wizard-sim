@@ -5,7 +5,7 @@
  * rollback see the same. The lanterns on the bench are drawn with the morning's (teaching.ts). why: design/2026-12-24-the-way-back
  */
 import * as THREE from 'three';
-import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeLook, homeWalker, homeWayLeft, lanternFor, nearestSeat, wayDark, type World } from '@wizard-sim/sim';
+import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeLook, homeLooked, homeWalker, homeWave, homeWayLeft, lanternFor, nearestSeat, wayDark, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
 import { setChannelGlow } from '../world/kit-inlay';
@@ -28,6 +28,11 @@ const RISE = 0.7, FLARE = 0.9;
 const HALO = 3.6, POOL = 9, SHINE = 0.8, SPILL = 0.3;
 /** As a share of those, the halo of the passage's lanterns: whoever walks along the wall passes under it, and has to keep their colours. */
 const CLOSE = 0.6, FAINT = 0.55;
+/**
+ * The first lamps, by the stair, catch with a burst: they have eyes on them, and the sun is still on the stone. s it lasts, u wide, and
+ * how much of it shows: laid over what is there, not added to it, or it washes out to white. In the middle of it the lamp's own halo is `core` times as wide.
+ */
+const BURST = { lasts: 1.9, wide: 17, k: 0.95, core: 2.4, streets: 1 } as const;
 /** How much brighter the armillary's channels run once the trouble is over, and s until they do. */
 const BRIGHT = 1.1, BRIGHTENS = 3;
 /** u from the view's middle within which any of this is drawn. */
@@ -40,6 +45,9 @@ export function lampLevel(s: number): number {
   const u = Math.min(1, Math.max(0, s / RISE));
   return u >= 1 ? 1 : u + FLARE * Math.sin(Math.PI * u);
 }
+
+/** How much of its burst a lamp shows, `s` s after it lit: up at once, and away more slowly. */
+export const burstLevel = (s: number): number => (s <= 0 || s >= BURST.lasts ? 0 : Math.min(1, s / 0.12) * (1 - s / BURST.lasts) ** 1.3);
 
 /**
  * Who waits in the court: a model, where from the bench's marker (u), and its clip; `joy` is one they play as a wizard's lantern
@@ -90,7 +98,9 @@ export function waitingSpots(w: World): [number, number][] {
 /** s after a wizard's lantern has lit that their letter lifts from its foot, that its seal breaks, and that it is open to read (letter.ts). */
 export const LETTER = { lifts: 1.8, breaks: 3.1, opens: 3.8 } as const;
 /** A letter's paper, u; how far south of the lantern's middle and over the bench it leans; where its wizard holds it, u toward the camera and up, and how much larger; u from their lantern past which it is put away. */
-const PAPER = [0.62, 0.42] as const, LEANS = [0.5, -0.38] as const, HELD = [0.95, 1.35] as const, LARGER = 2, AWAY = 7;
+const PAPER = [0.62, 0.42] as const, LEANS = [0.5, -0.38] as const, HELD = [0.95, 1.35] as const, LARGER = 2, AWAY = 8;
+/** s it takes to go once its reader has folded it. */
+const PUT_AWAY = 0.3;
 /** A lit lantern's light on the bench and the paving before it: u wide, u south of the lantern, how much of it shows. */
 const THROWS = { wide: 8, south: 1.7, k: 0.5 } as const;
 /** Gold off the breaking seal. */
@@ -129,7 +139,7 @@ export class HomeLook {
     const [x, y] = byRing(w, LOOKS.at), near = Math.hypot(cx - x, cy - y);
     // (whoever is on the way already has the lamps before them)
     this.joins ??= near > LOOKS.has && near < LOOKS.near ? 1 : 0;
-    const e = this.joins * smooth(k / 0.3) * (1 - smooth((k - 0.72) / 0.28));
+    const e = this.joins * smooth(k / 0.25) * (1 - smooth((k - 0.76) / 0.24));
     const pull = Math.max(1, Math.min(LOOKS.most, (cy - y + half) / (viewH * (LOOKS.over + LOOKS.under))));
     const north = Math.max(0, Math.min(cy - y, viewH * pull * LOOKS.under - half));
     return { x: Math.max(-LOOKS.aside, Math.min(LOOKS.aside, (x - cx) * 0.6)) * e, y: -north * e, pull: 1 + (pull - 1) * e };
@@ -141,7 +151,19 @@ const LOOKS = { at: [0, -55], has: 12, near: 95, most: 2.9, aside: 12, over: 0.5
 /** Whoever walks back with them has empty hands; how they go is the body's own (bodies.ts). */
 export function homeBodyFx(w: World, i: number): BodyFx | null {
   if (!goingHome(w) || w.bodies.down[i] > 0 || !HOME.walkers.some((_, k) => homeWalker(w, k) === i)) return null;
-  return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  const fx: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] }, s = homeWave(w);
+  if (s === undefined || i !== homeWalker(w, 0)) return fx;
+  const wave = beckon(s);
+  return { ...fx, reach: [wave.arm, 0, wave.up, BECKONS.wide], move: 'stand', t: s % STAND_S, walk: 'whole', turn: wave.turn };
+}
+/** s her standing clip lasts. */
+const STAND_S = 3.5;
+/** The sergeant's wave, a whole arm of it, since the camera is high over her: rad up it goes, from and to, how often a second, how far out to her side, and rad she turns with it, toward the way they are to go. */
+const BECKONS = { low: 0.5, high: 2.1, often: 1.4, wide: 1.5, turns: 0.35, takes: 0.25, lasts: HOME.lead.waved - HOME.lead.turns } as const;
+/** `s` s into it: how much of the arm is hers to wave (0..1), rad it is up, and rad she is turned. */
+export function beckon(s: number): { arm: number; up: number; turn: number } {
+  const o = BECKONS, arm = smooth(s / o.takes) * smooth((o.lasts - s) / o.takes), k = 0.5 - 0.5 * Math.cos(2 * Math.PI * o.often * s);
+  return { arm, up: o.low + (o.high - o.low) * k, turn: o.turns * k * arm };
 }
 
 interface Person { holder: THREE.Group; inst: Inst; face: number }
@@ -156,6 +178,8 @@ export class HomeView {
   /** Where each lamp's cover goes, and whether it is there now. */
   private readonly covers: THREE.Matrix4[] = [];
   private readonly shown: boolean[] = [];
+  /** The burst each of the first lamps catches with. */
+  private readonly bursts: THREE.Sprite[] = [];
   private readonly pools: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly people: (Person | null)[] = PEOPLE.map(() => null);
   private readonly letters: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -174,6 +198,9 @@ export class HomeView {
   /** The lamps' places in the scene, once the map they stand on is there. */
   private placed: World['def'] | null = null;
   private last = 0;
+  /** When the letters were last drawn (s), and per seat how much of the paper is still out: all, but for one its reader folds. */
+  private posted = 0;
+  private readonly kept = Array.from({ length: MAX_SEATS }, () => 1);
 
   constructor(private readonly parent: THREE.Object3D) {
     const map = halo();
@@ -185,6 +212,11 @@ export class HomeView {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, color: 0xff9a3c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       this.halos.push(h); this.pools.push(p);
       this.group.add(h, p);
+    }
+    for (const l of this.lamps) if (l.group < BURST.streets) {
+      const b = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xff7d12, transparent: true, depthWrite: false }));
+      b.visible = false; b.renderOrder = -1;
+      this.bursts.push(b); this.group.add(b);
     }
     this.sealed = paper(true); this.opened = paper(false);
     for (let s = 0; s < MAX_SEATS; s++) {
@@ -202,8 +234,8 @@ export class HomeView {
 
   hide(): void { this.group.removeFromParent(); this.court.removeFromParent(); this.arrow.hide(); }
 
-  /** `view` is the middle of the picture (scene), `now` the page's clock (ms); `local` says whether a seat is this screen's, `drawn` where it is, and `gone` how far the passage a lantern hangs in is faded (fade.ts). */
-  sync(w: World, now: number, view: THREE.Vector3, local: (seat: number) => boolean, drawn: (seat: number) => readonly [number, number], ground: Ground, gone: (p: THREE.Vector3) => number): void {
+  /** `view` is the middle of the picture (scene), `now` the page's clock (ms); `local` says whether a seat is this screen's, `drawn` where it is, `gone` how far the passage a lantern hangs in is faded (fade.ts), and `folded` whether a seat's letter has been put away by its reader (letter.ts). */
+  sync(w: World, now: number, view: THREE.Vector3, local: (seat: number) => boolean, drawn: (seat: number) => readonly [number, number], ground: Ground, gone: (p: THREE.Vector3) => number, folded: (seat: number) => boolean): void {
     const bench = benchAt(w), home = goingHome(w);
     // the passage's glow on its walls comes back with its lanterns
     const walls = this.lamps.filter((l) => l.wall);
@@ -217,7 +249,7 @@ export class HomeView {
     if (!home || Math.hypot(there.x - view.x, there.z - view.z) > SEEN) { this.court.removeFromParent(); return; }
     if (!this.court.parent) this.parent.add(this.court);
     this.stand(w, bench, now / 1000, ground);
-    this.post(w, bench, now / 1000, drawn, ground);
+    this.post(w, bench, now / 1000, drawn, ground, folded);
   }
 
   /** The lamps: a cover over each one's glass, smoked while it is out, and its light once it is lit. */
@@ -246,8 +278,14 @@ export class HomeView {
       if (shown !== this.shown[k]) { this.shown[k] = shown; this.panes.setMatrixAt(k, shown ? this.covers[k] : NOWHERE); this.panes.instanceMatrix.needsUpdate = true; }
       this.panes.setColorAt(k, this.tint.setScalar(level > 0 ? 0.25 + 0.95 * level : 0.03));
       this.pools[k].visible = seen && level > 0; h.visible = this.pools[k].visible && off < 1;
+      const b = this.bursts[k];
+      if (b) {
+        const s = homeLamp(w, l.group), e = burstLevel(s);
+        b.visible = seen && e > 0; b.position.copy(h.position); b.position.z -= 0.3;
+        b.scale.setScalar(BURST.wide * (0.45 + 0.55 * Math.min(1, s / 0.35))); b.material.opacity = BURST.k * e;
+      }
       if (!this.pools[k].visible) return;
-      h.material.opacity = Math.min(1, level * SHINE) * (1 - off) * (l.wall ? FAINT : 1); h.scale.setScalar(HALO * (0.75 + 0.25 * level) * (l.wall ? CLOSE : 1));
+      h.material.opacity = Math.min(1, level * SHINE) * (1 - off) * (l.wall ? FAINT : 1); h.scale.setScalar(HALO * (0.75 + 0.25 * level) * (l.wall ? CLOSE : 1) * (b ? 1 + (BURST.core - 1) * burstLevel(homeLamp(w, l.group)) : 1));
       this.pools[k].material.opacity = Math.min(1, level * SPILL); this.pools[k].scale.setScalar(POOL);
     });
     if (this.panes.instanceColor) this.panes.instanceColor.needsUpdate = true;
@@ -257,10 +295,10 @@ export class HomeView {
   /** An arrow on the ground for whoever has got no further along the way for a while and has not lit their lantern: the lamps are the sign, and this is for whoever missed them. */
   private point(w: World, now: number, home: boolean, local: (seat: number) => boolean, drawn: (seat: number) => readonly [number, number], ground: Ground): void {
     // (nobody's time counts before the look at the way is over, nor another play's or another player's)
-    this.gained.forEach((g, s) => { if (!home || homeFor(w) < HOME.looked || !w.seats.active[s]) { g.left = Infinity; g.at = 0; } });
+    this.gained.forEach((g, s) => { if (!home || !homeLooked(w) || !w.seats.active[s]) { g.left = Infinity; g.at = 0; } });
     if (!home) { this.arrow.hide(); return; }
     this.arrow.sync(now, (s) => {
-      if (!local(s) || !w.seats.active[s] || lanternFor(w, s) >= 0 || homeFor(w) < HOME.looked) return undefined;
+      if (!local(s) || !w.seats.active[s] || lanternFor(w, s) >= 0 || !homeLooked(w)) return undefined;
       const g = this.gained[s], way = homeWayLeft(w, s);
       if (way.left < g.left - 1 || !g.at) { g.left = way.left; g.at = now; }
       return now - g.at > STUCK * 1000 ? way.next : undefined;
@@ -295,8 +333,9 @@ export class HomeView {
   }
 
   /** Each wizard's letter: sealed at their lantern's foot, into their hands once it has lit, and there its seal breaks. It is put away while they are off elsewhere. */
-  private post(w: World, bench: { x: number; y: number }, t: number, drawn: (seat: number) => readonly [number, number], ground: Ground): void {
-    const b = ground(bench.x, bench.y - BENCH_NORTH);
+  private post(w: World, bench: { x: number; y: number }, t: number, drawn: (seat: number) => readonly [number, number], ground: Ground, folded: (seat: number) => boolean): void {
+    const b = ground(bench.x, bench.y - BENCH_NORTH), passed = Math.min(0.1, Math.max(0, t - this.posted));
+    this.posted = t;
     let n = 0;
     this.letters.forEach((m, s) => {
       const shine = this.shines[s], thrown = this.throws[s], level = lanternLevel(lanternFor(w, s));
@@ -304,13 +343,14 @@ export class HomeView {
       shine.visible = thrown.visible = m.visible && level > 0;
       shine.position.set(b.x + LESSON.lamps[s + 1], b.y + GLASS_Y, b.z + 0.45); shine.scale.setScalar(2.6 * (0.6 + 0.4 * level)); shine.material.opacity = Math.min(1, 0.62 * level);
       thrown.position.set(b.x + LESSON.lamps[s + 1], b.y + 0.1, b.z + THROWS.south); thrown.scale.setScalar(THROWS.wide); thrown.material.opacity = Math.min(1, THROWS.k * level);
-      if (!m.visible) return;
+      if (!m.visible) { this.kept[s] = 1; return; }
+      this.kept[s] = Math.max(0, Math.min(1, this.kept[s] + (folded(s) ? -passed : passed) / PUT_AWAY));
       const lit = lanternFor(w, s), up = smooth((lit - LETTER.lifts) / 1), x = b.x + LESSON.lamps[s + 1], broken = lit >= LETTER.breaks;
       const [hx, hy] = drawn(s), hand = ground(hx, hy), off = Math.hypot(hx - bench.x - LESSON.lamps[s + 1], hy - bench.y - LESSON.front);
       // (over the wizard's head on its way from the bench, not through them)
       m.position.set(x + (hand.x - x) * up, (b.y + GLASS_Y + LEANS[1]) * (1 - up) + (hand.y + HELD[1] + 0.05 * Math.sin(t * 2.2)) * up + 2.4 * up * (1 - up) * 2, (b.z + LEANS[0]) * (1 - up) + (hand.z + HELD[0]) * up);
       m.rotation.set(-0.35 - 0.4 * up, 0, (1 - up) * 0.12 * (s % 2 ? 1 : -1));
-      m.scale.setScalar(Math.max(1e-3, (1 + (LARGER - 1) * up) * (1 - up * smooth((off - AWAY) / 1.5))));
+      m.scale.setScalar(Math.max(1e-3, (1 + (LARGER - 1) * up) * (1 - up * smooth((off - AWAY) / 1.5)) * smooth(this.kept[s])));
       m.material.map = broken ? this.opened : this.sealed;
       const f = (lit - LETTER.breaks) / FLECK_S;
       if (f < 0 || f >= 1) return;

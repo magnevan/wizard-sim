@@ -3,15 +3,15 @@
  * the posting they were to have that morning, and the quiet way out of the opening. A screen has one, for whichever of its
  * wizards stands at their lantern. It holds nobody, and folds away on "Stay a while" or as they walk off, to open again when they come back to their lantern.
  */
-import { MAX_SEATS, lanternAt, lanternFor, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, atLantern, lanternAt, lanternFor, type World } from '@wizard-sim/sim';
 import { LETTER } from './view3d/homecoming';
 
 /** The letter's words, picked by the user. why: design/2026-12-24-the-way-back */
 export const LETTER_TEXT = { head: 'Your posting', line: 'Wherever the wells are failing.' } as const;
 const STAY = 'Stay a while', LEAVE = 'Back to the start page';
 
-/** u from their lantern past which it folds, and within which it opens again. */
-const FOLDS = 7, OPENS = 3;
+/** u from their lantern past which it folds, and within which it opens again, as it does anywhere at the bench. */
+const FOLDS = 8, OPENS = 3;
 /** ms after it opens before its buttons take a click. */
 const SETTLES = 600;
 
@@ -36,7 +36,7 @@ const CSS = `
 export function letterOpen(w: World, i: number, was: boolean): boolean {
   if (i < 0 || !w.seats.active[i] || lanternFor(w, i) < LETTER.opens) return false;
   const at = lanternAt(w, i);
-  return !!at && Math.hypot(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < (was ? FOLDS : OPENS);
+  return !!at && (atLantern(w, i) || Math.hypot(w.bodies.x[i] - at[0], w.bodies.y[i] - at[1]) < (was ? FOLDS : OPENS));
 }
 
 export class LetterPanel {
@@ -64,6 +64,9 @@ export class LetterPanel {
     add('button', LEAVE).onclick = () => { if (ready()) leave(); };
     host.append(this.root);
   }
+
+  /** Has its reader folded seat s's letter? The paper in their wizard's hands goes with it. */
+  isFolded(s: number): boolean { return this.folded[s]; }
 
   /** `local`: is that seat's wizard this screen's? */
   update(w: World, local: (seat: number) => boolean): void {

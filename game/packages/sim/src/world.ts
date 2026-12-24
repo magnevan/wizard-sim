@@ -574,6 +574,8 @@ export interface Lamp { state: Int32Array; at: Float64Array; waved: Int32Array; 
 
 /** The armillary's ring off its track (court-ring.ts): RS slots, and where something last glanced off it. */
 export interface CourtRing { state: Int32Array; at: Float64Array }
+/** The opening's last fight (court-fight.ts): CF slots, and ticks each body still stares at a portal that has shut. */
+export interface CourtFight { state: Int32Array; stares: Int32Array }
 /** The goblins' ice floes (floes.ts): FL slots; where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
 export interface Floes { state: Int32Array; at: Float64Array; on: Uint8Array; air: Int32Array; toX: Float64Array; toY: Float64Array }
 
@@ -781,6 +783,8 @@ export const cheatsOf = (w: World): CheatState | undefined =>
  */
 export interface EnemyMagic {
   st: Uint8Array; t: Int32Array; x: Float64Array; y: Float64Array; face: Float64Array; half: Float64Array; by: Int16Array; next: Int32Array; cap: Uint8Array;
+  /** Ticks for which Arcane doesn't shut it yet. */
+  firm: Int32Array;
   tear: Uint8Array; from: Uint8Array; glassT: Int32Array;
 }
 
@@ -871,6 +875,8 @@ export interface World {
   magic: EnemyMagic | null;
   /** The armillary's ring off its track (court-ring.ts): the opening's one world only. */
   ring: CourtRing | null;
+  /** The last fight, at that court's portals (court-fight.ts). */
+  court: CourtFight | null;
   /** The teaching court (teaching.ts): the opening's one world only. */
   teach: Teach | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
@@ -1076,7 +1082,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, court: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

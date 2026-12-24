@@ -1,20 +1,25 @@
 // The opening's last fight (court-fight.ts): the order of its two portals, who comes out of them and when, the two at the edges, and that nobody waits for a goblin.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  AI, ARCH, BTN, CF, EL, FIGHT, KIND, LAST, LOOSE, MAX_SEATS, RIFT, RING_PHASE, RS, T, byRing, courtBram, courtCalm, courtFoe, createWorld, hashWorld, loadRoom, meetRing, nextRift, onRing, paneOf, restore, riftHeldBy, riftWaits, ringPhase, ringSergeant, shutRift, snapshot, spawnEnemy, stares, step, wideOpens, type World,
+  AI, ARCH, BTN, CF, EL, FIGHT, HEX, KIND, LAST, LOOSE, MAX_SEATS, RIFT, RING_PHASE, RS, T, byRing, cosTurns, courtBram, courtCalm, courtFoe, createWorld, hashWorld, loadRoom, meetRing, nextRift, onRing, paneOf, restore, riftHeldBy, riftWaits, ringPhase, ringSergeant, shutRift, sinTurns, snapshot, spawnEnemy, stares, step, wideOpens, type World,
 } from '../src';
 import { cast, inputs, put } from './ice-play';
 
 beforeAll(() => loadRoom('opening'));
 
-/** `n` wizards `at` (u from the machine's middle) as the calm after Arcane ends. */
-function fight(n = 1, at: readonly [number, number] = [31, 3], seed = 5): World {
+/** `n` wizards at the steps as Arcane comes. */
+function arcane(n = 1, seed = 5): World {
   const w = createWorld(seed, n, { room: 'opening', checkpoint: 'court' }), st = w.ring!.state, b = w.bodies;
   for (let i = 0; i < n; i++) put(w, i, ...onRing(w, (i - (n - 1) / 2) * 1.6, 16.5));
   while (st[RS.look] < T(LOOSE.look)) step(w, inputs({}));
   st[RS.steps] = 2; st[RS.since] = 9999;
   meetRing(w, [...b.kind.keys()].find((i) => b.kind[i] === KIND.enemy && b.arch[i] === ARCH.ring)!, true, 0);
   while (ringPhase(w) !== RING_PHASE.mended) step(w, inputs({}));
+  return w;
+}
+/** The same `at` (u from the machine's middle) as the calm after it ends. */
+function fight(n = 1, at: readonly [number, number] = [31, 3], seed = 5): World {
+  const w = arcane(n, seed);
   while (courtCalm(w)) step(w, inputs({}));
   for (let i = 0; i < n; i++) put(w, i, ...byRing(w, [at[0] + i * 1.5, at[1]]));
   return w;
@@ -72,6 +77,42 @@ describe('the near portal, then the wide one', () => {
     expect(w.magic!.st[1]).toBe(RIFT.shut);
   });
 
+  it('can\'t be shut before it has been hauled: by a beam in the calm, from far off, or swept on from the near one', () => {
+    const real = (w: World, k: number, hold = 40): void => cast(w, EL.arcane, BTN.force, w.magic!.x[k], w.magic!.y[k], hold, 0);
+    const far = fight(), m = far.magic!;
+    put(far, 0, m.x[1] + 15 * cosTurns(m.face[1]), m.y[1] + 15 * sinTurns(m.face[1]));
+    real(far, 1);
+    expect([m.st[1], far.court!.state[CF.phase]]).toEqual([RIFT.open, FIGHT.widens]); // (and it sets them off)
+
+    const calm = arcane();
+    put(calm, 0, ...byRing(calm, [21, -14]));
+    real(calm, 1);
+    expect([courtCalm(calm), calm.magic!.st[1], calm.court!.state[CF.phase]]).toEqual([true, RIFT.open, FIGHT.near]);
+    while (courtCalm(calm)) step(calm, inputs({}));
+    idle(calm, 0.1); expect(calm.court!.state[CF.phase]).toBe(FIGHT.widens);
+
+    const swept = fight();
+    real(swept, 0); expect(swept.magic!.st[0]).toBe(RIFT.shut);
+    real(swept, 1, 10);
+    expect([swept.magic!.st[1], swept.court!.state[CF.phase]]).toEqual([RIFT.open, FIGHT.widens]);
+    idle(swept, LAST.hauls); shut(swept, 1);
+    expect(swept.court!.state[CF.out]).toBeGreaterThan(0);
+  });
+
+  it('goes on being hauled when its two come back to it, and their panes cover the way it opens, whoever is about', () => {
+    const w = fight(), b = w.bodies, wl = w.walls;
+    shut(w, 0); put(w, 0, ...byRing(w, [27, -8]));
+    idle(w, LAST.after + 0.6);
+    const two = foes(w).filter((i) => riftHeldBy(w, i) === 1);
+    for (const i of two) b.stun[i] = T(2);
+    idle(w, 1.9); expect(w.magic!.half[1]).toBeLessThan(LAST.half - 0.3);
+    idle(w, 2.5); expect(w.magic!.half[1]).toBe(LAST.half);
+    for (const i of two) {
+      const p = paneOf(w, i), dx = (wl.x1[p] + wl.x2[p]) / 2 - b.x[i], dy = (wl.y1[p] + wl.y2[p]) / 2 - b.y[i];
+      expect(dx * cosTurns(w.magic!.face[1]) + dy * sinTurns(w.magic!.face[1])).toBeGreaterThan(HEX.ahead * 0.8);
+    }
+  });
+
   it('lets more through for more wizards, and never more at once than there is room for', () => {
     const most = [1, 2, 4].map((n) => { const w = pouring(n); let top = 0; idle(w, 14, () => { top = Math.max(top, from(w, 1).length); }); return top; });
     expect(most[0]).toBeLessThanOrEqual(LAST.cap); expect(most[1]).toBeGreaterThan(most[0]); expect(most[2]).toBeGreaterThan(most[1]);
@@ -118,6 +159,13 @@ describe('winning', () => {
     expect(w.ring!.state[RS.over]).toBe(1);
   });
 
+  it('counts the near one as waiting as well once its caster is dead, whoever else is about', () => {
+    const w = fight();
+    for (const i of foes(w)) if (riftHeldBy(w, i) === 0) w.bodies.hp[i] = 0;
+    idle(w, 10);
+    expect(foes(w).length).toBeGreaterThan(0); expect(riftWaits(w)).toBeGreaterThan(9);
+  });
+
   it('doesn\'t wait for a goblin that can\'t get to anybody', () => {
     const w = pouring();
     shut(w, 1); step(w, inputs({}));
@@ -162,6 +210,14 @@ describe('the two at the edges', () => {
       expect(killed, `${n}`).toBeGreaterThan(1);
       expect(w.ring!.state[RS.over]).toBe(1);
     }
+  });
+
+  it('doesn\'t let her walk while she is frozen', () => {
+    const w = fight(), i = ringSergeant(w), b = w.bodies;
+    shut(w, 0); idle(w, LAST.after + 0.3);
+    b.frozen[i] = T(2);
+    const at = [b.x[i], b.y[i]]; idle(w, 1);
+    expect(Math.hypot(b.x[i] - at[0], b.y[i] - at[1])).toBeLessThan(0.05);
   });
 
   it('gets Bram up again when he is out of health', () => {

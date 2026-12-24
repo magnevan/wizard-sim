@@ -8,6 +8,7 @@
  *   PORTAL   a rip that one or two shamans haul open and hold. Goblins come through while a holder is at his place and can act.
  *            Bring the holders down and it stays open, with nobody coming. Any Arcane hit, on the portal, on a holder or
  *            on a holder's glass, undoes the lot: the portal shuts, the glass bursts, the holders reel.
+ *            (Not while a mode keeps it `firm`: then the hit only bites.)
  *
  * What spells meet of a portal is a row of bodies across it (ARCH.tear, Archetype.onlyArcane), so whatever form Arcane takes finds it;
  * everything else goes through as if it weren't there. What picks its own target (a turret, lightning's jumps) picks the holders. A mode has all this by `withEnemyMagic`, and lays its portals with `layRift`.
@@ -29,8 +30,8 @@ export const HEX = {
   pool: 8, wide: 2.8, ahead: 1.3,
   /** u to the nearest wizard or ally at which he raises it, and past which one with no portal lets it go and follows. */
   raise: 11, lets: 14,
-  /** The same for one who holds a portal: whoever could reach it is worth a pane, u. */
-  guards: 18,
+  /** The same for one who holds a portal: a wizard who could reach it is worth a pane, u. */
+  guards: 22,
   /** How much further than `ahead` he can be from it before he lets it go, u. */
   stray: 1,
   /** s after a pane has gone before he raises another, and after one he let go himself. */
@@ -173,23 +174,23 @@ export function disruptPanes(w: World, src: number, d: number, struck: readonly 
   }
 }
 
-/** The nearest wizard on their feet or ally to body i, and how far; -1 for none. */
-function nearestOf(w: World, i: number): [number, number] {
+/** The nearest wizard on their feet to body i, or ally if `allies`, and how far; -1 for none. */
+function nearestOf(w: World, i: number, allies: boolean): [number, number] {
   const b = w.bodies;
   let best = -1, bd = Infinity;
   for (let s = 0; s < b.kind.length; s++) {
-    if (b.team[s] !== TEAM.players || b.downed[s] || (b.kind[s] !== KIND.wizard && b.kind[s] !== KIND.ally)) continue;
+    if (b.team[s] !== TEAM.players || b.downed[s] || (b.kind[s] !== KIND.wizard && !(allies && b.kind[s] === KIND.ally))) continue;
     const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (d < bd) { bd = d; best = s; }
   }
   return [best, bd];
 }
 
-/** Shaman i puts a pane between himself and body t. */
-function raiseGlass(w: World, i: number, t: number): void {
+/** Shaman i puts a pane in front of himself, towards `f` (turns). */
+function raiseGlass(w: World, i: number, f: number): void {
   const wl = w.walls, b = w.bodies, k = wl.type.findIndex((type, n) => !type && !(wl.charge[n] > 0));
   if (k < 0) return;
-  const f = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), dx = cosTurns(f), dy = sinTurns(f), x = b.x[i] + dx * HEX.ahead, y = b.y[i] + dy * HEX.ahead, h = HEX.wide / 2;
+  const dx = cosTurns(f), dy = sinTurns(f), x = b.x[i] + dx * HEX.ahead, y = b.y[i] + dy * HEX.ahead, h = HEX.wide / 2;
   wl.type[k] = WALL.barrier; wl.owner[k] = i; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
   wl.x1[k] = x - dy * h; wl.y1[k] = y + dx * h; wl.x2[k] = x + dy * h; wl.y2[k] = y - dx * h;
   wl.hp[k] = wl.maxHp[k] = HEX.pool;
@@ -236,10 +237,11 @@ export function tickMagic(w: World): void {
     if (holds >= 0 && riftHeld(w, holds)) b.face[i] = m.face[holds];
     if (m.glassT[i] > 0) { m.glassT[i]--; continue; }
     if (!canAct(w, i)) continue;
-    const [t, d] = nearestOf(w, i);
+    // (a holder's pane covers the way his portal opens, and leaves his sides open; allies are no reason to put it up, for they leave portals alone)
+    const [t, d] = nearestOf(w, i, holds < 0);
     if (pane >= 0) { if (holds < 0 && d > HEX.lets) { breakGlass(w, pane, true); m.glassT[i] = T(HEX.soon); } continue; }
     // one sent to a portal gets there first
-    if (t >= 0 && d <= (holds < 0 ? HEX.raise : HEX.guards) && (holds < 0 || riftHeldBy(w, i) >= 0)) raiseGlass(w, i, t);
+    if (t >= 0 && d <= (holds < 0 ? HEX.raise : HEX.guards) && (holds < 0 || riftHeldBy(w, i) >= 0)) raiseGlass(w, i, holds < 0 ? atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]) : m.face[holds]);
   }
 }
 

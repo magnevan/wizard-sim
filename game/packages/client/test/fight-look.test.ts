@@ -1,7 +1,7 @@
 /** The camera in the court's last fight (view3d/fight-look.ts): the wide portal is seen as it is hauled open, and nobody's view jumps. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CF, FIGHT, LAST, RIFT, RING_PHASE, RS, T, byRing, createWorld, loadRoom, step, type World } from '@wizard-sim/sim';
-import { FightLook, bothIn } from '../src/view3d/fight-look';
+import { CF, FIGHT, LAST, RIFT, RING_PHASE, RS, T, byRing, createWorld, loadRoom, ringSergeant, step, type World } from '@wizard-sim/sim';
+import { FightLook, bothIn, fightBodyFx } from '../src/view3d/fight-look';
 
 beforeAll(() => loadRoom('opening'));
 
@@ -42,4 +42,15 @@ describe('the look at the wide portal', () => {
     }
     expect(out).toEqual([]);
   });
+});
+
+it('has the sergeant run to her edge and then stand there', () => {
+  const w = createWorld(5, 1, { room: 'opening', checkpoint: 'court' });
+  step(w, []);
+  const i = ringSergeant(w), move = (x: number, y: number): string | undefined => { [w.bodies.x[i], w.bodies.y[i]] = byRing(w, [x, y]); return fightBodyFx(w, i)?.move; };
+  w.court!.state[CF.phase] = FIGHT.pours;
+  expect(move(LAST.her.at[0] - 4, LAST.her.at[1])).toBe('stride');
+  expect(move(...LAST.her.at)).toBe('stand');
+  w.magic!.st[0] = w.magic!.st[1] = RIFT.shut;
+  expect(move(...LAST.her.at)).toBe('stand');
 });

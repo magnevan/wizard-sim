@@ -73,7 +73,7 @@ export const CF = {
   bram: 7,
   /** Ticks into her shove + 1 (0: none), and till she may again. */
   shove: 8, rests: 9,
-  /** Ticks a portal has stood open with nobody of theirs left. */
+  /** Ticks a portal has stood open with its casters dead. */
   waits: 10,
 } as const;
 
@@ -100,12 +100,13 @@ export function nextRift(w: World): number {
   if (w.court.state[CF.phase] === FIGHT.near && w.magic!.st[0] === RIFT.open) return 0;
   return [1, 0].find((k) => w.magic!.st[k] === RIFT.open) ?? -1;
 }
-/** s a portal has stood open with nobody of theirs left: it waits for Arcane. */
+/** s a portal has stood open with its casters dead: it waits for Arcane. */
 export const riftWaits = (w: World): number => (w.court?.state[CF.waits] ?? 0) / 60;
 
 /** Does body i hold one of the portals? Those are the wizards' to deal with. */
 const holds = (w: World, i: number): boolean => riftHeldBy(w, i) >= 0;
-function left(w: World): number { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (courtFoe(w, i)) n++; return n; }
+/** Does portal k stand open with its casters dead? */
+const unheld = (w: World, k: number): boolean => w.magic!.st[k] === RIFT.open && w.magic!.by[k * 2] < 0 && w.magic!.by[k * 2 + 1] < 0;
 const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 
 /** u from (x, y) to the nearest wizard on their feet. */
@@ -150,8 +151,8 @@ function tickHer(w: World): void {
   const i = ringSergeant(w), st = w.court!.state, b = w.bodies, s = LAST.shove;
   if (i < 0) return;
   if (st[CF.rests] > 0) st[CF.rests]--;
+  if (b.frozen[i] || b.stun[i] || b.down[i]) { st[CF.shove] = 0; return; }
   if (st[CF.shove]) {
-    if (b.frozen[i] || b.stun[i] || b.down[i]) { st[CF.shove] = 0; return; }
     if (st[CF.shove] === T(s.push)) {
       for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
         if (!courtFoe(w, k) || holds(w, k)) continue;
@@ -183,15 +184,17 @@ function tickWide(w: World): void {
   if (m.st[1] !== RIFT.open) return;
   if (st[CF.phase] === FIGHT.near) {
     const first = riftDone(w, 0);
-    if (!first && toWizard(w, m.x[1], m.y[1]) > LAST.upon && st[CF.t] < T(LAST.anyway)) { st[CF.next] = 0; return; }
-    if (first && ++st[CF.next] < T(LAST.after)) return;
+    // (Arcane at it, in the calm too, sets them off as well)
+    const bitten = m.bit[1] >= 0;
+    if (!first && !bitten && toWizard(w, m.x[1], m.y[1]) > LAST.upon && st[CF.t] < T(LAST.anyway)) { st[CF.next] = 0; return; }
+    if (first && !bitten && ++st[CF.next] < T(LAST.after)) return;
     st[CF.phase] = FIGHT.widens; st[CF.t] = 0;
     m.firm[1] = T(LAST.hauls);
   }
+  const u = st[CF.phase] === FIGHT.pours ? 1 : Math.min(1, st[CF.t] / T(LAST.hauls)), k = u * u * (3 - 2 * u), all = LAST.half - LOOSE.wide.half;
+  // (with nobody to haul it stays as it is, and goes on from there when they are back at it)
+  if (riftHeld(w, 1)) widenRift(w, 1, Math.min(LOOSE.wide.half + all * k, m.half[1] + (2 * all) / T(LAST.hauls)));
   if (st[CF.phase] === FIGHT.widens) {
-    const u = Math.min(1, st[CF.t] / T(LAST.hauls)), k = u * u * (3 - 2 * u);
-    // (with nobody to haul it stays as it is)
-    if (riftHeld(w, 1)) widenRift(w, 1, LOOSE.wide.half + (LAST.half - LOOSE.wide.half) * k);
     if (u >= 1) { st[CF.phase] = FIGHT.pours; st[CF.t] = 0; }
     else if (st[CF.t] <= T(LAST.bursts)) { st[CF.next] = 0; return; }
   }
@@ -250,7 +253,7 @@ function unglaze(w: World): void {
 /** Nobody waits for one that can't get to them: after a while with none of theirs near anybody, or hurt, or hurting, the last give up. */
 function tickLast(w: World): void {
   const st = w.court!.state, b = w.bodies, now = w.clock[0];
-  if (!bothShut(w)) { st[CF.shut] = st[CF.quiet] = 0; st[CF.waits] = [0, 1].some((k) => w.magic!.st[k] === RIFT.open) && !left(w) ? st[CF.waits] + 1 : 0; return; }
+  if (!bothShut(w)) { st[CF.shut] = st[CF.quiet] = 0; st[CF.waits] = [0, 1].some((k) => unheld(w, k)) ? st[CF.waits] + 1 : 0; return; }
   if (!st[CF.shut]) unglaze(w);
   st[CF.shut]++; st[CF.quiet]++; st[CF.waits] = 0;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.lastHit[s] > 0 && now - b.lastHit[s] < 2) st[CF.quiet] = 0;
@@ -265,6 +268,8 @@ function tickFight(w: World): void {
   if (!st[CF.bram]) bringBram(w);
   tickBram(w);
   tickHer(w);
+  // Arcane only bites at the wide one until it has been hauled open
+  if (st[CF.phase] === FIGHT.near) w.magic!.firm[1] = 2;
   if (!courtFought(w) || courtCalm(w)) return;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (c.stares[i] > 0) { c.stares[i]--; const k = w.magic!.from[i] - 1; if (k >= 0) w.bodies.face[i] = atan2Turns(w.magic!.y[k] - w.bodies.y[i], w.magic!.x[k] - w.bodies.x[i]); }
   tickWide(w);

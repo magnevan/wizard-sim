@@ -6,7 +6,7 @@
  * hold the edges, the sergeant's shove and Bram's sword, and of the goblins who find their way home gone.
  * why: design/2026-12-24-the-last-fight
  */
-import { AI, LAST, byRing, courtBram, fightShove, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
+import { AI, CF, FIGHT, LAST, byRing, courtBram, fightShove, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
 import { hitT } from '../art/enemy-attacks';
 import { VIEW_H } from './camera3d';
 import type { BodyFx } from './fx/infusion';
@@ -87,17 +87,18 @@ const DROOP = [0.9, 0.9] as const;
 /** What the last fight's own people do, as the body's clip and its time (bodies.ts fx); null for anybody else, and wherever they move as any body does. */
 export function fightBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.court) return null;
+  const her = ringSergeant(w) === i;
+  if (!her && courtBram(w) !== i && !stares(w, i)) return null;
   const b = w.bodies, now = (w.clock[0] + alpha) / 60, none = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
   if (stares(w, i)) return { ...none, ears: DROOP, glance: 0.5 * Math.sin(now * 2.6 + i) };
-  if (ringSergeant(w) === i) {
+  if (her) {
     const t = fightShove(w, alpha), s = LAST.shove;
     if (t !== undefined) return { ...none, props: [], move: 'shove', t: t < s.push ? SHOVE.from + (SHOVE.bites - SHOVE.from) * (t / s.push) : SHOVE.bites + (SHOVE.done - SHOVE.bites) * ((t - s.push) / (s.ends - s.push)) };
-    const [ax, ay] = byRing(w, LAST.her.at);
-    // (from the look on she is ring-look's; once the near portal is done with she runs)
-    if (nextRift(w) === 1 && Math.hypot(b.x[i] - ax, b.y[i] - ay) > 0.2) return { ...none, props: [], move: 'stride', t: (now * LAST.her.runs) / STRIDE };
-    return null;
+    // (by the ring she is court-ring's; from the haul on she runs to her edge, and holds it)
+    if (w.court.state[CF.phase] === FIGHT.near) return null;
+    const [ax, ay] = byRing(w, LAST.her.at), runs = Math.hypot(b.x[i] - ax, b.y[i] - ay) > 0.2;
+    return { ...none, props: [], move: runs ? 'stride' : 'stand', t: runs ? (now * LAST.her.runs) / STRIDE : now % 3.5 };
   }
-  if (courtBram(w) !== i) return null;
   const sword = { ...none, props: ['practice-sword'] };
   if (b.down[i] > 0) {
     const { sit, feet } = RISES, left = (b.down[i] - alpha) / 60, into = LAST.out - left;

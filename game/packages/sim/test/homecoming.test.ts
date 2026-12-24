@@ -49,6 +49,7 @@ describe('the way back', () => {
     put(w, 1, ...byRing(w, [12, -131])); idle(w, 1 + out * 0.6);
     expect(homeLamp(w, last)).toBeGreaterThan(0);
     expect(w.bend!.state[BS_BEND.out]).toBe(0);
+    expect(HOME.lamps[HOME.court][0]).toEqual([25.8, -150.2]);
   });
 
   it('lights the first lamps by itself, with the view on them, and the rest a little ahead of whoever walks there', () => {

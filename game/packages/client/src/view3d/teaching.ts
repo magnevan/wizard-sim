@@ -266,7 +266,7 @@ export class TeachView {
       // behind the lantern, as seen from the camera, so that its frame stays dark against the glow
       h.position.copy(g.position); h.position.y -= 0.1; h.position.z -= 0.55;
       // the opening over, the first graduate's is lit when they come, and each wizard's own lights again as they walk up to it
-      const again = !home ? -1 : n === 0 ? homeLamp(w, HOME.lamps.length - 2) : lanternFor(w, seat);
+      const again = !home ? -1 : n === 0 ? homeLamp(w, HOME.court) : lanternFor(w, seat);
       g.geometry = home ? this.mended : this.whole;
       if (again >= 0) {
         g.visible = h.visible = true;

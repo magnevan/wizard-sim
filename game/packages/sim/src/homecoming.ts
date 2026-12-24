@@ -51,7 +51,7 @@ export const HOME = {
    * wizard near enough, and `lights` s into the look at the soonest; `step` s between one and the next at least; how many light by themselves; u
    * along the way ahead of the foremost wizard that the rest do.
    */
-  look: 12.5, nears: 2.5, latest: 24, lights: 1, step: 0.3, first: 4, ahead: 10.5,
+  look: 14, nears: 2.5, latest: 24, lights: 1, step: 0.3, first: 4, ahead: 10.5,
   /**
    * Who walks back with them, the sergeant and Bram: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
    * right of its middle, where they wait at the stair's foot, u from the armillary's middle, and their place in the court, u from the bench's marker.
@@ -195,7 +195,7 @@ function lightLamps(w: World): void {
   const { state: st, pos, lamps } = w.home!, k = st[HS.lit], t = st[HS.t];
   if (k >= lamps.length || !st[HS.look] || t - st[HS.look] < T(HOME.lights) || (k && t - lamps[k - 1] < T(HOME.step))) return;
   // (whatever holds the sergeant up on her way there, not long past the look)
-  if (!k && !atStair(w) && t - st[HS.look] < T(HOME.look * 0.85)) return;
+  if (!k && !atStair(w) && t - st[HS.look] < T(HOME.look * 0.75)) return;
   if (k >= HOME.first && pos[HP.far] < LAMP_S[k] - HOME.ahead) return;
   lamps[k] = t; st[HS.lit]++;
 }

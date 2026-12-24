@@ -8,11 +8,11 @@ import { RING_PHASE, RS, T, byRing, ringLook, ringPhase, type World } from '@wiz
 import { VIEW_H } from './camera3d';
 
 /** Where the first sight aims, u from the armillary's middle, and the ground it shows top to bottom; how near to the middle a followed wizard must be for either. */
-const AIM = [4, -2] as const, SHOWS = 48, NEAR = 45;
+const AIM = [2.5, -2] as const, SHOWS = 48, NEAR = 45;
 /** The shares of it that the way out ends and the way back begins at. */
 const OUT = 0.2, BACK = 0.8;
-/** The ground shown as the ring goes home, how much of the way to the middle the view leans, and s to go out and to come back. */
-const RISEN = 44, LEAN = 0.6, OVER = 0.9, AFTER = 1.6;
+/** As the ring goes home: where the view aims, how much of the way there it leans, the ground it shows, and s to go out and to come back. */
+const TOP = [4, -11] as const, LEAN = 0.55, RISEN = 54, OVER = 0.9, AFTER = 1.6;
 /** 1/s: how quickly a screen joins in or leaves. */
 const EASE = 1.6;
 
@@ -38,7 +38,7 @@ export class RingLook {
     const [mx, my] = byRing(w, [0, 0]), near = Math.hypot(cx - mx, cy - my) < NEAR ? 1 : 0;
     if (!this.begun) { this.begun = true; this.joins = near; }   // (whoever starts there finds it so)
     this.joins += (near - this.joins) * (1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE));
-    const out = this.joins * sight(ringLook(w)), home = this.joins * homing(w), to = Math.max(out, home * LEAN);
-    return { x: (mx + AIM[0] - cx) * to, y: (my + AIM[1] - cy) * to, pull: 1 + Math.max((SHOWS / VIEW_H - 1) * out, (RISEN / VIEW_H - 1) * home) };
+    const out = this.joins * sight(ringLook(w)), home = this.joins * homing(w), up = home * LEAN;
+    return { x: (mx + AIM[0] - cx) * out + (mx + TOP[0] - cx) * up, y: (my + AIM[1] - cy) * out + (my + TOP[1] - cy) * up, pull: 1 + Math.max((SHOWS / VIEW_H - 1) * out, (RISEN / VIEW_H - 1) * home) };
   }
 }

@@ -337,13 +337,16 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   return dmg;
 }
 
+/** Is body t metal only Earth moves (the armillary's loose ring)? It never burns, chills or gets wet. */
+export const onlyEarth = (w: World, t: number): boolean => w.bodies.kind[t] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[t]].onlyEarth;
+
 /**
  * Adds `amount` of damage to a body's burn, to be spent within `ticks` of now if that burns hotter than it already does; if not, the
  * burn keeps its rate and lasts longer. A body not burning starts from nothing. `scald`: steam's, which stays a scald until Fire joins it.
  */
 export function ignite(w: World, t: number, amount: number, src: number, ticks = T(STATUS.burn), scald = false): void {
   const b = w.bodies;
-  if (amount <= 0) return;
+  if (amount <= 0 || onlyEarth(w, t)) return;
   if (!b.burn[t]) { b.burnPool[t] = b.burnRate[t] = 0; b.scald[t] = 1; } // a douse leaves the old pool behind
   if (!scald) b.scald[t] = 0;
   b.burnPool[t] += amount;
@@ -361,6 +364,7 @@ const frostPool = (w: World, t: number): number => STATUS.chillPool * Math.sqrt(
 /** Fills a body's frost pool with `amount` frost damage. The pool grows with the square root of max HP: see STATUS.chillPool. */
 export function addChill(w: World, t: number, amount: number): void {
   const b = w.bodies;
+  if (onlyEarth(w, t)) return;
   b.chill[t] = Math.min(1, b.chill[t] + amount / frostPool(w, t));
 }
 
@@ -374,14 +378,14 @@ export function chillSlowOf(chill: number): number {
 /** Soaks a body with `amount` water (by rune, like chill): the pool grows with the square root of max HP. */
 export function addSoak(w: World, t: number, amount: number): void {
   const b = w.bodies;
-  if (amount <= 0) return;
+  if (amount <= 0 || onlyEarth(w, t)) return;
   if (!b.wet[t]) b.soak[t] = 0;
   b.soak[t] = Math.min(1, b.soak[t] + amount / (STATUS.soakPool * Math.sqrt(Math.max(1, normalHp(w, t)))));
   b.wet[t] = 1;
 }
 
 /** Soaks a body through (a puddle, rain). */
-export function drench(w: World, t: number): void { w.bodies.soak[t] = 1; w.bodies.wet[t] = 1; }
+export function drench(w: World, t: number): void { if (onlyEarth(w, t)) return; w.bodies.soak[t] = 1; w.bodies.wet[t] = 1; }
 
 /** How soaked a body is, 0..1: nothing unless it's wet. */
 export const soakOf = (w: World, t: number): number => (w.bodies.wet[t] ? (w.bodies.soak[t] > 0 ? w.bodies.soak[t] : 1) : 0); // wet set directly is soaked through

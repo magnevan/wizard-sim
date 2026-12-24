@@ -763,8 +763,7 @@ function stageRing(world: World, view: View3D, what: RingMoment, ticks: number):
   if (walks) { while (!st[RS.look]) next(); if (what === 'shove') while (st[RS.look] < T(LOOSE.shove + 1.2)) next(); }
   else {
     for (let i = 0; i < MAX_SEATS; i++) if (b.kind[i] === KIND.wizard) { [b.x[i], b.y[i]] = onRing(world, -3 - i * 2.2, 15.4 + (i & 1) * 1.4); b.face[i] = 0.6; }
-    tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));
-    st[RS.look] = T(LOOSE.look);
+    while (st[RS.look] < T(LOOSE.look)) tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));
     if (what === 'three' || what === 'arcane') st[RS.steps] = LOOSE.steps - 1;
     k = 0;
     const was = st[RS.steps];

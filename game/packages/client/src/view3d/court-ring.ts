@@ -24,7 +24,7 @@ const UP = 0.2, SETTLES = 3.2;
 /** The sergeant's shove in her clip (s): it bites, she strains, and it has slipped back; and the share of the way it gives. */
 const BITES = 0.72, STRAINS = 1.38, SLIPPED = 1.58, GIVES = 0.035;
 /** Sparks where it grinds and off a blow, and s one of those lasts. */
-const SPARKS = 46, CHIPS = 26, CHIP_S = 0.55;
+const SPARKS = 60, CHIPS = 26, CHIP_S = 0.55;
 
 /** The colour of what flies off, by the element that struck. */
 const CHIP: Readonly<Record<number, number>> = { [EL.earth]: 0xa060ff, [EL.fire]: 0xff8a2a, [EL.water]: 0x5ab8ff, [EL.cold]: 0xa8e4ff, [EL.lightning]: 0xb0a0ff };
@@ -60,7 +60,9 @@ export function ringHome(w: World, alpha = 0): number {
   return swung + gives + 0.0022 * Math.sin((w.clock[0] + alpha) * 0.9) * (1 + Math.sin((w.clock[0] + alpha) * 0.061)); // (it shudders where it grinds)
 }
 
-const SPARK_FRAG = 'float c = 1. - abs(vUv.x - .5) * 2., l = smoothstep(0., .35, vUv.y) * smoothstep(1., .8, vUv.y); float g = c * c * l * vA; gl_FragColor = vec4(mix(vec3(.55, .2, 1.), vec3(1., .93, 1.), g * c), g);';
+/** A streak lies the way its spark flies (`d`), thrown up and falling. */
+const ALONG = 'r = (viewMatrix * vec4(d - vec3(0., 5. * t, 0.), 0.)).xy; r = length(r) > .01 ? normalize(r) : vec2(0., 1.);';
+const SPARK_FRAG = 'float c = 1. - abs(vUv.x - .5) * 2.; float g = c * smoothstep(0., .6, vUv.y) * smoothstep(1., .9, vUv.y) * vA; gl_FragColor = vec4(mix(vec3(.45, .12, 1.), vec3(1.), c * c * vUv.y), g);';
 
 export class CourtRingView {
   private group = tag(new THREE.Group(), 'ground');
@@ -69,12 +71,12 @@ export class CourtRingView {
   private bracket: THREE.Object3D | null = null;
   private hangs = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
   private home = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
-  /** Sparks thrown up where it grinds: each on its own beat, up and out and down again. */
-  private grind = motes(SPARKS, [3.4, 4.4, 2.6], 'float t = fract(uTime * (1.1 + .9 * aSeed.y) + aSeed.x); float a = 6.2832 * aSeed.z; float r = (.2 + aSeed.y) * t; p = vec3(cos(a) * r * uSize.x, .15 + uSize.y * (.35 + .65 * aSeed.x) * 4. * t * (1. - t) * .8, sin(a) * r * uSize.z); s = vec2(.13, .75 * (1. - .6 * t)); vA = uK * (1. - t * t) * min(1., t * 9.) * step(fract(aSeed.x * 7.3 + floor(uTime * 1.7) * .37), uK);', SPARK_FRAG);
-  /** The glow under them. */
-  private glow = motes(3, [2.6, 0.8, 1], 'p = vec3((aSeed.x - .5) * uSize.x, .5, (aSeed.y - .5)); s = vec2(3.2 + aSeed.z); vA = uK * (.5 + .5 * sin(uTime * (17. + 9. * aSeed.x)) * aSeed.y);', 'gl_FragColor = vec4(.5, .2, 1., .3 * vA * pow(max(0., 1. - d), 1.6));');
+  /** Sparks thrown out where it grinds: each on its own beat, another way each time. */
+  private grind = motes(SPARKS, [1, 1, 1], `float n = uTime * (2.2 + 1.3 * aSeed.y) + aSeed.x, t = fract(n), k = fract(sin(floor(n) * 12.9 + aSeed.z * 78.2) * 437.6); float a = 6.2832 * fract(aSeed.z + k * 3.), up = .25 + 1.1 * k; vec3 d = vec3(cos(a), up, sin(a)) * (4. + 4.6 * aSeed.y); p = d * (1. - exp(-2.4 * t)) / 2.4 * 1.5 - vec3(0., 2.6 * t * t, 0.) + vec3(0., .25, 0.); ${ALONG} s = vec2(.17 + .12 * k, 2.1 * (1. - .7 * t)); vA = uK * (1. - t) * min(1., t * 14.) * step(k * .75, uK);`, SPARK_FRAG);
+  /** The hard light at its foot, and the glow round it. */
+  private glow = motes(3, [1, 1, 1], 'float f = .75 + .25 * sin(uTime * (31. + 17. * aSeed.x) + 9. * aSeed.y); p = vec3(0., .5, 0.); s = vec2((aSeed.z * 1.5 + 2.6) * f); vA = uK * f;', 'float c = pow(max(0., 1. - d), 5.); gl_FragColor = vec4(mix(vec3(.42, .1, 1.), vec3(1.), c), vA * (.4 * pow(max(0., 1. - d), 1.5) + c));');
   /** What flies off a blow, uTime 0 to 1 through it. */
-  private chips = motes(CHIPS, [3, 2.6, 3], 'float t = uTime; float a = 6.2832 * aSeed.z; float r = (.3 + .7 * aSeed.y) * (1. - (1. - t) * (1. - t)); p = vec3(cos(a) * r * uSize.x, 1.1 + uSize.y * (aSeed.x * t * 1.6 - t * t), sin(a) * r * uSize.z); s = vec2(.12, .7 * (1. - .5 * t)); vA = uK * (1. - t);', 'float c = 1. - abs(vUv.x - .5) * 2.; float g = c * c * smoothstep(0., .4, vUv.y) * vA; gl_FragColor = vec4(mix(uTint, vec3(1.), g * c), g);');
+  private chips = motes(CHIPS, [1, 1, 1], `float t = uTime, a = 6.2832 * aSeed.z; vec3 d = vec3(cos(a), .3 + 1.2 * aSeed.x, sin(a)) * (2. + 3. * aSeed.y); p = d * (1. - (1. - t) * (1. - t)) * .6 + vec3(0., 1. - 1.6 * t * t, 0.); ${ALONG} s = vec2(.16, 1.3 * (1. - .6 * t)); vA = uK * (1. - t);`, 'float c = 1. - abs(vUv.x - .5) * 2.; float g = c * smoothstep(0., .5, vUv.y) * vA; gl_FragColor = vec4(mix(uTint, vec3(1.), c * c * .8), g);');
   private placed: KitData | null = null;
 
   constructor(private parent: THREE.Object3D) { this.group.add(this.grind.mesh, this.glow.mesh, this.chips.mesh); }

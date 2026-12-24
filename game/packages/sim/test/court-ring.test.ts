@@ -79,6 +79,7 @@ describe('the ring', () => {
       expect(steps(w), `${el} ${button}`).toBe(0);
       expect(glanced, `${el} ${button}`).toBe(true);
       expect(row(w).every((i) => w.bodies.hp[i] === w.bodies.maxHp[i])).toBe(true);
+      expect(row(w).every((i) => !w.bodies.burn[i] && !w.bodies.wet[i] && !w.bodies.chill[i]), `${el} ${button} leaves nothing on it`).toBe(true);
     }
   });
 

@@ -28,7 +28,7 @@ const GLASS = new THREE.Color(0x4a3cff), VIOLET = new THREE.Color(0x3d1cff), DEA
 
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 
-/** Camera-facing puffs or drops over a box, each on its own beat: a quad an instance, moved in the shader; `uTint` is there for a fragment that asks. */
+/** Camera-facing puffs or drops over a box, each on its own beat: a quad an instance, moved in the shader; `r`, the way each one's length points on the screen, is up unless the vertex says; `uTint` is there for a fragment that asks. */
 export function motes(n: number, size: readonly [number, number, number], vertex: string, fragment: string): { mesh: THREE.Mesh; u: { uTime: THREE.IUniform<number>; uK: THREE.IUniform<number>; uTint: THREE.IUniform<THREE.Color> } } {
   const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1), u = { uTime: { value: 0 }, uK: { value: 0 }, uSize: { value: new THREE.Vector3(...size) }, uTint: { value: new THREE.Color(1, 1, 1) } };
   g.index = quad.index; g.setAttribute('position', quad.getAttribute('position')); g.setAttribute('uv', quad.getAttribute('uv'));
@@ -36,7 +36,7 @@ export function motes(n: number, size: readonly [number, number, number], vertex
   g.instanceCount = n;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: `attribute vec3 aSeed; uniform float uTime, uK; uniform vec3 uSize; varying vec2 vUv; varying float vA; void main() { vUv = uv; vec3 p; vec2 s; ${vertex} vec4 v = viewMatrix * (modelMatrix * vec4(p, 1.)); v.xy += position.xy * s; gl_Position = projectionMatrix * v; }`,
+    vertexShader: `attribute vec3 aSeed; uniform float uTime, uK; uniform vec3 uSize; varying vec2 vUv; varying float vA; void main() { vUv = uv; vec3 p; vec2 s, r = vec2(0., 1.); ${vertex} vec4 v = viewMatrix * (modelMatrix * vec4(p, 1.)); v.xy += position.x * s.x * vec2(r.y, -r.x) + position.y * s.y * r; gl_Position = projectionMatrix * v; }`,
     fragmentShader: `uniform vec3 uTint; varying vec2 vUv; varying float vA; void main() { float d = length(vUv - .5) * 2.; ${fragment} }`,
   }));
   mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false;

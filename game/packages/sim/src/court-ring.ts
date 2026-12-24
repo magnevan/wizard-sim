@@ -43,11 +43,11 @@ export const LOOSE = {
   /** u from the middle to where the round steps begin; how near somebody comes for all of it to be set out, and to be at it still. */
   round: 33, lays: 70, near: 75,
   /** s the first sight lasts; in it, s to the sergeant's shove and how long that takes, and to when the shaman takes hold of the rip: goblins come only once it is over. */
-  look: 5.6, shove: 1.2, shoves: 2.05, haul: 2.9,
+  look: 6.3, shove: 1.8, shoves: 2.05, haul: 3.5,
   /** Where she stands at the ring: u along it from its foot and out from the middle; where she goes after, and how fast. */
-  her: [5.4, 13.6] as At, aside: [13, 21] as At, walks: 3.5,
+  her: [4.5, 14.3] as At, aside: [16, 17] as At, walks: 3.5,
   /** The portal up the plaza and the wide one behind the machine: where, which way it opens (turns), half its width, and the most goblins out of it at once for one wizard. */
-  first: { at: [28, -3] as At, face: 0.44, half: 1.6, cap: 3 },
+  first: { at: [24.5, -5] as At, face: 0.35, half: 1.6, cap: 3 },
   wide: { at: [17, -20] as At, face: 0.3, half: 3.2, cap: 5 },
   /** Where the party starts for a look at all this, and where it gets up again after a fall: on the way in from the west. */
   start: [-41, 4] as At, back: [-30, 5] as At,
@@ -132,7 +132,7 @@ function lay(w: World): void {
   const st = w.ring!.state, { n, out, gap, r } = LOOSE.row;
   st[RS.laid] = 1;
   for (let k = 0; k < n; k++) spawnEnemy(w, ARCH.ring, ...onRing(w, (k - (n - 1) / 2) * gap, out), { r });
-  const [hx, hy] = onRing(w, ...LOOSE.her), [fx, fy] = onRing(w, 1.5, LOOSE.foot - 2);
+  const [hx, hy] = onRing(w, ...LOOSE.her), [fx, fy] = onRing(w, 1.4, LOOSE.foot - 0.6);
   st[RS.her] = spawnAlly(w, ARCH.sergeant, hx, hy, { face: atan2Turns(fy - hy, fx - hx) }) + 1;
   [LOOSE.first, LOOSE.wide].forEach((p, k) => {
     layRift(w, k, ...byRing(w, p.at), p.face, p.half, k ? 0 : p.cap);

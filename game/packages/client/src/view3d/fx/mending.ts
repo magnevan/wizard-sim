@@ -58,7 +58,7 @@ Particle emitParticle(float slot, float back) {
     if (s < 0.0 || s >= life) return q;
     float far = 0.5 + fast * (1.0 - exp(-3.0 * s)) / 3.0;
     q.pos = uBurst.xyz + vec3(cos(turn) * far, (2.5 + 4.0 * rnd(slot, 4.0)) * s - 5.0 * s * s, sin(turn) * far);
-    q.alive = true; q.size = 0.1 + 0.1 * rnd(slot, 5.0); q.stretch = 0.05;
+    q.alive = true; q.size = 0.06 + 0.07 * rnd(slot, 5.0); q.stretch = 0.08;
     q.col = vec4(uBurstCol * 2.6, 0.35) * (1.0 - s / life);
     return q;
   }

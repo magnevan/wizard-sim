@@ -758,7 +758,7 @@ function stageHarbor(world: World, view: View3D, what: NonNullable<Shot['harbor'
       if (what === 'crossing') for (let i = 0; i < 2; i++) freezeRound(world, b.x[i], b.y[i], 2);
       if (what === 'road' && k === ticks - 30) world.ice!.state[IS.steam] = T(BAY.steams);
       const [cx, cy] = lampAt(world), aims = quantize({ ...NO_INPUT, aimX: (cx - b.x[0]) / AIM_UNIT, aimY: (cy - b.y[0]) / AIM_UNIT });
-      const own = el ? { ...aims, press0: k === 0 ? el : 0, buttons: k > 1 && k < 8 ? BTN.area : 0 } : what === 'lightning' && ls[LS.phase] === LAMP_PHASE.dark ? { ...aims, buttons: BTN.use } : ls[LS.phase] === LAMP_PHASE.wild && !struck ? NO_INPUT : aims;
+      const own = el ? { ...aims, press0: k === 0 ? el : 0, buttons: k > 1 && k < 8 ? BTN.area : 0 } : what === 'lightning' && k > 50 && ls[LS.phase] === LAMP_PHASE.dark ? { ...aims, buttons: BTN.use } : ls[LS.phase] === LAMP_PHASE.wild && !struck ? NO_INPUT : aims;
       k++;
       tick(Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : own)));
     };

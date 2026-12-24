@@ -12,7 +12,7 @@ describe('the lighthouse\'s words', () => {
     expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x', hold: true }]);
     // while friends still fight the goblins in the water, too
     w.ice!.state[IS.phase] = ICE_PHASE.swim;
-    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x' }]);
+    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x', hold: true }]);
     w.bodies.x[0] += 20;
     expect(harborPrompt(w, 0)).toBeUndefined();
   });

@@ -246,7 +246,7 @@ export class EscMenu {
     const r = navigate(this.nav, key, SECTIONS.length, this.items);
     // nothing further to select that way: scroll on, to the text past the first or last item
     if (at >= 0 && this.nav.item === at && (key === 'up' || key === 'down')) this.scroll += key === 'up' ? -24 : 24;
-    else this.follow = true;
+    else if (at !== (this.nav.focus === 'items' ? this.nav.item : -1)) this.follow = true;
     if (r.kind === 'close') this.hide();
     else if (r.kind === 'tab') { if (SECTIONS[this.nav.section] === 'Resume') this.hide(); }
     else if (r.kind === 'activate') this.items[r.item]?.act?.();
@@ -277,6 +277,7 @@ export class EscMenu {
   }
 
   private onWheel(e: WheelEvent): void {
+    if (e.ctrlKey || e.metaKey) return; // zoom stays the browser's, as Ctrl keys do
     e.preventDefault();
     e.stopPropagation();
     // deltaMode 0 is screen pixels, 1 lines, 2 pages
@@ -495,7 +496,7 @@ export class EscMenu {
         blurb.forEach((line, j) => X.text(c, line, cx0 + 7, y + 11 + j * 7, it.enabled ? COL.sub : COL.off));
         // only the part in view can be pointed at
         const hy = Math.max(y, cy0 - 2), hh = Math.min(y + h, cyMax) - hy;
-        if (hh > 0) this.hits.push({ x: cx0 - 2, y: hy, w: cw + 4, h: hh, item: idx });
+        if (hh >= 4) this.hits.push({ x: cx0 - 2, y: hy, w: cw + 4, h: hh, item: idx });
         end = y + h;
         y += h + 3;
       }

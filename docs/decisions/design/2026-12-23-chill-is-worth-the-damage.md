@@ -16,7 +16,7 @@ topic: Spell grammar and elements
 **Trade-offs.**
 - A one-rune Frost ring slows the friend beside you by about 67 %.
 - You walk through your own freezing fog. In the grey ice room, crossing the gap by placing fog takes about 12 s, against 8 s before; the Frost ring and spray cross as fast as they did. The wind there now chills as one Cold rune, not two (`ICE.gustChill`), which slows a wizard about as much between gusts as before.
-- Water that keeps falling can freeze the same body again. In Rain a fully chilled body freezes for 4 s, then once more for about 2 s, and is then too warm.
+- Water that keeps falling can freeze the same body again. In Rain a fully chilled body freezes for 4 s, then once more for about 2 s, and is then too warm. ([Twice as long each](2026-12-24-freezes-last-twice-as-long.md) since 2026-12-24.)
 - A Fire spell on a chilled body burns less until the chill is gone.
 
 **Rejected.** Never slowing a wizard below half pace. Chill that fades more slowly: one ring would slow a crowd for over 10 s.

@@ -40,7 +40,7 @@ import { spawnZone } from './zones';
 import { jumpTarget, zap } from './effects';
 import { kindle } from './blazes';
 import { inCone, len } from './geom';
-import { addChill, addKnock, applyHit, ignite } from './hit';
+import { addChill, addKnock, applyHit, freezeShare, ignite } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
@@ -357,7 +357,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
       move(w, i, 'flameburst');
       break;
     case GUARD.rime: // freezes a melee attacker for a moment
-      if (foe && melee) { b.frozen[src] = Math.max(b.frozen[src], T(ARMS.rimeFreeze)); w.events.push({ tick: w.clock[0], kind: 'freeze', who: src, x: b.x[src], y: b.y[src] }); }
+      if (foe && melee) { b.frozen[src] = Math.max(b.frozen[src], T(ARMS.rimeFreeze * freezeShare(w, src))); w.events.push({ tick: w.clock[0], kind: 'freeze', who: src, x: b.x[src], y: b.y[src] }); }
       break;
     case GUARD.spark: { // discharges a chain arc to the nearest enemies, stunning them
       const done: number[] = [i];

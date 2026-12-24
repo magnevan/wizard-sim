@@ -60,8 +60,6 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     # the quarry in the cliff behind the harbor (design/2026-12-24-the-quarry-on-the-haul-road)
     ('9', 't-quarry', 'the quarry floor', -8, 'rock', 'open', True),
     ('h', 't-quarry-bench', 'the benches cut in the quarry face', -5, 'rock', 'open', False),
-    ('U', 't-m-earth', "the Earth well that drives the quarry's hammer (a stand-in)", -7, 'brass', 'retain', False),
-    ('y', 't-anvil', "the slab the quarry's hammer comes down on, level with the floor", -8, 'flags', 'open', True),
     # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
     # middle, frayed into the lawn and dressed at its margins; why: code/2026-12-17-fight-grounds), level with the ground
     # round it, and its machine (a brass block with a parapet edge, as
@@ -183,7 +181,7 @@ rect('5', 242, -196, 256, -188)
 # taken its middle: 20 u, wider than a wizard on either end sees across. The rock is steep and high in the north and west,
 # where the sea breaks, and slopes to a low saddle in the east, which the causeway comes in over; a few steps lead up to its
 # dry top (design/2026-12-23-the-lighthouse-rock)
-EARTH_WELL, ANVIL = (-244, -48), (-232, -48)     # the quarry's: the well's middle, and the slab's
+EARTH_WELL, HAMMER, ANVIL = (-243.5, -48), (-238.4, -48), (-232, -48)     # the quarry's: the middles of the well, of the post its hammer swings on and of the slab, on one line (the models' own distances: code/2026-12-24-quarry-models)
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -8), (-162, -9), (-239, 37)     # middles
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
 SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
@@ -316,7 +314,6 @@ for i in range(9):
 # the basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
 rect('g', 256, -250, 340, -218, only='T')
 disc('v', CRYSTAL, 2.1, only='x')
-disc('U', EARTH_WELL, 2.9, only='9'); disc('y', ANVIL, 2.9, only='9')
 STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) on the sheet
     ('stop-s', 'the start: the bench machine dies as the postings are read', 'm', (44, -142, 48, -138)),
     ('stop-0', 'the drill yard: the hands test', None, (-96, -112, -96, -112)),
@@ -461,24 +458,29 @@ def harbor():
 
 
 def quarry():
-    """The quarry's plain shapes: the hammer with its well and slab, and the markers
-    later work starts from. The hammer stands still: its post, beam and head are loose pieces, their ids from `quarry-`."""
+    """The quarry's models and the markers its fight starts from (sim quarry.ts). The hammer moves, so the game draws it and its
+    well (view3d/quarry.ts); the well and the hammer's post block, and the slab is level with the floor."""
     c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
-    (wx, wy), (ax, ay) = EARTH_WELL, ANVIL
-    floor, axle = -8, 3.4      # m: the floor, and the beam's height over it
-    def loose(k, piece, x, y, h, bearing, name, **more):
-        return {'kind': 'loose', 'id': f'quarry-{k}', 'piece': piece, 'at': c((x, y)), 'h': floor + h, 'bearing': bearing, 'name': name, **more}
+    floor = -8
+    def loose(k, piece, at, bearing, name, h=0, **more):
+        return {'kind': 'loose', 'id': f'quarry-{k}', 'piece': piece, 'at': c(at), 'h': floor + h, 'bearing': bearing, 'name': name, **more}
     return [
-        {'kind': 'round', 'id': 'earth-well-round', 'name': "the foot of the hammer's well, a true circle", 'centre': c(EARTH_WELL), 'r': 2.5 / G, 'terrace': 't-m-earth'},
-        {'kind': 'round', 'id': 'anvil-round', 'name': "the slab under the hammer, a true circle", 'centre': c(ANVIL), 'r': 2.5 / G, 'terrace': 't-anvil'},
-        loose('post', 'dress.standing-stone', wx + 6, wy, 0, 90, "the post the hammer's beam swings on (a stand-in)", scale=1.35, solid=True),
-        *[loose(f'beam-{k}', 'dress.mossy-log', wx + x, wy, axle, 90, "the hammer's beam (a stand-in)", scale=1.3) for k, x in enumerate((3.2, 9))],
-        loose('head', 'dress.road-block-pair', ax, ay, axle - 0.6, 90, "the hammer's head (a stand-in)", scale=1.7),
+        loose('well', 'setpiece.earth-well', EARTH_WELL, 90, 'the Earth well that drives the hammer', solid=True, live=True),
+        loose('hammer', 'setpiece.quarry-hammer', HAMMER, 90, 'the great hammer: only its post blocks', solid=True, live=True),
+        loose('slab', 'setpiece.hammer-slab', ANVIL, 90, 'the slab it comes down on, level with the floor'),
+        loose('trough', 'setpiece.quarry-trough-iced', (-224.9, -49.6), 90, 'the water trough, frozen as it burst', solid=True),
+        loose('face', 'setpiece.quarry-face', (-236, -56.6), 90, 'the worked rock behind the hammer', solid=True),
+        loose('steps', 'setpiece.quarry-steps', (-243.6, -54), 90, 'rock left standing in steps: it shuts the gap behind the well, which is too narrow for a brute', solid=True),
+        loose('stack', 'dress.quarry-stack', (-219.7, -41), 100, 'cut blocks on their sledge', solid=True),
+        loose('wagon', 'dress.quarry-wagon', (-247.6, -38.5), 110, 'a wagon left on the floor', solid=True),
+        loose('rubble', 'dress.quarry-rubble', (-251, -28.4), 30, 'quarry waste', solid=True),
+        loose('crane', 'setpiece.quarry-crane', (-241, -28.2), 90, 'the crane by the edge, for loading boats', solid=True),
+        loose('block-0', 'dress.quarry-block-long', (-234.6, -28.6), 160, 'a cut block', solid=True),
+        loose('block-1', 'dress.quarry-block-pair', (-223, -43.4), 30, 'two cut blocks', solid=True),
         {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth well that drives the hammer"},
         {'kind': 'marker', 'id': 'anvil', 'at': c(ANVIL), 'tag': 'landmark', 'name': "the slab's middle, under the hammer's head"},
-        {'kind': 'marker', 'id': 'quarry-trough', 'at': c((-227, -50)), 'name': "where the burst trough runs out over the floor, by the slab"},
-        {'kind': 'marker', 'id': 'quarry-stacks', 'at': c((-221, -39)), 'name': "where the cut blocks are stacked, by the way in"},
         {'kind': 'marker', 'id': 'quarry-mouth', 'at': c((-219, -31)), 'name': "the top of the haul road, where you come in on the quarry floor"},
+        {'kind': 'marker', 'id': 'quarry-cut', 'at': c((-252, -56)), 'name': "the foot of the cut, the way out of the quarry floor"},
         {'kind': 'marker', 'id': 'quarry-bend', 'at': c((-250, -86)), 'name': "the bend above the quarry"},
         {'kind': 'marker', 'id': 'quarry-top', 'at': c((-212, -86)), 'name': "where the haul road comes up on to the plateau"},
     ]

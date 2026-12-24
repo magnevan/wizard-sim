@@ -24,7 +24,7 @@ export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, g
  * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
  * your own from then on. `water`, `cold`: the same of the Water the dry basin's well gives, and of the harbor's Cold.
  */
-export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1 } as const;
+export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among

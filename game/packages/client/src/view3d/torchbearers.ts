@@ -145,7 +145,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * a, a);
 }`;
 /** The fire a running one leaves behind it: how many drops of it are kept, particles in each, u it runs between two (further apart when more than `few` run, so that everybody's trail keeps its length), u/s it has to run, and s a drop is seen. */
-const TRAIL = { drops: 180, each: 5, every: 0.3, few: 10, from: 1.6, lasts: 0.8 } as const;
+const TRAIL = { drops: 180, each: 5, every: 0.38, few: 13, from: 1.6, lasts: 0.8 } as const;
 const TRAIL_MOTION = /* glsl */ `
 uniform vec4 uDrop[${TRAIL.drops}];  // where it fell: x, y, z, and s since (negative: none)
 uniform float uTime;

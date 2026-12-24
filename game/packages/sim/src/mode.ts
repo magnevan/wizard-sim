@@ -88,8 +88,8 @@ export interface EnemyRules {
   target?(w: World, i: number): number;
   /** Does the flame in slot k of w.blazes draw lured enemy i (a torchbearer)? Without the hook, any does. */
   draws?(w: World, i: number, k: number): boolean;
-  /** How far along the ring round its flame lured enemy i runs on from where it is (turns, either way), instead of standing there; 0: it stands, a little further out than those who never run; undefined or no hook: it is none of those who do. */
-  circles?(w: World, i: number): number | undefined;
+  /** How far along the ring round its flame lured enemy i runs on from where it is (turns, either way), instead of standing there; 0 or no hook: it stands. */
+  circles?(w: World, i: number): number;
   /** Where an archer stands against target t. */
   standoff?(w: World, i: number, t: number): [number, number] | undefined;
   /** How near an archer comes before it shoots. */

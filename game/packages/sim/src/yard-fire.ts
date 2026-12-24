@@ -185,10 +185,9 @@ function lay(w: World): void {
 }
 
 /** How far on round its bale (turns) attacker i runs: to and fro, one after another but all the same way, and never into the old soldier at his. */
-function circles(w: World, i: number): number | undefined {
+function circles(w: World, i: number): number {
   const b = w.bodies, k = w.yardFire!.home[i] - 1, t = w.clock[0] + k * 47 + (i % 5) * 7, m = fireBram(w);
-  if (k < 0 || !ours(w, i)) return undefined;
-  if (t % T(YARD_FIRE.turn) >= T(YARD_FIRE.runs)) return 0;
+  if (k < 0 || !ours(w, i) || t % T(YARD_FIRE.turn) >= T(YARD_FIRE.runs)) return 0;
   const on = Math.floor(t / T(YARD_FIRE.turn)) & 1 ? 0.06 : -0.06;
   if (m < 0 || len(b.x[m] - b.x[i], b.y[m] - b.y[i]) > YARD_FIRE.clear) return on;
   const [x, y] = baleAt(w, k), side = angleDiff(atan2Turns(b.y[m] - y, b.x[m] - x), atan2Turns(b.y[i] - y, b.x[i] - x));
@@ -461,7 +460,7 @@ export function withYardFire(m: Mode): Mode {
     enemies: {
       ...m.enemies,
       restAt: (w, i) => { const to = mine(w) ? bringsTo(w, i) : -1; return to >= 0 ? baleAt(w, to) : m.enemies?.restAt?.(w, i); },
-      circles: (w, i) => (mine(w) ? circles(w, i) : undefined) ?? m.enemies?.circles?.(w, i),
+      circles: (w, i) => (mine(w) ? circles(w, i) : 0) || (m.enemies?.circles?.(w, i) ?? 0),
       allyPost: (w, i) => (mine(w) ? bramPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i),
       draws: (w, i, q) => {
         const k = mine(w) && ours(w, i) ? isBaleBlaze(w, q) : -1;

@@ -8,7 +8,7 @@
  */
 import type { Element } from '@wizard-sim/rules';
 import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
-import { HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
+import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import { drawKeys, rowWidth } from './key-caps';
 import type { YardPrompt } from './yard-text';
 import * as X from './art/px';
@@ -105,7 +105,7 @@ export class HudCore {
     const healing = !driving && low && !(w.seats.used[this.seat] & USED.healSelf) && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
     const lotus = siteOf(w.def).lotus;
     const down = driving ? undefined : downPrompt(w, this.seat, step >= BSTEP.after);
-    const p = down ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);
+    const p = down ?? fireComes(w) ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);
     // (nothing is asked of anybody while the crystal gives out: they should see it)
     this.drawPrompt(w.enc.state[0] !== 0 && !crystalGivesOut(w) ? p : undefined, t);
   }

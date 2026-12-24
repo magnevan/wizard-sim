@@ -553,7 +553,10 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     setEnd(x + dx * wallD, y + dy * wallD);
     if (flames(spec)) kindle(w, x + dx * wallD * 0.8, y + dy * wallD * 0.8, 1, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, wallD);
-    if (t % SPRAY_BAY === 0) castOnBay(w, spec.counts, 0, x, y, range, (px, py) => inDrop(x, y, dx, dy, range, rb, px, py, SPRAY_WIDE) && (px - x) * dx + (py - y) * dy <= wallD);
+    if (t % SPRAY_BAY === 0) {
+      const wets = (wide: number) => (px: number, py: number): boolean => inDrop(x, y, dx, dy, range, rb, px, py, wide) && (px - x) * dx + (py - y) * dy <= wallD;
+      castOnBay(w, spec.counts, 0, x, y, range, wets(SPRAY_WIDE), wets(0)); // (the cold store's crystal, close by, is touched only by the flame itself, not from behind its nozzle)
+    }
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.
     const inside: number[] = [];

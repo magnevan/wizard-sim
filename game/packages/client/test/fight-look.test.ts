@@ -1,19 +1,22 @@
 /** The camera in the court's last fight (view3d/fight-look.ts): the wide portal is seen as it is hauled open, and nobody's view jumps. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CF, FIGHT, LAST, RIFT, RING_PHASE, RS, T, byRing, createWorld, loadRoom, ringSergeant, step, type World } from '@wizard-sim/sim';
+import { ARCH, CF, FIGHT, KIND, LAST, LOOKS, RIFT, RING_PHASE, RS, T, byRing, createWorld, loadRoom, ringSergeant, spawnEnemy, step, type World } from '@wizard-sim/sim';
 import { FightLook, bothIn, fightBodyFx } from '../src/view3d/fight-look';
 
 beforeAll(() => loadRoom('opening'));
 
-/** The court with the near portal shut, and each tick from the haul's start for `s` seconds, seen from (x, y), u from the machine's middle. */
-function film(at: readonly [number, number], s = 6, still: (t: number) => boolean = () => false): { x: number; y: number; pull: number }[] {
+/** The court with the near portal shut, and each tick from the haul's start for `s` seconds, seen from (x, y), u from the machine's middle; a goblin is at seat 0, who stands there, until `goes` s. */
+function film(at: readonly [number, number], s = 6, still: (t: number) => boolean = () => false, goes = 0): { x: number; y: number; pull: number }[] {
   const w: World = createWorld(5, 1, { room: 'opening', checkpoint: 'court' });
   step(w, []);
   const m = w.magic!, look = new FightLook(), c = w.court!.state;
   w.ring!.state[RS.phase] = RING_PHASE.mended; w.ring!.state[RS.t] = T(30); m.st[0] = RIFT.shut; m.st[1] = RIFT.open;
   for (let t = 0; t < 120; t++) look.frame(w, ...byRing(w, at), 0, 0, 1 / 60, 30);
   c[CF.phase] = FIGHT.widens;
+  const [px, py] = byRing(w, at), foe = goes ? spawnEnemy(w, ARCH.swarmer, px + 2, py, {}) : -1;
+  if (goes) { [w.bodies.x[0], w.bodies.y[0]] = [px, py]; w.bodies.target[foe] = 0; }
   return Array.from({ length: T(s) }, (_, t) => {
+    if (goes && t === T(goes)) w.bodies.kind[foe] = KIND.none;
     if (t === T(LAST.hauls)) c[CF.phase] = FIGHT.pours;
     c[CF.t] = t < T(LAST.hauls) ? t : t - T(LAST.hauls);
     return look.frame(w, ...byRing(w, at), 0, 0, 1 / 60, 30, still(t));
@@ -33,6 +36,14 @@ describe('the look at the wide portal', () => {
     const f = film([26, 2], 8, (t) => t < 60);
     expect(jump(f.slice(0, 60))).toBe(0);
     expect(Math.max(...f.map((q) => q.pull))).toBeGreaterThan(1.3);
+  });
+  it('waits for a gap with a goblin at one of them, and lets it be if none comes', () => {
+    const at = (goes: number) => film([26, 2], LOOKS.waits + 5, undefined, goes), soon = at(3), never = at(Infinity);
+    const from = soon.findIndex((f) => f.pull > 1.01) / 60;
+    expect(from).toBeGreaterThan(2.9); expect(from).toBeLessThan(3.6);
+    expect(Math.max(...soon.map((f) => f.pull))).toBeGreaterThan(1.3);
+    expect(jump(soon)).toBeLessThan(0.6);
+    expect(Math.max(...never.map((f) => f.pull))).toBe(1);
   });
   it('has the portal and the party in one picture, from wherever the near one is shut', () => {
     const out: string[] = [];

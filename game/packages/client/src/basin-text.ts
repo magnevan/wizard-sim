@@ -1,12 +1,10 @@
 /** The dry basin's prompts (sim basin.ts): only what the place can't show, which key does it. */
 import { BA, BASIN, BASIN_PHASE, MAX_SEATS, T, atBasinWell, basinPhase, basinSite, basinTicks, basinWellClear, type World } from '@wizard-sim/sim';
 import { downPrompt, type BatteryPrompt } from './battery-text';
+import { gained } from './gained';
 
 const HANDS: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x', hold: true }] };
 const WATER: BatteryPrompt = { head: 'You\'ve learned to call water', keys: [{ key: 'water' }, 'then', { key: 'rmb', hold: true }] };
-
-/** s after the well is steady that Water's keys are shown: it has landed in everybody. */
-const LANDED = 3.4;
 
 export function basinPrompt(w: World, i: number): BatteryPrompt | undefined {
   const p = basinPhase(w);
@@ -14,6 +12,5 @@ export function basinPrompt(w: World, i: number): BatteryPrompt | undefined {
   const [wx, wy] = basinSite(w.def)!.well, x = w.bodies.x[i] - wx, y = w.bodies.y[i] - wy;
   if (Math.hypot(x - BASIN.mid[0], y - BASIN.mid[1]) < 45) { const down = downPrompt(w, i); if (down) return down; }
   if (p === BASIN_PHASE.well) return atBasinWell(w, i) && basinWellClear(w) ? HANDS : undefined;
-  if (p < BASIN_PHASE.done && (p > BASIN_PHASE.calm || basinTicks(w) >= T(LANDED)) && !(w.basin!.state[BA.cast] & (1 << i))) return WATER;
-  return undefined;
+  return p < BASIN_PHASE.done ? gained(WATER, p > BASIN_PHASE.calm ? Infinity : basinTicks(w) / T(1), !!(w.basin!.state[BA.cast] & (1 << i))) : undefined;
 }

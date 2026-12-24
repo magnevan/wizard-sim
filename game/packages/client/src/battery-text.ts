@@ -4,7 +4,7 @@
  * hard to read as you enter a battle. The infusion's and the crystal's lines are approved wording, not placeholders.
  * why: design/2026-11-12-key-prompts-as-pictures
  */
-import { BSTEP, KIND, MAX_SEATS, USED, WELL, alive, allDown, framed, infused, possessed, risesAlone, sinking, siteOf, wellAway, type World } from '@wizard-sim/sim';
+import { BSTEP, KIND, MAX_SEATS, T, USED, WELL, alive, allDown, framed, infused, possessed, risesAlone, sinking, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import type { Token } from './key-caps';
 
 export interface BatteryPrompt { keys: Token[]; head?: string }
@@ -79,12 +79,17 @@ export function circleFor(w: World, i: number, last = -1): { k: number; at: read
   return k < 0 ? undefined : { k, at: site.circles[k], near };
 }
 
+/** Fire's name while its light flies to them, before anybody can cast it (gained.ts has the other powers'). */
+export function fireComes(w: World): BatteryPrompt | undefined {
+  return w.battery && w.enc.state[1] === BSTEP.hands && !infused(w) && w.battery.wellT[1] >= T(WELL.surge) ? { head: OWN_FIRE[BSTEP.hands]!.head, keys: [] } : undefined;
+}
+
 /** What the lesson asks of seat i at this step. */
 export function lessonPrompt(w: World, i: number, driving: boolean, lotus: boolean): BatteryPrompt | undefined {
   const step = w.enc.state[1];
   if (step === BSTEP.repair) return undefined;
   if (step === BSTEP.after && wellAway(w, i) >= WELL.see) return undefined; // it takes no Fire yet, or an arrow stands for the words (view3d/hud3d.ts)
-  if (step === BSTEP.hands && !infused(w)) return undefined;
+  if (step === BSTEP.hands && !infused(w)) return fireComes(w);
   // (the crystal's is a goal, not a lesson: it stays till the crystal is lit)
   if (step === BSTEP.hands && w.seats.used[i] & USED.handFire) return undefined;
   if (step >= BSTEP.hands) return OWN_FIRE[step];

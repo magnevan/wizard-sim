@@ -25,6 +25,7 @@ import { BODY, CELL, T } from './config';
 import { EL } from './elements';
 import { beforeFreePlay } from './flame';
 import { FLOES, floesComing, floesGone, leapTo, lateFloes, newFloes, rides, tickFloes } from './floes';
+import { LOOKS, hitSoon } from './gap';
 import { len } from './geom';
 import { drench } from './hit';
 import { ICE, ICE_PHASE, IS, afloat, breakUp, calmDown, iceSpawn, inBox, justThawed, openWater, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
@@ -56,16 +57,21 @@ export const BAY = {
   lasts: 10,
   /** The ice over the haul road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after, for the thaw it begins (client view3d/snow.ts). */
   road: [-27.5, -9, -17, 0] as Box, steams: 1.6, holds: 1, melts: 3, after: 22,
-  /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; and s it takes there and back. */
-  looks: 27, look: 4.2,
+  /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; s it takes there and back; and u from the stair's foot within which a wizard's view goes. */
+  looks: 27, look: 4.2, sees: 45,
   /** What all of this reaches; how far a gust runs; and the stair with the ground beside its top, out of the wind. */
   near: [-150, -4, 24, 112] as Box, runs: 75, lee: [9.6, -4, 24, 45] as Box,
   /** The store's door, and the stair's foot. */
   door: [0, 10] as At, foot: [14, 48] as At,
   /** Where the ice ends in the south, from west to east (thinFrom): it covers the bay in front of the store, and leaves 25 u of open water round the lighthouse's rock. */
   thin: [[-144, 11], [-118, 11], [-100, 8], [-82, 12], [-64, 13], [-50, 20], [-37, 22], [-26, 26], [-18, 29], [-9, 35], [30, 36]] as readonly At[],
-  /** u round the crystal's middle that Fire has to touch, that X reaches to haul its doors to, and that a wizard whose Fire counts may stand from it. */
-  gem: 2.2, haul: 4.5, by: 10.5,
+  /** The crystal as it stands in its arch, u from its place: its middle, and u round that which Fire has to touch (its stone foot is 1.9, where flames stop). u from its place that X reaches to haul its doors to, and that a wizard whose Fire counts may stand. */
+  gem: [0, -1.2, 2.2], haul: 4.5, by: 10.5,
+  /**
+   * Once it is calm its doors swing to by themselves from wherever they have been hauled: s until they start, and s they take. Whoever stands
+   * in their way, a box, is put out of it: s until that starts (the wind's last breath), and how fast, u/s.
+   */
+  doors: { waits: 0.35, swings: 0.95, way: [-3.3, -2, 3.3, 4.5] as Box, clears: 0.1, out: 9 },
   /** One-rune Cold hits a gust is worth to a goblin. */
   chill: 0.8,
   /** Where the first goblins stand, in the order they are laid: ICE.walkers says how many. The first `slushed` waded in and are still soaked, for the first gust to freeze. */
@@ -122,7 +128,7 @@ function siteOf(def: RoomDef): IceSite {
     const px = (cx + 0.5) * CELL - def.w / 2 - x, py = (cy + 0.5) * CELL - def.h / 2 - y;
     bay[cy * gw + cx] = py > thinFrom(px) ? 2 : 1;
   }
-  return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, lasts: BAY.lasts, bay,
+  return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: [x + BAY.gem[0], y + BAY.gem[1], BAY.gem[2]], by: BAY.by, lasts: BAY.lasts, bay,
     steams: (w, px, py) => { if (inBox(BAY.road, px - x, py - y) && roadIced(w)) w.ice!.state[IS.steam] = T(BAY.steams); },
     core: { x: well.x, y: well.y, r: LAMP.gem, touch: touchLamp, wakes: douses },
     beyond: (w) => (harborPhase(w) <= ICE_PHASE.quay ? undefined : box(BAY.ashore)),
@@ -198,12 +204,13 @@ export function lookRound(w: World): number | undefined {
   const t = isHarbor(w) ? w.ice!.state[IS.look] : 0;
   return t && t < T(BAY.look) ? t / T(BAY.look) : undefined;
 }
-/** Is it under way? It starts as the first wizard is most of the way down the stair. */
+/** Is it under way? It starts as the first wizard is most of the way down the stair, in a gap (gap.ts). */
 function looking(w: World): boolean {
   const st = w.ice!.state, [ox, oy] = byStore(w, [0, 0]), [x0, , x1] = BAY.land[0];
   let down = st[IS.look] > 0;
   for (let s = 0; s < MAX_SEATS && !down; s++) { const x = w.bodies.x[s] - ox; down = isWizard(w, s) && x > x0 && x < x1 && w.bodies.y[s] - oy > BAY.looks; }
   if (!down) return false;
+  if (!st[IS.look] && hitSoon(w, ox + BAY.foot[0], oy + BAY.foot[1], BAY.sees)) { if (++st[IS.waits] >= T(LOOKS.waits)) st[IS.look] = T(BAY.look); return false; }
   if (st[IS.look] < T(BAY.look)) st[IS.look]++;
   return st[IS.look] < T(BAY.look);
 }
@@ -330,9 +337,25 @@ export function callHarbor(w: World): void {
   go(w, ICE_PHASE.quay);
 }
 
+/** How far its doors are shut, 0 to 1: as far as they have been hauled, and once the store is calm they fall to by themselves, faster and faster. */
+export function doorsShut(w: World, alpha = 0): number {
+  const st = w.ice!.state, p = harborPhase(w), by = Math.min(1, st[IS.haul] / T(ICE.haul));
+  if (p === ICE_PHASE.still) return 0;
+  if (p !== ICE_PHASE.store) return p === ICE_PHASE.quay ? by : 1;
+  const k = Math.max(0, Math.min(1, ((st[IS.since] + alpha) / T(1) - BAY.doors.waits) / BAY.doors.swings));
+  return by + (1 - by) * k * k;
+}
+/** The doorway is cleared before they shut: nobody ends up in the leaves, or behind them. */
+function clearDoors(w: World): void {
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), o = BAY.doors, t = w.ice!.state[IS.since] / T(1);
+  if (harborPhase(w) !== ICE_PHASE.store || t < o.clears || t > o.waits + o.swings || w.ice!.state[IS.haul] >= T(ICE.haul)) return;
+  for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] !== KIND.none && inBox(o.way, b.x[i] - ox, b.y[i] - oy)) b.y[i] = Math.min(oy + o.way[3], b.y[i] + o.out * DT);
+}
+
 /** Cold comes to everybody. */
 function takeCold(w: World): void {
   const [x, y] = byStore(w, [0, 0]);
+  w.ice!.state[IS.cold] = 1;
   grantRoute(w, EL.cold, ROUTE.cold);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.cold, ev: EV.infuse, text: 'cold' });
 }
@@ -342,6 +365,7 @@ function tickHarbor(w: World): void {
   if (st[IS.phase] === ICE_PHASE.still) { if (yardFirePhase(w) === YF_PHASE.out) callHarbor(w); return; }
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
   tickRoad(w);
+  if (st[IS.cold] && st[IS.cold] < T(60)) st[IS.cold]++;
   // (the sea at the outer landing rises again by this count)
   if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; if (atHarbor(w)) lastFight(w); return; }
   if (!atHarbor(w)) return; // (left alone it waits as it is)
@@ -468,6 +492,7 @@ export function withHarbor(m: Mode): Mode {
       m.late?.(w);
       if (!isHarbor(w)) return;
       thawing(w);
+      clearDoors(w);
       holdRoad(w); // (from above as well, where nobody is at the harbor yet)
       if (!atHarbor(w)) return;
       blow(w);

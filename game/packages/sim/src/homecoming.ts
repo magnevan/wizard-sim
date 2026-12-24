@@ -5,7 +5,7 @@
  *   THE LEAD     with nobody on their way yet, the sergeant looks at the machine, waves them along, and walks with Bram to the
  *                foot of the stair, where the two wait and she waves again. They go no further ahead than that, and only once.
  *   THE LAMPS    along the way back, dark until then, light one after another: the first few as those two get to the stair, or a
- *                wizard does, and the rest a little ahead of whoever is furthest along it. Once lit they stay lit.
+ *                wizard does, and the rest a little ahead of whoever is furthest along it. Once lit they stay lit. No other lamp is lit until everybody is past the garden's fork.
  *   THE EVENING  falls from the moment they have won until they are at the way's end, for everybody alike (homeDusk).
  *   THE WALK     the sergeant and Bram go along with the party at its own pace, then to their places among those who wait there.
  *   THE LANTERN  each wizard's own on the bench, which burst that morning, lights as they walk up to it.
@@ -38,12 +38,13 @@ type At = readonly [number, number];
 export const HOME = {
   /** The way back, u from the armillary's middle: up the stair, through the passage, round by the garden to the star in the graduation court. */
   way: [[14, -12], [14, -44], [12, -52], [5, -68], [2, -76], [2, -122], [2, -128], [5, -131], [21, -131], [25.5, -132], [29.5, -134.5], [33, -143], [33, -154]] as readonly At[],
-  /** The lamps along it in the order they light, u from the middle: the two at the stair's foot, the passage's in pairs, the garden's, the court's. */
+  /** The lamps along it in the order they light, u from the middle: the two at the stair's foot, the passage's in pairs, the garden's on the way, the court's; and last the one by the lower path at the garden's fork, which is off the way. */
   lamps: [
     [[-16.2, -50], [16.2, -50]],
     ...[-73.7, -78.1, -82.5, -86.85, -91.2, -95.6, -99.97, -104.34].map((y): At[] => [[-3.3, y], [3.3, y]]),
-    [[11, -115]], [[13, -127]], [[13, -135]],
+    [[13, -127]], [[13, -135]],
     [[25.8, -150.2], [40.2, -150.2]], [[17.4, -157.8], [48.6, -157.8]],
+    [[11, -115]],
   ] satisfies readonly (readonly At[])[],
   /**
    * The view goes to the way out of the plaza, once, for `look` s, with those two walking there in it: as they set off, or as a wizard comes near
@@ -52,6 +53,11 @@ export const HOME = {
    * along the way ahead of the foremost wizard that the rest do.
    */
   look: 14, nears: 2.5, latest: 24, lights: 1, step: 0.3, first: 4, ahead: 10.5,
+  /**
+   * The garden's fork, as the passage comes out: a wizard this far north, from the armillary's middle, has taken the right way. No lamp off the way is lit before
+   * all of them have. And where on the way the foremost is as the garden's `lamps` beyond it light, before the fork is in the picture.
+   */
+  fork: { past: -126, shows: [2, -97] as At, lamps: [9, 10] as readonly number[] },
   /**
    * Who walks back with them, the sergeant and Bram: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
    * right of its middle, where they wait at the stair's foot, u from the armillary's middle, and their place in the court, u from the bench's marker.
@@ -118,6 +124,9 @@ function wayAt(s: number, side: number): At {
 const FOOT_S = along(...HOME.walkers[0].foot).s;
 /** How far along the way each group of lamps stands. */
 const LAMP_S = HOME.lamps.map((g) => along(g.reduce((a, p) => a + p[0], 0) / g.length, g.reduce((a, p) => a + p[1], 0) / g.length).s);
+
+/** How far along the way the foremost wizard is as each group lights. */
+const LIGHTS_AT = LAMP_S.map((s, k) => (HOME.fork.lamps.includes(k) ? along(...HOME.fork.shows).s : s - HOME.ahead));
 
 /** s since the last fight was won; negative before. */
 export const homeFor = (w: World): number => (w.home?.state[HS.t] ? w.home.state[HS.t] / T(1) : -1);
@@ -191,12 +200,24 @@ function lookThere(w: World): void {
   if (!st[HS.look] && (st[HS.off] || atStair(w) || st[HS.t] >= T(HOME.latest))) st[HS.look] = st[HS.t];
 }
 
+/** Has everybody taken the right way at the garden's fork? */
+function pastFork(w: World): boolean {
+  const b = w.bodies, [mx, my] = byRing(w, [0, 0]);
+  let any = false;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!isWizard(w, s)) continue;
+    if (b.y[s] - my > HOME.fork.past || along(b.x[s] - mx, b.y[s] - my).off > HOME.off) return false;
+    any = true;
+  }
+  return any;
+}
+
 function lightLamps(w: World): void {
   const { state: st, pos, lamps } = w.home!, k = st[HS.lit], t = st[HS.t];
   if (k >= lamps.length || !st[HS.look] || t - st[HS.look] < T(HOME.lights) || (k && t - lamps[k - 1] < T(HOME.step))) return;
   // (whatever holds the sergeant up on her way there, not long past the look)
   if (!k && !atStair(w) && t - st[HS.look] < T(HOME.look * 0.75)) return;
-  if (k >= HOME.first && pos[HP.far] < LAMP_S[k] - HOME.ahead) return;
+  if (k === lamps.length - 1 ? !pastFork(w) : k >= HOME.first && pos[HP.far] < LIGHTS_AT[k]) return;
   lamps[k] = t; st[HS.lit]++;
 }
 
@@ -293,13 +314,13 @@ function tickHome(w: World): void {
   const st = w.home!.state;
   if (!w.ring!.state[RS.over]) return;
   if (st[HS.t] < T(36000)) st[HS.t]++;
-  relightWestRoad(w);   // (the road they came by, and with it the academy's other street lamps; those on the way back wait their turn below)
   follow(w);
   fallDusk(w);
   mayLead(w);
   for (let k = 0; k < HOME.walkers.length; k++) walkAlong(w, k);
   lookThere(w);
   lightLamps(w);
+  if (pastFork(w)) relightWestRoad(w);   // (the road they came by, and with it the academy's other street lamps: until then every lamp that is lit is on the way)
   lightLanterns(w);
 }
 

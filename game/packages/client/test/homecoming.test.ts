@@ -1,4 +1,5 @@
 // The way back to the graduation court as seen (view3d/homecoming.ts, letter.ts): its lamps are the map's own, nothing is asked of anybody on it, and the letter is to be read at one's own lantern.
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HOME, RS, byRing, createWorld, lanternAt, step, NO_INPUT, type World } from '@wizard-sim/sim';
 import { courtPrompt } from '../src/court-text';
@@ -6,6 +7,7 @@ import { letterOpen } from '../src/letter';
 import { roomView, type BannerKit } from '../src/room-views';
 import { HomeLook, LETTER, lampLevel, waiting, waitingSpots } from '../src/view3d/homecoming';
 import { lanternLevel } from '../src/view3d/teaching';
+import { EVENING, MOOD_U, applyMood, setDusk } from '../src/world/mood';
 import opening from '../src/world/kit-opening.json';
 
 const won = (n = 1): World => createWorld(5, n, { room: 'opening', checkpoint: 'end' });
@@ -21,6 +23,20 @@ describe('the way back', () => {
         expect(Math.min(...lamps.map((l) => Math.hypot(l.x - 373 - x, l.y - 233 - y))), `group ${k}`).toBeLessThan(0.6);
       }
     });
+  });
+
+  it('lets evening fall over the light as it was set, and lift again without a trace', () => {
+    const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight();
+    scene.add(sun, hemi);
+    const st = { renderer: { toneMappingExposure: 1 } as THREE.WebGLRenderer, scene, sun };
+    const m = applyMood('golden', st), plants = MOOD_U.mdPlant.value.clone();
+    const now = () => [sun.intensity, sun.color.getHex(), hemi.intensity, hemi.color.getHex(), hemi.groundColor.getHex(), st.renderer.toneMappingExposure, sun.shadow.intensity, ...MOOD_U.mdPlant.value.toArray()];
+    const day = now();
+    expect(setDusk(m, plants, 1, st).sunAt).toEqual([...EVENING.sunAt]);
+    expect([sun.intensity, sun.color.getHex()]).toEqual([EVENING.sun, EVENING.sunCol]);
+    expect(setDusk(m, plants, 0, st).sunAt).toEqual(m.sunAt);
+    expect(now()).toEqual(day);
+    applyMood('day', st);
   });
 
   it('catches brighter than it burns, and ends steady', () => {

@@ -25,7 +25,7 @@ const NORTH = -12;
 /** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
 const OUT = 75;
 /** The thaw, from the moment that ice breaks up: s until it sets in at the road's foot, how fast (u/s) it runs out from there over the quay, s after which the rest goes with it, and how fast. */
-const THAWS = 1.2, DRAWS = 3.7, QUAY_DONE = 20, REST = 70;
+const SETS_IN = 1.2, DRAWS = 3.7, QUAY_DONE = 20, REST = 70;
 /** How much warmer the sun is round the road's foot once it is clear. */
 const WARMER = 0.14;
 /** How near (u) the camera is to the road's foot for the wet planks to be in its picture. */
@@ -38,7 +38,7 @@ const FLAKES = 2000, BOX = [64, 15, 44] as const;
 const STREAKS = 70, CHAFF = 170, WIND_REACH = 24;
 
 /** How far (u) from the road's foot the snow is gone, `s` seconds after its ice began to break up. */
-export const thawedTo = (s: number): number => Math.max(0, s - THAWS) * DRAWS + Math.max(0, s - QUAY_DONE) * REST;
+export const thawedTo = (s: number): number => Math.max(0, s - SETS_IN) * DRAWS + Math.max(0, s - QUAY_DONE) * REST;
 
 const smooth = (u: number): number => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
 /** How hard the wind blows out of the gate, s seconds after the snow set in: a gust as it opens, then a steady draught. */
@@ -107,7 +107,7 @@ const SOFT = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
-/** s the last of it takes to go once the party has Earth, far off in the quarry: the harbor has long been calm, and the court they come back to is the golden one. */
+/** s the last of it takes to go once the party has Earth, if the harbor's thaw hasn't had it: the court they come back to is the golden one. */
 const THAWS = 6;
 const thawed = (w: World): number => (!w.ring || ringPhase(w) === RING_PHASE.whole ? 0 : ringPhase(w) !== RING_PHASE.hangs ? 1 : smooth(w.ring.state[RS.t] / T(THAWS)));
 

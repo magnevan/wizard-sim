@@ -23,7 +23,7 @@ describe('the waves that hit', () => {
   });
 
   it('run in STORM.reach and no further, and never up to the quay\'s inner side', () => {
-    const w = stormy(), at = STORM_EDGES.quay.at[2], most = new Map<number, number>();
+    const w = stormy(), at = [-19, 55], most = new Map<number, number>();
     for (let t = 0; t < T(12); t++) {
       step(w, inputs({}));
       // straight in from the edge, the wave's way
@@ -49,11 +49,26 @@ describe('the waves that hit', () => {
     expect(wet(-50, 58)).toBe(false); expect(wet(-76, 46)).toBe(false); expect(inlandAt(w, ...byStore(w, [-76, 46]), STORM_EDGES.saddle)).toBeNull();
   });
 
+  it('run in as one front, with no jump where an edge bends', () => {
+    const w = stormy(), comes = (e: typeof STORM_EDGES.quay, x: number, y: number): number => { const p = inlandAt(w, ...byStore(w, [x, y]), e); return p && p.in < STORM.reach ? p.edge : NaN; };
+    for (const e of Object.values(STORM_EDGES)) {
+      const xs = e.at.map((p) => p[0]), ys = e.at.map((p) => p[1]);
+      let most = 0;
+      for (let y = Math.min(...ys); y < Math.max(...ys) + 8; y += 0.25) for (let x = Math.min(...xs); x < Math.max(...xs) + 8; x += 0.25) {
+        const here = comes(e, x, y);
+        for (const d of [comes(e, x + 0.25, y) - here, comes(e, x, y + 0.25) - here]) if (Math.abs(d) > most) most = Math.abs(d);
+      }
+      expect(most).toBeGreaterThan(0); expect(most).toBeLessThan(2.5);
+    }
+  });
+
   it('take no way in over water, or to floor above the edge\'s own', () => {
     const w = stormy();
     expect(inlandAt(w, ...byStore(w, [-24, 54]))).toBeNull();
     expect(inlandAt(w, ...byStore(w, [-11.5, 60.5]))).toBeNull();
     expect(inlandAt(w, ...spot(w))!.in).toBeGreaterThan(1);
+    // (the jetty's paving, over its rubble end and over its north side)
+    expect(inlandAt(w, ...byStore(w, [-14, 55]))!.in).toBeLessThan(STORM.reach); expect(inlandAt(w, ...byStore(w, [-11, 53]))!.in).toBeLessThan(STORM.reach);
   });
 
   it('hold back while the goblins swim to the landing, and come again after', () => {

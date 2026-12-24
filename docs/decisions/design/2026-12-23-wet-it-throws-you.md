@@ -20,11 +20,11 @@ topic: The opening and the battery
 
 | On the way up | Seconds | Throws | Lowest health |
 |---|---|---|---|
-| No care taken | 7.4 to 10.3 | 1 to 4 | 72 |
+| No care taken | 7.4 to 10.8 | 1 to 4 | 72 |
 | Shield | 5.9 | 0 | 98 |
 | Water ward | 6.1 | 0 | 94 |
-| Fire on yourself after each wave | 6.1 to 9.4 | 0 to 2 | 72 |
-| Along the south rim | 7.9 to 13.8 | 2 to 5 | 59 |
+| Fire on yourself after each wave | 6.1 to 8.4 | 0 to 2 | 77 |
+| Along the south rim | 8.7 to 13.8 | 2 to 5 | 53 |
 
 Nobody fell in. The throws are the party's together. Four wizards who freeze the gap by placing Cold now take about 25 s until the last is ashore, up from 17, because the first ones over are already being struck; with the ring or the spray it hardly matters.
 

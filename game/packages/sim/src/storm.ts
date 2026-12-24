@@ -29,8 +29,8 @@ export const WAVE_GO: readonly [number, number] = [0.78 / LONG, 0.62 / LONG];
 /** An edge the waves break over: a line of points along it, the highest floor behind it that they run up to, in metres as in the map (RoomDef.height), how many times STORM.reach they run in there, and how many times WAVE.in that takes them. */
 export interface StormEdge { readonly at: readonly (readonly [number, number])[]; readonly top: number; readonly runs: number; readonly takes: number }
 export const STORM_EDGES: Readonly<Record<string, StormEdge>> = {
-  /** The quay's outer landing, along the foot of its steps. The rest of the quay's outside faces away from the waves, or lies behind the ice. */
-  quay: { at: [[-15, 46.6], [-19.2, 48.2], [-20.6, 50.2], [-20.6, 58.6], [-19, 60.4]], top: -12, runs: 1, takes: 1 },
+  /** The quay's outer landing, a broken stone jetty: along its north side and the foot of the rubble at its end. The rest of the quay's outside faces away from the waves, or lies behind the ice. */
+  quay: { at: [[-9.6, 51.8], [-13.8, 51.4], [-15, 49.4], [-17, 49.2], [-19, 51.2], [-19, 59.6], [-17, 61.4]], top: -12, runs: 1, takes: 1 },
   /** The low wet saddle of the lighthouse's rock and its end of the causeway, along the side that faces the waves. They run in over the old road, all but the rock's south rim, and stop at its dry rise, which is higher. The further they run the longer they take: water much quicker than the wave behind it shoots ahead in a spike. */
   saddle: { at: [[-65.4, 44.6], [-62, 45.6], [-60, 47.6], [-58, 47.6], [-56, 45.6], [-52, 45.6], [-46.6, 50.8], [-40, 51.6]], top: -12, runs: 2.6, takes: 2.2 },
 };
@@ -42,33 +42,23 @@ export const WAVE = {
   in: 1.2, stands: 0.15, out: 2.5,
   /** What a u sideways costs the water, beside a u the way it goes. */
   aside: 3,
+  /** What a u further on foot costs the water, in u of the wave's way, when it could come sooner over another bit of the edge. */
+  round: 2,
   /** The furthest in that a map of it is ever needed, u: STORM.reach at its highest. */
   most: 26,
 } as const;
 
-/** How far in from an edge a place lies for the water (u, over the edge's `runs`), and where along the waves' way the bit of edge is that it comes over. */
+/** How far in from an edge a place lies for the water (u, over the edge's `runs`), and how far along its way a wave is when its water sets out for there. */
 export interface Inland { in: number; edge: number }
 const along = (x: number, y: number): number => x * WAVE_GO[0] + y * WAVE_GO[1];
 const EDGES = Object.keys(STORM_EDGES).map((id) => STORM_EDGES[id]);
-/** Bits of each of EDGES, SAMPLE u apart at most: x, y, and where along the waves' way. */
-const SAMPLE = 1, BITS = EDGES.map((e): readonly (readonly [number, number, number])[] => {
-  const bits: [number, number, number][] = [];
-  for (let k = 1; k < e.at.length; k++) {
-    const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k], n = Math.ceil(Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / SAMPLE);
-    for (let i = k > 1 ? 1 : 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n; bits.push([x, y, along(x, y)]); }
-  }
-  return bits;
-});
-/** What it costs the water to get on by (dx, dy): the way the wave goes counts whole, sideways WAVE.aside, and against it double. */
-const costs = (go: number, side: number): number => (go < 0 ? -2 * go : go) + WAVE.aside * Math.abs(side);
-/** u: bits of the edge that cost this much more than the cheapest still have a good say in when the water comes. */
-const SAY = 2;
 /**
- * The least cost of every bit of the edge. From the crystal. The time is a mean of all the bits, the cheap ones by far the most: with
- * the cheapest one's alone, two places side by side that it reaches over different bits would be wet a second apart, and the water's front torn between them.
+ * The least of every bit of the edge: the way the wave goes counts whole, sideways WAVE.aside, and against it double. From the crystal.
+ * When the water sets out is the soonest of every bit too, later by WAVE.round for each u that it is further than the nearest: so it
+ * changes evenly over the floor where an edge bends, and the front has no jumps in it.
  */
 function inland(e: StormEdge, x: number, y: number, out: Inland): boolean {
-  let best = out.in;
+  let best = Infinity, soon = Infinity;
   for (let k = 1; k < e.at.length; k++) {
     const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k];
     // on from an end of the segment to (x, y): u the wave's way, and u aside; both straight lines in t, so the least is at an end or where one of them is 0
@@ -76,16 +66,13 @@ function inland(e: StormEdge, x: number, y: number, out: Inland): boolean {
     for (let c = 0; c < 4; c++) {
       const a = c === 2 ? go0 : side0, b = c === 2 ? go1 : side1, t = c < 2 ? c : a === b ? 0 : a / (a - b);
       if (t < 0 || t > 1) continue;
-      best = Math.min(best, costs(go0 + (go1 - go0) * t, side0 + (side1 - side0) * t) / e.runs);
+      const go = go0 + (go1 - go0) * t, cost = (go < 0 ? -2 * go : go) + WAVE.aside * Math.abs(side0 + (side1 - side0) * t);
+      if (cost < best) best = cost;
+      soon = Math.min(soon, along(ax + (bx - ax) * t, ay + (by - ay) * t) + WAVE.round * cost);
     }
   }
-  if (best >= out.in) return false;
-  let sum = 0, all = 0;
-  for (const [bx, by, at] of BITS[EDGES.indexOf(e)]) {
-    const over = Math.max(0, costs(along(x - bx, y - by), (y - by) * WAVE_GO[0] - (x - bx) * WAVE_GO[1]) / e.runs - best) / SAY + 1, say = 1 / (over * over * over);
-    sum += say * at; all += say;
-  }
-  out.in = best; out.edge = sum / all;
+  if (best >= out.in * e.runs) return false;
+  out.in = best / e.runs; out.edge = soon - WAVE.round * best;
   return true;
 }
 

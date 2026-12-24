@@ -186,6 +186,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Visuals and deaths
 
 - 2026-12-23 · [The Regeneration aura is quiet](design/2026-12-23-quiet-regeneration-aura.md)
+- 2026-12-23 · [Several Sigil buffs on one wizard keep their own looks, each fainter](design/2026-12-23-several-buffs-each-fainter.md)
 - 2026-12-23 · [An elemental ward is an arc of light over the head, and Life makes you a little bigger](design/2026-12-23-ward-arc-over-the-head.md)
 - 2026-12-22 · [Archers shoot arrows: wood, iron and pale vanes, twice as fast](design/2026-12-22-archers-shoot-arrows.md)
 - 2026-12-22 · [The start court's teacher and graduates wear cream and navy](design/2026-12-22-court-people-cream-navy.md)

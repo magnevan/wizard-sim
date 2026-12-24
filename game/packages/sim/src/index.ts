@@ -78,7 +78,7 @@ export { DOCK, HARBOR, HARBOR_FOLK, HARBOR_WAY, dockStops, harborBody, harborFro
 export { SLIPPED, alongWay, catchesIn, isTorchbearer, newsBody, trailFires } from './slipped';
 export * from './basin';
 export * from './old-stone';
-export { surfAt } from './surfaces';
+export { cellAt, surfAt } from './surfaces';
 export * from './orderly';
 export { GARDEN, GARDEN_PHASE, gardenAt, gardenBody, gardenBrass, gardenDived, gardenHere, gardenPhase, gardenSince, gardenTicks } from './garden';
 export { GATE_FIGHT, GATE_PHASE, barrelSpot, gateBeat, gateBody, gatePhase, gateSince, gateSpot, gateSwing, gateTicks, gateWho, sergeantAway, type GateWho } from './gate-fight';

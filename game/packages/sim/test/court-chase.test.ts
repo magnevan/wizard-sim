@@ -1,6 +1,6 @@
 // The goblins on the way from the main gate to the harbor (court-chase.ts).
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BTN, CHASE, DOCK, EL, KIND, T, chaseNear, chases, createWorld, grasps, harborBody, hashWorld, loadRoom, restore, snapshot, spokenIn, step, type World } from '../src';
+import { BTN, CHASE, DOCK, EL, KIND, T, chaseAt, chaseNear, chases, createWorld, grasps, harborBody, hashWorld, loadRoom, restore, snapshot, spokenIn, step, type World } from '../src';
 import { SISTER } from '../src/harbor-folk';
 import { cast, goTo, hands, inputs, put } from './ice-play';
 import { hunter, pastGate, walkDown, wayInput } from './chase-play';
@@ -22,8 +22,8 @@ function inCourt(n = 1): World {
   return w;
 }
 /** Seat 0 coming out by the west gate as those on the road set off. */
-function outWest(): World {
-  const w = pastGate();
+function outWest(n = 1): World {
+  const w = pastGate(n);
   w.chase!.state[0] = 1;
   put(w, 0, -134, 18.5);
   till(w, 5, () => lot(w, true).length > 0, [-145, 18.5]);
@@ -106,50 +106,57 @@ describe('the goblins after the harbor\'s people', () => {
     expect([o.spoke > 0, o.spokeInFight || w.bodies.hp[0] < 100]).toEqual([true, false]); // (the dock worker still tells them)
   });
 
-  it('one that a railing keeps from a wizard does not press against it', () => {
+  it('one that a railing keeps from a wizard gives up and runs on', () => {
     for (const [x, y] of [[-203, 62], [-204, 76]] as const) {
-      const w = outWest(), b = w.bodies, them = lot(w, true), at = new Map<number, [number, number, number]>();
-      let still = 0;
-      put(w, 0, x, y);
-      them.forEach((i, k) => put(w, i, -211 + CHASE.roadSides[k], 68 + k * 9)); // (on the harbor's stair, which has railings)
-      for (let t = 0; t < T(30); t++) {
+      const w = outWest(), b = w.bodies, [i, ...rest] = lot(w, true), at = [0, 0, 0];
+      for (const j of rest) b.kind[j] = KIND.none;
+      put(w, 0, x, y); put(w, i, -211, y);
+      let still = 0, hunted = 0;
+      for (let t = 0; t < T(30) && b.kind[i] === KIND.enemy && w.chase!.tag[i]; t++) {
+        if (t < 3) b.lastHit[i] = w.clock[0]; // (it was hit from up there)
         step(w, inputs({}));
         b.hp[0] = 100;
-        for (const i of them) {
-          const a = at.get(i);
-          if (b.kind[i] !== KIND.enemy || !w.chase!.tag[i] || !a || b.ai[i] || Math.hypot(b.x[i] - a[0], b.y[i] - a[1]) > 0.4) at.set(i, [b.x[i], b.y[i], t]); else if (off(w, i, 0) > 2) still = Math.max(still, t - a[2]);
-        }
+        if (hunter(w, i)) hunted++;
+        if (b.ai[i] || Math.hypot(b.x[i] - at[0], b.y[i] - at[1]) > 0.4) { at[0] = b.x[i]; at[1] = b.y[i]; at[2] = t; } else still = Math.max(still, t - at[2]);
       }
-      expect(still).toBeLessThan(T(3));
+      expect([hunted > T(1), still < T(3), b.hp[0]]).toEqual([true, true, 100]);
     }
   });
 
-  it.each([76, 82, 88])('who runs past them and stops on the stair at y %i has no dock worker standing by the fight; he comes after it and speaks', (y) => {
-    const w = outWest(), b = w.bodies, hs = hands();
-    let stood = 0, spoke = -1, mixed = false, t = 0;
-    for (; t < T(20) && b.y[0] < y - 1; t++) { step(w, inputs({ 0: wayInput(w, 0, 1, hs, 'run') })); b.hp[0] = 100; }
-    for (; t < T(80) && spoke < 0; t++) {
-      step(w, inputs({ 0: t < T(25) ? {} : wayInput(w, 0, 1, hs, 'blade') }));
+  it.each([70, 74, 80])('one who is followed down the stair and fights at y %i has no dock worker setting off into it or near it; he speaks in peace after it', (y) => {
+    const w = outWest(), b = w.bodies, hs = hands(), them = lot(w, true);
+    put(w, 0, -211, y);
+    them.forEach((i, k) => { put(w, i, -211 + CHASE.roadSides[k], y - 5 - k * 2); b.lastHit[i] = w.clock[0]; });
+    let fought = 0, spoke = -1, mixed = false, early = false, came = false;
+    for (let t = 0; t < T(80) && spoke < 0; t++) {
+      step(w, inputs({ 0: t < T(4) ? {} : wayInput(w, 0, 1, hs, 'blade') }));
       b.hp[0] = 100;
-      const d = harborBody(w, DOCK), near = d >= 0 && lot(w, true).some((i) => hunter(w, i) && off(w, i, d) < 10);
-      stood = near ? stood + 1 : 0;
+      const d = harborBody(w, DOCK);
+      if (chaseNear(w)) fought++;
+      if (d >= 0 && ((!came && chaseNear(w)) || lot(w, true).some((i) => hunter(w, i) && off(w, i, d) < 5))) early = true;
+      came ||= d >= 0;
       if (spokenIn(w, 'harbor')?.key === 'seaFrozen') { spoke = t; mixed = chaseNear(w); }
-      expect(stood).toBeLessThan(T(4));
     }
-    expect([spoke > 0, mixed]).toEqual([true, false]);
+    expect([fought > T(4), early, spoke > 0, mixed]).toEqual([true, false, true, false]);
   });
 
   it('a wizard who runs ahead of a friend still meets the dock worker, who waits for the friend\'s fight to end', () => {
-    const w = pastGate(2), b = w.bodies, hs = [hands(), hands()];
-    let spoke = false, amid = 0;
-    for (let t = 0; t < T(150); t++) {
-      step(w, inputs({ 0: wayInput(w, 0, 2, hs[0], 'run'), 1: t < T(12) ? {} : wayInput(w, 1, 2, hs[1], 'blade') }));
+    const w = outWest(2), b = w.bodies, h = hands(), them = lot(w, true);
+    put(w, 0, -211, 84); put(w, 1, -211, 42);
+    them.forEach((i, k) => { put(w, i, -211 + CHASE.roadSides[k % 4], 46 + k * 0.8); b.lastHit[i] = w.clock[0]; });
+    let spoke = false, amid = 0, waited = 0, past = false;
+    for (let t = 0; t < T(120) && !past; t++) {
+      // (the friend only stands there at first)
+      step(w, inputs({ 1: t < T(20) ? {} : wayInput(w, 1, 2, h, 'blade') }));
+      b.hp[0] = b.hp[1] = 100;
       if (spokenIn(w, 'harbor')?.key === 'seaFrozen') spoke = true;
       const d = harborBody(w, DOCK);
-      if (d >= 0 && lot(w, true).some((i) => hunter(w, i) && off(w, i, d) < 5)) amid++;
-      if (t > T(60) && b.y[1] > 105) break;
+      if (d < 0) continue;
+      if (chaseAt(w, b.x[d], b.y[d])) waited++;
+      if (lot(w, true).some((i) => hunter(w, i) && off(w, i, d) < 5)) amid++;
+      past = b.y[d] < 38;
     }
-    expect([spoke, amid]).toEqual([true, 0]);
+    expect([spoke, waited > T(2), amid, past]).toEqual([true, true, 0, true]);
   });
 
   it('with everybody down they run on, and none goes while somebody sees it', () => {

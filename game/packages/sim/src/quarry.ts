@@ -96,6 +96,14 @@ export const quarryPhase = (w: World): number => (w.quarry ? w.quarry.state[QS.p
 /** Is the hammer stopped for good? */
 export const hammerStopped = (w: World): boolean => !!w.quarry && w.quarry.state[QS.mend] > 0;
 
+/** As it stands long after it was won: its goblins gone, the hammer still, Earth given and cast. */
+export function hammerDone(w: World): void {
+  if (!w.quarry) return;
+  const st = w.quarry.state;
+  st[QS.phase] = QUARRY_PHASE.clear; st[QS.seen] = st[QS.mend] = T(60); st[QS.blows] = st[QS.cast] = 1; st[QS.lift] = 1000;
+  grantRoute(w, EL.earth, ROUTE.earth);
+}
+
 const smooth = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 /** How high the head is t ticks after a blow: 0 on the slab, 1 at its highest. */
 export function liftAt(t: number): number {

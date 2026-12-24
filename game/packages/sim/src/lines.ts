@@ -95,6 +95,8 @@ const LIST = [
   { key: 'startled', by: 'ambushSoldier', text: 'Whoa! Was that you? That feels good!', seconds: 2.6 },
   { key: 'thanks', by: 'ambushSoldier', text: 'Thank you!', seconds: 2 },
   { key: 'toCamp', by: 'ambushSoldier', text: "They'll need a sword down at the camp. I'll go!", seconds: 3 },
+  // the sergeant at the hanging ring, once it has slipped back on her twice (court-fight.ts)
+  { key: 'cantShift', by: 'courtSergeant', text: "I can't shift it! Hit it with something heavy!", seconds: 3.8 },
 ] as const satisfies readonly Line[];
 
 export type LineKey = (typeof LIST)[number]['key'];

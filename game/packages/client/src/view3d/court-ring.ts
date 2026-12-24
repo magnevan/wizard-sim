@@ -8,7 +8,7 @@
  * why: design/2026-12-24-the-ring-off-its-track
  */
 import * as THREE from 'three';
-import { EL, LOOSE, RING_PHASE, RS, T, byRing, onRing, ringPhase, ringSergeant, ringWave, type World } from '@wizard-sim/sim';
+import { EL, LOOSE, RING_PHASE, RS, T, byRing, onRing, ringPhase, ringSergeant, ringWave, ringWorks, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel, looseSpin, yOf, type Inst, type KitData } from '../world/kit-render';
 import type { BodyFx } from './fx/infusion';
@@ -23,6 +23,8 @@ const HOLDS = [0, 0.1, 0.21] as const, OVER = 0.07;
 const UP = 0.2, SETTLES = 3.2;
 /** The sergeant's shove in her clip (s): it bites, she strains, and it has slipped back; and the share of the way it gives. */
 const BITES = 0.72, STRAINS = 1.38, SLIPPED = 1.58, GIVES = 0.035;
+/** The ring's no to whatever isn't Earth: how much it shivers, the share of its way; and the dull dust knocked off its low end, s and u along it. */
+const NO = { shivers: 0.014, puff: 0.9, wide: 5.5 };
 /** How far her walk carries her in one round of its clip, u. */
 const STRIDE = 1.8;
 /** Sparks where it grinds and off a blow, and s one of those lasts. */
@@ -33,8 +35,13 @@ const CHIP: Readonly<Record<number, number>> = { [EL.earth]: 0xa060ff, [EL.fire]
 const clamp = (k: number): number => Math.max(0, Math.min(1, k));
 const ease = (k: number): number => { const e = clamp(k); return e * e * (3 - 2 * e); };
 
-/** s into her shove, by the clip's own time; undefined with none under way. */
+/** s into her shove, by the clip's own time; undefined with none under way. The first sight's runs as the clip does; in those after it she holds the ring up a while before it slips. */
 function shoving(w: World, alpha: number): number | undefined {
+  const at = ringWorks(w, alpha), s = LOOSE.works;
+  if (at !== undefined) {
+    const [t0, t1, c0, c1] = at < s.bites ? [0, s.bites, 0, BITES] : at < s.holds ? [s.bites, s.holds, BITES, STRAINS] : at < s.slips ? [s.holds, s.slips, STRAINS, STRAINS] : at < s.slips + 0.2 ? [s.slips, s.slips + 0.2, STRAINS, SLIPPED] : [s.slips + 0.2, s.ends, SLIPPED, LOOSE.shoves];
+    return c0 + (c1 - c0) * (at - t0) / (t1 - t0) - (c0 === c1 ? 0.04 * (1 - Math.cos((at - t0) * 23)) : 0); // (she trembles as she holds it)
+  }
   const st = w.ring!.state, t = (st[RS.look] + alpha) / 60 - LOOSE.shove;
   return ringPhase(w) === RING_PHASE.hangs && st[RS.look] > 0 && t >= 0 && t < LOOSE.shoves ? t : undefined;
 }
@@ -42,7 +49,7 @@ function shoving(w: World, alpha: number): number | undefined {
 export function ringBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.ring || ringSergeant(w) !== i) return null;
   const t = shoving(w, alpha);
-  const b = w.bodies, st = w.ring.state, [ax, ay] = byRing(w, LOOSE.aside), now = (w.clock[0] + alpha) / 60, walks = t === undefined && st[RS.look] >= T(LOOSE.shove + LOOSE.shoves) && Math.hypot(b.x[i] - ax, b.y[i] - ay) > 0.2;
+  const b = w.bodies, st = w.ring.state, [ax, ay] = ringPhase(w) === RING_PHASE.hangs ? onRing(w, ...LOOSE.her) : byRing(w, LOOSE.aside), now = (w.clock[0] + alpha) / 60, walks = t === undefined && st[RS.look] >= T(LOOSE.shove + LOOSE.shoves) && Math.hypot(b.x[i] - ax, b.y[i] - ay) > (ringPhase(w) === RING_PHASE.hangs ? LOOSE.beside : 0.2);
   // (her maul is out of the way: she wants both hands for this)
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], ...(t !== undefined ? { move: 'shove', t } : walks ? { move: 'stride', t: (now * LOOSE.walks) / STRIDE } : { move: 'stand', t: now % 3.5 }) };
 }
@@ -60,7 +67,9 @@ export function ringHome(w: World, alpha = 0): number {
   const t = (st[RS.since] + alpha) / 60, was = n ? HOLDS[n - 1] : 0;
   const swung = !n ? 0 : t < UP ? was + (from + OVER - was) * ease(t / UP) : from + OVER * Math.exp(-(t - UP) * SETTLES) * Math.cos((t - UP) * 7);
   const s = shoving(w, alpha), gives = s === undefined ? 0 : GIVES * (s < STRAINS ? ease((s - BITES) / (STRAINS - BITES)) : 1 - ease((s - STRAINS) / (SLIPPED - STRAINS)));
-  return swung + gives + 0.0022 * Math.sin((w.clock[0] + alpha) * 0.9) * (1 + Math.sin((w.clock[0] + alpha) * 0.061)); // (it shudders where it grinds)
+  // (what isn't Earth only makes it shiver where it is)
+  const no = (st[RS.glance] + alpha) / 60, shivers = no < 0.8 && no < t ? NO.shivers * Math.exp(-no * 5) * Math.sin(no * 75) : 0;
+  return swung + gives + shivers + 0.0022 * Math.sin((w.clock[0] + alpha) * 0.9) * (1 + Math.sin((w.clock[0] + alpha) * 0.061)); // (it shudders where it grinds)
 }
 
 /** A streak lies the way its spark flies (`d`), thrown up and falling. */
@@ -99,12 +108,16 @@ export class CourtRingView {
   private glow = motes(3, [1, 1, 1], 'float f = .75 + .25 * sin(uTime * (31. + 17. * aSeed.x) + 9. * aSeed.y); p = vec3(0., .5, 0.); s = vec2((aSeed.z * 1.5 + 2.6) * f); vA = uK * f;', 'float c = pow(max(0., 1. - d), 5.); gl_FragColor = vec4(mix(vec3(.42, .1, 1.), vec3(1.), c), vA * (.4 * pow(max(0., 1. - d), 1.5) + c));');
   /** What flies off a blow, uTime 0 to 1 through it. */
   private chips = motes(CHIPS, [1, 1, 1], `float t = uTime, a = 6.2832 * aSeed.z; vec3 d = vec3(cos(a), .3 + 1.2 * aSeed.x, sin(a)) * (2. + 3. * aSeed.y); p = d * (1. - (1. - t) * (1. - t)) * .6 + vec3(0., 1. - 1.6 * t * t, 0.); ${ALONG} s = vec2(.16, 1.3 * (1. - .6 * t)); vA = uK * (1. - t);`, 'float c = 1. - abs(vUv.x - .5) * 2.; float g = c * smoothstep(0., .5, vUv.y) * vA; gl_FragColor = vec4(mix(uTint, vec3(1.), c * c * .8), g);');
+  /** Dark dust knocked off its low end, with no light in it, where something other than Earth met it: it hangs and drops, uTime 0 to 1 through it. x runs along the ring. */
+  private puff = motes(26, [1, 1, 1], `float x = aSeed.x - .5, a = 6.2832 * aSeed.z, o = sqrt(uTime); p = vec3(x * ${NO.wide.toFixed(1)} + cos(a) * .4 * o, 1. + x * x * 1.6 + (.5 + .9 * aSeed.y) * o - 1.3 * uTime * uTime, sin(a) * 1.1 * o); s = vec2(.5 + (.8 + .7 * aSeed.y) * o); vA = uK * min(1., uTime * 12.) * (1. - uTime);`, 'gl_FragColor = vec4(.17, .13, .13, .75 * vA * smoothstep(1., .3, d));');
   private wave = crest();
   /** The dust it kicks up, all along it: the scale carries it out, uTime 0 to 1 through its run. */
   private dust = motes(90, [1, 1, 1], 'float a = 6.2832 * aSeed.z; p = vec3(cos(a) * (1. - .09 * aSeed.x), 0., sin(a) * (1. - .09 * aSeed.x)); s = vec2(1.6 + 1.8 * aSeed.y); vA = uK * (.35 + .4 * aSeed.x);', 'gl_FragColor = vec4(.98, .84, .66, vA * smoothstep(1., .1, d));');
+  /** When the dust last began to drop, s by the clock. */
+  private dusts = -9;
   private placed: KitData | null = null;
 
-  constructor(private parent: THREE.Object3D) { this.group.add(this.grind.mesh, this.glow.mesh, this.chips.mesh, this.wave.mesh, this.dust.mesh); }
+  constructor(private parent: THREE.Object3D) { this.puff.mesh.renderOrder = 6; this.group.add(this.grind.mesh, this.glow.mesh, this.chips.mesh, this.puff.mesh, this.wave.mesh, this.dust.mesh); }
 
   /** The model on the armillary's middle, turned to where the ring leans out; nothing until it is there. */
   private place(data: KitData): void {
@@ -138,7 +151,9 @@ export class CourtRingView {
     const [fx, fy] = onRing(w, 0, LOOSE.foot), foot = ground(fx, fy), since = (st[RS.since] + alpha) / 60;
     // more of them as it is shoved or struck
     const s = shoving(w, alpha), more = Math.max(s !== undefined && s > BITES && s < SLIPPED ? 1 : 0, st[RS.steps] && since < 0.6 ? 1 : 0);
-    const spill = p === RING_PHASE.hangs ? 0.6 + 0.4 * more : p === RING_PHASE.rises ? 1 - ease(since / 0.7) : 0;
+    // (and they gutter for a moment at what isn't Earth)
+    const no = (st[RS.glance] + alpha) / 60, gutters = no < since && no < NO.puff ? 1 - 0.8 * (1 - ease(no / NO.puff)) : 1;
+    const spill = p === RING_PHASE.hangs ? (0.6 + 0.4 * more) * gutters : p === RING_PHASE.rises ? 1 - ease(since / 0.7) : 0;
     for (const m of [this.grind, this.glow]) { m.mesh.visible = spill > 0.01; m.mesh.position.set(sceneX(fx), foot.y, sceneZ(fy)); m.u.uK.value = spill; m.u.uTime.value = t; }
     this.roll(w, alpha, mx, my, ground);
     // off a blow: Earth's at the foot, anything else where it met it, in its own colour and fewer
@@ -146,8 +161,17 @@ export class CourtRingView {
     this.chips.mesh.visible = at < CHIP_S;
     if (at < CHIP_S) {
       this.chips.mesh.position.set(sceneX(cx), ground(cx, cy).y, sceneZ(cy)); this.chips.u.uTime.value = at / CHIP_S; this.chips.u.uK.value = own ? 1 : 0.7;
-      this.chips.mesh.scale.setScalar(own ? 1.5 : 0.6);
+      this.chips.mesh.scale.setScalar(own ? 1.5 : 0.8);
       this.chips.u.uTint.value.set(CHIP[own ? EL.earth : st[RS.by]] ?? 0xffd890);
+    }
+    // (a beam held on it meets it again and again: the dust drops once, and then once more)
+    if (t < this.dusts || (off < NO.puff && t - this.dusts >= NO.puff)) this.dusts = t - off;
+    const drops = t - this.dusts;
+    this.puff.mesh.visible = !own && drops < NO.puff;
+    if (this.puff.mesh.visible) {
+      const [x, y] = onRing(w, 0, LOOSE.row.out);
+      this.puff.mesh.position.set(sceneX(x), ground(x, y).y, sceneZ(y)); this.puff.mesh.rotation.y = Math.PI / 2 - LOOSE.way * Math.PI * 2;
+      this.puff.u.uTime.value = drops / NO.puff; this.puff.u.uK.value = 1;
     }
   }
 

@@ -4,7 +4,7 @@ import { downPrompt, type BatteryPrompt } from './battery-text';
 import { gained } from './gained';
 
 const HANDS: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x', hold: true }] };
-const WATER: BatteryPrompt = { head: 'You\'ve learned to call water', keys: [{ key: 'water' }, 'then', { key: 'rmb', hold: true }] };
+const WATER: BatteryPrompt = { head: 'You\'ve learned to call Water', keys: [{ key: 'water' }, 'then', { key: 'rmb', hold: true }] };
 
 export function basinPrompt(w: World, i: number): BatteryPrompt | undefined {
   const p = basinPhase(w);

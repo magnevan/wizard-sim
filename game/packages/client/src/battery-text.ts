@@ -54,7 +54,7 @@ export function downPrompt(w: World, i: number, final = false): BatteryPrompt | 
  * lit. The infusion's head is approved wording (r2-battery-transition).
  */
 export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
-  [BSTEP.hands]: { head: 'You\'ve learned to channel fire', keys: [F, 'then', { key: 'rmb', hold: true }] },
+  [BSTEP.hands]: { head: 'You\'ve learned to channel Fire', keys: [F, 'then', { key: 'rmb', hold: true }] },
   [BSTEP.after]: { head: 'Light the crystal', keys: [F, 'then', { key: 'rmb', hold: true }] },
 };
 

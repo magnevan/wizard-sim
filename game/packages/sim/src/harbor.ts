@@ -15,7 +15,7 @@
  *          floes (floes.ts), and the haul road's ice goes with the last of them.
  *
  * The lighthouse is the harbor's other well gone wild: as the first wizard comes down the stair the view looks round once at
- * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The haul road to the quarry (quarry.ts) starts beside the store, its foot under ice until meltRoad.
+ * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile; if a fight holds it up (gap.ts) and they wake first, it is let be. The haul road to the quarry (quarry.ts) starts beside the store, its foot under ice until meltRoad.
  *
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
@@ -348,7 +348,7 @@ export function doorsShut(w: World, alpha = 0): number {
 /** The doorway is cleared before they shut: nobody ends up in the leaves, or behind them. */
 function clearDoors(w: World): void {
   const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), o = BAY.doors, t = w.ice!.state[IS.since] / T(1);
-  if (harborPhase(w) !== ICE_PHASE.store || t < o.clears || t > o.waits + o.swings || w.ice!.state[IS.haul] >= T(ICE.haul)) return;
+  if (harborPhase(w) !== ICE_PHASE.store || t < o.clears || t > o.waits + o.swings) return;
   for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] !== KIND.none && inBox(o.way, b.x[i] - ox, b.y[i] - oy)) b.y[i] = Math.min(oy + o.way[3], b.y[i] + o.out * DT);
 }
 

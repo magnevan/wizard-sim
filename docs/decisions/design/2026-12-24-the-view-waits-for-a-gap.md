@@ -19,6 +19,6 @@ topic: The opening and the battery
 
 **Rejected.** Holding the goblins still during a look: they would have to stop in the middle of a swing. A key to skip it: one more thing to learn for four moments.
 
-**State.** `sim/src/gap.ts` (`LOOKS`, `hitSoon`). It is in the sim, so that everybody's view goes at the same time.
+**State.** `sim/src/gap.ts` (`LOOKS`, `hitSoon`). For the harbor, the hammer and the ring the sim decides, so that everybody's view goes at the same time. The wide portal's look has always been each screen's own, so there each screen waits for a gap round its own wizards.
 
 **Record.** [The hammer](2026-12-24-the-quarrys-hammer.md), [the ring](2026-12-24-the-ring-off-its-track.md), [the last fight](2026-12-24-the-last-fight.md).

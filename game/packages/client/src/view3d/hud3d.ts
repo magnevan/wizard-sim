@@ -150,6 +150,7 @@ export class Hud3D {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies,
       others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
+    this.asks.makeRoom(this.spoken.speaks);
     if (l.visible) c.drawImage(l.c, l.x, l.y);
     l.dirty = false;
     this.drawRune(c, t, toHud);

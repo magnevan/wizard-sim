@@ -4,7 +4,7 @@ import { downPrompt, type BatteryPrompt } from './battery-text';
 import { NAMED, gained } from './gained';
 
 const MEND: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x', hold: true }] };
-const EARTH: BatteryPrompt = { head: 'You\'ve learned to call earth', keys: [{ key: 'earth' }, 'then', { key: 'rmb', hold: true }] };
+const EARTH: BatteryPrompt = { head: 'You\'ve learned to call Earth', keys: [{ key: 'earth' }, 'then', { key: 'rmb', hold: true }] };
 
 export function quarryPrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!w.quarry || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;

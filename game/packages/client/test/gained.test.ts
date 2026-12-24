@@ -29,16 +29,20 @@ describe('the box for a new power', () => {
     ['arcane', 'arcane', (s, cast) => { const w = world('court'), st = w.ring!.state; st[RS.phase] = RING_PHASE.mended; st[RS.t] = T(s); st[RS.cast] = cast; return [w, courtPrompt]; }],
   ];
   it.each(STOPS)('%s: %s', (el, _, make) => {
-    const head = `You've learned to call ${el}`, show = (s: number, cast: number) => { const [w, prompt] = make(s, cast); return prompt(w, 0); };
+    const head = `You've learned to call ${el[0].toUpperCase()}${el.slice(1)}`, show = (s: number, cast: number) => { const [w, prompt] = make(s, cast); return prompt(w, 0); };
     for (const cast of [0, 1]) for (const s of [0, 1, NAMED - 0.1]) expect(show(s, cast), `${s} s, cast ${cast}`).toEqual({ head, keys: [] });
     expect(show(NAMED + 0.1, 1)).toBeUndefined();
     expect(show(LANDED + 0.1, 0)?.keys[0]).toEqual({ key: el });
   });
 
   it('names Earth and Cold to a friend who is somewhere else, and shows them no keys for Earth', () => {
+    for (const [k, head] of [[0, 'You\'ve learned to call Cold'], [3, 'You\'ve learned to call Earth']] as const) {
+      const [o, asks] = STOPS[k][2](1, 0);
+      o.bodies.x[0] -= 60; o.bodies.y[0] -= 60;
+      expect(asks(o, 0)?.head).toBe(head);
+    }
     const [w, prompt] = STOPS[3][2](1, 0);
     [w.bodies.x[0], w.bodies.y[0]] = byStore(w, [0, 40]);
-    expect(prompt(w, 0)?.head).toBe('You\'ve learned to call earth');
     w.quarry!.state[QS.mend] = T(QUARRY.earth + LANDED + 1);
     expect(prompt(w, 0)).toBeUndefined();
   });
@@ -48,7 +52,7 @@ describe('the box for a new power', () => {
     w.enc.state[0] = 1; w.enc.state[1] = BSTEP.hands; d.wellT[0] = 0; d.wellT[1] = T(WELL.surge) - 1;
     expect(fireComes(w)).toBeUndefined();
     d.wellT[1] = T(WELL.surge);
-    expect(fireComes(w)).toEqual({ head: 'You\'ve learned to channel fire', keys: [] });
+    expect(fireComes(w)).toEqual({ head: 'You\'ve learned to channel Fire', keys: [] });
     d.wellT[0] = 1;
     expect(fireComes(w)).toBeUndefined();
   });

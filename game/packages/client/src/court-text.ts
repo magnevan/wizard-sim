@@ -3,7 +3,7 @@ import { MAX_SEATS, RING_PHASE, RS, T, courtFought, riftWaits, ringPhase, type W
 import { downPrompt, type BatteryPrompt } from './battery-text';
 import { gained } from './gained';
 
-const ARCANE: BatteryPrompt = { head: 'You\'ve learned to call arcane', keys: [{ key: 'arcane' }, 'then', { key: 'rmb', hold: true }] };
+const ARCANE: BatteryPrompt = { head: 'You\'ve learned to call Arcane', keys: [{ key: 'arcane' }, 'then', { key: 'rmb', hold: true }] };
 /** s a portal hangs open with nobody of theirs left before they are shown again. */
 const WAITS = 8;
 

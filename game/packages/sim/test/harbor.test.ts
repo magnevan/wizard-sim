@@ -215,6 +215,8 @@ describe('the crystal', () => {
     let t = 0;
     while (harborPhase(w) === ICE_PHASE.quay && t++ < T(20)) step(w, inputs({ 0: { buttons: BTN.use } }));
     expect(t / 60).toBeCloseTo(ICE.haul, 0);
+    // (and whoever hauled them stands in front of them)
+    idle(w, 1); expect(w.bodies.y[0] - byStore(w, [0, 0])[1]).toBeGreaterThan(BAY.doors.way[3] - 0.2);
   });
 });
 

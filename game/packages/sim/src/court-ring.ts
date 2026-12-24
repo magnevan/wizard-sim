@@ -286,8 +286,8 @@ function tickRing(w: World): void {
   if (st[RS.phase] === RING_PHASE.hangs) layRow(w);
   if (!st[RS.look] && d > LOOSE.round) return;
   // (what there is to see waits for a gap as well: gap.ts)
-  if (!st[RS.look] && st[RS.waits] < T(LOOKS.waits) && hitSoon(w, ...byRing(w, [0, 0]), LOOSE.sees) && ++st[RS.waits] < T(LOOKS.waits)) return;
-  if (st[RS.look] < T(LOOSE.look)) { if (++st[RS.look] === T(LOOSE.haul)) haul(w); }
+  const waits = !st[RS.look] && st[RS.phase] === RING_PHASE.hangs && st[RS.waits] < T(LOOKS.waits) && hitSoon(w, ...byRing(w, [0, 0]), LOOSE.sees) && ++st[RS.waits] < T(LOOKS.waits);
+  if (!waits && st[RS.look] < T(LOOSE.look)) { if (++st[RS.look] === T(LOOSE.haul)) haul(w); }
   if (!courtFought(w)) return;
   tickSink(w);
   st[RS.down] = allDown(w) ? st[RS.down] + 1 : 0;

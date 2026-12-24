@@ -4,10 +4,10 @@ import { downPrompt, type BatteryPrompt } from './battery-text';
 import { NAMED, gained } from './gained';
 
 const HAUL: BatteryPrompt = { head: 'Shut the doors', keys: [{ key: 'x', hold: true }] };
-const COLD: BatteryPrompt = { head: 'You\'ve learned to call cold', keys: [{ key: 'cold' }, 'then', { key: 'rmb', hold: true }] };
+const COLD: BatteryPrompt = { head: 'You\'ve learned to call Cold', keys: [{ key: 'cold' }, 'then', { key: 'rmb', hold: true }] };
 
 const MEND: BatteryPrompt = { head: 'Mend the well', keys: [{ key: 'x' }] };
-const LIGHTNING: BatteryPrompt = { head: 'You\'ve learned to call lightning', keys: [{ key: 'lightning' }, 'then', { key: 'rmb', hold: true }] };
+const LIGHTNING: BatteryPrompt = { head: 'You\'ve learned to call Lightning', keys: [{ key: 'lightning' }, 'then', { key: 'rmb', hold: true }] };
 
 export function harborPrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!isHarbor(w) || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;

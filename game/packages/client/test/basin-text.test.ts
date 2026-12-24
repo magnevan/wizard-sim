@@ -24,11 +24,11 @@ describe('the dry basin\'s prompts', () => {
   it('Water\'s keys: once it has landed, until that wizard has cast it', () => {
     const w = open(2), st = w.basin!.state;
     st[BA.phase] = BASIN_PHASE.calm; st[BA.t] = 1;
-    expect(basinPrompt(w, 0)).toEqual({ head: 'You\'ve learned to call water', keys: [] });
+    expect(basinPrompt(w, 0)).toEqual({ head: 'You\'ve learned to call Water', keys: [] });
     st[BA.t] = T(4);
-    expect(head(w)).toBe('You\'ve learned to call water');
+    expect(head(w)).toBe('You\'ve learned to call Water');
     st[BA.cast] = 1;
     expect(head(w)).toBeUndefined();
-    expect(head(w, 1)).toBe('You\'ve learned to call water');
+    expect(head(w, 1)).toBe('You\'ve learned to call Water');
   });
 });

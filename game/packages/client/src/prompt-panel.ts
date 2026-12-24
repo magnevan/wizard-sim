@@ -16,7 +16,7 @@ import type { YardPrompt } from './yard-text';
 const HUD_W = 1130;
 
 const CSS = (): string => `
-.ask { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none; width: max-content; text-align: center; border: solid transparent; border-image: url(${hudUrl('banner')}) 30 62 fill / 20px 41px; border-width: 20px 41px; }
+.ask { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none; width: max-content; transition: opacity .15s; text-align: center; border: solid transparent; border-image: url(${hudUrl('banner')}) 30 62 fill / 20px 41px; border-width: 20px 41px; }
 .ask[hidden] { display: none; }
 .ask .say { margin: -10px 9px -9px; font-size: 20px; line-height: 40px; font-weight: 700; letter-spacing: 1px; white-space: nowrap; text-shadow: 0 1px 2px #000; }
 .ask.keys { border-image: url(${hudUrl('frame')}) 60 84 fill / 27px 38px; border-width: 27px 38px; padding: 0 9px; min-width: 200px; }
@@ -88,6 +88,7 @@ export class PromptPanel {
   /** What each key was last drawn at: down, how full its hold is; and the circle's beat. */
   private drawn: number[] = [];
   private beatQ = -1;
+  private glass = false;
   private showing = '';
   private paint = { x: 0, y: 0, w: HUD_W, h: 1 };
   /** Where the prompt now showing lies on the view (CSS px), or undefined for none. */
@@ -124,6 +125,12 @@ export class PromptPanel {
     });
     const b = this.beat ? Math.round(circleBeat(t) * 10) : -1;
     if (b !== this.beatQ) { this.beatQ = b; if (this.beat) this.beat.style.opacity = String(0.25 + b * 0.075); }
+  }
+
+  /** It turns to glass while whoever speaks stands behind it (`who`, CSS px). */
+  makeRoom(who: Cover | undefined): void {
+    const p = this.lies, over = !!p && !!who && p.x0 < who.x1 && p.x1 > who.x0 && p.y0 < who.y1 && p.y1 > who.y0;
+    if (over !== this.glass) { this.glass = over; this.root.style.opacity = over ? '0.35' : ''; }
   }
 
   private fill(head: string | undefined, row: readonly Token[]): void {

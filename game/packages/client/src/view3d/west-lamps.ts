@@ -26,12 +26,12 @@ export const lampsOut = (w: World): boolean => !!w.bend && lampOut(w, westLamps(
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u to the nearest wizard within which the violet light is drawn, and how high a lantern hangs. */
 const NEAR = 40, LANTERN = 3.9;
-/** The light from the court, from the marker west-gate at the foot of the stair: u across and down, u over the ground there (`by`: over that point's), u wide, how strong; `flat` lies on the floor. */
+/** The light from the court, from the marker west-gate at the foot of the stair: u across and down, u over the ground there (`by`: over that point's), u wide, how strong; `flat` lies on the floor and goes up and down with it. */
 const GATE: readonly { at: readonly [number, number]; by?: readonly [number, number]; up: number; wide: number; most: number; flat?: boolean }[] = [
-  { at: [0, 6], up: 0.1, wide: 17, most: 0.45, flat: true }, { at: [1, -16], up: 0.1, wide: 13, most: 0.34, flat: true },
+  { at: [2, 6], up: 0.14, wide: 20, most: 0.38, flat: true }, { at: [1, -16], up: 0.14, wide: 13, most: 0.34, flat: true },
   { at: [0, -7], by: [0, -7], up: 0.6, wide: 8, most: 0.22 },
   { at: [7.5, 2], up: 1.2, wide: 5, most: 0.34 }, { at: [12, 5], up: 1, wide: 8, most: 0.3 },
-  { at: [7.7, -14], by: [4, -15], up: 0.8, wide: 4, most: 0.45 }, { at: [-7.2, -13.5], by: [-4, -15], up: 0.8, wide: 4, most: 0.45 }, { at: [14, -17.5], by: [4, -16], up: 0.5, wide: 7, most: 0.34 },
+  { at: [7.7, -14], by: [4, -15], up: 0.8, wide: 4, most: 0.45 }, { at: [14, -17.5], by: [4, -16], up: 0.5, wide: 7, most: 0.34 },
 ];
 const LIGHT = 0x7d35ea;
 
@@ -47,6 +47,15 @@ export class WestLamps {
   private disc(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softPuff(), color: LIGHT, transparent: true, depthWrite: false }));
     m.raycast = () => {}; this.group.add(m); return m;
+  }
+
+  /** A disc `wide` u across round (x, y) that follows the ground: a flat one is cut off where a step or the next paving begins. */
+  private draped(ground: Ground, x: number, y: number, wide: number): THREE.Mesh {
+    const m = this.disc(), geo = new THREE.PlaneGeometry(1, 1, 32, 32).rotateX(-Math.PI / 2), pos = geo.attributes.position, mid = ground(x, y);
+    const [xx, xy] = [ground(x + 1, y), ground(x, y + 1)];   // (one u each way in the picture's own measure)
+    for (let i = 0; i < pos.count; i++) pos.setY(i, (ground(x + (pos.getX(i) * wide) / (xx.x - mid.x), y + (pos.getZ(i) * wide) / (xy.z - mid.z)).y - mid.y) / wide);
+    m.geometry.dispose(); m.geometry = geo;
+    return m;
   }
 
   sync(w: World, alpha: number, ground: Ground): void {
@@ -68,7 +77,7 @@ export class WestLamps {
       f.position.set(o.x, o.y + LANTERN, o.z + 0.1); f.scale.setScalar(4 + level * 1.6); f.material.opacity = Math.min(0.8, level * 0.36);
       p.position.set(o.x, o.y + 0.08, o.z); p.scale.setScalar(10); p.material.opacity = Math.min(0.6, level * 0.28);
     }
-    if (lit && !this.gate.length) for (const q of GATE) { const [ux, uy] = q.by ?? q.at, o = ground(g!.x + q.at[0], g!.y + q.at[1]), s = q.flat ? this.disc() : this.sprite(); s.position.set(o.x, ground(g!.x + ux, g!.y + uy).y + q.up, o.z); s.scale.setScalar(q.wide); this.gate.push(s); }
+    if (lit && !this.gate.length) for (const q of GATE) { const [ux, uy] = q.by ?? q.at, o = ground(g!.x + q.at[0], g!.y + q.at[1]), s = q.flat ? this.draped(ground, g!.x + q.at[0], g!.y + q.at[1], q.wide) : this.sprite(); s.position.set(o.x, ground(g!.x + ux, g!.y + uy).y + q.up, o.z); s.scale.setScalar(q.wide); this.gate.push(s); }
     const come = lit ? Math.min(1, at[at.length - 1] / 1.5) : 0;
     this.gate.forEach((s, j) => { s.visible = lit; (s.material as THREE.SpriteMaterial).opacity = GATE[j].most * come * (0.72 + 0.2 * Math.sin(now * 2.1 + j) + 0.12 * Math.sin(now * 7.3 + j * 2.6)); });
   }

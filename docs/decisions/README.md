@@ -221,6 +221,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)
 - 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)
 - 2026-12-23 · [Vines are chopped, not killed](design/2026-12-23-vines-sound-like-vines.md)
 - 2026-12-22 · [An archer's arrow lands with a thunk, not a pew](design/2026-12-22-arrows-sound-like-arrows.md)

@@ -16,11 +16,11 @@
  */
 import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
-  byRing, courtHush, silence, type SimEvent, type SpellSpec, type Terrain, type World,
+  byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
 } from '@wizard-sim/sim';
 import {
-  composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeFlight, composeFloorFire,
+  composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
@@ -31,6 +31,7 @@ import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
 import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 import { FireEar } from './fires';
+import { SetPieces, hushed } from './set-pieces';
 import { Crowd, MIX, TIER, type Tier } from './mix';
 
 /** How many of the room's own rock walls lie on the line from the ears to a source (a low bank muffles nothing). */
@@ -79,6 +80,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   // a lap's orbs can strike a tick apart (their ring re-spaces as one is spent): each is heard
   orbstrike: { gap: 0.01, max: 4, len: 0.5, prio: 5 },
   hit: { gap: 0.05, max: 5, len: 0.2, prio: 4 },
+  // the big things of the opening's second half: a hammer's blow, a bolt, a wagon's crash
+  piece: { gap: 0, max: 4, len: 1.2, prio: 8 },
   heal: { gap: 0.12, max: 2, len: 0.5, prio: 3 },
   foot: { gap: 0.09, max: 3, len: 0.15, prio: 1 },
 };
@@ -103,8 +106,8 @@ const SILENT: ReadonlyMap<string, number> = new Map();
 /** The sim has stood still this long (s): a pause or a stalled link. Sustained sounds fade until it moves. */
 const STILL_S = 0.2;
 
-interface Req { group: string; key: string; x: number; y: number; make: () => Plan; centred: boolean; gain: number; tier: Tier; }
-interface Want { plan: () => Plan; x: number; y: number; gain: number; centred?: boolean; /** What it sounds like as it ends, if not just a fade. */ tail?: () => Plan | null }
+interface Req { group: string; key: string; x: number; y: number; make: () => Plan; centred: boolean; gain: number; tier: Tier; /** Too big for a wall to muffle. */ open: boolean }
+interface Want { plan: () => Plan; x: number; y: number; gain: number; centred?: boolean; /** Too big for a wall to muffle. */ open?: boolean; /** What it sounds like as it ends, if not just a fade. */ tail?: () => Plan | null }
 
 const elOf = (id: number | undefined): ElementName | null => (id !== undefined && id >= 1 && id <= N_EL ? elementName(id) as ElementName : null);
 
@@ -215,6 +218,7 @@ export class SoundDirector {
   private lastX: Float64Array | null = null; private lastY: Float64Array | null = null;
   private lastCastTick = new Int32Array(MAX_SEATS).fill(-999);
   private fires = new FireEar();
+  private pieces: SetPieces;
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
   /** Sustained sounds with an ending of their own, and where they last were. */
@@ -238,7 +242,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) {}
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -256,7 +260,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -272,6 +276,7 @@ export class SoundDirector {
     this.watchEnemies(w);
     this.watchWalls(w);
     this.watchFeet(w);
+    this.watchPieces(w);
   }
 
   /** After each step a rollback replays: keep what was never heard, with the spell as it stood at that tick. */
@@ -297,10 +302,10 @@ export class SoundDirector {
   /** The infusion's sound without its sim event: the 3D page's demo (?infusion=, view3d/fx/infusion.ts). */
   infuse(delay = 0): void { this.ask('stinger', 0, 0, () => composeInfusion(delay), 1, true); }
 
-  private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = '', tier: Tier = centred ? TIER.you : this.about): void {
+  private ask(group: string, x: number, y: number, make: () => Plan, gain = 1, centred = false, sub = '', tier: Tier = centred ? TIER.you : this.about, open = false): void {
     if (this.hear && !this.hear(group === 'warning' ? 'attack' : group)) return;
     // what's yours has its own room: a crowd of the same kind can't use it up
-    this.pending.push({ group, key: group + sub + (tier === TIER.you ? ':you' : ''), x, y, make, gain, centred, tier });
+    this.pending.push({ group, key: group + sub + (tier === TIER.you ? ':you' : ''), x, y, make, gain, centred, tier, open });
   }
 
   private isMine(seat: number | undefined): boolean { return seat !== undefined && seat >= 0 && seat < MAX_SEATS && this.mine[seat] === 1; }
@@ -421,7 +426,8 @@ export class SoundDirector {
         if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
         if (e.ev === EV.horn) { this.ask('stinger', x, y, composeHorn, 1, true, 'horn'); return; }
         // graduation's lanterns (sim teaching.ts); the first graduate's is who -1
-        if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1), 1, true, 'bench');
+        if (e.ev === EV.benchChime && goingHome(w)) this.ask('stinger', x, y, composeLanternHome, isLocal(e.who) ? 0.75 : 0.35, true, isLocal(e.who) ? 'bench' : 'bench-other');
+        else if (e.ev === EV.benchChime) this.ask('stinger', x, y, () => composeBench(e.who + 1), 1, true, 'bench');
         else if (e.ev === EV.benchBurst) this.ask('stinger', x, y, composeWellBurst, 0.7, true);
         // silent here: the crystal lit, and the returning glass's panes and end (EV.wellLit, glassPane, glassEnd); see design/2026-12-22-crystal-bursts
         return;
@@ -497,6 +503,14 @@ export class SoundDirector {
         const x = b.x[i], y = b.y[i];
         this.ask('foot', x, y, () => composeFootstep(this.rand, heavy), 1, false, '', this.isMine(i) ? TIER.near : TIER.back);
       }
+    }
+  }
+
+  /** The hammer, the wagons, the lighthouse and the loose ring (set-pieces.ts). A bolt about to fall on you is a warning like an enemy's. */
+  private watchPieces(w: World): void {
+    for (const { x, y, make, aimed } of this.pieces.step(w)) {
+      const yours = aimed !== undefined && this.isMine(aimed);
+      this.ask(yours ? 'warning' : 'piece', x, y, make, 1, false, '', yours ? TIER.you : TIER.near, true);
     }
   }
 
@@ -595,6 +609,7 @@ export class SoundDirector {
     if (bench) { const u = w.teach!.state[TS.t] / T(LESSON.burst), stage = Math.floor(u * 4); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: bench.x, y: bench.y, gain: 0.5 + 0.5 * u }); }
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
+    for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });
     if (fire.ground) add('floorfire|fire', { plan: composeFloorFire, ...fire.ground });
@@ -624,13 +639,13 @@ export class SoundDirector {
     }
     this.limiter.frame();
     // the room's own rock, as near the line as it is, counts as well as the walls that come and go
-    const placeAt = (x: number, y: number): Place => placeOf(x, y, l, w.walls, terrainBetween(w.terrain, l.earX, l.earY, x, y));
+    const placeAt = (x: number, y: number, open = false): Place => open ? placeOf(x, y, l, null) : placeOf(x, y, l, w.walls, terrainBetween(w.terrain, l.earX, l.earY, x, y));
     if (this.pending.length) {
       const reqs = this.pending;
       this.pending = [];
       if (reqs.length > 1) reqs.sort((a, b) => (b.tier === TIER.you ? 1 : 0) - (a.tier === TIER.you ? 1 : 0) || RULES[b.group].prio - RULES[a.group].prio);
       for (const q of reqs) {
-        const place = q.centred ? { pan: 0, gain: 1, lowpass: 20000, wet: 0.4 } : placeAt(q.x, q.y);
+        const place = q.centred ? { pan: 0, gain: 1, lowpass: 20000, wet: 0.4 } : placeAt(q.x, q.y, q.open);
         if (place.gain * q.gain < INAUDIBLE) continue;
         const rule = RULES[q.group], g = this.limiter.admit(q.key, rule, now, rule.len, rule.prio >= 9 || q.tier === TIER.you);
         if (!g) continue;
@@ -652,7 +667,7 @@ export class SoundDirector {
     if (w.clock[0] !== this.lastNowTick) { this.lastNowTick = w.clock[0]; this.stillSince = now; }
     const still = now - this.stillSince > STILL_S;
     // (the armillary's silence, and the breath as its ring is home; a pause or a stalled link inside either must not hold the menu's clicks mute)
-    this.sink.mute((silence(w) === 1 || (courtHush(w) && atRing(w, l))) && !still);
+    this.sink.mute((silence(w) === 1 || (hushed(w) && atRing(w, l))) && !still);
     const want = still ? new Map<string, Want>() : this.wanted(w, l);
     const d = this.loops.sync(want);
     for (const id of d.stop) {
@@ -664,12 +679,12 @@ export class SoundDirector {
     }
     for (const { id, want: q } of d.start) {
       const plan = q.plan();
-      if (!this.hearPlan || this.hearPlan(plan)) { this.sink.loop(id, plan, placeAt(q.x, q.y), q.gain, this.loopTier(id)); this.onPlan?.(plan.name, true, id); }
+      if (!this.hearPlan || this.hearPlan(plan)) { this.sink.loop(id, plan, placeAt(q.x, q.y, q.open), q.gain, this.loopTier(id)); this.onPlan?.(plan.name, true, id); }
       if (q.tail) this.tails.set(id, { plan: q.tail, x: q.x, y: q.y });
       this.started.set(id, this.frameNow);
     }
     for (const { id, want: q } of d.update) { const t = this.tails.get(id); if (t) { t.x = q.x; t.y = q.y; } }
-    if (this.frames % 4 === 0) for (const { id, want: q } of d.update) this.sink.place(id, placeAt(q.x, q.y), q.gain);
+    if (this.frames % 4 === 0) for (const { id, want: q } of d.update) this.sink.place(id, placeAt(q.x, q.y, q.open), q.gain);
   }
 
   /** Your own held spell, charge or strain is yours; every other sustained sound is part of the fight. */

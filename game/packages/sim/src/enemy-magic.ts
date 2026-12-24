@@ -41,6 +41,8 @@ export const HEX = {
   first: 0.6, every: 1.6,
   /** u from the portal's edge to where its holder stands, and how near that he has to be to hold it. */
   beside: 0.7, near: 0.9,
+  /** s between two flinches of a portal that Arcane can't shut yet. */
+  bites: 0.4,
   /** How wide a tear's body is (radius), so how far apart they stand across the portal. */
   tear: 0.7,
 } as const;
@@ -51,7 +53,7 @@ export const RIFT = { none: 0, rip: 1, hauling: 2, open: 3, shut: 4 } as const;
 
 export const newMagic = (): EnemyMagic => ({
   st: new Uint8Array(MAX_RIFTS), t: new Int32Array(MAX_RIFTS), x: new Float64Array(MAX_RIFTS), y: new Float64Array(MAX_RIFTS), face: new Float64Array(MAX_RIFTS), half: new Float64Array(MAX_RIFTS),
-  by: new Int16Array(MAX_RIFTS * 2).fill(-1), next: new Int32Array(MAX_RIFTS), cap: new Uint8Array(MAX_RIFTS), firm: new Int32Array(MAX_RIFTS),
+  by: new Int16Array(MAX_RIFTS * 2).fill(-1), next: new Int32Array(MAX_RIFTS), cap: new Uint8Array(MAX_RIFTS), firm: new Int32Array(MAX_RIFTS), bit: new Int32Array(MAX_RIFTS).fill(-9999),
   tear: new Uint8Array(MAX_BODIES), from: new Uint8Array(MAX_BODIES), glassT: new Int32Array(MAX_BODIES),
 });
 
@@ -115,10 +117,11 @@ export function riftHeld(w: World, k: number): boolean {
   return false;
 }
 
-/** Arcane has met rift k: unless it is being hauled wider just then (`firm`), it shuts, its holders' glass bursts, and they reel. */
+/** Arcane has met rift k: unless it is being hauled wider just then (`firm`: it flinches, and they stagger), it shuts, its holders' glass bursts, and they reel. */
 export function shutRift(w: World, k: number): void {
   const m = w.magic!, b = w.bodies;
-  if ((m.st[k] !== RIFT.hauling && m.st[k] !== RIFT.open) || m.firm[k] > 0) return;
+  if (m.st[k] !== RIFT.hauling && m.st[k] !== RIFT.open) return;
+  if (m.firm[k] > 0) { if (w.clock[0] - m.bit[k] >= T(HEX.bites)) m.bit[k] = w.clock[0]; return; }
   m.st[k] = RIFT.shut; m.t[k] = 0;
   dropTears(w, k);
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.riftShut, who: k, x: m.x[k], y: m.y[k], amount: m.half[k], look: EL.arcane });

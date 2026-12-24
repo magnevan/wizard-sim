@@ -37,7 +37,7 @@
 // the full map and again on a page that builds only the kit within r u of it (?kitnear: the sim and its floors stay whole),
 // and every count (walked, updated, calls, tris, work) is printed full, crop and gap. A count that is more on the full map
 // than on the crop grows with the map. --check fails a gap over budget.crop[room][count] (a missing one is 0) by name:
-// "GROWS WITH THE MAP"; --write sets the gaps (rounded up to tens) under the same raise rule and --why as the budgets.
+// "GROWS WITH THE MAP"; --write sets the gaps (rounded up to tens; triangles at least CROP_TRIS) under the same raise rule and --why as the budgets.
 // A crop smaller than the view would show as calls and tris gaps. It is a run of its own, without the other budgets, and CI's own job.
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
@@ -62,6 +62,8 @@ const STATIONS = {
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];
 /** --crop: the box's half-side round the first spot, u (the default r). */
 const CROP_R = 200;
+/** --crop: the least triangle gap --write allows: far ground adds a few wide triangles to the tiles in view. why: code/2026-12-24-ground-in-tiles */
+const CROP_TRIS = 2000;
 /** A budget over a measured count: a fifth more, rounded up to tens; a category's at least 20 more, so small ones don't flap. */
 /** A work budget over a measured counter (exact counts): a tenth more, or 10 more, whichever is more. */
 const workRoom = (v) => Math.ceil(Math.max(v * 1.1, v + 10));
@@ -237,7 +239,7 @@ function flat(r) {
  * --crop: each room's first spot measured on the full map and again on a page that builds only the kit within CROP r u of
  * it (?kitnear, a box in sim u: the spot plus the page's scene-to-sim offset). Whatever a count is more on the full map
  * than on the crop grows with the map. The gaps are held to budget.crop[room][count] (a missing one is 0): --check fails
- * a count over it, --write sets them (rounded up to tens) under settle's raise rule.
+ * a count over it, --write sets them (rounded up to tens, triangles at least 2,000) under settle's raise rule.
  */
 async function cropRun(browser) {
   for (const room of rooms) {
@@ -263,7 +265,7 @@ async function cropRun(browser) {
       if (gap > 0) gaps[k] = gap;
       console.log(`${k.padEnd(28)}${String(a[k] ?? 0).padStart(10)}${String(b[k] ?? 0).padStart(10)}${String(gap).padStart(10)}${String(allowed[k] ?? 0).padStart(9)}`);
       if (check && gap > (allowed[k] ?? 0)) { failed++; console.log(`  GROWS WITH THE MAP: ${k} full ${a[k] ?? 0}, cropped ${b[k] ?? 0}, gap ${gap} > allowed ${allowed[k] ?? 0}`); }
-      if (check && (allowed[k] ?? 0) > 0 && gap < allowed[k] * 0.5 && allowed[k] > 20) console.log(`  SLACK: ${k} allowed gap ${allowed[k]} for ${gap}`);
+      if (check && (allowed[k] ?? 0) > 0 && gap < allowed[k] * 0.5 && allowed[k] > (k === 'tris' ? CROP_TRIS : 20)) console.log(`  SLACK: ${k} allowed gap ${allowed[k]} for ${gap}`);
     }
     // where the walked gap is: the categories
     for (const k of COUNTS) {
@@ -272,11 +274,12 @@ async function cropRun(browser) {
     }
     if (write) {
       const fresh = Object.fromEntries(Object.entries(gaps).map(([k, g]) => [k, Math.ceil(g / 10) * 10]));
+      fresh.tris = Math.max(fresh.tris ?? 0, CROP_TRIS);
       const old = budget.crop?.[room], out = {};
       for (const [k, v] of Object.entries(fresh)) {
         const was = old?.[k];
         if (was === undefined) { raises.push(`crop/${room} ${k}: new, allowed gap ${v}`); out[k] = v; }
-        else if (gaps[k] > was) { raises.push(`crop/${room} ${k}: ${was} -> ${v} (gap ${gaps[k]})`); out[k] = v; }
+        else if ((gaps[k] ?? 0) > was) { raises.push(`crop/${room} ${k}: ${was} -> ${v} (gap ${gaps[k]})`); out[k] = v; }
         else out[k] = was > SLACK * v ? v : was;
       }
       (budget.crop ??= {})[room] = out;

@@ -25,6 +25,8 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
 /** The portal: u it stands high and that for each u of its half width, room beside it for the cloth, and over it for each u it stands high, s it takes to close, and how open a rip is. */
 const TEAR = { high: 3, more: 0.55, room: 1.3, over: 0.5, shuts: 0.42, rip: 0.07 } as const;
+/** s a flinch lasts. */
+const FLINCH = 0.4;
 /** s a goblin takes to step out, and u behind the portal it starts from. */
 const STEP = { s: 0.4, from: 1.1 } as const;
 const SHAMANS = 8, UP = new THREE.Vector3(0, 1, 0);
@@ -304,10 +306,10 @@ class Tear {
     if (this.made !== half) { this.made = half; this.hole.geometry.dispose(); this.hole.geometry = new THREE.PlaneGeometry(2 * (half + TEAR.room), high * (1 + TEAR.over)).translate(0, (high * (1 + TEAR.over)) / 2, 0); }
     const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
     this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
-    const shut = st === RIFT.shut ? s / TEAR.shuts : 0;
+    const shut = st === RIFT.shut ? s / TEAR.shuts : 0, bitten = st === RIFT.shut ? 0 : flinch(w, k, t * 60);
     this.u.uHalf.value.set(half, high); this.u.uT.value = t; this.u.uSeed.value = k * 1.37 + 0.4;
-    this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : 1;
-    this.u.uHeld.value = st === RIFT.shut ? 1 : this.held; this.u.uFlash.value = st === RIFT.shut ? 1 - shut * shut : 0;
+    this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : 1 - 0.4 * bitten;
+    this.u.uHeld.value = st === RIFT.shut ? 1 : this.held; this.u.uFlash.value = st === RIFT.shut ? 1 - shut * shut : 0.75 * bitten;
     this.group.visible = true;
     this.group.position.copy(ground(m.x[k], m.y[k]));
     this.group.rotation.y = Math.PI / 2 - m.face[k] * TAU;
@@ -340,14 +342,19 @@ const HAUL_S = liveMeta(SHAMAN.model)?.clips.haul?.duration ?? 1;
 /** u from the grip to the middle of the crook. */
 const CROOK = 1.18;
 
+/** How hard portal k still flinches from Arcane that couldn't shut it yet, 1 as it bites to 0; t in ticks. */
+export const flinch = (w: World, k: number, t = w.clock[0]): number => Math.max(0, 1 - Math.max(0, t - w.magic!.bit[k]) / T(FLINCH)) ** 2;
+
 /** How he holds himself: a little bent, the staff up in one hand, the other out to the portal he holds; and a goblin stepping out of one starts from behind it. */
 export function shamanBodyFx(w: World, i: number): BodyFx | null {
   if (!w.magic || i < MAX_SEATS || w.bodies.kind[i] !== KIND.enemy || w.bodies.arch[i] !== ARCH.shaman) return null;
   const b = w.bodies, base: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
   if (b.down[i] || b.frozen[i]) return base;
   if (b.stun[i]) return { ...base, stoop: 0.75, reach: [0.2, 0.5, -0.1] };
-  const holds = riftHeldBy(w, i) >= 0, sway = 0.07 * Math.sin(w.clock[0] / 11 + i), up = b.ai[i] === AI.windup ? Math.min(1, b.aiT[i] / T(0.6)) * 0.55 : 0;
+  const rift = riftHeldBy(w, i), holds = rift >= 0, sway = 0.07 * Math.sin(w.clock[0] / 11 + i), up = b.ai[i] === AI.windup ? Math.min(1, b.aiT[i] / T(0.6)) * 0.55 : 0;
   // holding a portal he hauls: braced and leaning back (his model's own clip), with an arm out to it
+  const hurt = holds ? flinch(w, rift) : 0;
+  if (hurt > 0.05) return { ...base, move: 'haul', t: (w.clock[0] / 60 + i * 0.9) % HAUL_S, reach: [0.95, 0.6, 0.75], stoop: 0.85 * hurt, flash: 0.7 * hurt };
   if (holds) return { ...base, move: 'haul', t: (w.clock[0] / 60 + i * 0.9) % HAUL_S, reach: [0.95, 0.6, 0.75 + sway] };
   return { ...base, stoop: 0.18, reach: [0.25, 1, 0.45 + sway + up] };
 }

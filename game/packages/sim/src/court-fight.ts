@@ -7,9 +7,9 @@
  *   POURS   goblins come out of it, a rush of them first, and as long as it is held and there is room for more.
  *
  * Whoever has just stepped out of a portal as it shuts is left standing on our side, looking at where it was. The sergeant
- * and Bram hold the edges: she shoves whatever comes near on to its back, he fights; neither takes the last of them, or
- * touches a portal. The fight is won by court-ring.ts (RS.over); here is what keeps anybody from waiting for a goblin that
- * can't get to them.
+ * and Bram hold the edges: she shoves whatever comes near on to its back, he fights; neither touches a
+ * portal, and once both are shut he goes after the stragglers. The fight is won by court-ring.ts (RS.over); here is what
+ * keeps anybody from waiting for a goblin that can't get to them.
  *
  * Every place is counted from the armillary's middle, as in court-ring.ts. why: design/2026-12-24-the-last-fight
  */
@@ -44,11 +44,11 @@ export const LAST = {
   /** Every so many goblins goes for whoever holds an edge, if that is within `drawn` u. */
   drawn: 17, share: 4,
   /** Both shut, and for so many s nobody of theirs has been within `by` u of anybody, hurt or been hurt: they give up. And the longest anybody has to look for the last of them, s. */
-  lost: 6, by: 6, longest: 28,
-  /** With the last portal the raw magic they stood in is gone: whoever is left is thrown on their back for so many s, with at most this share of their health. */
-  reels: 1.4, hpLeft: 0.4,
-  /** Where Bram comes from as the ring goes home, and holds; how much faster than a soldier he runs in; u from there he goes for them. */
-  bram: { from: [-3, -43] as At, at: [3.5, -20] as At, haste: 1.9, keep: 6 },
+  lost: 4, by: 6, longest: 15,
+  /** With the last portal the raw magic they stood in is gone: whoever is left is thrown on their back for so many s, and any hit finishes them. */
+  reels: 1.4, hpLeft: 1,
+  /** Where Bram comes from as the ring goes home, and holds; how much faster than a soldier he runs in; u from there he goes for them; and s after the last portal is shut that he goes after whoever is left. */
+  bram: { from: [-3, -43] as At, at: [3.5, -20] as At, haste: 1.9, keep: 6, after: 3 },
   /** Where she holds once the near portal is shut, and how fast she goes there. */
   her: { at: [29, -13] as At, runs: 5 },
   /** Her shove: how near one comes, u; s from its start to the push and to its end; how far it reaches and throws, and s they lie. */
@@ -116,8 +116,18 @@ function toWizard(w: World, x: number, y: number): number {
 }
 
 const bothShut = (w: World): boolean => riftDone(w, 0) && riftDone(w, 1);
-/** With both shut, the last two are the wizards'. */
-const leaveThem = (w: World): boolean => bothShut(w) && left(w) <= 2;
+/** With both shut, and once the wizards have had their go at the rest, Bram goes after whoever is nearest to him: their body, or -1. */
+function straggler(w: World): number {
+  if (!w.court || w.court.state[CF.shut] < T(LAST.bram.after)) return -1;
+  const i = courtBram(w), b = w.bodies;
+  let best = -1, bd = Infinity;
+  for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
+    if (!courtFoe(w, k)) continue;
+    const d = len(b.x[k] - b.x[i], b.y[k] - b.y[i]);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
 
 /** Bram runs in as the ring goes home. */
 function bringBram(w: World): void {
@@ -148,7 +158,7 @@ function tickHer(w: World): void {
         const dx = b.x[k] - b.x[i], dy = b.y[k] - b.y[i], d = len(dx, dy) || 1;
         if (d - b.r[k] > s.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) > 0.2) continue;
         b.down[k] = Math.max(b.down[k], T(s.lies));
-        b.hp[k] = Math.max(leaveThem(w) ? 1 : 0, b.hp[k] - s.hurts);
+        b.hp[k] = Math.max(0, b.hp[k] - s.hurts);
         addKnock(w, k, dx / d, dy / d, s.throws);
       }
     }
@@ -228,7 +238,7 @@ function unglaze(w: World): void {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!courtFoe(w, i)) continue;
-    b.hp[i] = Math.min(b.hp[i], b.maxHp[i] * LAST.hpLeft);
+    b.hp[i] = Math.min(b.hp[i], LAST.hpLeft);
     b.down[i] = Math.max(b.down[i], T(LAST.reels));
     if (b.arch[i] !== ARCH.shaman) continue;
     const pane = paneOf(w, i);
@@ -298,11 +308,15 @@ export function withCourtFight(m: Mode): Mode {
       ...m.enemies,
       restAt: (w, i) => (stares(w, i) ? [w.bodies.x[i], w.bodies.y[i]] : m.enemies?.restAt?.(w, i)),
       target: (w, i) => edgePrey(w, i) ?? m.enemies?.target?.(w, i) as number,
-      allyPost: (w, i) => (isBram(w, i) ? byRing(w, LAST.bram.at) : m.enemies?.allyPost?.(w, i)),
+      allyPost: (w, i) => {
+        if (!isBram(w, i)) return m.enemies?.allyPost?.(w, i);
+        const k = straggler(w);
+        return k >= 0 ? [w.bodies.x[k], w.bodies.y[k]] : byRing(w, LAST.bram.at);
+      },
       allyMinds: (w, i, t) => {
         if (!isBram(w, i)) return m.enemies?.allyMinds?.(w, i, t) ?? true;
         const [x, y] = byRing(w, LAST.bram.at);
-        return courtFoe(w, t) && !holds(w, t) && !leaveThem(w) && len(w.bodies.x[t] - x, w.bodies.y[t] - y) < LAST.bram.keep;
+        return courtFoe(w, t) && !holds(w, t) && (straggler(w) >= 0 || len(w.bodies.x[t] - x, w.bodies.y[t] - y) < LAST.bram.keep);
       },
     },
     spares: (w, i) => isBram(w, i) || (m.spares?.(w, i) ?? false),

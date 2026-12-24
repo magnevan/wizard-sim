@@ -67,7 +67,7 @@ describe('the near portal, then the wide one', () => {
   it('doesn\'t shut while it is being hauled, and does with the next hit after', () => {
     const w = fight();
     shut(w, 0); idle(w, LAST.after + 0.3);
-    shut(w, 1); expect(w.magic!.st[1]).toBe(RIFT.open);
+    shut(w, 1); expect(w.magic!.st[1]).toBe(RIFT.open); expect(w.magic!.bit[1]).toBe(w.clock[0]); // (it flinches)
     idle(w, LAST.hauls); shut(w, 1);
     expect(w.magic!.st[1]).toBe(RIFT.shut);
   });
@@ -138,7 +138,7 @@ describe('winning', () => {
 });
 
 describe('the two at the edges', () => {
-  it('are at their posts, fight, and leave the portals and the last two to the wizards', () => {
+  it('are at their posts, fight, and leave the portals to the wizards', () => {
     const w = pouring(), b = w.bodies, bram = courtBram(w), her = ringSergeant(w);
     let shoved = 0, hit = 0;
     for (let k = 0; k < 6; k++) { spawnEnemy(w, ARCH.swarmer, ...byRing(w, [(k & 1 ? LAST.her : LAST.bram).at[0] + 1 - k * 0.3, (k & 1 ? LAST.her : LAST.bram).at[1] + 2])); }
@@ -147,14 +147,21 @@ describe('the two at the edges', () => {
     expect(Math.hypot(b.x[bram] - byRing(w, LAST.bram.at)[0], b.y[bram] - byRing(w, LAST.bram.at)[1])).toBeLessThan(LAST.bram.keep + 3);
     expect(shoved).toBeGreaterThan(0); expect(hit).toBeGreaterThan(0);
     expect(w.magic!.st[1]).toBe(RIFT.open);
-    // both shut, and one goblin at each of them
-    for (const i of foes(w)) b.hp[i] = 0;
-    w.magic!.firm[1] = 0; shut(w, 1); step(w, inputs({}));
-    for (const i of foes(w).slice(2)) b.hp[i] = 0;
-    for (const [k, i] of foes(w).slice(0, 2).entries()) { const p = byRing(w, (k ? LAST.her : LAST.bram).at); b.x[i] = p[0] + 1.2; b.y[i] = p[1]; b.hp[i] = 5; }
-    const n = foes(w).length;
-    idle(w, LAST.lost - 1);
-    expect(foes(w).length).toBe(n);
+  });
+
+  it('sees Bram finish whoever is left once both are shut, for wizards who only stand there', () => {
+    for (const n of [1, 4]) {
+      const w = pouring(n); w.magic!.firm[1] = 0;
+      shut(w, 1);
+      for (let i = 0; i < n; i++) put(w, i, ...byRing(w, [-30, 5 + i]));
+      step(w, inputs({}));
+      for (const i of foes(w)) expect(w.bodies.hp[i]).toBeLessThanOrEqual(LAST.hpLeft);
+      let killed = 0;
+      const was = foes(w).length;
+      idle(w, LAST.longest + 0.5, () => { if (w.court!.state[CF.shut] < T(LAST.longest) - 2 && !w.ring!.state[RS.over]) killed = was - foes(w).length; });
+      expect(killed, `${n}`).toBeGreaterThan(1);
+      expect(w.ring!.state[RS.over]).toBe(1);
+    }
   });
 
   it('gets Bram up again when he is out of health', () => {

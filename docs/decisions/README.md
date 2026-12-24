@@ -122,6 +122,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
 - 2026-12-24 · [The last fight: one portal to learn on, one hauled wide, and Arcane shuts both](design/2026-12-24-the-last-fight.md)
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
+- 2026-12-24 · [The quarry's hammer breaks whatever is frozen under it, and stopping it gives you Earth](design/2026-12-24-the-quarrys-hammer.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
@@ -325,6 +326,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
+- 2026-12-24 · [A mesh that spans the map is drawn a tile at a time](code/2026-12-24-ground-in-tiles.md)
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)
 - 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)

@@ -41,6 +41,8 @@ import { RingLook } from './ring-look';
 import { CourtRingView, ringBodyFx } from './court-ring';
 import { FightLook, fightBodyFx } from './fight-look';
 import { HarborRockView } from './harbor-rock';
+import { QuarryLook } from './quarry-look';
+import { QuarryView } from './quarry';
 import { FloesView, floeBodyFx } from './harbor-floes';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
@@ -136,6 +138,7 @@ export class View3D implements GameView {
   private readonly batteryLead = new BatteryLead();
   private flameLead = new FlameLead();
   private harborLook = new HarborLook();
+  private quarryLook = new QuarryLook();
   private ringLook = new RingLook();
   private fightLook = new FightLook();
   private readonly courtLook = new CourtLook();
@@ -164,6 +167,7 @@ export class View3D implements GameView {
   private yardFire: YardFireView | null = null;
   private harbor: HarborView | null = null;
   private harborRock: HarborRockView | null = null;
+  private quarry: QuarryView | null = null;
   private courtRing: CourtRingView | null = null;
   private floes: FloesView | null = null;
   private stormSea: StormSea | null = null;
@@ -416,8 +420,9 @@ export class View3D implements GameView {
       // the grass floors and fight grounds, so drift shade crosses a path through a lawn but not a plaza
       const lawns: THREE.Object3D[] = [];
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
-      for (const o of built) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of built) batch?.cut(o, false); }
+      // (batched pieces are hidden: shown on their own for the bakes that draw only them)
+      for (const o of [...built, ...lawns]) batch?.cut(o, true);
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of [...built, ...lawns]) batch?.cut(o, false); }
       useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {
@@ -644,12 +649,14 @@ export class View3D implements GameView {
       const fight = this.flameLead.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and round the harbor once, then west over the causeway's gap (harbor-look.ts)
       const bay = this.harborLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
+      // and to the quarry's hammer (quarry-look.ts)
+      const pit = this.quarryLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and out over the court for the ring off its track (ring-look.ts)
       const court = this.ringLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and to the last fight's portals (fight-look.ts)
       const rifts = this.fightLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, court.pull, rifts.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + court.x + rifts.x, y: look.y - north + lean.y + fight.y + bay.y + court.y + rifts.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -779,6 +786,8 @@ export class View3D implements GameView {
       if (isHarbor(w)) (this.floes ??= new FloesView(this.scene)).sync(w, alpha, ground); else this.floes?.hide();
       if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();
       prof.end();
+      prof.begin('quarry');
+      if (w.quarry) (this.quarry ??= new QuarryView(this.scene, this.spells.stage.scene, this.spells.earth.impacts, ground)).sync(w, alpha, this.kit.data, ground); else this.quarry?.hide();
       prof.begin('court ring');
       if (w.ring) (this.courtRing ??= new CourtRingView(this.scene)).sync(w, alpha, this.kit.data, ground); else { this.courtRing?.hide(); looseSpin('even'); }
       prof.end();

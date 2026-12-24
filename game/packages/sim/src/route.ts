@@ -1,7 +1,7 @@
 /**
  * What the campaign's route gives the party, in order: Sigil from the start, but only its weapon casts (cast.ts,
  * world.ts sigilWeaponsOnly), then Life at the infirmary's well, Fire at the battery's infusion and Shield at the
- * dark pylon's well past the bridge (flame.ts), then Water at the dry basin (basin.ts) Cold at the harbor's cold store (harbor.ts) and Lightning at its lighthouse (lighthouse.ts). Earth is the quarry's, and Arcane comes last, in the court (court-ring.ts). Each grant raises the party's pool
+ * dark pylon's well past the bridge (flame.ts), then Water at the dry basin (basin.ts) Cold at the harbor's cold store (harbor.ts), Lightning at its lighthouse (lighthouse.ts) and Earth at the quarry's hammer (quarry.ts). Arcane comes last, in the court (court-ring.ts). Each grant raises the party's pool
  * (world.ts unlock) and fills it in everyone here. why: code/2026-12-21-route-progression
  */
 import { CAMPAIGN, CASTING, RUNES, WELL } from './config';

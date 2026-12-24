@@ -19,10 +19,22 @@ describe('the bend above the quarry', () => {
     for (const n of [1, 2, 4]) {
       const r = clearBend(n, 'hammer');
       if (process.env.TOLD) console.log(n, r);
-      expect(r.shatters, `${n}`).toBeGreaterThan(0);
+      expect(r.shatters, `${n}`).toBeGreaterThan(1);
       expect(r.brute).toBeGreaterThan(2); expect(r.brute).toBeLessThan(12);
       expect(r.seconds).toBeGreaterThan(8); expect(r.seconds).toBeLessThan(30);
     }
+  });
+
+  it('has the brute badly hurt by the first break, and not finished before the third', () => {
+    let hp = 0, frozen = 0, first = -1;
+    const r = clearBend(1, 'hammer', 5, 120, (w) => {
+      const i = bruteOf(w), b = w.bodies;
+      if (first < 0 && frozen > 1 && i >= 0 && !b.frozen[i]) first = b.hp[i] / b.maxHp[i];
+      if (i >= 0) { frozen = b.frozen[i]; hp = Math.max(hp, b.hp[i] / b.maxHp[i]); }
+    });
+    expect(hp).toBe(1);
+    expect(first).toBeGreaterThan(0.4); expect(first).toBeLessThan(0.75);
+    expect(r.shatters).toBe(3);
   });
 
   it('waits for the hammer: nobody is there while it pounds, and they start over with the quarry\'s fight below', () => {

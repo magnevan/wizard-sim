@@ -13,11 +13,15 @@ function fight(w: World, i: number, h: Hands, how: How): Partial<PlayerInput> {
   if (!near) return {};
   const t = br >= 0 && !(near[1] < 1.9 && near[0] !== br) ? br : near[0], brute = t === br, d = Math.hypot(b.x[t] - b.x[i], b.y[t] - b.y[i]), aim = aimAt(w, i, b.x[t], b.y[t]);
   // back down the cut from a brute who can walk, and round its corner to an archer
-  const cut = b.y[i] > oy + 4, to: readonly [number, number] = cut && !brute ? [ox - 1.6, oy] : [b.x[t], b.y[t]];
+  const cut = b.y[i] > oy + 4, to: readonly [number, number] = cut && !brute ? (b.x[i] < ox - 3.5 ? [ox - 1.6, oy + 30] : [ox - 1.6, oy]) : [b.x[t], b.y[t]];
   const walk = brute && !b.frozen[t] && d < 5 && how !== 'blade' ? (b.y[i] < oy + 26 ? goTo(w, i, ox - 2.4 + (i % 2) * 1.6, oy + 30) : goTo(w, i, ox - 8, oy + 33)) : (cut && !brute) || d > (how === 'blade' || !brute ? 1.5 : 7) ? goTo(w, i, ...to) : {};
+  // (a friend in the line would take the blow, and one lying there would never get up: step aside until it is clear)
+  const ux = (b.x[t] - b.x[i]) / d, uy = (b.y[t] - b.y[i]) / d, off = (k: number): number => (b.x[k] - b.x[i]) * uy - (b.y[k] - b.y[i]) * ux, along = (k: number): number => (b.x[k] - b.x[i]) * ux + (b.y[k] - b.y[i]) * uy;
+  const inLine = [0, 1, 2, 3].find((k) => k !== i && w.seats.active[k] && along(k) > 0 && along(k) < d && Math.abs(off(k)) < 0.9);
   const c = casting(h);
   if (c) return { ...walk, ...aim, ...c };
   if (b.hp[i] < 50 && rune(w, i, EL.life) >= 1) { begin(h, EL.life, BTN.self, 8); return walk; }
+  if (inLine !== undefined && d < 8.5 && how === 'hammer' && brute && b.frozen[t]) { const q = off(inLine) > 0 ? -1 : 1; return { ...goTo(w, i, b.x[i] + uy * q * 2, b.y[i] - ux * q * 2), ...aim }; }
   if (how !== 'blade' && d < 8.5 && !(cut && !brute)) {
     if (how === 'hammer' && brute) {
       if (b.frozen[t]) { if (rune(w, i, EL.earth) >= 1) begin(h, EL.earth, BTN.force, 30); } else if (b.wet[t] && rune(w, i, EL.cold) >= 1 && rune(w, i, EL.earth) >= 0.9) begin(h, EL.cold, BTN.area, 6);
@@ -28,13 +32,14 @@ function fight(w: World, i: number, h: Hands, how: How): Partial<PlayerInput> {
 }
 
 export interface Told { brute: number; seconds: number; hurt: number; downs: number; shatters: number; retries: number }
-/** From the cut's foot until nobody is left: s from their waking to the brute's end and to the last one's, damage and times down between them, how often he broke, and starts over. */
-export function clearBend(players: number, how: How, seed = 5, limit = 120): Told {
+/** From the cut's foot until nobody is left: s from their waking to the brute's end and to the last one's, damage and times down between them, how often he broke, and starts over. `see` looks on after each tick. */
+export function clearBend(players: number, how: How, seed = 5, limit = 120, see?: (w: World) => void): Told {
   const w = bend(players, seed), b = w.bodies, hs = Array.from({ length: players }, hands), out: Told = { brute: -1, seconds: -1, hurt: 0, downs: 0, shatters: 0, retries: 0 };
   let on = -1;
   for (let t = 0; t < limit * 60; t++) {
     const hp = hs.map((_, i) => b.hp[i]);
     step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, bendPhase(w) === BEND_PHASE.wait ? goTo(w, i, ...byBend(w, [-1.6 + (i % 2) * 1.4, 4])) : fight(w, i, h, how)]))));
+    see?.(w);
     hs.forEach((_, i) => { out.hurt += Math.max(0, hp[i] - Math.max(0, b.hp[i])); });
     for (const e of w.events) { if (e.ev === EV.downed) out.downs++; if (e.kind === 'shatter' && b.arch[e.who] === ARCH.brute) out.shatters++; if (e.ev === EV.wiped) { out.retries++; out.brute = -1; } }
     if (on < 0 && bendPhase(w) === BEND_PHASE.on) on = t;

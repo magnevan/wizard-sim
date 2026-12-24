@@ -64,7 +64,11 @@ export interface Possession {
   readonly splash: number;
   /** Its one close blast: Area, and the Weapon's imbued burst too, make a ring this wide on the side it faces. */
   readonly ring: number;
-  readonly fullRing?: boolean;
+  /**
+   * It stands in the open: its ring is a whole one, made with the cursor on it (`at`), and aimed anywhere else the Weapon's
+   * burst is a fan `reach` u long (`perRune` longer a rune) and `half` turns to either side.
+   */
+  readonly open?: { readonly at: number; readonly reach: number; readonly perRune: number; readonly half: number };
   /** Stepping away gives the seat's pools back full, in a campaign area too. */
   readonly refill?: boolean;
 }

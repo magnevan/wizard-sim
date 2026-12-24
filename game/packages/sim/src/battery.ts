@@ -37,6 +37,12 @@ export const BATTERY = {
   placeClear: 1,
   /** A defence's ring: a half-ring on the enemy's side. The wall hides about 4 units of ground behind it, so it has to reach past that. */
   ringRadius: 7,
+  /**
+   * A lotus stands in the open, so it aims its close blast as a wizard on foot does. With the cursor on it (within `at` u, its
+   * plinth) that is a whole ring; aimed out it is a fan of fire from its open petals, this long (u), this much longer a rune, and this far to either side (turns).
+   * It reaches past the ring and stops short of the archers. why: design/2026-12-24-lotus-arc
+   */
+  lotus: { at: 1.9, reach: 10, perRune: 0.6, half: 0.17 },
   /** The head swings this far either way of straight out, in turns: 70 degrees. Further round, the barrel's line stays inside the wall. */
   swing: 0.194,
   /** The flamethrower lands at least this far outside the wall's line, where enemies batter it. */
@@ -180,7 +186,7 @@ export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
 
 /**
  * What a seat's buttons do while driving: spells only. With nothing queued and nothing going, your hands stay put away.
- * The Weapon cast is let through for its imbued burst, which from a defence is the same ring as Area (effects.ts).
+ * The Weapon cast is let through for its imbued burst: a wall defence's half-ring, a lotus's fan or ring (BATTERY.lotus).
  */
 export function driveButtons(w: World, i: number, buttons: number): number {
   const s = w.seats;

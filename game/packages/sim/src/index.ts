@@ -5,7 +5,7 @@ export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, here
 export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
 export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
-export { possessed } from './possess';
+export { onFixture, possessed } from './possess';
 export { USED } from './used';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
@@ -27,7 +27,7 @@ export { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, palmHalf, palm
 export { CASTS, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldShare, queueOf, selfTarget, sigilReady, specOf } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
-export { chargeReach, closePower, placeRadius, ringRadius } from './effects';
+export { burstShape, chargeReach, closePower, placeRadius, ringRadius } from './effects';
 export { auraHolder, auraRunes, aurasOn, isHaste, openReach, opened } from './auras';
 export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';

@@ -296,7 +296,7 @@ function toBatteryOnRoute(w: World, then?: Checkpoint): void {
 const OPENING_MODE: Mode = {
   id: 'opening',
   campaign: true,
-  possession: { ...DEFENCES, fullRing: true, refill: true },
+  possession: { ...DEFENCES, open: BATTERY.lotus, refill: true },
   enemies: {
     ...LANES,
     // the raiders by the west gate: at the crates, then running (battery-glass.ts)

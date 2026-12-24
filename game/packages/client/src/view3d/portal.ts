@@ -3,7 +3,8 @@
  *   - the camp really stands behind the hole. Every part of it is drawn only where the look to it passes through the hole (`lookIn`), at the
  *     hole's own depth, so the court in front hides it and the court behind never cuts into it
  *   - the rim is a strip of cloth round the hole, set out in the shader from the same outline, so every width has its own
- *     shape: teeth that fold out to whoever looks or back behind it, and a lip that rolls in
+ *     shape: teeth that fold out to whoever looks or back behind it, and a lip that rolls in, alight. Outwards it frays to
+ *     rags and holes, and scraps of it tear loose and burn away
  *   - on the stones before it: earth trodden out of the camp, the fires' light, smoke
  * why: code/2026-12-24-portal-stands-in-the-camp
  */
@@ -11,7 +12,7 @@ import * as THREE from 'three';
 import { HEX, RIFT, T, riftHeld, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import campUrl from '../../../../content/assets/shaman/camp.jpg?url';
-import { CAMP, STEPS, campGeometry, campMaterials, climber, farGeometry, flameGeometry } from './portal-camp';
+import { CAMP, STEPS, campGeometry, campMaterials, farGeometry, goblinFolk, flameGeometry } from './portal-camp';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The portal: u it stands high and that for each u of its half width, s it takes to close, and how open a rip is. */
@@ -23,9 +24,15 @@ const TEAR = { high: 3.7, more: 0.55, shuts: 0.42, rip: 0.07 } as const;
 const AJAR = { open: 0.62, every: 5.5, out: 0.25, tugs: [0.7, 1.25, 2], tug: 0.45, gone: 2.8, gives: 0.09 } as const;
 /** s a flinch lasts. */
 const FLINCH = 0.4;
-/** s a goblin takes to step out, and u behind the portal he starts from; and those who wait behind him: how many, the first one's u from the threshold, u between them. */
-export const STEP = { s: 0.55, from: 2.2 } as const;
-const QUEUE = { many: 4, first: 2.4, gap: 2.3 } as const;
+/** s a goblin takes to step out, and u behind the portal he starts from; and at most u behind it that he is drawn there: he runs up from the back. */
+export const STEP = { s: 0.55, from: 2.2, most: 4.5 } as const;
+/**
+ * Those behind it, u from the threshold: the next one, who runs up from the back in so many s and then waits there; one shoving forward on the side away from the fire (as a share of the hole's half), how far and how
+ * often (rad/s); one hauling a crate across, from side to side, and u/s; and one with his back to us at the nearest fire.
+ */
+const BEHIND = { next: { from: 10.5, to: 1.7, s: 1.15 }, shover: { at: [-0.85, 3.3], lunges: 0.75, often: 4.3 }, crate: { at: 7.9, from: -4.6, to: 0.4, pace: 1.7 }, warm: [2.5, 4.35] } as const;
+/** How far from the threshold the next one is, u, so many s after the last one left. */
+export const nextOne = (s: number): number => { const q = Math.min(1, s / BEHIND.next.s); return BEHIND.next.to + (BEHIND.next.from - BEHIND.next.to) * (1 - q) ** 1.4; };
 const TAU = Math.PI * 2;
 
 export const HASH = /* glsl */ `
@@ -55,7 +62,7 @@ vec2 cloth(float a, vec2 h) {
   float b = snag(a, h), sway = (vnoise(vec2(a * 3., uT * 1.1)) - .5) * .05 * mix(.5, 1., uHeld), out1 = 1.02 + .32 * torn(b, 2.15, uSeed) + .035 * torn(b, 8., uSeed + 2.) + sway;
   vec2 dir = vec2(cos(a), sin(a) / 1.15), p = dir * h * out1 / norm(dir), pull = vec2(abs(p.x) - h.x * .98, p.y - h.y * .46);
   float low = smoothstep(.0, .5, p.y / h.y), near = exp(-dot(pull, pull) * 2.2) * uHeld;
-  float wide = (.30 + .50 * torn(b + .13, 1.7, uSeed + 11.) + .10 * vnoise(vec2(a * 9., 4.))) * mix(.75, 1., low) * (1. - .4 * near) + sway;
+  float wide = (.24 + .36 * torn(b + .13, 1.7, uSeed + 11.) + .10 * vnoise(vec2(a * 9., 4.))) * mix(.75, 1., low) * (1. - .4 * near) + sway;
   return vec2(out1, (wide + .17 * torn(b + .4, 7., uSeed + 7.) * low) * mix(.55, 1., smoothstep(.0, .5, uOpen)));
 }`;
 /** lookIn(p): how far inside the hole's edge (u) the look to p, a point behind the portal, passes through its plane; less than 0 past the edge or before the plane. Sets the fragment's depth to the plane's, what is nearer behind it still before what is farther. */
@@ -65,7 +72,7 @@ ${OUTLINE}
 float lookIn(vec3 p) {
   if (p.z > 0.) return -1.;
   float t = uCam.z / (uCam.z - p.z); vec3 at = uCam + (p - uCam) * t;
-  vec4 c = uClip * vec4(at, 1.); gl_FragDepth = c.z / c.w * .5 + .5 + 2e-6 * distance(at, p);
+  vec4 c = uClip * vec4(at, 1.); gl_FragDepth = c.z / c.w * .5 + .5 + 1e-5 * distance(at, p);
   if (at.y < 0.) return -1.;
   vec2 h = halfNow(), q = at.xy / h; float a = atan(q.y * 1.15, q.x + .0001); vec2 c1 = cloth(a, h);
   return (c1.x - norm(q)) * unit(h) - c1.y;
@@ -91,7 +98,7 @@ vec4 lay(float a, float v) {
   vec2 p = dir * h * (c.x + d / u1) * one;
   // hauled at the middle of its sides: drawn out to the holder, its creases tight
   vec2 pull = vec2(abs(p.x) - h.x * .98, p.y - h.y * .46); float near = exp(-dot(pull, pull) * 1.8) * uHeld * (1. - w);
-  z += near * .35 + (f - .45) * .42 * big * (1. - .4 * w) + (g - .45) * .13 * big;
+  z += near * .35 + (f - .45) * .30 * big * (1. - .4 * w) + (g - .45) * .13 * big;
   vec2 out2 = normalize(p / (h * h) + vec2(0., .0001)); p += out2 * ((f - .5) * .16 + flap * .10) * big;
   // Arcane bites: it shudders
   z += uFlash * .22 * sin(a * 23. + uT * 60.) * (1. - w); p.y = max(p.y, .02 + .03 * f);
@@ -109,8 +116,9 @@ varying float vV, vF, vA; varying vec3 vN, vAt;
 uniform vec3 uCam;
 ${OUTLINE}
 void main() {
-  // frayed where it tore
-  float fray = .05 * vnoise(vec2(vA * 60., uSeed)) + .05 * vnoise(vec2(vA * 23., 3.)); if (vV < fray || vV > .99 - .35 * vnoise(vec2(vA * 11., 8.))) discard;
+  // torn air: whole along the hole, and outwards it frays to rags, then to threads and holes that slowly eat further in
+  float grain = vnoise(vec2(vA * 26. + uSeed * 7., vV * 5. - uT * .10)) * .6 + vnoise(vec2(vA * 71., vV * 11. + uSeed)) * .4, whole = vV / .56 + (vnoise(vec2(vA * 7., uSeed + 5.)) - .5) * .5;
+  float left = whole + .12 - grain; if (left < 0. || vV > .99 - .35 * vnoise(vec2(vA * 11., 8.))) discard;
   vec3 n = normalize(vN), look = normalize(uCam - vAt); if (dot(n, look) < 0.) n = -n;
   float inside = smoothstep(.55, .75, vV), beat = .8 + .4 * vnoise(vec2(uT * 6., 3.)), live = .75 + .25 * vnoise(vec2(vA * 6., uT * 2.));
   // fine creases between the ones it is laid in, running from the torn edge to the hole
@@ -122,9 +130,37 @@ void main() {
   // the camp's fires on whatever of it turns inwards
   float warm = (max(0., dot(n, normalize(vec3(-vAt.x, 1. - vAt.y, -2.2)))) + .3) * inside;
   col = mix(col, col * .5, inside) + (silk + .02) * vec3(6., 2.1, .6) * warm * beat * mix(.35, 1., uHeld) * smoothstep(.05, .5, uOpen);
-  float edge = exp(-(vV - fray) * 60.), lip = exp(-abs(vV - .66) * 40.);
-  col += vec3(.62, .22, 1.5) * (edge * 1.4 + lip * .22) * live * mix(.4, 1., uHeld);
+  // the tear itself burns, along the hole; the rags only glimmer here and there where they are going
+  float lip = exp(-abs(vV - .66) * 34.), edge = exp(-left * 26.) * (1. - smoothstep(.30, .55, vV));
+  col += vec3(.62, .22, 1.5) * (lip * 1.25 + lip * lip * .8) * live * mix(.4, 1., uHeld);
+  col += vec3(.95, .34, .75) * edge * smoothstep(.62, .85, vnoise(vec2(vA * 9., uT * 1.3))) * .8;
   col = mix(col, vec3(.34, .05, .95) + vec3(.6, .4, .5) * edge, uFlash * .6);
+  gl_FragColor = vec4(col, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+/** Scraps that tear loose from the rim: they turn over and over as they drift off, and burn away to sparks. `aSeed` one of 0..1 for each; x, y over the scrap. */
+const SCRAPS = 26;
+const SCRAP_VERT = /* glsl */ `
+attribute vec3 aSeed; varying vec2 vUv; varying vec3 vIs;
+${OUTLINE}
+mat3 turn(vec3 k, float a) { float c = cos(a), s = sin(a); return mat3(c) + (1. - c) * outerProduct(k, k) + s * mat3(0., k.z, -k.y, -k.z, 0., k.x, k.y, -k.x, 0.); }
+void main() {
+  float n = uT / (1.5 + 1.6 * aSeed.y) + aSeed.x * 9., f = fract(n), it = h21(vec2(floor(n), aSeed.y * 17.)), a = mix(.25, 2.9, it);
+  vec2 h = halfNow(), dir = vec2(cos(a), sin(a) / 1.15), p = dir * h * (cloth(a, h).x - .10) / norm(dir), away = normalize(dir * vec2(1., 1.4));
+  float drift = f * f * .5 + f * .5; p += away * drift * (.5 + .7 * aSeed.z) + vec2(.18 * sin(f * 5. + it * 9.), .55 * drift);
+  float size = (.09 + .09 * aSeed.z) * (1. - .75 * smoothstep(.35, 1., f)) * smoothstep(0., .06, f) * smoothstep(.1, .5, uOpen);
+  vec3 q = turn(normalize(vec3(it - .5, aSeed.xy - .4)), f * (5. + 6. * aSeed.y) + it * 6.) * vec3((uv - .5) * vec2(1., 1.6) * size * 2., 0.);
+  vUv = uv; vIs = vec3(f, it, 0.); gl_Position = projectionMatrix * modelViewMatrix * vec4(vec3(p, .12 + .5 * drift * (aSeed.x + .2)) + q, 1.);
+}`;
+const SCRAP_FRAG = /* glsl */ `
+varying vec2 vUv; varying vec3 vIs;
+${HASH}
+void main() {
+  vec2 p = (vUv - .5) * 2.; float left = 1. - length(p) + (vnoise(p * 2.6 + vIs.y * 40.) - .5) * .9 - .9 * smoothstep(.25, 1., vIs.x);
+  if (left < 0.) discard;
+  float hot = exp(-left * 13.) * smoothstep(.3, .6, vIs.x);
+  vec3 col = mix(vec3(.045, .018, .075), vec3(.10, .045, .15), vnoise(p * 3. + 7.)) + mix(vec3(.9, .3, 1.5), vec3(2.6, 1.05, .35), smoothstep(.35, .8, vIs.x)) * hot * 1.3;
   gl_FragColor = vec4(col, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -220,6 +256,14 @@ function strip(): THREE.BufferGeometry {
   for (let i = 0; i < p.count; i++) p.setXY(i, 0.004 + (p.getX(i) + 0.5) * (Math.PI - 0.008), p.getY(i) + 0.5);
   return g;
 }
+/** So many cards, each with seeds of its own. */
+function cards(many: number): THREE.BufferGeometry {
+  const U: number[] = [], S: number[] = [], rnd = (n: number): number => { const v = Math.sin(n * 53.3) * 43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i < many; i++) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { U.push(u, v); S.push(rnd(i + 1), rnd(i + 60.5), rnd(i + 120.2)); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(U.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 3));
+  return g;
+}
 function smokeCards(): THREE.BufferGeometry {
   const U: number[] = [], S: number[] = [], rnd = (n: number): number => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
   for (let i = 0; i < SMOKE + SPARKS; i++) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) { U.push(u, v); S.push(rnd(i + 1), rnd(i + 40.5), i < SMOKE ? 0 : 1); }
@@ -227,8 +271,8 @@ function smokeCards(): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(U.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 3));
   return g;
 }
-let shapes: { strip: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
-const shared = (): NonNullable<typeof shapes> => (shapes ??= { strip: strip(), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
+let shapes: { strip: THREE.BufferGeometry; scraps: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
+const shared = (): NonNullable<typeof shapes> => (shapes ??= { strip: strip(), scraps: cards(SCRAPS), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
 
 /** A goblin's hand and arm out of the hole on their left, its fingers hooked over the torn edge on to the cloth on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
 function handGeometry(): THREE.BufferGeometry {
@@ -266,9 +310,12 @@ export function tugging(k: number, t: number): { side: number; out: number; tug:
 /** How hard portal k still flinches from Arcane that couldn't shut it yet, 1 as it bites to 0; t in ticks. */
 export const flinch = (w: World, k: number, t = w.clock[0]): number => Math.max(0, 1 - Math.max(0, t - w.magic!.bit[k]) / T(FLINCH)) ** 2;
 
-/** A goblin on his way out of a portal: s since he set off, and where along the hole he comes out, u. */
-export interface Leaver { age: number; x: number }
+/** A goblin on his way out of a portal: s since he set off, from how far behind it (u), and where along the hole he comes out, u. */
+export interface Leaver { age: number; from: number; x: number }
 
+/** How many may be on their way out at once. */
+const LEAVING = 3;
+export interface Leaving { gone: number; since: number; now: readonly Leaver[] }
 export class Tear {
   readonly group = new THREE.Group();
   private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() }, uTurn: { value: 0 }, uCam: { value: new THREE.Vector3() }, uClip: { value: new THREE.Matrix4() } };
@@ -276,8 +323,8 @@ export class Tear {
   private readonly look = campMaterials(HOLE, this.u);
   private readonly halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shader(FLAT_VERT, HALO_FRAG, this.u, OVER));
   private readonly spill = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shader(FLAT_VERT, SPILL_FRAG, this.u, OVER));
-  /** Those who climb to the threshold, the next one first. */
-  private readonly line = Array.from({ length: QUEUE.many + 2 }, () => new THREE.Mesh(new THREE.BufferGeometry(), this.look.figure()));
+  /** Those on their way out, then those of BEHIND in its order. */
+  private readonly line = Array.from({ length: LEAVING + 4 }, () => new THREE.Mesh(new THREE.BufferGeometry(), this.look.figure()));
   readonly strands = this.strand.map((u) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), shader(UV_VERT, STRAND_FRAG, u, { blending: THREE.AdditiveBlending })));
   private readonly hand = new THREE.Mesh(HAND, HAND_SKIN);
   private made = -1;
@@ -285,14 +332,14 @@ export class Tear {
   private held = 0;
   constructor() {
     const s = shared(), cloth = new THREE.Mesh(s.strip, shader(CLOTH_VERT, CLOTH_FRAG, this.u, { transparent: false, depthWrite: true })), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
-    const flames = new THREE.Mesh(s.flames, this.look.flame);
+    const flames = new THREE.Mesh(s.flames, this.look.flame), scraps = new THREE.Mesh(s.scraps, shader(SCRAP_VERT, SCRAP_FRAG, this.u, { transparent: false, depthWrite: true }));
     this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; smoke.renderOrder = 4; this.hand.renderOrder = 2;
     for (const r of this.strands) r.renderOrder = 2;
-    this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, cloth, this.halo, this.spill, smoke, this.hand);
+    this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, cloth, scraps, this.halo, this.spill, smoke, this.hand);
     for (const m of [...this.group.children, ...this.strands]) m.frustumCulled = false;
   }
-  /** Drawn for this camera, at t s by the sim's clock. `out`: who is on his way out of it, and how many went before them. */
-  sync(w: World, k: number, t: number, dt: number, tips: ReadonlyMap<number, THREE.Vector3>, cam: THREE.PerspectiveCamera, ground: Ground, out: { gone: number; now: readonly Leaver[] }): boolean {
+  /** Drawn for this camera, at t s by the sim's clock. `out`: who is on his way out of it, how many went before them, and s since the last one set off. */
+  sync(w: World, k: number, t: number, dt: number, tips: ReadonlyMap<number, THREE.Vector3>, cam: THREE.PerspectiveCamera, ground: Ground, out: Leaving): boolean {
     const m = w.magic!, st = m.st[k], half = m.half[k], high = TEAR.high + TEAR.more * half, s = (m.t[k] + (t * 60 - w.clock[0])) / 60;
     for (const r of this.strands) r.visible = false;
     if (!st || (st === RIFT.shut && s > TEAR.shuts)) return (this.group.visible = false);
@@ -330,18 +377,30 @@ export class Tear {
     }
     return true;
   }
-  /** The goblins behind it: as one steps out, the others move up, and another climbs out of the dark. */
-  private queue(t: number, k: number, half: number, out: { gone: number; now: readonly Leaver[] }): void {
-    const walk = climber(), cos = Math.cos(this.u.uTurn.value), sin = Math.sin(this.u.uTurn.value), moved = out.now.reduce((n, o) => n + swell(o.age / STEP.s), 0), at = new THREE.Matrix4();
-    this.line.forEach((m, i) => {
-      const o = i < out.now.length ? out.now[i] : null, n = out.gone + i, spread = Math.min(2.1, half * 0.62), own = (((n * 0.618 + k * 0.37) % 1) * 2 - 1) * spread, waits = QUEUE.first + QUEUE.gap * i;
-      const s = o ? STEP.from * (1 - o.age / STEP.s) - 0.4 : waits - QUEUE.gap * moved, x = o ? own + (o.x - own) * Math.min(1, o.age / STEP.s) : own, going = o ? 1 : Math.min(1, out.now.length);
-      m.visible = walk.length > 0 && s > -0.6 && i < QUEUE.many + out.now.length;
-      if (!m.visible) return;
-      // (standing, he shifts from foot to foot)
-      m.geometry = walk[going ? ((Math.floor((s + n) * 3.2) % STEPS) + STEPS) % STEPS : 0];
-      at.makeRotationY((((n * 0.41) % 1) - 0.5) * 0.7 * (o ? 0 : 1) - (o ? this.u.uTurn.value : 0) + (going ? 0 : 0.12 * Math.sin(t * 1.3 + n * 2))).scale(new THREE.Vector3(CAMP.goblin, CAMP.goblin * (1 + (going ? 0 : 0.012 * Math.sin(t * 2.4 + n))), CAMP.goblin)).setPosition(x * cos, going ? 0 : 0.03 * Math.abs(Math.sin(t * 1.7 + n)), x * sin - s);
-      ((m.material as THREE.ShaderMaterial).uniforms.uAt.value as THREE.Matrix4).copy(at);
+  /** The goblins behind it: as one steps out the next runs up from the back, and round him they shove, haul and warm their hands. */
+  private queue(t: number, k: number, half: number, out: Leaving): void {
+    const all = goblinFolk(), cos = Math.cos(this.u.uTurn.value), sin = Math.sin(this.u.uTurn.value), wide = Math.min(2.1, half * 0.62), B = BEHIND;
+    for (const m of this.line) m.visible = false;
+    if (!all) return;
+    let at = 0;
+    const put = (g: THREE.BufferGeometry, x: number, s: number, face: number, size = 1, up = 0): void => {
+      const m = this.line[at++];
+      m.visible = true; m.geometry = g;
+      const place = (m.material as THREE.ShaderMaterial).uniforms.uAt.value as THREE.Matrix4, big = CAMP.goblin * size;
+      place.makeRotationY(face - (s < 1.5 ? this.u.uTurn.value : 0)).scale(BIG.setScalar(big)).setPosition(x * cos, up, x * sin - s);
+    };
+    const side = (n: number): number => (((n * 0.618 + k * 0.37) % 1) * 2 - 1) * wide, frame = (g: readonly THREE.BufferGeometry[], u: number): THREE.BufferGeometry => g[((Math.floor(u * STEPS) % STEPS) + STEPS) % STEPS];
+    out.now.slice(-LEAVING).forEach((o, i, now) => {
+      const n = out.gone + out.now.length - now.length + i, q = o.age / STEP.s, s = o.from * (1 - q) - 0.4 * q, x = side(n) * 0.6 + 0.2 * wide;
+      put(frame(all.run, s / 1.9 + n), x + (o.x - x) * Math.min(1, q), s, 0);
     });
+    const n = out.gone + out.now.length, s = nextOne(out.since), waits = s <= B.next.to + 0.02, x = side(n) * 0.6 + 0.2 * wide;
+    put(waits ? all.shove[0] : frame(all.run, s / 1.9), x, s + (waits ? 0.1 * Math.sin(t * 3.1) : 0), 0.12 * Math.sin(t * 1.3 + n), 1, waits ? 0.05 * Math.abs(Math.sin(t * 6.2)) : 0);
+    const push = Math.max(0, Math.sin(t * B.shover.often + k)) ** 2;
+    put(all.shove[push > 0.4 ? 1 : 0], B.shover.at[0] * wide, B.shover.at[1] - B.shover.lunges * push, 0.45, 1.06);
+    const run = B.crate.to - B.crate.from, walked = (t * B.crate.pace + k * 3) % (2 * run), back = walked > run;
+    put(frame(all.haul, (walked / 1.5) % 1), back ? B.crate.to - (walked - run) : B.crate.from + walked, B.crate.at, back ? -Math.PI / 2 : Math.PI / 2, 0.96);
+    put(all.warm[0], B.warm[0], B.warm[1], Math.PI - 0.55 + 0.1 * Math.sin(t * 0.9), 1.02);
   }
 }
+const BIG = new THREE.Vector3();

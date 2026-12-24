@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { instance, model, pose } from '../art/model-pose';
+import { instance, model, pose, type LivePose } from '../art/model-pose';
 
 /** The slope behind the threshold: how steep it gets (radians), and over how many u; how far the camp goes on before the painting, u; how much of the way to the camera it is turned. */
 export const CAMP = { falls: 0.7, over: 3.2, far: 27, turns: 0.85, goblin: 17 / 16 } as const;
@@ -213,16 +213,18 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** The goblin who climbs to the threshold, in a few moments of his walk and his run (vertex colours from his own picture); empty until his model is here. */
-const steps: THREE.BufferGeometry[] = [];
+/** The goblins behind the threshold, each in a few moments of what they do: walking, running, shoving to get past, hauling a crate, warming their hands (vertex colours from their own picture). */
+export interface Folk { walk: THREE.BufferGeometry[]; run: THREE.BufferGeometry[]; shove: THREE.BufferGeometry[]; haul: THREE.BufferGeometry[]; warm: THREE.BufferGeometry[] }
+let folk: Folk | undefined;
 export const STEPS = 6;
-export function climber(): readonly THREE.BufferGeometry[] {
-  if (steps.length) return steps;
+/** Null until their model is here. */
+export function goblinFolk(): Folk | null {
+  if (folk) return folk;
   const m = model('raider-hooded');
-  if (!m) return steps;
-  const one = instance('raider-hooded', m, 'original'), clip = m.meta.clips.walk.duration, p = new THREE.Vector3(), c = new THREE.Color();
-  for (let k = 0; k < STEPS; k++) {
-    pose(one, m, { move: 'walk', t: clip * k / STEPS, face: Math.PI / 2, flash: false }); one.root.updateMatrixWorld(true);
+  if (!m) return null;
+  const one = instance('raider-hooded', m, 'original'), p = new THREE.Vector3(), c = new THREE.Color();
+  const bake = (move: 'walk' | 'run', k: number, held: Partial<LivePose> = {}, crate = false): THREE.BufferGeometry => {
+    pose(one, m, { move, t: m.meta.clips[move].duration * k / STEPS, face: Math.PI / 2, flash: false, ...held }); one.root.updateMatrixWorld(true);
     const parts: THREE.BufferGeometry[] = [];
     one.root.traverseVisible((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
@@ -235,9 +237,18 @@ export function climber(): readonly THREE.BufferGeometry[] {
       const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(at, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 4));
       out.setIndex(g.index ? g.index.clone() : Array.from({ length: n }, (_, i) => i)); out.computeVertexNormals(); parts.push(out);
     });
-    steps.push(mergeGeometries(parts)!);
-  }
-  return steps;
+    if (crate) {
+      const box = new Build(); box.add(new THREE.BoxGeometry(0.95, 0.7, 0.7).translate(0, 1.05, 0.72), 0x8a683d, 0.1);
+      for (const x of [-0.36, 0.36]) box.add(new THREE.BoxGeometry(0.1, 0.76, 0.76).translate(x, 1.05, 0.72), 0x4f3822, 0.05);
+      const g = box.done(); g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); parts.push(g);
+    }
+    return mergeGeometries(parts)!;
+  };
+  const every = (make: (k: number) => THREE.BufferGeometry): THREE.BufferGeometry[] => Array.from({ length: STEPS }, (_, k) => make(k));
+  return (folk = {
+    walk: every((k) => bake('walk', k)), run: every((k) => bake('run', k)), haul: every((k) => bake('walk', k, { reach: [1, 1, 0], stoop: -0.15 }, true)),
+    shove: [bake('walk', 0, { reach: [1, 0.7, 0.9], stoop: 0.25 }), bake('walk', 2, { reach: [0.6, 1, 0.35], stoop: 0.5 })], warm: [bake('walk', 0, { reach: [1, 1, -0.1], stoop: 0.2 })],
+  });
 }
 /** A texture's colour at a point of it, read off a small copy; null for none that can be read. */
 function picture(t: THREE.Texture | null): ((u: number, v: number) => THREE.Color) | null {

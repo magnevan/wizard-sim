@@ -16,7 +16,7 @@ import type { Bodies3D } from './bodies';
 import { SHAMAN } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { TickList } from './fx/tick-list';
-import { HASH, STEP, Tear, flinch, type Leaver } from './portal';
+import { HASH, STEP, Tear, flinch, nextOne, type Leaver } from './portal';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -214,10 +214,12 @@ export class EnemyMagicView {
   private readonly bits = shardGeometry();
   private readonly blows = new TickList<Blow>((r) => r, () => 20);
   private readonly ends = new TickList<End>((r) => r, (r) => (r.broke ? PANE.falls : PANE.sinks));
-  /** Who has just come out: of which portal, how far along it (u, to the right of whoever looks in), and which way (sim, a unit vector). */
-  private readonly outs = new TickList<{ tick: number; who: number; rift: number; x: number; dx: number; dy: number }>((r) => r, () => STEP.s);
+  /** Who has just come out: of which portal, from how far behind it and how far along it (u, to the right of whoever looks in), and which way (sim, a unit vector). */
+  private readonly outs = new TickList<{ tick: number; who: number; rift: number; from: number; x: number; dx: number; dy: number }>((r) => r, () => STEP.s);
   /** How many came out of each portal before those. */
   private readonly gone = new Array<number>(MAX_RIFTS).fill(0);
+  /** The tick the last one came out of each. */
+  private readonly went = new Array<number>(MAX_RIFTS).fill(-1e6);
   /** Every pane as the last step left it, to know where one that went had stood. */
   private stood = new Map<number, { born: number; x1: number; y1: number; x2: number; y2: number }>();
   private spare: typeof this.stood = new Map();
@@ -242,7 +244,9 @@ export class EnemyMagicView {
     for (const e of w.events) {
       if (e.ev === EV.riftOut) {
         const rift = w.magic.from[e.who] - 1, a = w.magic.face[rift] * TAU, dx = Math.cos(a), dy = Math.sin(a);
-        this.outs.push({ tick, who: e.who, rift, x: ((e.x ?? 0) - w.magic.x[rift]) * dy - ((e.y ?? 0) - w.magic.y[rift]) * dx, dx, dy });
+        const since = tick > this.went[rift] ? (tick - this.went[rift]) / 60 : 9;
+        this.went[rift] = tick;
+        this.outs.push({ tick, who: e.who, rift, from: Math.min(STEP.most, nextOne(since)), x: ((e.x ?? 0) - w.magic.x[rift]) * dy - ((e.y ?? 0) - w.magic.y[rift]) * dx, dx, dy });
       }
       const was = e.ev === EV.wallHit ? this.stood.get(e.who) : undefined;
       if (was) this.blows.push({ tick, owner: e.who * 1e7 + was.born, x: e.x ?? 0, y: e.y ?? 0, hard: Math.min(1, 0.35 + (e.amount ?? 0) * 0.06) });
@@ -293,8 +297,8 @@ export class EnemyMagicView {
     if (!this.root.parent) this.parent.add(this.root);
     const tips = this.dress(w, bodies);
     this.tears.forEach((r, k) => {
-      const now: Leaver[] = this.outs.items.filter((o) => o.rift === k).map((o) => ({ age: Math.min(STEP.s, Math.max(0, t - o.tick / 60)), x: o.x }));
-      r.sync(w, k, t, dt, tips, cam, ground, { gone: this.gone[k], now });
+      const now: Leaver[] = this.outs.items.filter((o) => o.rift === k).map((o) => ({ age: Math.min(STEP.s, Math.max(0, t - o.tick / 60)), from: o.from, x: o.x }));
+      r.sync(w, k, t, dt, tips, cam, ground, { gone: this.gone[k], since: Math.max(0, t - this.went[k] / 60), now });
     });
     let n = 0;
     const next = (): Pane => { if (!this.panes[n]) { const p = new Pane(this.box, this.bits); this.panes.push(p); this.root.add(p.group); } return this.panes[n++]; };

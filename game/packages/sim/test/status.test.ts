@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyHit, chillSlowOf, freezeBody, type HitOpts } from '../src/hit';
+import { applyHit, chillSlowOf, freezeBody, tryFreeze, type HitOpts } from '../src/hit';
 import { fireSpell } from '../src/effects';
 import { EL, N_EL } from '../src/elements';
 import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, SHAPES, STATUS, STRUCT, T, TEAM, WARD, ZONE, compile, createWorld, elementId, quantize, spawnBody, spawnEnemy, step, type World } from '../src';
@@ -114,17 +114,45 @@ describe('chill, thaw and freeze', () => {
   });
 });
 
-describe('a freeze on a wizard or an ally', () => {
-  it('lasts STATUS.freezeWizard of what it does on an enemy', () => {
-    const held = (kind: number): number => {
-      const w = createWorld(1, 1, { dummies: false }), b = w.bodies, i = kind === KIND.wizard ? 0 : spawnEnemy(w, ARCH.brute, 3, 0, {});
-      b.kind[i] = kind;
-      b.chill[i] = b.wet[i] = b.soak[i] = 1;
-      freezeBody(w, i);
-      return b.frozen[i];
-    };
-    expect(held(KIND.enemy)).toBe(T(STATUS.freeze));
-    for (const k of [KIND.wizard, KIND.ally]) expect(held(k)).toBe(T(STATUS.freeze * STATUS.freezeWizard));
+describe('how long a freeze lasts', () => {
+  const body = (kind: number, arch = ARCH.brute): { w: World; i: number } => {
+    const w = createWorld(1, 1, { dummies: false }), i = kind === KIND.wizard ? 0 : spawnEnemy(w, arch, 3, 0, {});
+    w.bodies.kind[i] = kind;
+    return { w, i };
+  };
+  it('is shorter on wizards and allies than on an enemy', () => {
+    const held = (kind: number, chill: number, soak: number): number => { const { w, i } = body(kind), b = w.bodies; b.chill[i] = chill; b.wet[i] = 1; b.soak[i] = soak; freezeBody(w, i); return b.frozen[i]; };
+    expect(held(KIND.enemy, 1, 1)).toBe(T(STATUS.freeze));
+    expect(held(KIND.enemy, STATUS.freezeMin, 1)).toBe(T(STATUS.freezeShort));
+    for (const k of [KIND.wizard, KIND.ally]) {
+      expect(held(k, 1, 1)).toBe(T(STATUS.freezeOwn));
+      expect(held(k, STATUS.freezeMin, 1)).toBe(T(STATUS.freezeOwnShort));
+    }
+  });
+
+  it('is over 5 s on a goblin from one rune of Water and one of Cold, and a second one right after is shorter', () => {
+    const { w, i } = body(KIND.enemy, ARCH.swarmer), b = w.bodies, o: HitOpts = { scale: 0.7, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
+    const twice = [0, 1].map(() => {
+      b.hp[i] = b.maxHp[i]; b.chill[i] = 0;
+      for (const el of ['water', 'cold'] as const) { const c = new Uint8Array(N_EL); c[EL[el] - 1] = 1; applyHit(w, i, c, 0, o); }
+      const n = b.frozen[i];
+      while (b.frozen[i]) { b.hp[i] = b.maxHp[i]; idle(w, 1); }
+      return n;
+    });
+    expect(twice[0]).toBeGreaterThan(T(5));
+    expect(twice[1]).toBeLessThan(twice[0] * 0.6);
+  });
+
+  it('never adds up to being frozen for good, however fast it is soaked and chilled, and wears off', () => {
+    const { w, i } = body(KIND.enemy), b = w.bodies;
+    let frozen = 0;
+    const cold = (): void => { b.wet[i] = b.soak[i] = b.chill[i] = 1; tryFreeze(w, i); };
+    for (let t = 0; t < T(60); t++) { cold(); idle(w, 1); b.hp[i] = b.maxHp[i]; if (b.frozen[i]) frozen++; }
+    expect(frozen / T(60)).toBeLessThan(2 / 3);
+    b.frozen[i] = 0; b.wet[i] = b.soak[i] = 0;
+    idle(w, T(STATUS.freezeTires / STATUS.freezeRests));
+    cold();
+    expect(b.frozen[i]).toBe(T(STATUS.freeze));
   });
 });
 

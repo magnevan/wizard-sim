@@ -204,8 +204,31 @@ describe('the battery in the one world, and its fight', () => {
       step(w, [{ ...NO_INPUT, aimY: 4 * 32, press0: t === 0 ? EL.fire : 0,
         buttons: t > 0 && (t === 1 || buttons === BTN.force) ? buttons : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]);
     }
-    if (buttons === BTN.weapon) expect(specOf(w, 0).shape).toBe('nova');
+    if (buttons === BTN.weapon) expect(specOf(w, 0).shape).toBe('imbue');
     expect(b.hp[rear]).toBeLessThan(hp);
+  });
+
+  it('throws a fan aimed out from the lotus and a ring aimed at it: the fan reaches further, the ring all round', () => {
+    /** Which of two goblins one Fire hurts, `out` u the way it is aimed and 4 u behind, and the cast's shape. */
+    const cast = (aim: number, out: number, runes = 1) => {
+      const w = createWorld(1, 1, { room: 'opening', checkpoint: 'battery' });
+      idle(w, 1);
+      take(w);
+      const b = w.bodies, [front, rear, ...rest] = enemies(w);
+      for (const i of rest) b.kind[i] = KIND.none;
+      const hp = b.hp[front];
+      for (let t = 0; t < 30; t++) {
+        b.x[front] = b.x[rear] = b.x[0]; b.y[front] = b.y[0] - out; b.y[rear] = b.y[0] + 4;
+        step(w, [{ ...NO_INPUT, aimY: Math.round(-aim * 32), press0: t < runes ? EL.fire : 0, buttons: t === runes ? BTN.weapon : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]);
+      }
+      return { shape: specOf(w, 0).shape, front: b.hp[front] < hp, rear: b.hp[rear] < hp };
+    };
+    expect(cast(9, 9.5)).toEqual({ shape: 'imbue', front: true, rear: false });
+    expect(cast(3, 9.5)).toEqual({ shape: 'imbue', front: true, rear: false }); // its shape doesn't go by how far out the cursor is
+    expect(cast(1, 9.5)).toEqual({ shape: 'nova', front: false, rear: true });
+    expect(cast(1, 6)).toEqual({ shape: 'nova', front: true, rear: true });
+    // the archers stay Place's: the longest fan stops short of where they stand
+    expect(cast(9, BWAVES.archerStandoff, 5).front).toBe(false);
   });
 
   it('keeps a walking wizard outside the plinth and a driver above their own fire floor', () => {

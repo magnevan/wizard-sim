@@ -281,8 +281,7 @@ export class Spells3D {
     this.show(this.steamClouds.group);
     this.boils = new BoilFx(h);
     this.show(this.boils.group, 'boil');
-    this.quenches = new QuenchFx(h);
-    this.show(this.quenches.group, 'quench');
+    this.quenches = new QuenchFx(this.stage.scene, h);
     this.sigils = new ZoneSigils(h);
     this.show(this.sigils.group);
     this.show(this.fields.group, 'field');

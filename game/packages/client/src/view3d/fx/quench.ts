@@ -13,16 +13,15 @@ const LIFE = 1.7;
 
 interface Puff { tick: number; x: number; y: number }
 
+/** Its mesh is in the scene only while a puff is, so it costs no walk the rest of the time. */
 export class QuenchFx {
-  readonly group = new THREE.Group();
   private readonly list = new TickList<Puff>((p) => p, () => LIFE);
   private readonly at = Array.from({ length: PUFF_PLACES }, () => new THREE.Vector4());
   private readonly steam = new ParticleBatch({ motion: STEAM_MOTION, look: STEAM_LOOK, uniforms: { uPuff: { value: this.at }, uTime: { value: 0 } }, cap: PUFF_PLACES * PUFFS, soft: 0.25, order: 4 });
 
-  constructor(private readonly heightAt: (x: number, y: number) => number) {
+  constructor(private readonly parent: THREE.Object3D, private readonly heightAt: (x: number, y: number) => number) {
     this.steam.mesh.name = 'quench.steam';
     this.steam.count = 0;
-    this.group.add(this.steam.mesh);
   }
 
   afterStep(w: World): void {
@@ -32,7 +31,7 @@ export class QuenchFx {
   }
 
   rewind(tick: number): void { this.list.rewind(tick); }
-  reset(): void { this.list.reset(); this.steam.count = 0; }
+  reset(): void { this.list.reset(); this.steam.count = 0; this.parent.remove(this.steam.mesh); }
 
   /** Draw at time t (s, the sim clock): the newest, as many as the shader holds. */
   update(t: number): void {
@@ -41,9 +40,10 @@ export class QuenchFx {
       const p = live[i];
       if (p) this.at[i].set(p.x, this.heightAt(p.x, p.y), p.y, Math.max(0, t - p.tick / 60)); else this.at[i].w = 99;
     }
+    if (live.length) this.parent.add(this.steam.mesh); else this.parent.remove(this.steam.mesh);
     this.steam.count = live.length ? PUFF_PLACES * PUFFS : 0;
     this.steam.u.uTime.value = t;
   }
 
-  dispose(): void { this.steam.dispose(); }
+  dispose(): void { this.parent.remove(this.steam.mesh); this.steam.dispose(); }
 }

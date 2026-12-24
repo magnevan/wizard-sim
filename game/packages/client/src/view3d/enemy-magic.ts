@@ -1,7 +1,7 @@
 /**
- * Magic that goblins hold, drawn (sim enemy-magic.ts): a shaman's flat pane of clear green glass, and a portal: a torn hole in the
- * air, its rim violet fire, with the warband's camp to see through it. The goblin himself is a raider like the others
- * (bodies.ts) with a crest of white feathers and a staff, a stand-in until he has a model of his own.
+ * Magic that goblins hold, drawn (sim enemy-magic.ts): a shaman's flat pane of clear green glass, and a portal: the air torn
+ * open like cloth, with the warband's camp, a painted picture, to see through it. The goblin himself is drawn with the others
+ * (bodies.ts); here he gets his staff.
  *
  * His glass is nothing like Shield's gold (fx/force-field.ts) on purpose: nobody should take it for a friend's.
  *
@@ -9,9 +9,13 @@
  * so a rewind takes it back.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, riftHeld, riftHeldBy, type World } from '@wizard-sim/sim';
+import campUrl from '../../../../content/assets/shaman/camp.jpg?url';
+import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
+import { liveMeta, model } from '../art/model-pose';
+import { modelLoader } from '../world/gltf';
 import type { Bodies3D } from './bodies';
+import { SHAMAN } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { TickList } from './fx/tick-list';
 
@@ -19,8 +23,8 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 
 /** The pane, u: how tall and how thick, and s it takes to rise, to sink again when it is let go, and its shards to be gone. */
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
-/** The portal: u it stands high and that for each u of its half width, room round it for the fire, s it takes to close, and how open a rip is. */
-const TEAR = { high: 3, more: 0.55, room: 0.9, shuts: 0.42, rip: 0.07 } as const;
+/** The portal: u it stands high and that for each u of its half width, room beside it for the cloth, and over it for each u it stands high, s it takes to close, and how open a rip is. */
+const TEAR = { high: 3, more: 0.55, room: 1.3, over: 0.5, shuts: 0.42, rip: 0.07 } as const;
 /** s a goblin takes to step out, and u behind the portal it starts from. */
 const STEP = { s: 0.4, from: 1.1 } as const;
 const SHAMANS = 8, UP = new THREE.Vector3(0, 1, 0);
@@ -124,73 +128,73 @@ function shardGeometry(): THREE.BufferGeometry {
 const TEAR_VERT = /* glsl */ `
 varying vec2 vAt; varying vec3 vRay;
 void main() { vAt = position.xy; vRay = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-/** The hole: x along the ground from its middle, y up, u. Its rim is torn and burns; inside, the camp at dusk, which shifts as you walk past. */
+// why: code/2026-12-24-portal-torn-cloth
+/** The hole: x along the ground from its middle, y up, u. Its rim is torn cloth; inside, the camp at dusk, which shifts as you walk past. */
 const TEAR_FRAG = /* glsl */ `
 varying vec2 vAt; varying vec3 vRay;
-uniform vec2 uHalf; uniform float uT, uOpen, uHeld, uFlash, uSeed;
+uniform vec2 uHalf; uniform float uT, uOpen, uHeld, uFlash, uSeed; uniform sampler2D uCamp;
 ${HASH}
 float fbm(vec2 p) { return .55 * vnoise(p) + .28 * vnoise(p * 2.1 + 7.) + .17 * vnoise(p * 4.3 + 3.); }
-float tent(vec2 p, float w, float h, out float lit) {
-  float in1 = step(0., p.y) * (1. - smoothstep(-.015, .015, abs(p.x) / w + p.y / h - 1.));
-  lit = p.x > 0. ? .55 : 1.; float mouth = step(abs(p.x + w * .1) / (w * .24) + p.y / (h * .62), 1.); lit *= 1. - .8 * mouth; return in1;
-}
-vec3 flame(vec2 p, float s, inout vec3 c) {
-  p.y /= 1.35; float w = .32 * (1. - p.y / .95) * s, lick = (vnoise(vec2(p.x * 9. / s, p.y * 5. / s - uT * 3.5)) - .5) * .5 * s;
-  float d = abs(p.x + lick * p.y) / max(w, .001), f = (1. - smoothstep(.5, 1., d)) * step(0., p.y) * (1. - smoothstep(.45 * s, .95 * s, p.y));
-  c = mix(c, mix(vec3(1.9, .42, .03), vec3(2.3, 1.45, .35), (1. - smoothstep(.0, .6, d)) * (1. - p.y / s)), f); return c;
-}
+/** The goblins' camp at dusk (camp.jpg), drawn wider than the hole: opening it uncovers more, and what is far off shifts less as you walk past. */
+const float CAMP_HIGH = 6.;
+const vec2 NEAR_FIRE = vec2(.518, .42), FAR_FIRE = vec2(.455, .625);
 vec3 camp(vec2 p) {
-  vec2 v = vRay.xy / max(.4, -vRay.z); vec2 lean = vec2(v.x, 0.);
-  float tall = uHalf.y, sky = p.y / tall;
-  vec2 far = p + lean * .9, mid = p + lean * .5, near = p + lean * .2;
-  // the sky, and hills under it
-  vec3 c = mix(vec3(.42, .20, .13), vec3(.075, .06, .12), smoothstep(.48, 1.05, sky + .12 * fbm(far * vec2(.5, 1.4))));
-  float ridge = tall * (.60 + .10 * vnoise(vec2(far.x * .55 + 3., 1.)) + .04 * vnoise(vec2(far.x * 1.9, 4.)));
-  c = mix(c, vec3(.10, .065, .085), smoothstep(.04, -.04, p.y - ridge));
-  // trodden ground, lit round the fires
-  float land = tall * .5, beat = .85 + .15 * vnoise(vec2(uT * 6., 1.));
-  vec2 f1 = vec2(-.12 * uHalf.x, .33 * tall), f2 = vec2(.34 * uHalf.x, .12 * tall);
-  float g1 = exp(-length((mid - f1) * vec2(.75, 1.5)) * 1.15), g2 = exp(-length((near - f2) * vec2(.7, 1.4)) * 1.);
-  vec3 earth = vec3(.085, .052, .038) * (.6 + .9 * fbm(near * vec2(1.6, 3.4))) + vec3(.95, .33, .07) * (g1 * .75 + g2 * .8) * beat * (.55 + .6 * fbm(near * vec2(2.4, 5.)));
-  c = mix(c, earth, smoothstep(.03, -.03, p.y - land));
-  // tents, two rows of them, warm on the side of the fire
-  for (int i = 0; i < 5; i++) {
-    float k = float(i), row = step(2.5, k), lit; vec2 q = mix(far, mid, row) - vec2((row > .5 ? (k - 3.5) * 1.45 : (k - 1.) * .95 + .2) * uHalf.x, land * (row > .5 ? .74 : .94));
-    float w = (row > .5 ? .95 : .62) * (.8 + .2 * uHalf.x), h = (row > .5 ? 1.5 : .95), in1 = tent(q, w, h, lit);
-    float seam = 1. - .3 * smoothstep(.06, .0, abs(fract(q.x * 2.6 - q.y * .4) - .5));
-    c = mix(c, (vec3(.13, .085, .06) + vec3(.52, .22, .08) * lit * (row > .5 ? 1. : .55) * beat * exp(-q.y * .6)) * seam * (.75 + .5 * fbm(q * 3.)), in1);
-  }
-  flame(mid - f1, .85, c);
-  // stakes at one side, dark against it all
-  float sx = near.x - .52 * uHalf.x, cell = floor(sx / .24), at = fract(sx / .24) - .5, top = tall * .34 + .2 * h21(vec2(cell, 2.)) - abs(at) * .55;
-  c = mix(c, vec3(.07, .04, .03) + vec3(.35, .13, .03) * max(0., -at) * beat, step(0., sx) * step(abs(at), .4) * smoothstep(.02, -.02, near.y - top));
-  flame(near - f2, 1.05, c);
-  return c;
+  vec2 v = vRay.xy / max(.4, -vRay.z), at = vec2(.518 + p.x / (CAMP_HIGH * 1.792), .10 + p.y / CAMP_HIGH);
+  at.x += clamp(v.x, -1.5, 1.5) * mix(.03, .12, smoothstep(.3, .8, at.y));
+  // the flames lick and what they light breathes with them; the rest is a still picture
+  vec2 a = (at - NEAR_FIRE) * vec2(1.792, 1.), b = (at - FAR_FIRE) * vec2(1.792, 1.);
+  float lick = max(1. - smoothstep(.03, .09, length(a * vec2(1.3, .8))), 1. - smoothstep(.03, .08, length(b * vec2(1.3, .8))));
+  at.x += (vnoise(vec2(at.x * 40., at.y * 26. - uT * 4.5)) - .5) * .014 * lick;
+  float beat = .55 * vnoise(vec2(uT * 5., 1.)) + .45 * vnoise(vec2(uT * 11., 7.)) - .5, lit = exp(-dot(a, a) * 14.) + exp(-dot(b, b) * 22.);
+  return texture2D(uCamp, clamp(at, .002, .998)).rgb * (1. + .5 * beat * min(1., lit));
+}
+/** The torn edge at angle a (radians up from the ground at the right): 1 on a smooth arch. Straight pulls between uneven snags, no two alike. */
+float torn(float a, float n, float seed) {
+  float x = a * n + seed * 3.1, i = floor(x), at = .3 + .4 * h21(vec2(i, seed)), f = fract(x);
+  float lo = h21(vec2(i, seed + 5.)), mid = h21(vec2(i + .5, seed + 9.)), hi = h21(vec2(i + 1., seed + 5.));
+  return f < at ? mix(lo * .45, .45 + .55 * mid, f / at) : mix(.45 + .55 * mid, hi * .45, (f - at) / (1. - at));
+}
+/** Creases: long, uneven, drawn from where the cloth is pulled; along runs down them. 0 in the hollow to 1 on the crest. */
+float crease(float across, float along) {
+  float n = vnoise(vec2(across + .5 * vnoise(vec2(along * 1.3, across * .3)), along * .55 + uSeed)), m = vnoise(vec2(across * 2.7 + 9., along * .8));
+  return clamp((1. - abs(2. * n - 1.)) * .75 + .4 * m - .1, 0., 1.);
 }
 void main() {
   float k = clamp(uOpen, 0., 1.);
   vec2 half1 = vec2(max(.05, uHalf.x * k), uHalf.y * mix(.62, 1., smoothstep(0., .7, k)));
-  // a torn arch: straight up off the floor, then over; the rim's jags hang where they are and its fire runs round them
+  // a torn arch: up off the floor, then over. The cloth lies between its outer edge (d = 0) and the hole's (d = -wide)
   vec2 q = vec2(vAt.x / half1.x, vAt.y / half1.y);
-  float a = atan(vAt.y, vAt.x + .0001), r = pow(pow(abs(q.x), 2.6) + pow(max(q.y, 0.), 2.6), 1. / 2.6);
-  float jag = (abs(fract(a * 2.3 + uSeed) - .5) * 2. - .5) * .09 + (vnoise(vec2(a * 7., uSeed * 5.)) - .5) * .20 + (vnoise(vec2(a * 5., uT * 1.3)) - .5) * .05;
-  float wide = min(half1.x, half1.y), d = (r - 1. + jag) * mix(wide, 1.6, .5);                  // u outside the torn edge
-  float inside = smoothstep(.02, -.02, d) * smoothstep(.0, .2, k);
-  // fire off the rim: licks that lean up and away
-  float n = vnoise(vec2(a * 7. + uSeed, d * 2.2 - uT * 1.9)), n2 = vnoise(vec2(a * 15. - uT * .7, d * 4. - uT * 3.1)), reach = (.24 + .55 * n * n2 * 2.2) * mix(.55, 1., uHeld) * (1. + .5 * uFlash);
-  float burn = d > 0. ? 1. - smoothstep(reach * .3, reach, d) : 1. - smoothstep(.0, .15 + .12 * n, -d);
-  vec3 fire = mix(vec3(.13, .0, .52), vec3(.42, .05, 1.05), n);
-  float core = exp(-abs(d) * 22.); fire += vec3(.75, .42, 1.15) * core * (.6 + .5 * uHeld);
-  vec3 col = inside > 0. ? camp(vAt) : vec3(0.);
+  float a = atan(q.y * 1.15, q.x + .0001), r = pow(pow(abs(q.x), 2.3) + pow(max(q.y, 0.), 2.3), 1. / 2.3), u1 = mix(min(half1.x, half1.y), 1.7, .5);
+  // (a slit's edge has no room for many snags)
+  float b = 1.5708 + (a - 1.5708) * mix(.45, 1., smoothstep(.3, 2.2, half1.x));
+  float stir = mix(.5, 1., uHeld), sway = (vnoise(vec2(a * 3., uT * 1.1)) - .5) * .05 * stir, low = smoothstep(.0, .5, q.y);
+  // whoever holds it pulls at the middle of its sides: it is drawn in there, and the creases gather
+  vec2 pull = vec2(abs(vAt.x) - half1.x * .98, vAt.y - half1.y * .46); float near = exp(-dot(pull, pull) * 2.2) * uHeld;
+  float out1 = 1.02 + .32 * torn(b, 2.15, uSeed) + .035 * torn(b, 8., uSeed + 2.) + sway, d = (r - out1) * u1;
+  // its foot is torn too, just clear of the floor
+  float foot = .03 + .17 * torn(vAt.x * .16 + 2., 9., uSeed + 4.) + .04 * vnoise(vec2(vAt.x * 9., uSeed)); d = max(d, foot - vAt.y);
+  float wide = (.24 + .48 * torn(b + .13, 1.7, uSeed + 11.) + .10 * vnoise(vec2(a * 9., 4.)) + .035 * vnoise(vec2(a * 31., uSeed))) * mix(.75, 1., low) * (1. - .45 * near) + sway;
+  // tatters off the inner edge
+  wide += .17 * torn(b + .4, 7., uSeed + 7.) * low;
+  float up = smoothstep(.1, .9, vAt.y); wide = mix(.10 + .12 * torn(vAt.x * .2, 9., uSeed + 6.), wide, up);
+  float hole = -d - wide, cloth = smoothstep(.015, -.015, d) * smoothstep(.015, -.015, hole), inside = smoothstep(.015, -.015, d) * smoothstep(.0, .2, k);
+  // creases run from the snags at the edge into the hole, and round a holder's fist out of it
+  float f = mix(mix(crease(vAt.x * 2.2, vAt.y * 2.), crease(a * 6.5 + d * .9, d * 2.), up), crease(atan(pull.y, -pull.x + .2) * 3.2, length(pull)), clamp(near * 1.6, 0., .9));
+  vec3 silk = mix(vec3(.018, .008, .055), vec3(.15, .07, .31), f) + vec3(.26, .17, .40) * pow(f, 4.);
+  silk *= mix(.65, 1.15, clamp(.5 + .5 * q.y, 0., 1.));
+  float edge = exp(-abs(d) * 30.), lip = exp(-abs(hole) * 34.), live = .75 + .25 * vnoise(vec2(a * 6., uT * 2.));
+  vec3 light = vec3(.62, .22, 1.5), col = inside > 0. ? camp(vAt) : vec3(0.);
   // nobody holding it: the fires over there gutter behind a violet murk
   vec3 murk = mix(vec3(.035, .015, .075), vec3(.17, .07, .32), fbm(vAt * .9 + vec2(uT * .12, -uT * .2)));
   col = mix(mix(murk, col, .18), col, uHeld);
-  col += vec3(.30, .05, .75) * exp(d * 5.5) * .35;                                                 // the rim's light on what is near it
-  float al = max(inside, burn * mix(.75, 1., uHeld));
-  col = mix(col, fire, burn * (d > 0. ? 1. : .9));
-  col = mix(col, vec3(.34, .05, .95) + vec3(.6, .4, .5) * core, uFlash * (d < 0. ? .9 : .3)); al *= d > 0. ? mix(1., smoothstep(.75, .1, d), uFlash) : 1.;
+  col *= mix(.45, 1., smoothstep(0., .5, hole));                                                  // the cloth's own shade on what lies behind it
+  col = mix(col, silk, cloth);
+  col += light * (edge * 1.3 + lip * .5) * live * mix(.45, 1., uHeld);
+  float halo = d > 0. ? exp(-d * 9.) * .55 * live * mix(.5, 1., uHeld) * smoothstep(0., .14, vAt.y) : 0.; col = mix(col, light * .8, step(0., d) * (1. - edge));
+  float al = max(inside, max(halo, edge));
+  col = mix(col, vec3(.34, .05, .95) + vec3(.6, .4, .5) * lip, uFlash * (d < 0. ? .9 : .3));
   // never a hard end where its sheet stops
-  al *= smoothstep(0., .25, uHalf.x + .9 - abs(vAt.x)) * smoothstep(0., .25, uHalf.y + .9 - vAt.y);
+  al *= smoothstep(0., .25, uHalf.x + ${TEAR.room.toFixed(2)} - abs(vAt.x)) * smoothstep(0., .25, uHalf.y * ${(1 + TEAR.over).toFixed(2)} - vAt.y);
   al *= smoothstep(-.02, .05, vAt.y);
   if (al < .004) discard;
   gl_FragColor = vec4(col, al);
@@ -266,9 +270,18 @@ const along = (x1: number, y1: number, x2: number, y2: number, x: number, y: num
   return Math.max(-L / 2, Math.min(L / 2, ((x - (x1 + x2) / 2) * dx + (y - (y1 + y2) / 2) * dy) / L));
 };
 
+let campTexture: THREE.Texture | undefined;
+/** The camp's picture, one for all portals; dark until it is here. */
+function campPicture(): THREE.Texture {
+  if (campTexture) return campTexture;
+  const t = campTexture = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace;
+  const get = (): void => { new THREE.ImageLoader().load(campUrl, (img) => { t.image = img; t.needsUpdate = true; }, undefined, () => { console.warn('no camp behind the portals yet'); setTimeout(get, 5000); }); };
+  get(); return t;
+}
+
 class Tear {
   readonly group = new THREE.Group();
-  private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 } };
+  private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() } };
   private readonly glow = { uK: { value: 0 } };
   private readonly strand = [0, 1].map(() => ({ uK: { value: 0 }, uT: { value: 0 } }));
   private readonly hole = new THREE.Mesh(new THREE.BufferGeometry(), shader(TEAR_VERT, TEAR_FRAG, this.u));
@@ -287,9 +300,10 @@ class Tear {
     const m = w.magic!, st = m.st[k], half = m.half[k], high = TEAR.high + TEAR.more * half, s = (m.t[k] + (t * 60 - w.clock[0])) / 60;
     for (const r of this.strands) r.visible = false;
     if (!st || (st === RIFT.shut && s > TEAR.shuts)) return (this.group.visible = false);
-    if (this.made !== half) { this.made = half; this.hole.geometry.dispose(); this.hole.geometry = new THREE.PlaneGeometry(2 * (half + TEAR.room), high + TEAR.room).translate(0, (high + TEAR.room) / 2, 0); }
+    const fresh = this.made < 0 || !this.group.visible;
+    if (this.made !== half) { this.made = half; this.hole.geometry.dispose(); this.hole.geometry = new THREE.PlaneGeometry(2 * (half + TEAR.room), high * (1 + TEAR.over)).translate(0, (high * (1 + TEAR.over)) / 2, 0); }
     const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
-    this.held += (on - this.held) * (1 - Math.exp(-dt * 5));
+    this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
     const shut = st === RIFT.shut ? s / TEAR.shuts : 0;
     this.u.uHalf.value.set(half, high); this.u.uT.value = t; this.u.uSeed.value = k * 1.37 + 0.4;
     this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : 1;
@@ -314,24 +328,17 @@ class Tear {
   }
 }
 
-/** The crest: a fan of white feathers standing over the brow, u from the crown. */
-function crest(): THREE.BufferGeometry {
-  const feathers: THREE.BufferGeometry[] = [];
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 9 - row * 2; i++) {
-    const n = 9 - row * 2, a = ((i / (n - 1)) * 2 - 1) * 1.25, long = (0.95 - row * 0.25) * (1 - 0.18 * Math.abs(a));
-    const g = new THREE.ConeGeometry(0.13, long, 4, 1).scale(1, 1, 0.3).translate(0, long / 2 + 0.06, 0).rotateZ(-a).translate(0, 0, row * 0.1 - 0.04);
-    const c = new Float32Array(g.attributes.position.count * 3);
-    for (let v = 0; v < g.attributes.position.count; v++) { const up = Math.min(1, Math.hypot(g.attributes.position.getX(v), g.attributes.position.getY(v)) / 0.9), k = 0.72 + 0.28 * up; c.set([k, k * 0.985, k * 0.94], v * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); feathers.push(g);
-  }
-  return mergeGeometries(feathers.map((g) => g.toNonIndexed()))!;
+/** The staff (tools/sprites-3d/shaman_staff.py): y runs up it from the grip to the crook. Fetched once and tried again until it comes. */
+let staffModel: Promise<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>> | null = null;
+function loadStaff(use: (m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>) => void): void {
+  const get = (): NonNullable<typeof staffModel> => modelLoader().loadAsync(staffUrl).then(({ scene }) => scene.getObjectByName('staff') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>)
+    .catch((e) => { console.warn('the shamans have no staffs yet', e); return new Promise((r) => setTimeout(r, 5000)).then(get); });
+  void (staffModel ??= get()).then(use);
 }
-/** The staff: a crooked pole, its head bent round into a hoop. y runs up it from the grip. */
-function staff(): THREE.BufferGeometry {
-  const pole = [[0, -1.05, 0], [0.03, -0.5, 0.02], [-0.02, 0, 0], [0.03, 0.55, -0.02], [0, 0.95, 0]].map(([x, y, z]) => new THREE.Vector3(x, y, z));
-  const hoop = Array.from({ length: 12 }, (_, i) => { const a = -Math.PI / 2 + (i / 11) * 5.4, r = 0.24 - i * 0.006; return new THREE.Vector3(Math.cos(a) * r, 1.2 + Math.sin(a) * r, i * 0.006); });
-  return mergeGeometries([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pole), 14, 0.055, 6), new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hoop), 22, 0.045, 6), new THREE.IcosahedronGeometry(0.085, 0).translate(0, 1.2, 0)].map((g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; }))!;
-}
+/** s his clip for holding a portal open runs before it starts over. */
+const HAUL_S = liveMeta(SHAMAN.model)?.clips.haul?.duration ?? 1;
+/** u from the grip to the middle of the crook. */
+const CROOK = 1.18;
 
 /** How he holds himself: a little bent, the staff up in one hand, the other out to the portal he holds; and a goblin stepping out of one starts from behind it. */
 export function shamanBodyFx(w: World, i: number): BodyFx | null {
@@ -340,13 +347,15 @@ export function shamanBodyFx(w: World, i: number): BodyFx | null {
   if (b.down[i] || b.frozen[i]) return base;
   if (b.stun[i]) return { ...base, stoop: 0.75, reach: [0.2, 0.5, -0.1] };
   const holds = riftHeldBy(w, i) >= 0, sway = 0.07 * Math.sin(w.clock[0] / 11 + i), up = b.ai[i] === AI.windup ? Math.min(1, b.aiT[i] / T(0.6)) * 0.55 : 0;
-  return { ...base, stoop: 0.18, reach: holds ? [0.95, 1, 0.75 + sway] : [0.25, 1, 0.45 + sway + up] };
+  // holding a portal he hauls: braced and leaning back (his model's own clip), with an arm out to it
+  if (holds) return { ...base, move: 'haul', t: (w.clock[0] / 60 + i * 0.9) % HAUL_S, reach: [0.95, 0.6, 0.75 + sway] };
+  return { ...base, stoop: 0.18, reach: [0.25, 1, 0.45 + sway + up] };
 }
 
-const JOINTS = ['neck', 'Head', 'LeftArm', 'RightArm', 'RightForeArm', 'RightHand'];
+const JOINTS = ['RightForeArm', 'RightHand'];
 const AT = JOINTS.map(() => new THREE.Vector3()); // scratch, one a joint
 const found = new WeakMap<THREE.Object3D, THREE.Object3D[] | null>();
-/** The joints a shaman's crest and staff hang on, looked up once for each drawn body; null for a body without them. */
+/** The joints a shaman's staff hangs on, looked up once for each drawn body; null for a body without them. */
 function jointsOf(root: THREE.Object3D): THREE.Object3D[] | null {
   let its = found.get(root);
   if (its === undefined) {
@@ -360,7 +369,6 @@ export class EnemyMagicView {
   private readonly root = new THREE.Group();
   private readonly panes: Pane[] = [];
   private readonly tears: Tear[] = [];
-  private readonly crests: THREE.InstancedMesh;
   private readonly staffs: THREE.InstancedMesh;
   private readonly box = new THREE.BoxGeometry(1, 1, 1);
   private readonly bits = shardGeometry();
@@ -373,11 +381,11 @@ export class EnemyMagicView {
   private last = 0;
 
   constructor(parent: THREE.Object3D) {
-    this.crests = new THREE.InstancedMesh(crest(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), SHAMANS);
-    this.staffs = new THREE.InstancedMesh(staff(), new THREE.MeshStandardMaterial({ color: 0x5a3b22, roughness: 0.85 }), SHAMANS);
-    for (const m of [this.crests, this.staffs]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; }
+    model(SHAMAN.model); // on its way before the first of them comes
+    this.staffs = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(), SHAMANS);
+    this.staffs.castShadow = this.staffs.receiveShadow = true; this.staffs.frustumCulled = false; this.staffs.count = 0;
+    loadStaff((m) => { this.staffs.geometry = m.geometry; this.staffs.material = m.material; this.root.add(this.staffs); });
     for (let k = 0; k < MAX_RIFTS; k++) { const t = new Tear(); this.tears.push(t); this.root.add(t.group, ...t.strands); }
-    this.root.add(this.crests, this.staffs);
     parent.add(this.root);
   }
 
@@ -442,29 +450,21 @@ export class EnemyMagicView {
     for (; n < this.panes.length; n++) this.panes[n].group.visible = false;
   }
 
-  /** The crest and the staff on every shaman, standing or fallen. Returns the staffs' heads, by body. */
+  /** The staff in every shaman's hand, standing or fallen. Returns their crooks, by body. */
   private dress(w: World, bodies: Bodies3D): Map<number, THREE.Vector3> {
-    const tips = new Map<number, THREE.Vector3>(), basis = new THREE.Matrix4(), at = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+    const tips = new Map<number, THREE.Vector3>(), at = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
     let n = 0;
     for (const d of bodies.drawn(w, ARCH.shaman)) {
       if (n >= SHAMANS) break;
       d.inst.root.updateWorldMatrix(true, true);
       const joints = jointsOf(d.inst.root);
       if (!joints) continue;
-      const [neck, head, left, right, elbow, hand] = joints.map((j, q) => j.getWorldPosition(AT[q]));
-      const up = head.clone().sub(neck).normalize(), side = right.clone().sub(left), ahead = up.clone().cross(side).normalize();
-      side.crossVectors(ahead, up);
-      // it stands up off a bowed head, leaning back, so the fan is seen from above too
-      const fan = up.clone().multiplyScalar(0.35).addScaledVector(d.dead < 0 ? UP : up, 0.9).addScaledVector(ahead, -0.35), back = side.clone().cross(fan).normalize();
-      fan.crossVectors(back, side).normalize();
-      this.crests.setMatrixAt(n, at.makeBasis(side, fan, back).setPosition(head.clone().addScaledVector(up, 0.32)));
-      const lean = hand.clone().sub(elbow).normalize().addScaledVector(UP, d.dead < 0 ? 2.4 : 0).normalize(), grip = hand.clone();
-      this.staffs.setMatrixAt(n, basis.compose(grip, new THREE.Quaternion().setFromUnitVectors(UP, lean), one));
-      if (d.dead < 0) tips.set(d.who, grip.addScaledVector(lean, 1.2));
-      n++;
+      const [elbow, hand] = joints.map((j, q) => j.getWorldPosition(AT[q]));
+      const along = hand.clone().sub(elbow).normalize(), lean = along.clone().addScaledVector(UP, d.dead < 0 ? 2.4 : 0).normalize(), grip = hand.clone().addScaledVector(along, 0.1);
+      this.staffs.setMatrixAt(n++, at.compose(grip, new THREE.Quaternion().setFromUnitVectors(UP, lean), one));
+      if (d.dead < 0) tips.set(d.who, grip.addScaledVector(lean, CROOK));
     }
-    this.crests.count = this.staffs.count = n;
-    this.crests.instanceMatrix.needsUpdate = this.staffs.instanceMatrix.needsUpdate = true;
+    this.staffs.count = n; this.staffs.instanceMatrix.needsUpdate = true;
     return tips;
   }
 }

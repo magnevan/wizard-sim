@@ -343,7 +343,7 @@ export const SHAPES = {
   /**
    * An Earth missile carrying an element, or fully charged, splashes where it ends (on a body or at the end of its flight), in three rings, each
    * radius times the charge factor (splashCharge0 + splashChargeK x the hit's scale over rockFull: 0.55 on a quick throw, 1 fully charged):
-   * the impact, splashCore + splashCoreEarth an Earth rune, splashPower of the whole hit (but only the body it struck can be floored) round where it
+   * the impact, splashCore + splashCoreEarth at one Earth rune and grown() with more, splashPower of the whole hit (but only the body it struck can be floored) round where it
    * ended; then out to splashMid + splashMidRune a carried rune further, splashPower of what it carries; then
    * splashOuterRune a carried rune further, the status alone. A plain rock, fully charged, makes the impact alone. The outer two are centred splashAhead of their radius on along
    * the flight, so it washes on. The body it struck has had its hit.

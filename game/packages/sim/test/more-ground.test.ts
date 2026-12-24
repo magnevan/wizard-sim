@@ -78,6 +78,13 @@ describe("a held rock's splash mark", () => {
     }
   });
 
+  it('is past a friend at your shoulder, whom the rock leaves behind', () => {
+    const w = hold([EL.earth], 90), b = w.bodies;
+    b.x[1] = b.x[0]; b.y[1] = b.y[0] + b.r[0] + b.r[1]; b.kind[1] = KIND.wizard; b.hp[1] = 100;
+    const m = heldSplash(w, 0, specOf(w, 0), 1)!;
+    expect([m.x, m.y]).toEqual([b.x[10], b.y[10]]);
+  });
+
   it("isn't there for a plain rock before it is fully charged, or with nothing in its way", () => {
     const w = hold([EL.earth], 90);
     expect(heldSplash(w, 0, specOf(w, 0), 0.9)).toBeNull();

@@ -296,7 +296,7 @@ export class EarthGround {
       if (e.kind === 'move' && seat && isEarthLine(e)) {
         const dx = (e.x2 ?? e.x) - e.x, dz = (e.y2 ?? e.y) - e.y, L = Math.hypot(dx, dz) || 1;
         const n = Math.max(1, Math.min(5, specOf(w, e.who).formN || 1));
-        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: imbueLineHalf(n), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
+        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: imbueLineHalf(specOf(w, e.who).power), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
       }
       if (e.kind === 'cast' && seat) {
         const sp = specOf(w, e.who);

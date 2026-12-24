@@ -17,7 +17,7 @@ topic: Spell grammar and elements
 | Auras, on foes | 2.5 u at any count | 2.5 to 5 u at four |
 | Sprays | bulb + 0.02 of the reach a rune | + 0.03, so 2.4 to 6.4 u wide |
 
-Rings and placed spells count the lead element's runes; bursts and auras count every rune. Beams and the Shard stream cover no ground, so theirs shows in the drawing: thicker, brighter, chips off what they strike. The drawing follows for the rest too: taller flames, a bigger wind-up, dust and stones, wider light, a short jolt at four and five.
+Rings and placed spells count the lead element's runes; bursts and auras count every rune. Some parts keep a fixed step of their own on top: the Earthquake reaches 1 u and the Lightning ring 0.8 u past the other rings, the Stone burst's line gets 0.9 u longer a rune (its width follows the rule), and the two outer rings of a rock carrying an element grow with what it carries. Beams and the Shard stream cover no ground, so theirs shows in the drawing: thicker, brighter, chips off what they strike. The drawing follows for the rest too: taller flames, a bigger wind-up, dust and stones, wider light, a short jolt at four and five.
 
 **Not grown:** walls, orbs, how many bodies held lightning jumps to, and the battery's lotus guns, which keep the sizes set for their lanes (`Possession.perRune`; a rock one throws splashes a little wider, as its splash is anybody's). An aura still hurts friends only within half of 2.5 u. The Steam veil draws wider, but how close an enemy has to be to see you through it is as before. A glyph goes off as the spell it holds.
 

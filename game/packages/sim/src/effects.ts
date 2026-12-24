@@ -199,7 +199,8 @@ export function heldSplash(w: World, i: number, spec: SpellSpec, charge: number)
   if (!c && charge < 1) return null;
   const b = w.bodies, s = w.seats, aim = len(s.aimX[i], s.aimY[i]);
   if (aim < 1e-6) return null;
-  const x = b.x[i], y = b.y[i], dx = s.aimX[i] / aim, dy = s.aimY[i] / aim, r = rockSize(spec.formN);
+  const dx = s.aimX[i] / aim, dy = s.aimY[i] / aim, r = rockSize(spec.formN);
+  const x = b.x[i] + dx * (b.r[i] + 0.25), y = b.y[i] + dy * (b.r[i] + 0.25);   // where it leaves the hands (spawnMissile): past whoever stands at your shoulder
   let reach = SHAPES.rockRange, on = -1;
   for (let j = 0; j < b.kind.length; j++) {
     if (j === i || !alive(w, j) || passesTear(w, j, spec.counts, 0)) continue;

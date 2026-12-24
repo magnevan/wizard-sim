@@ -9,11 +9,11 @@
  * A pure function of the time since the blast and its seed, so a frozen moment and a rollback draw the same.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, ringReach, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { arcaneBeams } from './arcane';
 import { DustMesh, paramGrid } from './dust-mesh';
-import { burstSpec, isZoneBlast } from './from-sim';
+import { blinkArea, burstSpec, isZoneBlast } from './from-sim';
 import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
@@ -65,6 +65,7 @@ export class Might {
     for (let i = 0; i < SLOTS; i++) {
       const d = new DustMesh(ROLL, this.grid, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: DUST }, uTube: { value: 0.3 }, uFace: { value: 0 }, uHalf: { value: Math.PI } }, { freq: 2.3, body: -0.06, order: 1 });
       d.mesh.visible = false; d.mesh.name = 'might.dust';
+      d.u.uOpacity.value = 0.6;   // a haze off the ground, not clods of it
       this.dust.push(d); this.group.add(d.mesh);
     }
     this.chips = new THREE.InstancedMesh(rockGeometry(37, 0, [1, 0.6, 0.85], 3), stoneMaterial(0.8), CHIPS);
@@ -83,7 +84,10 @@ export class Might {
     for (const e of w.events) {
       if (e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
       const cast = specOf(w, e.who);
-      if (e.kind === 'burst') {
+      if (e.kind === 'cast') {   // (the Lightning ring tells only of the bodies it zaps)
+        const at = blinkArea(w, e.who, cast), sp = at?.spec ?? cast;
+        if (sp.shape === 'discharge') add(at?.x ?? w.bodies.x[e.who], at?.y ?? w.bodies.y[e.who], ringReach(sp), sp.formN, sp.look || sp.form, 0, Math.PI, sp.heal, 0.12);
+      } else if (e.kind === 'burst') {
         const sp = burstSpec(w, e, cast);
         if (sp.shape === 'nova' && !isZoneBlast(w, e)) add(e.x, e.y, e.amount ?? 4, sp.formN, sp.look || sp.form, 0, Math.PI, sp.heal);
       } else if (e.kind === 'move' && e.text === 'imbue' && cast.form !== EL.earth) {

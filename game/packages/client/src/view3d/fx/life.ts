@@ -22,7 +22,7 @@ import { FIRST_TURRET, socketHeight, turretChannels } from './turret';
  * `.ring.*`, `.spring.*`, `.self.*`, `.healed.*`, named after the meshes they tune.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, placeReach, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
 import { AirPaths } from './air-path';
@@ -564,7 +564,7 @@ export class LifeFx {
       }
       if (e.kind === 'zap' && e.x2 === e.x && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeStrike(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the healing bolt's foot: a small Healing ring where it lands (the bolt itself is lightning.ts's, in Life's arc look)
-        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y2 ?? e.y, r: 1.5, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y2 ?? e.y, r: placeReach(specOf(w, e.who)), seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);

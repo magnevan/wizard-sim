@@ -5,7 +5,7 @@ export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, here
 export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
 export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
-export { onFixture, possessed } from './possess';
+export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';

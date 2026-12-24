@@ -1,11 +1,11 @@
 /**
  * The goblins' ice floes in the harbor's last fight, drawn (sim floes.ts): three ragged slabs that ride the sea, lift at the
  * quay with the wave that brings them in and go under once they are empty; and the goblins on them held at the ice's height,
- * and in the air as they jump ashore. All of it is read from w.floes, so a rollback needs nothing undone, and nothing is in
+ * shaking their weapons at a wizard they can't reach, and in the air as they jump ashore or on to somebody's ice. All of it is read from w.floes, so a rollback needs nothing undone, and nothing is in
  * the scene while no floe is there. why: design/2026-12-24-the-fight-comes-back-to-the-quay
  */
 import * as THREE from 'three';
-import { FLOES, FLOE_PHASE, byStore, floeAt, floePhase, floeSize, floeSunk, jumping, rides, type World } from '@wizard-sim/sim';
+import { ARCH, FLOES, FLOE_PHASE, braces, byStore, floeAt, floePhase, floeSize, floeSunk, jumping, rides, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { hash } from './fx/math';
 import { CRACKS } from './ice';
@@ -16,6 +16,8 @@ import { sceneX, sceneZ } from './scene-map';
 const TOP = 0.42, THICK = 1.5, BOB = 0.1, HIGH = 1.3;
 /** Points round a floe's rim. */
 const RIM = 19;
+/** Weapons shaken at a wizard out of reach: the blow's clip from the weapon drawn back to it raised, s, there and back this often a second, and u they hop with it. */
+const SHAKE = { goblin: { move: 'attack0', from: 0.2, to: 0.45 }, brute: { move: 'attack0', from: 0.75, to: 1.15 }, often: 1.5, hop: 0.09 } as const;
 
 /** A floe's ice, in the colours of the bay's sheet that it broke off (harbor.ts), far bluer than they are to look: the golden light turns white to cream. vAt: where on the floe, u, and how far up its side (1: the top). */
 const SKIN = /* glsl */`
@@ -96,7 +98,12 @@ export class FloesView {
 export function floeBodyFx(w: World, i: number, alpha: number, x: number, y: number, ground: Ground): BodyFx | null {
   if (!rides(w, i) || !w.bodies.kind[i]) return null;
   const f = w.floes!, sea = ground(...byStore(w, [-28, 30])).y, t = (w.clock[0] + alpha) / 60, here = ground(x, y).y, still = { lean: 0, away: [1, 0] as [number, number], flash: 0 };
-  if (!f.air[i]) return { ...still, lift: sea + rides0(w, f.on[i] - 1, t, alpha) - here };
+  if (!f.air[i]) {
+    const lift = sea + rides0(w, f.on[i] - 1, t, alpha) - here;
+    if (!braces(w, i)) return { ...still, lift };
+    const s = w.bodies.arch[i] === ARCH.brute ? SHAKE.brute : SHAKE.goblin, a = (t * SHAKE.often + hash(i * 3.7)) * Math.PI * 2;
+    return { ...still, lift: lift + SHAKE.hop * Math.max(0, Math.sin(a)), move: s.move, t: s.from + (s.to - s.from) * (0.5 + 0.5 * Math.sin(a)) };
+  }
   const k = jumping(w, i, alpha) ?? 0, to = ground(f.toX[i], f.toY[i]).y;
   return { ...still, lift: sea + TOP + (to - sea - TOP) * k + HIGH * 4 * k * (1 - k) - here };
 }

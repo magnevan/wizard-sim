@@ -13,6 +13,7 @@ topic: The opening and the battery
 - **Each floe rides in on a wave, and whoever jumps off it lands in the wave's water.** So every landing starts soaked, and that is all the help there is: Cold holds them, Lightning runs through them, nothing says so and any way of winning is fine.
 - **The bay's waves reach the quay's whole west side once its ice is gone.** They reach 5 u in, so somebody who fights there gets wet too; the rest of the quay stays dry.
 - **A goblin on a floe can be hit.** One knocked off swims to the quay. If a wizard has drawn it onto the lighthouse's rock and nobody is near it any more, it jumps back into the sea, because the rock's sides are too steep for it to walk off.
+- **Whoever goes out to them gets an answer** (after a fresh player froze a path out and killed goblins that stood there like statues, issue 789). A wizard within 9 u of a floe, or a hit on somebody on it, turns its whole crew to face them, and they shake their weapons. Once ice comes within 1.2 u of the floe's rim they come over it one after the other, the brute first. A crew that is beaten out there doesn't count as a landing, so the next one doesn't hurry in for it.
 - **Nobody has to come back for it to go on.** Goblins ashore keep the quay while no standing wizard is on it, and go for whoever comes within 14 u or hits them. A friend down on the rock gets up when the last goblin falls. With everybody down, all are up again on the quay and the fight goes on where it was.
 - **When the last goblin falls the haul road opens in view.** A second later its ice cracks, and over 3 s it slides slab by slab into the sea under a cloud of steam, until the stair up shows. The view turns to it once, as far as it must for the road's foot to show beside the wizards, and everybody can still move and cast. The snowfall ends with it. The words that the opening ends here for now show on the road's first stretch.
 
@@ -27,7 +28,17 @@ topic: The opening and the battery
 
 The health lost is healed again on the way with their one rune of Life, and up to half of it is their own Lightning running through the water they stand in. Three with Lightning had somebody down in some of the fights; alone nobody went down. Lightning and Cold end it sooner than Fire, and for two or more they cost half the health or less. The way back takes one wizard 13 s from the well to the quay on ice of their own, and four 17 s, of which about 10 s is plain walking, so the crossing doesn't drag.
 
-**Rejected.** Goblins that swim out after wizards who stay by the lighthouse: they got stuck against the rock's steep north side, and the fight never ended. A floe that lands as soon as it can: it came in between two waves and its goblins stood there dry.
+Going out to them on ice of their own against waiting on the quay, Cold then Lightning, three fights each, everybody starting from the quay: seconds until the last goblin falls, health lost for each wizard, and how often somebody went down in the three fights together.
+
+| | One | Two | Four |
+|---|---|---|---|
+| Wait on the quay | 70 to 75 s, 98, 0 | 63 to 65 s, 69, 0 | 56 to 57 s, 35, 0 |
+| Out for the first two crews, home for the brute | 70 to 82 s, 117, 0 | 83 s, one of three not done in 120 s, 189, 3 | 75 to 97 s, 130, 7 |
+| Out for all of them | 73 to 81 s, 321, 6 | 64 to 79 s, 200, 6 | 72 to 98 s, 194, 9 |
+
+So meeting them early is never free. Alone it costs about a fifth more health as long as the brute is left for the quay; on narrow ice his slam can't be stepped away from. For a group it costs three to five times the quay, since friends stand close together on wet ice, where their own Lightning runs through them. The test wizards gain no time by it. Hitting a floe with Lightning from ice that doesn't reach it doesn't beat them either: alone it isn't done in 120 s and costs 229 to 246 health.
+
+**Rejected.** At most two goblins at once out on a wizard's ice: the fights got longer and cost more. Goblins that swim out after wizards who stay by the lighthouse: they got stuck against the rock's steep north side, and the fight never ended. A floe that lands as soon as it can: it came in between two waves and its goblins stood there dry.
 
 Four goblins with the brute for one wizard: 52 to 58 s and 155 health with Cold and then Lightning, and they sometimes went down.
 

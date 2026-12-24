@@ -14,7 +14,9 @@ import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { MOOD_U } from './mood';
 
 /** A lamp: its head (world, u), the reach of its light (u), how far out its own post and lantern stand (u), colour, candela. */
-export interface Lamp { x: number; y: number; z: number; range: number; self: number; color: number; power: number }
+export interface Lamp { x: number; y: number; z: number; range: number; self: number; color: number; power: number;
+  /** Dark at first and lit in play by its own code (kit-lights.ts ROAD_GLASS), so no light of it is baked for the hours. */
+  late?: boolean }
 
 /** Texels a u, and the most lamps one bake takes (the nearest to the scene's middle win past it). */
 const DENSITY = 4, MAX_LAMPS = 64, MAX_SIDE = 2048, MAX_TREES = 256;
@@ -47,14 +49,14 @@ const heightMat = new THREE.ShaderMaterial({
 
 const lightMat = new THREE.ShaderMaterial({
   uniforms: {
-    uH: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() }, uN: { value: 0 },
+    uH: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() }, uN: { value: 0 }, uLeast: { value: 1 },
     uPos: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     uCol: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     #define MAXL ${MAX_LAMPS}
-    uniform sampler2D uH; uniform vec4 uBox; uniform int uN;
+    uniform sampler2D uH; uniform vec4 uBox; uniform int uN; uniform float uLeast;
     uniform vec4 uPos[MAXL];   // xyz the lamp's head, w its reach
     uniform vec4 uCol[MAXL];   // rgb colour times candela, a how far out its own post stands
     varying vec2 vUv;
@@ -83,13 +85,13 @@ const lightMat = new THREE.ShaderMaterial({
           // inverse square, windowed to nothing at the reach; light from overhead lands fuller than light skimming in
           float w = 1.0 - pow(min(1.0, len / reach), 4.0);
           float facing = mix(0.45, 1.0, clamp((L.y - P.y) / max(len, 0.001), 0.0, 1.0));
-          lit += open * w * w * facing / max(len * len, 1.0);
+          lit += open * w * w * facing / max(len * len, uLeast);
         }
         sum += uCol[i].rgb * lit / 3.0;
       }
       gl_FragColor = vec4(sum, 1.0);
     }`,
-  depthTest: false, depthWrite: false,
+  depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
 });
 
 /**
@@ -188,10 +190,11 @@ const contactMat = new THREE.ShaderMaterial({
  * fragment instead of a ring of them (kit-ground.ts contactShade); b the leaf pools, where the crowns (`crownsAt`) throw
  * their shade along `sun` (toward the sun); a where trees out of view may shade: on `lawns` or a path beside one, not shut
  * in by `built` pieces (a court). Below it in the same picture, the shade those trees throw along `driftSun`, at the mood's
- * leaf size (drift-shade.ts; so bake after applyMood). Returns the picture, for useContact; the caller disposes it.
+ * leaf size (drift-shade.ts; so bake after applyMood), and in those rows' gba the lamps' light (`lamps`: bakeLamps' picture),
+ * for a scene whose hours go by (mood.ts HOURS_PARS). Returns the picture, for useContact; the caller disposes it.
  * (why: code/2026-12-17-leaf-pools-from-tree-shadows)
  */
-export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], skip: THREE.Object3D[] = [], crownsAt: Crown[] = [], sun = new THREE.Vector3(0, 1, 0), built: THREE.Object3D[] = [], lawns: THREE.Object3D[] = [], driftSun = sun): THREE.WebGLRenderTarget {
+export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], skip: THREE.Object3D[] = [], crownsAt: Crown[] = [], sun = new THREE.Vector3(0, 1, 0), built: THREE.Object3D[] = [], lawns: THREE.Object3D[] = [], driftSun = sun, lamps: THREE.Texture | null = null): THREE.WebGLRenderTarget {
   const [x0, z0, w, d] = box;
   const heights = bakeHeights(renderer, scene, root, box, skip);
   // what closes a court in: built pieces only, so a lawn sunk under a cliff or a terrace still counts as open ground
@@ -216,9 +219,9 @@ export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, r
   const both = new THREE.WebGLRenderTarget(out.width, withDrift(out.height), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   both.texture.wrapS = both.texture.wrapT = THREE.ClampToEdgeWrapping;
   const pu = packMat.uniforms, pq = new FullScreenQuad(packMat);
-  pu.uSrc.value = out.texture; pu.uRows.value = out.height; pu.uAll.value = both.height; pu.uBox.value.set(x0, z0, w, d); pu.uSun.value.copy(driftSun); pu.uSize.value = MOOD_U.mdShade.value.z;
+  pu.uSrc.value = out.texture; pu.uRows.value = out.height; pu.uAll.value = both.height; pu.uBox.value.set(x0, z0, w, d); pu.uSun.value.copy(driftSun); pu.uSize.value = MOOD_U.mdShade.value.z; pu.uLamps.value = lamps; pu.uLit.value = lamps ? 1 : 0;
   renderer.setRenderTarget(both); pq.render(renderer);
-  pq.dispose(); pu.uSrc.value = null;
+  pq.dispose(); pu.uSrc.value = pu.uLamps.value = null;
   renderer.setRenderTarget(keep);
   heights.dispose(); walls.dispose(); lawnMap.dispose(); out.dispose();
   return both;
@@ -254,15 +257,16 @@ export const withDrift = (h: number): number => h + (h >> 1);
 export const contactRows = (tall: number): number => Math.ceil((tall * 2) / 3);
 
 const packMat = new THREE.ShaderMaterial({
-  uniforms: { uSrc: { value: null as THREE.Texture | null }, uRows: { value: 1 }, uAll: { value: 1 }, uBox: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSize: { value: 1 } },
+  uniforms: { uSrc: { value: null as THREE.Texture | null }, uRows: { value: 1 }, uAll: { value: 1 }, uBox: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSize: { value: 1 }, uLamps: { value: null as THREE.Texture | null }, uLit: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D uSrc; uniform float uRows, uAll, uSize; uniform vec4 uBox; uniform vec3 uSun; varying vec2 vUv;
+    uniform sampler2D uSrc, uLamps; uniform float uRows, uAll, uSize, uLit; uniform vec4 uBox; uniform vec3 uSun; varying vec2 vUv;
     ${NOISE_GLSL}${DRIFT_GLSL}
     void main() {
       if (gl_FragCoord.y < uRows) { gl_FragColor = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); return; }
       vec2 q = uBox.xy - ${DRIFT_MARGIN.toFixed(1)} + vec2(vUv.x, (gl_FragCoord.y - uRows) / (uAll - uRows)) * (uBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
-      gl_FragColor = vec4(clDrift(q, uSize, normalize(uSun.xz + vec2(1e-4, 0.0))), 0.0, 0.0, 1.0);
+      vec2 l = (q - uBox.xy) / uBox.zw, in_ = step(vec2(0.0), l) * step(l, vec2(1.0));
+      gl_FragColor = vec4(clDrift(q, uSize, normalize(uSun.xz + vec2(1e-4, 0.0))), uLit > 0.0 ? textureLod(uLamps, l, 0.0).rgb * in_.x * in_.y : vec3(0.0));
     }`,
   depthTest: false, depthWrite: false,
 });
@@ -284,28 +288,37 @@ const blurMat = new THREE.ShaderMaterial({
 
 /**
  * Bake `lamps` over the ground box (x0, z0, width, depth: u) of the scene under `root` (bakeHeights, with `skip`).
- * Returns the map; the caller disposes it.
+ * Returns the map; the caller disposes it. With `paint` it takes every lamp, each giving that much light in r, g and b in
+ * place of its own colour and power.
  */
-export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], lamps: Lamp[], skip: THREE.Object3D[] = []): THREE.WebGLRenderTarget {
+export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, root: THREE.Object3D, box: [number, number, number, number], lamps: Lamp[], skip: THREE.Object3D[] = [], paint?: (l: Lamp) => readonly [number, number, number]): THREE.WebGLRenderTarget {
   const [x0, z0, w, d] = box;
   const heights = bakeHeights(renderer, scene, root, box, skip);
   const out = new THREE.WebGLRenderTarget(heights.width, heights.height, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   out.texture.wrapS = out.texture.wrapT = THREE.ClampToEdgeWrapping;
-  const keep = { target: renderer.getRenderTarget() };
+  const keep = { target: renderer.getRenderTarget(), auto: renderer.autoClear, clear: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
 
   // ---- the light ----
   const cx = x0 + w / 2, cz = z0 + d / 2;
-  const near = [...lamps].sort((a, b) => (a.x - cx) ** 2 + (a.z - cz) ** 2 - (b.x - cx) ** 2 - (b.z - cz) ** 2).slice(0, MAX_LAMPS);
-  const u = lightMat.uniforms;
-  u.uH.value = heights.texture; u.uBox.value.set(x0, z0, w, d); u.uN.value = near.length;
-  near.forEach((l, i) => {
-    u.uPos.value[i].set(l.x, l.y, l.z, l.range);
-    const c = new THREE.Color(l.color).multiplyScalar(l.power);
-    u.uCol.value[i].set(c.r, c.g, c.b, l.self);
-  });
+  const near = [...lamps].sort((a, b) => (a.x - cx) ** 2 + (a.z - cz) ** 2 - (b.x - cx) ** 2 - (b.z - cz) ** 2);
+  const u = lightMat.uniforms, c = new THREE.Color();
+  u.uH.value = heights.texture; u.uBox.value.set(x0, z0, w, d);
+  // (painted, it goes into a coarser map, where a lantern's own bright top would run over into the ground at its foot)
+  u.uLeast.value = paint ? 20 : 1;
   const quad = new FullScreenQuad(lightMat);
-  renderer.setRenderTarget(out); quad.render(renderer); quad.dispose();
-  renderer.setRenderTarget(keep.target);
+  renderer.setRenderTarget(out); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.autoClear = false;
+  for (let from = 0; from === 0 || (paint && from < near.length); from += MAX_LAMPS) {
+    const some = near.slice(from, from + MAX_LAMPS);
+    u.uN.value = some.length;
+    some.forEach((l, i) => {
+      u.uPos.value[i].set(l.x, l.y, l.z, l.range);
+      const [r, g, b] = paint ? paint(l) : c.set(l.color).multiplyScalar(l.power).toArray();
+      u.uCol.value[i].set(r, g, b, l.self);
+    });
+    quad.render(renderer);
+  }
+  quad.dispose();
+  renderer.autoClear = keep.auto; renderer.setClearColor(keep.clear, keep.alpha); renderer.setRenderTarget(keep.target);
   heights.dispose();
   return out;
 }

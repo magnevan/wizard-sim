@@ -12,3 +12,5 @@ topic: Content pipeline
 **Rejected.** Moving the grove by hand: the next scatter would do the same. Fading the trees more: the blossom already faded and still hid them.
 
 **Consequences.** Hand-placed and `planting.py` trees are not checked. A scatter beside a road gets shrubs on its far-from-camera side.
+
+**Addition (2026-12-24): a swap for woods below a road.** The rule above only looks at paving on the tree's own level. The woods south of the road from the west gate stand 3 m lower, and their 12 m pines still covered the fight there (`design/2026-12-24-the-chase-through-the-court`). A scatter can now say `"swap": {"setpiece.tree-pine": "setpiece.tree-blossom"}` with a `"swap_area"` box (corners): inside it the tall tree becomes the low one, and everything else stays as it was. Six pines of the court's `w2` change. Letting the rule look at higher roads too would have thinned the woods along the whole wall, whose trees should stay.

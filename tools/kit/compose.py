@@ -34,7 +34,7 @@ POOL = [chr(c) for c in range(0x3b1, 0x3ca)] + [chr(c) for c in range(0x430, 0x4
 # object fields that are points or lists of points (in corners), and boxes
 POINT = ('at', 'centre', 'a', 'b')
 POINTS = ('pts', 'head', 'ends')
-BOX = ('area',)
+BOX = ('area', 'swap_area')
 
 
 def load(name):

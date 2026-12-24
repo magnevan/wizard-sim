@@ -11,12 +11,15 @@
  */
 import { ARCH } from './archetypes';
 import { T } from './config';
+import { chaseAt, chaseNear, chaseOver } from './court-chase';
 import { turnToward } from './enemies';
 import { len } from './geom';
 import { routeAt, routePoint, type LeadRoute } from './guide';
+import { harborPhase } from './harbor';
+import { ICE_PHASE, IS } from './ice';
 import { MAIN_PHASE, mainPhase } from './main-gate';
 import type { Mode } from './mode';
-import { onScreen } from './patients';
+import { PATIENT, onScreen } from './patients';
 import { spawnAlly } from './spawn';
 import { framed, lineDone, lineOver, say } from './talk';
 import { atan2Turns } from './trig';
@@ -51,12 +54,16 @@ export const HARBOR_FOLK: readonly HarborPerson[] = [
 ];
 /** The dock worker on the stair. */
 export const DOCK = 5;
+/** The last of those in the courtyard, whom the goblins are after (court-chase.ts). */
+export const SISTER = 4;
 
 export const HARBOR = {
   /** Each group sets off once a wizard has come this far west (x): as the gate opens, in the forecourt; and this far down the stair (y). */
   west: [60, -48], stair: 68,
   /** u ahead of the foremost wizard that they come into the world, at least; and further, till nobody sees it. */
   ahead: 36, step: 4,
+  /** u down the stair within which a wizard may see him. */
+  sees: 12,
   /** Their share of health, and of a guide's pace; how chilled they are till a Fire thaws them (a trace: their frost is on their coats, not the mist of a Cold hit); health at which they are well. */
   hurt: 0.55, pace: 0.85, chill: 0.03, well: 0.8,
   /** u from a wizard that the dock worker stops, how near he speaks, and s after his words that he runs on. */
@@ -89,13 +96,19 @@ function foremost(w: World): number {
   return s;
 }
 /** The wizard furthest behind, the same way: they run on till they are past that one too. */
-function hindmost(w: World): number {
+export function hindmost(w: World): number {
   let s = 0;
   for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.max(s, routeAt(harborWay, w.bodies.x[i], w.bodies.y[i]));
   return s;
 }
+/** Is the stair's foot, where he comes in, on anybody's screen? (From above the picture reaches 8 u down it: closer than onScreen allows, or a party that has run past the goblins would miss him.) */
+const footSeen = (w: World): boolean => { const [x, y] = routePoint(harborWay, 0); for (let s = 0; s < MAX_SEATS; s++) if (here(w, s) && Math.abs(w.bodies.x[s] - x) < PATIENT.offX && y - w.bodies.y[s] < HARBOR.sees && w.bodies.y[s] - y < PATIENT.offY) return true; return false; };
+/** Has the fight on the quay begun, or is it over? */
+const quayOn = (w: World): boolean => !!w.ice && (w.ice.state[IS.woke] > 0 || harborPhase(w) > ICE_PHASE.quay);
 function due(w: World, group: number): boolean {
   const b = w.bodies;
+  // the dock worker comes up once no goblin follows anybody down the stair, out of nobody's sight, and never into the fight on the quay
+  if (group === HARBOR.west.length && (chaseNear(w) || quayOn(w) || footSeen(w))) return false;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!here(w, i)) continue;
     if (group < HARBOR.west.length ? b.x[i] < HARBOR.west[group] && b.y[i] > -13 && b.y[i] < 45 : b.x[i] < -205 && b.x[i] > -217 && b.y[i] > HARBOR.stair) return true;
@@ -103,7 +116,7 @@ function due(w: World, group: number): boolean {
   return false;
 }
 /** The point `s` u along, `side` u to the right of the way there. */
-function beside(s: number, side: number): [number, number] {
+export function beside(s: number, side: number): [number, number] {
   const [x, y] = routePoint(harborWay, s), [x1, y1] = routePoint(harborWay, s + 0.5), [x0, y0] = routePoint(harborWay, s - 0.5), dx = x1 - x0, dy = y1 - y0, d = len(dx, dy) || 1;
   return [x - (dy / d) * side, y + (dx / d) * side];
 }
@@ -124,7 +137,7 @@ function setOff(w: World, group: number, front: number): void {
 const leave = (w: World, k: number): void => { const h = w.harbor!; if (h.slot[k] >= 0) w.bodies.kind[h.slot[k]] = KIND.none; h.slot[k] = -1; h.phase[k] = HP.gone; };
 
 /** They have all run past, for a start at the quay. */
-export function harborFolkGone(w: World): void { if (w.harbor) { for (let k = 0; k < N; k++) leave(w, k); w.harbor.dock.fill(0); } }
+export function harborFolkGone(w: World): void { if (w.harbor) { for (let k = 0; k < N; k++) leave(w, k); w.harbor.dock.fill(0); chaseOver(w); } }
 
 /** Wizard nearest body i, and how far. */
 function nearestWizard(w: World, i: number): [number, number] {
@@ -155,15 +168,15 @@ export function tickHarborFolk(w: World): void {
     if (h.s[k] >= total - 3 || (h.s[k] > last + 10 && !onScreen(w, b.x[i], b.y[i]))) { leave(w, k); continue; }
     if (k === DOCK) {
       const [who, d] = nearestWizard(w, i);
-      if (h.phase[k] === HP.run && d < HARBOR.stops && !lineDone(w, 'seaFrozen')) h.phase[k] = HP.stop;
-      if (who >= 0 && d < HARBOR.speaks && framed(w, who, [b.x[i], b.y[i]])) say(w, 'seaFrozen', 4);
+      if (h.phase[k] === HP.run && d < HARBOR.stops && !chaseNear(w) && !lineDone(w, 'seaFrozen')) h.phase[k] = HP.stop;
+      if (who >= 0 && d < HARBOR.speaks && !chaseNear(w) && framed(w, who, [b.x[i], b.y[i]])) say(w, 'seaFrozen', 4);
       if (h.phase[k] === HP.stop) {
         if (who >= 0) turnToward(w, i, atan2Turns(b.y[who] - b.y[i], b.x[who] - b.x[i]));
         if (lineOver(w, 'seaFrozen', HARBOR.after)) h.phase[k] = HP.run;
         continue;
       }
     }
-    if (Math.abs(h.s[k] - was) < 0.01 && !b.frozen[i] && !b.stun[i]) { if (++h.stuck[k] > T(HARBOR.stuck)) { h.stuck[k] = 0; [b.x[i], b.y[i]] = beside(h.s[k] + 1.5, p.side); } } else h.stuck[k] = 0;
+    if (Math.abs(h.s[k] - was) < 0.01 && !waits(w, k) && !b.frozen[i] && !b.stun[i]) { if (++h.stuck[k] > T(HARBOR.stuck)) { h.stuck[k] = 0; [b.x[i], b.y[i]] = beside(h.s[k] + 1.5, p.side); } } else h.stuck[k] = 0;
   }
 }
 
@@ -177,12 +190,15 @@ function carry(w: World): void {
   });
 }
 
+/** Does the dock worker wait below a fight on his way up? */
+const waits = (w: World, k: number): boolean => k === DOCK && w.harbor!.slot[k] >= 0 && chaseAt(w, w.bodies.x[w.harbor!.slot[k]], w.bodies.y[w.harbor!.slot[k]]);
+
 /** Where person i walks to now (EnemyRules.allyPost), or undefined: they are none of these. */
 function harborPost(w: World, i: number): [number, number] | undefined {
   const k = harborPerson(w, i);
   if (k < 0) return undefined;
   const h = w.harbor!, on = HARBOR_FOLK[k].on;
-  if (on !== undefined || h.phase[k] === HP.stop) return [w.bodies.x[i], w.bodies.y[i]];
+  if (on !== undefined || h.phase[k] === HP.stop || waits(w, k)) return [w.bodies.x[i], w.bodies.y[i]];
   return beside(h.s[k] + 2, HARBOR_FOLK[k].side);
 }
 

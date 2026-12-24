@@ -33,6 +33,7 @@ import { syncRoadOut } from './road-out';
 import { WestLamps, lampsOut } from './west-lamps';
 import { WagonsView } from './wagons';
 import { BendLeak } from './bend-leak';
+import { BendLook } from './bend-look';
 import { DrumView } from './drum';
 import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
@@ -165,6 +166,8 @@ export class View3D implements GameView {
   private west: WestLamps | null = null;
   /** The haul road's wagons (view3d/wagons.ts). */
   private wagons: WagonsView | null = null;
+  /** The view up the cut to the bend (view3d/bend-look.ts). */
+  readonly bendLook = new BendLook();
   /** The water out of the trough at the bend (view3d/bend-leak.ts). */
   private leak: BendLeak | null = null;
   private harborRock: HarborRockView | null = null;
@@ -648,8 +651,10 @@ export class View3D implements GameView {
       const fight = this.flameLead.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and round the harbor once, then west over the causeway's gap (harbor-look.ts)
       const bay = this.harborLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
+      // and up the cut to the bend above the quarry (bend-look.ts)
+      const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       this.camera.pull = Math.max(look.pull, fight.pull, bay.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x, y: look.y - north + lean.y + fight.y + bay.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x, y: look.y - north + lean.y + fight.y + bay.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {

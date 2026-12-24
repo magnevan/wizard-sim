@@ -38,6 +38,15 @@ describe('the bend above the quarry', () => {
     for (let i = 0; i < 2; i++) { expect(b.downed[i]).toBe(0); expect(b.hp[i]).toBeGreaterThan(0); expect(b.y[i]).toBeGreaterThan(y + 12); }
   });
 
+  it('is won wherever the last archer falls, also chased far along the road', () => {
+    const w = bend(), b = w.bodies, [x, y] = byBend(w, [-1.6, 4]);
+    for (let t = 0; t < 60 * 12 && bendPhase(w) !== BEND_PHASE.on; t++) step(w, inputs({ 0: goTo(w, 0, x, y) }));
+    [b.x[0], b.y[0]] = byBend(w, [44, 0]);
+    for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.bend!.tag[i]) b.hp[i] = -500;
+    for (let t = 0; t < 30; t++) step(w, inputs({}));
+    expect(bendPhase(w)).toBe(BEND_PHASE.won);
+  });
+
   it('falls to Fire and Lightning too, but later', () => {
     const r = clearBend(1, 'fire');
     expect(r.shatters).toBe(0);

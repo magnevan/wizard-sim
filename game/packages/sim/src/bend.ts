@@ -97,9 +97,9 @@ function tickBend(w: World): void {
   if (st[BS_BEND.phase] === BEND_PHASE.won) { tickLamps(w); return; }
   const d = nearest(w, byBend(w, [0, 0]));
   if (st[BS_BEND.phase] === BEND_PHASE.on && w.events.some((e) => e.ev === EV.wiped)) { again(w); return; }
-  if (d > BEND.lays) return;
-  if (!st[BS_BEND.laid]) lay(w);
-  if (st[BS_BEND.t]++ % T(BEND.drips) === 0) floorDisc(w, ...byBend(w, BEND.leak), BEND.puddle, EL.water);
+  if (!st[BS_BEND.laid]) { if (d > BEND.lays) return; lay(w); }
+  // (nobody near: no splashes, but the last archer may be brought down far along the road)
+  if (d <= BEND.lays && st[BS_BEND.t]++ % T(BEND.drips) === 0) floorDisc(w, ...byBend(w, BEND.leak), BEND.puddle, EL.water);
   let left = 0, hurt = false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) { left++; if (b.lastHit[i] > 0) hurt = true; }
   if (!left) { st[BS_BEND.phase] = BEND_PHASE.won; return; }

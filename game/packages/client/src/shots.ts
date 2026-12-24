@@ -812,7 +812,7 @@ function stageHaul(world: World, view: View3D, what: NonNullable<Shot['haul']>, 
   };
   for (let k = 0; k < ticks; k++) next();
   // (stepped on many ticks between two pictures, the camera is where it would have got to)
-  return () => { next(); view.camera.reset(); };
+  return () => { next(); view.camera.reset(); view.bendLook.reset(); };
 }
 
 /**

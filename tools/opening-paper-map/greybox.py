@@ -486,7 +486,7 @@ def quarry():
         loose('slab', 'setpiece.hammer-slab', ANVIL, 90, 'the slab it comes down on, level with the floor'),
         loose('trough', 'setpiece.quarry-trough-iced', (-224.6, -48.0), 90, 'the water trough, frozen as it burst', solid=True),
         loose('steps', 'setpiece.quarry-steps', (-243.6, -54), 90, 'what shuts the gap behind the well, which is too narrow for a brute: only blocks (the next pieces are what is drawn there)', solid=True, live=True),
-        loose('steps-drawn', 'setpiece.quarry-steps', (-242.4, -52.3), 90, 'rock left standing in steps behind the well', scale=0.68),
+        loose('steps-drawn', 'dress.quarry-stack', (-242.6, -52.3), 90, 'cut blocks on their sledge behind the well'),
         loose('steps-pair', 'dress.quarry-block-pair', (-245.7, -51.8), 80, 'two cut blocks beside it'),
         loose('stack', 'dress.quarry-stack', (-219.7, -41), 100, 'cut blocks on their sledge', solid=True),
         loose('wagon', 'dress.quarry-wagon', (-247.6, -38.5), 110, 'a wagon left on the floor', solid=True),
@@ -498,13 +498,12 @@ def quarry():
         # along the brink over the bay, outside where anyone walks: blocks left to keep the wagons in
         *[loose(f'brink-{k}', 'dress.quarry-block-' + piece, (x, -24.5), turn, 'a cut block at the brink') for k, (piece, x, turn) in enumerate((
             ('long', -221.4, 4), ('cube', -225.2, 30), ('long', -229.6, 176), ('pair', -234.8, 95), ('long', -244.6, 7), ('cube', -249, 60), ('long', -252.4, 2)))],
-        loose('rope', 'dress.rope-coil', (-238, -28.2), 70, "the crane's spare rope"),
         # up on the benches, where nobody walks: what is cut and waits to go down
         *[loose(f'bench-{k}', 'dress.quarry-' + piece, at, turn, name, h=3) for k, (piece, at, turn, name) in enumerate((
-            ('stack', (-219.6, -52.6), 82, 'cut blocks on their sledge'), ('block-long', (-223.6, -57.6), 8, 'a cut block'), ('rubble', (-215.6, -56.4), 200, 'quarry waste'),
+            ('stack', (-219.6, -52.6), 82, 'cut blocks on their sledge'), ('block-long', (-223.6, -57.6), 8, 'a cut block'),
             ('block-pair', (-232.4, -58.4), 100, 'two cut blocks'), ('stack', (-239.4, -61), 96, 'cut blocks on their sledge'), ('block-cube', (-228.4, -60.4), 25, 'a cut block'),
-            ('rubble', (-242.6, -68), 60, 'quarry waste'), ('block-long', (-233, -70), 170, 'a cut block'), ('stack', (-226, -72), 88, 'cut blocks on their sledge'),
-            ('block-pair', (-253.4, -44.6), 60, 'two cut blocks'), ('stack', (-255.4, -38.6), 4, 'cut blocks on their sledge'), ('block-cube', (-253.2, -34.6), 40, 'a cut block')))],
+            ('block-long', (-233, -70), 170, 'a cut block'), ('block-pair', (-226, -72), 88, 'two cut blocks'),
+            ('block-pair', (-253.4, -44.6), 60, 'two cut blocks'), ('stack', (-255.4, -38.6), 4, 'cut blocks on their sledge')))],
         {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth well that drives the hammer"},
         {'kind': 'marker', 'id': 'anvil', 'at': c(ANVIL), 'tag': 'landmark', 'name': "the slab's middle, under the hammer's head"},
         *[{'kind': 'rut', 'id': f'quarry-rut-{k}', 'name': "a wagon's ruts through the quarry", 'pts': [c(p) for p in pts]} for k, pts in RUTS.items()],

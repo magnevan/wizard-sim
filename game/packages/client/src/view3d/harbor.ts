@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, roadBreaks, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { kitModel, yOf, type KitData } from '../world/kit-render';
+import { cloudify } from '../world/kit-ground';
+import { hasKitModel, kitModel, yOf, type KitData } from '../world/kit-render';
 import { haulRoad } from './haul-road';
 import { motes } from './harbor-rock';
 import { CRACKS, TRAIL_FRAG, WALL_FRAG, WIND_FRAG } from './ice';
@@ -155,6 +156,7 @@ export class HarborView {
 
   /** The pieces the map leaves to it (greybox.py harbor()): the crystal, and one leaf of the doors with its mirror; and the haul road's line. */
   private furnish(data: KitData, ground: Ground): void {
+    if (!['cold-crystal', 'icehouse-door'].every(hasKitModel)) return;   // (asked again next frame)
     const by = (src: string): THREE.Object3D | null => {
       const it = data.instances.find((i) => i.src === src), o = it && kitModel(it.p.slice(it.p.indexOf('.') + 1));
       if (!it || !o) return null;
@@ -164,13 +166,14 @@ export class HarborView {
       return g;
     };
     const crystal = by('icehouse-crystal'), east = by('icehouse-leaf'), west = by('icehouse-leaf');
-    if (!crystal || !east || !west) return;   // (asked again next frame)
+    if (!crystal || !east || !west) return;
     crystal.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       this.glass = (m.material as THREE.MeshStandardMaterial).clone();
       this.glass.emissiveMap = this.glass.map; this.glass.color.copy(GEM); this.glass.roughness = 0.3; this.glass.metalness = 0; m.material = this.glass;
     });
+    cloudify(east); cloudify(west);   // (they take the snow and its light as the walls do; the crystal has its own)
     west.children[0].scale.x *= -1; west.position.x = 2 * crystal.position.x - east.position.x;
     east.userData.side = 1; west.userData.side = -1;
     this.crystal = crystal; this.doors = [east, west]; this.home = crystal.position.x;

@@ -6,7 +6,7 @@
  *   QUAY   the bay is frozen. Goblins stand along the way up the quay and more keep walking in over the ice, a few out at
  *          once, for as long as the store is wild: this fight isn't won by killing. The store breathes out every few seconds
  *          (ice.ts tickGust), so Water freezes them, and the wind holds a wizard to half their pace. Fire calms the crystal,
- *          or hauling its shutters to by hand.
+ *          or hauling its doors to by hand.
  *   STORE  calm: no more gusts, no more goblins, and Cold comes to everybody. A crowd is on its way over the ice, too far out to fight.
  *   CRACK  somebody has cast Cold, or a while went by: the ice cracks, and goes with the crowd on it.
  *   SWIM   they swim for the quay and climb out at the three places there are, soaked: Cold stops them.
@@ -64,7 +64,7 @@ export const BAY = {
   door: [0, 10] as At, foot: [14, 48] as At,
   /** Where the ice ends in the south, from west to east (thinFrom): it covers the bay in front of the store, and leaves 25 u of open water round the lighthouse's rock. */
   thin: [[-144, 11], [-118, 11], [-100, 8], [-82, 12], [-64, 13], [-50, 20], [-37, 22], [-26, 26], [-18, 29], [-9, 35], [30, 36]] as readonly At[],
-  /** u round the crystal's middle that Fire has to touch, that X reaches to haul its shutters to, and that a wizard whose Fire counts may stand from it. */
+  /** u round the crystal's middle that Fire has to touch, that X reaches to haul its doors to, and that a wizard whose Fire counts may stand from it. */
   gem: 2.2, haul: 4.5, by: 10.5,
   /** One-rune Cold hits a gust is worth to a goblin. */
   chill: 0.8,
@@ -402,11 +402,11 @@ function rest(w: World, i: number): [number, number] | undefined {
 export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i) && (!!w.bodies.frozen[i] || w.ice!.ours[i] === 1 || rides(w, i) || waits(w, i));
 
 const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
-/** Is wizard i near enough to the crystal to haul its shutters to? */
-export const atShutters = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BAY.haul; };
+/** Is wizard i near enough to the crystal to haul its doors to? */
+export const atDoors = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BAY.haul; };
 function press(w: World, inputs: readonly PlayerInput[]): void {
   if (harborPhase(w) !== ICE_PHASE.quay) return;
-  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atShutters(w, i) && canHaul(w, i)) w.ice!.state[IS.haul]++;
+  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atDoors(w, i) && canHaul(w, i)) w.ice!.state[IS.haul]++;
 }
 
 /** A world with the harbor among its places, over that world's own rules. */

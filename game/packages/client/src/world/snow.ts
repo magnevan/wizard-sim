@@ -46,7 +46,7 @@ float snowCover(vec3 wp, float up) {
   float lies = f * mix(0.56, 1.0, thick) * (1.0 - 0.3 * thick * smoothstep(0.35, 0.75, clN(wp.xz * 0.07 + 3.0)));
   // and sweeps the quay: streaks along its planks, thick by the wall and the stair, next to nothing along its edges, so its timber tells it from the ice
   // (out in the sea west of it, the waves keep it off the lighthouse's rock a little higher up: its lowest steps are bare)
-  if (wp.x < snQuay.x - 0.3 && wp.x > snQuay.x - 20.0 && abs(wp.y - snQuay.z) < 0.35) lies *= 0.8;   // (the shore at the haul road's foot, in the cliff's lee: it drifts there)
+  if (wp.x < snQuay.x - 0.3 && wp.x > snQuay.x - 20.0 && wp.z < snQuay.y - 45.0 && abs(wp.y - snQuay.z) < 0.35) lies *= 0.8;   // (the shore at the haul road's foot, in the cliff's lee: it drifts there)
   else if (wp.y < snQuay.z + (wp.x < snQuay.x - 20.0 ? 1.5 + 0.9 * clN(wp.xz * 0.9) : 0.4)) {
     float in_ = min((wp.x - snQuay.x) / 26.0, (snQuay.y - wp.z) / 13.0);
     lies = f * mix(0.14, 0.72, smoothstep(0.0, 1.0, in_));

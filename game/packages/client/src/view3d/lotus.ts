@@ -189,6 +189,7 @@ export class Lotus extends T.Group {
   private open = 0.5;
   private vent = 0;
   private flash = -100;
+  private fanned = -100;
 
   constructor() {
     super();
@@ -236,6 +237,10 @@ export class Lotus extends T.Group {
     const nova = cast === CAST_ID.area;
     if (tick < this.last || !active) this.flash = -100;
     if (nova) this.flash = tick;
+    // a fan leaves by the three petals that face the aim, thrown wide, as the flamethrower does
+    if (tick < this.last || !active) this.fanned = -100;
+    if (cast === CAST_ID.conjure) this.fanned = tick;
+    const fan = tick - this.fanned < 21;
     // starved, a lotus falls half open and smokes, as it stood before anyone took it
     const choke = active && live ? gutter * 0.95 : 0, sags = !shut && (failing || (choke > 0.5 && !cast)), starved = shut ? 0 : 1 - fed;
     const target = sags ? 0.48 : tick - this.flash < 21 ? 1 : 0;
@@ -247,9 +252,9 @@ export class Lotus extends T.Group {
       this.flash = -100;
       this.open = 0;
     }
-    this.vent = firing ? 1 : this.vent * Math.exp(-dt * 16);
+    this.vent = firing || fan ? 1 : this.vent * Math.exp(-dt * 16);
     const yaw = active ? -tau * w.mode.possession!.face(w, seat) : Math.PI / 2;
-    const pitch = active ? -(1 - this.open) * (firing ? 0.48 : cast === CAST_ID.place ? 0.74 : 0.36) : 0;
+    const pitch = active ? -(1 - this.open) * (firing || fan ? 0.48 : cast === CAST_ID.place ? 0.74 : 0.36) : 0;
     if (yaw !== this.swivel.rotation.y) {
       this.swivel.rotation.y = yaw;
       this.swivel.updateMatrix();

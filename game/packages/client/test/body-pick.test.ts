@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Ray, Vector3 } from 'three';
-import { AIM_UNIT, BTN, CAST_ID, NO_INPUT, PHASE, SHAPES, createWorld, elementId, step, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BATTERY, BTN, CAST_ID, NO_INPUT, PHASE, SHAPES, createWorld, elementId, step, type World } from '@wizard-sim/sim';
 import { Pick, type Limb } from '../src/view3d/body-pick';
 import { KeyboardMouse } from '../src/input';
 
@@ -240,4 +240,19 @@ describe('on yourself', () => {
       expect(hit.aim().slice(0, 2)).toEqual([5, 0]);
     }
   });
+});
+
+it("is on yourself in a lotus with the cursor on its plinth or its flower, and aims a fan from anywhere else", () => {
+  const r = rig(), b = r.w.bodies;
+  r.w.mode = { ...r.w.mode, possession: { of: () => 0, open: BATTERY.lotus } } as never;
+  const off = () => { const [x, y] = r.aim(); return Math.hypot(x, y); };
+  r.queue(1);
+  r.at.x = b.x[0] + 1.5; r.at.y = b.y[0];
+  r.buttons(2, true);
+  expect(off()).toBeLessThan(BATTERY.lotus.at);
+  r.at.x = 5; r.move(40);
+  expect(off()).toBeGreaterThan(BATTERY.lotus.at);
+  r.at.off = 0; r.move(80);                   // the flower, drawn over the ground 5 u behind it
+  expect(off()).toBeLessThan(BATTERY.lotus.at);
+  expect(r.aim()[0]).toBeGreaterThan(0);      // and it goes on facing the cursor
 });

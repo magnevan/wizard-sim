@@ -6,6 +6,8 @@ supersedes: [design/2026-12-23-fire-draws-the-cinders]
 ---
 # Goblins with torches bring the fire, not small burning creatures
 
+**Changed 2026-12-24:** they are [slower, with moves of their own and a trail of fire](2026-12-24-torch-goblins-slower-with-a-trail.md). The rest holds.
+
 **Decision.** Everything the cinders did is now done by goblins: smaller than the others, stooped under a hump of straw, a burning torch held high. Its flame is what you look for.
 
 - **They take their fire from the cart you burn.** Nobody sits on it any more. As it is about to give way three run up from the goblins' side and round its two ends, where grass is behind them. As it falls each holds a stick to the fire until it catches, one after the other, and runs past the wizards with it, at a pace the eye can follow. Your own Fire on the cart does them no harm while they wait there: three always get in. The young guard says: "Some got past you! They've got torches, and there's no water!"

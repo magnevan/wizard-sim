@@ -100,7 +100,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The battery's dead crystal while it waits for Fire (battery-waves.ts): it stands in its well's stone, a little wider than it.
   { id: 'crystal', name: 'Crystal', question: 'Can you light it?', radius: 2.8, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, inStone: true, onlyFire: true },
   // A small goblin with a torch and a bundle of straw: any flame draws it, Water puts its torch out. Six of them take over 15 s to kill a wizard who stands still.
-  { id: 'torchbearer', name: 'Torchbearer', question: 'What does it want?', radius: 0.5, hp: 18, speed: 4, attack: ATTACK.melee, reach: 0.1, windup: 0.5, cooldown: 2.6, damage: 2, knockback: 1, wadesFire: true, hitBurn: [1, 0.8], putOut: 0.65, soaksThrough: true, lured: { sight: 16, rush: 1.5, snap: 1.3, ring: 0.9 } },
+  { id: 'torchbearer', name: 'Torchbearer', question: 'What does it want?', radius: 0.5, hp: 18, speed: 3.2, attack: ATTACK.melee, reach: 0.1, windup: 0.5, cooldown: 2.6, damage: 2, knockback: 1, wadesFire: true, hitBurn: [1, 0.8], putOut: 0.65, soaksThrough: true, lured: { sight: 16, rush: 1.35, snap: 1.3, ring: 0.9 } },
   // The burning yard's straw (yard-fire.ts): bodies pass over it, nothing hurts it, and Water, blows or Fire do to it what that file says.
   { id: 'bale', name: 'Straw bale', question: 'Can you put it out?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, soaksThrough: true },
   // A goblin who holds magic (enemy-magic.ts): a pane of glass, a portal. With no portal to hold he looses bolts from behind his glass.

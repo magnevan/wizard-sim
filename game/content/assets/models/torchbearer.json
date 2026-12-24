@@ -3,14 +3,14 @@
  "fps": 24,
  "clips": {
   "walk": {
-   "source": "Walking",
-   "duration": 1.0333,
-   "stride": 1.0444
+   "source": "Crouch_Walk_with_Torch",
+   "duration": 1.1,
+   "stride": 1.0063
   },
   "run": {
-   "source": "Lean_Forward_Sprint_inplace",
-   "duration": 0.5667,
-   "stride": 1.891
+   "source": "Run_03",
+   "duration": 0.8,
+   "stride": 2.5513
   },
   "attack0": {
    "source": "Left_Slash",
@@ -43,6 +43,22 @@
   "fallside": {
    "source": "Shot_and_Slow_Fall_Backward",
    "duration": 4.4
+  },
+  "skip": {
+   "source": "Skip_Forward",
+   "duration": 2.8333
+  },
+  "hop": {
+   "source": "Hop_with_Arms_Raised",
+   "duration": 2.3333
+  },
+  "cheer": {
+   "source": "Cheer_with_One_Hand_Up",
+   "duration": 1.6667
+  },
+  "look": {
+   "source": "Torch_Look_Around",
+   "duration": 9.3333
   }
  },
  "attacks": [

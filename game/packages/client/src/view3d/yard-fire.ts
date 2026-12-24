@@ -60,7 +60,31 @@ export function yardFireBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     const [x, y] = baleAt(w, 0), b = w.bodies;
     return { ...play('beat', now % BEAT_S), turn: Math.atan2(y - b.y[i], x - b.x[i]) - b.face[i] * Math.PI * 2 };
   }
-  return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  if (yardFirePhase(w) === YF_PHASE.out) return beat === BEAT.breath ? { ...REST, ...winded(now, 1 - smooth((since - 2) / 0.5)) } : REST;
+  // his own straw is out and the rest still burns: he gets his breath back, and points out the nearest fire
+  if (!hisIsOut(w)) return REST;
+  const turn = now % (PANTS + SHOWS), fire = turn < PANTS ? undefined : nearestFire(w, i);
+  return fire === undefined ? { ...REST, ...winded(now, 1) } : { ...play('point', now % POINT_S), turn: fire - w.bodies.face[i] * Math.PI * 2 };
+}
+const REST: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+/** s he stands bent over, coughing, and then s he points. */
+const PANTS = 2.6, SHOWS = 2.5;
+/** Bent over his knees and breathing hard, with a cough now and then, `k` of the way. */
+function winded(now: number, k: number): Pick<BodyFx, 'stoop' | 'reach' | 'glance'> {
+  const cough = Math.max(0, Math.sin(now * 2.4)) ** 6 * Math.sin(now * 26);
+  return { stoop: k * (0.75 + 0.1 * Math.sin(now * 5) + 0.14 * cough), reach: [0.75 * k, 0.75 * k, -1.05, 0.35], glance: 0.12 * k * cough };
+}
+/** Is his own bale out while the fight goes on? */
+const hisIsOut = (w: World): boolean => yardFirePhase(w) === YF_PHASE.fight && w.yardFire!.out[0] === 1;
+/** The way (rad) from body i to the nearest bale that burns. */
+function nearestFire(w: World, i: number): number | undefined {
+  let best = Infinity, way: number | undefined;
+  for (let k = 0; k < BALES.length; k++) {
+    if (!baleFire(w, k)) continue;
+    const [x, y] = baleAt(w, k), dx = x - w.bodies.x[i], dy = y - w.bodies.y[i], d = Math.hypot(dx, dy);
+    if (d < best) { best = d; way = Math.atan2(dy, dx); }
+  }
+  return way;
 }
 
 /** How far attacker i has still to come over the wall: sim u further out, and u up; null once it has landed. */

@@ -140,6 +140,8 @@ export function widthAt(pl: Placed, za: number, zb: number): [number, number] | 
 /** The plaque picture's width over its height. */
 const PLAQUE = 2;
 const HOOD = 0.14, PROUD = 0.11, ROOM = 1.1;
+/** m a ground door's step stands above the ground. */
+const STEP = 0.12;
 /** How much wider the moulding round an opening is when it stands on shafts: its outer order. */
 const SHAFT = 0.12;
 
@@ -192,13 +194,19 @@ export function cutOpenings(v: Volume, doc: Building, walls: Face[]): { walls: F
       const D = Math.max(0.04, o.depth), f = Math.max(0.02, o.frame), Df = Math.max(0.01, D - 0.05), m = shape.length, wallOut: V3 = [n[0], n[1], 0];
       const inward = (p: P2, q: P2): V3 => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return dir([-(q[1] - p[1]) / l, (q[0] - p[0]) / l]); };
       const neg = (x: V3): V3 => [-x[0], -x[1], -x[2]];
-      const stone: Face[] = [], frame: Face[] = [], inner = inset(shape, f);
+      const stone: Face[] = [], frame: Face[] = [], inner = inset(shape, f), step = o.kind === 'door' && o.sill <= 0.01;
       shape.forEach((p, k) => {
         const q = shape[(k + 1) % m], ip = inner[k], iq = inner[(k + 1) % m];
-        stone.push({ pts: [P(p), P(q), P(q, D), P(p, D)], out: inward(p, q) });
+        if (k || !step) stone.push({ pts: [P(p), P(q), P(q, D), P(p, D)], out: inward(p, q) });
         frame.push({ pts: [P(p, Df), P(q, Df), P(iq, Df), P(ip, Df)], out: wallOut }, { pts: [P(ip, Df), P(iq, Df), P(iq, D), P(ip, D)], out: inward(p, q) });
       });
       const [x0, z0] = shape[0], x1 = shape[1][0], zs = shape[2][1];
+      if (step) {
+        // a door at the ground stands behind a step: a floor level with the ground would fight the grass for every pixel
+        const h = z0 + STEP, front = -(PROUD + 0.05);
+        stone.push({ pts: [P([x0, h], front), P([x1, h], front), P([x1, h], D), P([x0, h], D)], out: [0, 0, 1] }, { pts: [P([x0, z0], front), P([x1, z0], front), P([x1, h], front), P([x0, h], front)], out: wallOut });
+        for (const [x, sg] of [[x0, -1], [x1, 1]] as const) stone.push({ pts: [P([x, z0], front), P([x, z0]), P([x, h]), P([x, h], front)], out: dir([sg, 0]) });
+      }
       const headZ = (t: number) => { for (let k = 2; k + 1 < m; k++) { const p = shape[k], q = shape[k + 1]; if (t <= p[0] + 1e-9 && t >= q[0] - 1e-9 && p[0] - q[0] > 1e-9) return p[1] + ((q[1] - p[1]) * (t - p[0])) / (q[0] - p[0]); } return zs; };
       /** A bar of the frame: a rectangle in the wall's plane, standing forward of the pane. */
       const bar = (ta: number, tb: number, za: number, zb: number) => {

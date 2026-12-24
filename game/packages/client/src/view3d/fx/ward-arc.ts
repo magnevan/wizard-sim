@@ -20,7 +20,9 @@ export const dyes: RGB[] = [
   [0.96, 0.69, 0.55],
   [0.61, 0.31, 0.12],
 ];
-const LIFE = 5;
+const LIFE = 5, FIRE = 1;
+/** An arc of Fire alone: its share of the others' strength, and its colour, since on the opening's warm stone it is the loudest of them. In a mix Fire keeps its own. */
+const FIRE_ALONE = 0.6, SOFT_FIRE: RGB = [1, 0.2, 0.02];
 /** The same in the arc, but for a deeper Cold, since the glass's pale one is lost on pale stone, and a deeper Water, to tell it from Cold. */
 const light = dyes.map((c, id): RGB => (id === 2 ? [0.25, 0.62, 1] : id === 3 ? [0, 0.28, 0.85] : c));
 
@@ -68,11 +70,12 @@ export function arcOver(B: Batch, x: number, g: number, z: number, t: number, ag
     const q = RADIUS * grow + r, c = q * Math.sin(a), s = q * Math.cos(a);
     return [cx + R.x * c + U.x * s, cy + R.y * c + U.y * s, cz + R.z * c + U.z * s];
   };
+  const fire = ids.length === 1 && ids[0] === FIRE, loud = fire ? FIRE_ALONE : 1;
   const thick = (f: number): number => Math.sin(Math.PI * f) ** 0.8;
   const glint = -0.2 + 1.4 * ((t * 0.4) % 1);   // a light that runs along it now and then
   for (let j = 0; j < N; j++) {
-    const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = thick(f0), k1 = thick(f1), a = live * Math.min(1, 1.3 * thick(m));
-    const h = Math.min(1, Math.exp(-(((m - glint) / 0.09) ** 2)) * 0.6 + 0.5 * hit), dye = flow(ids, m - 0.16 * t);
+    const f0 = j / N, f1 = (j + 1) / N, m = (f0 + f1) / 2, k0 = thick(f0), k1 = thick(f1), a = live * loud * Math.min(1, 1.3 * thick(m));
+    const h = Math.min(1, Math.exp(-(((m - glint) / 0.09) ** 2)) * 0.6 + 0.5 * hit), dye = fire ? SOFT_FIRE : flow(ids, m - 0.16 * t);
     const p0 = HALF * open * (2 * f0 - 1), p1 = HALF * open * (2 * f1 - 1);
     const strip = (buf: Batch['glowBuf'], wide: number, col: RGB, gain: number, c: 1 | 2): void => {
       for (let n = 0; n + 1 < ACROSS.length; n++) {

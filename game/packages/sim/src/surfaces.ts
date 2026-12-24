@@ -62,7 +62,7 @@ export function snuffFloor(w: World, x: number, y: number, r: number): void {
 }
 
 /** u across the blocks that a spray's quenching is told in (one note each), and the most of them a tick. */
-const PUFF = 1.2, PUFFS = 6;
+const PUFF = 1.2, PUFFS = 16;
 
 /**
  * A Water spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that
@@ -71,6 +71,7 @@ const PUFF = 1.2, PUFFS = 6;
 export function quenchDrop(w: World, src: number, x: number, y: number, dx: number, dy: number, range: number, rb: number, reach: number): void {
   if (!w.live.n) return;
   const told: number[] = [], mx = x + (dx * range) / 2, my = y + (dy * range) / 2, r = range / 2 + rb;
+  workAdd('quench cells', Math.ceil((2 * r) / CELL) ** 2);
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, mx + gx, my + gy);
     if (c < 0 || w.surf.kind[c] !== SURF.fire) continue;

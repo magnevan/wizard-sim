@@ -1573,15 +1573,35 @@ function CUT_MAT(): THREE.MeshStandardMaterial {
 }
 /** The scene's floors, for the steps that stand on a worked face's foot (buildKit). */
 let CUT_FEET: Floor[] = [];
-/** u: how far out from its line the natural rock over a cut stands (behind the front of every block), and how far (m) it goes down behind it. */
-const CUT_OVER = { front: -0.5, sink: 1.6 };
+/** u: how far out from its line the natural rock over a cut stands (behind the front of every block), and how far (m) it goes down behind it, folded back by `tuck` u (tuckUnder). */
+const CUT_OVER = { front: -0.15, sink: 1.6, tuck: 1.6 };
+/** Folds what of a natural face lies below `y` (three's) back behind the cut, so no bulge of it hangs over the sawn blocks. */
+function tuckUnder(rock: THREE.Group, y: number): void {
+  rock.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), back = new THREE.Vector3(), inv = new THREE.Matrix4();
+  for (const run of rock.children) {
+    back.setFromMatrixColumn(run.matrixWorld, 2).multiplyScalar(-CUT_OVER.tuck);
+    run.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const from = m.geometry.getAttribute('position'), to = new THREE.Float32BufferAttribute(from.count * 3, 3);
+      inv.copy(m.matrixWorld).invert();
+      for (let i = 0; i < from.count; i++) {
+        v.fromBufferAttribute(from, i).applyMatrix4(m.matrixWorld);
+        if (v.y < y) v.add(back);
+        v.applyMatrix4(inv); to.setXYZ(i, v.x, v.y, v.z);
+      }
+      m.geometry = m.geometry.clone().setAttribute('position', to);
+    });
+  }
+}
 function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork }): THREE.Group {
   const g = new THREE.Group(), feet = CUT_FEET.filter((f) => f.h === it.low);
   const m = new THREE.Mesh(cutFace(it.pts, it.low, it.cut, yOf, (x, y) => feet.some((f) => inFloor(x, y, f))), CUT_MAT());
   m.castShadow = m.receiveShadow = true; g.add(m);
   if (it.h - it.cut.top > 0.3) {
     const rock = cliffFace(it.pts, it.h, it.cut.top, true, CUT_OVER.sink, undefined, false, CUT_OVER.front - CLIFF.depth / 2);
-    if (rock) g.add(rock);
+    if (rock) { tuckUnder(rock, yOf(it.cut.top)); g.add(rock); }
   }
   return g;
 }

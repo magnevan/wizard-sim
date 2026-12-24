@@ -47,6 +47,7 @@
  *   &floor=lawn              the floor: paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, or a flat
  *                            grey, dark or light
  *   &puddle=1,0,1.6           water already standing on the floor: x, y, radius (to boil, freeze or wade in)
+ *   &ice=1,0,1.6              the same, frozen
  *   &mood=night              the light: day (default), dusk or night (the lab only)
  *   &loop=9                  live: the loop's length (s; default 4), for a long run of inputs (?spell=sigil+fire/weapon;pilot)
  *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
@@ -310,6 +311,7 @@ function makeWorld(): World {
   if (sc.ally && q.get('warded') === '1') { w.seats.ward[1] = WARD.ward; w.seats.wardBy[1] = 1; w.seats.wardEls[1 * N_EL + EL.shield - 1] = 1; }
   // ?puddle=x,y,r: water already standing on the floor there (a puddle to boil, freeze or wade)
   if (q.has('puddle')) { const [px, py, pr] = q.get('puddle')!.split(',').map(Number); floorDisc(w, px, py, pr, EL.water); }
+  if (q.has('ice')) { const [px, py, pr] = q.get('ice')!.split(',').map(Number); floorDisc(w, px, py, pr, EL.cold); }
   if (q.has('cool')) w.seats.bindCool[0] = Math.max(1, Math.round(Number(q.get('cool')) * 60));
   if (q.get('bound') === '1') w.seats.bindCool.fill(60 * 600, 0, MAX_BIND);
   return w;

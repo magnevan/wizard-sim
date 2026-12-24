@@ -37,6 +37,7 @@ import {
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
+import { AirPaths } from './air-path';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
 import { StoneArmour } from './ward-stone';
@@ -127,6 +128,7 @@ export class Standins {
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
+  air = new AirPaths((x, y) => this.ground(x, y));
   /**
    * Which families draw as stand-ins (true) instead of their real effects (false, the default). The real effects are
    * Spells3D's: it hides a family's effects when this is set, and this file draws what they would have.
@@ -199,7 +201,6 @@ export class Standins {
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------
-  weaponFrost?: ReadonlySet<number>;
   private surfaces(w: World, f: StandinFrame): void {
     const { t, view = floorWindow(w) } = f;
     const s = w.surf, d = w.dims, B = this.batch;
@@ -217,9 +218,9 @@ export class Standins {
         continue;
       }
       if (k !== SURF.water && k !== SURF.ice) continue;
-      if (k === SURF.ice && this.weaponFrost?.has(c)) continue;
+      if (k === SURF.ice && !this.standin.cold) continue;   // wet-ground.ts
       const fade = Math.min(1, s.life[c] / 60), x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL;
-      if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: water.ts
+      if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: wet-ground.ts
       else { B.cell(B.tintBuf, x0, y0, CELL, ice.mid, 0.55 * fade); if (hash(c) < 0.12) B.cell(B.glowBuf, x0 + 0.1, y0 + 0.1, CELL * 0.3, ice.light, 0.5 * fade); }
     }
   }
@@ -244,8 +245,8 @@ export class Standins {
         }
         case ZONE.rain: {
           if (!this.standin.water && !Array.from({ length: N_EL }, (_, e) => e + 1).some((e) => e !== EL.water && z.els[k * N_EL + e - 1] > 0)) break;   // water.ts
-          B.ring(B.tintBuf, x, y, 0, r, P.deep, 0.12, P.deep, 0.3);
-          B.circle(B.tintBuf, x, y, r, 0.1, P.mid, 0.8 * fadeOut);
+          // (the wet floor under a mixed rain is the real one: wet-ground.ts)
+          if (this.standin.water) { B.ring(B.tintBuf, x, y, 0, r, P.deep, 0.12, P.deep, 0.3); B.circle(B.tintBuf, x, y, r, 0.1, P.mid, 0.8 * fadeOut); }
           // streaks falling from a cloud 6 u up
           const g = this.ground(x, y);
           for (let i = 0; i < 26; i++) {
@@ -465,7 +466,7 @@ export class Standins {
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)
       if (!this.standin.life && isLifeSeed(w, j)) continue;   // the healing missiles and shards (life.ts)
-      const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], g = this.ground(x, y), h = g + MISSILE_H;
+      const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], h = this.air.slot(w, j, f.alpha / 60) + MISSILE_H;
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
       const lead = m.look[j] || leadOf(m.els, j), coat = leadOf(m.els, j, EL.earth, ty === 2 ? EL.ice : 0, ty === 2 ? EL.water : 0, ty === 2 ? EL.cold : 0);
       const P = m.flags[j] & 1 ? palOf(EL.life) : palOf(lead), C = coat ? palOf(coat) : P;

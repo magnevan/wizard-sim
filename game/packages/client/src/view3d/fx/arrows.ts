@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAX_MISSILES, type World } from '@wizard-sim/sim';
+import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
 import { inFlight, isArrow } from './from-sim';
@@ -76,7 +77,7 @@ export class ArrowsFx {
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly q2 = new THREE.Quaternion();
   private readonly dir = new THREE.Vector3(); private readonly v = new THREE.Vector3(); private readonly s = new THREE.Vector3(); private readonly ax = new THREE.Vector3();
 
-  constructor(private heightAt: HeightAt) {
+  constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     for (const m of [this.arrows, this.chips]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; m.visible = false; this.meshes.add(m); }
     this.group.add(this.streaks.group);
   }
@@ -122,11 +123,12 @@ export class ArrowsFx {
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, dx = m.vx[j] / sp, dz = m.vy[j] / sp;
       const x = m.x[j] + (m.vx[j] * alpha) / 60, z = m.y[j] + (m.vy[j] * alpha) / 60;
       // over the last of its flight it falls, nose down along the way it goes
-      const u = Math.min(1, Math.max(0, m.life[j] - alpha) / 60 / DIP), h = FLY_H * (1 - (1 - u) ** 2), y = this.heightAt(x, z) + h;
-      this.aim(dx, dz, (2 * FLY_H * (1 - u)) / DIP / sp, td * 9 + j);
+      const u = Math.min(1, Math.max(0, m.life[j] - alpha) / 60 / DIP), k = 1 - (1 - u) ** 2, g = this.heightAt(x, z), air = this.air.slot(w, j, alpha / 60), y = g + (air - g + FLY_H) * k;
+      const climb = (this.air.slot(w, j, alpha / 60 + 0.02) - air) / 0.02;
+      this.aim(dx, dz, ((2 * FLY_H * (1 - u)) / DIP - climb) / sp, td * 9 + j);
       this.put(n++, x, y, z, 1);
       const r = this.born[j];
-      if (r && u >= 1) flying.push({ x0: r.x - dx * LEN * 0.45, y, z0: r.z - dz * LEN * 0.45, t0: r.t, vx: r.vx, vz: r.vz, r: 0.04, end: 1e9 });
+      if (r && u >= 1) flying.push({ x0: r.x - dx * LEN * 0.45, y, z0: r.z - dz * LEN * 0.45, t0: r.t, vx: r.vx, vz: r.vz, r: 0.04, end: 1e9, climb });
     }
     if (this.ends.length) this.ends = this.ends.filter((r) => td - r.tick / 60 < LASTS[r.how]);
     for (const r of this.ends) {

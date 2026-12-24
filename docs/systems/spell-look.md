@@ -65,12 +65,12 @@ What holds and endures. Files: `earth.ts`, `earth-impact.ts`, `rock-mesh.ts`, `d
 
 ## Water
 
-What flows and fills. Files: `fire.ts` element `water` and `water-sheet.ts` (the spray), `water.ts` (the Splash ring, burst, Douse, Rain), `art/model-pose.ts` `wet` (Wet).
+What flows and fills. Files: `fire.ts` element `water` and `water-sheet.ts` (the spray), `water.ts` (the Splash ring, burst, Douse, Rain), `wet-ground.ts` (standing water and ice) in `wet-look.ts`'s look, `art/model-pose.ts` `wet` (Wet).
 
 - **Palette:** white foam, pale aqua, deep teal in the body, a darker wet floor (ramp `#e0f6ff` → `#163a7a`). "Never purple, never glowing." Almost no light (one weak `0x9fdcff`).
 - **Material:** liquid, not gas: one continuous translucent sheet with a dense blue middle, streaks along the flow, torn white breakup and beads on its edges; foam walls torn into spray; streaks of rain.
 - **Motion:** straight or parabolic, the core faster than the edges, a narrow rope at the hands opening into the fan; it ends where the water ends, with no fade. Splashes thrown back from what it hits, drops falling about 0.5 s.
-- **Residue:** a dark wet floor that dries from its edges (about 3.4 s after a ring); puddles; drops in the air flying on after release.
+- **Residue:** a floor left dark and damp, drying from its edges (about 3.4 s after a ring), with no shine; standing water, which is the ground gone wet with some sky in it, water in the joints, an edge bright in places and fading out between them, and slush on snow ([how](../decisions/code/2026-12-24-wet-ground-reads-the-ground.md)); drops in the air flying on after release.
 - **On bodies:** Wet is a darker, bluer, glossy body with runnels of light sliding down and drips, drying over about 25 s.
 - **Verdicts:** spray "reads a bit as gaseous" (fixed over five rounds), then "looks good. keep"; ring, rain and Douse "Fine for now"; "lets not go hyper deep on this first pass".
 - **Open:** Water's other states (Steam, Ice) and changes between them; dark spots under wet feet.

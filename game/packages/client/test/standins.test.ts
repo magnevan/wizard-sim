@@ -22,7 +22,7 @@ const RECIPES = [
 ];
 
 describe('3D stand-ins', () => {
-  test('floor picks up sparse ice each frame and leaves weapon frost to the weapon', () => {
+  test('the floor draws fire, water and ice only where their own effects are off', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
     const s = new Standins(), cam = new THREE.PerspectiveCamera();
     const draw = () => {
@@ -34,10 +34,11 @@ describe('3D stand-ins', () => {
     kind[0] = kind[1] = kind[2] = kind[kind.length - 1] = SURF.ice;
     kind[3] = SURF.fire;
     kind[4] = SURF.water;
-    s.weaponFrost = new Set([2]);
-    expect(draw()).toBe(6); // three quads
+    expect(draw()).toBe(0);   // (wet-ground.ts, fire-floor.ts)
+    s.standin.cold = true;
+    expect(draw()).toBe(8);   // four quads
     s.standin.fire = s.standin.water = true;
-    expect(draw()).toBe(10);
+    expect(draw()).toBe(12);
     s.standin.fire = s.standin.water = false;
     kind.fill(SURF.none);
     expect(draw()).toBe(0);

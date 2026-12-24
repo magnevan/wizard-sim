@@ -48,6 +48,12 @@ const CHUNK = 6, FRONT = 2.6, GLASS_LIGHT = 0x8fdcff;
 const GORGE = -4;
 /** u: ground that steps up this much from one column to the next is a wall the glass runs into, not a slope it follows. */
 const STOREY = 1.5;
+/** A wizard's glass follows a stair as a slope: its foot is the ground's mean this far to each side along the wall (u), read every FOOT_STEP. */
+const FOOT_REACH = 1, FOOT_STEP = 0.25;
+/** u: the most a stair climbs from one such read to the next. */
+const STAIR = 0.3;
+/** u: over uneven ground the seam is laid in cells this small, so it lies on every step, and only this far to each side: each cell reads the ground. */
+const SEAM_CELL = 0.25, SEAM_NEAR = 1.75;
 /** An ally's spell through the glass: the tent's radius and depth (u), and pixels of bend a unit of the normal's lean gives. */
 const PASS_R = 1.25, PASS_DEPTH = 0.55, PASS_REFRACT = 60;
 /** The seam mesh's half-width (u): room for the raise's shockwave to run out over the floor. */
@@ -71,7 +77,15 @@ function coatLeft(w: World, k: number): number {
 
 interface Seg { k: number; owner: number; born: number; ax: number; ay: number; bx: number; by: number; endA: boolean; endB: boolean; coat: Coat;
   /** How far up the glass its coat still reaches, 0..1, at each end (a joint takes the lower of the two), and between them. */
-  left: number; leftA: number; leftB: number }
+  left: number; leftA: number; leftB: number;
+  /** Its length (u), and the pieces of the same cast its two ends meet. */
+  len: number; onA?: Joint; onB?: Joint }
+/** A point of the seam's band: its share along the wall, its side (-1..1), where it is and the ground there. */
+interface SeamPoint { f: number; side: number; x: number; y: number; g: number }
+/** How a wizard's glass lies on the ground, read once as it stands still: its columns' feet, the ones with no glass after them (and where), and its seam's triangles. */
+interface Lie { at: { f: number; g: number }[]; cuts: Map<number, number>; seam?: SeamPoint[] }
+/** The neighbour at a joint, and which of its ends meets this one. */
+interface Joint { seg: Seg; end: 'a' | 'b' }
 /** A field's coat for the shader: the lead look (COATS: 0 none, 1 Fire, 2 Cold, 3 Water, 4 Lightning, 5 Life, 6 Arcane, 7 Steam), its strength, the lesser look, its strength. */
 type Coat = [number, number, number, number];
 const NO_COAT: Coat = [0, 0, 0, 0];
@@ -713,14 +727,15 @@ export class ForceFields {
     const wl = w.walls, out: Seg[] = [];
     for (let k = 0; k < MAX_WALLS; k++) {
       if (!ForceFields.draws(w, k)) continue;
-      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true, coat: coatOf(w, k), left: coatLeft(w, k), leftA: 1, leftB: 1 });
+      out.push({ k, owner: wl.owner[k], born: wl.born[k], ax: wl.x1[k], ay: wl.y1[k], bx: wl.x2[k], by: wl.y2[k], endA: true, endB: true, coat: coatOf(w, k), left: coatLeft(w, k), leftA: 1, leftB: 1, len: Math.hypot(wl.x2[k] - wl.x1[k], wl.y2[k] - wl.y1[k]) || 1e-3 });
     }
     // a chain's inner joins aren't edges: an end shared with another segment of the same cast
     for (const s of out) for (const o of out) {
       if (o === s || o.born !== s.born || o.owner !== s.owner) continue;
-      if (near(s.ax, s.ay, o.ax, o.ay) || near(s.ax, s.ay, o.bx, o.by)) s.endA = false;
-      if (near(s.bx, s.by, o.ax, o.ay) || near(s.bx, s.by, o.bx, o.by)) s.endB = false;
+      const meets = (x: number, y: number): Joint | undefined => near(x, y, o.ax, o.ay) ? { seg: o, end: 'a' } : near(x, y, o.bx, o.by) ? { seg: o, end: 'b' } : undefined;
+      s.onA ??= meets(s.ax, s.ay); s.onB ??= meets(s.bx, s.by);
     }
+    for (const s of out) { s.endA = !s.onA; s.endB = !s.onB; }
     this.join(out);
     return out;
   }
@@ -841,7 +856,7 @@ export class ForceFields {
 
   hide(): void { this.group.visible = this.haze.visible = this.coatHaze.visible = false; }
 
-  reset(): void { this.foot.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
+  reset(): void { this.foot.clear(); this.lies.clear(); this.hits = []; this.ends = []; this.spent.reset(); this.prev.clear(); this.shots.clear(); this.hide(); for (const l of this.looks) l.reset?.(); }
 
   private readonly frustum = new THREE.Frustum();
   private readonly clip = new THREE.Matrix4();
@@ -881,13 +896,87 @@ export class ForceFields {
     return v;
   }
 
-  /** Where between two columns (shares f0..f1 of the place's glass, feet g0 and g1) the ground steps up: the wall's face. */
+  /** The ground under a wall at share f of its length; for the place's glass its foot, level over a gorge. */
+  private groundAt(s: Seg, f: number, heightAt: HeightAt): number {
+    const x = s.ax + (s.bx - s.ax) * f;
+    return s.owner < 0 ? this.footAt(s, x, heightAt) : heightAt(x, s.ay + (s.by - s.ay) * f);
+  }
+
+  /**
+   * The foot of a wizard's glass at share f: a smooth line along the wall and its neighbours, sunk by the steps' own
+   * roughness so no tread shows a gap under it. It stops at a ledge, where the glass is cut. On level ground it is the ground.
+   * why: code/2026-12-24-smooth-lines-over-the-ground
+   */
+  private slopeAt(s: Seg, f: number, g: number, heightAt: HeightAt): number {
+    const n = Math.round(FOOT_REACH / FOOT_STEP);
+    let sum = g, all = 1, rough = 0;
+    for (const dir of [-1, 1]) {
+      let on = s, way = dir, at = f * s.len, was = g, free = false;
+      for (let k = 1; k <= n; k++) {
+        at += way * FOOT_STEP;
+        while (!free && (at < 0 || at > on.len)) {   // on along the chain, into the next piece from whichever end meets this one
+          const past: number = at < 0 ? -at : at - on.len, end: 'a' | 'b' = at < 0 ? 'a' : 'b', next: Joint | undefined = end === 'a' ? on.onA : on.onB;
+          if (next) { on = next.seg; way = next.end === 'a' ? 1 : -1; at = next.end === 'a' ? past : on.len - past; } else free = true;
+        }
+        const h = heightAt(on.ax + ((on.bx - on.ax) * at) / on.len, on.ay + ((on.by - on.ay) * at) / on.len);
+        if (Math.abs(h - was) > (free ? STAIR : STOREY)) break;   // past a free end the stair goes on under the line, but a rail or a kerb isn't the glass's ground
+        const wt = 0.5 + 0.5 * Math.cos((Math.PI * k) / (n + 1));
+        sum += h * wt; all += wt; rough += Math.abs(h - was) * wt; was = h;
+      }
+    }
+    return sum / all - rough / all;
+  }
+
+  /** Where between two columns (shares f0..f1 of a wall, ground g0 and g1) the ground steps up: the ledge's face. */
   private stepAt(s: Seg, f0: number, g0: number, f1: number, g1: number, heightAt: HeightAt): [number, number] {
     for (let k = 0; k < 6; k++) {
-      const f = (f0 + f1) / 2, g = this.footAt(s, s.ax + (s.bx - s.ax) * f, heightAt);
+      const f = (f0 + f1) / 2, g = this.groundAt(s, f, heightAt);
       if (Math.abs(g - g0) < Math.abs(g - g1)) f0 = f; else f1 = f;
     }
     return [f0, f1];
+  }
+
+  /** The standing glass's lies, by piece and the joints' lean; one not drawn in a frame is dropped. */
+  private lies = new Map<string, Lie>();
+
+  /** The columns of glass on wall s between shares f0 and f1. It runs into the face of a ledge, and starts again on top of it; a wizard's follows a stair as a slope. */
+  private columns(s: Seg, f0: number, f1: number, cols: number, heightAt: HeightAt): Lie {
+    const at: Lie['at'] = [], cuts: Lie['cuts'] = new Map(), foot = (f: number, g: number): number => s.owner < 0 ? g : this.slopeAt(s, f, g, heightAt);
+    let raw = NaN;
+    for (let i = 0; i <= cols; i++) {
+      const f = f0 + (f1 - f0) * i / cols, g = this.groundAt(s, f, heightAt), was = at[at.length - 1];
+      if (was && Math.abs(g - raw) > STOREY) {
+        const [a, b] = this.stepAt(s, was.f, raw, f, g, heightAt);
+        at.push({ f: a, g: foot(a, raw) }); cuts.set(at.length - 1, a); at.push({ f: b, g: foot(b, g) });
+      }
+      at.push({ f, g: foot(f, g) }); raw = g;
+    }
+    return { at, cuts };
+  }
+
+  /** The corners of the seam's triangles from share f0 to f1 of a wall L u long: one quad a stretch on level ground (and under the place's glass); over steps, cells small enough to lie on each. */
+  private seamOf(f0: number, f1: number, L: number, fine: boolean, at: (f: number, side: number) => SeamPoint): SeamPoint[] {
+    const n = Math.max(2, Math.ceil(L * (f1 - f0) / 0.5)), out: SeamPoint[] = [];
+    const quads = (rows: SeamPoint[][]) => {
+      for (let a = 1; a < rows.length; a++) for (let b = 1; b < rows[a].length; b++) {
+        const p = rows[a - 1][b - 1], q = rows[a][b - 1], r = rows[a][b], o = rows[a - 1][b];
+        if (fine && Math.max(p.g, q.g, r.g, o.g) - Math.min(p.g, q.g, r.g, o.g) > STOREY) continue;   // the band ends at a ledge, not down its face
+        out.push(p, q, r, p, r, o);
+      }
+    };
+    const row = (f: number, cells: number, half = 1): SeamPoint[] => Array.from({ length: cells + 1 }, (_, b) => at(f, half * ((2 * b) / cells - 1)));
+    const across = fine ? 4 : 1;
+    let last = row(f0, across);
+    for (let i = 1; i <= n; i++) {
+      const g0 = f0 + (f1 - f0) * (i - 1) / n, g1 = f0 + (f1 - f0) * i / n, next = row(g1, across), g = last[0].g;
+      if (!fine || [...last, ...next].every((c) => Math.abs(c.g - g) < 0.02)) quads([[last[0], last[across]], [next[0], next[across]]]);
+      else {
+        const along = Math.ceil(((g1 - g0) * L) / SEAM_CELL), cells = Math.ceil((2 * SEAM_NEAR) / SEAM_CELL);
+        quads(Array.from({ length: along + 1 }, (_, a) => row(g0 + (g1 - g0) * a / along, cells, SEAM_NEAR / SEAM_GEO)));
+      }
+      last = next;
+    }
+    return out;
   }
 
   /** Draw at time t (s, the sim clock). */
@@ -901,7 +990,7 @@ export class ForceFields {
     }
     const front = glassRunning(w) ? glassFront(w) : undefined;   // where the battery's returning glass has got to while it runs
     if (lights) this.frontLight(w, heightAt, lights);
-    if (!segs.length && !this.ends.length) { this.hide(); return; }
+    if (!segs.length && !this.ends.length) { this.lies.clear(); this.hide(); return; }
     if (this.spent.length) this.runOff(segs, t);
     this.coatHaze.visible = true;
     // the pane's triangles, by the coats on them: each set draws with its own material
@@ -909,6 +998,7 @@ export class ForceFields {
     const P: number[] = [], N: number[] = [], W: number[] = [], UV: number[] = [], C: number[] = [], ST: number[] = [], LF: number[] = [];
     const SP: number[] = [], SW: number[] = [], SUV: number[] = [];
     const groups = new Map<string, number>(), lays = layout([...segs, ...this.ends.map((e) => e.seg)], groups);
+    const stood = new Map<string, Lie>();
     const add = (s: Seg, hpK: number, rise: number, live: number, seam: number, seamLive: number, intro = 0, seamAge = 9) => {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L, ly = lays.get(s)!, seed = ly.seed;
       // the normal at f: shared with the neighbour at a joint, its own between
@@ -916,21 +1006,19 @@ export class ForceFields {
       const [f0, f1] = seen.get(s) ?? [0, 1], L1 = L * (f1 - f0);
       const cols = Math.max(2, Math.ceil(L1 / 0.25)), rows = 20;   // fine enough that a spell's tent through it has a shape
       const torn = s.owner < 0 && front !== undefined;
+      const lie = (n: number): Lie => {
+        if (s.owner < 0) return this.columns(s, f0, f1, n, heightAt);
+        const key = [s.k, s.born, s.ax, s.ay, ly.nAx, ly.nAy, ly.nBx, ly.nBy].join();
+        const l = stood.get(key) ?? this.lies.get(key) ?? this.columns(s, f0, f1, n, heightAt);
+        stood.set(key, l);
+        return l;
+      };
       if (live > 0 && rise > 0) {
         const ids = [[s.coat[0], s.coat[1]], [s.coat[2], s.coat[3]]].filter(([id, k]) => id && k > 0).map(([id]) => id), key = ids.join();
         let into = byCoats.get(key);
         if (!into) byCoats.set(key, (into = { ids, indices: [] }));
         const { indices } = into;
-        // The place's glass keeps a level top on each storey: it runs into the face of a wall, and starts again on top of it.
-        const at: { f: number; g: number }[] = [], cuts = new Map<number, number>();   // the columns; the ones with no glass after them, and where
-        for (let i = 0; i <= cols; i++) {
-          const f = f0 + (f1 - f0) * i / cols, g = this.footAt(s, s.ax + dx * f, heightAt), was = at[at.length - 1];
-          if (s.owner < 0 && was && Math.abs(g - was.g) > STOREY) {
-            const [a, b] = this.stepAt(s, was.f, was.g, f, g, heightAt);
-            at.push({ f: a, g: was.g }); cuts.set(at.length - 1, a); at.push({ f: b, g });
-          }
-          at.push({ f, g });
-        }
+        const { at, cuts } = lie(cols);
         // Adjacent quads share vertices. A whole vertical column shares one ground sample.
         for (let i = 0; i < at.length; i++) {
           const { f, g } = at[i], x = s.ax + dx * f, y = s.ay + dy * f, n = nAt(f);
@@ -956,19 +1044,18 @@ export class ForceFields {
       }
       if (seam > 0 && seamLive > 0) {
         const [f0s, f1s] = seen.get(s) ?? [0, 1];
-        const wd = SEAM_GEO, n = Math.max(2, Math.ceil(L * (f1s - f0s) / 0.5));
-        for (let i = 0; i < n; i++) {
-          const f0 = f0s + (f1s - f0s) * i / n, f1 = f0s + (f1s - f0s) * (i + 1) / n;
-          const c = [[f0, -1], [f1, -1], [f1, 1], [f0, -1], [f1, 1], [f0, 1]];
-          for (const [f, side] of c) {
-            // mitred at a joint (the shared normal, stretched to keep the band's width), so neighbours meet edge to edge
-            const n = nAt(f), m = wd * side / Math.max(0.5, n[0] * nx + n[1] * ny);
-            const x = s.ax + dx * f + n[0] * m, y = s.ay + dy * f + n[1] * m;
-            const g = heightAt(x, y), over = s.owner < 0 && g <= GORGE; // over a gorge there is no ground for the seam to burn into: it thins
-            const lit = seamLive * (over ? 0.3 : 1) * (s.owner < 0 && front !== undefined ? Math.min(1, Math.max(0, (x - front) / 3)) : 1);
-            SP.push(x, (s.owner < 0 ? Math.max(g, this.footAt(s, x, heightAt)) : g) + 0.02, y); SW.push(seam, lit, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
-          }
-        }
+        // a point of the band: mitred at a joint (the shared normal, stretched to keep the band's width), so neighbours meet edge to edge
+        const point = (f: number, side: number): SeamPoint => {
+          const n = nAt(f), m = SEAM_GEO * side / Math.max(0.5, n[0] * nx + n[1] * ny), x = s.ax + dx * f + n[0] * m, y = s.ay + dy * f + n[1] * m;
+          return { f, side, x, y, g: heightAt(x, y) };
+        };
+        const put = ({ f, side, x, y, g }: SeamPoint) => {
+          const over = s.owner < 0 && g <= GORGE; // over a gorge there is no ground for the seam to burn into: it thins
+          const lit = seamLive * (over ? 0.3 : 1) * (s.owner < 0 && front !== undefined ? Math.min(1, Math.max(0, (x - front) / 3)) : 1);
+          SP.push(x, (s.owner < 0 ? Math.max(g, this.footAt(s, x, heightAt)) : g) + 0.02, y); SW.push(seam, lit, seamAge, 0); SUV.push(ly.u0 + f * L, side, ly.len, seed);
+        };
+        if (s.owner < 0) this.seamOf(f0s, f1s, L, false, point).forEach(put);
+        else (lie(cols).seam ??= this.seamOf(f0s, f1s, L, true, point)).forEach(put);
       }
     };
     // the segments wearing each coat (a lead and a lesser coat each), for the coats' own layers off the glass
@@ -1010,6 +1097,7 @@ export class ForceFields {
         if (lights && age < 0.25) lights.add((e.seg.ax + e.seg.bx) / 2, heightAt(e.seg.ax, e.seg.ay) + 1.2, (e.seg.ay + e.seg.by) / 2, 0xffd890, 2.5 * (1 - age / 0.25), 4);
       }
     }
+    this.lies = stood;
     // motes of the field's light rising off the seam along its foot, fewer as its hold weakens
     for (const s of segs) {
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1e-3, nx = -dy / L, ny = dx / L;

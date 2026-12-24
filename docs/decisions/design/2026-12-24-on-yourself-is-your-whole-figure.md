@@ -9,8 +9,9 @@ topic: Spell grammar and elements
 
 - **The burst** (Shift+right click) is the ring there, whoever else is under the cursor. It lets go of you 0.15 u past your outline, so the shape changes once, cleanly, and doesn't flicker at the edge.
 - **A Place** (a spring, a patch, a glyph) and **a Self cast** land at your own feet there. If somebody stands in front of you under the cursor, it is still them.
-- **What you were on when you pressed counts.** If the view slides under a cursor you hold still, the burst or Place stays on yourself.
-- **Unchanged:** a sword's swing, a bolt, a beam and a spray go where they did, to an enemy behind you too. A Shield wall and a turret still go by the floor alone, with their ring within 1 u of the feet.
+- **What you were on when you pressed counts.** While you hold the cursor still, a burst or Place on yourself stays there, and an arc stays an arc, though the view or your own arm moves under it.
+- **A Place pressed on yourself** stays at your feet while the cursor is anywhere on you, and goes on from where it leaves you. One pressed elsewhere and drawn past you doesn't jump to you; it is on yourself only at your feet.
+- **Unchanged:** a sword's swing, a bolt, a beam and a spray go where they did, to an enemy behind you too. A Shield wall and a turret still go by the floor alone, with their ring within 1 u of the feet. Dismissing your own ward with a double-tapped Shield also still needs the cursor at your feet.
 
 **Why.** Four of the six players in the [cold playtest of the whole opening](../../explorations/2026-12-24-cold-playtest-whole-opening.md) had trouble with it; one pointed at their hat, chest and robe in turn with three patients waiting, got the palm each time and wrote "I feel silly" ([#820](https://github.com/magnevan/wizard-sim/issues/820)). The camera looks down at 46 degrees, so a cursor on your chest means the ground 1.8 u behind your feet, and on your hat 2.4 u. In the practice yard's crowd of 12 goblins, 37 % of the pixels showing your wizard gave the ring before, and all of them do now.
 

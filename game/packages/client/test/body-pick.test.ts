@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Ray, Vector3 } from 'three';
-import { AIM_UNIT, BTN, CAST_ID, PHASE, SHAPES, createWorld, elementId, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAST_ID, NO_INPUT, PHASE, SHAPES, createWorld, elementId, step, type World } from '@wizard-sim/sim';
 import { Pick, type Limb } from '../src/view3d/body-pick';
 import { KeyboardMouse } from '../src/input';
 
@@ -41,10 +41,10 @@ it('leaves out a body under the ground the cursor meets', () => {
 });
 
 /** Mouse and keys over a world, the ground under the cursor and the body on it set by hand. */
-function rig() {
+function rig(w: World = createWorld(7, 1, { room: 'sanctum', dummies: false })) {
   const win: Record<string, (e: unknown) => void> = {}, tgt: Record<string, (e: unknown) => void> = {};
   vi.stubGlobal('addEventListener', (t: string, f: (e: unknown) => void) => { win[t] = f; });
-  const w: World = createWorld(7, 1, { room: 'sanctum', dummies: false }), at = { x: 5, y: -2, body: -1, off: 9 };
+  const at = { x: 5, y: -2, body: -1, off: 9 };
   w.bodies.x[0] = w.bodies.y[0] = 0;
   w.bodies.kind[9] = 3; w.bodies.x[9] = 5; w.bodies.y[9] = 0;
   const km = new KeyboardMouse({ addEventListener: (t: string, f: (e: unknown) => void) => { tgt[t] = f; } } as unknown as HTMLElement,
@@ -53,7 +53,8 @@ function rig() {
   const aim = () => { const i = km.sample(w, 0); return [i.aimX * AIM_UNIT, i.aimY * AIM_UNIT, i.moveX, i.moveY].map((v) => Math.round(v * 10) / 10); };
   const queue = (n: number, rune: 'fire' | 'life' | 'shield' | 'sigil' = 'fire') => { w.seats.queue[0] = elementId(rune); w.seats.queueLen[0] = n; };
   const move = (x: number) => tgt.pointermove({ clientX: x, clientY: 0 });
-  return { w, at, buttons, aim, queue, move };
+  const key = (code: string, down: boolean) => win[down ? 'keydown' : 'keyup']({ code });
+  return { w, at, buttons, aim, queue, move, key, sample: () => km.sample(w, 0) };
 }
 
 it('aims at the feet of the body under the cursor, walks to the ground there, and lets go at once', () => {
@@ -189,11 +190,44 @@ describe('on yourself', () => {
     expect(r.aim().slice(0, 2)).toEqual([0, 0]);
     r.at.y = -3;
     expect(r.aim().slice(0, 2)).toEqual([0, 0]);   // the view slid
-    r.at.y = -5; r.move(30);
+    r.at.y = -5; r.at.off = 1; r.move(30);
     expect(r.aim().slice(0, 2)).toEqual([0, -2]);
     const q = rig();
     q.at.off = -0.1; q.at.body = 9; q.queue(1, 'life'); q.buttons(1, true);
     expect(q.aim().slice(0, 2)).toEqual([5, 0]);
+  });
+
+  it('keeps a Place pressed on you at your feet all over you, and one pressed elsewhere as it is', () => {
+    const r = rig();
+    r.at.x = 0; r.at.y = -2.4; r.at.off = -0.1; r.queue(1, 'life'); r.buttons(1, true); r.aim();
+    r.at.y = 0; r.move(30);
+    expect(r.aim().slice(0, 2)).toEqual([0, 0]);
+    r.at.y = 1.5; r.at.off = 0.6; r.move(60);
+    expect(r.aim().slice(0, 2)).toEqual([0, 1.5]);
+    const q = rig();
+    q.queue(1, 'life'); q.buttons(1, true); q.aim();
+    q.at.x = 0; q.at.y = -2.4; q.at.off = -0.1; q.move(30);
+    expect(q.aim().slice(0, 2)).toEqual([0, -2.4]);
+  });
+
+  it('is not a burst pressed beside you when your arm passes under a still cursor', () => {
+    const r = rig();
+    r.at.x = 0; r.at.y = -2.8; r.at.off = 0.3; r.queue(1, 'life'); r.buttons(2, true); r.aim();
+    r.at.off = -0.1;
+    expect(r.aim().slice(0, 2)).toEqual([0, -2.8]);
+    r.move(30);
+    expect(near(r)).toBe(true);
+  });
+
+  it('is a Self cast until it is made, so the ward is yours and not the friend\'s behind you', () => {
+    for (const off of [-0.1, 9]) {
+      const w = createWorld(7, 2, { room: 'sanctum', dummies: false }), r = rig(w), b = w.bodies;
+      b.x[0] = b.y[0] = b.x[1] = 0; b.y[1] = -2.4;
+      r.at.x = 0; r.at.y = -2.4; r.at.off = off;
+      r.queue(1, 'shield'); r.key('Space', true);
+      for (let t = 0; t < 40; t++) { if (t === 5) r.key('Space', false); step(w, [r.sample(), NO_INPUT]); }
+      expect([0, 1].map((s) => w.seats.ward[s] > 0)).toEqual(off < 0 ? [true, false] : [false, true]);
+    }
   });
 
   it('leaves walls, turrets, beams and swings as they are', () => {

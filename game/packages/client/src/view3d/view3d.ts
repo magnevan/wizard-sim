@@ -74,7 +74,7 @@ import { GardenView, gardenBodyFx } from './garden';
 import { GateFightView, gateFightFx } from './gate-fight';
 import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
-import { offLimbs, Pick, uprightOf } from './body-pick';
+import { offLimbs, Pick, uprightOf, type Limb } from './body-pick';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead, leadTo } from './battery-lead';
@@ -695,7 +695,9 @@ export class View3D implements GameView {
       }
       if (!foot || ray.distanceSqToPoint(PICK_MID.copy(foot).setY(foot.y + 1.3)) > PICK_REACH ** 2) continue;
       near++;
-      pick.offer(i, b.r[i], (limb) => {
+      const cloth = square && i < MAX_SEATS ? CLOTH : 0;   // asked who stands before whom, wizards count robe and hat as offBody does
+      pick.offer(i, b.r[i], (bare) => {
+        const limb: Limb = cloth ? (p, q, r) => bare(p, q, r + cloth) : bare;
         if (up) limb(PICK_A.copy(foot).setY(foot.y + up[0]), PICK_B.copy(foot).setY(foot.y + up[1]), up[2]);
         else this.bodies.limbs(i, b.r[i], limb);
       });

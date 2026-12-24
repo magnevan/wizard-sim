@@ -91,7 +91,7 @@ export class KeyboardMouse {
       if (e.shiftKey) { if (swap) this.held &= ~BTN.weapon; this.held |= BTN.area; this.placeFrom = null; } else this.walking = true;
     }
     if (down & 2) {
-      this.onFloor = 0; this.onMe = false;   // a new press aims for itself, though the last cast is still winding up
+      this.onFloor = 0; this.onMe = null;   // a new press aims for itself, though the last cast is still winding up
       const swap = this.queued && (this.held & BTN.area) !== 0;
       if (swap) this.held &= ~BTN.area;
       this.held |= e.shiftKey || swap ? BTN.weapon : BTN.force;
@@ -127,11 +127,13 @@ export class KeyboardMouse {
   /** From the ground under the cursor to the feet of the body a Place was pressed on (0, 0 on bare ground); null with no Place going. */
   private placeFrom: { x: number; y: number } | null = null;
 
-  /** From your feet to where a Place pressed on yourself aims; null for one pressed elsewhere. */
-  private placeOnMe: { x: number; y: number } | null = null;
+  /** From your feet to where a Place pressed on yourself aims, and whether it is a wall; null for one pressed elsewhere. */
+  private placeOnMe: { x: number; y: number; wall: boolean } | null = null;
 
-  /** The held burst is on yourself. */
-  private onMe = false;
+  /** Is the held burst on yourself? null until its first aim settles that. */
+  private onMe: boolean | null = null;
+  /** The Self cast now being made was pressed on yourself. */
+  private selfOnMe = false;
   /** Where the cursor was at the last press (px). */
   private pressX = 0;
   private pressY = 0;
@@ -151,7 +153,7 @@ export class KeyboardMouse {
     const shaping = !runes ? 0 : this.held & BTN.weapon ? BTN.weapon : this.held & BTN.force && compile(queueOf(w, seat), 'force').shape === 'turret' ? BTN.force : 0;
     if (shaping) this.onFloor = shaping;
     else if (this.onFloor && !castGoing(w, seat, this.onFloor)) this.onFloor = 0;
-    if (this.onFloor !== BTN.weapon) this.onMe = false;
+    if (this.onFloor !== BTN.weapon) this.onMe = null;
     /** The view may slide under a cursor nobody moves: what it was on at the press counts. */
     const still = Math.hypot(this.sx - this.pressX, this.sy - this.pressY) <= STILL, off = Math.hypot(ground.x - me.x, ground.y - me.y);
     // a Place with the cursor at your own feet is the ring round you, whoever is drawn in front of them
@@ -161,25 +163,38 @@ export class KeyboardMouse {
     if (!placing) this.placeFrom = this.placeOnMe = null;
     else if (this.placeFrom) {
       const on = this.placeOnMe;
-      if (!on || !still) return { x: ground.x + this.placeFrom.x, y: ground.y + this.placeFrom.y };
-      // (pressed on the figure, it goes on from there once the cursor moves; pressed on the floor at your feet, it keeps to the floor)
-      if (!on.x && !on.y) this.placeFrom = { x: me.x - ground.x, y: me.y - ground.y };
-      return { x: me.x + on.x, y: me.y + on.y };
+      if (on && still) {
+        this.placeFrom = { x: me.x + on.x - ground.x, y: me.y + on.y - ground.y };
+        return { x: me.x + on.x, y: me.y + on.y };
+      }
+      // one pressed on yourself stays there while the cursor is anywhere on you, and goes on from where it leaves you
+      if (on && !on.wall && (off <= SHAPES.selfAim || this.camera.offBody(w, this.sx, this.sy, seat) <= 0)) {
+        this.placeFrom = { x: me.x - ground.x, y: me.y - ground.y };
+        return me;
+      }
+      return { x: ground.x + this.placeFrom.x, y: ground.y + this.placeFrom.y };
     }
     if (this.onFloor === BTN.weapon && mine) {
       const give = this.onMe ? GIVE : 0;
-      this.onMe = (this.onMe && still) || off <= SHAPES.selfAim + give || this.camera.offBody(w, this.sx, this.sy, seat) <= give;
+      if (this.onMe === null || !still) this.onMe = off <= SHAPES.selfAim + give || this.camera.offBody(w, this.sx, this.sy, seat) <= give;
       // within the circle the sim counts as on yourself, the way the cursor is, so you go on facing it
       if (this.onMe && off > SHAPES.selfAim) return { x: me.x + ((ground.x - me.x) / off) * SHAPES.selfAim * 0.5, y: me.y + ((ground.y - me.y) / off) * SHAPES.selfAim * 0.5 };
     }
     const wall = placing && runes && compile(queueOf(w, seat), 'place').form === EL.shield, floor = placing ? atFeet || wall : this.onFloor !== 0;
     // a Place and a Self cast are on yourself anywhere on your figure, but for whoever stands in front of it there
-    const own = runes && mine && !floor && (placing || (this.held & BTN.self) !== 0) && this.camera.offBody(w, this.sx, this.sy, seat) <= 0;
+    const selfing = runes && (this.held & BTN.self) !== 0;
+    // (the sim looks who a Self cast is for as its wind-up ends, with the queue long empty)
+    if (!selfing && this.selfOnMe) {
+      if (mine && castComing(w, seat, BTN.self)) return me;
+      this.selfOnMe = false;
+    }
+    const own = runes && mine && !floor && (placing || selfing) && this.camera.offBody(w, this.sx, this.sy, seat) <= 0;
     const i = floor ? -1 : this.camera.bodyUnder(w, this.sx, this.sy, own ? -1 : seat, own);
     const at = i >= 0 && i !== seat ? { x: b.x[i], y: b.y[i] } : own ? me : ground;
+    if (selfing) this.selfOnMe = at === me;
     if (placing) {
       this.placeFrom = { x: at.x - ground.x, y: at.y - ground.y };
-      this.placeOnMe = mine && (at === me || atFeet) ? { x: at.x - me.x, y: at.y - me.y } : null;
+      this.placeOnMe = mine && (at === me || atFeet) ? { x: at.x - me.x, y: at.y - me.y, wall } : null;
     }
     return at;
   }
@@ -190,10 +205,16 @@ const CASTS: Record<number, readonly number[]> = {
   [BTN.area]: [CAST_ID.place, CAST_ID.area],
   [BTN.weapon]: [CAST_ID.conjure, CAST_ID.area],
   [BTN.force]: [CAST_ID.force],
+  [BTN.self]: [CAST_ID.self],
 };
 
 /** Is `button`'s cast let go but not yet made: the button still down as the sim last saw it, waiting its turn, or winding up? */
 function castGoing(w: World, seat: number, button: number): boolean {
+  return (w.seats.prevButtons[seat] & button) !== 0 || castComing(w, seat, button);
+}
+
+/** Is `button`'s cast waiting its turn or winding up? */
+function castComing(w: World, seat: number, button: number): boolean {
   const s = w.seats, casts = CASTS[button];
-  return (s.prevButtons[seat] & button) !== 0 || casts.includes(s.bufCast[seat]) || (s.phase[seat] === PHASE.windup && casts.includes(s.castId[seat]));
+  return casts.includes(s.bufCast[seat]) || (s.phase[seat] === PHASE.windup && casts.includes(s.castId[seat]));
 }

@@ -15,7 +15,7 @@ import { CELL, T } from './config';
 import { turnToward } from './enemies';
 import { len } from './geom';
 import { BAY, byStore, harborPhase, isHarbor } from './harbor';
-import { ICE_PHASE, inBox } from './ice';
+import { ICE_PHASE, inBox, openWater } from './ice';
 import { LAMP_PHASE, LS, lampPhase } from './lighthouse';
 import { spawnEnemy } from './spawn';
 import { STORM_EDGES, WAVE, inlandAt, waveCrest, waveEvery } from './storm';
@@ -55,6 +55,8 @@ export const FLOES = {
   sees: 9, angry: 6, turns: 1.5,
   /** u past a floe's rim, which is ragged, that ice counts as touching it, and the nearest and furthest past the rim that they come down on it. */
   touch: 1.2, lands0: 0.3, far: 2.2,
+  /** u of open water at most between where they come down and the wizard they go for. */
+  breaks: 1,
   /** s from one goblin's jump on to your ice to the next, and after a brute's. */
   each1: 0.35, eachBig: 0.7,
   /** s an empty floe takes to go under. */
@@ -193,9 +195,9 @@ export function tickFloes(w: World): boolean {
     const [x, y] = [f.at[next * 2], f.at[next * 2 + 1]], [wx, wy] = waits(next), there = len(x - wx, y - wy) < 1.2, first = st[FL.gap] >= T(999), empty = !aboard[next];
     st[FL.gap]++;
     if (there && first) st[FL.waited]++;
-    // (one that nobody is left on comes in all the same, with no landing to wait for or to count, and goes under there)
+    // (one that nobody is left on comes in all the same, waiting for no landing and, before the first, not counting as one, and goes under there)
     const calls = there && (empty || (first ? back(w) || st[FL.waited] > T(FLOES.waits) : ashore <= FLOES.left + party(w) - 1 || st[FL.gap] >= T(FLOES.next)));
-    if (calls && wave(w, next) <= rideIn(next) + 1) { st[FL.in + next] = 1; if (empty) st[FL.waited] = 0; else st[FL.gap] = 0; }
+    if (calls && wave(w, next) <= rideIn(next) + 1) { st[FL.in + next] = 1; if (empty && first) st[FL.waited] = 0; else st[FL.gap] = 0; }
   }
   if (next >= 0 || out || ashore || aboard[0] + aboard[1] + aboard[2]) return false;
   st[FL.phase] = FLOE_PHASE.won;
@@ -216,8 +218,8 @@ export function rousedBy(w: World, k: number): number {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.on[i] === k + 1 && rides(w, i) && b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < T(FLOES.angry)) return who;
   return -1;
 }
-/** Does body i stand on its floe and shake its weapon at a wizard it can't reach? */
-export const braces = (w: World, i: number): boolean => rides(w, i) && !!w.floes!.on[i] && !w.floes!.air[i] && canAct(w, i) && rousedBy(w, w.floes!.on[i] - 1) >= 0;
+/** Does body i stand on its floe and shake its weapon at a wizard it can't reach? `roused`: rousedBy of its floe, for a caller who has it. */
+export const braces = (w: World, i: number, roused = (k: number): number => rousedBy(w, k)): boolean => rides(w, i) && !!w.floes!.on[i] && !w.floes!.air[i] && canAct(w, i) && roused(w.floes!.on[i] - 1) >= 0;
 
 /** Ice touches floe k: they come over it at wizard t, one after the other, as there is room for them to come down. */
 function boardIce(w: World, k: number, t: number): void {
@@ -232,18 +234,26 @@ function boardIce(w: World, k: number, t: number): void {
     if (d < best) { best = d; who = i; }
   }
   if (who < 0) return;
-  workAdd('floe rim cells', (2 * Math.ceil(out / CELL) + 1) ** 2);
+  const wide = 2 * Math.ceil(out / CELL) + 1;
+  workAdd('floe rim cells', wide * wide);
   let touches = false, tx = 0, ty = 0, near = Infinity;
   for (let gy = -Math.ceil(out / CELL); gy <= out / CELL; gy++) for (let gx = -Math.ceil(out / CELL); gx <= out / CELL; gx++) {
     const px = x + gx * CELL, py = y + gy * CELL, d = len(px - x, py - y) - r;
     if (d < 0 || d > FLOES.far || surfAt(w, px, py) !== SURF.floe) continue;
     if (d <= FLOES.touch) touches = true;
     const cost = len(px - b.x[t], py - b.y[t]) + len(px - b.x[who], py - b.y[who]);
-    if (d >= FLOES.lands0 && cost < near && roomAt(w, who, px, py)) { near = cost; tx = px; ty = py; }
+    if (d >= FLOES.lands0 && cost < near && roomAt(w, who, px, py) && leads(w, px, py, t)) { near = cost; tx = px; ty = py; }
   }
   if (!touches || near === Infinity) return;
   st[FL.over + k] = T(b.arch[who] === ARCH.brute ? FLOES.eachBig : FLOES.each1);
   leapTo(w, who, tx, ty, 0);
+}
+/** Can one who comes down at (x, y) walk to wizard t, straight over the ice? */
+function leads(w: World, x: number, y: number, t: number): boolean {
+  const dx = w.bodies.x[t] - x, dy = w.bodies.y[t] - y, n = Math.ceil(len(dx, dy) / CELL);
+  let gap = 0;
+  for (let k = 1; k < n; k++) if (openWater(w, x + (dx * k) / n, y + (dy * k) / n)) gap += CELL;
+  return gap <= FLOES.breaks;
 }
 /** Is there room for body i to come down at (x, y): nobody stands there, or is on the way there? */
 function roomAt(w: World, i: number, x: number, y: number): boolean {

@@ -5,7 +5,7 @@
  * the scene while no floe is there. why: design/2026-12-24-the-fight-comes-back-to-the-quay
  */
 import * as THREE from 'three';
-import { ARCH, FLOES, FLOE_PHASE, braces, byStore, floeAt, floePhase, floeSize, floeSunk, jumping, rides, type World } from '@wizard-sim/sim';
+import { ARCH, FLOES, FLOE_PHASE, braces, byStore, floeAt, floePhase, floeSize, floeSunk, jumping, rides, rousedBy, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { hash } from './fx/math';
 import { CRACKS } from './ice';
@@ -94,13 +94,19 @@ export class FloesView {
   hide(): void { this.group.removeFromParent(); }
 }
 
+/** rousedBy of each floe, worked out once a tick and not for every body on it. */
+const roused = { w: null as World | null, tick: -1, by: [-1, -1, -1] };
+const rousedNow = (w: World) => (k: number): number => {
+  if (roused.w !== w || roused.tick !== w.clock[0]) { roused.w = w; roused.tick = w.clock[0]; roused.by = [0, 1, 2].map((j) => rousedBy(w, j)); }
+  return roused.by[k];
+};
 /** Body i on a floe, or in its jump off one. */
 export function floeBodyFx(w: World, i: number, alpha: number, x: number, y: number, ground: Ground): BodyFx | null {
   if (!rides(w, i) || !w.bodies.kind[i]) return null;
   const f = w.floes!, sea = ground(...byStore(w, [-28, 30])).y, t = (w.clock[0] + alpha) / 60, here = ground(x, y).y, still = { lean: 0, away: [1, 0] as [number, number], flash: 0 };
   if (!f.air[i]) {
     const lift = sea + rides0(w, f.on[i] - 1, t, alpha) - here;
-    if (!braces(w, i)) return { ...still, lift };
+    if (!braces(w, i, rousedNow(w))) return { ...still, lift };
     const s = w.bodies.arch[i] === ARCH.brute ? SHAKE.brute : SHAKE.goblin, a = (t * SHAKE.often + hash(i * 3.7)) * Math.PI * 2;
     return { ...still, lift: lift + SHAKE.hop * Math.max(0, Math.sin(a)), move: s.move, t: s.from + (s.to - s.from) * (0.5 + 0.5 * Math.sin(a)) };
   }

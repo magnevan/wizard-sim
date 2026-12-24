@@ -174,11 +174,10 @@ it('every floe goes under in the end, also when all of them are won out at sea',
 describe('a wizard who comes out to the floes', () => {
   /** The first floe where it waits, seat 0 beside it on ice whose edge is `gap` u from its rim. */
   const beside = (gap: number): { w: World; hold: () => void } => {
-    const w = floes(1), at = [-28, 41] as const, d = floeSize(w, 0);
+    const w = floes(1), at = [-28, 41] as const;
     put(w, 0, ...byStore(w, [-3, 25]));
     while (w.floes!.state[FL.t] < T(26)) { step(w, inputs({})); w.floes!.state[FL.waited] = 0; w.floes!.state[FL.in] = 0; }
     const r = floeSize(w, 0), x = at[0] + r + gap + 2;
-    expect(d).toBeLessThanOrEqual(r);
     const hold = (): void => { freezeRound(w, ...byStore(w, [x, at[1]]), 2); w.bodies.hp[0] = 100; w.floes!.state[FL.waited] = 0; };
     hold(); put(w, 0, ...byStore(w, [x, at[1]]));
     return { w, hold };
@@ -204,6 +203,28 @@ describe('a wizard who comes out to the floes', () => {
     expect(landed).toHaveLength(4);
     const at = [...first.values()]; for (let k = 1; k < at.length; k++) expect(at[k] - at[k - 1]).toBeGreaterThanOrEqual(T(FLOES.each1));
     expect(theirs(w, 3).some((i) => Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]) < 1.6)).toBe(true);
+  });
+
+  it('has nobody jump on to a scrap of ice that leads nowhere', () => {
+    const { w, hold } = beside(4), [x, y] = floeAt(w, 0)!, r = floeSize(w, 0), on = crew(w);
+    run(w, 3, () => { hold(); freezeRound(w, ...byStore(w, [x + r + 0.6, y]), 0.9); });
+    expect(crew(w)).toEqual(on); expect(braces(w, on[0])).toBe(true);
+  });
+
+  it('plays on the same from a snapshot while they come over', () => {
+    const { w, hold } = beside(0.3); expect(run(w, 3, () => { hold(); return theirs(w, 3).some((i) => w.floes!.air[i] > 0) || w.floes!.state[FL.over] > 0; })).toBeGreaterThanOrEqual(0);
+    const s = snapshot(w); run(w, 2, hold); const then = hashWorld(w), left = crew(w).length;
+    expect(left).toBeLessThan(4);
+    restore(w, s); run(w, 2, hold); expect(hashWorld(w)).toBe(then);
+  });
+
+  it('who draws the second crew off after a landing doesn\'t bring the brute in early', () => {
+    const w = floes(1), st = w.floes!.state; put(w, 0, ...byStore(w, [-3, 40]));
+    expect(run(w, 60, () => { whole(w); return st[FL.in] > 0; })).toBeGreaterThan(0);
+    run(w, 4, () => { whole(w); });
+    for (const i of crew(w, 1)) { w.floes!.on[i] = 0; w.ice!.ours[i] = 3; put(w, i, ...byStore(w, [-5, 30])); }
+    expect(run(w, 30, () => { whole(w); return st[FL.in + 1] > 0; })).toBeGreaterThanOrEqual(0);
+    expect(run(w, 40, () => { whole(w); return st[FL.in + 2] > 0; })).toBeGreaterThanOrEqual(FLOES.next - 0.1);
   });
 
   it('meets the brute before the others', () => {

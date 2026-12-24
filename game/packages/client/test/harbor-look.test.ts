@@ -23,7 +23,7 @@ describe('the look round', () => {
   });
 });
 
-describe('the turn to the cliff road as its ice breaks up', () => {
+describe('the turn to the haul road as its ice breaks up', () => {
   const w = createWorld(5, 1, { room: 'opening', checkpoint: 'floes' });
   it('has both the road\'s foot and the wizard in the picture, from everywhere on the quay and the rock', () => {
     const out: string[] = [];

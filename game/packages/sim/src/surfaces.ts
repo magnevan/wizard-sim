@@ -5,6 +5,7 @@ import { CELL, COMBAT, STATUS, SURFACE, T } from './config';
 import { EL, formCurve } from './elements';
 import { addChill, douse, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
+import { isTear } from './enemy-magic';
 import { warm } from './guards';
 import { touchBay } from './ice';
 import { boilPuddle } from './zones';
@@ -75,7 +76,7 @@ export function tickSurfaces(w: World): void {
   }
   l.n = keep;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || possessed(w, i)) continue;
+    if (!alive(w, i) || possessed(w, i) || isTear(w, i)) continue;
     const k = surfAt(w, b.x[i], b.y[i]);
     if (k === SURF.water) { drench(w, i); douse(w, i); } // standing in water soaks you through
     // ice bites at the feet: it chills, and a wet body standing on it freezes

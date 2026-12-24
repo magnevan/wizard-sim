@@ -51,7 +51,7 @@ describe('the floes', () => {
     expect(dry.length, dry.join(' ')).toBeLessThanOrEqual(since.size / 10);
   });
 
-  it('bring a brute last, by the cliff road', () => {
+  it('bring a brute last, by the haul road', () => {
     const w = mended(); w.lamp!.state[LS.cast] = 1; run(w, 20);
     expect(theirs(w).filter((i) => w.bodies.arch[i] === ARCH.brute).map((i) => w.floes!.on[i])).toEqual([3]);
     const y = FLOES.lands.map((l) => l.ashore[1]); expect(y[0]).toBeGreaterThan(y[1]); expect(y[1]).toBeGreaterThan(y[2]);

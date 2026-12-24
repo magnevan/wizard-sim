@@ -34,6 +34,7 @@ import { DrumView } from './drum';
 import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
+import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
 import { HarborRockView } from './harbor-rock';
@@ -146,6 +147,8 @@ export class View3D implements GameView {
   private flame: FlameView | null = null;
   /** The grey ice room's bay, made with the room (view3d/ice.ts). */
   private ice: IceView | null = null;
+  /** Goblins' glass and portals (view3d/enemy-magic.ts), made with a world that can have them. */
+  private magic: EnemyMagicView | null = null;
   /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
   private basin: BasinView | null = null;
   private torchbearers: TorchbearersView | null = null;
@@ -552,19 +555,20 @@ export class View3D implements GameView {
     const b = w.bodies;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); prof.end();
+    prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.torchbearers?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
     this.smooth.after(w, performance.now());
     this.spells.rewind(w);
     this.torchbearers?.rewind(w.clock[0]);
+    this.magic?.rewind(w);
     this.sound?.postRewind(w);
   }
 
@@ -644,7 +648,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -772,6 +776,9 @@ export class View3D implements GameView {
       prof.begin('torchbearers');
       if (!this.torchbearers && (w.flame || anyTorchbearer(w))) this.torchbearers = new TorchbearersView(this.scene, this.spells.stage.scene);
       this.torchbearers?.sync(w, (w.clock[0] + alpha) / 60, this.bodies, ground);
+      prof.end();
+      prof.begin('enemy magic');
+      if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam.position, ground); else this.magic?.hide();
       prof.end();
       prof.begin('snow');
       if (w.mainGate) (this.snow ??= new SnowView(this.scene, w)).sync(w, (w.clock[0] + alpha) / 60, this.camera.target); else this.snow?.hide();

@@ -24,7 +24,7 @@ const QUAY = [22.7, 12.7, -12] as const;
 const NORTH = -12;
 /** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
 const OUT = 75;
-/** s in which the flakes thin out to none, from the moment the ice over the cliff road breaks up and the harbor's cold is over. */
+/** s in which the flakes thin out to none, from the moment the ice over the haul road breaks up and the harbor's cold is over. */
 const ENDS = 2.5;
 /** Flakes, and the box (u) they fill round what the camera looks at. */
 const FLAKES = 2000, BOX = [64, 15, 44] as const;

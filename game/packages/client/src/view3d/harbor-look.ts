@@ -3,7 +3,7 @@
  * store that breathes frost and the lighthouse that throws lightning are in one picture, and back (sim harbor.ts lookRound,
  * so everybody near sees it together). And once the store is calm and Cold is theirs, it leans west for whoever stands on
  * the quay's end or the causeway, so that the far side of the gap shows. Not before: Shield teleports as far as the cursor
- * reaches, and until then the far side is to be out of sight. Once the last goblin has fallen it turns to the cliff road while
+ * reaches, and until then the far side is to be out of sight. Once the last goblin has fallen it turns to the haul road while
  * the ice there breaks up, as far as it must for the road's foot to show beside the wizards, and back. It is drawn only: the sim doesn't know.
  * why: design/2026-12-23-the-lighthouse-rock
  * why: design/2026-12-24-the-fight-comes-back-to-the-quay

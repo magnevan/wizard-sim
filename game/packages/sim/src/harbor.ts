@@ -12,10 +12,10 @@
  *   SWIM   they swim for the quay and climb out at the three places there are, soaked: Cold stops them.
  *   OVER   nobody is left. The bay is open water, and with Cold a wizard lays their own way over it to the lighthouse's rock,
  *          past the 20 u the storm has taken out of the causeway. Once that is mended, goblins come back to the quay on
- *          floes (floes.ts), and the cliff road's ice goes with the last of them.
+ *          floes (floes.ts), and the haul road's ice goes with the last of them.
  *
  * The lighthouse is the harbor's other well gone wild: as the first wizard comes down the stair the view looks round once at
- * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The cliff road starts beside the store, its foot under ice until meltRoad.
+ * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The haul road to the quarry (quarry.ts) starts beside the store, its foot under ice until meltRoad.
  *
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
@@ -24,7 +24,7 @@ import { ARCH } from './archetypes';
 import { BODY, CELL, T } from './config';
 import { EL } from './elements';
 import { beforeFreePlay } from './flame';
-import { FLOES, floesComing, leapTo, lateFloes, newFloes, rides, tickFloes } from './floes';
+import { FLOES, floesComing, floesGone, leapTo, lateFloes, newFloes, rides, tickFloes } from './floes';
 import { len } from './geom';
 import { drench } from './hit';
 import { ICE, ICE_PHASE, IS, afloat, breakUp, calmDown, iceSpawn, inBox, justThawed, openWater, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
@@ -52,7 +52,7 @@ export const BAY = {
   ashore: [-62, 52, -42, 58] as Box,
   /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
   lasts: 10,
-  /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after. */
+  /** The ice over the haul road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after. */
   road: [-27.5, -9, -17, 0] as Box, steams: 1.6, holds: 1, melts: 3, after: 4,
   /** The road's first stretch, up from its foot: where the opening ends for now. */
   on: [-29, -40, -15, -3] as Box,
@@ -161,12 +161,14 @@ function lay(w: World): void {
   for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, BAY.spots[k], 1) >= 0) st[IS.came]++;
 }
 
-/** Is the cliff road's foot under the ice? */
+/** Is the haul road's foot under the ice? */
 export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.holds + BAY.melts);
 /** s since that ice began to break up, at `alpha` of a tick on; under 0: not yet. */
 export const roadBreaks = (w: World, alpha = 0): number => (isHarbor(w) && w.ice!.state[IS.road] ? (w.ice!.state[IS.road] - 1 + alpha) / T(1) - BAY.holds : -BAY.holds);
 /** The ice on the road goes: for whatever is won last at the harbor to call. */
 export function meltRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
+/** The road as it is once its ice has gone, for starting past it. */
+export function roadGone(w: World): void { w.ice!.state[IS.road] = T(BAY.holds + BAY.melts + BAY.after); floesGone(w); }
 /** Nobody walks through it: whoever is in it is put out on the nearer side of it, the quay's or the road's. */
 function holdRoad(w: World): void {
   if (!roadIced(w)) return;
@@ -255,7 +257,7 @@ function set(w: World): boolean {
 }
 
 /** Everybody back on their feet at `at`, two by two. */
-function putParty(w: World, at: At): void {
+export function putParty(w: World, at: At): void {
   const b = w.bodies, [x, y] = byStore(w, at);
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!isWizard(w, s)) continue;

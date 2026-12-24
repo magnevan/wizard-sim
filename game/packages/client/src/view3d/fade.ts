@@ -28,7 +28,7 @@ import { rayTag } from '@wizard-sim/sim';
 import { onOption, opt } from '../dev-options';
 import { stubOf } from './fade-stub';
 import type { Occluder } from './kit-scene';
-import { RayIndex, type Facing, type Triangles } from './ray-index';
+import { partsOf, RayIndex, type Part } from './ray-index';
 
 /**
  * The fade's knobs, in one place; `?fadeKnobs=ghost=0.1,in=0.2` (Tune › URL options › Fade knobs) overrides any of them live.
@@ -285,32 +285,6 @@ function throughPrism(o: THREE.Vector3, d: THREE.Vector3, far: number, v: Vol): 
   return true;
 }
 
-/** A mesh under a piece the fader tests, with a triangle index if it's big (its own space, and its box in the world). */
-interface Part { obj: THREE.Object3D; idx: { tri: RayIndex; box: THREE.Box3 } | null }
-/** A mesh with fewer triangles than this is tested by three's own raycast. */
-const INDEX_FROM = 256;
-
-/**
- * Every object under a piece, each with a triangle index if it is a plain mesh of INDEX_FROM triangles or more: the
- * triangles Mesh.raycast would try (its draw range, and with several materials its groups'), each facing as its
- * material's side says. Anything else (instanced, skinned, morphed, one with a raycast of its own, a line or sprite) keeps
- * its own raycast.
- */
-function partsOf(piece: THREE.Object3D): Part[] {
-  const out: Part[] = [];
-  piece.updateWorldMatrix(true, true);
-  piece.traverse((x) => {
-    const m = x as THREE.Mesh, g = m.geometry as THREE.BufferGeometry | undefined;
-    const plain = m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh
-      && !(m as unknown as { isBatchedMesh?: boolean }).isBatchedMesh && m.raycast === THREE.Mesh.prototype.raycast && !!g && !!g.getAttribute('position') && !g.morphAttributes.position;
-    const tri = plain ? trianglesOf(m) : null;
-    if (!tri || tri.count < INDEX_FROM) { out.push({ obj: x, idx: null }); return; }
-    if (!g!.boundingBox) g!.computeBoundingBox();
-    out.push({ obj: x, idx: { tri: new RayIndex(tri), box: g!.boundingBox!.clone().applyMatrix4(m.matrixWorld) } });
-  });
-  return out;
-}
-
 /** The uniforms of a building's fading volumes, shared by its cut materials and their shadows. */
 interface VolUniforms { cutVol: { value: number[] }; cutGate: { value: number[] } }
 
@@ -363,43 +337,6 @@ function emptyTriangle(g: THREE.BufferGeometry): THREE.BufferGeometry {
     out.setAttribute(name, new THREE.BufferAttribute(new Arr(3 * a.itemSize), a.itemSize, a.normalized));
   }
   return out;
-}
-
-/**
- * A mesh's triangles as Mesh.raycast walks them, with each one's facing: its own positions and index where they can be
- * read as they are (one material, the whole draw range), else copied.
- */
-function trianglesOf(m: THREE.Mesh): Triangles | null {
-  const g = m.geometry, position = g.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute, index = g.index, dr = g.drawRange;
-  const direct = !(position as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && position.itemSize === 3 && !position.normalized && position.array instanceof Float32Array;
-  let pos: ArrayLike<number> = position.array;
-  if (!direct) {
-    const p = new Float64Array(position.count * 3);   // as getX reads them
-    for (let i = 0; i < position.count; i++) { p[i * 3] = position.getX(i); p[i * 3 + 1] = position.getY(i); p[i * 3 + 2] = position.getZ(i); }
-    pos = p;
-  }
-  const total = index ? index.count : position.count, at = (i: number) => (index ? index.getX(i) : i);
-  const face = (mt: THREE.Material): Facing => (mt.side === THREE.BackSide ? 2 : mt.side === THREE.FrontSide ? 0 : 1);
-  if (!Array.isArray(m.material)) {
-    if (!m.material) return null;
-    const start = Math.max(0, dr.start), end = Math.min(total, dr.start + dr.count);
-    // the whole of it, as it is: three walks i = 0, 3, ... while i < end
-    if (start === 0 && end === total && total % 3 === 0) return { pos, corners: index ? index.array : null, count: total / 3, facing: face(m.material) };
-  }
-  const corners: number[] = [], facing: number[] = [];
-  const run = (start: number, end: number, f: Facing) => {
-    for (let i = start; i < end; i += 3) {
-      if (i + 2 >= total) break;   // a corner past the last: three reads NaN there (no kit mesh has one)
-      corners.push(at(i), at(i + 1), at(i + 2)); facing.push(f);
-    }
-  };
-  if (Array.isArray(m.material)) {
-    for (const gr of g.groups) {
-      const mt = m.material[gr.materialIndex ?? 0];
-      if (mt) run(Math.max(gr.start, dr.start), Math.min(total, Math.min(gr.start + gr.count, dr.start + dr.count)), face(mt));
-    }
-  } else run(Math.max(0, dr.start), Math.min(total, dr.start + dr.count), face(m.material));
-  return { pos, corners: Uint32Array.from(corners), count: corners.length / 3, facing: Uint8Array.from(facing) };
 }
 
 export class Fader {

@@ -364,6 +364,8 @@ export const EV = {
   knock: 47,
   /** What a hit on somebody opened cost whoever opened them (hit, on the opener): nothing struck them (auras.ts openPrice). */
   openPrice: 48,
+  /** Notes from a portal (enemy-magic.ts; who: the rift, amount: half its width): hauled open, shut by Arcane; and a goblin through it (who: the body). */
+  riftOpen: 49, riftShut: 50, riftOut: 51,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -770,6 +772,16 @@ export interface CheatState { flags: number[]; runes: number[] }
 export const cheatsOf = (w: World): CheatState | undefined =>
   (w.cheats.flags.some((v) => v) || w.cheats.runes.some((v) => v) ? { flags: [...w.cheats.flags], runes: [...w.cheats.runes] } : undefined);
 
+/**
+ * Magic that enemies hold (enemy-magic.ts). Per rift: what it is (RIFT), ticks as that, where it is, which way it opens, half its
+ * width, who holds each end (two a rift, -1 nobody), ticks to the next goblin through it and the most out at once. Per body:
+ * the rift it is a stretch of and the one it came through, plus one (0: none), and ticks before a shaman can raise glass again.
+ */
+export interface EnemyMagic {
+  st: Uint8Array; t: Int32Array; x: Float64Array; y: Float64Array; face: Float64Array; half: Float64Array; by: Int16Array; next: Int32Array; cap: Uint8Array;
+  tear: Uint8Array; from: Uint8Array; glassT: Int32Array;
+}
+
 /** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */
 export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array }
 /** The fight at the main gate (gate-fight.ts): its bodies, how far it has got, and its clocks. */
@@ -853,6 +865,8 @@ export interface World {
   harbor: HarborFolk | null;
   /** Spoken lines (talk.ts): the opening's one world only. */
   talk: Talk | null;
+  /** Glass and portals that enemies hold (enemy-magic.ts): a mode wrapped in withEnemyMagic. */
+  magic: EnemyMagic | null;
   /** The teaching court (teaching.ts): the opening's one world only. */
   teach: Teach | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
@@ -1058,7 +1072,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, magic: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

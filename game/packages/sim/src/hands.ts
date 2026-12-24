@@ -33,6 +33,7 @@ import { addKnock, douse, soakOf } from './hit';
 import { grounded, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { passesTear } from './enemy-magic';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
 import { DT, KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
@@ -137,7 +138,7 @@ function dash(w: World, i: number, face: number, k: number): void {
   // bodies along the lane, nearest first
   const lane: number[] = [];
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j)) continue;
+    if (j === i || !alive(w, j) || passesTear(w, j, w.seats.weaponEls, i)) continue;
     const rx = b.x[j] - x, ry = b.y[j] - y, along = rx * dx + ry * dy, side = Math.abs(-rx * dy + ry * dx);
     if (along > 0 && along < reach + b.r[j] && side < b.r[j] + 0.5) lane.push(j);
   }
@@ -165,7 +166,7 @@ function lash(w: World, i: number, face: number, k: number): void {
   const b = w.bodies, x = b.x[i], y = b.y[i], range = (STRUCT.reach.lightning ?? 3.4) * ARMS.heavyReach, p = weaponPayload(w.seats.weaponEls, i);
   let first = -1, bd = range + 1;
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j) || grounded(w, j) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
+    if (j === i || !alive(w, j) || grounded(w, j) || passesTear(w, j, w.seats.weaponEls, i) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
     const d = len(b.x[j] - x, b.y[j] - y);
     if (d < bd) { bd = d; first = j; }
   }
@@ -346,7 +347,7 @@ export function bowDrawn(w: World, i: number): boolean {
   if (s.bowShot[i] && w.clock[0] + 1 - s.bowShot[i] < T(ARMS.bowLinger)) return true;
   const dx = cosTurns(b.face[i]), dy = sinTurns(b.face[i]), range = ARMS.arrowSpeed * ARMS.arrowLife * ARMS.bowAimReach;
   for (let j = 0; j < b.kind.length; j++) {
-    if (!b.kind[j] || j === i || b.team[j] === b.team[i] || b.downed[j] || b.kind[j] === KIND.wizard) continue;
+    if (!b.kind[j] || j === i || b.team[j] === b.team[i] || b.downed[j] || b.kind[j] === KIND.wizard || passesTear(w, j, s.weaponEls, i)) continue;
     const rx = b.x[j] - b.x[i], ry = b.y[j] - b.y[i], along = rx * dx + ry * dy;
     if (along > 0 && along < range && Math.abs(-rx * dy + ry * dx) < ARMS.bowAimSide + b.r[j]) return true;
   }

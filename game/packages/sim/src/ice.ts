@@ -100,7 +100,7 @@ export const IS = {
   cast: 13,
   /** The harbor's storm (storm.ts): ticks since its newest wave set out, and waves before that one. */
   wave: 14, waves: 15,
-  /** The harbor only: ticks since the first wizard came down the stair (0: nobody yet), which the view's look round runs on; ticks since the cliff road's ice went (0: it lies there); and ticks it still steams from Fire. */
+  /** The harbor only: ticks since the first wizard came down the stair (0: nobody yet), which the view's look round runs on; ticks since the haul road's ice went (0: it lies there); and ticks it still steams from Fire. */
   look: 16, road: 17, steam: 18,
 } as const;
 

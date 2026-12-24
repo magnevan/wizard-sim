@@ -10,7 +10,7 @@ import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
-import { clipRay, disruptOf, fieldAlong, isRockHit, magicOf, wallAt, wallDamage } from './walls';
+import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded } from './guards';
@@ -18,6 +18,7 @@ import { ARCHETYPES } from './archetypes';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
+import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay } from './ice';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
@@ -70,7 +71,8 @@ function surge(w: World, x: number, y: number, p: Payload, src: number): void {
  * `push` multiplies its push, which doesn't go by the scale.
  * `struck`, when given, collects the bodies hit, in body order. */
 export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, push = 1, struck?: number[]): void {
-  const b = w.bodies;
+  const b = w.bodies, arc = disruptOf(p.counts, p.at, scale, p.spell);
+  if (arc > 0 && w.magic) struck ??= [];
   setHitKind(HIT_KIND.burst);
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === skip || (northOf !== undefined && b.y[i] > northOf)) continue;
@@ -81,8 +83,10 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
     hit(w, i, p, o);
     struck?.push(i);
   }
-  const arc = disruptOf(p.counts, p.at, scale, p.spell);
-  if (arc > 0 && !p.heal) disruptDevices(w, src, x, y, r, arc); // an Arcane burst strips the devices it catches
+  if (arc > 0 && !p.heal) {
+    disruptDevices(w, src, x, y, r, arc); // an Arcane burst strips the devices it catches
+    disruptPanes(w, src, arc, struck ?? [], (px, py) => len(px - x, py - y) <= r); // and enemies' glass
+  }
   if (!p.heal && (p.counts[p.at * N_EL + EL.cold - 1] || p.counts[p.at * N_EL + EL.ice - 1])) coolSteam(w, x, y, r); // Cold through steam: drizzle
 }
 
@@ -151,6 +155,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       struck.push(i);
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
+    if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => inCone(x, y, face, half, reach, px, py));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => inCone(x, y, face, half, reach, px, py));
   }
   if (flames(spec)) kindle(w, x + dx * reach * 0.6, y + dy * reach * 0.6, 1, FLASH);
@@ -344,7 +349,7 @@ function freeSpot(w: World, self: number, x: number, y: number): boolean {
   if (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] !== '.') return false;
   if (isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;
   for (let i = 0; i < b.kind.length; i++) {
-    if (i === self || !alive(w, i)) continue;
+    if (i === self || !alive(w, i) || isTear(w, i)) continue;
     if (len(b.x[i] - x, b.y[i] - y) < b.r[i] + b.r[self]) return false;
   }
   return true;
@@ -402,7 +407,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
   const b = w.bodies;
   let best = -1, bw = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || skip.includes(i) || grounded(w, i)) continue;
+    if (!alive(w, i) || skip.includes(i) || grounded(w, i) || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].onlyArcane)) continue;
     if (team) {
       if (side === 0 ? b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i) : side > 0 ? b.team[i] !== team || b.downed[i] : b.team[i] === team) continue;
     }
@@ -434,14 +439,15 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   const team = spec.heal ? b.team[src] : 0; // Chain heal looks for hurt allies
   let first = -1, bd = SHAPES.arcRange;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src || grounded(w, i)) continue; // Grounded (Spark ring): chain lightning skips you
+    if (!alive(w, i) || i === src || grounded(w, i) || passesTear(w, i, spec.counts, 0)) continue; // Grounded (Spark ring): chain lightning skips you
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     if (!inCone(x, y, face, team ? 0.25 : 0.12, SHAPES.arcRange, b.x[i], b.y[i], b.r[i])) continue;
     const d = len(b.x[i] - x, b.y[i] - y);
     if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; first = i; }
   }
-  if (first < 0) { // a short crackle into the air, or against the wall in the way
-    const air = clipRay(w, x, y, cosTurns(face), sinTurns(face), 2.5, b.team[src])[0];
+  if (first < 0) { // a short crackle into the air, or against the wall in the way; an enemy's glass it reaches for, and wears
+    const [far, pane] = clipRay(w, x, y, cosTurns(face), sinTurns(face), SHAPES.arcRange, b.team[src]), glass = !spec.heal && isEnemyGlass(w, pane), air = glass ? far : Math.min(far, 2.5);
+    if (glass) batterWall(w, pane, wallDamage(w, pane, spec.counts, 0, scale, true), spec.counts[EL.fire - 1], x + cosTurns(face) * air, y + sinTurns(face) * air, disruptOf(spec.counts, 0, scale, true), src, 0);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x, y, x2: x + cosTurns(face) * air, y2: y + sinTurns(face) * air, look: spec.look });
     return;
   }
@@ -472,7 +478,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
   for (let m = 0; m < n; m++) {
     let best = -1, bd = Infinity;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || hitList.includes(i) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
+      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
       const d = len(b.x[i] - x, b.y[i] - y);
       if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; best = i; }
     }
@@ -515,7 +521,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
   if (spec.shape === 'beam') {
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || (i === src && !mends)) continue;
+      if (!alive(w, i) || (i === src && !mends) || passesTear(w, i, spec.counts, 0)) continue;
       const d = rayCircle(x, y, dx, dy, b.x[i], b.y[i], b.r[i] + SHAPES.beamWidth / 2);
       if (d >= 0 && d < reach) { reach = d; target = i; }
     }
@@ -553,7 +559,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // a fixture's stream may also splash round where it lands (a defence's: what's at the foot of the wall burns, battery.ts)
     const splash = possessed(w, src) ? possession(w).splash : 0, lx = x + dx * wallD, ly = y + dy * wallD;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || (i === src && !mends)) continue;
+      if (!alive(w, i) || (i === src && !mends) || passesTear(w, i, spec.counts, 0)) continue;
       const near = splash > 0 && len(b.x[i] - lx, b.y[i] - ly) <= splash + b.r[i];
       if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i, b.team[src])) inside.push(i);
     }

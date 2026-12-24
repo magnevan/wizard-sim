@@ -11,6 +11,7 @@ import { flagsOf, hit, hitOpts, modId, type Payload, spellPayload, stored } from
 import { burstEvent, disc } from './effects';
 import { FLASH, kindle } from './blazes';
 import { floorDisc } from './surfaces';
+import { isTear } from './enemy-magic';
 import { segLen } from './walls';
 import { workAdd } from './work';
 
@@ -88,7 +89,7 @@ export function tickZones(w: World): void {
       // Rain soaks through and douses whoever is under it every tick, without damage (the spell's other elements and
       // Water's own hit land once, when it falls), finishes a freeze on the chilled, and keeps the puddle topped up.
       for (let i = 0; i < b.kind.length; i++) {
-        if (!alive(w, i) || len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i]) continue;
+        if (!alive(w, i) || isTear(w, i) || len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i]) continue;
         douse(w, i); drench(w, i); tryFreeze(w, i);
       }
       if (z.life[k] % 30 === 0) floorDisc(w, z.x[k], z.y[k], z.r[k], EL.water);

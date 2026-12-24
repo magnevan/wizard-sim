@@ -1,4 +1,4 @@
-/** The words at the lighthouse (harbor-text.ts): its key only while it is dark and near, then Lightning's, then, on the cliff road, where the opening ends. */
+/** The words at the lighthouse (harbor-text.ts): its key only while it is dark and near, then Lightning's, then, on the haul road, where the opening ends. */
 import { describe, expect, it } from 'vitest';
 import { EL, FL, FLOE_PHASE, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, T, byStore, createWorld, grantRoute, type World } from '@wizard-sim/sim';
 import { THE_END } from '../src/battery-text';

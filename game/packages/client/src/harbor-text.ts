@@ -1,4 +1,4 @@
-/** The harbor's words on the screen (sim harbor.ts, lighthouse.ts): the crystal's shutters' key, Cold's, the dark well's, Lightning's, and that the opening ends on the cliff road for now. */
+/** The harbor's words on the screen (sim harbor.ts, lighthouse.ts): the crystal's shutters' key, Cold's, the dark well's, Lightning's, and that the opening ends on the haul road for now. */
 import { BAY, FLOE_PHASE, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, T, atLamp, atShutters, byStore, floePhase, harborFought, harborPhase, inBox, isHarbor, lampPhase, type World } from '@wizard-sim/sim';
 import { THE_END, downPrompt, type BatteryPrompt } from './battery-text';
 

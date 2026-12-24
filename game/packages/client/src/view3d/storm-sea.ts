@@ -278,7 +278,7 @@ export class StormSea {
     return px;
   }
 
-  /** With the bay's ice gone the storm comes on over where it lay, in RISES s: up to the quay's long side and the cliff road. */
+  /** With the bay's ice gone the storm comes on over where it lay, in RISES s: up to the quay's long side and the haul road. */
   private rise(w: World, alpha: number): void {
     const to = harborPhase(w) === ICE_PHASE.over ? Math.round(24 * smooth(1, 1 + RISES, (w.ice!.state[IS.since] + alpha) / 60)) : 0;
     if (to === this.risen) return;

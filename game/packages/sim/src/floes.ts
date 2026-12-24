@@ -2,7 +2,7 @@
  * The harbor's last fight: goblins come back on ice floes. Once the lighthouse is mended and somebody has cast Lightning,
  * three floes drift past its rock, so that everybody sees who is coming and where to, and wait off the quay's long side.
  * When a wizard is back on the quay the first one comes in on a wave, and the others after it, each further north. The
- * wave that carries one in soaks whoever jumps off it. The last holds a brute and lands beside the cliff road, whose ice
+ * wave that carries one in soaks whoever jumps off it. The last holds a brute and lands beside the haul road, whose ice
  * goes when nobody is left.
  *
  * A goblin on a floe is a body like any other: it can be hit out there, and one knocked off swims. Nothing of it runs while
@@ -71,6 +71,9 @@ export const newFloes = (): Floes => ({ state: new Int32Array(10), at: new Float
 export const floePhase = (w: World): number => (isHarbor(w) && w.floes ? w.floes.state[FL.phase] : FLOE_PHASE.none);
 /** Is somebody of theirs still to be beaten? */
 export const floesComing = (w: World): boolean => floePhase(w) === FLOE_PHASE.coming;
+
+/** The fight as it is once it is long won, for starting past it. */
+export function floesGone(w: World): void { const st = w.floes!.state; st[FL.phase] = FLOE_PHASE.won; for (let k = 0; k < FLOES.lands.length; k++) st[FL.in + k] = T(600); }
 
 const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 /** How far a floe reaches from its middle, u. */

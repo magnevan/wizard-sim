@@ -1,6 +1,7 @@
 /**
  * The haul road's foot at the harbor: pale, trodden earth with a wagon's two ruts, laid over the shore from the quay's planks
- * and up the ramp along the map's `haul-foot` line (greybox.py HAUL_FOOT; the grass keeps off it by the same line).
+ * to the ramp's foot along the map's `haul-foot` line (greybox.py HAUL_FOOT; the grass keeps off it by the same line). Its first
+ * end lies on the ramp and frays out over the quarry's dust (world/kit-ground.ts groundQuarry), whose ruts run on under it.
  * A lit surface like any other, so the snow lies on it and thaws off it. why: design/2026-12-24-the-harbor-thaws
  */
 import * as THREE from 'three';
@@ -8,13 +9,13 @@ import { cloudify } from '../world/kit-ground';
 
 /** u it is wide with its thinning edges, u its ruts lie from its middle, how far apart it is measured along and across, and u it lies over the ground. */
 const WIDE = 9.4, RUTS = 1.25, STEP = 0.8, ACROSS = 6, OVER = 0.035;
-/** u over which it thins out to loose sand at its sides, u of it that lie over the outermost planks, and u over which it thins out there. */
-const THIN = 2.4, PLANKS = 2.6, TAIL = 3.4;
+/** u over which it thins out to loose sand at its sides, u of it that lie over the outermost planks, u over which it thins out there, and u over which it frays out on the ramp. */
+const THIN = 2.4, PLANKS = 2.6, TAIL = 3.4, FRAY = 5;
 
 const COLOUR = /* glsl */ `
   float rdFar = abs(vRoad.x), rdN = clN(vRoad.zw * .55) * .6 + clN(vRoad.zw * 2.1 + 9.) * .4, rdFine = clN(vRoad.zw * 5.5 + 3.);
   // whole in the middle, tongues of sand further out, then only grains between the blades and in the planks' gaps
-  float rdLies = min((${(WIDE / 2).toFixed(2)} - rdFar) / ${THIN.toFixed(2)}, (rdLong - vRoad.y) / ${TAIL.toFixed(2)} + .5 * (rdN - .5));
+  float rdLies = min((${(WIDE / 2).toFixed(2)} - rdFar) / ${THIN.toFixed(2)}, min(rdLong - vRoad.y, vRoad.y * ${(TAIL / FRAY).toFixed(2)}) / ${TAIL.toFixed(2)} + .5 * (rdN - .5));
   if (rdLies < .12 + .5 * rdN + .2 * clN(vRoad.zw * 4.3 + 5.) + .18 * clN(vRoad.zw * 13.)) discard;
   // each rut wanders a little, and its floor is broken by stones
   float rdRut = abs(rdFar - ${RUTS.toFixed(2)} - .22 * (clN(vec2(vRoad.y * .35, sign(vRoad.x) * 7.)) - .5));

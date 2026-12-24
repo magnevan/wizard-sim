@@ -316,4 +316,24 @@ describe('the way to the lighthouse', () => {
     expect(roadIced(w)).toBe(false);
     expect(up(5)).toBeLessThan(y0);
   });
+
+  it('the icehouse\'s stone stops bodies, and nobody gets past the crystal in its arch', () => {
+    for (const x of [-3.4, -2.4, -2, 0, 2, 2.4, 3.4]) {
+      const w = quiet(x, 4);
+      for (let t = 0; t < T(3); t++) step(w, inputs({ 0: { moveY: -127 } }));
+      expect(from(w, 0)[1], `straight up at ${x}`).toBeGreaterThan(Math.abs(x) > 3 ? 0 : -1.6);
+    }
+  });
+
+  it('a spray of Fire reaches the crystal from all along the front of its arch', () => {
+    for (const [x, y] of [[-4, 4], [-2, 4], [0, 3.5], [0, 5.5], [2, 4], [4, 4]]) {
+      const spray = (tx: number, ty: number): number => {
+        const w = quiet(x, y);
+        for (let t = 0; t < T(1.5); t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [tx, ty])), ...(t === 0 ? { press0: EL.fire } : t > 1 ? { buttons: BTN.force } : {}) } }));
+        return w.ice!.state[IS.heat];
+      };
+      expect(spray(0, 0), `from ${x}, ${y}`).toBeGreaterThan(0);
+      expect(spray(x, y + 8), `from ${x}, ${y}, the other way`).toBe(0);
+    }
+  });
 });

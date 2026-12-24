@@ -572,6 +572,8 @@ export interface Ice {
 /** The harbor's lighthouse (lighthouse.ts): LS slots; where its last bolt came down; and per body the last wave that has soaked it, and the tick its lightning last struck it. */
 export interface Lamp { state: Int32Array; at: Float64Array; waved: Int32Array; hitT: Int32Array }
 
+/** The quarry's hammer and its fight (quarry.ts): QS slots, and per body what it is there (QTAG). */
+export interface Quarry { state: Int32Array; tag: Uint8Array }
 /** The armillary's ring off its track (court-ring.ts): RS slots, and where something last glanced off it. */
 export interface CourtRing { state: Int32Array; at: Float64Array }
 /** The goblins' ice floes (floes.ts): FL slots; where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
@@ -857,6 +859,8 @@ export interface World {
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
   lamp: Lamp | null;
+  /** The quarry's hammer (quarry.ts): the opening's one world only. */
+  quarry: Quarry | null;
   floes: Floes | null;
   /** The dry basin and its well (basin.ts): the opening's one world only. */
   basin: Basin | null;
@@ -1076,7 +1080,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

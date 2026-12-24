@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EL, LAMP_PHASE, createWorld, lampPhase, markerOf, roadIced, runeMax, step, type World } from '../src';
+import { EL, KIND, LAMP_PHASE, MAX_SEATS, QS, QUARRY_PHASE, T, createWorld, lampPhase, markerOf, roadIced, runeMax, step, type World } from '../src';
 import { goTo, inputs } from './ice-play';
 
 /** The way from the harbor to the armillary, by stretch: points from the marker `earth-well`, u. */
@@ -42,13 +42,16 @@ describe('the quarry\'s ground', () => {
   });
 
   it('keeps wizards off the benches and out of the well', () => {
+    const st = w.quarry!.state; // (the hammer and its goblins are quarry-hammer.test.ts's)
+    st[QS.phase] = QUARRY_PHASE.clear; st[QS.seen] = st[QS.mend] = T(50); st[QS.lift] = 1000;
+    for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) w.bodies.kind[i] = KIND.none;
     const o = well(w), b = w.bodies, push = (x: number, y: number, dx: number, dy: number): [number, number] => {
       b.x[0] = o.x + x; b.y[0] = o.y + y;
       for (let t = 0; t < 120; t++) step(w, inputs({ 0: { moveX: dx * 127, moveY: dy * 127 } }));
       return [b.x[0] - o.x, b.y[0] - o.y];
     };
     // each is stopped at the wall it walks at, and gets as far as that
-    const [, toWell] = push(0, 8, 0, -1), [, toFace] = push(9, 6, 0, -1), [, toBench] = push(2, -38, 0, 1);
+    const [, toWell] = push(0, 8, 0, -1), [, toFace] = push(13, 6, 0, -1), [, toBench] = push(2, -38, 0, 1);
     expect(toWell).toBeGreaterThan(2.4); expect(toWell).toBeLessThan(4.5);
     expect(toFace).toBeGreaterThan(-8); expect(toFace).toBeLessThan(-3);
     expect(toBench).toBeGreaterThan(-37); expect(toBench).toBeLessThan(-31);

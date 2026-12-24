@@ -15,11 +15,13 @@ export const SNOW_U = {
   snQuay: { value: new THREE.Vector3(0, 0, -1000) },
   /** The thaw: x and z of where it starts, how far (u) from there it has come (0: not begun), and how much warmer the sun is round that place. */
   snThaw: { value: new THREE.Vector4() },
+  /** The quarry over the harbor, which it doesn't reach: x where the haul road is bare, x where it lies whole again, and the same of z to the south, over the cliff's face. */
+  snPit: { value: new THREE.Vector4(-1e5, -1e5 + 1, 0, 1) },
 };
 
 /** Needs clN (drift-shade.ts NOISE_GLSL). */
 export const SNOW_GLSL = /* glsl */ `
-uniform vec4 snK, snEnds, snThaw; uniform vec3 snYard, snQuay;
+uniform vec4 snK, snEnds, snThaw, snPit; uniform vec3 snYard, snQuay;
 // what the thaw has left of it at a point: all of it, 1, down to nothing
 float snowLeft(vec3 wp) { return snThaw.z <= 0.0 ? 1.0 : smoothstep(snThaw.z - 14.0, snThaw.z, distance(wp.xz, snThaw.xy)); }
 // where the cold is, 0 to 1: inside the gate's line (a lodge's roof on it included), out of the yard, as far as it has come
@@ -28,6 +30,7 @@ float snowField(vec3 wp) {
   float e = snK.z + 6.0 * smoothstep(3.0, 4.5, wp.y);
   float f = 1.0 - smoothstep(e - 0.6, e + 0.4, wp.x);
   f *= smoothstep(snYard.z, snYard.z + 1.2, distance(wp.xz, snYard.xy)) * smoothstep(snEnds.z - 9.0, snEnds.z, wp.z);
+  f *= max(smoothstep(snPit.x, snPit.y, wp.x), smoothstep(snPit.z, snPit.w, wp.z));
   return f * snK.x * snowLeft(wp) * (1.0 - smoothstep(snK.y - 9.0, snK.y, distance(wp.xz, snK.zw)));
 }
 float snHere = -1.0;   // snowField at this pixel once snowCover has worked it out, so that the light needn't again

@@ -11,7 +11,7 @@ function rig() {
   const down = (buttons: number, shiftKey: boolean, timeStamp = 0) => tgt.pointerdown({ buttons, shiftKey, clientX: 0, clientY: 0, timeStamp });
   const move = (buttons: number, shiftKey: boolean) => win.pointermove({ buttons, shiftKey, clientX: 0, clientY: 0, timeStamp: 0 });
   const up = (buttons: number, timeStamp = 0) => win.pointerup({ buttons, shiftKey: false, timeStamp });
-  return { km, st, down, move, up };
+  return { km, st, down, move, up, blur: () => win.blur({}) };
 }
 
 describe('mouse casts', () => {
@@ -54,6 +54,18 @@ describe('mouse casts', () => {
     expect(a.st().walking).toBe(true);
     a.up(0, 10500);
     expect([a.st().walking, seen.length]).toEqual([false, 1]);
+    now.mockRestore();
+  });
+
+  it('a press on the HUD that is let go of for you (the menu opens, the window loses focus) does not walk later', () => {
+    const w = createWorld(1, 1, {}), now = vi.spyOn(performance, 'now').mockReturnValue(5000);
+    for (const drop of ['menu', 'blur'] as const) {
+      const a = rig(); a.km.hud = { press: () => true, release: () => {} };
+      a.down(1, false, 1000);
+      if (drop === 'menu') a.km.release(); else a.blur();
+      a.km.sample(w, 0);
+      expect(a.st().walking).toBe(false);
+    }
     now.mockRestore();
   });
 

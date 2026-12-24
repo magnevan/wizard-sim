@@ -64,11 +64,11 @@ export class KeyboardMouse {
     target.addEventListener('pointerdown', (e) => { this.sx = e.clientX; this.sy = e.clientY; this.sync(e); });
     addEventListener('pointermove', (e) => { if (this.mouse) this.sync(e); });
     addEventListener('pointerup', (e) => this.sync(e));
-    addEventListener('blur', () => { this.walking = false; this.held = 0; this.mouse = 0; });
+    addEventListener('blur', () => { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
   }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
-  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.presses.length = 0; this.wardClicks.length = 0; this.tapClear = false; this.tapUse = false; }
+  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.wardClicks.length = 0; this.tapClear = false; this.tapUse = false; }
 
   /** A ward on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
   dropWard(kind: number, seat: number): void { this.wardClicks.push([kind, seat]); }

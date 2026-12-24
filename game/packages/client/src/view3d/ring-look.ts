@@ -11,20 +11,20 @@ import { VIEW_H } from './camera3d';
 const AIM = [2.5, -2] as const, SHOWS = 48, NEAR = 45;
 /** The shares of it that the way out ends and the way back begins at. */
 const OUT = 0.2, BACK = 0.8;
-/** As the ring goes home: where the view aims, how much of the way there it leans, the ground it shows, and s to go out and to come back. */
-const TOP = [4, -11] as const, LEAN = 0.55, RISEN = 54, OVER = 0.9, AFTER = 1.6;
+/** As the ring goes home: where the view aims, how much of the way there it leans, the ground it shows, s to go out, and s to come back: the aim comes home ahead of the rest, or the party is under the HUD on the way. */
+const TOP = [4, -11] as const, LEAN = 0.7, RISEN = 70, OVER = 0.9, AFTER = { aim: 1, all: 2.2 };
 /** 1/s: how quickly a screen joins in or leaves. */
 const EASE = 1.6;
 
 const smooth = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 /** How far out the first sight is, 0..1, a share k of the way through it. */
 const sight = (k: number | undefined): number => (k === undefined ? 0 : smooth(k / OUT) * (1 - smooth((k - BACK) / (1 - BACK))));
-/** How far back the view is drawn for the ring going home, 0..1. */
-function homing(w: World): number {
+/** How far the view is drawn to the ring going home, 0..1, coming back over `after` s. */
+function homing(w: World, after: number): number {
   const p = ringPhase(w), t = w.ring!.state[RS.t] / T(1);
   if (p === RING_PHASE.rises) return smooth(t / OVER);
   if (p === RING_PHASE.hush) return 1;
-  return p === RING_PHASE.mended ? 1 - smooth(t / AFTER) : 0;
+  return p === RING_PHASE.mended ? 1 - smooth(t / after) : 0;
 }
 
 export class RingLook {
@@ -38,7 +38,7 @@ export class RingLook {
     const [mx, my] = byRing(w, [0, 0]), near = Math.hypot(cx - mx, cy - my) < NEAR ? 1 : 0;
     if (!this.begun) { this.begun = true; this.joins = near; }   // (whoever starts there finds it so)
     this.joins += (near - this.joins) * (1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE));
-    const out = this.joins * sight(ringLook(w)), home = this.joins * homing(w), up = home * LEAN;
+    const out = this.joins * sight(ringLook(w)), home = this.joins * homing(w, AFTER.all), up = this.joins * homing(w, AFTER.aim) * LEAN;
     return { x: (mx + AIM[0] - cx) * out + (mx + TOP[0] - cx) * up, y: (my + AIM[1] - cy) * out + (my + TOP[1] - cy) * up, pull: 1 + Math.max((SHOWS / VIEW_H - 1) * out, (RISEN / VIEW_H - 1) * home) };
   }
 }

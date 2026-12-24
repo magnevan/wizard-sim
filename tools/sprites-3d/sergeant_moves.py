@@ -26,12 +26,14 @@ CURL = 1.7         # the fingers' turn round the haft, over their own length's (
 BUTT_HAND = -0.17   # the left hand's place on the haft, from the right's
 
 # Each move: where the left hand rests when it isn't on the haft (HIP, or None for the clip's own arm), the source clip,
-# then keys: (s, source s, grip, pitch, yaw, left hand on the haft 0..1, its place on it, back bend). `yaw` turns the haft's plane (degrees, + toward her left). Between keys everything eases; `snap` keys arrive at speed.
+# then keys: (s, source s, grip, pitch, yaw, left hand on the haft 0..1, its place on it, back bend, and
+# the right hand on it, 1 unless given). `yaw` turns the haft's plane (degrees, + toward her left). Between keys everything eases; `snap` keys arrive at speed.
 CARRY = ((-0.25, 0.20, 1.05), 143, 24)
 UP = ((-0.02, 0.24, 1.40), 112, 0)
 DOWN = ((-0.02, 0.29, 0.56), -28, 0)
 HIP = 'hip'
 def carry(left, clip, t0, t1): return (left, clip, [(0, t0, *CARRY, 0, BUTT_HAND, 0), (t1 - t0, t1, *CARRY, 0, BUTT_HAND, 0)])
+def bare(clip, t0, t1): return (None, clip, [(0, t0, *CARRY, 0, BUTT_HAND, 0, 0), (t1 - t0, t1, *CARRY, 0, BUTT_HAND, 0, 0)])
 MOVES = {
     'sgt_idle': carry(HIP, 'stand', 0.3, 3.8),
     'sgt_walk': carry(None, 'walking', 0, 1.0),   # (walking and running play their whole clip)
@@ -53,12 +55,15 @@ MOVES = {
         (0.5, 0.7, (-0.16, 0.12, 0.82), 6, 4, 1, BUTT_HAND, 0), (0.65, 1.15, (-0.08, 0.50, 0.90), 2, 2, 1, BUTT_HAND, 4),
         (0.8, 1.2, (-0.08, 0.48, 0.90), 1, 2, 1, BUTT_HAND, 4), (1.4, 1.75, (-0.18, 0.24, 0.98), 70, 0, 1, BUTT_HAND, 0),
         (1.7, 2.2, *CARRY, 0, BUTT_HAND, 0)]),
-    # the haft held across her chest, she puts her weight behind it (0.75, against whatever is there), strains (to 1.35), is thrown back (1.6) and shoulders the maul
+    # without the maul (the game hides it): her two fists against whatever is there (0.75), she strains (to 1.35), is thrown back (1.6)
+    # and stands; then how she stands and walks with nothing in her hands, the clips' own arms
     'sgt_shove': (None, 'thrust1', [
-        (0.0, 0.2, *CARRY, 0, BUTT_HAND, 0), (0.45, 0.65, (-0.22, 0.26, 1.06), 6, 84, 1, 0.42, -4),
+        (0.0, 0.2, (-0.22, 0.20, 0.90), 6, 84, 0, 0.42, 0, 0), (0.45, 0.65, (-0.22, 0.26, 1.06), 6, 84, 1, 0.42, -4),
         (0.75, 1.15, (-0.22, 0.40, 1.08), 4, 88, 1, 0.42, 20), (1.05, 1.17, (-0.22, 0.42, 1.10), 4, 88, 1, 0.42, 27),
         (1.35, 1.2, (-0.22, 0.46, 1.10), 4, 88, 1, 0.42, 30), (1.6, 0.8, (-0.22, 0.27, 1.06), 8, 84, 1, 0.42, -10),
-        (2.1, 2.2, *CARRY, 0, BUTT_HAND, 0)]),
+        (2.1, 2.2, (-0.22, 0.20, 0.90), 8, 84, 0, 0.42, 0, 0)]),
+    'sgt_stand': bare('stand', 0.3, 3.8),
+    'sgt_stride': bare('walking', 0, 1.0),
     # down on one knee with the maul stood on its head before her
     'sgt_kneel': (None, 'kneel_on_one_knee_and_stand', [
         (0.0, 1.7, *CARRY, 0, BUTT_HAND, 0), (0.25, 1.0, (-0.10, 0.44, 0.92), -20, 0, 1, 0.16, 0),
@@ -74,7 +79,7 @@ def keys_at(keys, t):
     e = u * u * (3 - 2 * u)
     f = lambda x, y, w=e: x + (y - x) * w
     return dict(src=f(a[1], b[1], u), grip=Vector([f(p, q) for p, q in zip(a[2], b[2])]), pitch=f(a[3], b[3]), yaw=f(a[4], b[4]),
-                left=f(a[5], b[5]), place=f(a[6], b[6]), bend=f(a[7], b[7]))
+                left=f(a[5], b[5]), place=f(a[6], b[6]), bend=f(a[7], b[7]), right=f(a[8] if len(a) > 8 else 1, b[8] if len(b) > 8 else 1))
 
 
 def rest_frame(arm, hand):
@@ -224,7 +229,7 @@ def main():
             hips = arm.pose.bones['Hips'].head
             grip = Vector((hips.x + k['grip'].x, hips.y - k['grip'].y, k['grip'].z))
             rot = hand_rot(k); d = haft_axes(k)[0]
-            miss = solve(arm, 'Right', rot, grip, 1)
+            miss = solve(arm, 'Right', rot, grip, k['right']) if k['right'] > 0 else 0
             if k['left'] > 0: miss = max(miss, solve(arm, 'Left', rot, grip + d * k['place'], k['left']))
             if left == HIP: solve(arm, 'Left', *on_hip(hips), 1)
             worst = max(worst, miss)

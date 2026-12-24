@@ -9,8 +9,8 @@
  *           meanwhile. Only Earth moves the ring (Archetype.onlyEarth), in any form: a step a blow, three steps, with a swing
  *           between them in which a blow does nothing. Whatever else meets it glances off.
  *   RISES   the third step: it goes up on to its track.
- *   HUSH    a breath with no sound and no sparks (courtHush).
- *   MENDED  Arcane is everybody's, wherever they are, and the downed get up with it. From now on goblins pour out of the wide
+ *   HUSH    it locks in, and a wave from under it bowls the goblins over (runWave): a breath with no sound and no sparks (courtHush).
+ *   MENDED  Arcane is everybody's, wherever they are, and the downed get up with it. Once it has landed goblins pour out of the wide
  *           portal behind the machine too. One Arcane hit shuts either (enemy-magic.ts).
  *
  * Every place is counted from the armillary's middle. why: design/2026-12-24-the-ring-off-its-track
@@ -19,9 +19,10 @@ import { ARCH } from './archetypes';
 import { stride } from './battery-guard';
 import { T } from './config';
 import { EL, KEYED_EL } from './elements';
-import { RIFT, holdRift, holderSpot, layRift, openRift } from './enemy-magic';
+import { RIFT, holdRift, holderSpot, layRift, openRift, riftHeldBy } from './enemy-magic';
 import { beforeFreePlay } from './flame';
 import { len } from './geom';
+import { addKnock } from './hit';
 import type { Mode } from './mode';
 import { getUp } from './rally';
 import { markerOf, type RoomDef } from './room';
@@ -40,6 +41,11 @@ export const LOOSE = {
   row: { n: 4, out: 12.9, gap: 1.7, r: 0.9 },
   /** Blows of Earth to put it back; s of swing after one before the next counts; s the last takes to its track, and s of silence there. */
   steps: 3, swing: 0.9, rises: 1.5, hush: 1.3,
+  /**
+   * As it locks in, a wave runs out over the paving from under it: how fast and how far, u, and how hard it throws whatever of the
+   * goblins' it meets. They lie there until `lies` s after Arcane has come, and nobody comes through a portal for `calm` s.
+   */
+  wave: { speed: 26, far: 44, throws: 9 }, lies: 4.4, calm: 5.6,
   /** u from the middle to where the round steps begin; how near somebody comes for all of it to be set out, and to be at it still. */
   round: 33, lays: 70, near: 75,
   /** s the first sight lasts; in it, s to the sergeant's shove and how long that takes, and to when the shaman takes hold of the rip: goblins come only once it is over. */
@@ -89,6 +95,15 @@ export const ringPhase = (w: World): number => w.ring?.state[RS.phase] ?? RING_P
 export const ringLoose = (w: World): boolean => { const p = ringPhase(w); return p === RING_PHASE.hangs || p === RING_PHASE.rises; };
 /** The breath of silence as it is home: no sound, no sparks. */
 export const courtHush = (w: World): boolean => ringPhase(w) === RING_PHASE.hush;
+/** How far the wave has run from the middle, u: from when the ring locks in until it has died away, else undefined. */
+export function ringWave(w: World, alpha = 0): number | undefined {
+  const p = ringPhase(w);
+  if (p !== RING_PHASE.hush && p !== RING_PHASE.mended) return undefined;
+  const r = ((p === RING_PHASE.mended ? T(LOOSE.hush) : 0) + w.ring!.state[RS.t] + alpha) / 60 * LOOSE.wave.speed;
+  return r <= LOOSE.wave.far ? r : undefined;
+}
+/** From the third blow until Arcane has landed and its keys have been read: nobody comes through a portal. */
+export const courtCalm = (w: World): boolean => { const p = ringPhase(w); return p === RING_PHASE.rises || p === RING_PHASE.hush || (p === RING_PHASE.mended && w.ring!.state[RS.t] < T(LOOSE.calm)); };
 /** How far through the first sight they are, 0..1; undefined with none under way. */
 export const ringLook = (w: World): number | undefined => { const t = w.ring?.state[RS.look] ?? 0; return t > 0 && t < T(LOOSE.look) ? t / T(LOOSE.look) : undefined; };
 /** Her body in the court, or -1. */
@@ -196,7 +211,20 @@ function takeArcane(w: World): void {
   raise(w);
   grantRoute(w, EL.arcane, ROUTE.arcane);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.arcane, ev: EV.infuse, text: 'arcane' });
-  w.magic!.cap[1] = LOOSE.wide.cap;
+}
+
+/** The wave off the ring's landing bowls over every goblin it reaches, but for one who has hold of a portal: his glass takes it. */
+function runWave(w: World): void {
+  const r = ringWave(w), b = w.bodies, st = w.ring!.state;
+  if (r === undefined) return;
+  const [x, y] = byRing(w, [0, 0]), up = T(LOOSE.lies) + (st[RS.phase] === RING_PHASE.hush ? T(LOOSE.hush) : 0) - st[RS.t];
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (!ours(w, i) || b.down[i] >= up - 2 || riftHeldBy(w, i) >= 0) continue;
+    const d = len(b.x[i] - x, b.y[i] - y) || 1;
+    if (d > r) continue;
+    b.down[i] = up;
+    addKnock(w, i, (b.x[i] - x) / d, (b.y[i] - y) / d, LOOSE.wave.throws);
+  }
 }
 
 function tickRing(w: World): void {
@@ -211,6 +239,10 @@ function tickRing(w: World): void {
   // (from the third blow on it goes its way, wherever they are)
   if (st[RS.phase] === RING_PHASE.rises && st[RS.t] >= T(LOOSE.rises)) { st[RS.phase] = RING_PHASE.hush; st[RS.t] = 0; }
   else if (st[RS.phase] === RING_PHASE.hush && st[RS.t] >= T(LOOSE.hush)) { st[RS.phase] = RING_PHASE.mended; st[RS.t] = 0; takeArcane(w); }
+  if (courtCalm(w)) {
+    runWave(w);
+    for (let k = 0; k < 2; k++) w.magic!.next[k] = Math.max(w.magic!.next[k], 2);
+  } else if (st[RS.phase] === RING_PHASE.mended) w.magic!.cap[1] = LOOSE.wide.cap;
   if (st[RS.over]) return;
   const d = byCourt(w);
   if (!st[RS.laid]) { if (d > LOOSE.lays) return; lay(w); }

@@ -35,6 +35,14 @@
   "shove": {
    "source": "sgt_shove",
    "duration": 2.0833
+  },
+  "stand": {
+   "source": "sgt_stand",
+   "duration": 3.5
+  },
+  "stride": {
+   "source": "sgt_stride",
+   "duration": 1.0
   }
  },
  "attacks": [],

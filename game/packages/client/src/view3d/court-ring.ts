@@ -8,7 +8,7 @@
  * why: design/2026-12-24-the-ring-off-its-track
  */
 import * as THREE from 'three';
-import { EL, LOOSE, RING_PHASE, RS, T, byRing, onRing, ringPhase, ringSergeant, type World } from '@wizard-sim/sim';
+import { EL, LOOSE, RING_PHASE, RS, T, byRing, onRing, ringPhase, ringSergeant, ringWave, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel, looseSpin, yOf, type Inst, type KitData } from '../world/kit-render';
 import type { BodyFx } from './fx/infusion';
@@ -23,6 +23,8 @@ const HOLDS = [0, 0.1, 0.21] as const, OVER = 0.07;
 const UP = 0.2, SETTLES = 3.2;
 /** The sergeant's shove in her clip (s): it bites, she strains, and it has slipped back; and the share of the way it gives. */
 const BITES = 0.72, STRAINS = 1.38, SLIPPED = 1.58, GIVES = 0.035;
+/** How far her walk carries her in one round of its clip, u. */
+const STRIDE = 1.8;
 /** Sparks where it grinds and off a blow, and s one of those lasts. */
 const SPARKS = 60, CHIPS = 26, CHIP_S = 0.55;
 
@@ -40,8 +42,9 @@ function shoving(w: World, alpha: number): number | undefined {
 export function ringBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.ring || ringSergeant(w) !== i) return null;
   const t = shoving(w, alpha);
-  if (t !== undefined) return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'shove', t };
-  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: 'idle', t: (w.clock[0] / 60) % 3.5, walk: 'whole' };
+  const b = w.bodies, st = w.ring.state, [ax, ay] = byRing(w, LOOSE.aside), now = (w.clock[0] + alpha) / 60, walks = t === undefined && st[RS.look] >= T(LOOSE.shove + LOOSE.shoves) && Math.hypot(b.x[i] - ax, b.y[i] - ay) > 0.2;
+  // (her maul is out of the way: she wants both hands for this)
+  return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], ...(t !== undefined ? { move: 'shove', t } : walks ? { move: 'stride', t: (now * LOOSE.walks) / STRIDE } : { move: 'stand', t: now % 3.5 }) };
 }
 
 /** How far of its way home the ring is, 0 (hanging) to 1. */
@@ -64,6 +67,25 @@ export function ringHome(w: World, alpha = 0): number {
 const ALONG = 'r = (viewMatrix * vec4(d - vec3(0., 5. * t, 0.), 0.)).xy; r = length(r) > .01 ? normalize(r) : vec2(0., 1.);';
 const SPARK_FRAG = 'float c = 1. - abs(vUv.x - .5) * 2.; float g = c * smoothstep(0., .6, vUv.y) * smoothstep(1., .9, vUv.y) * vA; gl_FragColor = vec4(mix(vec3(.45, .12, 1.), vec3(1.), c * c * vUv.y), g);';
 
+/** The wave off the ring's landing: a crest over the paving with its shade behind it, `N` steps round, and how wide, u. */
+const N = 120, WIDE = 5;
+function crest(): { mesh: THREE.Mesh; at: THREE.BufferAttribute; k: THREE.IUniform<number> } {
+  const g = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3), uv = new Float32Array((N + 1) * 4), index: number[] = [], k = { value: 0 };
+  for (let n = 0; n <= N; n++) { uv.set([n / N, 0, n / N, 1], n * 4); if (n < N) index.push(n * 2, n * 2 + 2, n * 2 + 1, n * 2 + 1, n * 2 + 2, n * 2 + 3); }
+  g.setAttribute('position', at); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(index);
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { uK: k }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uK; varying vec2 vUv; void main() {
+      float v = vUv.y + .05 * sin(vUv.x * 6.2832 * 23.) + .03 * sin(vUv.x * 6.2832 * 57.);
+      float c = smoothstep(.55, .8, v) * smoothstep(1., .84, v), shade = smoothstep(0., .5, v) * smoothstep(.72, .5, v);
+      vec3 col = mix(vec3(.3, .12, .28), mix(vec3(.72, .5, 1.), vec3(1.), c), c);
+      gl_FragColor = vec4(col, uK * max(c, .5 * shade)); }`,
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.visible = false;
+  return { mesh, at, k };
+}
+
 export class CourtRingView {
   private group = tag(new THREE.Group(), 'ground');
   private piece: THREE.Group | null = null;
@@ -77,9 +99,12 @@ export class CourtRingView {
   private glow = motes(3, [1, 1, 1], 'float f = .75 + .25 * sin(uTime * (31. + 17. * aSeed.x) + 9. * aSeed.y); p = vec3(0., .5, 0.); s = vec2((aSeed.z * 1.5 + 2.6) * f); vA = uK * f;', 'float c = pow(max(0., 1. - d), 5.); gl_FragColor = vec4(mix(vec3(.42, .1, 1.), vec3(1.), c), vA * (.4 * pow(max(0., 1. - d), 1.5) + c));');
   /** What flies off a blow, uTime 0 to 1 through it. */
   private chips = motes(CHIPS, [1, 1, 1], `float t = uTime, a = 6.2832 * aSeed.z; vec3 d = vec3(cos(a), .3 + 1.2 * aSeed.x, sin(a)) * (2. + 3. * aSeed.y); p = d * (1. - (1. - t) * (1. - t)) * .6 + vec3(0., 1. - 1.6 * t * t, 0.); ${ALONG} s = vec2(.16, 1.3 * (1. - .6 * t)); vA = uK * (1. - t);`, 'float c = 1. - abs(vUv.x - .5) * 2.; float g = c * smoothstep(0., .5, vUv.y) * vA; gl_FragColor = vec4(mix(uTint, vec3(1.), c * c * .8), g);');
+  private wave = crest();
+  /** The dust it kicks up, all along it: the scale carries it out, uTime 0 to 1 through its run. */
+  private dust = motes(90, [1, 1, 1], 'float a = 6.2832 * aSeed.z; p = vec3(cos(a) * (1. - .09 * aSeed.x), 0., sin(a) * (1. - .09 * aSeed.x)); s = vec2(1.6 + 1.8 * aSeed.y); vA = uK * (.35 + .4 * aSeed.x);', 'gl_FragColor = vec4(.98, .84, .66, vA * smoothstep(1., .1, d));');
   private placed: KitData | null = null;
 
-  constructor(private parent: THREE.Object3D) { this.group.add(this.grind.mesh, this.glow.mesh, this.chips.mesh); }
+  constructor(private parent: THREE.Object3D) { this.group.add(this.grind.mesh, this.glow.mesh, this.chips.mesh, this.wave.mesh, this.dust.mesh); }
 
   /** The model on the armillary's middle, turned to where the ring leans out; nothing until it is there. */
   private place(data: KitData): void {
@@ -115,6 +140,7 @@ export class CourtRingView {
     const s = shoving(w, alpha), more = Math.max(s !== undefined && s > BITES && s < SLIPPED ? 1 : 0, st[RS.steps] && since < 0.6 ? 1 : 0);
     const spill = p === RING_PHASE.hangs ? 0.6 + 0.4 * more : p === RING_PHASE.rises ? 1 - ease(since / 0.7) : 0;
     for (const m of [this.grind, this.glow]) { m.mesh.visible = spill > 0.01; m.mesh.position.set(sceneX(fx), foot.y, sceneZ(fy)); m.u.uK.value = spill; m.u.uTime.value = t; }
+    this.roll(w, alpha, mx, my, ground);
     // off a blow: Earth's at the foot, anything else where it met it, in its own colour and fewer
     const off = (st[RS.glance] + alpha) / 60, own = st[RS.steps] > 0 && since < off, at = own ? since : off, [cx, cy] = own ? [fx, fy] : w.ring!.at;
     this.chips.mesh.visible = at < CHIP_S;
@@ -123,6 +149,21 @@ export class CourtRingView {
       this.chips.mesh.scale.setScalar(own ? 1.5 : 0.6);
       this.chips.u.uTint.value.set(CHIP[own ? EL.earth : st[RS.by]] ?? 0xffd890);
     }
+  }
+
+  /** The wave, laid over whatever ground is under it. */
+  private roll(w: World, alpha: number, mx: number, my: number, ground: (x: number, y: number) => THREE.Vector3): void {
+    const r = ringWave(w, alpha), on = r !== undefined;
+    this.wave.mesh.visible = this.dust.mesh.visible = on;
+    if (r === undefined) return;
+    const fades = Math.min(1, r / 5) * (1 - ease((r / LOOSE.wave.far - 0.55) / 0.45)), inner = Math.max(0, r - WIDE);
+    for (let n = 0; n <= N; n++) {
+      const a = (n / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      for (const [j, d] of [inner, r].entries()) { const p = ground(mx + c * d, my + s * d); this.wave.at.setXYZ(n * 2 + j, p.x, p.y + 0.2 + 0.35 * j, p.z); }
+    }
+    this.wave.at.needsUpdate = true; this.wave.k.value = fades;
+    this.dust.mesh.position.set(sceneX(mx), ground(...onRing(w, 0, LOOSE.foot)).y + 0.5, sceneZ(my)); this.dust.mesh.scale.set(r, 1, r);
+    this.dust.u.uK.value = fades;
   }
 
   hide(): void { this.group.removeFromParent(); }

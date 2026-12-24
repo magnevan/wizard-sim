@@ -1,7 +1,7 @@
 // The armillary's ring off its track (court-ring.ts): who moves it, what the first sight holds, and Arcane, with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, EL, EV, KIND, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtHush, createWorld, hashWorld, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, snapshot, step, type PlayerInput, type World,
+  ARCH, BTN, EL, EV, KIND, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtHush, createWorld, hashWorld, holdRift, holderSpot, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, snapshot, spawnEnemy, step, type PlayerInput, type World,
 } from '../src';
 import { aimAt, cast, goTo, inputs, put } from './ice-play';
 
@@ -123,6 +123,25 @@ describe('Arcane', () => {
     expect(b.downed[2]).toBeFalsy();
     for (const i of [0, 1, 2]) { step(w, [0, 1, 2, 3].map((s) => (s === i ? { ...NO_INPUT, press0: EL.arcane } : NO_INPUT))); expect(w.seats.active[i]).toBe(1); }
     expect(ringPhase(w)).toBe(RING_PHASE.mended);
+  });
+
+  it('comes in a calm: the ring lands, whatever of the goblins\' is near goes down, and nobody comes through until its keys have been read', () => {
+    const w = last(2), b = w.bodies, st = w.ring!.state;
+    blow(w);
+    holdRift(w, 1, 0, spawnEnemy(w, ARCH.shaman, ...holderSpot(w, 1, 0)));
+    const near = [8, 20].map((d) => spawnEnemy(w, ARCH.swarmer, ...onRing(w, 6, LOOSE.foot + d))), hp = [0, 1].map((s) => b.hp[s]);
+    for (const i of near) w.magic!.from[i] = 1;
+    let out = 0, first = -1;
+    while (ringPhase(w) !== RING_PHASE.mended || st[RS.t] < T(LOOSE.calm + 4)) {
+      step(w, inputs({}));
+      if (ringPhase(w) === RING_PHASE.rises) { b.hp[0] = hp[0]; b.hp[1] = hp[1]; }
+      if (ringPhase(w) === RING_PHASE.mended && st[RS.t] < T(LOOSE.lies) - 1) for (const i of near) expect(b.down[i]).toBeGreaterThan(0);
+      if (ringPhase(w) === RING_PHASE.mended && st[RS.t] === T(LOOSE.lies)) expect([b.hp[0], b.hp[1], b.down[0], b.down[1]]).toEqual([...hp, 0, 0]);
+      if (w.events.some((e) => e.ev === EV.riftOut)) { out++; if (first < 0) first = ringPhase(w) === RING_PHASE.mended ? st[RS.t] : 0; }
+    }
+    expect(out).toBeGreaterThan(0);
+    expect(first).toBeGreaterThanOrEqual(T(LOOSE.calm));
+    expect(goblins(w).filter((i) => w.magic!.from[i] === 2).length).toBeGreaterThan(0);
   });
 
   it('shuts the portals, and the court is won when both are shut and nobody is left', () => {

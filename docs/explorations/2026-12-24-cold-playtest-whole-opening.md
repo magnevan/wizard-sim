@@ -63,7 +63,7 @@ Each was checked against the pictures and the code. Those marked *replayed* were
 **An arrow that never leaves.** One goblin was left between player 2's glass and the wall as it shut. The red arrow for enemies off screen pointed back at it through the dry basin, the yard and the whole walk to the harbor, about 5 minutes. [#829](https://github.com/magnevan/wizard-sim/issues/829)
 
 **Smaller, not filed.**
-- The Fire ward's key, Space, is said nowhere: the stone shows Shield and Fire. Player 3 had it from the list of keys in the brief, and thinks a new player "could stand there a long time". The first players at this stop, on 2026-12-23, found it.
+- The Fire ward's key, Space, is said nowhere: the stone shows Shield and Fire. Player 3 had it from the list of keys in the brief, and thinks a new player "could stand there a long time".
 - Shield on yourself with Shift and the right button does nothing and says nothing, where Life and Fire give a ring (player 2).
 - The view goes to the hammer, and later to the ring, while goblins walk at you off screen (player 5).
 - The crowd waiting out on the ice marches on the spot, and is in the picture from the store's door (player 4).
@@ -86,14 +86,14 @@ Each was checked against the pictures and the code. Those marked *replayed* were
 
 ## What didn't hold, or isn't settled
 
-- *Freezing lasts only two seconds* (player 4). Partly their own doing: the sword they swept with was a flame sword, and Fire thaws. But one Cold rune on a soaked goblin does hold it for only 2.6 s in the sim, also after PR 804 doubled freezes. It takes more Cold to come near the 8 s. Worth knowing, since the user asked for time to use a freeze.
+- *Freezing lasts only two seconds* (player 4). Partly their own doing: the sword they swept with was a flame sword, and Fire thaws. But a one-rune Cold spray on a wet goblin does hold it for only 2.6 s in the sim, also after PR 804 doubled freezes. The freeze sets in as soon as the chill passes 0.3, and at that chill it lasts 3 s at most, less if the goblin has begun to dry. The 8 s need far more chill in one blow. Worth knowing, since the user asked for time to use a freeze.
 - *Nothing opened the lighthouse's arch* (player 4). Their Water did. They sprayed Cold, then Water, in one move, and the flash came as that move ended. It is the brief's stop-and-go more than the game, though they looked straight at it and still couldn't tell.
 - *One volley kills from full health* (player 2). Four ranks of 20 in a second take 80 from someone who stands in all of them, and they had 80. The minus 60 they read as more damage is where a fallen wizard starts from.
 - *The second portal shut by itself* (player 5). Not checked. Breaking its glass, its shaman or the portal shuts it, by the rules.
 
 ## Seconds and health at each stop
 
-Game time, from the log. Time stands still while an agent thinks, so fights are calmer than for a person. Health is out of 100, at the ends of moves.
+Game time, from the log. Time stands still while an agent thinks, so fights are calmer than for a person. Health is out of 100, at the ends of moves. Rows are rounded.
 
 | Part | Seconds | Health: lowest, at the end |
 |---|---|---|
@@ -127,6 +127,6 @@ In brackets: player 6, who stopped on the lawn.
 
 ## How cold they were
 
-Not perfectly. Agents started from a project thread are given the project's recent notes, and all six said so. The notes name later stops and their elements, a complaint that the walk to the harbor is long, and a wish for longer freezes. So treat player 3's remarks on that walk, player 4's on freezing, and quick guesses of what a crystal gives as weaker evidence. The findings above rest on pictures, code or a replay. The handovers were pasted almost whole. To each I added a few lines from the players before, on the morning, on Bram and on the arrows, which player 5 needed to know the way home for what it was.
+Not perfectly. Agents started from a project thread are given the project's recent notes, and all six said so. The notes name later stops and their elements, a complaint that the walk to the harbor is long, and a wish for longer freezes. So treat player 3's remarks on that walk, player 4's on freezing, and quick guesses of what a crystal gives as weaker evidence. The findings above rest on pictures, code or a replay. The handovers were pasted almost whole. To each handover I added a few lines from earlier players about the morning, Bram and the arrows. Player 5 needed them to recognise the way home. Quotes come from the players' notes as they played and from their closing answers.
 
 The relay hides one thing: a new player's fresh eyes at every stop also means that nobody carried a whole half hour. How tired a person is by the harbor is not known from this. No sound, and the words are handed over as text.

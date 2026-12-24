@@ -588,8 +588,10 @@ export class Standins {
     const spec = specOf(w, i), m = heldSplash(w, i, spec, Math.min(1, w.seats.chanTicks[i] / chargeTicks(spec)));
     if (!m) return;
     const B = this.batch, P = specPal(spec), a = own ? 1 : 0.55, [r1, r2, r3] = m.rings, beat = 0.9 + 0.1 * Math.sin(t * 7);
-    B.ring(B.aimBuf, m.x, m.y, 0, r1, P.mid, 0.05 * a, P.mid, 0.22 * a);
-    B.circle(B.aimBuf, m.x, m.y, r1, 0.09, P.deep, 0.8 * a * beat);
+    B.ring(B.aimBuf, m.x, m.y, 0, r1, P.mid, 0.12 * a, P.mid, 0.42 * a);
+    // a dark line with a bright one inside it, to show on pale stone and on grass alike
+    B.circle(B.aimBuf, m.x, m.y, r1, 0.12, P.deep, 0.9 * a * beat);
+    B.circle(B.aimBuf, m.x, m.y, r1 - 0.13, 0.1, P.light, 0.9 * a * beat);
     for (const r of [r2, r3]) if (r > r1 + 0.01) B.circle(B.aimBuf, m.x + m.dx * r * SHAPES.splashAhead, m.y + m.dy * r * SHAPES.splashAhead, r, 0.06, P.mid, 0.45 * a);
   }
 

@@ -340,6 +340,9 @@ const SHOTS: Record<string, Shot> = {
   // blows, flinches and fall (scripts/ally-film.mjs)
   'ally-fight': { wiz: [[145, 136], [180, 140]], gob: [[142.5, 130], [147.5, 129.5], [145, 127.5], [143, 127.8]], ally: [[145, 130]], face: 0.75, spell: 'life/self', at: [145, 136], ticks: 1 },
   // a three-rune Frost ring among goblins on the plaza, just after it went off (with ?clip=1, a film: scripts/cold3d-clips.mjs)
+  // five runes on the opening's road: a ring's reach, and a rock held at its charge, whose mark on the ground is its splash (&shotTicks= or window.__advance)
+  'big-ring': { room: 'opening', wiz: [[572, 262], [579, 270]], gob: [[568, 258], [577, 259], [571, 267], [565, 263], [578.5, 265], [572, 254.5]], face: 0.75, spell: 'fire+fire+fire+fire+fire/area', at: [572, 262], ticks: 60, hold: true },
+  'big-rock': { room: 'opening', wiz: [[566, 266], [560, 270]], gob: [[568, 258], [577, 259], [578.5, 265], [572, 254.5]], face: 0.9, spell: 'earth+earth+earth+earth+earth/force', at: [577, 259], ticks: 90, hold: true },
   cold: { wiz: [[145, 135], [156, 139]], gob: [[140.5, 131], [145, 130], [149.5, 131.5], [142, 138.5], [149, 138]], face: 0.75, spell: 'cold+cold+cold/area', at: [145, 135], ticks: 36 },
 };
 

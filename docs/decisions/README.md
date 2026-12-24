@@ -127,6 +127,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-24 · [A day passes in the opening, from before sunrise to dusk, and there is no midday](design/2026-12-24-a-day-in-the-opening.md)
+- 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
 - 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
 - 2026-12-24 · [A lotus throws an arc where you aim, and a ring when you aim at it](design/2026-12-24-lotus-arc.md)
 - 2026-12-24 · [What the harbor's people run from comes round the corner behind them](design/2026-12-24-the-chase-through-the-court.md)
@@ -139,6 +140,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The hanging ring is the cause, and the court keeps saying so](design/2026-12-24-the-ring-keeps-asking.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
 - 2026-12-24 · [Three goblins run ahead from the west road to the armillary, over cracks that glow](design/2026-12-24-the-runners.md)
+- 2026-12-24 · [The cold store's doors fall shut by themselves once it is calm, and only Fire on the crystal calms it](design/2026-12-24-the-store-shuts-itself.md)
+- 2026-12-24 · [The view never goes to look at something while a goblin is about to hit somebody](design/2026-12-24-the-view-waits-for-a-gap.md)
 - 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)
 - 2026-12-24 · [The opening ends where it began: lit lamps, the people you helped, your lantern and your letter](design/2026-12-24-the-way-back.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)

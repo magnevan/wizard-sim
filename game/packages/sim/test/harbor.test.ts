@@ -1,6 +1,6 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, grantRoute, gustFront, QUAY_DOES, quayDoes, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World, HARBOR_WAY } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, doorsShut, grantRoute, gustFront, QUAY_DOES, quayDoes, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World, HARBOR_WAY } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, goTo, inputs, put, rune } from './ice-play';
 import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
@@ -186,11 +186,37 @@ describe('the crystal', () => {
     expect(took[2] - took[1]).toBeGreaterThanOrEqual(T(ICE.between));
   });
 
+  it('takes no flame aimed out of its doorway, however near', () => {
+    for (const [x, y] of [[0, 1.4], [0, 2.4], [-1.5, 2], [1.5, 2]]) for (const [dx, dy] of [[0, 8], [6, 6], [-6, 6]]) {
+      const w = quiet(x, y);
+      for (let t = 0; t < T(1.5); t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [x + dx, y + dy])), ...(t === 0 ? { press0: EL.fire } : t > 1 ? { buttons: BTN.force } : {}) } }));
+      expect(w.ice!.state[IS.heat], `from ${x}, ${y} towards ${dx}, ${dy}`).toBe(0);
+    }
+  });
+
+  it('has its doors fall shut by themselves once it is calm, from as far as they were hauled, on nobody', () => {
+    const w = quiet(0, 2.4), b = w.bodies;
+    idle(w, 0.1);
+    for (let t = 0; t < T(3); t++) step(w, inputs({ 0: { buttons: BTN.use } }));
+    const by = doorsShut(w);
+    expect(by).toBeCloseTo(3 / ICE.haul, 1);
+    w.ice!.state[IS.heat] = ICE.casts;
+    let was = by, t = 0;
+    for (; doorsShut(w) < 1 && t < T(5); t++) { step(w, inputs({})); expect(doorsShut(w)).toBeGreaterThanOrEqual(was); was = doorsShut(w); }
+    expect(t / 60).toBeLessThanOrEqual(BAY.cold);
+    expect(b.y[0] - byStore(w, [0, 0])[1]).toBeGreaterThan(BAY.doors.way[3] - 0.2);
+    // and stay so, whatever comes after
+    idle(w, 4); expect(doorsShut(w)).toBe(1);
+    for (const p of [ICE_PHASE.crack, ICE_PHASE.swim, ICE_PHASE.over]) { w.ice!.state[IS.phase] = p; expect(doorsShut(w)).toBe(1); }
+  });
+
   it('can be shut in by hand, slower', () => {
     const w = quiet(0, 4);
     let t = 0;
     while (harborPhase(w) === ICE_PHASE.quay && t++ < T(20)) step(w, inputs({ 0: { buttons: BTN.use } }));
     expect(t / 60).toBeCloseTo(ICE.haul, 0);
+    // (and whoever hauled them stands in front of them)
+    idle(w, 1); expect(w.bodies.y[0] - byStore(w, [0, 0])[1]).toBeGreaterThan(BAY.doors.way[3] - 0.2);
   });
 });
 
@@ -398,7 +424,7 @@ describe('the way to the lighthouse', () => {
   });
 
   it('a beam and a blade with Fire on them reach the crystal too', () => {
-    // (Arcane and a second Sigil come later in the route)
+    // (Arcane and a second Sigil come later in the route; a blade reaches 1.8 u)
     const heat = (y: number, els: number[], button: number, hold: number, strike = false): number => {
       const w = quiet(0, y), aim = aimAt(w, 0, ...byStore(w, [0, 0])), t0 = els.length * 2 + 1;
       for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, 4);
@@ -407,7 +433,7 @@ describe('the way to the lighthouse', () => {
       return w.ice!.state[IS.heat];
     };
     expect(heat(8, [EL.fire, EL.arcane], BTN.force, 60), 'a beam').toBeGreaterThan(0);
-    expect(heat(3.4, [EL.sigil, EL.fire], BTN.weapon, 6), 'a blade not swung').toBe(0);
-    expect(heat(3.4, [EL.sigil, EL.fire], BTN.weapon, 6, true), 'a blade').toBeGreaterThan(0);
+    expect(heat(2.5, [EL.sigil, EL.fire], BTN.weapon, 6), 'a blade not swung').toBe(0);
+    expect(heat(2.5, [EL.sigil, EL.fire], BTN.weapon, 6, true), 'a blade').toBeGreaterThan(0);
   });
 });

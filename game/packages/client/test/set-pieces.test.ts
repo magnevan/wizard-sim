@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EV, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
 import { SetPieces, hushed } from '../src/audio/set-pieces';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
-import { seeded, type Listener } from '../src/audio/variation';
+import { CENTRE, seeded, type Listener } from '../src/audio/variation';
 import type { Plan } from '../src/audio/recipes';
 
 const opening = (checkpoint: string): World => createWorld(5, 1, { room: 'opening', checkpoint });
@@ -86,6 +86,9 @@ describe('the lighthouse', () => {
     const [warning] = p.step(w);
     expect([warning.make().name, warning.aimed]).toEqual(['bolt:warn', 0]);
     l[LS.next]--; expect(p.step(w)).toEqual([]);
+    // it can't be struck any more, so the next one is picked as it was about to fall
+    l[LS.next] = 1; p.step(w);
+    l[LS.aim] = 2; l[LS.next] = T(LAMP.picks); expect(p.step(w).map((b) => [b.make().name, b.aimed])).toEqual([['bolt:warn', 1]]);
     l[LS.bolts]++; l[LS.aim] = 0; l[LS.struck] = 1; l[LS.threw] = 1; expect(p.step(w).map((b) => b.make().name)).toEqual(['bolt:wet']);
   });
   it('is not heard from far off', () => {
@@ -142,4 +145,37 @@ it('coming home, the lantern has its own sound in place of graduation\'s chime, 
   const [mine, theirs] = heard.filter((h) => h.name === 'lantern:home');
   expect(heard.some((h) => h.name === 'bench')).toBe(false);
   expect(mine.gain).toBeGreaterThan(theirs.gain * 1.5);
+});
+
+describe('through the director', () => {
+  const listen = () => {
+    const plays: { name: string; muffle: number }[] = [], loops = new Map<string, number>(), dips: true[] = [], mutes: boolean[] = [];
+    const sink: SoundSink = { ready: true, play: (p: Plan, at) => { plays.push({ name: p.name, muffle: at.lowpass }); }, loop: (id, _p, at) => { loops.set(id, at.lowpass); }, place() {}, stop() {}, dip: () => { dips.push(true); }, setEnv() {}, ambience() {}, mute: (on) => { mutes.push(on); } };
+    return { plays, loops, dips, mutes, d: new SoundDirector(sink, seeded(1)) };
+  };
+  it('a bolt aimed at you is a warning, one aimed at somebody else is not, and the tower\'s walls hide neither it nor the crystal', () => {
+    const heard = (aim: number): ReturnType<typeof listen> => {
+      const w = opening('lighthouse'), l = w.lamp!.state, h = listen(), show = (n: number): void => { h.d.afterStep(w, (s) => s === 0); h.d.frame(w, near(w), n); };
+      // (outside its tower)
+      put(w, lampAt(w)[0], lampAt(w)[1] + 14);
+      go(w); l[LS.aim] = 0; l[LS.next] = 90; show(1);
+      go(w); l[LS.aim] = aim; l[LS.next] = T(LAMP.picks); w.bodies.x[1] = w.bodies.x[0]; w.bodies.y[1] = w.bodies.y[0]; show(1.1);
+      return h;
+    };
+    const mine = heard(1), theirs = heard(2);
+    expect(mine.plays.filter((p) => p.name === 'bolt:warn')).toHaveLength(1);
+    expect(theirs.plays.filter((p) => p.name === 'bolt:warn')).toHaveLength(1);
+    expect(mine.dips.length).toBeGreaterThan(theirs.dips.length);
+    expect(mine.loops.get('crystal|wild')).toBe(CENTRE.lowpass);
+  });
+  it('the silence waits for the ring\'s landing', () => {
+    const w = opening('court'), st = w.ring!.state, h = listen();
+    put(w, ...onRing(w, 0, 16.5));
+    go(w); h.d.afterStep(w, (s) => s === 0); h.d.frame(w, near(w), 1);
+    st[RS.phase] = RING_PHASE.rises; st[RS.t] = 0;
+    let first = 0, on = 0;
+    for (let t = 1; t < T(4) && !on; t++) { go(w); h.d.afterStep(w, (s) => s === 0); h.d.frame(w, near(w), 1 + t / 60); if (!first && courtHush(w)) first = t; if (h.mutes.at(-1)) on = t; }
+    expect(first).toBeGreaterThan(0);
+    expect(on).toBeGreaterThan(first);
+  });
 });

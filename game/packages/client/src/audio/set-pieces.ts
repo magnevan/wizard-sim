@@ -26,7 +26,7 @@ export const hushed = (w: World): boolean => courtHush(w) && w.ring!.state[RS.t]
 
 export class SetPieces {
   /** What the last shown step saw; null before the first, when nothing has changed yet. */
-  private was: { beat: number; bolts: number; warned: boolean; falter: number; ring: number; wagons: number[] } | null = null;
+  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[] } | null = null;
 
   constructor(private rand: Rand) {}
 
@@ -38,7 +38,7 @@ export class SetPieces {
     const now = {
       beat: q ? q[QS.beat] : 0, bolts: l ? l[LS.bolts] : 0, falter: l ? l[LS.falter] : 0, ring: ringPhase(w),
       // (it is aimed at somebody for the last moment before it falls)
-      warned: !!l && l[LS.aim] > 0 && l[LS.next] <= T(LAMP.picks),
+      aim: l && l[LS.next] <= T(LAMP.picks) ? l[LS.aim] : 0, next: l ? l[LS.next] : 0,
       wagons: w.wagons ? WAGON.at.map((_, k) => wagonOf(w, k).phase) : [],
     };
     const was = this.was;
@@ -48,7 +48,8 @@ export class SetPieces {
     if (q && now.beat < LIFTS && was.beat > LIFTS && q[QS.blows] > 0 && !q[QS.mend] && beating(w)) { const [x, y] = bySlab(w, [0, 0]); out.push({ x, y, make: () => composeHammerBlow(r) }); }
     if (l && lampWild(w)) {
       const [lx, ly] = lampAt(w), b = w.bodies, i = l[LS.aim] - 1;
-      if (now.warned && !was.warned) out.push({ x: b.x[i], y: b.y[i], make: () => composeBoltWarning(), aimed: i });
+      // (somebody else may be picked as it was about to fall, and the wait starts over)
+      if (now.aim && (now.aim !== was.aim || now.next > was.next)) out.push({ x: b.x[i], y: b.y[i], make: () => composeBoltWarning(), aimed: i });
       if (now.bolts > was.bolts) { const how = l[LS.threw] ? 'wet' : l[LS.struck] ? 'dry' : 'sea'; out.push({ x: w.lamp!.at[0], y: w.lamp!.at[1], make: () => composeBolt(how, r) }); }
       if (now.falter > 0 && !was.falter) out.push({ x: lx, y: ly, make: () => composeCrystalFalter() });
     }

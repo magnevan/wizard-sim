@@ -474,7 +474,7 @@
     {"kind": "marker", "id": "causeway-gap-e", "at": [66, 173], "name": "the gap in the causeway, the quay's side"},
     {"kind": "marker", "id": "causeway-gap-w", "at": [53, 173], "name": "the gap in the causeway, the rock's side"},
     {"kind": "marker", "id": "lighthouse", "at": [35.5, 168.5], "tag": "landmark", "name": "the lighthouse's middle, on the dry top of its rock"},
-    {"kind": "wear", "id": "haul-foot", "name": "the haul road's foot, worn by carts from the quay up to the ramp", "w": 4.4, "pts": [[60.5, 134.5], [63, 135], [64.25, 137.5], [64, 141], [65, 144.5], [67.5, 146.5], [70.25, 147.5]]},
+    {"kind": "wear", "id": "haul-foot", "name": "the haul road's foot, worn by wagons (drawn by the client: view3d/haul-road.ts)", "w": 6.4, "pts": [[47, 134.5], [53, 134.5], [59, 134.5], [61.5, 135.5], [63, 138.5], [63.25, 142], [64.75, 145.5], [67.25, 147.1], [69.4, 147.5]]},
     {"kind": "marker", "id": "cliff-road-foot", "at": [63, 144], "name": "the foot of the haul road, under the ice"},
     {"kind": "round", "id": "earth-well-round", "name": "the foot of the hammer's well, a true circle", "centre": [33, 126], "r": 1.25, "terrace": "t-m-earth"},
     {"kind": "round", "id": "anvil-round", "name": "the slab under the hammer, a true circle", "centre": [39, 126], "r": 1.25, "terrace": "t-anvil"},

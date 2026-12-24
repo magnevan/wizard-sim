@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, roadBreaks, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel, yOf, type KitData } from '../world/kit-render';
+import { haulRoad } from './haul-road';
 import { motes } from './harbor-rock';
 import { CRACKS, TRAIL_FRAG, WALL_FRAG, WIND_FRAG } from './ice';
-import { sceneX, sceneZ } from './scene-map';
+import { sceneX, sceneZ, simX, simY } from './scene-map';
 
 /** u from the crystal to the nearest wizard within which it is drawn. */
 const NEAR = 130;
@@ -152,8 +153,8 @@ export class HarborView {
     for (const m of [this.wall, this.trail]) { m.position.copy(at(0, 2)); m.position.y = quay.y + 0.08; }
   }
 
-  /** The pieces the map leaves to it (greybox.py harbor()): the crystal, and one leaf of the doors with its mirror. */
-  private furnish(data: KitData): void {
+  /** The pieces the map leaves to it (greybox.py harbor()): the crystal, and one leaf of the doors with its mirror; and the haul road's line. */
+  private furnish(data: KitData, ground: Ground): void {
     const by = (src: string): THREE.Object3D | null => {
       const it = data.instances.find((i) => i.src === src), o = it && kitModel(it.p.slice(it.p.indexOf('.') + 1));
       if (!it || !o) return null;
@@ -174,6 +175,8 @@ export class HarborView {
     east.userData.side = 1; west.userData.side = -1;
     this.crystal = crystal; this.doors = [east, west]; this.home = crystal.position.x;
     this.group.add(crystal, east, west);
+    const line = data.instances.find((i) => i.src === 'haul-foot')?.pts;
+    if (line) this.group.add(haulRoad(line, (x, z) => ground(simX(x), simY(z)).y));
   }
 
   sync(w: World, alpha: number, ground: Ground, kit: THREE.Object3D, loadedAt: number, data: KitData | undefined): void {
@@ -184,7 +187,7 @@ export class HarborView {
     if (!near) { this.hide(); return; }
     if (!this.group.parent) this.parent.add(this.group);
     if (this.placed !== loadedAt) { this.place(w, ground, kit); this.placed = loadedAt; }
-    if (!this.crystal && data) this.furnish(data);
+    if (!this.crystal && data) this.furnish(data, ground);
     const st = w.ice!.state, t = (w.clock[0] + alpha) / 60, p = harborPhase(w), since = (st[IS.since] + alpha) / 60;
     this.paint(w);
     this.breath.uTime.value = t;

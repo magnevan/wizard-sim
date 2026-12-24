@@ -994,7 +994,7 @@
           "tris": 4050
         },
         "props": {
-          "walked": 720,
+          "walked": 870,
           "updated": 70,
           "calls": 40,
           "tris": 115260
@@ -1678,6 +1678,13 @@
       "raised": [
         "crop/district tris: 22480 -> 24590 (gap 24588)",
         "crop/opening tris: 122050 -> 124620 (gap 124614)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "the harbor's real look: the icehouse, its doors and crystal, and four more rocks on the haul road's shore are props of their own",
+      "raised": [
+        "opening/drill yard byCategory.props.walked: 720 -> 870 (count 725)"
       ]
     }
   ],

@@ -352,7 +352,7 @@ def flight_s(fid, name, x0, x1, row):   # heading south from the corner row `row
     return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) + 0.5], [cx(x1), cy(row) + 0.5]]}
 def flight_n(fid, name, x0, x1, row): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) - 0.5], [cx(x1), cy(row) - 0.5]]}
 RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
-HAUL_FOOT = [(-189, -31), (-184, -30), (-181.5, -25), (-182, -18), (-180, -11), (-175, -7), (-169.5, -5)]     # its line over the shore, from the ramp to the quay
+HAUL_FOOT = [(-216, -31), (-204, -31), (-192, -31), (-187, -29), (-184, -23), (-183.5, -16), (-180.5, -9), (-175.5, -5.8), (-171.2, -5)]     # its line, down the ramp and over the shore to the quay
 HAUL = 0.25  # the haul road's: the lowest one's foot stays clear of the corner by the icehouse
 def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
@@ -464,7 +464,7 @@ def harbor():
         {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((GAP_E + 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the quay's side"},
         {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
-        {'kind': 'wear', 'id': 'haul-foot', 'name': "the haul road's foot, worn by carts from the quay up to the ramp", 'w': 4.4, 'pts': [c(p) for p in HAUL_FOOT]},
+        {'kind': 'wear', 'id': 'haul-foot', 'name': "the haul road's foot, worn by wagons (drawn by the client: view3d/haul-road.ts)", 'w': 6.4, 'pts': [c(p) for p in HAUL_FOOT]},
         {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the haul road, under the ice"},
     ]
 

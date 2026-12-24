@@ -78,14 +78,20 @@ describe('the walk into the wind', () => {
     const w = harbor(1), b = w.bodies;
     at(w, 0, 14, 34);
     step(w, inputs({}));
-    const mine = goblins(w), way = mine.map(() => 0), from0 = mine.map((i) => [b.x[i], b.y[i]]), jeered = new Set<number>();
+    const mine = goblins(w), way = mine.map(() => 0), from0 = mine.map((i) => [b.x[i], b.y[i]]), jeered = new Set<number>(), since = new Map<number, number>();
     for (let t = 0; t < T(16); t++) {
       const was = mine.map((i) => [b.x[i], b.y[i]]);
       step(w, inputs({}));
       mine.forEach((i, k) => {
         way[k] += Math.hypot(b.x[i] - was[k][0], b.y[i] - was[k][1]);
         expect(Math.hypot(b.x[i] - from0[k][0], b.y[i] - from0[k][1])).toBeLessThan(5);
-        if (quayDoes(w, i) === QUAY_DOES.jeers) jeered.add(i);
+        for (const j of mine) if (j > i) expect(Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j])).toBeGreaterThan(0.8);
+        if (quayDoes(w, i) !== QUAY_DOES.jeers) return since.delete(i);
+        since.set(i, (since.get(i) ?? 0) + 1);
+        if (since.get(i)! < T(1)) return; // (turning)
+        const off = b.face[i] - Math.atan2(b.y[0] - b.y[i], b.x[0] - b.x[i]) / (2 * Math.PI);
+        expect(Math.abs(off - Math.round(off))).toBeLessThan(0.05);
+        jeered.add(i);
       });
     }
     expect(w.ice!.state[IS.woke]).toBe(0);

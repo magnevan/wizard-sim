@@ -76,6 +76,7 @@ describe('the guards\' yard on fire', () => {
         far.set(i, (far.get(i) ?? 0) + Math.hypot(b.x[i] - was[k][0], b.y[i] - was[k][1]));
         const [x, y] = baleAt(w, w.yardFire!.home[i] - 1);
         expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(3.2);
+        expect(Math.hypot(b.x[i] - b.x[m], b.y[i] - b.y[m])).toBeGreaterThan(0.9);
       });
     }
     expect(pack.length).toBeGreaterThan(3);

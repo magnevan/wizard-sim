@@ -144,8 +144,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   vec3 c = mix(mix(vec3(2.2, 0.95, 0.03), vec3(1.5, 0.27, 0.006), smoothstep(0.05, 0.36, h)), vec3(0.7, 0.045, 0.002), smoothstep(0.4, 0.95, h));
   return vec4(c * a, a);
 }`;
-/** The fire a running one leaves behind it: how many drops of it are kept, particles in each, u it runs between two, u/s it has to run, and s a drop is seen. */
-const TRAIL = { drops: 180, each: 5, every: 0.3, from: 1.6, lasts: 1.2 } as const;
+/** The fire a running one leaves behind it: how many drops of it are kept, particles in each, u it runs between two (further apart when more than `few` run, so that everybody's trail keeps its length), u/s it has to run, and s a drop is seen. */
+const TRAIL = { drops: 180, each: 5, every: 0.3, few: 10, from: 1.6, lasts: 1.2 } as const;
 const TRAIL_MOTION = /* glsl */ `
 uniform vec4 uDrop[${TRAIL.drops}];  // where it fell: x, y, z, and s since (negative: none)
 uniform float uTime;
@@ -228,6 +228,8 @@ export class TorchbearersView {
   private fell = new Float64Array(TRAIL.drops).fill(-9);
   private next = 0;
   private last = new Map<number, THREE.Vector3>();
+  /** How many ran in the last frame. */
+  private running = 0;
   private off = new TickList<Off>((d) => d, () => 6);
   private bundles = 0;
   private torches = 0;
@@ -267,7 +269,7 @@ export class TorchbearersView {
   /** After the bodies are posed. `t` is the sim's clock (s), `ground` the scene point of the ground at a sim place. */
   sync(w: World, t: number, bodies: Bodies3D, ground: (x: number, y: number) => THREE.Vector3): void {
     const b = w.bodies;
-    let n = 0;
+    let n = 0, running = 0;
     this.bundles = this.torches = 0;
     for (const p of this.puff) p.w = 99;
     for (const d of bodies.drawn(w, ARCH.torchbearer)) {
@@ -278,7 +280,7 @@ export class TorchbearersView {
       const speed = alive && !still(w, d.who) ? Math.hypot(b.vx[d.who], b.vy[d.who]) : 0;
       this.at[n].set(simX(tip.x), tip.y, simY(tip.z), empty ? 0 : lit);
       this.back[n].set(-Math.cos(d.face), -Math.sin(d.face), speed, d.who * 1.37);
-      if (speed > TRAIL.from && lit > 0.5 && !empty) this.drops(d.who, this.at[n], t);
+      if (speed > TRAIL.from && lit > 0.5 && !empty) { running++; this.drops(d.who, this.at[n], t); }
       this.puff[n].set(simX(tip.x), tip.y - 0.3, simY(tip.z), d.wet > 0.05 ? -Math.min(1, 0.4 + d.wet) : 99);
       n++;
     }
@@ -294,8 +296,9 @@ export class TorchbearersView {
     for (const m of [this.straw, this.sticks]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
     this.flames.count = n * FLAMES;
     this.steam.count = this.puff.some((p) => p.w < STEAM) ? (MAX + MAX_OFF) * PUFFS : 0;
+    this.running = running;
     let burns = false;
-    for (let k = 0; k < TRAIL.drops; k++) { const age = t - this.fell[k]; this.drop[k].w = age >= 0 && age < TRAIL.lasts ? age : -1; burns ||= this.drop[k].w >= 0; }
+    for (let k = 0; k < TRAIL.drops; k++) { if (this.fell[k] > t + 0.5) this.fell[k] = -9; const age = t - this.fell[k]; this.drop[k].w = age >= 0 && age < TRAIL.lasts ? age : -1; burns ||= this.drop[k].w >= 0; }
     this.trail.count = burns ? TRAIL.drops * TRAIL.each : 0;
     this.trail.u.uTime.value = this.flames.u.uTime.value = this.steam.u.uTime.value = t;
   }
@@ -303,7 +306,7 @@ export class TorchbearersView {
   /** Body `who` runs with its torch's head at `at`: a drop of fire is left wherever it has come far enough since the last. */
   private drops(who: number, at: THREE.Vector4, t: number): void {
     const last = this.last.get(who), far = last ? Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z) : Infinity;
-    if (far < TRAIL.every) return;
+    if (far < TRAIL.every * Math.max(1, this.running / TRAIL.few)) return;
     if (last) last.set(at.x, at.y, at.z); else this.last.set(who, new THREE.Vector3(at.x, at.y, at.z));
     if (far > 4) return;   // (it has only just been given its torch, or its place in the world)
     this.drop[this.next].set(at.x, at.y, at.z, 0); this.fell[this.next] = t;

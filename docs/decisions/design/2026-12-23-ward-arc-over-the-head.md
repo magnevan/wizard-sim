@@ -17,7 +17,7 @@ supersedes: [design/2026-12-13-ward-skin-layer]
 
 Code: `view3d/fx/ward-arc.ts`, `ward.ts`, `hud-marks.ts`, `painted-hud.ts`.
 
-**Changed 2026-12-24.** A ward of Fire alone draws its arc at about 60 % strength and a deeper red-orange, after the user's pin "fire ward line is too strong" (they meant the look). In the opening's golden light it was the brightest thing on screen. The other elements and mixed wards are as they were.
+**Changed 2026-12-24.** A ward of Fire alone draws its arc at about 60 % strength and in a slightly softer orange, after the user's pin "fire ward line is too strong" (they meant the look). In the opening's golden light it was the brightest thing on screen. The other elements and mixed wards are as they were.
 
 **Rejected.** Shields floating round the wizard, a glass mantle, panes round the legs ("way too much props"). A shimmering outline in the element's colour: a close second, prettier up close and kinder to the robe's colour, but it gets partly lost behind goblins, and an orange one can still read as burning. A ring at the shoulders, and one at the feet, where auras already mark the floor. The extra health as a longer health bar with a notch: a dark end on a bar reads as missing health. The extra as a small green bar of its own above the health bar: the user didn't like it.
 

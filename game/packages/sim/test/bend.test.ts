@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BEND_PHASE, EL, KIND, MAX_SEATS, atWestGate, bendPhase, byBend, lampOut, markerOf, relightWestRoad, runeMax, step, westLamps } from '../src';
+import { ARCH, BEND_PHASE, BS_BEND, EL, KIND, MAX_SEATS, QS, QUARRY_PHASE, atWestGate, bendPhase, byBend, createWorld, lampOut, markerOf, relightWestRoad, runeMax, step, westLamps } from '../src';
 import { bend, bruteOf, clearBend } from './bend-play';
 import { goTo, inputs } from './ice-play';
 
@@ -23,6 +23,22 @@ describe('the bend above the quarry', () => {
       expect(r.brute).toBeGreaterThan(2); expect(r.brute).toBeLessThan(12);
       expect(r.seconds).toBeGreaterThan(8); expect(r.seconds).toBeLessThan(30);
     }
+  });
+
+  it('waits for the hammer: nobody is there while it pounds, and they start over with the quarry\'s fight below', () => {
+    const w = createWorld(5, 1, { room: 'opening', checkpoint: 'quarry' }), b = w.bodies, st = w.quarry!.state;
+    const there = (): number => [...w.bend!.tag].filter((n, i) => n && b.kind[i] === KIND.enemy).length;
+    [b.x[0], b.y[0]] = byBend(w, [-1.6, 12]);
+    for (let t = 0; t < 60; t++) step(w, inputs({}));
+    expect(there()).toBe(0);
+    st[QS.phase] = QUARRY_PHASE.fight; st[QS.seen] = st[QS.mend] = 60;
+    step(w, inputs({}));
+    expect(there()).toBe(3);
+    w.bend!.state[BS_BEND.phase] = BEND_PHASE.on; b.hp[bruteOf(w)] = 5; b.hp[0] = -500;
+    for (let t = 0; t < 60 * 20 && bendPhase(w) === BEND_PHASE.on; t++) step(w, inputs({}));
+    expect(bendPhase(w)).toBe(BEND_PHASE.wait); expect(there()).toBe(3); expect(b.hp[bruteOf(w)]).toBeGreaterThan(5);
+    const m = markerOf(w.def, 'quarry-mouth')!;
+    expect(Math.hypot(b.x[0] - m.x, b.y[0] - m.y)).toBeLessThan(6);
   });
 
   it('starts over from the cut\'s foot once everybody has gone down', () => {

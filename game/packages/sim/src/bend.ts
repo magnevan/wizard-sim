@@ -1,6 +1,7 @@
 /**
  * The bend above the opening's quarry, and the lamps on the road from there to the court.
  *
+ *   Nobody is there until the quarry's hammer has stopped.
  *   WAIT  a brute stands under a trough that leaks on him, archers on the ramp behind him, until somebody has come up the cut.
  *   ON    they fight. He is soaked already, so Cold freezes him, and Earth breaks what is frozen, as the hammer did.
  *   WON   nobody is left. Along the west road the lamps go out one after another ahead of whoever comes, towards the court.
@@ -15,7 +16,7 @@ import { beforeFreePlay } from './flame';
 import { len } from './geom';
 import type { Mode } from './mode';
 import { markerOf, type RoomDef } from './room';
-import { grantRoute } from './route';
+import { QUARRY_PHASE, hammerDone, hammerStopped, quarryPhase } from './quarry';
 import { spawnEnemy } from './spawn';
 import { floorDisc } from './surfaces';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, type Bend, type World } from './world';
@@ -81,10 +82,10 @@ function lay(w: World): void {
 }
 
 /** Everybody was down and is up again (battery-waves.ts): from the cut's foot, with all of them at their places. */
-function again(w: World): void {
+function again(w: World, toFoot: boolean): void {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) b.kind[i] = KIND.none;
-  putAtFoot(w);
+  if (toFoot) putAtFoot(w);
   lay(w);
 }
 function putAtFoot(w: World): void {
@@ -96,8 +97,8 @@ function tickBend(w: World): void {
   const st = w.bend!.state, b = w.bodies;
   if (st[BS_BEND.phase] === BEND_PHASE.won) { tickLamps(w); return; }
   const d = nearest(w, byBend(w, [0, 0]));
-  if (st[BS_BEND.phase] === BEND_PHASE.on && w.events.some((e) => e.ev === EV.wiped)) { again(w); return; }
-  if (!st[BS_BEND.laid]) { if (d > BEND.lays) return; lay(w); }
+  if (st[BS_BEND.phase] === BEND_PHASE.on && (w.events.some((e) => e.ev === EV.wiped) || quarryPhase(w) === QUARRY_PHASE.met)) { again(w, quarryPhase(w) !== QUARRY_PHASE.met); return; }   // (or the quarry's fight, still on below, has started over and put them at its own start)
+  if (!st[BS_BEND.laid]) { if (d > BEND.lays || !hammerStopped(w)) return; lay(w); }
   // (nobody near: no splashes, but the last archer may be brought down far along the road)
   if (d <= BEND.lays && st[BS_BEND.t]++ % T(BEND.drips) === 0) floorDisc(w, ...byBend(w, BEND.leak), BEND.puddle, EL.water);
   let left = 0, hurt = false;
@@ -140,7 +141,7 @@ export function withBend(m: Mode): Mode {
       m.checkpoints?.find((c) => c.id === 'quarry')?.apply(w);
       if (!w.bend) return;
       if (w.wagons) wagonsDone(w);
-      grantRoute(w, EL.earth, 1);
+      hammerDone(w);
       putAtFoot(w);
     } }),
   };

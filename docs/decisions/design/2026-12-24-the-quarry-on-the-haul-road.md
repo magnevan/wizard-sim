@@ -30,7 +30,7 @@ topic: The opening and the battery
 
 **Trade-offs.** The ramps are 1 in 4, steeper than the academy's roads at 1 in 5: at 1 in 5 the lowest one's railing reached into the corner by the icehouse and left 5 u to turn in. The old road's upper tier, a long straight for rams, is gone.
 
-**State.** Plain ground, played from `?at=quarry`. The hammer is a stand-in and stands still. Everything that happens there comes later, as does the real look. `game/packages/sim/test/quarry.test.ts` walks the whole way.
+**State.** Played from `?at=quarry`. [The hammer, its fight and Earth](2026-12-24-the-quarrys-hammer.md) are built; the wagons and the bend come next, as does the real look of the ground. `game/packages/sim/test/quarry.test.ts` walks the whole way.
 
 **For the parts that follow.**
 

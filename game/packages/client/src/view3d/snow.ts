@@ -20,6 +20,8 @@ const SETTLES = 1.7, RUNS = 26, FROM = 16;
 const THICKEST = 215;
 /** The quay's outer edges from its stair's foot (u west, u south), and how high its planks lie (m). */
 const QUAY = [22.7, 12.7, -12] as const;
+/** The quarry is out of the cold: from the head of the haul road (u), where along the road it lies bare and where whole, and the same down the cliff south of the floor. */
+const PIT = [3, 24, 8, 20] as const;
 /** z (sim) north of which the courtyard's lawn has less and less. */
 const NORTH = -12;
 /** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
@@ -114,6 +116,8 @@ export class SnowView {
     const foot = w.def.markers?.find((m) => m.id === 'quay-stair-foot');
     SNOW_U.snQuay.value.set(foot ? sceneX(foot.x - QUAY[0]) : 0, foot ? sceneZ(foot.y + QUAY[1]) : 0, foot ? yOf(QUAY[2]) : -1000);
     SNOW_U.snEnds.value.set(x, x - THICKEST, sceneZ(NORTH), 0);
+    const pit = w.def.markers?.find((m) => m.id === 'quarry-mouth');
+    if (pit) SNOW_U.snPit.value.set(sceneX(pit.x + PIT[0]), sceneX(pit.x + PIT[1]), sceneZ(pit.y + PIT[2]), sceneZ(pit.y + PIT[3]));
     const still = tag(new THREE.Group(), 'props');   // (neither moves: their shaders place them)
     const mesh = (geo: THREE.BufferGeometry, vertexShader: string, uniforms: Record<string, THREE.IUniform>): THREE.Mesh => {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uTime: this.time, ...uniforms }, vertexShader, fragmentShader: SOFT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));

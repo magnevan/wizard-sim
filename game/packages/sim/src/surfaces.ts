@@ -3,6 +3,7 @@
  */
 import { CELL, COMBAT, STATUS, SURFACE, T } from './config';
 import { EL, formCurve } from './elements';
+import { inDrop } from './geom';
 import { addChill, douse, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
 import { isTear } from './enemy-magic';
@@ -12,7 +13,7 @@ import { boilPuddle } from './zones';
 import { possessed } from './possess';
 import { workAdd } from './work';
 import { liveAdd } from './surf-state';
-import { KIND, MAX_SEATS, SURF, alive, type World } from './world';
+import { EV, KIND, MAX_SEATS, SURF, alive, type World } from './world';
 
 /** The surface cell under (x, y) in this world's grid, or -1 off the floor. */
 export const cellAt = (w: World, x: number, y: number): number => {
@@ -57,6 +58,31 @@ export function snuffFloor(w: World, x: number, y: number, r: number): void {
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = gx * gx + gy * gy > r * r ? -1 : cellAt(w, x + gx, y + gy);
     if (c >= 0 && w.surf.kind[c] === SURF.fire) { w.surf.kind[c] = SURF.none; w.surf.life[c] = 0; w.surf.heat[c] = 0; }
+  }
+}
+
+/** u across the blocks that a spray's quenching is told in (one note each), and the most of them a tick. */
+const PUFF = 1.2, PUFFS = 16;
+
+/**
+ * A Water spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that
+ * burns under it. It lays nothing: no puddle. why: design/2026-12-24-water-spray-puts-out-fire
+ */
+export function quenchDrop(w: World, src: number, x: number, y: number, dx: number, dy: number, range: number, rb: number, reach: number): void {
+  if (!w.live.n) return;
+  const told: number[] = [], mx = x + (dx * range) / 2, my = y + (dy * range) / 2, r = range / 2 + rb;
+  const across = Math.ceil((2 * r) / CELL);
+  workAdd('quench cells', across * across);
+  for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
+    const c = cellAt(w, mx + gx, my + gy);
+    if (c < 0 || w.surf.kind[c] !== SURF.fire) continue;
+    const px = mx + gx, py = my + gy;
+    if ((px - x) * dx + (py - y) * dy > reach || !inDrop(x, y, dx, dy, range, rb, px, py, CELL)) continue;
+    w.surf.kind[c] = SURF.none; w.surf.life[c] = w.surf.heat[c] = 0;
+    const block = Math.floor(px / PUFF) * 4096 + Math.floor(py / PUFF);
+    if (told.length >= PUFFS || told.includes(block)) continue;
+    told.push(block);
+    w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: src, x: px, y: py });
   }
 }
 

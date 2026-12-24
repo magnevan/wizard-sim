@@ -47,7 +47,7 @@
           "tris": 20
         },
         "props": {
-          "walked": 190,
+          "walked": 240,
           "updated": 30,
           "calls": 20,
           "tris": 48000
@@ -141,7 +141,7 @@
           "tris": 2190
         },
         "props": {
-          "walked": 180,
+          "walked": 230,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -426,7 +426,7 @@
           "tris": 5260
         },
         "props": {
-          "walked": 190,
+          "walked": 240,
           "updated": 30,
           "calls": 30,
           "tris": 38400
@@ -520,10 +520,10 @@
           "tris": 2210
         },
         "props": {
-          "walked": 200,
+          "walked": 280,
           "updated": 30,
-          "calls": 20,
-          "tris": 129590
+          "calls": 50,
+          "tris": 259470
         },
         "lamps": {
           "walked": 40,
@@ -1736,6 +1736,18 @@
         "district/cliff byCategory.foliage.tris: 820 -> 1060 (count 880)",
         "district/cliff byCategory.props.walked: 200 -> 250 (count 202)",
         "district/harbor stair byCategory.foliage.tris: 3970 -> 4920 (count 4092)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The harbor's working quay (#796): the fishers' barrels, crates, two heaps of net and catch, a boat and a few rocks stand by the stair's foot, 216k prop triangles drawn from the harbor stair with their shadows, about 98k more than the old budget was set from, of 1.65M there in all; a few more props are walked from every spot",
+      "raised": [
+        "district/start court byCategory.props.walked: 190 -> 240 (count 193)",
+        "district/court byCategory.props.walked: 180 -> 230 (count 188)",
+        "district/infirmary bend byCategory.props.walked: 190 -> 240 (count 193)",
+        "district/harbor stair byCategory.props.walked: 200 -> 280 (count 226)",
+        "district/harbor stair byCategory.props.calls: 20 -> 50 (count 22)",
+        "district/harbor stair byCategory.props.tris: 129590 -> 259470 (count 216219)"
       ]
     }
   ],

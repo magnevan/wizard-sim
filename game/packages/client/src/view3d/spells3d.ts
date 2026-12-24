@@ -310,6 +310,13 @@ export class Spells3D {
   /** Whether family f draws its real effects (not its stand-ins: fx/standins.ts Standins.standin). */
   private real(f: Family): boolean { return !this.standins.standin[f]; }
 
+  /** Frames drawn since the stage last held the picture back to compile. */
+  private drawn = 0;
+  /** An effect that is rarely there is in the scene only while it draws, or every frame walks it (check:frame-cost); it stays until its shaders have compiled. */
+  private keep(o: THREE.Object3D, on: boolean): void {
+    this.drawn = this.stage.busy ? 0 : this.drawn + 1;
+    if (on && !o.parent) this.stage.scene.add(o); else if (!on && o.parent && this.drawn > 2) o.removeFromParent();
+  }
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */
   private show(o: THREE.Object3D, name?: string): void { if (name) o.name = name; this.stage.scene.add(o); }
   /** Add lit meshes to the world scene, under the light root. */
@@ -492,7 +499,7 @@ export class Spells3D {
     prof.begin('windups'); this.windups.update(w, alpha, bodyAt, (x, y) => this.simHeight(x, y)); prof.end();
     this.infAt = t + alpha / 60; this.infSeat = o.localSeat ?? -1;
     prof.begin('infusion'); this.infusion.update(w, this.infAt, bodyAt, this.lights, this.fxCam); prof.end();
-    prof.begin('mending'); this.mending.update(w, this.infAt, (x, y) => this.simHeight(x, y), this.lights, o.openHand); prof.end();
+    prof.begin('mending'); this.keep(this.mending.group, this.mending.update(w, this.infAt, (x, y) => this.simHeight(x, y), this.lights, o.openHand)); prof.end();
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });

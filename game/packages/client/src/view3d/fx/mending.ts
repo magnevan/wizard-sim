@@ -153,8 +153,8 @@ export class Mending {
     return pose(work, 0.1 + 0.1 * k + 0.13 * beat + shake, 0.1 + 0.14 * k + 0.14 * beat, [1, 1, 0.6 - 0.45 * beat, 0.75 - 0.25 * beat]);
   }
 
-  /** The light, each frame: `handAt` is a wizard's open hand as drawn (the other has the staff), `height` the ground's. */
-  update(w: World, t: number, height: (x: number, y: number) => number, lights: SpellLights, handAt: ((i: number) => readonly [number, number, number] | null) | undefined): void {
+  /** The light, each frame: `handAt` is a wizard's open hand as drawn (the other has the staff), `height` the ground's. True while there is anything to draw. */
+  update(w: World, t: number, height: (x: number, y: number) => number, lights: SpellLights, handAt: ((i: number) => readonly [number, number, number] | null) | undefined): boolean {
     const u = this.motes.u;
     let any = false;
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -191,6 +191,7 @@ export class Mending {
     u.uTime.value = t;
     this.motes.mesh.visible = any;
     this.last = t;
+    return any;
   }
   private last: number | undefined;
 

@@ -16,8 +16,10 @@ export interface ViewCamera {
    * height the ray meets the ground.
    */
   screenToWorld(sx: number, sy: number, lift?: number): { x: number; y: number };
-  /** The body drawn under a screen pixel, never `but` (the asker's own); -1 for the bare ground. */
-  bodyUnder(w: World, sx: number, sy: number, but: number): number;
+  /** The body drawn under a screen pixel, never `but` (the asker's own); -1 for the bare ground. `square`: only one the pixel is on, none it just misses. */
+  bodyUnder(w: World, sx: number, sy: number, but: number, square?: boolean): number;
+  /** How far (u) a screen pixel is off wizard i as drawn, hat and robe: 0 or less on it, Infinity while it isn't drawn. */
+  offBody(w: World, sx: number, sy: number, i: number): number;
   /** World point on the ground -> screen pixel. */
   worldToScreen(x: number, y: number): { x: number; y: number };
 }

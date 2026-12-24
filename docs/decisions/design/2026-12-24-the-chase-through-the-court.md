@@ -20,17 +20,17 @@ topic: The opening and the battery
 
 | | Courtyard | Road |
 |---|---|---|
-| Alone, Water | 15 s, 7 (5) | 18 s, 16 (3) |
-| Alone, Fire | 11 s, 24 (2) | 17 s, 18 (0) |
-| Alone, blade | 11 s, 1 (1) | 21 s, 3 (3) |
-| Two, Water | 9 s, 23 (5) | 14 s, 46 (3) |
-| Two, Fire | 11 s, 22 (1) | 18 s, 29 (0) |
-| Two, blade | 10 s, 13 (5) | 14 s, 37 (1) |
-| Four, Water | 8 s, 25 (3) | 15 s, 64 (1) |
-| Four, Fire | 11 s, 22 (0) | 19 s, 23 (0) |
-| Four, blade | 9 s, 19 (3) | 15 s, 48 (1) |
+| Alone, Water | 15 s, 4 (2) | 20 s, 15 (7) |
+| Alone, Fire | 11 s, 24 (2) | 17 s, 14 (3) |
+| Alone, blade | 11 s, 1 (1) | 22 s, 1 (1) |
+| Two, Water | 11 s, 18 (1) | 15 s, 51 (0) |
+| Two, Fire | 11 s, 22 (1) | 23 s, 37 (0) |
+| Two, blade | 10 s, 13 (5) | 16 s, 43 (1) |
+| Four, Water | 8 s, 25 (1) | 18 s, 80 (1) |
+| Four, Fire | 11 s, 22 (0) | 29 s, 43 (0) |
+| Four, blade | 9 s, 19 (3) | 18 s, 63 (1) |
 
-Nobody went down in any of them. The quay's own fight is untouched. Played straight on from the walk by a lone wizard who freezes what is in the way, it costs 7 health instead of 2 and takes 27 s instead of 25; for two 9 instead of 6, for four 8 instead of 11.
+Nobody went down in any of them. The quay's own fight is untouched. Played straight on from the walk by a lone wizard who freezes what is in the way, it costs 6 health instead of 2 and takes 27 s instead of 25; for two 7 instead of 6, for four 8 instead of 11.
 
 **Trade-off.** The walk's snow has less quiet in it, and a wizard who throws Fire at their own feet arrives at the quay with half their health.
 

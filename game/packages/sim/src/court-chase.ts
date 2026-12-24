@@ -32,8 +32,8 @@ export const CHASE = {
   court: [3, 1], road: [4, 1],
   /** In the courtyard: u behind the sister that the first runs, and from each to the next; and u to the right of the way, one after another. */
   behind: 2.6, gap: 1.9, sides: [-0.2, 1.3, -1.6],
-  /** On the road: the first wizard is this far west (x) as they set off; u along the way from the quay that the first is then, u from each to the next, and their sides. */
-  west: -138, from: 122, apart: 10, roadSides: [0.4, -2, 2, -0.8],
+  /** On the road: the first wizard is this far west (x) as they set off; u along the way from the quay that the first is then, u from each to the next (the first slow down as they turn, so they bunch up nearer than this), at most down to `to`, and their sides. */
+  west: -138, from: 122, apart: 16, to: 30, roadSides: [0.4, -2, 2, -0.8],
   /** How chilled they are till they turn on somebody. */
   chill: 0.75,
   /** u/s they run; and how much faster for each u they are behind their place after the sister, at most `spurt` faster. */
@@ -127,7 +127,8 @@ function layCourt(w: World): void {
 }
 function layRoad(w: World): void {
   w.chase!.state[CH.road] = 1;
-  for (let k = 0, n = count(w, CHASE.road); k < n; k++) lay(w, ROAD + k + 1, CHASE.from - k * CHASE.apart, CHASE.roadSides[k % CHASE.roadSides.length]);
+  const n = count(w, CHASE.road), gap = Math.min(CHASE.apart, (CHASE.from - CHASE.to) / (n - 1));
+  for (let k = 0; k < n; k++) lay(w, ROAD + k + 1, CHASE.from - k * gap, CHASE.roadSides[k % CHASE.roadSides.length]);
 }
 /** Has the first wizard come out by the west gate? */
 function outWest(w: World): boolean {

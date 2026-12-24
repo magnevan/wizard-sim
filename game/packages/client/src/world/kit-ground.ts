@@ -25,7 +25,7 @@ import { BANK } from './kit-steps';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
-type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; apron?: [boolean, boolean] };
+type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
   /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are); false:
    *  never (a seat or a lamp on a kept lawn: no dirt circle at its feet, walk-2026-12-18b gap 8) */
@@ -394,6 +394,14 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       if (ii >= 0 && jj >= 0 && ii < nx && jj < ny && top[jj * nx + ii] > top[k] + 0.4) { footSrc[k] = 1; break look; }
     }
   }
+  // (a quarry's ramp joins two levels: no wall stands across the wagons' way at its head and foot, only along its sides)
+  for (const it of instances) if (it.p === 'connector.flight' && it.mat === 'quarry' && it.x2 != null && it.y2 != null && it.dx != null && it.dy != null && it.len != null) {
+    const w = Math.hypot(it.x2 - it.x, it.y2 - it.y), ux = (it.x2 - it.x) / w, uy = (it.y2 - it.y) / w;
+    for (let q = 0; q < N; q++) if (footSrc[q]) {
+      const x = x0 + ((q % nx) + 0.5) * CELL - it.x, y = y0 + (Math.floor(q / nx) + 0.5) * CELL - it.y, along = x * it.dx + y * it.dy, across = x * ux + y * uy;
+      if (along > -2 && along < it.len + 2 && across > 1.2 && across < w - 1.2) footSrc[q] = 0;
+    }
+  }
   const dWater = distField(water, nx, ny), dFoot = distField(footSrc, nx, ny);
   // in the water, B holds the distance to a sandy shore instead (the shallows over sand are clear and sandy: kit-water)
   const sandSrc = new Uint8Array(N);
@@ -693,7 +701,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
 export const RUT = { gauge: 2.5, reach: 2 };
 /** A wagon's two ruts along a road's middle line (u), `gauge` u apart, the line's corners rounded first. */
 export function rutLines(pts: number[][], gauge: number): [number, number][][] {
-  // (corners cut twice, Chaikin: a wagon can't turn on the spot)
+  // (corners cut three times, Chaikin: a wagon can't turn on the spot)
   let P = pts;
   for (let n = 0; n < 3; n++) P = [P[0], ...P.slice(1).flatMap((b, i) => { const a = P[i], at = (t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [at(0.25), at(0.75)]; }), P[P.length - 1]];
   return [-1, 1].map((side) => P.map((p, i): [number, number] => {
@@ -1111,6 +1119,7 @@ vec3 groundQuarry(sampler2D t, float tile, vec2 p) {
   // the walls' feet: shade, and chips in all sizes
   float foot = 1.0 - smoothstep(0.4, 3.2, dF + (lwN(p * 0.7) - 0.5) * 1.8);
   c *= mix(vec3(1.0), vec3(0.80, 0.76, 0.76), foot * foot);
+  c *= mix(vec3(1.0), vec3(0.58, 0.52, 0.52), 1.0 - smoothstep(0.2, 1.1, dF + (fine - 0.5) * 0.3));
   vec3 s1 = grStones(p, 0.85, 0.05 + 0.55 * foot, 0.17, 33.0, 0.4), s2 = grStones(p, 0.34, 0.10 + 0.6 * foot, 0.075, 5.0, 0.35);
   c *= s1.x * mix(1.0, s2.x, 0.8);
   vec3 chip = vec3(0.62, 0.43, 0.27);
@@ -1118,11 +1127,16 @@ vec3 groundQuarry(sampler2D t, float tile, vec2 p) {
   c = mix(c, chip * (0.7 + 0.3 * lwH(floor(p / 0.34) + 3.0)) * s2.z, s2.y * 0.85);
   return c;
 }
-// A bench's top (mat "quarry-bench", its stone's tile c): cut clean and level, paler than the floor and with no dust to
+// A bench's top (mat "quarry-bench", its stone's tile c): cut clean and level, paler and cooler than the floor, with no dust to
 // speak of; a drift of it against the walls, and faint straight traces of the saw
 vec3 groundBench(vec3 c, vec2 p) {
   float big = lwN(p * 0.11 + 5.0), mid = lwN(p * 0.5 + 17.0), dF = grDirtAt(p).b * 4.0;
-  c *= vec3(0.86, 0.69, 0.52) * (0.90 + 0.14 * big + 0.08 * mid);
+  // the beds the last blocks were lifted off, side by side: each its own tone, a shallow worn step between them
+  float row = floor(p.y / 2.7), x = p.x / 4.3 + 0.37 * row + 0.2 * lwH(vec2(row, 3.0));
+  vec2 bed = vec2(floor(x), row), q = vec2(fract(x) * 4.3, fract(p.y / 2.7) * 2.7);
+  float edge = min(min(q.x, 4.3 - q.x), min(q.y, 2.7 - q.y)) + 0.05 * (mid - 0.5);
+  c *= vec3(0.94, 0.84, 0.72) * (0.90 + 0.10 * big + 0.06 * mid) * (0.94 + 0.12 * lwH(bed + 7.0));
+  c *= 1.0 - 0.20 * (1.0 - smoothstep(0.02, 0.13, edge));
   float saw = smoothstep(0.7, 0.95, lwN(vec2(p.x * 0.12, p.y * 5.0))) * smoothstep(0.4, 0.7, lwN(p * 0.17 + 3.0));
   c *= 1.0 - 0.07 * saw;
   float foot = 1.0 - smoothstep(0.3, 2.2, dF + (mid - 0.5) * 1.4);

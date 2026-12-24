@@ -27,7 +27,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // a fight ground is drawn from the sand's tile, with tufts creeping in at its margins (kit-ground.ts groundArena)
   if (data.floors.some((f) => f.mat === 'arena')) for (const t of ['sand', 'foliage-tufts']) textures.add(t);
   // a quarry's ground and its cut faces are drawn from the sand's tile and the dressed stone's (kit-ground.ts groundQuarry, kit-cut.ts)
-  if (data.floors.some((f) => f.mat.startsWith('quarry'))) for (const t of ['sand', 'dressed-stone']) textures.add(t);
+  if (data.floors.some((f) => f.mat.startsWith('quarry')) || data.instances.some((i) => i.cut)) for (const t of ['sand', 'dressed-stone']) textures.add(t);
   // a dry basin is drawn from the paving's tile (kit-ground.ts groundBasin)
   if (data.floors.some((f) => f.mat === 'basin')) textures.add('paving');
   for (const it of data.instances) {

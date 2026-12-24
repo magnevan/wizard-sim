@@ -1554,8 +1554,8 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
 }
 
 // ---- worked faces: a cliff.face at whose foot is a quarry (kit-cut.ts) ----
-/** The quarry's stone: its tile (textures/), u a repeat, its tone (the bench tops', paler: kit-ground.ts groundBench). */
-export const CUT_STONE = { tile: 'dressed-stone', u: 6, tone: [0.80, 0.60, 0.43] };
+/** The quarry's stone: its tile (textures/), u a repeat, its tone, darker and redder than the floor so the levels read (the tops are paler than either: CUT_PAINT, kit-ground.ts groundBench). */
+export const CUT_STONE = { tile: 'dressed-stone', u: 6, tone: [0.60, 0.40, 0.262] };
 let cutMat: THREE.MeshStandardMaterial | null = null;
 function CUT_MAT(): THREE.MeshStandardMaterial {
   if (cutMat) return cutMat;
@@ -1593,7 +1593,7 @@ function endAt(rock: THREE.Group, y: number): void {
   });
 }
 function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork }): THREE.Group {
-  const g = new THREE.Group(), feet = CUT_FEET.filter((f) => f.h === it.low), over = it.h - it.cut.top > 0.3;
+  const g = new THREE.Group(), feet = CUT_FEET.filter((f) => f.h === it.low), over = it.h > it.cut.top;
   const m = new THREE.Mesh(cutFace(it.pts, it.low, it.cut, yOf, (x, y) => feet.some((f) => inFloor(x, y, f)), over ? CUT_OVER.back : undefined), CUT_MAT());
   m.castShadow = m.receiveShadow = true; g.add(m);
   if (over) {

@@ -20,7 +20,7 @@ import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
-import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
+import { cellAt, floorDisc, surfAt, touchFloor, quenchDrop } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, spawnMissile, withCoat } from './missiles';
 import { arcRadius, shotHash, streamAimD, streamLane, streamLaneOf } from './stream-lanes';
@@ -571,8 +571,9 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       const dealt = hit(w, i, q, hitOpts(q, src, rate * share, dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);
     });
-    // Sprays leave the floor alone (walking forward into your own spray's puddle or fire
-    // is awkward). Floors come from Place patches.
+    // Sprays lay nothing on the floor (walking forward into your own spray's puddle or fire is awkward): floors come from
+    // Place patches. Water's puts out what burns there; Steam's (a scald) does not. why: design/2026-12-24-water-spray-puts-out-fire
+    if (spec.counts[EL.water - 1] > 0 && !spec.scald) quenchDrop(w, src, x, y, dx, dy, range, rb, wallD);
     return;
   }
   if (spec.shape === 'stream') {

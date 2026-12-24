@@ -139,6 +139,20 @@ describe('help panel model: queue -> rows', () => {
     expect(adds(['fire'], 0)).toEqual([]);
   });
 
+  it('says what the sim does where a mix differs from its parts', () => {
+    const row = (q: Element[], k: number) => helpModel(q, bare).rows[k];
+    const add = (q: Element[], k: number, el: Element) => row(q, k).adds.find((a) => a.el === el)?.text;
+    expect(add(['sigil', 'earth', 'arcane'], 3, 'arcane')).toMatch(/hits cost you more/); // a Bulldoze's others are their own auras
+    expect(add(['shield', 'earth', 'fire'], 2, 'fire')).toMatch(/friends and you too/); // coated rock bites whoever touches it
+    expect(row(['sigil', 'lightning'], 0).text).not.toMatch(/jump/); // a turret's arc stops at its target
+    expect(row(['sigil', 'lightning'], 0).stats.map((x) => x[0])).not.toContain('Jumps');
+    expect(row(['sigil', 'life', 'lightning'], 2).text).toMatch(/healing bolt/);
+    expect(add(['shield', 'life', 'earth'], 4, 'earth')).toBe('Protects you against blows, and a little against fire and cold.'); // a Leaf bites nobody back
+    expect(add(['shield', 'earth', 'water'], 4, 'water')).toMatch(/against fire/);
+    expect(add(['earth', 'cold'], 0, 'cold')).toMatch(/bursts into frost/);
+    expect(add(['arcane', 'cold'], 0, 'cold')).not.toMatch(/bursts/);
+  });
+
   it('wards say what they stop: each its own element, Ice also Cold, Steam its two parts, and Arcane nothing', () => {
     const ward = (q: Element[]) => helpModel(['shield', ...q], bare).rows[3];
     expect(ward([]).text).toBe('Blocks three quarters of all damage except Arcane.');

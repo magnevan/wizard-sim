@@ -21,6 +21,9 @@ topic: Menus, UI and onboarding
 - An Arcane ward was said to resist Arcane. No ward stops Arcane damage; the rune only makes Arcane hits drain the ward less.
 - Stone armour was said to stop only blows. It stops everything except Arcane.
 - Shield with Ice was called a Rime kite. The game gives the Spike kite.
+- Elements added to a Bulldoze were said to ride on each shove. They are their own auras, so Arcane in one opens you.
+- A lightning turret was said to jump on to others. Its arc stops at its target.
+- A Leaf aegis was said to heal for each hit blocked. It heals for as long as it is held up, and doesn't bite back.
 - The numbers for what a blink leaves behind, the Fire, Steam and Lightning auras, orbs, and a weapon's Strike were off or missing. `help-numbers.test.ts` now casts them and compares.
 
 **Rejected.**

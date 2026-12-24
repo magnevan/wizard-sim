@@ -277,7 +277,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
         const sub = spellNumbers(inner, ic, sh === 'turret' ? { ...is, charge: false } : is);
         const lies = is.shape === 'spring' || (is.shape === 'patch' && is.form === EL_ID('ice')); // a spring and caltrops keep their strength in a glyph, and only last shorter
         const k = sh !== 'turret' ? (lies ? 1 : STRUCT.glyphPower) : is.shape === 'missile' ? 0.5 : 1; // each time a glyph goes off; a tap: half a charged rock
-        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && x.key === 'reach')) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' || x.key === 'burn' || (sh !== 'turret' && x.key === 'chill') ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.key === 'stun' && sh !== 'turret' ? stunChance(k * count(is, 'lightning')) : x.v });
+        for (const x of sub.metrics) if (x.key !== 'windup' && !(sh === 'turret' && (x.key === 'reach' || x.key === 'jumps'))) m.push({ ...x, v: x.key.startsWith('dmg:') || x.key === 'heal' || x.key === 'burn' || (sh !== 'turret' && x.key === 'chill') ? x.v * k : x.key === 'knock' ? knockChance(k * knockWeight(is)) : x.key === 'stun' && sh !== 'turret' ? stunChance(k * count(is, 'lightning')) : x.v });
         note = sub.note === 'fully charged' ? '' : sub.note;
         if (sh !== 'turret') {
           m.push({ key: 'charges', label: 'Works', v: STRUCT.glyphCharges, unit: ' times' });
@@ -461,7 +461,7 @@ export const GUARDS: Record<string, GuardInfo> = {
   spark: { name: 'Spark ring', el: 'lightning', defend: 'The weakest block, but a parry shocks every enemy near you.', retreatName: 'Blink', retreat: 'You vanish backwards and leave a spark where you stood.', dist: ARMS.blink },
   tide: { name: 'Tide shield', el: 'water', defend: 'Blocks shots, and shoves and soaks whoever hits you up close. A parry sends out a wave.', retreatName: 'Surge', retreat: 'You step back behind a wave that shoves.', dist: ARMS.surge },
   prism: { name: 'Prism', el: 'arcane', defend: 'Blocks shots, beams and sprays, and stores their force. Lower it to fire that back.', retreatName: 'Phase', retreat: 'You slip back, straight through anyone behind you.', dist: ARMS.phase },
-  leaf: { name: 'Leaf aegis', el: 'life', defend: 'Every shot you block heals the friends around you. A parry heals them a lot.', retreatName: 'Seed step', retreat: 'You step back and leave a flower that heals.', dist: ARMS.seedStep },
+  leaf: { name: 'Leaf aegis', el: 'life', defend: 'Blocks shots, and heals the friends around you while you hold it up. A parry heals them a lot.', retreatName: 'Seed step', retreat: 'You step back and heal yourself and friends where you land.', dist: ARMS.seedStep },
 };
 
 const ARMS_KEY = (weapon: number): string => (weapon ? elementName(weapon) : 'staff');

@@ -187,7 +187,7 @@ const module = { exports: {} };
     cold: ['Frost aura', 'cold around {w} slows enemies close by'],
     water: ['Mist aura', 'a mist around {w} soaks enemies close by, ready for lightning, and puts out burning allies'],
     life: ['Regeneration', 'health slowly comes back to {w}, and only to {w}'],
-    earth: ['Bulldoze', 'walking into enemies shoves them aside, and small ones fall over'],
+    earth: ['Bulldoze', 'walking into enemies shoves them aside'],
     // D (the spell pass): Haste moves to pure Sigil on yourself; Sigil + Lightning is a Lightning aura.
     lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the wettest enemy close by, or the nearest, and another to a friend right beside {w}'],
     // D: opening yourself replaces the glass cannon (the user, 2026-11-28).
@@ -195,14 +195,14 @@ const module = { exports: {} };
     steam: ['Steam veil', 'a scalding steam around {w} scalds enemies close by and hides {w} from enemies that aim'],
     ice: ['Spike aura', 'ice spikes jut around {w} and stab enemies close by, and friends right beside {w}. They chill a little and freeze anyone already wet, though not anyone wet from {s} own Mist aura'],
   };
-  // With Earth, an aura element coats the bulldoze instead: [adjective, what the shove does]
+  // With Earth, an aura element coats the bulldoze instead: [adjective, what it does, as its own aura]
   const AURA_COAT = {
-    fire: ['Burning', 'whoever is shoved catches fire'], cold: ['Freezing', 'whoever is shoved is chilled and slowed'],
-    water: ['Soaking', 'whoever is shoved is soaked'], arcane: ['Arcane', 'each shove bursts in a small explosion'],
-    life: ['Mending', 'each shove heals {w} a little, and never the enemy'],
-    ice: ['Spiked', 'whoever is shoved is stabbed by ice'],
-    steam: ['Scalding', 'whoever is shoved is scalded'],
-    lightning: ['Shocking', 'whoever is shoved is shocked'],
+    fire: ['Burning', AURA.fire[1]], cold: ['Freezing', AURA.cold[1]],
+    water: ['Soaking', AURA.water[1]], arcane: ['Arcane', AURA.arcane[1]],
+    life: ['Mending', AURA.life[1]],
+    ice: ['Spiked', AURA.ice[1]],
+    steam: ['Scalding', AURA.steam[1]],
+    lightning: ['Shocking', AURA.lightning[1]],
   };
   // With Earth, a ward element coats the stone armour: melee attackers get it.
   const WARD_COAT = { fire: 'catch fire', cold: 'are chilled', water: 'are soaked', arcane: 'take a burst', life: 'are healed', ice: 'are stabbed by ice spikes', steam: 'are scalded', lightning: 'are shocked' };
@@ -259,7 +259,7 @@ const module = { exports: {} };
     life: ['Leaf aegis', 'A living shield. Blocking heals the allies around you, and a parry is a burst heal. Its Retreat is a seed step that leaves a healing bloom, and you heal slowly while you carry it.'],
   };
   GUARD.ice = ['Spike kite', 'A shield of ice spikes. It blocks melee too and stabs whoever hits it, and a parry bursts into spikes and leaves more on the ground. Its Retreat is a spike step that leaves a strip of spikes, and melee attackers that hit you are stabbed while you carry it.'];
-  GUARD.steam = ['Steam shield', 'A shield of steam. Blocking scalds attackers and a parry bursts into scalding steam. Its Retreat is a surge behind a cloud, and you can\'t burn while you carry it.'];
+  GUARD.steam = ['Steam shield', 'A shield of steam. Blocking scalds attackers and a parry sends a shoving wave. Its Retreat is a surge behind a cloud, and you can\'t burn while you carry it.'];
   const SWING = { earth: 'Stone burst', arcane: 'Arcane burst', life: 'Healing burst', lightning: 'Shock burst', water: 'Water burst', fire: 'Fire burst', cold: 'Frost burst', ice: 'Ice burst', steam: 'Steam burst' };
   // the imbued burst: the staff imbued with the queue and released, as in Magicka
   // Earth's is a line through the ground, and Lightning's forks (the user, 2026-11-11); the others are a cone
@@ -590,7 +590,7 @@ const module = { exports: {} };
           : { el: e, n: count(queue, e), trait: 'Coat', text: `${cap(who(AURA_COAT[e][1], ally))}.` });
         out.mix = mixes.map((m) => ({ els: m.els, trait: m.aura[0], text: `${cap(m.coat)}.` }));
         out.title = coats.length ? cap(coats.map((e) => AURA_COAT[e][0]).join(', ').toLowerCase() + ' bulldoze') : AURA.earth[0];
-        out.text = coats.length ? `Bulldoze on ${w}, with the other elements riding on each shove.` : `Bulldoze on ${w}.`;
+        out.text = coats.length ? `Bulldoze on ${w}, with the other elements working as their own auras.` : `Bulldoze on ${w}.`;
       } else {
         out.payload = rest.map((e) => ({ el: e, n: count(queue, e), trait: AURA[e][0], text: `${cap(who(AURA[e][1], ally))}.` }));
         out.mix = mixes.map((m) => ({ els: m.els, trait: m.aura[0], text: `${cap(who(m.aura[1], ally))}.` }));

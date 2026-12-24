@@ -55,7 +55,7 @@ const PLAIN: Partial<Record<Element, Record<'force' | 'area' | 'place' | 'conjur
     conjure: ['A short blast of frost that slows everyone in front of you.', `Wet enemies freeze solid. ${AIM_FAR}`],
   },
   lightning: {
-    force: ['Lightning that hits one target and jumps on to others nearby.', 'It can stun, and goes for wet targets first because they take more damage. It doesn\'t pass walls.'],
+    force: ['Lightning that hits one target and jumps on to others nearby.', 'It can stun. Wet targets take more damage, and it jumps to them first. It doesn\'t pass walls.'],
     area: ['Lightning strikes everyone around you.', 'It can stun, and hits wet targets harder.'],
     place: ['A bolt strikes at the cursor.', 'It can stun. On water it hits everyone standing in the same puddle.'],
     conjure: ['Forks to the three nearest targets in front of you, and jumps once from each.', `It can stun, and hits wet targets harder. ${AIM_FAR}`],
@@ -100,9 +100,11 @@ const HIT: Record<Element, string> = {
 };
 /** How the leading added element changes a Force spell (rules-d.js SHAPE). */
 const BEND: Partial<Record<Element, string>> = {
-  water: 'It also pushes them back.', cold: 'It bursts into frost where it ends.', lightning: 'It also jumps on to someone nearby.',
-  arcane: 'It also explodes where it lands.', ice: 'It also splits into ice shards.',
+  water: 'It also pushes them back.', lightning: 'It also jumps on to someone nearby.',
+  arcane: 'It also explodes where it lands.',
 };
+/** The two that only change a thrown rock (sim effects.ts, case 'missile'). */
+const BEND_ROCK: Partial<Record<Element, string>> = { cold: 'It bursts into frost where it lands.', ice: 'It flies as three ice shards.' };
 
 /** Life with another element: the other shapes the heal. */
 const HEAL: Record<'force' | 'area' | 'place' | 'conjure', Partial<Record<Element | 'plain', Say>>> = {
@@ -131,7 +133,7 @@ const KEEPS: Partial<Record<Element, string>> = { earth: 'blows, and a little ag
 
 /** An element cast on yourself with no Shield, Sigil or Life. */
 const SELF: Partial<Record<Element, { line: string; more?: string; hurts?: true }>> = {
-  water: { line: 'Puts out the fire on you, and leaves you wet.', more: 'While wet you take more from Lightning and can be frozen.', hurts: true },
+  water: { line: 'Puts out the fire on you, or soaks you if you weren\'t burning.', more: 'While wet you take more from Lightning and can be frozen.', hurts: true },
   cold: { line: 'Puts out the fire on you, but chills and slows you.', hurts: true },
   lightning: { line: 'You shock yourself.', hurts: true },
   arcane: { line: 'Removes the magic on you, good and bad.', more: 'That is wards, auras and Haste as well as anything enemies put on you. More Arcane removes more. It doesn\'t dry you or put out fire.' },
@@ -147,22 +149,16 @@ const AURA: Partial<Record<Element, Say>> = {
   cold: ['Chills and slows enemies who come close to you.', 'Wet ones freeze solid.'],
   water: ['Soaks enemies who come close to you.', `Puts out burning friends. ${WET}`],
   life: ['Your health slowly comes back.', 'It heals only whoever wears it.'],
-  earth: ['You shove enemies aside as you walk into them.', 'Small ones fall over.'],
+  earth: ['You shove enemies aside as you walk into them.'],
   lightning: ['Lightning keeps striking the nearest enemy.', 'It goes for wet ones first. It also strikes a friend standing right beside you.'],
   arcane: [`Your runes come back ${share(OPENING.regen - 1)} again as fast, but hits cost you more.`, `Every hit takes ${share(OPENING.share)} of its damage from you on top, and no ward stops that part. On a friend, they get the runes and you pay the extra.`],
   steam: ['Steam around you scalds enemies who come close and hides you.', 'Enemies further off can\'t aim at you.'],
   ice: ['Ice spikes stab enemies who come close to you.', 'They also stab friends standing right beside you, and freeze the wet.'],
 };
-/** What an element adds to a Bulldoze (Sigil + Earth on yourself). */
-const SHOVE: Partial<Record<Element, string>> = {
-  fire: 'Whoever you shove catches fire.', cold: 'Whoever you shove is slowed.', water: 'Whoever you shove is soaked.', arcane: 'Each shove sets off a small blast.',
-  life: 'Each shove heals you a little.', ice: 'Whoever you shove is stabbed.', steam: 'Whoever you shove is scalded.', lightning: 'Whoever you shove is shocked.',
-};
-
 /** What a Sigil device does to whoever sets it off, by its leading element: [turret, glyph]; the orbs' is ORB. */
 const DOES: Partial<Record<Element, readonly [turret: string, glyph: string]>> = {
   water: ['soaks the nearest enemy and pushes them back', 'starts a rain shower'], fire: ['burns the nearest enemy', 'sets the ground alight'],
-  cold: ['slows the nearest enemy', 'lets out freezing fog'], lightning: ['shocks the nearest enemy and jumps on to others', 'calls down a lightning bolt'],
+  cold: ['slows the nearest enemy', 'lets out freezing fog'], lightning: ['shocks the nearest enemy', 'calls down a lightning bolt'],
   arcane: ['fires a beam at the nearest enemy', 'explodes'], earth: ['throws rocks at the nearest enemy', 'erupts'],
   ice: ['fires ice shards at the nearest enemy', 'covers the ground in ice spikes'], steam: ['scalds the nearest enemy', 'lets out a cloud to hide in'],
   life: ['heals the nearest hurt friend, or you', 'starts a healing circle'],
@@ -193,13 +189,16 @@ const GUARD: Partial<Record<Element | 'none', Say>> = {
   lightning: ['The weakest block, but its parry shocks every enemy near you.', 'Its Retreat is a short teleport.'],
   water: ['A shield that shoves and soaks whoever hits it up close.', 'A parry sends out a wave. You can\'t burn while you carry it.'],
   arcane: ['The only shield that also blocks beams and sprays.', 'It stores the force of what it blocks. Lower it to fire that back.'],
-  life: ['Every hit you block heals the friends around you.', 'A parry heals them a lot. You heal slowly while you carry it.'],
-  steam: ['A shield that shoves whoever hits it up close.', 'A parry sends out a wave of steam. You can\'t burn while you carry it.'],
+  life: ['Heals the friends around you while you hold it up.', 'A parry heals them a lot. You heal slowly while you carry it.'],
+  steam: ['A shield that shoves whoever hits it up close.', 'A parry sends out a wave that soaks. You can\'t burn while you carry it.'],
 };
 /** What the ring a blink leaves behind is (the elements' own ring). */
 const LEFT: Partial<Record<Element, string>> = {
   water: 'a splash', fire: 'a ring of fire', cold: 'a ring of frost', lightning: 'a burst of lightning', arcane: 'an explosion', earth: 'an earthquake', ice: 'a ring of ice spikes', steam: 'a burst of steam',
 };
+
+/** A Leaf aegis has no coat to bite with (guards.ts coatOf), only what the Ember's and the Spike's own passives do. */
+const LEAF_BITE: Partial<Record<Element, string>> = { fire: 'Whoever hits you up close catches fire. ', steam: 'Whoever hits you up close catches fire. ', ice: 'Whoever hits you up close is stabbed. ' };
 
 /** Only the Bulwark and the Spike kite stop a melee blow outright (guards.ts guardMelee). */
 export const blocksBlows = (lead: Element | null): boolean => lead === 'earth' || lead === 'ice';
@@ -241,7 +240,8 @@ export function spellText(queue: readonly Element[], cast: Cast, d: SpellDescrip
   const [line, more = ''] = PLAIN[steamy ? 'steam' : form]![geo];
   const extra = steamy ? rest.filter((e) => e !== 'water' && e !== 'fire') : rest;
   const quiet = geo === 'place' && (steamy || form === 'steam'); // a steam cloud hurts nobody, whatever is in it
-  return { line, more, adds: quiet ? [] : adds(extra, (e) => HIT[e] + (geo === 'force' && e === d.shape && BEND[e] ? ` ${BEND[e]}` : '')) };
+  const bend = (e: Element): string | undefined => (geo === 'force' && e === d.shape ? BEND[e] ?? (form === 'earth' ? BEND_ROCK[e] : undefined) : undefined);
+  return { line, more, adds: quiet ? [] : adds(extra, (e) => HIT[e] + (bend(e) ? ` ${bend(e)}` : '')) };
 }
 
 /** The element that shapes a heal, in the rules' order (rules-d.js LIFE_LEND_ORDER). */
@@ -275,7 +275,7 @@ function selfText(queue: readonly Element[]): SpellText {
   if (els.includes('sigil')) {
     const rest = els.filter((e) => e !== 'sigil'), on = 'Point at a friend to put it on them.', last = `Lasts ${S(STRUCT.auraTime)}.`;
     if (!rest.length) return { line: `You walk and cast ${STRUCT.hasteMult === 2 ? 'twice' : `${STRUCT.hasteMult} times`} as fast for ${S(STRUCT.auraTime)}.`, more: `Cast it again to add time. ${on}`, adds: [] };
-    if (rest.includes('earth')) return { line: AURA.earth![0], more: `${AURA.earth![1]} ${last} ${on}`, adds: adds(rest.filter((e) => e !== 'earth'), (e) => SHOVE[e] ?? '') };
+    if (rest.includes('earth')) return { line: AURA.earth![0], more: `${last} ${on}`, adds: adds(rest.filter((e) => e !== 'earth'), (e) => AURA[e]![0]) }; // (the others work as their own auras: structures.ts pulseAura)
     if (rest.length === 1) return { line: AURA[rest[0]]![0], more: `${AURA[rest[0]]![1]} ${last} ${on}`, adds: [] };
     return { line: 'Each element gives you its own aura.', more: `${last} ${on}`, adds: adds(rest, (e) => AURA[e]![0]) };
   }
@@ -300,19 +300,19 @@ function shieldText(others: readonly Element[], rest: readonly Element[], geo: '
   if (geo === 'conjure') {
     const [line, more = ''] = GUARD[lead ?? 'none']!;
     return { line, more: `Hold Space to block, or tap it just as a hit lands to parry. ${blocksBlows(lead) ? 'It stops blows as well as shots.' : 'It stops shots, but a blow up close gets through unless you parry it.'} ${more}`,
-      adds: adds(added, (e) => (e === 'life' ? 'Blocking also heals friends around you a little.' : e === 'arcane' ? 'Also protects against Arcane.' : `Whoever hits it is also ${FEEL[e] ?? 'knocked back'}, and it protects better against ${low(e)}.`)) };
+      adds: adds(added, (e) => (e === 'arcane' ? 'Also protects you against Arcane.' : `${lead === 'life' ? LEAF_BITE[e] ?? '' : `Whoever hits it is also ${FEEL[e] ?? 'knocked back'}. `}Protects you against ${KEEPS[e]}.`)) };
   }
   const ring = geo === 'area', drag = ring ? '' : ' Drag to draw a straight one.';
   const where = ring ? 'all around you' : 'at the cursor';
   if (rest.includes('earth')) {
     const what = rest.includes('life') ? 'A thick hedge' : 'A rock wall';
     return { line: `${what} ${where} that stops everyone, and every shot.`, more: `Your team can't pass or shoot through it either.${drag}`,
-      adds: adds(rest.filter((e) => e !== 'earth'), (e) => (e === 'life' ? 'It grows back when damaged, but fire burns it fast.' : e === 'arcane' ? 'It stores the magic that hits it, and bursts with it when it breaks.' : `Enemies who push against it are ${FEEL[e]}.`)) };
+      adds: adds(rest.filter((e) => e !== 'earth'), (e) => (e === 'life' ? 'It grows back when damaged, but fire burns it fast.' : e === 'arcane' ? 'It stores the magic that hits it, and bursts with it when it breaks.' : `Whoever touches it is ${FEEL[e]}, friends and you too.`)) };
   }
   if (rest.includes('ice')) {
     const life = rest.includes('life'); // (a wall with Life in it heals whoever touches it, and stabs nobody)
     return { line: `A wall of ice ${where} that stops everyone and ${life ? 'heals' : 'stabs'} whoever touches it.`, more: `It is weaker than rock, and fire melts it.${drag}`,
-      adds: life ? [] : adds(rest.filter((e) => e !== 'ice'), (e) => (FEEL[e] ? `Whoever touches it is also ${FEEL[e]}.` : HIT[e])) };
+      adds: life ? [] : adds(rest.filter((e) => e !== 'ice'), (e) => (FEEL[e] ? `Whoever touches it is also ${FEEL[e]}, friends and you too.` : HIT[e])) };
   }
   const team = 'Your team can walk and shoot through it.';
   if (!lead) return { line: `A shield ${where} that stops enemies and their shots, but not your team.`, more: drag.trim() || team, adds: [] };
@@ -342,6 +342,7 @@ function sigilText(others: readonly Element[], rest: readonly Element[], geo: 'f
     const by = life ? 'a friend steps' : 'an enemy steps';
     // a spring, caltrops and a cloud are as strong as the cast's, and only shorter (help-model.ts spellNumbers)
     const each = life || as === 'ice' || as === 'steam' ? `and lasts ${share(STRUCT.glyphLasts)} as long as the cast` : `each at ${share(STRUCT.glyphPower)} strength`;
+    if (life && lendOf(others) === 'lightning') return { line: 'A trap that calls down a healing bolt when a friend steps on it.', more: `The bolt jumps on to hurt friends. It works ${times(STRUCT.glyphCharges)}, each at ${share(STRUCT.glyphPower)} strength. Drag to draw a line instead.`, adds: extra };
     const line = lead === 'arcane' ? 'A trap that explodes under enemies who carry magic.' : `A trap that ${DOES[as!]![1]} when ${by} on it.`;
     return { line, more: `${lead === 'arcane' ? 'Others walk over it safely. ' : ''}It works ${times(STRUCT.glyphCharges)}, ${each}. Drag to draw a line instead.`, adds: extra };
   }

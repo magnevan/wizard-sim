@@ -26,14 +26,19 @@ export function harborCalm(w: World, alpha = 0): number {
 const LONG = Math.sqrt(0.78 * 0.78 + 0.62 * 0.62);
 export const WAVE_GO: readonly [number, number] = [0.78 / LONG, 0.62 / LONG];
 
-/** An edge the waves break over: a line of points along it, the highest floor behind it that they run up to, in metres as in the map (RoomDef.height), how many times STORM.reach they run in there, and how many times WAVE.in that takes them. */
-export interface StormEdge { readonly at: readonly (readonly [number, number])[]; readonly top: number; readonly runs: number; readonly takes: number }
+/** An edge the waves break over: a line of points along it, the highest floor behind it that they run up to, in metres as in the map (RoomDef.height), how many times STORM.reach they run in there, and how many times WAVE.in that takes them. whenOpen: the waves break over it only once the bay is open water (true), or only until then (false). */
+export interface StormEdge { readonly at: readonly (readonly [number, number])[]; readonly top: number; readonly runs: number; readonly takes: number; readonly whenOpen?: boolean }
 export const STORM_EDGES: Readonly<Record<string, StormEdge>> = {
-  /** The quay's outer landing, a broken stone jetty: along its north side and the foot of the rubble at its end. The rest of the quay's outside faces away from the waves, or lies behind the ice. */
-  quay: { at: [[-9.6, 51.8], [-13.8, 51.4], [-15, 49.4], [-17, 49.2], [-19, 51.2], [-19, 59.6], [-17, 61.4]], top: -12, runs: 1, takes: 1 },
+  /** The quay's outer landing, a broken stone jetty: along its north side and the foot of the rubble at its end. The rest of the quay's outside lies behind the ice. */
+  quay: { at: [[-9.6, 51.8], [-13.8, 51.4], [-15, 49.4], [-17, 49.2], [-19, 51.2], [-19, 59.6], [-17, 61.4]], top: -12, runs: 1, takes: 1, whenOpen: false },
+  /** The same and all the quay's long west side, with its two landings, once there is no ice in front of it. (One edge in place of the other, so that no floor lies under the water of two.) */
+  shore: { at: [[-9.6, 10.2], [-9, 11.5], [-9.2, 13.6], [-13, 17.2], [-13, 25.6], [-9.2, 29], [-9.2, 31.6], [-13, 35.2], [-13, 43.6], [-9.2, 47], [-9.6, 51.8], [-13.8, 51.4], [-15, 49.4], [-17, 49.2], [-19, 51.2], [-19, 59.6], [-17, 61.4]], top: -12, runs: 1, takes: 1, whenOpen: true },
   /** The low wet saddle of the lighthouse's rock and its end of the causeway, along the side that faces the waves. They run in over the old road, all but the rock's south rim, and stop at its dry rise, which is higher. The further they run the longer they take: water much quicker than the wave behind it shoots ahead in a spike. */
   saddle: { at: [[-65.4, 44.6], [-62, 45.6], [-60, 47.6], [-58, 47.6], [-56, 45.6], [-52, 45.6], [-46.6, 50.8], [-40, 51.6]], top: -12, runs: 2.6, takes: 2.2 },
 };
+
+/** Do the waves come over edge `e` now? They hold back altogether (harborCalm) as one edge takes over from another. */
+export const edgeOn = (w: World, e: StormEdge): boolean => e.whenOpen === undefined || e.whenOpen === (harborPhase(w) === ICE_PHASE.over);
 
 export const WAVE = {
   /** u/s a wave crosses the sea at. */
@@ -116,12 +121,12 @@ let nth = 0;
 /** u of water that (x, y) lies behind a wave's front now, over whichever edge has most there: over 0 is under it. */
 export function washAt(w: World, x: number, y: number): number {
   let most = 0;
-  if (isHarbor(w)) for (const e of EDGES) most = Math.max(most, washOver(w, x, y, e));
+  if (isHarbor(w)) for (const e of EDGES) if (edgeOn(w, e)) most = Math.max(most, washOver(w, x, y, e));
   return most;
 }
 /** Which wave the floor at (x, y) is under now, counted from 1, or 0 where it is under none. */
 export function waveAt(w: World, x: number, y: number): number {
-  if (isHarbor(w)) for (const e of EDGES) if (washOver(w, x, y, e) > 0) return nth;
+  if (isHarbor(w)) for (const e of EDGES) if (edgeOn(w, e) && washOver(w, x, y, e) > 0) return nth;
   return 0;
 }
 function washOver(w: World, x: number, y: number, e: StormEdge): number {

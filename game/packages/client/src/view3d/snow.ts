@@ -5,7 +5,7 @@
  * The flakes are one mesh that goes along with the camera, the wind another at the gate; neither is drawn away from the snow.
  */
 import * as THREE from 'three';
-import { drumAt, gateSnow, mainGateAt, YARD_FIRE, type World } from '@wizard-sim/sim';
+import { drumAt, gateSnow, mainGateAt, roadBreaks, YARD_FIRE, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { turnLeaf } from '../world/kit-fence';
 import { SNOW_GLSL, SNOW_U } from '../world/snow';
@@ -26,6 +26,8 @@ const PIT = [3, 24, 8, 20] as const;
 const NORTH = -12;
 /** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
 const OUT = 75;
+/** s in which the flakes thin out to none, from the moment the ice over the haul road breaks up and the harbor's cold is over. */
+const ENDS = 2.5;
 /** Flakes, and the box (u) they fill round what the camera looks at. */
 const FLAKES = 2000, BOX = [64, 15, 44] as const;
 /** What the wind carries out through the gate: streaks and flakes; how far (u) it reaches. */
@@ -48,7 +50,7 @@ const pick = (k: number, n: number): number => { const v = Math.sin(k * 127.1 + 
 
 const FLAKE_VERT = /* glsl */ `
   attribute vec4 aSeed;
-  uniform float uTime; uniform vec3 uAt, uBox;
+  uniform float uTime, uFalls; uniform vec3 uAt, uBox;
   varying vec2 vQ; varying float vA;
   ${NOISE_GLSL}
   ${SNOW_GLSL}
@@ -61,7 +63,7 @@ const FLAKE_VERT = /* glsl */ `
     p = o + mod(p - o, uBox);
     float thick = 0.55 + 0.45 * smoothstep(snEnds.x, snEnds.y, p.x), f = snowField(p);
     vec3 e = abs(p - (o + uBox * 0.5)) / (uBox * 0.5);
-    vA = f * step(fract(aSeed.x * 91.7 + aSeed.z * 13.1), thick) * (1.0 - smoothstep(0.85, 1.0, max(e.x, e.z))) * mix(1.0, 0.7, near);
+    vA = f * step(fract(aSeed.x * 91.7 + aSeed.z * 13.1) + 1e-4, thick * uFalls) * (1.0 - smoothstep(0.85, 1.0, max(e.x, e.z))) * mix(1.0, 0.7, near);
     vQ = position.xy;
     vec4 mv = viewMatrix * vec4(p, 1.0);
     mv.xy += position.xy * (vA > 0.01 ? mix(0.05, 0.12, near * near) : 0.0);
@@ -102,6 +104,8 @@ export class SnowView {
   private time = { value: 0 };
   private at = { value: new THREE.Vector3() };
   private gust = { value: 0 };
+  /** How many of the flakes still fall, 0..1. */
+  private falls = { value: 1 };
   private flakes: THREE.Mesh;
   private wind: THREE.Mesh;
 
@@ -121,7 +125,7 @@ export class SnowView {
       still.add(tag(m, 'props'));
       return m;
     };
-    this.flakes = mesh(quads(FLAKES, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), pick(k, 4) ** 2]), FLAKE_VERT, { uAt: this.at, uBox: { value: new THREE.Vector3(...BOX) }, ...SNOW_U });
+    this.flakes = mesh(quads(FLAKES, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), pick(k, 4) ** 2]), FLAKE_VERT, { uAt: this.at, uFalls: this.falls, uBox: { value: new THREE.Vector3(...BOX) }, ...SNOW_U });
     this.wind = mesh(quads(STREAKS + CHAFF, (k) => [pick(k, 1), pick(k, 2), pick(k, 3), k < STREAKS ? 0 : 1]), WIND_VERT, { uGust: this.gust, uGate: { value: new THREE.Vector3(x, 0, z) } });
     parent.add(still); still.updateWorldMatrix(true, true); freeze(still);
   }
@@ -136,7 +140,8 @@ export class SnowView {
     SNOW_U.snEnds.value.w = s < 0 ? 0 : smooth(s / 7);
     this.time.value = t;
     this.at.value.copy(target);
-    this.flakes.visible = s >= 0 && target.x < k.z + BOX[0] / 2;
+    this.falls.value = 1 - smooth(roadBreaks(w) / ENDS);
+    this.flakes.visible = s >= 0 && this.falls.value > 0 && target.x < k.z + BOX[0] / 2;
     this.wind.visible = s >= 0 && far < WIND_REACH + BOX[0] / 2;
   }
 

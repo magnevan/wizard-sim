@@ -9,7 +9,7 @@ topic: Client and UI
 
 ## What
 
-The rune keyboard, health, Concentration, the Bindings and the spell banner are Astra's painted pieces laid out as DOM (`<img>` and `<div>`s in one fixed box, 1190 x 243 base px) that is scaled as a whole by a CSS transform (a quarter of the window's height at most, 94 % of its width, never under 0.5). The pixel canvases stay for what is still pixel art: the wave strip and lessons at the top, Survive's power-ups and run-over card, and the flame turret's bar while a defence is driven (the painted HUD hides then). `HudCore` still reads the world and hands the painted HUD a small `PaintInfo` (does it show, the banner's runes and title, the queue, the guard); the painted HUD reads the rest (health, Concentration, `bindingSlots`) itself.
+The rune keyboard, health, Concentration, the Bindings and the spell banner are Astra's painted pieces laid out as DOM (`<img>` and `<div>`s in one fixed box, 1190 x 243 base px) that is scaled as a whole by a CSS transform (a quarter of the window's height at most, 94 % of its width, never under 0.5). The bar of a defence you drive (`device-panel.ts`; the painted HUD hides then), the lessons' prompts and the waves' panels are DOM too; only the marks attached to the world (health bars, numbers) are still drawn on a pixel canvas. `HudCore` still reads the world and hands the painted HUD a small `PaintInfo` (does it show, the banner's runes and title, the queue, the guard); the painted HUD reads the rest (health, Concentration, `bindingSlots`) itself.
 
 Rune keys are a map in `rune-keys.ts` (`RuneKeys`: key letter to element), saved in localStorage; `input.ts`, the caps, the help panel and the key pictures read it. The sim is still given element ids, never keys, so determinism is untouched. The rebind screen (Esc menu, Controls, Rebind runes) swaps two caps by dragging one onto the other.
 
@@ -23,7 +23,7 @@ Rune keys are a map in `rune-keys.ts` (`RuneKeys`: key letter to element), saved
 ## Trade-offs
 
 - DOM text and pointer events cost a little in a game page that is mostly canvas; the HUD sets `pointer-events: none`, and the rebind screen only exists while open.
-- The painted HUD hides while a defence is driven, so health and Concentration are not shown then (the pixel bar was only the device's, as before).
+- The painted HUD hides while a defence is driven, so health and Concentration are not shown then (the defence has [its own bar](../design/2026-12-24-a-defences-bar-is-painted.md)).
 - The pip colours are the kit's cyan pip turned by `hue-rotate` per element, which is close, not exact; a per-element pip from Astra would replace it.
 - The menu's Controls list reads the key map; the gamepad rows name pad buttons, and pads do not use the map.
 - A guard in your hands (no Binding yet) is a small chip over the left panel, not part of Astra's concept.

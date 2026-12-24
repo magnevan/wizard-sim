@@ -49,7 +49,7 @@ packages/
            PlayerInput (input.ts, gamepad.ts), the 3D view (view3d/: view3d.ts reads the sim and never writes it; kit-scene.ts
            the room's kit scene, bodies.ts the characters, posed by art/model-pose.ts from content/assets/models/<slug>.glb
            + .json made by tools/sprites-3d/export.sh; spells3d.ts and fx/ the spell effects; hud3d.ts the HUD over it).
-           The HUD's 2D parts are hud-core.ts, the waves' panels wave-panel.ts, the marks at the screen's edge edge-marks-core.ts; a mode's banner and prompts are its RoomView (room-views.ts), so those files
+           The HUD's 2D parts: hud-core.ts reads the world for painted-hud.ts, device-panel.ts (a driven defence's bar) and prompt-panel.ts; the waves' panels wave-panel.ts, the marks at the screen's edge edge-marks-core.ts; a mode's banner and prompts are its RoomView (room-views.ts), so those files
            don't ask which mode they're in. The Esc menu (menu.ts, menu-nav.ts) and the scenario registry (scenarios.ts);
            the debug panels (tune-panel.ts, tools-panel.ts, stats-panel.ts; loaded on first use through lazy-panels.ts,
            their buttons panel-bar.ts); the Tune panel's descriptions, reach and Now page (tune/, tune-context.ts); the report box (report.ts, what it sends report-send.ts) and the match log (match-log.ts, match-replay.ts); the ?shot= scenes (shots.ts).

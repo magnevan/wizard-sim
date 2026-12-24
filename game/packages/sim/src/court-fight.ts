@@ -264,7 +264,7 @@ function tickLast(w: World): void {
 
 function tickFight(w: World): void {
   const c = w.court!, st = c.state, p = ringPhase(w);
-  if (w.ring!.state[RS.over]) { st[CF.shove] = 0; return; }   // (from here on the two of them walk home: homecoming.ts)
+  if (w.ring!.state[RS.over]) { const i = courtBram(w); if (i >= 0) w.bodies.hp[i] = w.bodies.maxHp[i]; st[CF.shove] = 0; return; }   // (from here on the two of them walk home: homecoming.ts)
   if (p === RING_PHASE.whole || p === RING_PHASE.hangs || w.ring!.state[RS.look] < T(LOOSE.look)) return;
   if (!st[CF.bram]) bringBram(w);
   tickBram(w);

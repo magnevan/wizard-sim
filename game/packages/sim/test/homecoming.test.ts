@@ -42,7 +42,7 @@ describe('the way back', () => {
 
   it('lights the first lamps by itself, with the view on them, and the rest a little ahead of whoever walks there', () => {
     const w = won();
-    idle(w, HOME.latest);
+    idle(w, 32);
     expect(homeLook(w)).toBeUndefined();
     expect(lit(w)).toBe(HOME.first);
     expect(homeLamp(w, 0)).toBeGreaterThan(homeLamp(w, HOME.first - 1));
@@ -125,14 +125,20 @@ describe('the way back', () => {
   it('has the two of them lead the way when nobody does: she waves, they walk to the stair\'s foot and wait there, and the first lamps catch as they get there', () => {
     const w = won(), b = w.bodies, two = [ringSergeant(w), courtBram(w)], from = two.map((i) => [b.x[i], b.y[i]]);
     const foot = HOME.walkers.map((o) => byRing(w, o.foot)), moved = (k: number): number => Math.hypot(b.x[two[k]] - from[k][0], b.y[two[k]] - from[k][1]), off = (k: number): number => Math.hypot(b.x[two[k]] - foot[k][0], b.y[two[k]] - foot[k][1]);
-    idle(w, HOME.lead.looks + 0.8);
+    idle(w, HOME.lead.still + 0.5);
+    while (!w.home!.state[HS.near]) idle(w, 0.1);
+    expect(Math.hypot(b.x[two[0]] - b.x[0], b.y[two[0]] - b.y[0])).toBeLessThan(HOME.lead.near);
+    expect(Math.hypot(b.x[two[0]] - b.x[0], b.y[two[0]] - b.y[0])).toBeGreaterThan(5);
+    idle(w, HOME.lead.turns - 0.15);
     const [mx, my] = byRing(w, [0, 0]);
     expect(Math.cos(b.face[two[0]] * Math.PI * 2 - Math.atan2(my - b.y[two[0]], mx - b.x[two[0]]))).toBeGreaterThan(0.95);
     expect(homeWave(w)).toBeUndefined();
     idle(w, 1);
     expect(homeWave(w)).toBeGreaterThan(0);
-    idle(w, HOME.lead.waved - HOME.lead.looks - 2);
-    expect([moved(0), moved(1)].every((d) => d < 0.2)).toBe(true);
+    expect(moved(1)).toBeLessThan(0.2);
+    expect(homeLook(w)).toBeUndefined();
+    idle(w, 1.2);
+    expect(homeLook(w)).toBeGreaterThan(0);
     let t = homeFor(w);
     while (homeLamp(w, 0) < 0 && t < 40) { idle(w, 0.1); t = homeFor(w); }
     expect(t).toBeLessThan(HOME.latest);
@@ -149,7 +155,7 @@ describe('the way back', () => {
   });
 
   it('has the two join whoever follows them, once and for all, and never stand and wait again', () => {
-    for (const wait of [0, 7, 9, 20]) {
+    for (const wait of [0, 4, 7, 11, 24]) {
       const w = won(), b = w.bodies, two = [ringSergeant(w), courtBram(w)], go = walker(w, 0);
       idle(w, wait);
       let joined = -1, most = 0;
@@ -165,6 +171,19 @@ describe('the way back', () => {
       expect(joined, `${wait}`).toBeGreaterThanOrEqual(0);
       expect(joined, `${wait}`).toBeLessThan(T(14));
       expect(most, `${wait}`).toBeLessThan(16);
+    }
+  });
+
+  it('is not put off by a step or two: whoever stops again is waved along after all, by both of them', () => {
+    for (const [at, long] of [[2, 0.5], [2.6, 0.2], [2.7, 0.7], [4, 0.6], [6, 0.4], [1, 2]]) {
+      const w = won(), go = walker(w, 0);
+      idle(w, at);
+      for (let t = 0; t < T(long); t++) step(w, inputs({ 0: go() }));
+      idle(w, 26);
+      expect([...w.home!.walk], `${at} ${long}`).toEqual([WALK.leads, WALK.leads]);
+      expect(lit(w), `${at} ${long}`).toBe(HOME.first);
+      const st = w.home!.state;
+      expect(st[HS.foot] > st[HS.off] && st[HS.look] === st[HS.off], `${at} ${long}`).toBe(true);
     }
   });
 
@@ -210,7 +229,7 @@ describe('the way back', () => {
   it('puts whoever joins on the way beside the foremost, so that the lamps and the sergeant stay with the party', () => {
     const w = won();
     idle(w, 8);
-    idle(w, 16);   // (she and Bram are at the stair's foot)
+    idle(w, 20);   // (she and Bram are at the stair's foot)
     const lamps = lit(w), her = ringSergeant(w), x = w.bodies.x[her], y = w.bodies.y[her];
     step(w, [NO_INPUT, { ...NO_INPUT, buttons: BTN.join }, NO_INPUT, NO_INPUT]);
     expect(w.seats.active[1]).toBe(1);

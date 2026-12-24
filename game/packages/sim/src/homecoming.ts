@@ -46,19 +46,23 @@ export const HOME = {
     [[25.8, -150.2], [40.2, -150.2]], [[17.4, -157.8], [48.6, -157.8]],
   ] satisfies readonly (readonly At[])[],
   /**
-   * The view goes to the way out of the plaza, once, for `look` s, with those two walking there in it: as the sergeant is `leaves` u from the stair's
-   * foot, or a wizard near enough to it, and `latest` s after the fight whatever holds them up. The first lamp lights as she is `nears` u from it, or
-   * a wizard near enough, and `lights` s into the look at the soonest; `step` s between one and the next at least; how many light by themselves; u
+   * The view goes to the way out of the plaza, once, for `look` s, with those two walking there in it: as they set off, or as a wizard comes near
+   * enough to it, and `latest` s after the fight whatever holds them up. The first lamp lights as she is `nears` u from the stair's foot, or a
+   * wizard near enough, and `lights` s into the look at the soonest; `step` s between one and the next at least; how many light by themselves; u
    * along the way ahead of the foremost wizard that the rest do.
    */
-  look: 11, leaves: 30, nears: 2.5, latest: 24, lights: 1, step: 0.3, first: 4, ahead: 10.5,
+  look: 12.5, nears: 2.5, latest: 24, lights: 1, step: 0.3, first: 4, ahead: 10.5,
   /**
    * Who walks back with them, the sergeant and Bram: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
    * right of its middle, where they wait at the stair's foot, u from the armillary's middle, and their place in the court, u from the bench's marker.
    */
   walkers: [{ sets: 2.6, by: 1.5, side: -1.2, foot: [11.4, -45.6], at: [-3.2, 4.6] }, { sets: 3.4, by: 3.6, side: -1.2, foot: [14.6, -44.8], at: [0.5, 4.5] }] as readonly { sets: number; by: number; side: number; foot: At; at: At }[],
-  /** s after the fight that the sergeant looks at the machine, if nobody is on their way, then turns to them, and has waved them along; s between her waves at the stair's foot; u/s the two walk there; u/s along the way that counts as on their way. */
-  lead: { looks: 3, turns: 3.9, waved: 5.7, again: 5, walks: 4, going: 1.5 },
+  /**
+   * What she does once nobody has been on their way for `still` s: comes to `to` u from the nearest wizard if she is more than `near` off (for `over` s at
+   * most), looks at the machine for `turns` s, and by `waved` s has waved them along; `after`: s Bram sets off after her; s between her waves at the
+   * stair's foot; u/s the two walk there, faster if it would take them more than `by` s, up to `most`; u/s along the way that counts as on their way.
+   */
+  lead: { still: 3, near: 7.5, to: 6.5, over: 5, turns: 0.9, waved: 2.7, after: 0.4, again: 5, walks: 4.4, most: 7, by: 9, going: 1.5 },
   /** u/s they walk at least while they have somewhere to be, and at most; 1/s of that for each u they are short of their place beside the wizard; u short of the way's end from which they go on by themselves. */
   walks: 2.6, most: 7.2, pull: 0.6, near: 14,
   /** u from every wizard at which nobody sees them: there they keep to the way whatever is in it. */
@@ -73,17 +77,21 @@ export const HOME = {
   off: 45,
 } as const;
 
-/** w.home.state slots: ticks since the fight was won (0: not yet), how many of the lamps' groups are lit, whether the teacher has called, the tick the view went to the way out at, and the one the sergeant came to the stair's foot at (0: not yet). */
-export const HS = { t: 0, lit: 1, called: 2, look: 3, foot: 4 } as const;
+/**
+ * w.home.state slots, all ticks on the clock in the first but `lit` and `called` (0: not yet). Ticks since the fight was won; how many of the lamps'
+ * groups are lit; whether the teacher has called; when the view went to the way out; when somebody was last on their way; and of the two's going
+ * ahead: when the sergeant began it, had come to the wizards, set off, and came to the stair's foot.
+ */
+export const HS = { t: 0, lit: 1, called: 2, look: 3, still: 4, sign: 5, near: 6, off: 7, foot: 8 } as const;
 /** w.home.pos slots: how far along the way the foremost wizard has been, where they are now and their pace (u/s), how far the evening has fallen (0 to 1), and, from `on`, where each who walks with them is. */
 const HP = { far: 0, now: 1, pace: 2, dusk: 3, on: 4 } as const;
-/** w.home.walk: what each who walks back with them is at: standing where the fight left them, on ahead to the stair's foot, beside the foremost wizard, in their place. */
+/** w.home.walk: what each who walks back with them is at: standing where the fight left them, waving the party along and on ahead to the stair's foot, beside the foremost wizard, in their place. */
 export const WALK = { waits: 0, leads: 1, walks: 2, there: 3 } as const;
 /** The body of the kth of HOME.walkers, or -1. */
 export const homeWalker = (w: World, k: number): number => (k === 0 ? ringSergeant(w) : k === 1 ? courtBram(w) : -1);
 
 /** w.home.lamps: the tick of w.home's clock each group lit at (0: dark). w.home.seat: the same for each wizard's lantern. */
-export const newHome = (): Home => ({ state: new Int32Array(5), walk: new Uint8Array(HOME.walkers.length), pos: new Float64Array(HP.on + HOME.walkers.length), lamps: new Int32Array(HOME.lamps.length), seat: new Int32Array(MAX_SEATS) });
+export const newHome = (): Home => ({ state: new Int32Array(9), walk: new Uint8Array(HOME.walkers.length), pos: new Float64Array(HP.on + HOME.walkers.length), lamps: new Int32Array(HOME.lamps.length), seat: new Int32Array(MAX_SEATS) });
 
 const LEGS = HOME.way.slice(1).map(([x, y], k) => { const [ax, ay] = HOME.way[k]; return { x: ax, y: ay, dx: x - ax, dy: y - ay, l: len(x - ax, y - ay) }; });
 /** u along the whole way. */
@@ -133,8 +141,10 @@ const lookFor = (w: World): number => (w.home?.state[HS.look] ? (w.home.state[HS
 export const homeLooked = (w: World): boolean => lookFor(w) >= HOME.look;
 /** s into the sergeant's wave (0 to HOME.lead.waved - turns), while she waves them along; undefined while she doesn't. */
 export function homeWave(w: World): number | undefined {
-  if (!w.home || !goingHome(w)) return undefined;
-  const { state: st, walk } = w.home, o = HOME.lead, s = walk[0] === WALK.waits ? homeFor(w) - o.turns : walk[0] === WALK.leads && st[HS.foot] ? ((st[HS.t] - st[HS.foot]) / T(1) - 0.6) % o.again : -1;
+  const i = homeWalker(w, 0), b = w.bodies;
+  if (!w.home || !goingHome(w) || i < 0 || w.home.walk[0] !== WALK.leads || b.frozen[i] > 0 || b.stun[i] > 0) return undefined;
+  const st = w.home.state, o = HOME.lead, since = (from: number): number => (st[from] ? (st[HS.t] - st[from]) / T(1) : -1);
+  const s = st[HS.off] ? (since(HS.foot) - 0.6) % o.again : since(HS.near) - o.turns;
   return s >= 0 && s < o.waved - o.turns ? s : undefined;
 }
 
@@ -170,22 +180,22 @@ function fallDusk(w: World): void {
   pos[HP.dusk] = Math.max(pos[HP.dusk], Math.min(to, pos[HP.dusk] + 1 / T(HOME.dusk.fast)));
 }
 
-/** Is anybody `u` from the stair's foot: the sergeant on ahead, or a wizard near enough to have its first lamps light? */
-function atStair(w: World, u: number): boolean {
+/** Is anybody at the stair: the sergeant on ahead, or a wizard near enough to have its first lamps light? */
+function atStair(w: World): boolean {
   const { walk, pos } = w.home!, b = w.bodies, her = homeWalker(w, 0), [x, y] = byRing(w, HOME.walkers[0].foot);
-  return pos[HP.far] > LAMP_S[0] - HOME.ahead || (her >= 0 && walk[0] === WALK.leads && len(b.x[her] - x, b.y[her] - y) < u);
+  return pos[HP.far] > LAMP_S[0] - HOME.ahead || (her >= 0 && walk[0] === WALK.leads && len(b.x[her] - x, b.y[her] - y) < HOME.nears);
 }
 /** The view goes to the way out once: as there is somebody on their way there. */
 function lookThere(w: World): void {
   const st = w.home!.state;
-  if (!st[HS.look] && (atStair(w, HOME.leaves) || st[HS.t] >= T(HOME.latest))) st[HS.look] = st[HS.t];
+  if (!st[HS.look] && (st[HS.off] || atStair(w) || st[HS.t] >= T(HOME.latest))) st[HS.look] = st[HS.t];
 }
 
 function lightLamps(w: World): void {
   const { state: st, pos, lamps } = w.home!, k = st[HS.lit], t = st[HS.t];
   if (k >= lamps.length || !st[HS.look] || t - st[HS.look] < T(HOME.lights) || (k && t - lamps[k - 1] < T(HOME.step))) return;
   // (whatever holds the sergeant up on her way there, not long past the look)
-  if (!k && !atStair(w, HOME.nears) && t - st[HS.look] < T(HOME.look * 0.7)) return;
+  if (!k && !atStair(w) && t - st[HS.look] < T(HOME.look * 0.85)) return;
   if (k >= HOME.first && pos[HP.far] < LAMP_S[k] - HOME.ahead) return;
   lamps[k] = t; st[HS.lit]++;
 }
@@ -205,10 +215,10 @@ function beside(w: World, i: number): void {
 /** They walk beside the foremost wizard, as fast as that one does, and from the way's end to their own place, where they watch the party. */
 function walkAlong(w: World, k: number): void {
   const o = HOME.walkers[k], i = homeWalker(w, k), { state: st, walk, pos } = w.home!, b = w.bodies, bench = benchAt(w)!;
-  if (i < 0 || st[HS.t] < T(Math.min(o.sets, HOME.lead.looks)) || b.frozen[i] > 0 || b.stun[i] > 0 || b.down[i] > 0) return;
+  if (i < 0 || st[HS.t] < T(o.sets) || b.frozen[i] > 0 || b.stun[i] > 0 || b.down[i] > 0) return;
   if (walk[k] === WALK.there) { if (stride(w, i, bench.x + o.at[0], bench.y + o.at[1], 0.1, LOOSE.walks)) watch(w, i); return; }
   const [mx, my] = byRing(w, [0, 0]);
-  if (walk[k] <= WALK.leads && !leadsOn(w, k, i)) return;
+  if (walk[k] <= WALK.leads && !joins(w, k, i)) return;
   const short = (pos[HP.now] >= HOME_LONG - HOME.near ? HOME_LONG : pos[HP.now] - o.by) - pos[HP.on + k];
   const v = Math.min(HOME.most, Math.max(short > 1 ? HOME.walks : 0, pos[HP.pace] + HOME.pull * short));
   const [ox, oy] = wayAt(pos[HP.on + k], o.side), x = mx + ox, y = my + oy, away = len(x - b.x[i], y - b.y[i]), s = nearestSeat(w, x, y);
@@ -217,21 +227,39 @@ function walkAlong(w: World, k: number): void {
   if (away > 0.3) stride(w, i, x, y, 0.1, Math.min(HOME.most, v + away)); else watch(w, i);
   if (pos[HP.on + k] >= HOME_LONG - 0.5) walk[k] = WALK.there;
 }
-/** They go on ahead to the stair's foot while nobody is on their way, and wait for the party there. True: from here on they walk beside the foremost wizard. */
-function leadsOn(w: World, k: number, i: number): boolean {
+/** The two go ahead once, together, when nobody has been on their way for a while and the stair is still before them; whoever sets off before they do has them beside them instead. */
+function mayLead(w: World): void {
+  const { state: st, walk, pos } = w.home!, L = HOME.lead, t = st[HS.t], going = pos[HP.pace] > L.going;
+  if (going) st[HS.still] = t;
+  if (st[HS.off]) return;
+  if (going && st[HS.sign]) { st[HS.sign] = st[HS.near] = 0; walk.fill(WALK.waits); }
+  if (!st[HS.sign] && t - st[HS.still] >= T(L.still) && pos[HP.now] < FOOT_S - HOME.ahead) { st[HS.sign] = t; walk.fill(WALK.leads); }
+}
+/** Is walker k to walk beside the foremost wizard from here on? Until then they stand, or go ahead to the stair's foot and wait for the party there. */
+function joins(w: World, k: number, i: number): boolean {
   const o = HOME.walkers[k], L = HOME.lead, { state: st, walk, pos } = w.home!, b = w.bodies, [mx, my] = byRing(w, [0, 0]), t = st[HS.t], s = along(b.x[i] - mx, b.y[i] - my).s;
-  // (whoever sets off first has them beside them; on the way to the stair, as soon as they have come up)
-  const past = pos[HP.now] - o.by, comes = pos[HP.pace] > L.going && (walk[k] === WALK.waits ? t >= T(o.sets) : past > s);
-  if (comes || past >= FOOT_S) { walk[k] = WALK.walks; pos[HP.on + k] = s; return true; }
-  if (walk[k] === WALK.waits) {
-    if (k === 0 && t >= T(L.looks) && t < T(L.turns)) b.face[i] = atan2Turns(my - b.y[i], mx - b.x[i]); else if (t >= T(o.sets)) watch(w, i);
-    if (t < T(L.waved) + (k ? T(0.4) : 0)) return false;
-    walk[k] = WALK.leads;
-  }
-  if (!stride(w, i, mx + o.foot[0], my + o.foot[1], 0.1, L.walks)) return false;
+  // (on the way to the stair, as soon as the party has come up)
+  const past = pos[HP.now] - o.by, leads = walk[k] === WALK.leads;
+  if (past >= FOOT_S || (pos[HP.pace] > L.going && (!leads || past > s))) { walk[k] = WALK.walks; pos[HP.on + k] = s; return true; }
+  if (!leads || !st[HS.off]) { if (leads && k === 0) waves(w, i); else watch(w, i); return false; }
+  if (t - st[HS.off] < k * T(L.after)) return false;
+  const [x, y] = [mx + o.foot[0], my + o.foot[1]], left = Math.max(1, L.by - (t - st[HS.off]) / T(1));
+  if (!stride(w, i, x, y, 0.1, Math.min(L.most, Math.max(L.walks, len(x - b.x[i], y - b.y[i]) / left)))) return false;
   if (k === 0 && !st[HS.foot]) st[HS.foot] = t;
   watch(w, i);
   return false;
+}
+/** The sergeant, body i, comes to where the nearest wizard sees her, looks at the machine, turns back, waves them along (homeWave), and sets off. */
+function waves(w: World, i: number): void {
+  const st = w.home!.state, b = w.bodies, L = HOME.lead, t = st[HS.t], s = nearestSeat(w, b.x[i], b.y[i]);
+  if (!st[HS.near]) {
+    const dx = s < 0 ? 0 : b.x[i] - b.x[s], dy = s < 0 ? 0 : b.y[i] - b.y[s], d = len(dx, dy);
+    if (d <= L.near || t - st[HS.sign] >= T(L.over) || stride(w, i, b.x[s] + dx / d * L.to, b.y[s] + dy / d * L.to, 0.1, L.walks)) st[HS.near] = t;
+    return;
+  }
+  const u = t - st[HS.near], [mx, my] = byRing(w, [0, 0]);
+  if (u < T(L.turns)) b.face[i] = atan2Turns(my - b.y[i], mx - b.x[i]); else watch(w, i);
+  if (u >= T(L.waved)) st[HS.off] = t;
 }
 /** Body i turns to the nearest wizard. */
 function watch(w: World, i: number): void {
@@ -239,7 +267,6 @@ function watch(w: World, i: number): void {
   if (s >= 0) b.face[i] = atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]);
 }
 
-/** Each wizard's lantern as they come up to it, and the teacher's word to the first who comes near without. */
 /** Is wizard s at their lantern: before it, or anywhere at the bench it stands on, its ends too? */
 export function atLantern(w: World, s: number): boolean {
   const at = benchAt(w), to = lanternAt(w, s), b = w.bodies, o = HOME.bench;
@@ -248,6 +275,7 @@ export function atLantern(w: World, s: number): boolean {
   return off < o.near || len(b.x[s] - to[0], b.y[s] - to[1]) < LESSON.light;
 }
 
+/** Each wizard's lantern as they come up to it, and the teacher's word to the first who comes near without. */
 function lightLanterns(w: World): void {
   const { state: st, seat } = w.home!, b = w.bodies, at = benchAt(w);
   if (!at) return;
@@ -268,6 +296,7 @@ function tickHome(w: World): void {
   relightWestRoad(w);   // (the road they came by, and with it the academy's other street lamps; those on the way back wait their turn below)
   follow(w);
   fallDusk(w);
+  mayLead(w);
   for (let k = 0; k < HOME.walkers.length; k++) walkAlong(w, k);
   lookThere(w);
   lightLamps(w);

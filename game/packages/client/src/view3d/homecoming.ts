@@ -139,7 +139,7 @@ export class HomeLook {
     const [x, y] = byRing(w, LOOKS.at), near = Math.hypot(cx - x, cy - y);
     // (whoever is on the way already has the lamps before them)
     this.joins ??= near > LOOKS.has && near < LOOKS.near ? 1 : 0;
-    const e = this.joins * smooth(k / 0.25) * (1 - smooth((k - 0.76) / 0.24));
+    const e = this.joins * smooth(k / 0.2) * (1 - smooth((k - 0.8) / 0.2));
     const pull = Math.max(1, Math.min(LOOKS.most, (cy - y + half) / (viewH * (LOOKS.over + LOOKS.under))));
     const north = Math.max(0, Math.min(cy - y, viewH * pull * LOOKS.under - half));
     return { x: Math.max(-LOOKS.aside, Math.min(LOOKS.aside, (x - cx) * 0.6)) * e, y: -north * e, pull: 1 + (pull - 1) * e };

@@ -246,6 +246,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Sim and determinism
 
 - 2026-12-24 · [A goblin's glass is a barrier with a pool, and a portal is a row of bodies only Arcane can touch](code/2026-12-24-enemies-hold-magic.md)
+- 2026-12-24 · [An enemy's arrow is a blow by its payload, not by who is alive to own it](code/2026-12-24-enemy-arrows-are-blows.md)
 - 2026-12-24 · [The loose ring is a row of bodies only Earth moves, and its swing is drawn from the clock](code/2026-12-24-the-ring-is-a-row-of-bodies.md)
 - 2026-12-24 · [The way back keeps its own clock, and draws its lamps as covers](code/2026-12-24-the-way-back-in-the-sim.md)
 - 2026-12-23 · [A bay that freezes and melts is one flag and the floor's live cells](code/2026-12-23-bay-surface.md)

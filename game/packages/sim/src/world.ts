@@ -286,8 +286,8 @@ export interface Zones {
   scale: Float64Array;
   flags: Uint16Array; mod: Uint8Array; look: Uint8Array;
 }
-/** Payload flags. `arm`: a conjured weapon's payload, whose damage grows by ARMS.deepRune and wideShare; `spell`: a spell's, or what one made (Payload.spell); `charged`: a fully charged rock, which splashes. */
-export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, arc: 64, land: 128, spell: 256, charged: 512 } as const;
+/** Payload flags. `arm`: a conjured weapon's payload, whose damage grows by ARMS.deepRune and wideShare; `spell`: a spell's, or what one made (Payload.spell); `charged`: a fully charged rock, which splashes; `shot`: an enemy's arrow or bolt (Payload.shot). */
+export const PF = { heal: 1, scald: 2, freeze: 4, arm: 8, pin: 16, coated: 32, arc: 64, land: 128, spell: 256, charged: 512, shot: 1024 } as const;
 export const MOD_ID = { none: 0, push: 1, shatter: 2, chain: 3, burst: 4 } as const;
 export const ZONE = { none: 0, blast: 1, geyser: 2, spring: 3, steam: 4, spark: 5, rain: 6, frost: 7, caltrops: 8, hail: 9 } as const;
 

@@ -111,6 +111,15 @@ let glow: THREE.CanvasTexture | null = null;
 /** s a staff tip's flare takes to die as the silence starts, and to fade again when it comes back. */
 const TIP_GUTTER_S = 0.3, TIP_BACK_S = 0.5;
 
+/** Instances of a flat quad that always face the camera, as sprites do. */
+function facing<M extends THREE.Material>(m: M): M {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      mvPosition.xy += position.xy; gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'facing';
+  return m;
+}
 /** A soft round glow (white, fading out), for a lit lamp's head. */
 function glowTex(): THREE.CanvasTexture {
   if (glow) return glow;
@@ -223,7 +232,9 @@ export class View3D implements GameView {
   private lampGlow = new THREE.Group();
   /** Of those, the lamps that go out and light again on the way back (sim homecoming.ts HOME.lamps). */
   private wayGlow = new THREE.Group();
-  private readonly glowMat = new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(LAMP_COLOR).multiplyScalar(2.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  /** The glows of a scene whose hours go by, drawn in one go and turned to the camera like sprites. */
+  private readonly glowMat = facing(new THREE.MeshBasicMaterial({ map: glowTex(), color: new THREE.Color(LAMP_COLOR).multiplyScalar(2.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  private readonly glowQuad = new THREE.PlaneGeometry(2.4, 2.4);
   /** The armillary's silence: whether the lamps are out for it, and until when (s) the soldiers look its way. */
   private lampsOut = false;
   private watchUntil = 0;
@@ -299,7 +310,7 @@ export class View3D implements GameView {
     this.hud = new Hud3D(this.hudCanvas);
     this.hud.isLocal = (s) => this.isLocal(s);
     this.lampGlow.name = 'lamp-glow';
-    freeze(this.lampGlow);
+    freeze(this.lampGlow); this.scene.add(this.lampGlow);
     for (let s = 0; s < MAX_SEATS; s++) this.carry.push(tag(new THREE.PointLight(0xffc890, 0, 1, 2), 'lamps'));
     // the profiler's categories (census.ts) for what isn't the kit scene
     for (const c of this.scene.children) if ((c as THREE.Light).isLight || c === this.sun.target) tag(c, 'lamps');
@@ -357,9 +368,7 @@ export class View3D implements GameView {
     }
     const lit = dark ? 0 : this.mood.lamps * MOOD.lampK, way = wayDark(w) || goingHome(w);
     MOOD_U.mdLampOn.value = lit; MOOD_U.mdWayLit.value = way ? homeLit(w, 0.7) : HOME.lamps.length;
-    // (out of the scene when out: a hidden group is still walked every frame)
-    if (lit > 0 !== !!this.lampGlow.parent) { if (lit > 0) this.scene.add(this.lampGlow); else this.scene.remove(this.lampGlow); }
-    this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
+    this.lampGlow.visible = lit > 0; this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
     if (MOOD.hours) this.glowMat.opacity = Math.min(1, lit);
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
@@ -434,8 +443,8 @@ export class View3D implements GameView {
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
     this.heightMap?.dispose(); this.dawnMap?.dispose(); this.heightMap = this.dawnMap = null; MOOD_U.mdHeight.value = null;
-    for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); if (g !== this.wayGlow) ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }
-    this.wayGlow.clear();
+    for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); if ((g as THREE.Sprite).isSprite) ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); else if (g !== this.wayGlow) (g as THREE.InstancedMesh).dispose(); }
+    for (const g of [...this.wayGlow.children]) { this.wayGlow.remove(g); (g as THREE.InstancedMesh).dispose(); }
     const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
     // trees come out of their batches for a bake, so they can be left out of it
     const trees = this.kit.canopies, batch = this.kit.batch;
@@ -491,10 +500,12 @@ export class View3D implements GameView {
     const [w, d] = this.kit.data.size;
     this.lampGlow.add(this.wayGlow);
     const lamps = this.kit.lamps.filter((l) => !l.late);
-    for (const l of lamps) {
-      const s = new THREE.Sprite(this.glowMat);
-      s.position.set(l.x, l.y - 0.6, l.z); s.scale.setScalar(2.4);
-      (this.wayGroup(l.x, l.z) < 0 ? this.lampGlow : this.wayGlow).add(s);
+    const at = new THREE.Matrix4(), way = lamps.filter((l) => this.wayGroup(l.x, l.z) >= 0);
+    for (const [group, some] of [[this.lampGlow, lamps.filter((l) => !way.includes(l))], [this.wayGlow, way]] as const) {
+      if (!some.length) continue;
+      const glows = new THREE.InstancedMesh(this.glowQuad, this.glowMat, some.length);
+      some.forEach((l, i) => glows.setMatrixAt(i, at.makeTranslation(l.x, l.y - 0.6, l.z)));
+      group.add(glows);
     }
     return bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, this.kit.canopies, (l) => {
       const k = this.wayGroup(l.x, l.z);

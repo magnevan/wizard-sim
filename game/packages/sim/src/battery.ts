@@ -31,6 +31,11 @@ export const BATTERY = {
   sprayRange: 7.5,
   /** Its reach where the screen squashes it most. */
   sprayMax: 12,
+  /**
+   * What each rune past the first adds to a defence's own spells, whose sizes were set for its lane and don't grow like a wizard's:
+   * its ring's reach and a placed spell's radius (u), and its spray's width (the bulb's share of its reach). why: design/2026-12-24-more-runes-more-ground
+   */
+  perRune: { ring: 0.6, place: 0.4, spray: 0.02 },
   /** A placed spell's reach, from the same point. */
   placeRange: 18,
   /** How far outside the wall's line a placed spell has to land. */

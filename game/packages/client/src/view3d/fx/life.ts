@@ -32,6 +32,7 @@ import { BurstList, RING, RingTracker, SlotPool, centerAt, type RingRec } from '
 import { sprayDrop } from '../../spray-drop';
 import { bodyHeight } from '../hud-marks';
 import { isLifeBeam, isLifeNova, isLifePalm, isLifeStrike, isLifeBurst, isLifeSelf, isLifeSpring, isLifeSeed, zoneKey, isLifeThrown, isLifeCharge } from './from-sim';
+import { beamGirth } from './beam-core';
 import { EXTRA_COL } from './life-kit';
 import { setExtras } from './life-kit';
 import { KB } from './life-kit';
@@ -103,7 +104,7 @@ Particle emitParticle(float slot, float back) {
   vec3 d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
   // the river: denser at its core (two randoms summed), drifting in loose waves, gathered in at both ends
   // tight round the core
-  float env = pow(sin(3.14159 * s), 0.6), w = (0.13 + 0.03 * n) * uKWidth;   // across the core's river
+  float env = pow(sin(3.14159 * s), 0.6), w = (0.13 + 0.03 * n) * (1.0 + 0.16 * (n - 1.0)) * uKWidth;   // across the core's river (beamGirth)
   float g1 = rnd(kk, 1.0) + rnd(kk, 2.0) - 1.0, g2 = rnd(kk, 3.0) + rnd(kk, 4.0) - 1.0;
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
@@ -136,7 +137,7 @@ uniform float uTime, uNB;
 vec3 cordAt(int i, float c, float s, float t, float n) {
   vec3 A = uBA[i].xyz, B = uBB[i].xyz, d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
   // swinging out round the core and back, widest mid-way (the concept's loops)
-  float env = pow(sin(3.14159 * s), 0.9), w = (0.42 + 0.06 * n) * uKReach;
+  float env = pow(sin(3.14159 * s), 0.9), w = (0.42 + 0.06 * n) * (1.0 + 0.16 * (n - 1.0)) * uKReach;
   // two incommensurate waves per axis, each cord its own phases and frequencies: loose, never a regular braid
   float f1 = 2.1 + 1.3 * rnd(c, 11.0), f2 = 4.7 + 2.1 * rnd(c, 12.0), p1 = rnd(c, 13.0) * 6.28, p2 = rnd(c, 14.0) * 6.28;
   float sx = sin(s * f1 * 3.14159 - t * 0.9 + p1) * 0.75 + sin(s * f2 * 3.14159 + t * 0.6 + p2) * 0.35;
@@ -199,7 +200,7 @@ Particle emitParticle(float slot, float back) {
   float s = a / T;
   vec3 d = B - A, dir = normalize(d), side = normalize(vec3(-dir.z, 0.0, dir.x));
   // in the outer band: an angle round the core and a radius between the river and the cords' reach, turning slowly
-  float env = pow(sin(3.14159 * s), 0.8), R = (0.22 + 0.32 * rnd(kk, 1.0)) * (0.42 + 0.06 * n) * uKReach / 0.42 * 0.9;
+  float env = pow(sin(3.14159 * s), 0.8), R = (0.22 + 0.32 * rnd(kk, 1.0)) * (0.42 + 0.06 * n) * (1.0 + 0.16 * (n - 1.0)) * uKReach / 0.42 * 0.9;
   float th = rnd(kk, 2.0) * 6.2831853 + a * (rnd(kk, 3.0) - 0.5) * 2.0;
   vec3 p = A + d * s + (side * cos(th) + vec3(0.0, sin(th) * 0.8, 0.0)) * R * env;
   if (uBE[i].z > 0.0) p = fanned(A, B, s, uBE[i].z, rnd(kk, 1.0) * 2.0 - 1.0, sin(th) * 0.3);
@@ -629,7 +630,7 @@ export class LifeFx {
       const gl = this.glows[n], on = r.live ? Math.min(1, (t - r.t0) / 0.15) : Math.max(0, 1 - (t - r.t1) / 0.3);
       // a spray's bed fans out with it: its width at the far end is the teardrop's
       const fan = r.spread > 0 ? Math.sin(r.spread) * r.len : 0;
-      gl.u.uW.value = r.spread > 0 ? fan * 0.55 : (0.32 + 0.07 * r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on; gl.u.uFan.value = r.spread > 0 ? 1 : 0;
+      gl.u.uW.value = r.spread > 0 ? fan * 0.55 : (0.32 + 0.07 * r.n) * beamGirth(r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on; gl.u.uFan.value = r.spread > 0 ? 1 : 0;
       gl.strip.set(r.a, r.b, r.spread > 0 ? fan * 1.3 : gl.u.uW.value * Math.max(1.6, KB.k.uKCoreWidth.v * 1.5), 0.3);
       gl.strip.mesh.visible = on > 0;
       // the target lit warmly

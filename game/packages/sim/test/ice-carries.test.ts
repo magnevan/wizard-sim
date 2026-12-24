@@ -12,8 +12,8 @@ function cast(q: Element[], cast: 'area' | 'conjure'): { inside: number; outside
   const b = w.bodies;
   b.x[0] = 0; b.y[0] = 0;
   const put = (i: number, x: number): void => { b.kind[i] = KIND.dummy; b.team[i] = 2; b.x[i] = x; b.y[i] = 0; b.r[i] = 0.5; b.hp[i] = b.maxHp[i] = 400; };
-  // the ring's reach is 4.2 u plus the body's 0.5; the burst's a short cone ahead: each "inside" body is in, the other 1.2 u past it
-  const [a, o] = cast === 'area' ? [4.1, 5.3] : [1.5, 4.6];
+  // the ring's reach is 4.2 u plus the body's 0.5; the burst's a short cone ahead: each "inside" body is in, the other well past it
+  const [a, o] = cast === 'area' ? [4.1, 5.3] : [1.5, 5.6];
   put(4, a); put(5, o);
   fireSpell(w, 0, compile(q, cast), 0, a, 0, 1);
   return { inside: 400 - b.hp[4], outside: 400 - b.hp[5], pops: w.events.filter((e) => e.kind === 'move' && e.text === 'pop').length };

@@ -103,6 +103,7 @@ const DEFENCES: Possession = {
   spray: driveSpray,
   splash: BATTERY.splash,
   ring: BATTERY.ringRadius,
+  perRune: BATTERY.perRune,
 };
 
 /** One lane per defence: harmless, they batter its wall until someone's there; archers stand off past the flamethrower. */

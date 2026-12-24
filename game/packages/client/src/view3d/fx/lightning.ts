@@ -24,7 +24,7 @@ import { socketHeight, turretZap } from './turret';
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { auraReach, aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, STRUCT, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -325,7 +325,6 @@ export function boltStrands(a: V3, b: V3, n: number, seed: number, held: boolean
   return out;
 }
 
-/** A chain hop's one plain link (as LightningFx.link() draws it), thinner and dimmer down the chain. */
 /**
  * Every line of a strike from the sky (top) to the floor (foot): the main channel, sometimes a twin beside it, branches off
  * its lower half. A pure function of its seed and ends, so a carried look (the Fire and Frost strikes) draws the very
@@ -333,7 +332,7 @@ export function boltStrands(a: V3, b: V3, n: number, seed: number, held: boolean
  */
 export function strikeStrands(top: V3, foot: V3, n: number, seed: number): Strand[] {
   const gy = foot[1], pts = channel(top, foot, seed, 14, 0.05 * K.k.uKJag.v);
-  const out: Strand[] = [{ kind: 'main', pts, half: 0.11 + 0.025 * n, i: 1.1 }];
+  const out: Strand[] = [{ kind: 'main', pts, half: 0.105 + 0.03 * n, i: 1.1 }];
   // sometimes a second streak beside it, as the arc's twin (likelier with runes)
   if (hash(seed + 41) < K.k.uKTwin.v * (0.35 + 0.12 * n)) {
     const ox = (hash(seed + 42) - 0.5) * 1.2, oz = (hash(seed + 43) - 0.5) * 0.8;
@@ -347,6 +346,19 @@ export function strikeStrands(top: V3, foot: V3, n: number, seed: number): Stran
   return out;
 }
 
+/**
+ * The smaller bolts that land round a strike of four or five runes, inside its reach, about a tenth of a second after it:
+ * where each lands (from the strike's middle, u), when (s after it), and its seed.
+ */
+export function strikeSatellites(n: number, seed: number): { dx: number; dy: number; wait: number; seed: number }[] {
+  const m = n < 4 ? 0 : 2 * n - 4, reach = 0.9 * Math.sqrt(n);
+  return Array.from({ length: m }, (_, j) => {
+    const h = seed * 1.3 + j * 23.7, an = ((j + 0.6 * hash(h)) / m) * Math.PI * 2 + seed, d = reach * (0.72 + 0.28 * hash(h + 1));
+    return { dx: Math.cos(an) * d, dy: Math.sin(an) * d, wait: 0.08 + 0.1 * hash(h + 2), seed: h };
+  });
+}
+
+/** A chain hop's one plain link (as LightningFx.link() draws it), thinner and dimmer down the chain. */
 export function linkStrands(a: V3, b: V3, n: number, seed: number, down: number): Strand[] {
   const f = Math.pow(0.7, Math.max(0, down - 1)), half = (0.035 + 0.012 * Math.min(n - 1, 4)) * 0.6 * f;
   return [{ kind: 'main', pts: channel(a, b, seed, 4, 0.05 * K.k.uKJag.v), half, i: 1.1 * f }];
@@ -690,7 +702,24 @@ export class LightningFx {
           const hop: ArcHop = { a: top, b: foot, n: r.n, carry: r.carry, seed: r.seed, k, age, fromStaff: true, link: 0, strands: () => (s ??= strikeStrands(top, foot, r.n, r.seed)) };
           if (k > 0) C.bolt(hop);
           if (age < C.linger) C.trail(hop);
+          for (const q of strikeSatellites(r.n, r.seed)) {
+            const a = age - q.wait;
+            if (a < 0) continue;
+            const x = r.x + q.dx, y = r.y + q.dy, b1: V3 = [x, g(x, y), y], a1: V3 = [x + 0.4 * q.dx, gy + SKY, y - 0.3], k1 = fadeOf(a, snapFade);
+            let s1: Strand[] | null = null;
+            const small: ArcHop = { a: a1, b: b1, n: 1, carry: 1, seed: q.seed, k: k1, age: a, fromStaff: false, link: 1, strands: () => (s1 ??= linkStrands(a1, b1, r.n, q.seed, 1)) };
+            if (k1 > 0) C.bolt(small);
+            if (a < C.linger) C.trail(small);
+          }
           continue;
+        }
+        for (const q of strikeSatellites(r.n, r.seed)) {
+          const a = age - q.wait, k1 = fadeOf(a, snapFade);
+          if (k1 <= 0) continue;
+          const x = r.x + q.dx, y = r.y + q.dy, gq = g(x, y), full = k1 >= 1;
+          B.line(channel([x + 0.4 * q.dx, gy + SKY, y - 0.3], [x, gq, y], q.seed, 12, 0.05 * K.k.uKJag.v), full ? 0.1 : 0.07, (full ? 1.3 : 0.9) * k1);
+          if (full) B.dot([x, gq + 0.2, y], 0.22 * K.k.uKImpact.v, 1.4);
+          this.sparks([x, gq + 0.1, y], q.seed, k1, 5, 0.8);
         }
         if (k > 0) {
           const imp = K.k.uKImpact.v, full = k >= 1;
@@ -705,7 +734,7 @@ export class LightningFx {
         }
         // the air it leaves: a column of charged air up its path and a big pocket where it landed
         this.air([r.x + 0.3 * (hash(r.seed) - 0.5), gy + 6, r.y - 0.15], [r.x, gy + 0.6, r.y], r.n, r.seed, age, true, 2);
-        if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 1.3 + 0.15 * r.n, age / scorchLife, r.seed);
+        if (age < scorchLife) this.scorchAt(sc++, r.x, r.y, 0.55 + 0.9 * Math.sqrt(r.n), age / scorchLife, r.seed);
       } else if (r.kind === 'discharge') {
         // the flash at the caster and short bolts crackling out over the floor round them (the bolts to bodies are zaps)
         const k = fadeOf(age, snapFade), gy = g(r.x, r.y);
@@ -756,15 +785,15 @@ export class LightningFx {
       if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i]) continue;
       const shock = aurasOn(w, i).find((k) => auraRunes(w, k, EL.lightning)); // a second one beats with it: the arcs that hit are drawn apart
       if (shock === undefined) continue;
-      const [x, z] = bodyAt(i), y = g(x, z), strength = auraStrength(w, i);
+      const [x, z] = bodyAt(i), y = g(x, z), strength = auraStrength(w, i), wide = auraReach(w, shock) / STRUCT.auraRadius, arcs = Math.round(5 * wide);
       const pulse = ((s.aura[shock] % 30 || 30) / 30) ** 5;
-      for (let j = 0; j < 5; j++) {
-        const phase = t + j * 0.4, seed = 89 * Math.floor(phase / 2) + 13 * j + i;
-        const age = phase % 2; // Five channels over two seconds, with full-speed fades.
-        const a = (j + hash(seed)) * Math.PI * 0.4;
+      for (let j = 0; j < arcs; j++) {
+        const phase = t + (j * 2) / arcs, seed = 89 * Math.floor(phase / 2) + 13 * j + i;
+        const age = phase % 2; // Five channels over two seconds (more on a wider aura), with full-speed fades.
+        const a = ((j + hash(seed)) * Math.PI * 2) / arcs;
         const h = (1.35 + hash(seed + 1)) * (1 - 0.5 * Math.max(0, Math.sin(a)));
         const start: V3 = [x + 0.49 * Math.cos(a), y + h, z + 0.49 * Math.sin(a)];
-        const r = 1.06 + 0.53 * hash(seed + 2), endAngle = a + hash(seed + 3) - 0.5;
+        const r = (1.06 + 0.53 * hash(seed + 2)) * wide, endAngle = a + hash(seed + 3) - 0.5;
         const ex = x + r * Math.cos(endAngle), ez = z + r * Math.sin(endAngle);
         const end: V3 = [ex, g(ex, ez) + 0.04, ez];
         const k = strength * (0.74 + 0.23 * pulse) * fadeOf(age, 0.22, 0.065);

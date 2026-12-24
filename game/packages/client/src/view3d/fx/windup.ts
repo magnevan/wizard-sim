@@ -18,13 +18,13 @@ const MOTES = 40;
 
 const MOTION = /* glsl */ `
 uniform vec3 uHand;
-uniform float uP;
+uniform float uP, uBig;
 Particle emitParticle(float k, float back) {
   float p = clamp(uP, 0.0, 1.0);
   Particle o = P0();
   // the glow gathering at the hand
   if (k < 0.5) {
-    o.alive = true; o.pos = uHand; o.size = 0.22 + 0.6 * p * p;
+    o.alive = true; o.pos = uHand; o.size = (0.22 + 0.6 * p * p) * uBig;
     o.col = vec4(p, 1.0, 0.0, 1.0);
     return o;
   }
@@ -32,12 +32,12 @@ Particle emitParticle(float k, float back) {
   float s = rnd(k, 1.0) * 0.45, q = clamp((p - s) / (1.0 - s), 0.0, 1.0);
   if (q <= 0.0 || q >= 0.98) return o;
   vec3 dir = normalize(vec3(rnd(k, 2.0) - 0.5, (rnd(k, 3.0) - 0.35) * 0.9, rnd(k, 4.0) - 0.5));
-  float ease = q * q * (3.0 - 2.0 * q), R = (0.6 + 0.55 * rnd(k, 5.0)) * (1.0 - ease);
+  float ease = q * q * (3.0 - 2.0 * q), R = (0.6 + 0.55 * rnd(k, 5.0)) * uBig * (1.0 - ease);
   float a = (rnd(k, 6.0) - 0.5) * 2.4 * ease, ca = cos(a), sa = sin(a);
   dir.xz = vec2(ca * dir.x - sa * dir.z, sa * dir.x + ca * dir.z);
   o.alive = true;
   o.pos = uHand + dir * R;
-  o.size = (0.08 + 0.06 * rnd(k, 7.0)) * (0.7 + 0.5 * q);
+  o.size = (0.08 + 0.06 * rnd(k, 7.0)) * (0.75 + 0.25 * uBig) * (0.7 + 0.5 * q);
   o.stretch = 0.04;
   o.col = vec4(p, 0.0, q, smoothstep(0.0, 0.15, q));
   return o;
@@ -66,7 +66,7 @@ export class WindupTells {
     for (let i = 0; i < MAX_SEATS; i++) {
       const b = new ParticleBatch({
         motion: MOTION, look: LOOK, cap: MOTES + 1, order: 5, soft: 0.2,
-        uniforms: { uHand: { value: new THREE.Vector3() }, uP: { value: 0 }, uLight: { value: new THREE.Vector3(1, 1, 1) }, uMid: { value: new THREE.Vector3(1, 1, 1) } },
+        uniforms: { uHand: { value: new THREE.Vector3() }, uP: { value: 0 }, uBig: { value: 1 }, uLight: { value: new THREE.Vector3(1, 1, 1) }, uMid: { value: new THREE.Vector3(1, 1, 1) } },
       });
       b.u.uSeed.value = 31 + i * 7;
       b.count = MOTES + 1;
@@ -92,7 +92,7 @@ export class WindupTells {
       const p = Math.min(1, (total - s.timer[i] + alpha) / (total + 1));
       const [x, y] = bodyAt(i), f = w.bodies.face[i] * Math.PI * 2;
       (b.u.uHand.value as THREE.Vector3).set(x + Math.cos(f) * HAND.forward, heightAt(x, y) + HAND.height, y + Math.sin(f) * HAND.forward);
-      b.u.uP.value = p;
+      b.u.uP.value = p; b.u.uBig.value = 1 + 0.3 * (Math.min(5, Math.max(1, s.castLen[i])) - 1);
       const pal = palOf(spec.heal ? EL.life : spec.look || spec.form);
       (b.u.uLight.value as THREE.Vector3).set(...pal.light);
       (b.u.uMid.value as THREE.Vector3).set(...pal.mid);

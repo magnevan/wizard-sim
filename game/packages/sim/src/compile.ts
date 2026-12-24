@@ -8,7 +8,7 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { EL, elementName, payloadCounts } from './elements';
-import { SHAPES } from './config';
+import { SHAPES, grown } from './config';
 
 /** Is this imbued burst a line? Earth makes it one, leading it or lending it its shape (a Life burst with Earth). */
 export const imbueLine = (spec: SpellSpec): boolean => spec.form === EL.earth || (spec.form === EL.life && spec.counts[EL.earth - 1] > 0);
@@ -20,19 +20,22 @@ export const imbueStretch = (aim: number): number =>
 /** How far the imbued burst reaches, u: an Earth line is long, a Lightning-led one forks further than the cone; `stretch` (imbueStretch) lengthens it. */
 export function imbueReach(spec: SpellSpec, stretch = 0): number {
   const extra = Math.max(0, spec.power - 1), far = 1 + (SHAPES.imbueFarReach - 1) * stretch;
-  const reach = (imbueLine(spec) ? SHAPES.imbueLineRange + SHAPES.imbueLinePerRune * extra : (spec.form === EL.lightning ? SHAPES.forkRange : SHAPES.imbueRange) + SHAPES.imbuePerRune * extra) * far;
+  const reach = (imbueLine(spec) ? SHAPES.imbueLineRange + SHAPES.imbueLinePerRune * extra : grown(spec.form === EL.lightning ? SHAPES.forkRange : SHAPES.imbueRange, spec.power)) * far;
   return spec.heal ? reach : Math.min(SHAPES.imbueReachMax, reach);
 }
 
 /** The burst cone's half-angle (turns) at a stretch: aimed further out, it narrows. */
-export const imbueHalf = (stretch = 0): number => SHAPES.imbueHalf * (1 - (1 - SHAPES.imbueFarHalf) * stretch);
+export const imbueHalf = (stretch = 0, runes = 1): number => Math.min(SHAPES.imbueHalf, grown(SHAPES.imbueHalf * (1 - (1 - SHAPES.imbueFarHalf) * stretch), runes));
+
+/** An Earth line's half-width, u: wider with its runes. */
+export const imbueLineHalf = (runes: number): number => grown(SHAPES.imbueLineHalf, runes);
 
 /** How far the Healing burst (shape 'palm') reaches, u: SHAPES.palmRange, stretched by the aim and a rune longer each like the other bursts. */
 export const palmReach = (spec: SpellSpec, stretch = 0): number =>
-  (SHAPES.palmRange + SHAPES.imbuePerRune * Math.max(0, spec.power - 1)) * (1 + (SHAPES.imbueFarReach - 1) * stretch);
+  grown(SHAPES.palmRange, spec.power) * (1 + (SHAPES.imbueFarReach - 1) * stretch);
 
 /** The Healing burst's half-angle (turns): narrow up close, and never wider than a stretched burst's. */
-export const palmHalf = (stretch = 0): number => Math.min(SHAPES.palmHalf, imbueHalf(stretch));
+export const palmHalf = (stretch = 0, runes = 1): number => grown(Math.min(SHAPES.palmHalf, imbueHalf(stretch)), runes);
 
 export type Shape =
   | 'beam' | 'spray' | 'arc' | 'missile' | 'stream' // Force

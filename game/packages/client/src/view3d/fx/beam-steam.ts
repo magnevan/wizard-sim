@@ -10,7 +10,7 @@
  * (a hot core jet with billows shearing off it, the default) or 1 (a pressurised volume of narrowed, streaked billows).
  */
 import * as THREE from 'three';
-import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
+import { LINE_HEAD, PART_HEAD, beamGirth, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { GroundStrip } from './beam-strip';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
@@ -420,19 +420,19 @@ class SteamParts implements BeamParts {
   }
 
   update(f: BeamFrame): void {
-    const n = f.n, V = this.V;
+    const n = f.n, V = this.V, girth = beamGirth(n);
     this.sheet.value = FIRE_TEX.smokeburn;
     const dir = (V.uDir.value as THREE.Vector3).subVectors(f.b, f.a);
     if (dir.lengthSq() > 1e-8) dir.y = 0;
     if (dir.lengthSq() > 1e-8) dir.normalize(); else dir.set(1, 0, 0);
     (V.uA.value as THREE.Vector3).copy(f.a);
     const floorY = f.groundY - f.a.y;
-    (V.uLo.value as THREE.Vector3).set(-0.5, Math.max(floorY, -0.9), -0.95);
-    (V.uHi.value as THREE.Vector3).set(f.len + 0.9, 1.3 + 0.4 * f.after, 0.95);
+    (V.uLo.value as THREE.Vector3).set(-0.5, Math.max(floorY, -0.9 * girth), -0.95 * girth);
+    (V.uHi.value as THREE.Vector3).set(f.len + 0.9, 1.3 * girth + 0.4 * f.after, 0.95 * girth);
     // steam is let go faster than Arcane's 1.6 s linger, as Fire's is
     const after = Math.min(1, f.after * 2.2);
     V.uLen.value = f.len; V.uAge.value = f.age; V.uOn.value = f.on; V.uAfter.value = after; V.uN.value = n; V.uFloorY.value = floorY;
-    V.uW.value = 0.2 + 0.025 * n; V.uV.value = 14 + 1.5 * n;
+    V.uW.value = (0.2 + 0.025 * n) * girth; V.uV.value = 14 + 1.5 * n;
     // the front travels out behind the sim's line, so the launch reads as steam thrown; it bursts on what it hits
     const front = Math.min(f.len, Math.max(0, f.age) * FRONT_V), arrive = f.len / FRONT_V, landed = front >= f.len - 1e-3;
     V.uFront.value = f.after > 0 ? f.len : front;

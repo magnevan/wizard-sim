@@ -6,7 +6,7 @@
  * field between it and the enemy. Per enemy there is only a memory: who it last saw (`seenT`) and where (`seenX/Y`).
  * why: code/2026-12-21-water-states
  */
-import { auraRunes, aurasOn } from './auras';
+import { auraReach, auraRunes, aurasOn } from './auras';
 import { STATUS, STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
@@ -26,6 +26,13 @@ export function veilLeft(w: World, t: number): number {
   return left;
 }
 
+/** How far the cloud of seat t's Steam veil reaches (u): it scalds that far, but an enemy has to come within the one-rune reach to see its wearer. */
+export function veilReach(w: World, t: number): number {
+  let r = 0;
+  for (const k of aurasOn(w, t)) if (auraRunes(w, k, EL.water) && auraRunes(w, k, EL.fire)) r = Math.max(r, auraReach(w, k));
+  return r;
+}
+
 /** Is wall k a Steam-coated field (a wizard's curtain of Water and Fire runes)? */
 const steamField = (w: World, k: number): boolean =>
   w.walls.type[k] === WALL.curtain && w.walls.owner[k] >= 0 && w.walls.els[k * N_EL + EL.water - 1] > 0 && w.walls.els[k * N_EL + EL.fire - 1] > 0;
@@ -43,7 +50,7 @@ export function hiddenFrom(w: World, i: number, t: number): boolean {
   const b = w.bodies;
   if (b.kind[i] !== KIND.enemy || b.team[i] === b.team[t]) return false;
   const dist = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-  // the veil is a cloud round the wearer: an enemy inside it sees
+  // the veil is a cloud round the wearer: an enemy close to them sees, however wide more runes make the cloud
   if (steamVeil(w, t) && dist > STRUCT.auraRadius + b.r[i]) return true;
   const z = w.zones;
   for (let k = 0; k < MAX_ZONES; k++) {

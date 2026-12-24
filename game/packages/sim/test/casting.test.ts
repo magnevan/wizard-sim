@@ -804,8 +804,8 @@ describe('Area and Place', () => {
     const two = range(8);
     two.d.queue('water', 'water').place(4, 0, 30);
     expect(two.w.zones.life[rainOf(two.w)]).toBeGreaterThan(T(SHAPES.rainLife + SHAPES.rainPerRune) - 70);
-    // and wider: the user wanted both. The same +0.4 u a rune as every Place patch.
-    expect(two.w.zones.r[rainOf(two.w)]).toBeCloseTo(SHAPES.patchRadius + 0.4);
+    // and wider: the user wanted both. Twice the ground, as every spell with a rune more.
+    expect(two.w.zones.r[rainOf(two.w)]).toBeCloseTo(SHAPES.patchRadius * Math.SQRT2);
   });
 
   it('rain keeps dousing: a burning body walking in at 3 s is put out, then soaked', () => {

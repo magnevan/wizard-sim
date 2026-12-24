@@ -3,7 +3,7 @@
  * its look (docs/threads/spell-effects-3d.md, "Split the shape from the look"). Taken out of the Frost ring (cold.ts),
  * the first ring built; each element's ring supplies only its parts and its timing.
  *
- * - **Where and how big**: the sim's burst event (its radius, SHAPES.novaRadius + novaPerRune a rune; the sim hits the
+ * - **Where and how big**: the sim's burst event (its radius, effects.ts ringReach; the sim hits the
  *   whole disc at once), and the runes read back from the radius.
  * - **The front**: it starts at `RING.r0` and eases out to the radius (`frontR`); a bigger ring takes longer in
  *   proportion (`stretchOf`), so a front always travels at about the same speed.
@@ -43,7 +43,7 @@ export function stonePops(e: { x: number; y: number; x2?: number; y2?: number })
 /** How much slower than the tuned timing a ring of radius r plays. */
 export const stretchOf = (r: number): number => Math.min(3, Math.max(0.7, r / SHAPES.novaRadius));
 /** The runes behind a ring of radius r (the sim's radius ladder, read back). */
-export const runesOf = (r: number): number => Math.max(1, Math.min(5, Math.round((r - SHAPES.novaRadius) / SHAPES.novaPerRune) + 1));
+export const runesOf = (r: number): number => Math.max(1, Math.min(5, Math.round((r / SHAPES.novaRadius) ** 2)));
 /** The front's radius at q reach times (0 at the cast, 1 at the full radius r). */
 export const frontR = (r: number, q: number): number => RING.r0 + (r - RING.r0) * (1 - Math.pow(1 - Math.min(1, Math.max(0, q)), RING.ease));
 
@@ -69,7 +69,7 @@ export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N },
  * `tick` is when the ring is drawn going off; `cast`, if set, the sim tick it was cast on (the lab's held Arcane charge
  * draws it later: see heldTicks).
  */
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; parting?: SpellSpec }
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec }
 
 /** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
 export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));

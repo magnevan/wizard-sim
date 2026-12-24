@@ -40,7 +40,7 @@ import { burstLead, stoneExtra, isArcaneBurst, isArcaneNova, isZoneBlast, type C
 import { fxTexLoad } from './tex-ready';
 
 /** The release: seconds the shock is thrown out for (it's gone by then); the shell's height. */
-const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.12 };
+const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.4 };
 /** The dispel: how long the shell holds before it shatters, the ring's lift, and how long it all lasts. */
 const DISPEL = { crack: DISPEL_SHELL.hold, lift: 0.5, life: 1.3, r: 0.6 };
 /** Where the staff's head is when the view gives no hand: up and a little ahead of the body. */
@@ -733,7 +733,7 @@ class Slot {
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
     if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
-    const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = runesOf(w.rec.r), L = ch;
+    const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = w.rec.n ?? runesOf(w.rec.r), L = ch;
     // An explosion of compressed magic: nothing races to an edge and halts. The shock is thrown out under
     // drag and fades out as it slows; the circle is a sigil flashed at the centre that swells a little and goes out.
     const T = ARC.burst, drag = 7, sh = (s: number) => RING.r0 + (rr * 1.05 - RING.r0) * (1 - Math.exp(-drag * s)) / (1 - Math.exp(-drag * T));
@@ -913,7 +913,7 @@ export class ArcaneNovas {
       }
       // a delayed blast going off: a whole one where it was placed
       if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {
-        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2, seed: tick % 9973, n: gone.find((g) => g.blast && g.x === e.x && g.y === e.y)?.n, path: [] }, face: 0, half: Math.PI, ring: false });
       }
       // the dispel, on the caster or the ally it was thrown at
       if (e.kind === 'note' && e.ev === EV.dispel && !this.bursts.some((b) => !!b.dispel && b.rec.cast === tick && b.rec.who === e.who && b.dispel.src === e.src)) {

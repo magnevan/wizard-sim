@@ -12,7 +12,7 @@
  * Layers, back to front: the ground (a hot line under the front, then the scorch); smoke; the wave itself, a volume of
  * burning gas (see the volume's docblock below); a white flash where it starts.
  *
- * Sizes and timing are the sim's: the ring's radius from its burst event (SHAPES.novaRadius + novaPerRune a rune), the
+ * Sizes and timing are the sim's: the ring's radius from its burst event (the sim's ringReach), the
  * burst's reach and half-angle from its imbue event (SHAPES.imbueRange...; effects.ts imbue()). The sim hits the whole
  * area at once; the wave takes the Frost ring's speed to get there (ring-shape.ts). The ring follows a caster who walks
  * (ring-shape.ts); the burst stays where it was thrown.
@@ -482,11 +482,12 @@ class Slot {
   draw(w: Wave, age: number, heightAt: (x: number, y: number) => number): number {
     const r = w.rec;
     if (this.wave !== w) { this.wave = w; this.covered = ''; }
-    const n = w.ring ? runesOf(r.r) : Math.max(1, Math.min(5, 1 + Math.round((r.r - 2.5) / 0.6)));
+    // (the lotus's arc has its own gas, whatever its runes: FIRE_WAVE.wall)
+    const n = w.wall ? 5 : r.n ?? (w.ring ? runesOf(r.r) : 1), tall = w.wall ? 1 : 1 + 0.35 * (n - 1), deep = w.wall ? 1 : 1 + 0.2 * (n - 1);
     const Tr = FIRE_WAVE.reach * stretchOf(r.r), q = age / Tr;
     const gy = heightAt(r.x, r.y);
     const gas = w.wall ? FIRE_WAVE.wall : FIRE_WAVE;
-    this.S.uWidth.value = gas.width; this.S.uLift.value = gas.lift; this.S.uRoll.value = gas.roll; this.S.uFill.value = gas.fill;
+    this.S.uWidth.value = gas.width * deep; this.S.uLift.value = gas.lift * tall; this.S.uRoll.value = gas.roll; this.S.uFill.value = gas.fill;
     for (const b of [this.smoke, this.flash, this.sparks, this.embers, this.ground]) b.u.uSeed.value = r.seed;
     this.S.uSeed.value = r.seed;
     if (w.ring) fillPath(this.P.uPath.value, r); else for (const v of this.P.uPath.value) v.set(r.x, r.y);
@@ -501,7 +502,7 @@ class Slot {
     };
     this.sheet.visible = q < 1.75;
     {
-      const [bx, by] = w.ring ? centerAt(r, age) : [r.x, r.y], R = r.r * (1 + FIRE_WAVE.overrun) + 1.4, H = gas.lift * 1.6 + 0.2;
+      const [bx, by] = w.ring ? centerAt(r, age) : [r.x, r.y], R = r.r * (1 + FIRE_WAVE.overrun) + 1.4, H = gas.lift * tall * 1.6 + 0.2;
       (this.S.uBoxC.value as THREE.Vector3).set(bx, gy + H / 2 - 0.1, by);
       (this.S.uBoxH.value as THREE.Vector3).set(R, H / 2, R);
     }
@@ -584,7 +585,7 @@ export class FireWaves {
       }
       if (dup || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e))) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false, wall: !!w.mode.possession?.open && possessed(w, e.who) });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, n: possessed(w, e.who) ? undefined : Math.min(5, specOf(w, e.who).power), path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false, wall: !!w.mode.possession?.open && possessed(w, e.who) });
     }
     // Arcane: a delayed blast going off (the sim's ZONE.blast: a burst event at the zone, not at the caster) is a whole
     // ring of the wave standing where it was placed (zone-sigil.ts draws its fuse)

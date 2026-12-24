@@ -34,7 +34,9 @@ found three things wrong at the game camera, each with a cause that would come b
   volume one of them passes through fades like one in front of the wizard (with its range), unless a taller volume of
   the same building stands against it from behind (`backs`: their boxes meet in plan, and its middle is further from
   the camera): gone, it would bare that volume's plain wall and the empty floor where it stood (A-03's low block in
-  front of the hall's wing, round 1). Other pieces don't count for these rays (no circle through a tree or lamp beside
+  front of the hall's wing, round 1). A volume that stands on its own roof and fades with it is no such volume: until 2026-12-24 the
+  turrets on a tower's own roof kept the tower standing, and at the garden's corner on the way back it covered half the
+  picture and a wizard before it faded. Other pieces don't count for these rays (no circle through a tree or lamp beside
   the walkers). Buildings on the far side or beside the wizards past those points are left alone (`fade.test.ts`).
 - **Tree shade never stacks.** `kit-render.ts shadeRadii`: each shaded set piece's disc is cut to half the way to the
   nearest other one at about its height, so two never overlap; one cut below 35% of its own is dropped. A lone tree

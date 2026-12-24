@@ -32,6 +32,8 @@ const CLOSE = 0.6, FAINT = 0.55;
 const BRIGHT = 1.1, BRIGHTENS = 3;
 /** u from the view's middle within which any of this is drawn. */
 const SEEN = 60;
+/** A cover that isn't drawn. */
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /** How bright a lamp is, `s` s after it lit (negative: dark): 0, then over 1 as it catches, then 1. */
 export function lampLevel(s: number): number {
@@ -151,6 +153,9 @@ export class HomeView {
   private readonly lamps: Lamp[] = HOME.lamps.flatMap((g, group) => g.map(([x, y]) => ({ group, x, y, wall: group >= WALLS[0] && group <= WALLS[1] })));
   private readonly panes: THREE.InstancedMesh;
   private readonly halos: THREE.Sprite[] = [];
+  /** Where each lamp's cover goes, and whether it is there now. */
+  private readonly covers: THREE.Matrix4[] = [];
+  private readonly shown: boolean[] = [];
   private readonly pools: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly people: (Person | null)[] = PEOPLE.map(() => null);
   private readonly letters: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -197,15 +202,15 @@ export class HomeView {
 
   hide(): void { this.group.removeFromParent(); this.court.removeFromParent(); this.arrow.hide(); }
 
-  /** `view` is the middle of the picture (scene), `now` the page's clock (ms); `local` says whether a seat is this screen's, `drawn` where it is. */
-  sync(w: World, now: number, view: THREE.Vector3, local: (seat: number) => boolean, drawn: (seat: number) => readonly [number, number], ground: Ground): void {
+  /** `view` is the middle of the picture (scene), `now` the page's clock (ms); `local` says whether a seat is this screen's, `drawn` where it is, and `gone` how far the passage a lantern hangs in is faded (fade.ts). */
+  sync(w: World, now: number, view: THREE.Vector3, local: (seat: number) => boolean, drawn: (seat: number) => readonly [number, number], ground: Ground, gone: (p: THREE.Vector3) => number): void {
     const bench = benchAt(w), home = goingHome(w);
     // the passage's glow on its walls comes back with its lanterns
     const walls = this.lamps.filter((l) => l.wall);
     setWallGlow(home || wayDark(w) ? walls.reduce((a, l) => a + Math.min(1, lampLevel(homeLamp(w, l.group))), 0) / walls.length : 1);
     setChannelGlow(home ? 1 + BRIGHT * smooth(homeFor(w) / BRIGHTENS) : 1);
     if (!w.home || !bench || (!home && !wayDark(w))) { this.point(w, now, false, local, drawn, ground); this.hide(); return; }
-    this.light(w, view, ground);
+    this.light(w, view, ground, gone);
     this.point(w, now, home, local, drawn, ground);
     if (home) for (const p of PEOPLE) model(p.slug);   // (fetched as the walk begins, so that nobody appears late)
     const there = ground(bench.x, bench.y);
@@ -216,7 +221,7 @@ export class HomeView {
   }
 
   /** The lamps: a cover over each one's glass, smoked while it is out, and its light once it is lit. */
-  private light(w: World, view: THREE.Vector3, ground: Ground): void {
+  private light(w: World, view: THREE.Vector3, ground: Ground, gone: (p: THREE.Vector3) => number): void {
     if (this.placed !== w.def) {
       this.placed = w.def;
       this.lamps.forEach((l, k) => {
@@ -226,6 +231,7 @@ export class HomeView {
         const floor = l.wall ? at(0, l.y).y : p.y;
         this.halos[k].position.set(p.x, floor + (l.wall ? WALL_Y : LAMP_Y), p.z + 0.2);
         this.at.position.set(p.x, floor + (l.wall ? WALL_Y : LAMP_Y), p.z); this.at.scale.set(size[0], size[1], size[2]); this.at.rotation.set(0, 0, 0); this.at.updateMatrix();
+        this.covers[k] = this.at.matrix.clone(); this.shown[k] = true;
         this.panes.setMatrixAt(k, this.at.matrix);
         this.pools[k].position.copy(at(l.wall ? l.x * 0.62 : l.x, l.y + 0.4)); this.pools[k].position.y += 0.09;
       });
@@ -235,10 +241,13 @@ export class HomeView {
     this.lamps.forEach((l, k) => {
       const h = this.halos[k], level = lampLevel(homeLamp(w, l.group)), seen = Math.hypot(h.position.x - view.x, h.position.z - view.z) < SEEN;
       any ||= seen;
+      // (a passage faded out of the way takes its lanterns with it, so their covers and light go too, or they hang in the air)
+      const off = l.wall && seen ? gone(h.position) : 0, shown = off < 0.5;
+      if (shown !== this.shown[k]) { this.shown[k] = shown; this.panes.setMatrixAt(k, shown ? this.covers[k] : NOWHERE); this.panes.instanceMatrix.needsUpdate = true; }
       this.panes.setColorAt(k, this.tint.setScalar(level > 0 ? 0.25 + 0.95 * level : 0.03));
-      h.visible = this.pools[k].visible = seen && level > 0;
-      if (!h.visible) return;
-      h.material.opacity = Math.min(1, level * SHINE) * (l.wall ? FAINT : 1); h.scale.setScalar(HALO * (0.75 + 0.25 * level) * (l.wall ? CLOSE : 1));
+      this.pools[k].visible = seen && level > 0; h.visible = this.pools[k].visible && off < 1;
+      if (!this.pools[k].visible) return;
+      h.material.opacity = Math.min(1, level * SHINE) * (1 - off) * (l.wall ? FAINT : 1); h.scale.setScalar(HALO * (0.75 + 0.25 * level) * (l.wall ? CLOSE : 1));
       this.pools[k].material.opacity = Math.min(1, level * SPILL); this.pools[k].scale.setScalar(POOL);
     });
     if (this.panes.instanceColor) this.panes.instanceColor.needsUpdate = true;

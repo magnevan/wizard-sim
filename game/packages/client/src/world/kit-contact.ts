@@ -294,6 +294,7 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
   geo.computeBoundingSphere();
   // (as the steps' contact film: unlit, the same dark over lit and shaded floor, pulled toward the camera so it wins)
   filmMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  filmMat.userData.anyOrder = true;   // nearly one dark tone, so overlapping films look the same drawn in any order (view3d/kit-batch.ts cuts them into tiles)
   const mesh = new THREE.Mesh(geo, filmMat);
   mesh.name = 'foot-contact'; mesh.raycast = () => undefined;
   mesh.renderOrder = 0.5;   // (before the glyph lines, renderOrder 1, so their glow lies over the film, never dimmed by it)

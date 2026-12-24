@@ -4,6 +4,8 @@
  * the scene (so what is out of view still isn't drawn) or copy by copy, and per material:
  *  - a model repeated with one stock material (piers, balustrades, lanterns, urns) becomes one BatchedMesh holding
  *    every copy: one call a pass, and each copy still culled on its own, in the shadow pass too;
+ *  - a mesh that spans many cells (a floor, the kerbs, the film under what stands on the ground: one mesh each over the
+ *    whole map) is cut into tiles, so only the ground in view is drawn (kit-tiles.ts);
  *  - everything else is merged into one mesh per material and cell, baked into world space.
  * The pieces stay where they were, hidden: what raycasts them (the ground's height, the cursor, fade.ts's tests) finds
  * them as before. A piece drawn wholly by batches is parked (hidden as a whole and frozen), so a frame's cost follows
@@ -19,12 +21,16 @@
  */
 import * as THREE from 'three';
 import { PITCH } from './camera3d';
+import { cornersOf, tilesOf } from './kit-tiles';
+import { cullOnceDrawn } from '../world/seen-once';
 import { runAll, type Step } from '../slices';
 
 /** A cell's side (u). */
 const CELL = 16;
 /** The side (u) of the squares the merged meshes are left out by when nothing sees them (KitBatch.cull). */
 const SQUARE = 32;
+/** The same for meshes wider than such a square (kit-tiles.ts). */
+const WIDE = 128;
 /** A geometry drawn at least this often with one stock material is batched copy by copy rather than merged. */
 const INST_MIN = 3;
 
@@ -34,7 +40,10 @@ const INST_MIN = 3;
  */
 const LATE = 0.1;
 
-type Slot = { mesh: THREE.Mesh; start: number; count: number } | { bm: THREE.BatchedMesh; i: number };
+type Slot = { mesh: THREE.Mesh; start: number; count: number } | { tile: THREE.Mesh } | { bm: THREE.BatchedMesh; i: number };
+
+/** A square of the map: its meshes under a node, what they reach, and those to be drawn once wherever they are (seen-once.ts). */
+interface Square { node: THREE.Object3D; ball: THREE.Sphere; unseen: THREE.Mesh[] }
 
 export interface KitBatch {
   /** The batched meshes (add to the scene beside the hidden pieces), the merged ones under a node per square of the map. */
@@ -52,8 +61,8 @@ export interface KitBatch {
   cut(piece: THREE.Object3D, on: boolean): void;
   /** Free the batches' GPU data (their geometry, and the BatchedMeshes' matrix textures). */
   dispose(): void;
-  /** parked: the pieces drawn wholly by batches, hidden and frozen (freeze); frozen: the other pieces frozen (none turns). */
-  stats: { sources: number; merged: number; instanced: number; left: number; parked: number; frozen: number };
+  /** tiled: the meshes cut into tiles; parked: the pieces drawn wholly by batches, hidden and frozen (freeze); frozen: the other pieces frozen (none turns). */
+  stats: { sources: number; merged: number; instanced: number; tiled: number; left: number; parked: number; frozen: number };
 }
 
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
@@ -76,11 +85,10 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
   kit.updateMatrixWorld(true);
   const group = new THREE.Group(), meshes: THREE.Mesh[] = [];
   group.name = 'kit-batches';
-  const stats = { sources: 0, merged: 0, instanced: 0, left: 0, parked: 0, frozen: 0 };
+  const stats = { sources: 0, merged: 0, instanced: 0, tiled: 0, left: 0, parked: 0, frozen: 0 };
   type Src = { mesh: THREE.Mesh; piece: THREE.Object3D; m: THREE.Matrix4; s: number; cat: string; order?: Uint32Array };
   const srcs: Src[] = [];
   for (const piece of kit.children) {
-    if (piece.userData.floor) continue;   // the floors: few, large, and what everything stands on
     if (piece.userData.noBatch) continue;   // a piece whose shaders read its own space (a building, kit-buildings.ts)
     const walk = (o: THREE.Object3D, moving: boolean) => {
       if (!o.visible) return;
@@ -134,34 +142,50 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     group.add(bm); meshes.push(bm); stats.instanced++;
     yield { text: `${stats.instanced} repeated models` };
   }
-  // the rest: merged by material, attributes, shadow flags, scale and cell
-  const merge = new Map<string, Src[]>();
+  // the rest: merged by material, attributes, shadow flags, scale and cell (but one cut into tiles: below)
+  const merge = new Map<string, Src[]>(), tiled: { s: Src; tiles: Uint32Array[] }[] = [];
   for (const s of srcs) {
     if (instanced.has(s)) continue;
+    // (a floor too small to cut is a tile of its own, not merged: baked into world space, its shader's joints would shift a hair)
+    const tiles = isCards(s.mesh) ? null : tilesOf(s.mesh.geometry, s.m) ?? (s.piece.userData.floor ? [cornersOf(s.mesh.geometry)] : null);
+    if (tiles) { tiled.push({ s, tiles }); continue; }
     const g = s.mesh.geometry, sig = Object.keys(g.attributes).sort().map((n) => `${n}${g.attributes[n].itemSize}`).join(',');
     const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}|${s.mesh.layers.mask}|${s.mesh.renderOrder}`;
     let l = merge.get(k); if (!l) merge.set(k, (l = [])); l.push(s);
   }
   const cards: { mesh: THREE.Mesh; near: number }[] = [];
-  const squares = new Map<string, { node: THREE.Object3D; ball: THREE.Sphere }>(), ball = new THREE.Sphere();
+  const squares = new Map<string, Square>(), ball = new THREE.Sphere();
   const toSquare = (mesh: THREE.Mesh) => {
-    mesh.updateMatrix(); ball.copy(mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrix);
-    const k = `${Math.floor(ball.center.x / SQUARE)},${Math.floor(ball.center.z / SQUARE)}`;
+    if (mesh.matrixAutoUpdate) mesh.updateMatrix();
+    ball.copy(mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrix);
+    // (what is wider than a square, a tile of the ground, goes in squares of its own: it would hold the small meshes beside it in view)
+    const side = ball.radius > SQUARE ? WIDE : SQUARE, k = `${side}: ${Math.floor(ball.center.x / side)},${Math.floor(ball.center.z / side)}`;
     let q = squares.get(k);
-    if (!q) { squares.set(k, (q = { node: new THREE.Object3D(), ball: ball.clone() })); q.node.name = `kit-square ${k}`; group.add(q.node); }
+    if (!q) { squares.set(k, (q = { node: new THREE.Object3D(), ball: ball.clone(), unseen: [] })); q.node.name = `kit-square ${k}`; group.add(q.node); }
     else q.ball.union(ball);
     q.node.add(mesh); meshes.push(mesh);
+    return q;
   };
   for (const list of merge.values()) {
     const leaves = isCards(list[0].mesh);
     const near = leaves ? nearFirst(list) : 0;
     const mesh = merged(list, slot);
     if (leaves) cards.push({ mesh, near });
-    else if (anyOrder(mesh.material as THREE.Material)) mesh.renderOrder = list[0].mesh.renderOrder;
-    else if ((mesh.material as THREE.Material).userData.drawLate) mesh.renderOrder = LATE;
+    else mesh.renderOrder = orderOf(list[0].mesh);
     mesh.layers.mask = list[0].mesh.layers.mask;   // (a ramp's slab is baked into the ground cache)
     toSquare(mesh); stats.merged++;
     yield { done: stats.merged, total: merge.size, unit: 'groups', text: '' };
+  }
+  for (const { s, tiles } of tiled) {
+    tiles.forEach((index, i) => {
+      const t = tileMesh(s, index), q = toSquare(t);
+      slot(s.piece, { tile: t });
+      // one tile is drawn wherever it is behind the loading screen, as the points it shares with the rest (the kerbs' are
+      // tens of MB) go to the graphics card then: left to first sight, that would stop the game (seen-once.ts)
+      if (!i) { cullOnceDrawn(t); q.unseen.push(t); }
+    });
+    stats.tiled++;
+    yield { done: stats.tiled, total: tiled.length, unit: 'meshes', text: 'cutting the ground into tiles' };
   }
   // the leaves go before everything else solid, the nearest batch first (nearFirst)
   cards.sort((a, b) => a.near - b.near).forEach((c, i) => { c.mesh.renderOrder = -1 + i / (cards.length + 1); });
@@ -184,13 +208,14 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     piece.traverse((o) => { if (o.name.toLowerCase().startsWith('spin')) turns = true; });
     if (!turns) { freeze(piece); stats.frozen++; }
   }
-  group.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+  group.traverse((o) => { if (o.matrixAutoUpdate) o.updateMatrix(); o.matrixAutoUpdate = false; });
   group.matrixAutoUpdate = false; kit.matrixAutoUpdate = false;
   // and the batches and the kit as a whole: a frame's update stops at them, and spinKit updates its turning parts itself
   group.updateMatrixWorld(true); freeze(group); freeze(kit);
   const cut = (piece: THREE.Object3D, on: boolean) => {
     for (const s of slots.get(piece) ?? []) {
       if ('bm' in s) { s.bm.setVisibleAt(s.i, !on); continue; }
+      if ('tile' in s) { s.tile.visible = !on; continue; }
       const idx = s.mesh.geometry.index!, src = s.mesh.userData.index as Uint32Array;
       if (on) (idx.array as Uint32Array).fill(0, s.start, s.start + s.count);
       else (idx.array as Uint32Array).set(src.subarray(s.start, s.start + s.count), s.start);
@@ -211,7 +236,10 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     view.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     let cast: THREE.Frustum | null = null;
     if (sun?.castShadow) { sun.shadow.updateMatrices(sun); cast = sun.shadow.getFrustum(); }
-    for (const q of all) q.node.visible = view.intersectsSphere(q.ball) || !!cast?.intersectsSphere(q.ball);
+    for (const q of all) {
+      if (q.unseen.length) q.unseen = q.unseen.filter((t) => !t.frustumCulled);
+      q.node.visible = q.unseen.length > 0 || view.intersectsSphere(q.ball) || !!cast?.intersectsSphere(q.ball);
+    }
   };
   const uncull = () => { for (const q of all) q.node.visible = true; };
   return { group, meshes, cull, uncull, cut, dispose, stats };
@@ -293,6 +321,32 @@ function nearFirst(list: { mesh: THREE.Mesh; m: THREE.Matrix4; order?: Uint32Arr
   }
   list.sort((a, b) => near.get(a)! - near.get(b)!);
   return near.get(list[0])!;
+}
+
+/** The draw order of a batch or tile of `m`: its own where that matters (anyOrder), else 0, or LATE. */
+const orderOf = (m: THREE.Mesh): number => {
+  const mat = m.material as THREE.Material;
+  return anyOrder(mat) ? m.renderOrder : mat.userData.drawLate ? LATE : 0;
+};
+
+/** A tile of a source: the triangles `index` lists, over the source's own points and where it stands, so it draws them as the source did. */
+function tileMesh(src: { mesh: THREE.Mesh; m: THREE.Matrix4; cat: string }, index: Uint32Array): THREE.Mesh {
+  const from = src.mesh, g = new THREE.BufferGeometry(), pos = from.geometry.attributes.position, v = new THREE.Vector3();
+  for (const [n, a] of Object.entries(from.geometry.attributes)) g.setAttribute(n, a);
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  // (three would measure every point of the source, not the tile's own)
+  const box = (g.boundingBox = new THREE.Box3()), ball = (g.boundingSphere = new THREE.Sphere());
+  for (const i of index) box.expandByPoint(v.fromBufferAttribute(pos, i));
+  box.getCenter(ball.center);
+  for (const i of index) ball.radius = Math.max(ball.radius, ball.center.distanceToSquared(v.fromBufferAttribute(pos, i)));
+  ball.radius = Math.sqrt(ball.radius);
+  const t = new THREE.Mesh(g, from.material);
+  t.matrix.copy(src.m); t.matrixAutoUpdate = false;
+  t.name = from.name; t.renderOrder = orderOf(from); t.layers.mask = from.layers.mask;
+  t.castShadow = from.castShadow; t.receiveShadow = from.receiveShadow;
+  if (src.cat !== 'other') t.userData.cat = src.cat;
+  t.raycast = () => {};
+  return t;
 }
 
 /** One mesh of `list` (one material), each source baked into world space (less a foliage scale, kept on the mesh). */

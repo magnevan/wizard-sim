@@ -25,7 +25,7 @@ describe('the bend above the quarry', () => {
     }
   });
 
-  it('has the brute badly hurt by the first break, and not finished before the third', () => {
+  it('has the brute badly hurt by the first break, and not finished before the fourth', () => {
     let hp = 0, frozen = 0, first = -1;
     const r = clearBend(1, 'hammer', 5, 120, (w) => {
       const i = bruteOf(w), b = w.bodies;
@@ -33,8 +33,8 @@ describe('the bend above the quarry', () => {
       if (i >= 0) { frozen = b.frozen[i]; hp = Math.max(hp, b.hp[i] / b.maxHp[i]); }
     });
     expect(hp).toBe(1);
-    expect(first).toBeGreaterThan(0.4); expect(first).toBeLessThan(0.75);
-    expect(r.shatters).toBe(3);
+    expect(first).toBeGreaterThan(0.6); expect(first).toBeLessThan(0.8);
+    expect(r.shatters).toBe(4);
   });
 
   it('waits for the hammer: nobody is there while it pounds, and they start over with the quarry\'s fight below', () => {
@@ -78,8 +78,9 @@ describe('the bend above the quarry', () => {
   it('falls to Fire and Lightning too, but later', () => {
     const r = clearBend(1, 'fire');
     expect(r.shatters).toBe(0);
-    expect(r.brute).toBeGreaterThan(clearBend(1, 'hammer').brute);
-    expect(r.seconds).toBeGreaterThan(0);
+    expect(r.brute).toBeGreaterThan(clearBend(1, 'hammer').brute * 1.5);
+    const all = (how: 'hammer' | 'fire'): number => [5, 6, 7, 8].reduce((s, seed) => s + clearBend(1, how, seed).seconds, 0) / 4;
+    expect(all('fire')).toBeGreaterThan(all('hammer') * 1.3);
   });
 });
 

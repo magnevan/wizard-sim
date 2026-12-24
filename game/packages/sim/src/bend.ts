@@ -26,8 +26,8 @@ type At = readonly [number, number];
 export const BEND = {
   /** Where the brute stands under the leak, and where the archers do, in the order they come: two, and one more for each wizard past the first. */
   brute: [-1.6, -1.4] as At, archers: [[9, -1.2], [11, 1.6], [13.5, -0.4], [15.5, 1.8], [17.5, -1.4]] as readonly At[],
-  /** His health as a share of a brute's, and more of it with each wizard past the first: one freeze and a blow of Earth take a third of it from him. */
-  health: 0.55, hardy: 0.6,
+  /** His health as a share of a brute's, and more of it with each wizard past the first: alone, one freeze and a blow of Earth take a quarter of it from him. */
+  health: 0.7, hardy: 0.6,
   /** The leak: its middle, u across it, and s between two of its splashes. */
   leak: [-1.8, -1.6] as At, puddle: 2, drips: 0.5,
   /** u from a wizard to the bend within which they are laid; how near the brute one comes before he turns on them. */

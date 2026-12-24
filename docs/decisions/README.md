@@ -119,6 +119,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-24 · [The dock worker comes back and says why](design/2026-12-24-the-dock-worker-says-why.md)
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
 - 2026-12-24 · [The harbor in its real look: the icehouse, the shore, and the thaw](design/2026-12-24-the-harbor-thaws.md)
 - 2026-12-24 · [The last fight: one portal to learn on, one hauled wide, and Arcane shuts both](design/2026-12-24-the-last-fight.md)

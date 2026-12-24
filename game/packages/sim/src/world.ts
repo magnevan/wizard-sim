@@ -803,8 +803,8 @@ export interface Guide { state: Int32Array; pos: Float64Array; idle: Int32Array 
 export interface GateFight { state: Int32Array }
 /** The main gate (main-gate.ts): MG slots, and how far each leaf is open, 0 to 1 (north, south). */
 export interface MainGate { state: Int32Array; at: Float64Array }
-/** The harbor's people (harbor-folk.ts): per person how far they have got, their body or -1, u along their way, whether they are thawed or well, and ticks without getting on. */
-export interface HarborFolk { phase: Uint8Array; slot: Int16Array; s: Float64Array; warm: Uint8Array; stuck: Int32Array }
+/** The harbor's people (harbor-folk.ts): per person how far they have got, their body or -1, u along their way, whether they are thawed or well, and ticks without getting on; and the dock worker's second part (dock-worker.ts). */
+export interface HarborFolk { phase: Uint8Array; slot: Int16Array; s: Float64Array; warm: Uint8Array; stuck: Int32Array; dock: Int32Array }
 /** The goblin with the lantern (garden.ts): its body, how far it has got, and where it ran. */
 export interface Garden { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */

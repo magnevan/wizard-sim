@@ -55,6 +55,8 @@ export const TALK = {
   thanks: 5,
   /** s at most the young guard's news waits for him to be in the picture, and the u from a wizard that is, to each side, south and north (the panel covers the south). */
   shown: 3, picture: { side: 22, south: 8, north: 13 },
+  /** u to each side of a wizard at which a 16:9 screen ends: past it nobody is heard who is heard only when seen (Speaker.seen). */
+  edge: 19,
   /** s after the battery's fight is won before the sergeant speaks of the crystal, from beside it (the view has turned to it by then); and at which she does wherever she is. */
   won: 1.8, wonLatest: 5,
 } as const;
@@ -176,7 +178,11 @@ export function captionNow(w: World, seats: readonly number[]): Line | undefined
   for (let p = 0; p < PLACES.length; p++) {
     const l = lineAt(w, p);
     if (!l?.by) continue;
-    for (const i of seats) { const e = earshot(w, i, l.by, TALK.follow); if (e < d) { d = e; best = l; } }
+    const at = SPEAKERS[l.by].seen ? speakerAt(w, l.by) : undefined;
+    for (const i of seats) {
+      if (at && !framed(w, i, at, TALK.edge)) continue;
+      const e = earshot(w, i, l.by, TALK.follow); if (e < d) { d = e; best = l; }
+    }
   }
   return best;
 }
@@ -210,10 +216,10 @@ export function inPicture(w: World, by: SpeakerKey): boolean {
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && !framed(w, i, at)) return false;
   return true;
 }
-/** Is a point on wizard i's screen and clear of the panel? */
-export function framed(w: World, i: number, at: readonly [number, number]): boolean {
+/** Is a point on wizard i's screen, no more than `side` u to a side of them, and clear of the panel? */
+export function framed(w: World, i: number, at: readonly [number, number], side: number = TALK.picture.side): boolean {
   const dx = at[0] - w.bodies.x[i], dy = at[1] - w.bodies.y[i];
-  return Math.abs(dx) <= TALK.picture.side && dy <= TALK.picture.south && dy >= -TALK.picture.north;
+  return Math.abs(dx) <= side && dy <= TALK.picture.south && dy >= -TALK.picture.north;
 }
 
 /** What a line sets off as it begins. */

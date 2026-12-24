@@ -91,8 +91,8 @@ export interface LivePose {
   glance?: number;
   /** Bent forward at the back this far (radians), the head held up. */
   stoop?: number;
-  /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up). */
-  reach?: readonly [left: number, right: number, up: number];
+  /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
+  reach?: readonly [left: number, right: number, up: number, wide?: number];
   /** Ears with bones of their own (tools/sprites-3d/ears.py): how far they hang, and how far they are swept back (radians). */
   ears?: readonly [hang: number, back: number];
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
@@ -672,10 +672,10 @@ function stoop(inst: Inst, by: number): void {
   }
 }
 /** Holds the arms out ahead (LivePose.reach): each upper arm most of the way, the forearm all of it. */
-function reach(inst: Inst, left: number, right: number, up: number): void {
+function reach(inst: Inst, left: number, right: number, up: number, wide = 0.6): void {
   inst.body.updateWorldMatrix(true, true);
   const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3());
-  for (const [side, k, out] of [['Left', left, 0.6], ['Right', right, -0.6]] as const) {
+  for (const [side, k, out] of [['Left', left, wide], ['Right', right, -wide]] as const) {
     if (!k) continue;
     const joints = ['Arm', 'ForeArm', 'Hand'].map((n) => inst.root.getObjectByName(side + n));
     if (!joints[0] || !joints[1] || !joints[2]) continue;

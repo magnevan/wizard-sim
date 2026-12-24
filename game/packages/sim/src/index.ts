@@ -77,6 +77,7 @@ export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './yard-fire';
 export * from './harbor';
+export * from './dock-worker';
 export * from './storm';
 export * from './lighthouse';
 export * from './quarry';

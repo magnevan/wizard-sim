@@ -415,7 +415,7 @@ export const thawsSoon = (w: World, t: number): boolean => w.bodies.kind[t] === 
 export function freezeTime(w: World, t: number): number {
   const b = w.bodies, k = Math.min(1, Math.max(0, (b.chill[t] - STATUS.freezeMin) / Math.max(0.01, 1 - STATUS.freezeMin)));
   const [short, full, dry] = thawsSoon(w, t) ? [STATUS.freezeOwnShort, STATUS.freezeOwn, STATUS.freezeOwnDry] : [STATUS.freezeShort, STATUS.freeze, STATUS.freezeDry];
-  return (short + (full - short) * k) * (1 - dry * (1 - soakOf(w, t))) * Math.max(0, 1 - b.iced[t] / STATUS.freezeTires);
+  return (short + (full - short) * k) * (1 - dry * (1 - soakOf(w, t))) * Math.max(0, 1 - b.iced[t] / Math.max(0.01, STATUS.freezeTires));
 }
 
 /** The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */

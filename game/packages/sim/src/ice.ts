@@ -338,7 +338,7 @@ export function calmDown(w: World): boolean {
 /** Who is frozen stays so until the ice breaks. */
 export function keepStatues(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays));
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays)); b.iced[i] = 0; } // (the store holds them, so it doesn't tire them)
 }
 
 /** Fire has reached the crystal. */

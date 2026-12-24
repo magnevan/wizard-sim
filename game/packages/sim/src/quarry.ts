@@ -39,7 +39,7 @@ const FOOT = [-22, 4] as const;
 
 /** Every place is u from the slab's middle. */
 export const QUARRY = {
-  /** s from blow to blow, that the head takes to rise, and to fall. A brute soaked and chilled by one placed rune each stays frozen for 6 s at least: longer than one beat, so whenever he freezes on the slab, the blow finds him. */
+  /** s from blow to blow, that the head takes to rise, and to fall. A brute soaked and chilled by one placed rune each stays frozen for about 6 s the first time: longer than one beat, so wherever in the beat he freezes on the slab, the blow finds him. Frozen again at once he may thaw before it (STATUS.freezeTires). */
   beat: 3.2, rises: 1.5, falls: 0.2,
   /** The slab, u; its damage on a wizard and on a goblin, before any ward; and how hard it throws outward whoever lives, u/s. */
   slab: 2.5, dmg: 60, dmgFoe: 120, throws: 9,
@@ -282,7 +282,7 @@ function tickQuarry(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!ours(w, i)) continue;
     // the ice on the first one holds until the hammer has had it, or until he is off the slab
-    if (tag[i] === QTAG.iced && b.frozen[i] && onSlab(w, i)) b.frozen[i] = Math.max(b.frozen[i], T(1));
+    if (tag[i] === QTAG.iced && b.frozen[i] && onSlab(w, i)) { b.frozen[i] = Math.max(b.frozen[i], T(1)); b.iced[i] = 0; }
     else if (tag[i] === QTAG.iced && !b.frozen[i]) tag[i] = st[QS.phase] === QUARRY_PHASE.met ? QTAG.waits : QTAG.fights;
     if ((tag[i] === QTAG.waits || tag[i] === QTAG.iced) && b.lastHit[i] > 0 && st[QS.phase] === QUARRY_PHASE.met) { wake(w); if (!st[QS.seen]) see(w); }
     if (tag[i] === QTAG.comes) { const [x, y] = bySlab(w, QUARRY.to); if (len(b.x[i] - x, b.y[i] - y) < 3 || b.lastHit[i] > 0) { tag[i] = QTAG.fights; b.speedMult[i] = 1; } }

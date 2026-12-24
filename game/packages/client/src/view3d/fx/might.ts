@@ -65,7 +65,8 @@ export class Might {
     for (let i = 0; i < SLOTS; i++) {
       const d = new DustMesh(ROLL, this.grid, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: DUST }, uTube: { value: 0.3 }, uFace: { value: 0 }, uHalf: { value: Math.PI } }, { freq: 2.3, body: -0.06, order: 1 });
       d.mesh.visible = false; d.mesh.name = 'might.dust';
-      this.dust.push(d); this.group.add(d.mesh);
+      this.dust.push(d);
+      if (!i) this.group.add(d.mesh);   // the first, for the warm-up; the rest join while they are drawn: an idle mesh is still a node to walk
     }
     this.chips = new THREE.InstancedMesh(rockGeometry(37, 0, [1, 0.6, 0.85], 3), stoneMaterial(0.8), CHIPS);
     this.chips.name = 'might.chips'; this.chips.castShadow = true; this.chips.frustumCulled = false; this.chips.count = 0;
@@ -121,6 +122,7 @@ export class Might {
       const b = live[i], a = b ? t - b.tick / 60 : 0;
       const da = b ? a - b.run * 0.8 : 0;
       d.mesh.visible = !!b && !b.soft && da > 0 && da < DUST;
+      if (i) { if (!d.mesh.visible) d.mesh.removeFromParent(); else if (!d.mesh.parent) this.group.add(d.mesh); }
       if (!b) return;
       const g = this.heightAt(b.x, b.z);
       (d.u.uC.value as THREE.Vector3).set(b.x, g, b.z);

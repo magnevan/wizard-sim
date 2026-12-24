@@ -30,7 +30,7 @@ import { coolSteam, coolSteamAlong, spawnZone } from './zones';
 const PLACED: Partial<Record<SpellSpec['shape'], number>> = { blast: 2.4, geyser: 2, spring: 2.2, strike: 0.9 };
 
 /** The placed spells a fixture's extra runes widen. */
-const FIXED_GROWS = new Set<SpellSpec['shape']>(['patch', 'blast', 'geyser', 'spring']);
+const FIXED_GROWS: readonly SpellSpec['shape'][] = ['patch', 'blast', 'geyser', 'spring'];
 
 /** How wide a placed spell lands, u, by its shape and its lead's `n` runes. */
 export function placeReach(spec: SpellSpec, n = spec.formN): number {
@@ -40,7 +40,7 @@ export function placeReach(spec: SpellSpec, n = spec.formN): number {
 
 /** The same as `src` lands it here: a fixture's grow its own way, and Survive's Lingering makes patches and springs wider. The client's Place marker draws this same size. */
 export function placeRadius(w: World, src: number, spec: SpellSpec): number {
-  const r = !possessed(w, src) ? placeReach(spec) : placeReach(spec, 1) + (FIXED_GROWS.has(spec.shape) ? possession(w).perRune.place * (spec.formN - 1) : 0);
+  const r = !possessed(w, src) ? placeReach(spec) : placeReach(spec, 1) + (FIXED_GROWS.includes(spec.shape) ? possession(w).perRune.place * (spec.formN - 1) : 0);
   return r * (spec.shape === 'patch' || spec.shape === 'spring' ? lingerSize(w, src) : 1);
 }
 

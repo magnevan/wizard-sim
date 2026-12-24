@@ -301,7 +301,7 @@ export class HelpPanel {
   private layout(): void {
     const base = this.view.hud.base, ps = base >= 3 ? base - 1 : base, sh = innerHeight, sw = innerWidth;
     let bottom = sh - 4;
-    const bar = this.view.hud.core.barRect(), barX1 = (bar.x + bar.w) * base, barY0 = bar.y * base;
+    const bar = this.view.hud.barRect(), barX1 = bar.x + bar.w, barY0 = bar.y;
     if (sw - (PW * ps + 4) < barX1 + 2) bottom = Math.min(bottom, barY0 - 4);
     const say = this.sayH(), ph = Math.max(HEAD + PREV_MIN + say + 4 + FOOT + 5 * ROW_MIN, Math.floor((bottom - TOP) / ps));
     // the chosen row's words always fit; what is left goes to the preview once every row has its name and a line
@@ -470,9 +470,9 @@ export class HelpPanel {
     c.clearRect(0, 0, 200, 13); c._fs = null;
     X.rect(c, 0, 0, w, 11, COL.edge); X.rect(c, 1, 1, w - 2, 9, '#2a1a14');
     X.text(c, s, 3, 3, COL.warn);
-    const base = this.view.hud.base, bar = this.view.hud.core.barRect();
+    const base = this.view.hud.base, bar = this.view.hud.barRect();
     st.width = `${200 * base}px`; st.height = `${13 * base}px`;
-    st.left = `${Math.round((bar.x + bar.w / 2) * base - (w * base) / 2)}px`; st.top = `${Math.round((bar.y - 13) * base)}px`;
+    st.left = `${Math.round(bar.x + bar.w / 2 - (w * base) / 2)}px`; st.top = `${Math.round(bar.y - 13 * base)}px`;
   }
 
   /**

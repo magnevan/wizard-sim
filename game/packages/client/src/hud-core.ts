@@ -181,7 +181,7 @@ export class HudCore {
     return out;
   }
 
-  /** What the painted HUD reads each frame (set by draw). */
+  /** What the painted HUD reads each frame (set by update). */
   info: PaintInfo = { show: false, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue: [], upkeep: 0, guard: null };
 
   /** A rune was spent from the pool (a cast): its icon hops. */

@@ -104,8 +104,8 @@ export class DevicePanel {
       c.fill.style.clipPath = q === 60 ? '' : `inset(${100 - (q / 60) * 100}% 0 0 0)`;
       this.drawn[n] = q;
     });
-    // while a cast drains it, no longer than what is left to burn: it shrinks from the right as the runes go
-    const f = Math.round(Math.max(0, Math.min(1, d.rate, d.drain ? d.held / Math.max(1, d.max) : 1)) * 200), g = Math.round(Math.max(0, Math.min(1, d.flow)) * 200);
+    // while a cast drains it, it shrinks from the right with the runes left to burn
+    const f = Math.round(Math.max(0, Math.min(1, d.rate * (d.drain ? d.held / Math.max(1, d.max) : 1))) * 200), g = Math.round(Math.max(0, Math.min(1, d.flow)) * 200);
     if (f !== this.flowQ) { this.flowQ = f; this.now.style.clipPath = `inset(0 ${100 - f / 2}% 0 0)`; }
     if (g !== this.goneQ) { this.goneQ = g; this.gone.style.left = `${g / 2}%`; this.gone.style.width = `${100 - g / 2}%`; }
   }

@@ -12,3 +12,5 @@ topic: 3D view
 **Numbers.** Opening, headless (cloud CPU), 1,002 rays over random points and over every flight: per raycast mean 0.50 to 0.07 ms, median 0.4 to 0.0 ms, 99th percentile 2.0 to 1.1 ms; the hit points are identical. A ray over a flight's stones still costs up to ~5 ms, now once a frame at most.
 
 **Rejected.** A BVH (three-mesh-bvh) for the stones: a new dependency and a build at load, for rays that are now rare; marching the baked floor grid instead of raycasting: it rounds to 1/4 u and changes the aim near stairs.
+
+**Since.** A big mesh is now asked through a triangle index of our own: `code/2026-12-24-aim-ray-index` (2026-12-24).

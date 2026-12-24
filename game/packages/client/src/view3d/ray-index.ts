@@ -1,6 +1,7 @@
 /**
  * A bounding-volume tree over a fixed set of triangles, to ask "does this segment meet any of them?" without testing
- * every one: the camera fader (fade.ts) asks it of each piece a ray to a wizard crosses, many times a frame, and a
+ * every one, or "where first?": the camera fader (fade.ts) asks the one of each piece a ray to a wizard crosses, many
+ * times a frame, the cursor (kit-scene.ts hitGround) the other of the ground, whose floors are map-wide meshes, and a
  * cliff run or a floor's side skirt is 50k to over a million triangles under one box. Each triangle is still tested by
  * three's own Ray.intersectTriangle, as Mesh.raycast tests it, so the answer is the same; the tree only skips the
  * triangles whose boxes the segment misses.
@@ -9,10 +10,10 @@
  * costs a few passes over its triangles (about what testing them all did), the next ones a few dozen boxes, and the
  * parts of a mesh no ray goes near are never sorted. It keeps one number a triangle besides its nodes, and reads the
  * mesh's own positions and index.
- * why: code/2026-12-19-fade-ray-index
+ * why: code/2026-12-19-fade-ray-index, code/2026-12-24-aim-ray-index
  */
 import * as THREE from 'three';
-import { workAdd } from '@wizard-sim/sim';
+import { rayTagNow, workAdd, workOn } from '@wizard-sim/sim';
 
 /** Triangles a leaf holds at most. */
 const LEAF = 8;
@@ -75,28 +76,46 @@ export class RayIndex {
    * unit vector), and `accept` (if given) takes the hit point: the first such triangle found, not the nearest.
    */
   any(ray: THREE.Ray, len: number, accept?: (point: THREE.Vector3) => boolean): boolean {
+    return this.walk(ray, len, (hit) => (accept ? accept(hit) : ray.origin.distanceTo(hit) <= len) ? -1 : len);
+  }
+
+  /** The nearest point where `ray` meets a triangle within `len` of its origin (as `any`), written to `out`; or null. */
+  nearest(ray: THREE.Ray, len: number, out: THREE.Vector3): THREE.Vector3 | null {
+    let best = len, got = false;
+    this.walk(ray, len, (hit) => {
+      const d = ray.origin.distanceTo(hit);
+      if (d <= best) { best = d; got = true; out.copy(hit); }
+      return best;
+    });
+    return got ? out : null;
+  }
+
+  /**
+   * Hands `met` each hit in the boxes `ray` meets within `len`; it answers how far to look from then on, or less than 0
+   * to stop there, and then the walk says true.
+   */
+  private walk(ray: THREE.Ray, len: number, met: (point: THREE.Vector3) => number): boolean {
     if (!this.nodes) return false;
     const { stack, va, vb, vc, hit, pos, facing } = this;
     const ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z, dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z;
     stack.length = 0;
     stack.push(0);
     let tested = 0;
-    while (stack.length) {
+    while (stack.length && len >= 0) {
       const id = stack.pop()!;
       if (!this.meetsBox(id, ox, oy, oz, dx, dy, dz, len)) continue;
       if (this.kid[id] === 0) this.split(id);
       const k = this.kid[id];
       if (k !== NONE) { stack.push(k + 1, k); continue; }
-      for (let i = this.start[id], e = i + this.len[id]; i < e; i++) {
+      for (let i = this.start[id], e = i + this.len[id]; i < e && len >= 0; i++) {
         const t = this.order[i], f = typeof facing === 'number' ? facing : facing[t];
         va.fromArray(pos as number[], this.corner(t, 0) * 3); vb.fromArray(pos as number[], this.corner(t, 1) * 3); vc.fromArray(pos as number[], this.corner(t, 2) * 3);
         tested++;
-        const got = f === 2 ? ray.intersectTriangle(vc, vb, va, true, hit) : ray.intersectTriangle(va, vb, vc, f === 0, hit);
-        if (got && (accept ? accept(hit) : ray.origin.distanceTo(hit) <= len)) { workAdd('ray tris fader', tested); return true; }
+        if (f === 2 ? ray.intersectTriangle(vc, vb, va, true, hit) : ray.intersectTriangle(va, vb, vc, f === 0, hit)) len = met(hit);
       }
     }
-    workAdd('ray tris fader', tested);
-    return false;
+    if (workOn()) workAdd(`ray tris ${rayTagNow()}`, tested);
+    return len < 0;
   }
 
   private add(s: number, n: number): number {
@@ -178,4 +197,67 @@ export class RayIndex {
     }
     return true;
   }
+}
+
+/** A mesh under a piece rays are asked of, with a triangle index if it's big (its own space, and its box in the world). */
+export interface Part { obj: THREE.Object3D; idx: { tri: RayIndex; box: THREE.Box3 } | null }
+/** A mesh with fewer triangles than this is tested by three's own raycast. */
+const INDEX_FROM = 256;
+
+/**
+ * Every object under a piece, each with a triangle index if it is a plain mesh of INDEX_FROM triangles or more: the
+ * triangles Mesh.raycast would try (its draw range, and with several materials its groups'), each facing as its
+ * material's side says. Anything else (instanced, skinned, morphed, one with a raycast of its own, a line or sprite) keeps
+ * its own raycast.
+ */
+export function partsOf(piece: THREE.Object3D): Part[] {
+  const out: Part[] = [];
+  piece.updateWorldMatrix(true, true);
+  piece.traverse((x) => {
+    const m = x as THREE.Mesh, g = m.geometry as THREE.BufferGeometry | undefined;
+    const plain = m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh
+      && !(m as unknown as { isBatchedMesh?: boolean }).isBatchedMesh && m.raycast === THREE.Mesh.prototype.raycast && !!g && !!g.getAttribute('position') && !g.morphAttributes.position;
+    const tri = plain ? trianglesOf(m) : null;
+    if (!tri || tri.count < INDEX_FROM) { out.push({ obj: x, idx: null }); return; }
+    if (!g!.boundingBox) g!.computeBoundingBox();
+    out.push({ obj: x, idx: { tri: new RayIndex(tri), box: g!.boundingBox!.clone().applyMatrix4(m.matrixWorld) } });
+  });
+  return out;
+}
+
+/**
+ * A mesh's triangles as Mesh.raycast walks them, with each one's facing: its own positions and index where they can be
+ * read as they are (one material, the whole draw range), else copied.
+ */
+function trianglesOf(m: THREE.Mesh): Triangles | null {
+  const g = m.geometry, position = g.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute, index = g.index, dr = g.drawRange;
+  const direct = !(position as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && position.itemSize === 3 && !position.normalized && position.array instanceof Float32Array;
+  let pos: ArrayLike<number> = position.array;
+  if (!direct) {
+    const p = new Float64Array(position.count * 3);   // as getX reads them
+    for (let i = 0; i < position.count; i++) { p[i * 3] = position.getX(i); p[i * 3 + 1] = position.getY(i); p[i * 3 + 2] = position.getZ(i); }
+    pos = p;
+  }
+  const total = index ? index.count : position.count, at = (i: number) => (index ? index.getX(i) : i);
+  const face = (mt: THREE.Material): Facing => (mt.side === THREE.BackSide ? 2 : mt.side === THREE.FrontSide ? 0 : 1);
+  if (!Array.isArray(m.material)) {
+    if (!m.material) return null;
+    const start = Math.max(0, dr.start), end = Math.min(total, dr.start + dr.count);
+    // the whole of it, as it is: three walks i = 0, 3, ... while i < end
+    if (start === 0 && end === total && total % 3 === 0) return { pos, corners: index ? index.array : null, count: total / 3, facing: face(m.material) };
+  }
+  const corners: number[] = [], facing: number[] = [];
+  const run = (start: number, end: number, f: Facing) => {
+    for (let i = start; i < end; i += 3) {
+      if (i + 2 >= total) break;   // a corner past the last: three reads NaN there (no kit mesh has one)
+      corners.push(at(i), at(i + 1), at(i + 2)); facing.push(f);
+    }
+  };
+  if (Array.isArray(m.material)) {
+    for (const gr of g.groups) {
+      const mt = m.material[gr.materialIndex ?? 0];
+      if (mt) run(Math.max(gr.start, dr.start), Math.min(total, Math.min(gr.start + gr.count, dr.start + dr.count)), face(mt));
+    }
+  } else run(Math.max(0, dr.start), Math.min(total, dr.start + dr.count), face(m.material));
+  return { pos, corners: Uint32Array.from(corners), count: corners.length / 3, facing: Uint8Array.from(facing) };
 }

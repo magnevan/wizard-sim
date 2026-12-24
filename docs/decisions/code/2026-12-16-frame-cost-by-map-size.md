@@ -42,7 +42,7 @@ The pictures at the six spots match but for the drifting cloud shade.
 - Marching the cursor ray over the height grid instead of raycasting the floors: it would change where the cursor lands on slopes by up to a quarter unit. Left for its own change (below).
 
 **Left, by size in a profile of play after this change** (each still grows with the map):
-1. The cursor's ray is raycast against every floor triangle under it on each input sample (`KitScene.hitGround`): about 11% of the main thread. Wants a triangle grid per floor mesh.
+1. The cursor's ray is raycast against every floor triangle under it on each input sample (`KitScene.hitGround`): about 11% of the main thread. Wants a triangle grid per floor mesh. *(Done 2026-12-24: `code/2026-12-24-aim-ray-index`.)*
 2. The sim's `tickSurfaces` visits all 1.4 million floor cells every tick (10%), and `SurfGrid.update` and the stand-ins' `surfaces` scan them again every frame (9% and 2%). Wants a list of live cells kept by the sim, which touches determinism. *(Done 2026-12-21: `code/2026-12-21-sparse-surfaces`.)*
 3. The shadow pass draws about three times the triangles of the view (the Meshy rocks and trees, over a box wider than the screen): about a third of the frame at the gorge. Wants low-detail casters or a tighter box.
 4. 11,800 nodes are still walked and updated in the district: the pieces with a part no batch takes, and the buildings, which are never batched (their shaders read their own space for fading).

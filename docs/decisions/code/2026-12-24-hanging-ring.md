@@ -15,4 +15,4 @@ topic: 3D view
 
 **Rejected.** A new model of a ring from the picture: its engraving wouldn't be the armillary's, and the swap would show. Hiding the difference with a flash would work once, not when the ring is seen from two sides in co-op.
 
-**Consequences.** The piece has to be placed with the armillary's x, y, height and scale. A change to `armillary.py`'s outer ring needs `fit_ring.py` run again.
+**Consequences.** `home` and `homeTurn` fit the armillary at rest, and `spin-0` turns by the clock: hold it at 0 while it is hidden, and start it from there, or the ring jumps at the swap. The piece has to be placed with the armillary's x, y, height and scale. A change to `armillary.py`'s outer ring needs `fit_ring.py` run again.

@@ -18,8 +18,8 @@ Positions are in game units, x east and y south, with the armillary at (0, 0), r
 | 10 | The battery's south gate | (297, −178) | +6 m | The road up from the infirmary | The battery |
 | 11 | The battery's west gate | (255, −196) | +6 m | The battery | The gorge bridge to the ward line |
 | 12 | The stair top | (−148, −4) | 0 m | The harbor road | The stair down to the quay |
-| 13 | The quay's north end | (−171, −1) | −12 m | The quay | The foot of the cliff road, under the rockslide |
-| 14 | The cliff road's top | (−150, −58) | 0 m | The cliff road | The west road to the west gate |
+| 13 | The quay's north end | (−171, −1) | −12 m | The quay | The foot of the haul road, under thick ice |
+| 14 | The haul road's top | (−216, −86) | 0 m | The quarry's bend | The west road to the west gate |
 
 ## Crossings inside a walk
 

@@ -26,6 +26,7 @@ import { KIT_URLS, kitArt } from './kit-assets';
 import { roadHalo, roadLamp } from '../world/kit-lights';
 import type { BatteryWell } from '../world/battery-well';
 import { batchKitSteps, type KitBatch } from './kit-batch';
+import { partsOf, type Part } from './ray-index';
 import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
 import { nextTask, runSliced, type Step } from '../slices';
@@ -132,6 +133,10 @@ export class KitScene {
   private walkBoxes: THREE.Box3[] = [];
   private ray = new THREE.Raycaster();
   private hits: THREE.Intersection[] = [];
+  /** each walkable object's meshes, a big one with its triangle index (hitGround), made the first time a ray reaches it */
+  private walkParts = new Map<THREE.Object3D, Part[]>();
+  private local = new THREE.Ray();
+  private inv = new THREE.Matrix4();
   /** The art loads so far, in order (each loads only what the ones before didn't). */
   private art: Promise<void> = Promise.resolve();
 
@@ -222,7 +227,7 @@ export class KitScene {
     this.batch?.dispose();
     this.batch = null;
     for (const o of [...this.root.children]) { this.root.remove(o); disposeKit(o); }
-    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.wells.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.walkBoxes.length = 0; this.floorGrid = null;
+    this.walkable.length = 0; this.occluders.length = 0; this.lamps.length = 0; this.canopies.length = 0; this.wells.length = 0; this.heights.clear(); this.walkPieces.length = 0; this.walkBoxes.length = 0; this.walkParts.clear(); this.floorGrid = null;
   }
 
   private index(kit: THREE.Group): void {
@@ -294,16 +299,31 @@ export class KitScene {
 
   /** Where a ray first meets the walkable ground, or null. */
   hitGround(ray: THREE.Ray): THREE.Vector3 | null {
-    // only the pieces whose box the ray crosses: three would otherwise walk all of the map's walkable meshes (3.6M
-    // triangles in the opening, most of them the flights' stones)
-    // why: code/2026-12-19-aim-ray-cost
+    // only the pieces whose box the ray crosses, and in a big mesh only the triangles near it: a floor is one mesh over
+    // the whole map, so testing all of it would cost more with every piece of ground added anywhere
+    // why: code/2026-12-24-aim-ray-index
     this.ray.ray.copy(ray);
-    const hits = this.hits;
-    hits.length = 0;
-    for (let i = 0; i < this.walkable.length; i++) if (ray.intersectsBox(this.walkBoxes[i])) this.ray.intersectObject(this.walkable[i], true, hits);
-    if (!hits.length) return null;
-    let best = hits[0];
-    for (const h of hits) if (h.distance < best.distance) best = h;
-    return best.point;
+    const at = new THREE.Vector3();
+    let best: THREE.Vector3 | null = null, far = Infinity;
+    const met = (p: THREE.Vector3) => { const d = p.distanceTo(ray.origin); if (d < far) { far = d; best = p.clone(); } };
+    for (let i = 0; i < this.walkable.length; i++) {
+      if (!ray.intersectsBox(this.walkBoxes[i])) continue;
+      const o = this.walkable[i];
+      let parts = this.walkParts.get(o);
+      if (!parts) this.walkParts.set(o, (parts = partsOf(o)));
+      for (const { obj, idx } of parts) {
+        if (!obj.layers.test(this.ray.layers)) continue;
+        if (!idx) {
+          this.hits.length = 0;
+          obj.raycast(this.ray, this.hits);
+          for (const h of this.hits) met(h.point);
+          continue;
+        }
+        // in the mesh's own space, as Mesh.raycast tests it
+        this.local.copy(ray).applyMatrix4(this.inv.copy(obj.matrixWorld).invert());
+        if (idx.tri.nearest(this.local, Infinity, at)) met(at.applyMatrix4(obj.matrixWorld));
+      }
+    }
+    return best;
   }
 }

@@ -119,6 +119,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-23 · [On the way to the main gate you see where the goblins came in, and one running off with a lantern](design/2026-12-23-goblins-in-the-garden.md)
@@ -319,6 +320,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)
 - 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)

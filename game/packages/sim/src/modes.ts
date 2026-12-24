@@ -43,6 +43,7 @@ import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from
 import { tickWayside, wayfarerOf, wayfarerPost, wayfarerStays, wayfarerStruck } from './wayside';
 import { ambushAt, hasAmbush, inAmbush, lateAmbush, newAmbush, soldierPasses, soldierPost, tickAmbush } from './ambush';
 import { withHarbor } from './harbor';
+import { withQuarry } from './quarry';
 import { ICE_MODE } from './ice';
 import { PORTALS_MODE } from './portals';
 import { ROUTE, grantEverything, grantRoute } from './route';
@@ -406,7 +407,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withHarbor(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE))))))))))))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withQuarry(withHarbor(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))))))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

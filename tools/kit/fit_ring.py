@@ -6,7 +6,8 @@ It stands about the armillary's own middle, so it is placed where setpiece.armil
 (glTF axes, u). Nodes:
   ring      the armillary's own outer ring (its `ring-0`, whose node `spin-0` must be hidden meanwhile); its origin is
             where the bracket holds it, so that it swings there. Its extras `home` and `homeTurn` put it back on its track:
-            the position and the rotation (quaternion x, y, z, w) at which it is the armillary's again
+            the position and the rotation (quaternion x, y, z, w) at which it is the armillary's again, with `spin-0`
+            held at 0
   bracket   holds it, and can go once it is back
   paving    where its foot broke the court: just over it at its rim, the raw magic's stain down its
             groove, and slabs of it tipped up against the ring

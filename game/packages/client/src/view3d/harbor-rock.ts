@@ -1,6 +1,6 @@
 /**
  * The harbor's second trouble, drawn (sim lighthouse.ts): the lighthouse on its rock throwing lightning, its crystal wild,
- * going off, dark and mended, and the ice over the cliff road's foot (sim harbor.ts), which steams under Fire, drips once the
+ * going off, dark and mended, and the ice over the haul road's foot (sim harbor.ts), which steams under Fire, drips once the
  * store is calm and sinks away when it melts. When a bolt falls, where, and on whom is the sim's to say; only its shape is made
  * up here, from the bolt's number, so every screen shows the same one and a rollback needs nothing undone. Nothing is in the
  * scene while nobody is near. why: design/2026-12-23-the-lighthouse-rock, design/2026-12-23-wet-it-throws-you

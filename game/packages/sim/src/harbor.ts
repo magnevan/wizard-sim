@@ -14,7 +14,7 @@
  *          past the 20 u the storm has taken out of the causeway.
  *
  * The lighthouse is the harbor's other well gone wild: as the first wizard comes down the stair the view looks round once at
- * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The cliff road starts beside the store, its foot under ice until meltRoad.
+ * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The haul road to the quarry (quarry.ts) starts beside the store, its foot under ice until meltRoad.
  *
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
@@ -50,7 +50,7 @@ export const BAY = {
   ashore: [-62, 52, -42, 58] as Box,
   /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
   lasts: 10,
-  /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams, and s it takes to go. */
+  /** The ice over the haul road's foot: what it fills, s after a touch of Fire that it still steams, and s it takes to go. */
   road: [-27.5, -9, -17, 0] as Box, steams: 1.6, melts: 3,
   /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; and s it takes there and back. */
   looks: 27, look: 4.2,
@@ -153,10 +153,12 @@ function lay(w: World): void {
   for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, BAY.spots[k], 1) >= 0) st[IS.came]++;
 }
 
-/** Is the cliff road's foot under the ice? */
+/** Is the haul road's foot under the ice? */
 export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.melts);
 /** The ice on the road goes: for whatever is won last at the harbor to call. */
 export function meltRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
+/** The road as it is once its ice has gone, for starting past it. */
+export function roadGone(w: World): void { w.ice!.state[IS.road] = T(BAY.melts); }
 /** Nobody walks through it: whoever is in it is put out on the nearer side of it, the quay's or the road's. */
 function holdRoad(w: World): void {
   if (!roadIced(w)) return;
@@ -245,7 +247,7 @@ function set(w: World): boolean {
 }
 
 /** Everybody back on their feet at `at`, two by two. */
-function putParty(w: World, at: At): void {
+export function putParty(w: World, at: At): void {
   const b = w.bodies, [x, y] = byStore(w, at);
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!isWizard(w, s)) continue;

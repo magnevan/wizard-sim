@@ -1,10 +1,12 @@
 /**
  * The fader's triangle index (view3d/ray-index.ts, fade.ts pieceMeets): for any segment it says "hit" exactly when
- * three's own raycast of the piece finds a hit within the segment, whatever the mesh's facing, transform or groups.
+ * three's own raycast of the piece finds a hit within the segment, whatever the mesh's facing, transform or groups; and
+ * its nearest hit (kit-scene.ts hitGround, the cursor on the ground) is three's nearest.
  */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Fader } from '../src/view3d/fade';
+import { partsOf } from '../src/view3d/ray-index';
 
 /** A seeded random in [0, 1). */
 function rng(seed: number): () => number {
@@ -32,6 +34,17 @@ function fadeSays(f: Fader, piece: THREE.Object3D, o: THREE.Vector3, t: THREE.Ve
 function threeSays(piece: THREE.Object3D, o: THREE.Vector3, t: THREE.Vector3): boolean {
   const rc = new THREE.Raycaster(o, t.clone().sub(o).normalize(), 0, t.distanceTo(o) - 0.3);
   return rc.intersectObject(piece, true).length > 0;
+}
+
+/** The nearest hit on a piece's indexed meshes, in the world (as hitGround asks). */
+function indexNearest(piece: THREE.Object3D, ray: THREE.Ray): THREE.Vector3 | null {
+  let best: THREE.Vector3 | null = null;
+  for (const { obj, idx } of partsOf(piece)) {
+    if (!idx) continue;
+    const p = idx.tri.nearest(ray.clone().applyMatrix4(obj.matrixWorld.clone().invert()), Infinity, new THREE.Vector3())?.applyMatrix4(obj.matrixWorld);
+    if (p && (!best || p.distanceTo(ray.origin) < best.distanceTo(ray.origin))) best = p;
+  }
+  return best;
 }
 
 describe('fade ray index', () => {
@@ -73,6 +86,8 @@ describe('fade ray index', () => {
         const a = fadeSays(f, piece, o, t), b = threeSays(piece, o, t);
         n++; if (b) hits++;
         if (a !== b) wrong.push(`piece ${k} ray ${i}: index ${a}, three ${b}`);
+        const ray = new THREE.Ray(o, t.clone().sub(o).normalize()), near = indexNearest(piece, ray), want = new THREE.Raycaster(o, ray.direction).intersectObject(piece, true)[0]?.point ?? null;
+        if (near === null || want === null ? near !== want : near.distanceTo(want) > 1e-6) wrong.push(`piece ${k} ray ${i}: nearest ${near?.toArray()}, three ${want?.toArray()}`);
       }
     }
     expect(wrong).toEqual([]);

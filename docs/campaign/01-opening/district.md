@@ -21,7 +21,7 @@ You start in a court off the north road, on the morning of your graduation, and 
 | 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Grey ground east of x 62: [the shield fight's place](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) |
 | 4 | The waterworks: the dry basin, its well and the chain house | (184, −106), the well at (206, −118) | 60 × 45 | 0 m (the basin −0.9 m) | Grey ground: [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) |
 | 5 | The harbor: the quay, the icehouse, the bay and the lighthouse's rock | the quay (−157, 24), the icehouse (−162, −8), the lighthouse (−239, 37) | 110 × 86 | −12 m | Grey ground: [the harbor under the west wall](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md); the rock in its real look: [the lighthouse's rock](../../decisions/design/2026-12-23-the-lighthouse-rock.md) |
-| 6 | The cliff road | (−230, −49) | 144 × 47, and the flight at its foot | −12 m to 0 m | Grey ground; thick ice shuts its foot |
+| 6 | The quarry | (−236, −40) | a floor of 38 × 30, the haul road up to it and the bend above | −12 m to 0 m, the floor at −8 m | Plain ground; thick ice shuts the road's foot |
 
 Heights are against the courtyard's gates. The infirmary's drop is as built; every other height is a proposal for the grey walk to test.
 
@@ -35,16 +35,16 @@ Heights are against the courtyard's gates. The infirmary's drop is as built; eve
 | C | The battery to the ward line | 191 u | 6 | 45 | 0% |
 | D | The ward line to the waterworks, by [the log road's ramp](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) | 184 u | 6 | 44 | 0% |
 | E | The waterworks to the harbor | 497 u | 17 | 118 | 14% |
-| F | The cliff road home, from above the ice | 437 u | 15 | 104 | 19% |
-| | **All seven** | 2,197 u | 73 | 8.7 min | 8% |
+| F | The haul road home through the quarry, from above the ice | 423 u | 14 | 101 | 19% |
+| | **All seven** | 2,182 u | 72 | 8.7 min | 8% |
 
-About 270 u of walk F is the cliff road itself, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.
+About 235 u of walk F is the haul road and the quarry, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.
 
 ## What is fixed, and what is still free
 
 **Fixed, by the user's decisions:**
 - [The battery at the east end of the ward line](../../decisions/design/2026-12-11-battery-at-the-end-of-the-ward-line.md), across the gorge.
-- [The cliff road in three tiers](../../decisions/design/2026-12-11-cliff-road-in-three-tiers.md), coming home by the west gate; its lowest straight went when [the harbor](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) moved.
+- [The cliff road in three tiers](../../decisions/design/2026-12-11-cliff-road-in-three-tiers.md), coming home by the west gate; its lowest straight went when [the harbor](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) moved, and the rest when [the quarry](../../decisions/design/2026-12-24-the-quarry-on-the-haul-road.md) took its place.
 - [The guards' yard beside the main gate](../../decisions/design/2026-12-22-guards-yard-by-the-main-gate.md), with the start an open court.
 - [Fire creatures at the basin](../../decisions/design/2026-12-10-waterworks-fire-creatures-not-spreading-fire.md), not a spreading fire.
 - [The camera may pull out at lookouts](../../decisions/design/2026-12-10-camera-pulls-out-at-lookouts.md).

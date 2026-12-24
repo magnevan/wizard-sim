@@ -23,8 +23,8 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 
 /** The pane, u: how tall and how thick, and s it takes to rise, to sink again when it is let go, and its shards to be gone. */
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
-/** The portal: u it stands high and that for each u of its half width, room round it for the cloth, s it takes to close, and how open a rip is. */
-const TEAR = { high: 3, more: 0.55, room: 1.3, shuts: 0.42, rip: 0.07 } as const;
+/** The portal: u it stands high and that for each u of its half width, room beside it for the cloth, and over it for each u it stands high, s it takes to close, and how open a rip is. */
+const TEAR = { high: 3, more: 0.55, room: 1.3, over: 0.5, shuts: 0.42, rip: 0.07 } as const;
 /** s a goblin takes to step out, and u behind the portal it starts from. */
 const STEP = { s: 0.4, from: 1.1 } as const;
 const SHAMANS = 8, UP = new THREE.Vector3(0, 1, 0);
@@ -136,7 +136,7 @@ uniform vec2 uHalf; uniform float uT, uOpen, uHeld, uFlash, uSeed; uniform sampl
 ${HASH}
 float fbm(vec2 p) { return .55 * vnoise(p) + .28 * vnoise(p * 2.1 + 7.) + .17 * vnoise(p * 4.3 + 3.); }
 /** The goblins' camp at dusk (camp.jpg), drawn wider than the hole: opening it uncovers more, and what is far off shifts less as you walk past. */
-const float CAMP_HIGH = 4.9;
+const float CAMP_HIGH = 6.;
 const vec2 NEAR_FIRE = vec2(.518, .42), FAR_FIRE = vec2(.455, .625);
 vec3 camp(vec2 p) {
   vec2 v = vRay.xy / max(.4, -vRay.z), at = vec2(.518 + p.x / (CAMP_HIGH * 1.792), .10 + p.y / CAMP_HIGH);
@@ -171,13 +171,16 @@ void main() {
   // whoever holds it pulls at the middle of its sides: it is drawn in there, and the creases gather
   vec2 pull = vec2(abs(vAt.x) - half1.x * .98, vAt.y - half1.y * .46); float near = exp(-dot(pull, pull) * 2.2) * uHeld;
   float out1 = 1.02 + .32 * torn(b, 2.15, uSeed) + .035 * torn(b, 8., uSeed + 2.) + sway, d = (r - out1) * u1;
+  // its foot is torn too, just clear of the floor
+  float foot = .03 + .17 * torn(vAt.x * .16 + 2., 9., uSeed + 4.) + .04 * vnoise(vec2(vAt.x * 9., uSeed)); d = max(d, foot - vAt.y);
   float wide = (.24 + .48 * torn(b + .13, 1.7, uSeed + 11.) + .10 * vnoise(vec2(a * 9., 4.)) + .035 * vnoise(vec2(a * 31., uSeed))) * mix(.75, 1., low) * (1. - .45 * near) + sway;
-  // loose threads off the inner edge
-  float th = a * 26., thread = step(.88, h21(vec2(floor(th), uSeed))) * smoothstep(.45, .1, abs(fract(th) - .5)); wide += thread * .22 * low;
-  float hole = -d - wide, cloth = smoothstep(.015, -.015, d) * smoothstep(.012, -.012, hole), inside = smoothstep(.015, -.015, d) * smoothstep(.0, .2, k);
+  // tatters off the inner edge
+  wide += .17 * torn(b + .4, 7., uSeed + 7.) * low;
+  float up = smoothstep(.1, .9, vAt.y); wide = mix(.10 + .12 * torn(vAt.x * .2, 9., uSeed + 6.), wide, up);
+  float hole = -d - wide, cloth = smoothstep(.015, -.015, d) * smoothstep(.015, -.015, hole), inside = smoothstep(.015, -.015, d) * smoothstep(.0, .2, k);
   // creases run from the snags at the edge into the hole, and round a holder's fist out of it
-  float f = mix(crease(a * 6.5 + d * .9, d * 2.), crease(atan(pull.y, -pull.x + .2) * 3.2, length(pull)), clamp(near * 1.6, 0., .9));
-  vec3 silk = mix(vec3(.028, .012, .075), vec3(.15, .07, .31), f) + vec3(.22, .14, .36) * pow(f, 5.);
+  float f = mix(mix(crease(vAt.x * 2.2, vAt.y * 2.), crease(a * 6.5 + d * .9, d * 2.), up), crease(atan(pull.y, -pull.x + .2) * 3.2, length(pull)), clamp(near * 1.6, 0., .9));
+  vec3 silk = mix(vec3(.018, .008, .055), vec3(.15, .07, .31), f) + vec3(.26, .17, .40) * pow(f, 4.);
   silk *= mix(.65, 1.15, clamp(.5 + .5 * q.y, 0., 1.));
   float edge = exp(-abs(d) * 30.), lip = exp(-abs(hole) * 34.), live = .75 + .25 * vnoise(vec2(a * 6., uT * 2.));
   vec3 light = vec3(.62, .22, 1.5), col = inside > 0. ? camp(vAt) : vec3(0.);
@@ -186,12 +189,12 @@ void main() {
   col = mix(mix(murk, col, .18), col, uHeld);
   col *= mix(.45, 1., smoothstep(0., .5, hole));                                                  // the cloth's own shade on what lies behind it
   col = mix(col, silk, cloth);
-  col += light * (edge * 1.5 + lip * .7) * live * mix(.45, 1., uHeld);
-  float halo = d > 0. ? exp(-d * 9.) * .55 * live * mix(.5, 1., uHeld) : 0.; col = mix(col, light * .8, step(0., d) * (1. - edge));
+  col += light * (edge * 1.3 + lip * .5) * live * mix(.45, 1., uHeld);
+  float halo = d > 0. ? exp(-d * 9.) * .55 * live * mix(.5, 1., uHeld) * smoothstep(0., .14, vAt.y) : 0.; col = mix(col, light * .8, step(0., d) * (1. - edge));
   float al = max(inside, max(halo, edge));
   col = mix(col, vec3(.34, .05, .95) + vec3(.6, .4, .5) * lip, uFlash * (d < 0. ? .9 : .3));
   // never a hard end where its sheet stops
-  al *= smoothstep(0., .25, uHalf.x + ${TEAR.room.toFixed(2)} - abs(vAt.x)) * smoothstep(0., .25, uHalf.y + ${TEAR.room.toFixed(2)} - vAt.y);
+  al *= smoothstep(0., .25, uHalf.x + ${TEAR.room.toFixed(2)} - abs(vAt.x)) * smoothstep(0., .25, uHalf.y * ${(1 + TEAR.over).toFixed(2)} - vAt.y);
   al *= smoothstep(-.02, .05, vAt.y);
   if (al < .004) discard;
   gl_FragColor = vec4(col, al);
@@ -270,8 +273,10 @@ const along = (x1: number, y1: number, x2: number, y2: number, x: number, y: num
 let campTexture: THREE.Texture | undefined;
 /** The camp's picture, one for all portals; dark until it is here. */
 function campPicture(): THREE.Texture {
-  if (!campTexture) { campTexture = new THREE.TextureLoader().load(campUrl); campTexture.colorSpace = THREE.SRGBColorSpace; }
-  return campTexture;
+  if (campTexture) return campTexture;
+  const t = campTexture = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace;
+  const get = (): void => { new THREE.ImageLoader().load(campUrl, (img) => { t.image = img; t.needsUpdate = true; }, undefined, () => { console.warn('no camp behind the portals yet'); setTimeout(get, 5000); }); };
+  get(); return t;
 }
 
 class Tear {
@@ -296,7 +301,7 @@ class Tear {
     for (const r of this.strands) r.visible = false;
     if (!st || (st === RIFT.shut && s > TEAR.shuts)) return (this.group.visible = false);
     const fresh = this.made < 0 || !this.group.visible;
-    if (this.made !== half) { this.made = half; this.hole.geometry.dispose(); this.hole.geometry = new THREE.PlaneGeometry(2 * (half + TEAR.room), high + TEAR.room).translate(0, (high + TEAR.room) / 2, 0); }
+    if (this.made !== half) { this.made = half; this.hole.geometry.dispose(); this.hole.geometry = new THREE.PlaneGeometry(2 * (half + TEAR.room), high * (1 + TEAR.over)).translate(0, (high * (1 + TEAR.over)) / 2, 0); }
     const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
     this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
     const shut = st === RIFT.shut ? s / TEAR.shuts : 0;

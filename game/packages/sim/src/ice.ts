@@ -338,7 +338,7 @@ export function calmDown(w: World): boolean {
 /** Who is frozen stays so until the ice breaks. */
 export function keepStatues(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays));
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays)); b.iced[i] = 0; } // (the store holds them, so it doesn't tire them)
 }
 
 /** Fire has reached the crystal. */
@@ -367,7 +367,7 @@ export function breakUp(w: World): void {
   for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; if (s.kind[c] === SURF.hole) { s.kind[c] = SURF.none; s.life[c] = 0; } }
   w.ice!.state[IS.open] = 1;
   // the statues thaw with it, soaked
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = 0; drench(w, i); }
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = b.iced[i] = 0; drench(w, i); } // (held by the cold store, so not worn out by it)
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) freezeRound(w, b.x[i], b.y[i], ICE.spared);
 }
 

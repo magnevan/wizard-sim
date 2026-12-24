@@ -1,13 +1,15 @@
 /**
  * A scene's mood: its hour and weather as one preset (the sun or moon, the sky's fill, exposure, clouds, and at night
  * what the lamps and a wizard's carried light give). A mood is set when a scene loads and holds for the visit
- * (design/2026-12-09-time-of-day-per-visit), so nothing here runs per frame except the uniforms a material already reads.
+ * (design/2026-12-09-time-of-day-per-visit), except in the opening, whose light moves through a day by numbers alone
+ * (hours.ts); nothing here runs per frame except the uniforms a material already reads.
  *
  * Day's shaders carry no local light: the lamp map's sampler and its code are compiled in only while a mood with lamps
  * is set (MOOD.local), so day costs what it did. why: code/2026-12-09-night-lighting
  */
 import * as THREE from 'three';
 import './dark-lights';
+import { DRIFT_MARGIN } from './drift-shade';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 import { optNum } from '../dev-options';
 
@@ -92,12 +94,6 @@ export const MOODS: Record<string, Mood> = {
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
 export type MoodName = keyof typeof MOODS;
-/**
- * What changes as evening falls over the golden mood on the opening's way back (setDusk): only numbers that its materials
- * already read, so nothing is compiled or baked for it. The sun low and red, a mauve sky, and less of both, so that the
- * lamps count. `plants`: how much of the plants' own light is left. why: design/2026-12-24-the-way-back
- */
-export const EVENING = { sun: 2.5, sunCol: 0xff7a3a, sunAt: [-44, 17, 14], sky: 0xb08aa8, ground: 0x7a4634, hemi: 0.95, exposure: 1.12, shadowLift: 0.1, plants: [0.52, 0.38, 0.42] } as const;
 /** A scene's own mood when ?mood= names none (others: day). */
 export const SCENE_MOOD: Record<string, string> = { opening: 'golden' };
 
@@ -106,6 +102,8 @@ export const MOOD = {
   name: 'day' as string,
   /** A mood with lamps is set: lit materials compile the lamp map in. */
   local: false,
+  /** The scene's light moves through a day (hours.ts): lit materials read the lamps' light packed in with the contact map (lamp-bake.ts), so lamps come and go by a number. */
+  hours: false,
   /** Multipliers on the mood's own numbers, for judging: the fill and moon, the lamps, the carried light. */
   level: 1, lampK: 1, carryK: 1,
   /** The moon's shadows drawn at all. */
@@ -118,10 +116,12 @@ export const MOOD_U = {
   /** The lamp map's box on the ground: x0, z0, 1 / width, 1 / depth (u). */
   mdLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   mdLampOn: { value: 0 },
+  /** While MOOD.hours: which of the lamps along the way back burn, those lit one after another (sim homecoming.ts HOME.lamps): how many groups of them, counted from the first. */
+  mdWayLit: { value: 99 },
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
-  /** The way to the sun as the mood was set. The leaf shade is looked up along it: by a sun that moves (setDusk) its whole pattern would slide over the ground. */
+  /** The way to the sun as the mood was set. The leaf shade is looked up along it: by a sun that moves (hours.ts) its whole pattern would slide over the ground. */
   mdSunSet: { value: new THREE.Vector3(0, 1, 0) },
   /** The world's shade (kit-ground.ts cloudify): x the leaf shade's darkness, y the contact shade's, z the leaf patches' size. */
   mdShade: { value: new THREE.Vector4(0, 0, 1, 0) },
@@ -145,6 +145,9 @@ export const MOOD_U = {
    * and its reach in u (0: none); the view sets them each frame. */
   mdFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
 };
+
+/** The contact map under the names CLOUD_GLSL and HEIGHT_PARS give it. */
+export const HEIGHT_U = { clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clHtK: MOOD_U.mdHtK };
 
 /**
  * Three's fog turned into haze by height: a fragment fades by how far below the view's ground it lies (the fog's near
@@ -219,7 +222,39 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 }
 `;
 
+/**
+ * The same lookup in a scene whose hours go by: the light is packed in the contact map's drift rows (lamp-bake.ts bakeContact), so it
+ * takes no sampler, and a scene's lamps are all of one colour. Its declarations are kit-ground.ts CLOUD_GLSL's too, whichever comes first.
+ */
+export const HEIGHT_PARS = `
+#ifndef CL_HEIGHT
+#define CL_HEIGHT
+uniform sampler2D clHt; uniform vec2 clHtK; uniform vec4 clHBox;
+#endif
+`;
+export const LAMP_COLOR = 0xffb060;
+const lampCol = new THREE.Color(LAMP_COLOR);
+const HOURS_PARS = `
+#define MOOD_LOCAL
+${HEIGHT_PARS}uniform float mdLampOn, mdWayLit;
+// the lamps' light at a world point, by day not even looked up; an upright face reads the ground in front of it.
+// y: the lamps', z: those of the way back, w: that times their group's place in its order
+vec3 lampLight(vec3 wp, vec3 nW) {
+  if (mdLampOn <= 0.0) return vec3(0.0);
+  vec2 t = (wp.xz + nW.xz * 0.4 - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
+  vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).gba;
+  float k = l.x + l.y * smoothstep(-0.5, 0.5, mdWayLit - l.z / max(l.y, 1e-4) - 0.5);
+  return k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)}) * mdLampOn;
+}
+`;
+
 const patched = new Set<THREE.Material>();
+/** Whether this scene's hours go by (MOOD.hours): set before its shaders are warmed, as it changes the lit materials' programs. */
+export function setHours(on: boolean): void {
+  if (on === MOOD.hours) return;
+  MOOD.hours = on;
+  for (const m of patched) m.needsUpdate = true;
+}
 /** `to` was copied from `from`, shader change and all: if that already takes the local light, so does the copy. */
 export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
   if (!patched.has(from)) return;
@@ -239,14 +274,16 @@ export function moodLit(m: THREE.Material, own = false): void {
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, MOOD_U);
-    if (!MOOD.local) return;
-    if (own) { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${LOCAL_PARS}`); return; }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${LOCAL_PARS}`);
+    if (!MOOD.local && !MOOD.hours) return;
+    if (!MOOD.local) Object.assign(sh.uniforms, HEIGHT_U);
+    const pars = MOOD.local ? LOCAL_PARS : HOURS_PARS;
+    if (own) { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${pars}`); return; }
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${pars}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 mdW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz;
         reflectedLight.directDiffuse += lampLight(mdW, inverseTransformDirection(normal, viewMatrix)) * material.diffuseColor * RECIPROCAL_PI; }`);
   };
-  m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? 1 : 0}`;
+  m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? 1 : MOOD.hours ? 2 : 0}`;
   m.needsUpdate = true;
 }
 
@@ -265,7 +302,17 @@ export function moodLitAll(root: THREE.Object3D): void {
 export interface MoodStage { renderer: THREE.WebGLRenderer; scene: THREE.Scene; sun: THREE.DirectionalLight }
 
 const envOf = new WeakMap<THREE.Scene, THREE.Texture | null>();
+/** The stage's sky light. */
+export const skyOf = (scene: THREE.Scene): THREE.HemisphereLight | undefined => scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight);
 const lum = (c: THREE.Color) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1;
+
+const lit = (q: Mood, k: number) => new THREE.Color(q.sunCol).multiplyScalar(q.sun * k * 0.55).add(new THREE.Color(q.sky).multiplyScalar(q.hemi * k * 0.6));
+/** Plants paint their own light and shade, so they take the light's level (`k` of the mood's) and colour as one tint: sun and sky, against day's. */
+export function plantLight(m: Mood, k: number, out: THREE.Color): THREE.Color {
+  if (m === MOODS.day) return out.setRGB(1, 1, 1);
+  const a = lit(m, k), d = lum(lit(MOODS.day, 1));
+  return out.setRGB(a.r / d, a.g / d, a.b / d);
+}
 
 /**
  * Set the stage to a mood (and MOOD's knobs as they stand). Going between a mood with lamps and one without
@@ -276,7 +323,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   MOOD.name = MOODS[name] ? name : 'day';
   const k = m === day ? 1 : MOOD.level;
   st.sun.intensity = m.sun * k; st.sun.color.setHex(m.sunCol);
-  const hemi = st.scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight);
+  const hemi = skyOf(st.scene);
   if (hemi) { hemi.color.setHex(m.sky); hemi.groundColor.setHex(m.ground); hemi.intensity = m.hemi * k; }
   if (!envOf.has(st.scene)) envOf.set(st.scene, st.scene.environment);
   st.scene.environment = m.env > 0 && !(m.lamps > 0) ? envOf.get(st.scene) ?? null : null;   // the lamp map takes the environment's sampler
@@ -295,35 +342,11 @@ export function applyMood(name: string, st: MoodStage): Mood {
   const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set((m.softShadow ?? 0) / (shc.right - shc.left), 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0;
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
-  // plants paint their own light and shade, so they take the light's level and colour as one tint: sun and sky, against day's
-  const lit = (q: Mood, kk: number) => new THREE.Color(q.sunCol).multiplyScalar(q.sun * kk * 0.55).add(new THREE.Color(q.sky).multiplyScalar(q.hemi * kk * 0.6));
-  const a = lit(m, k), d = lum(lit(day, 1));
-  MOOD_U.mdPlant.value.setRGB(a.r / d, a.g / d, a.b / d);
-  if (m === day) MOOD_U.mdPlant.value.setRGB(1, 1, 1);
+  plantLight(m, k, MOOD_U.mdPlant.value);
   MOOD_U.mdLampOn.value = m.lamps * MOOD.lampK;
   const local = m.lamps > 0;
   if (local !== MOOD.local) { MOOD.local = local; for (const mat of patched) mat.needsUpdate = true; }
   return m;
-}
-
-const duskCol = new THREE.Color(), plantDay = new THREE.Color();
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-/**
- * Let evening fall over a mood just set by applyMood, `k` of the way (0: the mood as it is, 1: EVENING). `m` is what applyMood
- * gave, `plants` the plants' light it left (MOOD_U.mdPlant). Gives the mood to stand the sun by.
- */
-export function setDusk(m: Mood, plants: THREE.Color, k: number, st: MoodStage): Mood {
-  const E = EVENING, lv = MOOD.level;
-  st.sun.intensity = mix(m.sun, E.sun, k) * lv; st.sun.color.setHex(m.sunCol).lerp(duskCol.setHex(E.sunCol), k);
-  const hemi = st.scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight);
-  if (hemi) {
-    hemi.color.setHex(m.sky).lerp(duskCol.setHex(E.sky), k); hemi.groundColor.setHex(m.ground).lerp(duskCol.setHex(E.ground), k);
-    hemi.intensity = mix(m.hemi, E.hemi, k) * lv;
-  }
-  st.renderer.toneMappingExposure = mix(m.exposure, E.exposure, k);
-  st.sun.shadow.intensity = 1 - mix(m.shadowLift ?? 0, E.shadowLift, k);
-  plantDay.copy(plants); MOOD_U.mdPlant.value.setRGB(plantDay.r * mix(1, E.plants[0], k), plantDay.g * mix(1, E.plants[1], k), plantDay.b * mix(1, E.plants[2], k));
-  return { ...m, sunAt: [0, 1, 2].map((i) => mix(m.sunAt[i], E.sunAt[i], k)) as [number, number, number] };
 }
 
 /** The sun's place for a mood, from the view's target. */

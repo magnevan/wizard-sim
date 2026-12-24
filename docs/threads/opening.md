@@ -68,3 +68,4 @@ The [lotus battery](../decisions/design/2026-12-19-lotus.md) runs in the continu
 - 2026-11-23 The 3D pivot: a stylised 3D render chosen over pixel and painted; the spike drew the court in 3D (archived on tag `archive/kit-test-2026-11-23`)
 - 2026-11-23 The pipeline compiler, steps 0 to 4 (the agreement check, plans as shape ops, what blocks is what's drawn, `build.py`, the yard)
 - 2026-11-23 Square grid decided; the modular kit, rounds 1 and 2 (`tools/kit/`, `kit3d.html`, seven Meshy pieces fitted)
+- 2026-12-24 A day passes in the opening, before sunrise to dusk ([design](../decisions/design/2026-12-24-a-day-in-the-opening.md))

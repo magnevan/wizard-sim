@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { homeDusk, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -19,7 +19,8 @@ import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { Newcomers } from './newcomers';
-import { applyMood, setDusk, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
+import { DAWN_SUN, SCENE_HOURS, isDawn, setHour } from '../world/hours';
+import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
@@ -210,13 +211,18 @@ export class View3D implements GameView {
   readonly ground = new GroundCache();
   /** The scene's hour (world/mood.ts), set when a scene loads and by ?mood=. */
   mood: Mood = MOODS.day;
-  /** The mood as it was set, with its plants' light, and how much evening has fallen over it since (world/mood.ts setDusk). */
-  private hour = { mood: MOODS.day, plants: new THREE.Color(1, 1, 1), dusk: 0 };
+  /** The hour whose light is on the scene (world/hours.ts), in a scene whose hours go by; undefined: its mood as it was set. */
+  private hour: number | undefined;
   /** The night's lamp light (world/lamp-bake.ts) and the glow at each lamp's head. */
   private lampMap: THREE.WebGLRenderTarget | null = null;
   /** The scene's heights from above, while the mood has contact shade (lamp-bake.ts bakeHeights). */
   private heightMap: THREE.WebGLRenderTarget | null = null;
+  /** The same with the leaf shade of the morning's sun, in a scene whose hours go by. */
+  private dawnMap: THREE.WebGLRenderTarget | null = null;
   private lampGlow = new THREE.Group();
+  /** Of those, the lamps that go out and light again on the way back (sim homecoming.ts HOME.lamps). */
+  private wayGlow = new THREE.Group();
+  private readonly glowMat = new THREE.SpriteMaterial({ map: glowTex(), color: new THREE.Color(LAMP_COLOR).multiplyScalar(2.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
   /** The armillary's silence: whether the lamps are out for it, and until when (s) the soldiers look its way. */
   private lampsOut = false;
   private watchUntil = 0;
@@ -347,9 +353,11 @@ export class View3D implements GameView {
     if (dark !== this.lampsOut) {
       this.lampsOut = dark;
       setStreetLamps(!dark);
-      this.lampGlow.visible = !dark;
-      MOOD_U.mdLampOn.value = dark ? 0 : this.mood.lamps * MOOD.lampK;
     }
+    const lit = dark ? 0 : this.mood.lamps * MOOD.lampK, way = wayDark(w) || goingHome(w);
+    MOOD_U.mdLampOn.value = lit; MOOD_U.mdWayLit.value = way ? homeLit(w, 0.7) : HOME.lamps.length;
+    this.lampGlow.visible = lit > 0; this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
+    if (MOOD.hours) this.glowMat.opacity = Math.min(1, lit);
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
     return m && ground(m.x, m.y);
@@ -417,13 +425,14 @@ export class View3D implements GameView {
    * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
    */
   setMood(): void {
-    const m = this.setHour(this.kit.name);
+    const m = this.setLight(this.kit.name);
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
-    this.heightMap?.dispose(); this.heightMap = null; MOOD_U.mdHeight.value = null;
-    for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }
+    this.heightMap?.dispose(); this.dawnMap?.dispose(); this.heightMap = this.dawnMap = null; MOOD_U.mdHeight.value = null;
+    for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); if (g !== this.wayGlow) ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); }
+    this.wayGlow.clear();
     const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
     // trees come out of their batches for a bake, so they can be left out of it
     const trees = this.kit.canopies, batch = this.kit.batch;
@@ -446,7 +455,12 @@ export class View3D implements GameView {
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       // (batched pieces are hidden: shown on their own for the bakes that draw only them)
       for (const o of [...built, ...lawns]) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of [...built, ...lawns]) batch?.cut(o, false); }
+      const light = MOOD.hours && lamps.length ? this.packLamps(bake) : null;
+      const contact = (to: THREE.Vector3) => bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, to, built, lawns, to, light?.texture));
+      try {
+        this.heightMap = contact(sun);
+        if (MOOD.hours) this.dawnMap = contact(new THREE.Vector3(...DAWN_SUN).normalize());
+      } finally { light?.dispose(); for (const o of [...built, ...lawns]) batch?.cut(o, false); }
       useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {
@@ -459,25 +473,49 @@ export class View3D implements GameView {
         this.lampGlow.add(s);
       }
     }
+    this.hour = undefined;   // (the next frame puts its hour back on)
+  }
+
+  /** Which group of the way back's lamps (sim HOME.lamps) stands at scene (x, z); -1 for any other lamp. */
+  private wayGroup(x: number, z: number): number {
+    const def = ROOMS[this.kit.name as Room], m = def && markerOf(def, 'court--armillary');
+    return m ? HOME.lamps.findIndex((g) => g.some(([dx, dy]) => Math.hypot(m.x + dx + def.w / 2 - x, m.y + dy + def.h / 2 - z) < 1.5)) : -1;
+  }
+  /** The lamps' light for a scene whose hours go by, as mood.ts HOURS_PARS reads it, and their glows. */
+  private packLamps(bake: <T>(fn: () => T) => T): THREE.WebGLRenderTarget {
+    const [w, d] = this.kit.data.size;
+    this.lampGlow.add(this.wayGlow);
+    for (const l of this.kit.lamps) {
+      const s = new THREE.Sprite(this.glowMat);
+      s.position.set(l.x, l.y - 0.6, l.z); s.scale.setScalar(2.4);
+      (this.wayGroup(l.x, l.z) < 0 ? this.lampGlow : this.wayGlow).add(s);
+    }
+    return bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], this.kit.lamps, this.kit.canopies, (l) => {
+      const k = this.wayGroup(l.x, l.z);
+      return k < 0 ? [l.power, 0, 0] : [0, l.power, l.power * k];
+    }));
   }
 
   /** The hour's lights, haze and grade for a scene, without what is baked from its pieces: all of the mood that its materials' programs depend on. */
-  private setHour(scene: string): Mood {
+  private setLight(scene: string): Mood {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
+    setHours(!opt('mood') && SCENE_HOURS.has(scene));
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.hour = { mood: m, plants: MOOD_U.mdPlant.value.clone(), dusk: 0 };
+    this.hour = undefined;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
     return m;
   }
 
-  /** Evening falls over the opening's own light on the way back (sim homecoming.ts homeDusk). */
-  private evening(w: World): void {
-    const dusk = MOOD.name === 'golden' && this.kit.name === sceneOf(w.def.id) ? homeDusk(w) : 0;
-    if (dusk === this.hour.dusk) return;
-    this.hour.dusk = dusk;
-    this.mood = setDusk(this.hour.mood, this.hour.plants, dusk, { renderer: this.renderer, scene: this.scene, sun: this.sun });
+  /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */
+  private follow(w: World): void {
+    const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? HOUR.gold) : undefined;
+    if (at === undefined || at === this.hour) return;
+    this.hour = at;
+    this.mood = setHour(at, { renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null);
+    const map = isDawn(at) ? this.dawnMap : this.heightMap;
+    if (map && MOOD_U.mdHeight.value !== map.texture) MOOD_U.mdHeight.value = map.texture;
   }
 
   /**
@@ -491,6 +529,7 @@ export class View3D implements GameView {
     this.ground.dispose();
     this.lampMap?.dispose();
     this.heightMap?.dispose();
+    this.dawnMap?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hudCanvas.remove();
@@ -522,11 +561,11 @@ export class View3D implements GameView {
       this.spellsLoaded ??= this.spells.load();
       await this.spellsLoaded;
       const asked = () => {
-        const m = this.setHour(scene);
-        if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0);
+        const m = this.setLight(scene);
+        if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0 || MOOD.hours);
         void stage.warmEarly(this.renderer, this.camera.cam);
       };
-      const floorsUp = (floors: THREE.Mesh[]) => { this.setHour(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
+      const floorsUp = (floors: THREE.Mesh[]) => { this.setLight(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
       await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_LIGHTS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
@@ -659,7 +698,7 @@ export class View3D implements GameView {
       }
     }
     this.smooth.ease(now);
-    this.evening(w);
+    this.follow(w);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {

@@ -1,6 +1,6 @@
 # Time of day and night lighting
 
-Status: active; night and dusk built in the infirmary as a first try, waiting on the user's play through the checklist below; a morning mood for the opening built 2026-12-15, waiting on the user's pick · Last touched: 2026-12-15
+Status: active; night and dusk built in the infirmary as a first try, waiting on the user's play through the checklist below; a morning mood for the opening built 2026-12-15, waiting on the user's pick ; the opening goes through a day since 2026-12-24 ([design](../decisions/design/2026-12-24-a-day-in-the-opening.md), [code](../decisions/code/2026-12-24-the-hours-are-numbers.md)) · Last touched: 2026-12-24
 Record: [exploration](../explorations/2026-12-09-time-of-day.md) · [design record](../decisions/design/2026-12-09-time-of-day-per-visit.md) · [code record](../decisions/code/2026-12-09-night-lighting.md) · code: `game/packages/client/src/world/mood.ts`, `world/lamp-bake.ts`, `View3D.setMood` · branch `claude/fervent-keller-qab4j8`
 
 ## What's built

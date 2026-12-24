@@ -21,6 +21,7 @@ import { onFlight, type FlightRun } from './flight-foot';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
+import { LAMP_COLOR } from '../world/mood';
 import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { roadHalo, roadLamp } from '../world/kit-lights';
@@ -247,7 +248,7 @@ export class KitScene {
         const b = new THREE.Box3().setFromObject(o);
         const road = roadLamp(inst.src);
         if (road !== undefined && !b.isEmpty()) halos.push(roadHalo(road, (b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2));
-        if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: 0xffb060, power: 34 });
+        if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: LAMP_COLOR, power: 34 });
       }
       if (inst && WALKABLE_PIECE.test(inst.p)) {
         this.walkable.push(o);

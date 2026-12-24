@@ -13,6 +13,8 @@ topic: Sim and determinism
 - **Progress is measured along a fixed line** (`HOME.way`) to the nearest point on it, so somebody who cuts a corner still lights the lamps. The line follows the paving the morning's guide takes: a straighter one over the garden catches walkers on a lamp and a low wall.
 - **The sergeant's place is a point that moves along that line** at the foremost wizard's smoothed pace, and her body walks to it. Out of everybody's sight she is put on the line, so nothing on the way can hold her up for good. She passes through wizards (`Mode.passes`).
 - **A dark lamp is a cover over the lamp's own glass** (`view3d/homecoming.ts`), one instanced mesh for all of them. The street lamps share one glass material and the passage's lanterns are part of a merged building, so neither can be switched one by one. The cover carries the glass's picture, so a lit one looks like any other lamp.
-- **The people are scenery** drawn by the client and block nobody.
+- **The people are scenery** drawn by the client and block nobody. Where each is follows from the time since the first lantern lit (`waiting`), so nothing of them is kept.
+- **A lantern's light is laid over what is behind it**, amber and half clear, with one weak point light. Added light, or a strong lamp, turns stone and robes white in the opening's sun.
+- **The west road and the street lamps** come back by the bend's own `relightWestRoad`.
 
 **Rejected.** A material for each lamp, as the infirmary's road has: it needs the map's pieces named, and doesn't reach lanterns built into a wall. Bodies in the sim for the people: a dozen for something nobody can touch.

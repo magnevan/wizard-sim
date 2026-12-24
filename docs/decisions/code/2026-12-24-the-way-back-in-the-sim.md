@@ -17,6 +17,7 @@ topic: Sim and determinism
 - **The people are scenery** drawn by the client and block nobody. Where each is follows from the time since the first lantern lit (`waiting`), so nothing of them is kept.
 - **A lantern's light is laid over what is behind it**, amber and half clear, with one weak point light. Added light, or a strong lamp, turns stone and robes white in the opening's sun.
 - **How far evening has fallen is a number in the sim** (`homeDusk`), so every screen, a late joiner and a rollback have the same light. It has a fastest rate, so a blink to the way's end doesn't switch the light. The client only moves numbers the golden mood's materials already read (`world/mood.ts` `setDusk`, `EVENING`): a mood of its own with baked lamps would recompile every lit material and bake a lamp map in the middle of play. The contact shade, baked at load, and the leaf shade keep the sun the mood was set with: looked up along a sinking sun, the leaves' pattern would slide over the ground at several u/s.
+  *Changed since:* the evening is now the end of a whole day of hours, `setDusk` and `EVENING` are gone, and the lamps' light is packed at load: code/2026-12-24-the-hours-are-numbers.
 - **The west road and the street lamps** come back by the bend's own `relightWestRoad`.
 
 **Rejected.** A material for each lamp, as the infirmary's road has: it needs the map's pieces named, and doesn't reach lanterns built into a wall. Bodies in the sim for the people: a dozen for something nobody can touch.

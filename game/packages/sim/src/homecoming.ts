@@ -127,6 +127,8 @@ export const goingHome = (w: World): boolean => !!w.home && w.home.state[HS.t] >
 export const homeDusk = (w: World): number => w.home?.pos[HP.dusk] ?? 0;
 /** s since group k of the lamps lit; negative while it is dark. */
 export const homeLamp = (w: World, k: number): number => (w.home?.lamps[k] ? (w.home.state[HS.t] - w.home.lamps[k]) / T(1) : -1);
+/** How many groups of the way's lamps are lit, the last of them for as much of it as it has had of the `rise` s it takes to come up. */
+export function homeLit(w: World, rise: number): number { const n = w.home?.state[HS.lit] ?? 0; return n ? n - 1 + Math.min(1, homeLamp(w, n - 1) / rise) : 0; }
 /** Are the way's lamps out: since the ring came off its track, until the last of them is lit? */
 export const wayDark = (w: World): boolean => !!w.home && ringPhase(w) !== RING_PHASE.whole && w.home.state[HS.lit] < HOME.lamps.length;
 /** s since seat i's lantern lit again; negative while it hasn't. */

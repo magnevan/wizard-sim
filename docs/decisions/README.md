@@ -232,6 +232,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-24 · [A goblin's glass is a barrier with a pool, and a portal is a row of bodies only Arcane can touch](code/2026-12-24-enemies-hold-magic.md)
 - 2026-12-23 · [A bay that freezes and melts is one flag and the floor's live cells](code/2026-12-23-bay-surface.md)
 - 2026-12-23 · [A soaked torch goblin is dead to the sim and runs off only in the view](code/2026-12-23-beaten-goblins-run-off-in-the-view.md)
 - 2026-12-23 · [A burning body stores its burn rate, and its time left follows from it](code/2026-12-23-burn-keeps-its-rate.md)

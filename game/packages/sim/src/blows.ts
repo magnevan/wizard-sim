@@ -3,14 +3,15 @@
  */
 import { openPrice } from './auras';
 import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
-import { EL, blowKey } from './elements';
+import { EL, N_EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
-import { clipRay, disruptShare } from './walls';
-import { EV, MAX_SEATS, PU, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
+import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
+import { batterWall } from './wallblow';
+import { EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -51,12 +52,18 @@ const NUDGE = 3;
 export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
   let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
-  const heal = !!o.p?.heal, glass = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
-  const physical = (i: number) => o.dmg * o.scale * glass * taken(w, i, RES.physical);
+  const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
+  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical);
   setHitKind(HIT_KIND.melee);
   const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
+  const panes = strikes && w.magic && b.team[src] === TEAM.players ? glassInReach(w, x, y, face, o) : [];
+  for (const [k, px, py] of panes) {
+    met++;
+    const d = o.dmg * o.scale * heart, share = o.p ? disruptShare(o.p.counts, o.p.at) : 0;
+    batterWall(w, k, d + (o.p ? payloadDamage(o.p.counts, o.p.at, o.scale * ARMS.blowPayload) : 0), o.p ? o.p.counts[o.p.at * N_EL + EL.fire - 1] : 0, px, py, share ? d * share * DISRUPT.blow + disruptOf(o.p!.counts, o.p!.at, o.scale * ARMS.blowPayload) : 0, src, 0);
+  }
   for (let i = 0; i < b.kind.length; i++) {
-    if (!inWay(w, i) || i === src) continue;
+    if (!inWay(w, i) || i === src || (panes.length && panes.some(([k]) => behind(w, k, x, y, b.x[i], b.y[i])))) continue;
     const reach = o.reach + (w.mode.slack?.(w, i, o) ?? 0);
     if (i !== passed && !(o.arc ? inArc(x, y, face, o.arc, reach, b.x[i], b.y[i], b.r[i]) : inCone(x, y, face, o.half, reach, b.x[i], b.y[i], b.r[i]))) continue;
     if (hopSafe(w, i) || (!heal && w.mode.unhurt?.(w, i))) continue;
@@ -95,6 +102,24 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   }
   if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
   return met;
+}
+
+/** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */
+function glassInReach(w: World, x: number, y: number, face: number, o: Blow): [number, number, number][] {
+  const wl = w.walls, out: [number, number, number][] = [], dx = cosTurns(face), dy = sinTurns(face), pad = STRUCT.wallThickness;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (!isEnemyGlass(w, k)) continue;
+    const t = segT(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]), px = wl.x1[k] + (wl.x2[k] - wl.x1[k]) * t, py = wl.y1[k] + (wl.y2[k] - wl.y1[k]) * t;
+    if (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, pad) : inCone(x, y, face, o.half, o.reach, px, py, pad)) { out.push([k, px, py]); continue; }
+    const ahead = o.arc ? -1 : rayHitsSeg(x, y, dx, dy, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+    if (ahead >= 0 && ahead <= o.reach + pad) out.push([k, x + dx * ahead, y + dy * ahead]);
+  }
+  return out;
+}
+/** Does pane k, whole as the blow met it, stand between (x, y) and (bx, by)? */
+function behind(w: World, k: number, x: number, y: number, bx: number, by: number): boolean {
+  const wl = w.walls, d = len(bx - x, by - y), t = d < 1e-6 ? -1 : rayHitsSeg(x, y, (bx - x) / d, (by - y) / d, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  return t >= 0 && t < d;
 }
 
 /** The enemy nearest the aim that a swung blade passes over, when its cone holds no enemy; else -1. why: design/2026-12-22-a-swing-hits-what-it-passes */

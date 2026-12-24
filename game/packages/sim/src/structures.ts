@@ -18,6 +18,7 @@
  *   Weapon a conjured weapon (Stone maul, Arcane hook...). Alone: the sculpting wand.
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
+import { ARCHETYPES } from './archetypes';
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
@@ -33,7 +34,7 @@ import { dropWard, holdsMagic } from './held';
 import { auraHolder, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
+import { EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -822,7 +823,7 @@ function nearestFoe(w: World, x: number, y: number, r: number, owner: number): n
   const b = w.bodies;
   let best = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === owner || b.team[i] === b.team[owner]) continue;
+    if (!alive(w, i) || i === owner || b.team[i] === b.team[owner] || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].onlyArcane)) continue; // (a turret shoots at whoever holds a portal, not at it)
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d < bd) { bd = d; best = i; }
   }

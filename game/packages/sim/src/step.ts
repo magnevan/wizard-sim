@@ -17,6 +17,7 @@ import { tickMissiles } from './missiles';
 import { tickZones } from './zones';
 import { workAdd } from './work';
 import { tickDeaths, tickEnemies } from './enemies';
+import { dropOrphans } from './enemy-magic';
 import { tickDirector } from './director';
 import { tickNav } from './nav';
 import { hasteOf, tickStructures } from './structures';
@@ -85,6 +86,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   collide(w);
   tickHealth(w);
   tickDeaths(w);
+  if (w.magic) dropOrphans(w);
   mode.late?.(w); // last, so a mode's checks see every event of the tick
   noteUsed(w);
   holdCheats(w);

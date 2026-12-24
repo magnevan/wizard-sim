@@ -1,8 +1,8 @@
 // The lighthouse (lighthouse.ts): waves that soak, lightning that throws the wet and stings the dry, and dousing and mending its well, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, T, byStore, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, type World } from '../src';
+import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, KEYED_EL, T, atLamp, byStore, freezeRound, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, type World } from '../src';
 import { cellAt } from '../src/surfaces';
-import { cast, inputs, put, rune } from './ice-play';
+import { aimAt, cast, goTo, inputs, put, rune } from './ice-play';
 import { BY_LAMP, climb, from, gap, harbor } from './harbor-play';
 
 const at = (w: World, i: number, x: number, y: number): void => put(w, i, ...byStore(w, [x, y]));
@@ -12,6 +12,11 @@ const atWell = (n = 1): World => { const w = gap(n); for (let i = 0; i < n; i++)
 const useX = (w: World, i = 0): void => { step(w, inputs({ [i]: { buttons: BTN.use } })); step(w, inputs({})); };
 /** On the wet rock, the lightning about to come down in `s`. */
 const onRock = (x = -52, y = 53, s = 1, n = 1): World => { const w = gap(n); for (let i = 0; i < n; i++) at(w, i, x + i * 2, y); step(w, inputs({})); const st = w.lamp!.state; st[LS.met] = 2; st[LS.next] = T(s); st[LS.aim] = 0; return w; };
+/** Seat 0 queues `els` one after the other and holds `button` for `hold` ticks, aimed at (x, y). */
+const castAll = (w: World, els: readonly number[], button: number, x: number, y: number, hold: number): void => {
+  const n = els.length * 4;
+  for (let t = 0; t < n + hold + 30; t++) step(w, inputs({ 0: { ...aimAt(w, 0, x, y), ...(t < n ? (t % 4 ? {} : { press0: els[t / 4] }) : t < n + hold ? { buttons: button } : {}) } }));
+};
 const dryUp = (w: World): void => { for (let i = 0; i < MAX_SEATS; i++) w.bodies.wet[i] = w.bodies.soak[i] = 0; };
 
 describe('the waves', () => {
@@ -115,10 +120,25 @@ describe('the way up', () => {
   });
 });
 
+describe('the rock', () => {
+  // why: issue 773, two pockets among the boulders that held a wizard where the ground looked open; in the world
+  it.each([['where your ice meets the rock', -269.3, 117.8], ['by the boat at the top of the steps', -291, 104.5]] as const)('holds nobody %s', (_, x, y) => {
+    const held: string[] = [];
+    for (const [ux, uy] of [[1, 0], [0.92, 0.38], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]]) {
+      const w = gap(1), b = w.bodies, x0 = x + ux * 7, y0 = y + uy * 7;
+      if (openWater(w, x0, y0)) freezeRound(w, x0, y0, 1.5);
+      freezeRound(w, x + ux * 4, y + uy * 4, 3); put(w, 0, x0, y0);
+      for (let t = 0; t < T(3); t++) { w.lamp!.waved[0] = 1e6; step(w, inputs({ 0: goTo(w, 0, x, y) })); dryUp(w); }
+      if (Math.hypot(b.x[0] - x, b.y[0] - y) < 1) held.push(`${ux},${uy}`);
+    }
+    expect(held).toEqual([]);
+  });
+});
+
 describe('the well', () => {
   it.each([['placed', BTN.area, 6], ['sprayed', BTN.force, 60], ['as a ring', BTN.weapon, 6]] as const)('goes off and is dark once Water reaches it, %s', (_, button, hold) => {
     const w = atWell();
-    cast(w, EL.water, button, ...byStore(w, LAMP.well), hold);
+    cast(w, EL.water, button, ...lampAt(w), hold);
     expect([LAMP_PHASE.flash, LAMP_PHASE.dark]).toContain(lampPhase(w));
     idle(w, 2);
     expect(lampPhase(w)).toBe(LAMP_PHASE.dark);
@@ -126,9 +146,43 @@ describe('the well', () => {
     expect(w.lamp!.state[LS.bolts]).toBe(n);
   });
 
+  // u from the crystal, as far to each side as its arch is open and a little more, right up to the stone and a few steps off
+  const ROW = [-3, -2, -1, 0, 1, 2, 3], FORMS: [string, number[], number, number, number, number, number?][] = [
+    ['sprayed', [EL.water], BTN.force, 60, 4, 6.5], ['in a beam', [EL.water, EL.arcane], BTN.force, 60, 4, 9], ['placed', [EL.water], BTN.area, 6, 4, 9], ['placed with Arcane', [EL.water, EL.arcane], BTN.area, 6, 4, 9],
+    ['as a burst', [EL.water], BTN.weapon, 6, 4, 5], ['as a ring round you', [EL.water], BTN.area, 6, 4, 4, 2], ['laid as a glyph', [EL.sigil, EL.water], BTN.area, 6, 4, 9],
+    ['on a blade', [EL.sigil, EL.water], BTN.weapon, 6, 4, 5],
+  ];
+  it.each(FORMS)('hears Water from all along the front of its arch, %s', (how, els, button, hold, near, off, wide = 3) => {
+    const deaf: string[] = [], w = atWell(), [cx, cy] = lampAt(w);
+    for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, 4);
+    w.party!.sigilFull[0] = 1; // (glyphs come later in the route)
+    const fresh = snapshot(w);
+    for (const dx of ROW) for (const dy of [near, off]) {
+      if (Math.abs(dx) > wide) continue; // (a ring from further aside doesn't reach the opening)
+      restore(w, fresh);
+      put(w, 0, cx + dx, cy + dy);
+      castAll(w, els, button, ...(how === 'as a ring round you' ? [w.bodies.x[0], w.bodies.y[0]] as const : [cx, cy] as const), hold);
+      if (how === 'on a blade') { expect(lampPhase(w)).toBe(LAMP_PHASE.wild); castAll(w, [], BTN.force, cx, cy, 4); }
+      idle(w, 1.5);
+      if (lampPhase(w) === LAMP_PHASE.wild) deaf.push(`${dx},${dy}`);
+    }
+    expect(deaf).toEqual([]);
+  });
+
+  it('doesn\'t hear Water that falls short of it', () => {
+    const w = atWell(), [cx, cy] = lampAt(w);
+    put(w, 0, cx, cy + 10); castAll(w, [EL.water], BTN.force, cx, cy, 30); castAll(w, [EL.water], BTN.area, cx, cy + 6, 6); idle(w, 1);
+    expect(lampPhase(w)).toBe(LAMP_PHASE.wild);
+  });
+
+  it('is within reach of X all along the front of its arch', () => {
+    const w = atWell(), [cx, cy] = lampAt(w);
+    for (const dx of ROW) { put(w, 0, cx + dx, cy + 4.5); expect(atLamp(w, 0), `${dx}`).toBe(true); }
+  });
+
   it('only flares under Fire, and throws off whoever puts hands on it', () => {
     const w = atWell();
-    cast(w, EL.fire, BTN.area, ...byStore(w, LAMP.well), 6, 12);
+    cast(w, EL.fire, BTN.area, ...lampAt(w), 6, 12);
     expect(lampPhase(w)).toBe(LAMP_PHASE.wild);
     let flared = false; idle(w, 1, () => { flared ||= w.lamp!.state[LS.flare] > 0; });
     expect(flared).toBe(true);
@@ -144,8 +198,8 @@ describe('the well', () => {
   it('throws nobody off it into the sea', () => {
     const w = atWell(), wet: string[] = [];
     let threw = 0;
-    for (let x = -4; x <= 4; x++) for (let y = 1; y <= 4; y++) {
-      at(w, 0, LAMP.well[0] + x, LAMP.well[1] + y);
+    for (let x = -4; x <= 4; x++) for (let y = 3; y <= 5; y++) {
+      put(w, 0, lampAt(w)[0] + x, lampAt(w)[1] + y);
       const b = w.bodies; b.hp[0] = 100; b.stun[0] = b.down[0] = 0; w.lamp!.hitT[0] = -1e6; idle(w, 0.1);
       useX(w); if (w.lamp!.hitT[0] > 0) threw++;
       idle(w, 0.8, () => { if (w.ice!.wetT[0]) wet.push(`${x},${y}`); });
@@ -155,7 +209,7 @@ describe('the well', () => {
 
   it('is mended by one X, gives everybody Lightning, the downed too, and the sea eases', () => {
     const w = atWell(2);
-    cast(w, EL.water, BTN.area, ...byStore(w, LAMP.well)); idle(w, 2);
+    cast(w, EL.water, BTN.area, ...lampAt(w)); idle(w, 2);
     w.bodies.hp[1] = 0; idle(w, 0.2);
     expect(w.bodies.downed[1]).toBe(1);
     let came = 0; step(w, inputs({ 0: { buttons: BTN.use } })); for (const e of w.events) if (e.ev === EV.infuse && e.look === EL.lightning) came++;
@@ -168,7 +222,7 @@ describe('the well', () => {
   it('lets nobody have Lightning before the store is calm', () => {
     const w = harbor(1), st = w.lamp!.state;
     at(w, 0, ...BY_LAMP); w.ice!.state[IS.gust] = T(99);
-    cast(w, EL.water, BTN.area, ...byStore(w, LAMP.well));
+    cast(w, EL.water, BTN.area, ...lampAt(w));
     expect(w.ice!.state[IS.phase]).toBe(ICE_PHASE.quay);
     expect(st[LS.phase]).toBe(LAMP_PHASE.wild);
   });

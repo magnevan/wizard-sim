@@ -37,7 +37,7 @@ FLAT_STONE = ('paving', 'plaza', 'plinth')
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
 CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
-# the share of a cliff's drop that is cut stone where its foot is a quarry's ground (a terrace with `worked`): all of it if the ground on top is a quarry's too
+# the share of a cliff's drop that is cut stone where its foot is a quarry's ground (a terrace with `worked`): all of it if the ground on top is a quarry's too, else up to one height along that whole level's edge, its highest foot's share
 CUT_SHARE = 0.65
 CUT_MIN = 0.4                    # m: the least drop drawn as cut stone there
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand', 'arena')
@@ -1669,7 +1669,8 @@ def compile_scene(sc):
                 inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
                                 closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {}),
-                                **({'cut': {'top': T[ter]['h'] if T[ter].get('worked') else round(T[lg]['h'] + CUT_SHARE * (T[ter]['h'] - T[lg]['h']), 2),
+                                **({'cut': {'top': T[ter]['h'] if T[ter].get('worked') else round(max(T[lo]['h'] + CUT_SHARE * (T[ter]['h'] - T[lo]['h']) for t, lo in groups if t == ter and T[lo].get('worked')), 2),   # (one height all along a level's edge, or the rock over the lower cut shows through the higher one's back)
+                                           
                                             'steps': T[lg].get('walk') is False}} if T[lg].get('worked') else {}),   # cut by people (kit-cut.ts): how high, and whether blocks may stand before it
                                 **({T[lg]['banks']: 1} if T[lg].get('banks') in ('ravine', 'gully') else {})))   # rock leaning out over the water (kit-ravine.ts), or a narrow drop gone dark (kit-render.ts GULLY)
         return out

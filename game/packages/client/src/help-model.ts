@@ -71,15 +71,16 @@ export interface HelpModel {
 const K = (mouse: KeyGlyph['mouse'], shift: boolean, note: KeyGlyph['note'], pad: string, space = false): KeyGlyph => ({ mouse, shift, note, space, pad });
 
 /**
- * The five casts, in the order the rows show them, with their keys. The ring ('area') is no button of its own: it's the
+ * The five casts, in the order the rows show them, with their keys. The ring stands between Weapon and Place: whichever
+ * of them makes it, the two rows that differ only in where you aim are neighbours. The ring ('area') is no button of its own: it's the
  * Weapon cast aimed at yourself, or for Shield and Sigil a Place there (RING_MADE). The pad can't aim at yourself yet (its reticle starts 2.5 u out); its glyph is the gesture it will be.
  */
 export const CAST_ROWS: { cast: Cast; keys: KeyGlyph; demo: string }[] = [
   { cast: 'force', keys: K('R', false, '', 'RT'), demo: 'force' },
+  { cast: 'conjure', keys: K('R', true, '', 'LB+RT'), demo: 'weapon' },
   { cast: 'area', keys: K('R', true, 'ON YOU', 'LB+RT'), demo: 'area' },
   { cast: 'place', keys: K('L', true, '', 'LT'), demo: 'place' },
   { cast: 'self', keys: K(null, false, '', 'RB', true), demo: 'self' },
-  { cast: 'conjure', keys: K('R', true, '', 'LB+RT'), demo: 'weapon' },
 ];
 
 /** Shield's ring and Sigil's orbitals and motes: Place released on yourself. */

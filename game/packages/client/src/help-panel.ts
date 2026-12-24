@@ -22,7 +22,7 @@
 import { rules, type Element } from '@wizard-sim/rules';
 import { CAST_ID, GUARD_NAME, N_EL, PHASE, STRUCT, elementId, queueOf, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
-import { helpModel, type HandsState, type HelpModel, type HelpRow, type KeyGlyph } from './help-model';
+import { CAST_ROWS, helpModel, type HandsState, type HelpModel, type HelpRow, type KeyGlyph } from './help-model';
 import { el as mk, ensureHudStyle, img } from './hud-style';
 import { Preview3D, type Setup } from './help-preview3d';
 import { topBarAdd } from './panel-bar';
@@ -239,7 +239,7 @@ export class HelpPanel {
     let q = queueOf(w, i), active = -1;
     if (!q.length && s.phase[i] !== PHASE.idle && s.castLen[i] > 0) {
       q = queueOf(w, i, true);
-      active = s.castId[i] - CAST_ID.force; // force 1 .. conjure 5 -> row 0..4
+      active = CAST_ROWS.findIndex((r) => CAST_ID[r.cast] === s.castId[i]);
     }
     const hands: HandsState = { weapon: s.weaponUses[i] > 0 ? s.weapon[i] : 0, uses: s.weaponUses[i], guard: s.guard[i], wand: !!s.wand[i], els: s.weaponUses[i] > 0 ? s.weaponEls.slice(i * N_EL, i * N_EL + N_EL) : undefined };
     return { model: helpModel(q, hands), active };

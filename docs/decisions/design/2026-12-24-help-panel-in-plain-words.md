@@ -11,6 +11,7 @@ topic: Menus, UI and onboarding
 - The chosen row adds what else is worth knowing, and one line for each added element ("Sets them alight.").
 - A spell's text says only what is particular to it. What a Binding is, how to block or charge, and what being wet does aren't explained on each spell. The row names a Binding or Concentration in one word.
 - Casts that hurt the caster say so on their row.
+- Rows that differ only in where you aim are neighbours: the ring stands between the burst (or weapon) and the placed spell, since it is one of those two aimed at yourself (the user, 2026-12-24).
 - Numbers stay behind "Show numbers" (Shift+F1), as labelled lines in metres and seconds. What one more rune would change is a sentence.
 - It is drawn in the painted style and readable type of the rest of the screen, in place of the pixel game's small capitals.
 

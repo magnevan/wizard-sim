@@ -11,20 +11,25 @@ describe('help panel model: queue -> rows', () => {
   it('one row per cast gesture, in the panel order, with their keys', () => {
     const m = helpModel(['fire'], bare);
     expect(m.mode).toBe('spell');
-    expect(m.rows.map((r) => r.slot)).toEqual(['force', 'area', 'place', 'self', 'conjure']);
-    expect(m.rows.map((r) => r.keys.pad)).toEqual(['RT', 'LB+RT', 'LT', 'RB', 'LB+RT']);
+    expect(m.rows.map((r) => r.slot)).toEqual(['force', 'conjure', 'area', 'place', 'self']);
+    expect(m.rows.map((r) => r.keys.pad)).toEqual(['RT', 'LB+RT', 'LB+RT', 'LT', 'RB']);
     expect(m.rows[0].keys).toMatchObject({ mouse: 'R', shift: false });
     // the ring is the burst aimed at yourself (the ring merged into the burst); Place needs no hold
-    expect(m.rows[1].keys).toMatchObject({ mouse: 'R', shift: true, note: 'ON YOU' });
-    expect(m.rows[2].keys).toMatchObject({ mouse: 'L', shift: true, note: '' });
-    expect(m.rows[3].keys.space).toBe(true);
-    expect(m.rows[4].keys).toMatchObject({ mouse: 'R', shift: true });
+    expect(m.rows[2].keys).toMatchObject({ mouse: 'R', shift: true, note: 'ON YOU' });
+    expect(m.rows[3].keys).toMatchObject({ mouse: 'L', shift: true, note: '' });
+    expect(m.rows[4].keys.space).toBe(true);
+    expect(m.rows[1].keys).toMatchObject({ mouse: 'R', shift: true });
+    // rows that differ only in where you aim are neighbours: the ring has the keys of the row above it or the row below
+    for (const [q, k] of [[['fire'], 1], [['shield'], 3], [['sigil', 'fire'], 3]] as [Element[], number][]) {
+      const rows = helpModel(q, bare).rows;
+      expect(rows[2].keys).toEqual({ ...rows[k].keys, note: 'ON YOU' });
+    }
     // Shield's ring and Sigil's orbitals are Place on yourself
-    for (const q of [['shield'], ['sigil', 'fire']] as const) expect(helpModel([...q], bare).rows[1].keys).toMatchObject({ mouse: 'L', shift: true, note: 'ON YOU' });
+    for (const q of [['shield'], ['sigil', 'fire']] as const) expect(helpModel([...q], bare).rows[2].keys).toMatchObject({ mouse: 'L', shift: true, note: 'ON YOU' });
   });
 
   it('Fire: the rules titles, short text, and a demo that queues Fire', () => {
-    expect(titles(['fire'])).toEqual(['Flamethrower', 'Fire ring', 'Fire patch', 'Burn', 'Fire burst']);
+    expect(titles(['fire'])).toEqual(['Flamethrower', 'Fire burst', 'Fire ring', 'Fire patch', 'Burn']);
     const m = helpModel(['fire'], bare);
     for (const r of m.rows) {
       expect(r.text.length).toBeGreaterThan(5);
@@ -33,38 +38,38 @@ describe('help panel model: queue -> rows', () => {
       expect(r.look).toBe('fire');
     }
     // Fire on yourself: what it does to you, and a warning
-    expect(m.rows[3].text).toMatch(/^You set yourself alight/);
-    expect(m.rows.map((r) => !!r.hurts)).toEqual([false, false, false, true, false]);
+    expect(m.rows[4].text).toMatch(/^You set yourself alight/);
+    expect(m.rows.map((r) => !!r.hurts)).toEqual([false, false, false, false, true]);
   });
 
   it('Water + Cold make Ice, one rune with its own row: the names, and Caltrops described as spikes (not rain)', () => {
     expect(rules.addElement(rules.addElement([], 'water').queue, 'cold').queue).toEqual(['ice']);
-    expect(titles(['ice'])).toEqual(['Shard stream', 'Ice ring', 'Caltrops', 'Impale', 'Ice burst']);
+    expect(titles(['ice'])).toEqual(['Shard stream', 'Ice burst', 'Ice ring', 'Caltrops', 'Impale']);
     const m = helpModel(['ice'], bare);
-    expect(m.rows[2].text).toMatch(/spikes/i);
-    expect(m.rows[2].text).not.toMatch(/rain/i);
+    expect(m.rows[3].text).toMatch(/spikes/i);
+    expect(m.rows[3].text).not.toMatch(/rain/i);
   });
 
   it('Shield + Earth: walls and the Bulwark, whose preview conjures it and then blocks', () => {
-    expect(titles(['shield', 'earth'])).toEqual(['Earth blink', 'Ring of stone', 'Stone arc', 'Stone armour', 'Bulwark']);
-    const bulwark = helpModel(['shield', 'earth'], bare).rows[4];
+    expect(titles(['shield', 'earth'])).toEqual(['Earth blink', 'Bulwark', 'Ring of stone', 'Stone arc', 'Stone armour']);
+    const bulwark = helpModel(['shield', 'earth'], bare).rows[1];
     expect(bulwark.demo.seq?.map((d) => d.cast)).toEqual(['weapon', 'block']);
   });
 
   it('Sigil + Arcane: devices, and a conjured weapon is used on the next loop', () => {
-    expect(titles(['sigil', 'arcane'])).toEqual(['Arcane beam turret', 'Arcane orbitals', 'Arcane glyph', 'Opening', 'Arcane wand']);
+    expect(titles(['sigil', 'arcane'])).toEqual(['Arcane beam turret', 'Arcane wand', 'Arcane orbitals', 'Arcane glyph', 'Opening']);
     const m = helpModel(['sigil', 'arcane'], bare);
-    expect(m.rows[4].demo.seq?.map((d) => d.cast)).toEqual(['weapon', 'strike']);
+    expect(m.rows[1].demo.seq?.map((d) => d.cast)).toEqual(['weapon', 'strike']);
     expect(m.rows[0].costTag).toBe('Binding');
   });
 
   it('stats: damage per element, reach, duration and hold', () => {
     expect(stats(['fire', 'fire'], 0)).toMatch(/Fire damage: \d+(\.\d)? a second/);
     expect(stats(['fire', 'fire'], 0)).toMatch(/Holding it: free for/);
-    expect(stats(['fire', 'fire'], 2)).toMatch(/Lasts: 12 s/); // a fire patch: 12 s, however many Fire
+    expect(stats(['fire', 'fire'], 3)).toMatch(/Lasts: 12 s/); // a fire patch: 12 s, however many Fire
     expect(stats(['earth'], 0)).toMatch(/Earth damage: 32, fully charged/);
     expect(stats(['earth'], 0)).toMatch(/Full charge/);
-    expect(stats(['life'], 1)).toMatch(/Heals: 25.2/);
+    expect(stats(['life'], 2)).toMatch(/Heals: 25.2/);
   });
 
   it('the arc counts its zaps: 0.5 a rune every 0.2 s, and the beam its reach', () => {
@@ -75,18 +80,18 @@ describe('help panel model: queue -> rows', () => {
   it('+1 rune: what one more rune of the lead element changes', () => {
     const scale = (q: Element[], k: number) => helpModel(q, bare).rows[k].scale;
     expect(scale(['fire'], 0)).toBe('One more Fire: damage ×2.2, reach +1 m, width +28%.');
-    expect(scale(['arcane'], 1)).toBe('One more Arcane: damage ×2.2, radius +0.6 m.');
+    expect(scale(['arcane'], 2)).toBe('One more Arcane: damage ×2.2, radius +0.6 m.');
     expect(scale(['arcane'], 0)).toBe('One more Arcane: damage ×2.2.'); // a beam's runes buy power; upkeep pays for time
     expect(scale(['life'], 0)).toBe('One more Life: healing ×2.');
     expect(stats(['water'], 0)).toMatch(/Push: 18 m\/s/);
     expect(scale(['earth'], 0)).toMatch(/^One more Earth: damage ×2.2/);
     expect(scale(['lightning'], 0)).toMatch(/jumps \+1/);
-    expect(scale(['shield', 'earth'], 2)).toMatch(/strength \+40 a piece, stands for \+5 s/); // the lead of a Shield spell is its material
-    expect(scale(['sigil', 'fire'], 3)).toBe('One more Fire: damage ×2.2.')
-    expect(scale(['lightning', 'lightning', 'lightning', 'lightning'], 1)).toMatch(/^4 is the most Lightning you can hold/);   // Cold and Water hold 5 since the Shard stream (five Ice fit)
+    expect(scale(['shield', 'earth'], 3)).toMatch(/strength \+40 a piece, stands for \+5 s/); // the lead of a Shield spell is its material
+    expect(scale(['sigil', 'fire'], 4)).toBe('One more Fire: damage ×2.2.')
+    expect(scale(['lightning', 'lightning', 'lightning', 'lightning'], 2)).toMatch(/^4 is the most Lightning you can hold/);   // Cold and Water hold 5 since the Shard stream (five Ice fit)
     expect(scale(['fire', 'fire', 'fire', 'fire', 'fire'], 0)).toBe('Your queue is full. 5 runes is the most.');
-    expect(scale(['shield'], 2)).toBe('A second Shield cancels the first. Add elements to make it stronger.');
-    expect(scale(['fire'], 3)).toBe(''); // Self on yourself: nothing to compare
+    expect(scale(['shield'], 3)).toBe('A second Shield cancels the first. Add elements to make it stronger.');
+    expect(scale(['fire'], 4)).toBe(''); // Self on yourself: nothing to compare
   });
 
   it('an empty queue shows your hands: the trident and the Tide shield', () => {
@@ -141,19 +146,19 @@ describe('help panel model: queue -> rows', () => {
   it('says what the sim does where a mix differs from its parts', () => {
     const row = (q: Element[], k: number) => helpModel(q, bare).rows[k];
     const add = (q: Element[], k: number, el: Element) => row(q, k).adds.find((a) => a.el === el)?.text;
-    expect(add(['sigil', 'earth', 'arcane'], 3, 'arcane')).toMatch(/hits cost you more/); // a Bulldoze's others are their own auras
-    expect(add(['shield', 'earth', 'fire'], 2, 'fire')).toMatch(/friends too/); // coated rock bites whoever touches it
+    expect(add(['sigil', 'earth', 'arcane'], 4, 'arcane')).toMatch(/hits cost you more/); // a Bulldoze's others are their own auras
+    expect(add(['shield', 'earth', 'fire'], 3, 'fire')).toMatch(/friends too/); // coated rock bites whoever touches it
     expect(row(['sigil', 'lightning'], 0).text).not.toMatch(/jump/); // a turret's arc stops at its target
     expect(row(['sigil', 'lightning'], 0).stats.map((x) => x[0])).not.toContain('Jumps');
-    expect(row(['sigil', 'life', 'lightning'], 2).text).toMatch(/healing bolt/);
-    expect(add(['shield', 'life', 'earth'], 4, 'earth')).toBe('Protects you against blows, and a little against fire and cold.'); // a Leaf bites nobody back
-    expect(add(['shield', 'earth', 'water'], 4, 'water')).toMatch(/against fire/);
+    expect(row(['sigil', 'life', 'lightning'], 3).text).toMatch(/healing bolt/);
+    expect(add(['shield', 'life', 'earth'], 1, 'earth')).toBe('Protects you against blows, and a little against fire and cold.'); // a Leaf bites nobody back
+    expect(add(['shield', 'earth', 'water'], 1, 'water')).toMatch(/against fire/);
     expect(add(['earth', 'cold'], 0, 'cold')).toMatch(/bursts into frost/);
     expect(add(['arcane', 'cold'], 0, 'cold')).not.toMatch(/bursts/);
   });
 
   it('wards say what they stop: each its own element, Ice also Cold, Steam its two parts, and Arcane nothing', () => {
-    const ward = (q: Element[]) => helpModel(['shield', ...q], bare).rows[3];
+    const ward = (q: Element[]) => helpModel(['shield', ...q], bare).rows[4];
     expect(ward([]).text).toBe('Blocks three quarters of all damage except Arcane.');
     expect(ward(['fire']).text).toMatch(/all fire damage/);
     expect(ward(['ice']).text).toMatch(/all ice and cold damage/);

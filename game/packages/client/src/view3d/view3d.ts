@@ -784,7 +784,7 @@ export class View3D implements GameView {
       syncRoadOut(w);
       if (w.bend) (this.west ??= new WestLamps(this.scene)).sync(w, alpha, ground); else this.west?.hide();
       if (w.wagons) (this.wagons ??= new WagonsView(this.scene)).sync(w, alpha, ground); else this.wagons?.hide();
-      if (w.runners) (this.cracks ??= new WayCracks(this.scene)).sync(w, alpha, ground); else this.cracks?.hide();
+      if (w.runners) (this.cracks ??= new WayCracks(this.scene)).sync(w, alpha, this.kit.ready, ground); else this.cracks?.hide();
       if (w.bend) (this.leak ??= new BendLeak(this.scene)).sync(w, alpha, ground); else this.leak?.hide();
       if (w.guide) (this.guide ??= new GuideView(this.scene)).sync(w, now, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
       else this.guide?.hide();

@@ -59,7 +59,7 @@ describe('the three who run ahead to the court', () => {
     for (let t = 0; t < 60 * 60 && !w.ring!.state[RS.look]; t++) step(w, inputs({ 0: go(w) }));
     const l = three(w);
     let hurt = 0;
-    for (let t = 0; t < T(LOOSE.look) - 2; t++) { step(w, inputs({})); if (process.env.TOLD && t % 40 === 0) process.stdout.write(`join ${l.map((i) => byRing(w, [0, 0]).map((o, k) => ((k ? w.bodies.y : w.bodies.x)[i] - o).toFixed(0))).join(' | ')}\n`); hurt = Math.max(hurt, 100 - w.bodies.hp[0]); }
+    for (let t = 0; t < T(LOOSE.look) - 2; t++) { step(w, inputs({})); hurt = Math.max(hurt, 100 - w.bodies.hp[0]); }
     expect(hurt).toBe(0);
     for (const i of l) expect(Math.hypot(...byRing(w, LOOSE.first.at).map((v, k) => v - (k ? w.bodies.y : w.bodies.x)[i]))).toBeLessThan(19); // (round the machine, not stuck at it)
     for (const i of l) expect(w.magic!.from[i]).toBe(1);
@@ -67,6 +67,19 @@ describe('the three who run ahead to the court', () => {
     for (let t = 0; t < 180; t++) { step(w, inputs({})); w.bodies.hp[0] = 100; let n = 0; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.magic!.from[i] === 1) n++; out = Math.max(out, n); }
     expect(out).toBe(LOOSE.first.cap);
     expect(three(w).length).toBe(0);
+  });
+
+  it('run on, and still hit nobody, if they were held up far back when a friend got to the ring', () => {
+    const w = onRoad(2), go = walker(0);
+    for (let t = 0; t < 60 * 30 && !w.runners!.state[RN.t]; t++) step(w, inputs({ 0: go(w) }));
+    put(w, 1, ...byRing(w, LOOSE.start));
+    for (let t = 0; t < 120; t++) step(w, inputs({ 1: goTo(w, 1, ...byRing(w, [-28, 0])) }));
+    expect(w.ring!.state[RS.look]).toBeGreaterThan(0);
+    const l = three(w);
+    expect(l.length).toBe(3);
+    for (const i of l) expect(w.magic!.from[i]).toBe(0);
+    for (let t = 0; t < 60 * 40 && l.some((i) => w.runners!.tag[i]); t++) { step(w, inputs({ 0: go(w) })); if (l.every((i) => !w.magic!.from[i])) expect(w.bodies.hp[0]).toBe(100); w.bodies.hp[1] = 100; }
+    for (const i of l) { expect(w.runners!.tag[i]).toBe(0); expect(w.bodies.kind[i] !== KIND.enemy || w.magic!.from[i] === 1).toBe(true); }
   });
 
   it('are gone for good once killed, and never there for a party that starts in the court', () => {

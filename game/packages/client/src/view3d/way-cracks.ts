@@ -76,10 +76,11 @@ export class WayCracks {
     this.mesh.name = 'way-cracks'; this.mesh.raycast = () => {};
   }
 
-  sync(w: World, alpha: number, ground: Ground): void {
+  /** `ready`: the map's ground is there to lay them on. */
+  sync(w: World, alpha: number, ready: boolean, ground: Ground): void {
     const p = ringPhase(w), mended = p === RING_PHASE.mended ? (w.ring!.state[RS.t] + alpha) / 60 : 0, b = w.bodies;
     let near = false;
-    if (w.runners && p !== RING_PHASE.whole && mended < FADES && bendPhase(w) === BEND_PHASE.won) for (let s = 0; s < MAX_SEATS; s++) {
+    if (ready && w.runners && p !== RING_PHASE.whole && mended < FADES && bendPhase(w) === BEND_PHASE.won) for (let s = 0; s < MAX_SEATS; s++) {
       if (!w.seats.active[s]) continue;
       const [x, y] = runAt(w, runAlong(w, b.x[s], b.y[s]));
       if (Math.hypot(b.x[s] - x, b.y[s] - y) < NEAR) near = true;

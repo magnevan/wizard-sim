@@ -42,7 +42,7 @@ export const RUN = {
   joins: [[20.5, -1.5], [21, 1.5], [19, -4]] as readonly At[],
   /** On the way there they go round the machine by the north, so many u from its middle, a share of a turn at a time. */
   round: 17, turn: 0.05,
-  /** Still so far from the middle as the ring is first seen, and nobody within `unseen` u: gone. */
+  /** Farther than this from the middle as the ring is first seen they are not the portal's yet, u, and with nobody within `unseen` u they are gone. */
   late: 60, unseen: 32,
 } as const;
 
@@ -115,7 +115,7 @@ function lead(w: World): void {
 /** Where runner i makes for: a little on along the way, so that it keeps to the paving round the corners. */
 function goal(w: World, i: number): [number, number] {
   const r = w.runners!, k = r.tag[i] - 1, [back, side] = RUN.places[k];
-  if (w.ring!.state[RS.look] > 0) {
+  if (w.magic!.from[i]) {
     const [mx, my] = byRing(w, [0, 0]), [jx, jy] = RUN.joins[k], now = atan2Turns(w.bodies.y[i] - my, w.bodies.x[i] - mx), left = angleDiff(atan2Turns(jy, jx), now);
     // (from the west both ways round are as long: north of the west they always have the shorter one)
     if (Math.abs(left) <= RUN.turn * 1.5) return byRing(w, [jx, jy]);
@@ -137,16 +137,18 @@ function tickRunners(w: World): void {
   if (!st[RN.t] && !seen && !look) return;
   if (st[RN.t] < T(60)) st[RN.t]++;
   const [mx, my] = byRing(w, [0, 0]), over = look >= T(LOOSE.look);
-  if (!look && st[RN.t] > T(RUN.start)) lead(w);
+  if (st[RN.t] > T(RUN.start)) lead(w);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!ours(w, i)) continue;
     const near = nearest(w, b.x[i], b.y[i]);
     if (look && !w.magic!.from[i]) {
-      if (len(b.x[i] - mx, b.y[i] - my) > RUN.late && near.d > RUN.unseen) { b.kind[i] = KIND.none; continue; }
-      w.magic!.from[i] = 1;
+      const late = len(b.x[i] - mx, b.y[i] - my) > RUN.late;
+      if (w.ring!.state[RS.over] || (late && near.d > RUN.unseen)) { b.kind[i] = KIND.none; continue; }
+      // (one held up far back goes on ahead of whoever is with it, and is theirs once it gets there)
+      if (!late) w.magic!.from[i] = 1;
     }
-    if (over) { r.tag[i] = 0; b.speedMult[i] = 1; continue; }
-    const [x, y] = goal(w, i), short = look ? RUN.fast : len(...sub(runAt(w, r.at[0] - RUN.places[r.tag[i] - 1][0], RUN.places[r.tag[i] - 1][1]), b.x[i], b.y[i]));
+    if (over && w.magic!.from[i]) { r.tag[i] = 0; b.speedMult[i] = 1; continue; }
+    const [x, y] = goal(w, i), short = w.magic!.from[i] ? RUN.fast : len(...sub(runAt(w, r.at[0] - RUN.places[r.tag[i] - 1][0], RUN.places[r.tag[i] - 1][1]), b.x[i], b.y[i]));
     b.speedMult[i] = Math.max(RUN.slow, Math.min(RUN.fast, short * RUN.pull)) / ARCHETYPES[ARCH.swarmer].speed;
     // (there, or not off yet: it looks round at whoever is nearest)
     if (near.s >= 0 && !b.down[i] && !b.frozen[i] && (st[RN.t] <= T(RUN.start) || len(x - b.x[i], y - b.y[i]) <= 0.4)) b.face[i] = atan2Turns(b.y[near.s] - b.y[i], b.x[near.s] - b.x[i]);

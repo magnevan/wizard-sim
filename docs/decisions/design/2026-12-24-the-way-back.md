@@ -20,7 +20,7 @@ topic: The opening and the battery
 
 **Trade-offs.** The way is 168 u, 33 to 36 s for one, two or four scripted wizards with nothing to do but walk. A wizard far south of the armillary sees the stair's foot only at the picture's top edge, because the view never leaves them behind.
 
-**State.** Played from `?at=end`. **The letter's words are a stand-in** (`LETTER_TEXT` in `client/src/letter.ts`): its line and the place's name are story, and the user picks them. It uses the lantern's chime from the morning and no new sound; the ones it needs are [issue 765](https://github.com/magnevan/wizard-sim/issues/765) (the lamps) and a list of its own.
+**State.** Played from `?at=end`. **The letter's words are a stand-in** (`LETTER_TEXT` in `client/src/letter.ts`): its line and the place's name are story, and the user picks them. It uses the lantern's chime from the morning and no new sound; the ones it needs are [issue 765](https://github.com/magnevan/wizard-sim/issues/765) (the lamps) and [issue 784](https://github.com/magnevan/wizard-sim/issues/784) (the rest).
 
 **Rejected.** The view flying to the stair by itself: for three seconds nobody saw their own wizard. The whole road lighting by itself at once: it is over before you have seen it, since only the stair is near. The sergeant leading the way: with the lamps there nobody needs a guide, and [guides who run ahead and look back](../code/2026-12-23-guides-keep-your-pace.md) were tiring. An end screen that takes the game away.
 

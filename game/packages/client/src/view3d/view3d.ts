@@ -38,6 +38,8 @@ import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
 import { HarborRockView } from './harbor-rock';
+import { QuarryLook } from './quarry-look';
+import { QuarryView } from './quarry';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { SnowView } from './snow';
@@ -132,6 +134,7 @@ export class View3D implements GameView {
   private readonly batteryLead = new BatteryLead();
   private flameLead = new FlameLead();
   private harborLook = new HarborLook();
+  private quarryLook = new QuarryLook();
   private readonly courtLook = new CourtLook();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
@@ -158,6 +161,7 @@ export class View3D implements GameView {
   private yardFire: YardFireView | null = null;
   private harbor: HarborView | null = null;
   private harborRock: HarborRockView | null = null;
+  private quarry: QuarryView | null = null;
   private stormSea: StormSea | null = null;
   private snow: SnowView | null = null;
   private orderly: OrderlyView | null = null;
@@ -636,8 +640,10 @@ export class View3D implements GameView {
       const fight = this.flameLead.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and round the harbor once, then west over the causeway's gap (harbor-look.ts)
       const bay = this.harborLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x, y: look.y - north + lean.y + fight.y + bay.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      // and to the quarry's hammer (quarry-look.ts)
+      const pit = this.quarryLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -765,6 +771,9 @@ export class View3D implements GameView {
       if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt); else this.harbor?.hide();
       if (isHarbor(w)) (this.harborRock ??= new HarborRockView(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.harborRock?.hide();
       if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();
+      prof.end();
+      prof.begin('quarry');
+      if (w.quarry) (this.quarry ??= new QuarryView(this.scene, this.spells.stage.scene, this.spells.earth.impacts, ground)).sync(w, alpha, this.kit.data, ground); else this.quarry?.hide();
       prof.end();
       prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();

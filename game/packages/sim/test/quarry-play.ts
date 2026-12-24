@@ -26,6 +26,8 @@ export function fightQuarry(w: World, i: number, h: Hands, how: How): Partial<Pl
   let crowd = -1;
   for (let k = 0; k < MAX_SEATS; k++) if (k !== i && w.seats.active[k] && !b.downed[k] && Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]) < 3) crowd = k;
   const clear = (t: number): boolean => [0, 1, 2, 3].every((k) => !w.seats.active[k] || Math.hypot(b.x[k] - b.x[t], b.y[k] - b.y[t]) > (k === i ? 2.7 : 3.2));
+  // a whole rune on a brute who is far enough off, a quick one otherwise
+  const full = (t: number): number => (b.arch[t] === ARCH.brute && (b.frozen[t] || onSlab(w, t) || Math.hypot(b.x[t] - b.x[i], b.y[t] - b.y[i]) > 5) ? 24 : 6);
   const c = casting(h);
   if (c) return { ...(up ? off() : {}), ...aim, ...c };
   if (up) return off();
@@ -41,9 +43,9 @@ export function fightQuarry(w: World, i: number, h: Hands, how: How): Partial<Pl
   if (crowd >= 0 && crowd < i && h.t < 0 && w.clock[0] % 60 < 30) return goTo(w, i, 2 * b.x[i] - b.x[crowd] + 0.1, 2 * b.y[i] - b.y[crowd]);
   const t = mark![0];
   if ((how === 'cold' || how === 'hammer') && mark![1] < 9 && clear(t)) {
-    if (!b.wet[t] && !b.frozen[t] && rune(w, i, EL.water) >= 1) { begin(h, EL.water, BTN.area, 6); return aim; }
+    if (!b.wet[t] && !b.frozen[t] && rune(w, i, EL.water) >= 1) { begin(h, EL.water, BTN.area, full(t)); return aim; }
     if (rune(w, i, EL.lightning) >= 1 && (b.wet[t] || b.frozen[t]) && !(how === 'hammer' && onSlab(w, t))) { begin(h, EL.lightning, BTN.area, 6); return aim; }
-    if (b.wet[t] && rune(w, i, EL.cold) >= 1) { begin(h, EL.cold, BTN.area, 6); return aim; }
+    if (b.wet[t] && rune(w, i, EL.cold) >= 1) { begin(h, EL.cold, BTN.area, full(t)); return aim; }
   }
   if (how === 'fire' && mark![1] < 9 && clear(t)) for (const el of [EL.fire, EL.lightning]) if (rune(w, i, el) >= 1) { begin(h, el, BTN.area, 6); return aim; }
   if (b.arch[t] === ARCH.brute && how !== 'blade' && mark![1] < 7) return aim;

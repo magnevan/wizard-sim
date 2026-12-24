@@ -316,7 +316,7 @@
           "walked": 2550,
           "updated": 20,
           "calls": 30,
-          "tris": 240
+          "tris": 20
         },
         "ground": {
           "walked": 700,
@@ -333,8 +333,8 @@
         "props": {
           "walked": 200,
           "updated": 30,
-          "calls": 20,
-          "tris": 146400
+          "calls": 50,
+          "tris": 373270
         },
         "lamps": {
           "walked": 40,
@@ -994,7 +994,7 @@
           "tris": 4050
         },
         "props": {
-          "walked": 720,
+          "walked": 880,
           "updated": 70,
           "calls": 40,
           "tris": 115260
@@ -1678,6 +1678,21 @@
       "raised": [
         "crop/district tris: 22480 -> 24590 (gap 24588)",
         "crop/opening tris: 122050 -> 124620 (gap 124614)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's hammer: the cliff spot stands on the quarry floor and now sees its real models (hammer, well, slab, trough, wagon, crane, block stacks) in the picture and in the sun's shadow, where stand-in blocks were: props 25 draw calls and 311k triangles there. Total triangles at the spot stay within its budget.",
+      "raised": [
+        "district/cliff byCategory.props.calls: 20 -> 50 (count 25)",
+        "district/cliff byCategory.props.tris: 146400 -> 373270 (count 311056)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's hammer: its real models are pieces of their own on the map (the hammer moves, the well glows), one hidden or culled node each, where a few stand-in blocks were: 7 walked nodes over in props at the drill yard, none of them drawn there.",
+      "raised": [
+        "opening/drill yard byCategory.props.walked: 720 -> 880 (count 727)"
       ]
     }
   ],

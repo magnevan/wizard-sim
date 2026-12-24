@@ -63,9 +63,9 @@ const GAS_STEPS = 24;
 const SMALL = { from: 3, to: 4.2, lit: 0.8 };
 const PATCHES = 10, BIN = 3, STEEPEST = 0.6, EDGE = 0.6;
 
-/** Where the fire's maps are read for a ground point: up to 0.45 u beside it, in slow swings, so the rim of a wide round patch doesn't show the long straight runs of the sim's cells. */
+/** Where the fire's maps are read for a ground point: up to 0.22 u beside it, in swings, so the rim of a wide round patch doesn't show the long straight runs of the sim's cells. */
 const WANDER = /* glsl */ `
-vec2 wander(vec2 p) { return p + 0.45 * vec2(sin(p.y * 1.9 + 2.0 * sin(p.x * 0.7)), sin(p.x * 1.7 + 2.0 * sin(p.y * 0.8 + 2.0))); }`;
+vec2 wander(vec2 p) { return p + 0.22 * vec2(sin(p.y * 2.7 + 2.0 * sin(p.x * 0.9)), sin(p.x * 2.4 + 2.0 * sin(p.y * 1.0 + 2.0))); }`;
 
 const GAS_COMMON = /* glsl */ `
 ${HASH}

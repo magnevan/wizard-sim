@@ -45,7 +45,7 @@ describe('the waves', () => {
 });
 
 describe('the lightning', () => {
-  it('never comes down on the dry rise, the steps, the quay or the ice, whoever stands there', () => {
+  it('never comes down on the dry rise, the steps, the quay or the ice of the store, whoever stands there', () => {
     const w = gap(1), [ox, oy] = byStore(w, [0, 0]), bay = iceSite(w).bay, bad: string[] = [];
     let wet = 0;
     for (let x = -90; x < 20; x++) for (let y = 0; y < 72; y++) if (inLampReach(w, ox + x, oy + y)) { wet++; if (x > -41 || (x < -67 && y < 58) || bay[cellAt(w, ox + x, oy + y)] === 1) bad.push(`${x},${y}`); }
@@ -87,6 +87,13 @@ describe('the lightning', () => {
       if (w.lamp!.state[LS.struck] !== 1) wet.push(`${x},${y} not struck`);
     }
     expect([...new Set(wet)]).toEqual([]);
+  });
+
+  it('leaves the frozen alone', () => {
+    const w = onRock(-54, 55, 1), hold = (): void => { w.bodies.frozen[0] = T(1); w.lamp!.waved[0] = 1e6; };
+    hold(); idle(w, 6, hold);
+    expect(w.lamp!.state[LS.bolts]).toBeGreaterThan(1);
+    expect(w.bodies.hp[0]).toBe(100);
   });
 
   it('puts nobody down', () => {
@@ -132,6 +139,18 @@ describe('the well', () => {
     expect(w.bodies.y[0] - y).toBeGreaterThan(3);
     expect(w.bodies.hp[0]).toBeLessThan(100);
     expect(rune(w, 0, EL.lightning)).toBe(0);
+  });
+
+  it('throws nobody off it into the sea', () => {
+    const w = atWell(), wet: string[] = [];
+    let threw = 0;
+    for (let x = -4; x <= 4; x++) for (let y = 1; y <= 4; y++) {
+      at(w, 0, LAMP.well[0] + x, LAMP.well[1] + y);
+      const b = w.bodies; b.hp[0] = 100; b.stun[0] = b.down[0] = 0; w.lamp!.hitT[0] = -1e6; idle(w, 0.1);
+      useX(w); if (w.lamp!.hitT[0] > 0) threw++;
+      idle(w, 0.8, () => { if (w.ice!.wetT[0]) wet.push(`${x},${y}`); });
+    }
+    expect(threw).toBeGreaterThan(20); expect(wet).toEqual([]);
   });
 
   it('is mended by one X, gives everybody Lightning, the downed too, and the sea eases', () => {

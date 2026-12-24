@@ -6,7 +6,7 @@
  * scene while nobody is near. why: design/2026-12-23-the-lighthouse-rock, design/2026-12-23-wet-it-throws-you
  */
 import * as THREE from 'three';
-import { BAY, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, T, harborPhase, inLampReach, lampPhase, lampWild, markerOf, roadIced, type World } from '@wizard-sim/sim';
+import { BAY, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, T, cellAt, floorAt, harborPhase, lampPhase, lampWild, markerOf, roadIced, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel, yOf, type Inst, type KitData } from '../world/kit-render';
 import { BoltBatch, channel, fadeOf, segsFor, strikeStrands } from './fx/lightning';
@@ -197,8 +197,8 @@ export class HarborRockView {
       this.bolts.line(channel(c, [c[0] + Math.cos(a) * 1.7 * far, c[1] - 0.9 + 1.8 * hash(beat + j) * far, c[2] + Math.sin(a) * 1.3 * far], beat + j * 5.1, 6, 0.16), 0.035 * far, 0.9 * k);
     }
   }
-  /** The height a bolt comes down at: the sea's, or the wet rock's. */
-  private floor(w: World, x: number, y: number): number { return yOf(inLampReach(w, x, y) ? -12 : -13) + 0.06; }
+  /** The height a bolt comes down at: the floor's, or the sea's. (Steps count as the wet rock they rise from.) */
+  private floor(w: World, x: number, y: number): number { const c = cellAt(w, x, y), h = c < 0 ? -13 : floorAt(w, c); return yOf(h === -Infinity ? -12 : Math.max(h, -13)) + 0.06; }
 
   hide(): void { this.group.removeFromParent(); this.bolts.mesh.removeFromParent(); }
 }

@@ -1,6 +1,6 @@
 /** The words at the lighthouse (harbor-text.ts): its key only while it is dark and near, then Lightning's, then where the opening ends. */
 import { describe, expect, it } from 'vitest';
-import { EL, LAMP, LAMP_PHASE, LS, T, byStore, createWorld, grantRoute, type World } from '@wizard-sim/sim';
+import { EL, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, T, byStore, createWorld, grantRoute, type World } from '@wizard-sim/sim';
 import { THE_END } from '../src/battery-text';
 import { harborPrompt } from '../src/harbor-text';
 
@@ -10,6 +10,9 @@ describe('the lighthouse\'s words', () => {
   it('say nothing while it is wild or going off', () => { for (const p of [LAMP_PHASE.wild, LAMP_PHASE.flash]) expect(harborPrompt(world(p), 0)).toBeUndefined(); });
   it('show X at the dark well, and only there', () => {
     const w = world(LAMP_PHASE.dark);
+    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x' }]);
+    // while friends still fight the goblins in the water, too
+    w.ice!.state[IS.phase] = ICE_PHASE.swim;
     expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x' }]);
     w.bodies.x[0] += 20;
     expect(harborPrompt(w, 0)).toBeUndefined();

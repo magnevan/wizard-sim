@@ -9,7 +9,7 @@ topic: The opening and the battery
 
 **Decision.**
 - **A causeway the storm has broken.** Ragged ends, rubble tipped into the water, torn railings, and three pier stumps in the 20 u between them. The stumps are awash and nobody can stand on them. Your own ice passes them on either side.
-- **Dark wet rock, then pale dry rock.** The causeway comes ashore on a low saddle the waves run over. A few steps lead up to a dry rise with the keeper's hut, the lighthouse and about 9 u of ground before its arch. The bolts come down on the dark rock and in the sea, never on the pale rock and never on the ice.
+- **Dark wet rock, then pale dry rock.** The causeway comes ashore on a low saddle the waves run over. A few steps lead up to a dry rise with the keeper's hut, the lighthouse and about 9 u of ground before its arch. The bolts come down on the dark rock and in the sea, never on the pale rock and never on the icehouse's ice. Your own ice laid against the dark rock counts as part of it.
 - **At least 25 u of open water between the ice and the rock**, so that nobody gets there before they have Cold. No cast is blocked for it.
 - **Both troubles in one picture, once.** As the first wizard is most of the way down the stair, the view pulls out to 90 u, holds for about 2 s and comes back. Nobody loses control and nothing wakes meanwhile. Only screens whose wizard is near follow it, easing in or out when somebody walks into its reach or out of it, and it never comes twice.
 - **At the causeway's end the view leans 11 u west**, so that the far end is in the picture, but only once the icehouse is calm and you have Cold. Before that it would bring the rock within a teleport's reach.

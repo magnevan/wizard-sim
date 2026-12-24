@@ -9,11 +9,11 @@ topic: The opening and the battery
 
 **Decision.**
 - **Waves soak whoever stands on the low rock or the quay's outer edge**, once a wave, as one Water rune. Any ward takes most of it, and glass or a wall stops it. On the rock the water runs over the old road and leaves only the south rim dry.
-- **A bolt falls on the wettest wizard on the dark rock** every 2.4 s, a little sooner with friends. Sparks run to their feet 0.4 s before. Wet, they are thrown about 5.5 u, never into the sea. Dry or warded, it is 5 damage and a flinch. The same wizard is spared for 1.5 s after a hit, and lightning never puts anybody down. With nobody there it falls in the sea and on the bare rock.
-- **The first wave comes as the first wizard steps ashore and the first bolt a second after it**, so that everybody's first bolt finds them wet.
+- **A bolt falls on the wettest wizard on the dark rock** every 2.4 s, sooner with friends on it (1.3 s with four, each still struck no more often than every 1.5 s). Sparks run to their feet 0.4 s before. Wet, they are thrown about 5.5 u, never into the sea. Dry or warded, it is 5 damage and a flinch. The same wizard is spared for 1.5 s after a hit, and lightning never puts anybody down, and it leaves the frozen alone. With nobody there it falls in the sea and on the bare rock.
+- **The first wave comes as the first wizard steps ashore and the first bolt a second after it**, so that everybody's first bolt finds them wet. The exception is somebody who crosses while friends still fight the goblins in the water: the sea is calm then so that the goblins can be seen, so no wave comes and the bolts only sting.
 - **Water on the crystal sets everything off at once**, eleven bolts all round, and it goes dark. Fire makes it flare. Working it by hand (X) while it is wild throws you off it.
 - **X on the dark crystal mends it.** Lightning comes to everybody, the downed get up, no more bolts fall, and over 6 s the sea eases to about three quarters, so that waves still run in a little at the quay for the fight to come.
-- **If nobody thinks of Water:** after 20 s by the crystal with nothing done, and every 12 s after that, a wave's spray reaches it and for a moment it falters. That shows the answer without a word.
+- **If nobody thinks of Water:** after 20 s by the wild crystal, whatever they have tried, and every 12 s after that, a wave's spray reaches it and for a moment it falters. That shows the answer without a word.
 - **No bolt ever falls on the pale rise**, the great flash included, so that pale means safe.
 
 **Measured** with test wizards, seconds from stepping ashore to the lighthouse, for one, two and four of them from five start times each:

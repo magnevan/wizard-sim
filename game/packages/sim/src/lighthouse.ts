@@ -66,7 +66,7 @@ export const LS = {
   aim: 5, struck: 6, threw: 7,
   /** 0: nobody has been on the rock yet; 1: somebody is, and it waits for the wave; 2: it strikes them. And ticks it has waited. */
   met: 8, held: 9,
-  /** Ticks left of a flare, and of a falter; ticks somebody has stood by it with nothing done. */
+  /** Ticks left of a flare, and of a falter; ticks somebody has stood by it while it is wild. */
   flare: 10, falter: 11, idle: 12,
   /** 1 once somebody has cast Lightning since it came. */
   cast: 13,
@@ -155,12 +155,12 @@ function shock(w: World, i: number, throws: boolean): boolean {
   return thrown;
 }
 
-/** Whom the next bolt is for: the wettest in its reach, and of those as wet the one it has left alone the longest. How many there are. */
+/** Whom the next bolt is for: the wettest in its reach but for the frozen, who can't be thrown, and of those as wet the one it has left alone the longest. How many there are. */
 function pick(w: World): [number, number] {
   const b = w.bodies, hitT = w.lamp!.hitT, now = w.clock[0];
   let best = -1, soak = -1, n = 0;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || (i < MAX_SEATS && b.downed[i]) || !inLampReach(w, b.x[i], b.y[i])) continue;
+    if (!alive(w, i) || (i < MAX_SEATS && b.downed[i]) || b.frozen[i] || !inLampReach(w, b.x[i], b.y[i])) continue;
     if (i < MAX_SEATS) n++;
     if (now - hitT[i] < T(LAMP.spares - LAMP.picks)) continue;
     const s = isWet(w, i) ? soakOf(w, i) : 0;
@@ -183,7 +183,7 @@ function tickBolts(w: World): void {
     if (st[LS.next] <= T(LAMP.picks) && !st[LS.aim] && at >= 0) st[LS.aim] = at + 1;
     return;
   }
-  const i = st[LS.aim] - 1, hit = i >= 0 && alive(w, i) && !(i < MAX_SEATS && b.downed[i]) && inLampReach(w, b.x[i], b.y[i]);
+  const i = st[LS.aim] - 1, hit = i >= 0 && alive(w, i) && !(i < MAX_SEATS && b.downed[i]) && !b.frozen[i] && inLampReach(w, b.x[i], b.y[i]);
   // whoever is there but wasn't picked in time is picked now; and nothing comes down close by somebody without being for them
   if (!hit && at >= 0) { st[LS.aim] = at + 1; st[LS.next] = T(LAMP.picks); return; }
   const [x, y] = hit ? [b.x[i], b.y[i]] : byStore(w, spot(w, n > 0, st[LS.bolts]));

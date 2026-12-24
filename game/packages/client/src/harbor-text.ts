@@ -16,9 +16,10 @@ export function harborPrompt(w: World, i: number): BatteryPrompt | undefined {
   const p = harborPhase(w), st = w.ice!.state, [ox, oy] = byStore(w, [0, 0]);
   if (harborFought(w)) { const down = downPrompt(w, i); if (down) return down; }
   if (p === ICE_PHASE.quay) return st[IS.woke] && atShutters(w, i) ? HAUL : undefined;
+  // (the well can be doused and mended as soon as the store is calm, also while friends still fight)
+  const lamp = p >= ICE_PHASE.store ? lampPhase(w) : LAMP_PHASE.wild, came = lamp === LAMP_PHASE.mended && w.lamp!.state[LS.t] >= T(LANDED);
+  if (lamp === LAMP_PHASE.dark && atLamp(w, i)) return MEND;
+  if (came && !w.lamp!.state[LS.cast]) return LIGHTNING;
   if (p === ICE_PHASE.store || p === ICE_PHASE.crack) return !st[IS.cast] && (p === ICE_PHASE.crack || st[IS.since] >= T(BAY.cold + LANDED)) ? COLD : undefined;
-  if (p !== ICE_PHASE.over) return undefined;
-  if (lampPhase(w) === LAMP_PHASE.dark) return atLamp(w, i) ? MEND : undefined;
-  if (lampPhase(w) !== LAMP_PHASE.mended || w.lamp!.state[LS.t] < T(LANDED)) return undefined;
-  return !w.lamp!.state[LS.cast] ? LIGHTNING : inBox(BAY.top, w.bodies.x[i] - ox, w.bodies.y[i] - oy) ? THE_END : undefined;
+  return p === ICE_PHASE.over && came && inBox(BAY.top, w.bodies.x[i] - ox, w.bodies.y[i] - oy) ? THE_END : undefined;
 }

@@ -129,7 +129,7 @@ export interface IceSite {
   /** Something Fire only makes steam: may be asked for every cell a cast reaches. */
   readonly steams?: (w: World, x: number, y: number) => void;
   /** Something else that Water and Fire do something to: its middle, u round it that they have to touch, and what they do. */
-  readonly core?: { readonly x: number; readonly y: number; readonly r: number; readonly touch: (w: World, el: number) => void };
+  readonly core?: { readonly x: number; readonly y: number; readonly r: number; readonly touch: (w: World, el: number) => void; readonly wakes: (w: World) => boolean };
   /** Land with no way off it on foot yet: whoever went into the water from there comes out elsewhere. */
   readonly cutOff?: (w: World, x: number, y: number) => boolean;
   /** Land over the water that it puts a wizard out on as well, once they may be there. */
@@ -188,16 +188,27 @@ export function touchBay(w: World, c: number, el: number): boolean {
 
 const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = middle(w, c); return len(x - o.crystal[0], y - o.crystal[1]) <= o.gem; };
 
+/** A cast that may touch the site's `core`: Water or Fire, not both, and no healing Fire. */
+export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean): void {
+  const core = w.ice && iceSite(w).core, water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
+  if (!core || water === fire || (fire && counts[at * N_EL + EL.life - 1])) return;
+  const { x, y, r } = core;
+  if (inside(x, y) || RINGS.some((k) => RIM.some(([rx, ry]) => inside(x + rx * r * k, y + ry * r * k)))) core.touch(w, water ? EL.water : EL.fire);
+}
+
+/** Does the site's `core` set off a glyph of elements `els` at `k`: Water it can still be put out with, `off` u or less from its edge? */
+export function coreWakes(w: World, els: Uint8Array, k: number, off: (x: number, y: number) => number): boolean {
+  const core = w.ice && iceSite(w).core;
+  return !!core && els[k * N_EL + EL.water - 1] > 0 && !els[k * N_EL + EL.fire - 1] && core.wakes(w) && off(core.x, core.y) <= core.r;
+}
+
 /** A cast that touches the bay without laying a floor (a ring, a spray, a burst): what it carries reaches the cells round (x, y) that `inside` holds. */
 export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean): void {
   if (!w.ice) return;
   const o = iceSite(w), [x0, y0, x1, y1] = o.near;
   if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
-  if (o.core && (has(EL.water) || has(EL.fire)) && has(EL.water) !== has(EL.fire) && !(has(EL.fire) && has(EL.life))) {
-    const { x: cx, y: cy, r: cr, touch } = o.core;
-    if (inside(cx, cy) || RIM.some(([rx, ry]) => inside(cx + rx * cr, cy + ry * cr))) touch(w, has(EL.water) ? EL.water : EL.fire);
-  }
+  castOnCore(w, counts, at, inside);
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
   const [gx0, gy0] = o.crystal;
@@ -253,6 +264,8 @@ export function nearestEdge(w: World, x: number, y: number): [number, number] {
   }
   return [bx, by];
 }
+/** The rings, as shares of its radius, on which a round place is looked over: close enough together that no cast fits between them. */
+const RINGS = [0.25, 0.5, 0.75, 1] as const;
 /** Sixteen ways round, near enough evenly, with exact numbers only. */
 const RIM: readonly (readonly [number, number])[] = [[1, 0], [0.92, 0.38], [0.71, 0.71], [0.38, 0.92], [0, 1], [-0.38, 0.92], [-0.71, 0.71], [-0.92, 0.38], [-1, 0], [-0.92, -0.38], [-0.71, -0.71], [-0.38, -0.92], [0, -1], [0.38, -0.92], [0.71, -0.71], [0.92, -0.38]];
 

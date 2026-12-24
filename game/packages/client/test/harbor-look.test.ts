@@ -1,7 +1,15 @@
 /** The camera's look round at the harbor (view3d/harbor-look.ts): nobody's view may jump. */
 import { describe, expect, it } from 'vitest';
-import { BAY, IS, T, byStore, createWorld } from '@wizard-sim/sim';
+import { BAY, IS, T, byStore, createWorld, lampAt } from '@wizard-sim/sim';
+import { setSceneOrigin, simX, simY } from '../src/view3d/scene-map';
+import opening from '../src/world/kit-opening.json';
 import { HarborLook, roadLook } from '../src/view3d/harbor-look';
+
+it('draws the lighthouse\'s crystal where the game counts it from', () => {
+  const at = (opening as unknown as { instances: { src?: string; x: number; y: number }[] }).instances.find((i) => i.src === 'rock-crystal')!, w = createWorld(5, 1, { room: 'opening' });
+  setSceneOrigin(w.def);
+  expect([simX(at.x), simY(at.y)].map((v) => v.toFixed(2))).toEqual(lampAt(w).map((v) => v.toFixed(2)));
+});
 
 describe('the look round', () => {
   const w = createWorld(5, 1, { room: 'opening', checkpoint: 'lighthouse' });

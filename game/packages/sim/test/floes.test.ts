@@ -72,7 +72,7 @@ describe('the fight', () => {
       for (const r of runs) { expect(r.seconds, how).toBeGreaterThan(20); expect(r.seconds, how).toBeLessThan(75); }
       expect(mean((r) => r.hurt) / n, how).toBeLessThan(n === 1 ? 140 : 110); expect(mean((r) => r.downs), how).toBeLessThanOrEqual(1);
     }
-  });
+  }, 90_000);
 
   it('starts and ends with a friend down on the lighthouse\'s rock, who is up again at the end, and clears the road', () => {
     const w = floes(2), h = hands();

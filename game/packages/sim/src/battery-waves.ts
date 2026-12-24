@@ -33,6 +33,7 @@
  * The step and its timer live in the encounter's state (enc.state: [0] on, [1] step, [2] ticks to the next group,
  * [3] which group of FREE or HANDS); the lanes' portal slots are the encounter's, one per defence (MAX_PORTALS is 4).
  */
+import { courtFought } from './court-ring';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
@@ -439,7 +440,7 @@ function restart(w: World): void {
 
 /** The downed sink or are healed up (sink.ts), and the step starts over once nobody has been left standing for BWAVES.restartAfter. */
 function tickDowned(w: World): void {
-  if (flameFought(w) || yardFought(w) || harborFought(w) || quarryFought(w)) { w.battery!.outT[0] = 0; return; } // the shield fight's rules, the burning yard's, the harbor's or the quarry's, while they last
+  if (flameFought(w) || yardFought(w) || harborFought(w) || quarryFought(w) || courtFought(w)) { w.battery!.outT[0] = 0; return; } // the shield fight's rules, the burning yard's, the harbor's, the quarry's or the court's, while they last
   const d = w.battery!, out = d.outT;
   tickSink(w);
   if (w.enc.state[1] >= BSTEP.after) {

@@ -44,11 +44,11 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   ice: [{ id: 'cold', name: 'Take Cold' }, { id: 'gap', name: 'The gap in the causeway' }],
   portals: [{ id: 'portal', name: 'A portal, held by one' }, { id: 'wide', name: 'A wide portal, held by two' }],
   opening: [
-    { id: 'court', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
+    { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },
     { id: 'ambush', name: 'The lawn below the battery: the ambush' },
     { id: 'battery', name: 'The battery: arriving at its south gate' },
-    { id: 'battery-well-failing', name: 'The battery: the crystal failing' }, { id: 'battery-burst', name: 'The battery: the crystal bursting' }, { id: 'battery-repair', name: 'The battery: the repair' }, { id: 'shield', name: 'The shield fight: the dark pylon past the bridge' }, { id: 'water', name: 'The dry basin: the dead well below the wall' }, { id: 'yard-fire', name: 'The guards\' yard on fire' }, { id: 'gate', name: 'The main gate: the last fire in the yard is out' }, { id: 'harbor', name: 'The harbor: the frozen bay' }, { id: 'lighthouse', name: 'The harbor: the way to the lighthouse' }, { id: 'floes', name: 'The harbor: the goblins on the floes' }, { id: 'quarry', name: 'The quarry: the haul road up from the harbor' }, { id: 'bend', name: 'The bend above the quarry: the hammer has stopped' },
+    { id: 'battery-well-failing', name: 'The battery: the crystal failing' }, { id: 'battery-burst', name: 'The battery: the crystal bursting' }, { id: 'battery-repair', name: 'The battery: the repair' }, { id: 'shield', name: 'The shield fight: the dark pylon past the bridge' }, { id: 'water', name: 'The dry basin: the dead well below the wall' }, { id: 'yard-fire', name: 'The guards\' yard on fire' }, { id: 'gate', name: 'The main gate: the last fire in the yard is out' }, { id: 'harbor', name: 'The harbor: the frozen bay' }, { id: 'lighthouse', name: 'The harbor: the way to the lighthouse' }, { id: 'floes', name: 'The harbor: the goblins on the floes' }, { id: 'quarry', name: 'The quarry: the haul road up from the harbor' }, { id: 'bend', name: 'The bend above the quarry: the hammer has stopped' }, { id: 'court', name: 'The court: a ring off its track' },
     { id: 'freeplay', name: 'Free play: everything unlocked' },
   ],
 };

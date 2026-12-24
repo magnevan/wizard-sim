@@ -36,8 +36,6 @@ export const BEND = {
   foot: [-1.6, 24] as At,
   /** How near a wizard is to a lamp for it to go out, u, and the least s between two. */
   lamp: 15, every: 0.5,
-  /** How near the west gate the road counts as walked to its end, u. */
-  gate: 8,
 } as const;
 
 export const BEND_PHASE = { wait: 0, on: 1, won: 2 } as const;
@@ -120,10 +118,11 @@ function tickLamps(w: World): void {
   st[BS_BEND.out]++; st[BS_BEND.since] = 0;
 }
 
-/** Has wizard i walked the west road to its gate? */
-export function atWestGate(w: World, i: number): boolean {
-  const g = markerOf(w.def, 'west-gate');
-  return !!g && bendPhase(w) === BEND_PHASE.won && len(w.bodies.x[i] - g.x, w.bodies.y[i] - g.y) < BEND.gate;
+/** Long since won, and the road dark, for starting past it. */
+export function bendDone(w: World): void {
+  if (!w.bend) return;
+  const st = w.bend.state;
+  st[BS_BEND.laid] = 1; st[BS_BEND.phase] = BEND_PHASE.won; st[BS_BEND.out] = westLamps(w.def).length; st[BS_BEND.since] = T(60);
 }
 
 /** A world with the bend and the west road's lamps, over that world's own rules. */

@@ -1,10 +1,10 @@
 /**
  * The west road's lamps, which go out one after another towards the court (sim bend.ts lampOut): each flares violet, throws that light on
  * the ground round it, gutters and is dark; the academy's other street lamps go with the last of them. From then on violet light from the
- * court wavers over the west gate's stair and its walls. Read from the world each frame, as the infirmary road's are (road-out.ts). why: design/2026-12-24-the-wagons-and-the-bend
+ * court wavers over the west gate's stair, until the ring there hangs right again. Read from the world each frame, as the infirmary road's are (road-out.ts). why: design/2026-12-24-the-wagons-and-the-bend
  */
 import * as THREE from 'three';
-import { BS_BEND, MAX_SEATS, lampOut, markerOf, westLamps, type World } from '@wizard-sim/sim';
+import { BS_BEND, MAX_SEATS, RING_PHASE, RS, lampOut, markerOf, ringPhase, westLamps, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { INFIRMARY_LAMPS, ROAD_GLASS, ROAD_HALO, softPuff } from '../world/kit-lights';
 
@@ -81,7 +81,7 @@ export class WestLamps {
       p.position.set(o.x, o.y + 0.08, o.z); p.scale.setScalar(10); p.material.opacity = Math.min(0.6, level * 0.28);
     }
     if (lit && !this.gate.length) for (const q of GATE) { const [ux, uy] = q.by ?? q.at, o = ground(g!.x + q.at[0], g!.y + q.at[1]), s = q.flat ? this.draped(ground, g!.x + q.at[0], g!.y + q.at[1], q.wide) : this.sprite(); s.position.set(o.x, ground(g!.x + ux, g!.y + uy).y + q.up, o.z); s.scale.setScalar(q.wide); this.gate.push(s); }
-    const come = lit ? Math.min(1, at[at.length - 1] / 1.5) : 0;
+    const mended = w.ring && ringPhase(w) === RING_PHASE.mended ? w.ring.state[RS.t] / 60 : 0, come = lit ? Math.min(1, at[at.length - 1] / 1.5) * Math.max(0, 1 - mended / 1.5) : 0;
     this.gate.forEach((s, j) => { s.visible = lit; (s.material as THREE.SpriteMaterial).opacity = GATE[j].most * come * (0.72 + 0.2 * Math.sin(now * 2.1 + j) + 0.12 * Math.sin(now * 7.3 + j * 2.6)); });
   }
 

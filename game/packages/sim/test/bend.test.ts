@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BEND_PHASE, BS_BEND, EL, KIND, MAX_SEATS, QS, QUARRY_PHASE, atWestGate, bendPhase, byBend, createWorld, lampOut, markerOf, relightWestRoad, runeMax, step, westLamps } from '../src';
+import { ARCH, BEND_PHASE, BS_BEND, EL, KIND, MAX_SEATS, QS, QUARRY_PHASE, bendPhase, byBend, createWorld, lampOut, markerOf, relightWestRoad, runeMax, step, westLamps } from '../src';
 import { bend, bruteOf, clearBend } from './bend-play';
 import { goTo, inputs } from './ice-play';
 
@@ -72,7 +72,7 @@ describe('the bend above the quarry', () => {
 });
 
 describe('the west road', () => {
-  it('has its lamps go out in order ahead of whoever walks it, once the bend is won, and ends at the gate', () => {
+  it('has its lamps go out in order ahead of whoever walks it, once the bend is won, and come on again when asked', () => {
     const w = bend(), b = w.bodies, o = markerOf(w.def, 'earth-well')!, all = westLamps(w.def).length, went: number[] = [], ahead: number[] = [];
     expect(all).toBe(5);
     const walk = (x: number, y: number): void => {
@@ -88,11 +88,9 @@ describe('the west road', () => {
     expect(bendPhase(w)).toBe(BEND_PHASE.won);
     expect(went).toEqual([]);
     walk(74, -38); walk(94, -18); walk(94, -10); walk(108, -1);
-    expect(atWestGate(w, 0)).toBe(false);
     walk(108, 20);
     expect(went).toEqual([0, 1, 2, 3, 4]);
     for (const d of ahead) expect(d).toBeGreaterThan(9);
-    expect(atWestGate(w, 0)).toBe(true);
     // and back on from the court outward, when the opening's end asks for it
     relightWestRoad(w);
     const back: number[] = [];

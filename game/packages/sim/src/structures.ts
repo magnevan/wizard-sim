@@ -25,8 +25,9 @@ import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effec
 import { heldBlow } from './blows';
 import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
-import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze } from './hit';
+import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze, onlyEarth } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
@@ -86,6 +87,7 @@ function raiseWall(w: World, owner: number, type: number, els: Uint8Array, x1: n
     wl.type[k] = type; wl.owner[k] = owner; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2;
     wl.hp[k] = wl.maxHp[k] = type === WALL.rock && stackOf(w, owner, PU.bedrock) ? hp * 1.5 : hp; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
     wl.els.set(els, k * N_EL);
+    if (w.ring && type !== WALL.barrier && type !== WALL.curtain) raiseAtRing(w, x1, y1, x2, y2, type === WALL.rock, EL.ice);
     return true;
   }
   return false;
@@ -559,7 +561,7 @@ export function tickStructures(w: World): void {
     if (!type) continue;
     const owner = dv.owner[k];
     if (type === DEVICE.turret) {
-      const target = dv.heal[k] ? nearest(w, dv.x[k], dv.y[k], STRUCT.turretRange, [], b.team[owner]) : nearestFoe(w, dv.x[k], dv.y[k], STRUCT.turretRange, owner);
+      const target = dv.heal[k] ? nearest(w, dv.x[k], dv.y[k], STRUCT.turretRange, [], b.team[owner]) : nearestFoe(w, dv.x[k], dv.y[k], STRUCT.turretRange, owner, false, dv.els[k * N_EL + EL.earth - 1] > 0);
       // Channelling its spell (a spray, beam or arc, as you would): it follows the nearest target
       // for the channel's natural length, then rests as long as a shot would.
       if (dv.chan[k] > 0) {
@@ -611,7 +613,7 @@ export function tickStructures(w: World): void {
       const n = dv.charges[k];
       for (let o = 0; o < n; o++) {
         const a = orbitAngle(w, k, o), ox = b.x[owner] + cosTurns(a) * STRUCT.orbitRadius, oy = b.y[owner] + sinTurns(a) * STRUCT.orbitRadius;
-        const target = dv.heal[k] ? nearest(w, ox, oy, STRUCT.orbitStrike, [owner], b.team[owner]) : nearestFoe(w, ox, oy, STRUCT.orbitStrike, owner, dv.els[k * N_EL + EL.arcane - 1] > 0);
+        const target = dv.heal[k] ? nearest(w, ox, oy, STRUCT.orbitStrike, [owner], b.team[owner]) : nearestFoe(w, ox, oy, STRUCT.orbitStrike, owner, dv.els[k * N_EL + EL.arcane - 1] > 0, dv.els[k * N_EL + EL.earth - 1] > 0);
         if (target < 0) continue;
         const spec = deviceSpell(w, k, 'force');
         const p = spellPayload(spec);
@@ -819,11 +821,11 @@ export function fullMask(w: World, seat: number): number {
   return m;
 }
 
-function nearestFoe(w: World, x: number, y: number, r: number, owner: number, tears = false): number {
+function nearestFoe(w: World, x: number, y: number, r: number, owner: number, tears = false, stone = false): number {
   const b = w.bodies;
   let best = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === owner || b.team[i] === b.team[owner] || (!tears && isTear(w, i))) continue; // (a turret shoots at whoever holds a portal, not at it)
+    if (!alive(w, i) || i === owner || b.team[i] === b.team[owner] || (!tears && isTear(w, i)) || (!stone && onlyEarth(w, i))) continue; // (a turret shoots at whoever holds a portal, not at it, and at the loose ring only with Earth)
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d < bd) { bd = d; best = i; }
   }

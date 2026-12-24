@@ -13,7 +13,7 @@ import { onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameS
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
-import { setupStage, spinKit } from '../world/kit-render';
+import { setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers } from '../world/kit-ground';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
@@ -41,6 +41,8 @@ import { IceView, iceBodyFx } from './ice';
 import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
+import { RingLook } from './ring-look';
+import { CourtRingView, ringBodyFx } from './court-ring';
 import { HarborRockView } from './harbor-rock';
 import { QuarryLook } from './quarry-look';
 import { QuarryView } from './quarry';
@@ -140,6 +142,7 @@ export class View3D implements GameView {
   private flameLead = new FlameLead();
   private harborLook = new HarborLook();
   private quarryLook = new QuarryLook();
+  private ringLook = new RingLook();
   private readonly courtLook = new CourtLook();
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
@@ -175,6 +178,7 @@ export class View3D implements GameView {
   private leak: BendLeak | null = null;
   private harborRock: HarborRockView | null = null;
   private quarry: QuarryView | null = null;
+  private courtRing: CourtRingView | null = null;
   private floes: FloesView | null = null;
   private stormSea: StormSea | null = null;
   private snow: SnowView | null = null;
@@ -427,8 +431,9 @@ export class View3D implements GameView {
       // the grass floors and fight grounds, so drift shade crosses a path through a lawn but not a plaza
       const lawns: THREE.Object3D[] = [];
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
-      for (const o of built) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of built) batch?.cut(o, false); }
+      // (batched pieces are hidden: shown on their own for the bakes that draw only them)
+      for (const o of [...built, ...lawns]) batch?.cut(o, true);
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of [...built, ...lawns]) batch?.cut(o, false); }
       useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {
@@ -657,10 +662,12 @@ export class View3D implements GameView {
       const bay = this.harborLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and to the quarry's hammer (quarry-look.ts)
       const pit = this.quarryLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
+      // and out over the court for the ring off its track (ring-look.ts)
+      const court = this.ringLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and up the cut to the bend above the quarry (bend-look.ts)
       const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x + court.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y + court.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -669,7 +676,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -795,6 +802,8 @@ export class View3D implements GameView {
       prof.end();
       prof.begin('quarry');
       if (w.quarry) (this.quarry ??= new QuarryView(this.scene, this.spells.stage.scene, this.spells.earth.impacts, ground)).sync(w, alpha, this.kit.data, ground); else this.quarry?.hide();
+      prof.begin('court ring');
+      if (w.ring) (this.courtRing ??= new CourtRingView(this.scene)).sync(w, alpha, this.kit.data, ground); else { this.courtRing?.hide(); looseSpin('even'); }
       prof.end();
       prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();

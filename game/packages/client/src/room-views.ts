@@ -12,8 +12,8 @@ import { teachPrompt } from './teach-text';
 import { basinPrompt } from './basin-text';
 import { flamePrompt } from './flame-text';
 import { icePrompt } from './ice-text';
+import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
-import { bendPrompt } from './bend-text';
 import { quarryPrompt } from './quarry-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -43,7 +43,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   // the one world: the shield fight's prompt once it is on, the quarry's, the harbor's, the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
-      const p = basinPrompt(w, k.seat()) ?? flamePrompt(w, k.seat()) ?? bendPrompt(w, k.seat()) ?? quarryPrompt(w, k.seat()) ?? harborPrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
+      const p = basinPrompt(w, k.seat()) ?? flamePrompt(w, k.seat()) ?? quarryPrompt(w, k.seat()) ?? courtPrompt(w, k.seat()) ?? harborPrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },
   },

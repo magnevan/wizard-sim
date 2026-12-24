@@ -407,7 +407,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
   const b = w.bodies;
   let best = -1, bw = -1, bd = r;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || skip.includes(i) || grounded(w, i) || (b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].onlyArcane)) continue;
+    if (!alive(w, i) || skip.includes(i) || grounded(w, i) || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].onlyArcane || ARCHETYPES[b.arch[i]].onlyEarth))) continue;
     if (team) {
       if (side === 0 ? b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i) : side > 0 ? b.team[i] !== team || b.downed[i] : b.team[i] === team) continue;
     }

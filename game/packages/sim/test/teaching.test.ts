@@ -104,7 +104,7 @@ describe('graduation in the start court', () => {
   });
 
   it('is already dead for a start past the court', () => {
-    for (const at of ['court', 'yard', 'infirmary', 'battery']) expect(phase(opening(1, at))).toBe(LESSON_PHASE.dead);
+    for (const at of ['courtyard', 'yard', 'infirmary', 'battery']) expect(phase(opening(1, at))).toBe(LESSON_PHASE.dead);
   });
 
   it('says nothing of it at a start past the court', () => {

@@ -148,10 +148,10 @@ describe('the battery in the one world, and its fight', () => {
   });
 
   it('starts the party at the courtyard or the infirmary where the opening puts them', () => {
-    for (const place of ['court', 'infirmary']) {
+    for (const place of ['courtyard', 'infirmary']) {
       const w = createWorld(1, 2, { room: 'opening', checkpoint: place });
       for (const i of [0, 1]) {
-        const m = markerOf(w.def, `${place}--start-${i}`)!;
+        const m = markerOf(w.def, `${place === 'courtyard' ? 'court' : place}--start-${i}`)!;
         expect([w.bodies.x[i], w.bodies.y[i]]).toEqual([m.x, m.y]);
       }
     }

@@ -66,6 +66,14 @@ export function layRift(w: World, k: number, x: number, y: number, face: number,
 /** Sends shaman i to haul rift k open and hold it, at its left end (side 0) or its right (1). */
 export function holdRift(w: World, k: number, side: 0 | 1, i: number): void { w.magic!.by[k * 2 + side] = i; }
 
+/** Rift k stands open from the start: for one that was open before anybody came. */
+export function openRift(w: World, k: number): void {
+  const m = w.magic!;
+  if (m.st[k] !== RIFT.rip) return;
+  m.st[k] = RIFT.open; m.t[k] = 0; m.next[k] = T(HEX.first);
+  layTears(w, k);
+}
+
 /** Takes rift k away without a trace. */
 export function clearRift(w: World, k: number): void {
   const m = w.magic!;

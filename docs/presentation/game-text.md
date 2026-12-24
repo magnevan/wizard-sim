@@ -4,7 +4,7 @@ How spell, weapon and guard descriptions are written: the text the Spell Atlas a
 
 ## Who reads it
 
-A player with runes queued, reading in a lull, often with a partner waiting. The panel shows one sentence for each way to cast, whole and never cut, and the rest under the chosen one: what else to know, a line for each added element, and what it costs. The Atlas shows the whole text.
+A player with runes queued, reading in a lull, often with a partner waiting. The panel shows one sentence for each way to cast, whole and never cut, and the rest under the chosen one: what else to know about this spell and a line for each added element. The Atlas shows the whole text.
 
 ## The rules
 
@@ -15,7 +15,8 @@ A player with runes queued, reading in a lull, often with a partner waiting. The
 - **No setups or verdicts.** No "not X but Y" or "unlike the arc" contrasts, no closing tagline ("The quick wall.", "Defence is Shield's job."), and no stock phrases ("an escape or a gap-closer", "fire and forget").
 - **Concrete over clever.** Name the thing: "a rock stops at the first body it hits", not "no rock pierces".
 - **Numbers only from config.** Durations and reaches in the text ("about 7 seconds") must match `game/packages/sim/src/config.ts`; check them when you touch a line.
-- **Explain a word where it is used, or don't use it.** Binding and Concentration are named on the panel beside where they stand on the screen. A distance is in metres (1 u is written 1 m).
+- **Say only what is particular to this spell.** What is true of a whole kind isn't repeated on each one: what a Binding is, how to block or charge, what being wet does, that friends can be hit. The row names the cost in one word. (The user, 2026-12-24: "That's context that would have to repeat too much".)
+- **Metres.** 1 u is written 1 m.
 - **Say the surprising harm.** What hurts the caster, what also heals enemies, what stops your own team.
 - **Templates must read for an ally too.** Many lines are filled in for "you" and for "the ally". Write them so the verb doesn't depend on the subject ("every hit on {w} lands harder", not "{w} take more damage").
 

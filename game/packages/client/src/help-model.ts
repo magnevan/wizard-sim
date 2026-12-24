@@ -12,7 +12,7 @@ import {
   WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
-import { costTag, costText, spellText, type Add } from './help-text';
+import { costNow, costTag, spellText, type Add } from './help-text';
 
 /** How a row is cast: the mouse button, Shift, tap or hold, or Space; and the gamepad's buttons. */
 export interface KeyGlyph { mouse: 'L' | 'R' | null; shift: boolean; note: '' | 'TAP' | 'HOLD' | 'ON YOU'; space: boolean; pad: string }
@@ -29,9 +29,8 @@ export interface HelpRow {
   /** What else is worth knowing, and what each added element does: shown for the chosen row. */
   more: string;
   adds: Add[];
-  /** What it is paid with besides runes, in a word for the row and a sentence for the chosen one; '' for runes alone. */
+  /** What it is paid with besides runes, in a word; '' for runes alone. */
   costTag: string;
-  cost: string;
   /** It hurts whoever casts it. */
   hurts?: boolean;
   /** The numbers, each with its label; shown only with stats on. */
@@ -428,14 +427,14 @@ export function spellRows(queue: readonly Element[]): HelpRow[] {
     if (cast === 'conjure' && spec.shape === 'guard') dm = { els, cast: 'weapon', seq: [{ els, cast: 'weapon' }, { els: [], cast: 'block' }] };
     const look = (spec.look ? elementName(spec.look) : queue[0] ?? null) as Element | null;
     const t = spellText(queue, cast, d);
-    return { slot: cast, keys, title: t.title ?? d.title.replace(/ \(.*\)$/, ''), text: t.line, more: t.more, adds: t.adds, costTag: costTag(d), cost: costText(d, queue), hurts: t.hurts, stats: d.id === 'none' ? [] : spellStats(queue, cast, spec), scale: scaleLine(queue, cast), look, demo: dm };
+    return { slot: cast, keys, title: t.title ?? d.title.replace(/ \(.*\)$/, ''), text: t.line, more: t.more, adds: t.adds, costTag: costTag(d), hurts: t.hurts, stats: d.id === 'none' ? [] : [...spellStats(queue, cast, spec), ...(costNow(d) ? [['Concentration', `${costNow(d)}`] as Stat] : [])], scale: scaleLine(queue, cast), look, demo: dm };
   });
 }
 
 // ---- your hands ---------------------------------------------------------------------------
 
 interface WeaponInfo { name: string; strike: string; heavy: string; special: string; specialName: string; held?: boolean }
-const SWEEP = 'Swings all the way round you.';
+const SWEEP = 'Swings all the way round you, and hits friends too.';
 /** By the weapon's element (hands.ts); 'staff' when you hold none. */
 export const WEAPONS: Record<string, WeaponInfo> = {
   staff: { name: 'Bare staff', strike: 'A light shove with your staff.', heavy: 'A big shove. Hold it longer to shove harder.', specialName: 'Sweep', special: SWEEP },
@@ -484,7 +483,7 @@ export function strikeDamage(weapon: number, counts: ArrayLike<number> | undefin
   return sum;
 }
 
-const hand = (r: Pick<HelpRow, 'slot' | 'keys' | 'title' | 'text' | 'look' | 'stats' | 'demo'> & Partial<HelpRow>): HelpRow => ({ more: '', adds: [], costTag: '', cost: '', scale: '', ...r });
+const hand = (r: Pick<HelpRow, 'slot' | 'keys' | 'title' | 'text' | 'look' | 'stats' | 'demo'> & Partial<HelpRow>): HelpRow => ({ more: '', adds: [], costTag: '', scale: '', ...r });
 
 /** Your hands' five moves for what you hold. */
 export function handsRows(h: HandsState): HelpRow[] {
@@ -494,26 +493,25 @@ export function handsRows(h: HandsState): HelpRow[] {
   const rec = (ARMS.strikeRecovery as Record<string, number>)[row] ?? ARMS.strikeRecovery.staff;
   const uses = (u: number): Stat[] => (h.weapon ? [['Wears the weapon', plural(u, 'use')]] : []);
   const no: Demo = { els: [], cast: 'wait' };
-  const wear = h.weapon ? ` The weapon breaks when its uses run out.${h.weapon === EL.sigil ? ' A swing that hits nobody is free.' : ''}` : '';
   const heavyStats: Stat[] = heals ? [['Heals', `${n1(ARMS.linkHeal)} a second`], ['Wears the weapon', `${plural(ARMS.linkUses, 'use')} a second`]]
     : [...(h.weapon === EL.sigil || !h.weapon ? [['Full charge', `×${h.weapon ? ARMS.bladeHeavy : ARMS.heavyScale} a Strike`] as Stat] : []), ['Charges in', `${RHYTHM.chargeMax} s`], ...uses(2)];
   return [
-    hand({ slot: 'strike', keys: K('R', false, 'TAP', 'RT'), title: 'Strike', text: W.strike, more: `Your quick attack, with no runes queued.${wear}`, look,
+    hand({ slot: 'strike', keys: K('R', false, 'TAP', 'RT'), title: 'Strike', text: W.strike, more: h.weapon === EL.sigil ? 'A miss doesn\'t wear it down.' : '', look,
       stats: [...(heals ? [['Heals', n1(strikeHeal(h.els?.[EL.life - 1] || 1))] as Stat] : [['Damage', n1(strikeDamage(h.weapon, h.els))] as Stat]), ['Next one after', `${rec} s`], ...uses(1)], demo: { els: [], cast: 'strike' } }),
-    hand({ slot: 'heavy', keys: K('R', false, 'HOLD', 'RT HOLD'), title: 'Heavy', text: W.heavy, more: heals ? '' : 'Hold to charge, then let go.', look,
+    hand({ slot: 'heavy', keys: K('R', false, 'HOLD', 'RT HOLD'), title: 'Heavy', text: W.heavy, look,
       stats: heavyStats, demo: { els: [], cast: 'heavy' } }),
-    hand({ slot: 'special', keys: K('L', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, more: W.specialName === 'Sweep' ? 'It hits friends too.' : '', look,
+    hand({ slot: 'special', keys: K('L', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, look,
       stats: W.held ? (h.weapon ? [['Wears the weapon', `${plural(1, 'use')} a second`]] : []) : [...(W.specialName === 'Sweep' ? [['Damage', `×${ARMS.sweepScale} a Strike`] as Stat] : []), ...uses(2)], demo: { els: [], cast: W.held ? 'channel' : 'special' } }),
     G && twoHanded(h.weapon)
-      ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat and its other effects.`, look: G.el, stats: [], demo: no, idle: true })
+      ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat.`, look: G.el, stats: [], demo: no, idle: true })
       : G
       ? hand({ slot: 'defend', keys: K(null, false, 'HOLD', 'RB', true), title: 'Defend', text: G.defend, more: `Hold to block. Tap just as a hit lands to parry.${gName === 'bulwark' || gName === 'spike' ? '' : ' A blow up close gets through a block, but not a parry.'}`, look: G.el,
         stats: [['Time to parry', `${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry} s`]], demo: { els: [], cast: 'block' } })
       : hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: 'You have no shield to block with.', more: 'To make one, queue Shield, alone or with an element, and press Shift + right click.', look: null, stats: [], demo: no, idle: true }),
     G
-      ? hand({ slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: G.retreatName, text: G.retreat, more: 'Your Retreat. It costs nothing.', look: G.el,
+      ? hand({ slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: G.retreatName, text: G.retreat, look: G.el,
         stats: [['Distance', `${G.dist} m`], ['Next move after', `${ARMS.retreatRecovery} s`]], demo: { els: [], cast: 'retreat' } })
-      : hand({ slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: 'Hop back', text: 'A quick hop back that dodges hits.', more: 'It costs nothing. A second hop straight after moves you but doesn\'t dodge. With a shield in hand you get a better Retreat.', look: null, stats: [], demo: { els: [], cast: 'retreat' } }),
+      : hand({ slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: 'Hop back', text: 'A quick hop back that dodges hits.', more: 'A second hop straight after doesn\'t dodge.', look: null, stats: [], demo: { els: [], cast: 'retreat' } }),
   ];
 }
 

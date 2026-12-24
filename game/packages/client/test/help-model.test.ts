@@ -56,7 +56,6 @@ describe('help panel model: queue -> rows', () => {
     const m = helpModel(['sigil', 'arcane'], bare);
     expect(m.rows[4].demo.seq?.map((d) => d.cast)).toEqual(['weapon', 'strike']);
     expect(m.rows[0].costTag).toBe('Binding');
-    expect(m.rows[0].cost).toMatch(/Bindings/);
   });
 
   it('stats: damage per element, reach, duration and hold', () => {
@@ -127,7 +126,7 @@ describe('help panel model: queue -> rows', () => {
         expect(r.title.length).toBeGreaterThan(0);
         expect(r.text.length).toBeGreaterThan(5);
         expect(r.text.length).toBeLessThan(110);
-        for (const t of [r.text, r.more, r.cost, ...r.adds.map((x) => x.text)]) expect(t, `${q.join('+')} ${r.slot}`).not.toMatch(/undefined|NaN|\.\.|  /);
+        for (const t of [r.text, r.more, ...r.adds.map((x) => x.text)]) expect(t, `${q.join('+')} ${r.slot}`).not.toMatch(/undefined|NaN|\.\.|  /);
         for (const t of [r.text, ...r.adds.map((x) => x.text)]) expect(t, `${q.join('+')} ${r.slot}`).toMatch(/[.]$/);
       }
     }
@@ -143,7 +142,7 @@ describe('help panel model: queue -> rows', () => {
     const row = (q: Element[], k: number) => helpModel(q, bare).rows[k];
     const add = (q: Element[], k: number, el: Element) => row(q, k).adds.find((a) => a.el === el)?.text;
     expect(add(['sigil', 'earth', 'arcane'], 3, 'arcane')).toMatch(/hits cost you more/); // a Bulldoze's others are their own auras
-    expect(add(['shield', 'earth', 'fire'], 2, 'fire')).toMatch(/friends and you too/); // coated rock bites whoever touches it
+    expect(add(['shield', 'earth', 'fire'], 2, 'fire')).toMatch(/friends too/); // coated rock bites whoever touches it
     expect(row(['sigil', 'lightning'], 0).text).not.toMatch(/jump/); // a turret's arc stops at its target
     expect(row(['sigil', 'lightning'], 0).stats.map((x) => x[0])).not.toContain('Jumps');
     expect(row(['sigil', 'life', 'lightning'], 2).text).toMatch(/healing bolt/);

@@ -3,17 +3,18 @@ status: proposed
 date: 2026-12-24
 topic: Menus, UI and onboarding
 ---
-# The F1 panel has its own short text, and says what each rune adds and costs
+# The F1 panel has its own short text, and says what each rune adds
 
 **Decision.** The help panel no longer cuts the Spell Atlas's text down to fit. It has a text of its own (`help-text.ts`):
 
 - Each row is one whole sentence: what this cast does with these runes.
-- The chosen row adds what else is worth knowing, one line for each added element ("Sets them alight."), and what the spell is paid with, saying where on the screen the Bindings and the Concentration bar are.
-- Casts that hurt the caster say so on their row, and the foot says that spells can hurt friends.
+- The chosen row adds what else is worth knowing, and one line for each added element ("Sets them alight.").
+- A spell's text says only what is particular to it. What a Binding is, how to block or charge, and what being wet does aren't explained on each spell. The row names a Binding or Concentration in one word.
+- Casts that hurt the caster say so on their row.
 - Numbers stay behind "Show numbers" (Shift+F1), as labelled lines in metres and seconds. What one more rune would change is a sentence.
 - It is drawn in the painted style and readable type of the rest of the screen, in place of the pixel game's small capitals.
 
-**Why.** The user asked for the panel to be reviewed and made clearer, descriptions included. A fresh agent read it cold. Rows ended in "...", often before the effect, and mixes repeated one description whatever was added. Words such as "+WEIGHT" and "HOLDS A BINDING" were never explained. The Atlas's text also runs ahead of the game, so the panel promised things that don't happen.
+**Why.** The user asked for the panel to be reviewed and made clearer, descriptions included. A fresh agent read it cold. Rows ended in "...", often before the effect, and mixes repeated one description whatever was added. Tags such as "+WEIGHT" said nothing. The Atlas's text also runs ahead of the game, so the panel promised things that don't happen.
 
 **What was wrong and is now right**, in the panel and in the Atlas where it said the same:
 
@@ -27,6 +28,7 @@ topic: Menus, UI and onboarding
 - The numbers for what a blink leaves behind, the Fire, Steam and Lightning auras, orbs, and a weapon's Strike were off or missing. `help-numbers.test.ts` now casts them and compares.
 
 **Rejected.**
+- Explaining Bindings and Concentration under each spell that uses one: the first version did, and the user turned it down on 2026-12-24 ("That's context that would have to repeat too much").
 - Shortening the Atlas's text instead: it is the design's own reference, read at a desk, and describes rules that aren't built yet.
 - Showing everything for every row at once: five full descriptions are a wall of text in a fight.
 - Leaving the numbers on: most of what a new player needs is the sentence.

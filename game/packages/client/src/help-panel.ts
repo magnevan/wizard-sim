@@ -5,7 +5,7 @@
  *
  * One row is chosen: the one under the mouse, else the one you're casting, else the last one clicked (the first to start
  * with; D-pad left and right on a pad). A live preview at the top (help-preview3d.ts) casts it at a dummy, and under the
- * rows stands the rest about it: what else to know, what each added element does, what it costs besides runes. Its
+ * rows stands the rest about it: what else to know, what each added element does. Its
  * numbers (damage, reach, how long, one more rune) are behind a switch, off by default (Shift+F1).
  *
  * New-player touches: an "opposites cancel" note when a cancel happens (in the panel, and as a toast over the rune bar
@@ -77,8 +77,6 @@ const CSS = `
 .hp .say p { margin: 0 0 .28em; color: #dccbb8; }
 .hp .say .add { display: flex; gap: .4em; }
 .hp .say .add img { width: 1.25em; height: 1.25em; margin-top: .02em; }
-.hp .say .cost { color: #d9b8ff; }
-.hp .say .cost.conc { color: #ffdf7a; }
 .hp dl { margin: .1em 0 .28em; display: grid; grid-template-columns: max-content 1fr; gap: 0 .9em; font-variant-numeric: tabular-nums; }
 .hp dt { color: #b5a496; }
 .hp dd { margin: 0; color: #ffdf9a; }
@@ -358,11 +356,11 @@ export class HelpPanel {
     const sel = m.rows[row];
     this.prev.classList.toggle('hole', hole);
     if (sel) { this.prevName.textContent = sel.title; this.prevName.style.color = tint(sel.look); this.fillSay(sel); }
-    // the numbers' switch, then a cancel's note or what every caster should know
+    // the numbers' switch, then a cancel's note
     const note = this.cancelNote(t), b = mk('button', '', `${this.stats ? 'Hide' : 'Show'} numbers`);
     b.title = 'Shift + F1';
     b.addEventListener('click', () => this.toggleStats());
-    this.foot.replaceChildren(b, mk('span', note ? 'warn' : '', note || (m.mode === 'spell' ? 'Your spells can hurt friends too.' : 'Queue runes to see what they do.')));
+    this.foot.replaceChildren(b, mk('span', note ? 'warn' : '', note || (m.mode === 'spell' ? '' : 'Queue runes to see what they do.')));
   }
 
   /** The title, and the queue with its keys, or what your hands hold. */
@@ -386,12 +384,11 @@ export class HelpPanel {
     return e;
   }
 
-  /** The rest about one row: what else to know, what each added element does, its cost, and with numbers on those and what one more rune would change. */
+  /** The rest about one row: what else to know, what each added element does, and with numbers on those and what one more rune would change. */
   private fillSay(r: HelpRow): void {
     const box = mk('div');
     if (r.more) box.append(mk('p', '', r.more));
     for (const a of r.adds) box.append(mk('p', 'add', img(a.el), mk('span', '', a.text)));
-    if (r.cost) box.append(mk('p', r.costTag === 'Concentration' ? 'cost conc' : 'cost', r.cost));
     if (this.stats) {
       if (r.stats.length) box.append(mk('dl', '', ...r.stats.flatMap(([l, v]) => [mk('dt', '', l), mk('dd', '', v)])));
       if (r.scale) box.append(mk('p', 'more1', r.scale));

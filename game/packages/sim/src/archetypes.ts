@@ -54,6 +54,8 @@ export interface Archetype {
   apart?: boolean;
   /** Only fire hurts it (a bramble): every other element, and every blow, does nothing. */
   onlyFire?: boolean;
+  /** Only Earth moves it (the armillary's loose ring, court-ring.ts): everything else glances off, and nothing hurts it. */
+  onlyEarth?: boolean;
   /** Only Arcane touches it (a portal's tear, enemy-magic.ts): everything else goes through it, and Arcane does it no damage. */
   onlyArcane?: boolean;
   /**
@@ -105,8 +107,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'shaman', name: 'Goblin shaman', question: 'What is he holding?', radius: 0.4, space: 0.6, hp: 60, speed: 2.4, attack: ATTACK.bolt, reach: 10, windup: 1.2, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8 } },
   // A stretch of an open portal: what spells meet of it.
   { id: 'tear', name: 'Portal', question: 'What shuts it?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyArcane: true },
+  // A stretch of the armillary's ring where it hangs in the paving (court-ring.ts).
+  { id: 'ring', name: 'Loose ring', question: 'What shifts it?', radius: 0.9, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, inStone: true, onlyEarth: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23 } as const;
-/** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw and a portal's tears (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts): no part of any fight. */
-export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24 } as const;
+/** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears and the armillary's ring (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts): no part of any fight. */
+export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring;

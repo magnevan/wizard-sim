@@ -217,7 +217,7 @@ describe('the drill in the opening', () => {
   it('is stopped from the start at every checkpoint from the infirmary on, and not before', () => {
     const stopped = (checkpoint?: string) => drumOver(opening(1, checkpoint));
     for (const c of ['infirmary', 'infirmary-free', 'infirmary-lit', 'ambush', 'battery', 'battery-repair']) expect(stopped(c), c).toBe(true);
-    for (const c of [undefined, 'court', 'yard', 'freeplay']) expect(stopped(c), String(c)).toBe(false);
+    for (const c of [undefined, 'courtyard', 'yard', 'freeplay']) expect(stopped(c), String(c)).toBe(false);
   });
 
   it('is over once someone reaches the infirmary who never entered it, and the infirmary starts as normal', () => {

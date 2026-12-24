@@ -380,7 +380,7 @@ export class EnemyMagicView {
   private spare: typeof this.stood = new Map();
   private last = 0;
 
-  constructor(parent: THREE.Object3D) {
+  constructor(private parent: THREE.Object3D) {
     model(SHAMAN.model); // on its way before the first of them comes
     this.staffs = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial(), SHAMANS);
     this.staffs.castShadow = this.staffs.receiveShadow = true; this.staffs.frustumCulled = false; this.staffs.count = 0;
@@ -389,7 +389,7 @@ export class EnemyMagicView {
     parent.add(this.root);
   }
 
-  hide(): void { this.root.visible = false; }
+  hide(): void { this.root.removeFromParent(); }
 
   /** After each step, a replayed one too. */
   afterStep(w: World): void {
@@ -441,6 +441,9 @@ export class EnemyMagicView {
   sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Vector3, ground: Ground): void {
     const dt = Math.min(0.1, Math.max(0, t - this.last));
     this.last = t; this.root.visible = true;
+    // out of the scene while there is none of it in the world: a hidden part is still walked every frame
+    if (!this.any(w, bodies)) { this.root.removeFromParent(); return; }
+    if (!this.root.parent) this.parent.add(this.root);
     const tips = this.dress(w, bodies);
     this.tears.forEach((r, k) => r.sync(w, k, t, dt, tips, cam, ground));
     let n = 0;
@@ -448,6 +451,13 @@ export class EnemyMagicView {
     for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) next().whole(w, k, t, this.blowOn(k, w.walls.born[k]), ground);
     for (const e of this.ends.items) if (t >= e.tick / 60) next().ended(e, t, ground);
     for (; n < this.panes.length; n++) this.panes[n].group.visible = false;
+  }
+
+  private any(w: World, bodies: Bodies3D): boolean {
+    if (this.ends.items.length || w.magic!.st.some((st) => st !== RIFT.none)) return true;
+    for (const _ of bodies.drawn(w, ARCH.shaman)) return true;
+    for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) return true;
+    return false;
   }
 
   /** The staff in every shaman's hand, standing or fallen. Returns their crooks, by body. */

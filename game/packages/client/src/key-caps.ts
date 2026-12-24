@@ -9,11 +9,11 @@ import * as X from './art/px';
 import type { Ctx } from './art/px';
 import { runeKeys } from './rune-keys';
 
-export type Key = 'fire' | 'water' | 'cold' | 'lightning' | 'earth' | 'life' | 'shield' | 'sigil' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle' | 'you';
+export type Key = 'fire' | 'water' | 'cold' | 'lightning' | 'earth' | 'life' | 'shield' | 'sigil' | 'arcane' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle' | 'you';
 export type Token = { key: Key; hold?: boolean } | 'then' | 'plus';
 
 const CAP_H = 16, GAP = 3;
-const CAP_W: Record<Key, number> = { fire: 17, water: 17, cold: 17, lightning: 17, earth: 17, life: 17, shield: 17, sigil: 17, shift: 33, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22, you: 17 };
+const CAP_W: Record<Key, number> = { fire: 17, water: 17, cold: 17, lightning: 17, earth: 17, life: 17, shield: 17, sigil: 17, arcane: 17, shift: 33, space: 34, rmb: 14, lmb: 14, x: 15, circle: 22, you: 17 };
 const SEP_W = 9;
 /** Seconds each press is shown for: a tap, and a hold. And a rest before it starts over. */
 const TAP = 0.42, HOLD = 1.1, REST = 0.7;
@@ -76,7 +76,7 @@ function cap(c: Ctx, tok: { key: Key; hold?: boolean }, x: number, y: number, do
   X.rect(c, x + 1, y + 1 + dy, w - 2, CAP_H - 5, down ? FACE_DOWN : FACE);
   X.rect(c, x + 1, y + 1 + dy, w - 2, 1, down ? LIT : TOP);
   const fy = y + 1 + dy;
-  if (tok.key === 'fire' || tok.key === 'water' || tok.key === 'cold' || tok.key === 'lightning' || tok.key === 'earth' || tok.key === 'sigil' || tok.key === 'life' || tok.key === 'shield') {
+  if (tok.key === 'fire' || tok.key === 'water' || tok.key === 'cold' || tok.key === 'lightning' || tok.key === 'earth' || tok.key === 'sigil' || tok.key === 'life' || tok.key === 'shield' || tok.key === 'arcane') {
     const ch = runeKeys.keyOf(tok.key), fire = tok.key === 'fire', col = X.EL[tok.key];
     // its symbol, under a big letter; a wide letter would let only a blot of it through
     if (X.keyLetterW(ch) <= 3) X.icon(c, tok.key, x + Math.round(w / 2) - (fire ? 5 : 4), fy + (fire ? 1 : 2), down ? col[1] : col[2]);

@@ -4,7 +4,8 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { HOME, HOME_LONG, homeFor, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
+import { ringWorks, HOME, HOME_LONG, homeFor, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
+import { tugging } from './view3d/enemy-magic';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -40,8 +41,8 @@ type CourtMoment = 'on' | 'first' | 'call' | 'lit' | 'surge' | 'burst' | 'birds'
 type HomeMoment = 'road' | 'passage' | 'court' | 'lantern' | 'letter';
 /** The court's last fight (sim court-fight.ts): the near portal behind its glass, shut, the wide one hauled open, Arcane at it before it can shut, goblins out of it, the last portal shut, and Bram's blow and the sergeant's shove at the edges. */
 const FIGHT_MOMENTS = ['glass', 'first', 'wide', 'bites', 'pours', 'last', 'bram', 'her'] as const;
-/** The court's ring: the party coming on to the round steps, the sergeant's shove, struck by Earth (`one`: once, `three`: the last time), what glances off it, and Arcane as it comes; then the last fight's. */
-type RingMoment = 'arrive' | 'shove' | 'one' | 'glance' | 'three' | 'arcane' | (typeof FIGHT_MOMENTS)[number];
+/** The court's ring: the party coming on to the round steps, the sergeant with her shoulder to it, the portals with their casters beaten, her first shove, struck by Earth (`one`: once, `three`: the last time), what glances off it, and Arcane as it comes; then the last fight's. */
+type RingMoment = 'arrive' | 'works' | 'ajar' | 'shove' | 'one' | 'glance' | 'three' | 'arcane' | (typeof FIGHT_MOMENTS)[number];
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -231,7 +232,7 @@ const SHOTS: Record<string, Shot> = {
   'ice-swim': { room: 'ice', wiz: [], gob: [], ice: 'swim', ticks: 300 },
   'ice-cross': { room: 'ice', wiz: [], gob: [], ice: 'cross', ticks: 150 },
   // the court with its ring off its track (sim court-ring.ts; &at=court), played by stageRing; &shotTicks= or window.__advance runs it on
-  ...Object.fromEntries((['arrive', 'shove', 'one', 'glance', 'three', 'arcane', ...FIGHT_MOMENTS] as const).map((ring) => [`ring-${ring}`, { room: 'opening', wiz: [], gob: [], ring, ticks: 0 }])),
+  ...Object.fromEntries((['arrive', 'works', 'ajar', 'shove', 'one', 'glance', 'three', 'arcane', ...FIGHT_MOMENTS] as const).map((ring) => [`ring-${ring}`, { room: 'opening', wiz: [], gob: [], ring, ticks: 0 }])),
   // the way back to the graduation court (sim homecoming.ts; &at=end), walked by stageHome; &shotTicks= or window.__advance runs it on
   ...Object.fromEntries((['road', 'passage', 'court', 'lantern', 'letter'] as const).map((home) => [`home-${home}`, { room: 'opening', wiz: [], gob: [], home, ticks: 0 }])),
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
@@ -847,6 +848,13 @@ function stageRing(world: World, view: View3D, what: RingMoment, ticks: number):
     while (st[RS.look] < T(LOOSE.look)) tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));
     if (what === 'three' || what === 'arcane' || fight) st[RS.steps] = LOOSE.steps - 1;
     k = 0;
+    if (what === 'works' || what === 'ajar') {
+      for (let i = MAX_SEATS; i < b.kind.length; i++) if (courtFoe(world, i)) b.hp[i] = 0;
+      for (let i = 0; i < MAX_SEATS; i++) if (b.kind[i] === KIND.wizard) [b.x[i], b.y[i]] = what === 'ajar' ? byRing(world, [20.8 + i * 6.6, -4 + i]) : onRing(world, 5.5 + i * 2, 18.5);
+      const now = () => (what === 'works' ? (ringWorks(world) ?? 0) > LOOSE.works.holds + 0.3 : tugging(0, world.clock[0] / 60).tug > 0.95 && world.court!.state[CF.peace] > T(2));
+      for (let n = 0; n < 900 && !now(); n++) tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));
+      return () => tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));
+    }
     const was = st[RS.steps];
     while (k < 200 && (what === 'glance' ? st[RS.glance] > 1 : st[RS.steps] === was)) next();
     if (what === 'arcane' || fight) while (ringPhase(world) !== RING_PHASE.mended) next();

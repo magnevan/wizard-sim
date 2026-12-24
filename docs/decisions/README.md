@@ -125,6 +125,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The last fight: one portal to learn on, one hauled wide, and Arcane shuts both](design/2026-12-24-the-last-fight.md)
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
 - 2026-12-24 · [The quarry's hammer breaks whatever is frozen under it, and stopping it gives you Earth](design/2026-12-24-the-quarrys-hammer.md)
+- 2026-12-24 · [The hanging ring is the cause, and the court keeps saying so](design/2026-12-24-the-ring-keeps-asking.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
 - 2026-12-24 · [Three goblins run ahead from the west road to the armillary, over cracks that glow](design/2026-12-24-the-runners.md)
 - 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)

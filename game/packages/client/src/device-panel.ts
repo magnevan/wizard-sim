@@ -54,8 +54,9 @@ const CSS = (): string => `
 .dev .flow .in { position: absolute; left: 4px; top: 3px; width: ${FLOW_W}px; height: 10px; }
 .dev .flow .in > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dev .flow .gone { background: #5a1620; box-shadow: inset 2px 0 0 #ff6a6a; }
-.dev .flow .red { opacity: 0; }
-.dev.drain .flow .red { opacity: 1; } .dev.drain .flow .gold { opacity: 0; }
+.dev .flow .now { transition: clip-path .25s; }
+.dev .flow .ember { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(var(--c2), var(--c3)); filter: saturate(.9) brightness(.78); opacity: 0; transition: opacity .25s; }
+.dev.drain .flow .ember { opacity: 1; }
 `;
 
 let styled = false;
@@ -65,8 +66,7 @@ export class DevicePanel {
   private readonly icon = mk('div');
   private readonly name = mk('span');
   private readonly row = mk('div', 'row');
-  private readonly gold = img('fill-gold', 'gold');
-  private readonly red = img('fill-red', 'red');
+  private readonly now = mk('div', 'now', img('fill-gold'), mk('div', 'ember'));
   private readonly gone = mk('div', 'gone');
   private cells: { root: HTMLElement; fill: HTMLElement }[] = [];
   private made = '';
@@ -82,7 +82,7 @@ export class DevicePanel {
     ensureHudStyle();
     if (!styled) { styled = true; document.head.append(mk('style', '', CSS())); }
     this.root.hidden = true;
-    const flow = mk('div', 'flow', img('trough'), mk('div', 'in', this.gone, this.gold, this.red));
+    const flow = mk('div', 'flow', img('trough'), mk('div', 'in', this.gone, this.now));
     this.root.append(mk('div', 'top', this.icon, this.name, mk('div', 'x', mk('b', '', 'X')), mk('span', 'go', 'Step away')), this.row, flow);
     host.append(this.root);
   }
@@ -104,8 +104,9 @@ export class DevicePanel {
       c.fill.style.clipPath = q === 60 ? '' : `inset(${100 - (q / 60) * 100}% 0 0 0)`;
       this.drawn[n] = q;
     });
-    const f = Math.round(Math.max(0, Math.min(1, d.rate)) * 200), g = Math.round(Math.max(0, Math.min(1, d.flow)) * 200);
-    if (f !== this.flowQ) { this.flowQ = f; this.gold.style.clipPath = this.red.style.clipPath = `inset(0 ${100 - f / 2}% 0 0)`; }
+    // while a cast drains it, no longer than what is left to burn: it shrinks from the right as the runes go
+    const f = Math.round(Math.max(0, Math.min(1, d.rate, d.drain ? d.held / Math.max(1, d.max) : 1)) * 200), g = Math.round(Math.max(0, Math.min(1, d.flow)) * 200);
+    if (f !== this.flowQ) { this.flowQ = f; this.now.style.clipPath = `inset(0 ${100 - f / 2}% 0 0)`; }
     if (g !== this.goneQ) { this.goneQ = g; this.gone.style.left = `${g / 2}%`; this.gone.style.width = `${100 - g / 2}%`; }
   }
 

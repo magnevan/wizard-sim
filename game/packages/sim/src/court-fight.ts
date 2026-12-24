@@ -1,10 +1,15 @@
 /**
- * The opening's last fight: from the moment Arcane has landed in everybody until both of the court's portals are shut.
+ * The fight in the armillary's court. The last of it is from the moment Arcane has landed in everybody until both of the
+ * court's portals are shut:
  *
  *   NEAR    the portal up the plaza, one shaman behind his glass: where the first Arcane goes.
  *   WIDENS  once that one is no more trouble (or somebody comes up to the other), the two shamans behind the machine haul
  *           theirs to its full width (client view3d/fight-look.ts leans the view there once).
  *   POURS   goblins come out of it, a rush of them first, and as long as it is held and there is room for more.
+ *
+ * Before that, while the ring hangs (court-ring.ts), the court never goes still: the sergeant sets her shoulder to the ring
+ * again and again (atRing), and a portal that has lost its casters gets a new one after a while of peace (tickBack).
+ * why: design/2026-12-24-the-ring-keeps-asking
  *
  * Whoever has just stepped out of a portal as it shuts is left standing on our side, looking at where it was. The sergeant
  * and Bram hold the edges: she shoves whatever comes near on to its back, he fights; neither touches a
@@ -16,12 +21,13 @@
 import { ARCH } from './archetypes';
 import { stride } from './battery-guard';
 import { T } from './config';
-import { LOOSE, RING_PHASE, RS, byRing, courtCalm, courtFoe, courtFought, riftDone, ringPhase, ringSergeant } from './court-ring';
-import { RIFT, riftHeld, riftHeldBy, riftRoom, sendThrough, widenRift } from './enemy-magic';
+import { LOOSE, RING_PHASE, RS, byRing, courtCalm, courtFoe, courtFought, onRing, riftDone, ringPhase, ringSergeant } from './court-ring';
+import { RIFT, holdRift, holderSpot, riftHeld, riftHeldBy, riftRoom, sendThrough, widenRift } from './enemy-magic';
 import { angleDiff, len } from './geom';
 import { addKnock } from './hit';
 import type { Mode } from './mode';
 import { spawnAlly } from './spawn';
+import { framed, say } from './talk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { breakGlass, paneOf } from './walls';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type CourtFight, type World } from './world';
@@ -51,6 +57,10 @@ export const LAST = {
   bram: { from: [-3, -43] as At, at: [3.5, -20] as At, haste: 1.9, keep: 6, after: 3 },
   /** Where she holds once the near portal is shut, and how fast she goes there. */
   her: { at: [29, -13] as At, runs: 5 },
+  /** While the ring hangs, s that a portal without a caster has peace before a new one climbs out of it, and how many goblins come with him. */
+  back: { after: 12, with: 2 },
+  /** How often it slips back on her before she calls out for something heavy. */
+  slips: 2,
   /** Her shove: how near one comes, u; s from its start to the push and to its end; how far it reaches and throws, and s they lie. */
   shove: { near: 1.7, push: 0.45, ends: 1.1, reach: 2.4, throws: 9, lies: 1.6, rests: 1.2, hurts: 12 },
   /** How hard the last portal, as it snaps shut, throws whoever had hold of it, which is the end of him. */
@@ -75,9 +85,13 @@ export const CF = {
   shove: 8, rests: 9,
   /** Ticks a portal has stood open with its casters dead. */
   waits: 10,
+  /** While the ring hangs: ticks into her turn at it (LOOSE.works; 0: she isn't at it), and how often it has slipped back on her, the first sight's time with it. */
+  works: 11, slips: 12,
+  /** Ticks of peace since the last new caster fell, or since the first portal was left; and the portal the last one came out of + 1. */
+  peace: 13, sent: 14,
 } as const;
 
-export const newCourtFight = (): CourtFight => ({ state: new Int32Array(11), stares: new Int32Array(MAX_BODIES) });
+export const newCourtFight = (): CourtFight => ({ state: new Int32Array(15), stares: new Int32Array(MAX_BODIES) });
 
 /** Bram's body in the court, or -1. */
 export function courtBram(w: World): number {
@@ -86,6 +100,8 @@ export function courtBram(w: World): number {
 }
 /** s into the sergeant's shove at a goblin, or undefined. */
 export const fightShove = (w: World, alpha = 0): number | undefined => { const t = w.court?.state[CF.shove] ?? 0; return t ? (t - 1 + alpha) / 60 : undefined; };
+/** s into the sergeant's turn at the hanging ring, or undefined: she rests, or is elsewhere. */
+export const ringWorks = (w: World, alpha = 0): number | undefined => { const t = ringPhase(w) === RING_PHASE.hangs ? w.court?.state[CF.works] ?? 0 : 0; return t && t <= T(LOOSE.works.ends) ? (t - 1 + alpha) / 60 : undefined; };
 /** Does goblin i stand and stare at where its portal was? */
 export const stares = (w: World, i: number): boolean => !!w.court && w.court.stares[i] > 0 && w.bodies.kind[i] === KIND.enemy;
 /** s since the wide portal began to be hauled open for good, or undefined: not yet, or it is long ago. */
@@ -105,8 +121,6 @@ export const riftWaits = (w: World): number => (w.court?.state[CF.waits] ?? 0) /
 
 /** Does body i hold one of the portals? Those are the wizards' to deal with. */
 const holds = (w: World, i: number): boolean => riftHeldBy(w, i) >= 0;
-/** Does portal k stand open with its casters dead? */
-const unheld = (w: World, k: number): boolean => w.magic!.st[k] === RIFT.open && w.magic!.by[k * 2] < 0 && w.magic!.by[k * 2 + 1] < 0;
 const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 
 /** u from (x, y) to the nearest wizard on their feet. */
@@ -146,12 +160,52 @@ function tickBram(w: World): void {
   if (b.ai[i] === AI.approach && b.target[i] < 0) { const m = w.magic!; b.face[i] = atan2Turns(m.y[1] - y, m.x[1] - x); }
 }
 
-/** She holds her edge, and shoves on to their backs whoever comes up to her. */
+/** Her shoulder to the hanging ring, over and over: it gives, she holds it, and it slips back. That it wants a push is all she shows. */
+function atRing(w: World, i: number): void {
+  const st = w.court!.state, b = w.bodies, s = LOOSE.works, [x, y] = onRing(w, ...LOOSE.her);
+  if (!stride(w, i, x, y, 0.1, LOOSE.walks)) return;
+  const [fx, fy] = onRing(w, 1.4, LOOSE.foot - 0.6);
+  b.face[i] = atan2Turns(fy - y, fx - x);
+  // (she gets her breath back first, after the first sight or a goblin)
+  if (!st[CF.works]) st[CF.works] = T(s.ends);
+  if (++st[CF.works] > T(s.every)) st[CF.works] = 1;
+  if (st[CF.works] === T(s.slips)) st[CF.slips]++;
+  // once, when it has slipped back on her twice, to whoever has her in the picture
+  if (st[CF.slips] >= LAST.slips && st[CF.works] >= T(s.slips)) for (let k = 0; k < MAX_SEATS; k++) if (w.seats.active[k] && alive(w, k) && framed(w, k, [b.x[i], b.y[i]])) say(w, 'cantShift', 1);
+}
+
+/** Is portal k, a rip or open, without a caster? */
+const left = (w: World, k: number): boolean => (w.magic!.st[k] === RIFT.open || w.magic!.st[k] === RIFT.rip) && w.magic!.by[k * 2] < 0 && w.magic!.by[k * 2 + 1] < 0;
+/** One more caster out of portal k, to hold it at `side`: he walks there, or stands there at once. His body, or 0. */
+function sendHolder(w: World, k: number, side: 0 | 1, there: boolean): number {
+  const i = sendThrough(w, k, ARCH.shaman), b = w.bodies;
+  if (!i) return 0;
+  w.magic!.from[i] = 0; // (a holder, as the first ones were)
+  holdRift(w, k, side, i);
+  if (there) [b.x[i], b.y[i]] = holderSpot(w, k, side);
+  return i;
+}
+/** The ring spills raw magic for as long as it hangs, so no portal stays empty: after a while of peace a new caster climbs out of one, a few goblins with him. One portal at a time, and the next only once he is beaten. */
+function tickBack(w: World): void {
+  const st = w.court!.state, m = w.magic!, sent = st[CF.sent] - 1, empty = [0, 1].filter((k) => left(w, k));
+  if (!empty.length || (sent >= 0 && !empty.includes(sent))) { st[CF.peace] = 0; return; }
+  if (++st[CF.peace] < T(LAST.back.after)) return;
+  const k = empty.find((q) => q !== sent) ?? empty[0];
+  if (!sendHolder(w, k, 1, false)) return;
+  st[CF.peace] = 0; st[CF.sent] = k + 1;
+  let out = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (m.from[i] && w.bodies.kind[i] === KIND.enemy) out++;
+  // (never more of them than the near portal lets out by itself)
+  for (let n = Math.min(LAST.back.with, Math.round(LOOSE.first.cap * (0.5 + 0.5 * party(w))) - out); n > 0; n--) sendThrough(w, k, ARCH.swarmer);
+}
+
+/** She shoves on to their backs whoever comes up to her, and never the life out of them while the ring hangs. Else she is at the ring until it rises, and holds her edge in the fight after. */
 function tickHer(w: World): void {
   const i = ringSergeant(w), st = w.court!.state, b = w.bodies, s = LAST.shove;
   if (i < 0) return;
+  const hangs = ringPhase(w) === RING_PHASE.hangs;
   if (st[CF.rests] > 0) st[CF.rests]--;
-  if (b.frozen[i] || b.stun[i] || b.down[i]) { st[CF.shove] = 0; return; }
+  if (b.frozen[i] || b.stun[i] || b.down[i]) { st[CF.shove] = st[CF.works] = 0; return; }
   if (st[CF.shove]) {
     if (st[CF.shove] === T(s.push)) {
       for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
@@ -159,20 +213,23 @@ function tickHer(w: World): void {
         const dx = b.x[k] - b.x[i], dy = b.y[k] - b.y[i], d = len(dx, dy) || 1;
         if (d - b.r[k] > s.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) > 0.2) continue;
         b.down[k] = Math.max(b.down[k], T(s.lies));
-        b.hp[k] = Math.max(0, b.hp[k] - s.hurts);
+        b.hp[k] = Math.max(hangs ? Math.min(1, b.hp[k]) : 0, b.hp[k] - s.hurts);
         addKnock(w, k, dx / d, dy / d, s.throws);
       }
     }
     if (++st[CF.shove] > T(s.ends)) { st[CF.shove] = 0; st[CF.rests] = T(s.rests); }
     return;
   }
+  // (with her shoulder to the ring only one that is after her takes her from it)
+  const trying = hangs && st[CF.works] > 0 && st[CF.works] < T(LOOSE.works.ends);
   let near = -1, nd: number = s.near;
   if (!st[CF.rests]) for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
-    if (!courtFoe(w, k) || b.down[k] > 0 || holds(w, k)) continue;
+    if (!courtFoe(w, k) || b.down[k] > 0 || holds(w, k) || (trying && b.target[k] !== i)) continue;
     const d = len(b.x[k] - b.x[i], b.y[k] - b.y[i]) - b.r[k] - b.r[i];
     if (d < nd) { nd = d; near = k; }
   }
-  if (near >= 0) { b.face[i] = atan2Turns(b.y[near] - b.y[i], b.x[near] - b.x[i]); st[CF.shove] = 1; return; }
+  if (near >= 0) { b.face[i] = atan2Turns(b.y[near] - b.y[i], b.x[near] - b.x[i]); st[CF.shove] = 1; if (trying) st[CF.works] = 0; return; }
+  if (hangs) { atRing(w, i); return; }
   const m = w.magic!, k = st[CF.phase] === FIGHT.near ? 0 : 1, [x, y] = byRing(w, k ? LAST.her.at : LOOSE.aside);
   if (stride(w, i, x, y, 0.1, k ? LAST.her.runs : LOOSE.walks)) b.face[i] = atan2Turns(m.y[k] - y, m.x[k] - x);
 }
@@ -188,6 +245,8 @@ function tickWide(w: World): void {
     const bitten = m.bit[1] >= 0;
     if (!first && !bitten && toWizard(w, m.x[1], m.y[1]) > LAST.upon && st[CF.t] < T(LAST.anyway)) { st[CF.next] = 0; return; }
     if (first && !bitten && ++st[CF.next] < T(LAST.after)) return;
+    // (beaten before the ring was home: two more step out to haul it)
+    if (left(w, 1)) for (const side of [0, 1] as const) sendHolder(w, 1, side, true);
     st[CF.phase] = FIGHT.widens; st[CF.t] = 0;
     m.firm[1] = T(LAST.hauls);
   }
@@ -253,7 +312,7 @@ function unglaze(w: World): void {
 /** Nobody waits for one that can't get to them: after a while with none of theirs near anybody, or hurt, or hurting, the last give up. */
 function tickLast(w: World): void {
   const st = w.court!.state, b = w.bodies, now = w.clock[0];
-  if (!bothShut(w)) { st[CF.shut] = st[CF.quiet] = 0; st[CF.waits] = [0, 1].some((k) => unheld(w, k)) ? st[CF.waits] + 1 : 0; return; }
+  if (!bothShut(w)) { st[CF.shut] = st[CF.quiet] = 0; st[CF.waits] = [0, 1].some((k) => w.magic!.st[k] === RIFT.open && left(w, k)) ? st[CF.waits] + 1 : 0; return; }
   if (!st[CF.shut]) unglaze(w);
   st[CF.shut]++; st[CF.quiet]++; st[CF.waits] = 0;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.lastHit[s] > 0 && now - b.lastHit[s] < 2) st[CF.quiet] = 0;
@@ -265,7 +324,14 @@ function tickLast(w: World): void {
 function tickFight(w: World): void {
   const c = w.court!, st = c.state, p = ringPhase(w);
   if (w.ring!.state[RS.over]) { const i = courtBram(w); if (i >= 0) w.bodies.hp[i] = w.bodies.maxHp[i]; st[CF.shove] = 0; return; }   // (from here on the two of them walk home: homecoming.ts)
-  if (p === RING_PHASE.whole || p === RING_PHASE.hangs || w.ring!.state[RS.look] < T(LOOSE.look)) return;
+  if (p === RING_PHASE.whole || w.ring!.state[RS.look] < T(LOOSE.shove + LOOSE.shoves)) return;
+  if (p === RING_PHASE.hangs) {
+    if (!st[CF.slips]) st[CF.slips] = 1; // (she has tried once, in the first sight)
+    tickHer(w);
+    if (courtFought(w)) tickBack(w);
+    return;
+  }
+  if (w.ring!.state[RS.look] < T(LOOSE.look)) return;
   if (!st[CF.bram]) bringBram(w);
   tickBram(w);
   tickHer(w);
@@ -279,10 +345,22 @@ function tickFight(w: World): void {
   tickLast(w);
 }
 
-/** Whom one that came through goes for ahead of a wizard: every so many, whoever holds the edge it is near. */
-function edgePrey(w: World, i: number): number | undefined {
-  if (!w.court || !w.magic!.from[i] || i % LAST.share || bothShut(w)) return undefined;
+/** The wizard on their feet nearest to body i. */
+function wizardBy(w: World, i: number): number | undefined {
   const b = w.bodies;
+  let best: number | undefined, bd = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s] || !alive(w, s) || b.downed[s]) continue;
+    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+/** Whom one that came through goes for ahead of whoever is nearest: every so many, whoever holds the edge it is near. While the ring hangs the rest leave the sergeant alone, and so does one that is hurt: she has shoved him once. */
+function edgePrey(w: World, i: number): number | undefined {
+  if (!w.court || !w.magic!.from[i] || bothShut(w)) return undefined;
+  const b = w.bodies, hangs = ringPhase(w) === RING_PHASE.hangs;
+  if (i % LAST.share || (hangs && b.hp[i] < b.maxHp[i])) return hangs ? wizardBy(w, i) : undefined;
   let best: number | undefined, bd: number = LAST.drawn;
   for (const f of [ringSergeant(w), courtBram(w)]) {
     if (f < 0 || b.down[f]) continue;

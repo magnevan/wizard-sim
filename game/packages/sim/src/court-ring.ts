@@ -6,7 +6,7 @@
  *   HANGS   the ring hangs from a bent bracket with its low end grinding in the paving. As the first wizard comes on to the
  *           round steps everybody near sees it once (RS.look; client view3d/ring-look.ts): the sergeant puts her shoulder to
  *           it, it gives a hand's breadth and slips back, and up the plaza a shaman hauls a portal open. Nothing attacks
- *           meanwhile. Only Earth moves the ring (Archetype.onlyEarth), in any form: a step a blow, three steps, with a swing
+ *           meanwhile. She keeps at it for as long as it hangs, and so do the goblins (court-fight.ts). Only Earth moves the ring (Archetype.onlyEarth), in any form: a step a blow, three steps, with a swing
  *           between them in which a blow does nothing. Whatever else meets it glances off.
  *   RISES   the third step: it goes up on to its track.
  *   HUSH    it locks in, and a wave from under it bowls the goblins over (runWave): a breath with no sound and no sparks (courtHush).
@@ -16,7 +16,6 @@
  * Every place is counted from the armillary's middle. why: design/2026-12-24-the-ring-off-its-track
  */
 import { ARCH } from './archetypes';
-import { stride } from './battery-guard';
 import { T } from './config';
 import { EL, KEYED_EL } from './elements';
 import { RIFT, holdRift, holderSpot, layRift, openRift, riftHeldBy } from './enemy-magic';
@@ -52,7 +51,11 @@ export const LOOSE = {
   round: 33, lays: 70, near: 75,
   /** s the first sight lasts; in it, s to the sergeant's shove and how long that takes, and to when the shaman takes hold of the rip: goblins come only once it is over. */
   look: 6.3, shove: 1.8, shoves: 2.05, haul: 3.5,
-  /** Where she stands at the ring: u along it from its foot and out from the middle; where she goes after, and how fast. */
+  /** What counts as Earth at its low end without meeting it: how near to it stone comes up or a blast of it lands, u. */
+  hears: 4,
+  /** From the first sight on she sets her shoulder to it again and again: s from one time to the next, and in one to where it gives, where she has it as far as it goes, where it slips back, and to its end. */
+  works: { every: 6, bites: 0.8, holds: 1.5, slips: 2.7, ends: 3.4 },
+  /** Where she stands at the ring, whenever no goblin is at her: u along it from its foot and out from the middle; where she goes once it rises, and how fast. */
   her: [4.5, 14.3] as At, aside: [16, 17] as At, walks: 3.5,
   /** The portal up the plaza and the wide one behind the machine, which nobody comes through before the last fight (court-fight.ts): where, which way it opens (turns), half its width, and the most goblins out of it at once for one wizard. */
   first: { at: [24.5, -5] as At, face: 0.35, half: 1.6, cap: 3 },
@@ -158,7 +161,20 @@ function layRow(w: World): void {
 export function raiseAtRing(w: World, x1: number, y1: number, x2: number, y2: number, earth: boolean, el: number): void {
   if (ringPhase(w) !== RING_PHASE.hangs) return;
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (inRow(w, i) && segDist(b.x[i], b.y[i], x1, y1, x2, y2)[0] <= b.r[i] + 0.4) { meetRing(w, i, earth, el); return; }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (inRow(w, i) && segDist(b.x[i], b.y[i], x1, y1, x2, y2)[0] <= (earth ? LOOSE.hears : b.r[i] + 0.4)) { meetRing(w, i, earth, el); return; }
+}
+
+/** Earth of a wizard's that burst or came down near the low end this tick is a blow on it as well: nobody has to aim to the hand's breadth. */
+function hearEarth(w: World): void {
+  if (ringPhase(w) !== RING_PHASE.hangs) return;
+  const side = (LOOSE.row.n - 1) / 2 * LOOSE.row.gap, [x1, y1] = onRing(w, -side, LOOSE.row.out), [x2, y2] = onRing(w, side, LOOSE.row.out);
+  for (const e of w.events) {
+    if ((e.kind !== 'burst' && e.kind !== 'fizzle') || e.look !== EL.earth || e.who < 0 || e.who >= MAX_SEATS || e.x === undefined || e.y === undefined) continue;
+    if (segDist(e.x, e.y, x1, y1, x2, y2)[0] > LOOSE.hears) continue;
+    const i = [...w.bodies.kind.keys()].find((k) => k >= MAX_SEATS && inRow(w, k));
+    if (i !== undefined) meetRing(w, i, true, 0);
+    return;
+  }
 }
 
 /** The ring's low end, the sergeant at it, a rip with a shaman beside it, and the wide portal held by two. */
@@ -187,14 +203,6 @@ function haul(w: World): void {
     if (d < bd) { bd = d; best = i; }
   }
   if (best >= 0) holdRift(w, 0, 1, best);
-}
-
-/** She steps out of the way once she has tried, and watches the portal. */
-function tickHer(w: World): void {
-  const i = ringSergeant(w), st = w.ring!.state;
-  if (i < 0 || st[RS.phase] !== RING_PHASE.hangs || st[RS.look] < T(LOOSE.shove + LOOSE.shoves)) return; // (from the last blow on court-fight.ts has her)
-  const [x, y] = byRing(w, LOOSE.aside), [px, py] = byRing(w, LOOSE.first.at), b = w.bodies;
-  if (stride(w, i, x, y, 0.1, LOOSE.walks)) b.face[i] = atan2Turns(py - y, px - x);
 }
 
 /** Body i came out of one of the court's portals, or is a shaman of theirs: the ones the fight is over without. */
@@ -273,7 +281,6 @@ function tickRing(w: World): void {
   if (st[RS.phase] === RING_PHASE.hangs) layRow(w);
   if (!st[RS.look] && d > LOOSE.round) return;
   if (st[RS.look] < T(LOOSE.look)) { if (++st[RS.look] === T(LOOSE.haul)) haul(w); }
-  tickHer(w);
   if (!courtFought(w)) return;
   tickSink(w);
   st[RS.down] = allDown(w) ? st[RS.down] + 1 : 0;
@@ -306,6 +313,7 @@ export function withCourtRing(m: Mode): Mode {
     late: (w) => {
       m.late?.(w);
       const st = w.ring?.state;
+      if (st) hearEarth(w);
       if (st && st[RS.phase] === RING_PHASE.mended && !st[RS.cast] && w.events.some((e) => e.kind === 'cast' && e.look === EL.arcane && e.who >= 0 && e.who < MAX_SEATS)) st[RS.cast] = 1;
     },
     // (a shaman waits by his rip until it is time)

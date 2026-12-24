@@ -9,6 +9,7 @@ import { ARCH } from './archetypes';
 import { sergeantAtGate } from './battery-guard';
 import { BASIN, bucketHand, byWell } from './basin';
 import { BS } from './bout';
+import { ringSergeant } from './court-ring';
 import { drumLoose, drumStopped } from './drum';
 import { FTAG, flameOn } from './flame';
 import { len } from './geom';
@@ -65,6 +66,8 @@ const SPEAKER_LIST = {
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
+  // and home in the court, at the armillary's hanging ring
+  courtSergeant: { who: 'Sergeant', place: 'court', reach: 30, body: (w) => ringSergeant(w) },
   // whoever leads the party west from there (guide.ts)
   // the soldier who holds the ward line with you (flame.ts)
   lineGuard: { who: 'Guard', place: 'battery', reach: 60, body: lineGuard },

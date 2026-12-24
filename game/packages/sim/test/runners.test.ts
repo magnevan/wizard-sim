@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BEND_PHASE, BS_BEND, KIND, LOOSE, MAX_SEATS, RN, RS, RUN, RUN_LONG, T, byRing, createWorld, markerOf, runAlong, runAt, step, type World } from '../src';
-import { goTo, inputs, put } from './ice-play';
+import { BEND_PHASE, BS_BEND, KIND, LOOSE, MAX_SEATS, RN, RS, RUN, T, byRing, createWorld, markerOf, runAlong, runAt, step, type World } from '../src';
+import { BTN, EL, clipRay } from '../src';
+import { cast, goTo, inputs, put } from './ice-play';
 
 /** The bend won, and the party coming along the road from it. */
 function onRoad(players = 1): World {
@@ -31,7 +32,7 @@ describe('the three who run ahead to the court', () => {
       for (; t < 60 * 60 && !w.ring!.state[RS.look]; t++) {
         step(w, inputs(Object.fromEntries(go.map((g, i) => [i, g(w)]))));
         const l = three(w);
-        if (process.env.TOLD && t % 60 === 0) process.stdout.write(`${t / 60} wiz ${lags.map((_, i) => `${w.bodies.x[i].toFixed(0)},${w.bodies.y[i].toFixed(0)}`)} at ${w.runners!.at[0].toFixed(1)} of ${RUN_LONG.toFixed(0)} | ${l.map((i) => `${w.bodies.x[i].toFixed(0)},${w.bodies.y[i].toFixed(0)}`).join(' ')}\n`);
+        if (process.env.TOLD && t % 60 === 0) process.stdout.write(`${t / 60} wiz ${lags.map((_, i) => `${w.bodies.x[i].toFixed(0)},${w.bodies.y[i].toFixed(0)}`)} to ${w.runners!.state[RN.wait]} | ${l.map((i) => `${w.bodies.x[i].toFixed(0)},${w.bodies.y[i].toFixed(0)}`).join(' ')}\n`);
         if (ran < 0 && w.runners!.state[RN.t]) ran = t;
         if (ran < 0 || t < ran + 60) continue;
         expect(l.length).toBe(3);
@@ -39,19 +40,69 @@ describe('the three who run ahead to the court', () => {
       }
       if (process.env.TOLD) process.stdout.write(`lags ${lags}: ${t / 60} s, nearest wizard ${least.toFixed(1)} to ${most.toFixed(1)} u\n`);
       expect(w.ring!.state[RS.look]).toBeGreaterThan(0);
-      expect(most).toBeLessThan(15); expect(least).toBeGreaterThan(2.5);
+      expect(most).toBeLessThan(29); expect(least).toBeGreaterThan(2.5);
       expect(w.bodies.hp[0]).toBe(100);
     }
   });
 
-  it('wait for whoever is last, at the corner', () => {
-    const w = onRoad(1), go = walker(0);
-    for (let t = 0; t < 60 * 30 && runAlong(w, w.bodies.x[0], w.bodies.y[0]) < 3; t++) step(w, inputs({ 0: go(w) }));
+  it('run at once and all the way to the first waiting place, whatever the wizard does, and stay there behind cover', () => {
+    const w = onRoad(1), go = walker(0), b = w.bodies;
+    for (let t = 0; t < 60 * 30 && !w.runners!.state[RN.t]; t++) step(w, inputs({ 0: go(w) }));
+    const l = three(w), sx = b.x[0], sy = b.y[0];
+    for (let t = 0; t < 60 * 8; t++) {
+      const at = l.map((i) => [b.x[i], b.y[i]]);
+      step(w, inputs({}));
+      if (t > 40 && t < 180) l.forEach((i, k) => expect(Math.hypot(b.x[i] - at[k][0], b.y[i] - at[k][1])).toBeGreaterThan(0.03));
+    }
+    expect(Math.hypot(b.x[0] - sx, b.y[0] - sy)).toBeLessThan(0.5);
+    for (const i of l) {
+      const [x, y] = byRing(w, RUN.waits[0].at[w.runners!.tag[i] - 1]);
+      expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(1);
+    }
+    const was = l.map((i) => b.x[i]);
     for (let t = 0; t < 300; t++) step(w, inputs({}));
-    const was = three(w).map((i) => w.bodies.x[i]);
-    expect(w.runners!.at[0]).toBeLessThan(30);
-    for (let t = 0; t < 300; t++) step(w, inputs({}));
-    three(w).forEach((i, k) => { expect(w.bodies.x[i]).toBeCloseTo(was[k], 1); expect(gap(w, i, 0)).toBeLessThan(16); });
+    l.forEach((i, k) => expect(b.x[i]).toBeCloseTo(was[k], 1));
+  });
+
+  it('wait along the arcade where nothing thrown from the way behind them gets to them', () => {
+    const w = onRoad(1);
+    for (const p of RUN.waits.slice(0, 4)) {
+      let shown = 0, of = 0;
+      for (const at of p.at) for (const back of [10, 13, 16, 19, 22]) for (const side of [-2, 0, 2]) {
+        const [x, y] = byRing(w, at), [ex, ey] = runAt(w, p.s - back, side), d = Math.hypot(x - ex, y - ey);
+        of++; if (clipRay(w, ex, ey, (x - ex) / d, (y - ey) / d, d)[1] === -1) shown++;
+      }
+      expect(shown / of, `${p.s}`).toBeLessThan(0.15);
+    }
+  });
+
+  it('run on to the next place when one of them is hit where they wait, or killed outright', () => {
+    for (const kills of [false, true]) {
+      const w = onRoad(1), go = walker(0), b = w.bodies;
+      for (let t = 0; t < 60 * 30 && !w.runners!.state[RN.t]; t++) step(w, inputs({ 0: go(w) }));
+      for (let t = 0; t < 60 * 8; t++) step(w, inputs({}));
+      expect(w.runners!.state[RN.wait]).toBe(0);
+      const [i, ...rest] = three(w);
+      // (hurt every tick from here on, as by a burn: that sends them on once)
+      if (kills) b.hp[i] = 0;
+      for (let t = 0; t < 60 * 6; t++) { if (!kills) b.lastHit[i] = w.clock[0]; step(w, inputs({})); }
+      expect(w.runners!.state[RN.wait]).toBe(1);
+      for (const k of rest) { const [x, y] = byRing(w, RUN.waits[1].at[w.runners!.tag[k] - 1]); expect(Math.hypot(b.x[k] - x, b.y[k] - y)).toBeLessThan(1); }
+    }
+  });
+
+  it('are not shot down one by one by a wizard who stops at the terrace and casts at them', () => {
+    for (const [el, button, hold] of [[EL.lightning, BTN.force, 60], [EL.fire, BTN.force, 30], [EL.lightning, BTN.area, 6], [EL.earth, BTN.force, 30], [EL.cold, BTN.force, 60]] as const) {
+      const w = onRoad(1), go = walker(0), b = w.bodies;
+      for (let t = 0; t < 60 * 30 && !w.runners!.state[RN.t]; t++) step(w, inputs({ 0: go(w) }));
+      for (let k = 0; k < 12; k++) {
+        const near = three(w).sort((p, q) => gap(w, p, 0) - gap(w, q, 0))[0];
+        if (near === undefined) break;
+        cast(w, el, button, b.x[near], b.y[near], hold, 40);
+      }
+      if (process.env.TOLD) process.stdout.write(`shot at with ${el}, ${button}: ${three(w).length} left with ${three(w).map((i) => b.hp[i].toFixed(0))} hp, bound for ${w.runners!.state[RN.wait]}\n`);
+      expect(three(w).length, `${el}`).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('are the near portal\'s once the ring has been seen, and count against its room', () => {

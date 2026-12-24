@@ -55,12 +55,12 @@ describe('marks at the edge', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
     for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
-    w.bodies.kind[10] = KIND.enemy; w.bodies.x[10] = 40; w.bodies.y[10] = 33;
+    w.bodies.kind[10] = KIND.enemy; w.bodies.target[10] = 0; w.bodies.x[10] = 40; w.bodies.y[10] = 33;
     const beside = (x: number, y: number) => y > 600 && y < 700 && (x < 300 || x > 700), foes = () => edgeMarks(w, { ...cam, beside }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]]);
     expect(foes()).toEqual([]);
     w.bodies.x[10] = 0;
     expect(foes()).toHaveLength(1);
-    w.bodies.x[10] = 40; w.bodies.y[10] = 45;
+    w.bodies.x[10] = 20.5; w.bodies.y[10] = 40;
     expect(foes()).toHaveLength(1);
   });
   it('keeps clear of a panel at the top of the view', () => {
@@ -75,7 +75,7 @@ describe('marks at the edge', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
     for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
-    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.x[i] = -90; w.bodies.y[i] = (i - 12) * 0.2; }
+    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.target[i] = 0; w.bodies.x[i] = (i - 12) * 0.2; w.bodies.y[i] = -40; }
     const foes = marks().filter((q) => q.kind === 'foe');
     expect(foes).toHaveLength(1); expect(foes[0].n).toBe(6);
   });
@@ -83,7 +83,7 @@ describe('marks at the edge', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
     w.bodies.x[0] = w.bodies.y[0] = 0; w.bodies.x[1] = 90; w.bodies.y[1] = 0;
-    w.bodies.kind[10] = KIND.enemy; w.bodies.x[10] = 88; w.bodies.y[10] = 0;
+    w.bodies.kind[10] = KIND.enemy; w.bodies.target[10] = 0; w.bodies.x[10] = 88; w.bodies.y[10] = 0;
     const [foe, friend] = marks();
     expect([foe.kind, friend.kind]).toEqual(['foe', 'wizard']);
     expect(Math.hypot(foe.x - friend.x, foe.y - friend.y)).toBeGreaterThan(40);
@@ -93,7 +93,7 @@ describe('marks at the edge', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
     w.bodies.x[0] = -90; w.bodies.y[0] = -44; w.bodies.x[1] = -90; w.bodies.y[1] = -45;
-    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.x[i] = -90; w.bodies.y[i] = -60 + (i - 10) * 9; }
+    for (let i = 10; i < 16; i++) { w.bodies.kind[i] = KIND.enemy; w.bodies.target[i] = 0; w.bodies.x[i] = -90; w.bodies.y[i] = -60 + (i - 10) * 9; }
     const list = { x0: 10, y0: 10, x1: 250, y1: 100 }, tip = { x0: 300, y0: 520, x1: 700, y1: 560 };
     const all = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]);
     expect(all.filter((m) => m.kind === 'wizard')).toHaveLength(2);
@@ -104,5 +104,20 @@ describe('marks at the edge', () => {
     w.bodies.x[0] = 0; w.bodies.y[0] = 0; w.bodies.x[1] = 0; w.bodies.y[1] = 90;
     const down = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]).find((m) => m.kind === 'wizard')!;
     expect(down.y).toBeLessThan(490);
+  });
+  it('leaves out a foe who is after nobody, or a long way off', () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
+    for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
+    w.bodies.kind[10] = KIND.enemy; w.bodies.target[10] = 0; w.bodies.x[10] = 0; w.bodies.y[10] = -40;
+    expect(marks()).toHaveLength(1);
+    w.bodies.target[10] = -1;
+    expect(marks()).toEqual([]);
+    w.bodies.target[10] = 0; w.bodies.y[10] = -60;
+    expect(marks()).toEqual([]);
+    // near a friend it is marked on their screen, not on mine
+    w.bodies.x[1] = 0; w.bodies.y[1] = -50;
+    expect(marks().map((m) => m.kind)).toEqual(['foe', 'wizard']);
+    expect(edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [], (s) => s === 0).map((m) => m.kind)).toEqual(['wizard']);
   });
 });

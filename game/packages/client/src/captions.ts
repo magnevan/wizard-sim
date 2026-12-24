@@ -92,9 +92,11 @@ export class Captions {
     const body = speakerBody(w, by), spot = body >= 0 ? v.at(body) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
     if (!spot) return;
     const head = v.toScreen(spot[0], spot[1], HEADS[by] ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = v.prompt ? [v.prompt] : [];
+    let me: Rect | undefined;
     if (seat >= 0 && w.seats.active[seat]) {
       const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
-      keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
+      me = { x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y };
+      keep.push(me);
     }
     // what the words are about
     const well = wellDry(w) || crystalGivesOut(w) ? siteOf(w.def).well : undefined;
@@ -110,7 +112,7 @@ export class Captions {
     };
     for (let i = 0; i < MAX_SEATS; i++) if (i !== seat && w.seats.active[i] && i !== body) person(...v.at(i));
     for (const [x, y] of v.others ?? []) person(x, y);
-    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, past, last: fresh ? undefined : this.side });
+    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, past, me, last: fresh ? undefined : this.side });
     const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
     if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
     this.last = v.now; this.side = p.side;

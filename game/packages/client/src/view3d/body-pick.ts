@@ -32,6 +32,13 @@ export const uprightOf = (w: World, i: number): readonly [number, number, number
 
 const TOWARD = new THREE.Vector3();
 
+/** How far (u) `ray` passes from the limbs `draw` hands out: 0 or less on them, Infinity when there are none. */
+export function offLimbs(ray: THREE.Ray, draw: (limb: Limb) => void): number {
+  let miss = Infinity;
+  draw((a, b, thick) => { miss = Math.min(miss, Math.sqrt(Math.max(0, ray.distanceSqToSegment(a, b))) - thick); });
+  return miss;
+}
+
 /** One question: offer it each body near the ray, then read `best`. */
 export class Pick {
   /** The body the cursor is on, or -1. */
@@ -40,8 +47,8 @@ export class Pick {
   private depth = Infinity;
   private miss = Infinity;
 
-  /** `groundAt`: how far along the ray (u) the ground under the cursor is. */
-  constructor(private ray: THREE.Ray, private groundAt: number) {}
+  /** `groundAt`: how far along the ray (u) the ground under the cursor is; `square`: a near miss is a miss. */
+  constructor(private ray: THREE.Ray, private groundAt: number, private square = false) {}
 
   /** Body i, `r` u round in the sim, as the limbs `draw` hands out. */
   offer(i: number, r: number, draw: (limb: Limb) => void): void {
@@ -52,7 +59,7 @@ export class Pick {
       // squarely on it: its nearest limb there; else the limb it misses by least
       if (d <= 0 ? miss > 0 || at < depth : d < miss) { miss = Math.min(miss, d); depth = at; }
     });
-    if (depth > this.groundAt + BURIED || miss > (r < SMALL_R ? NEAR_SMALL : NEAR)) return;
+    if (depth > this.groundAt + BURIED || miss > (this.square ? 0 : r < SMALL_R ? NEAR_SMALL : NEAR)) return;
     const on = miss <= 0;
     // squarely on a body beats near one; of two squarely on, the one in front; of two near, the nearer to the cursor
     if (on ? !this.on || depth < this.depth : !this.on && miss < this.miss) { this.best = i; this.on = on; this.depth = depth; this.miss = miss; }

@@ -6,7 +6,7 @@ import { KeyboardMouse } from '../src/input';
 function rig() {
   const win: Record<string, (e: unknown) => void> = {}, tgt: Record<string, (e: unknown) => void> = {};
   vi.stubGlobal('addEventListener', (t: string, f: (e: unknown) => void) => { win[t] = f; });
-  const km = new KeyboardMouse({ addEventListener: (t: string, f: (e: unknown) => void) => { tgt[t] = f; } } as unknown as HTMLElement, { screenToWorld: () => ({ x: 0, y: 0 }), bodyUnder: () => -1 } as never);
+  const km = new KeyboardMouse({ addEventListener: (t: string, f: (e: unknown) => void) => { tgt[t] = f; } } as unknown as HTMLElement, { screenToWorld: () => ({ x: 0, y: 0 }), bodyUnder: () => -1, offBody: () => 9 } as never);
   const st = () => km as unknown as { held: number; walking: boolean; queued: boolean };
   const down = (buttons: number, shiftKey: boolean, timeStamp = 0) => tgt.pointerdown({ buttons, shiftKey, clientX: 0, clientY: 0, timeStamp });
   const move = (buttons: number, shiftKey: boolean) => win.pointermove({ buttons, shiftKey, clientX: 0, clientY: 0, timeStamp: 0 });

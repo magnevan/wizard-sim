@@ -1,6 +1,6 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Ray, Vector3 } from 'three';
-import { AIM_UNIT, BTN, CAST_ID, PHASE, createWorld, elementId, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAST_ID, PHASE, SHAPES, createWorld, elementId, type World } from '@wizard-sim/sim';
 import { Pick, type Limb } from '../src/view3d/body-pick';
 import { KeyboardMouse } from '../src/input';
 
@@ -44,15 +44,16 @@ it('leaves out a body under the ground the cursor meets', () => {
 function rig() {
   const win: Record<string, (e: unknown) => void> = {}, tgt: Record<string, (e: unknown) => void> = {};
   vi.stubGlobal('addEventListener', (t: string, f: (e: unknown) => void) => { win[t] = f; });
-  const w: World = createWorld(7, 1, { room: 'sanctum', dummies: false }), at = { x: 5, y: -2, body: -1 };
+  const w: World = createWorld(7, 1, { room: 'sanctum', dummies: false }), at = { x: 5, y: -2, body: -1, off: 9 };
   w.bodies.x[0] = w.bodies.y[0] = 0;
   w.bodies.kind[9] = 3; w.bodies.x[9] = 5; w.bodies.y[9] = 0;
   const km = new KeyboardMouse({ addEventListener: (t: string, f: (e: unknown) => void) => { tgt[t] = f; } } as unknown as HTMLElement,
-    { screenToWorld: () => ({ x: at.x, y: at.y }), bodyUnder: () => at.body } as never);
+    { screenToWorld: () => ({ x: at.x, y: at.y }), bodyUnder: () => at.body, offBody: () => at.off } as never);
   const buttons = (b: number, shiftKey = false) => { if (b) tgt.pointerdown({ buttons: b, shiftKey, clientX: 0, clientY: 0 }); else win.pointerup({ buttons: 0, shiftKey }); };
   const aim = () => { const i = km.sample(w, 0); return [i.aimX * AIM_UNIT, i.aimY * AIM_UNIT, i.moveX, i.moveY].map((v) => Math.round(v * 10) / 10); };
   const queue = (n: number, rune: 'fire' | 'life' | 'shield' | 'sigil' = 'fire') => { w.seats.queue[0] = elementId(rune); w.seats.queueLen[0] = n; };
-  return { w, at, buttons, aim, queue };
+  const move = (x: number) => tgt.pointermove({ clientX: x, clientY: 0 });
+  return { w, at, buttons, aim, queue, move };
 }
 
 it('aims at the feet of the body under the cursor, walks to the ground there, and lets go at once', () => {
@@ -149,4 +150,60 @@ it('aims a Strike at the body, though a turret let go just before is still windi
   expect(r.aim().slice(0, 2)).toEqual([5, -2]);
   r.buttons(2); s.prevButtons[0] = BTN.force;
   expect(r.aim().slice(0, 2)).toEqual([5, 0]);
+});
+
+describe('on yourself', () => {
+  const near = (r: ReturnType<typeof rig>): boolean => Math.hypot(...(r.aim().slice(0, 2) as [number, number])) <= SHAPES.selfAim;
+
+  it('is a burst with the cursor anywhere on your figure, whoever it is on, and the floor beside it', () => {
+    const r = rig();
+    r.at.x = 0; r.at.y = -2.4; r.at.off = -0.1; r.at.body = 9;
+    r.queue(1, 'life'); r.buttons(2, true);
+    expect(near(r)).toBe(true);
+    r.at.off = 0.5; r.move(40);
+    expect(r.aim().slice(0, 2)).toEqual([0, -2.4]);
+  });
+
+  it('gives a little at the edge, once, and the arc is where the cursor is on either side of it', () => {
+    const r = rig();
+    r.at.x = 0; r.at.y = -2.4; r.at.off = 0.1; r.queue(1, 'life'); r.buttons(2, true);
+    const seen = [0.1, 0.01, 0, 0.1, 0.01, 0.14, 0.2, 0.1, 0.01, 0].map((off, k) => { r.at.off = off; r.move(20 + k * 10); return near(r); });
+    expect(seen).toEqual([false, false, true, true, true, true, false, false, false, true]);
+  });
+
+  it('holds when the view slides under a cursor nobody moves, until it does move', () => {
+    const r = rig();
+    r.at.x = 0; r.at.y = -1.8; r.at.off = -0.1; r.queue(1, 'life'); r.buttons(2, true);
+    expect(near(r)).toBe(true);
+    r.at.y = -3; r.at.off = 0.8;
+    expect(near(r)).toBe(true);
+    r.move(2);
+    expect(near(r)).toBe(true);
+    r.move(30);
+    expect(r.aim().slice(0, 2)).toEqual([0, -3]);
+  });
+
+  it('is a Place there too, at your feet, and drawn on from there; whoever stands in front of you comes first', () => {
+    const r = rig();
+    r.at.x = 0; r.at.y = -2; r.at.off = -0.1; r.at.body = 0; r.queue(1, 'life'); r.buttons(1, true);
+    expect(r.aim().slice(0, 2)).toEqual([0, 0]);
+    r.at.y = -3;
+    expect(r.aim().slice(0, 2)).toEqual([0, 0]);   // the view slid
+    r.at.y = -5; r.move(30);
+    expect(r.aim().slice(0, 2)).toEqual([0, -2]);
+    const q = rig();
+    q.at.off = -0.1; q.at.body = 9; q.queue(1, 'life'); q.buttons(1, true);
+    expect(q.aim().slice(0, 2)).toEqual([5, 0]);
+  });
+
+  it('leaves walls, turrets, beams and swings as they are', () => {
+    const wall = rig(); wall.at.off = -0.1; wall.queue(1, 'shield'); wall.buttons(1, true);
+    expect(wall.aim().slice(0, 2)).toEqual([5, -2]);
+    const turret = rig(); turret.at.off = -0.1; turret.queue(2, 'sigil'); turret.w.seats.queue[1] = elementId('fire'); turret.buttons(2);
+    expect(turret.aim().slice(0, 2)).toEqual([5, -2]);
+    for (const runes of [0, 1]) {
+      const hit = rig(); hit.at.off = -0.1; hit.at.body = 9; hit.queue(runes); hit.buttons(2);
+      expect(hit.aim().slice(0, 2)).toEqual([5, 0]);
+    }
+  });
 });

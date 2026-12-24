@@ -65,8 +65,7 @@ export class Might {
     for (let i = 0; i < SLOTS; i++) {
       const d = new DustMesh(ROLL, this.grid, { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uT: { value: 0 }, uLife: { value: DUST }, uTube: { value: 0.3 }, uFace: { value: 0 }, uHalf: { value: Math.PI } }, { freq: 2.3, body: -0.06, order: 1 });
       d.mesh.visible = false; d.mesh.name = 'might.dust';
-      this.dust.push(d);
-      if (!i) this.group.add(d.mesh);   // the first, for the warm-up; the rest join while they are drawn: an idle mesh is still a node to walk
+      this.dust.push(d); this.group.add(d.mesh);
     }
     this.chips = new THREE.InstancedMesh(rockGeometry(37, 0, [1, 0.6, 0.85], 3), stoneMaterial(0.8), CHIPS);
     this.chips.name = 'might.chips'; this.chips.castShadow = true; this.chips.frustumCulled = false; this.chips.count = 0;
@@ -114,15 +113,26 @@ export class Might {
     return o;
   }
 
-  /** Draw at time t (s, the sim clock). */
-  update(t: number, lights: SpellLights | null): void {
+  /** Where `group` and `meshes` belong, to put them back. */
+  private readonly homes = new Map<THREE.Object3D, THREE.Object3D>();
+
+  /** In its scenes, or out of them: hidden parts are still walked every frame. */
+  private stand(on: boolean): void {
+    for (const g of [this.group, this.meshes]) {
+      if (g.parent && !on) { this.homes.set(g, g.parent); g.removeFromParent(); }
+      else if (!g.parent && on) this.homes.get(g)?.add(g);
+    }
+  }
+
+  /** Draw at time t (s, the sim clock). `warming`: the stage is compiling its shaders, and must find these too. */
+  update(t: number, lights: SpellLights | null, warming = false): void {
+    this.stand(warming || this.list.items.length + this.chipped.items.length > 0);
     const live = this.list.items.filter((b) => { const a = t - b.tick / 60; return a >= 0 && a < LIFE; }).slice(-SLOTS);
     let k = 0;
     this.dust.forEach((d, i) => {
       const b = live[i], a = b ? t - b.tick / 60 : 0;
       const da = b ? a - b.run * 0.8 : 0;
       d.mesh.visible = !!b && !b.soft && da > 0 && da < DUST;
-      if (i) { if (!d.mesh.visible) d.mesh.removeFromParent(); else if (!d.mesh.parent) this.group.add(d.mesh); }
       if (!b) return;
       const g = this.heightAt(b.x, b.z);
       (d.u.uC.value as THREE.Vector3).set(b.x, g, b.z);

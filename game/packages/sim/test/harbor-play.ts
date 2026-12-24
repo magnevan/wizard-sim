@@ -204,7 +204,8 @@ export function outInput(w: World, i: number, n: number, h: Hands, how: Last, go
   if (w.seats.queueLen[i] || (near && near[1] < 11)) return dryShod(w, i, lastInput(w, i, n, h, how));
   if (!aboard && x > -12) return lastInput(w, i, n, h, how);
   const c = casting(h);
-  if (!aboard) return c ?? overIce(w, i, h, ox - 9, oy + y, 0.5);
+  // (home round the fishing boat, which lies between the two northern landings)
+  if (!aboard) return c ?? (x > -13 || Math.abs(y - 27) > 4 ? overIce(w, i, h, ox - 9, oy + y, 0.5) : overIce(w, i, h, ox + x, oy + (y < 27 ? 21 : 33), 0.5));
   const k = f.on[aboard[0]] - 1, fx = ox + f.at[k * 2], fy = oy + f.at[k * 2 + 1], stop = floeSize(w, k) + (goes === 'short' ? 5 : 1.6), d = Math.hypot(fx - b.x[i], fy - b.y[i]);
   if (c) return { ...(h.button === BTN.self || h.button === BTN.weapon ? {} : aimAt(w, i, b.x[aboard[0]], b.y[aboard[0]])), ...c };
   if (b.hp[i] < 45 && rune(w, i, EL.life) >= 1) { begin(h, EL.life, BTN.self, 8); return {}; }

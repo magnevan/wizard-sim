@@ -33,10 +33,10 @@ Going out to them on ice of their own against waiting on the quay, Cold then Lig
 | | One | Two | Four |
 |---|---|---|---|
 | Wait on the quay | 70 to 75 s, 98, 0 | 63 to 65 s, 69, 0 | 56 to 57 s, 35, 0 |
-| Out for the first two crews, home for the brute | 70 to 82 s, 117, 0 | 83 s, one of three not done in 120 s, 189, 3 | 75 to 97 s, 130, 7 |
-| Out for all of them | 73 to 81 s, 321, 6 | 64 to 79 s, 200, 6 | 69 to 87 s, 184, 9 |
+| Out for the first two crews, home for the brute | 70 to 82 s, 119, 0 | 79 s, two of three not done in 120 s, 169, 2 | 73 to 107 s, 156, 8 |
+| Out for all of them | 73 to 81 s, 327, 6 | 64 to 81 s, 204, 6 | 68 to 88 s, 225, 11 |
 
-So meeting them early is never free. Alone it costs about a fifth more health as long as the brute is left for the quay; on narrow ice his slam can't be stepped away from. For a group it costs three to five and a half times the quay, since friends stand close together on wet ice, where their own Lightning runs through them. The test wizards gain no time by it. Hitting a floe with Lightning from ice that doesn't reach it doesn't beat them either: alone it isn't done in 120 s and costs 229 to 246 health.
+So meeting them early is never free. Alone it costs about a fifth more health as long as the brute is left for the quay; on narrow ice his slam can't be stepped away from. For a group it costs two and a half to six times the quay, since friends stand close together on wet ice, where their own Lightning runs through them. The test wizards gain no time by it. (The fights not done are theirs, not the goblins': two scripts on their way home stand still on their ice beside the fishing boat, each in the other's way, while the last crew holds the quay. A wizard can walk off from there.) Hitting a floe with Lightning from ice that doesn't reach it doesn't beat them either: alone it isn't done in 120 s and costs 229 to 246 health.
 
 **Rejected.** At most two goblins at once out on a wizard's ice: the fights got longer and cost more. Goblins that swim out after wizards who stay by the lighthouse: they got stuck against the rock's steep north side, and the fight never ended. A floe that lands as soon as it can: it came in between two waves and its goblins stood there dry.
 

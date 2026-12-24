@@ -43,6 +43,7 @@ import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
 import { RingLook } from './ring-look';
 import { CourtRingView, ringBodyFx } from './court-ring';
+import { HomeLook, HomeView, homeBodyFx } from './homecoming';
 import { FightLook, fightBodyFx } from './fight-look';
 import { HarborRockView } from './harbor-rock';
 import { QuarryLook } from './quarry-look';
@@ -146,6 +147,9 @@ export class View3D implements GameView {
   private ringLook = new RingLook();
   private fightLook = new FightLook();
   private readonly courtLook = new CourtLook();
+  private readonly homeLook = new HomeLook();
+  /** The way back to the graduation court (view3d/homecoming.ts). */
+  private home: HomeView | null = null;
   readonly sun: THREE.DirectionalLight;
   readonly fader: Fader = new Fader([]);
   readonly bodies: Bodies3D;
@@ -280,6 +284,7 @@ export class View3D implements GameView {
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
     this.hud = new Hud3D(this.hudCanvas);
+    this.hud.isLocal = (s) => this.isLocal(s);
     this.lampGlow.name = 'lamp-glow';
     this.scene.add(this.lampGlow);
     for (let s = 0; s < MAX_SEATS; s++) this.carry.push(tag(new THREE.PointLight(0xffc890, 0, 1, 2), 'lamps'));
@@ -666,12 +671,14 @@ export class View3D implements GameView {
       const pit = this.quarryLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and out over the court for the ring off its track (ring-look.ts)
       const court = this.ringLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
+      // and once to the way back, as its lamps light (homecoming.ts)
+      const home = this.homeLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, this.camera.viewH);
       // and to the last fight's portals (fight-look.ts)
       const rifts = this.fightLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and up the cut to the bend above the quarry (bend-look.ts)
       const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull);
+      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -680,7 +687,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -808,6 +815,9 @@ export class View3D implements GameView {
       if (w.quarry) (this.quarry ??= new QuarryView(this.scene, this.spells.stage.scene, this.spells.earth.impacts, ground)).sync(w, alpha, this.kit.data, ground); else this.quarry?.hide();
       prof.begin('court ring');
       if (w.ring) (this.courtRing ??= new CourtRingView(this.scene)).sync(w, alpha, this.kit.data, ground); else { this.courtRing?.hide(); looseSpin('even'); }
+      prof.end();
+      prof.begin('way back');
+      if (w.home && this.kit.name === sceneOf(w.def.id)) (this.home ??= new HomeView(this.scene)).sync(w, now, this.camera.target, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground); else this.home?.hide();
       prof.end();
       prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();

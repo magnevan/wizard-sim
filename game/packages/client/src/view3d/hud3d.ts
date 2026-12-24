@@ -7,11 +7,13 @@
  * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: a lesson's prompt, the
  * device bar). The painted HUD (painted-hud.ts) and the waves' panel (wave-panel.ts) are DOM over all of it.
  */
+import { waitingSpots } from './homecoming';
 import { graduateSpots } from './teaching';
 import * as THREE from 'three';
 import { EL, WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
+import { LetterPanel } from '../letter';
 import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
 import { WavePanel } from '../wave-panel';
@@ -43,6 +45,10 @@ export class Hud3D {
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
+  /** Is that seat's wizard this screen's (View3D.isLocal)? */
+  isLocal: (seat: number) => boolean = () => true;
+  /** The letter that ends the opening (DOM). */
+  private readonly letter: LetterPanel;
   /** The way to the well's crystal (DOM). */
   private readonly goal: GoalArrow;
   private paintBox = { x: 0, y: 0, w: 0, h: 0 };
@@ -72,6 +78,7 @@ export class Hud3D {
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
     this.goal = new GoalArrow(canvas.parentElement!);
+    this.letter = new LetterPanel(canvas.parentElement!, () => location.assign(location.pathname));
     this.core.capCentre = (id) => { const p = this.paint.capCentre(id); return p ? { x: p.x / this.base, y: p.y / this.base } : null; };
     this.core.paintRect = () => { const r = this.paint.rect, k = this.base; return { x: r.x / k, y: r.y / k, w: r.w / k, h: r.h / k, shown: r.shown }; };
   }
@@ -130,10 +137,11 @@ export class Hud3D {
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner);
+    this.letter.update(w, this.isLocal);
     const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;
     this.spoken.update(w, this.seat, {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: pl ? { x0: pl.x * k, y0: pl.y * k, x1: (pl.x + pl.w) * k, y1: (pl.y + pl.h) * k } : undefined,
-      others: graduateSpots(w), at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
+      others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     for (const l of [L.top, L.bar]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
     this.drawRune(c, t, toHud);

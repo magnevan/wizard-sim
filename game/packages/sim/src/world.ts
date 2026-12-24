@@ -809,8 +809,8 @@ export interface GateFight { state: Int32Array }
 export interface MainGate { state: Int32Array; at: Float64Array }
 /** The harbor's people (harbor-folk.ts): per person how far they have got, their body or -1, u along their way, whether they are thawed or well, and ticks without getting on; and the dock worker's second part (dock-worker.ts). */
 export interface HarborFolk { phase: Uint8Array; slot: Int16Array; s: Float64Array; warm: Uint8Array; stuck: Int32Array; dock: Int32Array }
-/** The goblins who chase the harbor's people (court-chase.ts): whether each lot has been laid; and per body its place in its lot, and what it is at. */
-export interface CourtChase { state: Int32Array; tag: Uint8Array; does: Uint8Array }
+/** The goblins who chase the harbor's people (court-chase.ts): whether each lot has been laid; and per body its place in its lot, what it is at, and where it last got on and for how many ticks it hasn't. */
+export interface CourtChase { state: Int32Array; tag: Uint8Array; does: Uint8Array; x: Float64Array; y: Float64Array; held: Int32Array }
 /** The goblin with the lantern (garden.ts): its body, how far it has got, and where it ran. */
 export interface Garden { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */

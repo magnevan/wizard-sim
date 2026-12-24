@@ -26,7 +26,7 @@ const POINTS = 0.12, JABS = 0.06;
 const HAILS = 1.05, OUT = 2.3, SWINGS = 1.5, OPENS = 0.65;
 
 /** The goblin at the sister's heels bends after her and snatches at her with one hand: how far down it bends, how high its arm is held (radians, 0 level), and how far and how often it snatches. */
-const BENDS = 0.22, GRABS = 0.1, SNATCH = 0.3, OFTEN = 5;
+const BENDS = 0.22, GRABS = 0.35, SNATCH = 0.3, OFTEN = 5;
 const grabsAt = (i: number, now: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], stoop: BENDS, reach: [0, 1, GRABS + SNATCH * Math.sin(now * OFTEN + i)] });
 
 /** The pose of one of them, as the body's own clip and its time (bodies.ts fx); null for anybody else. */

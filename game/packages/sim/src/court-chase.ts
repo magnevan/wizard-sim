@@ -7,22 +7,24 @@
  *
  * Each is one of three things. FRESH: it runs inward along the people's way, after them, still chilled by the bay's wind, and
  * hits nobody. HUNTS: a wizard has come near, or has hurt one of its lot, and it fights as any goblin; its chill wears
- * off by the usual rule, and till then Water freezes it. GIVES UP: the wizards are all down or far off, or gone down to the quay; it runs on
+ * off by the usual rule, and till then Water freezes it. GIVES UP: the wizards are all down or far off, gone down to the quay, or where it can't get at them; it runs on
  * inward as before, turns on whoever it meets there, and is gone once nobody sees it. Nobody has to fight them. The people always get away.
  *
  * All of it lives in w.chase. why: design/2026-12-24-the-chase-through-the-court
  */
 import { ARCH, ARCHETYPES } from './archetypes';
+import { T } from './config';
 import { len } from './geom';
 import { routeAt } from './guide';
 import { HP, SISTER, beside, harborWay, hindmost } from './harbor-folk';
 import { chillSlowOf } from './hit';
 import { MAIN_PHASE, mainPhase } from './main-gate';
 import type { Mode } from './mode';
+import { clearWay } from './nav';
 import { onScreen } from './patients';
 import { spawnEnemy } from './spawn';
 import { workAdd } from './work';
-import { KIND, MAX_BODIES, MAX_SEATS, type CourtChase, type World } from './world';
+import { AI, KIND, MAX_BODIES, MAX_SEATS, type CourtChase, type World } from './world';
 
 export const CHASE = {
   /** How many of them for one wizard, and more for each friend. */
@@ -36,13 +38,15 @@ export const CHASE = {
   /** u/s they run, the stair's as they come up it; and how much faster for each u they are behind their place after the sister, at most `spurt` faster. */
   pace: 4.6, climbs: 3.4, gains: 1.2, spurt: 1.5,
   /** u from a wizard at which one turns on them (one that comes from below only once it is so many times nearer: the runes' panel hides what is far down the picture), at which it does once another of its lot is hurt, and at which it loses interest. */
-  turns: 8, below: 1.5, stirs: 12, loses: 24,
-  /** u along the way from the quay below which none of them follows a wizard: the quay's wind and its goblins begin there. */
-  low: 24,
+  turns: 8, below: 1.5, stirs: 12, loses: 16,
+  /** u along the way from the quay (and so much above that before one turns again) below which none of them follows a wizard: the quay's wind and its goblins begin there. */
+  low: 24, back: 10,
   /** u along the way from the quay to the head of its stair. */
   top: 57,
-  /** u from a wizard within which the dock worker waits: for one that is still on its way up, and for one that fights. */
-  near: 40, fights: 12,
+  /** s that one hunts without getting `gets` u on or striking before it gives up: there is a railing between them. */
+  held: 2, gets: 0.4,
+  /** u from a wizard on the stair within which one that is still on its way up keeps the dock worker away; and u from himself at which he waits for a fight to end. */
+  near: 40, waits: 14,
 } as const;
 
 /** w.chase.state slots: have the courtyard's been laid, and the stair's? */
@@ -52,7 +56,7 @@ const DOES = { none: 0, fresh: 1, hunts: 2, gaveUp: 3 } as const;
 /** w.chase.tag: one's place in its lot + 1, and this much more for the stair's. */
 const STAIR = 100;
 
-export const newCourtChase = (): CourtChase => ({ state: new Int32Array(2), tag: new Uint8Array(MAX_BODIES), does: new Uint8Array(MAX_BODIES) });
+export const newCourtChase = (): CourtChase => ({ state: new Int32Array(2), tag: new Uint8Array(MAX_BODIES), does: new Uint8Array(MAX_BODIES), x: new Float64Array(MAX_BODIES), y: new Float64Array(MAX_BODIES), held: new Int32Array(MAX_BODIES) });
 
 const theirs = (w: World, i: number): boolean => w.chase!.tag[i] > 0 && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0;
 /** Is body i one of them who is after nobody but the harbor's people? */
@@ -73,19 +77,35 @@ function nearest(w: World, i: number): [number, number] {
   }
   return [who, d];
 }
-/** Has body i come near enough to a wizard, in the picture, to turn on them? */
+/** Has body i come near enough to a wizard, in the picture and with nothing between, to turn on them? */
 function meets(w: World, i: number): boolean {
   const b = w.bodies;
   for (let s = 0; s < MAX_SEATS; s++) {
     const y = b.y[i] - b.y[s];
-    if (isWizard(w, s) && !b.downed[s] && len(b.x[i] - b.x[s], y > 0 ? y * CHASE.below : y) < CHASE.turns) return true;
+    if (isWizard(w, s) && !b.downed[s] && len(b.x[i] - b.x[s], y > 0 ? y * CHASE.below : y) < CHASE.turns && clearWay(w, b.x[i], b.y[i], b.x[s], b.y[s])) return true;
   }
   return false;
 }
-/** Is a wizard among them, or about to be? The dock worker keeps off the stair, and quiet, till then; whoever has run past them all still meets him. */
+/** Is a wizard on the stair among them, or about to be? The dock worker keeps off it, and quiet, till then; whoever has run past them all still meets him. */
 export function chaseNear(w: World): boolean {
+  const c = w.chase, b = w.bodies;
+  if (!c) return false;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    const at = isWizard(w, s) ? routeAt(harborWay, b.x[s], b.y[s]) : Infinity;
+    if (at > CHASE.top) continue;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+      if (!theirs(w, i) || c.does[i] === DOES.gaveUp) continue;
+      const d = len(b.x[i] - b.x[s], b.y[i] - b.y[s]);
+      // (one that has gone by them is off after the people)
+      if (d < CHASE.loses || (c.does[i] === DOES.fresh && d < CHASE.near && routeAt(harborWay, b.x[i], b.y[i]) < at)) return true;
+    }
+  }
+  return false;
+}
+/** Does one of them fight near the point? */
+export function chaseAt(w: World, x: number, y: number): boolean {
   if (!w.chase) return false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (theirs(w, i) && w.chase.does[i] !== DOES.gaveUp && nearest(w, i)[1] < (w.chase.does[i] === DOES.fresh ? CHASE.near : CHASE.fights)) return true;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (theirs(w, i) && w.chase.does[i] !== DOES.gaveUp && len(w.bodies.x[i] - x, w.bodies.y[i] - y) < CHASE.waits) return true;
   return false;
 }
 /** None of them, now or later: for a start at the quay or past it. */
@@ -143,10 +163,11 @@ export function tickCourtChase(w: World): void {
     if (!theirs(w, i)) continue;
     const d = nearest(w, i)[1], s = routeAt(harborWay, b.x[i], b.y[i]), lot = c.tag[i] > STAIR ? 2 : 1;
     if (c.does[i] === DOES.hunts) {
-      if (d < CHASE.loses && s >= CHASE.low) continue;
+      if (b.ai[i] !== AI.approach || b.frozen[i] || b.stun[i] || b.down[i] || len(b.x[i] - c.x[i], b.y[i] - c.y[i]) > CHASE.gets) { c.x[i] = b.x[i]; c.y[i] = b.y[i]; c.held[i] = 0; } else c.held[i]++;
+      if (d < CHASE.loses && s >= CHASE.low && c.held[i] < T(CHASE.held)) continue;
       c.does[i] = DOES.gaveUp;
-    } else if (s >= CHASE.low + 2 && (meets(w, i) || (d < CHASE.stirs && hurt & lot) || (d < CHASE.loses && hit(i)) || (d < Infinity && s >= total - 3))) {
-      c.does[i] = DOES.hunts; b.speedMult[i] = 1;
+    } else if (s >= CHASE.low + (c.does[i] === DOES.gaveUp ? CHASE.back : 2) && (meets(w, i) || (d < CHASE.stirs && hurt & lot) || (d < CHASE.loses && hit(i)) || (d < Infinity && s >= total - 3))) {
+      c.does[i] = DOES.hunts; b.speedMult[i] = 1; c.x[i] = b.x[i]; c.y[i] = b.y[i]; c.held[i] = 0;
       continue;
     }
     if (!onScreen(w, b.x[i], b.y[i]) && (c.does[i] === DOES.gaveUp || s > last + 10)) { b.kind[i] = KIND.none; continue; }
@@ -181,6 +202,6 @@ export function withCourtChase(m: Mode): Mode {
       target: (w, i) => (w.chase?.tag[i] && w.harbor!.slot.some((p) => p >= 0) ? nearest(w, i)[0] : m.enemies?.target?.(w, i) ?? -1),
     },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.chase ? [w.chase] : [])],
-    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.chase) w.chase.tag[i] = w.chase.does[i] = 0; },
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.chase) w.chase.tag[i] = w.chase.does[i] = w.chase.x[i] = w.chase.y[i] = w.chase.held[i] = 0; },
   };
 }

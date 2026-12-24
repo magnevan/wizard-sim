@@ -17,8 +17,8 @@ const DOWN = 0.6, UP = 2;
 const OVER = 4, ACROSS = 10;
 /** A turning shard's path is read anew as it turns, so only this far ahead (u): enough to see a ditch's far side before it reaches the near one. */
 const TURN_FAR = ACROSS + 2;
-/** Ticks a missile's earlier lines are kept for a rollback to go back to. */
-const KEEP = 120;
+/** Ticks a missile's earlier lines are kept for a rollback to go back to; and within how many ticks a missile near where one was is still that one, though a pierce or a parry changed its owner or how long it has left. */
+const KEEP = 120, SOON = 6;
 
 /** Raised-cosine weights over ±REACH: a stair's 0.5 u treads cancel out exactly. */
 const N = Math.round(REACH / STEP);
@@ -75,8 +75,8 @@ function bridge(g: Float64Array, from: number): void {
 
 /** A straight stretch of a missile's flight: where and at which tick it began, its heading, how far its line is read. */
 interface Leg { tick: number; x: number; z: number; ux: number; uz: number; far: number; path: AirPath }
-/** One missile's flight: its legs, the tick it would run out (a new missile in the slot has another), and where it was last seen. */
-interface Track { legs: Leg[]; ends: number; owner: number; tick: number; x: number; z: number }
+/** One missile's flight: its legs, where it was seen at each tick, its top speed, and the tick it would run out (a later missile in the slot has another). */
+interface Track { legs: Leg[]; seen: { tick: number; x: number; z: number }[]; sp: number; ends: number }
 
 /** Every projectile's flight height. One for the game, shared by all that draw missiles. */
 export class AirPaths {
@@ -96,7 +96,7 @@ export class AirPaths {
   /** The ground's line under the missile now in slot j of the sim, `ahead` s past this step. A shard still turning gets a new leg as it turns. */
   slot(w: World, j: number, ahead = 0): number {
     const m = w.missiles, sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uz = m.vy[j] / sp, x = m.x[j], z = m.y[j];
-    const t = this.track(w, j, sp), legs = t.legs, tick = t.tick;
+    const tick = w.clock[0], { legs } = this.track(w, j, sp);
     let l: Leg | undefined = legs[legs.length - 1], d = l ? (x - l.x) * l.ux + (z - l.z) * l.uz : 0;
     const off = l ? Math.abs((x - l.x) * l.uz - (z - l.z) * l.ux) : 0, turned = !!l && ux * l.ux + uz * l.uz < 0.99999;
     if (!l || d < -0.05 || off > 0.05 || turned || d + sp * ahead > l.far) {
@@ -110,17 +110,20 @@ export class AirPaths {
   }
 
   /** The flight of the missile now in slot j, cut back to this tick after a rollback; a new one if another missile was there. */
-  private track(w: World, j: number, sp: number): Track {
-    const m = w.missiles, tick = w.clock[0], x = m.x[j], z = m.y[j], owner = m.owner[j], ends = tick + m.life[j];
+  private track(w: World, j: number, speed: number): Track {
+    const m = w.missiles, tick = w.clock[0], x = m.x[j], z = m.y[j], ends = tick + m.life[j];
     let t = this.slots[j];
     if (t) {
-      const since = Math.abs(tick - t.tick), near = Math.hypot(x - t.x, z - t.z) < ((since + 2) * sp) / 60 + 0.5;
-      // a hit can change how long a shard has left, so one seen a step ago counts too
-      if (t.owner !== owner || !near || (t.ends !== ends && since > 2)) t = null;
-      else while (t.legs.length && t.legs[t.legs.length - 1].tick > tick) t.legs.pop();
+      const { legs, seen } = t, sp = Math.max(t.sp, speed);
+      while (seen.length && seen[seen.length - 1].tick > tick) seen.pop();
+      while (legs.length && legs[legs.length - 1].tick > tick) legs.pop();
+      const was = seen[seen.length - 1], since = was ? tick - was.tick : 0;
+      if (!was || Math.hypot(x - was.x, z - was.z) > ((since + 1) * sp) / 60 + 0.5 || (t.ends !== ends && since > SOON)) t = null;
+      else { t.sp = sp; t.ends = ends; }
     }
-    t ??= this.slots[j] = { legs: [], ends, owner, tick, x, z };
-    t.ends = ends; t.tick = tick; t.x = x; t.z = z;
+    t ??= this.slots[j] = { legs: [], seen: [], sp: speed, ends };
+    if (t.seen[t.seen.length - 1]?.tick !== tick) t.seen.push({ tick, x, z });
+    if (t.seen.length > KEEP) t.seen.shift();
     return t;
   }
 

@@ -97,6 +97,31 @@ describe('a missile in the sim', () => {
     }
   });
 
+  test('a pierce or a parry in the air, and a rollback across it, leave it on its line', () => {
+    for (const parry of [false, true]) {
+      const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), m = w.missiles, air = new AirPaths(ledge), ys: number[] = [];
+      const at = (k: number): number => {
+        const hit = k >= 15, back = parry && hit;
+        w.clock[0] = 100 + k; m.life[0] = hit ? 300 - k : 80 - k; m.owner[0] = back ? 1 : 0;
+        m.x[0] = 1 + (back ? 30 - k : k) / 3; m.vx[0] = back ? -20 : 20;
+        return air.slot(w, 0);
+      };
+      for (let k = 0; k < 20; k++) ys.push(at(k));
+      expect(steepest(ys)).toBeLessThan(TICK);
+      for (let k = 13; k < 20; k++) expect(at(k)).toBeCloseTo(ys[k], 6);
+    }
+  });
+
+  test('a rollback across a shard\'s speeding up leaves it on its line', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), m = w.missiles, air = new AirPaths(ledge);
+    const at = (k: number): number => {
+      w.clock[0] = 100 + k; m.life[0] = 80 - k; m.x[0] = 3 + Math.min(k, 10) / 4 + Math.max(0, k - 10) / 2; m.vx[0] = k < 10 ? 15 : 30;
+      return air.slot(w, 0);
+    };
+    const ys = Array.from({ length: 22 }, (_, k) => at(k));
+    for (let k = 9; k < 22; k++) expect(at(k)).toBeCloseTo(ys[k], 6);
+  });
+
   test('a new missile in a used slot has its own line', () => {
     const air = new AirPaths(ditch);
     flight(ditch, () => 0, air).go(0, 40);

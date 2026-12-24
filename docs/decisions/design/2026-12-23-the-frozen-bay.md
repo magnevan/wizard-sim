@@ -10,7 +10,7 @@ topic: The opening and the battery
 **Decision.**
 - **The ice covers the bay in front of the store** and gives way to open water at about the quay's south landing. Nobody can walk over it to the causeway or the lamp tower's islet (the user, 2026-12-23, through the opening's lead).
 - **Up the quay.** Eight goblins for one wizard and three more for each friend stand along the way, two of them soaked. About 2.5 s after they see you the store breathes out, and those two freeze in front of you. More walk in over the ice for as long as the store is wild, never more out at once than at the start, and statues count.
-- **Each leaves its place when you come within 9 u.** When all of them came at once, they bunched up at the stair's foot, one gust chilled the lot and running past was free.
+- **Each leaves its place when you come within 9 u,** and until then [walks about it](2026-12-24-goblins-with-something-to-do.md), with the walk up the quay measured again there. When all of them came at once, they bunched up at the stair's foot, one gust chilled the lot and running past was free.
 - **A gust chills goblins by four fifths of a Cold rune**: enough that Water freezes them, too little to keep them off a runner. Wizards get the same chill, but wind and chill together never hold one much under half their pace.
 - **A gust is seen a second ahead:** the streaks of wind stop and run back towards the store.
 - **Fire calms the crystal** in three casts, no closer than 4 s apart. Each makes it glow hot and shake, then it settles smaller and dimmer. While it's hot the next doesn't count. Fire counts from the doorway too. Hauling the shutters (X) is the slower way.

@@ -26,7 +26,7 @@ describe('the torchbearer', () => {
     run(w, 100); // the newer one is out: back to the one still burning
     expect(near(w, e, 8, 8)).toBeLessThan(4);
     douseBlazes(w, 8, 8, 1);
-    run(w, 150);
+    run(w, 185);
     expect(near(w, e, 0, 0)).toBeLessThan(1.6);
   });
 
@@ -34,7 +34,7 @@ describe('the torchbearer', () => {
     const w = pit(), e = torchbearer(w, 10), wl = w.walls;
     kindle(w, 10, 10, 1, 60);
     wl.type[0] = WALL.barrier; wl.x1[0] = 2; wl.y1[0] = 5; wl.x2[0] = 18; wl.y2[0] = 5; wl.hp[0] = wl.maxHp[0] = 999; wl.owner[0] = 0;
-    run(w, 90);
+    run(w, 105);
     expect(near(w, e, 0, 0)).toBeLessThan(5);
   });
 

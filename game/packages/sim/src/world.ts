@@ -569,6 +569,8 @@ export interface Ice {
   blown: Uint8Array;
   /** Per body: one of the harbor's goblins (harbor.ts): 1 stands at its place still, 2 one of the crowd the ice goes under, 3 any other. */
   ours: Uint8Array;
+  /** Per body: which of the quay's places is its own (BAY.spots, counted from 1), 0 for none. */
+  spot: Uint8Array;
 }
 
 /** The harbor's lighthouse (lighthouse.ts): LS slots; where its last bolt came down; and per body the last wave that has soaked it, and the tick its lightning last struck it. */

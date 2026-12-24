@@ -198,7 +198,7 @@ export function tickEnemies(w: World): void {
     const hold = rules?.holdAt?.(w, i);
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }
     const rest = rules?.restAt?.(w, i);
-    if (rest) { standAt(w, i, a, rest); continue; }
+    if (rest) { standAt(w, i, a, [rest[0], rest[1]], rest[2]); continue; }
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
@@ -291,8 +291,8 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, s
 
 /** u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */
 const AT_RING = 0.6, ABREAST = 1, ROUND = 0.06;
-/** Where body i goes at the flame of slot k: straight to the ring round it, never across the fire, then along that away from whoever stands too close. Something in the way: it stays where it is. */
-function placeRound(w: World, i: number, k: number, ring: number): [number, number] {
+/** Where body i goes at the flame of slot k: straight to the ring round it, never across the fire, then along that away from whoever stands too close, or `on` turns further round. Something in the way: it stays where it is. */
+function placeRound(w: World, i: number, k: number, ring: number, on = 0): [number, number] {
   const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i], dx = x - z.x[k], dy = y - z.y[k], d = len(dx, dy), r = z.r[k] + ring;
   const here = d > 1e-6 ? atan2Turns(dy, dx) : i * 0.618034;
   let off = 0;
@@ -304,7 +304,8 @@ function placeRound(w: World, i: number, k: number, ring: number): [number, numb
       const side = angleDiff(here, atan2Turns(b.y[j] - z.y[k], b.x[j] - z.x[k]));
       off += (side > 0 || (side === 0 && i > j) ? 1 : -1) * (1 - apart / ABREAST);
     }
-    if (Math.abs(off) < 0.1) return [x, y];
+    if (Math.abs(off) < 0.1) off = on;
+    if (!off) return [x, y];
     off = Math.max(-ROUND, Math.min(ROUND, off));
   }
   const tx = z.x[k] + cosTurns(here + off) * r, ty = z.y[k] + sinTurns(here + off) * r;
@@ -339,7 +340,7 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
     const t = nearestPrey(w, i);
     if (t >= 0 && len(b.x[t] - b.x[i], b.y[t] - b.y[i]) - b.r[t] - b.r[i] <= l.snap) return false;
   }
-  const [x, y] = placeRound(w, i, k, l.ring);
+  const [x, y] = placeRound(w, i, k, l.ring, w.mode.enemies?.circles?.(w, i));
   standAt(w, i, a, [x, y], l.rush);
   if (len(x - b.x[i], y - b.y[i]) <= 0.4) turnToward(w, i, atan2Turns(dy, dx));
   return true;

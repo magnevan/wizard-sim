@@ -138,6 +138,9 @@ describe('building openings', () => {
     const r = cut(v), leaf = r.parts.find((p) => p.mat === 'door')!;
     expect(Math.min(...leaf.faces[0].pts.map((p) => p[2]))).toBeCloseTo(0);
     expect(r.parts.some((p) => p.mat === 'glass')).toBe(false);
+    // it stands behind a step: nothing of it lies level with the ground, where the two would flicker
+    const flat = r.parts.filter((p) => p.mat !== 'door').flatMap((p) => p.faces).filter((f) => Math.abs(f.out[2]) > 0.9 && f.pts.every((q) => Math.abs(q[2] - v.base) < 1e-6));
+    expect(flat.filter((f) => f.out[2] > 0)).toHaveLength(0);
     v.openings = [{ ...newOpenings(v, 'window'), count: 2, walls: [0], rows: 2, every: 3.5, height: 2, sill: 1 }];
     expect(cut(v).parts.find((p) => p.mat === 'glass')!.faces).toHaveLength(4);
   });

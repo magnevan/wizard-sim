@@ -38,6 +38,8 @@ import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { LAMP, LAMP_PHASE, LS, lampAt, lateLamp, newLamp, pressLamp, tickLamp, douses, touchLamp } from './lighthouse';
+import { atan2Turns } from './trig';
+import { turnToward } from './enemies';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
@@ -67,8 +69,14 @@ export const BAY = {
   /** One-rune Cold hits a gust is worth to a goblin. */
   chill: 0.8,
   /** Where the first goblins stand, in the order they are laid: ICE.walkers says how many. The first `slushed` waded in and are still soaked, for the first gust to freeze. */
-  spots: [[6, 36], [0, 34], [8, 28], [-2, 26], [4, 22], [-4, 18], [3, 16], [0, 13], [-7, 21], [7, 18], [0, 20], [-2, 15], [6, 13], [-7, 15], [8, 22], [-4, 23], [2, 25]] as readonly At[],
+  spots: [[6, 36], [0, 34], [7.1, 30.3], [-2, 26], [4, 22], [-4, 18], [3, 16], [0, 13], [-7, 21], [7, 18], [0, 20], [-2, 15], [6, 13], [-7, 15], [8, 22], [-4, 23], [2, 25]] as readonly At[],
   slushed: 2,
+  /** Which of those (counted from 0) pries at the fishers' crates, and the way it faces for it (turns). */
+  pries: 2, crate: 0,
+  /** The others walk up and down from their places: u each way (one after another), what they keep to, the share of their pace, s for one round of it, and the shares of it spent on the way out and at each end. */
+  strolls: [[-3, 0.5], [0, 3], [3, -0.5], [0, -3]] as readonly At[], keeps: [-7, 13, 6.5, 38] as Box, strolling: 0.4, cycle: 8, way: 0.34, stays: 0.16,
+  /** u at which one that has stopped turns to a wizard and jeers. */
+  jeers: 20,
   /** u from a wizard to the crystal within which they are laid, and from one on the quay to a goblin at which the store begins to blow; and how near one comes to a goblin before it leaves its place. */
   lays: 60, wakes: 13, rouses: 9,
   /** s from their waking to the first gust. */
@@ -158,7 +166,7 @@ const most = (w: World): number => ICE.walkers[0] + ICE.walkers[1] * (party(w) -
 function lay(w: World): void {
   const st = w.ice!.state;
   st[IS.laid] = 1; st[IS.woke] = 0; st[IS.came] = 0; st[IS.since] = 0; st[IS.front] = 0;
-  for (let n = left(w), k = 0; n < most(w); n++, k++) if (goblin(w, BAY.spots[k], 1) >= 0) st[IS.came]++;
+  for (let n = left(w), k = 0; n < most(w); n++, k++) { const i = goblin(w, BAY.spots[k], 1); if (i >= 0) { st[IS.came]++; w.ice!.spot[i] = k + 1; } }
 }
 
 /** Is the haul road's foot under the ice? */
@@ -230,6 +238,39 @@ function walkIn(w: World): void {
   if (lead < 0) return;
   const x = Math.min(BAY.out, b.x[lead] - ox - BAY.comes), y = Math.max(BAY.comesY[0], Math.min(BAY.comesY[1], b.y[lead] - oy - 3)) + (st[IS.came] % 4) * 2;
   if (goblin(w, [x, Math.min(y, thinFrom(x) - 1.5)], 3) >= 0) st[IS.came]++;
+}
+
+/** What a goblin that keeps to its place on the quay is at. */
+export const QUAY_DOES = { strolls: 0, waits: 1, pries: 2, jeers: 3 } as const;
+/** The same for body i, or undefined: it is none of those, or frozen. */
+export function quayDoes(w: World, i: number): number | undefined {
+  if (!isHarbor(w) || !ours(w, i) || w.ice!.ours[i] !== 1 || w.bodies.frozen[i]) return undefined;
+  if (strolls(w, i)) return QUAY_DOES.strolls;
+  if (nearest(w, w.bodies.x[i], w.bodies.y[i], true) < BAY.jeers) return QUAY_DOES.jeers;
+  return w.ice!.spot[i] === BAY.pries + 1 ? QUAY_DOES.pries : QUAY_DOES.waits;
+}
+/** Where body i's walk takes it at this moment, or undefined while it stops at one end of it. */
+function strolls(w: World, i: number): At | undefined {
+  const k = w.ice!.spot[i] - 1;
+  if (k < 0 || k === BAY.pries) return undefined;
+  const u = ((w.clock[0] + k * T(2.3)) % T(BAY.cycle)) / T(BAY.cycle), out = u < BAY.way, back = u >= BAY.way + BAY.stays && u < 2 * BAY.way + BAY.stays;
+  if (!out && !back) return undefined;
+  const [x, y] = BAY.spots[k], [dx, dy] = BAY.strolls[k % BAY.strolls.length], [x0, y0, x1, y1] = BAY.keeps;
+  // (past the edge of what they keep to it goes the other way)
+  return out ? [x + dx < x0 || x + dx > x1 ? x - dx : x + dx, y + dy < y0 || y + dy > y1 ? y - dy : y + dy] : [x, y];
+}
+/** Those at their places: up and down the quay, or stopped and turned to whoever they see. */
+function atPlace(w: World, i: number): [number, number, number?] {
+  const b = w.bodies, to = strolls(w, i);
+  if (to) return [...byStore(w, to), BAY.strolling];
+  const does = quayDoes(w, i);
+  if (does === QUAY_DOES.pries) turnToward(w, i, BAY.crate, 1);
+  else if (does === QUAY_DOES.jeers) {
+    let s = -1, d = Infinity;
+    for (let j = 0; j < MAX_SEATS; j++) if (isWizard(w, j) && !b.downed[j] && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < d) { s = j; d = len(b.x[j] - b.x[i], b.y[j] - b.y[i]); }
+    if (s >= 0) turnToward(w, i, atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]), 1);
+  }
+  return [b.x[i], b.y[i]];
 }
 
 const abreast = (w: World): number => ICE.row[0] + ICE.row[1] * (party(w) - 1);
@@ -390,9 +431,10 @@ function leaveRock(w: World): void {
     }
   }
 }
-function rest(w: World, i: number): [number, number] | undefined {
+function rest(w: World, i: number): [number, number, number?] | undefined {
   if (!ours(w, i)) return undefined;
-  if (w.ice!.ours[i] === 1 || rides(w, i) || (!atHarbor(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
+  if (w.ice!.ours[i] === 1) return atPlace(w, i);
+  if (rides(w, i) || (!atHarbor(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
   return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : homes(w, i);
 }
 

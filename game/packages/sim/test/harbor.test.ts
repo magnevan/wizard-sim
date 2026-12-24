@@ -1,6 +1,6 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, grantRoute, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World, HARBOR_WAY } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, grantRoute, gustFront, QUAY_DOES, quayDoes, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World, HARBOR_WAY } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, goTo, inputs, put, rune } from './ice-play';
 import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
@@ -72,6 +72,31 @@ describe('the walk into the wind', () => {
     expect(froze).toHaveLength(2);
     idle(w, 12);
     for (const i of froze) expect(w.bodies.frozen[i]).toBeGreaterThan(0);
+  });
+
+  it('before anybody comes down, those on the quay walk about their places, keep apart, and turn to a wizard on the stair', () => {
+    const w = harbor(1), b = w.bodies;
+    at(w, 0, 14, 34);
+    step(w, inputs({}));
+    const mine = goblins(w), way = mine.map(() => 0), from0 = mine.map((i) => [b.x[i], b.y[i]]), jeered = new Set<number>(), since = new Map<number, number>();
+    for (let t = 0; t < T(16); t++) {
+      const was = mine.map((i) => [b.x[i], b.y[i]]);
+      step(w, inputs({}));
+      mine.forEach((i, k) => {
+        way[k] += Math.hypot(b.x[i] - was[k][0], b.y[i] - was[k][1]);
+        expect(Math.hypot(b.x[i] - from0[k][0], b.y[i] - from0[k][1])).toBeLessThan(5);
+        for (const j of mine) if (j > i) expect(Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j])).toBeGreaterThan(0.8);
+        if (quayDoes(w, i) !== QUAY_DOES.jeers) return since.delete(i);
+        since.set(i, (since.get(i) ?? 0) + 1);
+        if (since.get(i)! < T(1)) return; // (turning)
+        const off = b.face[i] - Math.atan2(b.y[0] - b.y[i], b.x[0] - b.x[i]) / (2 * Math.PI);
+        expect(Math.abs(off - Math.round(off))).toBeLessThan(0.05);
+        jeered.add(i);
+      });
+    }
+    expect(w.ice!.state[IS.woke]).toBe(0);
+    expect(way.filter((d) => d > 6).length).toBe(mine.length - 1); // (one keeps to the crates)
+    expect(jeered.size).toBeGreaterThan(4);
   });
 
   it.each([1, 2, 3, 4])('costs %i at most half as much by freezing them as by running', (n) => {

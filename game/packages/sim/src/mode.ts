@@ -78,8 +78,8 @@ export interface EnemyRules {
   holdAt?(w: World, i: number): [number, number] | undefined;
   /** Which way enemy i faces while it holds its spot (turns; default 0.25, south: the wall). The dev stage aims a puppet's swing with it. */
   holdFace?(w: World, i: number): number | undefined;
-  /** Enemy i walks to a spot and stands there, doing nothing (the yard's sparring soldiers, waiting their turn). */
-  restAt?(w: World, i: number): [number, number] | undefined;
+  /** Enemy i walks to a spot and stands there, doing nothing (the yard's sparring soldiers, waiting their turn). A third number is the share of its own pace it goes at. */
+  restAt?(w: World, i: number): [number, number, number?] | undefined;
   /** Where ally i stands while no enemy is in its sight (a guard's post); undefined: it stands where it is. A third number is the seat it is by, and then it walks round what is in the way (nav.ts). */
   allyPost?(w: World, i: number): Post | undefined;
   /** May ally i go for enemy t (a guard keeps near its post)? Without the hook, for any in its sight. */
@@ -88,6 +88,8 @@ export interface EnemyRules {
   target?(w: World, i: number): number;
   /** Does the flame in slot k of w.blazes draw lured enemy i (a torchbearer)? Without the hook, any does. */
   draws?(w: World, i: number, k: number): boolean;
+  /** How far along the ring round its flame lured enemy i runs on from where it is (turns, either way), instead of standing there; 0 or no hook: it stands. */
+  circles?(w: World, i: number): number;
   /** Where an archer stands against target t. */
   standoff?(w: World, i: number, t: number): [number, number] | undefined;
   /** How near an archer comes before it shoots. */

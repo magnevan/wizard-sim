@@ -105,7 +105,7 @@ export const IS = {
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(19), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(19), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES), spot: new Uint8Array(MAX_BODIES),
 });
 
 export type Box = readonly [number, number, number, number];
@@ -526,7 +526,7 @@ export const justThawed = (w: World, i: number): boolean => i < MAX_SEATS && w.i
 /** A body come in is dry, and a gust already past it isn't for it. */
 export function iceSpawn(w: World, i: number): void {
   const f = gustFront(w), b = w.bodies, ice = w.ice!, [x, y] = iceSite(w).breath;
-  ice.wetT[i] = ice.ours[i] = 0;
+  ice.wetT[i] = ice.ours[i] = ice.spot[i] = 0;
   if (w.floes) w.floes.on[i] = w.floes.air[i] = 0;
   ice.blown[i] = f && len(b.x[i] - x, b.y[i] - y) < f[1] ? 1 : 0;
 }

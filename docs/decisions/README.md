@@ -110,6 +110,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-24 · [Goblins with torches are slower, move in ways of their own, and trail fire](design/2026-12-24-torch-goblins-slower-with-a-trail.md)
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md) · *superseded by [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)*
 - 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
 - 2026-12-23 · [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)
@@ -121,6 +122,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
 - 2026-12-24 · [What the harbor's people run from comes round the corner behind them](design/2026-12-24-the-chase-through-the-court.md)
 - 2026-12-24 · [The dock worker comes back and says why](design/2026-12-24-the-dock-worker-says-why.md)
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
@@ -338,6 +340,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
+- 2026-12-24 · [A door at ground level stands behind a low stone step](code/2026-12-24-ground-doors-have-a-step.md)
 - 2026-12-24 · [A mesh that spans the map is drawn a tile at a time](code/2026-12-24-ground-in-tiles.md)
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)

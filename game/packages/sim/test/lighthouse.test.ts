@@ -1,8 +1,8 @@
 // The lighthouse (lighthouse.ts): waves that soak, lightning that throws the wet and stings the dry, and dousing and mending its well, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, KEYED_EL, T, atLamp, byStore, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, type World } from '../src';
+import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, KEYED_EL, T, atLamp, byStore, freezeRound, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, type World } from '../src';
 import { cellAt } from '../src/surfaces';
-import { aimAt, cast, inputs, put, rune } from './ice-play';
+import { aimAt, cast, goTo, inputs, put, rune } from './ice-play';
 import { BY_LAMP, climb, from, gap, harbor } from './harbor-play';
 
 const at = (w: World, i: number, x: number, y: number): void => put(w, i, ...byStore(w, [x, y]));
@@ -117,6 +117,21 @@ describe('the way up', () => {
     // (one start alone can be lucky: thrown on the way it was going)
     expect(mean).toBeGreaterThan(8);
     expect(all.filter((r) => r.thrown < 1 || r.longest > 14 || r.falls || r.hp < 50)).toEqual([]); expect(dry.falls).toBe(0);
+  });
+});
+
+describe('the rock', () => {
+  // why: issue 773, two pockets among the boulders that held a wizard where the ground looked open; in the world
+  it.each([['where your ice meets the rock', -269.3, 117.8], ['by the boat at the top of the steps', -291, 104.5]] as const)('holds nobody %s', (_, x, y) => {
+    const held: string[] = [];
+    for (const [ux, uy] of [[1, 0], [0.92, 0.38], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]]) {
+      const w = gap(1), b = w.bodies, x0 = x + ux * 7, y0 = y + uy * 7;
+      if (openWater(w, x0, y0)) freezeRound(w, x0, y0, 1.5);
+      freezeRound(w, x + ux * 4, y + uy * 4, 3); put(w, 0, x0, y0);
+      for (let t = 0; t < T(3); t++) { w.lamp!.waved[0] = 1e6; step(w, inputs({ 0: goTo(w, 0, x, y) })); dryUp(w); }
+      if (Math.hypot(b.x[0] - x, b.y[0] - y) < 1) held.push(`${ux},${uy}`);
+    }
+    expect(held).toEqual([]);
   });
 });
 

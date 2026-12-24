@@ -537,6 +537,8 @@ def lighthouse_rock():
             ('skerry-boulder', -233.5, 60.6, -12.7, 70), ('skerry-slab', -239.5, 59.4, -12.9, 330), ('skerry-tooth', -243.6, 56, -12.6, 150),
             # closing the steps in on both sides, wet at their foot and dry above
             ('dry-boulder', -225, 42.2, -11.3, 75), ('skerry-boulder', -222.2, 42.3, -12.5, 160), ('dry-boulder', -224.6, 51.9, -11.5, 200), ('skerry-boulder', -221.4, 51.8, -12.6, 20),
+            # filling two pockets that a wizard could walk into and not see why they were held: under the boat beside the steps, and between the causeway's end and the rubble south of it
+            ('dry-boulder', -227.2, 38.3, -11.3, 130), ('skerry-boulder', -224.6, 39.4, -12.5, 250), ('skerry-boulder', -206.2, 50.6, -12.7, 300),
             # the sea's edge of the haul road's foot, its open side left to whoever comes in over the ice
             ('dry-ledge', -187.4, -2.6, -12.9, 215), ('dry-boulder', -183.4, 0.3, -13, 60), ('dry-cluster', -188.2, -9.5, -12.8, 150), ('dry-cluster', -173.4, 0.4, -12.9, 20))):
         out.append(loose(f'stone-{k}', 'dress.' + piece, x, y, h, bearing, 'a rock of the skerry' if piece[0] == 's' else 'a rock above the waves', solid=True))

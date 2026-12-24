@@ -833,7 +833,7 @@ export class View3D implements GameView {
       if (w.ring) (this.courtRing ??= new CourtRingView(this.scene)).sync(w, alpha, this.kit.data, ground); else { this.courtRing?.hide(); looseSpin('even'); }
       prof.end();
       prof.begin('way back');
-      if (w.home && this.kit.name === sceneOf(w.def.id)) (this.home ??= new HomeView(this.scene)).sync(w, now, this.camera.target, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground, (p) => this.fader.passageGone(p)); else this.home?.hide();
+      if (w.home && this.kit.name === sceneOf(w.def.id)) (this.home ??= new HomeView(this.scene)).sync(w, now, this.camera.target, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground, (p) => this.fader.passageGone(p), (s) => this.hud.folded(s)); else this.home?.hide();
       prof.end();
       prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();

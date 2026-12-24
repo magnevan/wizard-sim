@@ -18,7 +18,7 @@ import { quarryPrompt } from './quarry-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
 export interface BannerKit {
-  /** The battery's lesson: what to do now and its keys (hud-core.ts drawLesson). */
+  /** The battery's lesson: what to do now and its keys (hud-core.ts lesson). */
   lesson(w: World, t: number): void;
   /** The seat the HUD is drawn for. */
   seat(): number;

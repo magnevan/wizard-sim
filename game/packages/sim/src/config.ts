@@ -254,8 +254,15 @@ export const STATUS = {
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
-  /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. A wizard or an ally thaws after freezeWizard of that. why: design/2026-12-24-freezes-last-twice-as-long */
-  freezeMin: 0.3, freezeShort: 3, freeze: 8, freezeWizard: 0.5,
+  /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full, less up to freezeDry of it the drier it is. why: design/2026-12-24-a-one-rune-freeze-pays-off */
+  freezeMin: 0.3, freezeShort: 6, freeze: 10, freezeDry: 0.25,
+  /** The same for wizards and their allies, who can do nothing meanwhile. */
+  freezeOwnShort: 1.5, freezeOwn: 4, freezeOwnDry: 0.5,
+  /**
+   * Nobody is frozen for good: each second in the ice takes 1/freezeTires off the length of the next freeze, and each one
+   * out of it gives freezeRests s back. What would hold for less than freezeLeast s doesn't freeze. A freeze that is broken early costs little.
+   */
+  freezeTires: 12, freezeRests: 1, freezeLeast: 0.5,
   /** The share of its chill a body still has when it thaws. */
   freezeKeeps: 0.5,
   /**
@@ -772,8 +779,8 @@ export const ARMS = {
   bashRange: 3, bashKnock: 9,
   /** Ember: a burst of flame in a cone this long and this wide (half, turns). */
   flameBurstRange: 2.5, flameBurstHalf: 0.16,
-  /** Rime: freezes a melee attacker this long (s), a wizard for STATUS.freezeWizard of it. */
-  rimeFreeze: 3,
+  /** Rime: freezes a melee attacker this long (s), and a wizard who attacks this long. */
+  rimeFreeze: 3, rimeFreezeOwn: 1.5,
   /** Spark: a discharge that jumps to this many enemies within dischargeRange, at this power each. */
   dischargeJumps: 3, dischargeRange: 4, dischargePower: 0.8,
   /** Tide: a wave in a cone this long and wide (half, turns) that shoves at tideWaveKnock. */

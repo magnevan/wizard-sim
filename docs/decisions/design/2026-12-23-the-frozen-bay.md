@@ -13,7 +13,7 @@ topic: The opening and the battery
 - **Each leaves its place when you come within 9 u,** and until then [walks about it](2026-12-24-goblins-with-something-to-do.md), with the walk up the quay measured again there. When all of them came at once, they bunched up at the stair's foot, one gust chilled the lot and running past was free.
 - **A gust chills goblins by four fifths of a Cold rune**: enough that Water freezes them, too little to keep them off a runner. Wizards get the same chill, but wind and chill together never hold one much under half their pace.
 - **A gust is seen a second ahead:** the streaks of wind stop and run back towards the store.
-- **Fire calms the crystal** in three casts, no closer than 4 s apart. Each makes it glow hot and shake, then it settles smaller and dimmer. While it's hot the next doesn't count. Fire counts from the doorway too. Hauling the shutters (X) is the slower way.
+- **Fire calms the crystal** in three casts, no closer than 4 s apart. Each makes it glow hot and shake, then it settles smaller and dimmer. While it's hot the next doesn't count. Fire counts from the doorway too, if it touches the crystal. Hauling the shutters (X) is the slower way. Either way [they are shut in the end](2026-12-24-the-store-shuts-itself.md).
 - **Then it's quiet.** Everybody gets Cold. A crowd of about a dozen stops far out on the ice.
 - **At the first Cold cast, or after 20 s, the ice cracks** and breaks up under them once somebody is outside to see it. The statues thaw. They swim for the three landings and climb out soaked, which is what Cold is for.
 - **Red arrows at the screen's edge** show only goblins that are coming for somebody, not those at their places or the statues.

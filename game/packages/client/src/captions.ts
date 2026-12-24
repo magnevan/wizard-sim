@@ -66,6 +66,8 @@ export class Captions {
   private off = { x: 0, y: 0 };
   private last = 0;
   private everyone: number[] = [];
+  /** Whoever is speaking now, on the screen or off it (CSS px). */
+  speaks: Rect | undefined;
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -82,6 +84,7 @@ export class Captions {
 
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
+    this.speaks = undefined;
     if (!w.talk) { this.say.show(w, undefined); this.sound.show(w, undefined); return; }
     this.sound.show(w, soundNow(w));
     let seats = this.everyone;
@@ -92,6 +95,8 @@ export class Captions {
     const body = speakerBody(w, by), spot = body >= 0 ? v.at(body) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
     if (!spot) return;
     const head = v.toScreen(spot[0], spot[1], HEADS[by] ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = v.prompt ? [v.prompt] : [];
+    const wide = (feet.y - head.y) * 0.3;
+    this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };
     let me: Rect | undefined;
     if (seat >= 0 && w.seats.active[seat]) {
       const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;

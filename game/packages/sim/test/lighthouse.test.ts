@@ -213,7 +213,7 @@ describe('the well', () => {
     w.bodies.hp[1] = 0; idle(w, 0.2);
     expect(w.bodies.downed[1]).toBe(1);
     let came = 0, told = 0;
-    const hold = (n: number): void => { for (let t = 0; t < n; t++) { step(w, inputs({ 0: { buttons: BTN.use } })); for (const e of w.events) { if (e.ev === EV.infuse && e.look === EL.lightning) came++; if (e.ev === EV.mended) told++; } } };
+    const hold = (n: number): void => { for (let t = 0; t < n; t++) { step(w, inputs({ 0: { buttons: BTN.use }, 1: { buttons: BTN.use } })); for (const e of w.events) { if (e.ev === EV.infuse && e.look === EL.lightning) came++; if (e.ev === EV.mended) { told++; expect(e.hands).toBe(1); } } } };   // (one is down: only the other's hands count)
     hold(T(LAMP.hands) - 2);
     expect(workOf(w, 0)).toMatchObject({ el: EL.lightning }); expect(workOf(w, 1)).toBe(null);
     const had = w.lamp!.state[LS.hands]; idle(w, 0.5);

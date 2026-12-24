@@ -1,7 +1,8 @@
 /**
- * Hands on a machine: X held at a well that is to be steadied, or at the cold store's doors. Every such place counts the
- * same way (handsOn) and says who is at work there, on what and how far it has come (Work), so the client draws them all
- * alike (client view3d/fx/mending.ts). Which places there are: mending-at.ts. why: design/2026-12-24-mending-looks-like-work
+ * Hands on a machine: X held at a well that is to be steadied, or at the cold store's doors. Every such place counts who is
+ * at work the same way (handsAt, handsOn; the doors alone don't slip back), and says who is, on what and how far it has come
+ * (Work), so the client draws them all alike (client view3d/fx/mending.ts). Which places there are: mending-at.ts.
+ * why: design/2026-12-24-mending-looks-like-work
  */
 import { BTN, type PlayerInput } from './input';
 import { EV, KIND, MAX_SEATS, type World } from './world';

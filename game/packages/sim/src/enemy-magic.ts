@@ -8,6 +8,7 @@
  *   PORTAL   a rip that one or two shamans haul open and hold. Goblins come through while a holder is at his place and can act.
  *            Bring the holders down and it stays open, with nobody coming. Any Arcane hit, on the portal, on a holder or
  *            on a holder's glass, undoes the lot: the portal shuts, the glass bursts, the holders reel.
+ *            (Not while a mode keeps it `firm`: then the hit only bites.)
  *
  * What spells meet of a portal is a row of bodies across it (ARCH.tear, Archetype.onlyArcane), so whatever form Arcane takes finds it;
  * everything else goes through as if it weren't there. What picks its own target (a turret, lightning's jumps) picks the holders. A mode has all this by `withEnemyMagic`, and lays its portals with `layRift`.
@@ -29,6 +30,8 @@ export const HEX = {
   pool: 8, wide: 2.8, ahead: 1.3,
   /** u to the nearest wizard or ally at which he raises it, and past which one with no portal lets it go and follows. */
   raise: 11, lets: 14,
+  /** The same for one who holds a portal: a wizard who could reach it is worth a pane, u. */
+  guards: 22,
   /** How much further than `ahead` he can be from it before he lets it go, u. */
   stray: 1,
   /** s after a pane has gone before he raises another, and after one he let go himself. */
@@ -39,6 +42,8 @@ export const HEX = {
   first: 0.6, every: 1.6,
   /** u from the portal's edge to where its holder stands, and how near that he has to be to hold it. */
   beside: 0.7, near: 0.9,
+  /** s between two flinches of a portal that Arcane can't shut yet. */
+  bites: 0.4,
   /** How wide a tear's body is (radius), so how far apart they stand across the portal. */
   tear: 0.7,
 } as const;
@@ -49,7 +54,7 @@ export const RIFT = { none: 0, rip: 1, hauling: 2, open: 3, shut: 4 } as const;
 
 export const newMagic = (): EnemyMagic => ({
   st: new Uint8Array(MAX_RIFTS), t: new Int32Array(MAX_RIFTS), x: new Float64Array(MAX_RIFTS), y: new Float64Array(MAX_RIFTS), face: new Float64Array(MAX_RIFTS), half: new Float64Array(MAX_RIFTS),
-  by: new Int16Array(MAX_RIFTS * 2).fill(-1), next: new Int32Array(MAX_RIFTS), cap: new Uint8Array(MAX_RIFTS),
+  by: new Int16Array(MAX_RIFTS * 2).fill(-1), next: new Int32Array(MAX_RIFTS), cap: new Uint8Array(MAX_RIFTS), firm: new Int32Array(MAX_RIFTS), bit: new Int32Array(MAX_RIFTS).fill(-9999),
   tear: new Uint8Array(MAX_BODIES), from: new Uint8Array(MAX_BODIES), glassT: new Int32Array(MAX_BODIES),
 });
 
@@ -113,10 +118,11 @@ export function riftHeld(w: World, k: number): boolean {
   return false;
 }
 
-/** Arcane has met rift k: it shuts, its holders' glass bursts, and they reel. */
+/** Arcane has met rift k: unless it is being hauled wider just then (`firm`: it flinches, and they stagger), it shuts, its holders' glass bursts, and they reel. */
 export function shutRift(w: World, k: number): void {
   const m = w.magic!, b = w.bodies;
   if (m.st[k] !== RIFT.hauling && m.st[k] !== RIFT.open) return;
+  if (m.firm[k] > 0) { if (w.clock[0] - m.bit[k] >= T(HEX.bites)) m.bit[k] = w.clock[0]; return; }
   m.st[k] = RIFT.shut; m.t[k] = 0;
   dropTears(w, k);
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.riftShut, who: k, x: m.x[k], y: m.y[k], amount: m.half[k], look: EL.arcane });
@@ -168,23 +174,23 @@ export function disruptPanes(w: World, src: number, d: number, struck: readonly 
   }
 }
 
-/** The nearest wizard on their feet or ally to body i, and how far; -1 for none. */
-function nearestOf(w: World, i: number): [number, number] {
+/** The nearest wizard on their feet to body i, or ally if `allies`, and how far; -1 for none. */
+function nearestOf(w: World, i: number, allies: boolean): [number, number] {
   const b = w.bodies;
   let best = -1, bd = Infinity;
   for (let s = 0; s < b.kind.length; s++) {
-    if (b.team[s] !== TEAM.players || b.downed[s] || (b.kind[s] !== KIND.wizard && b.kind[s] !== KIND.ally)) continue;
+    if (b.team[s] !== TEAM.players || b.downed[s] || (b.kind[s] !== KIND.wizard && !(allies && b.kind[s] === KIND.ally))) continue;
     const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (d < bd) { bd = d; best = s; }
   }
   return [best, bd];
 }
 
-/** Shaman i puts a pane between himself and body t. */
-function raiseGlass(w: World, i: number, t: number): void {
+/** Shaman i puts a pane in front of himself, towards `f` (turns). */
+function raiseGlass(w: World, i: number, f: number): void {
   const wl = w.walls, b = w.bodies, k = wl.type.findIndex((type, n) => !type && !(wl.charge[n] > 0));
   if (k < 0) return;
-  const f = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), dx = cosTurns(f), dy = sinTurns(f), x = b.x[i] + dx * HEX.ahead, y = b.y[i] + dy * HEX.ahead, h = HEX.wide / 2;
+  const dx = cosTurns(f), dy = sinTurns(f), x = b.x[i] + dx * HEX.ahead, y = b.y[i] + dy * HEX.ahead, h = HEX.wide / 2;
   wl.type[k] = WALL.barrier; wl.owner[k] = i; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
   wl.x1[k] = x - dy * h; wl.y1[k] = y + dx * h; wl.x2[k] = x + dy * h; wl.y2[k] = y - dx * h;
   wl.hp[k] = wl.maxHp[k] = HEX.pool;
@@ -204,6 +210,7 @@ export function tickMagic(w: World): void {
   const m = w.magic!, b = w.bodies;
   for (let k = 0; k < MAX_RIFTS; k++) {
     if (!m.st[k]) continue;
+    if (m.firm[k] > 0) m.firm[k]--;
     for (let n = k * 2; n < k * 2 + 2; n++) if (m.by[n] >= 0 && !isShaman(w, m.by[n])) m.by[n] = -1;
     const held = riftHeld(w, k);
     if (m.st[k] === RIFT.rip) {
@@ -230,10 +237,11 @@ export function tickMagic(w: World): void {
     if (holds >= 0 && riftHeld(w, holds)) b.face[i] = m.face[holds];
     if (m.glassT[i] > 0) { m.glassT[i]--; continue; }
     if (!canAct(w, i)) continue;
-    const [t, d] = nearestOf(w, i);
+    // (a holder's pane covers the way his portal opens, and leaves his sides open; allies are no reason to put it up, for they leave portals alone)
+    const [t, d] = nearestOf(w, i, holds < 0);
     if (pane >= 0) { if (holds < 0 && d > HEX.lets) { breakGlass(w, pane, true); m.glassT[i] = T(HEX.soon); } continue; }
     // one sent to a portal gets there first
-    if (t >= 0 && d <= HEX.raise && (holds < 0 || riftHeldBy(w, i) >= 0)) raiseGlass(w, i, t);
+    if (t >= 0 && d <= (holds < 0 ? HEX.raise : HEX.guards) && (holds < 0 || riftHeldBy(w, i) >= 0)) raiseGlass(w, i, holds < 0 ? atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]) : m.face[holds]);
   }
 }
 
@@ -249,27 +257,58 @@ function riftOf(w: World, i: number): number {
   return n < 0 ? -1 : n >> 1;
 }
 
+/** The bodies across rift k's opening: those there already move over, and more are laid if it needs them. */
 function layTears(w: World, k: number): void {
-  const m = w.magic!, fx = cosTurns(m.face[k]), fy = sinTurns(m.face[k]), n = Math.max(1, Math.ceil(m.half[k] / HEX.tear));
+  const m = w.magic!, b = w.bodies, fx = cosTurns(m.face[k]), fy = sinTurns(m.face[k]), n = Math.max(1, Math.ceil(m.half[k] / HEX.tear));
+  let at = MAX_SEATS;
   for (let j = 0; j < n; j++) {
-    const s = m.half[k] * ((2 * j + 1) / n - 1), i = spawnEnemy(w, ARCH.tear, m.x[k] - fy * s, m.y[k] + fx * s, { r: HEX.tear, face: m.face[k] });
+    const s = m.half[k] * ((2 * j + 1) / n - 1), x = m.x[k] - fy * s, y = m.y[k] + fx * s;
+    while (at < MAX_BODIES && m.tear[at] !== k + 1) at++;
+    if (at < MAX_BODIES) { b.x[at] = x; b.y[at] = y; at++; continue; }
+    const i = spawnEnemy(w, ARCH.tear, x, y, { r: HEX.tear, face: m.face[k] });
     if (i >= 0) m.tear[i] = k + 1;
   }
 }
 
-/** A goblin steps out of rift k, unless it has as many out as it may: its `cap`, and half as many again for each wizard past the first. */
-function comeThrough(w: World, k: number): void {
+/** Is there room for one more out of rift k: fewer of its goblins there than `cap`, and half as many again for each wizard past the first? */
+export function riftRoom(w: World, k: number, cap: number): boolean {
   const m = w.magic!, b = w.bodies;
   let out = 0;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (m.from[i] === k + 1 && b.kind[i] === KIND.enemy) out++;
-  if (out >= Math.round(m.cap[k] * (0.5 + 0.5 * seated(w)))) return;
-  m.next[k] = T(HEX.every);
+  return out < Math.round(cap * (0.5 + 0.5 * seated(w)));
+}
+
+/** A goblin steps out of rift k, if there is room for it. */
+function comeThrough(w: World, k: number): void {
+  const m = w.magic!;
+  if (riftRoom(w, k, m.cap[k]) && sendThrough(w, k, ARCH.swarmer)) m.next[k] = T(HEX.every);
+}
+
+/** One of kind `arch` steps out of rift k. Its slot, or 0 when the world is full. */
+export function sendThrough(w: World, k: number, arch: number): number {
+  const m = w.magic!, b = w.bodies;
   // they come out across its width in turn, by the clock
   const s = m.half[k] * 0.6 * (((w.clock[0] * 0.618034) % 1) * 2 - 1), fx = cosTurns(m.face[k]), fy = sinTurns(m.face[k]);
-  const i = spawnEnemy(w, ARCH.swarmer, m.x[k] - fy * s + fx * 0.4, m.y[k] + fx * s + fy * 0.4, { face: m.face[k] });
-  if (i < 0) return;
+  const i = spawnEnemy(w, arch, m.x[k] - fy * s + fx * 0.4, m.y[k] + fx * s + fy * 0.4, { face: m.face[k] });
+  if (i < 0) return 0;
   m.from[i] = k + 1;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.riftOut, who: i, x: b.x[i], y: b.y[i], look: EL.arcane });
+  return i;
+}
+
+/** Rift k, open, is `half` u wide to either side from now on: whoever holds it goes along with its edges, their glass with them. */
+export function widenRift(w: World, k: number, half: number): void {
+  const m = w.magic!, b = w.bodies, wl = w.walls, was = [0, 1].map((side) => holderSpot(w, k, side));
+  if (m.st[k] !== RIFT.open || m.half[k] === half) return;
+  m.half[k] = half;
+  layTears(w, k);
+  for (const side of [0, 1]) {
+    const i = m.by[k * 2 + side], [x, y] = holderSpot(w, k, side), dx = x - was[side][0], dy = y - was[side][1];
+    if (i < 0 || !canAct(w, i)) continue;
+    b.x[i] += dx; b.y[i] += dy;
+    const pane = paneOf(w, i);
+    if (pane >= 0) { wl.x1[pane] += dx; wl.x2[pane] += dx; wl.y1[pane] += dy; wl.y2[pane] += dy; }
+  }
 }
 
 /** Forgets what body slot i was, and lets go of what it held. */

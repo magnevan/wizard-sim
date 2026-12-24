@@ -136,7 +136,7 @@ const LOOKS = { at: [0, -55], has: 12, near: 95, most: 2.9, aside: 12, over: 0.5
 
 /** Whoever walks back with them has empty hands; how they go is the body's own (bodies.ts). */
 export function homeBodyFx(w: World, i: number): BodyFx | null {
-  if (!goingHome(w) || !HOME.walkers.some((_, k) => homeWalker(w, k) === i)) return null;
+  if (!goingHome(w) || w.bodies.down[i] > 0 || !HOME.walkers.some((_, k) => homeWalker(w, k) === i)) return null;
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
 }
 

@@ -4,7 +4,7 @@
  *
  *   THE LAMPS    along the way back, dark until then, light one after another: the first few by themselves, where the way
  *                out of the plaza is, and the rest a little ahead of whoever is furthest along it. Once lit they stay lit.
- *   THE WALK     the sergeant goes along with the party at its own pace, then to her place among those who wait there.
+ *   THE WALK     the sergeant and Bram go along with the party at its own pace, then to their places among those who wait there.
  *   THE LANTERN  each wizard's own on the bench, which burst that morning, lights as they walk up to it.
  *   THE LETTER   opens a moment after that, for that wizard alone (client letter.ts).
  *
@@ -14,6 +14,7 @@ import { stride } from './battery-guard';
 import { relightWestRoad } from './bend';
 import { T } from './config';
 import { LOOSE, RING_PHASE, RS, byRing, ringPhase, ringSergeant } from './court-ring';
+import { CF, FIGHT, LAST, courtBram } from './court-fight';
 import { EL } from './elements';
 import { layRift, RIFT } from './enemy-magic';
 import { beforeFreePlay } from './flame';
@@ -46,10 +47,10 @@ export const HOME = {
   /** s after the fight that the view goes to the way out of the plaza, once, and that it is back. */
   look: 2, looked: 7,
   /**
-   * Who walks back with them: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
+   * Who walks back with them, the sergeant and Bram: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
    * right of its middle, and their place in the court, u from the bench's marker.
    */
-  walkers: [{ sets: 2.6, by: 1.5, side: -1.2, at: [-3.2, 4.6] }] as readonly { sets: number; by: number; side: number; at: At }[],
+  walkers: [{ sets: 2.6, by: 1.5, side: -1.2, at: [-3.2, 4.6] }, { sets: 3.4, by: 3.6, side: -1.2, at: [0.5, 4.5] }] as readonly { sets: number; by: number; side: number; at: At }[],
   /** u/s they walk at least while they have somewhere to be, and at most; 1/s of that for each u they are short of their place beside the wizard; u short of the way's end from which they go on by themselves. */
   walks: 2.6, most: 7.2, pull: 0.6, near: 14,
   /** u from every wizard at which nobody sees them: there they keep to the way whatever is in it. */
@@ -67,7 +68,7 @@ const HP = { far: 0, now: 1, pace: 2, on: 3 } as const;
 /** w.home.walk: what each who walks back with them is at. */
 export const WALK = { waits: 0, walks: 1, there: 2 } as const;
 /** The body of the kth of HOME.walkers, or -1. */
-export const homeWalker = (w: World, k: number): number => (k === 0 ? ringSergeant(w) : -1);
+export const homeWalker = (w: World, k: number): number => (k === 0 ? ringSergeant(w) : k === 1 ? courtBram(w) : -1);
 
 /** w.home.lamps: the tick of w.home's clock each group lit at (0: dark). w.home.seat: the same for each wizard's lantern. */
 export const newHome = (): Home => ({ state: new Int32Array(3), walk: new Uint8Array(HOME.walkers.length), pos: new Float64Array(HP.on + HOME.walkers.length), lamps: new Int32Array(HOME.lamps.length), seat: new Int32Array(MAX_SEATS) });
@@ -213,6 +214,8 @@ export function withHome(m: Mode): Mode {
     // nobody is left to hurt anybody: whoever falls all the same (a cliff, a friend's fire) gets straight back up
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || goingHome(w),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (i < MAX_SEATS && goingHome(w)) beside(w, i); },
+    // (the walkers are moved here, and by nothing else)
+    enemies: { ...m.enemies, allyPost: (w, i) => (ours(w, i) ? undefined : m.enemies?.allyPost?.(w, i)), allyMinds: (w, i, t) => !ours(w, i) && (m.enemies?.allyMinds?.(w, i, t) ?? true) },
     // they walk through whoever stands in their way, and never push them
     passes: (w, i) => (m.passes?.(w, i) ?? false) || ours(w, i),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.home ? [w.home] : [])],
@@ -222,7 +225,8 @@ export function withHome(m: Mode): Mode {
       const st = w.ring.state, b = w.bodies;
       grantRoute(w, EL.arcane, ROUTE.arcane);
       st[RS.phase] = RING_PHASE.mended; st[RS.steps] = LOOSE.steps; st[RS.t] = T(60); st[RS.look] = T(LOOSE.look); st[RS.laid] = st[RS.cast] = st[RS.over] = 1;
-      st[RS.her] = spawnAlly(w, ARCH.sergeant, ...byRing(w, LOOSE.aside), { face: 0 }) + 1;
+      st[RS.her] = spawnAlly(w, ARCH.sergeant, ...byRing(w, LAST.her.at), { face: 0 }) + 1;
+      if (w.court) { w.court.state[CF.phase] = FIGHT.pours; w.court.state[CF.t] = T(60); w.court.state[CF.bram] = spawnAlly(w, ARCH.soldier, ...byRing(w, LAST.bram.at), { face: 0 }) + 1; }
       [LOOSE.first, LOOSE.wide].forEach((p, k) => { layRift(w, k, ...byRing(w, p.at), p.face, p.half, 0); w.magic!.st[k] = RIFT.shut; });
       const [x, y] = byRing(w, [21, -2]);
       for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s)) { b.x[s] = x + (s >> 1) * 1.6; b.y[s] = y - 0.8 + (s & 1) * 1.6; b.face[s] = 0.75; getUp(w, s, 1); }

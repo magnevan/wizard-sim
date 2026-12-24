@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BS_BEND, BTN, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -162,5 +162,24 @@ describe('the way back', () => {
       expect(lanternFor(w, 0)).toBe(-1);
     }
     expect(runs[0]).toBe(runs[1]);
+  });
+
+  it('takes the sergeant and Bram over from the last fight wherever it leaves them, and brings both to their places', () => {
+    const w = won(), two = [ringSergeant(w), courtBram(w)], go = walker(w, 0), bench = benchAt(w)!;
+    expect(two.every((i) => i >= 0)).toBe(true);
+    // (he had run out after the last goblin, and she was in the middle of a shove)
+    put(w, two[1], ...byRing(w, [16, 6])); w.court!.state[CF.shove] = 5;
+    let far = 0;
+    for (let t = 0; t < T(55); t++) {
+      step(w, inputs({ 0: go() }));
+      if (t === 0) expect(w.court!.state[CF.shove]).toBe(0);
+      if (t > T(12) && lanternFor(w, 0) < 0) far = Math.max(far, ...two.map((i) => Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0])));
+    }
+    expect(far).toBeLessThan(16);
+    two.forEach((i, k) => {
+      const [x, y] = HOME.walkers[k].at;
+      expect(w.home!.walk[k]).toBe(WALK.there);
+      expect(Math.hypot(w.bodies.x[i] - bench.x - x, w.bodies.y[i] - bench.y - y), `walker ${k}`).toBeLessThan(1);
+    });
   });
 });

@@ -184,11 +184,11 @@ function lay(w: World): void {
   f.state[YF.bram] = i + 1;
 }
 
-/** How far on round its bale (turns) attacker i runs: to and fro, and never into the old soldier at his. */
+/** How far on round its bale (turns) attacker i runs: to and fro, one after another but all the same way, and never into the old soldier at his. */
 function circles(w: World, i: number): number {
-  const b = w.bodies, k = w.yardFire!.home[i] - 1, t = w.clock[0] + i * 37, m = fireBram(w);
+  const b = w.bodies, k = w.yardFire!.home[i] - 1, t = w.clock[0] + k * 47 + (i % 5) * 7, m = fireBram(w);
   if (k < 0 || !ours(w, i) || t % T(YARD_FIRE.turn) >= T(YARD_FIRE.runs)) return 0;
-  const on = (Math.floor(t / T(YARD_FIRE.turn)) + i) & 1 ? 0.06 : -0.06;
+  const on = Math.floor(t / T(YARD_FIRE.turn)) & 1 ? 0.06 : -0.06;
   if (m < 0 || len(b.x[m] - b.x[i], b.y[m] - b.y[i]) > YARD_FIRE.clear) return on;
   const [x, y] = baleAt(w, k), side = angleDiff(atan2Turns(b.y[m] - y, b.x[m] - x), atan2Turns(b.y[i] - y, b.x[i] - x));
   return side > 0 ? -0.06 : 0.06;

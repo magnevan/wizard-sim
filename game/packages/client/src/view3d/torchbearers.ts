@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, baskingIn, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, SLIPPED, basinPhase, bringsTo, byWell, catchesIn, soakOf, clipRay, type World } from '@wizard-sim/sim';
 import gearUrl from '../../../../content/assets/torchbearer/gear.glb?url';
 import { modelLoader } from '../world/gltf';
-import { model, type Inst, type LivePose } from '../art/model-pose';
+import { liveMeta, model, type Inst, type LivePose } from '../art/model-pose';
 import { pathTime } from '../art/live-pose';
 import { tag } from '../census';
 import type { Bodies3D } from './bodies';
@@ -34,9 +34,11 @@ const TAU = Math.PI * 2;
 /** Radians its ears hang soaked and standing, are swept back at a run, and flap by. */
 const EARS = { droops: 1.15, idle: 0.15, flies: 0.4, flaps: 0.14 } as const;
 /** How far it stoops (radians) and how high its torch arm points; the same with straw held over its head, reaching into the cart's fire, and under the boat it lifts. */
-const HOLDS = { stoop: 1.2, torch: 0.85, carry: 1.35, snatch: [0.6, 0.05], lift: [0.6, 0.35] } as const;
-/** Round a fire: how fast it hops (radians/s) and how high, u; how far it stoops; its other arm's share; how high its torch arm points and waves (radians). */
-const CAPER = { beat: 7, high: 0.32, stoop: 0.35, other: 0.7, torch: 1.2, wave: 0.25 } as const;
+const HOLDS = { stoop: 0.55, torch: 0.85, carry: 1.35, snatch: [0.6, 0.05], lift: [0.6, 0.35] } as const;
+/** Round a fire: how fast the torch is waved at a run (radians/s), how far it stoops then, and how high its torch arm points and waves (radians); s one turn of its standing moves lasts, and how fast its skip is played. */
+const CAPER = { beat: 9, stoop: 0.25, torch: 1.2, wave: 0.3, turn: 4.6, skip: 1.6 } as const;
+/** u/s below which it stands. */
+const STANDS = 0.3;
 /** Under the boat before they lift it: u from the boat's middle, and u they keep down for the hull to cover them; how big their flames are under it. */
 const HIDES = { near: 1.6, down: 1, flame: 0.45 } as const;
 /** One beaten by Water, s: down, up on its feet by, and the run eased into over; u it is bowled over; u/s it runs; the clip of its fall by the time; s it takes to vanish at the end. */
@@ -45,6 +47,9 @@ const OFF = { up: 1.25, lies: 0.7, eases: 0.3, thrown: 0.9, speed: 7.5, falls: [
 const WAY = { far: 20, ways: 12, shy: 9, hop: 2.6, high: 1.7, on: 8, least: 2 } as const;
 /** u the ground passes under the feet in one loop of the run clip. */
 const STRIDE = 1.1;
+
+/** s its own clip of that name lasts. */
+const CLIP_S = (name: string): number => liveMeta(TORCHBEARER.model)?.clips[name]?.duration ?? 1;
 
 const still = (w: World, i: number): boolean => w.bodies.frozen[i] > 0 || w.bodies.down[i] > 0;
 const isBearer = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.torchbearer;
@@ -80,10 +85,15 @@ export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | 
   if (peeks(w, i)) return { ...fx, stoop: HOLDS.lift[0], reach: [1, 1, HOLDS.lift[1]] };
   if (bringsTo(w, i) >= 0) return { ...fx, stoop: 0.2, reach: [1, 1, HOLDS.carry] };
   if (atCart(w, i)) return Math.hypot(b.vx[i], b.vy[i]) < 1 ? { ...fx, stoop: HOLDS.snatch[0], reach: [0, 1, HOLDS.snatch[1]] } : { ...fx, stoop: HOLDS.stoop, reach: [0, 1, HOLDS.torch] };
-  if (baskingIn(w, i) >= 0) {   // round a fire: running with the torch up, or hopping before it
-    const now = (w.clock[0] + alpha) / 60 + i * 1.7, runs = Math.min(1, Math.hypot(b.vx[i], b.vy[i]) / 2), hop = Math.abs(Math.sin(now * CAPER.beat)) * (1 - runs);
-    return { ...fx, lift: fx.lift + CAPER.high * hop, stoop: CAPER.stoop, reach: [CAPER.other * (1 - runs), free, CAPER.torch + CAPER.wave * Math.sin(now * CAPER.beat * 2)], ears: [fx.ears[0], fx.ears[1] + 0.3 * hop] };
+  const now = (w.clock[0] + alpha) / 60 + i * 1.7, speed = Math.hypot(b.vx[i], b.vy[i]);
+  if (baskingIn(w, i) >= 0) {
+    // round a fire: every other one skips and the rest run with the torch waving; standing, they hop with both arms up or swing the torch round
+    if (speed < STANDS) { const u = now % CAPER.turn; return { ...fx, ...(u < CLIP_S('hop') ? { move: 'hop', t: u } : { move: 'cheer', t: Math.min(CLIP_S('cheer'), u - CLIP_S('hop')) }), walk: 'whole' }; }
+    const waves = CAPER.torch + CAPER.wave * Math.sin(now * CAPER.beat);
+    return { ...fx, ...(i & 1 ? { move: 'skip', t: (now * CAPER.skip) % CLIP_S('skip') } : { stoop: CAPER.stoop }), reach: [0, free, waves] };
   }
+  // nobody to go for: it holds the torch out and looks round by its light
+  if (speed < STANDS && free === 1 && ai !== AI.windup && ai !== AI.cooldown && b.target[i] < 0) return { ...fx, move: 'look', t: (now * 1.4) % CLIP_S('look'), walk: 'whole' };
   return { ...fx, stoop: HOLDS.stoop, reach: [0, free, HOLDS.torch + 0.08 * Math.sin(w.clock[0] / 9 + i * 2)] };
 }
 
@@ -133,6 +143,30 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   float h = 0.75 * col.x + 0.45 * (1.0 - e) + 0.2 * col.y;
   vec3 c = mix(mix(vec3(2.2, 0.95, 0.03), vec3(1.5, 0.27, 0.006), smoothstep(0.05, 0.36, h)), vec3(0.7, 0.045, 0.002), smoothstep(0.4, 0.95, h));
   return vec4(c * a, a);
+}`;
+/** The fire a running one leaves behind it: how many drops of it are kept, particles in each, u it runs between two, u/s it has to run, and s a drop is seen. */
+const TRAIL = { drops: 180, each: 5, every: 0.3, from: 1.6, lasts: 1.2 } as const;
+const TRAIL_MOTION = /* glsl */ `
+uniform vec4 uDrop[${TRAIL.drops}];  // where it fell: x, y, z, and s since (negative: none)
+uniform float uTime;
+Particle emitParticle(float k, float back) {
+  Particle o = P0();
+  int i = int(k) / ${TRAIL.each};
+  float n = mod(k, ${TRAIL.each}.0), age = uDrop[i].w, seed = floor(uDrop[i].x * 37.0) + floor(uDrop[i].y * 53.0) + n * 7.3;
+  bool ember = n > 2.5;
+  float life = ember ? 0.6 + 0.6 * rnd(seed, 1.0) : 0.45 + 0.45 * rnd(seed, 1.0), q = (age - back) / life;
+  if (age < 0.0 || q <= 0.0 || q >= 1.0) return o;
+  float a = rnd(seed, 2.0) * 6.2831853, t = q * life;
+  o.pos = uDrop[i].xyz + vec3(cos(a), 0.0, sin(a)) * 0.1;
+  if (ember) {   // a spark: thrown up a little, then down to the ground, swinging
+    o.pos += vec3(cos(a) * 0.6 * t + 0.08 * sin(uTime * 9.0 + seed), 0.7 * t - 2.1 * t * t, sin(a) * 0.6 * t);
+    o.size = 0.085 * (1.0 - q * q); o.stretch = 0.035;
+  } else {       // a lick of the flame, left hanging as it burns out
+    o.pos += vec3(0.0, 0.5 * t - 0.45 * rnd(seed, 3.0), 0.0) + vec3(0.09 * sin(uTime * 12.0 + seed), 0.0, 0.0);
+    o.size = (0.3 + 0.14 * rnd(seed, 4.0)) * (1.0 - 0.7 * q); o.aspect = 0.8; o.stretch = 0.04;
+  }
+  o.col = vec4(0.1 + 0.8 * q, rnd(seed, 5.0), 1.0, 0.0); o.alive = true;
+  return o;
 }`;
 export const STEAM_MOTION = /* glsl */ `
 uniform vec4 uPuff[${MAX + MAX_OFF}];  // x, y, z, and s since it went out; below 0, how hard it is being sprayed (0..-1)
@@ -188,6 +222,12 @@ export class TorchbearersView {
   private puff = Array.from({ length: MAX + MAX_OFF }, () => new THREE.Vector4());
   private flames: ParticleBatch;
   private steam: ParticleBatch;
+  private trail: ParticleBatch;
+  private drop = Array.from({ length: TRAIL.drops }, () => new THREE.Vector4(0, 0, 0, -1));
+  /** The sim's clock (s) as each drop fell, the next to be used, and where each body last let one fall. */
+  private fell = new Float64Array(TRAIL.drops).fill(-9);
+  private next = 0;
+  private last = new Map<number, THREE.Vector3>();
   private off = new TickList<Off>((d) => d, () => 6);
   private bundles = 0;
   private torches = 0;
@@ -201,11 +241,13 @@ export class TorchbearersView {
     for (const m of [this.straw, this.sticks]) { m.setColorAt(0, DRY); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; }
     this.flames = new ParticleBatch({ motion: FLAME_MOTION, look: FLAME_LOOK, uniforms: { uAt: { value: this.at }, uBack: { value: this.back }, uTime: { value: 0 } }, cap: MAX * FLAMES, soft: 0.08, order: 3 });
     this.steam = new ParticleBatch({ motion: STEAM_MOTION, look: STEAM_LOOK, uniforms: { uPuff: { value: this.puff }, uTime: { value: 0 } }, cap: (MAX + MAX_OFF) * PUFFS, soft: 0.25, order: 4 });
+    this.trail = new ParticleBatch({ motion: TRAIL_MOTION, look: FLAME_LOOK, uniforms: { uDrop: { value: this.drop }, uTime: { value: 0 } }, cap: TRAIL.drops * TRAIL.each, soft: 0.08, order: 3 });
+    this.trail.mesh.name = 'torchbearers.trail'; this.trail.count = 0;
     this.flames.mesh.name = 'torchbearers.flame'; this.steam.mesh.name = 'torchbearers.steam';
     this.flames.count = this.steam.count = 0;
     parent.add(this.group);
     loadGear((g) => { this.straw.geometry = g.straw.geometry; this.sticks.geometry = g.torch.geometry; this.straw.material = this.sticks.material = g.straw.material; this.group.add(this.straw, this.sticks); });
-    fx.add(this.flames.mesh, this.steam.mesh);
+    fx.add(this.flames.mesh, this.steam.mesh, this.trail.mesh);
   }
 
   /** After each step, a replayed one too: what this tick brings replaces what was kept of it, so a kill a rewind took back leaves nothing; nor does one from a world whose clock was further on. */
@@ -236,6 +278,7 @@ export class TorchbearersView {
       const speed = alive && !still(w, d.who) ? Math.hypot(b.vx[d.who], b.vy[d.who]) : 0;
       this.at[n].set(simX(tip.x), tip.y, simY(tip.z), empty ? 0 : lit);
       this.back[n].set(-Math.cos(d.face), -Math.sin(d.face), speed, d.who * 1.37);
+      if (speed > TRAIL.from && lit > 0.5 && !empty) this.drops(d.who, this.at[n], t);
       this.puff[n].set(simX(tip.x), tip.y - 0.3, simY(tip.z), d.wet > 0.05 ? -Math.min(1, 0.4 + d.wet) : 99);
       n++;
     }
@@ -251,12 +294,26 @@ export class TorchbearersView {
     for (const m of [this.straw, this.sticks]) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
     this.flames.count = n * FLAMES;
     this.steam.count = this.puff.some((p) => p.w < STEAM) ? (MAX + MAX_OFF) * PUFFS : 0;
-    this.flames.u.uTime.value = this.steam.u.uTime.value = t;
+    let burns = false;
+    for (let k = 0; k < TRAIL.drops; k++) { const age = t - this.fell[k]; this.drop[k].w = age >= 0 && age < TRAIL.lasts ? age : -1; burns ||= this.drop[k].w >= 0; }
+    this.trail.count = burns ? TRAIL.drops * TRAIL.each : 0;
+    this.trail.u.uTime.value = this.flames.u.uTime.value = this.steam.u.uTime.value = t;
+  }
+
+  /** Body `who` runs with its torch's head at `at`: a drop of fire is left wherever it has come far enough since the last. */
+  private drops(who: number, at: THREE.Vector4, t: number): void {
+    const last = this.last.get(who), far = last ? Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z) : Infinity;
+    if (far < TRAIL.every) return;
+    if (last) last.set(at.x, at.y, at.z); else this.last.set(who, new THREE.Vector3(at.x, at.y, at.z));
+    if (far > 4) return;   // (it has only just been given its torch, or its place in the world)
+    this.drop[this.next].set(at.x, at.y, at.z, 0); this.fell[this.next] = t;
+    this.next = (this.next + 1) % TRAIL.drops;
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    this.fx.remove(this.flames.mesh, this.steam.mesh);
+    this.fx.remove(this.flames.mesh, this.steam.mesh, this.trail.mesh);
+    this.trail.dispose();
     this.straw.dispose(); this.sticks.dispose();
     this.flames.dispose(); this.steam.dispose();
   }

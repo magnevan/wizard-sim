@@ -8,7 +8,7 @@ topic: The opening and the battery
 **Decision.** Two of the opening's fights stood still wherever nobody was fighting. Now they don't.
 
 - **On the frozen quay** goblins still keep apart and still leave their place when you come within 9 u ([the fights on the frozen bay](2026-12-23-the-frozen-bay.md)). Until then they walk about it, slowly and out of step, hunched against the cold; they stop to stamp and look round, and bend into the gusts. One pries at the fishers' crates by the stair. One that has stopped and sees a wizard within 20 u turns, hops and shakes its fists, so the crowd below has seen you while you're still on the stair.
-- **In the burning yard** the goblins with torches no longer wait round the bale they lit. They run to and fro round it, hop and wave their torches, and so you see where the fire goes next. They never run through the old soldier.
+- **In the burning yard** the goblins with torches no longer wait round the bale they lit. They run and skip to and fro round it, hop and swing their torches ([their new moves](2026-12-24-torch-goblins-slower-with-a-trail.md)), and so you see where the fire goes next. They never run through the old soldier.
 - **The old soldier**, once his own bale is out while others burn, catches his breath and points at the nearest fire. When the last is out he bends over coughing, gets his breath back, thanks you as before and walks off to the main gate. No new lines.
 
 **Why.** Pins from the user's playtest, 2026-12-24. The quay: "goblins standing still". The yard: "this event is fun, but its a little static feeling. The goblins just stand still while lighting fire, the person here just stands there frozen after the fire is out".
@@ -24,14 +24,14 @@ topic: The opening and the battery
 
 Freezing them is still far cheaper than running, by less than it was. It takes as long as before (24 to 26 s), nobody goes down, and never more are out at once.
 
-Seconds to clear the yard, one run each:
+Seconds to clear the yard, one run each, with the torch goblins' slower pace in the second number:
 
 | Wizards | Blade, before | after | Water sprayed, before | after | Water laid, before | after |
 |---|---|---|---|---|---|---|
-| 1 | 87 | 84 | 36 | 36 | 26 | 25 |
-| 2 | 67 | 58 | 28 | 32 | 23 | 23 |
-| 3 | 51 | 50 | 29 | 31 | 25 | 21 |
-| 4 | 49 | 53 | 28 | 29 | 24 | 21 |
+| 1 | 87 | 81 | 36 | 33 | 26 | 27 |
+| 2 | 67 | 57 | 28 | 31 | 23 | 23 |
+| 3 | 51 | 54 | 29 | 31 | 25 | 22 |
+| 4 | 49 | 54 | 28 | 28 | 24 | 20 |
 
 **Rejected.** Letting those on the quay come at you from further off: when they all came at once they bunched at the stair's foot, one gust chilled the lot and running past was free.
 

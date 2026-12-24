@@ -110,6 +110,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-24 · [Goblins with torches are slower, move in ways of their own, and trail fire](design/2026-12-24-torch-goblins-slower-with-a-trail.md)
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md) · *superseded by [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)*
 - 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
 - 2026-12-23 · [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)

@@ -15,8 +15,8 @@ BAND = {'rise': 'fall_arise', 'fallover': 'shot_and_blown_back', 'fallface': 'sh
 ROLES = {
     'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
     'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
-    # the goblin with a torch (2026-12-23): the band's moves, and bones for his ears (ears.py). His straw and his torch are the game's own (torch_gear.py)
-    'torchbearer': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise'}, 'ears': (0.42, 0.62), 'skin': (6, 1.35, 1.25)},
+    # the goblin with a torch (2026-12-23): the band's moves, and bones for his ears (ears.py), and since 2026-12-24 a creep, a run, a skip and three ways to stand of his own (more-torch.glb). His straw and his torch are the game's own (torch_gear.py)
+    'torchbearer': {'walk': 'crouch_walk_with_torch', 'run': 'run_03', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise', 'skip': 'skip_forward', 'hop': 'hop_with_arms', 'cheer': 'cheer_with_one', 'look': 'torch_look'}, 'ears': (0.42, 0.62), 'skin': (6, 1.35, 1.25)},
     # the goblin that holds magic (2026-12-24): the band's legs and falls; his bolt is a push of both hands, and `haul` is a tug of war's
     # stance for a portal he holds open. The crest reaches as wide as his ears, so these get no bones of their own. His staff is a file of its own
     'shaman': {'walk': 'walking', 'run': 'sprint', 'attack': ['mage_soell_cast_3'], 'tune': {'mage_soell_cast_3': {'hit': 11, 'end': 22}}, 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise', 'haul': '01a2a59a_a443'}, 'skin': (6, 1.35, 1.25)},

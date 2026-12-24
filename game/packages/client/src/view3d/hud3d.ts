@@ -45,6 +45,8 @@ export class Hud3D {
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
+  /** Is that seat's wizard this screen's (View3D.isLocal)? */
+  isLocal: (seat: number) => boolean = () => true;
   /** The letter that ends the opening (DOM). */
   private readonly letter: LetterPanel;
   /** The way to the well's crystal (DOM). */
@@ -135,7 +137,7 @@ export class Hud3D {
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.draw(w, t, this.hudW, this.hudH);
     this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner);
-    this.letter.update(w, this.seat);
+    this.letter.update(w, this.isLocal);
     const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;
     this.spoken.update(w, this.seat, {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: pl ? { x0: pl.x * k, y0: pl.y * k, x1: (pl.x + pl.w) * k, y1: (pl.y + pl.h) * k } : undefined,

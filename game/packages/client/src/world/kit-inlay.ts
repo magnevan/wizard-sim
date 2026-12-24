@@ -31,7 +31,7 @@ const CHANNELS = new Map<THREE.MeshStandardMaterial, number>();
 export function setChannelGlow(k: number): void { for (const [m, own] of CHANNELS) m.emissiveIntensity = own * k; }
 /** The flowing textures of the inlays built, each scrolled at its speed (u a second over its tile) by flowInlays. */
 const FLOWING: { tex: THREE.Texture; rate: number }[] = [];
-export function clearInlays() { FLOWING.length = 0; }
+export function clearInlays() { FLOWING.length = 0; CHANNELS.clear(); }
 export function flowInlays(t: number) { for (const f of FLOWING) f.tex.offset.x = -t * f.rate; }
 
 /** A run's two ends in the piece's frame (x, y). */

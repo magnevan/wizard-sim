@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BS_BEND, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  BS_BEND, BTN, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -126,5 +126,41 @@ describe('the way back', () => {
     }
     expect(runs[0]).toBe(runs[1]);
     expect(HOME_LONG).toBeGreaterThan(140);
+  });
+
+  it('puts whoever joins on the way beside the foremost, so that the lamps and the sergeant stay with the party', () => {
+    const w = won();
+    idle(w, 8);
+    const lamps = lit(w), her = ringSergeant(w), x = w.bodies.x[her], y = w.bodies.y[her];
+    step(w, [NO_INPUT, { ...NO_INPUT, buttons: BTN.join }, NO_INPUT, NO_INPUT]);
+    expect(w.seats.active[1]).toBe(1);
+    expect(Math.hypot(w.bodies.x[1] - w.bodies.x[0], w.bodies.y[1] - w.bodies.y[0])).toBeLessThan(2);
+    idle(w, 6);
+    expect([lit(w), w.home!.state[HS.called]]).toEqual([lamps, 0]);
+    expect(Math.hypot(w.bodies.x[her] - x, w.bodies.y[her] - y)).toBeLessThan(3);
+  });
+
+  it('holds the sergeant where she is while she is frozen', () => {
+    const w = won();
+    idle(w, 4);
+    const her = ringSergeant(w), x = w.bodies.x[her], y = w.bodies.y[her];
+    w.bodies.frozen[her] = 120;
+    put(w, 0, ...byRing(w, HOME.way[3]));
+    idle(w, 1);
+    expect(Math.hypot(w.bodies.x[her] - x, w.bodies.y[her] - y)).toBeLessThan(0.3);
+  });
+
+  it('replays alike past the lanterns', () => {
+    const w = won(2);
+    idle(w, 4);
+    put(w, 0, ...byRing(w, [33, -146])); put(w, 1, ...byRing(w, [31, -146]));
+    const s = snapshot(w), runs: number[] = [];
+    for (let k = 0; k < 2; k++) {
+      for (let t = 0; t < T(12); t++) step(w, inputs({ 0: goTo(w, 0, ...lanternAt(w, 0)!), 1: goTo(w, 1, ...lanternAt(w, 1)!) }));
+      expect(Math.min(lanternFor(w, 0), lanternFor(w, 1))).toBeGreaterThan(0);
+      runs.push(hashWorld(w)); restore(w, s);
+      expect(lanternFor(w, 0)).toBe(-1);
+    }
+    expect(runs[0]).toBe(runs[1]);
   });
 });

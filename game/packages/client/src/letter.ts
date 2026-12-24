@@ -1,9 +1,9 @@
 /**
  * The letter that opens once a wizard's lantern has lit (sim homecoming.ts; its paper in the world is view3d/homecoming.ts's):
- * the posting they were to have that morning, and the quiet way out of the opening. It is this screen's wizard's own, holds
- * nobody, and folds away for good on "Stay a while", or while they walk about, to open again at their lantern.
+ * the posting they were to have that morning, and the quiet way out of the opening. A screen has one, for whichever of its
+ * wizards stands at their lantern. It holds nobody, and folds away on "Stay a while" or as they walk off, to open again when they come back to their lantern.
  */
-import { lanternAt, lanternFor, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, lanternAt, lanternFor, type World } from '@wizard-sim/sim';
 import { LETTER } from './view3d/homecoming';
 
 /** The letter's words. STAND-IN: they are story, and Magne picks them. */
@@ -12,6 +12,8 @@ const STAY = 'Stay a while', LEAVE = 'Back to the start page';
 
 /** u from their lantern past which it folds, and within which it opens again. */
 const FOLDS = 7, OPENS = 3;
+/** ms after it opens before its buttons take a click. */
+const SETTLES = 600;
 
 const CSS = `
 .letter { position: absolute; right: 5%; top: 40%; z-index: 5; width: min(19em, 40%); box-sizing: border-box; padding: 1.9em 1.8em 1.5em; text-align: center; user-select: none;
@@ -40,8 +42,11 @@ export function letterOpen(w: World, i: number, was: boolean): boolean {
 export class LetterPanel {
   private readonly root = document.createElement('section');
   private on = false;
-  /** Folded by its reader: it stays so until they have been away from their lantern. */
-  private folded = false;
+  /** Per seat: its letter is up. And folded by its reader: it stays so until they have been away from their lantern. */
+  private readonly up = Array.from({ length: MAX_SEATS }, () => false);
+  private readonly folded = Array.from({ length: MAX_SEATS }, () => false);
+  /** When it opened (ms). */
+  private since = 0;
 
   /** `leave`: what goes back to the start page. */
   constructor(host: HTMLElement, leave: () => void) {
@@ -52,20 +57,27 @@ export class LetterPanel {
     const add = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.textContent = text; e.className = cls; this.root.append(e); return e; };
     add('i'); add('i'); add('b', LETTER_TEXT.head); add('p', LETTER_TEXT.line);
     // (a button that keeps the focus would take Space and Enter from the game)
-    add('button', STAY, 'stay').onclick = (e) => { this.folded = true; (e.currentTarget as HTMLElement).blur(); this.show(false); };
-    add('button', LEAVE).onclick = leave;
+    this.root.onpointerdown = this.root.onmousedown = (e) => e.preventDefault();
+    // (it comes up by itself, maybe under a click meant for the ground)
+    const ready = (): boolean => this.on && performance.now() - this.since > SETTLES;
+    add('button', STAY, 'stay').onclick = () => { if (!ready()) return; this.up.forEach((u, s) => { if (u) this.folded[s] = true; }); this.show(false); };
+    add('button', LEAVE).onclick = () => { if (ready()) leave(); };
     host.append(this.root);
   }
 
-  update(w: World, seat: number): void {
-    const open = letterOpen(w, seat, this.on || this.folded);
-    if (!open) this.folded = false;
-    this.show(open && !this.folded);
+  /** `local`: is that seat's wizard this screen's? */
+  update(w: World, local: (seat: number) => boolean): void {
+    for (let s = 0; s < MAX_SEATS; s++) {
+      const open = local(s) && letterOpen(w, s, this.up[s] || this.folded[s]);
+      if (!open) this.folded[s] = false;
+      this.up[s] = open && !this.folded[s];
+    }
+    this.show(this.up.includes(true));
   }
 
   private show(on: boolean): void {
     if (on === this.on) return;
-    this.on = on;
+    this.on = on; if (on) this.since = performance.now();
     this.root.classList.toggle('on', on);
   }
 }

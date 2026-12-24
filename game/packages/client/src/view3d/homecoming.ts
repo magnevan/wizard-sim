@@ -128,11 +128,11 @@ export class HomeLook {
     const e = this.joins * smooth(k / 0.3) * (1 - smooth((k - 0.72) / 0.28));
     const pull = Math.max(1, Math.min(LOOKS.most, (cy - y + half) / (viewH * (LOOKS.over + LOOKS.under))));
     const north = Math.max(0, Math.min(cy - y, viewH * pull * LOOKS.under - half));
-    return { x: (x - cx) * 0.6 * e, y: -north * e, pull: 1 + (pull - 1) * e };
+    return { x: Math.max(-LOOKS.aside, Math.min(LOOKS.aside, (x - cx) * 0.6)) * e, y: -north * e, pull: 1 + (pull - 1) * e };
   }
 }
-/** What it has to show, u from the armillary's middle; u from there within which one has it in the picture, and past which one is somewhere else; the most it pulls out; the shares of the view's height it shows over its aim, and under it clear of the rune panel. */
-const LOOKS = { at: [0, -55], has: 12, near: 95, most: 2.9, over: 0.5, under: 0.22 } as const;
+/** What it has to show, u from the armillary's middle; u from there within which one has it in the picture, and past which one is somewhere else; the most it pulls out; the most it goes to either side; the shares of the view's height it shows over its aim, and under it clear of the rune panel. */
+const LOOKS = { at: [0, -55], has: 12, near: 95, most: 2.9, aside: 12, over: 0.5, under: 0.22 } as const;
 
 /** Whoever walks back with them has empty hands; how they go is the body's own (bodies.ts). */
 export function homeBodyFx(w: World, i: number): BodyFx | null {
@@ -202,7 +202,7 @@ export class HomeView {
     const walls = this.lamps.filter((l) => l.wall);
     setWallGlow(home || wayDark(w) ? walls.reduce((a, l) => a + Math.min(1, lampLevel(homeLamp(w, l.group))), 0) / walls.length : 1);
     setChannelGlow(home ? 1 + BRIGHT * smooth(homeFor(w) / BRIGHTENS) : 1);
-    if (!w.home || !bench || (!home && !wayDark(w))) { this.hide(); return; }
+    if (!w.home || !bench || (!home && !wayDark(w))) { this.point(w, now, false, local, drawn, ground); this.hide(); return; }
     this.light(w, view, ground);
     this.point(w, now, home, local, drawn, ground);
     if (home) for (const p of PEOPLE) model(p.slug);   // (fetched as the walk begins, so that nobody appears late)
@@ -245,6 +245,8 @@ export class HomeView {
 
   /** An arrow on the ground for whoever has got no further along the way for a while and has not lit their lantern: the lamps are the sign, and this is for whoever missed them. */
   private point(w: World, now: number, home: boolean, local: (seat: number) => boolean, drawn: (seat: number) => readonly [number, number], ground: Ground): void {
+    // (nobody's time counts before the look at the way is over, nor another play's or another player's)
+    this.gained.forEach((g, s) => { if (!home || homeFor(w) < HOME.looked || !w.seats.active[s]) { g.left = Infinity; g.at = 0; } });
     if (!home) { this.arrow.hide(); return; }
     this.arrow.sync(now, (s) => {
       if (!local(s) || !w.seats.active[s] || lanternFor(w, s) >= 0 || homeFor(w) < HOME.looked) return undefined;

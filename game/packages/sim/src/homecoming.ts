@@ -144,10 +144,22 @@ function lightLamps(w: World): void {
   lamps[k] = t; st[HS.lit]++;
 }
 
+/** Who takes a seat on the way back starts beside whoever is furthest along it: from the court's start, where the way ends, they would light it all and call the sergeant off. */
+function beside(w: World, i: number): void {
+  const b = w.bodies, [mx, my] = byRing(w, [0, 0]);
+  let by = -1, far = -1;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (s === i || !isWizard(w, s)) continue;
+    const p = along(b.x[s] - mx, b.y[s] - my), at = p.off <= HOME.off ? p.s : 0;
+    if (at > far) { far = at; by = s; }
+  }
+  if (by >= 0) { b.x[i] = b.x[by] + 0.5; b.y[i] = b.y[by]; }
+}
+
 /** They walk beside the foremost wizard, as fast as that one does, and from the way's end to their own place, where they watch the party. */
 function walkAlong(w: World, k: number): void {
   const o = HOME.walkers[k], i = homeWalker(w, k), { state: st, walk, pos } = w.home!, b = w.bodies, bench = benchAt(w)!;
-  if (i < 0 || st[HS.t] < T(o.sets)) return;
+  if (i < 0 || st[HS.t] < T(o.sets) || b.frozen[i] > 0 || b.stun[i] > 0 || b.down[i] > 0) return;
   if (walk[k] === WALK.there) { if (stride(w, i, bench.x + o.at[0], bench.y + o.at[1], 0.1, LOOSE.walks)) watch(w, i); return; }
   const [mx, my] = byRing(w, [0, 0]);
   if (walk[k] === WALK.waits) { walk[k] = WALK.walks; pos[HP.on + k] = along(b.x[i] - mx, b.y[i] - my).s; }
@@ -200,6 +212,7 @@ export function withHome(m: Mode): Mode {
     director: (w) => { m.director(w); if (w.home) tickHome(w); },
     // nobody is left to hurt anybody: whoever falls all the same (a cliff, a friend's fire) gets straight back up
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || goingHome(w),
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (i < MAX_SEATS && goingHome(w)) beside(w, i); },
     // they walk through whoever stands in their way, and never push them
     passes: (w, i) => (m.passes?.(w, i) ?? false) || ours(w, i),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.home ? [w.home] : [])],

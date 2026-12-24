@@ -65,9 +65,11 @@ export const roadLamp = (src: string | undefined): number | undefined => {
   return n ? 'bc1234'.indexOf(n[1]) : undefined;
 };
 
-/** The warm light behind every wall's lantern, and how much of it shows. */
-const GLOWS: THREE.MeshBasicMaterial[] = [], WALL_GLOW = 0.8;
-export function setWallGlow(k: number): void { for (const m of GLOWS) m.opacity = WALL_GLOW * k; }
+/** How much of the warm light behind a wall's lantern shows, and the one material all of it has in the scene built last. */
+const WALL_GLOW = 0.8;
+let wallGlow: THREE.MeshBasicMaterial | undefined;
+/** `k` times its own strength, for every building's wall lanterns alike (view3d/homecoming.ts). */
+export function setWallGlow(k: number): void { if (wallGlow) wallGlow.opacity = WALL_GLOW * k; }
 
 /** The lantern's iron and lit glass as materials of their own (a building's lamps: building/place.ts buildingMats). */
 export const lanternIron = (): THREE.MeshStandardMaterial => IRON.clone();
@@ -79,8 +81,7 @@ export const lanternGlass = (): THREE.MeshStandardMaterial => GLASS.clone();
 export const lanternGlow = (): THREE.MeshBasicMaterial => {
   const m = new THREE.MeshBasicMaterial({ color: 0xff9a3c, map: glowTex, transparent: true, opacity: WALL_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   m.userData.noShadow = true;
-  GLOWS.push(m);
-  return m;
+  return (wallGlow = m);
 };
 
 /**

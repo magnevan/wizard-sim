@@ -26,6 +26,8 @@ const STREET = [0.54, 0.74, 0.54] as const, WALL = [0.63, 0.86, 0.63] as const;
 const RISE = 0.7, FLARE = 0.9;
 /** u: a lit lamp's halo, and the warm light under it. How much of each shows. */
 const HALO = 3.6, POOL = 9, SHINE = 0.8, SPILL = 0.3;
+/** As a share of those, the halo of the passage's lanterns: whoever walks along the wall passes under it, and has to keep their colours. */
+const CLOSE = 0.6, FAINT = 0.55;
 /** How much brighter the armillary's channels run once the trouble is over, and s until they do. */
 const BRIGHT = 1.1, BRIGHTENS = 3;
 /** u from the view's middle within which any of this is drawn. */
@@ -236,7 +238,7 @@ export class HomeView {
       this.panes.setColorAt(k, this.tint.setScalar(level > 0 ? 0.25 + 0.95 * level : 0.03));
       h.visible = this.pools[k].visible = seen && level > 0;
       if (!h.visible) return;
-      h.material.opacity = Math.min(1, level * SHINE); h.scale.setScalar(HALO * (0.75 + 0.25 * level));
+      h.material.opacity = Math.min(1, level * SHINE) * (l.wall ? FAINT : 1); h.scale.setScalar(HALO * (0.75 + 0.25 * level) * (l.wall ? CLOSE : 1));
       this.pools[k].material.opacity = Math.min(1, level * SPILL); this.pools[k].scale.setScalar(POOL);
     });
     if (this.panes.instanceColor) this.panes.instanceColor.needsUpdate = true;

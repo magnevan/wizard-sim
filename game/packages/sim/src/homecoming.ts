@@ -4,6 +4,7 @@
  *
  *   THE LAMPS    along the way back, dark until then, light one after another: the first few by themselves, where the way
  *                out of the plaza is, and the rest a little ahead of whoever is furthest along it. Once lit they stay lit.
+ *   THE EVENING  falls from the moment they have won until they are at the way's end, for everybody alike (homeDusk).
  *   THE WALK     the sergeant and Bram go along with the party at its own pace, then to their places among those who wait there.
  *   THE LANTERN  each wizard's own on the bench, which burst that morning, lights as they walk up to it.
  *   THE LETTER   opens a moment after that, for that wizard alone (client letter.ts).
@@ -55,6 +56,8 @@ export const HOME = {
   walks: 2.6, most: 7.2, pull: 0.6, near: 14,
   /** u from every wizard at which nobody sees them: there they keep to the way whatever is in it. */
   unseen: 30,
+  /** s in which evening falls for whoever dawdles, and the fewest it can take, however fast they are; u short of the way's end by which it has fallen for whoever walks. */
+  dusk: { slow: 100, fast: 28, short: 12 },
   /** u from the star in the floor within which the teacher calls a wizard up. */
   called: 11,
   /** u off the way beyond which a wizard is somewhere else. */
@@ -63,8 +66,8 @@ export const HOME = {
 
 /** w.home.state slots: ticks since the fight was won (0: not yet), how many of the lamps' groups are lit, and whether the teacher has called. */
 export const HS = { t: 0, lit: 1, called: 2 } as const;
-/** w.home.pos slots: how far along the way the foremost wizard has been, where they are now and their pace (u/s), and, from `on`, where each who walks with them is. */
-const HP = { far: 0, now: 1, pace: 2, on: 3 } as const;
+/** w.home.pos slots: how far along the way the foremost wizard has been, where they are now and their pace (u/s), how far the evening has fallen (0 to 1), and, from `on`, where each who walks with them is. */
+const HP = { far: 0, now: 1, pace: 2, dusk: 3, on: 4 } as const;
 /** w.home.walk: what each who walks back with them is at. */
 export const WALK = { waits: 0, walks: 1, there: 2 } as const;
 /** The body of the kth of HOME.walkers, or -1. */
@@ -101,6 +104,8 @@ const LAMP_S = HOME.lamps.map((g) => along(g.reduce((a, p) => a + p[0], 0) / g.l
 export const homeFor = (w: World): number => (w.home?.state[HS.t] ? w.home.state[HS.t] / T(1) : -1);
 /** Is the opening's trouble over? */
 export const goingHome = (w: World): boolean => !!w.home && w.home.state[HS.t] > 0;
+/** How far the evening has fallen, 0 (the day's own light) to 1: it only ever falls, and never in a jump. */
+export const homeDusk = (w: World): number => w.home?.pos[HP.dusk] ?? 0;
 /** s since group k of the lamps lit; negative while it is dark. */
 export const homeLamp = (w: World, k: number): number => (w.home?.lamps[k] ? (w.home.state[HS.t] - w.home.lamps[k]) / T(1) : -1);
 /** Are the way's lamps out: since the ring came off its track, until the last of them is lit? */
@@ -136,6 +141,12 @@ function follow(w: World): void {
   const pace = Math.max(0, Math.min(HOME.most, (now - pos[HP.now]) * T(1)));
   pos[HP.pace] += (pace - pos[HP.pace]) * 0.06;
   pos[HP.now] = now; pos[HP.far] = Math.max(pos[HP.far], now);
+}
+
+/** The evening falls with the foremost wizard's way, or with the time if they stay behind. */
+function fallDusk(w: World): void {
+  const { state: st, pos } = w.home!, to = Math.min(1, Math.max(pos[HP.far] / (HOME_LONG - HOME.dusk.short), st[HS.t] / T(HOME.dusk.slow)));
+  pos[HP.dusk] = Math.max(pos[HP.dusk], Math.min(to, pos[HP.dusk] + 1 / T(HOME.dusk.fast)));
 }
 
 function lightLamps(w: World): void {
@@ -199,6 +210,7 @@ function tickHome(w: World): void {
   if (st[HS.t] < T(36000)) st[HS.t]++;
   relightWestRoad(w);   // (the road they came by, and with it the academy's other street lamps; those on the way back wait their turn below)
   follow(w);
+  fallDusk(w);
   lightLamps(w);
   for (let k = 0; k < HOME.walkers.length; k++) walkAlong(w, k);
   lightLanterns(w);

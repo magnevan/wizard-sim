@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { homeDusk, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -19,7 +19,7 @@ import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { Newcomers } from './newcomers';
-import { applyMood, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
+import { applyMood, setDusk, hazeAt, sweepHaze, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
@@ -206,6 +206,8 @@ export class View3D implements GameView {
   readonly ground = new GroundCache();
   /** The scene's hour (world/mood.ts), set when a scene loads and by ?mood=. */
   mood: Mood = MOODS.day;
+  /** The mood as it was set, with its plants' light, and how much evening has fallen over it since (world/mood.ts setDusk). */
+  private hour = { mood: MOODS.day, plants: new THREE.Color(1, 1, 1), dusk: 0 };
   /** The night's lamp light (world/lamp-bake.ts) and the glow at each lamp's head. */
   private lampMap: THREE.WebGLRenderTarget | null = null;
   /** The scene's heights from above, while the mood has contact shade (lamp-bake.ts bakeHeights). */
@@ -459,10 +461,19 @@ export class View3D implements GameView {
   private setHour(scene: string): Mood {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    this.hour = { mood: m, plants: MOOD_U.mdPlant.value.clone(), dusk: 0 };
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
     return m;
+  }
+
+  /** Evening falls over the opening's own light on the way back (sim homecoming.ts homeDusk). */
+  private evening(w: World): void {
+    const dusk = MOOD.name === 'golden' && this.kit.name === sceneOf(w.def.id) ? homeDusk(w) : 0;
+    if (dusk === this.hour.dusk) return;
+    this.hour.dusk = dusk;
+    this.mood = setDusk(this.hour.mood, this.hour.plants, dusk, { renderer: this.renderer, scene: this.scene, sun: this.sun });
   }
 
   /**
@@ -644,6 +655,7 @@ export class View3D implements GameView {
       }
     }
     this.smooth.ease(now);
+    this.evening(w);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
     for (let s = 0; s < MAX_SEATS; s++) {

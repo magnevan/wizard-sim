@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -59,6 +59,29 @@ describe('the way back', () => {
     expect(lit(w)).toBe(HOME.lamps.length);
     expect(Math.min(...at)).toBeGreaterThan(5);
     expect(wayDark(w)).toBe(false);
+  });
+
+  it('lets the evening fall slowly, only ever further, and done by the lantern, and for whoever stands still too', () => {
+    const before = createWorld(5, 1, { room: 'opening', checkpoint: 'court' });
+    idle(before, 2);
+    expect(homeDusk(before)).toBe(0);
+    const w = won(), go = walker(w, 0);
+    expect(homeDusk(w)).toBeLessThan(0.01);
+    let was = 0, most = 0;
+    for (let t = 0; t < T(60) && lanternFor(w, 0) < 0; t++) {
+      step(w, inputs({ 0: go() }));
+      most = Math.max(most, homeDusk(w) - was); expect(homeDusk(w)).toBeGreaterThanOrEqual(was); was = homeDusk(w);
+    }
+    expect(was).toBe(1);
+    expect(most * T(1)).toBeLessThanOrEqual(1 / HOME.dusk.fast + 1e-9);
+    // (a blink to the way's end doesn't bring it down at once)
+    const far = won();
+    put(far, 0, ...lanternAt(far, 0)!);
+    idle(far, 2);
+    expect(homeDusk(far)).toBeLessThan(0.1);
+    const still = won();
+    idle(still, HOME.dusk.slow / 2);
+    expect(homeDusk(still)).toBeCloseTo(0.5, 1);
   });
 
   it('is walked in about half a minute, and each lantern lights for its own wizard alone', () => {

@@ -39,6 +39,10 @@ export interface HitOpts {
   statusScale?: number;
   /** Statuses only, no damage: the outer ring of a carried rock's splash (effects.ts splash). */
   noDamage?: boolean;
+  /** An enemy's arrow or bolt (Payload.shot). */
+  shot?: boolean;
+  /** No ward on the target meets this hit: the shield fight's volley, which counts a ward itself (FLAME.warded). */
+  pastWards?: boolean;
   /** A shot, beam or spray arriving along (dirX, dirY): a shieldbearer's guard can block it from the front. */
   frontal?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
@@ -157,7 +161,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     return 0;
   }
   // Enemy blows and arrows are physical, whatever they carry.
-  const physical = src >= MAX_SEATS && b.kind[src] === KIND.enemy;
+  const physical = o.shot || (src >= MAX_SEATS && b.kind[src] === KIND.enemy);
 
   // Spell shaping (a plain blade held once the technique is unlocked): your harm spares allies, your heals spare enemies.
   if (srcSeat >= 0 && shapes(w, srcSeat) && t !== src) {
@@ -178,14 +182,15 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
 
   // A ward resists the elements it was made with (stone armour: Earth, the physical, plus its coats); Arcane has no element to
-  // refuse, so its own share of a hit meets no ward (an Arcane coat resists its disruption instead, held.ts) and the rest of the spell does; gear with Arcane in it
-  // still meets none at all. Blows and arrows pass a specific ward
-  // (stone armour is the ward against them), but a general ward (Shield alone) softens every element and every blow a little.
+  // refuse, so its own share of a spell meets no ward (an Arcane coat resists its disruption instead, held.ts) and the rest of the spell does; a
+  // wizard's gear with Arcane in it meets none at all. Blows and arrows pass a specific ward (stone armour is the ward against them), but a
+  // general ward (Shield alone) softens every element and every blow. An enemy's arrow is such a blow: the Arcane it carries is what it
+  // disrupts with, not a way past a ward or a slab.
   // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
-  const meets = tSeat >= 0 && (o.spell || !arcane), stone = meets && wardsOn(w, tSeat, WARD.stone).length > 0;
+  const meets = tSeat >= 0 && !o.pastWards && (o.spell || !arcane || physical), stone = meets && wardsOn(w, tSeat, WARD.stone).length > 0;
   const glass = meets ? wardsOn(w, tSeat, WARD.ward) : [], answers: Answer[] = []; // which of them answer each element (wards.ts)
-  for (let id = 1; id <= N_EL; id++) answers[id] = answerTo(w, glass, id, blowHit);
+  for (let id = 1; id <= N_EL; id++) answers[id] = answerTo(w, glass, physical && id === EL.arcane ? EL.earth : id, blowHit); // (no ward answers Arcane as magic)
   /** The share of element `id`'s own effect a ward lets through: as much as of its damage. why: design/2026-12-23-wards-stop-effects-too */
   const past = (id: number): number => lets(answers[id]);
   const bills: Bill[] = []; // what the wards held off and what came through them
@@ -224,11 +229,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   let whole = dmg * kept; // the hit as it was before any ward: an Opening's price is a share of it
   let phys = 0, through = 1; // through: the share of the hit that stone armour let past
   // Stone armour comes first: a slab meets the whole blow, a weapon's physical damage with it; stopped whole, nothing of it lands (no status, no push)
-  const arcPart = dmg * arcShare; // Arcane's goes through the stone
+  const arcPart = physical ? 0 : dmg * arcShare; // Arcane's goes through the stone, an arrow doesn't
   if (stone && !(arcane && dmg - arcPart <= 1e-9)) {
     if (o.blow) { o.blow.met = true; whole += o.blow.dmg; }
     const met = dmg * kept - arcPart + (o.blow?.dmg ?? 0), pass = slabBlock(w, tSeat, met);
-    if (pass <= 0 && arcane) {
+    if (pass <= 0 && arcane && !physical) {
       if (o.blow) o.blow.stopped = true;
       water = fire = cold = ice = lightning = earth = 0; // stopped with their damage
     } else if (pass <= 0) {

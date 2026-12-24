@@ -22,6 +22,8 @@ const OVER = 0.05, PARTS = 2.6;
 const WALL_H = 3.4;
 /** The crystal's size and glare after none, one, two and three casts of Fire: each shrinks and dims it, and it takes ICE.between to settle. */
 const SWELL = [1.62, 1.36, 1.14, 0.92], GLARE = [1, 0.68, 0.4, 0.12];
+/** The fishing boat: how deep it sits, u, and how far it leans where the ice caught it, rad. */
+const DRAUGHT = 0.12, CAUGHT = 0.1;
 /** How far the doors stand open, rad: past square, clear of the buttresses. */
 const AJAR = 1.95;
 
@@ -89,6 +91,9 @@ export class HarborView {
   private placed = -1;
   /** The crystal's middle, x in the scene. */
   private home = 0;
+  /** The fishing boat, and the height of the calm sea it lies in. */
+  private boat: THREE.Object3D | null = null;
+  private sea = 0;
 
   constructor(private parent: THREE.Object3D, w: World) {
     const { gw, w: W, h: H } = w.dims, r = w.def.regions.find((g) => g.id === 'bay')!, o = iceSite(w), [ox, oy] = byStore(w, [0, 0]);
@@ -156,7 +161,7 @@ export class HarborView {
 
   /** The pieces the map leaves to it (greybox.py harbor()): the crystal, and one leaf of the doors with its mirror; and the haul road's line. */
   private furnish(data: KitData, ground: Ground): void {
-    if (!['cold-crystal', 'icehouse-door'].every(hasKitModel)) return;   // (asked again next frame)
+    if (!['cold-crystal', 'icehouse-door', 'fishing-boat'].every(hasKitModel)) return;   // (asked again next frame)
     const by = (src: string): THREE.Object3D | null => {
       const it = data.instances.find((i) => i.src === src), o = it && kitModel(it.p.slice(it.p.indexOf('.') + 1));
       if (!it || !o) return null;
@@ -165,19 +170,20 @@ export class HarborView {
       o.traverse((c) => { c.castShadow = c.receiveShadow = true; });
       return g;
     };
-    const crystal = by('icehouse-crystal'), east = by('icehouse-leaf'), west = by('icehouse-leaf');
-    if (!crystal || !east || !west) return;
+    const crystal = by('icehouse-crystal'), east = by('icehouse-leaf'), west = by('icehouse-leaf'), boat = by('fishing-boat');
+    if (!crystal || !east || !west || !boat) return;
     crystal.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       this.glass = (m.material as THREE.MeshStandardMaterial).clone();
       this.glass.emissiveMap = this.glass.map; this.glass.color.copy(GEM); this.glass.roughness = 0.3; this.glass.metalness = 0; m.material = this.glass;
     });
-    cloudify(east); cloudify(west);   // (they take the snow and its light as the walls do; the crystal has its own)
+    cloudify(east); cloudify(west); cloudify(boat);   // (they take the snow and its light as the walls do; the crystal has its own)
     west.children[0].scale.x *= -1; west.position.x = 2 * crystal.position.x - east.position.x;
     east.userData.side = 1; west.userData.side = -1;
     this.crystal = crystal; this.doors = [east, west]; this.home = crystal.position.x;
-    this.group.add(crystal, east, west);
+    boat.rotation.y = 0.17; boat.rotation.order = 'YXZ'; this.boat = boat; this.sea = boat.position.y;
+    this.group.add(crystal, east, west, boat);
     const line = data.instances.find((i) => i.src === 'haul-foot')?.pts;
     if (line) this.group.add(haulRoad(line, (x, z) => ground(simX(x), simY(z)).y));
   }
@@ -213,6 +219,12 @@ export class HarborView {
     this.glow.uC.value.copy(this.glass.emissive); this.glow.uK.value = 0.3 * level(GLARE) + 0.45 * tell + 0.35 * left;
     for (const d of this.doors) d.rotation.y = d.userData.side * AJAR * (1 - ease(shut));
 
+    if (this.boat) {
+      // held fast and leaning while the bay is ice, and rocking on the swell otherwise
+      const free = p === ICE_PHASE.still ? 1 : ease(this.u.uApart.value);
+      this.boat.position.y = this.sea - DRAUGHT + free * (0.22 * Math.sin(t * 1.3) + 0.1 * Math.sin(t * 2.3 + 1));
+      this.boat.rotation.x = (1 - free) * CAUGHT + free * 0.1 * Math.sin(t * 1.1 + 2); this.boat.rotation.z = free * 0.05 * Math.sin(t * 1.6);
+    }
     const melt = roadBreaks(w, alpha), wet = ease((melt - DRIPS[0]) / (DRIPS[1] - DRIPS[0])) * (1 - (1 - LAST) * ease((melt - DRIPS[2]) / (DRIPS[3] - DRIPS[2])));
     for (const d of [this.eaves, this.coping]) { d.mesh.visible = wet > 0; d.u.uK.value = wet; d.u.uTime.value = t; }
     // for a second before a gust the wind runs back into the store: seen from anywhere on the quay

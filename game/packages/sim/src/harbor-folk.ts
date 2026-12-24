@@ -23,7 +23,7 @@ import { atan2Turns } from './trig';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, type HarborFolk, type World } from './world';
 
-/** Their way, from the quay up the stair, in by the west gate, across the courtyard and out by the main one (world): 1.5 u clear of anything either side. */
+/** Their way, from the quay up the stair, in by the west gate, across the courtyard and out by the main one (world): 1.5 u clear of anything either side, but for the fishers' things at its first corner. */
 export const HARBOR_WAY: readonly (readonly [number, number])[] = [
   [-211, 112], [-211, 64], [-211, 38], [-207, 25], [-198, 18.5], [-116, 18.5], [-108, 20], [-97, 27.6], [-81, 33.2], [-55, 33.2], [-43, 32], [-38, 28], [-33.4, 24], [-31, 18.8], [-25, 17.8],
   [-20, 19], [43, 20], [54, 18.5], [70, 17.5], [86, 10.5], [104, 5], [140, 5],

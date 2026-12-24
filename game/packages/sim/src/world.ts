@@ -366,6 +366,8 @@ export const EV = {
   openPrice: 48,
   /** Notes from a portal (enemy-magic.ts; who: the rift, amount: half its width): hauled open, shut by Arcane; and a goblin through it (who: the body). */
   riftOpen: 49, riftShut: 50, riftOut: 51,
+  /** A Water spray put out burning floor there (note, who = the sprayer). */
+  quench: 52,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

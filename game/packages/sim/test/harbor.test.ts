@@ -1,6 +1,6 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, grantRoute, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, grantRoute, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World, HARBOR_WAY } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, goTo, inputs, put, rune } from './ice-play';
 import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
@@ -343,6 +343,32 @@ describe('the way to the lighthouse', () => {
       const w = gap(); roadGone(w); at(w, 0, x, y);
       for (const [gx, gy] of goals) for (let t = 0; t < T(5); t++) step(w, inputs({ 0: goTo(w, 0, ...byStore(w, [gx, gy]), 0.6) }));
       expect(from(w, 0)[0], `from ${x}, ${y}: at ${from(w, 0)}`).toBeLessThan(-30);
+    }
+  });
+
+  it('whoever climbs out of the water by the causeway can walk on from there', () => {
+    // (every 0.5 u along its south side: rocks at its foot once held whoever the sea put between them)
+    const held: string[] = [], w = quiet(0, 40), start = snapshot(w);
+    for (let x = -15; x <= -8; x += 0.5) {
+      const end = nearestEdge(w, ...byStore(w, [x, 62]));
+      let far = 0;
+      for (let k = 0; k < 8 && far < 2; k++) {
+        restore(w, start); put(w, 0, ...end);
+        for (let t = 0; t < T(1); t++) step(w, inputs({ 0: goTo(w, 0, end[0] + 9 * Math.cos(k * Math.PI / 4), end[1] + 9 * Math.sin(k * Math.PI / 4), 0) }));
+        if (!openWater(w, w.bodies.x[0], w.bodies.y[0])) far = Math.max(far, Math.hypot(w.bodies.x[0] - end[0], w.bodies.y[0] - end[1]));
+      }
+      if (far < 2) held.push(`${x}: ${far.toFixed(1)} u`);
+    }
+    expect(held).toEqual([]);
+  });
+
+  it('the trodden way is clear from the main gate to the quay', () => {
+    const w = quiet(0, 40), way = HARBOR_WAY.filter(([x]) => x <= 43).reverse();
+    put(w, 0, ...way[0]);
+    for (const [x, y] of way.slice(1, -1).concat([[-211, 100]])) {
+      const far = Math.hypot(x - w.bodies.x[0], y - w.bodies.y[0]);
+      for (let t = 0; t < T(far / 3 + 1) && Math.hypot(x - w.bodies.x[0], y - w.bodies.y[0]) > 0.6; t++) step(w, inputs({ 0: goTo(w, 0, x, y, 0.5) }));
+      expect(Math.hypot(x - w.bodies.x[0], y - w.bodies.y[0]), `to ${x}, ${y}: at ${w.bodies.x[0]}, ${w.bodies.y[0]}`).toBeLessThan(0.7);
     }
   });
 

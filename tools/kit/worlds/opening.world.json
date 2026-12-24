@@ -26,7 +26,7 @@
         "guards-*", "garden-*",
         "orderly",
         "lamp-guard-turn", "west-gate",
-        "f-harbor-stair"
+        "f-harbor-stair", "rock-buttress-*"
       ],
       "keep": [
         "t-guard-way",

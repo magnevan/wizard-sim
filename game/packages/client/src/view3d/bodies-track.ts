@@ -8,7 +8,7 @@
  */
 import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
-  AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
+  heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
@@ -399,6 +399,7 @@ export class BodyTrack {
     }
     const sp = this.spd[i];
     s.spd = sp < 0.15 ? 0 : sp < 0.6 ? 0.5 : 1;
+    if (heaving(w, i) >= 0) { s.spd = 1; this.dist[i] += 0.035; }   // his feet dig in, and he gets nowhere (wagons.ts)
     s.face = kind === 'dummy' || kind === 'bramble' || kind === 'sack' ? Math.PI / 2 : b.face[i] * TAU;
     s.faceT = b.face[i] * TAU; s.dist = this.dist[i]; s.turnPh = s.spd ? 0 : this.turnPh[i];
     // a seat's swing runs on its drawn clock, held through a hit-stop (hitstop.ts)

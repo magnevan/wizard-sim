@@ -1,7 +1,6 @@
-/** The words in the quarry (quarry-text.ts): the well's key only by it and between blows' reach, then Earth's, then where the opening ends; and its view, which may not jump. */
+/** The words in the quarry (quarry-text.ts): the well's key only by it and between blows' reach, then Earth's and nothing more; and its view, which may not jump. */
 import { describe, expect, it } from 'vitest';
 import { EL, NO_INPUT, QS, QUARRY, T, bySlab, createWorld, grantRoute, markerOf, step, type World } from '@wizard-sim/sim';
-import { THE_END } from '../src/battery-text';
 import { quarryPrompt } from '../src/quarry-text';
 import { QuarryLook } from '../src/view3d/quarry-look';
 
@@ -16,15 +15,13 @@ describe('the quarry\'s words', () => {
     at(w, 'earth-well', 0, 12);
     expect(quarryPrompt(w, 0)).toBeUndefined();
   });
-  it('show Earth\'s keys until somebody casts it, then the end at the cut', () => {
+  it('show Earth\'s keys until somebody casts it, then nothing', () => {
     const w = world(), st = w.quarry!.state;
     st[QS.mend] = T(6); grantRoute(w, EL.earth, 1);
     at(w, 'earth-well', 0, 4);
     expect(quarryPrompt(w, 0)?.keys[0]).toEqual({ key: 'earth' });
     st[QS.cast] = 1;
     expect(quarryPrompt(w, 0)).toBeUndefined();
-    at(w, 'quarry-cut');
-    expect(quarryPrompt(w, 0)).toBe(THE_END);
   });
 });
 

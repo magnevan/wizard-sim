@@ -134,7 +134,7 @@ export class Hud3D {
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = this.waves.covers();
-    this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers), size, ct);
+    this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers, this.isLocal), size, ct);
     const away = wellAway(w, this.seat), well = away >= WELL.see && away < Infinity ? siteOf(w.def).well : undefined;
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);

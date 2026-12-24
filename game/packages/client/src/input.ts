@@ -10,15 +10,20 @@
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
  *
  * The aim is the body under the cursor, at its feet, or else the ground there (aimPoint). Walking, and casts whose shape is
- * drawn on the floor while you hold them (a burst, a wall, a turret), always go by the ground.
+ * drawn on the floor while you hold them (a burst, a wall, a turret), always go by the ground, but for one thing: a burst with
+ * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
  */
-import { AIM_UNIT, BTN, CAST_ID, EL, PHASE, SHAPES, compile, elementId, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAST_ID, EL, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
 
 /** ms a left press on the HUD may last and still be a click on it; held longer it is a walk. why: code/2026-12-24-a-held-press-is-a-walk */
 const HUD_CLICK_MS = 300;
+/** u past the edge of your own figure (and of the circle at your feet) that the cursor has to be before a burst held on yourself lets go of you. */
+const GIVE = 0.15;
+/** px the cursor may shift after a press and still count as held still: what slides under it is the view. */
+const STILL = 4;
 
 export class KeyboardMouse {
   private presses: number[] = [];
@@ -77,6 +82,7 @@ export class KeyboardMouse {
   private sync(e: PointerEvent): void {
     const now = e.buttons & 3, down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
+    if (down) { this.pressX = e.clientX; this.pressY = e.clientY; }
     // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first
     // one's button then does nothing when it goes up.
     if (down & 1) { this.onHud = !!this.hud?.press(e); this.hudSince = e.timeStamp; }
@@ -85,7 +91,7 @@ export class KeyboardMouse {
       if (e.shiftKey) { if (swap) this.held &= ~BTN.weapon; this.held |= BTN.area; this.placeFrom = null; } else this.walking = true;
     }
     if (down & 2) {
-      this.onFloor = 0;   // a new press aims for itself, though the last cast is still winding up
+      this.onFloor = 0; this.onMe = false;   // a new press aims for itself, though the last cast is still winding up
       const swap = this.queued && (this.held & BTN.area) !== 0;
       if (swap) this.held &= ~BTN.area;
       this.held |= e.shiftKey || swap ? BTN.weapon : BTN.force;
@@ -121,6 +127,15 @@ export class KeyboardMouse {
   /** From the ground under the cursor to the feet of the body a Place was pressed on (0, 0 on bare ground); null with no Place going. */
   private placeFrom: { x: number; y: number } | null = null;
 
+  /** From your feet to where a Place pressed on yourself aims; null for one pressed elsewhere. */
+  private placeOnMe: { x: number; y: number } | null = null;
+
+  /** The held burst is on yourself. */
+  private onMe = false;
+  /** Where the cursor was at the last press (px). */
+  private pressX = 0;
+  private pressY = 0;
+
   /** The button (BTN.weapon or BTN.force) of a burst or a turret aimed by the floor, from its press until it is cast; else 0. */
   private onFloor = 0;
 
@@ -129,22 +144,43 @@ export class KeyboardMouse {
    * mean the ground behind whoever it points at. why: design/2026-12-22-aim-at-the-body-under-the-cursor
    * A cast you size by its shape on the floor keeps to the ground, or the shape would jump as the cursor crosses somebody.
    * why: design/2026-12-23-floor-shapes-follow-the-floor
+   * Your own figure is the exception: on any part of it a burst, a Place or a Self cast is on yourself. why: design/2026-12-24-on-yourself-is-your-whole-figure
    */
   private aimPoint(w: World, seat: number, ground: { x: number; y: number }): { x: number; y: number } {
-    const s = w.seats, b = w.bodies, runes = s.queueLen[seat] > 0;
+    const s = w.seats, b = w.bodies, runes = s.queueLen[seat] > 0, me = { x: b.x[seat], y: b.y[seat] }, mine = !possessed(w, seat);
     const shaping = !runes ? 0 : this.held & BTN.weapon ? BTN.weapon : this.held & BTN.force && compile(queueOf(w, seat), 'force').shape === 'turret' ? BTN.force : 0;
     if (shaping) this.onFloor = shaping;
     else if (this.onFloor && !castGoing(w, seat, this.onFloor)) this.onFloor = 0;
+    if (this.onFloor !== BTN.weapon) this.onMe = false;
+    /** The view may slide under a cursor nobody moves: what it was on at the press counts. */
+    const still = Math.hypot(this.sx - this.pressX, this.sy - this.pressY) <= STILL, off = Math.hypot(ground.x - me.x, ground.y - me.y);
     // a Place with the cursor at your own feet is the ring round you, whoever is drawn in front of them
-    const onYou = runes && Math.hypot(ground.x - b.x[seat], ground.y - b.y[seat]) <= SHAPES.selfAim;
+    const atFeet = runes && off <= SHAPES.selfAim;
     // a Place is settled where it is pressed: from there to where it lands it moves as the cursor does, so a wall drawn past a body doesn't jump to it
     const placing = ((this.held & BTN.area) !== 0 && (runes || this.placeFrom !== null)) || (this.placeFrom !== null && castGoing(w, seat, BTN.area));
-    if (!placing) this.placeFrom = null;
-    else if (this.placeFrom) return { x: ground.x + this.placeFrom.x, y: ground.y + this.placeFrom.y };
-    const floor = placing ? onYou || (runes && compile(queueOf(w, seat), 'place').form === EL.shield) : this.onFloor !== 0;
-    const i = floor ? -1 : this.camera.bodyUnder(w, this.sx, this.sy, seat);
-    const at = i < 0 ? ground : { x: b.x[i], y: b.y[i] };
-    if (placing) this.placeFrom = { x: at.x - ground.x, y: at.y - ground.y };
+    if (!placing) this.placeFrom = this.placeOnMe = null;
+    else if (this.placeFrom) {
+      const on = this.placeOnMe;
+      if (!on || !still) return { x: ground.x + this.placeFrom.x, y: ground.y + this.placeFrom.y };
+      // (pressed on the figure, it goes on from there once the cursor moves; pressed on the floor at your feet, it keeps to the floor)
+      if (!on.x && !on.y) this.placeFrom = { x: me.x - ground.x, y: me.y - ground.y };
+      return { x: me.x + on.x, y: me.y + on.y };
+    }
+    if (this.onFloor === BTN.weapon && mine) {
+      const give = this.onMe ? GIVE : 0;
+      this.onMe = (this.onMe && still) || off <= SHAPES.selfAim + give || this.camera.offBody(w, this.sx, this.sy, seat) <= give;
+      // within the circle the sim counts as on yourself, the way the cursor is, so you go on facing it
+      if (this.onMe && off > SHAPES.selfAim) return { x: me.x + ((ground.x - me.x) / off) * SHAPES.selfAim * 0.5, y: me.y + ((ground.y - me.y) / off) * SHAPES.selfAim * 0.5 };
+    }
+    const wall = placing && runes && compile(queueOf(w, seat), 'place').form === EL.shield, floor = placing ? atFeet || wall : this.onFloor !== 0;
+    // a Place and a Self cast are on yourself anywhere on your figure, but for whoever stands in front of it there
+    const own = runes && mine && !floor && (placing || (this.held & BTN.self) !== 0) && this.camera.offBody(w, this.sx, this.sy, seat) <= 0;
+    const i = floor ? -1 : this.camera.bodyUnder(w, this.sx, this.sy, own ? -1 : seat, own);
+    const at = i >= 0 && i !== seat ? { x: b.x[i], y: b.y[i] } : own ? me : ground;
+    if (placing) {
+      this.placeFrom = { x: at.x - ground.x, y: at.y - ground.y };
+      this.placeOnMe = mine && (at === me || atFeet) ? { x: at.x - me.x, y: at.y - me.y } : null;
+    }
     return at;
   }
 }

@@ -7,7 +7,7 @@ topic: Spell grammar and elements
 
 **Decision.** With the mouse on a body, spells and blades aim at that body, at its feet. Off it, the ground under the cursor counts again in the same frame. Built and in the game; the user can veto it.
 
-- **Who counts:** whatever a spell or a blade can reach: foes, friends, the hurt, straw, vine knots, the drum. Never scenery, and never yourself.
+- **Who counts:** whatever a spell or a blade can reach: foes, friends, the hurt, straw, vine knots, the drum. Never scenery, and yourself only for [a cast on yourself](2026-12-24-on-yourself-is-your-whole-figure.md).
 - **What counts as on them:** the body as drawn, in its pose of that frame, so somebody lying down is picked along their whole length. Near misses count a little (0.2 u, 0.35 u for a small body). Squarely on one body beats near another; of two overlapping, the one in front.
 - **Walking** still goes to the ground under the cursor.
 - **A Place is settled where it is pressed.** On a body it starts at their feet; on the ground, it stays on the ground. From there it moves as the cursor does, so a wall drawn past somebody doesn't jump to them.

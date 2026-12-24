@@ -12,6 +12,8 @@ import { TEAMS } from './art/px';
 const INSET = 44, BUCKET = 48;
 /** An enemy pack this big gets the bigger dart, and this big a pulsing one. */
 const PACK = 3, HORDE = 5;
+/** u: an enemy further off than this isn't marked yet. */
+const FAR = 45;
 
 export interface EdgeMark {
   kind: 'foe' | 'wizard' | 'portal' | 'altars';
@@ -43,9 +45,17 @@ export interface EdgeCamera {
 /** A panel lying over the view, screen px. */
 export interface Cover { x0: number; y0: number; x1: number; y1: number }
 
+/** Is enemy i after somebody, and near enough to a wizard of this screen's to matter? One that stands at a post, makes off or has lost sight of everybody isn't. */
+function coming(w: World, i: number, mine: (seat: number) => boolean): boolean {
+  const b = w.bodies;
+  if (b.target[i] < 0) return false;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && mine(s) && Math.hypot(b.x[i] - b.x[s], b.y[i] - b.y[s]) <= FAR) return true;
+  return false;
+}
+
 /** The marks for everything worth knowing about that is off screen; `k`: screen px per px of a view 1080 high; `at`: where body i is drawn;
- * `covers`: the panels over the view, which the marks keep clear of. */
-export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) => [number, number], covers: readonly Cover[] = []): EdgeMark[] {
+ * `covers`: the panels over the view, which the marks keep clear of; `mine`: is that seat's wizard this screen's? */
+export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) => [number, number], covers: readonly Cover[] = [], mine: (seat: number) => boolean = () => true): EdgeMark[] {
   const out: EdgeMark[] = [];
   if (w.enc.state[0] === PHASE_ENC.over) return out;
   const r = cam.playRect(), inset = INSET * k, gap = GAP * k, clear = CLEAR * k;
@@ -96,7 +106,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || chases(w, i)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
+    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || chases(w, i) || !coming(w, i, mine)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);

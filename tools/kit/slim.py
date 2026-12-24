@@ -18,7 +18,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 KIT = os.path.join(ROOT, 'game', 'content', 'generated', 'meshy', 'kit')
-BIG = {'great-hall', 'library', 'workshops', 'hall-half', 'bell-tower', 'armillary', 'gate-tower', 'cliff-run', 'bridge-tower', 'quarry-face'}
+BIG = {'great-hall', 'library', 'workshops', 'hall-half', 'bell-tower', 'armillary', 'gate-tower', 'cliff-run', 'bridge-tower', 'quarry-face', 'icehouse'}
 
 
 def roles(j):

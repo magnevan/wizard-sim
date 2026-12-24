@@ -1,5 +1,5 @@
-/** The harbor's words on the screen (sim harbor.ts, lighthouse.ts): the crystal's shutters' key, Cold's, the dark well's and Lightning's. */
-import { BAY, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, T, atLamp, atShutters, harborFought, harborPhase, inQuarry, isHarbor, lampPhase, type World } from '@wizard-sim/sim';
+/** The harbor's words on the screen (sim harbor.ts, lighthouse.ts): the crystal's doors' key, Cold's, the dark well's and Lightning's. */
+import { BAY, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, T, atLamp, atDoors, harborFought, harborPhase, inQuarry, isHarbor, lampPhase, type World } from '@wizard-sim/sim';
 import { downPrompt, type BatteryPrompt } from './battery-text';
 
 const HAUL: BatteryPrompt = { head: 'Shut the doors', keys: [{ key: 'x', hold: true }] };
@@ -15,7 +15,7 @@ export function harborPrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!isHarbor(w) || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
   const p = harborPhase(w), st = w.ice!.state;
   if (harborFought(w)) { const down = downPrompt(w, i); if (down) return down; }
-  if (p === ICE_PHASE.quay) return st[IS.woke] && atShutters(w, i) ? HAUL : undefined;
+  if (p === ICE_PHASE.quay) return st[IS.woke] && atDoors(w, i) ? HAUL : undefined;
   // (the well can be doused and mended as soon as the store is calm, also while friends still fight)
   const lamp = p >= ICE_PHASE.store ? lampPhase(w) : LAMP_PHASE.wild, came = lamp === LAMP_PHASE.mended && w.lamp!.state[LS.t] >= T(LANDED);
   if (lamp === LAMP_PHASE.dark && atLamp(w, i)) return MEND;

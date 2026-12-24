@@ -806,7 +806,7 @@ export class View3D implements GameView {
       prof.end();
       prof.begin('harbor');
       if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
-      if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt); else this.harbor?.hide();
+      if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.kit.data); else this.harbor?.hide();
       if (isHarbor(w)) (this.harborRock ??= new HarborRockView(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.harborRock?.hide();
       if (isHarbor(w)) (this.floes ??= new FloesView(this.scene)).sync(w, alpha, ground); else this.floes?.hide();
       if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();

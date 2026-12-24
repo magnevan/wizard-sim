@@ -120,10 +120,13 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
+- 2026-12-24 · [The harbor in its real look: the icehouse, the shore, and the thaw](design/2026-12-24-the-harbor-thaws.md)
+- 2026-12-24 · [The last fight: one portal to learn on, one hauled wide, and Arcane shuts both](design/2026-12-24-the-last-fight.md)
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
 - 2026-12-24 · [The quarry's hammer breaks whatever is frozen under it, and stopping it gives you Earth](design/2026-12-24-the-quarrys-hammer.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
 - 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)
+- 2026-12-24 · [The opening ends where it began: lit lamps, the people you helped, your lantern and your letter](design/2026-12-24-the-way-back.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-23 · [On the way to the main gate you see where the goblins came in, and one running off with a lantern](design/2026-12-23-goblins-in-the-garden.md)
@@ -240,6 +243,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-24 · [A goblin's glass is a barrier with a pool, and a portal is a row of bodies only Arcane can touch](code/2026-12-24-enemies-hold-magic.md)
 - 2026-12-24 · [The loose ring is a row of bodies only Earth moves, and its swing is drawn from the clock](code/2026-12-24-the-ring-is-a-row-of-bodies.md)
+- 2026-12-24 · [The way back keeps its own clock, and draws its lamps as covers](code/2026-12-24-the-way-back-in-the-sim.md)
 - 2026-12-23 · [A bay that freezes and melts is one flag and the floor's live cells](code/2026-12-23-bay-surface.md)
 - 2026-12-23 · [A soaked torch goblin is dead to the sim and runs off only in the view](code/2026-12-23-beaten-goblins-run-off-in-the-view.md)
 - 2026-12-23 · [A burning body stores its burn rate, and its time left follows from it](code/2026-12-23-burn-keeps-its-rate.md)
@@ -513,6 +517,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-24 · [A left press held on the HUD becomes a walk](code/2026-12-24-a-held-press-is-a-walk.md)
 - 2026-12-23 · [The waves' panels are page elements, the edge marks are drawn](code/2026-12-23-painted-wave-panels.md)
 - 2026-12-22 · [The lobby runs before the game loads, and hands its connections to it in the same page](code/2026-12-22-lobby-before-the-game.md)
 - 2026-12-22 · [The lobby's court is a photograph; only its wizards are live](code/2026-12-22-lobby-stage.md)

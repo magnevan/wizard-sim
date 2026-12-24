@@ -5,6 +5,7 @@ P=tools/sprites-3d/props.py
 declare -A OPTS=(
   [raider-hooded]="--add=tools/sprites-3d/raider_codex.py:blade"
   [raider-goggles]="--prop=$P:knife@RightHand"
+  [shaman]=""   # his staff is drawn by the game (view3d/enemy-magic.ts; shaman_staff.py; export.sh only)
   [torchbearer]=""   # his straw and torch are drawn by the game (view3d/torchbearers.ts; torch_gear.py; export.sh only)
   [archer]="--prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
   [shieldbearer]="--prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"

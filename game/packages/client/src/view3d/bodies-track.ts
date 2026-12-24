@@ -82,8 +82,8 @@ export function modelOf(s: RigState): string | null {
 
 /** The goblins with torches (torchbearers.ts), and how much smaller than a goblin they are. */
 export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
-/** The goblins who hold magic (enemy-magic.ts): a raider until they have a model of their own, and how much bigger they are. */
-export const SHAMAN = { model: 'raider-goggles', size: 1.2 } as const;
+/** The goblins who hold magic (enemy-magic.ts), and how much bigger they are. */
+export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
 const GATE_MODEL: Readonly<Record<GateWho, string>> = { goblin: 'raider-hooded', guard: 'young-soldier~gate' };
 /** The bucket people at the dry basin (sim basin.ts). */

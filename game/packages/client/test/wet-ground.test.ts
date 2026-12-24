@@ -66,3 +66,27 @@ test("a weapon's frost is left to the weapon", () => {
   expect(f.at(1)[1]).toBe(0);
   f.done();
 });
+
+test("a weapon's frost seen before the weapon has claimed it leaves no damp behind", () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), others = new Set<number>(), f = floor(others);
+  f.at(0); f.lay(SURF.ice); f.at(0.1);
+  others.add(w.dims.gw * Math.floor(w.dims.gh / 2) + Math.floor(w.dims.gw / 2));
+  expect(run(f, 0.2, 1)).toEqual([0, 0, 0, 0]);
+  f.done();
+});
+
+test('ground wetted again while still damp stays dark', () => {
+  const f = floor();
+  f.at(0); f.lay(SURF.water); run(f, 0.1, 1); f.lay(SURF.none, 0);
+  const left = run(f, 1.1, 2)[2];
+  f.lay(SURF.water);
+  for (let t = 2.1; t < 3; t += 0.1) expect(f.at(t)[2]).toBeGreaterThanOrEqual(left - 6);
+  f.done();
+});
+
+test('water that was there for only a frame leaves next to no damp', () => {
+  const f = floor();
+  f.at(0); f.lay(SURF.water); f.at(0.1); f.at(0.12); f.lay(SURF.none, 0); f.at(0.14);
+  expect(run(f, 0.2, 1)[2]).toBeLessThan(30);
+  f.done();
+});

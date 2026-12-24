@@ -4,7 +4,7 @@
  * over their neighbours and the edge is drawn where they pass a half, roughened.
  *
  * The sim says only what a cell is and how long it has left. The view notes the sim time it first saw a cell wet or
- * frozen and the time that ended, so water spreads as it falls, dries from its edge in over its last second, freezes
+ * frozen and the time that ended, so water spreads as it falls, dries from its edge in at its end, freezes
  * and melts over a moment, frost creeps in over the ice, and the ground stays dark for a while after. As with the fire
  * floor (fire-floor.ts), a note later than the clock is dropped, so a rewind draws right.
  */
@@ -24,7 +24,7 @@ uniform sampler2D uCells; uniform vec4 uSurfDims, uRain[${RAINS}]; uniform vec2 
 ${WET_LOOK}
 vec4 cells(vec2 xz) { return texture(uCells, (xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize)); }
 vec4 decal(vec3 wp) {
-  vec2 p = wp.xz;
+  vec2 p = wp.xz; wlSetup(p);
   vec4 g = 0.28 * cells(p) + 0.18 * (cells(p + vec2(0.42, 0.18)) + cells(p + vec2(-0.18, 0.42)) + cells(p + vec2(-0.42, -0.18)) + cells(p + vec2(0.18, -0.42)));
   if (g.b < 0.01) return vec4(0.0);
   float rain = 0.0;
@@ -32,9 +32,11 @@ vec4 decal(vec3 wp) {
   return groundLook(wp, g.r, g.g, g.b, g.a / max(g.g, 0.01), rain);
 }`;
 
-/** One cell: when it was wetted and when that ended (Infinity: not yet), how much was left of it when last seen; the same for ice. */
-interface Note { w0: number; w1: number; w: number; i0: number; i1: number; i: number }
+/** One cell: when it was wetted and when that ended (Infinity: not yet), how much was left of it when last seen; the same for ice; when the ground began to darken. */
+interface Note { w0: number; w1: number; w: number; i0: number; i1: number; i: number; d0: number }
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
+/** How dark the ground is at time t: it darkens only while something lies there, then fades from as dark as it got. */
+const damp = (n: Note, t: number): number => { const end = Math.max(n.w1, n.i1); return clamp((Math.min(t, end) - n.d0) / SPREAD) * (end === Infinity ? 1 : clamp(1 - (t - end) / DAMP)); };
 
 /** How far from the party (u) the sheet reaches at least where the floor is wet, and the grid (u) its box is snapped out to. */
 const REACH = 64, SNAP = 4;
@@ -75,7 +77,6 @@ export class WetGround {
   constructor(private readonly grid: SurfGrid, heightAt: HeightAt, private readonly others: ReadonlySet<number> = new Set()) {
     this.U = { uCells: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize }, uClock: { value: 0 }, uRain: { value: this.rains }, ...WET_LOOK_U };
     this.decal = new GroundDecal({ look: LOOK, uniforms: this.U, order: -2, step: 0.5 }, heightAt);
-    this.decal.mesh.name = 'water.puddles';
   }
 
   /** Forget every cell (a lab drawing another world). */
@@ -89,13 +90,15 @@ export class WetGround {
     for (const [list, kind] of [[this.grid.water, SURF.water], [this.grid.ice, SURF.ice]] as const) for (const c of list) {
       if (kind === SURF.ice && this.others.has(c)) continue;
       let n = this.notes.get(c);
-      if (!n) this.notes.set(c, n = { w0: Infinity, w1: -Infinity, w: 0, i0: Infinity, i1: -Infinity, i: 0 });
+      if (!n) this.notes.set(c, n = { w0: Infinity, w1: -Infinity, w: 0, i0: Infinity, i1: -Infinity, i: 0, d0: from });
+      else if (n.d0 > t || Math.max(n.w1, n.i1) !== Infinity) n.d0 = Math.min(t, t - damp(n, t) * SPREAD);   // wetted again: on from what is left
       const left = clamp(s.life[c] / DRY);
       if (kind === SURF.water) { if (n.w1 !== Infinity || n.w0 > t) { n.w0 = from; n.w1 = Infinity; } n.w = left; }
       else { if (n.i1 !== Infinity || n.i0 > t) { n.i0 = from; n.i1 = Infinity; } n.i = left; }
     }
     workAdd('wet ground cells', this.notes.size);
     for (const [c, n] of this.notes) {
+      if (n.w0 === Infinity && this.others.has(c)) { this.notes.delete(c); continue; }
       if (n.w1 === Infinity && s.kind[c] !== SURF.water) n.w1 = t;
       if (n.i1 === Infinity && (s.kind[c] !== SURF.ice || this.others.has(c))) n.i1 = t;
       const end = Math.max(n.w1, n.i1);
@@ -125,8 +128,7 @@ export class WetGround {
       if (c < 0) continue;
       const water = n.w * clamp((t - n.w0) / SPREAD) * (n.w1 === Infinity ? 1 : clamp(1 - (t - n.w1) / TURN));
       const ice = n.i * clamp((t - n.i0) / TURN) * (n.i1 === Infinity ? 1 : clamp(1 - (t - n.i1) / TURN));
-      const end = Math.max(n.w1, n.i1), damp = clamp((t - Math.min(n.w0, n.i0)) / SPREAD) * (end === Infinity ? 1 : clamp(1 - (t - end) / DAMP));
-      px[c * 4] = water * 255; px[c * 4 + 1] = ice * 255; px[c * 4 + 2] = damp * 255; px[c * 4 + 3] = ice * clamp((t - n.i0) / CREEP) * 255;
+      px[c * 4] = water * 255; px[c * 4 + 1] = ice * 255; px[c * 4 + 2] = damp(n, t) * 255; px[c * 4 + 3] = ice * clamp((t - n.i0) / CREEP) * 255;
       const x = c % gw, z = Math.floor(c / gw);
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     }

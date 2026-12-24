@@ -218,7 +218,7 @@ export class FxStage {
   /** The effects: particle batches and ground decals go here, never in the world scene. */
   readonly scene = new THREE.Scene();
   private rt: THREE.WebGLRenderTarget | null = null;
-  /** The world's picture copied, only with `samples` 0: the effects then draw into the very texture they would read. */
+  /** The world's picture copied, only with `samples` 0 and while an effect reads it: the effects then draw into the very texture they would read. */
   private rtScene: THREE.WebGLRenderTarget | null = null;
   /** MSAA samples on the world's picture (0, 2 or 4; the game's Edge smoothing setting). */
   samples = 4;
@@ -461,7 +461,8 @@ export class FxStage {
       // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
       this.rt.resolveDepthBuffer = writesDepth(this.scene);
       // (with samples the texture is the resolved copy, left alone until the effects are done: as the depth is)
-      FX_U.uScene.value = this.samples ? this.rt.texture : this.copyScene(renderer, size);
+      if (this.samples || !readsScene(this.scene)) { FX_U.uScene.value = this.samples ? this.rt.texture : null; this.rtScene?.dispose(); this.rtScene = null; }
+      else FX_U.uScene.value = this.copyScene(renderer, size);
       try {
         renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
       } finally { this.rt.resolveDepthBuffer = true; }
@@ -575,6 +576,14 @@ export function writesDepth(o: THREE.Object3D): boolean {
   const m = o as THREE.Mesh & { count?: number };
   if (m.material && m.count !== 0 && m.geometry?.drawRange.count !== 0 && [m.material].flat().some((x) => x.visible && x.depthWrite)) return true;
   return o.children.some(writesDepth);
+}
+
+/** Whether anything that would be drawn reads the world's picture (FX_U.uScene). */
+export function readsScene(o: THREE.Object3D): boolean {
+  if (!o.visible) return false;
+  const m = o as THREE.Mesh & { count?: number };
+  if (m.material && m.count !== 0 && [m.material].flat().some((x) => x.visible && (x as THREE.ShaderMaterial).uniforms?.uScene === FX_U.uScene)) return true;
+  return o.children.some(readsScene);
 }
 
 const shadowTimed = new WeakSet<THREE.WebGLRenderer>();

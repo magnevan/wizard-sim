@@ -62,6 +62,7 @@ uniform vec2 uC; uniform float uR, uWet, uClock;
 ${FAN}
 ${WET_LOOK}
 vec4 decal(vec3 wp) {
+  wlSetup(wp.xz);
   vec2 d = wp.xz - uC; float rr = length(d);
   if (rr > uR + 0.6 || uWet <= 0.0) return vec4(0.0);
   float edge = uR * (0.55 + 0.45 * uWet), m = (1.0 - smoothstep(edge - 0.7, edge + 0.2, rr)) * fanK(atan(d.y, d.x));

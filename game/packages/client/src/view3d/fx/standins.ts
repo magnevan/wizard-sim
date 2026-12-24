@@ -218,7 +218,7 @@ export class Standins {
       if (k !== SURF.water && k !== SURF.ice) continue;
       if (k === SURF.ice && !this.standin.cold) continue;   // wet-ground.ts
       const fade = Math.min(1, s.life[c] / 60), x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL;
-      if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: water.ts
+      if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: wet-ground.ts
       else { B.cell(B.tintBuf, x0, y0, CELL, ice.mid, 0.55 * fade); if (hash(c) < 0.12) B.cell(B.glowBuf, x0 + 0.1, y0 + 0.1, CELL * 0.3, ice.light, 0.5 * fade); }
     }
   }

@@ -457,7 +457,6 @@ export class Spells3D {
     prof.begin('arcane novas'); if (this.arcNovas.group.visible) this.arcNovas.update(t, this.fxCam, this.lights, o.localSeat ?? -1, o.castAt); prof.end();
     this.water.group.visible = this.real('water');
     prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights); prof.end();
-    if (this.wetGround) { prof.begin('wet ground'); this.wetGround.update(w, t, this.water.rains); prof.end(); }
     this.steam.group.visible = this.real('steam');
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
     this.lightning.group.visible = this.real('lightning');
@@ -494,6 +493,12 @@ export class Spells3D {
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
+    if (this.wetGround) {   // after the weapons: they say which ice is their frost
+      const wetOn = this.real('water') || this.real('ice');
+      prof.begin('wet ground');
+      if (wetOn) this.wetGround.update(w, t, this.real('water') ? this.water.rains : []); else this.wetGround.decal.cover(null);
+      prof.end();
+    }
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));

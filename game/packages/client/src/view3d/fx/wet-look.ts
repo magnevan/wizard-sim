@@ -33,7 +33,7 @@ export const WET_LOOK_U = { uScene: FX_U.uScene, uRes: FX_U.uRes, uGraded: FX_U.
 /** The room's place in the scene may have changed: called each frame by whoever draws with the look. */
 export function placeWetLook(): void { toScene.value.set(sceneX(0), sceneZ(0)); }
 
-/** Needs HASH and NOISE (a decal has them) and `uClock`. */
+/** Needs HASH and NOISE (a decal has them) and `uClock`; call `wlSetup(wp.xz)` first thing in decal(). */
 export const WET_LOOK = /* glsl */ `
 uniform sampler2D uScene; uniform vec2 uRes, uToScene; uniform float uGraded;
 ${K.glsl}
@@ -41,9 +41,14 @@ ${NOISE_GLSL}
 ${SNOW_GLSL}
 const vec3 WL_Y = vec3(0.3, 0.59, 0.11);
 mat2 wlToPx;   // u over the ground to pixels
+// before any return in decal(): past one, a pixel's neighbours may have stopped and the slopes mean nothing
+void wlSetup(vec2 xz) {
+  mat2 J = mat2(dFdx(xz), dFdy(xz)); float det = determinant(J);
+  wlToPx = abs(det) < 1e-9 ? mat2(0.0) : inverse(J);
+}
 vec3 wlGround(vec2 off) {
   vec2 px = wlToPx * off; px *= min(1.0, 48.0 / max(length(px), 1e-3));
-  return min(texture(uScene, (gl_FragCoord.xy + px) / uRes).rgb, vec3(4.0));
+  return min(textureLod(uScene, (gl_FragCoord.xy + px) / uRes, 0.0).rgb, vec3(4.0));
 }
 // rings spreading from drops, each in its own square of the ground on its own clock: xy the water's slope, z the drop's splash
 vec3 wlRings(vec2 xz, float size, float pace, float salt) {
@@ -76,8 +81,6 @@ vec2 wlPlates(vec2 p) {
 vec4 groundLook(vec3 wp, float water, float ice, float damp, float frost, float rain) {
   if (uGraded > 0.5) return vec4(0.0);   // (ground, not a spell's light: the grade treats it as it treats the ground round it)
   vec2 xz = wp.xz;
-  mat2 J = mat2(dFdx(xz), dFdy(xz)); float det = determinant(J);
-  wlToPx = abs(det) < 1e-9 ? mat2(0.0) : inverse(J);
   vec3 D = wlGround(vec2(0.0)), B = vec3(0.0);
   for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.3; B += wlGround(vec2(cos(a), sin(a)) * (i % 2 == 0 ? 0.2 : 0.36)); }
   B /= 8.0;

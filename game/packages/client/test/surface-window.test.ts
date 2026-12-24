@@ -35,7 +35,7 @@ test('panning keeps fire ages in world space and drops distant ice, puddles and 
   };
   draw(5, 1);
   expect(g.ice).toEqual([cell - 1]);
-  expect(g.wet).not.toBeNull();
+  expect(g.water).toEqual([cell + 1]);
   expect(g.count).toBe(1);
   expect(g.localCell(cell)).toBe(26);
   draw(9, 1.1, 12);
@@ -47,7 +47,7 @@ test('panning keeps fire ages in world space and drops distant ice, puddles and 
   expect(floor.group.visible).toBe(true);
   draw(30, 1.3);
   expect(g.ice).toEqual([]);
-  expect(g.wet).toBeNull();
+  expect(g.water).toEqual([]);
   expect(g.count).toBe(0);
   expect(floor.group.visible).toBe(false);
   expect(g.grid?.image.data.every(v => v === 0)).toBe(true);

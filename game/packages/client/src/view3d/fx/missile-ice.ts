@@ -22,6 +22,7 @@
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
+import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
@@ -292,7 +293,7 @@ export class IceVolley implements MissileLook {
   private v = new THREE.Vector3(); private s = new THREE.Vector3(); private ax = new THREE.Vector3();
   private bx = new THREE.Vector3(); private by = new THREE.Vector3(); private bz = new THREE.Vector3();
 
-  constructor(private heightAt: HeightAt) {
+  constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     this.jav = iceMesh(javelinGeometry(4711), MAX_JAV, 'missile.ice.javelin', 0.45);
     this.arrow = iceMesh(arrowGeometry(1234), MAX_JAV, 'missile.ice.arrow', 0.4);
     const mat = iceMaterial();
@@ -306,7 +307,7 @@ export class IceVolley implements MissileLook {
 
   private at(r: MissileRec, s: number): V3 {
     const x = r.x0 + r.vx * s, z = r.z0 + r.vz * s;
-    return [x, this.heightAt(x, z) + r.y, z];
+    return [x, this.air.under(r, s) + r.y, z];
   }
 
   update(td: number, rocks: readonly MissileRec[], charges: readonly ChargeRec[], lights: SpellLights | null): void {
@@ -331,7 +332,7 @@ export class IceVolley implements MissileLook {
       else if (mode === 1) this.streak(b);
       else this.vapour(b);
       if (imp >= 0) this.burst(b, b.head, imp, r.seed, 1, lights);
-      for (const h of r.through) if (td >= h.t) this.burst(b, [h.x, this.heightAt(h.x, h.z) + r.y, h.z], td - h.t, r.seed + h.who * 31, 0.5, lights);
+      for (const h of r.through) if (td >= h.t) this.burst(b, [h.x, this.air.under(r, h.t - r.t0) + r.y, h.z], td - h.t, r.seed + h.who * 31, 0.5, lights);
     }
     for (const c of charges) this.charge(c, td);
     this.jav.count = Math.min(this.nj, MAX_JAV); this.jav.instanceMatrix.needsUpdate = true;

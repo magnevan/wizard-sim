@@ -53,6 +53,10 @@ const SHOTS = [
   { name: 'survive-fight', q: 'shot=survive-fight&local=0' },
   { name: 'survive-altars', q: 'shot=survive-altars&local=0' },
   ...['apart', 'over', 'river', 'bridge', 'ford', 'garden', 'mill'].map((s) => ({ name: `survive-${s}`, q: `shot=survive-${s}&local=0` })),
+  // glass and thrown rocks on the court's sea stair (--only stairs-glass,stairs-ledge,stairs-shot)
+  { name: 'stairs-glass', q: 'shot=stairs-glass&cam=18&local=0' },
+  { name: 'stairs-ledge', q: 'shot=stairs-glass&cam=18&local=1' },
+  { name: 'stairs-shot', q: 'shot=stairs-shot&cam=26&local=0' },
   // the practice ground (out-dir shots/port-3d/practice, --only practice-26,practice-34,practice-fire)
   { name: 'practice-26', q: 'shot=practice&cam=26' },
   { name: 'practice-34', q: 'shot=practice&cam=34' },

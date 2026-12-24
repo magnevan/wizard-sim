@@ -20,6 +20,7 @@
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
+import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
@@ -429,14 +430,14 @@ export class SteamBoulder implements MissileLook {
   private jolt = new THREE.Vector3();
   private hits: { t: number; n: number; ux: number; uz: number }[] = [];
 
-  constructor(private heightAt: HeightAt) {
+  constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     this.group.add(this.B.mesh);
     for (let i = 0; i < MAX_VOL; i++) { const v = new SteamVol(); this.vols.push(v); this.group.add(v.mesh); }
   }
 
   private at(r: MissileRec, s: number): V3 {
     const x = r.x0 + r.vx * s, z = r.z0 + r.vz * s;
-    return [x, this.heightAt(x, z) + r.y, z];
+    return [x, this.air.under(r, s) + r.y, z];
   }
 
   update(td: number, rocks: readonly MissileRec[], charges: readonly ChargeRec[], lights: SpellLights | null): void {

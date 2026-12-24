@@ -1,6 +1,6 @@
 # Spell sounds, music and ambience
 
-Status: active · Last touched: 2026-12-23 (Life and Arcane in the game, ambience, and the full charge; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
+Status: active · Last touched: 2026-12-24 (the opening's second half; before it, Life and Arcane in the game, ambience, and the full charge; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
 Record: [Fire sound](../explorations/2026-11-08-fire-sound.md) (Fire, Sigil) · [sound overnight](../explorations/2026-11-14-sound-overnight.md) (the rest) · [infusion moment](../explorations/2026-11-30-infusion-moment.md) (its sound, round 2) · [sound direction](../presentation/sound.md)
 
 ## Where it stands
@@ -15,10 +15,12 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 - **Out of date:** the kits were built for the November element-by-job list. Spell rules D, Steam, Ice, quakes, the Shield rework, Sigil devices and weapons came after; a weapon swing has no sound ([weapons.md](weapons.md)).
 - **Life and Arcane** come from the Astra pass, made in code (`synth.ts`). The user picked Life's parts from four versions on 2026-12-22 ([record](../decisions/design/2026-12-22-life-and-arcane-sounds.md)). The versions stay in the Lab's Life tab.
 - **Fire, the healing burst and plain kills** (2026-12-23): fixed after a playtest ([sounds](../decisions/design/2026-12-23-playtest-sounds.md), [fire](../decisions/code/2026-12-23-fire-heard-as-one.md)). In a crowd, danger to you is heard first ([record](../decisions/code/2026-12-23-danger-heard-first.md)); the user hasn't heard that in play yet.
+- **The opening's second half** (2026-12-24): the hammer, wagons, wild crystal, bolts, loose ring and home lanterns are in the game ([record](../decisions/design/2026-12-24-sounds-of-the-second-half.md)).
 - **Full charge** (2026-12-22): in the game. The user picked Latch from three versions Astra made ([record](../decisions/design/2026-12-22-full-charge-latch.md)).
 
 ## Next
 
+- [ ] **The opening's second half, what's left:** new takes for the ring struck loose, the lamp's crystal going dark and the two portals (all four refused); a better landing for the ring; the letter and its seal. Then the gate, gusts, snow, waves, lamps going out and crowds (issues 694, 754, 760, 762, 765, 767, 781, 784).
 - [ ] **Life, still only Close:** the beam's contact (Grace) and stream (Canopy), and the spring's heal (Grace). The user's words are in `lab-notes.json` under `life/`.
 - [ ] Hear the picked Life and Arcane clips in the casts that borrowed them on 2026-12-22 (sprays, palm, mixes, weapons), and give any that feels wrong its own layer.
 - [ ] **The Astra pass ([#339](https://github.com/magnevan/wizard-sim/issues/339)).** Astra can hear; the aim is less human review. The pilot, Life and Arcane, is in the game (2026-12-22). Generate only a little for each element, then the user hears the result. The approve-before-paid-calls rule can loosen if it does. Open: a credit cap, how Astra hears (clip directly or CLAP and spectrogram prescreen), what "good enough" means.

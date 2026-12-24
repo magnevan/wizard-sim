@@ -101,4 +101,13 @@ export const BANK: readonly BankClip[] = [
   {"id":"ui-close","loop":false,"secs":0.145,"src":"kenney"},
   {"id":"ui-tick","loop":false,"secs":0.009,"src":"kenney"},
   {"id":"ui-error","loop":false,"secs":0.132,"src":"kenney"},
+  {"id":"hammer-rise","loop":false,"secs":1.384,"src":"made"},
+  {"id":"hammer-blow","loop":false,"secs":0.407,"src":"made"},
+  {"id":"lightning-warn","loop":false,"secs":0.418,"src":"made"},
+  {"id":"crystal-falter","loop":false,"secs":1.299,"src":"made"},
+  {"id":"ring-land","loop":false,"secs":1.835,"src":"made"},
+  {"id":"lantern-home","loop":false,"secs":2.351,"src":"made"},
+  {"id":"crystal-wild","loop":true,"secs":5.5,"src":"made"},
+  {"id":"ring-grind","loop":true,"secs":6.4,"src":"made"},
+  {"id":"wagon-roll","loop":true,"secs":6.3,"src":"made"},
 ];

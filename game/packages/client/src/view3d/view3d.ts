@@ -31,6 +31,7 @@ import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { WestLamps, lampsOut } from './west-lamps';
+import { WayCracks } from './way-cracks';
 import { WagonsView } from './wagons';
 import { BendLeak } from './bend-leak';
 import { BendLook } from './bend-look';
@@ -176,6 +177,8 @@ export class View3D implements GameView {
   private harbor: HarborView | null = null;
   /** The west road's lamps and the violet light at its gate (view3d/west-lamps.ts). */
   private west: WestLamps | null = null;
+  /** The violet cracks along the way from there to the court (view3d/way-cracks.ts). */
+  private cracks: WayCracks | null = null;
   /** The haul road's wagons (view3d/wagons.ts). */
   private wagons: WagonsView | null = null;
   /** The view up the cut to the bend (view3d/bend-look.ts). */
@@ -781,6 +784,7 @@ export class View3D implements GameView {
       syncRoadOut(w);
       if (w.bend) (this.west ??= new WestLamps(this.scene)).sync(w, alpha, ground); else this.west?.hide();
       if (w.wagons) (this.wagons ??= new WagonsView(this.scene)).sync(w, alpha, ground); else this.wagons?.hide();
+      if (w.runners) (this.cracks ??= new WayCracks(this.scene)).sync(w, alpha, ground); else this.cracks?.hide();
       if (w.bend) (this.leak ??= new BendLeak(this.scene)).sync(w, alpha, ground); else this.leak?.hide();
       if (w.guide) (this.guide ??= new GuideView(this.scene)).sync(w, now, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
       else this.guide?.hide();

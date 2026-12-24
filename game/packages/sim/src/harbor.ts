@@ -35,7 +35,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
-import { tickStorm } from './storm';
+import { LAMP, lateLamp, newLamp, pressLamp, tickLamp, touchLamp } from './lighthouse';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
@@ -108,6 +108,7 @@ function siteOf(def: RoomDef): IceSite {
   }
   return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, lasts: BAY.lasts, bay,
     steams: (w, px, py) => { if (inBox(BAY.road, px - x, py - y) && roadIced(w)) w.ice!.state[IS.steam] = T(BAY.steams); },
+    core: { x: x + LAMP.well[0], y: y + LAMP.well[1], r: LAMP.gem, touch: touchLamp },
     beyond: (w) => (harborPhase(w) <= ICE_PHASE.quay ? undefined : box(BAY.ashore)),
     cutOff: (w, px, py) => harborPhase(w) <= ICE_PHASE.quay && inBox(BAY.rock, px - x, py - y) };
 }
@@ -361,10 +362,11 @@ export function withHarbor(m: Mode): Mode {
       m.state?.(w, opts);
       if (!w.yardFire || !hasHarbor(w.def)) return;
       w.ice = newIce();
+      w.lamp = newLamp();
       w.ice.state[IS.phase] = ICE_PHASE.still; w.ice.state[IS.open] = 1;
     },
-    press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) press(w, inputs); },
-    director: (w) => { m.director(w); if (isHarbor(w)) { tickHarbor(w); if (someone(w)) tickStorm(w); } },
+    press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) { press(w, inputs); pressLamp(w, inputs); } },
+    director: (w) => { m.director(w); if (isHarbor(w)) { tickHarbor(w); tickLamp(w, someone(w)); } },
     late: (w) => {
       m.late?.(w);
       if (!isHarbor(w)) return;
@@ -373,12 +375,13 @@ export function withHarbor(m: Mode): Mode {
       if (!someone(w)) return;
       blow(w);
       lateIce(w);
+      lateLamp(w);
       if ((harborPhase(w) === ICE_PHASE.store || harborPhase(w) === ICE_PHASE.crack) && w.events.some((e) => e.kind === 'cast' && e.look === EL.cold && e.who >= 0 && e.who < MAX_SEATS)) w.ice!.state[IS.cast] = 1;
     },
     feeds: (w, i, id) => (m.feeds?.(w, i, id) ?? 0) + (id === EL.cold && isHarbor(w) && harborPhase(w) !== ICE_PHASE.still && inBox(BAY.near, w.bodies.x[i] - byStore(w, [0, 0])[0], w.bodies.y[i] - byStore(w, [0, 0])[1]) ? ICE.feed : 0),
     noFreeze: (w, i) => (isHarbor(w) && justThawed(w, i)) || (m.noFreeze?.(w, i) ?? false),
     enemies: { ...m.enemies, restAt: (w, i) => (isHarbor(w) ? rest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
-    pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!] : [])],
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!, w.lamp!] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (isHarbor(w)) iceSpawn(w, i); },
     checkpoints: beforeFreePlay(beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
       m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
@@ -396,6 +399,8 @@ export function withHarbor(m: Mode): Mode {
 }
 /** The party at the stair's foot, the gate open and the store wild. */
 function comeDown(w: World): void {
+  const { state, waved } = w.lamp!;
+  state.fill(0); waved.fill(0);
   gateWide(w);
   harborFolkGone(w);
   callHarbor(w);

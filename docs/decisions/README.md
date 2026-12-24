@@ -138,6 +138,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-23 · [The Shield well is a ring of glass shields that swing shut round a ball of light](design/2026-12-23-the-shield-wells-look.md)
 - 2026-12-23 · [The stopped wall keeps trying to reach the cart, so you see what blocks it](design/2026-12-23-the-wall-keeps-trying.md)
 - 2026-12-23 · [Once you have Water, the guards' yard is on fire, and Water is the best way to save it](design/2026-12-23-the-yard-on-fire.md)
+- 2026-12-23 · [Wet, the lighthouse's lightning throws you; dry, it only stings](design/2026-12-23-wet-it-throws-you.md)
 - 2026-12-23 · [The shield fight ends with something having got past the wall](design/2026-12-23-what-got-past-the-wall.md)
 - 2026-12-22 · [The battery's crystal comes apart, and can be put back together](design/2026-12-22-battery-crystal.md)
 - 2026-12-22 · [The battery's crystal bursts with the field clear, one Fire cast lights it, and somebody you know leads you west](design/2026-12-22-crystal-bursts.md)

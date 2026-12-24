@@ -183,7 +183,7 @@ rect('5', 242, -196, 256, -188)
 # taken its middle: 20 u, wider than a wizard on either end sees across. The rock is steep and high in the north and west,
 # where the sea breaks, and slopes to a low saddle in the east, which the causeway comes in over; a few steps lead up to its
 # dry top (design/2026-12-23-the-lighthouse-rock)
-EARTH_WELL, ANVIL = (-244, -50), (-232, -50)     # the quarry's: the well's middle, and the slab's
+EARTH_WELL, ANVIL = (-244, -48), (-232, -48)     # the quarry's: the well's middle, and the slab's
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -8), (-162, -9), (-239, 37)     # middles
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
 SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
@@ -476,7 +476,7 @@ def quarry():
         loose('head', 'dress.road-block-pair', ax, ay, axle - 0.6, 90, "the hammer's head (a stand-in)", scale=1.7),
         {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth well that drives the hammer"},
         {'kind': 'marker', 'id': 'anvil', 'at': c(ANVIL), 'tag': 'landmark', 'name': "the slab's middle, under the hammer's head"},
-        {'kind': 'marker', 'id': 'quarry-trough', 'at': c((-227, -52)), 'name': "where the burst trough runs out over the floor, by the slab"},
+        {'kind': 'marker', 'id': 'quarry-trough', 'at': c((-227, -50)), 'name': "where the burst trough runs out over the floor, by the slab"},
         {'kind': 'marker', 'id': 'quarry-stacks', 'at': c((-221, -39)), 'name': "where the cut blocks are stacked, by the way in"},
         {'kind': 'marker', 'id': 'quarry-mouth', 'at': c((-219, -31)), 'name': "the top of the haul road, where you come in on the quarry floor"},
         {'kind': 'marker', 'id': 'quarry-bend', 'at': c((-250, -86)), 'name': "the bend above the quarry"},

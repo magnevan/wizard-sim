@@ -175,7 +175,7 @@ def world(uid, view):
     quarry = [(-256, -90), (-218, -90), (-218, -82), (-248, -82), (-248, -55), (-226, -55), (-220, -45), (-216, -36), (-172, -36), (-172, -26), (-256, -26), (-256, -90)]
     A(f'<polygon points="{P(quarry)}" class="open"/>')
     A(cliff_ticks([(-248, -80), (-248, -56), (-226, -55), (-220, -45), (-217, -37), (-179, -37)], 1))
-    A('<circle cx="-244" cy="-50" r="2.5" class="mach"/><line x1="-244" y1="-50" x2="-232" y2="-50" class="road"/><circle cx="-232" cy="-50" r="2.5" class="slide"/>')
+    A('<circle cx="-244" cy="-48" r="2.5" class="mach"/><line x1="-244" y1="-48" x2="-232" y2="-48" class="road"/><circle cx="-232" cy="-48" r="2.5" class="slide"/>')
 
     # ---- roads and walks
     for wid, _, parts, _ in WALKS:

@@ -5,11 +5,11 @@ topic: The opening and the battery
 ---
 # The lighthouse's rock, the broken causeway and the way over
 
-**Context.** The harbor has two wells running wild from the start: the icehouse's Cold and, on a rock in the sea, the lighthouse's Lightning. The user agreed to the story and the pictures ("Yes, build toward these", 2026-12-23). Of the pictures before those they had said that the path you freeze should read as a broken path, that the ground out of the lightning's reach should differ subtly instead of by a line, and that the lighthouse belongs on stone. This is the ground, the way over and what is seen from the quay. Nothing on the rock hurts anybody yet. The choices below are the builder's within that picture; the user can turn any of them round after playing.
+**Context.** The harbor has two wells running wild from the start: the icehouse's Cold and, on a rock in the sea, the lighthouse's Lightning. The user agreed to the story and the pictures ("Yes, build toward these", 2026-12-23). Of the pictures before those they had said that the path you freeze should read as a broken path, that the ground out of the lightning's reach should differ subtly instead of by a line, and that the lighthouse belongs on stone. This is the ground, the way over and what is seen from the quay. What the lightning and the waves do to you there is in [its own record](2026-12-23-wet-it-throws-you.md). The choices below are the builder's within that picture; the user can turn any of them round after playing.
 
 **Decision.**
 - **A causeway the storm has broken.** Ragged ends, rubble tipped into the water, torn railings, and three pier stumps in the 20 u between them. The stumps are awash and nobody can stand on them. Your own ice passes them on either side.
-- **Dark wet rock, then pale dry rock.** The causeway comes ashore on a low saddle the waves run over. A few steps lead up to a dry rise with the keeper's hut, the lighthouse and about 9 u of ground before its arch. The bolts come down on the dark rock and in the sea, never on the pale rock and never on the ice.
+- **Dark wet rock, then pale dry rock.** The causeway comes ashore on a low saddle the waves run over. A few steps lead up to a dry rise with the keeper's hut, the lighthouse and about 9 u of ground before its arch. The bolts come down on the dark rock and in the sea, never on the pale rock and never on the icehouse's ice. Your own ice laid against the dark rock counts as part of it.
 - **At least 25 u of open water between the ice and the rock**, so that nobody gets there before they have Cold. No cast is blocked for it.
 - **Both troubles in one picture, once.** As the first wizard is most of the way down the stair, the view pulls out to 90 u, holds for about 2 s and comes back. Nobody loses control and nothing wakes meanwhile. Only screens whose wizard is near follow it, easing in or out when somebody walks into its reach or out of it, and it never comes twice.
 - **At the causeway's end the view leans 11 u west**, so that the far end is in the picture, but only once the icehouse is calm and you have Cold. Before that it would bring the rock within a teleport's reach.
@@ -32,4 +32,4 @@ The [fight on the quay](2026-12-23-the-frozen-bay.md) costs the same on the way 
 
 **Trade-offs.** The road's ice, the crystal and the bolts are drawn by the game, not the map, so that they can melt and flash. The view of both troubles takes 4.2 s of a wide picture in which wizards are small.
 
-**Still open.** What the lightning does to whoever is wet, and mending the well. The waves. Sounds for any of it. The opening ends on the dry rise for now.
+**Still open.** Sounds for any of it. The opening ends on the dry rise for now.

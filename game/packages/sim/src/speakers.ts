@@ -9,6 +9,7 @@ import { ARCH } from './archetypes';
 import { sergeantAtGate } from './battery-guard';
 import { BASIN, bucketHand, byWell } from './basin';
 import { BS } from './bout';
+import { ringSergeant } from './court-ring';
 import { drumLoose, drumStopped } from './drum';
 import { FTAG, flameOn } from './flame';
 import { len } from './geom';
@@ -49,6 +50,8 @@ interface Speaker {
   readonly place: Place;
   /** u within which they are heard. */
   readonly reach: number;
+  /** Heard only on a screen that shows them. */
+  readonly seen?: boolean;
   /** A place they stand, or else their body or a point worked out from the world. */
   readonly stand?: Stand;
   readonly body?: (w: World) => number;
@@ -65,6 +68,8 @@ const SPEAKER_LIST = {
   sergeant: { who: 'Sergeant', place: 'yard', reach: 48, body: sergeant },
   // and once she has come to the battery
   gateSergeant: { who: 'Sergeant', place: 'battery', reach: 50, body: sergeantAtGate },
+  // and home in the court, at the armillary's hanging ring
+  courtSergeant: { who: 'Sergeant', place: 'court', reach: 30, body: (w) => ringSergeant(w) },
   // whoever leads the party west from there (guide.ts)
   // the soldier who holds the ward line with you (flame.ts)
   lineGuard: { who: 'Guard', place: 'battery', reach: 60, body: lineGuard },
@@ -87,7 +92,7 @@ const SPEAKER_LIST = {
   oldSoldier: { who: 'Bram', place: 'yard', reach: 40, spot: (w) => (yardLaid(w) ? [w.bout!.at[0], w.bout!.at[1]] : undefined) },
   // (and as he fights the fire there, and after: yard-fire.ts)
   fireBram: { who: 'Bram', place: 'yard', reach: 40, body: fireBram },
-  dockWorker: { who: 'Dock worker', place: 'harbor', reach: 30, body: (w) => harborBody(w, DOCK) },
+  dockWorker: { who: 'Dock worker', place: 'harbor', reach: 30, seen: true, body: (w) => harborBody(w, DOCK) },
   // the one with his arm in a sling: from the yard he is heard by whoever goes out by the main gate beside it
   slingSoldier: { who: 'Wounded guard', place: 'yard', reach: 45, stand: { from: marker('drum'), at: { calm: [11.86, -5.53], loose: [9.2, -9.2], over: [10, -7.31] } } },
   roadGuard: { who: 'Guard', place: 'road', reach: 30, stand: { from: well, at: [90, 36] } },

@@ -1,7 +1,8 @@
 /**
  * The harbor's people on the way there (docs/campaign/canon.md), once the main gate stands open on the snow. They run in from
  * the quay, the other way along your road, frost on their coats: two together, then one with another over his shoulder and
- * somebody behind them. On the stair a dock worker comes up, stops by you, says what has happened, and runs on.
+ * somebody behind them. On the stair a dock worker comes up, stops by you, says what has happened, and runs on; once the
+ * quay is won they come back (dock-worker.ts).
  *
  * Each comes into the world off everybody's screen, ahead of the foremost wizard, and leaves it once they are past and nobody
  * sees them. They are ally bodies in nobody's way: they run through a wizard, and he through them (Mode.passes). They are hurt and
@@ -27,8 +28,9 @@ export const HARBOR_WAY: readonly (readonly [number, number])[] = [
   [-211, 112], [-211, 64], [-211, 38], [-207, 25], [-198, 18.5], [-116, 18.5], [-108, 20], [-97, 27.6], [-81, 33.2], [-55, 33.2], [-43, 32], [-38, 28], [-33.4, 24], [-31, 18.8], [-25, 17.8],
   [-20, 19], [43, 20], [54, 18.5], [70, 17.5], [86, 10.5], [104, 5], [140, 5],
 ];
-const route: LeadRoute = { x: [], y: [], s: [] };
-HARBOR_WAY.forEach(([x, y], k) => { route.s.push(k ? route.s[k - 1] + len(x - route.x[k - 1], y - route.y[k - 1]) : 0); route.x.push(x); route.y.push(y); });
+/** The same, measured: s is u from the quay. */
+export const harborWay: LeadRoute = { x: [], y: [], s: [] };
+HARBOR_WAY.forEach(([x, y], k) => { harborWay.s.push(k ? harborWay.s[k - 1] + len(x - harborWay.x[k - 1], y - harborWay.y[k - 1]) : 0); harborWay.x.push(x); harborWay.y.push(y); });
 
 export interface HarborPerson {
   readonly id: string;
@@ -65,9 +67,10 @@ export const HARBOR = {
   stuck: 2,
 } as const;
 
-const HP = { wait: 0, run: 1, stop: 2, gone: 3 } as const;
+/** How far one of them has got; `back`: the dock worker's second part. */
+export const HP = { wait: 0, run: 1, stop: 2, gone: 3, back: 4 } as const;
 const N = HARBOR_FOLK.length;
-export const newHarborFolk = (): HarborFolk => ({ phase: new Uint8Array(N), slot: new Int16Array(N).fill(-1), s: new Float64Array(N), warm: new Uint8Array(N), stuck: new Int32Array(N) });
+export const newHarborFolk = (): HarborFolk => ({ phase: new Uint8Array(N), slot: new Int16Array(N).fill(-1), s: new Float64Array(N), warm: new Uint8Array(N), stuck: new Int32Array(N), dock: new Int32Array(3) });
 
 /** Which of them body i is, or -1. */
 export const harborPerson = (w: World, i: number): number => (w.harbor && i >= MAX_SEATS && w.bodies.kind[i] === KIND.ally ? w.harbor.slot.indexOf(i) : -1);
@@ -82,13 +85,13 @@ const here = (w: World, s: number): boolean => w.seats.active[s] !== 0 && w.bodi
 /** The wizard furthest along towards the harbor, as u along their way; Infinity: nobody. */
 function foremost(w: World): number {
   let s = Infinity;
-  for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.min(s, routeAt(route, w.bodies.x[i], w.bodies.y[i]));
+  for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.min(s, routeAt(harborWay, w.bodies.x[i], w.bodies.y[i]));
   return s;
 }
 /** The wizard furthest behind, the same way: they run on till they are past that one too. */
 function hindmost(w: World): number {
   let s = 0;
-  for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.max(s, routeAt(route, w.bodies.x[i], w.bodies.y[i]));
+  for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.max(s, routeAt(harborWay, w.bodies.x[i], w.bodies.y[i]));
   return s;
 }
 function due(w: World, group: number): boolean {
@@ -101,14 +104,14 @@ function due(w: World, group: number): boolean {
 }
 /** The point `s` u along, `side` u to the right of the way there. */
 function beside(s: number, side: number): [number, number] {
-  const [x, y] = routePoint(route, s), [x1, y1] = routePoint(route, s + 0.5), [x0, y0] = routePoint(route, s - 0.5), dx = x1 - x0, dy = y1 - y0, d = len(dx, dy) || 1;
+  const [x, y] = routePoint(harborWay, s), [x1, y1] = routePoint(harborWay, s + 0.5), [x0, y0] = routePoint(harborWay, s - 0.5), dx = x1 - x0, dy = y1 - y0, d = len(dx, dy) || 1;
   return [x - (dy / d) * side, y + (dx / d) * side];
 }
 
 function setOff(w: World, group: number, front: number): void {
   const h = w.harbor!;
   let s = Math.max(0, front - HARBOR.ahead);
-  for (; s > 0 && onScreen(w, ...routePoint(route, s)); s = Math.max(0, s - HARBOR.step));
+  for (; s > 0 && onScreen(w, ...routePoint(harborWay, s)); s = Math.max(0, s - HARBOR.step));
   HARBOR_FOLK.forEach((p, k) => {
     if (p.group !== group) return;
     const at = Math.max(0, s - p.back), i = spawnAlly(w, ARCH.guide, ...beside(at, p.side), {});
@@ -121,7 +124,7 @@ function setOff(w: World, group: number, front: number): void {
 const leave = (w: World, k: number): void => { const h = w.harbor!; if (h.slot[k] >= 0) w.bodies.kind[h.slot[k]] = KIND.none; h.slot[k] = -1; h.phase[k] = HP.gone; };
 
 /** They have all run past, for a start at the quay. */
-export function harborFolkGone(w: World): void { if (w.harbor) for (let k = 0; k < N; k++) leave(w, k); }
+export function harborFolkGone(w: World): void { if (w.harbor) { for (let k = 0; k < N; k++) leave(w, k); w.harbor.dock.fill(0); } }
 
 /** Wizard nearest body i, and how far. */
 function nearestWizard(w: World, i: number): [number, number] {
@@ -134,12 +137,12 @@ export function tickHarborFolk(w: World): void {
   const h = w.harbor!, b = w.bodies;
   if (mainPhase(w) !== MAIN_PHASE.wide || h.phase.every((p) => p === HP.gone)) return;
   workAdd('harbor folk', N);
-  const front = foremost(w), last = hindmost(w), total = route.s[route.s.length - 1];
+  const front = foremost(w), last = hindmost(w), total = harborWay.s[harborWay.s.length - 1];
   if (front === Infinity) return;
   for (let g = 0; g <= HARBOR.west.length; g++) if (HARBOR_FOLK.every((p, k) => p.group !== g || h.phase[k] === HP.wait) && due(w, g)) setOff(w, g, front);
   for (let k = 0; k < N; k++) {
     const i = h.slot[k], p = HARBOR_FOLK[k];
-    if (i < 0) continue;
+    if (i < 0 || h.phase[k] === HP.back) continue;
     if (b.kind[i] !== KIND.ally) { h.slot[k] = -1; h.phase[k] = HP.gone; continue; }
     const push = len(b.kx[i], b.ky[i]);
     if (push > HARBOR.nudge) { b.kx[i] *= HARBOR.nudge / push; b.ky[i] *= HARBOR.nudge / push; }
@@ -148,7 +151,7 @@ export function tickHarborFolk(w: World): void {
     if (!h.warm[k]) b.chill[i] = Math.max(b.chill[i], HARBOR.chill);
     if (p.on !== undefined) { if (h.slot[p.on] < 0) leave(w, k); continue; }
     const was = h.s[k];
-    h.s[k] = routeAt(route, b.x[i], b.y[i], Math.max(0, was - 3), was + 3);
+    h.s[k] = routeAt(harborWay, b.x[i], b.y[i], Math.max(0, was - 3), was + 3);
     if (h.s[k] >= total - 3 || (h.s[k] > last + 10 && !onScreen(w, b.x[i], b.y[i]))) { leave(w, k); continue; }
     if (k === DOCK) {
       const [who, d] = nearestWizard(w, i);

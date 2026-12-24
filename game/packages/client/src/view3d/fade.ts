@@ -65,7 +65,7 @@ const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0
 /**
  * The ground round a wizard on the camera's side (across, toward the camera, u): a building volume hiding any of it
  * fades too (with its range), so a range or tower standing just in front of the walkers doesn't fill that side of the
- * frame, unless a taller volume stands against it from behind (`backs`). Only buildings count; another piece there is
+ * frame, unless a taller volume that it doesn't carry stands against it from behind (`backs`). Only buildings count; another piece there is
  * left whole (no circle).
  * why: code/2026-12-18-camera-side-ground
  */
@@ -262,6 +262,9 @@ function backs(w: Vol, v: Vol, toCam: THREE.Vector3): boolean {
   return ((a.min.x + a.max.x) / 2 - (b.min.x + b.max.x) / 2) * toCam.x + ((a.min.z + a.max.z) / 2 - (b.min.z + b.max.z) / 2) * toCam.z < 0;
 }
 
+/** Whether `w`, a building's volume `j`, stands up on `v` and goes with it: a turret on its roof, not the hall that a porch was grown from. */
+const carries = (v: Vol, w: Vol, j: number): boolean => v.links.includes(j) && w.box.min.y > v.box.min.y + 0.5;
+
 /**
  * Whether the segment from `o` along unit `d` for `far` passes through a volume's prism (its wall's outline, from its
  * foot to its top): the segment clipped by the outline's edges and the height slab (Cyrus-Beck).
@@ -436,8 +439,8 @@ export class Fader {
               const v = vs.vols[i];
               if (!v || !this.onPath(v.box, far) || !throughPrism(this.from, this.dir, far, v)) continue;
               // one standing against a taller volume behind it stays: gone, it would bare that one's plain wall and the
-              // empty floor where it stood
-              if (vs.vols.some((w) => w && w !== v && backs(w, v, this.front))) continue;
+              // empty floor where it stood (a turret on its own roof is no such volume: `carries`)
+              if (vs.vols.some((w, j) => w && w !== v && !carries(v, w, j) && backs(w, v, this.front))) continue;
               const c = cover(o);
               c.vols.add(i);
               for (const j of v.links) c.vols.add(j);
@@ -478,6 +481,13 @@ export class Fader {
       n++;
     }
     this.count = n;
+  }
+
+  /** How far the gate passage that `p` (scene u) hangs in is faded, 0 to 1, for what is drawn on it apart from its building. */
+  passageGone(p: THREE.Vector3): number {
+    let gone = 0;
+    for (const f of this.cutting.values()) f.gates?.forEach((box, i) => { if (f.gate.value[i] > gone && box?.containsPoint(p)) gone = f.gate.value[i]; });
+    return gone;
   }
 
   /** Whether the current ray meets one of a building's parts outside its walls before `far`, of a volume not fading. */

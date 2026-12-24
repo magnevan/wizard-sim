@@ -28,7 +28,7 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const NEAR = 40, LANTERN = 3.9;
 /** The light from the court, from the marker west-gate at the foot of the stair: u across and down, u over the ground there (`by`: over that point's), u wide, how strong; `flat` lies on the floor and goes up and down with it. */
 const GATE: readonly { at: readonly [number, number]; by?: readonly [number, number]; up: number; wide: number; most: number; flat?: boolean }[] = [
-  { at: [2, 6], up: 0.14, wide: 20, most: 0.38, flat: true }, { at: [1, -16], up: 0.14, wide: 13, most: 0.34, flat: true },
+  { at: [9.5, 5], up: 0.14, wide: 24, most: 0.46, flat: true }, { at: [1, -16], up: 0.14, wide: 13, most: 0.34, flat: true },
   { at: [0, -7], by: [0, -7], up: 0.6, wide: 8, most: 0.22 },
   { at: [7.5, 2], up: 1.2, wide: 5, most: 0.34 }, { at: [12, 5], up: 1, wide: 8, most: 0.3 },
 

@@ -16,8 +16,9 @@ const WAVE_AFTER = 1.6, WAVE = 2.2, EVERY = 4;
  * The stretch of each clip that keeps facing ahead, and s there and back: the whole of `idle`, and of the `wave` made on it,
  * looks round behind, which undoes their turning to you. The wave's is one swing of the hand.
  */
-const STAND = { from: 3.4, to: 4, s: 2.6 }, WAVES = { from: 0.39, to: 0.67, s: 0.62 }, NURSE = { from: 0, to: 0.75, s: 3 };
-const sway = (c: { from: number; to: number; s: number }, t: number): number => c.from + (c.to - c.from) * (0.5 - 0.5 * Math.cos((t / c.s) * Math.PI * 2));
+export const STAND = { from: 3.4, to: 4, s: 2.6 };
+const WAVES = { from: 0.39, to: 0.67, s: 0.62 }, NURSE = { from: 0, to: 0.75, s: 3 };
+export const sway = (c: { from: number; to: number; s: number }, t: number): number => c.from + (c.to - c.from) * (0.5 - 0.5 * Math.cos((t / c.s) * Math.PI * 2));
 /** u along the route a wizard is past a leader before the arrow shows, and how far on it points. */
 const AHEAD = 6, POINT = 8;
 /** The most (u) the view leans towards a waiting guard, the share of the way it goes, and how far off one is still leaned to. */

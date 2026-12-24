@@ -45,7 +45,7 @@ export interface EdgeCamera {
 /** A panel lying over the view, screen px. */
 export interface Cover { x0: number; y0: number; x1: number; y1: number }
 
-/** Is enemy i a threat to a wizard of this screen's: near enough, and after somebody or with a way to that wizard? One shut off behind a wall, or making off, isn't. */
+/** Is enemy i a threat to a wizard of this screen's: near enough, and after somebody or, having seen nobody yet, with a way to that wizard? One making off isn't. */
 function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies;
   if (makesOff(w, i)) return false;

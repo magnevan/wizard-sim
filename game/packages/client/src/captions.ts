@@ -95,9 +95,9 @@ export class Captions {
     const body = speakerBody(w, by), spot = body >= 0 ? v.at(body) : speakerAt(w, by, Math.max(0, speakingFor(w, by)));
     if (!spot) return;
     const head = v.toScreen(spot[0], spot[1], HEADS[by] ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = v.prompt ? [v.prompt] : [];
-    let me: Rect | undefined;
     const wide = (feet.y - head.y) * 0.3;
     this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };
+    let me: Rect | undefined;
     if (seat >= 0 && w.seats.active[seat]) {
       const [x, y] = v.at(seat), top = v.toScreen(x, y, HAT), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
       me = { x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y };

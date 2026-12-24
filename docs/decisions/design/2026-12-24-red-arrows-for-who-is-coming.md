@@ -5,7 +5,7 @@ topic: Enemies
 ---
 # A red arrow means somebody can get to you
 
-**Decision.** The red arrows at the edge of the screen show only enemies within 45 u of a wizard on this screen, and only those who are after somebody or have a way to that wizard on foot. One who is shut off behind a wall, or running away from the shield fight, gets none.
+**Decision.** The red arrows at the edge of the screen show only enemies within 45 u of a wizard on this screen, and only those who are after somebody or have a way to that wizard on foot. One who has seen nobody yet and is shut off behind a wall gets none, and neither does one running away from the shield fight. One who is after you keeps its arrow across a wall: it may shoot over it, or be breaking your glass.
 
 A goblin left on the wrong side when the shield fight's wall shuts gets away too. If your own glass stands in its way it beats it down in about 5 s, then runs up the log road it came by. One caught on your side of the wall has nowhere to go, so it fights on.
 

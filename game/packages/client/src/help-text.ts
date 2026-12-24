@@ -146,7 +146,7 @@ const AURA: Partial<Record<Element, Say>> = {
   life: ['Your health slowly comes back.'],
   earth: ['You shove enemies aside as you walk into them.'],
   lightning: ['Lightning keeps striking the nearest enemy.', 'Friends right beside you are struck too.'],
-  arcane: [`Your runes come back ${share(OPENING.regen - 1)} again as fast, but hits cost you more.`, `You lose another ${share(OPENING.share).replace('a ', '')} of every hit, and no ward stops that part. On a friend, they get the runes and you take the extra.`],
+  arcane: [`Your runes come back ${share(OPENING.regen - 1)} again as fast, but hits cost you more.`, `Every hit costs you ${share(OPENING.share)} more, and no ward stops the extra. On a friend, they get the runes and you take the extra.`],
   steam: ['Steam around you scalds enemies who come close and hides you.'],
   ice: ['Ice spikes stab enemies who come close to you.', 'Friends right beside you are stabbed too.'],
 };
@@ -177,10 +177,10 @@ const WEAPON: Partial<Record<Element | 'none', Say>> = {
 };
 const GUARD: Partial<Record<Element | 'none', Say>> = {
   none: ['A light shield you can hold up without slowing down.', 'It blocks a narrow arc. Parrying a shot sends it back.'],
-  earth: ['A tower shield that blocks a wide arc, blows up close too.', 'A parry knocks the attacker down. Nothing pushes you back while you carry it, but you walk slower.'],
+  earth: ['A tower shield that blocks a wide arc and stops melee hits too.', 'A parry knocks the attacker down. Nothing pushes you back while you carry it, but you walk slower.'],
   fire: ['A shield that sets whoever hits you up close alight.', 'A parry sends out a burst of flame. You can\'t be chilled, frozen or set alight while you carry it.'],
   cold: ['A shield that chills whoever hits it up close.', 'A parry freezes them.'],
-  ice: ['A shield that blocks blows up close too, and stabs the attacker.', 'A parry sends out spikes and leaves more on the ground.'],
+  ice: ['A shield that stops melee hits too, and stabs the attacker.', 'A parry sends out spikes and leaves more on the ground.'],
   lightning: ['The weakest block, but its parry shocks every enemy near you.', 'Its Retreat is a short teleport.'],
   water: ['A shield that shoves and soaks whoever hits it up close.', 'A parry sends out a wave. You can\'t burn while you carry it.'],
   arcane: ['The only shield that also blocks beams and sprays.', 'It stores the force of what it blocks. Lower it to fire that back.'],

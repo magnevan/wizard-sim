@@ -5,6 +5,8 @@ topic: Spell grammar and elements
 ---
 # Freezes last twice as long on enemies, as long as before on wizards
 
+**Later the same day** enemies' freezes [got longer again](2026-12-24-a-one-rune-freeze-pays-off.md); wizards' and allies' kept the lengths below.
+
 **Decision.** A soaked body freezes for 3 s at the least chill that freezes and 8 s at full chill (`STATUS.freezeShort`, `STATUS.freeze`); it was 1.5 and 4 s. A barely wet one still gets half of that. The Rime kite's parry freezes for 3 s instead of 1.5. Wizards, and the guards and others on their side, thaw after half of all these (`STATUS.freezeWizard`), so for them nothing changed.
 
 **Why.** The user, after playing: "I think we should increase freeze duration, its way too fast, don't have time to capitalize on it. 2x at least". A freeze takes two casts, and what makes it pay is the third: Earth or Ice that shatters it, Lightning, the blade. The numbers are the smallest that meet "2x at least". Leaving wizards out is Claude's reading: the ask is about using a freeze, and a frozen wizard can only wait. It isn't the same as chill, where the user wanted no special treatment because wizards have tools: frozen, they can't use them.

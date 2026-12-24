@@ -4,7 +4,7 @@
  * court wavers over the west gate's stair and its walls. Read from the world each frame, as the infirmary road's are (road-out.ts). why: design/2026-12-24-the-wagons-and-the-bend
  */
 import * as THREE from 'three';
-import { MAX_SEATS, lampOut, markerOf, westLamps, type World } from '@wizard-sim/sim';
+import { BS_BEND, MAX_SEATS, lampOut, markerOf, westLamps, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { INFIRMARY_LAMPS, ROAD_GLASS, ROAD_HALO, softPuff } from '../world/kit-lights';
 
@@ -21,7 +21,7 @@ export function guttering(s: number): { level: number; violet: number } {
 }
 
 /** Is the whole west road dark, and every street lamp with it? */
-export const lampsOut = (w: World): boolean => !!w.bend && lampOut(w, westLamps(w.def).length - 1) > 0.5;
+export const lampsOut = (w: World): boolean => !!w.bend && w.bend.state[BS_BEND.out] > 0 && lampOut(w, westLamps(w.def).length - 1) > 0.5;
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u to the nearest wizard within which the violet light is drawn, and how high a lantern hangs. */
@@ -31,7 +31,7 @@ const GATE: readonly { at: readonly [number, number]; by?: readonly [number, num
   { at: [2, 6], up: 0.14, wide: 20, most: 0.38, flat: true }, { at: [1, -16], up: 0.14, wide: 13, most: 0.34, flat: true },
   { at: [0, -7], by: [0, -7], up: 0.6, wide: 8, most: 0.22 },
   { at: [7.5, 2], up: 1.2, wide: 5, most: 0.34 }, { at: [12, 5], up: 1, wide: 8, most: 0.3 },
-  { at: [7.7, -14], by: [4, -15], up: 0.8, wide: 4, most: 0.45 }, { at: [14, -17.5], by: [4, -16], up: 0.5, wide: 7, most: 0.34 },
+
 ];
 const LIGHT = 0x7d35ea;
 
@@ -40,6 +40,8 @@ export class WestLamps {
   private flare: THREE.Sprite[] = [];
   private pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private gate: (THREE.Sprite | THREE.Mesh)[] = [];
+  /** The lamps' places and the gate's, looked up once for a map. */
+  private map: { def: World['def']; l: ReturnType<typeof westLamps>; g: ReturnType<typeof markerOf> } | null = null;
   constructor(private parent: THREE.Object3D) { this.group.name = 'west-lamps'; }
 
   // (blended over what is behind it, not added to it: added to snow in the sun it would not show)
@@ -59,7 +61,8 @@ export class WestLamps {
   }
 
   sync(w: World, alpha: number, ground: Ground): void {
-    const l = westLamps(w.def), at = l.map((_, k) => lampOut(w, k)), b = w.bodies, g = markerOf(w.def, 'west-gate');
+    if (this.map?.def !== w.def) this.map = { def: w.def, l: westLamps(w.def), g: markerOf(w.def, 'west-gate') };
+    const { l, g } = this.map, at = l.map((_, k) => lampOut(w, k)), b = w.bodies;
     at.forEach((s, k) => {
       const { level, violet } = guttering(s), m = ROAD_GLASS[INFIRMARY_LAMPS + k], h = ROAD_HALO[INFIRMARY_LAMPS + k];
       m.emissiveIntensity = level * 1.5; m.emissive.copy(WHITE).lerp(VIOLET, violet);

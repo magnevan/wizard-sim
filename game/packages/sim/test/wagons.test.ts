@@ -69,6 +69,21 @@ describe('the haul road\'s runaway wagons', () => {
     expect(wagonOf(w, 0).y - o.y).toBeCloseTo(WAGON.rock, 1);
   });
 
+  it('squeezes nobody into the cliff as it is thrown aside: whoever stands there can walk off', () => {
+    const stuck: string[] = [];
+    for (const x of [23.5, 25, 26, 27, 27.5, 28, 29, 30.5]) for (const y of [-4.2, -3.4]) {
+      const w = start(2), o = head(w), b = w.bodies;
+      run(w, 1); put(w, 33, WAGON.at[0][1]); b.x[1] = o.x + 34;
+      run(w, 6, undefined, () => wagonOf(w, 0).phase === WAGON_PHASE.heave);
+      cast(w, EL.shield, BTN.area, o.x + 30.5, o.y + WAGON.at[0][1]);
+      run(w, 8, undefined, wrecked(w));
+      b.x[1] = o.x + x; b.y[1] = o.y + y; b.hp[1] = 100;
+      run(w, 1);
+      if (!run(w, 10, () => ({ 1: goTo(w, 1, o.x + 36, o.y + 5) }), () => { b.hp[0] = b.hp[1] = 100; return Math.hypot(b.x[1] - o.x - 36, b.y[1] - o.y - 5) < 1; })) stuck.push(`${x},${y}: ${(b.x[1] - o.x).toFixed(1)},${(b.y[1] - o.y).toFixed(1)}`);
+    }
+    expect(stuck).toEqual([]);
+  });
+
   it('stays where it is when its pushers are beaten first', () => {
     const w = start(), b = w.bodies;
     run(w, 1); put(w, 33, 3.4);

@@ -95,12 +95,12 @@ function putAtFoot(w: World): void {
 
 function tickBend(w: World): void {
   const st = w.bend!.state, b = w.bodies;
-  if (st[BS_BEND.phase] === BEND_PHASE.won) { tickLamps(w); return; }
-  const d = nearest(w, byBend(w, [0, 0]));
+  const d = nearest(w, byBend(w, [0, 0])), won = st[BS_BEND.phase] === BEND_PHASE.won;
   if (st[BS_BEND.phase] === BEND_PHASE.on && (w.events.some((e) => e.ev === EV.wiped) || quarryPhase(w) === QUARRY_PHASE.met)) { again(w, quarryPhase(w) !== QUARRY_PHASE.met); return; }   // (or the quarry's fight, still on below, has started over and put them at its own start)
-  if (!st[BS_BEND.laid]) { if (d > BEND.lays || !hammerStopped(w)) return; lay(w); }
+  if (!won && !st[BS_BEND.laid]) { if (d > BEND.lays || !hammerStopped(w)) return; lay(w); }
   // (nobody near: no splashes, but the last archer may be brought down far along the road)
   if (d <= BEND.lays && st[BS_BEND.t]++ % T(BEND.drips) === 0) floorDisc(w, ...byBend(w, BEND.leak), BEND.puddle, EL.water);
+  if (won) { tickLamps(w); return; }
   let left = 0, hurt = false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) { left++; if (b.lastHit[i] > 0) hurt = true; }
   if (!left) { st[BS_BEND.phase] = BEND_PHASE.won; return; }
@@ -114,8 +114,9 @@ function tickLamps(w: World): void {
   const st = w.bend!.state;
   if (st[BS_BEND.since] < T(60)) st[BS_BEND.since]++;
   if (st[BS_BEND.back]) { if (st[BS_BEND.out] && st[BS_BEND.since] >= T(BEND.every)) { st[BS_BEND.out]--; st[BS_BEND.since] = 0; } return; }
-  const l = westLamps(w.def);
-  if (st[BS_BEND.out] >= l.length || (st[BS_BEND.out] && st[BS_BEND.since] < T(BEND.every)) || nearest(w, l[st[BS_BEND.out]]) > BEND.lamp) return;
+  if (st[BS_BEND.out] && st[BS_BEND.since] < T(BEND.every)) return;
+  const next = markerOf(w.def, `west-lamp-${st[BS_BEND.out]}`);
+  if (!next || nearest(w, [next.x, next.y]) > BEND.lamp) return;
   st[BS_BEND.out]++; st[BS_BEND.since] = 0;
 }
 

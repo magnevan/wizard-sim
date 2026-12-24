@@ -44,6 +44,8 @@ export const WAGON = {
   batters: 70,
   /** Thrown aside off a wall: s it takes, and how far across the road from its middle it ends, against the cliff. */
   aside: 0.6, rock: -3.3,
+  /** How fast it squeezes out along the road whoever it pins against the cliff, u/s. */
+  squeeze: 12,
   /** u from the road's head within which the pushers are laid, and a wizard this near one of them, u, is fought instead. */
   lays: 60, minds: 4,
   /** How high across the road the ground still is the road's, u, for finding a wizard on it. */
@@ -201,7 +203,13 @@ function tickWagons(w: World): void {
   for (let k = 0; k < COUNT; k++) tickWagon(w, k);
 }
 
-/** One that isn't rolling is as solid as rock, its ends rounded so that whoever walks into it goes round. */
+/** Is there rock on the way from (x, y) to (x2, y2) for a body of radius r? */
+function rockBetween(w: World, x: number, y: number, x2: number, y2: number, r: number): boolean {
+  const n = Math.ceil(len(x2 - x, y2 - y) / 0.2);
+  for (let q = 1; q <= n; q++) if (wallAt(w, x + ((x2 - x) * q) / n, y + ((y2 - y) * q) / n, r) === TERRAIN_HIT) return true;
+  return false;
+}
+/** One that isn't rolling is as solid as rock, its ends rounded so that whoever walks into it goes round. Whoever it has pinned against the cliff is squeezed out past its nearer end, never into the rock. */
 function holdOff(w: World): void {
   const b = w.bodies;
   for (let k = 0; k < COUNT; k++) {
@@ -213,7 +221,9 @@ function holdOff(w: World): void {
       const d = segLen(b.x[i], b.y[i], g.x - half, g.y, g.x + half, g.y);
       if (d >= min) continue;
       const cx = g.x - half + 2 * half * segT(b.x[i], b.y[i], g.x - half, g.y, g.x + half, g.y), nx = d > 1e-6 ? (b.x[i] - cx) / d : 0, ny = d > 1e-6 ? (b.y[i] - g.y) / d : 1;
-      b.x[i] = cx + nx * min; b.y[i] = g.y + ny * min;
+      if (!rockBetween(w, b.x[i], b.y[i], cx + nx * min, g.y + ny * min, b.r[i] * 0.5)) { b.x[i] = cx + nx * min; b.y[i] = g.y + ny * min; continue; }
+      const out = WAGON.squeeze / 60 * (b.x[i] < g.x ? -1 : 1), to = b.x[i] + out;
+      b.x[i] = rockBetween(w, b.x[i], b.y[i], to, b.y[i], b.r[i] * 0.2) ? b.x[i] - out : to;
     }
   }
 }

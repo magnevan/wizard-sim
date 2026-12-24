@@ -10,8 +10,8 @@ import { canvasTex, softPuff } from '../world/kit-lights';
 
 /** u to the nearest wizard within which it is drawn. */
 const NEAR = 45;
-/** Where it leaves the trough, from the marker quarry-bend, u, and how high over the floor; how thick it is there and at the floor. */
-const LIP = [-1.05, -3.4, 3] as const, THICK = [0.27, 0.2] as const;
+/** Its way out of the trough, from the marker quarry-bend: u across and down, and u over the floor. It begins inside, where the boards hide its end, and the last of these is where it falls from. How thick it is there and at the floor, u; it is thin inside. */
+const LIP = [[-0.1, -3.5, 2.68], [-0.5, -3.45, 2.72], [-0.95, -3.3, 2.72]] as const, THICK = [0.27, 0.2] as const;
 /** Where it lands, from the same marker: over the brute's shoulder and in front of him, since straight on to his head it reads as a hat. */
 const LANDS = [-0.5, -0.45] as const;
 /** Turns of the streaks a second, and drops of the splash. */
@@ -34,12 +34,12 @@ export class BendLeak {
   }
 
   private make(ground: (x: number, y: number) => THREE.Vector3, w: World): void {
-    const [lx, ly] = byBend(w, [LIP[0], LIP[1]]), [px, py] = byBend(w, [...LANDS]), a = ground(lx, ly), b = ground(px, py), pts: THREE.Vector3[] = [];
-    // out level, then down: half a parabola from the lip to the puddle's middle
-    for (let i = 0; i <= 10; i++) { const k = i / 10; pts.push(new THREE.Vector3(a.x + (b.x - a.x) * k, b.y + LIP[2] * (1 - k * k) + 0.03, a.z + (b.z - a.z) * k)); }
+    const [px, py] = byBend(w, [...LANDS]), lip = LIP.map(([x, y, z]) => { const [mx, my] = byBend(w, [x, y]), p = ground(mx, my); return p.clone().setY(p.y + z); }), a = lip[lip.length - 1], b = ground(px, py), pts: THREE.Vector3[] = lip.slice(0, -1);
+    // along the trough, then down: half a parabola from its broken end to the puddle's middle
+    for (let i = 0; i <= 10; i++) { const k = i / 10; pts.push(new THREE.Vector3(a.x + (b.x - a.x) * k, b.y + (a.y - b.y) * (1 - k * k) + 0.03, a.z + (b.z - a.z) * k)); }
     const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 1, 8), pos = geo.attributes.position, uv = geo.attributes.uv, c = new THREE.Vector3(), v = new THREE.Vector3(), curve = new THREE.CatmullRomCurve3(pts);
     for (let i = 0; i < pos.count; i++) {
-      const k = uv.getX(i); curve.getPointAt(k, c); v.fromBufferAttribute(pos, i).sub(c).multiplyScalar((THICK[0] + (THICK[1] - THICK[0]) * k) * (1 + 0.18 * Math.sin(k * 17 + uv.getY(i) * 12))).add(c);
+      const k = uv.getX(i); curve.getPointAt(k, c); v.fromBufferAttribute(pos, i).sub(c).multiplyScalar((THICK[0] + (THICK[1] - THICK[0]) * k) * Math.min(1, 0.15 + k * 5) * (1 + 0.18 * Math.sin(k * 17 + uv.getY(i) * 12))).add(c);
       pos.setXYZ(i, v.x, v.y, v.z); uv.setXY(i, uv.getY(i), 1 - k);
     }
     geo.computeVertexNormals();

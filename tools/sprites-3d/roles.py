@@ -17,6 +17,9 @@ ROLES = {
     'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
     # the goblin with a torch (2026-12-23): the band's moves, and bones for his ears (ears.py). His straw and his torch are the game's own (torch_gear.py)
     'torchbearer': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise'}, 'ears': (0.42, 0.62), 'skin': (6, 1.35, 1.25)},
+    # the goblin that holds magic (2026-12-24): the band's legs and falls; his bolt is a push of both hands, and `haul` is a tug of war's
+    # stance for a portal he holds open. The crest reaches as wide as his ears, so these get no bones of their own. His staff is a file of its own
+    'shaman': {'walk': 'walking', 'run': 'sprint', 'attack': ['mage_soell_cast_3'], 'tune': {'mage_soell_cast_3': {'hit': 11, 'end': 22}}, 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise', 'haul': '01a2a59a_a443'}, 'skin': (6, 1.35, 1.25)},
     # the archer's shot: the arrow leaves at clip frame 39 (render.py --release); the full draw held before it (34..38)
     # is left out, so the game's 1 s wind-up shows the draw rising into the shot
     'archer': {'walk': 'walking', 'run': 'running', 'attack': ['archery_shot'], 'death': 'knock_down', 'loops': BAND,
@@ -59,7 +62,7 @@ ROLES = {
     # the guards' yard's sergeant (2026-12-22): her moves are made by sergeant_moves.py, both hands on the maul; the game
     # plays them by her phase (view3d/bout.ts)
     'sergeant': {'walk': 'sgt_walk', 'run': 'sgt_run', 'attack': [],
-                 'loops': {k: 'sgt_' + k for k in ('idle', 'smash', 'rock', 'thrust', 'kneel')}},
+                 'loops': {k: 'sgt_' + k for k in ('idle', 'smash', 'rock', 'thrust', 'kneel', 'shove', 'stand', 'stride')}},
     # the yard's three soldiers and the start court's people (2026-12-22): scenery, their moves made by people_moves.py;
     # what the soldiers' are for is in view3d/townsfolk.ts. The graduates run out ahead and the young soldier leads the way; the rest only walk, so the run every model must name is the walk
     **{k: {'walk': 'walking', 'run': 'running' if k.startswith('graduate') or k == 'young-soldier' else 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {

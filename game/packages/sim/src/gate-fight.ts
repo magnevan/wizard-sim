@@ -240,7 +240,7 @@ export function tickGateFight(w: World): void {
 export const gateSwing = (w: World): number => (gatePhase(w) === GATE_PHASE.swing ? gateTicks(w) : -1);
 
 /** The starts it is still ahead of. */
-const before = (c: Checkpoint): boolean => c.id === 'start' || c.id === 'court';
+const before = (c: Checkpoint): boolean => c.id === 'start' || c.id === 'courtyard';
 
 /** A world with the fight at its main gate. */
 export function withGateFight(m: Mode): Mode {

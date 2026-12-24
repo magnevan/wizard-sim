@@ -5,7 +5,7 @@
  * The flakes are one mesh that goes along with the camera, the wind another at the gate; neither is drawn away from the snow.
  */
 import * as THREE from 'three';
-import { drumAt, gateSnow, mainGateAt, roadBreaks, YARD_FIRE, type World } from '@wizard-sim/sim';
+import { RING_PHASE, RS, T, ringPhase, drumAt, gateSnow, mainGateAt, YARD_FIRE, type World, roadBreaks } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { turnLeaf } from '../world/kit-fence';
 import { SNOW_GLSL, SNOW_U } from '../world/snow';
@@ -107,6 +107,10 @@ const SOFT = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
+/** s the last of it takes to go once the party has Earth, far off in the quarry: the harbor has long been calm, and the court they come back to is the golden one. */
+const THAWS = 6;
+const thawed = (w: World): number => (!w.ring || ringPhase(w) === RING_PHASE.whole ? 0 : ringPhase(w) !== RING_PHASE.hangs ? 1 : smooth(w.ring.state[RS.t] / T(THAWS)));
+
 export class SnowView {
   private time = { value: 0 };
   private at = { value: new THREE.Vector3() };
@@ -141,7 +145,7 @@ export class SnowView {
   sync(w: World, t: number, target: THREE.Vector3): void {
     turnLeaf(0, w.mainGate!.at[0]); turnLeaf(1, w.mainGate!.at[1]);
     const s = gateSnow(w), k = SNOW_U.snK.value, far = Math.hypot(target.x - k.z, target.z - k.w);
-    k.x = s < 0 || target.x > k.z + OUT ? 0 : smooth((s + 0.15) / SETTLES);
+    k.x = s < 0 || target.x > k.z + OUT ? 0 : smooth((s + 0.15) / SETTLES) * (1 - thawed(w));
     k.y = FROM + RUNS * Math.max(0, s);
     this.gust.value = gustAt(s);
     SNOW_U.snEnds.value.w = s < 0 ? 0 : smooth(s / 7);
@@ -152,7 +156,7 @@ export class SnowView {
     // (all of it gone, only the quay is wet: nowhere else works anything out)
     if (thaw.z > THICKEST * 1.4 && Math.hypot(target.x - thaw.x, target.z - thaw.y) > WET) k.x = 0;
     this.falls.value = 1 - smooth(broke / ENDS);
-    this.flakes.visible = s >= 0 && this.falls.value > 0 && target.x < k.z + BOX[0] / 2;
+    this.flakes.visible = s >= 0 && this.falls.value > 0 && k.x > 0 && target.x < k.z + BOX[0] / 2;
     this.wind.visible = s >= 0 && far < WIND_REACH + BOX[0] / 2;
   }
 

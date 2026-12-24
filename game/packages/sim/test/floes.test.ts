@@ -1,6 +1,6 @@
 // The harbor's last fight (floes.ts): goblins drift past the lighthouse on floes, land soaked on a wave, and the road is clear when the last one falls; with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, FL, FLOES, FLOE_PHASE, IS, KIND, LAMP, LS, MAX_SEATS, T, byStore, cellAt, createWorld, floeAt, floePhase, floeSize, harborFought, hashWorld, iceSite, idles, isWet, restore, rides, roadIced, snapshot, step, thinFrom, waveReach, type World } from '../src';
+import { ARCH, FL, FLOES, FLOE_PHASE, IS, KIND, LS, MAX_SEATS, T, byStore, cellAt, createWorld, floeAt, floePhase, floeSize, harborFought, hashWorld, iceSite, idles, isWet, lampAt, restore, rides, roadIced, snapshot, step, thinFrom, waveReach, type World } from '../src';
 import { hands, inputs, put } from './ice-play';
 import { backOver, floes, from, lastFight, lastInput } from './harbor-play';
 
@@ -85,7 +85,7 @@ describe('the fight', () => {
   });
 
   it('comes to the quay by itself after a while, and waits there for wizards who stay by the lighthouse', () => {
-    const w = mended(); w.lamp!.state[LS.cast] = 1; put(w, 0, ...byStore(w, [LAMP.well[0], LAMP.well[1] + 4]));
+    const w = mended(); w.lamp!.state[LS.cast] = 1; put(w, 0, lampAt(w)[0], lampAt(w)[1] + 4);
     run(w, 110, () => whole(w));
     expect([0, 1, 2].every((k) => w.floes!.state[FL.in + k] > 0)).toBe(true);
     expect(theirs(w, 3)).toHaveLength(11);

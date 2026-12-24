@@ -4,7 +4,7 @@
  */
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
-import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, SURFACE, T, sprayShape } from './config';
+import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, SURFACE, T, grown, sprayShape } from './config';
 import { EL, N_EL, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
@@ -12,7 +12,7 @@ import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
 import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
-import { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
+import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded } from './guards';
 import { ARCHETYPES } from './archetypes';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
@@ -22,32 +22,36 @@ import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
 import { cellAt, floorDisc, surfAt, touchFloor, quenchDrop } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
-import { PIERCE_ONE, spawnMissile, withCoat } from './missiles';
+import { PIERCE_ONE, rockSplash, spawnMissile, withCoat } from './missiles';
 import { arcRadius, shotHash, streamAimD, streamLane, streamLaneOf } from './stream-lanes';
 import { coolSteam, coolSteamAlong, spawnZone } from './zones';
 
-/**
- * How wide a placed spell lands, world units, by its shape and its lead's runes (and Survive's Lingering). The client's
- * Place marker draws this same size.
- */
-export function placeRadius(w: World, src: number, spec: SpellSpec): number {
-  const n = spec.formN;
-  switch (spec.shape) {
-    case 'patch': return (SHAPES.patchRadius + 0.4 * (n - 1)) * lingerSize(w, src);
-    case 'blast': return 2 + 0.4 * n;
-    case 'geyser': return 1.6 + 0.4 * n;
-    case 'spring': return (1.8 + 0.4 * n) * lingerSize(w, src);
-    case 'strike': return 0.9;
-    default: return 1.4;
-  }
+/** A placed spell's radius at one rune of its lead, u (a patch's is SHAPES.patchRadius, read live for Tune). */
+const PLACED: Partial<Record<SpellSpec['shape'], number>> = { blast: 2.4, geyser: 2, spring: 2.2, strike: 0.9 };
+
+/** The placed spells a fixture's extra runes widen. */
+const FIXED_GROWS: readonly SpellSpec['shape'][] = ['patch', 'blast', 'geyser', 'spring'];
+
+/** How wide a placed spell lands, u, by its shape and its lead's `n` runes. */
+export function placeReach(spec: SpellSpec, n = spec.formN): number {
+  const one = spec.shape === 'patch' ? SHAPES.patchRadius : PLACED[spec.shape];
+  return one === undefined ? 1.4 : grown(one, n);
 }
 
-/** How far a ring cast on yourself reaches, u (the nova, the Earthquake, the Discharge; a fixture's own ring), at the `share` it was charged to. */
+/** The same as `src` lands it here: a fixture's grow its own way, and Survive's Lingering makes patches and springs wider. The client's Place marker draws this same size. */
+export function placeRadius(w: World, src: number, spec: SpellSpec): number {
+  const r = !possessed(w, src) ? placeReach(spec) : placeReach(spec, 1) + (FIXED_GROWS.includes(spec.shape) ? possession(w).perRune.place * (spec.formN - 1) : 0);
+  return r * (spec.shape === 'patch' || spec.shape === 'spring' ? lingerSize(w, src) : 1);
+}
+
+/** How far a ring cast on yourself reaches, u, by its shape and its lead's runes: the nova, the Earthquake (1 u more), the Discharge (0.8 more). */
+export const ringReach = (spec: SpellSpec): number =>
+  grown(SHAPES.novaRadius, spec.formN) + (spec.shape === 'quake' ? 1 : spec.shape === 'discharge' ? 0.8 : 0);
+
+/** The same as `src` casts it here (a fixture has its own ring), at the `share` it was charged to. */
 export function ringRadius(w: World, src: number, spec: SpellSpec, share = 1): number {
-  const n = spec.formN;
-  if (spec.shape === 'discharge') return 4 + n;
-  const full = (possessed(w, src) ? possession(w).ring : spec.shape === 'quake' ? SHAPES.novaRadius + 1 : SHAPES.novaRadius) + SHAPES.novaPerRune * (n - 1);
-  return full * chargeReach(share);
+  if (spec.shape === 'discharge') return ringReach(spec);
+  return (possessed(w, src) ? possession(w).ring + possession(w).perRune.ring * (spec.formN - 1) : ringReach(spec)) * chargeReach(share);
 }
 
 /** A charged cast's reach at the `share` it was charged to: CHARGE.minReach of it at the least. */
@@ -139,7 +143,7 @@ export function burstShape(w: World, src: number, spec: SpellSpec, share = 1): {
   const open = possessed(w, src) ? possession(w).open : undefined;
   if (open) return { reach: open.reach + open.perRune * Math.max(0, spec.power - 1), half: open.half };
   const st = stretchOf(w, src);
-  return { reach: imbueReach(spec, st) * chargeReach(share), half: imbueHalf(st) };
+  return { reach: imbueReach(spec, st) * chargeReach(share), half: imbueHalf(st, spec.power) };
 }
 
 /** The imbued burst: every queued element at full power in a short cone in front of you, as Magicka's imbue-and-release. Nothing stays in hand. `k` is the caster's scale. */
@@ -154,7 +158,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       if (line) {
         // along the line: how far out, and how far to the side
         const rx = b.x[i] - x, ry = b.y[i] - y, along = rx * dx + ry * dy, side = Math.abs(rx * dy - ry * dx);
-        if (along < -b.r[i] || along > reach + b.r[i] || side > SHAPES.imbueLineHalf + b.r[i]) continue;
+        if (along < -b.r[i] || along > reach + b.r[i] || side > imbueLineHalf(spec.power) + b.r[i]) continue;
       } else if (!inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
       const power = spec.heal ? 1 : closePower(spec, true, share), ho = hitOpts(p, src, k * power, dx, dy);
       ho.push *= power;
@@ -174,11 +178,47 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
 /** Does this spell burn: Fire in it that neither heals nor turns to steam? */
 const flames = (spec: SpellSpec): boolean => spec.counts[EL.fire - 1] > 0 && !spec.heal && !spec.scald;
 
+/** A rock's hit scale at `charge` (0..1). */
+const rockScale = (charge: number): number => SHAPES.rockTap + (SHAPES.rockFull - SHAPES.rockTap) * charge;
+
+/** A rock's radius in flight, by its lead's runes. */
+const rockSize = (n: number): number => 0.22 + 0.08 * n;
+
+/** Where a held rock would splash if thrown now: the spot it would end at, its flight's direction, and the splash's rings (missiles.ts rockSplash). */
+export interface HeldSplash { x: number; y: number; dx: number; dy: number; rings: [number, number, number] }
+
+/**
+ * Where seat i's charging rock (`spec`) would splash at `charge` (0..1): round the first body or wall on its way. Null when
+ * nothing stands in its way, or it wouldn't splash: a plain rock not fully charged, a heal-stone, ice shards. For the view's aim mark.
+ */
+export function heldSplash(w: World, i: number, spec: SpellSpec, charge: number): HeldSplash | null {
+  const earth = spec.counts[EL.earth - 1];
+  if (spec.shape !== 'missile' || spec.heal || spec.freeze || !earth) return null;
+  let c = 0;
+  for (let e = 0; e < N_EL; e++) if (e !== EL.earth - 1) c += spec.counts[e];
+  if (!c && charge < 1) return null;
+  const b = w.bodies, s = w.seats, aim = len(s.aimX[i], s.aimY[i]);
+  if (aim < 1e-6) return null;
+  const dx = s.aimX[i] / aim, dy = s.aimY[i] / aim, r = rockSize(spec.formN);
+  const x = b.x[i] + dx * (b.r[i] + 0.25), y = b.y[i] + dy * (b.r[i] + 0.25);   // where it leaves the hands (spawnMissile): past whoever stands at your shoulder
+  let reach = SHAPES.rockRange, on = -1;
+  for (let j = 0; j < b.kind.length; j++) {
+    if (j === i || !alive(w, j) || passesTear(w, j, spec.counts, 0)) continue;
+    const d = rayCircle(x, y, dx, dy, b.x[j], b.y[j], b.r[j] + r);
+    if (d >= 0 && d < reach) { reach = d; on = j; }
+  }
+  const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i]);
+  if (wk >= 0) { reach = Math.max(0, wallD - r); on = -1; } else if (on < 0) return null;
+  // a plain rock's splash is even round whoever it struck
+  const round = on >= 0 && !c;
+  return { x: round ? b.x[on] : x + dx * reach, y: round ? b.y[on] : y + dy * reach, dx, dy, rings: rockSplash(earth, c, rockScale(charge)) };
+}
+
 /** Fires a one-shot spell. `face` is the aim in turns, (tx, ty) the clamped target point, `charge` 0..1. */
 export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, tx: number, ty: number, charge: number, ex: FireExtra = {}): void {
   const b = w.bodies, x = ex.ox ?? b.x[src], y = ex.oy ?? b.y[src];
   const dx = cosTurns(face), dy = sinTurns(face);
-  const n = spec.formN, p = spellPayload(spec), k = ex.scale ?? 1, rock = (SHAPES.rockTap + (SHAPES.rockFull - SHAPES.rockTap) * charge) * k;
+  const n = spec.formN, p = spellPayload(spec), k = ex.scale ?? 1, rock = rockScale(charge) * k;
   switch (spec.shape) {
     case 'missile': {
       if (spec.heal) { spawnMissile(w, src, p, dx, dy, 3, (0.7 + 0.3 * charge) * k, tx, ty, ex.ox, ex.oy); break; }
@@ -204,7 +244,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         const sp = SHAPES.rockSpeed;
         w.missiles.vx[m] = dx * sp; w.missiles.vy[m] = dy * sp;
         w.missiles.life[m] = T(SHAPES.rockRange / sp);
-        w.missiles.r[m] = 0.22 + 0.08 * n;
+        w.missiles.r[m] = rockSize(n);
         // no rock pierces, however charged: piercing is Ice's (why: design/2026-12-03-carried-rocks-stop)
         w.missiles.pierce[m] = 0;
         if (charge >= 1) w.missiles.flags[m] |= PF.charged;
@@ -232,7 +272,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       break;
     case 'patch': {
-      // each extra rune of the lead: +0.4 u; steam and caltrops also last SHAPES.lingerPerRune longer
+      // placeRadius says how wide; steam and caltrops also last SHAPES.lingerPerRune longer
       // Lingering (Survive) makes the whole patch wider and what it leaves last longer
       const r = placeRadius(w, src, spec), lasts = lingerLife(w, src) * (ex.lasts ?? 1), longer = (1 + SHAPES.lingerPerRune * (n - 1)) * lasts;
       // Cold without Water is a freezing fog, not ice: it chills
@@ -292,7 +332,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       break;
     case 'palm': {
       // aimed further out it stretches, as the other bursts do. The event marks its middle: `amount` half its reach, `half` its half-angle
-      const st = stretchOf(w, src), reach = palmReach(spec, st), half = palmHalf(st);
+      const st = stretchOf(w, src), reach = palmReach(spec, st), half = palmHalf(st, spec.power);
       for (let i = 0; i < b.kind.length; i++) {
         if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) hit(w, i, p, hitOpts(p, src, SHAPES.palmPower * k, dx, dy));
       }
@@ -553,7 +593,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     return;
   }
   if (spec.shape === 'spray') {
-    const { range, rb } = sprayShape(spec.sizeN, possessed(w, src) ? possession(w).spray(w, src).range : SHAPES.sprayRange);
+    const { range, rb } = possessed(w, src) ? sprayShape(spec.sizeN, possession(w).spray(w, src).range, possession(w).perRune.spray) : sprayShape(spec.sizeN);
     // Rock and barriers stop a spray like a beam: it ends at the wall and wears it down (healing doesn't).
     const [wallD, wk] = clipRay(w, x, y, dx, dy, range, b.team[src]);
     if (wk >= 0 && !spec.heal) batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate, true), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate, true), src, magicOf(spec.counts, 0, rate, true));

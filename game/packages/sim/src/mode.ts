@@ -64,6 +64,8 @@ export interface Possession {
   readonly splash: number;
   /** Its one close blast: Area, and the Weapon's imbued burst too, make a ring this wide on the side it faces. */
   readonly ring: number;
+  /** What each rune past the first adds: to the ring's reach and a placed spell's radius (u), and to the spray's width (sprayShape). */
+  readonly perRune: { readonly ring: number; readonly place: number; readonly spray: number };
   /**
    * It stands in the open: its ring is a whole one, made with the cursor on it (`at`), and aimed anywhere else the Weapon's
    * burst is a fan `reach` u long (`perRune` longer a rune) and `half` turns to either side.

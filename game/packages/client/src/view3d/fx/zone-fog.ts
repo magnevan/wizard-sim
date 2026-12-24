@@ -14,7 +14,7 @@
  * the same; a zone found after a gap (the view's first frame, a jump) is drawn already rolled in.
  */
 import * as THREE from 'three';
-import { veilLeft, DT, MAX_SEATS, MAX_ZONES, STRUCT, ZONE, steamVeil, type World } from '@wizard-sim/sim';
+import { veilLeft, veilReach, DT, MAX_SEATS, MAX_ZONES, STRUCT, ZONE, steamVeil, type World } from '@wizard-sim/sim';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
 import { premulMaterial } from './particles';
@@ -226,12 +226,12 @@ export class ZoneFogs {
       x0 = Math.min(x0, x - r - 1); x1 = Math.max(x1, x + r + 1); z0 = Math.min(z0, y - r - 1); z1 = Math.max(z1, y + r + 1);
     }
     const zones = n;
-    // the Steam veil: the same cloud, carried round its wearer, as wide as it hides them. A veil cast again while worn stays as thick.
+    // the Steam veil: the same cloud, carried round its wearer, as wide as it scalds. A veil cast again while worn stays as thick.
     if (this.steam && at) for (let s = 0; s < MAX_SEATS; s++) {
       if (!steamVeil(w, s)) { this.worn[s] = NaN; continue; }
       if (!(this.worn[s] <= t)) this.worn[s] = watching ? t : t - 9;
       const [x, y] = at(s), age = t - this.worn[s];
-      put(x, y, STRUCT.auraRadius, Math.min(1, veilLeft(w, s) * DT * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil);
+      put(x, y, veilReach(w, s), Math.min(1, veilLeft(w, s) * DT * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil * (STRUCT.auraRadius / veilReach(w, s)) ** 0.35);
     }
     this.damp.value = zones; this.U.uClock.value = t;
     this.geo.instanceCount = n;

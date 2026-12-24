@@ -2,11 +2,11 @@
  * A spray's raindrop for drawing (the sim's test is geom.ts inDrop, its size config.ts sprayShape): the outline from the
  * hands, along the edges tangent to the round bulb and round its far end, as points (sim x, y). `face` in radians.
  */
-import { sprayShape } from '@wizard-sim/sim';
+import { possessed, possession, sprayShape, type World } from '@wizard-sim/sim';
 
-/** The drop's edge half-angle (radians) and reach at n runes. */
-export function sprayDrop(n: number): { range: number; rb: number; half: number } {
-  const d = sprayShape(n);
+/** The drop's edge half-angle (radians) and reach at n runes; a fixture's own, given the world and the seat that casts through one. */
+export function sprayDrop(n: number, w?: World, seat = -1): { range: number; rb: number; half: number } {
+  const d = w && possessed(w, seat) ? sprayShape(n, possession(w).spray(w, seat).range, possession(w).perRune.spray) : sprayShape(n);
   return { range: d.range, rb: d.rb, half: Math.atan(d.tanHalf) };
 }
 

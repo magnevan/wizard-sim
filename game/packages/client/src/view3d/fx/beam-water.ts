@@ -14,7 +14,7 @@
  * hit, the nozzle) and the wet floor.
  */
 import * as THREE from 'three';
-import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
+import { LINE_HEAD, PART_HEAD, beamGirth, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { GroundStrip } from './beam-strip';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
@@ -31,7 +31,7 @@ const FRONT_V = 26;
 /** The jet's flow speed (u/s) at n runes: the Fire beam's 12 + 1.5n and a little more (water under pressure). */
 const flowV = (n: number) => 14 + 1.5 * n;
 /** The jet's radius (u) at n runes: the Fire beam's. */
-const widthW = (n: number) => 0.2 + 0.025 * n;
+const widthW = (n: number) => (0.2 + 0.025 * n) * beamGirth(n);
 
 // ---- the line: empty (the jet is the volume below) ---------------------------------------------------------------------
 
@@ -472,8 +472,8 @@ class WaterParts implements BeamParts {
     if (dir.lengthSq() > 1e-8) dir.normalize(); else dir.set(1, 0, 0);
     (V.uA.value as THREE.Vector3).copy(f.a);
     const floorY = f.groundY - f.a.y;
-    (V.uLo.value as THREE.Vector3).set(-0.4, Math.max(floorY, -1.2), -1.0);
-    (V.uHi.value as THREE.Vector3).set(f.len + 1.0, 1.4, 1.0);
+    (V.uLo.value as THREE.Vector3).set(-0.4, Math.max(floorY, -1.2), -1.0 * beamGirth(n));
+    (V.uHi.value as THREE.Vector3).set(f.len + 1.0, 1.4 * beamGirth(n), 1.0 * beamGirth(n));
     V.uLen.value = f.len; V.uAge.value = f.age; V.uOn.value = f.on; V.uAfterS.value = afterS; V.uFloorY.value = floorY;
     V.uW.value = w; V.uV.value = flow;
     V.uFront.value = f.after > 0 ? f.len : front;

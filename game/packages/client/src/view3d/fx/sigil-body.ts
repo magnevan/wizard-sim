@@ -1,5 +1,5 @@
 import { HasteEchoes } from './haste-echo';
-import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
+import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { BUFF_MUTE, onOption, optNum } from '../../dev-options';
 import { hash, type V3 } from './math';
@@ -110,14 +110,15 @@ export class BodySigils {
         if (by !== i && s.active[by]) link(B, at(by), [x, z], t, K.uKAura.v * on, linkStrain(w, by, i), pal(EL.arcane));
       }
       if (open) opening(B, x, z, t, power * open, pal(EL.arcane));
-      const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, reach = [...elements.keys()].find((e) => REACHES.includes(e));
+      const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, far = (e: number): number => auraReach(w, elements.get(e)!);
+      const reach = [...elements.keys()].filter((e) => REACHES.includes(e)).sort((a, c) => far(c) - far(a))[0];
       if (reach) {
-        const r = STRUCT.auraRadius, color = pal(reach).mid;
+        const r = far(reach), color = pal(reach).mid;
         const alpha = K.uKAura.v * (0.27 + 0.09 * Math.cos(tau * beat(reach)));
         B.ring(B.tintBuf, x, z, r - 0.25, r, color, 0, color, alpha * 0.55);
         B.circle(B.tintBuf, x, z, r, 0.042, color, alpha);
       }
-      for (const [e, k] of elements) aura(B, x, z, t, (e === EL.life ? Math.max(power, LIFE_LEAST * K.uKAura.v) : power) / Math.sqrt(mixed.get(k) ?? 1), pal(e), e, beat(e), b.vx[i], b.vy[i]);
+      for (const [e, k] of elements) aura(B, x, z, t, (e === EL.life ? Math.max(power, LIFE_LEAST * K.uKAura.v) : power) / Math.sqrt(mixed.get(k) ?? 1), pal(e), e, beat(e), b.vx[i], b.vy[i], far(e) / STRUCT.auraRadius);
     }
   }
 
@@ -198,18 +199,20 @@ function link(B: Batch, from: [number, number], to: [number, number], t: number,
   }
 }
 
-function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, cycle: number, vx: number, vz: number) {
+/** One element of an aura round the body. `wide`: how many times the one-rune reach it goes; what reaches further is drawn further out, and thicker. */
+function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal, id: number, cycle: number, vx: number, vz: number, wide: number) {
   const g = B.ground(x, z);
   const k = power * (0.94 + 0.06 * Math.cos(tau * cycle));
   if (id === EL.life) return regeneration(B, x, g, z, t, k, pal);
   B.ring(B.tintBuf, x, z, 0, 1.48, pal.deep, 0.78 * k, pal.mid, 0);
   B.blob(B.glowBuf, x, g + 0.4, z, 1.38, pal.mid, 0.42 * k);
+  if (wide > 1 && REACHES.includes(id)) B.ring(B.tintBuf, x, z, 0.9, 2.3 * wide, pal.mid, 0.3 * k, pal.mid, 0.05 * k);
 
   if (id === EL.earth) return tremor(B, x, z, t, k, pal, vx, vz);
   if (id === EL.lightning) return; // Lightning draws the body arcs with the enemy bolts.
-  if (id === EL.cold || id === EL.ice || id === EL.water) return vapour(B, x, g, z, t, k, pal, id !== EL.water);
+  if (id === EL.cold || id === EL.ice || id === EL.water) return vapour(B, x, g, z, t, k, pal, id !== EL.water, wide);
 
-  if (id === EL.fire) flames(B, x, g, z, t, k);
+  if (id === EL.fire) { flames(B, x, g, z, t, k); licks(B, x, z, t, k, wide); }
 }
 
 /**
@@ -300,6 +303,26 @@ function opening(B: Batch, x: number, z: number, t: number, k: number, pal: Pal)
   B.blob(B.glowBuf, ...core, 0.14 + 0.02 * breath, [3, 2.6, 3.2], k);
 }
 
+/** A Fire aura's reach past the body, from two runes: small tongues that leap from the floor all through it, and embers off them. */
+function licks(B: Batch, x: number, z: number, t: number, k: number, wide: number) {
+  const red: RGB = [0.94, 0.032, 0.002], orange: RGB = [1.5, 0.24, 0.005], gold: RGB = [3, 1.36, 0.09];
+  for (let i = 0; i < Math.round(9 * (wide * wide - 1)); i++) {
+    const phase = t * (0.55 + 0.45 * hash(i + 211)) + hash(i + 223), f = phase % 1, seed = i * 3 + 61 * Math.floor(phase);
+    const a = tau * hash(seed + 5), r = 1.25 + (STRUCT.auraRadius * wide - 1.5) * Math.sqrt(hash(seed + 9)), cx = x + r * Math.cos(a), cz = z + r * Math.sin(a);
+    const up = Math.sin(Math.PI * f) ** 0.6, tall = 0.6 + 0.7 * hash(seed + 13), g = B.ground(cx, cz) + 0.03;
+    // three tongues off one spot, the middle one tallest
+    for (let q = -1; q <= 1; q++) {
+      const px = cx + 0.08 * q, pz = cz + 0.03 * q * q, h = up * tall * (q ? 0.6 : 1), sway = 9 * t + seed + q;
+      const path = Array.from({ length: 8 }, (_, j): V3 => { const u = j / 7; return [px + 0.13 * q * Math.sin(2.4 * u) + 0.1 * u * Math.sin(3.5 * u - sway), g + h * u, pz]; });
+      B.ribbon(B.tintBuf, path, 0.36, red, 0.9 * k * up, red, 0.6 * k * up, 0);
+      B.ribbon(B.glowBuf, path, 0.24, orange, k * up, orange, 0.5 * k * up, 0);
+      B.ribbon(B.glowBuf, path.slice(0, 5), 0.13, gold, k * up, orange, 0.8 * k * up, 0);
+    }
+    B.blob(B.glowBuf, cx, g + 0.15, cz, 0.75, orange, 0.28 * k * up);
+    B.blob(B.glowBuf, cx + 0.3 * Math.sin(seed + 3 * f), g + 0.5 + 1.4 * f, cz, 0.05, gold, k * up, 0.6);
+  }
+}
+
 function flames(B: Batch, x: number, g: number, z: number, t: number, k: number) {
   const red: RGB = [0.94, 0.032, 0.002], orange: RGB = [1.5, 0.24, 0.005], gold: RGB = [3, 1.36, 0.09];
   for (let i = 0; i < 17; i++) {
@@ -364,30 +387,31 @@ function tremor(B: Batch, x: number, z: number, t: number, k: number, pal: Pal, 
   }
 }
 
-function vapour(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal, frost: boolean) {
+function vapour(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal, frost: boolean, wide: number) {
   const fog: RGB = frost ? [0.72, 0.92, 1] : [0.37, 0.82, 0.97];
+  const spread = 1 + 0.2 * (wide - 1);
   // Low banks of vapour spill out from the robe. Mist curls higher at the back.
-  for (let i = 0; i < (frost ? 18 : 36); i++) {
+  for (let i = 0; i < Math.round((frost ? 18 : 36) * wide ** 1.5); i++) {
     const phase = t * (0.36 + 0.32 * hash(i)) + hash(i + 80);
     const f = phase % 1, seed = i + Math.floor(phase) * 53;
     const a = i * 2.4 + hash(seed) + f * (frost ? 0.35 : 1.5);
     const lift = (0.42 + hash(seed + 37)) * (1 - 0.7 * Math.max(0, Math.sin(a)));
     const h = frost ? 0.18 : 0.14 + lift * Math.sin(f * Math.PI);
-    const p = polar(x, g + h, z, 0.46 + 1.43 * f, a);
+    const p = polar(x, g + h, z, 0.46 + 1.43 * f * wide * spread, a);
     const alpha = k * Math.sin(Math.PI * f);
-    const size = 0.38 + 0.5 * f;
+    const size = 0.38 + 0.5 * f * wide;
     B.blob(B.tintBuf, ...p, size, frost ? fog : pal.mid, 0.39 * alpha);
     B.blob(B.tintBuf, p[0], p[1] + 0.17, p[2], size * 0.92, fog, 0.46 * alpha);
     B.blob(B.glowBuf, ...p, size, fog, alpha * 0.13);
   }
-  if (!frost) return waves(B, x, g, z, t, k, pal);
+  if (!frost) return waves(B, x, g, z, t, k, pal, wide);
 
   // Diamond dust floats above the banks. Each flash has a short, sharp peak.
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < Math.round(45 * wide); i++) {
     const phase = t * (0.66 + hash(i) * 0.65) + hash(i + 4);
     const f = phase % 1, seed = i + Math.floor(phase) * 71;
     const a = tau * hash(seed) + f * 0.31;
-    const p = polar(x, g + 0.28 + hash(seed + 71) * 1.48 + 0.42 * f, z, 0.67 + hash(seed + 83) * 1.2, a);
+    const p = polar(x, g + 0.28 + hash(seed + 71) * 1.48 + 0.42 * f, z, 0.67 + hash(seed + 83) * 1.2 * wide * spread, a);
     const flash = Math.sin(Math.PI * f) ** 6;
     const light = k * (0.3 * Math.sin(Math.PI * f) + flash);
     B.blob(B.glowBuf, ...p, 0.085 + 0.17 * flash, pal.mid, light);
@@ -403,7 +427,8 @@ function vapour(B: Batch, x: number, g: number, z: number, t: number, k: number,
   }
 }
 
-function waves(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal) {
+function waves(B: Batch, x: number, g: number, z: number, t: number, k: number, pal: Pal, wide: number) {
+  const spread = 1 + 0.2 * (wide - 1);
   // A raised lip rolls out through the vapour, breaking into foam along the crest.
   for (let i = 0; i < 3; i++) {
     const f = (t * 0.51 + i / 3) % 1;
@@ -411,11 +436,11 @@ function waves(B: Batch, x: number, g: number, z: number, t: number, k: number, 
     const crest = (j: number): V3 => {
       const a = tau * j / 72;
       const swell = Math.sin(4 * a + 3 * t + i) + 0.45 * Math.sin(9 * a - 5 * t);
-      return polar(x, g + 0.08 + (0.22 + 0.13 * swell) * alpha, z, 0.46 + 1.94 * f + 0.067 * swell, a);
+      return polar(x, g + 0.08 + (0.22 + 0.13 * swell) * alpha, z, 0.46 + 1.94 * f * wide * spread + 0.067 * swell, a);
     };
     const line = Array.from({ length: 73 }, (_, j) => crest(j));
     for (let j = 0; j < 72; j++) {
-      const foot = (n: number) => polar(x, g + 0.035, z, 0.22 + 1.94 * f, tau * n / 72);
+      const foot = (n: number) => polar(x, g + 0.035, z, 0.22 + 1.94 * f * wide * spread, tau * n / 72);
       B.quad(B.tintBuf, foot(j), foot(j + 1), line[j + 1], line[j], pal.deep, 0, pal.mid, alpha * 0.84);
       if (line[j][1] > g + 0.31) B.blob(B.glowBuf, ...line[j], 0.04 + 0.085 * hash(j), pal.light, alpha);
     }

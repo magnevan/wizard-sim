@@ -23,7 +23,7 @@
  *
  * No layer is a cluster of sprites.
  *
- * Sizes and timing are the sim's: the radius from the burst event (SHAPES.novaRadius + novaPerRune a rune), the sim
+ * Sizes and timing are the sim's: the radius from the burst event (the sim's ringReach), the sim
  * hits the whole disc at once, and the front reaches a three-unit ring in COLD.reach, a bigger ring slower in
  * proportion (ring-shape.ts), so the front always travels at the same speed. The front follows a caster who walks,
  * most of the way (RING.follow); the rime stays where it was cast.
@@ -54,7 +54,7 @@ export const COLD = {
   /** The rime: whole until `rimeHold` s, melted by `rimeHold + rimeMelt + rimePerRune × (n - 1)`. */
   rimeHold: 1.1, rimeMelt: 1.9, rimePerRune: 0.25,
   /** The snow wall riding over the ice: its height at one rune and per extra rune (u), and how far its top leans out. */
-  blast: 0.95, blastPerRune: 0.15, blastLean: 0.45,
+  blast: 0.95, blastPerRune: 0.35, blastLean: 0.45,
 };
 
 /** At five runes the front stands this much longer (in units of its reach time) before it breaks. */

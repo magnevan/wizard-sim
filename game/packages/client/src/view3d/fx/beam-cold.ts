@@ -22,7 +22,7 @@
  * 3d.beam.cold.vapour = 0 draws the round-1 vapour instead (a constant-width column with pulses down a thin core).
  */
 import * as THREE from 'three';
-import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
+import { LINE_HEAD, PART_HEAD, beamGirth, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { GroundStrip } from './beam-strip';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { COLD_RAMP, DEPTH, HASH, MARCH, NOISE } from './glsl';
@@ -272,7 +272,8 @@ export class ColdVolume {
     if (L > 1e-4) u.uDir.value.set(dx / L, 0, dz / L);
     u.uSide.value.set(-u.uDir.value.z, 0, u.uDir.value.x);
     u.uA.value.copy(f.a);
-    u.uW.value = 0.17 + 0.02 * f.n; u.uLen.value = f.len; u.uClock.value = f.t; u.uAge.value = f.age; u.uOn.value = f.on; u.uAfter.value = Math.min(1, f.after * 3);
+    const girth = beamGirth(f.n);
+    u.uW.value = (0.17 + 0.02 * f.n) * girth; u.uLen.value = f.len; u.uClock.value = f.t; u.uAge.value = f.age; u.uOn.value = f.on; u.uAfter.value = Math.min(1, f.after * 3);
     const front = Math.min(f.len, Math.max(0, f.age) * FRONT_V), arrive = f.len / FRONT_V;
     u.uFront.value = f.after > 0 ? f.len : front;
     u.uIgn.value = f.hit && front >= f.len - 1e-3 ? f.age - arrive : -1;
@@ -280,7 +281,7 @@ export class ColdVolume {
     u.uV.value = 13 + 1.5 * f.n; u.uPV.value = 14 + 0.5 * f.n; u.uFloorY.value = f.groundY + 0.02;
     u.uHitAge.value = Math.max(0, u.uIgn.value);
     const below = f.a.y - f.groundY;
-    u.uLo.value.set(-0.5, -below, -0.8); u.uHi.value.set(f.len + 0.7, 0.9, 0.8);
+    u.uLo.value.set(-0.5, -below, -0.8 * girth); u.uHi.value.set(f.len + 0.7, 0.9 * girth, 0.8 * girth);
     this.mesh.visible = f.len > 0.01 && (f.on > 0 || f.after < 0.4);
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
@@ -629,7 +630,7 @@ class ColdParts implements BeamParts {
     if (f.hitOn > 0) { if (!this.hitSeen) { this.hitT0 = age; this.hitEnd = Infinity; this.hitSeen = true; this.hitN++; } }
     else if (this.hitSeen) { this.hitEnd = age; this.hitSeen = false; }
     // the rime
-    this.RU.uRimeAge.value = age; this.RU.uRimeAfter.value = f.after; this.RU.uRimeW.value = 0.09 + 0.012 * n;
+    this.RU.uRimeAge.value = age; this.RU.uRimeAfter.value = f.after; this.RU.uRimeW.value = (0.09 + 0.012 * n) * beamGirth(n);
     this.RU.uRimeHit.value = this.hitT0 >= 0 ? smooth(0, 0.6, Math.min(age, this.hitEnd) - this.hitT0) : 0;
     this.rime.mesh.visible = f.len > 0.05;
     if (this.rime.mesh.visible) this.rime.set(f.a.x, f.a.z, f.b.x, f.b.z, 1.0 + 0.6 * this.RU.uRimeHit.value, 0.9);
@@ -641,7 +642,7 @@ class ColdParts implements BeamParts {
     const len = f.len;
     this.dir.subVectors(f.b, f.a); if (len > 1e-3) this.dir.divideScalar(len); else return false;
     if (!f.hit) return false;
-    const sz = 0.8 + 0.1 * f.n;
+    const sz = (0.8 + 0.1 * f.n) * beamGirth(f.n);
     // over an upright ellipsoid a little below the contact, so the frost takes the body, not one point
     this.tmp.set(hash(i, c, 11) * 2 - 1, hash(i, c, 12) * 1.6 - 0.5, hash(i, c, 13) * 2 - 1).normalize();
     const rr = 0.6 + 0.4 * hash(i, c, 14);

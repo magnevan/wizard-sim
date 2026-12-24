@@ -32,7 +32,7 @@ import { aimedAt } from '../patients';
 import * as THREE from 'three';
 import {
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
-  N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, imbueLine, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
+  N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
@@ -580,6 +580,21 @@ export class Standins {
     }
   }
 
+  /**
+   * Where a rock held charging would splash: its true size, on whoever or whatever it would strike. The part the hit reaches is
+   * drawn full, and past it a thin line round what only gets the status. Everyone sees it, since a splash hurts friends too.
+   */
+  private splashMark(w: World, i: number, t: number, own: boolean): void {
+    const spec = specOf(w, i), m = heldSplash(w, i, spec, Math.min(1, w.seats.chanTicks[i] / chargeTicks(spec)));
+    if (!m) return;
+    const B = this.batch, P = specPal(spec), a = own ? 1 : 0.55, [r1, r2, r3] = m.rings, beat = 0.9 + 0.1 * Math.sin(t * 7);
+    B.ring(B.aimBuf, m.x, m.y, 0, r1, P.mid, 0.12 * a, P.mid, 0.42 * a);
+    // a dark line with a bright one inside it, to show on pale stone and on grass alike
+    B.circle(B.aimBuf, m.x, m.y, r1, 0.12, P.deep, 0.9 * a * beat);
+    B.circle(B.aimBuf, m.x, m.y, r1 - 0.13, 0.1, P.light, 0.9 * a * beat);
+    for (const r of [r2, r3]) if (r > r1 + 0.01) B.circle(B.aimBuf, m.x + m.dx * r * SHAPES.splashAhead, m.y + m.dy * r * SHAPES.splashAhead, r, 0.06, P.mid, 0.45 * a);
+  }
+
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, B = this.batch, t = f.t;
     // every seat's held imbued burst (Shift+RMB held): its ring on yourself, else its cone or line toward the aim
@@ -600,16 +615,17 @@ export class Standins {
       }
       const st = imbueStretch(d), palm = spec.shape === 'palm', fan = burstShape(w, i, spec, share), reach = palm ? palmReach(spec, st) : fan.reach, face = Math.atan2(s.aimY[i], s.aimX[i]);
       if (imbueLine(spec)) {
-        const ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;
-        B.strip(B.tintBuf, x, y, ex, ey, SHAPES.imbueLineHalf * 2, P.mid, 0.2 * a);
+        const wide = imbueLineHalf(spec.power), ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * wide, ny = Math.cos(face) * wide;
+        B.strip(B.tintBuf, x, y, ex, ey, wide * 2, P.mid, 0.2 * a);
         B.strip(B.tintBuf, x + nx, y + ny, ex + nx, ey + ny, 0.1, P.deep, a);
         B.strip(B.tintBuf, x - nx, y - ny, ex - nx, ey - ny, 0.1, P.deep, a);
         continue;
       }
-      const half = (palm ? palmHalf(st) : fan.half) * TAU;
+      const half = (palm ? palmHalf(st, spec.power) : fan.half) * TAU;
       B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
       B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
     }
+    for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.charge) this.splashMark(w, i, t, i === f.localSeat);
     aimedAt.clear();
     // the local seat's Place (Area held) or turret (Force held) preview
     const i = f.localSeat;

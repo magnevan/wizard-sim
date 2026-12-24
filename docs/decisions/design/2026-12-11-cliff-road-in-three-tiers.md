@@ -13,4 +13,6 @@ topic: World, map and story
 
 **Rejected.** The ledge round the sea wall: too little room, and it needed building onto the finished courtyard. Folding Earth into the harbor's own climb, the brief's first cut if the hour runs long: kept as a cut, not the plan.
 
+**Since 2026-12-24** [a quarry on the haul road](2026-12-24-the-quarry-on-the-haul-road.md) stands in place of the tiers. The climb from the harbor and the way home from the west hold.
+
 **Record.** [The opening thread](../../threads/opening.md), [the start and the yard](2026-12-11-open-court-start-beside-the-yard.md).

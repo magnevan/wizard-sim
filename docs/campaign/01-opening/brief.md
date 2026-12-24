@@ -25,7 +25,7 @@ Where each stop stands, stage by stage, is the board at the top of the [Opening 
 | 3 | The ward line, behind the academy | Shield (third: the user) | burn something off the pylons (the user; what it is, open) | rift wolves, goblin archers' volleys, guards beside you | 8 |
 | 4 | The waterworks: [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) | Water | clear the Water well and mend it by hand | goblins with torches; the basin fills | 7 |
 | 5 | [The harbor](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) | Cold, then Lightning | calm the icehouse's crystal, then the lamp tower | goblins over the frozen bay; the friendly-fire lesson | 10 |
-| 6 | The cliff road | Earth | wash the buried anchor clear with Water | crag rams, archers | 5 |
+| 6 | The quarry ([since 2026-12-24](../../decisions/design/2026-12-24-the-quarry-on-the-haul-road.md)) | Earth | stop the runaway hammer | brutes, archers | 5 |
 | 7 | The courtyard finale | Arcane | lock the armillary's rings | the warband and beasts, the rift aurochs | 10 |
 
 You pass back through the courtyard after the battery (the ward bell) and after the ward line (out to the gorge). The courtyard's exits (the user, 2026-11-22): the battery's bridge is the main gate, with the infirmary just outside on that road; the north road through the great hall leads to the ward line; a path up the stream past the bridge leads to the gorge; the finale arrives up from the sea landing, from the cliff road. The journey is in [the courtyard's read](court-read.md#the-journey).

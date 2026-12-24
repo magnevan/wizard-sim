@@ -1,6 +1,6 @@
 /**
  * The harbor's second trouble, drawn (sim harbor.ts): the lighthouse on its rock throwing lightning at the sea and at the low
- * end of its own rock, its crystal, and the ice over the cliff road's foot, which steams under Fire, drips once the store is
+ * end of its own rock, its crystal, and the ice over the haul road's foot, which steams under Fire, drips once the store is
  * calm and sinks away when it melts. Bolts and ice are worked out from the sim's clock and state, so every screen
  * shows the same ones and a rollback needs nothing undone. Nobody is hurt by them yet. Nothing is in the scene while nobody is near.
  * why: design/2026-12-23-the-lighthouse-rock

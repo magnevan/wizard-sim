@@ -55,23 +55,25 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('c', 't-causeway', "the stone causeway to the lighthouse's rock, its middle gone", -12, 'flags', 'open', True),
     ('L', 't-islet', "the lighthouse's rock: the low, wet part the waves run over", -12, 'skerry', 'open', True),
     ('O', 't-islet-dry', "the lighthouse's rock: its dry top, out of the waves' reach", -10, 'skerry-dry', 'open', True),
-    ('J', 't-tier-0', 'the foot of the cliff road, under the ice', -12, 'dirt', 'open', True),
-    ('M', 't-tier-1', 'the cliff road, middle tier', -8, 'dirt', 'parapet', True),
-    ('N', 't-tier-2', 'the cliff road, top tier', -4, 'dirt', 'parapet', True),
+    ('J', 't-tier-0', 'the foot of the haul road, under the ice', -12, 'dirt', 'open', True),
+    ('N', 't-tier-2', 'the haul road, the bend', -4, 'dirt', 'open', True),
+    # the quarry in the cliff behind the harbor (design/2026-12-24-the-quarry-on-the-haul-road)
+    ('9', 't-quarry', 'the quarry floor', -8, 'rock', 'open', True),
+    ('h', 't-quarry-bench', 'the benches cut in the quarry face', -5, 'rock', 'open', False),
+    ('U', 't-m-earth', "the Earth well that drives the quarry's hammer (a stand-in)", -7, 'brass', 'retain', False),
+    ('y', 't-anvil', "the slab the quarry's hammer comes down on, level with the floor", -8, 'flags', 'open', True),
     # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
     # middle, frayed into the lawn and dressed at its margins; why: code/2026-12-17-fight-grounds), level with the ground
     # round it, and its machine (a brass block with a parapet edge, as
     # a wall edge dresses it as a building with windows), from the sheet's
     # fight rectangles and machine marks (make.py), so a walker can tell where each stop's beat happens
     ('g', 't-fight-battery', "the battery's fight ground, north of its wall", 6, 'arena', 'parapet', True),
-    ('j', 't-fight-cliff', "the cliff road's fight ground on the middle tier", -8, 'arena', 'parapet', True),
     ('m', 't-m-bench', 'the bench machine that dies (the start)', 1.5, 'brass', 'parapet', False),
     ('n', 't-m-infirmary', "the infirmary's well (a stand-in)", -7, 'brass', 'parapet', False),
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
     ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
     ('u', 't-m-water', "the ground the Water well stands on, under its round steps", 0.14, 'flags', 'open', False),
     ('v', 't-m-cold', "the icehouse's Cold crystal (a stand-in)", -11.1, 'flags', 'retain', False),
-    ('y', 't-m-anchor', "the cliff road's buried anchor", -2.5, 'brass', 'parapet', False),
 ]
 
 grid = [['S'] * NX for _ in range(NY)]
@@ -134,11 +136,15 @@ rect('F', -196, -258, 196, -152)
 STRIP_S, TIMBER_X, LOG_X, LOG_LOW = -188, (56, 62), 112, 108
 rect('A', 50, STRIP_S + G, 196, -152)
 rect('4', 50, -258, 196, STRIP_S, only='F')      # an open lawn with rock edges, as out to the ravine
-# the cliff road: two broad tiers down the cliff, the lower one straight over the bay, and west of the quay the foot
-# of its last flight. The cliff itself comes down to the quay's north end
+# the haul road and the quarry it serves (design/2026-12-24-the-quarry-on-the-haul-road): up from the quay's north end along
+# the cliff's foot over the bay to the quarry floor, open to the bay on its south so nothing stands between it and the camera;
+# out of the floor's north-west corner by a cut up to the bend, and up on to the plateau. The benches reach to the bend's south
+# edge, a little below it, for the same reason
 rect('b', -310, -24, -142, 100, only='SA')
-rect('N', -302, -72, -158, -50); rect('M', -302, -48, -158, -26)
-rect('J', -188, -24, -172, 0); rect('A', -170, -40, -140, -4); rect('A', -178, -24, -170, -12)
+rect('h', -246, -80, -222, -54); rect('h', -226, -66, -212, -48); rect('h', -228, -56, -216, -44); rect('h', -264, -48, -252, -30); rect('h', -258, -34, -250, -28)
+poly('9', [(-255, -27), (-255, -31), (-251, -31), (-251, -49), (-257, -49), (-259, -57), (-249, -57), (-249, -53), (-245, -53), (-245, -55), (-227, -55), (-227, -51), (-221, -51), (-221, -45), (-217, -45), (-217, -25), (-255, -25)])
+rect('9', -256, -80, -248, -48); rect('N', -256, -90, -218, -82)
+rect('J', -216, -36, -172, -26); rect('J', -188, -26, -172, 0); rect('A', -170, -40, -140, -4); rect('A', -178, -24, -170, -12)
 # the river and its gorge
 line('V', RIVER, 9)
 # the gorge bridge, at the ward field's height: paved between its rails from the battery's steps over the gorge and on to
@@ -177,6 +183,7 @@ rect('5', 242, -196, 256, -188)
 # taken its middle: 20 u, wider than a wizard on either end sees across. The rock is steep and high in the north and west,
 # where the sea breaks, and slopes to a low saddle in the east, which the causeway comes in over; a few steps lead up to its
 # dry top (design/2026-12-23-the-lighthouse-rock)
+EARTH_WELL, ANVIL = (-244, -50), (-232, -50)     # the quarry's: the well's middle, and the slab's
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -8), (-162, -9), (-239, 37)     # middles
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
 SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
@@ -197,7 +204,7 @@ ROADS = [
     [(390, -50), (390, -92), (326, -156), (298, -156)],                                                       # B: the plateau east of the gorge
     [(57, -80), (74, -110), (118, -128), (170, -128), (214, -128)],                                           # D: the gorge path, to the chain house's door
     [(168, -90), (133, -55)],                                                                                 # E: from the basin straight (45 degrees) to walk A by the main gate
-    [(-95, -47), west_end, (-148, -27), (-148, -8)], [west_end, (-150, -58), (-156, -66)],                                # the harbor road, the west road
+    [(-95, -47), west_end, (-148, -27), (-148, -8)], [west_end, (-150, -58), (-150, -66), (-170, -86), (-218, -86)],                # the harbor road, the west road to the quarry's bend
 ]
 # the infirmary road runs out of its place's east edge (x 364) at y 56: the shore road's stub starts at x 360 so its cap fills the full road width right at the place's seam, then
 # runs level a few cells, then climbs at exactly 45 degrees (a 20 u run for a 20 u rise) and straight north to the cliff foot
@@ -249,7 +256,7 @@ rect('R', 254, -62, 266, -54); rect('l', 268, -58, 306, -54); rect('l', 306, -58
 # up a ramp to the ledge, and back west up to the road's pad (r-battery-1 and -2)
 rect('R', 384, -62, 396, -54); rect('l', 346, -58, 382, -54); rect('l', 338, -58, 346, -48); rect('r', 348, -52, 396, -48)
 rect('r', 384, -48, 396, -10); rect('R', 290, -176, 306, -152)
-rect('R', -152, -14, -144, -4, only='AR'); rect('R', -156, -72, -148, -60, only='AR')
+rect('R', -152, -14, -144, -4, only='AR'); rect('R', -216, -90, -208, -82, only='AR')
 
 # groves along the coast road (walks A and B): trees by the main gate road, and round the lawn run up to the battery,
 # where walk B's ambush comes out of them (the scatter g-coast)
@@ -309,7 +316,7 @@ for i in range(9):
 # the basin already stand). STOPS also places a marker per stop for the walk check and the map editor.
 rect('g', 256, -250, 340, -218, only='T')
 disc('v', CRYSTAL, 2.1, only='x')
-rect('j', -250, -48, -200, -34, only='M')
+disc('U', EARTH_WELL, 2.9, only='9'); disc('y', ANVIL, 2.9, only='9')
 STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) on the sheet
     ('stop-s', 'the start: the bench machine dies as the postings are read', 'm', (44, -142, 48, -138)),
     ('stop-0', 'the drill yard: the hands test', None, (-96, -112, -96, -112)),
@@ -319,7 +326,7 @@ STOPS = [   # id, name, machine glyph or None, machine's rect (x0, y0, x1, y1) o
     ('stop-4', "the dry basin: clear the burning creatures off the Water well and mend it, Water; the basin fills", None, (204, -112, 204, -112)),
     ('stop-5a', "the harbor: calm the icehouse's crystal, Cold", None, (-162, -5, -162, -5)),
     ('stop-5b', 'the harbor: the lighthouse on its rock, Lightning', None, (-236, 49, -236, 49)),
-    ('stop-6', 'the cliff road: wash the buried anchor clear, Earth', 'y', (-270, -60, -266, -56)),
+    ('stop-6', "the quarry: stop the hammer, Earth", None, (-238, -44, -238, -44)),
     ('stop-7', 'the finale: lock the armillary, Arcane', None, (0, 0, 0, 0)),
 ]
 for sid, _n, g, (x0, y0, x1, y1) in STOPS:
@@ -341,6 +348,7 @@ def flight_s(fid, name, x0, x1, row):   # heading south from the corner row `row
     return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) + 0.5], [cx(x1), cy(row) + 0.5]]}
 def flight_n(fid, name, x0, x1, row): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(x0), cy(row) - 0.5], [cx(x1), cy(row) - 0.5]]}
 RAMP = 0.2   # the roads' ramps: rise over run, 1 in 5
+HAUL = 0.25  # the haul road's: the lowest one's foot stays clear of the corner by the icehouse
 def flight_e(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 def flight_w(fid, name, col, y0, y1): return {'id': fid, 'kind': 'flight', 'name': name, 'head': [[cx(col) - 0.5, cy(y0)], [cx(col) - 0.5, cy(y1)]]}
 
@@ -448,7 +456,31 @@ def harbor():
         {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((GAP_E + 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the quay's side"},
         {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
-        {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the cliff road, under the ice"},
+        {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the haul road, under the ice"},
+    ]
+
+
+def quarry():
+    """The quarry's plain shapes: the hammer with its well and slab, and the markers
+    later work starts from. The hammer stands still: its post, beam and head are loose pieces, their ids from `quarry-`."""
+    c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
+    (wx, wy), (ax, ay) = EARTH_WELL, ANVIL
+    floor, axle = -8, 3.4      # m: the floor, and the beam's height over it
+    def loose(k, piece, x, y, h, bearing, name, **more):
+        return {'kind': 'loose', 'id': f'quarry-{k}', 'piece': piece, 'at': c((x, y)), 'h': floor + h, 'bearing': bearing, 'name': name, **more}
+    return [
+        {'kind': 'round', 'id': 'earth-well-round', 'name': "the foot of the hammer's well, a true circle", 'centre': c(EARTH_WELL), 'r': 2.5 / G, 'terrace': 't-m-earth'},
+        {'kind': 'round', 'id': 'anvil-round', 'name': "the slab under the hammer, a true circle", 'centre': c(ANVIL), 'r': 2.5 / G, 'terrace': 't-anvil'},
+        loose('post', 'dress.standing-stone', wx + 6, wy, 0, 90, "the post the hammer's beam swings on (a stand-in)", scale=1.35, solid=True),
+        *[loose(f'beam-{k}', 'dress.mossy-log', wx + x, wy, axle, 90, "the hammer's beam (a stand-in)", scale=1.3) for k, x in enumerate((3.2, 9))],
+        loose('head', 'dress.road-block-pair', ax, ay, axle - 0.6, 90, "the hammer's head (a stand-in)", scale=1.7),
+        {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth well that drives the hammer"},
+        {'kind': 'marker', 'id': 'anvil', 'at': c(ANVIL), 'tag': 'landmark', 'name': "the slab's middle, under the hammer's head"},
+        {'kind': 'marker', 'id': 'quarry-trough', 'at': c((-227, -52)), 'name': "where the burst trough runs out over the floor, by the slab"},
+        {'kind': 'marker', 'id': 'quarry-stacks', 'at': c((-221, -39)), 'name': "where the cut blocks are stacked, by the way in"},
+        {'kind': 'marker', 'id': 'quarry-mouth', 'at': c((-219, -31)), 'name': "the top of the haul road, where you come in on the quarry floor"},
+        {'kind': 'marker', 'id': 'quarry-bend', 'at': c((-250, -86)), 'name': "the bend above the quarry"},
+        {'kind': 'marker', 'id': 'quarry-top', 'at': c((-212, -86)), 'name': "where the haul road comes up on to the plateau"},
     ]
 
 
@@ -468,7 +500,7 @@ def lighthouse_rock():
         loose('crystal', 'setpiece.lighthouse-crystal', tx, ty + 2.6, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
         loose('hut', 'setpiece.keepers-hut', -246, 50.5, -10, 20, "the keeper's hut", solid=True),
         loose('boat', 'dress.old-boat', -230.5, 39.5, -10, 60, "the keeper's old boat", solid=True),
-        loose('road-ice', 'setpiece.road-ice', -184.5, -14, -12, 90, "the ice over the cliff road's foot", live=True),
+        loose('road-ice', 'setpiece.road-ice', -184.5, -14, -12, 90, "the ice over the haul road's foot", live=True),
     ]
     for k, (piece, dx, dy, h, bearing) in enumerate((
             ('pier-stump-capped', 4.5, -0.4, -13.9, 80), ('pier-stump-split', 9.2, 0.6, -13.95, 290), ('pier-stump-low', 13.6, -0.2, -13.35, 60),
@@ -503,7 +535,7 @@ def lighthouse_rock():
             ('skerry-boulder', -233.5, 60.6, -12.7, 70), ('skerry-slab', -239.5, 59.4, -12.9, 330), ('skerry-tooth', -243.6, 56, -12.6, 150),
             # closing the steps in on both sides, wet at their foot and dry above
             ('dry-boulder', -225, 42.2, -11.3, 75), ('skerry-boulder', -222.2, 42.3, -12.5, 160), ('dry-boulder', -224.6, 51.9, -11.5, 200), ('skerry-boulder', -221.4, 51.8, -12.6, 20),
-            # the sea's edge of the cliff road's foot, its open side left to whoever comes in over the ice
+            # the sea's edge of the haul road's foot, its open side left to whoever comes in over the ice
             ('dry-ledge', -187.4, -2.6, -12.9, 215), ('dry-boulder', -183.4, 0.3, -13, 60), ('dry-cluster', -188.2, -9.5, -12.8, 150), ('dry-cluster', -173.4, 0.4, -12.9, 20))):
         out.append(loose(f'stone-{k}', 'dress.' + piece, x, y, h, bearing, 'a rock of the skerry' if piece[0] == 's' else 'a rock above the waves', solid=True))
     return out
@@ -566,10 +598,11 @@ objects = [
     {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(245.2), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
     {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
     flight_s('f-harbor-stair', 'the stair down to the quay', -152, -144, -4),
-    flight_w('f-cliff-top', 'the cliff road: the top flight', -156, -70, -62),
-    flight_s('f-cliff-mid', 'the cliff road: the west bend', -282, -274, -50),
-    flight_s('f-cliff-low', 'the cliff road: the last flight, down to the ice', -188, -180, -26),
+    dict(flight_w('f-cliff-top', 'the haul road: up on to the plateau', -216, -90, -82), style='ramp', gradient=HAUL, mat='dirt'),
+    dict(flight_s('f-cliff-mid', 'the haul road: the cut out of the quarry', -256, -248, -82), style='ramp', gradient=HAUL, mat='dirt'),
+    dict(flight_e('f-cliff-low', 'the haul road: down to the quay', -216, -36, -26), style='ramp', gradient=HAUL, mat='dirt'),
     *harbor(),
+    *quarry(),
     {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
      # the newer, grown tree family (planting.py TREES), spaced by the recipe's crowns (compile.py scatter)
      'pieces': ['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch', 'setpiece.tree-bloom', 'setpiece.bush-yellow']},

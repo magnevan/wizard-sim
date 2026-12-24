@@ -36,8 +36,8 @@ log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (118, -139), (121, 
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -128), (196, -129), (203, -122), (203.5, -114.5), water_well]
 to_gate = [water_well, (200, -107.5), (169, -91), (134, -56), cEdge]     # across the basin and down its road
 stairs = [west_end, (-148, -27), stair_top, stair_foot, (-162, 18), icehouse]
-slide, road_top = (-184, -10), (-150, -58)        # just above the ice that shuts the cliff road's foot
-climb = [slide, (-184, -30), (-185, -42), (-262, -42), (-274, -54), (-262, -66), (-175, -66), road_top, west_end]
+slide, road_top = (-184, -20), (-150, -58)        # just above the ice that shuts the haul road's foot
+climb = [slide, (-184, -31), (-217, -31), (-236, -42), (-250, -43), (-252, -54), (-252, -86), (-170, -86), (-150, -66), road_top, west_end]     # up through the quarry
 
 gy, gy_door, gy_turn = (116, -72), (116, -56), (108, -50)      # the guards' yard beside the main gate (greybox.py GY), its steps, the turn off the road
 WALKS = [   # id, name, [(points, walked before?)], label spot
@@ -47,7 +47,7 @@ WALKS = [   # id, name, [(points, walked before?)], label spot
     ('C', 'The battery to the ward line', [(along_line, 0)], (150, -186)),
     ('D', 'The ward line to the waterworks', [(log_road, 0)], (138, -150)),
     ('E', 'The waterworks to the harbor', [(to_gate, 0), ([cEdge, cE, cE1], 1), ([cE1, cMid, cW, west_end], 0), (stairs, 0)], (124, -80)),
-    ('F', 'The cliff road home, from above the ice', [(climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
+    ('F', 'The haul road home through the quarry, from above the ice', [(climb, 0), ([west_end, (-95, -47), cW], 1), ([cW, (-24, -22), plaza], 0)], (-228, -8)),
 ]
 
 # ---------------------------------------------------------------- the land
@@ -171,11 +171,11 @@ def world(uid, view):
     A('<rect x="-152" y="-3" width="8" height="40" class="stair"/>')
     A('<rect x="-188.4" y="-8" width="16.8" height="8.6" class="slide"/>')
     for cx_, cy_ in ((-184, 8), (-188, 16), (-182, 24)): A(f'<path d="M{cx_ - 3} {cy_ - 3} l5 3 l-5 3" class="foe"/>')
-    # ---- the cliff road (not built): two tiers along the south-facing cliff over the bay
-    A(f'<polygon points="{P([(-302, -25), (-302, -78), (-140, -78), (-140, -50), (-160, -40), (-170, -25)])}" class="open"/>')
-    A(cliff_ticks([(-256, -54), (-180, -54)], 1))
-    A('<rect x="-250" y="-50" width="50" height="16" class="fight"/><circle cx="-226" cy="-42" r="7" class="slide"/>')
-    for ax_, ay_ in ((-184, -30), (-274, -54), road_top): A(f'<rect x="{ax_ - 2.6}" y="{ay_ - 2.6}" width="5.2" height="5.2" class="mach{" dark" if (ax_, ay_) == (-274, -54) else ""}"/>')
+    # ---- the haul road and the quarry in the cliff behind the harbor (greybox.py), its hammer and well
+    quarry = [(-256, -90), (-218, -90), (-218, -82), (-248, -82), (-248, -55), (-226, -55), (-220, -45), (-216, -36), (-172, -36), (-172, -26), (-256, -26), (-256, -90)]
+    A(f'<polygon points="{P(quarry)}" class="open"/>')
+    A(cliff_ticks([(-248, -80), (-248, -56), (-226, -55), (-220, -45), (-217, -37), (-179, -37)], 1))
+    A('<circle cx="-244" cy="-50" r="2.5" class="mach"/><line x1="-244" y1="-50" x2="-232" y2="-50" class="road"/><circle cx="-232" cy="-50" r="2.5" class="slide"/>')
 
     # ---- roads and walks
     for wid, _, parts, _ in WALKS:
@@ -220,7 +220,7 @@ def world(uid, view):
     ov('The ward line', -110, -266, 'not built · 390 × 115 u'); stop(3, -180, -244)
     ov('The waterworks', 292, -112, 'ground only'); stop(4, 236, -150)
     ov('The harbor', -230, 92, 'ground only'); stop(5, -160, 62)
-    ov('The cliff road', -214, -86, 'not built · two tiers'); stop(6, -300, -64)
+    ov('The quarry', -214, -96, 'ground only'); stop(6, -300, -64)
     for wid, _, _, (lx, ly) in WALKS:
         A(f'<g class="ov"><rect x="{lx - 8}" y="{ly - 8}" width="16" height="16" rx="3" class="wl"/><text x="{lx}" y="{ly + 4.4}" class="wlt">{wid}</text></g>')
         A(f'<g class="dt"><rect x="{lx - 4.5}" y="{ly - 4.5}" width="9" height="9" rx="1.5" class="wl"/><text x="{lx}" y="{ly + 2.3}" class="wlt">{wid}</text></g>')
@@ -270,11 +270,10 @@ def world(uid, view):
     lab('camera zone at the stair top, 3×', -140, -14); lab('the stair:|12 m down', -141, 16); lab('the quay', -162, 30, 'middle')
     lab('the icehouse,|half in the cliff:|its crystal, Cold', -152, -34, 'middle'); lab('the bay: frozen,|goblins walk in over it', -230, 8, 'middle')
     lab('the causeway,|a gap of 20 u in it', -190, 56, 'middle'); lab('the lighthouse|on its rock', -239, 48, 'middle')
-    # the cliff road
-    dn('The cliff road', -214, -84, 'not built · 12 m up from the quay')
-    lab('thick ice on|the road’s foot', -192, -12, 'end'); lab('the slide: blast it|off the road', -214, -47); lab('the dark anchor: wash|it clear with Water', -268, -58)
-    lab('archers on the tier above', -218, -70, 'middle'); lab('anchor stones|at each bend', -176, -31)
-    lab('a real climb on the cliff face the camera sees best.|You come home by the west gate, not the sea landing', -300, -96, 'start', True)
+    # the quarry
+    dn('The quarry', -214, -96, 'ground only · 12 m up from the quay')
+    lab('thick ice on|the road’s foot', -192, -12, 'end'); lab('the haul road:|loose wagons', -198, -40, 'middle'); lab('the hammer, its slab|and the Earth well', -238, -60, 'middle')
+    lab('the bend: a brute|and archers', -262, -86, 'end')
     return '\n'.join(o)
 
 def svg(uid, view, cls):
@@ -286,10 +285,10 @@ CLOSE = [   # id, title, crop, what must fit, size note, how sure
      'A place to start with a little story, the yard’s stations, the briefing at the armillary, the finale’s battle round the plinth, and enough academy between them that the courtyard reads as the middle of a larger one.',
      'The hall is 48 × 32 u, the size the old lecture-hall map was marked about right at. The hall to the yard is a short first walk; the yard to the armillary runs down the north road with the beam ahead.',
      'The courtyard is as built. The hall, the yard’s move into the north quad and the basin’s place are proposals. The game has no interiors yet, so the hall may have to be an open court.'),
-    ('west', 'The west side: the harbor and the cliff road', (-308, -104, 322, 264),
-     'The harbor: a stair down the courtyard’s west wall, a quay with the bay on its west side, the icehouse with its Cold crystal, a broken causeway, the lighthouse’s rock. The cliff road’s anchors, rams and archers.',
-     'The quay is 28 × 54 u and the lighthouse’s rock about 50 u across, with a gap of 20 u in the causeway between them. The cliff road is two straights of about 80 u and a flight, climbing 12 m from the quay’s north end to the west road.',
-     'The user agreed to the harbor’s place from a map (2026-12-23). Its ground is built in plain shapes. Thick ice shuts the cliff road at its foot.'),
+    ('west', 'The west side: the harbor and the quarry', (-308, -104, 322, 264),
+     'The harbor: a stair down the courtyard’s west wall, a quay with the bay on its west side, the icehouse with its Cold crystal, a broken causeway, the lighthouse’s rock. The quarry’s hammer and floor, wagons on the haul road, a brute and archers at the bend.',
+     'The quay is 28 × 54 u and the lighthouse’s rock about 50 u across, with a gap of 20 u in the causeway between them. The haul road climbs 12 m from the quay’s north end in three ramps, by way of a quarry floor of 38 × 30 u, to the west road.',
+     'The user agreed to the harbor’s place from a map (2026-12-23) and to the quarry’s (2026-12-24). The ground is built in plain shapes. Thick ice shuts the haul road at its foot.'),
     ('inf', 'The main gate, the road down and the infirmary', (100, -96, 300, 196),
      'The road out of the gate dropping 8.5 m, the well and its vines, 24 cots, the great greenhouse, the fields, the cove.',
      'Built: 176 × 102 u. The road down is 176 u, about six screens.',

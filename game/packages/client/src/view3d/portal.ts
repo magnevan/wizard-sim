@@ -5,7 +5,7 @@
  *   - the rim is a strip of cloth round the hole, set out in the shader from the same outline, so every width has its own
  *     shape: teeth that fold out to whoever looks or back behind it, and a lip that rolls in
  *   - on the stones before it: earth trodden out of the camp, the fires' light, smoke
- * why: code/2026-12-24-portal-torn-cloth
+ * why: code/2026-12-24-portal-stands-in-the-camp
  */
 import * as THREE from 'three';
 import { HEX, RIFT, T, riftHeld, type World } from '@wizard-sim/sim';
@@ -152,7 +152,7 @@ void main() {
   float fire = (1. - smoothstep(spread * .45, spread * 1.15 + .3, abs(x))) * exp(-max(0., z) * .42) * smoothstep(-.3, .3, z) * smoothstep(5.8, 3.5, z) * open * beat * mix(.4, 1., uHeld);
   float feet = exp(-length(vec2(abs(x) - half1 * 1.05, z)) * 1.5) + exp(-length(vec2(max(0., abs(x) - half1), z)) * 1.1) * .5;
   vec3 soil = mix(vec3(.050, .032, .028), vec3(.088, .058, .046), vnoise(vec2(x * 7., z * 7.)));
-  vec3 col = soil * earth * (1. + fire * 1.6) + vec3(.95, .36, .09) * fire * .7 * (1. - earth * .85) + vec3(.42, .13, .95) * (feet * .30 * mix(.5, 1., uHeld) + uFlash * exp(-length(vec2(x / max(.5, half1), z * .6)) * 1.2));
+  vec3 col = soil * earth * (1. + fire * 1.6) + vec3(.95, .36, .09) * fire * .95 * (1. - earth * .8) + vec3(.42, .13, .95) * (feet * .30 * mix(.5, 1., uHeld) + uFlash * exp(-length(vec2(x / max(.5, half1), z * .6)) * 1.2));
   gl_FragColor = vec4(col, max(earth * .94, fire * .3));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -161,7 +161,7 @@ const FLAT_VERT = 'varying vec2 vUv; varying vec3 vAt; void main() { vUv = uv; v
 /** Smoke rolling out over the threshold and up past the top, and sparks in it: cards that turn to the camera. `aSeed` one of 0..1 for each, z whether it is a spark. */
 const SMOKE = 11, SPARKS = 16;
 const SMOKE_VERT = /* glsl */ `
-attribute vec3 aSeed; varying vec2 vUv; varying vec3 vIs;
+attribute vec3 aSeed; varying vec2 vUv; varying vec3 vIs; varying float vUp;
 ${OUTLINE}
 void main() {
   vec2 h = halfNow(); float open = smoothstep(.12, .6, uOpen), spark = aSeed.z, life = mix(4.2 + 2. * aSeed.y, 1.5 + aSeed.y, spark), n = uT / life + aSeed.x * 7., f = fract(n), it = h21(vec2(floor(n), aSeed.y));
@@ -169,18 +169,18 @@ void main() {
   // some roll out low over the stones, some climb out under the top of the arch
   vec3 p = mix(vec3(x, .7 + .7 * f, .3 + 2.6 * f), vec3(x * .7, h.y * .72 + 2.6 * f, .5 + .9 * f), up);
   p = mix(p, vec3(x + .5 * sin(f * 7. + it * 9.), .3 + h.y * .8 * f * (.6 + it), .1 + 1.9 * f), spark); p.x += .5 * sin(uT * .5 + it * 9.) * f;
-  float size = mix(.7 + 1.7 * f, .075 * (1. - .5 * f), spark);
+  float size = mix(.7 + 1.7 * f, .055 * (1. - .5 * f), spark);
   vec4 m = modelViewMatrix * vec4(p, 1.); m.xy += (uv - .5) * size * 2.; gl_Position = projectionMatrix * m;
-  vUv = uv; vIs = vec3(sin(3.1416 * pow(f, .6)) * open * mix(.35, 1., uHeld), spark, it);
+  vUp = up; vUv = uv; vIs = vec3(sin(3.1416 * pow(f, .6)) * open * mix(.35, 1., uHeld), spark, it);
 }`;
 const SMOKE_FRAG = /* glsl */ `
-varying vec2 vUv; varying vec3 vIs; uniform float uT;
+varying vec2 vUv; varying vec3 vIs; varying float vUp; uniform float uT;
 ${HASH}
 void main() {
   vec2 p = (vUv - .5) * 2.; float r = length(p);
   if (vIs.y > .5) { gl_FragColor = vec4(vec3(2.4, .95, .25) * smoothstep(1., .2, r) * vIs.x, 0.); }
   else {
-    float n = vnoise(p * 1.7 + vIs.z * 30. + uT * .15) * .6 + vnoise(p * 4. - vIs.z * 17. + vec2(0., -uT * .3)) * .4, a = smoothstep(1., .25, r + (n - .5) * .9) * vIs.x * .17;
+    float n = vnoise(p * 1.7 + vIs.z * 30. + uT * .15) * .6 + vnoise(p * 4. - vIs.z * 17. + vec2(0., -uT * .3)) * .4, a = smoothstep(1., .25, r + (n - .5) * .9) * vIs.x * mix(.17, .07, step(.5, vUp));
     gl_FragColor = vec4(mix(vec3(.19, .15, .165), vec3(.50, .27, .17), smoothstep(.4, -.7, p.y) * .8) * a, a);
   }
   #include <tonemapping_fragment>
@@ -268,7 +268,7 @@ export interface Leaver { age: number; x: number }
 
 export class Tear {
   readonly group = new THREE.Group();
-  private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() }, uCam: { value: new THREE.Vector3() }, uClip: { value: new THREE.Matrix4() } };
+  private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() }, uTurn: { value: 0 }, uCam: { value: new THREE.Vector3() }, uClip: { value: new THREE.Matrix4() } };
   private readonly strand = [0, 1].map(() => ({ uK: { value: 0 }, uT: { value: 0 } }));
   private readonly look = campMaterials(HOLE, this.u);
   private readonly halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shader(FLAT_VERT, HALO_FRAG, this.u, OVER));
@@ -308,7 +308,7 @@ export class Tear {
     this.u.uHeld.value = st === RIFT.shut ? 1 : this.held; this.u.uFlash.value = st === RIFT.shut ? 1 - shut * shut : 0.75 * bitten;
     this.group.visible = true;
     this.group.position.copy(ground(m.x[k], m.y[k]));
-    this.group.rotation.y = Math.PI / 2 - m.face[k] * TAU;
+    this.group.rotation.y = Math.PI / 2 - m.face[k] * TAU; this.u.uTurn.value = -Math.atan2(Math.sin(this.group.rotation.y), Math.cos(this.group.rotation.y)) * CAMP.turns;
     const grips = st === RIFT.open ? pull.out * (1 - this.held) : 0;
     this.hand.visible = grips > 0.02;
     if (this.hand.visible) { this.hand.position.set(pull.side * (half * this.u.uOpen.value * 0.98 - 0.62 - 0.4 * (1 - grips)), high * 0.36, 0.3); this.hand.scale.set(pull.side * grips, grips, grips); }
@@ -329,7 +329,7 @@ export class Tear {
   }
   /** The goblins behind it: as one steps out, the others move up, and another climbs out of the dark. */
   private queue(t: number, k: number, half: number, out: { gone: number; now: readonly Leaver[] }): void {
-    const walk = climber(), moved = out.now.reduce((n, o) => n + swell(o.age / STEP.s), 0), at = new THREE.Matrix4();
+    const walk = climber(), cos = Math.cos(this.u.uTurn.value), sin = Math.sin(this.u.uTurn.value), moved = out.now.reduce((n, o) => n + swell(o.age / STEP.s), 0), at = new THREE.Matrix4();
     this.line.forEach((m, i) => {
       const o = i < out.now.length ? out.now[i] : null, n = out.gone + i, spread = Math.min(2.1, half * 0.62), own = (((n * 0.618 + k * 0.37) % 1) * 2 - 1) * spread, waits = QUEUE.first + QUEUE.gap * i;
       const s = o ? STEP.from * (1 - o.age / STEP.s) - 0.4 : waits - QUEUE.gap * moved, x = o ? own + (o.x - own) * Math.min(1, o.age / STEP.s) : own, going = o ? 1 : Math.min(1, out.now.length);
@@ -337,7 +337,7 @@ export class Tear {
       if (!m.visible) return;
       // (standing, he shifts from foot to foot)
       m.geometry = walk[going ? ((Math.floor((s + n) * 3.2) % STEPS) + STEPS) % STEPS : 0];
-      at.makeRotationY((((n * 0.41) % 1) - 0.5) * 0.7 * (o ? 0 : 1) + (going ? 0 : 0.12 * Math.sin(t * 1.3 + n * 2))).scale(new THREE.Vector3(CAMP.goblin, CAMP.goblin * (1 + (going ? 0 : 0.012 * Math.sin(t * 2.4 + n))), CAMP.goblin)).setPosition(x, going ? 0 : 0.03 * Math.abs(Math.sin(t * 1.7 + n)), -s);
+      at.makeRotationY((((n * 0.41) % 1) - 0.5) * 0.7 * (o ? 0 : 1) - (o ? this.u.uTurn.value : 0) + (going ? 0 : 0.12 * Math.sin(t * 1.3 + n * 2))).scale(new THREE.Vector3(CAMP.goblin, CAMP.goblin * (1 + (going ? 0 : 0.012 * Math.sin(t * 2.4 + n))), CAMP.goblin)).setPosition(x * cos, going ? 0 : 0.03 * Math.abs(Math.sin(t * 1.7 + n)), x * sin - s);
       ((m.material as THREE.ShaderMaterial).uniforms.uAt.value as THREE.Matrix4).copy(at);
     });
   }

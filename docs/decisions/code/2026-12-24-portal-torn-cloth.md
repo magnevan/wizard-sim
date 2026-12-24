@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [code/2026-12-24-portal-stands-in-the-camp]
 date: 2026-12-24
 topic: 3D view
 ---

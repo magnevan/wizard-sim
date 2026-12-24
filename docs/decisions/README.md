@@ -344,7 +344,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [A door at ground level stands behind a low stone step](code/2026-12-24-ground-doors-have-a-step.md)
 - 2026-12-24 · [A mesh that spans the map is drawn a tile at a time](code/2026-12-24-ground-in-tiles.md)
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
-- 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)
+- 2026-12-24 · [A portal's camp really stands behind it, and its rim is a strip of cloth](code/2026-12-24-portal-stands-in-the-camp.md)
+- 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md) · *superseded by [A portal's camp really stands behind it, and its rim is a strip of cloth](code/2026-12-24-portal-stands-in-the-camp.md)*
 - 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)
 - 2026-12-24 · [The opening's hours are numbers, and its lamps' light is packed with the contact map](code/2026-12-24-the-hours-are-numbers.md)
 - 2026-12-24 · [Worked stone is a rule of the ground at a cliff's foot](code/2026-12-24-worked-stone.md)

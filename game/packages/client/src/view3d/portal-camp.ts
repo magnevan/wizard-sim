@@ -4,28 +4,31 @@
  *
  * The camp is laid out flat (x to the right, y up, -z away from whoever looks in, u, the threshold at 0) and its ground falls away
  * behind the threshold (CAMP.falls): the game looks steeply down, and over level ground it would see nothing but the first few steps.
+ * It is turned towards the camera, which never turns, whichever way the portal faces: seen from the side, too, you look into the camp.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { instance, model, pose } from '../art/model-pose';
 
-/** The slope behind the threshold: how steep it gets (radians), and over how many u; how far the camp goes on before the painting, u. */
-export const CAMP = { falls: 0.7, over: 3.2, far: 27, goblin: 17 / 16 } as const;
+/** The slope behind the threshold: how steep it gets (radians), and over how many u; how far the camp goes on before the painting, u; how much of the way to the camera it is turned. */
+export const CAMP = { falls: 0.7, over: 3.2, far: 27, turns: 0.85, goblin: 17 / 16 } as const;
 /** Its fires: across, away, and how big. The first few light what stands near them. */
-const FIRES = [[2.1, 6.6, 1], [-3.4, 12.2, 0.95], [4.6, 18, 1.1]] as const;
+const FIRES = [[1.6, 5.9, 1], [-3.4, 12.2, 0.95], [4.6, 18, 1.1]] as const;
 
 export const CAMP_GLSL = /* glsl */ `
 const float FALLS = ${CAMP.falls.toFixed(3)}, OVER = ${CAMP.over.toFixed(2)};
 /** From the camp laid out flat to where it stands: its ground bends down behind the threshold, and what stands on it stays square to it. */
+uniform float uTurn;
+vec3 turned(vec3 p) { float c = cos(uTurn), s = sin(uTurn); return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x); }
 vec3 bend(vec3 p) {
-  float s = -p.z; if (s <= 0.) return p;
+  float s = -p.z; if (s <= 0.) return turned(p);
   float R = OVER / FALLS, f = min(s, OVER) / R, on = max(0., s - OVER);
-  return vec3(p.x, -R * (1. - cos(f)) - on * sin(FALLS) + p.y * cos(f), -R * sin(f) - on * cos(FALLS) - p.y * sin(f));
+  return turned(vec3(p.x, -R * (1. - cos(f)) - on * sin(FALLS) + p.y * cos(f), -R * sin(f) - on * cos(FALLS) - p.y * sin(f)));
 }`;
 
 const VERT = /* glsl */ `
 attribute vec4 color; varying vec3 vFlat, vN, vCol, vLocal; varying float vGlow;
-uniform float uT; uniform mat4 uAt;
+uniform mat4 uAt;
 ${CAMP_GLSL}
 void main() {
   vec3 p = (uAt * vec4(position, 1.)).xyz; vFlat = p; vN = mat3(uAt) * normal; vCol = color.rgb; vGlow = color.a;
@@ -50,15 +53,15 @@ const LIT = /* glsl */ `
   // (the first steps still have the court's light on them)
   vec3 n = normalize(vN), col = vCol * (vec3(.17, .16, .31) * (.75 + .35 * n.y) + vec3(.30, .17, .16) * max(0., dot(n, vec3(-.25, .35, -.9))));
   ${FIRES.map(([x, s, k], i) => `{ vec3 to = vec3(${x.toFixed(2)}, .75, ${(-s).toFixed(2)}) - vFlat; float d2 = dot(to, to), b = ${k.toFixed(2)} * (.8 + .4 * vnoise(vec2(uT * 6. + ${i}7., ${i}.)));
-    col += vCol * vec3(2.5, 1.22, .42) * b * (.25 + .75 * max(0., dot(n, normalize(to)))) * 5. / (4. + d2 * 1.5); }`).join('\n  ')}
+    col += vCol * vec3(3.3, 1.5, .48) * b * (.25 + .75 * max(0., dot(n, normalize(to)))) * 5. / (4. + d2 * 1.5); }`).join('\n  ')}
   col += vCol * vGlow * vec3(3., 1.1, .3) * (.8 + .4 * vnoise(vec2(uT * 3., vFlat.x * 4.)));
   // the haze of the dusk between
-  col += vCol * vec3(.62, .46, .34) * exp(vFlat.z * 1.1);
+  col += vCol * vec3(.62, .46, .34) * exp(min(0., vFlat.z) * 1.1);
   col = mix(vec3(.085, .062, .135), col, exp(-max(0., -vFlat.z - 5.) * .036));`;
 /** Whoever climbs up from the camp has its fires behind him: dark at first, then lit as he comes to the threshold. */
 const CLIMBS = /* glsl */ `
-  col = mix(col, vCol * vec3(.62, .50, .46), exp(vFlat.z * 1.3)) * mix(.34, 1., exp(min(0., vFlat.z + .4) * .8));
-  col += vec3(1.1, .42, .12) * pow(1. - abs(n.z), 3.) * (1. - exp(vFlat.z * .8)) * .22;`;
+  col = mix(col, vCol * vec3(.62, .50, .46), exp(min(0., vFlat.z) * 1.3)) * mix(.34, 1., exp(min(0., vFlat.z + .4) * .8));
+  col += vec3(1.1, .42, .12) * pow(1. - abs(n.z), 3.) * (1. - exp(min(0., vFlat.z) * .8)) * .22;`;
 const FAR = /* glsl */ `
   vec2 at = vec2(vCol.x, vCol.y);
   vec3 col = texture2D(uCamp, at).rgb * vec3(.95, .85, 1.05);`;
@@ -144,9 +147,9 @@ function rag(b: Build): THREE.BufferGeometry {
 }
 /** The trodden ground from the threshold to the painting. */
 function ground(b: Build): void {
-  const g = new THREE.PlaneGeometry(44, CAMP.far + 2, 44, 34).rotateX(-Math.PI / 2).translate(0, 0, -(CAMP.far + 2) / 2 + 0.05), p = g.attributes.position;
+  const g = new THREE.PlaneGeometry(44, CAMP.far + 8, 44, 40).rotateX(-Math.PI / 2).translate(0, 0, -(CAMP.far + 8) / 2 + 6), p = g.attributes.position;
   const hump = (x: number, z: number): number => 0.5 * Math.sin(x * 0.61 + z * 0.33) + 0.5 * Math.sin(z * 0.83 - x * 0.27 + 2);
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), s = -p.getZ(i); p.setY(i, (0.1 * hump(x, s) - 0.05) * Math.min(1, s / 4) + Math.max(0, Math.abs(x) - 9) * 0.12); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), s = -p.getZ(i); p.setY(i, (0.1 * hump(x, s) - 0.05) * Math.max(0, Math.min(1, s / 4)) + Math.max(0, Math.abs(x) - 9) * 0.12); }
   b.add(g, 0x655048, 0.1);
 }
 
@@ -191,7 +194,7 @@ ${CAMP_GLSL}
 void main() {
   vUv = uv; vSeed = aSeed; float wide = 3.4 * aAt.w, high = 3.4 * aAt.w;
   vec3 foot = bend(aAt.xyz), up = normalize(bend(aAt.xyz + vec3(0., 1., 0.)) - foot);
-  vLocal = foot + vec3(1., 0., 0.) * (uv.x - .5) * wide + up * (uv.y - .22) * high;
+  vLocal = foot + turned(vec3(1., 0., 0.)) * (uv.x - .5) * wide + up * (uv.y - .22) * high;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(vLocal, 1.);
 }`;
 const flameFrag = (hole: string): string => /* glsl */ `

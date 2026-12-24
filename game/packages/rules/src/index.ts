@@ -54,6 +54,8 @@ export interface SpellRules {
   /** The keyed runes a queue element is made of (Ice: Water and Cold). */
   runesOf(el: Element): Element[];
   addElement(queue: readonly Element[], el: Element): { queue: Element[]; event: string | null; kind: 'cancel' | 'combine' | 'full' | null };
+  /** The element that leads a queue (its form), or null for an empty one. */
+  dominant(queue: readonly Element[]): Element | null;
   resolve(queue: readonly Element[], cast: Cast, opts?: { drag?: boolean; onAlly?: boolean }): SpellDescriptor;
   [table: string]: unknown;
 }

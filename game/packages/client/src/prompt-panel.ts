@@ -46,7 +46,7 @@ const CSS = (): string => `
 const svg = (w: number, body: string): string => `<svg viewBox="0 0 ${w} 50" width="${w}" height="50">${body}</svg>`;
 const BRONZE = '#c98b3c', DARK = '#1a0d18', PLUM = '#33203a';
 /** A mouse seen from above, the button to press in orange, bright while pressed. */
-const mouse = (left: boolean): string => {
+export const mouse = (left: boolean): string => {
   const right = 'M19 5 h1 a13 13 0 0 1 13 13 v4 h-14 z', half = left ? '<g transform="matrix(-1 0 0 1 36 0)">' : '<g>';
   return svg(36, `<path d="M18 5 V-1" stroke="${BRONZE}" stroke-width="2.5" fill="none"/><rect x="2" y="4" width="32" height="44" rx="15" fill="${PLUM}" stroke="${DARK}" stroke-width="5"/>
 <rect x="2" y="4" width="32" height="44" rx="15" fill="${PLUM}" stroke="${BRONZE}" stroke-width="2.4"/>${half}<path class="up" d="${right}" fill="#d0701c"/><path class="dn" d="${right}" fill="#ffc04a" style="filter:drop-shadow(0 0 4px #ff9a2a)"/></g>
@@ -57,7 +57,7 @@ const PLUS = '<svg viewBox="0 0 18 50" width="18" height="50"><path d="M9 18 V32
 /** The circle you stand in to possess a defence, as it lies on the ground (view3d/battery.ts), beating with it. */
 const CIRCLE = svg(66, '<g fill="none"><ellipse cx="33" cy="27" rx="30" ry="17" stroke="#7a2410" stroke-width="7"/><ellipse class="beat" cx="33" cy="27" rx="30" ry="17" stroke="#ffa040" stroke-width="4"/></g><path d="M33 34 V24 M33 27 q-9 0 -10 -7 q9 0 10 7 q1 -7 10 -7 q-1 7 -10 7" stroke="#ffe6b0" stroke-width="2" fill="#ffe6b0"/>');
 /** Your own wizard, seen small, with the mouse's cursor on them: where to point. */
-const YOU = svg(44, `<g stroke="${DARK}" stroke-width="1.5" stroke-linejoin="round"><path d="M10 29 h18 l6 19 h-30 z" fill="#d8483a"/><circle cx="19" cy="25" r="7" fill="#f0c8a0"/><path d="M2 21 q17 -7 34 0 q-17 7 -34 0" fill="#d8483a"/><path d="M9 18 q4 -12 1 -16 q12 1 19 16 q-10 -4 -20 0" fill="#d8483a"/><path d="M9 18 q10 -4 20 0 l1 3 q-11 -4 -22 0 z" fill="#ffd860"/></g><path d="M24 22 v19 l5 -4 l4 8 l4 -2 l-4 -8 h7 z" fill="#fff" stroke="#000" stroke-width="1.5"/>`);
+export const YOU = svg(44, `<g stroke="${DARK}" stroke-width="1.5" stroke-linejoin="round"><path d="M10 29 h18 l6 19 h-30 z" fill="#d8483a"/><circle cx="19" cy="25" r="7" fill="#f0c8a0"/><path d="M2 21 q17 -7 34 0 q-17 7 -34 0" fill="#d8483a"/><path d="M9 18 q4 -12 1 -16 q12 1 19 16 q-10 -4 -20 0" fill="#d8483a"/><path d="M9 18 q10 -4 20 0 l1 3 q-11 -4 -22 0 z" fill="#ffd860"/></g><path d="M24 22 v19 l5 -4 l4 8 l4 -2 l-4 -8 h7 z" fill="#fff" stroke="#000" stroke-width="1.5"/>`);
 const SHIFT = '<svg viewBox="0 0 16 18" width="16" height="18" style="vertical-align:-2px;margin-right:6px"><path d="M8 1 L15 9 H11 V16 H5 V9 H1 Z" fill="none" stroke="#ffe2a0" stroke-width="2" stroke-linejoin="round"/></svg>';
 
 const markup = (html: string, cls: string): HTMLElement => { const e = mk('div', cls); e.innerHTML = html; return e; };

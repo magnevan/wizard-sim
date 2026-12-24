@@ -1,0 +1,33 @@
+---
+status: proposed
+date: 2026-12-24
+topic: Menus, UI and onboarding
+---
+# The F1 panel has its own short text, and says what each rune adds and costs
+
+**Decision.** The help panel no longer cuts the Spell Atlas's text down to fit. It has a text of its own (`help-text.ts`):
+
+- Each row is one whole sentence: what this cast does with these runes.
+- The chosen row adds what else is worth knowing, one line for each added element ("Sets them alight."), and what the spell is paid with, saying where on the screen the Bindings and the Concentration bar are.
+- Casts that hurt the caster say so on their row, and the foot says that spells can hurt friends.
+- Numbers stay behind "Show numbers" (Shift+F1), as labelled lines in metres and seconds. What one more rune would change is a sentence.
+- It is drawn in the painted style and readable type of the rest of the screen, in place of the pixel game's small capitals.
+
+**Why.** The user asked for the panel to be reviewed and made clearer, descriptions included. A fresh agent read it cold. Rows ended in "...", often before the effect, and mixes repeated one description whatever was added. Words such as "+WEIGHT" and "HOLDS A BINDING" were never explained. The Atlas's text also runs ahead of the game, so the panel promised things that don't happen.
+
+**What was wrong and is now right**, in the panel and in the Atlas where it said the same:
+
+- Steam sprays and bursts were said to hide you. Only a placed cloud, the Steam veil and a Steam-coated shield do.
+- An Arcane ward was said to resist Arcane. No ward stops Arcane damage; the rune only makes Arcane hits drain the ward less.
+- Stone armour was said to stop only blows. It stops everything except Arcane.
+- Shield with Ice was called a Rime kite. The game gives the Spike kite.
+- The numbers for what a blink leaves behind, the Fire, Steam and Lightning auras, orbs, and a weapon's Strike were off or missing. `help-numbers.test.ts` now casts them and compares.
+
+**Rejected.**
+- Shortening the Atlas's text instead: it is the design's own reference, read at a desk, and describes rules that aren't built yet.
+- Showing everything for every row at once: five full descriptions are a wall of text in a fight.
+- Leaving the numbers on: most of what a new player needs is the sentence.
+
+**Trade-off.** A spell that changes now has two texts to keep up. The tests catch a wrong number and a broken line, not a stale sentence.
+
+**Record.** The F1 panel thread, 2026-12-24. How to write it: [Writing game text](../../presentation/game-text.md).

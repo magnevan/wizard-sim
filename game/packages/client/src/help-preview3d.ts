@@ -9,9 +9,8 @@
  * kind, hit.ts) is put back after every preview step; test/help-preview-isolation.test.ts checks the game's hash.
  *
  * It costs nothing while the panel is shut: help-panel.ts builds it as the panel opens, steps and draws it only while
- * open, and frees it a second after the panel shuts. While open it stays light: effects for seat 0 alone, a picture on the panel's own art grid, and a
- * fresh picture at most REDRAW_HZ times a second (the frames between show the last one again, since the game's frame
- * covers the box). why: code/2026-12-13-help-preview-shared-renderer
+ * open, and frees it a second after the panel shuts. While open it stays light: effects for seat 0 alone, and a fresh picture at most REDRAW_HZ
+ * times a second (the frames between show the last one again, since the game's frame covers the box). why: code/2026-12-13-help-preview-shared-renderer
  */
 import * as THREE from 'three';
 import {
@@ -77,7 +76,6 @@ export class Preview3D {
     this.start = snapshot(this.world);
     this.bodies = new Bodies3D(this.scene);
     this.spells = new Spells3D(this.scene, () => 0, { seats: 1 });
-    this.spells.stage.pixelated = true;
     void this.spells.load().then(() => { this.loaded = true; });
   }
 

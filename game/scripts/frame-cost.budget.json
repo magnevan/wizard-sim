@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 320
+          "tris": 410
         },
         "buildings": {
           "walked": 180,
@@ -316,7 +316,7 @@
           "walked": 2550,
           "updated": 20,
           "calls": 30,
-          "tris": 240
+          "tris": 20
         },
         "ground": {
           "walked": 880,
@@ -337,10 +337,10 @@
           "tris": 373270
         },
         "lamps": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 3940
         },
         "glyphs": {
           "walked": 20,
@@ -523,13 +523,13 @@
           "walked": 200,
           "updated": 30,
           "calls": 20,
-          "tris": 38400
+          "tris": 57600
         },
         "lamps": {
           "walked": 40,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 3940
         },
         "glyphs": {
           "walked": 20,
@@ -1708,6 +1708,17 @@
       "why": "The quarry's hammer: its real models are pieces of their own on the map (the hammer moves, the well glows), one hidden or culled node each, where a few stand-in blocks were: 7 walked nodes over in props at the drill yard, none of them drawn there.",
       "raised": [
         "opening/drill yard byCategory.props.walked: 720 -> 880 (count 727)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The west road's five lamps go out one by one, so each has a glass and halo of its own instead of the shared one (5 nodes, 3.3k triangles where the road is in view); the haul road's block stack and the bend's trough are two more real models beside it (props 48k triangles at the harbor stair). Both are drawn only near those spots.",
+      "raised": [
+        "district/cliff byCategory.foliage.tris: 320 -> 410 (count 336)",
+        "district/cliff byCategory.lamps.walked: 40 -> 70 (count 45)",
+        "district/cliff byCategory.lamps.tris: 20 -> 3940 (count 3283)",
+        "district/harbor stair byCategory.props.tris: 38400 -> 57600 (count 47996)",
+        "district/harbor stair byCategory.lamps.tris: 20 -> 3940 (count 3283)"
       ]
     }
   ],

@@ -488,6 +488,21 @@ def quarry():
     ]
 
 
+def wagons_and_bend():
+    """The bend above the quarry: the trough that leaks on whoever stands under its burst end (sim bend.ts BEND.leak). The haul road's
+    wagons are the game's own (sim wagons.ts, from the marker quarry-mouth)."""
+    x, y = -250, -86      # the marker quarry-bend
+    return [
+        {'kind': 'loose', 'id': 'bend-trough', 'piece': 'setpiece.quarry-trough', 'at': [round(cx(x + 2.7), 3), round(cy(y - 3.5), 3)], 'h': -4, 'bearing': 90, 'solid': True, 'low': True,
+         'name': "the leaking trough at the bend above the quarry"},
+        *[{'kind': 'loose', 'id': f'haul-wagon-{k}', 'piece': 'dress.quarry-wagon', 'at': [round(cx(-219 + dx), 3), round(cy(-31 + dy), 3)], 'h': -9, 'bearing': 0, 'live': True,
+           'name': "one of the haul road's runaway wagons: the game moves it (view3d/wagons.ts)"} for k, (dx, dy) in enumerate(((17, -1.6), (7, 1.5)))],
+        {'kind': 'loose', 'id': 'haul-stack', 'piece': 'dress.quarry-stack', 'at': [round(cx(-219 + 40), 3), round(cy(-31 - 0.6), 3)], 'h': -12, 'bearing': 0, 'solid': True,
+         'name': "cut blocks waiting for a boat at the haul road's foot, which its runaway wagons end against (sim wagons.ts WAGON_END)"},
+        {'kind': 'marker', 'id': 'west-gate', 'at': [cx(-136), cy(-29)], 'name': 'the west gate, where the road from the quarry comes in to the court'},
+    ]
+
+
 def lighthouse_rock():
     """The lighthouse, its rock and the broken causeway: models set to a height and a bearing of their own (0 east, 90 south),
     since they stand in the sea or hang over an edge. The ground under them says where wizards walk."""
@@ -609,6 +624,7 @@ objects = [
     dict(flight_e('f-cliff-low', 'the haul road: down to the quay', -216, -36, -26), style='ramp', gradient=HAUL, mat='dirt'),
     *harbor(),
     *quarry(),
+    *wagons_and_bend(),
     {'kind': 'scatter', 'id': 'g-coast', 'name': 'the coast road groves', 'terrace': 't-grove', 'seed': 7, 'spacing': 3.5, 'margin': 0.5,
      # the newer, grown tree family (planting.py TREES), spaced by the recipe's crowns (compile.py scatter)
      'pieces': ['setpiece.tree-birch', 'setpiece.tree-cherry', 'setpiece.tree-birch', 'setpiece.tree-bloom', 'setpiece.bush-yellow']},
@@ -694,6 +710,10 @@ def lamps(name, pts, last=None):
 # its own at its foot; the ramps between them are too narrow for posts
 objects += lamps('shore', [(350, 56)] + SHORE_ROADS[1][1:-1] + [(392, -34)], last=(350, 50.4))
 objects += lamps('battery', ROADS[3][:-1])
+# (on its south side: the ranges stand close along its north) the west road's go out one after another towards the court (sim bend.ts westLamps, view3d/west-lamps.ts), so each has a marker
+west = lamps('west', [(-136, -47), (-150, -58), (-150, -66), (-170, -86), (-206, -86)])[::-1]
+for k, o in enumerate(west): o['id'] = f'lamp-west-{k}'
+objects += west + [{'kind': 'marker', 'id': f'west-lamp-{k}', 'at': o['at'], 'name': f"the west road's lamp {k}, from the quarry's side"} for k, o in enumerate(west)]
 # one of the same lamps where the guard turns for the main gate (#604)
 objects.append({'kind': 'vignette', 'id': 'lamp-guard-turn', 'piece': 'dress.lamp', 'at': [cx(12), cy(-82)], 'front': 'S', 'parts': ROAD_LAMP})
 for lid, where, (x, y), (ax, ay), what in LOOKOUTS:

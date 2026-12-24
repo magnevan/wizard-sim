@@ -12,7 +12,7 @@ export function quarryPrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!w.quarry || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
   const st = w.quarry.state, b = w.bodies;
   if (quarryFought(w)) { const down = downPrompt(w, i); if (down) return down; }
-  if (beating(w)) return st[QS.blows] && atEarthWell(w, i) ? MEND : undefined;
+  if (beating(w)) return st[QS.blows] && !b.downed[i] && atEarthWell(w, i) ? MEND : undefined;
   if (!hammerStopped(w) || st[QS.mend] < T(LANDED)) return undefined;
   const well = markerOf(w.def, 'earth-well')!, cut = markerOf(w.def, 'quarry-cut')!;
   if (!st[QS.cast]) return Math.hypot(b.x[i] - well.x, b.y[i] - well.y) < 45 ? EARTH : undefined;

@@ -468,7 +468,7 @@ def quarry():
         loose('well', 'setpiece.earth-well', EARTH_WELL, 90, 'the Earth well that drives the hammer', solid=True, live=True),
         loose('hammer', 'setpiece.quarry-hammer', HAMMER, 90, 'the great hammer: only its post blocks', solid=True, live=True),
         loose('slab', 'setpiece.hammer-slab', ANVIL, 90, 'the slab it comes down on, level with the floor'),
-        loose('trough', 'setpiece.quarry-trough-iced', (-224.9, -49.6), 90, 'the water trough, frozen as it burst', solid=True),
+        loose('trough', 'setpiece.quarry-trough-iced', (-224.6, -48.0), 90, 'the water trough, frozen as it burst', solid=True),
         loose('face', 'setpiece.quarry-face', (-236, -56.6), 90, 'the worked rock behind the hammer', solid=True),
         loose('steps', 'setpiece.quarry-steps', (-243.6, -54), 90, 'rock left standing in steps: it shuts the gap behind the well, which is too narrow for a brute', solid=True),
         loose('stack', 'dress.quarry-stack', (-219.7, -41), 100, 'cut blocks on their sledge', solid=True),

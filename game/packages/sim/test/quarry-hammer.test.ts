@@ -1,8 +1,8 @@
 // The quarry's hammer (quarry.ts): its beat, what it does to whoever is under it, the fight round it, and Earth, with real inputs.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ARCH, BTN, EL, KIND, MAX_SEATS, QS, QUARRY, QUARRY_PHASE, T, atEarthWell, bySlab, createWorld, hammerLift, hammerStopped, hashWorld, liftAt, markerOf, quarryPhase, restore, runeMax, snapshot, spawnEnemy, step, type World } from '../src';
 import { aimAt, begin, casting, hands, inputs, put } from './ice-play';
-import { aliveFoes, atMouth, clearQuarry, fromSlab, mendInput, quarry, s, toBlow } from './quarry-play';
+import { aliveFoes, atMouth, clearQuarry, fromSlab, mendInput, s, toBlow } from './quarry-play';
 
 const idle = (w: World, secs: number, each?: () => void): void => { for (let t = 0; t < T(secs); t++) { step(w, inputs({})); each?.(); } };
 const at = (w: World, i: number, x: number, y: number): void => put(w, i, ...bySlab(w, [x, y]));
@@ -75,7 +75,7 @@ describe('the quarry\'s hammer', () => {
 
   it('hurts a wizard badly on the slab but never kills one in full health, and floors both sides round it', () => {
     const w = pounding(3), b = w.bodies, i = brute(w, -5, 4);
-    const hold = (): void => { at(w, 0, 1.9, 0); at(w, 1, 6, 0); at(w, 2, 12, 6); [b.x[i], b.y[i]] = bySlab(w, [-5, 4]); };
+    const hold = (): void => { at(w, 0, 1.9, 0); at(w, 1, 4.6, 3); at(w, 2, 8, 6); [b.x[i], b.y[i]] = bySlab(w, [-5, 4]); };
     while (toBlow(w) > 0.02) { step(w, inputs({})); hold(); }
     const hp = [...b.hp];
     untilBlow(w);
@@ -83,6 +83,13 @@ describe('the quarry\'s hammer', () => {
     expect(b.hp[1]).toBe(hp[1]); expect(b.down[1]).toBeGreaterThan(0);
     expect(b.down[i]).toBeGreaterThan(0);
     expect(b.down[2]).toBe(0);
+  });
+
+  it('spares a frozen wizard in full health too', () => {
+    const w = pounding(), b = w.bodies;
+    while (toBlow(w) > 0.02) { step(w, inputs({})); at(w, 0, 1.9, 0); b.frozen[0] = T(1); }
+    untilBlow(w);
+    expect(b.hp[0]).toBeGreaterThan(0); expect(b.downed[0]).toBe(0); expect(b.hp[0]).toBeLessThan(60);
   });
 
   it('never lets anybody stand inside its head while it is low', () => {
@@ -160,8 +167,17 @@ describe('the fight on the quarry floor', () => {
     expect(b.hp[0]).toBeGreaterThan(50);
   });
 
+  it('begins, hammer and all, as soon as somebody hurts one of them from outside the floor', () => {
+    const w = atMouth(), b = w.bodies;
+    idle(w, 1);
+    expect(quarryPhase(w)).toBe(QUARRY_PHASE.met); expect(s(w, 'seen')).toBe(0);
+    const i = [...b.kind.keys()].find((k) => k >= MAX_SEATS && b.arch[k] === ARCH.brute && w.quarry!.tag[k])!;
+    b.lastHit[i] = 5; step(w, inputs({}));
+    expect(quarryPhase(w)).toBe(QUARRY_PHASE.fight); expect(s(w, 'seen')).toBeGreaterThan(0);
+  });
+
   it('is won by one, two and four scripted wizards with Water, Cold and Lightning', () => {
-    for (const [n, how] of [[1, 'hammer'], [2, 'cold'], [4, 'cold']] as const) {
+    for (const [n, how] of [[1, 'hammer'], [2, 'hammer'], [4, 'hammer']] as const) {
       const told = clearQuarry(n, how, 5, 100);
       expect(told.seconds, `${n}`).toBeGreaterThan(20); expect(told.retries, `${n}`).toBe(0);
     }

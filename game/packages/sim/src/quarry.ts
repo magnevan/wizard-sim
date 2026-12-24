@@ -15,11 +15,11 @@
  * why: design/2026-12-24-the-quarry-on-the-haul-road, design/2026-12-24-the-quarrys-hammer
  */
 import { ARCH } from './archetypes';
-import { GEAR, T } from './config';
+import { GEAR, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { beforeFreePlay } from './flame';
 import { len } from './geom';
-import { isHarbor, putParty, roadGone, roadIced } from './harbor';
+import { harborFought, isHarbor, putParty, roadGone, roadIced } from './harbor';
 import { HIT_KIND, addKnock, applyHit, setHitKind } from './hit';
 import { inBox, type Box } from './ice';
 import { BTN, type PlayerInput } from './input';
@@ -43,8 +43,8 @@ export const QUARRY = {
   beat: 3.2, rises: 1.5, falls: 0.2,
   /** The slab, u; its damage on a wizard and on a goblin, before any ward; and how hard it throws outward whoever lives, u/s. */
   slab: 2.5, dmg: 60, dmgFoe: 120, throws: 9,
-  /** How far the ground jumps, u, and s that floors whoever stands on it. */
-  ring: 9, floors: 0.6,
+  /** How far the ground jumps, u, and s that floors a wizard who stands on it, and a goblin. Small enough to stand clear of it and freeze who is on the slab. */
+  ring: 6, floors: 0.6, floorsFoe: 1,
   /** The head, u, which nobody stands inside of while it is lower than this share of its rise, and how fast it shoulders them aside, u/s. */
   head: 1.45, low: 0.45, aside: 14,
   /** u round the well's middle that X reaches, and that a blow throws off it; and s of X that stop it. */
@@ -56,7 +56,7 @@ export const QUARRY = {
   /** s from somebody's first step on the floor until the hammer rises for them, and that the view looks at it (client view3d/quarry-look.ts). */
   shows: 0.9, look: 5,
   /** Where they stand as you come: the iced one, the one beside the slab, the brutes, and the other goblins. */
-  iced: [1.75, 0.75] as At, beside: [-3.6, 2.2] as At, brutes: [[8, 5], [-15.5, 9]] as readonly At[], others: [[5.4, 6.6], [-6.5, 7], [9.6, 1.6], [-12, 8]] as readonly At[],
+  iced: [1.75, 0.75] as At, beside: [-3.6, 2.2] as At, brutes: [[8, 5], [-15.5, 9]] as readonly At[], others: [[5.4, 6.6], [-6.5, 7], [10.5, 4], [-12, 8]] as readonly At[],
   /** The second lot: where they come from up the cut, the floor in front of it that they walk to first, and how much faster than their own pace they come down. */
   from: [-20, -16] as At, to: [-16.8, 3] as At, hurry: 2.2,
   /** s after the first blow that the second lot sets out at the latest; as soon as the first brutes are down otherwise, this long after. */
@@ -111,10 +111,10 @@ export function hammerLift(w: World, alpha = 0): number {
   const from = st[QS.lift] / 1000;
   return from + (1 - from) * smooth((st[QS.mend] + alpha) / T(QUARRY.earth));
 }
-/** Is it pounding: awake, seen, and not stopped? */
+/** Is it pounding: awake, seen, somebody near, and not stopped? */
 export function beating(w: World): boolean {
   const st = w.quarry?.state;
-  return !!st && !st[QS.mend] && st[QS.phase] !== QUARRY_PHASE.asleep && st[QS.seen] > 0;
+  return !!st && !st[QS.mend] && st[QS.phase] !== QUARRY_PHASE.asleep && st[QS.seen] > 0 && anyIn(w, QUARRY.near);
 }
 /** The first sight of the hammer, once: how far along the look at it is, 0..1, or undefined while there is none. */
 export function hammerLook(w: World): number | undefined {
@@ -130,6 +130,8 @@ function anyIn(w: World, box: Box): boolean {
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && inBox(box, w.bodies.x[s] - ox, w.bodies.y[s] - oy)) return true;
   return false;
 }
+/** Is wizard i in the quarry, from the haul road to the cut? */
+export function inQuarry(w: World, i: number): boolean { if (!w.quarry) return false; const [ox, oy] = bySlab(w, [0, 0]); return inBox(QUARRY.near, w.bodies.x[i] - ox, w.bodies.y[i] - oy); }
 /** Is it being fought: the downed and starting over are its business then, not the battery's? */
 export const quarryFought = (w: World): boolean => !!w.quarry && (quarryPhase(w) === QUARRY_PHASE.met || quarryPhase(w) === QUARRY_PHASE.fight) && w.quarry.state[QS.seen] > 0 && anyIn(w, QUARRY.near);
 
@@ -141,28 +143,28 @@ function put(w: World, arch: number, at: At, tag: number, speed = 1): number {
   if (i >= 0) w.quarry!.tag[i] = tag;
   return i;
 }
-/** Brutes in the first lot: one for one or two wizards, two for more. In both together, one more than there are wizards. */
+/** Brutes in the first lot: one for one or two wizards, two for more. In both together, as many as there are wizards, and at least two. */
 const firstBrutes = (n: number): number => (n > 2 ? 2 : 1);
 /** The first lot at their places. */
 function lay(w: World): void {
   const st = w.quarry!.state, n = party(w), b = w.bodies;
   st[QS.phase] = QUARRY_PHASE.met; st[QS.since] = st[QS.next] = st[QS.second] = st[QS.hold] = 0;
-  const iced = put(w, ARCH.swarmer, QUARRY.iced, QTAG.iced);
-  if (iced >= 0) { b.frozen[iced] = T(1); b.chill[iced] = 1; }
+  const pounds = !st[QS.mend], iced = put(w, ARCH.swarmer, QUARRY.iced, pounds ? QTAG.iced : QTAG.waits);   // (with the hammer stopped nothing would ever break him)
+  if (iced >= 0 && pounds) { b.frozen[iced] = T(1); b.chill[iced] = 1; }
   put(w, ARCH.swarmer, QUARRY.beside, QTAG.waits);
   for (let k = 0; k < firstBrutes(n); k++) put(w, ARCH.brute, QUARRY.brutes[k], QTAG.waits);
   for (let k = 0; k < QUARRY.goblins[0] + QUARRY.goblins[1] * (n - 1); k++) put(w, ARCH.swarmer, QUARRY.others[k], QTAG.waits);
 }
 /** The second lot sets out down the cut. */
 function send(w: World): void {
-  const n = party(w), [x, y] = QUARRY.from, brutes = n + 1 - firstBrutes(n);
+  const n = party(w), [x, y] = QUARRY.from, brutes = Math.max(2, n) - firstBrutes(n);
   w.quarry!.state[QS.second] = 1;
   for (let k = 0; k < brutes; k++) put(w, ARCH.brute, [x - 1.2 + (k % 2) * 2.4, y - Math.floor(k / 2) * 2.6], QTAG.comes, QUARRY.hurry);
   for (let k = 0; k < QUARRY.also[0] + QUARRY.also[1] * (n - 1); k++) put(w, ARCH.swarmer, [x - 1.8 + (k % 4) * 1.2, y + 2.4 + Math.floor(k / 4) * 1.2], QTAG.comes);
 }
 
-/** Does body i stand on the slab, half of it at least? */
-export function onSlab(w: World, i: number): boolean { const [x, y] = bySlab(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= QUARRY.slab + w.bodies.r[i] / 2; }
+/** Does body i stand on the slab: a wizard half on it at least, a goblin with any of it, so that whoever you froze at its rim breaks too. */
+export function onSlab(w: World, i: number): boolean { const [x, y] = bySlab(w, [0, 0]), b = w.bodies; return len(b.x[i] - x, b.y[i] - y) <= QUARRY.slab + b.r[i] * (b.kind[i] === KIND.enemy ? 1 : 0.5); }
 const EARTH = (() => { const c = new Uint8Array(N_EL); c[EL.earth - 1] = 1; return c; })();
 /** The head comes down. */
 function blow(w: World): void {
@@ -173,12 +175,12 @@ function blow(w: World): void {
     if (!alive(w, i) || (i < MAX_SEATS && b.downed[i]) || hopSafe(w, i) || isApart(w, i)) continue;
     const dx = b.x[i] - ax, dy = b.y[i] - ay, d = len(dx, dy), ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : 1, foe = b.kind[i] === KIND.enemy;
     if (onSlab(w, i)) {
-      const iced = b.frozen[i] > 0, hurt = applyHit(w, i, EARTH, 0, { scale: (foe ? QUARRY.dmgFoe : QUARRY.dmg) / GEAR.earth, heal: false, scald: false, freeze: false, source: -1, dirX: ux, dirY: uy, push: 0, down: false });
+      const iced = b.frozen[i] > 0, hurt = applyHit(w, i, EARTH, 0, { scale: (foe ? QUARRY.dmgFoe : iced ? QUARRY.dmg / STATUS.shatterMult : QUARRY.dmg) / GEAR.earth, heal: false, scald: false, freeze: false, source: -1, dirX: ux, dirY: uy, push: 0, down: false });
       if (iced && foe) b.hp[i] = Math.min(b.hp[i], 0);
       w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: -1, x: b.x[i], y: b.y[i], amount: hurt, look: EL.earth });
       addKnock(w, i, ux, uy, QUARRY.throws);
     } else if (d > QUARRY.ring + b.r[i] && !(i < MAX_SEATS && len(b.x[i] - well.x, b.y[i] - well.y) <= QUARRY.reach)) continue;
-    if (!b.frozen[i]) b.down[i] = Math.max(b.down[i], T(QUARRY.floors));
+    if (!b.frozen[i]) b.down[i] = Math.max(b.down[i], T(foe ? QUARRY.floorsFoe : QUARRY.floors));
   }
 }
 /** Nobody stands inside the head while it is down: it shoulders them aside. The frozen stay where they are. */
@@ -226,7 +228,7 @@ function again(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) b.kind[i] = KIND.none;
   setParty(w, [x - ox + 2, y - oy]);
   lay(w);
-  st[QS.beat] = 0;
+  st[QS.beat] = T(QUARRY.beat - QUARRY.rises - QUARRY.falls);   // (at rest, about to rise: no blow has just come down)
 }
 /** Everybody back on their feet at `at`, two by two. */
 function setParty(w: World, at: At): void {
@@ -240,11 +242,15 @@ function setParty(w: World, at: At): void {
   forgetFalls(w);
 }
 
+/** They are after you: as the first blow falls, or as soon as one of them is hurt. */
 function wake(w: World): void {
   const st = w.quarry!.state;
   st[QS.phase] = QUARRY_PHASE.fight; st[QS.since] = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.quarry!.tag[i] === QTAG.waits) w.quarry!.tag[i] = QTAG.fights;
 }
+
+/** The hammer starts: for the first who steps on the floor, or who picks the fight from outside it. */
+function see(w: World): void { const st = w.quarry!.state; st[QS.seen] = 1; st[QS.beat] = T(QUARRY.beat - QUARRY.rises - QUARRY.falls) - T(QUARRY.shows); }
 
 /** One tick of the hammer and its fight. */
 function tickQuarry(w: World): void {
@@ -263,17 +269,18 @@ function tickQuarry(w: World): void {
     return;
   }
   if (st[QS.seen]) { if (st[QS.seen] < T(60)) st[QS.seen]++; }
-  else if (anyIn(w, QUARRY.floor)) { st[QS.seen] = 1; st[QS.beat] = T(QUARRY.beat - QUARRY.rises - QUARRY.falls) - T(QUARRY.shows); }
+  else if (anyIn(w, QUARRY.floor)) see(w);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!ours(w, i)) continue;
     // the ice on the first one holds until the hammer has had it
     if (tag[i] === QTAG.iced && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(1));
     else if (tag[i] === QTAG.iced) tag[i] = st[QS.phase] === QUARRY_PHASE.met ? QTAG.waits : QTAG.fights;
-    if (tag[i] === QTAG.comes) { const [x, y] = bySlab(w, QUARRY.to); if (len(b.x[i] - x, b.y[i] - y) < 3 || (b.lastHit[i] > 0 && b.y[i] > y - 4)) { tag[i] = QTAG.fights; b.speedMult[i] = 1; } }
+    if (tag[i] === QTAG.waits && b.lastHit[i] > 0 && st[QS.phase] === QUARRY_PHASE.met) { wake(w); if (!st[QS.seen]) see(w); }
+    if (tag[i] === QTAG.comes) { const [x, y] = bySlab(w, QUARRY.to); if (len(b.x[i] - x, b.y[i] - y) < 3 || b.lastHit[i] > 0) { tag[i] = QTAG.fights; b.speedMult[i] = 1; } }
   }
   if (beating(w) && ++st[QS.beat] >= T(QUARRY.beat)) { blow(w); if (st[QS.phase] === QUARRY_PHASE.met) wake(w); }
   if (st[QS.phase] === QUARRY_PHASE.met || st[QS.phase] === QUARRY_PHASE.fight) {
-    if (quarryFought(w)) tickSink(w);
+    if (quarryFought(w) && !harborFought(w)) tickSink(w);   // (friends still at the harbor's fight: it counts for everybody)
     st[QS.down] = quarryFought(w) && allDown(w) ? st[QS.down] + 1 : 0;
     if (st[QS.down] >= T(QUARRY.retry)) { st[QS.down] = 0; again(w); return; }
   }
@@ -304,10 +311,10 @@ export function withQuarry(m: Mode): Mode {
     director: (w) => { m.director(w); if (w.quarry) tickQuarry(w); },
     late: (w) => {
       m.late?.(w);
-      if (!w.quarry || !anyIn(w, QUARRY.near)) return;
-      shoulder(w);
+      if (!w.quarry) return;
       const st = w.quarry.state;
       if (st[QS.mend] >= T(QUARRY.earth) && !st[QS.cast] && w.events.some((e) => e.kind === 'cast' && e.look === EL.earth && e.who >= 0 && e.who < MAX_SEATS)) st[QS.cast] = 1;
+      if (anyIn(w, QUARRY.near)) shoulder(w);
     },
     enemies: { ...m.enemies, restAt: (w, i) => (w.quarry ? rest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.quarry ? [w.quarry] : [])],

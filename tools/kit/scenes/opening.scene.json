@@ -525,7 +525,7 @@
     {"kind": "loose", "id": "quarry-well", "piece": "setpiece.earth-well", "at": [33.25, 126], "h": -8, "bearing": 90, "name": "the Earth well that drives the hammer", "solid": true, "live": true},
     {"kind": "loose", "id": "quarry-hammer", "piece": "setpiece.quarry-hammer", "at": [35.8, 126], "h": -8, "bearing": 90, "name": "the great hammer: only its post blocks", "solid": true, "live": true},
     {"kind": "loose", "id": "quarry-slab", "piece": "setpiece.hammer-slab", "at": [39, 126], "h": -8, "bearing": 90, "name": "the slab it comes down on, level with the floor"},
-    {"kind": "loose", "id": "quarry-trough", "piece": "setpiece.quarry-trough-iced", "at": [42.55, 125.2], "h": -8, "bearing": 90, "name": "the water trough, frozen as it burst", "solid": true},
+    {"kind": "loose", "id": "quarry-trough", "piece": "setpiece.quarry-trough-iced", "at": [42.7, 126], "h": -8, "bearing": 90, "name": "the water trough, frozen as it burst", "solid": true},
     {"kind": "loose", "id": "quarry-face", "piece": "setpiece.quarry-face", "at": [37, 121.7], "h": -8, "bearing": 90, "name": "the worked rock behind the hammer", "solid": true},
     {"kind": "loose", "id": "quarry-steps", "piece": "setpiece.quarry-steps", "at": [33.2, 123], "h": -8, "bearing": 90, "name": "rock left standing in steps: it shuts the gap behind the well, which is too narrow for a brute", "solid": true},
     {"kind": "loose", "id": "quarry-stack", "piece": "dress.quarry-stack", "at": [45.15, 129.5], "h": -8, "bearing": 100, "name": "cut blocks on their sledge", "solid": true},

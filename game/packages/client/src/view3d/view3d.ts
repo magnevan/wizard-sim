@@ -81,6 +81,7 @@ import { BatteryLead, leadTo } from './battery-lead';
 import { FlameLead } from './flame-lead';
 import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
+import { freeze } from './kit-batch';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Corrections } from './corrections';
@@ -298,7 +299,7 @@ export class View3D implements GameView {
     this.hud = new Hud3D(this.hudCanvas);
     this.hud.isLocal = (s) => this.isLocal(s);
     this.lampGlow.name = 'lamp-glow';
-    this.scene.add(this.lampGlow);
+    freeze(this.lampGlow);
     for (let s = 0; s < MAX_SEATS; s++) this.carry.push(tag(new THREE.PointLight(0xffc890, 0, 1, 2), 'lamps'));
     // the profiler's categories (census.ts) for what isn't the kit scene
     for (const c of this.scene.children) if ((c as THREE.Light).isLight || c === this.sun.target) tag(c, 'lamps');
@@ -315,7 +316,7 @@ export class View3D implements GameView {
       msaa: (off) => { if (off) { was = { ...was, msaa: this.spells.stage.samples }; this.spells.stage.samples = 0; } else if (this.spells.stage.samples === 0) this.spells.stage.samples = was.msaa; },
       scale: (off) => { if (off) { was = { ...was, pr: this.renderer.getPixelRatio() }; this.renderer.setPixelRatio(was.pr / 2); } else if (this.renderer.getPixelRatio() === was.pr / 2) this.renderer.setPixelRatio(was.pr); },
     });
-    onOption('grade', () => this.setGrade());
+    onOption('grade', () => { this.setGrade(); this.hour = undefined; });
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
 
@@ -356,7 +357,9 @@ export class View3D implements GameView {
     }
     const lit = dark ? 0 : this.mood.lamps * MOOD.lampK, way = wayDark(w) || goingHome(w);
     MOOD_U.mdLampOn.value = lit; MOOD_U.mdWayLit.value = way ? homeLit(w, 0.7) : HOME.lamps.length;
-    this.lampGlow.visible = lit > 0; this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
+    // (out of the scene when out: a hidden group is still walked every frame)
+    if (lit > 0 !== !!this.lampGlow.parent) { if (lit > 0) this.scene.add(this.lampGlow); else this.scene.remove(this.lampGlow); }
+    this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
     if (MOOD.hours) this.glowMat.opacity = Math.min(1, lit);
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
@@ -455,9 +458,10 @@ export class View3D implements GameView {
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
       // (batched pieces are hidden: shown on their own for the bakes that draw only them)
       for (const o of [...built, ...lawns]) batch?.cut(o, true);
-      const light = MOOD.hours && lamps.length ? this.packLamps(bake) : null;
+      let light: THREE.WebGLRenderTarget | null = null;
       const contact = (to: THREE.Vector3) => bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, to, built, lawns, to, light?.texture));
       try {
+        if (MOOD.hours && lamps.length) light = this.packLamps(bake);
         this.heightMap = contact(sun);
         if (MOOD.hours) this.dawnMap = contact(new THREE.Vector3(...DAWN_SUN).normalize());
       } finally { light?.dispose(); for (const o of [...built, ...lawns]) batch?.cut(o, false); }
@@ -473,6 +477,7 @@ export class View3D implements GameView {
         this.lampGlow.add(s);
       }
     }
+    this.lampGlow.updateMatrixWorld(true);
     this.hour = undefined;   // (the next frame puts its hour back on)
   }
 
@@ -485,12 +490,13 @@ export class View3D implements GameView {
   private packLamps(bake: <T>(fn: () => T) => T): THREE.WebGLRenderTarget {
     const [w, d] = this.kit.data.size;
     this.lampGlow.add(this.wayGlow);
-    for (const l of this.kit.lamps) {
+    const lamps = this.kit.lamps.filter((l) => !l.late);
+    for (const l of lamps) {
       const s = new THREE.Sprite(this.glowMat);
       s.position.set(l.x, l.y - 0.6, l.z); s.scale.setScalar(2.4);
       (this.wayGroup(l.x, l.z) < 0 ? this.lampGlow : this.wayGlow).add(s);
     }
-    return bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], this.kit.lamps, this.kit.canopies, (l) => {
+    return bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, this.kit.canopies, (l) => {
       const k = this.wayGroup(l.x, l.z);
       return k < 0 ? [l.power, 0, 0] : [0, l.power, l.power * k];
     }));

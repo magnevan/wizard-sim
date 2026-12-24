@@ -15,7 +15,7 @@ topic: The opening and the battery
 | The guards' yard, the sergeant's lesson | Sunrise: a low pink-gold sun from the east, long shadows to the left, lilac shade | once the lesson is over: a cloud passes over the sun, and when it comes out again the light is gold |
 | Infirmary, battery, waterworks, the yard on fire | The gold the opening always had | as the main gate is pushed open on to the snow |
 | Harbor and lighthouse | A grey storm: flat, cool, no leaf shade | as the lighthouse is mended |
-| Haul road and quarry | The gold again | once the bend above the quarry is won, along the west road, whose lamps die as the sun gets low |
+| Haul road and quarry | The gold again | once the bend above the quarry is won (or the last fight begins, for those who ran past it), along the west road, whose lamps die as the sun gets low |
 | The armillary's court, the last fight | Sunset: a low red-orange sun, long shadows to the right, violet shade | as the last portal shuts |
 | The way back | Dusk: rose and slate, with the lamps lighting one after another | it stays |
 

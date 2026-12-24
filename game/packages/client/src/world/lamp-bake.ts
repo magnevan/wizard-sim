@@ -14,7 +14,9 @@ import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { MOOD_U } from './mood';
 
 /** A lamp: its head (world, u), the reach of its light (u), how far out its own post and lantern stand (u), colour, candela. */
-export interface Lamp { x: number; y: number; z: number; range: number; self: number; color: number; power: number }
+export interface Lamp { x: number; y: number; z: number; range: number; self: number; color: number; power: number;
+  /** Dark at first and lit in play by its own code (kit-lights.ts ROAD_GLASS), so no light of it is baked for the hours. */
+  late?: boolean }
 
 /** Texels a u, and the most lamps one bake takes (the nearest to the scene's middle win past it). */
 const DENSITY = 4, MAX_LAMPS = 64, MAX_SIDE = 2048, MAX_TREES = 256;
@@ -47,14 +49,14 @@ const heightMat = new THREE.ShaderMaterial({
 
 const lightMat = new THREE.ShaderMaterial({
   uniforms: {
-    uH: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() }, uN: { value: 0 },
+    uH: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4() }, uN: { value: 0 }, uLeast: { value: 1 },
     uPos: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
     uCol: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) },
   },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     #define MAXL ${MAX_LAMPS}
-    uniform sampler2D uH; uniform vec4 uBox; uniform int uN;
+    uniform sampler2D uH; uniform vec4 uBox; uniform int uN; uniform float uLeast;
     uniform vec4 uPos[MAXL];   // xyz the lamp's head, w its reach
     uniform vec4 uCol[MAXL];   // rgb colour times candela, a how far out its own post stands
     varying vec2 vUv;
@@ -83,7 +85,7 @@ const lightMat = new THREE.ShaderMaterial({
           // inverse square, windowed to nothing at the reach; light from overhead lands fuller than light skimming in
           float w = 1.0 - pow(min(1.0, len / reach), 4.0);
           float facing = mix(0.45, 1.0, clamp((L.y - P.y) / max(len, 0.001), 0.0, 1.0));
-          lit += open * w * w * facing / max(len * len, 1.0);
+          lit += open * w * w * facing / max(len * len, uLeast);
         }
         sum += uCol[i].rgb * lit / 3.0;
       }
@@ -301,6 +303,8 @@ export function bakeLamps(renderer: THREE.WebGLRenderer, scene: THREE.Scene, roo
   const near = [...lamps].sort((a, b) => (a.x - cx) ** 2 + (a.z - cz) ** 2 - (b.x - cx) ** 2 - (b.z - cz) ** 2);
   const u = lightMat.uniforms, c = new THREE.Color();
   u.uH.value = heights.texture; u.uBox.value.set(x0, z0, w, d);
+  // (painted, it goes into a coarser map, where a lantern's own bright top would run over into the ground at its foot)
+  u.uLeast.value = paint ? 20 : 1;
   const quad = new FullScreenQuad(lightMat);
   renderer.setRenderTarget(out); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.autoClear = false;
   for (let from = 0; from === 0 || (paint && from < near.length); from += MAX_LAMPS) {

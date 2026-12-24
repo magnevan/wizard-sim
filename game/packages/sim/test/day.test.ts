@@ -1,6 +1,6 @@
 /** The hour of the opening's day (src/day.ts). */
 import { describe, expect, it } from 'vitest';
-import { DAY, HOUR, NO_INPUT, T, benchAt, createWorld, dayHour, hashWorld, homeDusk, step, type World } from '../src';
+import { BEND_PHASE, DAY, HOME, HOUR, NO_INPUT, RING_PHASE, RS, T, bendPhase, benchAt, createWorld, dayHour, hashWorld, homeDusk, step, type World } from '../src';
 
 const at = (checkpoint?: string, n = 1): World => createWorld(5, n, { room: 'opening', checkpoint });
 const run = (w: World, s: number): void => { for (let t = 0; t < s * 60; t++) step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); };
@@ -49,6 +49,20 @@ describe('the hour', () => {
     w.home!.state[0] = 0; w.ring!.state.fill(0); w.bend!.state[1] = 0;
     w.bodies.x[0] = m.x; run(w, 1);
     expect(dayHour(w)).toBeGreaterThanOrEqual(h);
+  });
+
+  it('comes to sunset at the court without the bend, and to the evening without a jump', () => {
+    const w = at('bend');
+    w.ring!.state[RS.phase] = RING_PHASE.hangs; w.ring!.state[RS.look] = 1;
+    run(w, 20);
+    expect(bendPhase(w)).not.toBe(BEND_PHASE.won);
+    expect(dayHour(w)).toBeGreaterThan(HOUR.clear + 0.2);
+    const e = at('end');
+    run(e, 1); e.day!.pos[0] = HOUR.clear;
+    let was = HOUR.clear as number, most = 0;
+    for (let t = 0; t < 100 * 60; t++) { run(e, 1 / 60); const h = dayHour(e)!; most = Math.max(most, h - was); was = h; }
+    expect(was).toBeGreaterThan(HOUR.sunset + 0.9);
+    expect(most).toBeLessThanOrEqual(DAY.catchUp / T(HOME.dusk.fast) + 1e-9);
   });
 
   it('is part of the world, so that everybody has the same', () => {

@@ -141,6 +141,8 @@ export const MOOD_U = {
   mdSoft: { value: new THREE.Vector2(0, 0) },
   /** How much more sky shaded dark ground takes (Mood.shadeFill). */
   mdFill: { value: 0 },
+  /** How much of a sun there is to be shaded from: 1, and to 0 where an hour's sun goes behind its cloud (hours.ts). */
+  mdSunK: { value: 1 },
   /** Where the wizards stand, for their own soft contact shade (the height bake can't see them): x, z, the ground's y,
    * and its reach in u (0: none); the view sets them each frame. */
   mdFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
@@ -244,6 +246,7 @@ vec3 lampLight(vec3 wp, vec3 nW) {
   vec2 t = (wp.xz + nW.xz * 0.4 - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
   vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).gba;
   float k = l.x + l.y * smoothstep(-0.5, 0.5, mdWayLit - l.z / max(l.y, 1e-4) - 0.5);
+  k *= mix(0.4, 1.5, min(k, 1.0));   // (a pool under each lamp rather than a warm wash between them)
   return k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)}) * mdLampOn;
 }
 `;
@@ -339,7 +342,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value.set(dp?.pave ?? 1, dp?.canopy ? 1 : 0, optNum('drift', dp?.drift ?? 0)); MOOD_U.mdUpright.value = m.uprightShade ?? 0;
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   st.sun.shadow.intensity = 1 - (m.shadowLift ?? 0);
-  const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set((m.softShadow ?? 0) / (shc.right - shc.left), 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0;
+  const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set((m.softShadow ?? 0) / (shc.right - shc.left), 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0; MOOD_U.mdSunK.value = 1;
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds;
   WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
   plantLight(m, k, MOOD_U.mdPlant.value);

@@ -111,7 +111,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clSunL: MOOD_U.mdSunSet, clShadeK: MOOD_U.mdShade, ...HEIGHT_U, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clSunL: MOOD_U.mdSunSet, clShadeK: MOOD_U.mdShade, ...HEIGHT_U, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clSunK: MOOD_U.mdSunK, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1750,7 +1750,7 @@ float cloudShade(vec3 wp) {
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
-uniform vec4 clSunD, clShadeK, clDap; uniform vec3 clSunL; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright;
+uniform vec4 clSunD, clShadeK, clDap; uniform vec3 clSunL; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright, clSunK;
 uniform float clWind;${HEIGHT_PARS}
 // the baked map (lamp-bake.ts bakeContact) holds the contact map in its first clHtK.x, and the drift shade in the rest
 // (clHtK.y half a row, so neither reads the other): at a world point, and at a point on y = 0 along the sun
@@ -1895,6 +1895,7 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
   ${SNOW_LIGHT}
   #ifndef CL_CLEAR
+  clSh *= clSunK;   // (without a sun, no side of anything is its shaded one)
   float clLf = 0.0;   // how far into leaf shade: a cast shadow inside it takes no extra sky (below), so it is never lighter than the leaf shade round it
   #ifndef CL_NO_LEAF
   if (clShadeK.x > 0.0) {
@@ -1927,7 +1928,7 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
     // and those the sun only grazes too, so a face turned from the sun reads as a face, not as lit as the ground
     vec3 clNw = inverseTransformDirection(normal, viewMatrix);
     float clUp = clUpright * (1.0 - smoothstep(0.3, 0.7, clNw.y)), clAway = 1.0 - smoothstep(0.15, 0.6, dot(clNw, clSunD.xyz));
-    reflectedLight.indirectDiffuse *= 1.0 - clUp * max(clSh, clAway); reflectedLight.directDiffuse *= 1.0 - clUp * clAway; }
+    reflectedLight.indirectDiffuse *= 1.0 - clUp * mix(0.5, max(clSh, clAway), clSunK); reflectedLight.directDiffuse *= 1.0 - clUp * clAway; }
   #endif
   #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
   // shaded dark ground takes more of the blue sky, so a shadow on dark setts reads cool and luminous like the lawn's, not black;

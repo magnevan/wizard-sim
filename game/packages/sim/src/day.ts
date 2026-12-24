@@ -6,8 +6,9 @@
 import { BEND_PHASE, bendPhase } from './bend';
 import { T } from './config';
 import { drumOver } from './drum';
+import { RING_PHASE, RS, ringPhase } from './court-ring';
 import { len } from './geom';
-import { goingHome, homeDusk } from './homecoming';
+import { HOME, goingHome, homeDusk } from './homecoming';
 import { isHarbor } from './harbor';
 import { LAMP_PHASE, lampPhase } from './lighthouse';
 import { MAIN_PHASE, mainPhase } from './main-gate';
@@ -25,6 +26,8 @@ export const DAY = {
   first: 0.7,
   /** u from the lanterns' bench: a start further off than this with nothing done yet (a dev start at a point) is in the gold. */
   court: 60,
+  /** How much faster than the evening ever falls an hour that is behind it may go. */
+  catchUp: 1.5,
 } as const;
 
 /** w.day.pos slots: the hour, and 1 once it has been set for where this play began. */
@@ -34,7 +37,8 @@ export const newDay = (): Day => ({ pos: new Float64Array(2) });
 /** The hour that belongs to how far they have come. */
 function due(w: World): number {
   if (goingHome(w)) return HOUR.sunset + homeDusk(w);
-  if (bendPhase(w) === BEND_PHASE.won) return HOUR.sunset;
+  // (the court's fight has it too, for a party that ran past the bend)
+  if (bendPhase(w) === BEND_PHASE.won || (ringPhase(w) !== RING_PHASE.whole && w.ring!.state[RS.look] > 0)) return HOUR.sunset;
   if (isHarbor(w) && lampPhase(w) === LAMP_PHASE.mended) return HOUR.clear;
   if (mainPhase(w) >= MAIN_PHASE.push) return HOUR.storm;
   if (drumOver(w)) return HOUR.gold;
@@ -61,8 +65,8 @@ function tickDay(w: World): void {
   const pos = w.day!.pos, to = due(w), h = dayHour(w)!;
   pos[DP.hour] = h; pos[DP.set] = 1;
   if (to <= h) return;
-  // (hurried on if they are more than an hour ahead of it; the evening keeps its own pace, homecoming.ts)
-  const step = h >= HOUR.sunset ? Infinity : Math.max(1, to - h) / T(DAY.takes[Math.floor(h)]);
+  // (hurried on if they are more than an hour ahead of it; the evening keeps homecoming.ts's own pace, and can catch up with it)
+  const step = h >= HOUR.sunset ? DAY.catchUp / T(HOME.dusk.fast) : Math.max(1, to - h) / T(DAY.takes[Math.floor(h)]);
   pos[DP.hour] = Math.min(to, h + step);
 }
 

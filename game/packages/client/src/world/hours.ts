@@ -19,6 +19,8 @@ export interface Look { at: number; mood: Mood; grade: Grade }
 
 /** The hour at which the sun is behind the cloud it changes sides by. */
 export const VEIL = HOUR.sunrise + 0.5;
+/** The weakest sun that still gives every surface its full shaded side; under it that side fades out with the sun. */
+const LEAST_SUN = 1.7;
 /** An hour's grade whose warm stone takes the same shade as everything else. */
 const plain = (g: Grade): Grade => ({ ...g, gStoneCool: g.gCool, gStoneLift: g.gLift });
 const gold = MOODS.golden, noLeaves = { ...gold.dapple!, k: 0 };
@@ -113,6 +115,7 @@ export function setHour(hour: number, st: MoodStage, grade: boolean): Mood {
   MOOD_U.mdSoft.value.x = m.softShadow! / (box.right - box.left);
   MOOD_U.mdSun.value.w = m.glitter!;
   MOOD_U.mdSunSet.value.fromArray(isDawn(hour) ? DAWN_SUN : gold.sunAt).normalize();
+  MOOD_U.mdSunK.value = Math.min(1, m.sun / LEAST_SUN);
   MOOD_U.mdShade.value.x = dp.k; MOOD_U.mdShade.value.w = dp.core!;
   MOOD_U.mdDapple.value.set(dp.streak!, dp.pools!, dp.cover!, dp.width!);
   MOOD_U.mdDapPave.value.x = dp.pave!; MOOD_U.mdDapPave.value.z = optNum('drift', dp.drift!);

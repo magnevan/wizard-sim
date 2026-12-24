@@ -87,7 +87,7 @@ function breaking(o: THREE.Object3D, uGo: THREE.IUniform<number>): THREE.Group {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMid; attribute float aRnd; uniform float uGo;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
         if (uGo > 0.) {
-          float goes = .3 + .09 * (aMid.x + ${TO_SEA.toFixed(1)}) + .55 * aRnd, t = max(0., uGo - goes), out_ = aMid.x + ${TO_SEA.toFixed(1)} - 3.4 * t * t, over = max(0., -out_);
+          float goes = .3 + .05 * (aMid.x + ${TO_SEA.toFixed(1)}) + .35 * aRnd, t = max(0., uGo - goes), out_ = aMid.x + ${TO_SEA.toFixed(1)} - 3.4 * t * t, over = max(0., -out_);
           vec3 q = (transformed - aMid) * (1. - .07 * smoothstep(0., .25, uGo));
           float a = -min(1.5, .22 * t + .35 * over) * (.7 + .6 * aRnd), c = cos(a), s = sin(a); q = vec3(c * q.x + s * q.y, c * q.y - s * q.x, q.z);
           transformed = aMid + q + vec3(-3.4 * t * t / (1. + .12 * over), -.9 * over * over - .25 * t, (aRnd - .5) * 1.6 * t) + .06 * (1. - step(.001, t)) * vec3(sin(uGo * 71. + aRnd * 40.), abs(sin(uGo * 53. + aRnd * 17.)), 0.);

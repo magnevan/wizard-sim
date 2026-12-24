@@ -87,6 +87,8 @@ export const BAY = {
   quay: [-19.5, -10, 24, 64] as Box,
   /** u from a wizard within which a goblin off a floe goes for them wherever it is. */
   nears: 14,
+  /** s a goblin off a floe goes on for a wizard after a hit; and the sea close round the rock and the broken causeway's far end, which it has to get clear of. */
+  angry: 6, round: [-92, 34, -24, 76] as Box,
   /** s the ice cracks at most, waiting for the crowd to be out on it and for somebody to have come out of the store. */
   cracks: 9,
   /** s with everyone down before they are up again. */
@@ -369,10 +371,10 @@ function onQuay(w: World): boolean {
  */
 function homes(w: World, i: number): [number, number] | undefined {
   const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), x = b.x[i] - ox, y = b.y[i] - oy;
-  if (!floesComing(w) || w.ice!.ours[i] !== 3 || b.lastHit[i] > 0 || nearest(w, b.x[i], b.y[i], true) < BAY.nears) return undefined;
+  if (!floesComing(w) || w.ice!.ours[i] !== 3 || (b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < T(BAY.angry)) || nearest(w, b.x[i], b.y[i], true) < BAY.nears) return undefined;
   if (x > BAY.quay[0] && !afloat(w, i)) return onQuay(w) ? undefined : [b.x[i], b.y[i]];
   // (clear of the rock first: its sides have bays that the straight way ends in)
-  if (inBox(BAY.rock, x, y) && x < -40) return y < 56 ? [b.x[i], oy + BAY.rock[1] - 5] : [ox + BAY.rock[2], b.y[i]];
+  if (inBox(BAY.round, x, y) && x < -40) return y < 56 ? [b.x[i], oy + BAY.rock[1] - 5] : [ox + BAY.rock[2], b.y[i]];
   const to = FLOES.lands.reduce<At>((m, l) => (len(l.ashore[0] - x, l.ashore[1] - y) < len(m[0] - x, m[1] - y) ? l.ashore : m), FLOES.lands[0].ashore);
   return [ox + to[0], oy + to[1]];
 }
@@ -380,7 +382,7 @@ function homes(w: World, i: number): [number, number] | undefined {
 function leaveRock(w: World): void {
   const b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (w.ice!.ours[i] !== 3 || !alive(w, i) || b.frozen[i] || b.stun[i] || b.down[i] || !inBox(BAY.rock, b.x[i] - ox, b.y[i] - oy)) continue;
+    if (w.ice!.ours[i] !== 3 || !alive(w, i) || b.frozen[i] || b.stun[i] || b.down[i] || !inBox(BAY.round, b.x[i] - ox, b.y[i] - oy)) continue;
     const swims = afloat(w, i);
     if ((swims && w.clock[0] % T(2)) || !homes(w, i)) continue;
     // to the north or the east, whichever has open water sooner

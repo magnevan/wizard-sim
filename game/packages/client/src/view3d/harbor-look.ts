@@ -20,8 +20,8 @@ const END: Box = [-32, 43, -1, 68], WEST = 11, MIDDLE = -29, SIDE_ROOM = 15;
 /** 1/s: how quickly the lean comes and goes. */
 const EASE = 1.6;
 
-/** The road's foot, u from the crystal; u from it within which a view turns to it, and over which that fades; u up from the middle of the picture, down and to a side that are surely in it, not pulled out; and the furthest it pulls out. */
-const ROAD = [-22, -3] as const, HEARS = 100, FADES = 15, UP = 9.5, DOWN = 7.5, ASIDE = 9, MOST = 3.4;
+/** The road's foot, u from the crystal; u out of the harbor over which the turn to it fades; u up from the middle of the picture, down and to a side that are surely in it, not pulled out; and the furthest it pulls out. */
+const ROAD = [-22, -3] as const, FADES = 8, UP = 9.5, DOWN = 7.5, ASIDE = 9, MOST = 3.4;
 /** s round the ice's breaking that the turn takes, there and back. */
 const TURNS = 0.9;
 
@@ -58,7 +58,8 @@ export class HarborLook {
     this.joins += (near - this.joins) * k;
     const out = here ? this.joins * lookedOut(lookRound(w)) : 0;
     if (!to && this.west < 1e-3) this.west = 0;
-    const go = here ? roadBreaks(w) : -1, turn = go > -TURNS && go < BAY.melts + TURNS + 0.5 ? smooth((go + TURNS) / TURNS) * (1 - smooth((go - BAY.melts - 0.5) / TURNS)) * (1 - smooth((Math.hypot(x - ROAD[0], y - ROAD[1]) - HEARS) / FADES)) : 0;
+    const [nx0, ny0, nx1, ny1] = BAY.near;
+    const go = here ? roadBreaks(w) : -1, turn = go > -TURNS && go < BAY.melts + TURNS + 0.5 ? smooth((go + TURNS) / TURNS) * (1 - smooth((go - BAY.melts - 0.5) / TURNS)) * (1 - smooth(Math.hypot(Math.max(nx0 - x, 0, x - nx1), Math.max(ny0 - y, 0, y - ny1)) / FADES)) : 0;
     if (turn > 0) { const r = roadLook(x, y, viewH); return { x: r.x * turn - this.west * (1 - turn), y: r.y * turn, pull: 1 + (r.pull - 1) * turn }; }
     return { x: (AIM[0] - x) * out - this.west * (1 - out), y: (AIM[1] - y) * out, pull: 1 + (SHOWS / VIEW_H - 1) * out };
   }

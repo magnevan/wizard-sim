@@ -131,13 +131,22 @@ describe('goblins off their floe', () => {
       const w = floes(1), b = w.bodies, mine: number[] = [];
       put(w, 0, ...byStore(w, [-50, 53]));
       for (let t = 0; t < T(62); t++) {
-        if (t === T(at)) for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.floes!.on[i] === 1) { mine.push(i); b.x[i] += dx; b.y[i] += dy; }
+        if (t === T(at)) for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.floes!.on[i] === 1) { mine.push(i); b.x[i] += dx; b.y[i] += dy; b.lastHit[i] = w.clock[0]; }
         if (t === T(26)) put(w, 0, ...byStore(w, [-3, 45]));
         step(w, inputs({})); b.hp[0] = 100;
       }
       for (const i of mine) if (from(w, i)[0] < -24) lost.push(`${at} ${dx},${dy}: ${from(w, i).map(Math.round)}`);
     }
     expect(lost).toEqual([]);
+  });
+
+  it('get past the broken end of the causeway from the south', () => {
+    const w = floes(1), b = w.bodies, mine: number[] = [];
+    run(w, 3); put(w, 0, ...byStore(w, [-3, 45]));
+    for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.floes!.on[i] === 1) { const at = ([[-36.5, 57], [-45, 66], [-55, 64], [-34, 60]] as const)[mine.length]; mine.push(i); [b.x[i], b.y[i]] = byStore(w, at); }
+    expect(mine).toHaveLength(4);
+    run(w, 45, () => { b.hp[0] = 100; });
+    expect(mine.map((i) => from(w, i)).filter(([x]) => x < -24)).toEqual([]);
   });
 
   it('wait on the quay for the one by the lighthouse, wherever else a friend is', () => {

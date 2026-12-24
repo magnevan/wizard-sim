@@ -5,7 +5,7 @@
  * why: code/2026-12-23-the-bay-on-the-map, design/2026-12-24-the-harbor-thaws
  */
 import * as THREE from 'three';
-import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, gustFront, gustTell, harborPhase, iceSite, roadBreaks, workAdd, type World } from '@wizard-sim/sim';
+import { CELL, BAY, ICE, ICE_PHASE, IS, MAX_SEATS, SURF, T, byStore, doorsShut, gustFront, gustTell, harborPhase, iceSite, roadBreaks, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { cloudify } from '../world/kit-ground';
 import { hasKitModel, kitModel, yOf, type KitData } from '../world/kit-render';
@@ -207,7 +207,7 @@ export class HarborView {
     const wild = p === ICE_PHASE.quay, tell = wild && st[IS.woke] ? gustTell(w) : 0, front = gustFront(w), n = Math.min(ICE.casts, st[IS.heat]);
     // how far the crystal has settled since the last cast: only then can the next count
     const done = p === ICE_PHASE.still || p >= ICE_PHASE.crack ? 1 : wild ? (n ? 1 - Math.max(0, st[IS.warmT] - alpha) / T(ICE.between) : 1) : Math.min(1, since / ICE.between), left = n || !wild ? 1 - done : 0;
-    const shut = p === ICE_PHASE.still ? 0 : Math.min(1, st[IS.haul] / T(ICE.haul)), to = wild ? n : ICE.casts, from = wild ? Math.max(0, n - 1) : n ? n - 1 : 0;
+    const shut = doorsShut(w, alpha), to = wild ? n : ICE.casts, from = wild ? Math.max(0, n - 1) : n ? n - 1 : 0;
     const level = (of: readonly number[]): number => (p === ICE_PHASE.still ? of[ICE.casts] : of[from] + (of[to] - of[from]) * ease(done));
     const beat = wild ? 0.035 * Math.sin(t * 5.2) * (1 - n / ICE.casts) + 0.12 * tell : 0, size = level(SWELL) * (1 + beat);
     if (this.crystal) {
@@ -217,7 +217,7 @@ export class HarborView {
     this.glass.emissive.copy(COLD).lerp(EMBER, Math.min(1, 1.25 * left));
     this.glass.emissiveIntensity = level(GLARE) * (0.7 + 0.8 * tell) + 0.7 * left * left;
     this.glow.uC.value.copy(this.glass.emissive); this.glow.uK.value = 0.3 * level(GLARE) + 0.45 * tell + 0.35 * left;
-    for (const d of this.doors) d.rotation.y = d.userData.side * AJAR * (1 - ease(shut));
+    for (const d of this.doors) d.rotation.y = d.userData.side * AJAR * (1 - shut);
 
     if (this.boat) {
       // held fast and leaning while the bay is ice, and rocking on the swell otherwise
@@ -228,7 +228,9 @@ export class HarborView {
     const melt = roadBreaks(w, alpha), wet = ease((melt - DRIPS[0]) / (DRIPS[1] - DRIPS[0])) * (1 - (1 - LAST) * ease((melt - DRIPS[2]) / (DRIPS[3] - DRIPS[2])));
     for (const d of [this.eaves, this.coping]) { d.mesh.visible = wet > 0; d.u.uK.value = wet; d.u.uTime.value = t; }
     // for a second before a gust the wind runs back into the store: seen from anywhere on the quay
-    this.wind.visible = wild; this.windU.uK.value = 0.55 - (0.25 * n) / ICE.casts + 0.4 * tell; this.windU.uTime.value = t - 3.2 * tell * ICE.tell;
+    // (once the store is calm, until the doors have shut on it)
+    const blows = wild ? 1 : p === ICE_PHASE.store ? 1 - shut : 0;
+    this.wind.visible = blows > 0; this.windU.uK.value = blows * (0.55 - (0.25 * n) / ICE.casts + 0.4 * tell); this.windU.uTime.value = t - 3.2 * tell * ICE.tell;
     this.wall.visible = this.trail.visible = !!front || tell > 0;
     // before it comes, the doorway fills with white; then it goes out over the quay and the bay
     const far = front ? front[1] : 0, r = front ? Math.max(3, far) : 1.5 + 4 * tell, k = front ? Math.max(0, 1 - far / BAY.runs) : tell;

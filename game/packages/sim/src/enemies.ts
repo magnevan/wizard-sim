@@ -95,7 +95,7 @@ function nearestPrey(w: World, i: number): number {
 
 /** Who an ordered body fights: the nearest wizard still up (party), or the order's body while it can be fought. -1: the nearest foe, as ever. */
 function orderTarget(w: World, i: number, g: number, order: number): number {
-  if (order === ORDER.body) { const t = w.dir.body[g]; return t >= 0 && isPrey(w, i, t) ? t : -1; }
+  if (order === ORDER.body || order === ORDER.jab) { const t = w.dir.body[g]; return t >= 0 && isPrey(w, i, t) ? t : -1; }
   if (order !== ORDER.party || w.bodies.kind[i] !== KIND.enemy) return -1;
   const b = w.bodies;
   let best = -1, bd = Infinity;
@@ -105,6 +105,28 @@ function orderTarget(w: World, i: number, g: number, order: number): number {
     if (d < bd) { bd = d; best = s; }
   }
   return best;
+}
+
+/**
+ * A jab order between blows: member i stands at its place in the arc off body t, and hops back there after striking.
+ * False: it is its turn to go in, or it is winding up, and it fights as ever.
+ */
+function jab(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, g: number): boolean {
+  const b = w.bodies;
+  if (b.ai[i] === AI.windup) return false;
+  let rank = 0, n = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.grp[j] === g) { if (j < i) rank++; n++; }
+  // (the last one left waits out every other turn, so it too is off him half the time)
+  if (b.ai[i] === AI.approach && Math.floor(w.clock[0] / T(DIRECTOR.jabEvery)) % Math.max(n, 2) === rank) return false;
+  const at = w.dir.face[g] + (rank - (n - 1) / 2) * DIRECTOR.jabSpread;
+  const x = b.x[t] + cosTurns(at) * DIRECTOR.jabOff, y = b.y[t] + sinTurns(at) * DIRECTOR.jabOff;
+  b.target[i] = t;
+  turnToward(w, i, atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]));
+  if (len(x - b.x[i], y - b.y[i]) > 0.3) {
+    move(w, i, [x, y], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * (b.ai[i] === AI.cooldown ? DIRECTOR.jabHop : 1));
+  }
+  if (b.ai[i] === AI.cooldown && b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
+  return true;
 }
 
 /** Where an ordered body keeps busy or stands: the order's spot, or where it is once it's within DIRECTOR.near of it (so a group spreads round the spot). */
@@ -206,6 +228,7 @@ export function tickEnemies(w: World): void {
       t = order ? orderTarget(w, i, g, order) : rules?.target?.(w, i) ?? -1; // the order's pick, or the mode's (the battery: your own lane's defence)
       if (t < 0) t = nearestPrey(w, i);
     }
+    if (order === ORDER.jab && t >= 0 && t === w.dir.body[g] && jab(w, i, a, t, g)) continue;
     // what it aims at: the target where it is, or where it last saw it when steam hides it (veil.ts)
     let spot = t >= 0 ? aimSpot(w, i, t) : null;
     if (t >= 0 && !spot) { t = nearestPrey(w, i); spot = t >= 0 ? aimSpot(w, i, t) : null; }

@@ -43,11 +43,12 @@ import {
 import { campPost, sleeperOf, sleeperStays, crowdGives, springReaches } from './camp';
 import { isPatient, patientDown, patientPost, patientStruck, tickPatients } from './patients';
 import { tickWayside, wayfarerOf, wayfarerPost, wayfarerStays, wayfarerStruck } from './wayside';
-import { ambushAt, hasAmbush, inAmbush, lateAmbush, newAmbush, soldierPasses, soldierPost, tickAmbush } from './ambush';
+import { ambushAt, hasAmbush, inAmbush, isLawnSoldier, lateAmbush, newAmbush, soldierFallen, soldierMinds, soldierPasses, soldierPost, tickAmbush } from './ambush';
 import { withHarbor } from './harbor';
 import { withEnemyMagic } from './enemy-magic';
 import { withCourtFight } from './court-fight';
 import { withCourtRing } from './court-ring';
+import { withDay } from './day';
 import { withHome } from './homecoming';
 import { withQuarry } from './quarry';
 import { withWagons } from './wagons';
@@ -407,7 +408,13 @@ function withAmbush(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (hasAmbush(w.def)) w.ambush = newAmbush(); },
     director: (w) => { if (w.ambush) tickAmbush(w); m.director(w); },
     late: (w) => { m.late?.(w); if (w.ambush) lateAmbush(w); },
-    enemies: { ...m.enemies, allyPost: (w, i) => (w.ambush ? soldierPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i) },
+    enemies: {
+      ...m.enemies,
+      allyPost: (w, i) => (w.ambush ? soldierPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i),
+      allyMinds: (w, i, t) => (isLawnSoldier(w, i) ? soldierMinds(w, i, t) : m.enemies?.allyMinds?.(w, i, t) ?? true),
+    },
+    spares: (w, i) => isLawnSoldier(w, i) || (m.spares?.(w, i) ?? false),
+    unhurt: (w, i) => (isLawnSoldier(w, i) && soldierFallen(w)) || (m.unhurt?.(w, i) ?? false),
     passes: (w, i) => (!!w.ambush && soldierPasses(w, i)) || (m.passes?.(w, i) ?? false),
     sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || inAmbush(w, i),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.ambush) w.ambush.tag[i] = 0; },
@@ -416,7 +423,7 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withTalk(withHome(withRunners(withCourtFight(withCourtRing(withEnemyMagic(withBend(withWagons(withQuarry(withDockWorker(withHarbor(withCourtChase(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE))))))))))))))))))))))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDay(withTalk(withHome(withRunners(withCourtFight(withCourtRing(withEnemyMagic(withBend(withWagons(withQuarry(withDockWorker(withHarbor(withCourtChase(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))))))))))))))))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',

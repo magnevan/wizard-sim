@@ -107,6 +107,8 @@ export interface Bodies {
   chill: Float64Array;
   /** How soaked a wet body is, 0..1 (hit.ts addSoak). Wet's synergies scale with it; it counts only while wet > 0. */
   soak: Float64Array;
+  /** s of ice still in its bones: grows while frozen, wears off after, and makes the next freeze shorter (STATUS.freezeTires). */
+  iced: Float64Array;
   /** Tick of the last hit taken (dummies reset after a quiet spell). */
   lastHit: Int32Array;
   // ---- enemies ----
@@ -584,6 +586,8 @@ export interface CourtRing { state: Int32Array; at: Float64Array }
 export interface CourtFight { state: Int32Array; stares: Int32Array }
 /** The way back to the graduation court (homecoming.ts): HS slots; what each who walks back with the party is at (WALK); how far along it everybody is; and the tick of its clock each group of lamps, and each seat's lantern, lit at. */
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
+/** The hour (day.ts): DP slots. */
+export interface Day { pos: Float64Array }
 /** The goblins' ice floes (floes.ts): FL slots; where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
 export interface Floes { state: Int32Array; at: Float64Array; on: Uint8Array; air: Int32Array; toX: Float64Array; toY: Float64Array }
 
@@ -905,6 +909,8 @@ export interface World {
   court: CourtFight | null;
   /** The way back once the last fight is won (homecoming.ts): the opening's one world only. */
   home: Home | null;
+  /** The hour, as the party comes on (day.ts): the opening's one world only. */
+  day: Day | null;
   /** The teaching court (teaching.ts): the opening's one world only. */
   teach: Teach | null;
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
@@ -919,7 +925,7 @@ function bodies(n: number): Bodies {
   return {
     kind: u8(n), team: u8(n), x: f64(n), y: f64(n), vx: f64(n), vy: f64(n), kx: f64(n), ky: f64(n), r: f64(n),
     hp: f64(n), maxHp: f64(n), face: f64(n),
-    burnPool: f64(n), burnRate: f64(n), scald: u8(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), lastHit: i32(n),
+    burnPool: f64(n), burnRate: f64(n), scald: u8(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), iced: f64(n), lastHit: i32(n),
     arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n), seenT: new Int16Array(n).fill(-1), seenX: f64(n), seenY: f64(n),
     holding: new Int16Array(n).fill(-1), grabHp: f64(n), heldBy: new Int16Array(n).fill(-1),
     slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n).fill(-1), slamAt: i32(n),
@@ -1110,7 +1116,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };
@@ -1150,7 +1156,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   b.kind[i] = kind; b.team[i] = team; b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
   if (i < MAX_SEATS) w.seats.lifeHp[i] = 0; // (a ward still on them adds its share again at the next tick)
-  b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = 0; b.lastHit[i] = 0;
+  b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = b.iced[i] = 0; b.lastHit[i] = 0;
   b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.seenT[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
   b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0; b.grp[i] = -1;
   for (let g = 0; g < w.dir.body.length; g++) if (w.dir.body[g] === i) w.dir.body[g] = -1; // a director's order named the slot's last body

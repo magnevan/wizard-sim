@@ -6,7 +6,7 @@
  * hold the edges, the sergeant's shove and Bram's sword, and of the goblins who find their way home gone.
  * why: design/2026-12-24-the-last-fight
  */
-import { AI, CF, FIGHT, LAST, RS, byRing, courtBram, fightShove, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
+import { AI, CF, FIGHT, LAST, LOOKS, RS, byRing, courtBram, fightShove, hitSoon, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
 import { hitT } from '../art/enemy-attacks';
 import { VIEW_H } from './camera3d';
 import type { BodyFx } from './fx/infusion';
@@ -17,9 +17,9 @@ const NEAR = 45;
 /** The lean: the share of the way to the portal it goes, and at most, u. */
 const SHARE = 0.35, MOST = 5;
 /** The look at the wide one: s it takes and the shares of it that the way out ends and the way back begins at; how far out it pulls at most; and u up, down and to a side of the picture's middle that are surely in it, not pulled out. */
-const LOOKS = 3.2, OUT = 0.22, BACK = 0.62, FAR = 1.7, UP = 8.5, DOWN = 8, ASIDE = 16;
-/** The longest it waits for a cast to end, s. */
-const WAITS = 3;
+const TAKES = 3.2, OUT = 0.22, BACK = 0.62, FAR = 1.7, UP = 8.5, DOWN = 8, ASIDE = 16;
+/** The longest it waits for a cast to end, s; and to begin with, for nobody to be about to be hit. */
+const WAITS = 3, GAP = LOOKS.waits;
 /** How far up the picture the portal's crest stands over its foot, u of ground. */
 const TOP = 4.5;
 /** 1/s: how quickly the lean follows, and a screen joins in or leaves. */
@@ -45,6 +45,7 @@ export class FightLook {
   /** The look itself, 0..1; and how far behind the sim it is, s: it waits for a cast to end. */
   private out = 0;
   private late = 0;
+  private hold = 0;
   private was = 0;
 
   /** How far (sim u) to aim from the followed wizards' middle (cx, cy), who reach halfX and halfY either way of it, and how far to pull out; dt in real seconds, viewH the ground the camera shows top to bottom; `still`: one of them is casting. */
@@ -59,11 +60,13 @@ export class FightLook {
       tx = (dx / d) * by; ty = (dy / d) * by;
     }
     const since = w.ring?.state[RS.over] ? 0 : wideOpens(w) ?? 0;   // (its clock stands still once the fight is won)
-    if (since < this.was) this.late = 0;
+    if (since < this.was) this.late = this.hold = 0;
     else if (still) this.late += since - this.was;
+    // (not yet begun: it waits for a gap, sim gap.ts)
+    else if (near && since - this.late - this.hold < 0.1 && this.hold < GAP && hitSoon(w, cx, cy, NEAR)) this.hold += since - this.was;
     this.was = since;
     // (whoever is still at it so long after has seen it for themselves)
-    const t = since && this.late < WAITS ? (since - this.late) / LOOKS : 1, out = smooth(t / OUT) * (1 - smooth((t - BACK) / (1 - BACK)));
+    const t = since && this.late < WAITS && this.hold < GAP ? (since - this.late - this.hold) / TAKES : 1, out = smooth(t / OUT) * (1 - smooth((t - BACK) / (1 - BACK)));
     if (!still) { this.x += (tx - this.x) * k; this.y += (ty - this.y) * k; }
     if (!still || this.late >= WAITS) this.out += clamp(out - this.out, -step * 2, step * 3);
     if (!tx && Math.abs(this.x) < 1e-3) this.x = 0;

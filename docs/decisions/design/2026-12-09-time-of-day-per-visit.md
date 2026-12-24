@@ -5,6 +5,8 @@ topic: Visuals and deaths
 ---
 # Time of day is set per visit to a place, and night is properly dark
 
+**Changed since, for the opening only:** there [a day passes as the party comes on](2026-12-24-a-day-in-the-opening.md) (the user, 2026-12-24).
+
 **Context.** How outdoor places get time-of-day lighting without costing frame time ([exploration](../../explorations/2026-12-09-time-of-day.md)). Claude proposed an authored hour per place and a night that stays readable everywhere ("blue, not black").
 
 **Decision.**

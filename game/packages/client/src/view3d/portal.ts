@@ -135,8 +135,8 @@ varying vec2 vUv; varying vec3 vAt;
 ${OUTLINE}
 void main() {
   vec2 h = halfNow(), q = vAt.xy / h; float a = atan(q.y * 1.15, q.x + .0001); float d = (norm(q) - cloth(a, h).x) * unit(h);
-  float k = exp(-max(0., d) * 9.) * .16 * (.75 + .25 * vnoise(vec2(a * 6., uT * 2.))) * mix(.5, 1., uHeld) + uFlash * exp(-max(0., d) * 1.6) * .5;
-  k *= smoothstep(0., .5, min(min(vUv.x, 1. - vUv.x) * (uHalf.x * 2. + 5.), (1. - vUv.y) * (uHalf.y + 3.))) * smoothstep(0., .3, vAt.y) * step(-.6, d);
+  float k = exp(-max(0., d) * 9.) * .03 * (.75 + .25 * vnoise(vec2(a * 6., uT * 2.))) * mix(.5, 1., uHeld) + uFlash * exp(-max(0., d) * 1.6) * .5;
+  k *= smoothstep(0., 1.9, min(min(vUv.x, 1. - vUv.x) * (uHalf.x * 2. + 5.), (1. - vUv.y) * (uHalf.y + 3.))) * smoothstep(0., .3, vAt.y) * step(-.6, d);
   gl_FragColor = vec4(vec3(.42, .13, 1.) * k, 0.);
   #include <colorspace_fragment>
 }`;
@@ -148,11 +148,14 @@ void main() {
   float half1 = halfNow().x, z = vAt.z, x = vAt.x, open = smoothstep(.08, .5, uOpen);
   float n = vnoise(vec2(x * 1.3, z * 1.3 + uSeed)) * .6 + vnoise(vec2(x * 3.7, z * 3.7)) * .4;
   float tongue = 2.1 * open - z - pow(abs(x) / max(.3, half1), 4.) * 1.1 + (n - .5) * 2.2, near = smoothstep(1., .2, z) * smoothstep(half1 * 1.08, half1 * .8, abs(x)) * open, earth = max(near, smoothstep(.0, .5, tongue) * smoothstep(.30, .42, n + tongue * .4));
+  earth *= smoothstep(-.3, .05, z);
   float beat = .8 + .4 * vnoise(vec2(uT * 6., 3.)), spread = half1 * .8 + max(0., z) * .55;
   float fire = (1. - smoothstep(spread * .45, spread * 1.15 + .3, abs(x))) * exp(-max(0., z) * .42) * smoothstep(-.3, .3, z) * smoothstep(5.8, 3.5, z) * open * beat * mix(.4, 1., uHeld);
   float feet = exp(-length(vec2(abs(x) - half1 * 1.05, z)) * 1.5) + exp(-length(vec2(max(0., abs(x) - half1), z)) * 1.1) * .5;
+  // no light may reach the card's own edge
+  float ends = smoothstep(-.5, .4, z) * smoothstep(half1 + 3., half1 + .5, abs(x));
   vec3 soil = mix(vec3(.050, .032, .028), vec3(.088, .058, .046), vnoise(vec2(x * 7., z * 7.)));
-  vec3 col = soil * earth * (1. + fire * 1.6) + vec3(.95, .36, .09) * fire * .95 * (1. - earth * .8) + vec3(.42, .13, .95) * (feet * .30 * mix(.5, 1., uHeld) + uFlash * exp(-length(vec2(x / max(.5, half1), z * .6)) * 1.2));
+  vec3 col = soil * earth * (1. + fire * 1.6) + vec3(.95, .36, .09) * fire * .95 * (1. - earth * .8) + ends * vec3(.42, .13, .95) * (feet * .30 * mix(.5, 1., uHeld) + uFlash * exp(-length(vec2(x / max(.5, half1), z * .6)) * 1.2));
   gl_FragColor = vec4(col, max(earth * .94, fire * .3));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

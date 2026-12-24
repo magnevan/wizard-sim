@@ -1,5 +1,6 @@
 // Scripted play of the opening's harbor (harbor.ts) for its tests and its measuring: real inputs from the checkpoint on.
-import { AI, ARCH, BTN, EL, BAY, FL, FLOES, FLOE_PHASE, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, PHASE, QUEUE_MAX, T, byStore, createWorld, freezeRound, harborPhase, isWet, inBox, openWater, step, type PlayerInput, type World } from '../src';
+import { rides } from '../src/floes';
+import { AI, ARCH, BTN, EL, BAY, FL, FLOES, FLOE_PHASE, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, PHASE, QUEUE_MAX, T, byStore, createWorld, floeSize, freezeRound, harborPhase, isWet, inBox, openWater, step, type PlayerInput, type World } from '../src';
 import { aimAt, begin, casting, fightInput, foe, goTo, hands, inputs, rune, type Fight, type Hands, type Walk } from './ice-play';
 
 /** At the stair's foot, the look round over (unless `look`). */
@@ -178,21 +179,57 @@ export function floes(n = 1, seed = 5): World {
   for (let i = 0; i < n; i++) [b.x[i], b.y[i]] = byStore(w, [-3 + i * 1.5, 48]);
   return w;
 }
-export interface LastTold { seconds: number; hurt: number; downs: number; soaked: number; came: number }
+/** Out to them on ice of their own (`out`); the same but home to the quay for the brute's landing (`home`); or only so far that the ice doesn't touch, and Lightning's stream from there (`short`). */
+export type Goes = 'out' | 'home' | 'short';
+/** The same, but nobody walks off the ice by themselves. */
+const dryShod = (w: World, i: number, p: Partial<PlayerInput>): Partial<PlayerInput> => {
+  const mx = p.moveX ?? 0, my = p.moveY ?? 0, d = Math.hypot(mx, my), b = w.bodies;
+  return d && !openWater(w, b.x[i], b.y[i]) && openWater(w, b.x[i] + (mx / d) * 0.7, b.y[i] + (my / d) * 0.7) ? { ...p, moveX: 0, moveY: 0 } : p;
+};
+/** One tick over the bay towards (tx, ty) and to `stop` u from it: the one furthest on lays the ice in rings round them (whoever stands on ground they are freezing is chilled by it), the others come 1.8 u behind each. */
+function overIce(w: World, i: number, h: Hands, tx: number, ty: number, stop: number): Partial<PlayerInput> {
+  const b = w.bodies, dx = tx - b.x[i], dy = ty - b.y[i], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, off = (s: number): number => Math.hypot(b.x[s] - tx, b.y[s] - ty), up = [0, 1, 2, 3].filter((s) => w.seats.active[s] && !b.downed[s]).sort((p, q) => off(p) - off(q) || p - q), at = up.indexOf(i);
+  if (d < stop) return {};
+  let ahead = 0;
+  while (ahead < 8 && !openWater(w, b.x[i] + ux * (ahead + 0.25), b.y[i] + uy * (ahead + 0.25))) ahead += 0.25;
+  if (!at && ahead < 1.2 && rune(w, i, EL.cold) >= 1) { begin(h, EL.cold, BTN.weapon, 6); return {}; }
+  return !at || d > off(up[0]) + 1.8 * at ? dryShod(w, i, { moveX: Math.round(ux * 127), moveY: Math.round(uy * 127) }) : {};
+}
+/** One tick of a wizard who doesn't wait for the landings: over ice of their own from the quay to the nearest floe with somebody on it. Whoever comes at them they fight as on the quay. */
+export function outInput(w: World, i: number, n: number, h: Hands, how: Last, goes: Goes): Partial<PlayerInput> {
+  const b = w.bodies, f = w.floes!, near = landed(w, i), aboard = foe(w, i, (t) => rides(w, t) && f.on[t] > 0 && (goes !== 'home' || f.on[t] < 3) && !f.state[FL.in + f.on[t] - 1]);
+  const [ox, oy] = byStore(w, [0, 0]), [x, y] = from(w, i);
+  // (off the stair's foot first, where a party that was down begins again)
+  if (x > 9 && h.t < 0) return goTo(w, i, ox + 5, oy + 48, 0.5);
+  if (w.seats.queueLen[i] || (near && near[1] < 11)) return dryShod(w, i, lastInput(w, i, n, h, how));
+  if (!aboard && x > -12) return lastInput(w, i, n, h, how);
+  const c = casting(h);
+  // (home round the fishing boat, which lies between the two northern landings)
+  if (!aboard) return c ?? (x > -13 || Math.abs(y - 27) > 4 ? overIce(w, i, h, ox - 9, oy + y, 0.5) : overIce(w, i, h, ox + x, oy + (y < 27 ? 21 : 33), 0.5));
+  const k = f.on[aboard[0]] - 1, fx = ox + f.at[k * 2], fy = oy + f.at[k * 2 + 1], stop = floeSize(w, k) + (goes === 'short' ? 5 : 1.6), d = Math.hypot(fx - b.x[i], fy - b.y[i]);
+  if (c) return { ...(h.button === BTN.self || h.button === BTN.weapon ? {} : aimAt(w, i, b.x[aboard[0]], b.y[aboard[0]])), ...c };
+  if (b.hp[i] < 45 && rune(w, i, EL.life) >= 1) { begin(h, EL.life, BTN.self, 8); return {}; }
+  // along the quay first, to where the way out is shortest
+  if (x > -11 && (Math.abs(fy - b.y[i]) > 1.5 || d > 26)) return goTo(w, i, ox - (Math.abs(oy + FLOES.lands[k].ashore[1] - b.y[i]) > 1.5 ? 5 : 9), oy + FLOES.lands[k].ashore[1], 0.5);
+  if (d < stop + (goes === 'short' ? 1.5 : 3) && rune(w, i, EL.lightning) >= 1) { begin(h, EL.lightning, goes === 'short' ? BTN.force : BTN.area, goes === 'short' ? 60 : 6); return {}; }
+  return d > 26 ? {} : overIce(w, i, h, fx, fy, stop);
+}
+export interface LastTold { seconds: number; hurt: number; downs: number; soaked: number; came: number; /** s from the start, with everybody on the quay as the floes set out, and falls into the water. */ since: number; falls: number }
 /** The last fight, from the first landing on: s until nobody is left (-1: not done), health lost and times down, and how many came ashore, and soaked. */
-export function lastFight(n: number, how: Last, seed = 5, limit = 150): LastTold {
-  const w = floes(n, seed), out: LastTold = { seconds: -1, hurt: 0, downs: 0, soaked: 0, came: 0 }, hs = Array.from({ length: n }, hands), b = w.bodies, seen = new Map<number, number>();
+export function lastFight(n: number, how: Last, seed = 5, limit = 150, goes?: Goes): LastTold {
+  const w = floes(n, seed), out: LastTold = { seconds: -1, hurt: 0, downs: 0, soaked: 0, came: 0, since: -1, falls: 0 }, wet = [0, 0, 0, 0], hs = Array.from({ length: n }, hands), b = w.bodies, seen = new Map<number, number>();
   let from0 = -1;
   for (let t = 0; t < limit * 60; t++) {
     const hp = hs.map((_, i) => b.hp[i]);
-    step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, lastInput(w, i, n, h, how)]))));
+    step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, goes ? outInput(w, i, n, h, how, goes) : lastInput(w, i, n, h, how)]))));
     hs.forEach((_, i) => { out.hurt += Math.max(0, hp[i] - Math.max(0, b.hp[i])); });
     for (const e of w.events) if (e.kind === 'fizzle' && e.text === 'downed') out.downs++;
     for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] && w.ice!.ours[i] === 3 && b.hp[i] > 0) {
       if (!seen.has(i)) { seen.set(i, 0); out.came++; if (from0 < 0) from0 = t; }
       if (isWet(w, i) && !seen.get(i)) { seen.set(i, 1); out.soaked++; }
     }
-    if (w.floes!.state[FL.phase] === FLOE_PHASE.won) { out.seconds = (t - from0) / 60; break; }
+    if (w.floes!.state[FL.phase] === FLOE_PHASE.won) { out.seconds = (t - from0) / 60; out.since = t / 60; break; }
+    for (let i = 0; i < n; i++) { const d = w.ice!.wetT[i]; if (d && !wet[i]) out.falls++; wet[i] = d; }
   }
   return out;
 }

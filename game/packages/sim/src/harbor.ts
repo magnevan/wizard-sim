@@ -20,7 +20,8 @@
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
  */
-import { tellMended, type Work } from './mending';
+import { cosTurns, sinTurns } from './trig';
+import { canWork, handsAt, handsOn, tellMended, type Work } from './mending';
 import { ARCH } from './archetypes';
 import { BODY, CELL, T } from './config';
 import { EL } from './elements';
@@ -30,7 +31,7 @@ import { LOOKS, hitSoon } from './gap';
 import { len } from './geom';
 import { drench } from './hit';
 import { ICE, ICE_PHASE, IS, afloat, breakUp, calmDown, iceSpawn, inBox, justThawed, openWater, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
-import { BTN, type PlayerInput } from './input';
+import type { PlayerInput } from './input';
 import { harborFolkGone } from './harbor-folk';
 import { gateWide } from './main-gate';
 import type { Mode } from './mode';
@@ -68,13 +69,11 @@ export const BAY = {
   thin: [[-144, 11], [-118, 11], [-100, 8], [-82, 12], [-64, 13], [-50, 20], [-37, 22], [-26, 26], [-18, 29], [-9, 35], [30, 36]] as readonly At[],
   /** The crystal as it stands in its arch, u from its place: its middle, and u round that which Fire has to touch (its stone foot is 1.9, where flames stop). u from its place that X reaches to haul its doors to, and that a wizard whose Fire counts may stand. */
   gem: [0, -1.2, 2.2], haul: 4.5, by: 10.5,
-  /** The edge the east leaf of its doors is hauled by, standing open; the west one is its mirror. */
-  edge: [3.7, 4.6] as At,
   /**
    * Once it is calm its doors swing to by themselves from wherever they have been hauled: s until they start, and s they take. Whoever stands
    * in their way, a box, is put out of it: s until that starts (the wind's last breath), and how fast, u/s.
    */
-  doors: { waits: 0.35, swings: 0.95, way: [-3.3, -2, 3.3, 4.5] as Box, clears: 0.1, out: 9 },
+  doors: { /** Of the east leaf (the west one is its mirror): where its hinge stands, u across it, and how far it stands open, turns: past square, clear of the buttresses. */ hinge: [2.95, 1] as At, wide: 2.95, ajar: 0.31, waits: 0.35, swings: 0.95, way: [-3.3, -2, 3.3, 4.5] as Box, clears: 0.1, out: 9 },
   /** One-rune Cold hits a gust is worth to a goblin. */
   chill: 0.8,
   /** Where the first goblins stand, in the order they are laid: ICE.walkers says how many. The first `slushed` waded in and are still soaked, for the first gust to freeze. */
@@ -468,20 +467,20 @@ function rest(w: World, i: number): [number, number, number?] | undefined {
 /** Is body i one of the harbor's goblins with nobody to go for: a statue, at its place still, or on a floe? */
 export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i) && (!!w.bodies.frozen[i] || w.ice!.ours[i] === 1 || rides(w, i) || waits(w, i));
 
-const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
 /** Is wizard i near enough to the crystal to haul its doors to? */
 export const atDoors = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BAY.haul; };
-/** Wizard i's work at the doors, which are hauled to by hand (mending.ts): the leaf on their side, by the edge it swings by. */
+/** Wizard i's work at the doors, which are hauled to (mending.ts): the leaf on their side, by the edge it swings by, wherever that is now. */
 export function doorsWork(w: World, i: number): Work | null {
-  if (!isHarbor(w) || harborPhase(w) !== ICE_PHASE.quay || !isWizard(w, i) || !atDoors(w, i) || !canHaul(w, i)) return null;
-  const [x, y] = byStore(w, [w.bodies.x[i] < byStore(w, [0, 0])[0] ? -BAY.edge[0] : BAY.edge[0], BAY.edge[1]]);
+  if (!isHarbor(w) || harborPhase(w) !== ICE_PHASE.quay || !canWork(w, i) || !atDoors(w, i)) return null;
+  const { hinge, wide, ajar } = BAY.doors, open = ajar * (1 - doorsShut(w)), side = w.bodies.x[i] < byStore(w, [0, 0])[0] ? -1 : 1;
+  const [x, y] = byStore(w, [side * (hinge[0] - wide * cosTurns(open)), hinge[1] + wide * sinTurns(open)]);
   return { x, y, el: EL.cold, k: Math.min(1, w.ice!.state[IS.haul] / T(ICE.haul)), haul: true };
 }
 function press(w: World, inputs: readonly PlayerInput[]): void {
   if (harborPhase(w) !== ICE_PHASE.quay) return;
-  const st = w.ice!.state, had = st[IS.haul];
-  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atDoors(w, i) && canHaul(w, i)) st[IS.haul]++;
-  if (had < T(ICE.haul) && st[IS.haul] >= T(ICE.haul)) tellMended(w, ...byStore(w, [0, 0]), EL.cold);
+  const st = w.ice!.state, had = st[IS.haul], hands = handsAt(w, inputs, atDoors);
+  if (hands) st[IS.haul] = handsOn(w, had, hands);   // (a door stays where it was left)
+  if (had < T(ICE.haul) && st[IS.haul] >= T(ICE.haul)) tellMended(w, ...byStore(w, [0, 0]), EL.cold, hands);
 }
 
 /** A world with the harbor among its places, over that world's own rules. */

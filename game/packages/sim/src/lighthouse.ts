@@ -11,7 +11,7 @@
  * Nothing is blocked: any way of staying dry, or of going round, counts. Every place is counted from the store's crystal, as
  * in harbor.ts. why: design/2026-12-23-wet-it-throws-you
  */
-import { handsOn, tellMended, type Work } from './mending';
+import { canWork, handsAt, handsOn, tellMended, type Work } from './mending';
 import { GEAR, T } from './config';
 import { EL, N_EL } from './elements';
 import { cosTurns, sinTurns } from './trig';
@@ -230,18 +230,17 @@ export function lampAt(w: World): [number, number] { const { x, y } = iceSite(w)
 export const atLamp = (w: World, i: number): boolean => { const [x, y] = lampAt(w); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= LAMP.reach; };
 
 /** It burns evenly again, and Lightning is everybody's. The downed get up with it. */
-function mend(w: World): void {
+function mend(w: World, hands: number): void {
   const st = w.lamp!.state, [x, y] = lampAt(w);
   st[LS.phase] = LAMP_PHASE.mended; st[LS.t] = 0;
-  tellMended(w, x, y, EL.lightning);
+  tellMended(w, x, y, EL.lightning, hands);
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && w.bodies.downed[s]) getUp(w, s, 0.5);
   grantRoute(w, EL.lightning, ROUTE.lightning);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.lightning, ev: EV.infuse, text: 'lightning' });
 }
-const canMend = (w: World, i: number): boolean => { const b = w.bodies; return isWizard(w, i) && atLamp(w, i) && alive(w, i) && !b.downed[i] && !b.frozen[i] && !b.stun[i] && !b.down[i]; };
 /** Wizard i's work at the dark crystal (mending.ts). */
 export function lampWork(w: World, i: number): Work | null {
-  if (!w.lamp || harborPhase(w) < ICE_PHASE.store || w.lamp.state[LS.phase] !== LAMP_PHASE.dark || !canMend(w, i)) return null;
+  if (!w.lamp || harborPhase(w) < ICE_PHASE.store || w.lamp.state[LS.phase] !== LAMP_PHASE.dark || !canWork(w, i) || !atLamp(w, i)) return null;
   const [x, y] = lampAt(w);
   return { x, y, el: EL.lightning, k: Math.min(1, w.lamp.state[LS.hands] / T(LAMP.hands)) };
 }
@@ -250,14 +249,13 @@ export function pressLamp(w: World, inputs: readonly PlayerInput[]): void {
   const lamp = w.lamp!;
   if (harborPhase(w) < ICE_PHASE.store) return;
   if (lamp.state[LS.phase] === LAMP_PHASE.dark) {
-    let hands = 0;
-    for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && inputs[i].buttons & BTN.use && canMend(w, i)) hands++;
+    const hands = handsAt(w, inputs, atLamp);
     lamp.state[LS.hands] = handsOn(w, lamp.state[LS.hands], hands);
-    if (lamp.state[LS.hands] >= T(LAMP.hands)) mend(w);
+    if (lamp.state[LS.hands] >= T(LAMP.hands)) mend(w, hands);
     return;
   }
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!inputs[i] || !(inputs[i].buttons & BTN.use) || w.seats.prevButtons[i] & BTN.use || !canMend(w, i)) continue;
+    if (!inputs[i] || !(inputs[i].buttons & BTN.use) || w.seats.prevButtons[i] & BTN.use || !canWork(w, i) || !atLamp(w, i)) continue;
     if (!lampWild(w) || w.clock[0] - lamp.hitT[i] < T(LAMP.spares)) continue;
     lamp.state[LS.flare] = T(LAMP.flares);
     shock(w, i, true);

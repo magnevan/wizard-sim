@@ -779,6 +779,7 @@ export class View3D implements GameView {
       wardMesh: (i) => this.bodies.wardMesh(i),
       warded: w.basin ? this.basin?.warded() : undefined,
       castAt: (i) => { const d = this.batteryView.castAt(w, i, ground); if (d) return d; const p = this.bodies.castAt(i, hand); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
+      openHand: (i) => { const p = this.bodies.fists(i)?.[0]; return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
     prof.end();
     prof.begin('fader');

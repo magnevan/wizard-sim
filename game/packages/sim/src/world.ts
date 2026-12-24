@@ -410,6 +410,8 @@ export interface SimEvent {
   met?: number;
   /** The imbued burst's move: which elements it carried (bit 1 << element id). */
   els?: number;
+  /** EV.mended: whose hands were on it, a bit a seat. */
+  hands?: number;
   /** The imbued burst's move: its cone's half-angle (turns), narrower the further out it was aimed. */
   half?: number;
 }

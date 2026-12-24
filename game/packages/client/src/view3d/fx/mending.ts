@@ -2,14 +2,14 @@
  * Mending: what a wizard with X held at a machine looks like, the same at every one (sim mending-at.ts workOf). They turn to it, plant
  * their feet and work with both hands, harder as it comes; two threads of light in the machine's element run from their
  * hands into the part, thin at first and thick at the end; and as it is done they shove it home and rock back on their
- * heels. The store's doors have no light: they are hauled to by hand, leaning back on it, heave by heave.
+ * heels. The store's doors are hauled to: leaning back, heave by heave, on the same light, pale and drawn taut to the leaf's edge.
  * The machine's own answer (vessels lighting, shields swinging up) is in its own view.
  *
  * How far it has come is the sim's. Kept here: only how far each wizard has eased into it, and the last shove, by its tick.
  * why: design/2026-12-24-mending-looks-like-work
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, holdsUse, workOf, type SimEvent, type Work, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, workOf, type SimEvent, type Work, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import type { BodyFx } from './infusion';
 import type { SpellLights } from './lights';
@@ -18,24 +18,27 @@ import { TickList } from './tick-list';
 
 /** s to ease in and out; heaves a second at the light and at the doors. */
 const IN = 0.12, OUT = 0.2, WORKS = 1.5, HAULS = 0.85;
-/** The shove as it is done: s it drives forward, and s until they stand easy again; u from the machine whoever did it is at most, and s the part flares. */
-const SHOVE = 0.16, DONE = 0.62, NEAR = 7, FLARE = 0.6;
+/** The shove as it is done: s it drives forward, and s until they stand easy again; and s the part flares. */
+const SHOVE = 0.16, DONE = 0.62, FLARE = 0.6;
 /** Motes a wizard sends, and motes flung off the part as it comes right; and u the threads are drawn nearer at the part, past the well's rim. */
 const MOTES = 44, BURST = 90, PULL = 2.6;
-/** Per element: its light, how high its part is over the well's foot (u), and how jagged its threads run (0..1). */
-const LOOKS: Readonly<Record<number, { col: number; up: number; jag: number }>> = {
-  [EL.shield]: { col: 0xffc65a, up: 1.5, jag: 0 },
-  [EL.water]: { col: 0x2f9dff, up: 1.7, jag: 0 },
-  [EL.earth]: { col: 0xff8a24, up: 2.7, jag: 0.25 },
-  [EL.lightning]: { col: 0x8a5cff, up: 1.5, jag: 1 },
+/** Per element: its light, how high its part is over the well's foot (u), how jagged its threads run (0..1), and how far they wind apart (of the most). */
+interface Look { col: number; up: number; jag: number; wind: number }
+const LOOKS: Readonly<Record<number, Look>> = {
+  [EL.shield]: { col: 0xffc65a, up: 1.5, jag: 0, wind: 1 },
+  [EL.water]: { col: 0x2f9dff, up: 1.7, jag: 0, wind: 1 },
+  [EL.earth]: { col: 0xff8a24, up: 2.7, jag: 0.25, wind: 1 },
+  [EL.lightning]: { col: 0x8a5cff, up: 1.5, jag: 1, wind: 1 },
 };
-const lookOf = (el: number) => LOOKS[el] ?? LOOKS[EL.shield];
+/** The light a door is hauled by: no element's, and drawn taut. */
+const PULL_BY: Look = { col: 0xc9d4e6, up: 1.5, jag: 0, wind: 0.3 };
+const lookOf = (work: Work): Look => (work.haul ? PULL_BY : LOOKS[work.el] ?? LOOKS[EL.shield]);
 
 /** Two threads that wind round each other from the hands (along 0) to the part, meeting there, with light running down them. */
 const THREADS = /* glsl */ `
-uniform vec3 uCol; uniform float uTime, uK, uJag;
+uniform vec3 uCol; uniform float uTime, uK, uJag, uWind;
 vec4 look(float along, float across, float len) {
-  float u = along / len, body = smoothstep(-0.12, 0.05, along) * smoothstep(len + 0.12, len - 0.05, along), wide = 0.3 * sin(3.14159 * clamp(u, 0.0, 1.0)) + 0.13 * (1.0 - clamp(u, 0.0, 1.0));
+  float u = along / len, body = smoothstep(-0.12, 0.05, along) * smoothstep(len + 0.12, len - 0.05, along), wide = uWind * (0.3 * sin(3.14159 * clamp(u, 0.0, 1.0)) + 0.04);
   float ink = 0.0, hot = 0.0, thick = 0.05 + 0.06 * uK;
   for (int j = 0; j < 2; j++) {
     float s = float(j) * 3.14159, c = wide * sin(along * 1.9 - uTime * 7.0 + s);
@@ -98,7 +101,7 @@ export class Mending {
 
   constructor() {
     for (let i = 0; i < MAX_SEATS; i++) {
-      const s = new BeamStrip({ look: THREADS, uniforms: { uCol: { value: new THREE.Color() }, uTime: { value: 0 }, uK: { value: 0 }, uJag: { value: 0 } }, order: 6, pull: PULL });
+      const s = new BeamStrip({ look: THREADS, uniforms: { uCol: { value: new THREE.Color() }, uTime: { value: 0 }, uK: { value: 0 }, uJag: { value: 0 }, uWind: { value: 1 } }, order: 6, pull: PULL });
       s.mesh.name = 'mending.threads'; s.mesh.visible = false;
       this.threads.push(s); this.group.add(s.mesh);
     }
@@ -108,14 +111,12 @@ export class Mending {
     this.group.add(this.motes.mesh);
   }
 
-  /** After each sim step: a machine that has come right was mended by whoever had X held at it. */
+  /** After each sim step: a machine has come right, and under whose hands. */
   afterStep(w: World): void {
     const tick = w.clock[0];
     for (const e of w.events as SimEvent[]) {
       if (e.ev !== EV.mended || this.done.some((r) => r.tick === tick)) continue;
-      let who = 0;
-      for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !w.bodies.downed[s] && holdsUse(w, s) && Math.hypot(w.bodies.x[s] - e.x, w.bodies.y[s] - e.y) < NEAR) who |= 1 << s;
-      if (who) this.done.push({ tick, x: e.x, y: e.y, el: e.look ?? 0, who });
+      this.done.push({ tick, x: e.x, y: e.y, el: e.look ?? 0, who: e.hands ?? 0 });
     }
     this.done.prune(tick);
   }
@@ -152,8 +153,8 @@ export class Mending {
     return pose(work, 0.1 + 0.1 * k + 0.13 * beat + shake, 0.1 + 0.14 * k + 0.14 * beat, [1, 1, 0.6 - 0.45 * beat, 0.75 - 0.25 * beat]);
   }
 
-  /** The light, each frame: `castAt` is between a wizard's palms as drawn, `height` the ground's. */
-  update(w: World, t: number, height: (x: number, y: number) => number, lights: SpellLights, castAt: ((i: number) => readonly [number, number, number] | null) | undefined): void {
+  /** The light, each frame: `handAt` is a wizard's open hand as drawn (the other has the staff), `height` the ground's. */
+  update(w: World, t: number, height: (x: number, y: number) => number, lights: SpellLights, handAt: ((i: number) => readonly [number, number, number] | null) | undefined): void {
     const u = this.motes.u;
     let any = false;
     for (let i = 0; i < MAX_SEATS; i++) {
@@ -161,16 +162,17 @@ export class Mending {
       if (work && !h.on) h.at = t;
       if (work) h.work = work;
       h.on = work ? Math.min(1, h.on + dt / IN) : end && end.s < SHOVE ? 1 : Math.max(0, h.on - dt / OUT);
-      const at = h.on > 0 && h.work && !h.work.haul ? castAt?.(i) : null, strip = this.threads[i], on = (u.uOn.value as THREE.Vector4[])[i];
+      if (!h.on) h.work = null;
+      const at = h.on > 0 && h.work ? handAt?.(i) : null, strip = this.threads[i], on = (u.uOn.value as THREE.Vector4[])[i];
       strip.mesh.visible = !!at; on.set(0, 0, 0, 0);
       if (!at || !h.work) continue;
       any = true;
-      const look = lookOf(h.work.el), k = end ? 1 : h.work.k, burst = end ? 1.6 - end.s / SHOVE : 1;
+      const look = lookOf(h.work), k = end ? 1 : h.work.k, burst = end ? 1.6 - end.s / SHOVE : 1;
       this.from.set(at[0], at[1], at[2]); this.to.set(h.work.x, height(h.work.x, h.work.y) + look.up, h.work.y);
       this.col.set(look.col);
       const s = strip.u;
       strip.set(this.from, this.to, 0.75, 0.15);
-      (s.uCol.value as THREE.Color).copy(this.col); s.uTime.value = t; s.uK.value = k * burst; s.uJag.value = look.jag; s.uOpacity.value = h.on; s.uSeed.value = i * 7 + 3;
+      (s.uCol.value as THREE.Color).copy(this.col); s.uTime.value = t; s.uK.value = k * burst; s.uJag.value = look.jag; s.uWind.value = look.wind; s.uOpacity.value = h.on; s.uSeed.value = i * 7 + 3;
       (u.uFrom.value as THREE.Vector3[])[i].copy(this.from); (u.uTo.value as THREE.Vector3[])[i].copy(this.to);
       (u.uCols.value as THREE.Vector3[])[i].set(this.col.r, this.col.g, this.col.b); on.set(k, h.on, 0, 0);
       const flick = 0.85 + 0.15 * Math.sin(t * 23 + i);

@@ -92,6 +92,8 @@ export interface SpellFrame {
   bodyAt?: (i: number) => [number, number];
   /** Where body i's spells leave its hands as drawn (sim x, height, sim y), or null: the spray's nozzle follows it. */
   castAt?: (i: number) => [number, number, number] | null;
+  /** Where seat i's open hand is as drawn, the one without the staff, in castAt's terms. */
+  openHand?: (i: number) => [number, number, number] | null;
 }
 
 /**
@@ -490,7 +492,7 @@ export class Spells3D {
     prof.begin('windups'); this.windups.update(w, alpha, bodyAt, (x, y) => this.simHeight(x, y)); prof.end();
     this.infAt = t + alpha / 60; this.infSeat = o.localSeat ?? -1;
     prof.begin('infusion'); this.infusion.update(w, this.infAt, bodyAt, this.lights, this.fxCam); prof.end();
-    prof.begin('mending'); this.mending.update(w, this.infAt, (x, y) => this.simHeight(x, y), this.lights, o.castAt); prof.end();
+    prof.begin('mending'); this.mending.update(w, this.infAt, (x, y) => this.simHeight(x, y), this.lights, o.openHand); prof.end();
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });

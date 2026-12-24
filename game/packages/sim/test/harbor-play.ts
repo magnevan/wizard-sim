@@ -8,7 +8,7 @@ export const harbor = (players = 1, seed = 5, look = false): World => { const w 
 /** Seat i, u from the crystal. */
 export const from = (w: World, i: number): [number, number] => { const [x, y] = byStore(w, [0, 0]); return [w.bodies.x[i] - x, w.bodies.y[i] - y]; };
 
-/** Is a friend of seat i's where Water on body t would soak them too? */
+/** Is a friend of seat i's where a spell placed on body t would hit them too? */
 const beside = (w: World, i: number, t: number): boolean => [0, 1, 2, 3].some((s) => s !== i && w.seats.active[s] && Math.hypot(w.bodies.x[s] - w.bodies.x[t], w.bodies.y[s] - w.bodies.y[t]) < 2.4);
 
 /** One tick of a wizard on the way from the stair's foot to the store's door, and calming it: they freeze what is in their way, fight all of it, or just run. */
@@ -170,7 +170,7 @@ export function lastInput(w: World, i: number, n: number, h: Hands, how: Last): 
     const d = Math.hypot(away[0], away[1]) || 1, side = away[0] * dx + away[1] * dy < 0 ? 1 : 0;
     return { moveX: Math.round(((side ? -dy / big[1] : away[0] / d)) * 127), moveY: Math.round(((side ? dx / big[1] : away[1] / d)) * 127), ...aim };
   }
-  if (el && mark && mark[1] < 9) { const ring = packed(w, i, 3.6) >= 3; begin(h, el, ring ? BTN.weapon : BTN.area, 6); return {}; }
+  if (el && mark && mark[1] < 9 && !beside(w, i, mark[0])) { const ring = packed(w, i, 3.6) >= 3; begin(h, el, ring ? BTN.weapon : BTN.area, 6); return {}; }
   const strike = near[1] < 1.9 + b.r[near[0]] - 0.3 && w.clock[0] % 24 < 5 ? { buttons: BTN.force } : {};
   return { ...goTo(w, i, b.x[near[0]], b.y[near[0]], 1 + b.r[near[0]]), ...aim, ...strike };
 }

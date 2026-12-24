@@ -26,8 +26,8 @@ type At = readonly [number, number];
 export const BEND = {
   /** Where the brute stands under the leak, and where the archers do, in the order they come: two, and one more for each wizard past the first. */
   brute: [-1.6, -1.4] as At, archers: [[9, -1.2], [11, 1.6], [13.5, -0.4], [15.5, 1.8], [17.5, -1.4]] as readonly At[],
-  /** He has been at the hammer before you: his health as a share of a brute's, more of it with each wizard past the first, and how much of that is left. One rune of Cold then freezes him while he is wet, and two blows of Earth break him. */
-  worn: 0.45, hardy: 0.6, left: 0.75,
+  /** His health as a share of a brute's, and more of it with each wizard past the first: alone, one freeze and a blow of Earth take a quarter of it from him. */
+  health: 0.7, hardy: 0.6,
   /** The leak: its middle, u across it, and s between two of its splashes. */
   leak: [-1.8, -1.6] as At, puddle: 2, drips: 0.5,
   /** u from a wizard to the bend within which they are laid; how near the brute one comes before he turns on them. */
@@ -73,9 +73,8 @@ const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy &
 function lay(w: World): void {
   const st = w.bend!.state, n = party(w);
   st[BS_BEND.laid] = 1; st[BS_BEND.phase] = BEND_PHASE.wait; st[BS_BEND.t] = 0;
-  const put = (arch: number, at: At, tag: number, face: number, hpMult = 1): number => { const i = spawnEnemy(w, arch, ...byBend(w, at), { face, hpMult }); if (i >= 0) w.bend!.tag[i] = tag; return i; };
-  const i = put(ARCH.brute, BEND.brute, 1, 0.25, BEND.worn * (1 + BEND.hardy * (n - 1)));
-  if (i >= 0) w.bodies.hp[i] *= BEND.left;
+  const put = (arch: number, at: At, tag: number, face: number, hpMult = 1): void => { const i = spawnEnemy(w, arch, ...byBend(w, at), { face, hpMult }); if (i >= 0) w.bend!.tag[i] = tag; };
+  put(ARCH.brute, BEND.brute, 1, 0.25, BEND.health * (1 + BEND.hardy * (n - 1)));
   for (let k = 0; k < Math.min(BEND.archers.length, n + 1); k++) put(ARCH.caster, BEND.archers[k], 2 + k, 0.5);
 }
 

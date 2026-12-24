@@ -49,7 +49,7 @@ describe('the way back', () => {
     for (const [cx, cy, half] of [[14, -12, 1], [-10, 12, 1], [18, 14, 6]]) {
       const w = won(), look = new HomeLook(), [x, y] = byRing(w, [cx, cy]);
       let most = 0;
-      for (let t = 0; t < 60 * (HOME.looked + 1); t++) {
+      for (let t = 0; t < 60 * (HOME.latest + HOME.look + 1); t++) {
         step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]);
         const l = look.frame(w, x, y, half, 30);
         most = Math.max(most, -l.y);

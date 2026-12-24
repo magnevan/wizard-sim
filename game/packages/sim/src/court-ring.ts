@@ -22,7 +22,6 @@ import { EL, KEYED_EL } from './elements';
 import { RIFT, holdRift, holderSpot, layRift, openRift } from './enemy-magic';
 import { beforeFreePlay } from './flame';
 import { len } from './geom';
-import { LAMP_PHASE, LS } from './lighthouse';
 import type { Mode } from './mode';
 import { getUp } from './rally';
 import { markerOf, type RoomDef } from './room';
@@ -264,10 +263,9 @@ export function withCourtRing(m: Mode): Mode {
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.ring ? [w.ring] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.ring && w.ring.state[RS.her] === i + 1) w.ring.state[RS.her] = 0; },
     checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'court', name: 'The court: a ring off its track', apply: (w) => {
-      m.checkpoints?.find((c) => c.id === 'lighthouse')?.apply(w);
+      m.checkpoints?.find((c) => c.id === 'quarry')?.apply(w);
       if (!w.ring) return;
       for (let id = 1; id <= KEYED_EL; id++) if (id !== EL.arcane && id !== EL.sigil && !w.party!.pools[id - 1]) grantRoute(w, id, id === EL.shield ? ROUTE.shield : 1);
-      if (w.lamp) { const ls = w.lamp.state; ls[LS.phase] = LAMP_PHASE.mended; ls[LS.t] = T(60); ls[LS.cast] = 1; }
       w.ring.state[RS.phase] = RING_PHASE.hangs; w.ring.state[RS.t] = T(60); // (as if they had been a while with Earth)
       putParty(w, LOOSE.start);
     } }),

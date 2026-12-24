@@ -98,7 +98,7 @@ const SOFT = /* glsl */ `
 
 /** s the last of it takes to go once the party has Earth, far off in the quarry: the harbor has long been calm, and the court they come back to is the golden one. */
 const THAWS = 6;
-const thawed = (w: World): number => (!w.ring || ringPhase(w) === RING_PHASE.whole ? 0 : smooth(w.ring.state[RS.t] / T(THAWS)));
+const thawed = (w: World): number => (!w.ring || ringPhase(w) === RING_PHASE.whole ? 0 : ringPhase(w) !== RING_PHASE.hangs ? 1 : smooth(w.ring.state[RS.t] / T(THAWS)));
 
 export class SnowView {
   private time = { value: 0 };

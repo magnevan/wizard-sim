@@ -288,7 +288,7 @@ describe('the way to the lighthouse', () => {
     expect(st[IS.look]).toBe(T(BAY.look));
   });
 
-  it('the cliff road\'s ice holds a lone wizard who comes down the road, whatever the harbor is up to', () => {
+  it('the haul road\'s ice holds a lone wizard who comes down the road, whatever the harbor is up to', () => {
     const [x0, y0, x1] = BAY.road, x = (x0 + x1) / 2;
     for (const phase of [ICE_PHASE.still, ICE_PHASE.quay, ICE_PHASE.over]) {
       const w = gap(); w.ice!.state[IS.phase] = phase;
@@ -304,7 +304,7 @@ describe('the way to the lighthouse', () => {
     expect(end(ICE_PHASE.quay)).toBeGreaterThan(GAP_X[0]);
   });
 
-  it('the cliff road\'s ice holds whoever walks into it, steams under Fire, and is gone after meltRoad', () => {
+  it('the haul road\'s ice holds whoever walks into it, steams under Fire, and is gone after meltRoad', () => {
     const [x0, y0, x1, y1] = BAY.road, x = (x0 + x1) / 2, w = gap(), up = (s: number): number => { for (let t = 0; t < T(s); t++) step(w, inputs({ 0: { moveY: -127 } })); return from(w, 0)[1]; };
     at(w, 0, x, y1 + 3);
     expect(up(3)).toBeGreaterThanOrEqual(y1);

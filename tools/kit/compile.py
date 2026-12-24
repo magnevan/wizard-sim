@@ -1852,6 +1852,12 @@ def compile_scene(sc):
                         pc_ = own.choice(low)
                         it_ = dict(p=pc_, x=it_['x'], y=it_['y'], h=it_['h'], rot=it_['rot'], src=s_['id'], **vary(pc_, own))
                         if in_a_building(it_, inside): xx += step; continue   # (a shrub can be wider than the tree it replaces)
+                    # swap: {piece: piece} inside swap_area [x0, y0, x1, y1]: a low tree for a tall one beside a fight, where
+                    # the woods stand below the road and the rule above doesn't look (every other draw stays as it was)
+                    if pc_ in s_.get('swap', {}) and s_['swap_area'][0] <= px <= s_['swap_area'][2] and s_['swap_area'][1] <= py <= s_['swap_area'][3]:
+                        own = random.Random(f"{s_['id']}:{px:.3f}:{py:.3f}")
+                        it_ = dict(p=s_['swap'][pc_], x=it_['x'], y=it_['y'], h=it_['h'], rot=it_['rot'], src=s_['id'], **vary(s_['swap'][pc_], own))
+                        if in_a_building(it_, inside): xx += step; continue
                     inst.append(it_)
                     n += 1
                 xx += step

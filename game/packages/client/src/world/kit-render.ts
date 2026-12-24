@@ -763,14 +763,32 @@ function art(g: THREE.Group, name: string, x: number, y: number, sx = 1, sy = 1,
 }
 
 // ---- parts that turn: a made model's nodes named "spin…" with glTF extras {axis: [x, y, z] (local), rpm} (the armillary's rings) ----
-const SPINNERS: { node: THREE.Object3D; rest: THREE.Quaternion; axis: THREE.Vector3; rpm: number }[] = [];
+const SPINNERS: { node: THREE.Object3D; rest: THREE.Quaternion; axis: THREE.Vector3; rpm: number; /** s it has turned, and how fast now (1: evenly). */ turned: number; pace: number }[] = [];
+let spunAt = 0, spinning: 'even' | 'loose' | 'still' = 'even';
+/**
+ * How the armillary turns (view3d/court-ring.ts): `loose`, its outermost ring gone from it, the next one stopped where that hangs from
+ * it and the others by fits; `still` for a breath as it is home; then evenly again, slowly at first.
+ */
+export function looseSpin(how: typeof spinning): void {
+  if (how === spinning) return;
+  spinning = how;
+  for (const s of SPINNERS) {
+    const outer = s.node.name === 'spin-0';
+    if (outer) s.node.visible = how !== 'loose';
+    if (outer || s.node.name === 'spin-1') s.turned = 0;   // (as they lie where the hung ring meets them)
+    if (how !== 'even') s.pace = 0;
+  }
+}
 /** Find the turning parts in a placed model, for spinKit. */
 export function findSpinners(o: THREE.Object3D) {
   o.traverse((n) => {
     if (!n.name.toLowerCase().startsWith('spin')) return;
     const ax = n.userData.axis as number[] | undefined, rpm = Number(n.userData.rpm ?? 1);
     const axis = new THREE.Vector3(...(Array.isArray(ax) && ax.length === 3 ? ax : [0, 1, 0])).normalize();
-    if (axis.lengthSq() > 0 && Number.isFinite(rpm)) SPINNERS.push({ node: n, rest: n.quaternion.clone(), axis, rpm });
+    if (axis.lengthSq() > 0 && Number.isFinite(rpm)) {
+      SPINNERS.push({ node: n, rest: n.quaternion.clone(), axis, rpm, turned: spinning === 'even' ? spunAt : 0, pace: spinning === 'even' ? 1 : 0 });
+      if (n.name === 'spin-0') n.visible = spinning !== 'loose';   // (a scene built while it hangs)
+    }
   });
 }
 const spinQ = new THREE.Quaternion();
@@ -781,8 +799,13 @@ export function spinKit(t: number) {
   advanceWeather(t); FOLIAGE_TIME.value = WIND_TIME.value;   // and the wind in the plants, and the clouds (weather.ts)
   stepGlyphs(t);            // and the glyph paths' pulse and brightness
   stepOvergrowth(t);        // and overgrowth being cut back (or growing again)
+  const dt = t - spunAt; spunAt = t;
   for (const s of SPINNERS) {
-    s.node.quaternion.copy(s.rest).multiply(spinQ.setFromAxisAngle(s.axis, ((t * s.rpm) / 60) * Math.PI * 2));
+    const held = spinning === 'still' || (spinning === 'loose' && (s.node.name === 'spin-0' || s.node.name === 'spin-1'));
+    if (spinning === 'loose' && !held) s.pace = 0.15 + 2.6 * Math.max(0, Math.sin(t * 1.9 + s.rpm * 2.3)) ** 4;
+    else if (!held && s.pace !== 1) s.pace = Math.min(1, s.pace + Math.min(0.1, Math.max(0, dt)) * 0.5);
+    if (!held) s.turned += dt * s.pace;
+    s.node.quaternion.copy(s.rest).multiply(spinQ.setFromAxisAngle(s.axis, ((s.turned * s.rpm) / 60) * Math.PI * 2));
     // the kit is frozen once batched (view3d/kit-batch.ts freeze): a frame's update no longer reaches the part
     s.node.updateMatrix(); s.node.updateMatrixWorld(true);
   }

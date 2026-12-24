@@ -39,6 +39,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
     if (cls === 'cliff') models.add('cliff-run');
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
+    if (it.p === 'setpiece.armillary') models.add('hanging-ring');   // drawn by view3d/court-ring.ts
     if (it.p === 'setpiece.battery-tower') textures.add('pipe-band');   // battery-tower.ts
     if (cls === 'glyph') { textures.add('glyph-runes'); textures.add('glyph-medallion'); }   // kit-glyph.ts
     if (cls === 'fence') for (const t of ['rock', 'limestone', 'dressed-stone', 'deck']) textures.add(t);   // kit-fence.ts

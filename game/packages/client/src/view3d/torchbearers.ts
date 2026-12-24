@@ -24,7 +24,9 @@ import { yardLeap } from './yard-fire';
 import { lifted } from './basin';
 
 /** Drawn at once, alive and running off; how many flames and puffs of steam each has. */
-const MAX = 40, MAX_OFF = 20, FLAMES = 16, PUFFS = 14;
+const MAX = 40, MAX_OFF = 20, FLAMES = 16;
+/** The steam puffs: how many places the shader holds, and particles in each. */
+export const PUFF_PLACES = MAX + MAX_OFF, PUFFS = 14;
 /** s its steam rises. */
 const STEAM = 1.5;
 const TAU = Math.PI * 2;
@@ -126,7 +128,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   vec3 c = mix(mix(vec3(2.2, 0.95, 0.03), vec3(1.5, 0.27, 0.006), smoothstep(0.05, 0.36, h)), vec3(0.7, 0.045, 0.002), smoothstep(0.4, 0.95, h));
   return vec4(c * a, a);
 }`;
-const STEAM_MOTION = /* glsl */ `
+export const STEAM_MOTION = /* glsl */ `
 uniform vec4 uPuff[${MAX + MAX_OFF}];  // x, y, z, and s since it went out; below 0, how hard it is being sprayed (0..-1)
 uniform float uTime;
 Particle emitParticle(float k, float back) {
@@ -142,7 +144,7 @@ Particle emitParticle(float k, float back) {
   o.col = vec4(q, rnd(seed, 8.0), 0.0, min(1.0, s * 1.5)); o.alive = true;
   return o;
 }`;
-const STEAM_LOOK = /* glsl */ `
+export const STEAM_LOOK = /* glsl */ `
 vec4 look(vec2 uv, vec4 col, vec4 data) {
   float n = fbm3(vec3(uv * 1.7 + col.y * 9.0, col.x * 1.6)), a = (1.0 - smoothstep(0.25, 1.0, length(uv) + (n - 0.5) * 0.9)) * (1.0 - smoothstep(0.35, 1.0, col.x)) * 0.75 * col.w;
   return vec4(mix(vec3(0.78, 0.8, 0.82), vec3(1.08), 0.5 + 0.5 * uv.y) * a, a);

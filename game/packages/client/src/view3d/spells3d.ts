@@ -38,6 +38,7 @@ import { ZoneFogs } from './fx/zone-fog';
 import { ZoneSigils } from './fx/zone-sigil';
 import { ForceFields } from './fx/force-field';
 import { BoilFx } from './fx/boil';
+import { QuenchFx } from './fx/quench';
 import { CastCues } from './fx/cast-cues';
 import { ArcaneNovas } from './fx/arcane-nova';
 import { WaterFx } from './fx/water';
@@ -161,6 +162,7 @@ export class Spells3D {
   readonly fields = new ForceFields();
   /** A puddle boiling into its steam cloud (fx/boil.ts). */
   private readonly boils: BoilFx;
+  private readonly quenches: QuenchFx;
   /** A Binding back, a charge full: small cues at the caster (fx/cast-cues.ts). */
   private readonly cues: CastCues;
   /** The effect time of the last frame (s), for the impact's jolt at render. */
@@ -279,6 +281,8 @@ export class Spells3D {
     this.show(this.steamClouds.group);
     this.boils = new BoilFx(h);
     this.show(this.boils.group, 'boil');
+    this.quenches = new QuenchFx(h);
+    this.show(this.quenches.group, 'quench');
     this.sigils = new ZoneSigils(h);
     this.show(this.sigils.group);
     this.show(this.fields.group, 'field');
@@ -289,7 +293,7 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches];
   }
 
   /**
@@ -434,6 +438,7 @@ export class Spells3D {
     prof.begin('steam clouds'); if (this.steamClouds.group.visible) this.steamClouds.update(w, t, (x, z) => this.simHeight(x, z), this.lights, bodyAt, (x, y) => this.boils.steamFrom(x, y)); prof.end();
     this.boils.group.visible = this.real('water') && this.real('steam');
     if (this.boils.group.visible) this.boils.update(t, this.lights);
+    this.quenches.update(t);
     this.sigils.group.visible = this.real('arcane');
     prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
     prof.begin('fields');
@@ -566,7 +571,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.floor, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.quenches, this.floor, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.grid = null;
   }

@@ -4,11 +4,11 @@
  * back. And it draws back a little as the ring rises on to its track, which is over the top of the usual picture. It is drawn
  * only: the sim doesn't know, and nobody's hands are taken from them. why: design/2026-12-24-the-ring-off-its-track
  */
-import { RING_PHASE, RS, T, byRing, ringLook, ringPhase, type World } from '@wizard-sim/sim';
+import { LOOSE, RING_PHASE, RS, T, byRing, ringLook, ringPhase, type World } from '@wizard-sim/sim';
 import { VIEW_H } from './camera3d';
 
 /** Where the first sight aims, u from the armillary's middle, and the ground it shows top to bottom; how near to the middle a followed wizard must be for either. */
-const AIM = [2.5, -2] as const, SHOWS = 48, NEAR = 45;
+const AIM = [2.5, -2] as const, SHOWS = 48, NEAR = LOOSE.sees;
 /** The shares of it that the way out ends and the way back begins at. */
 const OUT = 0.2, BACK = 0.8;
 /** As the ring goes home: where the view aims, how much of the way there it leans, the ground it shows, s to go out, and s to come back: the aim comes home ahead of the rest, or the party is under the HUD on the way. */

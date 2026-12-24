@@ -21,6 +21,7 @@ import { EL, KEYED_EL } from './elements';
 import { RIFT, holdRift, holderSpot, layRift, openRift, riftHeldBy } from './enemy-magic';
 import { bendDone } from './bend';
 import { beforeFreePlay } from './flame';
+import { LOOKS, hitSoon } from './gap';
 import { len } from './geom';
 import { addKnock } from './hit';
 import type { Mode } from './mode';
@@ -47,8 +48,8 @@ export const LOOSE = {
    * goblins' it meets. They lie there until `lies` s after Arcane has come, and nobody comes through a portal for `calm` s.
    */
   wave: { speed: 26, far: 44, throws: 9 }, lies: 4.4, calm: 5.6,
-  /** u from the middle to where the round steps begin; how near somebody comes for all of it to be set out, and to be at it still. */
-  round: 33, lays: 70, near: 75,
+  /** u from the middle to where the round steps begin; how near somebody comes for all of it to be set out, and to be at it still; and within which a wizard's view goes out for the first sight. */
+  round: 33, lays: 70, near: 75, sees: 45,
   /** s the first sight lasts; in it, s to the sergeant's shove and how long that takes, and to when the shaman takes hold of the rip: goblins come only once it is over. */
   look: 6.3, shove: 1.8, shoves: 2.05, haul: 3.5,
   /** What counts as Earth at its low end without meeting it: how near to it stone comes up or a blast of it lands, u. */
@@ -82,11 +83,13 @@ export const RS = {
   glance: 7, by: 8,
   /** Ticks everybody has lain. 1 once somebody has cast Arcane since it came. 1 once both portals are shut and nobody is left. */
   down: 9, cast: 10, over: 11,
+  /** Ticks the first sight has waited for a gap: all of LOOKS.waits, and it goes by without the view. */
+  waits: 12,
 } as const;
 /** Long enough ago not to be seen any more. */
 const LONG = 1e6;
 
-export const newCourtRing = (): CourtRing => { const state = new Int32Array(12); state[RS.since] = state[RS.glance] = LONG; return { state, at: new Float64Array(2) }; };
+export const newCourtRing = (): CourtRing => { const state = new Int32Array(13); state[RS.since] = state[RS.glance] = LONG; return { state, at: new Float64Array(2) }; };
 
 const MIDDLE = 'court--armillary';
 export const hasCourtRing = (def: RoomDef): boolean => !!markerOf(def, MIDDLE);
@@ -111,8 +114,8 @@ export function ringWave(w: World, alpha = 0): number | undefined {
 }
 /** From the third blow until Arcane has landed and its keys have been read: nobody comes through a portal. */
 export const courtCalm = (w: World): boolean => { const p = ringPhase(w); return p === RING_PHASE.rises || p === RING_PHASE.hush || (p === RING_PHASE.mended && w.ring!.state[RS.t] < T(LOOSE.calm)); };
-/** How far through the first sight they are, 0..1; undefined with none under way. */
-export const ringLook = (w: World): number | undefined => { const t = w.ring?.state[RS.look] ?? 0; return t > 0 && t < T(LOOSE.look) ? t / T(LOOSE.look) : undefined; };
+/** How far through the first sight they are, 0..1; undefined with none under way, or none that the view goes out for. */
+export const ringLook = (w: World): number | undefined => { const t = w.ring?.state[RS.look] ?? 0; return t > 0 && t < T(LOOSE.look) && w.ring!.state[RS.waits] < T(LOOKS.waits) ? t / T(LOOSE.look) : undefined; };
 /** Her body in the court, or -1. */
 export function ringSergeant(w: World): number {
   const i = (w.ring?.state[RS.her] ?? 0) - 1;
@@ -282,7 +285,9 @@ function tickRing(w: World): void {
   if (!st[RS.laid]) { if (d > LOOSE.lays) return; lay(w); }
   if (st[RS.phase] === RING_PHASE.hangs) layRow(w);
   if (!st[RS.look] && d > LOOSE.round) return;
-  if (st[RS.look] < T(LOOSE.look)) { if (++st[RS.look] === T(LOOSE.haul)) haul(w); }
+  // (what there is to see waits for a gap as well: gap.ts)
+  const waits = !st[RS.look] && st[RS.phase] === RING_PHASE.hangs && st[RS.waits] < T(LOOKS.waits) && hitSoon(w, ...byRing(w, [0, 0]), LOOSE.sees) && ++st[RS.waits] < T(LOOKS.waits);
+  if (!waits && st[RS.look] < T(LOOSE.look)) { if (++st[RS.look] === T(LOOSE.haul)) haul(w); }
   if (!courtFought(w)) return;
   tickSink(w);
   st[RS.down] = allDown(w) ? st[RS.down] + 1 : 0;

@@ -1,6 +1,6 @@
 /**
  * The camera on the opening's quarry floor. The first time somebody steps on it the view goes to the hammer once, for as long as its first
- * rise and blow take, and comes back (sim quarry.ts hammerLook, so everybody near sees it together): from the way in the hammer
+ * rise and blow take, and comes back; with a goblin about to hit somebody it waits (sim quarry.ts hammerLook, so everybody near sees it together): from the way in the hammer
  * stands above the picture. While it pounds, the view leans north for whoever is on the floor, so that its head stays in sight. It is
  * drawn only: the sim doesn't know. why: design/2026-12-24-the-quarrys-hammer
  */
@@ -8,9 +8,8 @@ import { QUARRY, beating, bySlab, hammerLook, inBox, type World } from '@wizard-
 import { VIEW_H } from './camera3d';
 
 /** Where the look aims, u from the slab's middle, the ground it shows top to bottom, and how near a followed wizard must be for it. */
-const AIM = [-0.5, 3.2] as const, SHOWS = 33, NEAR = 32;
-/** The shares of it that the way there ends and the way back begins at. */
-const THERE = 0.17, BACK = 0.76;
+const AIM = [-0.5, 3.2] as const, SHOWS = 33, NEAR = QUARRY.sees;
+const { there: THERE, back: BACK } = QUARRY;
 /** The lean: u north at most, and from how far south of the slab. */
 const NORTH = 5, FROM = 3;
 /** 1/s: how quickly both come and go. */

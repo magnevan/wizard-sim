@@ -2425,7 +2425,7 @@
    "cycle": 3.1,
    "dps": 0.6,
    "secondsToKillWizard": 155,
-   "speed": 4
+   "speed": 3.2
   },
   {
    "archetype": "Straw bale",
@@ -2467,9 +2467,9 @@
    "clearedMin": 5,
    "clearedMax": 7,
    "downs": 8,
-   "wipes": 3.3,
-   "kills": 40.3,
-   "damageTaken": 1853.5,
+   "wipes": 3,
+   "kills": 39.8,
+   "damageTaken": 1898.8,
    "clearSeconds": [
     10.4,
     17.5,
@@ -2487,8 +2487,8 @@
    "clearedMax": 5,
    "downs": 9.8,
    "wipes": 3.8,
-   "kills": 38.3,
-   "damageTaken": 1843.8,
+   "kills": 38.5,
+   "damageTaken": 1835.5,
    "clearSeconds": [
     10.4,
     15.4,
@@ -2567,10 +2567,10 @@
  "survive": [
   {
    "seed": 1,
-   "cleared": 3,
-   "fell": true,
-   "clearSeconds": "12.5 13.5 26.7",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "12.5 13.5 26.7 37.3",
+   "minHp": 17
   },
   {
    "seed": 2,

@@ -102,10 +102,12 @@ export const IS = {
   wave: 14, waves: 15,
   /** The harbor only: ticks since the first wizard came down the stair (0: nobody yet), which the view's look round runs on; ticks since the haul road's ice went (0: it lies there); and ticks it still steams from Fire. */
   look: 16, road: 17, steam: 18,
+  /** The harbor only: ticks the look round has waited for a gap; and ticks since Cold came (0: not yet). */
+  waits: 19, cold: 20,
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(19), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES), spot: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(21), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES), spot: new Uint8Array(MAX_BODIES),
 });
 
 export type Box = readonly [number, number, number, number];
@@ -122,8 +124,8 @@ export interface IceSite {
   readonly lee?: Box;
   /** Where the gusts come from, how far they run, and the one-rune Cold hits one is worth to an enemy (a wizard: ICE.gustChill). */
   readonly breath: readonly [number, number]; readonly runs: number; readonly chill: number;
-  /** The crystal's middle, u round it that a cast of Fire has to touch, and how near the wizard has to be. */
-  readonly crystal: readonly [number, number]; readonly gem: number; readonly by: number;
+  /** The crystal's place, which all else is counted from; the round of it that a cast of Fire has to touch (x, y, u); and how near its place the wizard has to be. */
+  readonly crystal: readonly [number, number]; readonly gem: readonly [number, number, number]; readonly by: number;
   /** s a wizard's own ice lasts with nobody near it. */
   readonly lasts: number;
   /** Something Fire only makes steam: may be asked for every cell a cast reaches. */
@@ -141,7 +143,7 @@ export interface IceSite {
 function greySite(def: RoomDef): IceSite {
   const gw = Math.round(def.w / CELL), bay = new Uint8Array(gw * Math.round(def.h / CELL));
   for (let c = 0; c < bay.length; c++) bay[c] = onLand(((c % gw) + 0.5) * CELL - def.w / 2, (Math.floor(c / gw) + 0.5) * CELL - def.h / 2) ? 0 : 1;
-  return { land: LAND, near: [-1e6, -1e6, 1e6, 1e6], breath: ICE.breath, runs: 75, chill: ICE.gustChill, crystal: ICE.crystal, gem: 0, by: ICE.by, lasts: ICE.lasts, bay };
+  return { land: LAND, near: [-1e6, -1e6, 1e6, 1e6], breath: ICE.breath, runs: 75, chill: ICE.gustChill, crystal: ICE.crystal, gem: [ICE.crystal[0], ICE.crystal[1], 0], by: ICE.by, lasts: ICE.lasts, bay };
 }
 const sites: [RoomDef, IceSite][] = [];
 /** This world's bay. Only for a world that has w.ice. */
@@ -174,7 +176,7 @@ export function afloat(w: World, i: number): boolean {
  */
 export function touchBay(w: World, c: number, el: number): boolean {
   const o = iceSite(w);
-  if (el === EL.fire && (c === cellAt(w, ...o.crystal) || (o.gem && nearGem(w, o, c)))) warmCrystal(w);
+  if (el === EL.fire && (c === cellAt(w, o.gem[0], o.gem[1]) || (o.gem[2] && nearGem(w, o, c)))) warmCrystal(w);
   if (el === EL.fire && o.steams) o.steams(w, ...middle(w, c));
   if (o.core && (el === EL.water || el === EL.fire)) { const [x, y] = middle(w, c); if (len(x - o.core.x, y - o.core.y) <= o.core.r) o.core.touch(w, el); }
   if (!o.bay[c]) return false;
@@ -186,18 +188,18 @@ export function touchBay(w: World, c: number, el: number): boolean {
   return true;
 }
 
-const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = middle(w, c); return len(x - o.crystal[0], y - o.crystal[1]) <= o.gem; };
+const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = middle(w, c); return len(x - o.gem[0], y - o.gem[1]) <= o.gem[2]; };
 
 /** Does a cast touch a round thing, r u about (x, y)? */
 const touches = (inside: (px: number, py: number) => boolean, x: number, y: number, r: number): boolean =>
   inside(x, y) || RINGS.some((k) => RIM.some(([rx, ry]) => inside(x + rx * r * k, y + ry * r * k)));
 
-/** A cast that may touch the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. */
-export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean): void {
+/** A cast that may touch the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. `flame`: what it reaches of the crystal, if that is less than `inside`. */
+export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean, flame = inside): void {
   if (!w.ice) return;
-  const { core, crystal, gem } = iceSite(w), water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
+  const { core, gem } = iceSite(w), water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
   if (water === fire || (fire && counts[at * N_EL + EL.life - 1])) return;
-  if (fire && touches(inside, crystal[0], crystal[1], gem)) warmCrystal(w);
+  if (fire && touches(flame, ...gem)) warmCrystal(w);
   if (core && touches(inside, core.x, core.y, core.r)) core.touch(w, water ? EL.water : EL.fire);
 }
 
@@ -208,12 +210,12 @@ export function coreWakes(w: World, els: Uint8Array, k: number, off: (x: number,
 }
 
 /** A cast that touches the bay without laying a floor (a ring, a spray, a burst): what it carries reaches the cells round (x, y) that `inside` holds. */
-export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean): void {
+export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean, flame = inside): void {
   if (!w.ice) return;
   const o = iceSite(w), [x0, y0, x1, y1] = o.near;
   if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
-  castOnCore(w, counts, at, inside);
+  castOnCore(w, counts, at, inside, flame);
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
@@ -338,7 +340,7 @@ export function calmDown(w: World): boolean {
 /** Who is frozen stays so until the ice breaks. */
 export function keepStatues(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays));
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = Math.max(b.frozen[i], T(ICE.stays)); b.iced[i] = 0; } // (the store holds them, so it doesn't tire them)
 }
 
 /** Fire has reached the crystal. */
@@ -367,7 +369,7 @@ export function breakUp(w: World): void {
   for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; if (s.kind[c] === SURF.hole) { s.kind[c] = SURF.none; s.life[c] = 0; } }
   w.ice!.state[IS.open] = 1;
   // the statues thaw with it, soaked
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = 0; drench(w, i); }
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (alive(w, i) && b.frozen[i]) { b.frozen[i] = b.iced[i] = 0; drench(w, i); } // (held by the cold store, so not worn out by it)
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) freezeRound(w, b.x[i], b.y[i], ICE.spared);
 }
 

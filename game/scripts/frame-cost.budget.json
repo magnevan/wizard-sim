@@ -684,13 +684,13 @@
           "walked": 3070,
           "updated": 20,
           "calls": 160,
-          "tris": 681710
+          "tris": 397050
         },
         "buildings": {
           "walked": 430,
           "updated": 20,
-          "calls": 80,
-          "tris": 197510
+          "calls": 110,
+          "tris": 356160
         },
         "walls": {
           "walked": 2880,
@@ -713,7 +713,7 @@
         "props": {
           "walked": 960,
           "updated": 70,
-          "calls": 50,
+          "calls": 80,
           "tris": 243300
         },
         "lamps": {
@@ -1062,13 +1062,13 @@
           "walked": 2860,
           "updated": 20,
           "calls": 110,
-          "tris": 488640
+          "tris": 297860
         },
         "buildings": {
           "walked": 440,
           "updated": 20,
           "calls": 100,
-          "tris": 107260
+          "tris": 337050
         },
         "walls": {
           "walked": 2990,
@@ -1092,10 +1092,10 @@
           "walked": 920,
           "updated": 60,
           "calls": 60,
-          "tris": 205130
+          "tris": 298170
         },
         "lamps": {
-          "walked": 240,
+          "walked": 310,
           "updated": 30,
           "calls": 70,
           "tris": 108520
@@ -1771,6 +1771,18 @@
       "raised": [
         "opening/main gate byCategory.props.walked: 790 -> 960 (count 796)",
         "opening/gorge bridge byCategory.props.walked: 730 -> 880 (count 731)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The opening's sunrise sun stands low in the east (a day in the opening, #819), so at the main gate and the guards' yard its long shadows take in buildings, props and lamps that the gold sun's leave out: 6 to 7% more triangles and up to 26 more draw calls a frame in all, inside both spots' totals. With ?hour=2 (gold) every count is inside the old budgets.",
+      "raised": [
+        "opening/main gate byCategory.buildings.calls: 80 -> 110 (count 85)",
+        "opening/main gate byCategory.buildings.tris: 197510 -> 356160 (count 296800)",
+        "opening/main gate byCategory.props.calls: 50 -> 80 (count 52)",
+        "opening/guards yard byCategory.buildings.tris: 107260 -> 337050 (count 280871)",
+        "opening/guards yard byCategory.props.tris: 205130 -> 298170 (count 248471)",
+        "opening/guards yard byCategory.lamps.walked: 240 -> 310 (count 255)"
       ]
     }
   ],

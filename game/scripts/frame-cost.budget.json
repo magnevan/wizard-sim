@@ -141,7 +141,7 @@
           "tris": 2190
         },
         "props": {
-          "walked": 180,
+          "walked": 220,
           "updated": 30,
           "calls": 20,
           "tris": 20
@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 1060
+          "tris": 150
         },
         "buildings": {
           "walked": 180,
@@ -520,7 +520,7 @@
           "tris": 2210
         },
         "props": {
-          "walked": 200,
+          "walked": 250,
           "updated": 30,
           "calls": 20,
           "tris": 129590
@@ -1736,14 +1736,21 @@
         "district/cliff byCategory.foliage.tris: 820 -> 1060 (count 880)",
         "district/cliff byCategory.props.walked: 200 -> 250 (count 202)",
         "district/harbor stair byCategory.foliage.tris: 3970 -> 4920 (count 4092)"
-        ]
-      },
-      {
-        "date": "2026-12-24",
-      "why": "The quarry's real look by the cliff spot: its cut walls, the natural rock over them and the blocks on its benches are a mesh a face or model, 24 more props nodes and 7 more draw calls over budget where the quarry fills the view; triangles stay inside their budget.",
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's real look by the cliff spot: its cut walls, the natural rock over them and the blocks on its benches are a mesh a face or model, 7 draw calls over budget where the quarry fills the view; triangles stay inside their budget.",
       "raised": [
-        "district/cliff calls: 180 -> 230 (count 187)",
-        "district/cliff byCategory.props.walked: 200 -> 270 (count 224)"
+        "district/cliff calls: 180 -> 230 (count 187)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's real look and the harbor's together: cut walls and the blocks on the benches are a mesh or model each, 1 and 7 more props nodes walked than the budget at the court and the harbor stair; draw calls and triangles there stay inside theirs.",
+      "raised": [
+        "district/court byCategory.props.walked: 180 -> 220 (count 181)",
+        "district/harbor stair byCategory.props.walked: 200 -> 250 (count 207)"
       ]
     }
   ],

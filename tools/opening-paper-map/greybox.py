@@ -55,7 +55,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('c', 't-causeway', "the stone causeway to the lighthouse's rock, its middle gone", -12, 'flags', 'open', True),
     ('L', 't-islet', "the lighthouse's rock: the low, wet part the waves run over", -12, 'skerry', 'open', True),
     ('O', 't-islet-dry', "the lighthouse's rock: its dry top, out of the waves' reach", -10, 'skerry-dry', 'open', True),
-    ('J', 't-tier-0', 'the foot of the haul road, under the ice', -12, 'dirt', 'open', True),
+    ('J', 't-tier-0', 'the foot of the haul road, under the ice', -12, 'quarry', 'open', True),
     ('G', 't-tier-shore', "the shore round the haul road's foot", -12, 'meadow', 'open', True),
     ('N', 't-tier-2', 'the haul road, the bend', -4, 'quarry', 'open', True),
     # the quarry in the cliff behind the harbor (design/2026-12-24-the-quarry-on-the-haul-road)

@@ -45,7 +45,7 @@
     {"id": "t-causeway", "glyph": "c", "name": "the stone causeway to the lighthouse's rock, its middle gone", "h": -12, "mat": "flags", "edge": "open"},
     {"id": "t-islet", "glyph": "L", "name": "the lighthouse's rock: the low, wet part the waves run over", "h": -12, "mat": "skerry", "edge": "open"},
     {"id": "t-islet-dry", "glyph": "O", "name": "the lighthouse's rock: its dry top, out of the waves' reach", "h": -10, "mat": "skerry-dry", "edge": "open"},
-    {"id": "t-tier-0", "glyph": "J", "name": "the foot of the haul road, under the ice", "h": -12, "mat": "dirt", "edge": "open"},
+    {"id": "t-tier-0", "glyph": "J", "name": "the foot of the haul road, under the ice", "h": -12, "mat": "quarry", "edge": "open"},
     {"id": "t-tier-shore", "glyph": "G", "name": "the shore round the haul road's foot", "h": -12, "mat": "meadow", "edge": "open"},
     {"id": "t-tier-2", "glyph": "N", "name": "the haul road, the bend", "h": -4, "mat": "quarry", "edge": "open", "worked": true},
     {"id": "t-quarry", "glyph": "9", "name": "the quarry floor", "h": -8, "mat": "quarry", "edge": "open", "worked": true},

@@ -76,6 +76,8 @@ export * from './yard-fire';
 export * from './harbor';
 export * from './storm';
 export * from './lighthouse';
+export * from './wagons';
+export * from './bend';
 export * from './main-gate';
 export { DOCK, HARBOR, HARBOR_FOLK, HARBOR_WAY, dockStops, harborBody, harborFrost, harborPerson, type HarborPerson } from './harbor-folk';
 export { SLIPPED, alongWay, catchesIn, isTorchbearer, newsBody, trailFires } from './slipped';

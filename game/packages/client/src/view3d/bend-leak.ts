@@ -1,0 +1,64 @@
+/**
+ * The water that runs out of the burst trough at the bend above the quarry, on to whoever stands under it (sim bend.ts BEND.leak): a
+ * stream bent over the broken end, its streaks running down it, and the splash where it lands. The puddle is the sim's own, drawn as
+ * any water on the floor is. Nothing is in the scene while nobody is near. why: design/2026-12-24-the-wagons-and-the-bend
+ */
+import * as THREE from 'three';
+import { BEND, MAX_SEATS, byBend, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
+import { canvasTex, softPuff } from '../world/kit-lights';
+
+/** u to the nearest wizard within which it is drawn. */
+const NEAR = 45;
+/** Where it leaves the trough, from the marker quarry-bend, u, and how high over the floor; how thick it is there and at the floor. */
+const LIP = [-1.35, -3.5, 3] as const, THICK = [0.38, 0.3] as const;
+/** Turns of the streaks a second, and drops of the splash. */
+const RUNS = 1.9, DROPS = 9;
+
+const streaks = canvasTex(128, 32, (x) => {
+  x.fillStyle = '#86bfd6'; x.fillRect(0, 0, 32, 128);
+  for (let i = 0; i < 26; i++) { x.fillStyle = i % 3 ? 'rgba(236,250,255,0.75)' : 'rgba(70,140,175,0.5)'; x.fillRect((i * 13) % 32, (i * 37) % 128, 1 + (i % 3), 20 + ((i * 17) % 34)); }
+});
+
+export class BendLeak {
+  private group = tag(new THREE.Group(), 'ground');
+  private map = streaks!.clone();
+  private drops: THREE.Sprite[] = [];
+  constructor(private parent: THREE.Object3D) {
+    this.group.name = 'bend-leak';
+    this.map.wrapS = this.map.wrapT = THREE.RepeatWrapping; this.map.repeat.set(2, 1);
+  }
+
+  private make(ground: (x: number, y: number) => THREE.Vector3, w: World): void {
+    const [lx, ly] = byBend(w, [LIP[0], LIP[1]]), [px, py] = byBend(w, BEND.leak), a = ground(lx, ly), b = ground(px, py), pts: THREE.Vector3[] = [];
+    // out level, then down: half a parabola from the lip to the puddle's middle
+    for (let i = 0; i <= 10; i++) { const k = i / 10; pts.push(new THREE.Vector3(a.x + (b.x - a.x) * k, b.y + LIP[2] * (1 - k * k) + 0.03, a.z + (b.z - a.z) * k)); }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 1, 8), pos = geo.attributes.position, uv = geo.attributes.uv, c = new THREE.Vector3(), v = new THREE.Vector3(), curve = new THREE.CatmullRomCurve3(pts);
+    for (let i = 0; i < pos.count; i++) {
+      const k = uv.getX(i); curve.getPointAt(k, c); v.fromBufferAttribute(pos, i).sub(c).multiplyScalar((THICK[0] + (THICK[1] - THICK[0]) * k) * (1 + 0.18 * Math.sin(k * 17 + uv.getY(i) * 12))).add(c);
+      pos.setXYZ(i, v.x, v.y, v.z); uv.setXY(i, uv.getY(i), 1 - k);
+    }
+    geo.computeVertexNormals();
+    const stream = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: this.map, emissive: 0x3f8fb4, emissiveIntensity: 0.2, roughness: 0.25, transparent: true, opacity: 0.88, depthWrite: false }));
+    stream.raycast = () => {};
+    this.group.add(stream);
+    for (let i = 0; i < DROPS; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuff(), color: 0xe4f6ff, transparent: true, depthWrite: false })); s.raycast = () => {}; s.userData.at = b.clone(); this.drops.push(s); this.group.add(s); }
+  }
+
+  sync(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): void {
+    const [x, y] = byBend(w, BEND.leak), b = w.bodies;
+    let near = false;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.hypot(b.x[s] - x, b.y[s] - y) < NEAR) near = true;
+    if (!near) { this.hide(); return; }
+    if (!this.group.children.length) this.make(ground, w);
+    if (!this.group.parent) this.parent.add(this.group);
+    const now = (w.clock[0] + alpha) / 60;
+    this.map.offset.y = (now * RUNS) % 1;
+    this.drops.forEach((s, i) => {
+      const life = 0.42, t = now + (i * life) / DROPS, k = (t % life) / life, a = (i * 2.4 + Math.floor(t / life) * 1.7) % 6.283, r = 0.15 + 0.75 * k, at = s.userData.at as THREE.Vector3;
+      s.position.set(at.x + Math.cos(a) * r, at.y + 0.1 + 1.9 * k * (1 - k), at.z + Math.sin(a) * r); s.scale.setScalar(0.3 + 0.35 * k); s.material.opacity = 0.75 * (1 - k);
+    });
+  }
+
+  hide(): void { this.group.removeFromParent(); }
+}

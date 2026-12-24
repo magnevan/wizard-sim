@@ -120,6 +120,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
+- 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-23 · [On the way to the main gate you see where the goblins came in, and one running off with a lantern](design/2026-12-23-goblins-in-the-garden.md)

@@ -30,6 +30,9 @@ import { SurviveView } from './survive';
 import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
+import { WestLamps, lampsOut } from './west-lamps';
+import { WagonsView } from './wagons';
+import { BendLeak } from './bend-leak';
 import { DrumView } from './drum';
 import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
@@ -157,6 +160,12 @@ export class View3D implements GameView {
   private bram: OldSoldierView | null = null;
   private yardFire: YardFireView | null = null;
   private harbor: HarborView | null = null;
+  /** The west road's lamps and the violet light at its gate (view3d/west-lamps.ts). */
+  private west: WestLamps | null = null;
+  /** The haul road's wagons (view3d/wagons.ts). */
+  private wagons: WagonsView | null = null;
+  /** The water out of the trough at the bend (view3d/bend-leak.ts). */
+  private leak: BendLeak | null = null;
   private harborRock: HarborRockView | null = null;
   private stormSea: StormSea | null = null;
   private snow: SnowView | null = null;
@@ -307,12 +316,13 @@ export class View3D implements GameView {
   private hush(w: World, now: number, ground: (x: number, y: number) => THREE.Vector3): THREE.Vector3 | undefined {
     const out = silence(w) === 1;
     if (out) this.watchUntil = now + 2.5;
-    if (out !== this.lampsOut) {
-      this.lampsOut = out;
-      setStreetLamps(!out);
-      WIND.held = out;
-      this.lampGlow.visible = !out;
-      MOOD_U.mdLampOn.value = out ? 0 : this.mood.lamps * MOOD.lampK;
+    WIND.held = out;
+    const dark = out || lampsOut(w);   // (and the west road's, once the last of them is out)
+    if (dark !== this.lampsOut) {
+      this.lampsOut = dark;
+      setStreetLamps(!dark);
+      this.lampGlow.visible = !dark;
+      MOOD_U.mdLampOn.value = dark ? 0 : this.mood.lamps * MOOD.lampK;
     }
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;
@@ -738,6 +748,9 @@ export class View3D implements GameView {
       else this.teaching?.hide();
       this.batteryView.way(w, now, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground);
       syncRoadOut(w);
+      if (w.bend) (this.west ??= new WestLamps(this.scene)).sync(w, alpha, ground); else this.west?.hide();
+      if (w.wagons) (this.wagons ??= new WagonsView(this.scene)).sync(w, alpha, ground); else this.wagons?.hide();
+      if (w.bend) (this.leak ??= new BendLeak(this.scene)).sync(w, alpha, ground); else this.leak?.hide();
       if (w.guide) (this.guide ??= new GuideView(this.scene)).sync(w, now, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y));
       else this.guide?.hide();
       prof.begin('garden');

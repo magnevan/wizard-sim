@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { ARCH, BEND_PHASE, EL, KIND, MAX_SEATS, atWestGate, bendPhase, byBend, lampOut, markerOf, runeMax, step, westLamps } from '../src';
+import { bend, bruteOf, clearBend } from './bend-play';
+import { goTo, inputs } from './ice-play';
+
+describe('the bend above the quarry', () => {
+  it('has a brute standing soaked under the leak, archers behind him, and nobody stirring until somebody comes up', () => {
+    const w = bend();
+    for (let t = 0; t < 180; t++) step(w, inputs({}));
+    const i = bruteOf(w);
+    expect(runeMax(w, 0, EL.earth)).toBe(1);
+    expect(w.bodies.arch[i]).toBe(ARCH.brute); expect(w.bodies.wet[i]).toBeGreaterThan(0);
+    expect(bendPhase(w)).toBe(BEND_PHASE.wait);
+    expect([...w.bend!.tag].filter((t) => t > 1).length).toBe(2);
+    expect(w.bodies.hp[0]).toBe(100);
+  });
+
+  it('falls to Cold, then Earth, alone, in twos and in fours, in well under half a minute', () => {
+    for (const n of [1, 2, 4]) {
+      const r = clearBend(n, 'hammer');
+      if (process.env.TOLD) console.log(n, r);
+      expect(r.shatters, `${n}`).toBeGreaterThan(0);
+      expect(r.brute).toBeGreaterThan(2); expect(r.brute).toBeLessThan(12);
+      expect(r.seconds).toBeGreaterThan(8); expect(r.seconds).toBeLessThan(30);
+    }
+  });
+
+  it('starts over from the cut\'s foot once everybody has gone down', () => {
+    const w = bend(2), b = w.bodies, [x, y] = byBend(w, [-1.6, 4]);
+    for (let t = 0; t < 60 * 12 && bendPhase(w) !== BEND_PHASE.on; t++) step(w, inputs({ 0: goTo(w, 0, x, y), 1: goTo(w, 1, x + 1.4, y) }));
+    expect(bendPhase(w)).toBe(BEND_PHASE.on);
+    for (let i = 0; i < 2; i++) b.hp[i] = -500;
+    let t = 0;
+    for (; t < 60 * 30 && bendPhase(w) === BEND_PHASE.on; t++) step(w, inputs({}));
+    expect(bendPhase(w)).toBe(BEND_PHASE.wait);
+    step(w, inputs({}));
+    expect([...w.bend!.tag].filter((n, i) => n && b.kind[i] === KIND.enemy).length).toBe(4);
+    for (let i = 0; i < 2; i++) { expect(b.downed[i]).toBe(0); expect(b.hp[i]).toBeGreaterThan(0); expect(b.y[i]).toBeGreaterThan(y + 12); }
+  });
+
+  it('falls to Fire and Lightning too, but later', () => {
+    const r = clearBend(1, 'fire');
+    expect(r.shatters).toBe(0);
+    expect(r.brute).toBeGreaterThan(clearBend(1, 'hammer').brute);
+    expect(r.seconds).toBeGreaterThan(0);
+  });
+});
+
+describe('the west road', () => {
+  it('has its lamps go out in order ahead of whoever walks it, once the bend is won, and ends at the gate', () => {
+    const w = bend(), b = w.bodies, o = markerOf(w.def, 'earth-well')!, all = westLamps(w.def).length, went: number[] = [], ahead: number[] = [];
+    expect(all).toBe(5);
+    const walk = (x: number, y: number): void => {
+      for (let t = 0; t < 60 * 30 && Math.hypot(b.x[0] - o.x - x, b.y[0] - o.y - y) > 0.6; t++) {
+        step(w, inputs({ 0: goTo(w, 0, o.x + x, o.y + y) }));
+        for (let k = 0; k < all; k++) if (lampOut(w, k) >= 0 && !went.includes(k)) { went.push(k); const [lx, ly] = westLamps(w.def)[k]; ahead.push(Math.hypot(lx - b.x[0], ly - b.y[0])); }
+      }
+    };
+    b.x[0] = o.x - 8; b.y[0] = o.y - 34;
+    step(w, inputs({}));
+    for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.bend!.tag[i]) b.kind[i] = KIND.none;
+    step(w, inputs({})); step(w, inputs({}));
+    expect(bendPhase(w)).toBe(BEND_PHASE.won);
+    expect(went).toEqual([]);
+    walk(74, -38); walk(94, -18); walk(94, -10); walk(108, -1);
+    expect(atWestGate(w, 0)).toBe(false);
+    walk(108, 20);
+    expect(went).toEqual([0, 1, 2, 3, 4]);
+    for (const d of ahead) expect(d).toBeGreaterThan(9);
+    expect(atWestGate(w, 0)).toBe(true);
+  });
+});

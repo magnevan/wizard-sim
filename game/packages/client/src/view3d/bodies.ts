@@ -15,7 +15,8 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { ARCH, EL, KIND, MAX_BODIES, soakOf, type World } from '@wizard-sim/sim';
+import { ARCH, EL, KIND, MAX_BODIES, heaving, soakOf, type World } from '@wizard-sim/sim';
+import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
@@ -150,7 +151,7 @@ export class Bodies3D {
       const stopped = this.track.stops.victimIn(i, t);
       if (stopped) { const q = toScene(x + stopped.s.dx, y + stopped.s.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); sh.holder.position.addScaledVector(q, 0.04 + 0.035 * Math.sin(stopped.k * 47 + i * 3)); }
       // a hit tips the body back from its feet, away from the blow (bodies-track.ts recoil)
-      const rc = this.track.recoil(real, i, t) ?? (fx?.lean ? { dx: fx.away[0], dy: fx.away[1], lean: fx.lean } : null);
+      const rc = this.track.recoil(real, i, t) ?? (fx?.lean ? { dx: fx.away[0], dy: fx.away[1], lean: fx.lean } : heaving(real, i) >= 0 ? { dx: 1, dy: 0, lean: heaveLean(real, heaving(real, i), alpha) } : null);
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);

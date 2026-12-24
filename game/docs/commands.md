@@ -33,6 +33,7 @@ npm run check:webrtc   # the same as check:lobby over real WebRTC (needs interne
 npm run check:net3d    # the same as check:net (kept as a name)
 node scripts/download-size.mjs   # after a build: what a first visit downloads (--room opening, or --query join=new for the lobby)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
+node scripts/haul-shots.mjs <out-dir> <wagons|wreck|bend|lamps> <ticks,...>   # the opening's haul road and the bend above the quarry, played: a still at each tick
 npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)
 npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)
 npm run render:serve   # that server by hand (scripts/render-server.mjs; film:walks --warm starts it for you)

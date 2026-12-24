@@ -42,7 +42,7 @@ void main() {
   float in1 = lookIn(vLocal);
   if (in1 < 0.) discard;
   ${body}
-  // the cloth's own shade on what lies right behind it, and Arcane's flash through all of it
+  // the rim's own shade on what lies right behind it, and Arcane's flash through all of it
   col *= mix(.5, 1., smoothstep(0., .45, in1));
   col = mix(col * mix(.42, 1., uHeld), vec3(.34, .05, .95), uFlash * .85);
   gl_FragColor = vec4(col, 1.);
@@ -61,7 +61,7 @@ const LIT = /* glsl */ `
 /** Whoever climbs up from the camp has its fires behind him: dark at first, then lit as he comes to the threshold. */
 const CLIMBS = /* glsl */ `
   col = mix(col, vCol * vec3(.62, .50, .46), exp(min(0., vFlat.z) * 1.3)) * mix(.34, 1., exp(min(0., vFlat.z + .4) * .8));
-  col += vec3(1.1, .42, .12) * pow(1. - abs(n.z), 3.) * (1. - exp(min(0., vFlat.z) * .8)) * .22;`;
+  col += vec3(1.1, .42, .12) * pow(max(0., 1. - abs(n.z)), 3.) * (1. - exp(min(0., vFlat.z) * .8)) * .22;`;
 const FAR = /* glsl */ `
   vec2 at = vec2(vCol.x, vCol.y);
   vec3 col = texture2D(uCamp, at).rgb * vec3(.95, .85, 1.05);`;
@@ -213,22 +213,27 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** The goblins behind the threshold, each in a few moments of what they do: walking, running, shoving to get past, hauling a crate, warming their hands (vertex colours from their own picture). */
-export interface Folk { walk: THREE.BufferGeometry[]; run: THREE.BufferGeometry[]; shove: THREE.BufferGeometry[]; haul: THREE.BufferGeometry[]; warm: THREE.BufferGeometry[] }
-let folk: Folk | undefined;
+/** The goblins behind the threshold, each in a few moments of what they do: running, shoving to get past, hauling a crate, warming their hands (vertex colours from their own picture). */
+export interface Folk { run: THREE.BufferGeometry[]; shove: THREE.BufferGeometry[]; haul: THREE.BufferGeometry[]; warm: THREE.BufferGeometry[] }
+let folk: Folk | undefined, baking: Generator<undefined, Folk> | undefined;
 export const STEPS = 6;
-/** Null until their model is here. */
+/** Null until they are ready: their model has to be here, and each call after that bakes one of their moments, so that no frame has to bake them all. */
 export function goblinFolk(): Folk | null {
   if (folk) return folk;
   const m = model('raider-hooded');
   if (!m) return null;
+  const next = (baking ??= bakeFolk(m)).next();
+  return next.done ? (folk = next.value) : null;
+}
+function* bakeFolk(m: NonNullable<ReturnType<typeof model>>): Generator<undefined, Folk> {
+  const pictures = new Map<THREE.Texture | null, ReturnType<typeof picture>>(), seen = (t: THREE.Texture | null): ReturnType<typeof picture> => { if (!pictures.has(t)) pictures.set(t, picture(t)); return pictures.get(t)!; };
   const one = instance('raider-hooded', m, 'original'), p = new THREE.Vector3(), c = new THREE.Color();
   const bake = (move: 'walk' | 'run', k: number, held: Partial<LivePose> = {}, crate = false): THREE.BufferGeometry => {
     pose(one, m, { move, t: m.meta.clips[move].duration * k / STEPS, face: Math.PI / 2, flash: false, ...held }); one.root.updateMatrixWorld(true);
     const parts: THREE.BufferGeometry[] = [];
     one.root.traverseVisible((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
-      const g = mesh.geometry, n = g.attributes.position.count, at = new Float32Array(n * 3), col = new Float32Array(n * 4), mat = mesh.material as THREE.MeshStandardMaterial, look = picture(mat.map), uv = g.attributes.uv;
+      const g = mesh.geometry, n = g.attributes.position.count, at = new Float32Array(n * 3), col = new Float32Array(n * 4), mat = mesh.material as THREE.MeshStandardMaterial, look = seen(mat.map), uv = g.attributes.uv;
       for (let i = 0; i < n; i++) {
         mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld).toArray(at, i * 3);
         c.copy(mat.color ?? c.set(1, 1, 1)); if (look && uv) c.multiply(look(uv.getX(i), uv.getY(i)));
@@ -244,11 +249,12 @@ export function goblinFolk(): Folk | null {
     }
     return mergeGeometries(parts)!;
   };
-  const every = (make: (k: number) => THREE.BufferGeometry): THREE.BufferGeometry[] => Array.from({ length: STEPS }, (_, k) => make(k));
-  return (folk = {
-    walk: every((k) => bake('walk', k)), run: every((k) => bake('run', k)), haul: every((k) => bake('walk', k, { reach: [1, 1, 0], stoop: -0.15 }, true)),
-    shove: [bake('walk', 0, { reach: [1, 0.7, 0.9], stoop: 0.25 }), bake('walk', 2, { reach: [0.6, 1, 0.35], stoop: 0.5 })], warm: [bake('walk', 0, { reach: [1, 1, -0.1], stoop: 0.2 })],
-  });
+  const made: Folk = { run: [], shove: [], haul: [], warm: [] };
+  for (let k = 0; k < STEPS; k++) { made.run.push(bake('run', k)); yield; made.haul.push(bake('walk', k, { reach: [1, 1, 0], stoop: -0.15 }, true)); yield; }
+  made.shove.push(bake('walk', 0, { reach: [1, 0.7, 0.9], stoop: 0.25 })); yield;
+  made.shove.push(bake('walk', 2, { reach: [0.6, 1, 0.35], stoop: 0.5 })); yield;
+  made.warm.push(bake('walk', 0, { reach: [1, 1, -0.1], stoop: 0.2 }));
+  return made;
 }
 /** A texture's colour at a point of it, read off a small copy; null for none that can be read. */
 function picture(t: THREE.Texture | null): ((u: number, v: number) => THREE.Color) | null {

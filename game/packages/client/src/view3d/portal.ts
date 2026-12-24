@@ -23,8 +23,8 @@ const TEAR = { high: 3.7, more: 0.55, shuts: 0.42, rip: 0.07 } as const;
 const AJAR = { open: 0.62, every: 5.5, out: 0.25, tugs: [0.7, 1.25, 2], tug: 0.45, gone: 2.8, gives: 0.09 } as const;
 /** s a flinch lasts. */
 const FLINCH = 0.4;
-/** s a goblin takes to step out, and u behind the portal he starts from; and at most u behind it that he is drawn there: he runs up from the back. */
-export const STEP = { s: 0.55, from: 2.2, most: 4.5 } as const;
+/** s a goblin takes to step out, and u behind the portal that he sets out from at most: he runs up from the back. He ends so far before it, and his own body takes over once he has no more than `shows` to go to it. */
+export const STEP = { s: 0.55, most: 4.5, before: 0.4, shows: 0.3 } as const;
 /**
  * Those behind it, u from the threshold: the next one, who runs up from the back in so many s and then waits there; one shoving forward on the side away from the fire (as a share of the hole's half), how far and how
  * often (rad/s); one hauling a crate across, from side to side, and u/s; and one with his back to us at the nearest fire.
@@ -241,7 +241,7 @@ function smokeCards(): THREE.BufferGeometry {
 let shapes: { strip: THREE.BufferGeometry; motes: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
 const shared = (): NonNullable<typeof shapes> => (shapes ??= { strip: strip(), motes: cards(MOTES), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
 
-/** A goblin's hand and arm out of the hole on their left, its fingers hooked over the torn edge on to the cloth on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
+/** A goblin's hand and arm out of the hole on their left, its fingers hooked round the hole's edge on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
 function handGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [], skin = new THREE.Color(0x70892f), deep = new THREE.Color(0x120a20), claw = new THREE.Color(0xe6d9a8);
   const add = (g: THREE.BufferGeometry, tint: (i: number) => THREE.Color): void => {
@@ -277,12 +277,14 @@ export function tugging(k: number, t: number): { side: number; out: number; tug:
 /** How hard portal k still flinches from Arcane that couldn't shut it yet, 1 as it bites to 0; t in ticks. */
 export const flinch = (w: World, k: number, t = w.clock[0]): number => Math.max(0, 1 - Math.max(0, t - w.magic!.bit[k]) / T(FLINCH)) ** 2;
 
-/** A goblin on his way out of a portal: s since he set off, from how far behind it (u), and where along the hole he comes out, u. */
-export interface Leaver { age: number; from: number; x: number }
+/** A goblin on his way out of a portal: s since he set off, from how far behind it (u), where along the hole he comes out (u), and the tick the one before him left, which says where he had waited. */
+export interface Leaver { age: number; from: number; x: number; n: number }
 
 /** How many may be on their way out at once. */
 const LEAVING = 3;
-export interface Leaving { gone: number; since: number; now: readonly Leaver[] }
+export interface Leaving { n: number; since: number; now: readonly Leaver[] }
+/** What the camera sees, and what is round a portal. */
+const SEEN = new THREE.Frustum(), CLIP = new THREE.Matrix4(), ROUND = new THREE.Sphere();
 export class Tear {
   readonly group = new THREE.Group();
   private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() }, uTurn: { value: 0 }, uCam: { value: new THREE.Vector3() }, uClip: { value: new THREE.Matrix4() } };
@@ -300,12 +302,12 @@ export class Tear {
   constructor() {
     const s = shared(), rim = new THREE.Mesh(s.strip, shader(RIM_VERT, RIM_FRAG, this.u, OVER)), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
     const flames = new THREE.Mesh(s.flames, this.look.flame), motes = new THREE.Mesh(s.motes, shader(MOTE_VERT, MOTE_FRAG, this.u, OVER));
-    this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; rim.renderOrder = 2; motes.renderOrder = 3; smoke.renderOrder = 4; this.hand.renderOrder = 2;
+    this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; rim.renderOrder = 2; motes.renderOrder = 2.2; smoke.renderOrder = 2.4; this.hand.renderOrder = 2;
     for (const r of this.strands) r.renderOrder = 2;
     this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, rim, motes, this.halo, this.spill, smoke, this.hand);
     for (const m of [...this.group.children, ...this.strands]) m.frustumCulled = false;
   }
-  /** Drawn for this camera, at t s by the sim's clock. `out`: who is on his way out of it, how many went before them, and s since the last one set off. */
+  /** Drawn for this camera, at t s by the sim's clock. `out`: who is on his way out of it, the tick the last one set off, and s since. */
   sync(w: World, k: number, t: number, dt: number, tips: ReadonlyMap<number, THREE.Vector3>, cam: THREE.PerspectiveCamera, ground: Ground, out: Leaving): boolean {
     const m = w.magic!, st = m.st[k], half = m.half[k], high = TEAR.high + TEAR.more * half, s = (m.t[k] + (t * 60 - w.clock[0])) / 60;
     for (const r of this.strands) r.visible = false;
@@ -316,6 +318,10 @@ export class Tear {
       this.halo.geometry.dispose(); this.halo.geometry = new THREE.PlaneGeometry(2 * half + 5, high + 3).translate(0, (high + 3) / 2, -0.03);
       this.spill.geometry.dispose(); this.spill.geometry = new THREE.PlaneGeometry(2 * half + 7, 6.5).rotateX(-Math.PI / 2).translate(0, 0.045, 2.75);
     }
+    this.group.visible = true;
+    this.group.position.copy(ground(m.x[k], m.y[k]));
+    SEEN.setFromProjectionMatrix(CLIP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); ROUND.center.copy(this.group.position); ROUND.center.y += high / 2; ROUND.radius = Math.max(high / 2 + 3, half + 5);
+    if (!SEEN.intersectsSphere(ROUND)) return (this.group.visible = false);
     const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
     this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
     const shut = st === RIFT.shut ? s / TEAR.shuts : 0, bitten = st === RIFT.shut ? 0 : flinch(w, k, t * 60);
@@ -323,14 +329,12 @@ export class Tear {
     this.u.uHalf.value.set(half, high); this.u.uT.value = t; this.u.uSeed.value = k * 1.37 + 0.4;
     this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : (AJAR.open + (1 - AJAR.open) * this.held + AJAR.gives * pull.out * pull.tug * (1 - this.held)) * (1 - 0.4 * bitten);
     this.u.uHeld.value = st === RIFT.shut ? 1 : this.held; this.u.uFlash.value = st === RIFT.shut ? 1 - shut * shut : 0.75 * bitten;
-    this.group.visible = true;
-    this.group.position.copy(ground(m.x[k], m.y[k]));
     this.group.rotation.y = Math.PI / 2 - m.face[k] * TAU; this.u.uTurn.value = -Math.atan2(Math.sin(this.group.rotation.y), Math.cos(this.group.rotation.y)) * CAMP.turns;
     const grips = st === RIFT.open ? pull.out * (1 - this.held) : 0;
     this.hand.visible = grips > 0.02;
     if (this.hand.visible) { this.hand.position.set(pull.side * (half * this.u.uOpen.value * 0.98 - 0.62 - 0.4 * (1 - grips)), high * 0.36, 0.3); this.hand.scale.set(pull.side * grips, grips, grips); }
     this.group.updateMatrixWorld();
-    this.group.worldToLocal(this.u.uCam.value.setFromMatrixPosition(cam.matrixWorld)); this.u.uClip.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(this.group.matrixWorld);
+    this.group.worldToLocal(this.u.uCam.value.setFromMatrixPosition(cam.matrixWorld)); this.u.uClip.value.copy(CLIP).multiply(this.group.matrixWorld);
     this.queue(t, k, half * this.u.uOpen.value, out);
     if (st !== RIFT.shut && on) for (let side = 0; side < 2; side++) {
       const tip = tips.get(m.by[k * 2 + side]);
@@ -354,14 +358,14 @@ export class Tear {
       const m = this.line[at++];
       m.visible = true; m.geometry = g;
       const place = (m.material as THREE.ShaderMaterial).uniforms.uAt.value as THREE.Matrix4, big = CAMP.goblin * size;
-      place.makeRotationY(face - (s < 1.5 ? this.u.uTurn.value : 0)).scale(BIG.setScalar(big)).setPosition(x * cos, up, x * sin - s);
+      place.makeRotationY(face - this.u.uTurn.value * (1 - swell((s - 0.5) / 2.5))).scale(BIG.setScalar(big)).setPosition(x * cos, up, x * sin - s);
     };
-    const side = (n: number): number => (((n * 0.618 + k * 0.37) % 1) * 2 - 1) * wide, frame = (g: readonly THREE.BufferGeometry[], u: number): THREE.BufferGeometry => g[((Math.floor(u * STEPS) % STEPS) + STEPS) % STEPS];
-    out.now.slice(-LEAVING).forEach((o, i, now) => {
-      const n = out.gone + out.now.length - now.length + i, q = o.age / STEP.s, s = o.from * (1 - q) - 0.4 * q, x = side(n) * 0.6 + 0.2 * wide;
-      put(frame(all.run, s / 1.9 + n), x + (o.x - x) * Math.min(1, q), s, 0);
+    const side = (n: number): number => ((((n * 0.618 + k * 0.37) % 1 + 1) % 1) * 2 - 1) * wide, frame = (g: readonly THREE.BufferGeometry[], u: number): THREE.BufferGeometry => g[((Math.floor(u * STEPS) % STEPS) + STEPS) % STEPS];
+    out.now.slice(-LEAVING).forEach((o) => {
+      const q = o.age / STEP.s, s = o.from * (1 - q) - STEP.before * q, x = side(o.n) * 0.6 + 0.2 * wide;
+      put(frame(all.run, s / 1.9), x + (o.x - x) * Math.min(1, q), s, 0);
     });
-    const n = out.gone + out.now.length, s = nextOne(out.since), waits = s <= B.next.to + 0.02, x = side(n) * 0.6 + 0.2 * wide;
+    const n = out.n, s = nextOne(out.since), waits = s <= B.next.to + 0.02, x = side(n) * 0.6 + 0.2 * wide;
     put(waits ? all.shove[0] : frame(all.run, s / 1.9), x, s + (waits ? 0.1 * Math.sin(t * 3.1) : 0), 0.12 * Math.sin(t * 1.3 + n), 1, waits ? 0.05 * Math.abs(Math.sin(t * 6.2)) : 0);
     const push = Math.max(0, Math.sin(t * B.shover.often + k)) ** 2;
     put(all.shove[push > 0.4 ? 1 : 0], B.shover.at[0] * wide, B.shover.at[1] - B.shover.lunges * push, 0.45, 1.06);

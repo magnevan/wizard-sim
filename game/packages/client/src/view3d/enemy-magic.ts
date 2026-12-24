@@ -205,6 +205,13 @@ function jointsOf(root: THREE.Object3D): THREE.Object3D[] | null {
   return its;
 }
 
+/** The portal that somebody at sim (x, y) has just come out of: the nearest there is, or -1. (Whose he counts as, `from`, may be another's or none.) */
+export function riftAt(w: World, x: number, y: number): number {
+  const m = w.magic!; let best = -1, near = Infinity;
+  for (let k = 0; k < MAX_RIFTS; k++) { const d = Math.hypot(m.x[k] - x, m.y[k] - y); if (m.st[k] !== RIFT.none && d < near) { near = d; best = k; } }
+  return best;
+}
+
 export class EnemyMagicView {
   private readonly root = new THREE.Group();
   private readonly panes: Pane[] = [];
@@ -215,11 +222,9 @@ export class EnemyMagicView {
   private readonly blows = new TickList<Blow>((r) => r, () => 20);
   private readonly ends = new TickList<End>((r) => r, (r) => (r.broke ? PANE.falls : PANE.sinks));
   /** Who has just come out: of which portal, from how far behind it and how far along it (u, to the right of whoever looks in), and which way (sim, a unit vector). */
-  private readonly outs = new TickList<{ tick: number; who: number; rift: number; from: number; x: number; dx: number; dy: number }>((r) => r, () => STEP.s);
-  /** How many came out of each portal before those. */
-  private readonly gone = new Array<number>(MAX_RIFTS).fill(0);
-  /** The tick the last one came out of each. */
-  private readonly went = new Array<number>(MAX_RIFTS).fill(-1e6);
+  private readonly outs = new TickList<{ tick: number; who: number; rift: number; n: number; from: number; x: number; dx: number; dy: number }>((r) => r, () => STEP.s);
+  /** The tick of every coming out, by portal. */
+  private readonly exits = Array.from({ length: MAX_RIFTS }, () => new TickList<{ tick: number }>((r) => r, () => Infinity));
   /** Every pane as the last step left it, to know where one that went had stood. */
   private stood = new Map<number, { born: number; x1: number; y1: number; x2: number; y2: number }>();
   private spare: typeof this.stood = new Map();
@@ -240,13 +245,14 @@ export class EnemyMagicView {
   afterStep(w: World): void {
     if (!w.magic) return;
     const tick = w.clock[0], wl = w.walls;
-    this.blows.rewind(tick - 1); this.ends.rewind(tick - 1); this.outs.rewind(tick - 1); // (a tick stepped again replaces what was kept of it)
+    this.blows.rewind(tick - 1); this.ends.rewind(tick - 1); this.outs.rewind(tick - 1); for (const x of this.exits) x.rewind(tick - 1); // (a tick stepped again replaces what was kept of it)
     for (const e of w.events) {
       if (e.ev === EV.riftOut) {
-        const rift = w.magic.from[e.who] - 1, a = w.magic.face[rift] * TAU, dx = Math.cos(a), dy = Math.sin(a);
-        const since = tick > this.went[rift] ? (tick - this.went[rift]) / 60 : 9;
-        this.went[rift] = tick;
-        this.outs.push({ tick, who: e.who, rift, from: Math.min(STEP.most, nextOne(since)), x: ((e.x ?? 0) - w.magic.x[rift]) * dy - ((e.y ?? 0) - w.magic.y[rift]) * dx, dx, dy });
+        const rift = riftAt(w, e.x ?? 0, e.y ?? 0);
+        if (rift < 0) continue;
+        const a = w.magic.face[rift] * TAU, dx = Math.cos(a), dy = Math.sin(a), before = this.exits[rift].items.at(-1)?.tick ?? -1e6;
+        this.exits[rift].push({ tick });
+        this.outs.push({ tick, who: e.who, rift, n: before, from: Math.min(STEP.most, nextOne((tick - before) / 60)), x: ((e.x ?? 0) - w.magic.x[rift]) * dy - ((e.y ?? 0) - w.magic.y[rift]) * dx, dx, dy });
       }
       const was = e.ev === EV.wallHit ? this.stood.get(e.who) : undefined;
       if (was) this.blows.push({ tick, owner: e.who * 1e7 + was.born, x: e.x ?? 0, y: e.y ?? 0, hard: Math.min(1, 0.35 + (e.amount ?? 0) * 0.06) });
@@ -262,13 +268,12 @@ export class EnemyMagicView {
       this.ends.push({ tick, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, broke: gone.ev === EV.wallBreak, fromX: hit?.x ?? mx, fromY: hit?.y ?? my });
     }
     this.spare = this.stood; this.stood = now;
-    for (const o of this.outs.items) if ((tick - o.tick) / 60 >= STEP.s) this.gone[o.rift]++;
     this.blows.prune(tick); this.ends.prune(tick); this.outs.prune(tick);
   }
 
   rewind(w: World): void {
     const tick = w.clock[0], wl = w.walls;
-    this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick);
+    this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick); for (const x of this.exits) x.rewind(tick);
     this.stood = new Map();
     if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
   }
@@ -279,13 +284,19 @@ export class EnemyMagicView {
     return undefined;
   }
 
-  /** A goblin that has just come through is drawn from behind the portal on. */
+  /** How far behind his portal body i still is, u, `at` ticks by the clock: he sets out where the goblin behind the hole runs from (portal.ts). Null for whoever isn't on his way out. */
+  private toGo(i: number, at: number): { out: { dx: number; dy: number }; left: number } | null {
+    const out = this.outs.items.find((o) => o.who === i);
+    return out ? { out, left: Math.max(0, 1 - Math.max(0, at - out.tick) / 60 / STEP.s) * (out.from + STEP.before) } : null;
+  }
+  /** Is body i still behind his portal? Then the goblin in the hole is him: his own body would stand in the court beside it. */
+  behind(w: World, i: number, alpha: number): boolean { return (this.toGo(i, w.clock[0] + alpha)?.left ?? 0) > STEP.before + STEP.shows; }
+  /** A goblin that has just come through is drawn from the portal on. */
   bodyFx(w: World, i: number, alpha: number): BodyFx | null {
     if (!w.magic) return null;
-    const out = this.outs.items.find((o) => o.who === i);
-    if (!out) return shamanBodyFx(w, i);
-    const q = Math.max(0, 1 - (w.clock[0] + alpha - out.tick) / 60 / STEP.s) * STEP.from;
-    return { lift: 0, off: [-out.dx * q, -out.dy * q], lean: 0, away: [1, 0], flash: 0 };
+    const go = this.toGo(i, w.clock[0] + alpha);
+    if (!go) return shamanBodyFx(w, i);
+    return { lift: 0, off: [-go.out.dx * go.left, -go.out.dy * go.left], lean: 0, away: [1, 0], flash: 0 };
   }
 
   /** After the bodies are posed. `t` is the sim's clock (s). */
@@ -297,8 +308,9 @@ export class EnemyMagicView {
     if (!this.root.parent) this.parent.add(this.root);
     const tips = this.dress(w, bodies);
     this.tears.forEach((r, k) => {
-      const now: Leaver[] = this.outs.items.filter((o) => o.rift === k).map((o) => ({ age: Math.min(STEP.s, Math.max(0, t - o.tick / 60)), from: o.from, x: o.x }));
-      r.sync(w, k, t, dt, tips, cam, ground, { gone: this.gone[k], since: Math.max(0, t - this.went[k] / 60), now });
+      const now: Leaver[] = this.outs.items.filter((o) => o.rift === k).map((o) => ({ age: Math.min(STEP.s, Math.max(0, t - o.tick / 60)), from: o.from, x: o.x, n: o.n }));
+      const last = this.exits[k].items.at(-1)?.tick ?? -1e6;
+      r.sync(w, k, t, dt, tips, cam, ground, { n: last, since: Math.max(0, t - last / 60), now });
     });
     let n = 0;
     const next = (): Pane => { if (!this.panes[n]) { const p = new Pane(this.box, this.bits); this.panes.push(p); this.root.add(p.group); } return this.panes[n++]; };

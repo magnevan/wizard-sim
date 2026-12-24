@@ -282,8 +282,8 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         ${fx}
         // wet: soaked cloth and skin go darker and bluer
         albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
-        // frozen: the body seen through clear ice, its colours washed to a pale glassy blue
-        albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(0.6, 0.8, 0.95) + vec3(0.1, 0.17, 0.22), frozen * 0.85);
+        // frozen: the body in solid ice, far bluer than it is to look, so that it stands out on snow under a golden sun
+        albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(0.25, 0.5, 0.9) + vec3(0.02, 0.15, 0.45), frozen * 0.95);
         diffuseColor.rgb = pow(albedo, vec3(2.2)) * tint;
         diffuseColor.a *= fxAlpha;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -306,14 +306,16 @@ export const litLook: Look = (src, u, fxMode, infused) => {
           outgoingLight += wet * (vec3(0.25, 0.4, 0.6) * fr * 0.35 + vec3(0.8, 0.95, 1.1) * streak * 0.6);
         }
         if (frozen > 0.0) {
-          // ice is still: facets in model space, a cool depth inside, a bright rim and a glint where a facet faces the eye
+          // ice is still: facets in model space, a cool depth inside and a glint where a facet faces the eye
           vec3 vv = normalize(vViewPosition), cell = floor(vFx * FROST_CELLS);
           float h1 = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453), h2 = fract(h1 * 7.13 + 0.31), h3 = fract(h1 * 3.71 + 0.57);
           vec3 tilt = normalize(normalize(normal) + (vec3(h1, h2, h3) - 0.5) * 1.6);
           float fr = pow(1.0 - clamp(dot(normalize(normal), vv), 0.0, 1.0), 2.5);
           float glint = pow(max(0.0, dot(tilt, vv)), 18.0) * step(0.55, h2);
-          outgoingLight = mix(outgoingLight, outgoingLight * 0.65 + vec3(0.12, 0.26, 0.36) * (0.6 + 0.5 * h1), frozen * 0.6)
-            + frozen * (vec3(0.5, 0.78, 1.0) * fr * 0.85 + vec3(1.1, 1.25, 1.35) * glint * 0.55);
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.45, 0.7, 0.9) + vec3(0.01, 0.13, 0.55) * (0.6 + 0.5 * h1), frozen * 0.7)
+            + frozen * (vec3(0.9, 1.15, 1.35) * glint * 0.6);
+          // (its edge deep blue: a bright one would melt into the snow behind it)
+          outgoingLight = mix(outgoingLight, vec3(0.0, 0.07, 0.3), frozen * 0.7 * smoothstep(0.25, 0.75, fr));
         }
         #include <opaque_fragment>
         // the hit flash as a rim of light round the silhouette and a light wash inside, not a solid white body (on a big

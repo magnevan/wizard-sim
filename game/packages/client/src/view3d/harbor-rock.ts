@@ -31,7 +31,7 @@ const GLASS = new THREE.Color(0x4a3cff), VIOLET = new THREE.Color(0x3d1cff), DEA
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 
 /** Camera-facing puffs or drops over a box, each on its own beat: a quad an instance, moved in the shader. */
-function motes(n: number, size: readonly [number, number, number], vertex: string, fragment: string): { mesh: THREE.Mesh; u: { uTime: THREE.IUniform<number>; uK: THREE.IUniform<number> } } {
+export function motes(n: number, size: readonly [number, number, number], vertex: string, fragment: string): { mesh: THREE.Mesh; u: { uTime: THREE.IUniform<number>; uK: THREE.IUniform<number> } } {
   const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1), u = { uTime: { value: 0 }, uK: { value: 0 }, uSize: { value: new THREE.Vector3(...size) } };
   g.index = quad.index; g.setAttribute('position', quad.getAttribute('position')); g.setAttribute('uv', quad.getAttribute('uv'));
   g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: n * 3 }, (_, i) => hash(i * 2.3 + 1))), 3));

@@ -82,8 +82,9 @@ BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # A building's open archways: ranges of its width (u, from its centre, +x to the right when it faces south) left out of
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
 # (kit.json: "whose archway carries the north road through it", pin p5). Belongs in kit.json once the editor reads it.
+# The icehouse's arch holds its crystal, whose foot stands in the way.
 # The bridge tower's arch is 3.4 u clear at the ground in its model (bridge-tower.glb, issue #326).
-PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)], 'setpiece.bridge-tower': [(-1.7, 1.7)]}
+PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)], 'setpiece.bridge-tower': [(-1.7, 1.7)], 'setpiece.icehouse': [(-2.7, 2.7)]}
 
 
 def cos_sin(a):

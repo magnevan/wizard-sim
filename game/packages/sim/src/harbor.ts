@@ -52,8 +52,8 @@ export const BAY = {
   ashore: [-62, 52, -42, 58] as Box,
   /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
   lasts: 10,
-  /** The ice over the haul road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after. */
-  road: [-27.5, -9, -17, 0] as Box, steams: 1.6, holds: 1, melts: 3, after: 4,
+  /** The ice over the haul road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after, for the thaw it begins (client view3d/snow.ts). */
+  road: [-27.5, -9, -17, 0] as Box, steams: 1.6, holds: 1, melts: 3, after: 22,
   /** The road's first stretch, up from its foot: where the opening ends for now. */
   on: [-29, -40, -15, -3] as Box,
   /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; and s it takes there and back. */

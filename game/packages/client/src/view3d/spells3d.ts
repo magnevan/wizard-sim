@@ -17,6 +17,7 @@ import { EL, MAX_SEATS, type World } from '@wizard-sim/sim';
 import { ArcaneBeams } from './fx/arcane';
 import { ColdNovas } from './fx/cold';
 import { FireWaves } from './fx/fire-wave';
+import { AirPaths } from './fx/air-path';
 import { ArrowsFx } from './fx/arrows';
 import { EarthFx } from './fx/earth';
 import { FireSpray } from './fx/fire';
@@ -201,6 +202,9 @@ export class Spells3D {
   /** The lit meshes' materials the rehearsal has drawn with the world (newLit). */
   private readonly litDrawn = new Set<THREE.Material>();
 
+  /** The one flight height of every projectile, whichever effect draws it. */
+  private readonly air: AirPaths;
+
   /** The seats whose own effects (sprays, beams) are built: 0 to seats - 1. */
   private readonly seats: number;
 
@@ -210,8 +214,9 @@ export class Spells3D {
     const h = (x: number, z: number) => this.simHeight(x, z);
     this.lightRoot.add(this.lights.group);
     world.add(this.lightRoot);
-    this.standins.ground = h;
-    this.weapons = new WeaponFx(h);
+    this.air = new AirPaths(h);
+    this.standins.ground = h; this.standins.air = this.air;
+    this.weapons = new WeaponFx(h, this.air);
     this.show(this.weapons.group, 'weapons');
     this.show(this.standins.group, 'standins');
     this.lit(this.standins.plants, 'hedge');
@@ -235,9 +240,9 @@ export class Spells3D {
     this.lightning.carry(EL.cold, new FrostArc(h));
     this.lightning.carry(EL.life, new LifeArc(h));
     this.show(this.lightning.group, 'lightning');
-    this.life.heightAt = h;
+    this.life.heightAt = h; this.life.air = this.air;
     this.show(this.life.group, 'life');
-    this.iceStream.heightAt = h;
+    this.iceStream.heightAt = h; this.iceStream.air = this.air;
     this.standins.iceShard = (w, j) => this.iceStream.has(w, j);
     this.standins.streamChain = () => this.iceStream.drawsChain();
     this.standins.carriedRock = (w, j) => this.earth.drawsCarried(w, j);
@@ -253,13 +258,13 @@ export class Spells3D {
     this.show(this.iceBodies.group, 'ice.bodies');
     this.lit(this.iceBodies.meshes, 'ice.bodies.meshes');
     this.show(this.windups.group, 'windup');
-    this.earth = new EarthFx(h);
-    this.earth.carry(EL.fire, new Fireball(h));
-    this.earth.carry(EL.cold, new FrostBoulder(h));
-    this.earth.carry(EL.arcane, new ArcaneBoulder(h));
-    this.earth.carry(EL.water, new MudBall(h));
-    this.earth.carry(ROCK_STEAM, new SteamBoulder(h));
-    const volley = new IceVolley(h);
+    this.earth = new EarthFx(h, this.air);
+    this.earth.carry(EL.fire, new Fireball(h, this.air));
+    this.earth.carry(EL.cold, new FrostBoulder(h, this.air));
+    this.earth.carry(EL.arcane, new ArcaneBoulder(h, this.air));
+    this.earth.carry(EL.water, new MudBall(h, this.air));
+    this.earth.carry(ROCK_STEAM, new SteamBoulder(h, this.air));
+    const volley = new IceVolley(h, this.air);
     this.earth.carry(ICE_VOLLEY, volley);
     this.iceStream.alsoDraws = (w, j) => volley.byStream && rockKey(w, j) === ICE_VOLLEY;   // the volley's shards are the stream's
     // the Shard stream's extras (stream-extra.ts): each draws what its element changes where a shard lands
@@ -270,7 +275,7 @@ export class Spells3D {
     this.iceStream.carry(EL.water, new StreamWater(h));
     this.lit(this.earth.meshes, 'earth.rocks');
     this.show(this.earth.group, 'earth');
-    this.arrows = new ArrowsFx(h);
+    this.arrows = new ArrowsFx(h, this.air);
     this.lit(this.arrows.meshes, 'arrows');
     this.show(this.arrows.group, 'arrows.air');
     this.statuses = new BodyStatuses(h);
@@ -566,7 +571,7 @@ export class Spells3D {
 
   /** Forget every remembered event and the floor's burn ages (a lab drawing another world with the same effects). */
   reset(): void {
-    this.releases.rewind(-1);
+    this.releases.rewind(-1); this.air.reset();
     for (const l of this.logs) l.reset();
     this.fields.reset();
     this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset(); this.wetGround?.reset();

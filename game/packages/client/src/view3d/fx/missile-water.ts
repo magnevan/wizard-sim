@@ -37,6 +37,7 @@
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
+import { AirPaths } from './air-path';
 import { type HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
@@ -81,7 +82,7 @@ export class MudBall implements MissileLook {
   private v = new THREE.Vector3(); private s = new THREE.Vector3(); private x = new THREE.Vector3(1, 0, 0); private d = new THREE.Vector3();
   private nb = 0;
 
-  constructor(private heightAt: HeightAt) {
+  constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     const b = ballMesh(MAX_BALLS, 'missile.water.ball');
     this.balls = b.mesh; this.ballW = b.w;
     this.group.add(this.B.mesh, this.S.mesh, this.balls);
@@ -94,7 +95,7 @@ export class MudBall implements MissileLook {
   /** Where rock r's centre is at s into its flight. */
   private at(r: MissileRec, s: number): V3 {
     const x = r.x0 + r.vx * s, z = r.z0 + r.vz * s;
-    return [x, this.heightAt(x, z) + r.y, z];
+    return [x, this.air.under(r, s) + r.y, z];
   }
 
   update(td: number, rocks: readonly MissileRec[], charges: readonly ChargeRec[], lights: SpellLights | null): void {

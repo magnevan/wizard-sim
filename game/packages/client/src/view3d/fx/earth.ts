@@ -26,6 +26,7 @@
 import * as THREE from 'three';
 import { devicePayload } from './device-events';
 import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, splashRadius, splashRings, splashes, type SpellSpec, type World } from '@wizard-sim/sim';
+import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EarthGround } from './earth-ground';
@@ -91,7 +92,7 @@ export class EarthFx {
   private streaks = new EarthStreaks();
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private ax = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
 
-  constructor(private heightAt: HeightAt) {
+  constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     const mat = stoneMaterial(0.6);
     const shapes = (this.shapes = Array.from({ length: SHAPES_N }, (_, i) => rockGeometry(1000 + i * 37, 1)));
     for (let i = 0; i < MAX_ROCKS + MAX_SEATS; i++) {
@@ -116,8 +117,11 @@ export class EarthFx {
     this.meshes.add(this.ground.meshes);
   }
 
-  /** The rock's centre height over sim point (x, z) for a rock of radius r. */
+  /** The rock's centre height over sim point (x, z) for a rock of radius r: at a staff, or where it struck. */
   private flightY(x: number, z: number, r: number): number { return this.heightAt(x, z) + Math.max(ROCK_H, r + 0.2); }
+
+  /** Rock r's centre height tt s into its flight. */
+  private rockY(r: RockRec, tt: number): number { return this.air.under(r, tt) + Math.max(ROCK_H, r.r + 0.2); }
 
   /** After each sim step, shown or replayed: rocks seen leaving, and ending (their impacts). */
   afterStep(w: World): void {
@@ -140,7 +144,7 @@ export class EarthFx {
       best.end = t; best.endX = e.x; best.endZ = e.y;
       if (best.key) continue;   // a carried look draws its own impact
       const sp = Math.hypot(best.vx, best.vz) || 1;
-      this.impacts.add({ t, x: e.x, z: e.y, y: this.flightY(e.x, e.y, best.r), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, splash: best.splash, key: `${tick}:${best.slot}` });
+      this.impacts.add({ t, x: e.x, z: e.y, y: this.rockY(best, t - best.t0), ux: best.vx / sp, uz: best.vz / sp, n: best.n, r: best.r, seed: best.seed, splash: best.splash, key: `${tick}:${best.slot}` });
     }
     // only the Ice volley's full-charge shards go through what they hit (effects.ts: pierce; no rock does): a 'hit' on a body where a live shard is passing
     for (const e of w.events) {
@@ -256,12 +260,12 @@ export class EarthFx {
     this.ground.update(td);
     for (const [key, look] of this.carried) look.update(td, this.recs.filter((r) => r.key === key), charges.filter((c) => c.key === key), lights);
     const flying: StreakRock[] = [];
-    for (const r of shown) if (r && td < r.end + 0.02) { const y = this.flightY(r.x0, r.z0, r.r); flying.push({ x0: r.x0, y, z0: r.z0, t0: r.t0, vx: r.vx, vz: r.vz, r: r.r, end: r.end === Infinity ? 1e9 : r.end }); }
+    for (const r of shown) if (r && td < r.end + 0.02) { const s = Math.min(td, r.end) - r.t0, y = this.rockY(r, s); flying.push({ x0: r.x0, y, climb: (this.rockY(r, s + 0.02) - y) / 0.02, z0: r.z0, t0: r.t0, vx: r.vx, vz: r.vz, r: r.r, end: r.end === Infinity ? 1e9 : r.end }); }
     this.streaks.update(td, flying, this.impacts.recent(td, 0.12).map((i) => ({ x: i.x, y: i.y, z: i.z, t: i.t, r: i.r, ux: i.ux, uz: i.uz })));
   }
 
   private rockPosition(r: RockRec, tt: number): [number, number, number] {
-    const x = r.x0 + r.vx * tt, z = r.z0 + r.vz * tt, y = this.flightY(x, z, r.r);
+    const x = r.x0 + r.vx * tt, z = r.z0 + r.vz * tt, y = this.rockY(r, tt);
     if (!r.socket || tt >= 0.12) return [x, y, z];
     const f = (1 - tt / 0.12) ** 2;
     return [x + (r.socket[0] - r.x0) * f, y + (r.socket[1] - y) * f, z + (r.socket[2] - r.z0) * f];
@@ -307,7 +311,7 @@ export class EarthFx {
       const h = (q: number) => { const s = Math.sin((r.seed + k * 7.31) * 12.9898 + q * 78.233) * 43758.5453; return s - Math.floor(s); };
       const side = (h(1) - 0.5) * r.r * 1.6;
       const x = r.x0 + r.vx * ts - (r.vx / sp) * r.r - (r.vz / sp) * side + (r.vx / sp) * a * sp * 0.05, z = r.z0 + r.vz * ts - (r.vz / sp) * r.r + (r.vx / sp) * side + (r.vz / sp) * a * sp * 0.05;
-      const g = this.heightAt(x, z), y = this.flightY(x, z, r.r) - r.r * 0.5 - 0.5 * 22 * a * a;
+      const g = this.heightAt(x, z), y = this.rockY(r, ts) - r.r * 0.5 - 0.5 * 22 * a * a;
       if (y < g) continue;
       const size = (0.035 + 0.04 * h(2)) * (0.8 + 0.1 * r.n);
       this.q.setFromAxisAngle(this.ax.set(h(3) - 0.5, h(4) - 0.5, h(5) - 0.5).normalize(), a * 12 + h(6) * 6);

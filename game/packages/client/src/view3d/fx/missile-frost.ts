@@ -27,6 +27,7 @@
  */
 import * as THREE from 'three';
 import { EL } from '@wizard-sim/sim';
+import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
@@ -445,7 +446,7 @@ export class FrostBoulder implements MissileLook {
   private ax = new THREE.Vector3(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private nb = 0; private nc = 0;
 
-  constructor(private heightAt: HeightAt) {
+  constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     this.balls = snowMesh(new THREE.IcosahedronGeometry(1, 5), MAX_BALLS, 1, 'missile.frost.ball');
     // chunks: a few big facets, squashed (broken packed snow, not pebbles)
     const cg = new THREE.IcosahedronGeometry(1, 1); cg.scale(1, 0.75, 0.9);
@@ -457,7 +458,7 @@ export class FrostBoulder implements MissileLook {
   /** Where rock r's centre is at s into its flight. */
   private at(r: MissileRec, s: number): V3 {
     const x = r.x0 + r.vx * s, z = r.z0 + r.vz * s;
-    return [x, this.heightAt(x, z) + r.y, z];
+    return [x, this.air.under(r, s) + r.y, z];
   }
 
   update(td: number, rocks: readonly MissileRec[], charges: readonly ChargeRec[], lights: SpellLights | null): void {

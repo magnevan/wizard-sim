@@ -4,8 +4,8 @@
  * stays crisp in whole art pixels (screen height / 270, rounded down).
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
- * edge to what's off screen (edge-marks-core.ts), and the HUD's canvas (hud-core.ts: the
- * device bar). The painted HUD (painted-hud.ts), a lesson's prompt (prompt-panel.ts) and the waves' panel (wave-panel.ts) are DOM over all of it.
+ * edge to what's off screen (edge-marks-core.ts). The painted HUD (painted-hud.ts), a driven defence's bar (device-panel.ts), a
+ * lesson's prompt (prompt-panel.ts) and the waves' panel (wave-panel.ts) are DOM over all of it.
  */
 import { waitingSpots } from './homecoming';
 import { graduateSpots } from './teaching';
@@ -16,6 +16,7 @@ import { Captions, GoalArrow } from '../captions';
 import { LetterPanel } from '../letter';
 import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
+import { DevicePanel } from '../device-panel';
 import { PromptPanel } from '../prompt-panel';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
@@ -24,8 +25,6 @@ import { HudMarks } from './hud-marks';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
 
-/** HUD px the pixel bar takes at the bottom of the view while a defence is driven (the painted HUD sets its own): the edge arrows keep above it. */
-const HUD_H = 74;
 /** How far from the view's edges speech keeps, as a share of its height. */
 const SPEECH_M = 0.012;
 /** The height (u) off-screen arrows aim at: a body's middle. */
@@ -42,6 +41,8 @@ export class Hud3D {
   readonly marks = new HudMarks();
   /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
   readonly paint: PaintedHud;
+  /** The bar of the defence you drive (DOM). */
+  private readonly device: DevicePanel;
   /** A lesson's prompt (DOM). */
   private readonly asks: PromptPanel;
   /** The waves' banner, the power-ups and the run's last card (DOM). */
@@ -78,6 +79,7 @@ export class Hud3D {
     this.edgeCtx = this.edge.getContext('2d')!;
     canvas.after(this.edge);
     this.paint = new PaintedHud(canvas.parentElement!);
+    this.device = new DevicePanel(canvas.parentElement!);
     this.asks = new PromptPanel(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
@@ -99,9 +101,12 @@ export class Hud3D {
     this.edge.width = Math.round(screenW * d); this.edge.height = Math.round(screenH * d);
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
-    this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox);
+    this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox);
     this.spoken.resize(); this.waves.resize(screenH);
   }
+
+  /** What the bottom of the view is taken by, for whatever keeps clear of it (CSS px): the driven defence's bar, or the painted HUD (its place, shown or not). */
+  barRect(): { x: number; y: number; w: number; h: number } { return this.device.lies ?? this.paintBox; }
 
   /** Has seat s's reader folded their letter (letter.ts)? */
   folded(s: number): boolean { return this.letter.isFolded(s); }
@@ -130,8 +135,8 @@ export class Hud3D {
       return { x: p.x / k, y: p.y / k };
     };
     this.marks.draw(c, w, { at, toHud }, t, ct);
-    const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - (this.core.layers.bar.visible || !this.paint.rect.shown ? HUD_H * k : this.paintBox.h) };
-    const bar = this.core.layers.bar.visible || !this.paint.rect.shown ? undefined : this.paintBox;
+    const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
+    const bar = this.paint.rect.shown ? this.paintBox : undefined;
     const edgeCam: EdgeCamera = {
       playRect: () => play,
       beside: (x, y) => !!bar && y > play.y1 && y < this.sh && x > 0 && x < this.sw && (x < bar.x || x > bar.x + bar.w),
@@ -142,17 +147,15 @@ export class Hud3D {
     const away = wellAway(w, this.seat), well = away >= WELL.see && away < Infinity ? siteOf(w.def).well : undefined;
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
-    this.core.draw(w, t, this.hudW, this.hudH);
+    this.core.update(w, t); this.device.update(this.core.device);
     this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.core.prompt, t);
     this.letter.update(w, this.isLocal);
-    const l = this.core.layers.bar, m = Math.round(this.sh * SPEECH_M);
+    const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies,
       others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     this.asks.makeRoom(this.spoken.speaks);
-    if (l.visible) c.drawImage(l.c, l.x, l.y);
-    l.dirty = false;
     this.drawRune(c, t, toHud);
     if (this.caption) { const wd = this.caption.length * 4 + 6, x = Math.round(this.hudW / 2 - wd / 2); X.rect(c, x, 36, wd, 11, '#0a0810'); X.text(c, this.caption, x + 3, 39, '#ffd860'); }
     const o = this.out;

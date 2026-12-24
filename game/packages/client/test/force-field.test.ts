@@ -64,6 +64,24 @@ describe('force field', () => {
     expect(hits().every((h) => h.tick <= first)).toBe(true);
   });
 
+  test('glass down a stair has a straight crest over its joints, and is cut at a ledge', () => {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), wl = w.walls;
+    // three pieces along x, the middle one the other way round
+    for (const [k, a, b] of [[0, 0, 1.2], [1, 2.4, 1.2], [2, 2.4, 3.6]]) { wl.type[k] = WALL.barrier; wl.owner[k] = 0; wl.born[k] = 60; wl.x1[k] = a; wl.x2[k] = b; wl.y1[k] = wl.y2[k] = 0; }
+    /** The drawn columns' feet [x, height], in order. */
+    const feet = (ground: (x: number) => number): [number, number][] => {
+      const f = new ForceFields(), pane = (f.group.getObjectByName('field.pane') as Mesh).geometry;
+      f.update(w, 4, (x) => ground(Math.round(x * 4) / 4), null);
+      const p = pane.getAttribute('position'), v = pane.getAttribute('aUV'), out: [number, number][] = [];
+      for (const i of new Set(Array.from(pane.index!.array).slice(0, pane.drawRange.count))) if (v.getY(i) === 0) out.push([p.getX(i), p.getY(i)]);
+      f.dispose();
+      return out.sort((a, b) => a[0] - b[0]);
+    };
+    const slope = feet((x) => -0.25 * Math.ceil(x / 0.5));
+    for (const [x, y] of slope) expect(Math.abs(y - slope[0][1] + 0.5 * (x - slope[0][0]))).toBeLessThan(0.08);
+    expect(feet((x) => (x > 2 ? -5 : 0)).every(([x, y]) => y === (x > 2 ? -5 : 0) || Math.abs(x - 2) < 0.15)).toBe(true);
+  });
+
   test('a spent coat is kept to run off its glass, once, until a rewind', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), f = new ForceFields(), wl = w.walls;
     wl.type[0] = WALL.curtain; wl.owner[0] = 0; wl.born[0] = 60;

@@ -126,6 +126,10 @@ const SHOTS: Record<string, Shot> = {
   practice: { room: 'practice', wiz: [[23, 23.5], [31, 23.5]], gob: [], face: 0.75 },
   // Fire spray from the yard at the middle dummy, 70 ticks in
   'practice-fire': { room: 'practice', wiz: [[27, 25.5], [33, 28]], gob: [], face: 0.75, spell: 'fire+fire+fire/force', at: [27, 19], ticks: 70 },
+  // the court's sea stair (scene x 52 to 76, its head at y 127 and its foot at y 143.5, 8.3 u down): glass running down it and glass
+  // across its side, and rocks thrown down and up it (&shotTicks= or window.__advance to where you want them)
+  'stairs-glass': { wiz: [[67, 136], [75, 141]], gob: [], face: 0, casts: [{ spell: 'shield/place', at: [71, 136] }, { spell: 'shield/place', at: [76, 137] }], ticks: 110 },
+  'stairs-shot': { wiz: [[60, 142], [66, 126]], gob: [], face: 0.75, casts: [{ spell: 'earth+fire/strike', at: [60, 118] }, { spell: 'earth/strike', at: [66, 150] }], ticks: 30 },
   // the buildings yard (188 x 80 u; the gatehouses in its east part): one wizard up on stone-demo's porch landing, one on its bottom step
   buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
   // the opening's grey walk (746 x 466 u; a paper-map point (x, y) is (x + 310, y + 300) here): the start court, the armillary,

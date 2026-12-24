@@ -31,6 +31,7 @@ import { WeaponSurface, type Point } from './weapon-surface';
 import type { SpellFrame } from '../spells3d';
 import type { SpellLights } from './lights';
 import { inFlight } from './from-sim';
+import { AirPaths } from './air-path';
 import { TickList } from './tick-list';
 import { stopWarp, strikeStopOf } from '../hitstop';
 import { WhipRope, type Drive } from './whip-rope';
@@ -93,7 +94,7 @@ export class WeaponFx {
   /** The trident's charged swell per seat (its charge and facing), carried forward into the wave once released (`at`). */
   private readonly swells: ({ q: number; face: number; at: number } | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   readonly group = this.surface.group;
-  constructor(private ground: Ground) {}
+  constructor(private ground: Ground, private air = new AirPaths(ground)) {}
   dispose() {
     this.surface.dispose();
   }
@@ -448,7 +449,7 @@ export class WeaponFx {
       }
     }
     for (let j = 0; j < w.waves.alive.length; j++) if (w.waves.alive[j]) wave(b, w, j, t, ground);
-    for (let j = 0; j < w.missiles.alive.length; j++) if (inFlight(w, j)) shot(b, w, j, f, ground);
+    for (let j = 0; j < w.missiles.alive.length; j++) if (inFlight(w, j)) shot(b, w, j, f, this.air);
     b.finish();
   }
 }
@@ -986,7 +987,7 @@ function cord(b: WeaponSurface, p: number, path: Path, n: number, width: number,
   });
 }
 
-function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
+function shot(b: WeaponSurface, w: World, j: number, f: Frame, air: AirPaths) {
   const el = shotKind(w, j);
   if (!el) return;
   const m = w.missiles,
@@ -998,7 +999,7 @@ function shot(b: WeaponSurface, w: World, j: number, f: Frame, ground: Ground) {
     dy = Math.sin(a);
   const x = m.x[j] + (m.vx[j] * f.alpha) / 60,
     y = m.y[j] + (m.vy[j] * f.alpha) / 60,
-    h = ground(x, y) + 1.25;
+    h = air.slot(w, j, f.alpha / 60) + 1.25;
   if (el === EL.arcane) {
     if (m.pierce[j]) wandLance(b, f, p, [x, h, y], a, t, j);
     else wandWisp(b, f, p, [x, h, y], a, t, j);

@@ -93,6 +93,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Shield and walls
 
+- 2026-12-24 · [Shots fly one smooth path, and a shield runs with the slope of a stair](design/2026-12-24-shots-and-shields-follow-the-slope.md)
 - 2026-12-23 · [A Shield wall goes anywhere you can point, and a drag is always straight](design/2026-12-23-shield-walls-anywhere.md)
 - 2026-12-23 · [A wall you can't pay for is previewed red and broken](design/2026-12-23-unaffordable-wall-preview.md)
 
@@ -127,6 +128,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-24 · [A day passes in the opening, from before sunrise to dusk, and there is no midday](design/2026-12-24-a-day-in-the-opening.md)
+- 2026-12-24 · [A defence's bar is drawn like the rest of the HUD](design/2026-12-24-a-defences-bar-is-painted.md)
 - 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
 - 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
 - 2026-12-24 · [A lotus throws an arc where you aim, and a ring when you aim at it](design/2026-12-24-lotus-arc.md)
@@ -357,6 +359,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)
 - 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)
+- 2026-12-24 · [Projectiles and glass are drawn on a smoothed line over the ground](code/2026-12-24-smooth-lines-over-the-ground.md)
 - 2026-12-24 · [The opening's hours are numbers, and its lamps' light is packed with the contact map](code/2026-12-24-the-hours-are-numbers.md)
 - 2026-12-24 · [Wet and frozen ground is made of the ground's own picture](code/2026-12-24-wet-ground-reads-the-ground.md)
 - 2026-12-24 · [Worked stone is a rule of the ground at a cliff's foot](code/2026-12-24-worked-stone.md)

@@ -13,8 +13,9 @@ import { ParticleBatch } from './particles';
 const ROCKS = 8, HITS = 8, PER = 3;
 
 const STREAKS = /* glsl */ `
-uniform vec4 uA[${ROCKS}];   // x0, flight height, z0, t0
+uniform vec4 uA[${ROCKS}];   // x0, height now, z0, t0
 uniform vec4 uV[${ROCKS}];   // vx, vz, radius, end (or 1e9 in flight)
+uniform float uClimb[${ROCKS}];   // u/s up
 uniform float uT, uN, uLong;
 Particle emitParticle(float slot, float back) {
   float b = floor(slot / ${PER}.0), j = slot - b * ${PER}.0;
@@ -30,7 +31,7 @@ Particle emitParticle(float slot, float back) {
   Particle p = P0(); p.alive = true;
   // centred a little behind the rock's back edge; stretched back along the motion by its length
   vec2 c = head - d * (r * 0.8) + nn * across;
-  p.pos = vec3(c.x, A.y + (j - 1.0) * r * 0.2, c.y);
+  p.pos = vec3(c.x, A.y - uClimb[i] * (back + r * 0.8 / sp) + (j - 1.0) * r * 0.2, c.y);
   p.size = 0.025 + 0.012 * r; p.stretch = L / sp;
   p.col = vec4(1.0 - abs(j - 1.0) * 0.3);
   return p;
@@ -84,16 +85,17 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * m * 0.8, m * 0.7);
 }`;
 
-export interface StreakRock { x0: number; y: number; z0: number; t0: number; vx: number; vz: number; r: number; end: number }
+export interface StreakRock { x0: number; y: number; z0: number; t0: number; vx: number; vz: number; r: number; end: number; /** How fast it climbs, u/s. */ climb: number }
 export interface StreakHit { x: number; y: number; z: number; t: number; r: number; ux: number; uz: number }
 
 export class EarthStreaks {
   readonly group = new THREE.Group();
   private readonly A = Array.from({ length: ROCKS }, () => new THREE.Vector4());
   private readonly V = Array.from({ length: ROCKS }, () => new THREE.Vector4());
+  private readonly climb = new Float32Array(ROCKS);
   private readonly H = Array.from({ length: HITS }, () => new THREE.Vector4());
   private readonly Hn = Array.from({ length: HITS }, () => new THREE.Vector4());
-  private readonly U = { uA: { value: this.A }, uV: { value: this.V }, uH: { value: this.H }, uHn: { value: this.Hn }, uT: { value: 0 }, uN: { value: 0 }, uHN: { value: 0 }, uLong: { value: 1 } };
+  private readonly U = { uA: { value: this.A }, uV: { value: this.V }, uClimb: { value: this.climb }, uH: { value: this.H }, uHn: { value: this.Hn }, uT: { value: 0 }, uN: { value: 0 }, uHN: { value: 0 }, uLong: { value: 1 } };
   private streaks = new ParticleBatch({ motion: STREAKS, look: LOOK_STREAK, cap: ROCKS * PER, order: 2, soft: 0.05, uniforms: this.U });
   private flash = new ParticleBatch({ motion: FLASH, look: LOOK_FLASH, cap: HITS, order: 6, soft: 0.2, uniforms: this.U });
 
@@ -106,7 +108,7 @@ export class EarthStreaks {
   /** Each frame at time t (s): the rocks in flight (or just ended) and the impacts of the last moments. */
   update(t: number, rocks: StreakRock[], hits: StreakHit[]): void {
     const nr = Math.min(ROCKS, rocks.length), nh = Math.min(HITS, hits.length);
-    for (let i = 0; i < nr; i++) { const r = rocks[i]; this.A[i].set(r.x0, r.y, r.z0, r.t0); this.V[i].set(r.vx, r.vz, r.r, r.end); }
+    for (let i = 0; i < nr; i++) { const r = rocks[i]; this.A[i].set(r.x0, r.y, r.z0, r.t0); this.V[i].set(r.vx, r.vz, r.r, r.end); this.climb[i] = r.climb; }
     for (let i = 0; i < nh; i++) { const h = hits[i]; this.H[i].set(h.x, h.y, h.z, h.t); this.Hn[i].set(0.2 + h.r * 0.8, h.ux, h.uz, 0); }
     this.U.uT.value = t; this.U.uN.value = nr; this.U.uHN.value = nh;
     this.streaks.count = nr * PER; this.flash.count = nh;

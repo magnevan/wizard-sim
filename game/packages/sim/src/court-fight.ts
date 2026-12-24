@@ -27,7 +27,7 @@ import { angleDiff, len } from './geom';
 import { addKnock } from './hit';
 import type { Mode } from './mode';
 import { spawnAlly } from './spawn';
-import { framed, say } from './talk';
+import { framed, say, unsay } from './talk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { breakGlass, paneOf } from './walls';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type CourtFight, type World } from './world';
@@ -163,7 +163,7 @@ function tickBram(w: World): void {
 /** Her shoulder to the hanging ring, over and over: it gives, she holds it, and it slips back. That it wants a push is all she shows. */
 function atRing(w: World, i: number): void {
   const st = w.court!.state, b = w.bodies, s = LOOSE.works, [x, y] = onRing(w, ...LOOSE.her);
-  if (!stride(w, i, x, y, 0.1, LOOSE.walks)) return;
+  if (!stride(w, i, x, y, 0.1, LOOSE.walks) && len(x - b.x[i], y - b.y[i]) > LOOSE.beside) { st[CF.works] = 0; return; }
   const [fx, fy] = onRing(w, 1.4, LOOSE.foot - 0.6);
   b.face[i] = atan2Turns(fy - y, fx - x);
   // (she gets her breath back first, after the first sight or a goblin)
@@ -195,8 +195,8 @@ function tickBack(w: World): void {
   st[CF.peace] = 0; st[CF.sent] = k + 1;
   let out = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (m.from[i] && w.bodies.kind[i] === KIND.enemy) out++;
-  // (never more of them than the near portal lets out by itself)
-  for (let n = Math.min(LAST.back.with, Math.round(LOOSE.first.cap * (0.5 + 0.5 * party(w))) - out); n > 0; n--) sendThrough(w, k, ARCH.swarmer);
+  // (never more of them than the near portal lets out by itself: they count as its own, whichever they came out of)
+  for (let n = Math.min(LAST.back.with, Math.round(LOOSE.first.cap * (0.5 + 0.5 * party(w))) - out); n > 0; n--) { const i = sendThrough(w, k, ARCH.swarmer); if (i) m.from[i] = 1; }
 }
 
 /** She shoves on to their backs whoever comes up to her, and never the life out of them while the ring hangs. Else she is at the ring until it rises, and holds her edge in the fight after. */
@@ -331,6 +331,7 @@ function tickFight(w: World): void {
     if (courtFought(w)) tickBack(w);
     return;
   }
+  if (p === RING_PHASE.rises) unsay(w, 'cantShift');
   if (w.ring!.state[RS.look] < T(LOOSE.look)) return;
   if (!st[CF.bram]) bringBram(w);
   tickBram(w);

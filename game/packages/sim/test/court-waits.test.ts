@@ -1,7 +1,7 @@
 // The armillary's court while its ring hangs (court-fight.ts tickBack, atRing): it never goes still, the sergeant keeps at the ring, and the last fight comes in whatever order its casters fell.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, CF, EL, FIGHT, KIND, LAST, LOOSE, MAX_SEATS, RIFT, RING_PHASE, RS, T, byRing, courtCalm, courtFoe, createWorld, hashWorld, lineBegun, lineId, loadRoom, meetRing, onRing, restore, riftHeldBy, ringPhase, ringSergeant, ringWorks, shutRift, snapshot, spawnEnemy, step, type World,
+  ARCH, BTN, CF, EL, EV, FIGHT, KIND, LAST, LOOSE, MAX_SEATS, RIFT, RING_PHASE, RS, T, WALL, byRing, courtCalm, courtFoe, createWorld, hashWorld, lineBegun, lineId, loadRoom, meetRing, onRing, restore, riftHeldBy, ringPhase, ringSergeant, ringWorks, shutRift, snapshot, spawnEnemy, step, type World,
 } from '../src';
 import { cast, inputs, put } from './ice-play';
 
@@ -20,6 +20,11 @@ const casters = (w: World, k?: number): number[] => foes(w).filter((i) => w.bodi
 const kill = (w: World, its: number[]): void => { for (const i of its) w.bodies.hp[i] = 0; step(w, inputs({})); };
 function idle(w: World, s: number, each?: () => void): void {
   for (let t = 0; t < T(s); t++) { for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) w.bodies.hp[i] = w.bodies.maxHp[i]; step(w, inputs({})); each?.(); }
+}
+/** Seat 0 raises a wall of rock with its middle at a place by the ring. */
+function wallAt(w: World, along: number, out: number): void {
+  const b = w.bodies, [x, y] = onRing(w, along, out);
+  for (let t = 0; t < 40; t++) step(w, inputs({ 0: { aimX: (x - b.x[0]) * 8, aimY: (y - b.y[0]) * 8, ...(t === 0 ? { press0: EL.shield } : t === 2 ? { press0: EL.earth } : t > 4 && t < 18 ? { buttons: BTN.area } : {}) } }));
 }
 /** The ring home and the calm over. */
 function mend(w: World): void {
@@ -51,6 +56,14 @@ describe('while the ring hangs', () => {
       idle(w, 40, () => { const s = casters(w).length; shamans = Math.max(shamans, s); goblins = Math.max(goblins, foes(w).length - s); });
       expect(shamans, `${n}`).toBeLessThanOrEqual(3); expect(goblins, `${n}`).toBeLessThanOrEqual(most); expect(casters(w, 1).length, `${n}`).toBe(1);
     }
+  });
+
+  it('nor when the near one\'s goblins fell just before a caster comes out of the wide one', () => {
+    const w = court(2), most = Math.round(LOOSE.first.cap * 1.5);
+    kill(w, casters(w, 1));
+    let goblins = 0;
+    idle(w, 25, () => { const g = foes(w).filter((i) => w.bodies.arch[i] === ARCH.swarmer); goblins = Math.max(goblins, g.length); if (w.court!.state[CF.peace] === T(LAST.back.after) - 5) for (const i of g) w.bodies.hp[i] = 0; });
+    expect(w.court!.state[CF.sent]).toBe(2); expect(goblins).toBeLessThanOrEqual(most);
   });
 
   it('sends nobody new once the ring is on its way home', () => {
@@ -104,6 +117,24 @@ describe('the sergeant at the hanging ring', () => {
     const told = w.talk!.told[lineId('cantShift')]; idle(w, 11); expect(w.talk!.told[lineId('cantShift')]).toBe(told);
   });
 
+  it('takes it back as the ring rises', () => {
+    const w = court(); kill(w, foes(w));
+    while (!lineBegun(w, 'cantShift')) idle(w, 1 / 60);
+    const said = (): boolean => [...w.talk!.state].includes(lineId('cantShift') + 1);
+    expect(said()).toBe(true);
+    w.ring!.state[RS.steps] = LOOSE.steps - 1; w.ring!.state[RS.since] = 9999;
+    meetRing(w, [...w.bodies.arch.keys()].find((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.ring)!, true, 0);
+    idle(w, 0.1); expect(said()).toBe(false);
+  });
+
+  it('works beside a wall that has come up in her place', () => {
+    const w = court(), [hx, hy] = onRing(w, ...LOOSE.her); kill(w, foes(w)); idle(w, 0.5); put(w, 0, ...onRing(w, LOOSE.her[0], 18));
+    wallAt(w, ...LOOSE.her); expect([...w.walls.type]).toContain(WALL.rock);
+    idle(w, 1); expect(Math.hypot(w.bodies.x[ringSergeant(w)] - hx, w.bodies.y[ringSergeant(w)] - hy)).toBeGreaterThan(0.16); // (further than she comes to rest by herself)
+    const slips = w.court!.state[CF.slips]; idle(w, 14);
+    expect(w.court!.state[CF.slips]).toBeGreaterThan(slips);
+  });
+
   it('never says it with the ring home before', () => {
     const w = court(); mend(w); idle(w, 12);
     expect(lineBegun(w, 'cantShift')).toBe(false);
@@ -117,6 +148,14 @@ describe('the ring', () => {
       cast(w, EL.earth, BTN.area, ...onRing(w, 0, out), 10, 60);
       expect(w.ring!.state[RS.steps], `${out}`).toBe(takes);
     }
+  });
+
+  it('counts one wall of rock once, also as it crumbles', () => {
+    const w = court(); kill(w, foes(w));
+    put(w, 0, ...onRing(w, 0, 18)); wallAt(w, 0, 14.5);
+    idle(w, 1); expect([...w.walls.type]).toContain(WALL.rock); expect(w.ring!.state[RS.steps]).toBe(1);
+    let crumbled = 0; idle(w, 30, () => { for (const e of w.events) if (e.ev === EV.wallExpired) crumbled++; });
+    expect(crumbled).toBeGreaterThan(0); expect(w.ring!.state[RS.steps]).toBe(1);
   });
 
   it('answers a wall of glass raised across it', () => {

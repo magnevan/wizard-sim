@@ -57,6 +57,8 @@ export const LOOSE = {
   works: { every: 6, bites: 0.8, holds: 1.5, slips: 2.7, ends: 3.4 },
   /** Where she stands at the ring, whenever no goblin is at her: u along it from its foot and out from the middle; where she goes once it rises, and how fast. */
   her: [4.5, 14.3] as At, aside: [16, 17] as At, walks: 3.5,
+  /** With something in her place she works from beside it, up to so far off, u. */
+  beside: 1.6,
   /** The portal up the plaza and the wide one behind the machine, which nobody comes through before the last fight (court-fight.ts): where, which way it opens (turns), half its width, and the most goblins out of it at once for one wizard. */
   first: { at: [24.5, -5] as At, face: 0.35, half: 1.6, cap: 3 },
   wide: { at: [17, -20] as At, face: 0.3, half: 2.3 },
@@ -164,12 +166,12 @@ export function raiseAtRing(w: World, x1: number, y1: number, x2: number, y2: nu
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (inRow(w, i) && segDist(b.x[i], b.y[i], x1, y1, x2, y2)[0] <= (earth ? LOOSE.hears : b.r[i] + 0.4)) { meetRing(w, i, earth, el); return; }
 }
 
-/** Earth of a wizard's that burst or came down near the low end this tick is a blow on it as well: nobody has to aim to the hand's breadth. */
+/** Earth of a wizard's that burst or came down near the low end this tick is a blow on it as well: nobody has to aim to the hand's breadth. Not a wall of it that crumbles, breaks or is let go (those bursts say why: `ev`): it was a blow as it came up. */
 function hearEarth(w: World): void {
   if (ringPhase(w) !== RING_PHASE.hangs) return;
   const side = (LOOSE.row.n - 1) / 2 * LOOSE.row.gap, [x1, y1] = onRing(w, -side, LOOSE.row.out), [x2, y2] = onRing(w, side, LOOSE.row.out);
   for (const e of w.events) {
-    if ((e.kind !== 'burst' && e.kind !== 'fizzle') || e.look !== EL.earth || e.who < 0 || e.who >= MAX_SEATS || e.x === undefined || e.y === undefined) continue;
+    if ((e.kind !== 'burst' && e.kind !== 'fizzle') || e.look !== EL.earth || e.ev !== undefined || e.who < 0 || e.who >= MAX_SEATS || e.x === undefined || e.y === undefined) continue;
     if (segDist(e.x, e.y, x1, y1, x2, y2)[0] > LOOSE.hears) continue;
     const i = [...w.bodies.kind.keys()].find((k) => k >= MAX_SEATS && inRow(w, k));
     if (i !== undefined) meetRing(w, i, true, 0);

@@ -101,7 +101,7 @@ function drop(tk: Talk, p: number, k: number): void {
 }
 
 /** Takes a line back, waiting or being said: what it answered is past. */
-function unsay(w: World, key: LineKey): void {
+export function unsay(w: World, key: LineKey): void {
   const tk = w.talk!, id = lineId(key), p = PLACE_OF[id], q = p * TALK.queue;
   if (tk.state[p * SLOTS + TS.line] === id + 1) tk.state[p * SLOTS + TS.line] = 0;
   for (let k = q + TALK.queue - 1; k >= q; k--) if (tk.queue[k] === id + 1) drop(tk, p, k);

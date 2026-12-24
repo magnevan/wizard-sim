@@ -49,7 +49,7 @@ function shoving(w: World, alpha: number): number | undefined {
 export function ringBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.ring || ringSergeant(w) !== i) return null;
   const t = shoving(w, alpha);
-  const b = w.bodies, st = w.ring.state, [ax, ay] = ringPhase(w) === RING_PHASE.hangs ? onRing(w, ...LOOSE.her) : byRing(w, LOOSE.aside), now = (w.clock[0] + alpha) / 60, walks = t === undefined && st[RS.look] >= T(LOOSE.shove + LOOSE.shoves) && Math.hypot(b.x[i] - ax, b.y[i] - ay) > 0.2;
+  const b = w.bodies, st = w.ring.state, [ax, ay] = ringPhase(w) === RING_PHASE.hangs ? onRing(w, ...LOOSE.her) : byRing(w, LOOSE.aside), now = (w.clock[0] + alpha) / 60, walks = t === undefined && st[RS.look] >= T(LOOSE.shove + LOOSE.shoves) && Math.hypot(b.x[i] - ax, b.y[i] - ay) > (ringPhase(w) === RING_PHASE.hangs ? LOOSE.beside : 0.2);
   // (her maul is out of the way: she wants both hands for this)
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], ...(t !== undefined ? { move: 'shove', t } : walks ? { move: 'stride', t: (now * LOOSE.walks) / STRIDE } : { move: 'stand', t: now % 3.5 }) };
 }
@@ -113,6 +113,8 @@ export class CourtRingView {
   private wave = crest();
   /** The dust it kicks up, all along it: the scale carries it out, uTime 0 to 1 through its run. */
   private dust = motes(90, [1, 1, 1], 'float a = 6.2832 * aSeed.z; p = vec3(cos(a) * (1. - .09 * aSeed.x), 0., sin(a) * (1. - .09 * aSeed.x)); s = vec2(1.6 + 1.8 * aSeed.y); vA = uK * (.35 + .4 * aSeed.x);', 'gl_FragColor = vec4(.98, .84, .66, vA * smoothstep(1., .1, d));');
+  /** When the dust last began to drop, s by the clock. */
+  private dusts = -9;
   private placed: KitData | null = null;
 
   constructor(private parent: THREE.Object3D) { this.puff.mesh.renderOrder = 6; this.group.add(this.grind.mesh, this.glow.mesh, this.chips.mesh, this.puff.mesh, this.wave.mesh, this.dust.mesh); }
@@ -162,11 +164,14 @@ export class CourtRingView {
       this.chips.mesh.scale.setScalar(own ? 1.5 : 0.8);
       this.chips.u.uTint.value.set(CHIP[own ? EL.earth : st[RS.by]] ?? 0xffd890);
     }
-    this.puff.mesh.visible = !own && off < NO.puff;
+    // (a beam held on it meets it again and again: the dust drops once, and then once more)
+    if (t < this.dusts || (off < NO.puff && t - this.dusts >= NO.puff)) this.dusts = t - off;
+    const drops = t - this.dusts;
+    this.puff.mesh.visible = !own && drops < NO.puff;
     if (this.puff.mesh.visible) {
       const [x, y] = onRing(w, 0, LOOSE.row.out);
       this.puff.mesh.position.set(sceneX(x), ground(x, y).y, sceneZ(y)); this.puff.mesh.rotation.y = Math.PI / 2 - LOOSE.way * Math.PI * 2;
-      this.puff.u.uTime.value = off / NO.puff; this.puff.u.uK.value = 1;
+      this.puff.u.uTime.value = drops / NO.puff; this.puff.u.uK.value = 1;
     }
   }
 

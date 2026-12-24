@@ -76,6 +76,7 @@ export * from './yard-fire';
 export * from './harbor';
 export * from './storm';
 export * from './lighthouse';
+export * from './floes';
 export * from './wagons';
 export * from './bend';
 export * from './main-gate';

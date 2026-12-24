@@ -7,8 +7,9 @@
  * and up to 0.9 u more. Nothing is remembered from frame to frame. why: code/2026-12-23-storm-waves
  */
 import * as THREE from 'three';
-import { IS, STORM, STORM_EDGES, WAVE, WAVE_GO, byStore, cellAt, iceSite, inlandAt, waveCrest, waveEvery, waveHurry, waveReach, type World } from '@wizard-sim/sim';
+import { IS, STORM, STORM_EDGES, WAVE, WAVE_GO, byStore, cellAt, edgeOn, iceSite, inlandAt, waveCrest, waveEvery, waveHurry, waveReach, type StormEdge, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { freeze } from './kit-batch';
 import { sceneX, sceneZ } from './scene-map';
 
 /** u between the sheet's points, and over the floor that it lies. */
@@ -18,9 +19,11 @@ const SKIRT = 6, LIP = 2, SLOPE = 7, FALL = 0.2, STEP = 2;
 /** Pieces of spray to a u of edge. */
 const SPRAY = 26;
 
-/** The waves' numbers, read by the sea too. wWave: the newest crest along wGo (u, in the scene), u between two, how many came before it, u they run in. wRun: s in, standing and out. wEdge: the edges' place along wGo and across it, and half their length across. */
-export const waveUniforms = () => ({ wWave: { value: new THREE.Vector4(0, 30, 0, 0) }, wRun: { value: new THREE.Vector3(1, 1, 1) }, wPace: { value: WAVE.pace as number }, wEdge: { value: Object.keys(STORM_EDGES).map(() => new THREE.Vector3()) } });
-export const EDGES = Object.keys(STORM_EDGES).length;
+/** The swells that stand up in front of the edges: which bit of an edge each belongs to (by its points), and whether that lies aslant to the waves, so that they meet one end of it well before the other. The quay's landing has the same one whichever edge it is part of. */
+const SWELLS: readonly { edge: string; points?: number; aslant?: boolean }[] = [{ edge: 'quay' }, { edge: 'saddle' }, { edge: 'shore', points: 10, aslant: true }];
+/** The waves' numbers, read by the sea too. wWave: the newest crest along wGo (u, in the scene), u between two, how many came before it, u they run in. wRun: s in, standing and out. wEdge: the swells' place along wGo and across it, half their length across (under 0: none now), and how much further along wGo they lie for each u across. */
+export const waveUniforms = () => ({ wWave: { value: new THREE.Vector4(0, 30, 0, 0) }, wRun: { value: new THREE.Vector3(1, 1, 1) }, wPace: { value: WAVE.pace as number }, wEdge: { value: SWELLS.map(() => new THREE.Vector4()) } });
+export const EDGES = SWELLS.length;
 export const WAVE_GLSL = /* glsl */ `
 uniform vec4 wWave; uniform vec3 wRun; uniform float wPace;`;
 
@@ -119,14 +122,17 @@ export class StormWave {
   private group = tag(new THREE.Group(), 'water');
   private px = { value: 1 };
   private shift: number;
+  /** Each swell's half length, and the edge that each of the group's meshes belongs to. */
+  private half: number[] = []; private edges: StormEdge[] = [];
 
   /** `u`: the sea's uniforms, waveUniforms among them. */
   constructor(parent: THREE.Object3D, w: World, private u: ReturnType<typeof waveUniforms> & Record<string, THREE.IUniform>) {
     const [ox, oy] = byStore(w, [0, 0]);
     this.shift = sceneX(ox) * WAVE_GO[0] + sceneZ(oy) * WAVE_GO[1];
-    Object.keys(STORM_EDGES).forEach((id, k) => {
-      const s = STORM_EDGES[id].at.map(([x, y]) => x * WAVE_GO[0] + y * WAVE_GO[1]), c = STORM_EDGES[id].at.map(([x, y]) => (sceneZ(oy) + y) * WAVE_GO[0] - (sceneX(ox) + x) * WAVE_GO[1]);
-      u.wEdge.value[k].set(this.shift + s.reduce((a, b) => a + b, 0) / s.length, (Math.min(...c) + Math.max(...c)) / 2, (Math.max(...c) - Math.min(...c)) / 2);
+    SWELLS.forEach(({ edge, points, aslant }, k) => {
+      const at = STORM_EDGES[edge].at.slice(0, points), s = at.map(([x, y]) => x * WAVE_GO[0] + y * WAVE_GO[1]), c = at.map(([x, y]) => (sceneZ(oy) + y) * WAVE_GO[0] - (sceneX(ox) + x) * WAVE_GO[1]);
+      u.wEdge.value[k].set(this.shift + s.reduce((a, b) => a + b, 0) / s.length, (Math.min(...c) + Math.max(...c)) / 2, (Math.max(...c) - Math.min(...c)) / 2, aslant ? (s[s.length - 1] - s[0]) / (c[c.length - 1] - c[0]) : 0);
+      this.half.push(u.wEdge.value[k].z);
     });
     this.group.visible = false;
     parent.add(this.group);
@@ -135,13 +141,13 @@ export class StormWave {
   /** Laid over the floor as the kit has it, so again when that is loaded again. */
   place(w: World, ground: Ground, level: number): void {
     for (const m of this.group.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
-    this.group.clear();
-    const [ox, oy] = byStore(w, [0, 0]), { bay } = iceSite(w), pos: number[] = [], into: number[] = [], index: number[] = [], at: number[] = [], rnd: number[] = [];
-    const uniforms = { ...this.u, wPx: this.px, wLevel: { value: level } };
+    this.group.clear(); this.edges = [];
+    const [ox, oy] = byStore(w, [0, 0]), { bay } = iceSite(w), uniforms = { ...this.u, wPx: this.px, wLevel: { value: level } };
     let seed = 7;
     const random = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
     // a sheet of points for each edge, as far as its water can go: the wave's way, and less far aside and back
     for (const e of Object.values(STORM_EDGES)) {
+      const pos: number[] = [], into: number[] = [], index: number[] = [], at: number[] = [], rnd: number[] = [];
       const xs = e.at.map((p) => p[0]), ys = e.at.map((p) => p[1]), back = WAVE.most / 2, x0 = Math.min(...xs) - back, y0 = Math.min(...ys) - back;
       const nx = Math.ceil((Math.max(...xs) + WAVE.most - x0) / GRID), ny = Math.ceil((Math.max(...ys) + WAVE.most - y0) / GRID), ids = new Int32Array((nx + 1) * (ny + 1)).fill(-1);
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
@@ -180,24 +186,25 @@ export class StormWave {
         const a = ids[j * (nx + 1) + i], b = ids[(j + 1) * (nx + 1) + i], c = ids[j * (nx + 1) + i + 1], d = ids[(j + 1) * (nx + 1) + i + 1];
         if (Math.min(a, b, c, d) >= 0) index.push(a, b, c, c, b, d);
       }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(into, 3)); g.setIndex(index);
-    const sheet = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm wash', uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, transparent: true, depthWrite: false }));
-    sheet.renderOrder = 1;
-    for (const e of Object.values(STORM_EDGES)) for (let k = 1; k < e.at.length; k++) {
-      const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k], long = Math.hypot(bx - ax, by - ay);
-      for (let n = Math.round(long * SPRAY); n > 0; n--) {
-        const t = random(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
-        at.push(sceneX(ox + x), sceneZ(oy + y), level + 0.5, this.shift + x * WAVE_GO[0] + y * WAVE_GO[1]); rnd.push(random(), random(), random(), random());
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(into, 3)); g.setIndex(index);
+      const sheet = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm wash', uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, transparent: true, depthWrite: false }));
+      sheet.renderOrder = 1;
+      for (let k = 1; k < e.at.length; k++) {
+        const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k], long = Math.hypot(bx - ax, by - ay);
+        for (let n = Math.round(long * SPRAY); n > 0; n--) {
+          const t = random(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+          at.push(sceneX(ox + x), sceneZ(oy + y), level + 0.5, this.shift + x * WAVE_GO[0] + y * WAVE_GO[1]); rnd.push(random(), random(), random(), random());
+        }
       }
+      const s = new THREE.BufferGeometry();
+      s.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((at.length / 4) * 3), 3)); s.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 4)); s.setAttribute('aRnd', new THREE.Float32BufferAttribute(rnd, 4));
+      const spray = new THREE.Points(s, new THREE.ShaderMaterial({ name: 'storm spray', uniforms, vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false }));
+      spray.frustumCulled = false; spray.renderOrder = 4;
+      sheet.raycast = spray.raycast = () => undefined;
+      this.group.add(sheet, spray); this.edges.push(e, e);
     }
-    const s = new THREE.BufferGeometry();
-    s.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((at.length / 4) * 3), 3)); s.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 4)); s.setAttribute('aRnd', new THREE.Float32BufferAttribute(rnd, 4));
-    const spray = new THREE.Points(s, new THREE.ShaderMaterial({ name: 'storm spray', uniforms, vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false }));
-    spray.frustumCulled = false; spray.renderOrder = 4;
-    sheet.raycast = spray.raycast = () => undefined;
-    this.group.add(sheet, spray);
+    this.group.updateMatrixWorld(true); freeze(this.group);
   }
 
   /** The sim's numbers for this frame, for the sea as well. `tall`: the picture, px; `storm`: how hard it is drawn (?storm). */
@@ -208,6 +215,8 @@ export class StormWave {
     this.u.wHigh.value = STORM.high;
     this.px.value = tall / (2 * Math.tan((cam.fov * Math.PI) / 360));
     this.group.visible = storm > 0 && waveReach(w) > 0;
+    this.group.children.forEach((m, k) => { m.visible = edgeOn(w, this.edges[k]); });
+    SWELLS.forEach(({ edge }, k) => { this.u.wEdge.value[k].z = edge !== 'shore' || edgeOn(w, STORM_EDGES[edge]) ? this.half[k] : -1; });
   }
   hide(): void { this.group.visible = false; }
 }

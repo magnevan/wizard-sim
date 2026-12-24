@@ -1644,12 +1644,12 @@ let wheelMat: THREE.Material | null = null;
 /** A mill wheel's timber: the deck's planks by the timber's own texture coordinates (TEX.deck is laid by world position, and would swim over a turning wheel), wet and dark. */
 const WHEEL_WOOD = (): THREE.Material => (wheelMat ??= new THREE.MeshStandardMaterial({ map: RAW.deck ?? null, color: RAW.deck ? 0xb8d4e0 : 0x6a5038, vertexColors: true, roughness: 0.85 }));
 let pileMat: THREE.Material | null = null;
-/** The deck's paint, darker and wetter, for piles and the fascia. */
+/** The deck's paint, darker and warmer, for piles and the fascia: they stand in shade, which the golden light turns violet. */
 const PILE = (): THREE.Material => {
   if (pileMat) return pileMat;
   const d = TEX.deck;
   if (!d) return (pileMat = mat(0x5a4632));
-  const m = d.clone(); m.onBeforeCompile = d.onBeforeCompile; m.customProgramCacheKey = d.customProgramCacheKey; m.color.setHex(0x8f7a66); m.side = THREE.DoubleSide;
+  const m = d.clone(); m.onBeforeCompile = d.onBeforeCompile; m.customProgramCacheKey = d.customProgramCacheKey; m.color.setHex(0xa07c5a); m.side = THREE.DoubleSide;
   return (pileMat = m);
 };
 const QUAY = { fascia: 0.35, pile: 0.17, every: 2.4, post: 0.8 };   // m
@@ -1675,6 +1675,7 @@ function quay(f: Floor, waters: Floor[], bottom: number): THREE.Group | null {
     const out = waters.find((w) => inFloor(mx + nx * e, my + ny * e, w)) ? 1 : waters.find((w) => inFloor(mx - nx * e, my - ny * e, w)) ? -1 : 0;
     if (!out || inFloor(mx + nx * e * out, my + ny * e * out, f)) continue;
     const ox = nx * out * r * 0.2, oy = ny * out * r * 0.2, lo = top - yOf(QUAY.fascia);
+    beam.push(ax - ox, top - 0.01, ay - oy, bx - ox, top - 0.01, by - oy, bx + ox, top, by + oy, ax - ox, top - 0.01, ay - oy, bx + ox, top, by + oy, ax + ox, top, ay + oy);   // (its top, in under the planks: no slit between them)
     beam.push(ax + ox, top, ay + oy, bx + ox, top, by + oy, bx + ox, lo, by + oy, ax + ox, top, ay + oy, bx + ox, lo, by + oy, ax + ox, lo, ay + oy);
     const n = Math.max(1, Math.round(L / step));
     for (let k = 1; k < n; k++) posts.push([ax + ((bx - ax) * k) / n + nx * out * r * 0.5, ay + ((by - ay) * k) / n + ny * out * r * 0.5])   // half out past the edge, so a side seen from the south still shows them;

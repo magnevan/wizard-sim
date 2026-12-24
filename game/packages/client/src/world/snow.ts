@@ -6,6 +6,8 @@
  */
 import * as THREE from 'three';
 
+/** How many corners of the trodden way the shader takes. */
+export const SNOW_WAY = 15;
 /** Shared by every material: how much lies (0 none, 1 all of it), how far (u) from the gate it has come, and the gate's middle; the round yard it leaves alone; and x of the thin end and the thick end, z it thins out to the north from, and how far a wind has carried it out of the gate (0 to 1). */
 export const SNOW_U = {
   snK: { value: new THREE.Vector4() },
@@ -17,11 +19,14 @@ export const SNOW_U = {
   snThaw: { value: new THREE.Vector4() },
   /** The quarry over the harbor, which it doesn't reach: x where the haul road is bare, x where it lies whole again, and the same of z to the south, over the cliff's face. */
   snPit: { value: new THREE.Vector4(-1e5, -1e5 + 1, 0, 1) },
+  /** The way the harbor's people have fled up, trodden through it: x and z of its corners, from the quay on; and a box round it (x from, z from, x to, z to), empty where there's none. */
+  snWay: { value: Array.from({ length: SNOW_WAY }, () => new THREE.Vector2()) },
+  snWayBox: { value: new THREE.Vector4(0, 0, -1, -1) },
 };
 
 /** Needs clN (drift-shade.ts NOISE_GLSL). */
 export const SNOW_GLSL = /* glsl */ `
-uniform vec4 snK, snEnds, snThaw, snPit; uniform vec3 snYard, snQuay;
+uniform vec4 snK, snEnds, snThaw, snPit, snWayBox; uniform vec3 snYard, snQuay; uniform vec2 snWay[${SNOW_WAY}];
 // what the thaw has left of it at a point: all of it, 1, down to nothing
 float snowLeft(vec3 wp) { return snThaw.z <= 0.0 ? 1.0 : smoothstep(snThaw.z - 14.0, snThaw.z, distance(wp.xz, snThaw.xy)); }
 // where the cold is, 0 to 1: inside the gate's line (a lodge's roof on it included), out of the yard, as far as it has come
@@ -34,6 +39,16 @@ float snowField(vec3 wp) {
   return f * snK.x * snowLeft(wp) * (1.0 - smoothstep(snK.y - 9.0, snK.y, distance(wp.xz, snK.zw)));
 }
 float snHere = -1.0;   // snowField at this pixel once snowCover has worked it out, so that the light needn't again
+// how trodden the snow is, 0 to 1: a wide track with a ragged edge, many feet one over the other
+float snowTrod(vec3 wp) {
+  if (wp.x < snWayBox.x || wp.z < snWayBox.y || wp.x > snWayBox.z || wp.z > snWayBox.w) return 0.0;
+  float d = 1e4;
+  for (int i = 0; i < ${SNOW_WAY - 1}; i++) { vec2 a = snWay[i], e = snWay[i + 1] - a, q = wp.xz - a; d = min(d, length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-4), 0.0, 1.0))); }
+  if (d > 4.0) return 0.0;
+  float feet = clN(wp.xz * 1.7 + 17.0) * 0.55 + clN(wp.xz * 4.7 + 3.0) * 0.45;
+  return smoothstep(0.52, 0.86, feet + 0.50 * (1.0 - smoothstep(0.3, 3.2, d + 1.8 * (clN(wp.xz * 0.45 + 5.0) - 0.5)))) * (1.0 - smoothstep(2.0, 3.6, d));
+}
+float snTrod = 0.0;   // snowTrod at this pixel, for its colour
 // how much of a surface facing up (its normal's y) is snow
 float snowCover(vec3 wp, float up) {
   if (snK.x <= 0.0) return 0.0;
@@ -55,6 +70,7 @@ float snowCover(vec3 wp, float up) {
     lies = f * mix(0.14, 0.72, smoothstep(0.0, 1.0, in_));
     n = clN(wp.xz * vec2(0.09, 0.75) + 7.0) * 0.5 + clN(wp.xz * vec2(0.3, 2.6)) * 0.35 + clN(wp.xz * vec2(1.4, 5.0) + 5.0) * 0.15;
   }
+  if (up > 0.6 && up <= 1.001) { snTrod = snowTrod(wp) * f; lies *= 1.0 - 0.8 * snTrod; }
   lies = max(lies, out_ * 0.42);
   float edge = 1.0 - lies * 1.12, c = smoothstep(edge - 0.16, edge + 0.2, n);
   float face = smoothstep(mix(0.45, 0.25, thick), mix(0.85, 0.6, thick), up + (n - 0.5) * 0.3);
@@ -76,6 +92,7 @@ export const SNOW_ALBEDO = /* glsl */ `if (snK.x > 0.0) {
   float sn = snowCover(snW, inverseTransformDirection(normal, viewMatrix).y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.12), 0.35 * snHere);   // (what isn't covered is rimed: its colour paler)
   diffuseColor.rgb = mix(diffuseColor.rgb, SNOW_WHITE, sn);
+  diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.33)) * vec3(0.46, 0.33, 0.23) + vec3(0.06, 0.038, 0.022), snTrod);   // (what is trodden is mud, on grass as on stone)
   snWet = snowMelt(snW, inverseTransformDirection(normal, viewMatrix).y);
   diffuseColor.rgb *= 1.0 - 0.28 * snWet.x - 0.42 * snWet.y;
   #ifdef STANDARD
@@ -89,9 +106,9 @@ export const SNOW_LIGHT = /* glsl */ `if (snK.x > 0.0) { float snL = snHere < 0.
   reflectedLight.directDiffuse *= 1.0 + snThaw.w * (1.0 - smoothstep(3.0, 17.0, distance(clW.xz, snThaw.xy)));
   reflectedLight.indirectSpecular += snWet.y * vec3(0.10, 0.13, 0.17) * (0.3 + 0.9 * clN(clW.xz * vec2(0.4, 1.3) + 9.0)); }`;
 
-/** Cards lit in their vertex stage (card-light.ts): how much snow each corner holds, and the card whitened by it. */
+/** Cards lit in their vertex stage (card-light.ts): how much snow each corner holds (`up` over 1: no feet tread on it), and the card whitened by it. */
 export const SNOW_CARD = {
   pars: 'varying float vSnow;',
-  vertex: '{ vec3 snV = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; vSnow = 0.8 * snowCover(snV, 1.0); }',
+  vertex: '{ vec3 snV = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; vSnow = 0.8 * snowCover(snV, 1.01); }',
   fragment: 'outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.98) * (0.45 + 1.1 * dot(outgoingLight, vec3(0.3, 0.6, 0.1))), vSnow);\n#include <opaque_fragment>',
 };

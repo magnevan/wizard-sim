@@ -40,6 +40,17 @@ describe('the box with the words', () => {
     expect(t.x > past[0].x0 && t.x < past[0].x1 && t.y > past[0].y0 && t.y < past[0].y1).toBe(false);
   });
 
+  it("points down and out of the view to a speaker below it, never across the player's own wizard, wherever the two are", () => {
+    const bad: string[] = [];
+    for (let mx = 500; mx <= 780; mx += 20) for (const my of [280, 360, 440]) for (let x = 100; x <= 1200; x += 50) for (const y of [600, 900]) {
+      const me: Rect = { x0: mx - 20, y0: my, x1: mx + 20, y1: my + 75 }, p = box(ask(x, y, { me, keep: [me] }));
+      let over = !clear(p, me) || p.tail.angle < Math.PI / 4 - 1e-6 || p.tail.angle > (3 * Math.PI) / 4 + 1e-6;
+      for (let r = 0; r < 700; r += 5) { const ax = p.tail.x + Math.cos(p.tail.angle) * r, ay = p.tail.y + Math.sin(p.tail.angle) * r; over ||= ax > me.x0 && ax < me.x1 && ay > me.y0 && ay < me.y1; }
+      if (over) bad.push(`me ${mx},${my} speaker ${x},${y}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('waits at the edge on the side of a speaker off the view, its arrow to them', () => {
     const at = (x: number, y: number) => { const p = box(ask(x, y)); return { ...p, ax: Math.cos(p.tail.angle), ay: Math.sin(p.tail.angle) }; };
     const west = at(-400, 300), east = at(2000, 300), north = at(640, -500), south = at(640, 900), far = at(-900, -500);

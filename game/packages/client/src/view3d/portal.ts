@@ -24,7 +24,7 @@ const AJAR = { open: 0.62, every: 5.5, out: 0.25, tugs: [0.7, 1.25, 2], tug: 0.4
 /** s a flinch lasts. */
 const FLINCH = 0.4;
 /** s a goblin takes to step out, and u behind the portal that he sets out from at most: he runs up from the back. He ends so far before it, and his own body takes over once he has no more than `shows` to go to it. */
-export const STEP = { s: 0.55, most: 4.5, before: 0.4, shows: 0.3 } as const;
+export const STEP = { s: 0.55, most: 4.5, before: 0.4, shows: 0.15 } as const;
 /**
  * Those behind it, u from the threshold: the next one, who runs up from the back in so many s and then waits there; one shoving forward on the side away from the fire (as a share of the hole's half), how far and how
  * often (rad/s); one hauling a crate across, from side to side, and u/s; and one with his back to us at the nearest fire.
@@ -100,7 +100,7 @@ void main() {
   float reach = (.62 + .75 * pow(vnoise(vec2(s * .8 + 3., uT * .33)), 1.5) + .35 * abs(cos(vA)) + .5 * uFlash) * live * smoothstep(.0, .5, uOpen) + .08;
   float dens = n * 1.55 - .20 + .42 * exp(-max(0., d) * 5.) - .62 * max(0., d) / reach, body = smoothstep(.0, .55, dens) * smoothstep(1.32, .95, d);
   // the wall of the tear, thinning to nothing as it goes back
-  float wall = d < 0. ? pow(1. + d, 1.7) : 1.; body *= wall * mix(1., smoothstep(.0, .55, vAt.y), smoothstep(.0, .3, d));
+  float wall = d < 0. ? pow(1. + d, 1.7) : 1.; body *= wall * mix(1., smoothstep(.0, .3, sin(vA)), smoothstep(.0, .12, d)); // (and at the ground)
   float heat = clamp(dens * 1.25, 0., 1.), line = exp(-abs(d - .02) * 17.), glow = exp(-abs(d) * 4.2);
   // threads of it, wandering over the glow
   float thread = exp(-abs(vnoise(vec2(s * 3.4 + warp * 2.2, d * .55 - uT * .5)) - .5) * 26.) * smoothstep(.12, .5, dens) * smoothstep(1., .2, abs(d));
@@ -277,8 +277,8 @@ export function tugging(k: number, t: number): { side: number; out: number; tug:
 /** How hard portal k still flinches from Arcane that couldn't shut it yet, 1 as it bites to 0; t in ticks. */
 export const flinch = (w: World, k: number, t = w.clock[0]): number => Math.max(0, 1 - Math.max(0, t - w.magic!.bit[k]) / T(FLINCH)) ** 2;
 
-/** A goblin on his way out of a portal: s since he set off, from how far behind it (u), where along the hole he comes out (u), and the tick the one before him left, which says where he had waited. */
-export interface Leaver { age: number; from: number; x: number; n: number }
+/** A goblin on his way out of a portal: how far behind it he is and where along the hole, u; from how far behind it he set out, and the tick the one before him left, which says where he had waited. */
+export interface Leaver { s: number; x: number; from: number; n: number }
 
 /** How many may be on their way out at once. */
 const LEAVING = 3;
@@ -361,10 +361,10 @@ export class Tear {
       place.makeRotationY(face - this.u.uTurn.value * (1 - swell((s - 0.5) / 2.5))).scale(BIG.setScalar(big)).setPosition(x * cos, up, x * sin - s);
     };
     const side = (n: number): number => ((((n * 0.618 + k * 0.37) % 1 + 1) % 1) * 2 - 1) * wide, frame = (g: readonly THREE.BufferGeometry[], u: number): THREE.BufferGeometry => g[((Math.floor(u * STEPS) % STEPS) + STEPS) % STEPS];
-    out.now.slice(-LEAVING).forEach((o) => {
-      const q = o.age / STEP.s, s = o.from * (1 - q) - STEP.before * q, x = side(o.n) * 0.6 + 0.2 * wide;
-      put(frame(all.run, s / 1.9), x + (o.x - x) * Math.min(1, q), s, 0);
-    });
+    for (const o of out.now.slice(-LEAVING)) if (o.s > STEP.shows) {
+      const x = side(o.n) * 0.6 + 0.2 * wide;
+      put(frame(all.run, o.s / 1.9), x + (o.x - x) * Math.min(1, 1 - (o.s - STEP.shows) / o.from), o.s, 0);
+    }
     const n = out.n, s = nextOne(out.since), waits = s <= B.next.to + 0.02, x = side(n) * 0.6 + 0.2 * wide;
     put(waits ? all.shove[0] : frame(all.run, s / 1.9), x, s + (waits ? 0.1 * Math.sin(t * 3.1) : 0), 0.12 * Math.sin(t * 1.3 + n), 1, waits ? 0.05 * Math.abs(Math.sin(t * 6.2)) : 0);
     const push = Math.max(0, Math.sin(t * B.shover.often + k)) ** 2;

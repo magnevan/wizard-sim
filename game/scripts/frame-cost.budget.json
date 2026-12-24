@@ -711,7 +711,7 @@
           "tris": 3190
         },
         "props": {
-          "walked": 790,
+          "walked": 960,
           "updated": 70,
           "calls": 50,
           "tris": 243300
@@ -1184,7 +1184,7 @@
           "tris": 5550
         },
         "props": {
-          "walked": 730,
+          "walked": 880,
           "updated": 60,
           "calls": 80,
           "tris": 206730
@@ -1763,6 +1763,14 @@
       "raised": [
         "district/gorge byCategory.props.walked: 200 -> 270 (count 218)",
         "district/cliff byCategory.props.walked: 250 -> 320 (count 261)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's real look (#795) and the harbor's working quay (#796) together, in the opening's map: 6 and 1 more props nodes walked than the budget at the main gate and the gorge bridge, far from both places. None of them is drawn there; draw calls and triangles stay inside theirs.",
+      "raised": [
+        "opening/main gate byCategory.props.walked: 790 -> 960 (count 796)",
+        "opening/gorge bridge byCategory.props.walked: 730 -> 880 (count 731)"
       ]
     }
   ],

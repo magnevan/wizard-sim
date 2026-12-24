@@ -12,7 +12,7 @@ export interface WardChip { click: number; seat: number; stone: boolean; els: nu
 
 const SIZE = 44, GAP = 8, APART = 14;
 /** The widest the row grows (base px, up to the rune keyboard's frame): more chips than fit are drawn smaller. */
-const ROOM = 262;
+export const WARD_ROOM = 262;
 
 /** The wards seat i holds (its own first), then those it wears from friends. */
 export function wardChips(w: World, i: number): WardChip[] {
@@ -65,8 +65,9 @@ export class WardChips {
   /** What the row is drawn at. */
   private scale = 1;
 
-  update(w: World, i: number): void {
-    const list = wardChips(w, i), key = `${i}|${list.map((c) => `${c.click}:${c.seat}:${Number(c.stone)}:${c.els.join('+')}`).join('|')}`;
+  /** `room`: how wide the row may be just now. */
+  update(w: World, i: number, room = WARD_ROOM): void {
+    const list = wardChips(w, i), key = `${i}|${room}|${list.map((c) => `${c.click}:${c.seat}:${Number(c.stone)}:${c.els.join('+')}`).join('|')}`;
     if (key === this.key) return;
     this.key = key; this.you = i; this.over = -1; this.tip.classList.remove('on');
     let x = 0;
@@ -81,11 +82,14 @@ export class WardChips {
       x += SIZE + GAP;
       return at;
     });
-    this.scale = Math.min(1, ROOM / Math.max(1, x - GAP));
+    this.scale = Math.min(1, room / Math.max(1, x - GAP));
     this.root.style.transform = this.scale < 1 ? `scale(${this.scale})` : '';
     this.tip.style.transform = this.scale < 1 ? `scale(${1 / this.scale})` : ''; // its words stay readable
     this.root.replaceChildren(...this.chips.map((c) => c.e), this.tip);
   }
+
+  /** Whether any chip shows. */
+  get shown(): boolean { return this.chips.length > 0; }
 
   /** The chip at (x, y) base px from the row's corner, or -1. */
   at(x: number, y: number): number {

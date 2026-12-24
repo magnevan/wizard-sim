@@ -121,6 +121,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
 - 2026-12-24 · [The harbor in its real look: the icehouse, the shore, and the thaw](design/2026-12-24-the-harbor-thaws.md)
+- 2026-12-24 · [The last fight: one portal to learn on, one hauled wide, and Arcane shuts both](design/2026-12-24-the-last-fight.md)
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
 - 2026-12-24 · [The quarry's hammer breaks whatever is frozen under it, and stopping it gives you Earth](design/2026-12-24-the-quarrys-hammer.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
@@ -513,6 +514,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-24 · [A left press held on the HUD becomes a walk](code/2026-12-24-a-held-press-is-a-walk.md)
 - 2026-12-23 · [The waves' panels are page elements, the edge marks are drawn](code/2026-12-23-painted-wave-panels.md)
 - 2026-12-22 · [The lobby runs before the game loads, and hands its connections to it in the same page](code/2026-12-22-lobby-before-the-game.md)
 - 2026-12-22 · [The lobby's court is a photograph; only its wizards are live](code/2026-12-22-lobby-stage.md)

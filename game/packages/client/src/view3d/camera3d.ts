@@ -108,14 +108,19 @@ export class Camera3D implements ViewCamera {
   private aimDist = Infinity;
 
   /** Which body a ray from the camera is on, `groundAt` u from the ground under it (view3d.ts, which knows how they are drawn). */
-  pickBody: ((w: World, ray: THREE.Ray, groundAt: number, but: number) => number) | null = null;
+  pickBody: ((w: World, ray: THREE.Ray, groundAt: number, but: number, square: boolean) => number) | null = null;
+  /** How far (u) a ray from the camera passes from wizard i as drawn (view3d.ts). */
+  missBody: ((i: number, ray: THREE.Ray) => number) | null = null;
 
-  /** The body under the cursor as drawn, never `but` (the asker's own); -1 for the bare ground. */
-  bodyUnder(w: World, sx: number, sy: number, but: number): number {
+  /** The body under the cursor as drawn, never `but` (the asker's own); -1 for the bare ground. `square`: near misses don't count. */
+  bodyUnder(w: World, sx: number, sy: number, but: number, square = false): number {
     if (!this.pickBody) return -1;
     this.screenToWorld(sx, sy);
-    return this.pickBody(w, this.rayThrough(sx, sy), this.aimDist, but);
+    return this.pickBody(w, this.rayThrough(sx, sy), this.aimDist, but, square);
   }
+
+  /** How far (u) the cursor is off wizard i as drawn. */
+  offBody(_w: World, sx: number, sy: number, i: number): number { return this.missBody?.(i, this.rayThrough(sx, sy)) ?? Infinity; }
 
   /** The cursor's ray. The kick only translates the drawn view: it is cast from the unkicked camera, so a kick never moves the aim. */
   private rayThrough(sx: number, sy: number): THREE.Ray {

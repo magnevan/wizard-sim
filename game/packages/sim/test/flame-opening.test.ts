@@ -1,6 +1,6 @@
 // The shield fight at the opening's dark pylon (flame.ts withFlame): the same fight as the grey room's (flame.test.ts), where the map has it.
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, T, armsRoped, atWell, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, guardSits, hashWorld, lineId, restore, snapshot, step, type World } from '../src';
+import { ARCH, BTN, EL, FLAME, FLAME_PHASE, FS, FTAG, FW, KIND, MAX_SEATS, T, armsRoped, atWell, createWorld, flameFought, flameOn, flameSite, glassEnd, glassStopped, guardSits, hashWorld, lineId, restore, snapshot, spawnEnemy, step, WALL, type World } from '../src';
 import { inputs, phase, play, put, type Plan } from './flame-play';
 
 const open = (players: number): World => createWorld(3, players, { room: 'opening', checkpoint: 'shield' });
@@ -108,6 +108,30 @@ describe('the shield fight in the opening', () => {
     expect(fell).toBe(true);
     expect(w.flame!.state[FS.held]).toBe(0);
   });
+
+  it.each([['north of it', -1.5, -3], ['on the party\'s side, the glass still running', 1.2, 3]] as const)('a goblin %s, shut in by somebody\'s own glass, breaks it and is off up the log road', (_, y, pane) => {
+    const w = open(1), o = site(w), b = w.bodies, wl = w.walls;
+    play(w, T(110), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.done);
+    const i = spawnEnemy(w, ARCH.swarmer, o.x - 24, o.y + y), k = wl.type.indexOf(WALL.none);
+    w.flame!.tag[i] = FTAG.stamper; put(w, i, o.x - 24, o.y + y);
+    for (const j of tagged(w, FTAG.guard)) b.kind[j] = KIND.none;
+    wl.type[k] = WALL.barrier; wl.owner[k] = 0; wl.born[k] = 1; wl.hp[k] = wl.maxHp[k] = 100;
+    wl.x1[k] = o.x - 33; wl.x2[k] = o.x - 15; wl.y1[k] = wl.y2[k] = o.y + pane;
+    let t = 0;
+    for (; t < T(15) && b.kind[i] === KIND.enemy && w.flame!.tag[i] === FTAG.pusher || t < 2; t++) step(w, inputs({}));
+    expect([t < T(12), b.kind[i]]).toEqual([true, KIND.none]);
+  }, 60000);
+
+  it('a goblin caught inside the shut wall fights on', () => {
+    const w = open(1), o = site(w), b = w.bodies;
+    play(w, T(110), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.done);
+    for (let t = 0; t < T(5); t++) step(w, inputs({}));
+    const i = spawnEnemy(w, ARCH.swarmer, o.x - 40, o.y + 4);
+    w.flame!.tag[i] = FTAG.stamper;
+    for (let t = 0; t < 5; t++) step(w, inputs({}));
+    expect(w.flame!.tag[i]).toBe(FTAG.none);
+    expect(b.target[i]).toBeGreaterThanOrEqual(0);
+  }, 60000);
 
   it('a wizard among the archers when the wall shuts can walk back in by the log road', () => {
     const w = open(1), o = site(w), b = w.bodies;

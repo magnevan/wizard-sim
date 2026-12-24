@@ -1,8 +1,8 @@
 // The hurt at the well, drawn and prompted (view3d/patients.ts, infirmary-text.ts): how low a sinking one lies, and which
 // prompt shows when.
 import { describe, expect, it } from 'vitest';
-import { CAMP, CP, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, createWorld, infirmaryWell, step, type World } from '@wizard-sim/sim';
-import { CAST, infirmaryPrompt } from '../src/infirmary-text';
+import { BTN, CAMP, CP, KIND, MAX_SEATS, NO_INPUT, OLD, PATIENT, PATIENTS, PT, T, createWorld, infirmaryWell, step, type World } from '@wizard-sim/sim';
+import { CAST, CUT, infirmaryPrompt } from '../src/infirmary-text';
 import { liveMeta } from '../src/art/model-pose';
 import { campBodyFx } from '../src/view3d/camp';
 import { patientBodyFx, slump } from '../src/view3d/patients';
@@ -66,6 +66,24 @@ describe("the infirmary's prompts once Life has come", () => {
     put(4, 6);
     until(w, () => PATIENTS.every((p, k) => !p.sinking || p.wizards > 1 || w.inf!.phase[k] === PT.down));
     expect(infirmaryPrompt(w, 0)).toBeUndefined();
+  });
+});
+
+describe('the vines', () => {
+  it('ask to be cut only where a swing reaches one, and one there is cut', () => {
+    const w = createWorld(3, 1, { room: 'infirmary' }), b = w.bodies, far: number[] = [];
+    run(w, 5);
+    const k = [...b.kind.keys()].find((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && w.inf!.tag[i] > 0)!;
+    for (let d = 1; d < 4.5; d += 0.1) {
+      for (let j = MAX_SEATS; j < b.kind.length; j++) if (j !== k && w.inf!.tag[j]) b.kind[j] = KIND.none;
+      b.x[0] = b.x[k] + d; b.y[0] = b.y[k];
+      if (infirmaryPrompt(w, 0) === CUT) far.push(d);
+    }
+    const reach = Math.max(...far), hp = b.hp[k];
+    expect(reach).toBeGreaterThan(2);
+    b.x[0] = b.x[k] + reach; b.y[0] = b.y[k];
+    for (let t = 0; t < 40; t++) { b.x[0] = b.x[k] + reach; step(w, [{ ...NO_INPUT, aimX: -60, ...(t > 2 && t < 6 ? { buttons: BTN.force } : {}) }]); }
+    expect(b.hp[k]).toBeLessThan(hp);
   });
 });
 

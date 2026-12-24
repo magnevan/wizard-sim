@@ -32,6 +32,7 @@ import type { Checkpoint, Mode } from './mode';
 import { BTN } from './input';
 import { getUp } from './rally';
 import { markerOf, type RoomDef } from './room';
+import { onScreen } from './patients';
 import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
@@ -107,6 +108,8 @@ export const FLAME = {
   deep: 32,
   /** In the opening: how near the dark pylon a wizard wakes it, how far west of the origin the glass runs once it shuts, u/s it runs there, s of the cart's run onto the road before the glass stops, from how far north, and how many times their pace its two pushers run. */
   wake: 34, shut: -82, shutPace: 14, cartRun: 3.2, cartFrom: 16, push: 2,
+  /** The log road up from the line, in the opening: u to each side of its middle kept to by those who make off, and how far north rock stands beside it; and the share of a pane in their way one blow takes off. */
+  road: 3, roadTop: -9.5, breakOut: 0.34,
 } as const;
 
 /** Where a room has this fight. */
@@ -370,10 +373,11 @@ export function paneInWay(w: World, i: number): number {
 /** Body i's own spot, in the world. */
 const spot = (w: World, i: number): [number, number] => [at(w).x + w.flame!.spotX[i], at(w).y + w.flame!.spotY[i]];
 
-/** Where a stamper is making for this tick: its spot on the cart, or where it stands (to beat on a pane). */
+/** Where a stamper is making for this tick: its spot on the cart, or where it stands (to beat on a pane), as one who makes off from the shut wall does. */
 export function stamperSpot(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
   if (f.tag[i] === FTAG.roped) return spot(w, i);
+  if (makesOff(w, i)) return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : undefined;
   if (f.tag[i] !== FTAG.stamper) return undefined;
   return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : spot(w, i);
 }
@@ -650,6 +654,14 @@ function volleys(w: World): void {
   if (t >= T(st[FS.volleys] <= 1 ? FLAME.firstEvery : FLAME.volleyEvery) && land >= T(FLAME.rankSpan)) st[FS.volley] = 0;
 }
 
+/** A goblin's blow lands this tick on the pane in its way, if there is one: it cracks by `share`. */
+function beatPane(w: World, i: number, share: number): void {
+  const b = w.bodies, k = paneInWay(w, i);
+  if (k < 0 || b.ai[i] !== AI.cooldown || b.aiT[i] !== 0) return;
+  damageWall(w, k, ARCHETYPES[b.arch[i]].damage, 0, b.x[i], b.y[i]);
+  crack(w, k, share);
+}
+
 /** The stampers: sent in pairs while the cart burns, turned for a moment on whoever hits them, beating down panes in their way. */
 function stampers(w: World): void {
   const f = w.flame!, st = f.state, b = w.bodies, n = wizards(w);
@@ -660,10 +672,7 @@ function stampers(w: World): void {
     f.tag[i] = b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < T(FLAME.back) ? FTAG.angry : FTAG.stamper;
     coming++;
     if (f.tag[i] === FTAG.angry) continue;
-    const k = paneInWay(w, i);
-    if (k < 0 || b.ai[i] !== AI.cooldown || b.aiT[i] !== 0) continue; // the tick its blow lands
-    damageWall(w, k, ARCHETYPES[b.arch[i]].damage, 0, b.x[i], b.y[i]);
-    crack(w, k, FLAME.crack);
+    beatPane(w, i, FLAME.crack);
   }
   if (coming || st[FS.came]) st[FS.came]++;
   if (!f.wedge[FW.lit]) return;
@@ -823,13 +832,23 @@ function scatter(w: World): void {
   if (running) closeGlass(w, 1, glassEnd(w), at(w).from);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || f.tag[i] === FTAG.none || isTorchbearer(w, i)) continue;
+    // caught on the party's side of the glass there is no way back: it fights like any other
+    if (Y(w, b.y[i]) > FLAME.lineY && X(w, b.x[i]) > glassEnd(w)) { f.tag[i] = FTAG.none; continue; }
     flee(w, i);
+    beatPane(w, i, FLAME.breakOut);
+    // one that found no way out is gone once nobody can see it
+    if (!running && !onScreen(w, b.x[i], b.y[i])) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   }
 }
-/** Body i makes off north, and is gone among the trees. */
+/** Is body i making off from the shut wall? */
+export const makesOff = (w: World, i: number): boolean => !!w.flame && w.flame.tag[i] === FTAG.pusher && w.flame.state[FS.phase] === FLAME_PHASE.done;
+/** Body i makes off north, by the log road it came down, and is gone among the trees. */
 function flee(w: World, i: number): void {
-  const f = w.flame!, b = w.bodies;
-  f.tag[i] = FTAG.pusher; f.spotY[i] = -FLAME.cartFrom - 4;
+  const f = w.flame!, b = w.bodies, x = X(w, b.x[i]), y = Y(w, b.y[i]), side = Math.max(-FLAME.road, Math.min(FLAME.road, x - CART_MID));
+  f.tag[i] = FTAG.pusher;
+  // against the rock beside it: slantwise back onto it first
+  if (y > FLAME.roadTop && Math.abs(x - CART_MID) < FLAME.road * 2 && Math.abs(x - CART_MID - side) > 0.2) { f.spotX[i] = CART_MID + side; f.spotY[i] = y - 1; }
+  else { f.spotX[i] = CART_MID + side; f.spotY[i] = -FLAME.cartFrom - 4; }
   if (Y(w, b.y[i]) < -FLAME.cartFrom) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
 }
 /** The cart's run onto the road: two goblins push it from behind, then make off. */
@@ -904,7 +923,7 @@ export function withFlame(m: Mode): Mode {
     enemies: {
       ...m.enemies,
       holdAt: (w, i) => (mine(w) ? stamperSpot(w, i) : undefined) ?? m.enemies?.holdAt?.(w, i),
-      holdFace: (w, i) => (mine(w) && (w.flame!.tag[i] === FTAG.stamper || w.flame!.tag[i] === FTAG.roped) ? stamperFace(w, i) : m.enemies?.holdFace?.(w, i)),
+      holdFace: (w, i) => (mine(w) && (w.flame!.tag[i] === FTAG.stamper || w.flame!.tag[i] === FTAG.roped || w.flame!.tag[i] === FTAG.pusher) ? stamperFace(w, i) : m.enemies?.holdFace?.(w, i)),
       restAt: (w, i) => (mine(w) ? archerRest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i),
       allyPost: (w, i) => (mine(w) ? lineGuardPost(w, i) ?? newsPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i),
       allyMinds: (w, i, t) => (mine(w) && w.flame!.tag[i] === FTAG.guard ? lineGuardMinds(w, i, t) : m.enemies?.allyMinds?.(w, i, t) ?? true),

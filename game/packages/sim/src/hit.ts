@@ -403,10 +403,13 @@ export function tryFreeze(w: World, t: number): void {
   if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
 }
 
+/** The share of a freeze that body t stays in it: a wizard can do nothing meanwhile, so theirs is short. */
+export const freezeShare = (w: World, t: number): number => (w.bodies.kind[t] === KIND.wizard ? STATUS.freezeWizard : 1);
+
 /** Frozen for longer the colder it was. The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
 export function freezeBody(w: World, t: number): void {
   const b = w.bodies, k = Math.min(1, Math.max(0, (b.chill[t] - STATUS.freezeMin) / Math.max(0.01, 1 - STATUS.freezeMin)));
-  b.frozen[t] = T((STATUS.freezeShort + (STATUS.freeze - STATUS.freezeShort) * k) * (0.5 + 0.5 * soakOf(w, t))); // and longer the wetter
+  b.frozen[t] = T((STATUS.freezeShort + (STATUS.freeze - STATUS.freezeShort) * k) * (0.5 + 0.5 * soakOf(w, t)) * freezeShare(w, t)); // and longer the wetter
   b.chill[t] *= STATUS.freezeKeeps;
   b.wet[t] = 0;
   w.events.push({ tick: w.clock[0], kind: 'freeze', who: t, x: b.x[t], y: b.y[t] });

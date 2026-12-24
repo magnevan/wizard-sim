@@ -41,6 +41,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-24 · [Freezes last twice as long on enemies, as long as before on wizards](design/2026-12-24-freezes-last-twice-as-long.md)
 - 2026-12-24 · [A Water spray puts out burning ground, and still leaves no puddle](design/2026-12-24-water-spray-puts-out-fire.md)
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
 - 2026-12-23 · [Arcane's edge is against magic, by its own runes](design/2026-12-23-arcane-against-magic.md)

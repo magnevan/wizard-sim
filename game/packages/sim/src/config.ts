@@ -224,7 +224,7 @@ export const SURFACE = {
 };
 
 export const STATUS = {
-  // Durations lean toward Magicka's (it burns 5 s per stack, chills 10 s, freezes 4 s).
+  // Durations lean toward Magicka's (it burns 5 s per stack, chills 10 s); a freeze outlasts its 4 s, so that there is time to use it.
   /**
    * Soak: how wet a body is, 0..1, filled by Water runes like chill by Cold. The pool holds
    * soakPool x sqrt(max HP); each Water rune in a hit adds soakPerRune times the hit's scale; it drains soakDecay of the
@@ -254,8 +254,8 @@ export const STATUS = {
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
-  /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. */
-  freezeMin: 0.3, freezeShort: 1.5, freeze: 4,
+  /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. A wizard thaws after freezeWizard of that. why: design/2026-12-24-freezes-last-twice-as-long */
+  freezeMin: 0.3, freezeShort: 3, freeze: 8, freezeWizard: 0.5,
   /** The share of its chill a body still has when it thaws. */
   freezeKeeps: 0.5,
   /**
@@ -765,8 +765,8 @@ export const ARMS = {
   bashRange: 3, bashKnock: 9,
   /** Ember: a burst of flame in a cone this long and this wide (half, turns). */
   flameBurstRange: 2.5, flameBurstHalf: 0.16,
-  /** Rime: freezes a melee attacker this long (s). */
-  rimeFreeze: 1.5,
+  /** Rime: freezes a melee attacker this long (s), a wizard for STATUS.freezeWizard of it. */
+  rimeFreeze: 3,
   /** Spark: a discharge that jumps to this many enemies within dischargeRange, at this power each. */
   dischargeJumps: 3, dischargeRange: 4, dischargePower: 0.8,
   /** Tide: a wave in a cone this long and wide (half, turns) that shoves at tideWaveKnock. */

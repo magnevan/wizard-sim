@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applyHit, chillSlowOf, type HitOpts } from '../src/hit';
+import { applyHit, chillSlowOf, freezeBody, type HitOpts } from '../src/hit';
 import { fireSpell } from '../src/effects';
 import { EL, N_EL } from '../src/elements';
-import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, SHAPES, STATUS, STRUCT, T, TEAM, WARD, ZONE, compile, createWorld, elementId, quantize, spawnBody, step, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, BTN, KIND, NO_INPUT, SHAPES, STATUS, STRUCT, T, TEAM, WARD, ZONE, compile, createWorld, elementId, quantize, spawnBody, spawnEnemy, step, type World } from '../src';
 
 const idle = (w: World, n: number) => { for (let k = 0; k < n; k++) step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); };
 const press = (w: World, over: object) => step(w, [quantize({ ...NO_INPUT, aimX: 32, aimY: 0, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
@@ -111,6 +111,19 @@ describe('chill, thaw and freeze', () => {
     expect(b.frozen[e]).toBe(0);
     expect(b.chill[e]).toBeCloseTo(STATUS.freezeKeeps, 6);
     expect(b.burn[e]).toBe(0);
+  });
+});
+
+describe('a freeze on a wizard', () => {
+  it('lasts STATUS.freezeWizard of what it does on an enemy', () => {
+    const held = (kind: number): number => {
+      const w = createWorld(1, 1, { dummies: false }), b = w.bodies, i = kind === KIND.wizard ? 0 : spawnEnemy(w, ARCH.brute, 3, 0, {});
+      b.chill[i] = b.wet[i] = b.soak[i] = 1;
+      freezeBody(w, i);
+      return b.frozen[i];
+    };
+    expect(held(KIND.enemy)).toBe(T(STATUS.freeze));
+    expect(held(KIND.wizard)).toBe(T(STATUS.freeze * STATUS.freezeWizard));
   });
 });
 

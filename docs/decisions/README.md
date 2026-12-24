@@ -26,6 +26,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
+- 2026-12-24 · [Rain wets the ground it falls on, and ice is a clear sheet over it](design/2026-12-24-rain-wets-the-ground.md) · *proposed*
 
 ## Design
 
@@ -201,6 +202,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-24 · [Rain wets the ground it falls on, and ice is a clear sheet over it](design/2026-12-24-rain-wets-the-ground.md) · *proposed*
 - 2026-12-23 · [The Regeneration aura is quiet](design/2026-12-23-quiet-regeneration-aura.md)
 - 2026-12-23 · [Several Sigil buffs on one wizard keep their own looks, each fainter](design/2026-12-23-several-buffs-each-fainter.md)
 - 2026-12-23 · [An elemental ward is an arc of light over the head, and Life makes you a little bigger](design/2026-12-23-ward-arc-over-the-head.md)
@@ -345,6 +347,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)
 - 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)
+- 2026-12-24 · [Wet and frozen ground is made of the ground's own picture](code/2026-12-24-wet-ground-reads-the-ground.md)
 - 2026-12-24 · [Worked stone is a rule of the ground at a cliff's foot](code/2026-12-24-worked-stone.md)
 - 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
 - 2026-12-23 · [The keeper's stone lends a real ward, kept up by a seat nobody has](code/2026-12-23-a-ward-nobody-cast.md)

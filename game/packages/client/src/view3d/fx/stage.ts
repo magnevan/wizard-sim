@@ -22,6 +22,10 @@ export const FX_U = {
   uRes: { value: new THREE.Vector2(1, 1) },
   uNear: { value: 0.5 },
   uFar: { value: 500 },
+  /** The world as it was just drawn, before any effect (its light, not yet tone-mapped), for looks made of the ground under them. */
+  uScene: { value: null as THREE.Texture | null },
+  /** 1 while the grade's mask is drawn: a look that is ground, not a spell's light, leaves itself out, so it is graded with the ground. */
+  uGraded: { value: 0 },
 };
 
 /**
@@ -216,6 +220,8 @@ export class FxStage {
   /** The effects: particle batches and ground decals go here, never in the world scene. */
   readonly scene = new THREE.Scene();
   private rt: THREE.WebGLRenderTarget | null = null;
+  /** The world's picture copied, only with `samples` 0: the effects then draw into the very texture they would read. */
+  private rtScene: THREE.WebGLRenderTarget | null = null;
   /** MSAA samples on the world's picture (0, 2 or 4; the game's Edge smoothing setting). */
   samples = 4;
   /** Skip the effects' pass, their grade mask and the haze (the F7 panel's cost switches: cost-switches.ts). */
@@ -456,6 +462,8 @@ export class FxStage {
       // three copies the target's depth into the texture after each render; the effects' is left out when none of them
       // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
       this.rt.resolveDepthBuffer = writesDepth(this.scene);
+      // (with samples the texture is the resolved copy, left alone until the effects are done: as the depth is)
+      FX_U.uScene.value = this.samples ? this.rt.texture : this.copyScene(renderer, size);
       try {
         renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
       } finally { this.rt.resolveDepthBuffer = true; }
@@ -487,6 +495,17 @@ export class FxStage {
     if (this.settle > 0 && --this.settle > 0) loadTiming.detail('frame 2 of 2');
   }
 
+  private copyScene(renderer: THREE.WebGLRenderer, size: THREE.Vector2): THREE.Texture {
+    if (this.rtScene?.width !== size.x || this.rtScene.height !== size.y) {
+      this.rtScene?.dispose();
+      this.rtScene = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
+      renderer.initRenderTarget(this.rtScene);
+    }
+    renderer.copyTextureToTexture(this.rt!.texture, this.rtScene.texture);
+    renderer.setRenderTarget(this.rt);
+    return this.rtScene.texture;
+  }
+
   /**
    * The grade's mask: the effects again, alone on black, hidden behind the world by its depth. Drawn once the frame's
    * target is done with (leaving it resolves it), never by copying out of it mid-frame and drawing on: three discards a
@@ -503,7 +522,8 @@ export class FxStage {
     renderer.setRenderTarget(this.rtMask); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
     renderer.setClearColor(cc, ca);
     DEPTH_COPY.uniforms.tDepth.value = this.rt!.depthTexture; this.depthQuad.render(renderer);
-    renderer.render(this.scene, fxCamera);
+    FX_U.uGraded.value = 1;
+    try { renderer.render(this.scene, fxCamera); } finally { FX_U.uGraded.value = 0; }
   }
 
   /**
@@ -548,7 +568,7 @@ export class FxStage {
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
   }
 
-  dispose(): void { this.last = null; this.turn++; this.anyTarget.dispose(); this.rt?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
+  dispose(): void { this.last = null; this.turn++; this.anyTarget.dispose(); this.rt?.dispose(); this.rtScene?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
 }
 
 /** Whether anything shown under `o` draws into the depth buffer (an ice spike, a frost missile). */

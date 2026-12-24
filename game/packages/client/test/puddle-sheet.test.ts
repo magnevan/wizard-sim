@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { World } from '@wizard-sim/sim';
-import { puddleSheet } from '../src/view3d/fx/water';
+import { puddleSheet } from '../src/view3d/fx/wet-ground';
 
 /** As much of a world as the sheet reads: who is seated, and where they stand. */
 const party = (at: [number, number][]): World => ({

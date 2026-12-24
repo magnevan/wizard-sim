@@ -543,7 +543,7 @@ export class MudBall implements MissileLook {
     drawWaterSplash(s, {
       key: `mud:${r.slot}:${r.t0}`, a: imp, clock: td, R: R3 * K.k.uKSlosh.v, douse: false, cx, cy: cz, beadX: head[0], beadY: head[2],
       wetX: cx, wetY: cz, coverX: head[0] + dir[0] * on * R3, coverY: head[2] + dir[2] * on * R3,
-      face: Math.atan2(dir[2], dir[0]), half: Math.PI, lead: K.k.uKLead.v, sheen: 0.2,
+      face: Math.atan2(dir[2], dir[0]), half: Math.PI, lead: K.k.uKLead.v,
     }, this.heightAt, lights);
   }
 

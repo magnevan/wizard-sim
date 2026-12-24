@@ -141,21 +141,21 @@ export function floorWindow(w: World, cam?: THREE.PerspectiveCamera, ground = 0)
 }
 
 export class SurfGrid {
-  /** The camera window, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5), a water (its puddle, 0..1 over its last second: water.ts). */
+  /** The camera window, one texel a cell, linear filtered: r fire, g its life left (0..1 over its last second), b its heat (Fire runes / 5). */
   grid: THREE.DataTexture | null = null;
   /** The burning cells, packed from texel 0: (cell index, life 0..1, heat 0..1, floor height). */
   readonly burning = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
   /** How many burning cells, and the box round them (three's x, z) or null. */
   count = 0;
   box: { x0: number; z0: number; x1: number; z1: number } | null = null;
-  /** The box round the wet cells (puddles), or null while the floor is dry. */
-  wet: { x0: number; z0: number; x1: number; z1: number } | null = null;
   /** The grid's shape: x, z of its corner, cell size, cells across and down. */
   readonly dims = new THREE.Vector4();
   readonly gridSize = new THREE.Vector2();
   /** Texture origin in sim cells and the sim stride. Particle seeds and fire ages stay in world space. */
   readonly origin = new THREE.Vector3();
+  /** The window's cells of ice and of water (the sim's cell numbers). */
   readonly ice: number[] = [];
+  readonly water: number[] = [];
 
   constructor(public heightAt: HeightAt) {}
 
@@ -179,25 +179,23 @@ export class SurfGrid {
     this.origin.set(view.x, view.z, d.gw);
     this.dims.set(-d.w / 2 + view.x * CELL, -d.h / 2 + view.z * CELL, CELL, 0);
     this.gridSize.set(width, height);
-    this.ice.length = 0;
+    this.ice.length = this.water.length = 0;
     const px = this.grid.image.data as Uint8Array, L = this.burning.image.data as Float32Array;
     let changed = false, m = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    let wx0 = Infinity, wz0 = Infinity, wx1 = -Infinity, wz1 = -Infinity;
     workAdd('surface grid cells', width * height);
     // Read each visible cell once for fire, puddles and ice. Never search beyond a row's right edge.
     for (let row = 0, i = 0; row < height; row++) {
       const start = (view.z + row) * d.gw + view.x;
       for (let c = start; c < start + width; c++, i++) {
         if (s.kind[c] === SURF.ice) this.ice.push(c);
-        if (s.kind[c] === SURF.none && (px[i * 4] | px[i * 4 + 3]) === 0) continue;
+        else if (s.kind[c] === SURF.water) this.water.push(c);
+        if (s.kind[c] !== SURF.fire && px[i * 4] === 0) continue;
         const fire = s.kind[c] === SURF.fire, life = fire ? Math.min(1, s.life[c] / FLOOR_FADE) : 0, heat = fire ? Math.min(1, s.heat[c] / 5) : 0;
         const r = fire ? 255 : 0, g = Math.round(life * 255), b = Math.round(heat * 255);
-        const a = s.kind[c] === SURF.water ? Math.round(Math.min(1, s.life[c] / FLOOR_FADE) * 255) : 0;
-        if (px[i * 4] !== r || px[i * 4 + 1] !== g || px[i * 4 + 2] !== b || px[i * 4 + 3] !== a) {
-          px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = a;
+        if (px[i * 4] !== r || px[i * 4 + 1] !== g || px[i * 4 + 2] !== b) {
+          px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b;
           changed = true;
         }
-        if (a) { const cx = c % d.gw, cz = Math.floor(c / d.gw); wx0 = Math.min(wx0, cx); wx1 = Math.max(wx1, cx); wz0 = Math.min(wz0, cz); wz1 = Math.max(wz1, cz); }
         if (!fire || m >= MAX_BURNING) continue;
         const x = -d.w / 2 + ((c % d.gw) + 0.5) * CELL, z = -d.h / 2 + (Math.floor(c / d.gw) + 0.5) * CELL;
         L[m * 4] = i; L[m * 4 + 1] = life; L[m * 4 + 2] = heat; L[m * 4 + 3] = this.heightAt(x, z);
@@ -209,8 +207,6 @@ export class SurfGrid {
     if (m || this.count) this.burning.needsUpdate = true;
     this.count = m;
     this.box = m ? { x0: x0 - 1.5, z0: z0 - 1.5, x1: x1 + 1.5, z1: z1 + 1.5 } : null;
-    // a cell and a half round the wet cells: the puddle's ragged edge reaches past its cell
-    this.wet = wx1 >= wx0 ? { x0: -d.w / 2 + (wx0 - 1.5) * CELL, z0: -d.h / 2 + (wz0 - 1.5) * CELL, x1: -d.w / 2 + (wx1 + 2.5) * CELL, z1: -d.h / 2 + (wz1 + 2.5) * CELL } : null;
   }
 
   dispose(): void { this.grid?.dispose(); this.burning.dispose(); }

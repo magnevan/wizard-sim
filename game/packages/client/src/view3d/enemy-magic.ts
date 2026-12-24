@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, riftHeld, riftHeldBy, type World } from '@wizard-sim/sim';
 import campUrl from '../../../../content/assets/shaman/camp.jpg?url';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
 import type { Bodies3D } from './bodies';
@@ -286,21 +287,29 @@ function campPicture(): THREE.Texture {
   get(); return t;
 }
 
-/** Four fingers over a torn edge, from a hole on their left to the cloth on their right: bent, knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
+/** A goblin's hand and arm out of the hole on their left, its fingers hooked over the torn edge on to the cloth on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
 function handGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [], up = new THREE.Vector3(0, 1, 0), skin = new THREE.Color(0x7f9c33), palm = new THREE.Color(0x46601f), claw = new THREE.Color(0xe6d9a8);
-  const bar = (a: THREE.Vector3, b: THREE.Vector3, r: number, c: THREE.Color): void => {
-    const d = b.clone().sub(a), g = new THREE.CapsuleGeometry(r, d.length(), 3, 7).toNonIndexed().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => c.toArray()).flat(), 3)); parts.push(g);
+  const parts: THREE.BufferGeometry[] = [], skin = new THREE.Color(0x70892f), deep = new THREE.Color(0x120a20), claw = new THREE.Color(0xe6d9a8);
+  const add = (g: THREE.BufferGeometry, tint: (i: number) => THREE.Color): void => {
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, (_, i) => tint(i).toArray()).flat(), 3)); g.deleteAttribute('uv'); parts.push(g);
   };
-  for (let n = 0; n < 4; n++) {
-    // (splayed: they stand further apart the further out)
-    const far = 0.4 - 0.07 * Math.abs(n - 1.8), v = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, (n - 1.5) * (0.155 + 0.17 * Math.max(0, x)) - 0.12 * Math.max(0, x), z);
-    bar(v(-0.14, 0), v(0.08, 0.19), 0.066, palm); bar(v(0.08, 0.19), v(far, 0.1), 0.06, skin); bar(v(far + 0.02, 0.095), v(far + 0.13, 0.03), 0.034, claw);
+  /** A limb through `at`, `r` thick at each of them, rounded off at its end. */
+  const limb = (at: [number, number, number][], r: number[], from: THREE.Color, to: THREE.Color): void => {
+    const curve = new THREE.CatmullRomCurve3(at.map((p) => new THREE.Vector3(...p))), N = 12, M = 8, g = new THREE.TubeGeometry(curve, N, 1, M), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    const thick = (k: number): number => { const f = k * (r.length - 1), i = Math.min(r.length - 2, Math.floor(f)); return r[i] + (r[i + 1] - r[i]) * (f - i); };
+    for (let i = 0; i < p.count; i++) { const k = Math.floor(i / (M + 1)) / N; curve.getPointAt(k, c); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(thick(k)).add(c); p.setXYZ(i, v.x, v.y, v.z); }
+    add(g, (i) => from.clone().lerp(to, Math.floor(i / (M + 1)) / N));
+    const end = at[at.length - 1]; add(new THREE.SphereGeometry(r[r.length - 1], M, 6).translate(...end), () => to);
+  };
+  const back = new THREE.SphereGeometry(1, 14, 10); back.scale(0.21, 0.2, 0.1).rotateZ(0.25).translate(-0.17, -0.02, 0.13); add(back, () => skin);
+  limb([[-0.66, -0.72, -0.3], [-0.5, -0.36, -0.05], [-0.26, -0.07, 0.1]], [0.09, 0.11, 0.13], deep, skin);
+  // (first finger to little one, and the thumb under the edge)
+  for (const [y, far, lift, thin] of [[0.13, 0.3, 0.1, 1], [0.045, 0.37, 0.03, 1.05], [-0.045, 0.34, -0.05, 1], [-0.125, 0.24, -0.11, 0.85]]) {
+    limb([[-0.12, y * 0.9, 0.15], [0.05, y + lift * 0.3, 0.25], [far - 0.07, y + lift * 0.9, 0.17], [far, y + lift * 1.1, 0.07]], [0.062 * thin, 0.06 * thin, 0.05 * thin, 0.04 * thin], skin, skin);
+    limb([[far - 0.01, y + lift * 1.1, 0.085], [far + 0.05, y + lift * 1.2, 0.05], [far + 0.1, y + lift * 1.35, 0.03]], [0.034 * thin, 0.026 * thin, 0.006], claw, claw);
   }
-  const g = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) g.setAttribute(name, new THREE.Float32BufferAttribute(parts.flatMap((p) => [...p.attributes[name].array]), 3));
-  return g;
+  limb([[-0.22, 0.1, 0.14], [-0.12, 0.26, 0.15], [-0.01, 0.33, 0.08]], [0.065, 0.055, 0.042], skin, skin);
+  return mergeGeometries(parts)!;
 }
 /** One of each for every portal's hand. */
 const HAND = handGeometry(), HAND_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });

@@ -843,7 +843,7 @@ function stageRing(world: World, view: View3D, what: RingMoment, ticks: number):
     k = 0;
     if (what === 'works' || what === 'ajar') {
       for (let i = MAX_SEATS; i < b.kind.length; i++) if (courtFoe(world, i)) b.hp[i] = 0;
-      for (let i = 0; i < MAX_SEATS; i++) if (b.kind[i] === KIND.wizard) [b.x[i], b.y[i]] = what === 'ajar' ? byRing(world, [20.5 + i * 6.5, -2.5 + i]) : onRing(world, 5.5 + i * 2, 18.5);
+      for (let i = 0; i < MAX_SEATS; i++) if (b.kind[i] === KIND.wizard) [b.x[i], b.y[i]] = what === 'ajar' ? byRing(world, [20.8 + i * 6.6, -4 + i]) : onRing(world, 5.5 + i * 2, 18.5);
       const now = () => (what === 'works' ? (ringWorks(world) ?? 0) > LOOSE.works.holds + 0.3 : tugging(0, world.clock[0] / 60).tug > 0.95 && world.court!.state[CF.peace] > T(2));
       for (let n = 0; n < 900 && !now(); n++) tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));
       return () => tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT));

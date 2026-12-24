@@ -16,7 +16,7 @@ import { CapView } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 import { orderSlots } from './slot-order';
-import { WardChips } from './ward-chips';
+import { WARD_ROOM, WardChips } from './ward-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { styleCap } from './hud-core';
 
@@ -24,6 +24,10 @@ import { styleCap } from './hud-core';
 const ROOT_W = 1130, ROOT_H = 243;
 const LEFT = { x: 0, y: 74, w: 310, h: 165 }, MAIN = { x: 270, y: 51, w: 580, h: 192 }, RIGHT = { x: 810, y: 84, w: 320, h: 155 };
 const BANNER = { x: 370, y: 0 };
+/** The wards' row, over the health panel and under the line a prompt ends on (hud-core.ts promptAt). why: code/2026-12-24-a-held-press-is-a-walk */
+const WARDS = { x: LEFT.x + 22, y: LEFT.y - 20 };
+/** The guard's chip: its place alone, and beside the wards, which then have only the room before it. */
+const GUARD = { x: LEFT.x + 26, y: LEFT.y - 22, beside: { x: LEFT.x + 136, y: LEFT.y - 10 } };
 const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
 /** The box's share of the window: at most this fraction of its height and width, never below MIN_SCALE. */
 const SHARE_H = 0.25, SHARE_W = 0.94, MIN_SCALE = 0.5;
@@ -130,7 +134,7 @@ export class PaintedHud {
   private slotsBox = mk('div', 'a');
   private slots: Slot[] = [];
   private chip = mk('div', 'chip'); private chipFill = mk('s'); private chipIcon = img('shield');
-  private shown = false; private bannerKey = ''; private chipQ = -1; private chipOn = false; private bannerOn = false; private chanQ = -1;
+  private shown = false; private bannerKey = ''; private chipQ = -1; private chipOn = false; private chipBeside = false; private bannerOn = false; private chanQ = -1;
   private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = ''; private bindN = -1;
   /** The box on the window (CSS px), as last placed. */
   private box = { x: 0, y: 0, w: 0, h: 0 };
@@ -155,7 +159,6 @@ export class PaintedHud {
   private seat = 0;
   private at = { x: 0, y: 0, t: 0 };
   /** Where the wards' row starts (base px). */
-  private wardsY = LEFT.y - 48;
   private readonly lacks = new Set<Element>();
   private press: { x: number; y: number; ms: number } | null = null;
 
@@ -203,10 +206,10 @@ export class PaintedHud {
     (bn.firstChild as HTMLElement).style.cssText += 'left:0;top:0;width:380px;height:61px';
     r.append(bn);
     // the guard's chip, over the left panel
-    place(this.chip, LEFT.x + 26, LEFT.y - 22); this.chip.style.display = 'none';
+    place(this.chip, GUARD.x, GUARD.y); this.chip.style.display = 'none';
     this.chan.style.display = 'none';
     this.chip.append(this.chipIcon, mk('div', 'g', this.chipFill));
-    place(this.wards.root, LEFT.x + 22, LEFT.y - 48);
+    place(this.wards.root, WARDS.x, WARDS.y);
     r.append(this.chip, this.tag, this.wards.root);
     r.append(this.hint, this.toast);
     place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
@@ -249,7 +252,7 @@ export class PaintedHud {
   private overWard(e: MouseEvent): number {
     if (!this.shown || this.blocked?.() || e.target !== this.field) return -1;
     const { x, y, w } = this.box, k = w / ROOT_W;
-    return this.wards.at((e.clientX - x) / k - LEFT.x - 22, (e.clientY - y) / k - this.wardsY);
+    return this.wards.at((e.clientX - x) / k - WARDS.x, (e.clientY - y) / k - WARDS.y);
   }
 
   private hover(e: PointerEvent): void {
@@ -384,14 +387,16 @@ export class PaintedHud {
       else cap.pool(Math.round(max), s.runes[i * N_EL + id - 1]);
     }
     this.slotsOf(w, i, bm);
-    this.wards.update(w, i);
+    this.wards.update(w, i, info.guard ? GUARD.beside.x - WARDS.x - 8 : WARD_ROOM);
     this.bannerOf(info, t);
     this.mode = info.mode;
     if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
     if (runes > 2 && !shieldStory(w) && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
     // the guard in your hands
     const g = info.guard, on = !!g;
-    if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; this.wardsY = LEFT.y - (on ? 74 : 48); this.wards.root.style.top = `${this.wardsY}px`; } // (the guard's chip takes the place under them)
+    if (on !== this.chipOn) { this.chipOn = on; this.chip.style.display = on ? '' : 'none'; }
+    const beside = on && this.wards.shown;
+    if (beside !== this.chipBeside) { this.chipBeside = beside; const at = beside ? GUARD.beside : GUARD; this.chip.style.left = `${at.x}px`; this.chip.style.top = `${at.y}px`; }
     if (g) {
       const q = Math.round(g.k * 100);
       if (q !== this.chipQ) { this.chipQ = q; this.chipFill.style.width = `${q}%`; this.chipFill.style.background = X.EL[g.el][2]; }

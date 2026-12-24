@@ -17,6 +17,9 @@ import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
 
+/** ms a left press on the HUD may last and still be a click on it; held longer it is a walk. why: code/2026-12-24-a-held-press-is-a-walk */
+const HUD_CLICK_MS = 300;
+
 export class KeyboardMouse {
   private presses: number[] = [];
   private held = 0;
@@ -30,6 +33,8 @@ export class KeyboardMouse {
   /** What on the HUD takes a left press for itself, such as a ward's chip: `press` says whether it does, and then `release` is its too. */
   hud: { press(e: PointerEvent): boolean; release(e: PointerEvent): void } | null = null;
   private onHud = false;
+  /** When the HUD took that press (event time, ms). */
+  private hudSince = 0;
   /** Clicks on the HUD's wards not sent yet: [WARD_CLICK kind, the other wizard's seat]. */
   private wardClicks: [number, number][] = [];
   private sx = 0;
@@ -74,7 +79,7 @@ export class KeyboardMouse {
     this.mouse = now;
     // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first
     // one's button then does nothing when it goes up.
-    if (down & 1) this.onHud = !!this.hud?.press(e);
+    if (down & 1) { this.onHud = !!this.hud?.press(e); this.hudSince = e.timeStamp; }
     if (down & 1 && !this.onHud) {
       const swap = this.queued && (this.held & BTN.weapon) !== 0;
       if (e.shiftKey) { if (swap) this.held &= ~BTN.weapon; this.held |= BTN.area; this.placeFrom = null; } else this.walking = true;
@@ -85,7 +90,7 @@ export class KeyboardMouse {
       if (swap) this.held &= ~BTN.area;
       this.held |= e.shiftKey || swap ? BTN.weapon : BTN.force;
     }
-    if (up & 1 && this.onHud) { this.onHud = false; this.hud?.release(e); }
+    if (up & 1 && this.onHud) { this.onHud = false; if (e.timeStamp - this.hudSince <= HUD_CLICK_MS) this.hud?.release(e); }
     else if (up & 1) { this.walking = false; this.held &= ~BTN.area; }
     if (up & 2) this.held &= ~(BTN.force | BTN.weapon);
   }
@@ -93,6 +98,7 @@ export class KeyboardMouse {
   /** The input for the next tick for the wizard in `seat`. */
   sample(w: World, seat: number): PlayerInput {
     this.queued = w.seats.queueLen[seat] > 0;
+    if (this.onHud && performance.now() - this.hudSince > HUD_CLICK_MS) { this.onHud = false; this.walking = true; }
     // the cursor is read at the height the wizard stands on, so aim and walking go where it points on the screen
     const p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, w.bodies.x[seat], w.bodies.y[seat]));
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];

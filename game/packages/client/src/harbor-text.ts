@@ -2,10 +2,10 @@
 import { BAY, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, T, atLamp, atShutters, harborFought, harborPhase, inQuarry, isHarbor, lampPhase, type World } from '@wizard-sim/sim';
 import { downPrompt, type BatteryPrompt } from './battery-text';
 
-const HAUL: BatteryPrompt = { keys: [{ key: 'x', hold: true }] };
+const HAUL: BatteryPrompt = { head: 'Shut the doors', keys: [{ key: 'x', hold: true }] };
 const COLD: BatteryPrompt = { head: 'You\'ve learned to call cold', keys: [{ key: 'cold' }, 'then', { key: 'rmb', hold: true }] };
 
-const MEND: BatteryPrompt = { keys: [{ key: 'x' }] };
+const MEND: BatteryPrompt = { head: 'Mend the well', keys: [{ key: 'x' }] };
 const LIGHTNING: BatteryPrompt = { head: 'You\'ve learned to call lightning', keys: [{ key: 'lightning' }, 'then', { key: 'rmb', hold: true }] };
 
 /** s after Cold or Lightning comes that its keys are shown: it has landed in everybody. */

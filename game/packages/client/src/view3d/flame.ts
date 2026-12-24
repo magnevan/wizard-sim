@@ -24,8 +24,10 @@ const BAR = 5;
 /** Arrows drawn in a rank, how fast they fall (u a tick), how far they come from the north for each u they fall and at most from either side, and ticks they stay in the ground. */
 const PER_RANK = 40, FALL = 0.45, LEAN = 1.1, SLANT = 0.5, STUCK = 40;
 const UP = new THREE.Vector3(0, 1, 0);
-/** u south of the line the tint and the arrows reach: the whole stretch. */
+/** u south of the line the arrows fall. */
 const DEPTH = 18;
+/** u past the ground the arrows can hit over which the tint fades out: all of that ground is at full strength. */
+const EDGE = 1.4;
 const WOOD = new THREE.Color(0xffffff), CHAR = new THREE.Color(0x2c2623);
 /** The ditch's two lengths, x from and to, either side of the causeway, and how far its floor lies below the lawn, u. */
 const DITCH = [[-42, -34], [-22, 42]] as const, DITCH_DEEP = 3.2;
@@ -57,6 +59,18 @@ function softEdges(west: number, east: number, ends: number): THREE.DataTexture 
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
+}
+
+/** Archer n's share of the tint, centred on the share: the arrows' whole reach north to south, and EDGE more past each outer side of the stretch. */
+function sharePlane(n: number): THREE.PlaneGeometry {
+  const [x0, x1] = archerShare(n), west = n ? 0 : EDGE, east = n === FLAME.archers.length - 1 ? EDGE : 0;
+  return new THREE.PlaneGeometry(x1 - x0 + west + east, FLAME.deep + FLAME.cartEdge + 2 * EDGE).rotateX(-Math.PI / 2).translate((east - west) / 2, 0, 0);
+}
+
+/** The tint over the westernmost share, the ones between and the easternmost: each fades only over the EDGE outside the reach. */
+function tintMaterials(): THREE.MeshBasicMaterial[] {
+  const [a, b] = FLAME.stretch, share = (b - a) / FLAME.archers.length, ends = EDGE / (FLAME.deep + FLAME.cartEdge + 2 * EDGE), side = EDGE / (share + EDGE);
+  return [[side, 0], [0, 0], [0, side]].map(([west, east]) => new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(west, east, ends) }));
 }
 
 /** The goblins' log cart (10 u long, standing on 0), fetched once and tried again until it comes. */
@@ -134,7 +148,7 @@ export class FlameView {
   private well: ShieldWell;
   private zone: THREE.Mesh[] = [];
   /** The archers' shares of the ground, west to east: the outer two fade out at the stretch's ends. */
-  private tints = [[0.6, 0], [0, 0], [0, 0.6]].map(([west, east]) => new THREE.MeshBasicMaterial({ color: 0xff3a20, transparent: true, opacity: 0, depthWrite: false, alphaMap: softEdges(west, east, 0.3) }));
+  private tints = tintMaterials();
   /** The ground the warning volley lands on. */
   private warned: THREE.Mesh;
   /** Its arrows are out of sight in the mesh. */
@@ -172,9 +186,7 @@ export class FlameView {
 
     this.well = new ShieldWell(fx, site.pylon - site.well[0], FLAME.lineY - site.well[1]);
 
-    const [a, b] = FLAME.stretch;
-    const share = new THREE.PlaneGeometry((b - a) / FLAME.archers.length, DEPTH).rotateX(-Math.PI / 2);
-    this.zone = FLAME.archers.map(() => new THREE.Mesh(share, this.tints[1]));
+    this.zone = FLAME.archers.map((_, n) => new THREE.Mesh(sharePlane(n), this.tints[1]));
     this.arrows = new THREE.InstancedMesh(arrowGeometry().rotateZ(-Math.PI / 2).translate(0, 0.55, 0), stoneMaterial(0.25), PER_RANK * FLAME.ranks + WARNING);
     this.arrows.frustumCulled = false;
     this.arrows.castShadow = true;
@@ -342,7 +354,7 @@ export class FlameView {
     for (const m of this.tints) m.opacity = glow;
     this.zone.forEach((m, n) => {
       const [x0, x1] = archerShare(n);
-      m.position.copy(ground((x0 + x1) / 2, DEPTH / 2)).y += 0.05;
+      m.position.copy(ground((x0 + x1) / 2, (FLAME.deep - FLAME.cartEdge) / 2)).y += 0.05;
       m.visible = due && arrowsOf(w, n, FLAME.ranks - 1) === 'land';
     });
     this.markSafe(w, ground, due);

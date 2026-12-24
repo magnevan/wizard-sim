@@ -2,7 +2,7 @@
 import { MAX_SEATS, QS, T, atEarthWell, beating, hammerStopped, markerOf, quarryFought, type World } from '@wizard-sim/sim';
 import { THE_END, downPrompt, type BatteryPrompt } from './battery-text';
 
-const MEND: BatteryPrompt = { keys: [{ key: 'x', hold: true }] };
+const MEND: BatteryPrompt = { head: 'Steady the well', keys: [{ key: 'x', hold: true }] };
 const EARTH: BatteryPrompt = { head: 'You\'ve learned to call earth', keys: [{ key: 'earth' }, 'then', { key: 'rmb', hold: true }] };
 
 /** s after the hammer stops that Earth's keys are shown: it has landed in everybody. And u from the cut's marker where the opening ends. */

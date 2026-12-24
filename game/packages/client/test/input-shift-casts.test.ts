@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BTN } from '@wizard-sim/sim';
+import { BTN, createWorld } from '@wizard-sim/sim';
 import { KeyboardMouse } from '../src/input';
 
 /** Shift+LMB is Place and Shift+RMB the burst (the Shift casts swap); a Place drag stays a Place until its button is released. */
 function rig() {
   const win: Record<string, (e: unknown) => void> = {}, tgt: Record<string, (e: unknown) => void> = {};
   vi.stubGlobal('addEventListener', (t: string, f: (e: unknown) => void) => { win[t] = f; });
-  const km = new KeyboardMouse({ addEventListener: (t: string, f: (e: unknown) => void) => { tgt[t] = f; } } as unknown as HTMLElement, { screenToWorld: () => ({ x: 0, y: 0 }) } as never);
+  const km = new KeyboardMouse({ addEventListener: (t: string, f: (e: unknown) => void) => { tgt[t] = f; } } as unknown as HTMLElement, { screenToWorld: () => ({ x: 0, y: 0 }), bodyUnder: () => -1 } as never);
   const st = () => km as unknown as { held: number; walking: boolean; queued: boolean };
-  const down = (buttons: number, shiftKey: boolean) => tgt.pointerdown({ buttons, shiftKey, clientX: 0, clientY: 0 });
-  const move = (buttons: number, shiftKey: boolean) => win.pointermove({ buttons, shiftKey, clientX: 0, clientY: 0 });
-  const up = (buttons: number) => win.pointerup({ buttons, shiftKey: false });
+  const down = (buttons: number, shiftKey: boolean, timeStamp = 0) => tgt.pointerdown({ buttons, shiftKey, clientX: 0, clientY: 0, timeStamp });
+  const move = (buttons: number, shiftKey: boolean) => win.pointermove({ buttons, shiftKey, clientX: 0, clientY: 0, timeStamp: 0 });
+  const up = (buttons: number, timeStamp = 0) => win.pointerup({ buttons, shiftKey: false, timeStamp });
   return { km, st, down, move, up };
 }
 
@@ -38,6 +38,23 @@ describe('mouse casts', () => {
     b.move(2, false);
     expect(b.st().held).toBe(BTN.force);
     expect(seen).toEqual(['press', 'release', 'press', 'release']);
+  });
+
+  it('a press on the HUD held too long for a click is not handed back to it, and walks', () => {
+    const seen: string[] = [], hud = { press: () => true, release: () => { seen.push('release'); } };
+    const a = rig(); a.km.hud = hud;
+    a.down(1, false, 1000); a.up(0, 1200);
+    expect(seen).toEqual(['release']);
+    a.down(1, false, 2000); a.up(0, 5000);
+    expect(seen).toEqual(['release']);
+    const w = createWorld(1, 1, {}), now = vi.spyOn(performance, 'now').mockReturnValue(10100);
+    a.down(1, false, 10000); a.km.sample(w, 0);
+    expect(a.st().walking).toBe(false);
+    now.mockReturnValue(10400); a.km.sample(w, 0);
+    expect(a.st().walking).toBe(true);
+    a.up(0, 10500);
+    expect([a.st().walking, seen.length]).toEqual([false, 1]);
+    now.mockRestore();
   });
 
   it('a Place drag stays a Place when Shift is let go, until the button is', () => {

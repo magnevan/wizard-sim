@@ -2,12 +2,12 @@
   "district": {
     "start court": {
       "work": {
-        "ray tris aim": 19268,
+        "ray tris aim": 179,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 1867,
+        "ray tris aim /tick": 10,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -38,7 +38,7 @@
           "walked": 760,
           "updated": 30,
           "calls": 60,
-          "tris": 165720
+          "tris": 199760
         },
         "water": {
           "walked": 90,
@@ -96,12 +96,12 @@
     },
     "court": {
       "work": {
-        "ray tris aim": 11742,
+        "ray tris aim": 20,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 1174,
+        "ray tris aim /tick": 13,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -190,13 +190,13 @@
     },
     "gorge": {
       "work": {
-        "ray tris aim": 24439,
+        "ray tris aim": 83,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 443,
-        "ray tris aim /tick": 2455,
+        "ray tris aim /tick": 27,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -224,7 +224,7 @@
           "tris": 25410
         },
         "ground": {
-          "walked": 710,
+          "walked": 860,
           "updated": 30,
           "calls": 120,
           "tris": 898840
@@ -285,13 +285,13 @@
     },
     "cliff": {
       "work": {
-        "ray tris aim": 11601,
+        "ray tris aim": 260,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris fader": 2363,
-        "ray tris aim /tick": 1132,
+        "ray tris fader": 24,
+        "ray tris aim /tick": 34,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 20690
+          "tris": 320
         },
         "buildings": {
           "walked": 180,
@@ -315,14 +315,14 @@
         "walls": {
           "walked": 2550,
           "updated": 20,
-          "calls": 70,
-          "tris": 20200
+          "calls": 30,
+          "tris": 240
         },
         "ground": {
           "walked": 700,
           "updated": 30,
           "calls": 100,
-          "tris": 831270
+          "tris": 2026360
         },
         "water": {
           "walked": 90,
@@ -334,7 +334,7 @@
           "walked": 200,
           "updated": 30,
           "calls": 20,
-          "tris": 69600
+          "tris": 146400
         },
         "lamps": {
           "walked": 40,
@@ -375,18 +375,18 @@
       },
       "walked": 6940,
       "updated": 1540,
-      "calls": 300,
-      "tris": 957630
+      "calls": 180,
+      "tris": 2248980
     },
     "infirmary bend": {
       "work": {
-        "ray tris aim": 19092,
+        "ray tris aim": 27,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 330,
-        "ray tris aim /tick": 1951,
+        "ray tris aim /tick": 51,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -475,12 +475,12 @@
     },
     "harbor stair": {
       "work": {
-        "ray tris aim": 12345,
+        "ray tris aim": 20,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 1042,
+        "ray tris aim /tick": 13,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -492,8 +492,8 @@
         "foliage": {
           "walked": 1640,
           "updated": 20,
-          "calls": 60,
-          "tris": 13020
+          "calls": 30,
+          "tris": 3970
         },
         "buildings": {
           "walked": 180,
@@ -504,8 +504,8 @@
         "walls": {
           "walked": 2560,
           "updated": 20,
-          "calls": 100,
-          "tris": 19090
+          "calls": 60,
+          "tris": 7500
         },
         "ground": {
           "walked": 830,
@@ -564,19 +564,19 @@
       },
       "walked": 6830,
       "updated": 1540,
-      "calls": 340,
+      "calls": 220,
       "tris": 2239790
     }
   },
   "opening": {
     "start court": {
       "work": {
-        "ray tris aim": 18815,
+        "ray tris aim": 283,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 1792,
+        "ray tris aim /tick": 21,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -665,13 +665,13 @@
     },
     "main gate": {
       "work": {
-        "ray tris aim": 10497,
+        "ray tris aim": 269,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 401,
-        "ray tris aim /tick": 1930,
+        "ray tris aim /tick": 50,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -760,12 +760,12 @@
     },
     "road": {
       "work": {
-        "ray tris aim": 11611,
+        "ray tris aim": 15,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 994,
+        "ray tris aim /tick": 10,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -854,12 +854,12 @@
     },
     "battery": {
       "work": {
-        "ray tris aim": 21413,
+        "ray tris aim": 119,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris aim /tick": 2144,
+        "ray tris aim /tick": 23,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -948,13 +948,13 @@
     },
     "drill yard": {
       "work": {
-        "ray tris aim": 18967,
+        "ray tris aim": 269,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 3617,
-        "ray tris aim /tick": 1931,
+        "ray tris aim /tick": 60,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -1043,13 +1043,13 @@
     },
     "guards yard": {
       "work": {
-        "ray tris aim": 17336,
+        "ray tris aim": 319,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 46,
-        "ray tris aim /tick": 1731,
+        "ray tris aim /tick": 36,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -1138,13 +1138,13 @@
     },
     "gorge bridge": {
       "work": {
-        "ray tris aim": 21530,
+        "ray tris aim": 234,
         "surface grid cells": 15559,
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
         "ray tris fader": 199,
-        "ray tris aim /tick": 2259,
+        "ray tris aim /tick": 28,
         "aim bodies": 10,
         "veil slots": 247,
         "move bodies": 106,
@@ -1660,20 +1660,35 @@
         "opening/start court byCategory.props.walked: 710 -> 880 (count 729)",
         "opening/guards yard byCategory.props.walked: 690 -> 920 (count 762)"
       ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry on the haul road: the cliff spot now stands on its floor, among its rock faces and benches and with the harbor's rocks in the sun's shadow box (1.87M, under the 2.24M allowed at the harbor's stair); its floors, ramps and benches are 3k more ground triangles at the start court and a few more ground nodes at the gorge",
+      "raised": [
+        "district/start court byCategory.ground.tris: 165720 -> 199760 (count 166466)",
+        "district/gorge byCategory.ground.walked: 710 -> 860 (count 714)",
+        "district/cliff tris: 957630 -> 2248980 (count 1874149)",
+        "district/cliff byCategory.ground.tris: 831270 -> 2026360 (count 1688630)",
+        "district/cliff byCategory.props.tris: 69600 -> 146400 (count 121993)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's floors and ramps are in the map-wide ground meshes, which are drawn whole: all of the growth is in the ground category, 4.5k more triangles at the start court in the district room and 5k in the opening (0.3% of its frame)",
+      "raised": [
+        "crop/district tris: 22480 -> 24590 (gap 24588)",
+        "crop/opening tris: 122050 -> 124620 (gap 124614)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 22480,
-      "work.ray tris aim": 4230,
-      "work.ray tris aim /tick": 430
+      "tris": 24590
     },
     "opening": {
       "walked": 2480,
-      "tris": 122050,
-      "work.ray tris aim": 3750,
-      "work.ray tris aim /tick": 380
+      "tris": 124620
     }
   }
 }

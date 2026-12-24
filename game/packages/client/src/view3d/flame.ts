@@ -46,7 +46,7 @@ const DIES = 2.1;
 /** u south of the line somebody beside the cart is drawn, at least. */
 const BESIDE = 1.9;
 /** The guard sitting hurt, his sword out of his hand, held in his clip of getting up: s into it that he sits and that he is on one knee (live-pose.ts RISE takes over there), s it takes him to go down, and how far (clip s) and how often a second he breathes. */
-const SIT = { at: 0.29, knee: 0.8, down: 0.9, sway: 0.02, breaths: 0.35 };
+export const SIT = { at: 0.29, knee: 0.8, down: 0.9, sway: 0.02, breaths: 0.35 };
 /** Arrows in the warning volley. */
 const WARNING = 26;
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());

@@ -7,7 +7,7 @@
  * While the sergeant's maul is moving the yard's line is put away and its clock stands.
  * why: code/2026-12-22-captions-in-state, code/2026-12-22-lines-come-from-speakers
  */
-import { ambushThanks, soldierGoing, soldierStartled } from './ambush';
+import { AMBUSH, AS, ambushThanks, soldierGoing, soldierStartled } from './ambush';
 import { ROWS, rowCalls, rowLit, rowWaits } from './camp';
 import { byCrystal, sergeantArrives, sergeantAtGate, sergeantCame } from './battery-guard';
 import { BSTEP, askLight } from './battery-waves';
@@ -381,6 +381,8 @@ function tellRoad(w: World): void {
   if (settingOff(w, 0)) say(w, 'benchOff', 3);
   if (settingOff(w, 1)) say(w, 'pairOff', 3);
   if (soldierStartled(w)) say(w, 'startled', 1.5, { first: true });
+  if ((w.ambush?.state[AS.sat] ?? 0) > T(AMBUSH.asks)) say(w, 'lawnDown', 2, { again: AMBUSH.asksAgain });
+  else unsay(w, 'lawnDown');
   if (ambushThanks(w, TALK.thanks)) say(w, 'thanks', TALK.thanks, { first: true });
   if (soldierGoing(w)) say(w, 'toCamp', 4);
   tellGuard(w);

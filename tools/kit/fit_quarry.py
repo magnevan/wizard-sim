@@ -8,10 +8,12 @@ turns that node (glTF axes, the front at +z, u):
                   (turn about z; clockwise as seen from the front pushes the arm's tail down). Its origin is the post's
                   foot; the Earth well stands HAMMER.well u to its left, the slab's middle HAMMER.slab u to its right
   earth-well      its amber joints also in an emissive picture, so that the game can brighten and dim them
-  hammer-slab     its top level with the floor, all its hollows still over the floor
+  hammer-slab     level with the floor: all that shows of it, hollows too, lies in the last SLAB u over it
   quarry-wagon    `body`, `wheel-0` to `wheel-3` (turn about x) and `load`, two cut blocks in it; it is pushed toward +z
   quarry-crane    `crane` and `load`, the hanging block, its origin at the jib's end so that it can swing
-  quarry-face     a run of worked rock face, both ends cut flat and faced with stone of its own
+  quarry-face     a run of worked rock face, a slice of its own front stood round each cut end
+  quarry-block-…  the sheet of three cut blocks, each a file
+The out folder is the sources folder's kit-full (sources.py); slim.py then makes the game's copies.
 why: code/2026-12-24-quarry-models
 """
 import math, os, sys
@@ -21,6 +23,7 @@ from mathutils import Matrix, Vector
 
 SRC, OUT, *ONLY = sys.argv[sys.argv.index('--') + 1:]
 HAMMER = {'well': 5.1, 'slab': 6.4, 'pivot': 4.4, 'head': 4.0, 'raise': 40}      # u, deg; raised, a brute (3.6 u) stands clear under the head
+SLAB = (0.03, 0.12)       # what of the slab's top stands over the floor, u
 T, S, R = Matrix.Translation, Matrix.Diagonal, Matrix.Rotation
 
 
@@ -51,6 +54,12 @@ def picture(ob):
         if n.type == 'TEX_IMAGE' and any(l.to_socket.name == 'Base Color' for l in n.outputs['Color'].links): return n
 
 
+def picture_mid(ob, spots, share=0.65):
+    """Of some spots on its picture, the one that this share of them are darker than."""
+    im = picture(ob).image; w, h = im.size; px = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    return sorted(spots, key=lambda c: px[int(c.y * h) % h, int(c.x * w) % w, :3].sum())[int(len(spots) * share)]
+
+
 def repaint(ob, f):
     """Changes the base colour's picture: f takes and gives its pixels' r, g, b."""
     im = picture(ob).image; px = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(px); px = px.reshape(-1, 4)
@@ -76,7 +85,10 @@ def cut(ob, co, no):
     """Drops what lies past a plane and closes the cut."""
     bm = bmesh.new(); bm.from_mesh(ob.data)
     r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
-    bmesh.ops.holes_fill(bm, edges=[e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary], sides=0)
+    edges = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]; uv = bm.loops.layers.uv.active
+    paint = picture_mid(ob, [e.link_loops[0][uv].uv.copy() for e in edges]) if edges else None
+    for f in bmesh.ops.holes_fill(bm, edges=edges, sides=0)['faces']:      # the cut takes the colour of a spot on its edge, neither its darkest nor its lightest
+        for l in f.loops: l[uv].uv = paint
     bm.to_mesh(ob.data); bm.free()
 
 
@@ -110,12 +122,13 @@ def hammer():
     v = verts(head); block = v[v[:, 2] > 0.9 * HAMMER['head']]; stone = (block[:, 0].min() + block[:, 0].max()) / 2; face = v[v[:, 2] < 0.6, 0].min() - 0.12
     for p in head.data.vertices:      # its socket shorter, so that the beam reaches nearly to the stone
         if p.co.x < face: p.co.x = face + (p.co.x - face) * 0.5
-    v = verts(head); mouth = v[:, 0].min()
-    sock = v[v[:, 0] < mouth + 0.2]; sz = (sock[:, 2].min() + sock[:, 2].max()) / 2
-    head.data.transform(T((HAMMER['slab'] - stone, 0, 0.06))); mouth += HAMMER['slab'] - stone; sz += 0.06
-    beam = load('hammer-beam', 3500); lo, hi = box(beam)
-    end = Vector((mouth + 0.12, 0, sz)); piv = Vector((0, 0, HAMMER['pivot'])); reach = (end - piv).length; tail = 3.6
-    slope = math.atan2(piv.z - end.z, end.x)
+    v = verts(head); mouth = v[:, 0].min(); sock = v[v[:, 0] < mouth + 0.2]; sz = (sock[:, 2].min() + sock[:, 2].max()) / 2
+    head.data.transform(T((HAMMER['slab'] - stone, 0, SLAB[1]))); shift = HAMMER['slab'] - stone; mouth += shift; face += shift; sz += SLAB[1]
+    # the socket turned up to the beam's slope, about where it leaves the stone
+    piv = Vector((0, 0, HAMMER['pivot'])); neck = Vector((face, 0, sz)); slope = math.atan2(piv.z - neck.z, neck.x); bend = T(neck) @ R(slope, 4, 'Y') @ T(-neck)
+    for p in head.data.vertices:
+        if p.co.x < face: p.co = p.co.lerp(bend @ p.co, min(1, (face - p.co.x) / 0.12))
+    beam = load('hammer-beam', 3500); lo, hi = box(beam); reach = (neck - piv).length - (face - mouth) + 0.12; tail = 3.6
     beam.data.transform(T(piv) @ R(slope, 4, 'Y') @ S(((reach) / hi[0], 1.26 / (hi[1] - lo[1]), 1.26 / (hi[2] - lo[2]), 1)))
     # (the strap with the axle's hole is the beam's middle, so the tail is stretched apart from the reach)
     inv = R(-slope, 4, 'Y') @ T(-piv)
@@ -147,8 +160,6 @@ def well():
     print('  glowing share of the picture', round(float((hot > 0.5).mean()), 3))
 
 
-SLAB = (0.03, 0.12)
-
 
 def slab():
     ob = load('slab', 7000); lo, hi = box(ob); s = 5.0 / (hi[0] - lo[0])
@@ -158,20 +169,6 @@ def slab():
     for p in ob.data.vertices:
         p.co.z = SLAB[0] + (SLAB[1] - SLAB[0]) * (p.co.z - low) / -low if p.co.z > low - 0.01 else p.co.z
     ob.name = 'hammer-slab'
-
-
-def islands(ob):
-    """The mesh's loose parts, as lists of vertex numbers."""
-    par = list(range(len(ob.data.vertices)))
-    def f(i):
-        while par[i] != i: par[i] = par[par[i]]; i = par[i]
-        return i
-    for e in ob.data.edges:
-        a, b = map(f, e.vertices)
-        if a != b: par[a] = b
-    out = {}
-    for i in range(len(par)): out.setdefault(f(i), []).append(i)
-    return sorted(out.values(), key=len, reverse=True)
 
 
 def keep(ob, test):
@@ -196,7 +193,10 @@ BLOCK = 3.4
 
 
 def block(name):
-    a, b, turn = BLOCKS[name]; ob = stood(crop('blocks', 15000, a, b), BLOCK, math.radians(turn)); ob.name = name; thin(ob, 2600); return ob
+    a, b, turn = BLOCKS[name]; ob = stood(crop('blocks', 10 ** 9, a, b), BLOCK, math.radians(turn)); ob.name = name
+    top = np.percentile(verts(ob)[:, 2], 90)      # the splinters between the wedge holes pressed level with the stone
+    for p in ob.data.vertices: p.co.z = min(p.co.z, top)
+    thin(ob, 5000 if name == 'quarry-block-long' else 2600); return ob
 
 
 # the wagon's wheels in Meshy's model: their middles along it, their middle's height, radius, and where they begin out from its middle line
@@ -217,59 +217,55 @@ def wagon():
                 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(o.data); bm.free()
             lo, hi = box(w); c = Vector((lo + hi) / 2); print('  wheel', k, 'middle', [round(a, 3) for a in c], 'across', (hi - lo).round(3))
             w.data.transform(turn @ S((WAGON,) * 3 + (1,)) @ T(-c)); thin(w, 700); w.name = w.data.name = f'wheel-{k}'
-            p = turn @ (Vector((c.x + 0.25, c.y, c.z - floor)) * WAGON); at(w, *p); k += 1
-    ob.data.transform(turn @ S((WAGON,) * 3 + (1,)) @ T((0.25, 0, -floor))); thin(ob, 6000); ob.name = ob.data.name = 'body'
+            p = turn @ (Vector((c.x, c.y, c.z - floor)) * WAGON); at(w, *p); k += 1
+    ob.data.transform(turn @ S((WAGON,) * 3 + (1,)) @ T((0, 0, -floor))); thin(ob, 6000); ob.name = ob.data.name = 'body'
     long, cube = block('quarry-block-long'), block('quarry-block-cube')
     long.data.transform(T((-0.42, 0.05, 0)) @ S((0.8, 0.8, 0.95, 1))); cube.data.transform(T((0.47, 0.2, 0)) @ S((0.62, 0.95, 0.95, 1)) @ R(0.08, 4, 'Z'))
-    pile = join('load', long, cube); at(pile, 0, 0.16, 1.28)
+    pile = join('load', long, cube); at(pile, 0, 0.16 + 0.25 * WAGON, 1.28)
 
 
 def crane():
     ob = load('crane', 9000); lo, hi = box(ob); s = 6 / (hi[2] - lo[2]); ob.data.transform(S((s, s, s, 1)) @ T((0, -(lo[1] + hi[1]) / 2, -lo[2]))); ob.name = ob.data.name = 'crane'
-    v = verts(ob); tip = v[v[:, 0] < v[:, 0].min() + 0.5]; x, z = v[:, 0].min() + 0.35, tip[:, 2].min() + 0.1
+    v = verts(ob); foot = v[v[:, 2] < 1.5, 0]; ob.data.transform(T((-(foot.min() + foot.max()) / 2, 0, 0))); v = verts(ob); print('  its foot', round(foot.max() - foot.min(), 2), 'u across')      # it stands about its base, not its jib
+    tip = v[v[:, 0] < v[:, 0].min() + 0.5]; x, z = v[:, 0].min() + 0.35, tip[:, 2].min() + 0.1
     y = (tip[:, 1].min() + tip[:, 1].max()) / 2; rope = 1.5
     ld = load('crane-load', 4000); lo, hi = box(ld); k = 2.3 / (hi[2] - lo[2])
     ld.data.transform(T((0, 0, -rope)) @ S((k, k, k, 1)) @ T((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -hi[2])))
     # the rope up to the jib, in the paint of the load's own rope
-    top = max(ld.data.polygons, key=lambda p: p.center.z); uv = ld.data.uv_layers.active.data[top.loop_start].uv.copy()
-    bm = bmesh.new(); bmesh.ops.create_cone(bm, segments=8, radius1=0.065, radius2=0.065, depth=rope + 0.35); me = bpy.data.meshes.new('rope'); bm.to_mesh(me); bm.free()
+    knot = [ld.data.uv_layers.active.data[p.loop_start].uv for p in ld.data.polygons if p.center.z > -rope - 0.35]
+    uv = picture_mid(ld, knot, 0.25).copy()
+    n, rows = 9, 22; me = bpy.data.meshes.new('rope'); deep = rope + 0.35      # three strands, twisted
+    ring = lambda k: [(math.cos(a + k * 0.7) * d, math.sin(a + k * 0.7) * d, deep * (k / (rows - 1) - 0.5)) for a, d in ((i * math.tau / n, 0.055 if i % 3 else 0.085) for i in range(n))]
+    me.from_pydata([p for k in range(rows) for p in ring(k)], [], [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(rows - 1) for i in range(n)])
     r = bpy.data.objects.new('rope', me); bpy.context.collection.objects.link(r); me.transform(T((0, 0, -(rope - 0.05) / 2))); me.materials.append(ld.data.materials[0])
     lay = me.uv_layers.new(name=ld.data.uv_layers.active.name)
     for l in lay.data: l.uv = uv
     ld = join('load', ld, r); at(ld, x, y, z); print('  jib end', round(x, 2), round(y, 2), round(z, 2), 'the block hangs', round(z + box(ld)[0][2], 2), 'over the floor')
 
 
-def ends(ob, x, across):
-    """Gives a cut end stone of its own: a picture of the face's front, as seen square on, on every triangle in the plane x."""
-    from mathutils.bvhtree import BVHTree
-    me = ob.data; me.calc_loop_triangles(); v = verts(ob); lo, hi = v.min(0), v.max(0); tri = [t.vertices[:] for t in me.loop_triangles]
-    tree = BVHTree.FromPolygons([p.co for p in me.vertices], tri); im = picture(ob).image; w, h = im.size
-    px = np.empty(len(im.pixels), 'f'); im.pixels.foreach_get(px); px = px.reshape(h, w, 4); uv = me.uv_layers.active.data
-    H = 512; W = round(H * (hi[1] - lo[1]) / (hi[2] - lo[2])); out = np.ones((H, W, 4), 'f'); last = np.array((0.5, 0.35, 0.2))
-    for j in range(H):
-        for i in range(W):
-            p = Vector((across + (i + 0.5) / W * (hi[1] - lo[1]), lo[1] - 1, lo[2] + (j + 0.5) / H * (hi[2] - lo[2])))
-            at, n, f, _ = tree.ray_cast(p, Vector((0, 1, 0)))
-            if f is not None and n.y < -0.5:
-                a, b, c = (Vector(me.vertices[k].co) for k in tri[f]); e, g, q = b - a, c - a, at - a
-                d = e.dot(e) * g.dot(g) - e.dot(g) ** 2; s = (g.dot(g) * q.dot(e) - e.dot(g) * q.dot(g)) / d; t = (e.dot(e) * q.dot(g) - e.dot(g) * q.dot(e)) / d
-                A, B, C = (uv[k].uv for k in me.loop_triangles[f].loops); m = A + (B - A) * s + (C - A) * t
-                last = px[min(h - 1, max(0, int(m.y * h))), min(w - 1, max(0, int(m.x * w))), :3]
-            out[j, i, :3] = last
-    pic = bpy.data.images.new('quarry-face-end', W, H); pic.pixels.foreach_set(out.ravel()); pic.pack()
-    m = bpy.data.materials.new('quarry-face-end'); m.use_nodes = True; nt = m.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    t = nt.nodes.new('ShaderNodeTexImage'); t.image = pic; nt.links.new(t.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = 0.8
-    me.materials.append(m)
-    for p in me.polygons:
-        if all(abs(abs(me.vertices[k].co.x) - x) < 1e-3 for k in p.vertices):
-            p.material_index = 1; p.use_smooth = False
-            for l in p.loop_indices:
-                c = me.vertices[me.loops[l].vertex_index].co; uv[l].uv = ((c.y - lo[1]) / (hi[1] - lo[1]), (c.z - lo[2]) / (hi[2] - lo[2]))
+FACE = 0.88                    # how far out from the middle the face is cut: through a pillar at each end, so that two runs meet pillar to pillar
+END = (-0.155, 0.2)            # the evenest stretch of its front, which is stood round each cut end
+
+
+def ends(ob, x):
+    """Gives each cut end stone of its own: a slice of the face's own front, turned a quarter and stood against the cut."""
+    v = verts(ob); lo, hi = v.min(0), v.max(0); out = 0.03; new = []
+    level = np.median(v[(v[:, 0] > END[0]) & (v[:, 0] < END[1]) & (v[:, 1] < hi[1] - 0.2), 1])      # where that stretch's front lies
+    for side in (-1, 1):
+        front = v[(v[:, 0] * side > x - 0.05), 1].min(); deep = hi[1] - front; a, b = (END[0], END[0] + deep) if side > 0 else (END[1] - deep, END[1])
+        c = copy(ob, 'end'); cut(c, (a, 0, 0), (-1, 0, 0)); cut(c, (b, 0, 0), (1, 0, 0)); cut(c, (0, level + 0.06, 0), (0, 1, 0))
+        c.data.transform(T((side * (x + out), front, -0.004)) @ R(side * math.pi / 2, 4, 'Z') @ T((-(a if side > 0 else b), -level, 0)))
+        cut(c, (0, front + 0.006, 0), (0, -1, 0))      # no further out than the pillar's front, so that a run beside it hides it
+        new.append(c)
+    return join('quarry-face', ob, *new)
 
 
 def face():
-    ob = load('quarry-face', 26000); lo, hi = box(ob); cut(ob, (-0.8, 0, 0), (-1, 0, 0)); cut(ob, (0.8, 0, 0), (1, 0, 0)); ends(ob, 0.8, 0.08); s = 4 / 0.6 / (hi[2] - lo[2])
-    ob.data.transform(S((s, s, s, 1)) @ T((0, -hi[1], -lo[2]))); ob.name = 'quarry-face'; print('  box', *[b.round(2) for b in box(ob)])
+    ob = load('quarry-face', 22000); lo, hi = box(ob); v = verts(ob); front = [v[abs(v[:, 0] - k * FACE) < 0.05, 1].min() for k in (-1, 1)]
+    for p in ob.data.vertices:      # the pillar at its left end stands a little further out than the right one: both brought to their middle
+        p.co.y = hi[1] + (p.co.y - hi[1]) * np.interp(p.co.x, (-FACE, FACE), [(sum(front) / 2 - hi[1]) / (f - hi[1]) for f in front])
+    cut(ob, (-FACE, 0, 0), (-1, 0, 0)); cut(ob, (FACE, 0, 0), (1, 0, 0)); ob = ends(ob, FACE); lo, hi = box(ob); s = 4 / 0.6 / (hi[2] - lo[2])
+    ob.data.transform(S((s, s, s, 1)) @ T((0, -(lo[1] + hi[1]) / 2, -lo[2]))); print('  box', *[b.round(2) for b in box(ob)], 'runs meet at', round(2 * FACE * s, 2), 'u')
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

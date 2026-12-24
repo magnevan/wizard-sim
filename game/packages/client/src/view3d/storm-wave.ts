@@ -7,12 +7,14 @@
  * and up to 0.7 u more. Nothing is remembered from frame to frame. why: code/2026-12-23-storm-waves
  */
 import * as THREE from 'three';
-import { IS, STORM, STORM_EDGES, WAVE, WAVE_GO, byStore, inlandAt, waveCrest, waveEvery, waveHurry, waveReach, type World } from '@wizard-sim/sim';
+import { IS, STORM, STORM_EDGES, WAVE, WAVE_GO, byStore, cellAt, iceSite, inlandAt, waveCrest, waveEvery, waveHurry, waveReach, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { sceneX, sceneZ } from './scene-map';
 
 /** u between the sheet's points, and over the floor that it lies. */
 const GRID = 0.25, OVER = 0.05;
+/** Points over which it runs on past the map's floor, down into the sea; points before a step up from which it lies at the step's height, to ride over its lip; and how far it slopes down to that, points u a point, and the highest step that counts. */
+const SKIRT = 6, LIP = 2, SLOPE = 7, FALL = 0.2, STEP = 2;
 /** Pieces of spray to a u of edge. */
 const SPRAY = 26;
 
@@ -37,10 +39,10 @@ vec3 unfilm(vec3 c) {
 vec3 painted(vec3 c) { return unfilm(pow(clamp(c, 0.0, 1.0), vec3(2.2))); }`;
 
 const SHEET_VERT = /* glsl */ `
-attribute vec2 aIn; varying vec2 vIn; varying vec2 vP;
-void main() { vIn = aIn; vP = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+attribute vec2 aIn; uniform float wLevel; varying vec2 vIn; varying vec2 vP; varying float vUp;
+void main() { vIn = aIn; vP = position.xz; vUp = position.y - wLevel; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 const SHEET_FRAG = /* glsl */ `
-varying vec2 vIn, vP; uniform vec2 wGo; uniform sampler2D wFoam; uniform float wFoamLod;   // vIn: u the water comes to get here, and where along wGo it came over the edge
+varying vec2 vIn, vP; varying float vUp; uniform vec2 wGo; uniform sampler2D wFoam; uniform float wFoamLod;   // vIn: u the water comes to get here, and where along wGo it came over the edge
 ${PAINT_GLSL}${UNFILM_GLSL}${WAVE_GLSL}
 void main() {
   float c = dot(vP, vec2(-wGo.y, wGo.x)), gone = wWave.x - vIn.y, back = max(0.0, ceil(-gone / wWave.y)), nth = wWave.z - back;
@@ -65,6 +67,7 @@ void main() {
   float dark = 0.40 * wet * (1.0 - alpha);
   col = mix(col, vec3(0.05, 0.05, 0.12), dark / max(dark + alpha, 0.001)); alpha += dark;
   col = mix(col, mix(vec3(0.62, 0.76, 0.97), vec3(0.88, 0.92, 1.0), clamp(0.55 + 1.6 * (bub.y - 0.5) + 0.4 * lead, 0.0, 1.0)), foam); alpha = max(alpha, foam * 0.96);
+  alpha *= smoothstep(-0.3, 0.3, vUp + 0.5 * (tn(vP * 1.7) - 0.5));               // at the sea's own height it's lost in the sea, also over a trough
   if (alpha < 0.004) discard;
   gl_FragColor = vec4(painted(col), alpha);
   #include <tonemapping_fragment>
@@ -129,8 +132,8 @@ export class StormWave {
   place(w: World, ground: Ground, level: number): void {
     for (const m of this.group.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     this.group.clear();
-    const [ox, oy] = byStore(w, [0, 0]), pos: number[] = [], into: number[] = [], index: number[] = [], at: number[] = [], rnd: number[] = [];
-    const uniforms = { ...this.u, wPx: this.px };
+    const [ox, oy] = byStore(w, [0, 0]), { bay } = iceSite(w), pos: number[] = [], into: number[] = [], index: number[] = [], at: number[] = [], rnd: number[] = [];
+    const uniforms = { ...this.u, wPx: this.px, wLevel: { value: level } };
     let seed = 7;
     const random = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
     // a sheet of points for each edge, as far as its water can go: the wave's way, and less far aside and back
@@ -140,10 +143,34 @@ export class StormWave {
       for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
         const x = ox + x0 + i * GRID, y = oy + y0 + j * GRID, p = inlandAt(w, x, y, e);
         if (!p) continue;
-        // (steps are drawn a little smaller than the map has them)
+        // (rubble and steps are drawn a little smaller than the map has them: past them it runs under the sea)
         const g = ground(x, y);
-        if (g.y < level + 0.1) continue;
-        ids[j * (nx + 1) + i] = pos.length / 3; pos.push(g.x, g.y + OVER, g.z); into.push(p.in, p.edge + this.shift);
+        ids[j * (nx + 1) + i] = pos.length / 3; pos.push(g.x, Math.max(g.y, level - 0.4) + OVER, g.z); into.push(p.in, p.edge + this.shift);
+      }
+      const low = pos.slice();
+      for (let k = 0; k < ids.length; k++) if (ids[k] >= 0) for (let dj = -SLOPE; dj <= SLOPE; dj++) for (let di = -SLOPE; di <= SLOPE; di++) {
+        const i = (k % (nx + 1)) + di, j = Math.floor(k / (nx + 1)) + dj, by = i < 0 || j < 0 || i > nx || j > ny ? -1 : ids[j * (nx + 1) + i];
+        if (by >= 0 && low[by * 3 + 1] < low[ids[k] * 3 + 1] + STEP) pos[ids[k] * 3 + 1] = Math.max(pos[ids[k] * 3 + 1], low[by * 3 + 1] - FALL * Math.max(0, Math.hypot(di, dj) - LIP));
+      }
+      // past the map's square cells it lies on as far as the floor is drawn, and from there runs down into the sea
+      const off = new Set<number>();
+      let rim: number[] = [];
+      for (let k = 0; k < ids.length; k++) if (ids[k] >= 0) rim.push(k);
+      for (let r = 1; r <= SKIRT; r++) {
+        const next = new Map<number, number>();
+        for (const k of rim) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const i = (k % (nx + 1)) + di, j = Math.floor(k / (nx + 1)) + dj, at = j * (nx + 1) + i;
+          if (i < 0 || j < 0 || i > nx || j > ny || ids[at] >= 0 || next.has(at)) continue;
+          const c = cellAt(w, ox + x0 + i * GRID, oy + y0 + j * GRID);
+          if (c >= 0 && bay[c]) next.set(at, ids[k]);
+        }
+        rim = [];
+        for (const [at, from] of next) {
+          const y = pos[from * 3 + 1], g = ground(ox + x0 + (at % (nx + 1)) * GRID, oy + y0 + Math.floor(at / (nx + 1)) * GRID).y, on = !off.has(from) && g > level + 0.1 && g < y + 0.3;
+          ids[at] = pos.length / 3; rim.push(at);
+          if (!on) off.add(ids[at]);
+          pos.push(sceneX(ox + x0 + (at % (nx + 1)) * GRID), on ? g + OVER : off.has(from) || r === SKIRT ? y + (level - 0.4 - y) / (SKIRT + 1 - r) : y, sceneZ(oy + y0 + Math.floor(at / (nx + 1)) * GRID)); into.push(into[from * 2], into[from * 2 + 1]);
+        }
       }
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
         const a = ids[j * (nx + 1) + i], b = ids[(j + 1) * (nx + 1) + i], c = ids[j * (nx + 1) + i + 1], d = ids[(j + 1) * (nx + 1) + i + 1];

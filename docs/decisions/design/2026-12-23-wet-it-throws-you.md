@@ -26,7 +26,7 @@ topic: The opening and the battery
 | Fire on yourself after each wave | 6.1 to 9.4 | 0 to 2 | 72 |
 | Along the south rim | 7.9 to 13.8 | 2 to 5 | 59 |
 
-Nobody fell in. The throws are the party's together.
+Nobody fell in. The throws are the party's together. Four wizards who freeze the gap by placing Cold now take about 25 s until the last is ashore, up from 17, because the first ones over are already being struck; with the ring or the spray it hardly matters.
 
 **Rejected.** A bolt every 1.6 s: wet wizards were thrown up to 16 times, close to locked in place. Waves that only wet the rock's north side: whoever walked straight up the road stayed dry and never met the rule.
 

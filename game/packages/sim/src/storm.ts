@@ -49,15 +49,16 @@ export const WAVE = {
 /** How far in from an edge a place lies for the water (u, over the edge's `runs`), and where along the waves' way the bit of edge is that it comes over. */
 export interface Inland { in: number; edge: number }
 const along = (x: number, y: number): number => x * WAVE_GO[0] + y * WAVE_GO[1];
-/** Bits of each edge, SAMPLE u apart at most: x, y, and where along the waves' way. */
-const SAMPLE = 1, BITS = new Map<StormEdge, readonly (readonly [number, number, number])[]>(Object.keys(STORM_EDGES).map((id) => {
-  const e = STORM_EDGES[id], bits: [number, number, number][] = [];
+const EDGES = Object.keys(STORM_EDGES).map((id) => STORM_EDGES[id]);
+/** Bits of each of EDGES, SAMPLE u apart at most: x, y, and where along the waves' way. */
+const SAMPLE = 1, BITS = EDGES.map((e): readonly (readonly [number, number, number])[] => {
+  const bits: [number, number, number][] = [];
   for (let k = 1; k < e.at.length; k++) {
     const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k], n = Math.ceil(Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / SAMPLE);
     for (let i = k > 1 ? 1 : 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, y = ay + ((by - ay) * i) / n; bits.push([x, y, along(x, y)]); }
   }
-  return [e, bits];
-}));
+  return bits;
+});
 /** What it costs the water to get on by (dx, dy): the way the wave goes counts whole, sideways WAVE.aside, and against it double. */
 const costs = (go: number, side: number): number => (go < 0 ? -2 * go : go) + WAVE.aside * Math.abs(side);
 /** u: bits of the edge that cost this much more than the cheapest still have a good say in when the water comes. */
@@ -80,7 +81,7 @@ function inland(e: StormEdge, x: number, y: number, out: Inland): boolean {
   }
   if (best >= out.in) return false;
   let sum = 0, all = 0;
-  for (const [bx, by, at] of BITS.get(e)!) {
+  for (const [bx, by, at] of BITS[EDGES.indexOf(e)]) {
     const over = Math.max(0, costs(along(x - bx, y - by), (y - by) * WAVE_GO[0] - (x - bx) * WAVE_GO[1]) / e.runs - best) / SAY + 1, say = 1 / (over * over * over);
     sum += say * at; all += say;
   }
@@ -89,7 +90,7 @@ function inland(e: StormEdge, x: number, y: number, out: Inland): boolean {
 }
 
 /** Where a wave first meets an edge, u along its way. */
-const EDGES = Object.keys(STORM_EDGES).map((id) => STORM_EDGES[id]), FIRST = EDGES.reduce((m, e) => e.at.reduce((n, [x, y]) => Math.min(n, along(x, y)), m), Infinity);
+const FIRST = EDGES.reduce((m, e) => e.at.reduce((n, [x, y]) => Math.min(n, along(x, y)), m), Infinity);
 /** The letters of a floor's tiers (room.ts HeightDef). */
 const TIERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 /** The floor's height at cell `c`, in metres; steps, which join what they touch, are lower than any. */

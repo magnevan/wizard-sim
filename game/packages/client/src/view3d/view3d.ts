@@ -366,9 +366,9 @@ export class View3D implements GameView {
       this.lampsOut = dark;
       setStreetLamps(!dark);
     }
-    const lit = dark ? 0 : this.mood.lamps * MOOD.lampK, way = wayDark(w) || goingHome(w);
-    MOOD_U.mdLampOn.value = lit; MOOD_U.mdWayLit.value = way ? homeLit(w, 0.7) : HOME.lamps.length;
-    this.lampGlow.visible = lit > 0; this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
+    const way = wayDark(w) || goingHome(w), lit = out || (dark && !(MOOD.hours && way)) ? 0 : this.mood.lamps * MOOD.lampK;   // (the way back's lamps light whether or not the street's are back)
+    MOOD_U.mdLampOn.value = lit; MOOD_U.mdStreet.value = dark ? 0 : 1; MOOD_U.mdWayLit.value = way ? homeLit(w, 0.7) : HOME.lamps.length;
+    this.lampGlow.visible = lit > 0 && !dark; this.wayGlow.visible = lit > 0 && !way;   // (those of the way back are drawn by homecoming.ts from then on)
     if (MOOD.hours) this.glowMat.opacity = Math.min(1, lit);
     this.flareTips(silenceClock(w));
     const m = now < this.watchUntil ? markerOf(w.def, 'court--armillary') : undefined;

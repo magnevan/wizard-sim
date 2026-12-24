@@ -12,3 +12,5 @@ topic: World, map and story
 **Rejected.** A road mender who only takes hits; a fixed count of 5; the battery misfiring onto the lawn.
 
 **Record.** [Walk B's ambush](../../explorations/2026-12-18-walk-b-ambush.md), [the district](../../campaign/01-opening/district.md#open).
+
+**Since.** A change to his dying is proposed: [he goes down instead](2026-12-24-room-to-save-the-soldier.md).

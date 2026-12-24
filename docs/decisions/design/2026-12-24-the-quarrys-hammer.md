@@ -21,8 +21,8 @@ topic: The opening and the battery
 | | Leading the brutes over the slab | Cold and Lightning anywhere |
 |---|---|---|
 | One | 41 and 54 s, 12 to 15 health lost | 59 s, 59 lost |
-| Two | 57 and 77 s, 296 to 354 lost, nobody or one down | 71 s, 394 lost, two down and a fresh start |
-| Four | 57 and 70 s, 529 to 567 lost, three down | 70 s, 896 lost, four down and a fresh start; the other run not done in 100 s |
+| Two | 57 and 76 s, 296 to 354 lost, nobody or one down | 71 s, 394 lost, two down and a fresh start |
+| Four | 57 and 70 s, 529 to 567 lost, three down | 69 s, 896 lost, four down and a fresh start; the other run not done in 100 s |
 
 So the hammer saves health for every number, by 10 to 25 percent for two and by a third or more for one and for four, and nobody had to start over with it. The time it saves varies: one of the two runs for two wizards was slower than fighting anywhere. Fire with Lightning won no run with any number: it neither stops a brute nor breaks one, and the scripts stand still to cast within his reach. A person will do better, but the brutes are hard without freezing.
 

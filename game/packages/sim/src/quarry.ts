@@ -182,6 +182,7 @@ function blow(w: World): void {
     } else if (d > QUARRY.ring + b.r[i] && !(i < MAX_SEATS && len(b.x[i] - well.x, b.y[i] - well.y) <= QUARRY.reach)) continue;
     if (!b.frozen[i]) b.down[i] = Math.max(b.down[i], T(foe ? QUARRY.floorsFoe : QUARRY.floors));
   }
+  setHitKind(HIT_KIND.other);
 }
 /** Nobody stands inside the head while it is down: it shoulders them aside. The frozen stay where they are. */
 function shoulder(w: World): void {
@@ -272,10 +273,10 @@ function tickQuarry(w: World): void {
   else if (anyIn(w, QUARRY.floor)) see(w);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!ours(w, i)) continue;
-    // the ice on the first one holds until the hammer has had it
-    if (tag[i] === QTAG.iced && b.frozen[i]) b.frozen[i] = Math.max(b.frozen[i], T(1));
-    else if (tag[i] === QTAG.iced) tag[i] = st[QS.phase] === QUARRY_PHASE.met ? QTAG.waits : QTAG.fights;
-    if (tag[i] === QTAG.waits && b.lastHit[i] > 0 && st[QS.phase] === QUARRY_PHASE.met) { wake(w); if (!st[QS.seen]) see(w); }
+    // the ice on the first one holds until the hammer has had it, or until he is off the slab
+    if (tag[i] === QTAG.iced && b.frozen[i] && onSlab(w, i)) b.frozen[i] = Math.max(b.frozen[i], T(1));
+    else if (tag[i] === QTAG.iced && !b.frozen[i]) tag[i] = st[QS.phase] === QUARRY_PHASE.met ? QTAG.waits : QTAG.fights;
+    if ((tag[i] === QTAG.waits || tag[i] === QTAG.iced) && b.lastHit[i] > 0 && st[QS.phase] === QUARRY_PHASE.met) { wake(w); if (!st[QS.seen]) see(w); }
     if (tag[i] === QTAG.comes) { const [x, y] = bySlab(w, QUARRY.to); if (len(b.x[i] - x, b.y[i] - y) < 3 || b.lastHit[i] > 0) { tag[i] = QTAG.fights; b.speedMult[i] = 1; } }
   }
   if (beating(w) && ++st[QS.beat] >= T(QUARRY.beat)) { blow(w); if (st[QS.phase] === QUARRY_PHASE.met) wake(w); }

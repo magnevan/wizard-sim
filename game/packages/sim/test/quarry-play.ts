@@ -82,15 +82,16 @@ export interface Told { /** Brutes that the slab killed. */ brutes: number;  sec
 /** From the head of the haul road until nobody is left. s from the first step on the floor, damage and times down between them, brutes and goblins that the slab killed, times a wizard was floored by a blow. */
 export function clearQuarry(players: number, how: How, seed = 5, limit = 150): Told {
   const w = atMouth(players, seed), b = w.bodies, hs = Array.from({ length: players }, hands), out: Told = { brutes: 0, seconds: -1, hurt: 0, downs: 0, crushed: 0, floored: 0, retries: 0 };
-  let blows = 0;
+  let blows = 0, from = -1;
   for (let t = 0; t < limit * 60; t++) {
     const hp = hs.map((_, i) => b.hp[i]), was = quarryPhase(w);
     step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, quarryPhase(w) <= QUARRY_PHASE.met ? goTo(w, i, ...bySlab(w, [6 + (i & 1) * 1.6, 11 + (i >> 1) * 1.6])) : fightQuarry(w, i, h, how)]))));
     hs.forEach((_, i) => { out.hurt += Math.max(0, hp[i] - Math.max(0, b.hp[i])); });
     for (const e of w.events) if (e.kind === 'fizzle' && e.text === 'downed') out.downs++;
+    if (from < 0 && s(w, 'seen') > 0) from = t;
     if (s(w, 'blows') !== blows) { blows = s(w, 'blows'); hs.forEach((_, i) => { if (b.down[i] >= T(QUARRY.floors) - 1) out.floored++; }); for (const e of w.events) if (e.kind === 'hit' && e.src === -1 && e.look === EL.earth && e.who >= MAX_SEATS && b.hp[e.who] <= 0) { out.crushed++; if (b.arch[e.who] === ARCH.brute) out.brutes++; } }
     if (was === QUARRY_PHASE.fight && quarryPhase(w) === QUARRY_PHASE.met) out.retries++;
-    if (quarryPhase(w) === QUARRY_PHASE.clear) { out.seconds = Math.round(s(w, 'seen') / 6) / 10; if (s(w, 'seen') >= T(60)) out.seconds = Math.round(t / 6) / 10; break; }
+    if (quarryPhase(w) === QUARRY_PHASE.clear) { out.seconds = Math.round((t - from) / 6) / 10; break; }
   }
   out.hurt = Math.round(out.hurt);
   return out;

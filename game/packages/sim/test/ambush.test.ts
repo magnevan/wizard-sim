@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AMBUSH, AMBUSH_PHASE, AS, LINES, infirmaryWell, soldierOff, ATAG, BTN, DIRECTOR, EL, KIND, MAX_SEATS, NO_INPUT, ORDER, ROOMS, ROUTE, T, ambushAt, ambushSoldier, ambushThanks, createWorld,
+  AMBUSH, AMBUSH_PHASE, AS, LINES, infirmaryWell, soldierFallen, soldierOff, ATAG, BTN, DIRECTOR, EL, KIND, MAX_SEATS, NO_INPUT, ORDER, ROOMS, ROUTE, T, ambushAt, ambushSoldier, ambushThanks, createWorld,
   groupSize, runeMax, step, type PlayerInput, type World,
 } from '../src';
 import { lateAmbush } from '../src/ambush';
 import { remaining } from '../src/encounter';
+import { applyHit, type HitOpts } from '../src/hit';
 
 const NONE: PlayerInput[] = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
 const phase = (w: World): number => w.ambush!.state[AS.phase];
@@ -57,14 +58,14 @@ describe('walk B\'s ambush, in the one world', () => {
     idle(w, 1);
     expect(groupSize(w, 2)).toBe(0);
     const [x, y] = ambushAt(w.def);
-    for (const s of [0, 1]) { w.bodies.x[s] = x + 5 + s; w.bodies.y[s] = y + 4; }
+    for (const s of [0, 1]) { w.bodies.x[s] = x + 2 + s; w.bodies.y[s] = y + 3; }
     step(w, NONE);
     expect(groupSize(w, 2)).toBe(2);
     expect(groupSize(w, 0)).toBe(1);
   });
 
   it('turns the busy goblins on the party after a few seconds in view', () => {
-    const w = lawn(1, 12, 12);
+    const w = lawn(1, 6, 12);
     step(w, NONE); step(w, NONE);
     expect(w.dir.order[1]).toBe(ORDER.busy);
     idle(w, AMBUSH.seenFor - 0.5);
@@ -128,16 +129,61 @@ describe('walk B\'s ambush, in the one world', () => {
     expect(soldierOff(u)).toBe(true);
   });
 
-  it('lets the soldier fall if nobody helps, and the rest come for the party', () => {
+  it('starts them west of him, off the road, and they jab in one at a time and hop back', () => {
+    const w = lawn(1, 14, 12), b = w.bodies;
+    step(w, NONE);
+    const i = ambushSoldier(w), [x, y] = ambushAt(w.def);
+    for (const g of goblins(w)) expect(b.x[g]).toBeLessThan(b.x[i] - DIRECTOR.jabOff);
+    let close = 0, two = 0, hits = 0;
+    for (let t = 0; t < T(20); t++) {
+      step(w, NONE);
+      const near = goblins(w).filter((g) => w.dir.order[b.grp[g]] === ORDER.jab).map((g) => Math.hypot(b.x[g] - b.x[i], b.y[g] - b.y[i]));
+      if (near.some((d) => d < 1.5)) close++;
+      if (near.filter((d) => d < 1.5).length > 1) two++;
+      hits += w.events.filter((e) => e.kind === 'hit' && e.who === i).length;
+      expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(1.2);
+    }
+    expect(hits).toBeGreaterThan(8);
+    expect(close).toBeLessThan(T(20) * 0.6);
+    expect(two).toBeLessThan(T(20) * 0.05);
+  });
+
+  /** A lawn left to itself till the soldier is down, the wizard well off. */
+  function fallen(): World {
     const w = lawn(1, 14, 12);
-    idle(w, 30);
-    expect(ambushSoldier(w)).toBe(-1);
+    for (let t = 0; t < T(60) && !soldierFallen(w); t++) step(w, NONE);
+    expect(soldierFallen(w)).toBe(true);
+    return w;
+  }
+
+  it('goes down if nobody helps and stays there, calling, while the goblins turn on the party for good', () => {
+    const w = fallen(), b = w.bodies, i = ambushSoldier(w);
+    idle(w, 20);
+    expect([ambushSoldier(w), soldierFallen(w), said(w, 'lawnDown')]).toEqual([i, true, true]);
     expect(goblins(w).length).toBeGreaterThan(0);
-    for (const i of goblins(w)) expect(w.bodies.target[i]).toBe(0);
-    for (const i of goblins(w)) w.bodies.hp[i] = 0;
-    idle(w, 0.1);
+    for (const g of goblins(w)) if (w.dir.order[b.grp[g]] !== ORDER.busy) expect(b.target[g]).toBe(0);
+    expect(w.dir.order[0]).toBe(ORDER.party);
+    for (const g of goblins(w)) b.kind[g] = KIND.none;
+    idle(w, 1);
     expect(phase(w)).toBe(AMBUSH_PHASE.over);
+    expect(ambushThanks(w, 5)).toBe(false); // not from the ground
+    b.x[0] -= 2 * AMBUSH.leaveAt;
+    step(w, NONE);
+    expect(ambushSoldier(w)).toBe(i); // left lying, not gone
+  });
+
+  it('gets up when healed, takes no harm till then, and says thanks once up', () => {
+    const w = fallen(), b = w.bodies, i = ambushSoldier(w);
+    for (const g of goblins(w)) b.kind[g] = KIND.none;
+    idle(w, 1);
+    expect(applyHit(w, i, Uint8Array.of(EL.fire), 0.5, { src: 0 } as HitOpts)).toBe(0);
+    expect(b.hp[i]).toBeGreaterThan(0);
+    b.hp[i] = b.maxHp[i] * AMBUSH.mended;
+    idle(w, 0.1);
     expect(ambushThanks(w, 5)).toBe(false);
+    idle(w, AMBUSH.rises);
+    expect(soldierFallen(w)).toBe(false);
+    expect(ambushThanks(w, 5)).toBe(true);
   });
 
   it('is gone once the party has walked away from it', () => {
@@ -158,7 +204,7 @@ describe('walk B\'s ambush, in the one world', () => {
     expect(goblins(w).length).toBeGreaterThan(0);
     let furthest = 0;
     // at the goblins' own pace, so they are at the wizard's heels until they turn back
-    for (let t = 0; t < T(30); t++) {
+    for (let t = 0; t < T(34); t++) {
       b.x[0] -= 3.2 / 60 * 0.6; b.y[0] -= 3.2 / 60 * 0.8; b.hp[0] = b.maxHp[0];
       step(w, NONE);
       for (const i of goblins(w)) furthest = Math.max(furthest, Math.hypot(b.x[i] - x, b.y[i] - y));

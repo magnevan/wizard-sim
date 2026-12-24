@@ -57,7 +57,7 @@ const LIST = [
   { key: 'benchThanks', by: 'benchSoldier', text: "Oh! It doesn't even hurt! Thank you!", seconds: 2.6 },
   { key: 'benchOff', by: 'benchSoldier', text: "Then I'm no use on a bench. They're short of hands at the camp!", seconds: 3.5 },
   { key: 'pairThanks', by: 'pairSoldier', text: "Look at you, you're standing! Thank you!", seconds: 2.6 },
-  { key: 'pairOff', by: 'pairSoldier', text: "Come on, the others down there can't walk. Let's go and help!", seconds: 3.5 },
+  { key: 'pairOff', by: 'pairSoldier', text: "We'll go and help the others. They need you up at the battery!", seconds: 3.5 },
   // the battery's end
   { key: 'keepAt', by: 'gateSergeant', text: "Keep at them! I've got the gate!", seconds: 3 },
   { key: 'getItLit', by: 'gateSergeant', text: 'That crystal runs the battery and the wall. Get it lit.', seconds: 4 },
@@ -97,6 +97,7 @@ const LIST = [
   { key: 'hereWeAre', by: 'leadOrderlyThere', text: 'Here. Come and see the well.', seconds: 3 },
   // the soldier on the lawn (ambush.ts): as a wizard first heals him, once the goblins round him are down, and as he goes
   { key: 'startled', by: 'ambushSoldier', text: 'Whoa! Was that you? That feels good!', seconds: 2.6 },
+  { key: 'lawnDown', by: 'ambushSoldier', text: "I'm hurt! Help me up!", seconds: 3 },
   { key: 'thanks', by: 'ambushSoldier', text: 'Thank you!', seconds: 2 },
   { key: 'toCamp', by: 'ambushSoldier', text: "They'll need a sword down at the camp. I'll go!", seconds: 3 },
   // the sergeant at the hanging ring, once it has slipped back on her twice (court-fight.ts)

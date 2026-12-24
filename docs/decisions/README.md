@@ -26,6 +26,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
+- 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 
 ## Design
 
@@ -187,6 +188,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)
+- 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 - 2026-12-23 · [A healed soldier is startled, thanks you, and runs off to the camp](design/2026-12-23-the-healed-run-off.md)
 - 2026-12-22 · [The drill yard is the gate guards' own, beside the main gate](design/2026-12-22-guards-yard-by-the-main-gate.md)
 - 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)

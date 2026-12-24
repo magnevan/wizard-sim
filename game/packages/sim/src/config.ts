@@ -517,7 +517,14 @@ export const NAV = { windowW: 64, windowH: 48, windowSnap: 4 };
  * viewHalfH up or down of them, about the play camera's ground at its usual distance (30 u tall, 16:9), a little inside.
  * A group sent to keep busy at a spot, or to flee to one: each member stops once within `near` u of it, so they spread round it.
  */
-export const DIRECTOR = { viewHalfW: 24, viewHalfH: 13, near: 2 } as const;
+export const DIRECTOR = {
+  viewHalfW: 24, viewHalfH: 13, near: 2,
+  /**
+   * A jab order: how far off its body a member waits (u, centre to centre: room to aim at either), the turns between
+   * neighbours in the arc, s of one member's turn to go in, and the pace it hops back at (times its walk).
+   */
+  jabOff: 3, jabSpread: 0.11, jabEvery: 1.4, jabHop: 1.5,
+} as const;
 
 /** Shield and Sigil structures. */
 export const STRUCT = {

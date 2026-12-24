@@ -31,6 +31,10 @@
   "kneel": {
    "source": "sgt_kneel",
    "duration": 2.5
+  },
+  "shove": {
+   "source": "sgt_shove",
+   "duration": 2.0833
   }
  },
  "attacks": [],

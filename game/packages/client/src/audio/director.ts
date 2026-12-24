@@ -16,7 +16,7 @@
  */
 import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
-  silence, type SimEvent, type SpellSpec, type Terrain, type World,
+  courtHush, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
 } from '@wizard-sim/sim';
 import {
@@ -648,8 +648,8 @@ export class SoundDirector {
     // the sim standing still (a pause, a stalled link): sustained sounds fade until it moves again
     if (w.clock[0] !== this.lastNowTick) { this.lastNowTick = w.clock[0]; this.stillSince = now; }
     const still = now - this.stillSince > STILL_S;
-    // (a pause or a stalled link inside the silence must not hold the menu's clicks mute)
-    this.sink.mute(silence(w) === 1 && !still);
+    // (the armillary's silence, and the breath as its ring is home; a pause or a stalled link inside either must not hold the menu's clicks mute)
+    this.sink.mute((silence(w) === 1 || courtHush(w)) && !still);
     const want = still ? new Map<string, Want>() : this.wanted(w, l);
     const d = this.loops.sync(want);
     for (const id of d.stop) {

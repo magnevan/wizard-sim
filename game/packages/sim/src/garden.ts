@@ -163,7 +163,7 @@ export function tickGarden(w: World): void {
 }
 
 /** The starts it is still ahead of. */
-const before = (c: Checkpoint): boolean => c.id === 'start' || c.id === 'court';
+const before = (c: Checkpoint): boolean => c.id === 'start' || c.id === 'courtyard';
 
 /** A world with the goblin and its lantern on the way to the main gate. */
 export function withGarden(m: Mode): Mode {

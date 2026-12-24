@@ -53,6 +53,12 @@ MOVES = {
         (0.5, 0.7, (-0.16, 0.12, 0.82), 6, 4, 1, BUTT_HAND, 0), (0.65, 1.15, (-0.08, 0.50, 0.90), 2, 2, 1, BUTT_HAND, 4),
         (0.8, 1.2, (-0.08, 0.48, 0.90), 1, 2, 1, BUTT_HAND, 4), (1.4, 1.75, (-0.18, 0.24, 0.98), 70, 0, 1, BUTT_HAND, 0),
         (1.7, 2.2, *CARRY, 0, BUTT_HAND, 0)]),
+    # the haft held across her chest, she puts her weight behind it (0.75, against whatever is there), strains (to 1.35), is thrown back (1.6) and shoulders the maul
+    'sgt_shove': (None, 'thrust1', [
+        (0.0, 0.2, *CARRY, 0, BUTT_HAND, 0), (0.45, 0.65, (-0.22, 0.26, 1.06), 6, 84, 1, 0.42, -4),
+        (0.75, 1.15, (-0.22, 0.40, 1.08), 4, 88, 1, 0.42, 20), (1.05, 1.17, (-0.22, 0.42, 1.10), 4, 88, 1, 0.42, 27),
+        (1.35, 1.2, (-0.22, 0.46, 1.10), 4, 88, 1, 0.42, 30), (1.6, 0.8, (-0.22, 0.27, 1.06), 8, 84, 1, 0.42, -10),
+        (2.1, 2.2, *CARRY, 0, BUTT_HAND, 0)]),
     # down on one knee with the maul stood on its head before her
     'sgt_kneel': (None, 'kneel_on_one_knee_and_stand', [
         (0.0, 1.7, *CARRY, 0, BUTT_HAND, 0), (0.25, 1.0, (-0.10, 0.44, 0.92), -20, 0, 1, 0.16, 0),

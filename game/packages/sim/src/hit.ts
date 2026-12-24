@@ -11,6 +11,7 @@ import { angleDiff } from './geom';
 import { atan2Turns } from './trig';
 import { disruptShare } from './walls';
 import { disruptSeat } from './held';
+import { meetRing } from './court-ring';
 import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
 import { openPrice } from './auras';
@@ -148,6 +149,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // A portal's tear: Arcane from the other side shuts it, and nothing else touches it (enemy-magic.ts).
   if (arch?.onlyArcane) {
     if (arcane && !o.heal && w.magic?.tear[t] && !(src >= 0 && b.team[src] === b.team[t])) shutRift(w, w.magic.tear[t] - 1);
+    return 0;
+  }
+  // The armillary's loose ring: a wizard's Earth moves it, and nothing hurts it (court-ring.ts).
+  if (arch?.onlyEarth) {
+    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t])) meetRing(w, t, earth > 0, fire ? EL.fire : water ? EL.water : cold || ice ? EL.cold : lightning ? EL.lightning : arcane ? EL.arcane : 0);
     return 0;
   }
   // Enemy blows and arrows are physical, whatever they carry.

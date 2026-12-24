@@ -1,0 +1,44 @@
+/**
+ * The camera at the armillary's loose ring (sim court-ring.ts). As the first wizard comes on to the round steps it pulls out
+ * once, for everybody near, until the hanging ring, the sergeant at it and the rip up the plaza are in one picture, and goes
+ * back. And it draws back a little as the ring rises on to its track, which is over the top of the usual picture. It is drawn
+ * only: the sim doesn't know, and nobody's hands are taken from them. why: design/2026-12-24-the-ring-off-its-track
+ */
+import { RING_PHASE, RS, T, byRing, ringLook, ringPhase, type World } from '@wizard-sim/sim';
+import { VIEW_H } from './camera3d';
+
+/** Where the first sight aims, u from the armillary's middle, and the ground it shows top to bottom; how near to the middle a followed wizard must be for either. */
+const AIM = [4, -2] as const, SHOWS = 48, NEAR = 45;
+/** The shares of it that the way out ends and the way back begins at. */
+const OUT = 0.2, BACK = 0.8;
+/** The ground shown as the ring goes home, how much of the way to the middle the view leans, and s to go out and to come back. */
+const RISEN = 44, LEAN = 0.6, OVER = 0.9, AFTER = 1.6;
+/** 1/s: how quickly a screen joins in or leaves. */
+const EASE = 1.6;
+
+const smooth = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
+/** How far out the first sight is, 0..1, a share k of the way through it. */
+const sight = (k: number | undefined): number => (k === undefined ? 0 : smooth(k / OUT) * (1 - smooth((k - BACK) / (1 - BACK))));
+/** How far back the view is drawn for the ring going home, 0..1. */
+function homing(w: World): number {
+  const p = ringPhase(w), t = w.ring!.state[RS.t] / T(1);
+  if (p === RING_PHASE.rises) return smooth(t / OVER);
+  if (p === RING_PHASE.hush) return 1;
+  return p === RING_PHASE.mended ? 1 - smooth(t / AFTER) : 0;
+}
+
+export class RingLook {
+  /** How much of it this screen takes part in, 0..1: eased, so that nobody's view jumps who walks into its reach, or out of it, while it lasts. */
+  private joins = 0;
+  private begun = false;
+
+  /** How far (sim u) to aim from the followed wizards' middle (cx, cy), and how far to pull out; dt in real seconds. */
+  frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
+    if (!w.ring || ringPhase(w) === RING_PHASE.whole) return { x: 0, y: 0, pull: 1 };
+    const [mx, my] = byRing(w, [0, 0]), near = Math.hypot(cx - mx, cy - my) < NEAR ? 1 : 0;
+    if (!this.begun) { this.begun = true; this.joins = near; }   // (whoever starts there finds it so)
+    this.joins += (near - this.joins) * (1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE));
+    const out = this.joins * sight(ringLook(w)), home = this.joins * homing(w), to = Math.max(out, home * LEAN);
+    return { x: (mx + AIM[0] - cx) * to, y: (my + AIM[1] - cy) * to, pull: 1 + Math.max((SHOWS / VIEW_H - 1) * out, (RISEN / VIEW_H - 1) * home) };
+  }
+}

@@ -589,8 +589,8 @@ export interface Floes { state: Int32Array; at: Float64Array; on: Uint8Array; ai
 export interface Wagons { state: Int32Array; at: Float64Array; tag: Uint8Array; hit: Uint8Array }
 /** The bend above the quarry and the west road's lamps (bend.ts): BS_BEND slots, and who is one of the bend's. */
 export interface Bend { state: Int32Array; tag: Uint8Array }
-/** The three who run ahead from the west road to the court (runners.ts): RN slots, who is one of them, and how far along the way the first is to be. */
-export interface Runners { state: Int32Array; tag: Uint8Array; at: Float64Array }
+/** The three who run ahead from the west road to the court (runners.ts): RN slots, and who is one of them. */
+export interface Runners { state: Int32Array; tag: Uint8Array }
 
 /** The dry basin (basin.ts): BA and BP slots, and what each body is there (BTAG). */
 export interface Basin { state: Int32Array; at: Float64Array; tag: Uint8Array }

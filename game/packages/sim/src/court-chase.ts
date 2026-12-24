@@ -35,8 +35,8 @@ export const CHASE = {
   chill: 0.75,
   /** u/s they run, the stair's as they come up it; and how much faster for each u they are behind their place after the sister, at most `spurt` faster. */
   pace: 4.6, climbs: 3.4, gains: 1.2, spurt: 1.5,
-  /** u from a wizard at which one turns on them, at which it does once another of its lot is hurt, and at which it loses interest. */
-  turns: 8, stirs: 12, loses: 24,
+  /** u from a wizard at which one turns on them (one that comes from below only once it is so many times nearer: the runes' panel hides what is far down the picture), at which it does once another of its lot is hurt, and at which it loses interest. */
+  turns: 8, below: 1.5, stirs: 12, loses: 24,
   /** u along the way from the quay below which none of them follows a wizard: the quay's wind and its goblins begin there. */
   low: 24,
   /** u along the way from the quay to the head of its stair. */
@@ -72,6 +72,15 @@ function nearest(w: World, i: number): [number, number] {
     if (l < d) { d = l; who = s; }
   }
   return [who, d];
+}
+/** Has body i come near enough to a wizard, in the picture, to turn on them? */
+function meets(w: World, i: number): boolean {
+  const b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    const y = b.y[i] - b.y[s];
+    if (isWizard(w, s) && !b.downed[s] && len(b.x[i] - b.x[s], y > 0 ? y * CHASE.below : y) < CHASE.turns) return true;
+  }
+  return false;
 }
 /** Is a wizard among them, or about to be? The dock worker keeps off the stair, and quiet, till then; whoever has run past them all still meets him. */
 export function chaseNear(w: World): boolean {
@@ -136,7 +145,7 @@ export function tickCourtChase(w: World): void {
     if (c.does[i] === DOES.hunts) {
       if (d < CHASE.loses && s >= CHASE.low) continue;
       c.does[i] = DOES.gaveUp;
-    } else if (s >= CHASE.low + 2 && (d < CHASE.turns || (d < CHASE.stirs && hurt & lot) || (d < CHASE.loses && hit(i)) || (d < Infinity && s >= total - 3))) {
+    } else if (s >= CHASE.low + 2 && (meets(w, i) || (d < CHASE.stirs && hurt & lot) || (d < CHASE.loses && hit(i)) || (d < Infinity && s >= total - 3))) {
       c.does[i] = DOES.hunts; b.speedMult[i] = 1;
       continue;
     }

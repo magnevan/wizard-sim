@@ -422,12 +422,18 @@ export function recallOldest(w: World, seat: number): boolean {
   return true;
 }
 
-/** Glyph `k` goes off: its Place spell where it lies (a line's at both ends and its middle), and it re-arms after glyphRearm, or goes when the last charge is spent. */
+/** Where glyph `k` casts its spell: where it lies, a line's at both ends and its middle. */
+function glyphSpots(w: World, k: number): [number, number][] {
+  const dv = w.devices;
+  if (dv.type[k] !== DEVICE.lineglyph) return [[dv.x[k], dv.y[k]]];
+  return [0, 1, 2].map((f) => [dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2, dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2]);
+}
+/** Glyph `k` goes off: its Place spell at each of its spots, and it re-arms after glyphRearm, or goes when the last charge is spent. */
 function glyphOff(w: World, k: number, owner: number): void {
-  const dv = w.devices, line = dv.type[k] === DEVICE.lineglyph;
+  const dv = w.devices;
   if (runesIn(dv.els, k)) {
     const spec = deviceSpell(w, k, 'place');
-    for (let f = 0; f <= (line ? 2 : 0); f++) { const px = line ? dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2 : dv.x[k], py = line ? dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2 : dv.y[k]; fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts }); }
+    for (const [px, py] of glyphSpots(w, k)) fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts });
   }
   burstEvent(w, owner, dv.x[k], dv.y[k], glyphRadiusOf(w, owner) * 1.5, dv.look[k]);
   if (--dv.charges[k] > 0) dv.timer[k] = T(STRUCT.glyphRearm); else dv.type[k] = DEVICE.none;
@@ -612,8 +618,8 @@ export function tickStructures(w: World): void {
         glyphOff(w, k, owner);
         break;
       }
-      // the lighthouse's crystal wakes a glyph of Water laid by it, as a portal does one of Arcane
-      if (dv.type[k] === type && !dv.timer[k] && coreWakes(w, dv.els, k, (x, y) => (type === DEVICE.glyph ? len(x - dv.x[k], y - dv.y[k]) : segDist(x, y, dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0]) - glyphRadiusOf(w, owner))) glyphOff(w, k, owner);
+      // the lighthouse's crystal wakes a glyph of Water that would reach it, as a portal does one of Arcane
+      if (dv.type[k] === type && !dv.timer[k] && coreWakes(w, dv.els, k, (x, y) => Math.min(...glyphSpots(w, k).map(([px, py]) => len(x - px, y - py))) - glyphRadiusOf(w, owner))) glyphOff(w, k, owner);
     } else if (type === DEVICE.orbital) {
       dv.phase[k] += STRUCT.orbitSpeed / 60;
       dv.x[k] = b.x[owner]; dv.y[k] = b.y[owner];

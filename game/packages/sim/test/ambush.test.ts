@@ -178,6 +178,9 @@ describe('walk B\'s ambush, in the one world', () => {
     idle(w, 1);
     expect(applyHit(w, i, Uint8Array.of(EL.fire), 0.5, { src: 0 } as HitOpts)).toBe(0);
     expect(b.hp[i]).toBeGreaterThan(0);
+    b.burn[i] = 30; b.burnPool[i] = 30;
+    idle(w, 0.1);
+    expect([b.burn[i], b.burnPool[i]]).toEqual([0, 0]);
     b.hp[i] = b.maxHp[i] * AMBUSH.mended;
     idle(w, 0.1);
     expect(ambushThanks(w, 5)).toBe(false);

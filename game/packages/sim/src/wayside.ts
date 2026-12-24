@@ -189,6 +189,8 @@ export const pointing = (w: World, k: number): number => {
   const t = w.inf ? wellSince(w, k) - T(OFF_AT) : -1;
   return t >= 0 && !setOff(w, k) ? t : -1;
 };
+/** Ticks till wayfarer k, who is pointing, runs. */
+export const pointLeft = (w: World, k: number): number => T(offAfter(k)) - wellSince(w, k);
 /** Is wayfarer k about to set off? Their word on where to is due. */
 export const settingOff = (w: World, k: number): boolean => { const t = w.inf ? wellSince(w, k) : 0; return t >= T(OFF_AT) && t < T(OFF_AT + 1); };
 /** Was wayfarer k, and whoever they stay with, all well within the last second? Their line is due. */

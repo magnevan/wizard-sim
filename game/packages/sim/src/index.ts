@@ -52,7 +52,7 @@ export {
 export { CAMP, CAMP_IS, CAMP_SIZE, CP, CROWD, ROWS, TAUGHT, campCall, campWell, castHint, crowdBodies, ringMissed, rowLit, rowTended, sleeperOf, springFinds, type Taught } from './camp';
 export { CARE, PATIENT, PT, isPatient, isSinking, nurseSpot, patientOf, patientsHere, savedPatients } from './patients';
 export { OLD, PATIENTS, type Patient } from './patients-roster';
-export { WAY, WAYSIDE, wayfarerOf, setOff, pointing, wellSince, type Wayfarer } from './wayside';
+export { WAY, WAYSIDE, wayfarerOf, setOff, pointing, pointLeft, wellSince, type Wayfarer } from './wayside';
 export { wizardsUp } from './rally';
 export { allDown, risesAlone } from './sink';
 export { survivePlan, SURVIVE_TIMES, grant, restartRun, raiseAltars, chooseElement, keyWave } from './survive';

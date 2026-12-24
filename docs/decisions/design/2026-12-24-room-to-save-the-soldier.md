@@ -13,7 +13,7 @@ topic: World, map and story
 
 **Why.** A cold player's heal went to the goblin beside him, their own blade cut him, and he vanished without a word ([#821](https://github.com/magnevan/wizard-sim/issues/821), [the playtest](../../explorations/2026-12-24-cold-playtest-whole-opening.md)). The opening's lead briefed the change; the user hasn't seen it played.
 
-**It changes** what [the ambush](2026-12-18-walk-b-ambush.md) said, where the user wrote that it is fine if he dies if you stall. Stalling still costs something (he lies there until healed, and the goblins are on you), and nothing blocks the walk.
+**It changes** what [the ambush](2026-12-18-walk-b-ambush.md) said, where the user wrote: "Its also fine if he dies if you stall". The opening's lead changes it because the shield fight's soldier already goes down and is got up this way, and the user has since chosen that the soldiers you helped come running in the last fight, this one among them. Stalling still costs something (he lies there until healed, and the goblins are on you), and nothing blocks the walk.
 
 **Rejected.** Sparing him from your blade: friendly fire is part of the game.
 

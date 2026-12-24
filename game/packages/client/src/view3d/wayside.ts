@@ -4,7 +4,7 @@
  * foot off the ground (tools/sprites-3d/pair_moves.py), till both are
  * well. As they say where they are off to, she raises an arm up the road (the models have no point of their own). Whoever couldn't walk tries the leg with two hops, and then their own run takes them down the road.
  */
-import { T, WAY, WAYSIDE, pointing, setOff, wayfarerOf, wellSince, type World } from '@wizard-sim/sim';
+import { T, WAY, WAYSIDE, pointLeft, pointing, setOff, wayfarerOf, wellSince, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** Times (s) in the `standup` clip: getting up from low, on their feet, its still end. */
@@ -47,8 +47,9 @@ export function wayfarerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const say = pointing(w, k);
   if (p.holds === 'holds' && say >= 0) {
     // her right arm out up the road, the rest of her turned with it
-    const raise = smooth((say + alpha) / T(ARM_S));
-    return { ...pose, reach: [0, raise, ARM_UP, 0.2], turn: (WAY.up - w.bodies.face[i]) * Math.PI * 2 * raise };
+    // (the arm comes up, and down again before she runs; she turns the short way round)
+    const raise = smooth(Math.min(say + alpha, pointLeft(w, k) - alpha) / T(ARM_S)), turns = WAY.up - w.bodies.face[i];
+    return { ...pose, reach: [0, raise, ARM_UP, 0.2], turn: (turns - Math.round(turns)) * Math.PI * 2 * raise };
   }
   if (p.holds) return up > 0 ? pose : { ...pose, move: p.holds, t: ((w.clock[0] + alpha) / 60) % PAIR_S };
   const off = wayfarerSeat(w, i, alpha);

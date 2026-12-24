@@ -162,12 +162,12 @@ export const soldierFallen = (w: World): boolean => !!w.ambush && (w.ambush.stat
 function tickFallen(w: World): void {
   const st = w.ambush!.state, b = w.bodies, i = ambushSoldier(w);
   if (i < 0) return;
-  if (st[AS.rising] > 0) { st[AS.rising]--; return; }
+  if (st[AS.rising] > 0) { st[AS.rising]--; b.burn[i] = b.burnPool[i] = 0; return; }
   if (!st[AS.sat]) {
     if (b.hp[i] > 1) return;
-    b.burn[i] = b.burnPool[i] = 0;
     setOrder(w, AMBUSH_GROUP.scrum, ORDER.party);
   }
+  b.burn[i] = b.burnPool[i] = 0; // (nothing harms him down there, fire neither)
   if (b.hp[i] < b.maxHp[i] * AMBUSH.mended) { st[AS.sat]++; b.down[i] = T(1); return; } // (floored: enemies.ts leaves him be)
   st[AS.sat] = 0;
   st[AS.rising] = b.down[i] = T(AMBUSH.rises);

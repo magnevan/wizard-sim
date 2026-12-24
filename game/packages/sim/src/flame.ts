@@ -18,6 +18,7 @@
  * it. What has burned stays burned. All of it lives in w.flame and runs inside step().
  * why: code/2026-12-22-flame-grey, code/2026-12-22-flame-volleys, code/2026-12-23-flame-in-the-opening
  */
+import { handsOn, tellMended, type Work } from './mending';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL } from './compile';
 import { CELL, GEAR, STRUCT, T } from './config';
@@ -343,6 +344,7 @@ function mend(w: World): void {
   const st = w.flame!.state;
   st[FS.phase] = FLAME_PHASE.cart;
   st[FS.glass] = 1;
+  if (!at(w).grey) tellMended(w, at(w).x + at(w).well[0], at(w).y + at(w).well[1], EL.shield);
   grantRoute(w, EL.shield, ROUTE.shield);
   // (its light rises out of the well and into each wizard, as Life's did)
   if (!at(w).grey) w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x: at(w).x + at(w).well[0], y: at(w).y + at(w).well[1], amount: 1, look: EL.shield, ev: EV.infuse, text: 'shield' });
@@ -731,19 +733,28 @@ function restart(w: World): void {
   note(w, 'Again', X(w, b.x[0]), Y(w, b.y[0]));
 }
 
+const canSteady = (w: World, i: number): boolean => !w.bodies.downed[i] && atWell(w, i) && wellClear(w);
+/** Wizard i's work at the well (mending.ts). */
+export function flameWork(w: World, i: number): Work | null {
+  const st = w.flame?.state;
+  if (!st || !st[FS.on] || st[FS.phase] !== FLAME_PHASE.well || at(w).grey || !canSteady(w, i)) return null;
+  const o = at(w);
+  return { x: o.x + o.well[0], y: o.y + o.well[1], el: EL.shield, k: Math.min(1, st[FS.hands] / T(FLAME.hands)) };
+}
 /** X, held in the opening: steadies the well once it is clear, and starts the room over once it is done. */
 export function flamePress(w: World, inputs: readonly PlayerInput[]): void {
   const f = w.flame!, s = w.seats, phase = f.state[FS.phase];
   if (!f.state[FS.on] || phase === FLAME_PHASE.cart || (phase === FLAME_PHASE.done && !at(w).grey)) return;
+  if (phase === FLAME_PHASE.well) {
+    let hands = 0;
+    for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && s.active[i] && inputs[i].buttons & BTN.use && canSteady(w, i)) hands++;
+    f.state[FS.hands] = handsOn(w, f.state[FS.hands], hands);
+    if (at(w).grey ? hands : f.state[FS.hands] >= T(FLAME.hands)) mend(w);
+    return;
+  }
   for (let i = 0; i < MAX_SEATS; i++) {
     const inp = inputs[i];
     if (!inp || !s.active[i] || !(inp.buttons & BTN.use)) continue;
-    if (phase === FLAME_PHASE.well) {
-      if (w.bodies.downed[i] || !atWell(w, i) || !wellClear(w)) continue;
-      if (!at(w).grey && ++f.state[FS.hands] < T(FLAME.hands)) continue;
-      mend(w);
-      return;
-    }
     if (s.prevButtons[i] & BTN.use) continue;
     const b = w.bodies, wl = w.walls;
     for (let j = MAX_SEATS; j < MAX_BODIES; j++) { b.kind[j] = KIND.none; f.tag[j] = FTAG.none; }

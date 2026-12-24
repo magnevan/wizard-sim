@@ -20,6 +20,7 @@
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
  */
+import { tellMended, type Work } from './mending';
 import { ARCH } from './archetypes';
 import { BODY, CELL, T } from './config';
 import { EL } from './elements';
@@ -444,9 +445,17 @@ export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i)
 const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
 /** Is wizard i near enough to the crystal to haul its doors to? */
 export const atDoors = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BAY.haul; };
+/** Wizard i's work at the doors, which are hauled to by hand (mending.ts). */
+export function doorsWork(w: World, i: number): Work | null {
+  if (!isHarbor(w) || harborPhase(w) !== ICE_PHASE.quay || !isWizard(w, i) || !atDoors(w, i) || !canHaul(w, i)) return null;
+  const [x, y] = byStore(w, [0, 0]);
+  return { x, y, el: EL.cold, k: Math.min(1, w.ice!.state[IS.haul] / T(ICE.haul)), haul: true };
+}
 function press(w: World, inputs: readonly PlayerInput[]): void {
   if (harborPhase(w) !== ICE_PHASE.quay) return;
-  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atDoors(w, i) && canHaul(w, i)) w.ice!.state[IS.haul]++;
+  const st = w.ice!.state, had = st[IS.haul];
+  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atDoors(w, i) && canHaul(w, i)) st[IS.haul]++;
+  if (had < T(ICE.haul) && st[IS.haul] >= T(ICE.haul)) tellMended(w, ...byStore(w, [0, 0]), EL.cold);
 }
 
 /** A world with the harbor among its places, over that world's own rules. */

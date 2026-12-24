@@ -756,7 +756,7 @@ function stageHarbor(world: World, view: View3D, what: NonNullable<Shot['harbor'
       if (what === 'crossing') for (let i = 0; i < 2; i++) freezeRound(world, b.x[i], b.y[i], 2);
       if (what === 'road' && k === ticks - 30) world.ice!.state[IS.steam] = T(BAY.steams);
       const [cx, cy] = lampAt(world), aims = quantize({ ...NO_INPUT, aimX: (cx - b.x[0]) / AIM_UNIT, aimY: (cy - b.y[0]) / AIM_UNIT });
-      const own = el ? { ...aims, press0: k === 0 ? el : 0, buttons: k > 1 && k < 8 ? BTN.area : 0 } : what === 'lightning' && k === 1 ? { ...aims, buttons: BTN.use } : ls[LS.phase] === LAMP_PHASE.wild && !struck ? NO_INPUT : aims;
+      const own = el ? { ...aims, press0: k === 0 ? el : 0, buttons: k > 1 && k < 8 ? BTN.area : 0 } : what === 'lightning' && ls[LS.phase] === LAMP_PHASE.dark ? { ...aims, buttons: BTN.use } : ls[LS.phase] === LAMP_PHASE.wild && !struck ? NO_INPUT : aims;
       k++;
       tick(Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : own)));
     };
@@ -806,7 +806,7 @@ function stageHarbor(world: World, view: View3D, what: NonNullable<Shot['harbor'
 const PIT = { iced: 480, well: 780, cut: 1340 } as const;
 /**
  * The opening's quarry, played through by two who can't fall, its parts at fixed ticks (PIT): they come in from the haul road and see
- * the hammer's first blow; a brute stands frozen on the slab for the next one; X stops it, Earth comes and is cast; and on up the cut.
+ * the hammer's first blow; a brute stands frozen on the slab for the next one; X stops it, the second wizard's hands joining the first's, Earth comes and is cast; and on up the cut.
  * Returns its next tick.
  */
 function stageQuarry(world: World, view: View3D, ticks: number): () => void {
@@ -816,7 +816,7 @@ function stageQuarry(world: World, view: View3D, ticks: number): () => void {
   let k = 0;
   const next = () => {
     if (k === PIT.iced) { const iced = foes().find((i) => b.arch[i] === ARCH.brute); if (iced !== undefined) { at(iced, 1.5, 0.9); b.frozen[iced] = T(4); b.chill[iced] = 1; st[QS.beat] = 0; } at(0, 5.4, 7); at(1, -3.2, 7.4); }
-    if (k === PIT.well) { for (const i of foes()) b.kind[i] = KIND.none; st[QS.second] = 1; st[QS.beat] = 0; at(0, -9.6, 3.9); at(1, 3.4, 8); }
+    if (k === PIT.well) { for (const i of foes()) b.kind[i] = KIND.none; st[QS.second] = 1; st[QS.beat] = 0; at(0, -9.6, 3.9); at(1, -14.2, 3.6); }
     if (k === PIT.cut) { at(0, -20, -7); at(1, -18.6, -5); }
     view.beforeStep(world);
     step(world, Array.from({ length: MAX_SEATS }, (_, i): PlayerInput => {
@@ -824,7 +824,7 @@ function stageQuarry(world: World, view: View3D, ticks: number): () => void {
       b.hp[i] = Math.max(b.hp[i], 70);
       const [ox, oy] = bySlab(world, [0, 0]), x = b.x[i] - ox, y = b.y[i] - oy, dx = (k < PIT.iced ? 4 + i * 2.6 : x) - x, dy = (k < PIT.iced ? 9.5 + i * 0.8 : y) - y, r = Math.hypot(dx, dy), go = r > 0.3 && k > 20 ? 127 / r : 0;
       const e = i ? -1 : k - PIT.well - 420;
-      return quantize({ ...NO_INPUT, moveX: dx * go, moveY: dy * go, aimX: (e >= 0 ? 6 : -x) / AIM_UNIT, aimY: (e >= 0 ? 3 : -y) / AIM_UNIT, press0: e === 0 ? EL.earth : 0, buttons: !i && k > PIT.well + 20 && !hammerStopped(world) ? BTN.use : e > 1 && e < 8 ? BTN.area : 0 });
+      return quantize({ ...NO_INPUT, moveX: dx * go, moveY: dy * go, aimX: (e >= 0 ? 6 : -x) / AIM_UNIT, aimY: (e >= 0 ? 3 : -y) / AIM_UNIT, press0: e === 0 ? EL.earth : 0, buttons: k > PIT.well + 20 + i * 45 && k < PIT.cut && !hammerStopped(world) ? BTN.use : e > 1 && e < 8 ? BTN.area : 0 });
     }));
     view.afterStep(world);
     k++;

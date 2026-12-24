@@ -188,7 +188,7 @@ export class ShieldWell {
       shade.visible = reach > 0.2; shade.position.x = reach * 0.6; shade.scale.x = Math.max(0.01, reach * 1.6);
     });
     // dead, it only flickers now and then
-    this.dull.emissiveIntensity = steady ? 1 : 0.25 * hands * hands + (Math.sin(t * 17) * Math.sin(t * 5.3) > 0.55 ? 0.1 : 0);
+    this.dull.emissiveIntensity = steady ? 1 : 0.5 * hands * (0.4 + 0.6 * hands) + (Math.sin(t * 17) * Math.sin(t * 5.3) > 0.55 ? 0.1 : 0);
   }
 
   hide(): void { this.group.visible = false; this.fire.visible = false; }

@@ -1,6 +1,6 @@
 // The lighthouse (lighthouse.ts): waves that soak, lightning that throws the wet and stings the dry, and dousing and mending its well, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, KEYED_EL, T, atLamp, byStore, freezeRound, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, type World } from '../src';
+import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, KEYED_EL, T, atLamp, byStore, freezeRound, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, workOf, type World } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, cast, goTo, inputs, put, rune } from './ice-play';
 import { BY_LAMP, climb, from, gap, harbor } from './harbor-play';
@@ -207,12 +207,19 @@ describe('the well', () => {
     expect(threw).toBeGreaterThan(20); expect(wet).toEqual([]);
   });
 
-  it('is mended by one X, gives everybody Lightning, the downed too, and the sea eases', () => {
+  it('is mended by hands held on it, sooner by two pairs, and slips back without; gives everybody Lightning, the downed too, and the sea eases', () => {
     const w = atWell(2);
     cast(w, EL.water, BTN.area, ...lampAt(w)); idle(w, 2);
     w.bodies.hp[1] = 0; idle(w, 0.2);
     expect(w.bodies.downed[1]).toBe(1);
-    let came = 0; step(w, inputs({ 0: { buttons: BTN.use } })); for (const e of w.events) if (e.ev === EV.infuse && e.look === EL.lightning) came++;
+    let came = 0, told = 0;
+    const hold = (n: number): void => { for (let t = 0; t < n; t++) { step(w, inputs({ 0: { buttons: BTN.use } })); for (const e of w.events) { if (e.ev === EV.infuse && e.look === EL.lightning) came++; if (e.ev === EV.mended) told++; } } };
+    hold(T(LAMP.hands) - 2);
+    expect(workOf(w, 0)).toMatchObject({ el: EL.lightning }); expect(workOf(w, 1)).toBe(null);
+    const had = w.lamp!.state[LS.hands]; idle(w, 0.5);
+    expect(w.lamp!.state[LS.hands]).toBe(had - T(0.25)); expect(workOf(w, 0)).toBe(null); expect(came).toBe(0);
+    hold(T(0.25) + 2);
+    expect(told).toBe(1);
     expect(came).toBe(1);
     expect(lampPhase(w)).toBe(LAMP_PHASE.mended);
     expect([rune(w, 0, EL.lightning), rune(w, 1, EL.lightning), w.bodies.downed[1]]).toEqual([1, 1, 0]);

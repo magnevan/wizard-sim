@@ -11,6 +11,7 @@
  * Nothing is blocked: any way of staying dry, or of going round, counts. Every place is counted from the store's crystal, as
  * in harbor.ts. why: design/2026-12-23-wet-it-throws-you
  */
+import { handsOn, tellMended, type Work } from './mending';
 import { GEAR, T } from './config';
 import { EL, N_EL } from './elements';
 import { cosTurns, sinTurns } from './trig';
@@ -33,6 +34,8 @@ type At = readonly [number, number];
 export const LAMP = {
   /** u round its crystal (the marker lightning-well) that Water or Fire has to touch: out to the sill and both sides of the arch, since the stone stops whatever is cast at it. And u from it that X reaches. */
   gem: 3.4, reach: 6,
+  /** s of X that mend it once it is dark. */
+  hands: 2,
   /** s from one bolt to the next, for one wizard in its reach; each one more makes them come quicker by this share. How long before it falls it has picked whom, and the least time between two at the same one. */
   every: 2.4, more: 0.3, picks: 0.4, spares: 1.5,
   /** s from the first wave that comes over the rock, once somebody is on it, to the first bolt at them; and the longest that it waits for that wave. */
@@ -70,9 +73,11 @@ export const LS = {
   flare: 10, falter: 11, idle: 12,
   /** 1 once somebody has cast Lightning since it came. */
   cast: 13,
+  /** Ticks of hands on the dark crystal. */
+  hands: 14,
 } as const;
 
-export const newLamp = (): Lamp => ({ state: new Int32Array(14), at: new Float64Array(2), waved: new Int32Array(MAX_BODIES), hitT: new Int32Array(MAX_BODIES).fill(-1e6) });
+export const newLamp = (): Lamp => ({ state: new Int32Array(15), at: new Float64Array(2), waved: new Int32Array(MAX_BODIES), hitT: new Int32Array(MAX_BODIES).fill(-1e6) });
 
 export const lampPhase = (w: World): number => (w.lamp ? w.lamp.state[LS.phase] : LAMP_PHASE.mended);
 /** Is it throwing lightning? */
@@ -228,18 +233,31 @@ export const atLamp = (w: World, i: number): boolean => { const [x, y] = lampAt(
 function mend(w: World): void {
   const st = w.lamp!.state, [x, y] = lampAt(w);
   st[LS.phase] = LAMP_PHASE.mended; st[LS.t] = 0;
+  tellMended(w, x, y, EL.lightning);
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && w.bodies.downed[s]) getUp(w, s, 0.5);
   grantRoute(w, EL.lightning, ROUTE.lightning);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.lightning, ev: EV.infuse, text: 'lightning' });
 }
-/** X at the crystal: mends it once it is dark, and before that throws whoever tries off it. */
+const canMend = (w: World, i: number): boolean => { const b = w.bodies; return isWizard(w, i) && atLamp(w, i) && alive(w, i) && !b.downed[i] && !b.frozen[i] && !b.stun[i] && !b.down[i]; };
+/** Wizard i's work at the dark crystal (mending.ts). */
+export function lampWork(w: World, i: number): Work | null {
+  if (!w.lamp || harborPhase(w) < ICE_PHASE.store || w.lamp.state[LS.phase] !== LAMP_PHASE.dark || !canMend(w, i)) return null;
+  const [x, y] = lampAt(w);
+  return { x, y, el: EL.lightning, k: Math.min(1, w.lamp.state[LS.hands] / T(LAMP.hands)) };
+}
+/** X at the crystal, held: mends it once it is dark, and before that throws whoever tries off it. */
 export function pressLamp(w: World, inputs: readonly PlayerInput[]): void {
-  const lamp = w.lamp!, b = w.bodies;
+  const lamp = w.lamp!;
   if (harborPhase(w) < ICE_PHASE.store) return;
+  if (lamp.state[LS.phase] === LAMP_PHASE.dark) {
+    let hands = 0;
+    for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && inputs[i].buttons & BTN.use && canMend(w, i)) hands++;
+    lamp.state[LS.hands] = handsOn(w, lamp.state[LS.hands], hands);
+    if (lamp.state[LS.hands] >= T(LAMP.hands)) mend(w);
+    return;
+  }
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!inputs[i] || !isWizard(w, i) || !(inputs[i].buttons & BTN.use) || w.seats.prevButtons[i] & BTN.use || !atLamp(w, i)) continue;
-    if (!alive(w, i) || b.downed[i] || b.frozen[i] || b.stun[i] || b.down[i]) continue;
-    if (lamp.state[LS.phase] === LAMP_PHASE.dark) { mend(w); return; }
+    if (!inputs[i] || !(inputs[i].buttons & BTN.use) || w.seats.prevButtons[i] & BTN.use || !canMend(w, i)) continue;
     if (!lampWild(w) || w.clock[0] - lamp.hitT[i] < T(LAMP.spares)) continue;
     lamp.state[LS.flare] = T(LAMP.flares);
     shock(w, i, true);

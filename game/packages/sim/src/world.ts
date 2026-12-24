@@ -368,6 +368,8 @@ export const EV = {
   riftOpen: 49, riftShut: 50, riftOut: 51,
   /** A Water spray put out burning floor there (note, who = the sprayer). */
   quench: 52,
+  /** A note as the hands on a machine are done with it at (x, y) (mending.ts; look: its element). */
+  mended: 53,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

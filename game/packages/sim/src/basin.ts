@@ -17,6 +17,7 @@
  * The two bucket people are `apart` bodies, moved here. All of it lives in w.basin and runs inside step().
  * why: design/2026-12-23-the-fight-at-the-water-well, code/2026-12-23-the-pond-is-a-rule
  */
+import { handsOn, tellMended, type Work } from './mending';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { stride } from './battery-guard';
 import { douseBlazes, kindle, MAX_BLAZES } from './blazes';
@@ -250,6 +251,7 @@ function wakes(w: World): boolean {
 /** The well is steady: the fires by it go out, Water is the party's. Whoever is alight burns down, but never to the ground: they have done it. */
 function mend(w: World): void {
   const o = basinSite(w.def)!, [x, y] = o.well;
+  tellMended(w, x, y, EL.water);
   douseBlazes(w, x, y, 14);
   snuffFloor(w, x, y, 14);
   for (let s = 0; s < MAX_SEATS; s++) w.bodies.burnPool[s] = Math.min(w.bodies.burnPool[s], Math.max(0, w.bodies.hp[s] - 1));
@@ -262,11 +264,17 @@ function mend(w: World): void {
 function press(w: World, inputs: readonly PlayerInput[]): void {
   const st = w.basin!.state;
   if (st[BA.phase] !== BASIN_PHASE.well) return;
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (!inputs[i] || !up(w, i) || !(inputs[i].buttons & BTN.use) || !atBasinWell(w, i) || !basinWellClear(w)) continue;
-    st[BA.idle] = 0;
-    if (++st[BA.hands] >= T(BASIN.hands)) { mend(w); return; }
-  }
+  let hands = 0;
+  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && up(w, i) && inputs[i].buttons & BTN.use && atBasinWell(w, i) && basinWellClear(w)) hands++;
+  if (hands) st[BA.idle] = 0;
+  st[BA.hands] = handsOn(w, st[BA.hands], hands);
+  if (st[BA.hands] >= T(BASIN.hands)) mend(w);
+}
+/** Wizard i's work at the well (mending.ts). */
+export function basinWork(w: World, i: number): Work | null {
+  if (!w.basin || w.basin.state[BA.phase] !== BASIN_PHASE.well || !up(w, i) || !atBasinWell(w, i) || !basinWellClear(w)) return null;
+  const [x, y] = basinSite(w.def)!.well;
+  return { x, y, el: EL.water, k: Math.min(1, w.basin.state[BA.hands] / T(BASIN.hands)) };
 }
 
 /** The pond puts out what burns in it: torchbearers, floors, whatever draws them; a wizard's own burning too. */

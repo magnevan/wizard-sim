@@ -14,6 +14,7 @@
  * counted from the map's own markers (tools/opening-paper-map/greybox.py quarry()).
  * why: design/2026-12-24-the-quarry-on-the-haul-road, design/2026-12-24-the-quarrys-hammer
  */
+import { handsOn, tellMended, type Work } from './mending';
 import { ARCH } from './archetypes';
 import { GEAR, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
@@ -212,12 +213,20 @@ const canHold = (w: World, i: number): boolean => { const b = w.bodies; return a
 function press(w: World, inputs: readonly PlayerInput[]): void {
   const st = w.quarry!.state;
   if (!beating(w) || !st[QS.blows]) return;
-  let held = false;
-  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atEarthWell(w, i) && canHold(w, i)) held = true;
-  st[QS.hold] = held ? st[QS.hold] + 1 : 0;
+  let hands = 0;
+  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atEarthWell(w, i) && canHold(w, i)) hands++;
+  st[QS.hold] = handsOn(w, st[QS.hold], hands);
   if (st[QS.hold] < T(QUARRY.hold)) return;
   st[QS.lift] = Math.round(hammerLift(w) * 1000); st[QS.mend] = 1; st[QS.hold] = 0;
+  const { x, y } = markerOf(w.def, 'earth-well')!;
+  tellMended(w, x, y, EL.earth);
   raise(w);
+}
+/** Wizard i's work at the well (mending.ts). */
+export function quarryWork(w: World, i: number): Work | null {
+  if (!w.quarry || !beating(w) || !w.quarry.state[QS.blows] || !isWizard(w, i) || !atEarthWell(w, i) || !canHold(w, i)) return null;
+  const { x, y } = markerOf(w.def, 'earth-well')!;
+  return { x, y, el: EL.earth, k: Math.min(1, w.quarry.state[QS.hold] / T(QUARRY.hold)) };
 }
 /** What is won gets the downed up. */
 function raise(w: World): void {

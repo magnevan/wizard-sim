@@ -79,6 +79,8 @@ export * from './yard-fire';
 export * from './harbor';
 export * from './dock-worker';
 export * from './storm';
+export * from './mending';
+export * from './mending-at';
 export * from './lighthouse';
 export * from './quarry';
 export * from './floes';

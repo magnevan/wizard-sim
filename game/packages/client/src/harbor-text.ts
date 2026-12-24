@@ -5,7 +5,7 @@ import { downPrompt, type BatteryPrompt } from './battery-text';
 const HAUL: BatteryPrompt = { head: 'Shut the doors', keys: [{ key: 'x', hold: true }] };
 const COLD: BatteryPrompt = { head: 'You\'ve learned to call cold', keys: [{ key: 'cold' }, 'then', { key: 'rmb', hold: true }] };
 
-const MEND: BatteryPrompt = { head: 'Mend the well', keys: [{ key: 'x' }] };
+const MEND: BatteryPrompt = { head: 'Mend the well', keys: [{ key: 'x', hold: true }] };
 const LIGHTNING: BatteryPrompt = { head: 'You\'ve learned to call lightning', keys: [{ key: 'lightning' }, 'then', { key: 'rmb', hold: true }] };
 
 /** s after Cold or Lightning comes that its keys are shown: it has landed in everybody. */

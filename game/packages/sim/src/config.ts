@@ -254,7 +254,7 @@ export const STATUS = {
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
-  /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. A wizard thaws after freezeWizard of that. why: design/2026-12-24-freezes-last-twice-as-long */
+  /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full. A wizard or an ally thaws after freezeWizard of that. why: design/2026-12-24-freezes-last-twice-as-long */
   freezeMin: 0.3, freezeShort: 3, freeze: 8, freezeWizard: 0.5,
   /** The share of its chill a body still has when it thaws. */
   freezeKeeps: 0.5,

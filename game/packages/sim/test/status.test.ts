@@ -114,16 +114,17 @@ describe('chill, thaw and freeze', () => {
   });
 });
 
-describe('a freeze on a wizard', () => {
+describe('a freeze on a wizard or an ally', () => {
   it('lasts STATUS.freezeWizard of what it does on an enemy', () => {
     const held = (kind: number): number => {
       const w = createWorld(1, 1, { dummies: false }), b = w.bodies, i = kind === KIND.wizard ? 0 : spawnEnemy(w, ARCH.brute, 3, 0, {});
+      b.kind[i] = kind;
       b.chill[i] = b.wet[i] = b.soak[i] = 1;
       freezeBody(w, i);
       return b.frozen[i];
     };
     expect(held(KIND.enemy)).toBe(T(STATUS.freeze));
-    expect(held(KIND.wizard)).toBe(T(STATUS.freeze * STATUS.freezeWizard));
+    for (const k of [KIND.wizard, KIND.ally]) expect(held(k)).toBe(T(STATUS.freeze * STATUS.freezeWizard));
   });
 });
 

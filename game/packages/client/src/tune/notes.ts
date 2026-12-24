@@ -124,7 +124,7 @@ add('status', {
   freezeMin: { text: 'Chill needed to freeze a wet target (0 to 1).', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeShort status.chillPool status.chillPerRune' },
   freezeShort: { text: 'Freeze duration (s) at the minimum chill, on a soaked target. Down to half if barely wet. Shorter on wizards.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freeze status.freezeMin status.soakPerRune' },
   freeze: { text: 'Freeze duration (s) at full chill, on a soaked target. Down to half if barely wet. Shorter on wizards.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeShort status.freezeMin status.soakPerRune' },
-  freezeWizard: { text: 'Share of a freeze that a wizard stays frozen. Enemies get all of it.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freeze status.freezeShort arms.rimeFreeze' },
+  freezeWizard: { text: 'Share of a freeze that a wizard or an ally stays frozen. Enemies get all of it.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freeze status.freezeShort arms.rimeFreeze' },
   freezeKeeps: { text: 'Share of its chill a target still has when it thaws.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.chillDecay status.freezeMin' },
   shockRate: { text: 'Stun chance of Lightning hits. Not a percentage: runes, hit strength and small targets raise it, and it never reaches 100%.', reach: '+lightning guard:spark', works: 'status.stunTime shapes.arcPower shapes.arcInterval' },
   stunTime: { text: "Stun duration (s). Stunned targets can't be re-stunned until they recover.", reach: '+lightning guard:spark', works: 'status.shockRate' },

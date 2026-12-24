@@ -403,8 +403,8 @@ export function tryFreeze(w: World, t: number): void {
   if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
 }
 
-/** The share of a freeze that body t stays in it: a wizard can do nothing meanwhile, so theirs is short. */
-export const freezeShare = (w: World, t: number): number => (w.bodies.kind[t] === KIND.wizard ? STATUS.freezeWizard : 1);
+/** The share of a freeze that body t stays in it: short for wizards, who can do nothing meanwhile, and for the guards beside them. */
+export const freezeShare = (w: World, t: number): number => (w.bodies.kind[t] === KIND.wizard || w.bodies.kind[t] === KIND.ally ? STATUS.freezeWizard : 1);
 
 /** Frozen for longer the colder it was. The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
 export function freezeBody(w: World, t: number): void {

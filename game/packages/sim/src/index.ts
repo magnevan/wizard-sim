@@ -35,7 +35,7 @@ export { HIT_KIND, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from '
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay } from './walls';
-export { clearWay } from './nav';
+export { clearWay, hasWay } from './nav';
 export { step } from './step';
 export { baskingIn, looseArrow, lostInSteam } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';

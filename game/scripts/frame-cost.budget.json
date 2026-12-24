@@ -227,7 +227,7 @@
           "walked": 860,
           "updated": 30,
           "calls": 150,
-          "tris": 898840
+          "tris": 597780
         },
         "water": {
           "walked": 90,
@@ -236,7 +236,7 @@
           "tris": 5550
         },
         "props": {
-          "walked": 200,
+          "walked": 270,
           "updated": 30,
           "calls": 30,
           "tris": 2260
@@ -290,7 +290,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris fader": 24,
+        "ray tris fader": 10,
         "ray tris aim /tick": 34,
         "aim bodies": 10,
         "veil slots": 247,
@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 1060
+          "tris": 150
         },
         "buildings": {
           "walked": 180,
@@ -322,7 +322,7 @@
           "walked": 880,
           "updated": 30,
           "calls": 100,
-          "tris": 2026360
+          "tris": 1154400
         },
         "water": {
           "walked": 90,
@@ -331,7 +331,7 @@
           "tris": 1310
         },
         "props": {
-          "walked": 250,
+          "walked": 320,
           "updated": 30,
           "calls": 50,
           "tris": 373270
@@ -375,7 +375,7 @@
       },
       "walked": 6940,
       "updated": 1540,
-      "calls": 180,
+      "calls": 230,
       "tris": 2248980
     },
     "infirmary bend": {
@@ -711,7 +711,7 @@
           "tris": 3190
         },
         "props": {
-          "walked": 790,
+          "walked": 960,
           "updated": 70,
           "calls": 50,
           "tris": 243300
@@ -1184,7 +1184,7 @@
           "tris": 5550
         },
         "props": {
-          "walked": 730,
+          "walked": 880,
           "updated": 60,
           "calls": 80,
           "tris": 206730
@@ -1740,6 +1740,13 @@
     },
     {
       "date": "2026-12-24",
+      "why": "The quarry's real look by the cliff spot: its cut walls, the natural rock over them and the blocks on its benches are a mesh a face or model, 7 draw calls over budget where the quarry fills the view; triangles stay inside their budget.",
+      "raised": [
+        "district/cliff calls: 180 -> 230 (count 187)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
       "why": "The harbor's working quay (#796): the fishers' barrels, crates, two heaps of net and catch, a boat and a few rocks stand by the stair's foot, 216k prop triangles drawn from the harbor stair with their shadows, about 98k more than the old budget was set from, of 1.65M there in all; a few more props are walked from every spot",
       "raised": [
         "district/start court byCategory.props.walked: 190 -> 240 (count 193)",
@@ -1748,6 +1755,22 @@
         "district/harbor stair byCategory.props.walked: 200 -> 280 (count 226)",
         "district/harbor stair byCategory.props.calls: 20 -> 50 (count 22)",
         "district/harbor stair byCategory.props.tris: 129590 -> 259470 (count 216219)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's real look (#795) and the harbor's working quay (#796) landed the same day, each inside its budget: together 18 more props nodes are walked at the gorge and 11 at the cliff than the budget. None of the added pieces is drawn at the gorge; draw calls and triangles at both stay inside theirs.",
+      "raised": [
+        "district/gorge byCategory.props.walked: 200 -> 270 (count 218)",
+        "district/cliff byCategory.props.walked: 250 -> 320 (count 261)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's real look (#795) and the harbor's working quay (#796) together, in the opening's map: 6 and 1 more props nodes walked than the budget at the main gate and the gorge bridge, far from both places. None of them is drawn there; draw calls and triangles stay inside theirs.",
+      "raised": [
+        "opening/main gate byCategory.props.walked: 790 -> 960 (count 796)",
+        "opening/gorge bridge byCategory.props.walked: 730 -> 880 (count 731)"
       ]
     }
   ],

@@ -37,8 +37,12 @@ FLAT_STONE = ('paving', 'plaza', 'plinth')
 RISE, GOING = 0.15, 0.5          # m per step, u per tread (kit.json connector.flight)
 RAMP_GRADE, M_PER_U = 0.1, 0.6   # a ramp's default rise over run (a flight with style ramp: a sloped road), metres per u
 CLIFF_MIN = 2.0                  # m: an open edge dropping this far is a cliff (cliff.face): out over the sea (water, or the rock and sand at its edge), set back over other ground
+# the share of a cliff's drop that is cut stone where its foot is a quarry's ground (a terrace with `worked`): all of it if the ground on top is a quarry's too, else up to one height along that whole level's edge, its highest foot's share
+CUT_SHARE = 0.65
+CUT_MIN = 0.4                    # m: the least drop drawn as cut stone there
 CLIFF_FOOT = ('water', 'plinth', 'rock', 'sand', 'arena')
 RAMP_PAVED = ('road', 'paving', 'basin', 'plaza', 'cobble', 'cobbles', 'setts', 'sandsetts', 'flags', 'coast', 'weathered', 'dirt')   # a ramp takes its foot's paving if it is one of these, else it is a road
+RUT_GAUGE = 2.5                  # u between a wagon's two ruts (kit-ground.ts RUT)
 FALL_MIN = 0.5                   # m: water this far above lower water pours into it as a fall (fall.curtain)
 OUT = {'S': (0, 1), 'N': (0, -1), 'E': (1, 0), 'W': (-1, 0)}
 # gateways (planting.py keeps them clear; compile warns on a blocking plant in one; why: code/2026-12-16-planting-by-rule):
@@ -1639,7 +1643,7 @@ def compile_scene(sc):
         return out
     inst += falls(allsegs)
 
-    # ---- cliffs: an open edge dropping CLIFF_MIN or more is a cliff (over the sea, or inland onto lower ground), laid by the renderer (kit-cliff.ts)
+    # ---- cliffs: an open edge dropping CLIFF_MIN or more (CUT_MIN on to a quarry's ground) is a cliff (over the sea, or inland onto lower ground), laid by the renderer (kit-cliff.ts)
     # from the cliff kit (Meshy, one sheet: runs, a fissured run, an outside corner, a buttress), scaled to its drop ----
     def cliffs(allsegs):
         """One cliff.face per unbroken run of open edge over water: pts (the top's line in u, the water on its right),
@@ -1649,7 +1653,7 @@ def compile_scene(sc):
         groups, out = {}, []
         for s in allsegs:
             up, lg = T[s[2]], lowt(s); lo = T.get(lg, {})
-            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < CLIFF_MIN: continue
+            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < (CUT_MIN if lo.get('worked') else CLIFF_MIN): continue
             groups.setdefault((s[2], lg), []).append(s)
         for (ter, lg), ss in groups.items():
             start = {k4(s[0]): s for s in ss}; ends = {k4(s[1]) for s in ss}; used = set()
@@ -1665,6 +1669,8 @@ def compile_scene(sc):
                 inset = T[lg].get('mat') not in CLIFF_FOOT
                 out.append(dict(p='cliff.face', x=pts[0][0] * G, y=pts[0][1] * G, pts=[[round(x * G, 4), round(y * G, 4)] for x, y in pts],
                                 closed=closed, h=T[ter]['h'], low=T[lg]['h'], rot=0, src=gid[ter], **({'inset': 1} if inset else {}),
+                                **({'cut': {'top': T[ter]['h'] if T[ter].get('worked') or T[ter]['h'] - T[lg]['h'] < CLIFF_MIN else round(max(T[lo]['h'] + CUT_SHARE * (T[ter]['h'] - T[lo]['h']) for t, lo in groups if t == ter and T[lo].get('worked')), 2),   # (one height all along a level's edge, or the rock over the lower cut shows through the higher one's back)
+                                            'steps': T[lg].get('walk') is False}} if T[lg].get('worked') else {}),   # cut by people (kit-cut.ts): how high, and whether blocks may stand before it
                                 **({T[lg]['banks']: 1} if T[lg].get('banks') in ('ravine', 'gully') else {})))   # rock leaning out over the water (kit-ravine.ts), or a narrow drop gone dark (kit-render.ts GULLY)
         return out
     inst += cliffs(allsegs)
@@ -2424,6 +2430,7 @@ def compile_scene(sc):
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += wears(kind('wear'), G, nx, ny, err, label)
+    inst += [dict(r, p='ground.rut') for r in wears([{'w': RUT_GAUGE, **o} for o in kind('rut')], G, nx, ny, err, label)]   # a wagon's two ruts along a road's middle (kit-ground.ts groundQuarry), w u apart
     inst += round_steps(kind('round-steps'), err, label, G)
     inst += tramples(kind('trample'), floor_u, T, G, nx, ny, err, label)
     inst += b_inst

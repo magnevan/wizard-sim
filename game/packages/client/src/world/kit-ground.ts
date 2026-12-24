@@ -643,6 +643,15 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // it (R, as the lawn's worn paths) (why: code/2026-12-17-fight-grounds)
   const dLawn = arena.some((v) => v) ? distField(lawn, nx, ny) : null;
   if (dLawn) arenaLanes(arena, top, lawn, water, nx, ny, x0, y0, R);
+  // a quarry's ground (groundQuarry): how far each cell is from the nearest wagon rut (u), a pair of them along each ground.rut
+  const quarry = new Uint8Array(N), dRut = new Float32Array(N).fill(1e6);
+  for (const f of floors) if (f.mat === 'quarry') for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { quarry[k] = 1; });
+  for (const it of instances) if (it.p === 'ground.rut' && it.pts) for (const line of rutLines(it.pts, it.w ?? RUT.gauge)) for (let s = 0; s + 1 < line.length; s++) {
+    const a = line[s], b = line[s + 1], reach = RUT.reach + CELL;
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (!lawn[q]) { quarry[q] = 1; dRut[q] = Math.min(dRut[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b)); } }
+  }
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
     px[q * 4] = Math.round(R[q] * 255); px[q * 4 + 1] = Math.round(Math.min(1, G[q]) * 255);
@@ -656,7 +665,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     dp[q * 4] = Math.round(soil[q] * 255); dp[q * 4 + 1] = Math.round(Math.min(1, dWater[q] / 8) * 255);
     // (on the lawn B is 1 - how much a tree overhangs it: the lawn never reads a foot distance, and "1" keeps a lawn cell
     // beside sand saying "far from a cliff" to the sand)
-    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, arena[q] && dLawn ? dLawn[q] / 8 : basin[q] && dBasin ? dBasin[q] / 32 : patch[q]) * 255);
+    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, quarry[q] ? dRut[q] / RUT.reach : arena[q] && dLawn ? dLawn[q] / 8 : basin[q] && dBasin ? dBasin[q] / 32 : patch[q]) * 255);
   }
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
@@ -679,6 +688,18 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       if (segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b) < r) walled[j * nx + i] = 1;
   }
   FIELDS = { nx, ny, x0, y0, top, lawn, R, G, B, dHard, dWear, hems, soil, dSoil, patch, walled, coped, arena, dArena };
+}
+/** u: how far apart a wagon's two ruts lie, and how far from one the ground map measures (groundQuarry). */
+export const RUT = { gauge: 2.5, reach: 2 };
+/** A wagon's two ruts along a road's middle line (u), `gauge` u apart, the line's corners rounded first. */
+export function rutLines(pts: number[][], gauge: number): [number, number][][] {
+  // (corners cut twice, Chaikin: a wagon can't turn on the spot)
+  let P = pts;
+  for (let n = 0; n < 3; n++) P = [P[0], ...P.slice(1).flatMap((b, i) => { const a = P[i], at = (t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [at(0.25), at(0.75)]; }), P[P.length - 1]];
+  return [-1, 1].map((side) => P.map((p, i): [number, number] => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = (side * gauge) / 2;
+    return [p[0] - ((b[1] - a[1]) / l) * o, p[1] + ((b[0] - a[0]) / l) * o];
+  }));
 }
 /** The last ground map's per-cell fields (buildGround first), for tests. */
 export function groundFields() { return FIELDS; }
@@ -1067,6 +1088,48 @@ vec3 groundArena(sampler2D t, float tile, vec2 p) {
   c = mix(c, vec3(0.6, 0.56, 0.5) * (0.8 + 0.4 * lwH(floor(p / 0.9) + 35.0)) * st.z, st.y * step(0.02, band));
   c = mix(c, vec3(0.6, 0.55, 0.5) * sf.z, sf.y);
   return c;
+}
+// A quarry's floor (mat "quarry", the sand's tile t): pale stone dust trodden flat over rock, darker where wagons go, with
+// their ruts (the dirt map's A: distance to the nearest / 2), and chips of the pale stone banked at the walls' feet
+// (why: code/2026-12-24-worked-stone)
+vec3 groundQuarry(sampler2D t, float tile, vec2 p) {
+  vec3 cm = textureLod(t, vec2(0.5), 12.0).rgb, c = mix(cm, grHex(t, p / tile, grDx / tile, grDy / tile), 0.45);
+  float l = dot(c, vec3(0.3, 0.59, 0.11)) / max(0.05, dot(cm, vec3(0.3, 0.59, 0.11)));
+  float big = smoothstep(0.25, 0.75, lwN(p * 0.06 + 11.0) * 0.6 + lwN(p * 0.13 + 23.0) * 0.4), mid = lwN(p * 0.34 + 3.0) * 0.6 + lwN(p * 0.9 + 7.0) * 0.4, fine = lwN(p * 3.1 + 5.0);
+  c = mix(vec3(0.36, 0.195, 0.092), vec3(0.60, 0.375, 0.19), 0.6 * big + 0.4 * mid) * l * (0.93 + 0.14 * fine);
+  // where the dust has blown off, the flat rock under it, a little greyer, with a worn step round it
+  float bare = smoothstep(0.60, 0.66, lwN(p * 0.21 + 41.0) * 0.7 + lwN(p * 0.8 + 13.0) * 0.3);
+  c = mix(c, vec3(0.43, 0.275, 0.165) * (0.82 + 0.3 * lwN(p * 1.7 + 2.0)), bare * 0.6);
+  vec4 dt = grDirtAt(p);
+  float dF = dt.b * 4.0, dR = dt.a * 2.0 + 0.16 * (fine - 0.5) + 0.12 * (lwN(p * 1.1 + 9.0) - 0.5);
+  // the ruts: packed and darker, their thrown-up lips pale, the ground between and beside them scuffed
+  float worn = 0.55 + 0.45 * smoothstep(0.25, 0.6, lwN(p * 0.16 + 31.0));
+  c *= 1.0 - 0.10 * (1.0 - smoothstep(0.5, 1.9, dR));
+  float in_ = 1.0 - smoothstep(0.17, 0.40, dR), lip = smoothstep(0.32, 0.46, dR) * (1.0 - smoothstep(0.46, 0.8, dR));
+  c = mix(c, vec3(0.19, 0.098, 0.05) * (0.8 + 0.4 * fine), in_ * 0.75 * worn);
+  c *= 1.0 + 0.13 * lip * worn;
+  // the walls' feet: shade, and chips in all sizes
+  float foot = 1.0 - smoothstep(0.4, 3.2, dF + (lwN(p * 0.7) - 0.5) * 1.8);
+  c *= mix(vec3(1.0), vec3(0.80, 0.76, 0.76), foot * foot);
+  vec3 s1 = grStones(p, 0.85, 0.05 + 0.55 * foot, 0.17, 33.0, 0.4), s2 = grStones(p, 0.34, 0.10 + 0.6 * foot, 0.075, 5.0, 0.35);
+  c *= s1.x * mix(1.0, s2.x, 0.8);
+  vec3 chip = vec3(0.62, 0.43, 0.27);
+  c = mix(c, chip * (0.72 + 0.35 * lwH(floor(p / 0.85) + 35.0)) * s1.z, s1.y);
+  c = mix(c, chip * (0.7 + 0.3 * lwH(floor(p / 0.34) + 3.0)) * s2.z, s2.y * 0.85);
+  return c;
+}
+// A bench's top (mat "quarry-bench", its stone's tile c): cut clean and level, paler than the floor and with no dust to
+// speak of; a drift of it against the walls, and faint straight traces of the saw
+vec3 groundBench(vec3 c, vec2 p) {
+  float big = lwN(p * 0.11 + 5.0), mid = lwN(p * 0.5 + 17.0), dF = grDirtAt(p).b * 4.0;
+  c *= vec3(0.86, 0.69, 0.52) * (0.90 + 0.14 * big + 0.08 * mid);
+  float saw = smoothstep(0.7, 0.95, lwN(vec2(p.x * 0.12, p.y * 5.0))) * smoothstep(0.4, 0.7, lwN(p * 0.17 + 3.0));
+  c *= 1.0 - 0.07 * saw;
+  float foot = 1.0 - smoothstep(0.3, 2.2, dF + (mid - 0.5) * 1.4);
+  c *= mix(vec3(1.0), vec3(0.84, 0.79, 0.77), foot);
+  vec3 s = grStones(p, 0.5, 0.05 + 0.4 * foot, 0.1, 9.0, 0.35);
+  c *= s.x;
+  return mix(c, vec3(0.72, 0.52, 0.34) * (0.75 + 0.3 * lwH(floor(p / 0.5) + 3.0)) * s.z, s.y);
 }
 // Fallen leaves: small flat ovals in dry browns, rust and olive, scattered in a jittered grid of 0.2 u with chance dens,
 // each turned at random with a faint shadow on its far side. Returns (colour, coverage).

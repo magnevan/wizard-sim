@@ -56,10 +56,10 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('L', 't-islet', "the lighthouse's rock: the low, wet part the waves run over", -12, 'skerry', 'open', True),
     ('O', 't-islet-dry', "the lighthouse's rock: its dry top, out of the waves' reach", -10, 'skerry-dry', 'open', True),
     ('J', 't-tier-0', 'the foot of the haul road, under the ice', -12, 'dirt', 'open', True),
-    ('N', 't-tier-2', 'the haul road, the bend', -4, 'dirt', 'open', True),
+    ('N', 't-tier-2', 'the haul road, the bend', -4, 'quarry', 'open', True),
     # the quarry in the cliff behind the harbor (design/2026-12-24-the-quarry-on-the-haul-road)
-    ('9', 't-quarry', 'the quarry floor', -8, 'rock', 'open', True),
-    ('h', 't-quarry-bench', 'the benches cut in the quarry face', -5, 'rock', 'open', False),
+    ('9', 't-quarry', 'the quarry floor', -8, 'quarry', 'open', True),
+    ('h', 't-quarry-bench', 'the benches cut in the quarry face', -5, 'quarry-bench', 'open', False),
     # each stop's fight ground (`arena`: sand drawn as a fight ground, kit-ground.ts groundArena: clear and calm in the
     # middle, frayed into the lawn and dressed at its margins; why: code/2026-12-17-fight-grounds), level with the ground
     # round it, and its machine (a brass block with a parapet edge, as
@@ -457,6 +457,11 @@ def harbor():
     ]
 
 
+# the wagons' ways through the quarry (sheet): up from the haul road past the slab and on by the cut and the bend to the plateau; and off it to the crane and the wagon left there
+RUTS = {'main': [(-190, -31), (-216, -31), (-225, -33), (-232, -41), (-245, -41.5), (-251.5, -46), (-252, -58), (-252, -80), (-251, -86), (-240, -86), (-208, -86)],
+        'crane': [(-210, -31), (-221, -32), (-229, -36.5), (-239, -35), (-249, -36.5)]}
+
+
 def quarry():
     """The quarry's models and the markers its fight starts from (sim quarry.ts). The hammer moves, so the game draws it and its
     well (view3d/quarry.ts); the well and the hammer's post block, and the slab is level with the floor."""
@@ -469,7 +474,6 @@ def quarry():
         loose('hammer', 'setpiece.quarry-hammer', HAMMER, 90, 'the great hammer: only its post blocks', solid=True, live=True),
         loose('slab', 'setpiece.hammer-slab', ANVIL, 90, 'the slab it comes down on, level with the floor'),
         loose('trough', 'setpiece.quarry-trough-iced', (-224.6, -48.0), 90, 'the water trough, frozen as it burst', solid=True),
-        loose('face', 'setpiece.quarry-face', (-236, -56.6), 90, 'the worked rock behind the hammer', solid=True),
         loose('steps', 'setpiece.quarry-steps', (-243.6, -54), 90, 'rock left standing in steps: it shuts the gap behind the well, which is too narrow for a brute', solid=True),
         loose('stack', 'dress.quarry-stack', (-219.7, -41), 100, 'cut blocks on their sledge', solid=True),
         loose('wagon', 'dress.quarry-wagon', (-247.6, -38.5), 110, 'a wagon left on the floor', solid=True),
@@ -477,8 +481,18 @@ def quarry():
         loose('crane', 'setpiece.quarry-crane', (-241, -28.2), 90, 'the crane by the edge, for loading boats', solid=True),
         loose('block-0', 'dress.quarry-block-long', (-234.6, -28.6), 160, 'a cut block', solid=True),
         loose('block-1', 'dress.quarry-block-pair', (-223, -43.4), 30, 'two cut blocks', solid=True),
+        loose('corner', 'dress.quarry-block-cube', (-216.9, -25.4), 12, "a cut block set on the floor's corner, where the haul road's railing ends"),
+        loose('barrel', 'dress.barrel', (-237.6, -26.6), 20, "the crane's water", solid=True),
+        loose('rope', 'dress.rope-coil', (-238, -28.2), 70, "the crane's spare rope"),
+        # up on the benches, where nobody walks: what is cut and waits to go down
+        *[loose(f'bench-{k}', 'dress.quarry-' + piece, at, turn, name, h=3) for k, (piece, at, turn, name) in enumerate((
+            ('stack', (-219.6, -52.6), 82, 'cut blocks on their sledge'), ('block-long', (-223.6, -57.6), 8, 'a cut block'), ('rubble', (-215.6, -56.4), 200, 'quarry waste'),
+            ('block-pair', (-232.4, -58.4), 100, 'two cut blocks'), ('stack', (-239.4, -61), 96, 'cut blocks on their sledge'), ('block-cube', (-228.4, -60.4), 25, 'a cut block'),
+            ('rubble', (-242.6, -68), 60, 'quarry waste'), ('block-long', (-233, -70), 170, 'a cut block'), ('stack', (-226, -72), 88, 'cut blocks on their sledge'),
+            ('block-pair', (-253.4, -44.6), 60, 'two cut blocks'), ('stack', (-255.4, -38.6), 4, 'cut blocks on their sledge'), ('block-cube', (-253.2, -34.6), 40, 'a cut block')))],
         {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth well that drives the hammer"},
         {'kind': 'marker', 'id': 'anvil', 'at': c(ANVIL), 'tag': 'landmark', 'name': "the slab's middle, under the hammer's head"},
+        *[{'kind': 'rut', 'id': f'quarry-rut-{k}', 'name': "a wagon's ruts through the quarry", 'pts': [c(p) for p in pts]} for k, pts in RUTS.items()],
         {'kind': 'marker', 'id': 'quarry-mouth', 'at': c((-219, -31)), 'name': "the top of the haul road, where you come in on the quarry floor"},
         {'kind': 'marker', 'id': 'quarry-cut', 'at': c((-252, -56)), 'name': "the foot of the cut, the way out of the quarry floor"},
         {'kind': 'marker', 'id': 'quarry-bend', 'at': c((-250, -86)), 'name': "the bend above the quarry"},
@@ -615,9 +629,9 @@ objects = [
     {'kind': 'vignette', 'id': 'brink-rock-e', 'piece': 'dress.outcrop', 'at': [cx(245.2), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the last pylon and the drop'},
     {'kind': 'vignette', 'id': 'brink-rock-w', 'piece': 'dress.outcrop', 'at': [cx(214), cy(-220)], 'front': 'S', 'name': 'an outcrop at the brink, between the pylon and the drop'},
     flight_s('f-harbor-stair', 'the stair down to the quay', -152, -144, -4),
-    dict(flight_w('f-cliff-top', 'the haul road: up on to the plateau', -216, -90, -82), style='ramp', gradient=HAUL, mat='dirt'),
-    dict(flight_s('f-cliff-mid', 'the haul road: the cut out of the quarry', -256, -248, -82), style='ramp', gradient=HAUL, mat='dirt'),
-    dict(flight_e('f-cliff-low', 'the haul road: down to the quay', -216, -36, -26), style='ramp', gradient=HAUL, mat='dirt'),
+    dict(flight_w('f-cliff-top', 'the haul road: up on to the plateau', -216, -90, -82), style='ramp', gradient=HAUL, mat='quarry'),
+    dict(flight_s('f-cliff-mid', 'the haul road: the cut out of the quarry', -256, -248, -82), style='ramp', gradient=HAUL, mat='quarry'),
+    dict(flight_e('f-cliff-low', 'the haul road: down to the quay', -216, -36, -26), style='ramp', gradient=HAUL, mat='quarry'),
     *harbor(),
     *quarry(),
     *wagons_and_bend(),
@@ -747,7 +761,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {}), **({'unlit': True, 'flush': True} if i == 't-guard-way' else {}), **({'shots': 'over', 'region': 'bay'} if i == 't-bay' else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {}), **({'unlit': True, 'flush': True} if i == 't-guard-way' else {}), **({'shots': 'over', 'region': 'bay'} if i == 't-bay' else {}), **({'worked': True} if i in ('t-quarry', 't-quarry-bench', 't-tier-2') else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

@@ -30,13 +30,13 @@ topic: The opening and the battery
 
 **Trade-offs.** The ramps are 1 in 4, steeper than the academy's roads at 1 in 5: at 1 in 5 the lowest one's railing reached into the corner by the icehouse and left 5 u to turn in. The old road's upper tier, a long straight for rams, is gone.
 
-**State.** Played from `?at=quarry`. [The hammer, its fight and Earth](2026-12-24-the-quarrys-hammer.md) are built; the wagons and the bend come next, as does the real look of the ground. `game/packages/sim/test/quarry.test.ts` walks the whole way.
+**State.** Played from `?at=quarry`. [The hammer, its fight and Earth](2026-12-24-the-quarrys-hammer.md) are built; so are [the wagons and the bend](2026-12-24-the-wagons-and-the-bend.md) and the real look of the ground. `game/packages/sim/test/quarry.test.ts` walks the whole way.
 
 **For the parts that follow.**
 
 - **First sight of the hammer.** From the floor's entrance it stands above the picture. Slab, post and the head at rest are first all on screen at about sim (-295, 26), some 14 u in from the entrance (camera 30, 16:9). The hammer's first blow should start there, or the view lean there once. A head raised higher than the stand-in's needs a step more.
 - **Free width.** The cut is 8 u between its walls all the way up. The bend is level for only 12 × 8 u, and the ramp on from it is 8 u wide as well: tight for a brute with archers behind it.
-- **The real look** has to part the bench tops from the floor, which have the same colour, so that the drop between them shows. It also has two seams to close: a thin dark line where a bench's top meets its cliff's cap, and the end of the haul road's railing, which hangs over the water by the icehouse.
+- **The real look** is [cut stone by rule](../code/2026-12-24-worked-stone.md): sawn sandstone round the floor, the benches and the cut, red rock only above it and outside; dust with the wagons' ruts from the haul road past the slab and up the cut. The edges are dressed, never the ground you fight on, and nothing there is brighter than the hammer.
 - **The ice on the road's foot** is still there in normal play: whatever ends the harbor's fighting calls `meltRoad`.
 
 **Rejected.** Frost splitting the stone (a rule for one place only) and a well that holds the cliff together ("a little odd", the user, 2026-12-23). Coming home by the grand stair from the north instead of the lawn road: the last fight is planned to open on the armillary from its western steps.

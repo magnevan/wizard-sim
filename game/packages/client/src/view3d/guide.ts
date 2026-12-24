@@ -4,7 +4,7 @@
  * ahead of the guard, and the view's small lean towards them while they wait for you.
  */
 import * as THREE from 'three';
-import { flameOn, newsBody, LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type World } from '@wizard-sim/sim';
+import { clearWay, flameOn, newsBody, LEAD_GUARD, LEADERS, LEAD_PHASE, leadAlong, leadBody, leadFlinch, leadPhase, leadRoutes, leadWaiting, leaderOf, routeAt, routePoint, MAX_SEATS, KIND, PATIENTS, WEST_LEAD, leadWho, type LeadRoute, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { inHand } from './bout';
 import type { BodyFx } from './fx/infusion';
@@ -21,6 +21,8 @@ const WAVES = { from: 0.39, to: 0.67, s: 0.62 }, NURSE = { from: 0, to: 0.75, s:
 export const sway = (c: { from: number; to: number; s: number }, t: number): number => c.from + (c.to - c.from) * (0.5 - 0.5 * Math.cos((t / c.s) * Math.PI * 2));
 /** u along the route a wizard is past a leader before the arrow shows, and how far on it points. */
 const AHEAD = 6, POINT = 8;
+/** u back along the route that the arrow looks for a place it can point straight at, and u between the places it tries. */
+const BACK = 40, TRY = 2;
 /** The most (u) the view leans towards a waiting guard, the share of the way it goes, and how far off one is still leaned to. */
 const LEAN = 3, LEAN_SHARE = 0.35, LEAN_REACH = 22;
 
@@ -47,6 +49,18 @@ function chevron(): THREE.BufferGeometry {
 
 /** u: this far from the way west, somebody has gone on past its end. */
 const OFF = 25;
+
+/**
+ * Where an arrow for a wizard at (x, y), `mine` u along the route, points: the furthest place on the route, up to POINT on, with
+ * nothing in between. Off the road behind a fence that is where they left it, further back. Undefined when there is none.
+ */
+export function arrowTo(w: World, r: LeadRoute, x: number, y: number, mine: number): [number, number] | undefined {
+  for (let s = mine + POINT; s >= Math.max(0, mine - BACK); s -= TRY) {
+    const p = routePoint(r, s);
+    if (Math.hypot(p[0] - x, p[1] - y) > TRY && clearWay(w, x, y, p[0], p[1])) return p;
+  }
+  return undefined;
+}
 
 export class GuideView {
   private group = new THREE.Group();
@@ -81,13 +95,13 @@ export class GuideView {
         const mine = routeAt(r, x, y);
         // well past where the way west ends there is nothing to be sent back to
         if (n === WEST_LEAD) { const [px, py] = routePoint(r, mine); if (Math.hypot(x - px, y - py) > OFF) continue; }
-        if (mine > leadAlong(w, n) + AHEAD && mine < r.s[r.s.length - 1] - 2) to = routePoint(r, mine + POINT);
+        if (mine > leadAlong(w, n) + AHEAD && mine < r.s[r.s.length - 1] - 2) to = arrowTo(w, r, x, y, mine);
       }
       this.arrows[s].forEach((m, k) => {
         // in the scene only while it shows, so idle arrows cost the frame nothing
-        if (!to) { m.removeFromParent(); return; }
+        const dx = to ? to[0] - x : 0, dy = to ? to[1] - y : 0, d = Math.hypot(dx, dy) || 1, u = 1.8 + k * 0.9;
+        if (!to || u > d) { m.removeFromParent(); return; }   // (none past the place it points at)
         if (!m.parent) this.group.add(m);
-        const dx = to[0] - x, dy = to[1] - y, d = Math.hypot(dx, dy) || 1, u = 1.8 + k * 0.9;
         m.position.copy(ground(x + (dx / d) * u, y + (dy / d) * u));
         m.position.y += 0.12;
         m.rotation.y = -Math.atan2(dy, dx);

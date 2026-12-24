@@ -45,6 +45,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-24 · [One Water and one Cold hold a goblin for over 5 s, and nobody is frozen for good](design/2026-12-24-a-one-rune-freeze-pays-off.md)
 - 2026-12-24 · [Freezes last twice as long on enemies, as long as before on wizards](design/2026-12-24-freezes-last-twice-as-long.md)
+- 2026-12-24 · [Anywhere on your own wizard is on yourself](design/2026-12-24-on-yourself-is-your-whole-figure.md)
 - 2026-12-24 · [A Water spray puts out burning ground, and still leaves no puddle](design/2026-12-24-water-spray-puts-out-fire.md)
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
 - 2026-12-23 · [Arcane's edge is against magic, by its own runes](design/2026-12-23-arcane-against-magic.md)
@@ -113,6 +114,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-24 · [A red arrow means somebody can get to you](design/2026-12-24-red-arrows-for-who-is-coming.md)
 - 2026-12-24 · [Goblins with torches are slower, move in ways of their own, and trail fire](design/2026-12-24-torch-goblins-slower-with-a-trail.md)
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md) · *superseded by [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)*
 - 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
@@ -128,6 +130,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [A day passes in the opening, from before sunrise to dusk, and there is no midday](design/2026-12-24-a-day-in-the-opening.md)
 - 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
 - 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
+- 2026-12-24 · [A lotus throws an arc where you aim, and a ring when you aim at it](design/2026-12-24-lotus-arc.md)
 - 2026-12-24 · [What the harbor's people run from comes round the corner behind them](design/2026-12-24-the-chase-through-the-court.md)
 - 2026-12-24 · [The dock worker comes back and says why](design/2026-12-24-the-dock-worker-says-why.md)
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)

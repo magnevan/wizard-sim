@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -74,7 +74,7 @@ import { GardenView, gardenBodyFx } from './garden';
 import { GateFightView, gateFightFx } from './gate-fight';
 import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
-import { Pick, uprightOf } from './body-pick';
+import { offLimbs, Pick, uprightOf, type Limb } from './body-pick';
 import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead, leadTo } from './battery-lead';
@@ -141,6 +141,8 @@ const YOUNG_SOLDIER = 'young-soldier', SLING_SOLDIER = 'sling-soldier';
 const LATE_LIGHTS = new Set(['drum']);
 /** u: a body whose middle is further than this from the cursor's ray can't be under it, a brute with its arms up included. */
 const PICK_REACH = 3.2;
+/** u that a wizard's hat and robe stand out past the limbs under them. */
+const CLOTH = 0.2;
 const PICK_FOOT = new THREE.Vector3(), PICK_MID = new THREE.Vector3(), PICK_A = new THREE.Vector3(), PICK_B = new THREE.Vector3();
 
 export class View3D implements GameView {
@@ -291,7 +293,8 @@ export class View3D implements GameView {
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
-    this.camera.pickBody = (w, ray, groundAt, but) => this.pickBody(w, ray, groundAt, but);
+    this.camera.pickBody = (w, ray, groundAt, but, square) => this.pickBody(w, ray, groundAt, but, square);
+    this.camera.missBody = (w, i, ray) => (possessed(w, i) ? offLimbs(ray, (limb) => this.batteryView.flower(w, i, limb)) : offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH);
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
@@ -679,8 +682,8 @@ export class View3D implements GameView {
   }
 
   /** The body `ray` is on, as the last frame drew it (body-pick.ts): only those in view are asked about, and only those near the ray limb by limb. */
-  private pickBody(w: World, ray: THREE.Ray, groundAt: number, but: number): number {
-    const b = w.bodies, pick = new Pick(ray, groundAt), t = this.camera.target, far = this.camera.span() * 1.2;
+  private pickBody(w: World, ray: THREE.Ray, groundAt: number, but: number, square: boolean): number {
+    const b = w.bodies, pick = new Pick(ray, groundAt, square), t = this.camera.target, far = this.camera.span() * 1.2;
     let near = 0;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i] || i === but || isApart(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
@@ -692,7 +695,9 @@ export class View3D implements GameView {
       }
       if (!foot || ray.distanceSqToPoint(PICK_MID.copy(foot).setY(foot.y + 1.3)) > PICK_REACH ** 2) continue;
       near++;
-      pick.offer(i, b.r[i], (limb) => {
+      const cloth = square && i < MAX_SEATS ? CLOTH : 0;   // asked who stands before whom, wizards count robe and hat as offBody does
+      pick.offer(i, b.r[i], (bare) => {
+        const limb: Limb = cloth ? (p, q, r) => bare(p, q, r + cloth) : bare;
         if (up) limb(PICK_A.copy(foot).setY(foot.y + up[0]), PICK_B.copy(foot).setY(foot.y + up[1]), up[2]);
         else this.bodies.limbs(i, b.r[i], limb);
       });

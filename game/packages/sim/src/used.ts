@@ -13,7 +13,7 @@ export const USED = {
   healSelf: 1,
   /** On foot: Fire from your own hands, as a spray. */
   handFire: 2,
-  /** In a defence: its ring, its spray, a Place, and a spray of three Fire. */
+  /** In a defence: its close blast (a ring, or a lotus's fan), its spray, a Place, and a spray of three Fire. */
   ring: 4, spray: 8, place: 16, brute: 32,
 } as const;
 
@@ -36,7 +36,7 @@ export function noteUsed(w: World): void {
     if (!n) continue;
     const spray = c === CAST_ID.force && specOf(w, i).shape === 'spray';
     if (!possessed(w, i)) { if (spray) s.used[i] |= USED.handFire; }
-    else if (c === CAST_ID.area) s.used[i] |= USED.ring;
+    else if (c === CAST_ID.area || c === CAST_ID.conjure) s.used[i] |= USED.ring;
     else if (c === CAST_ID.place) s.used[i] |= USED.place;
     else if (spray) s.used[i] |= n >= 3 ? USED.spray | USED.brute : USED.spray;
   }

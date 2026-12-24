@@ -18,7 +18,7 @@ The checklist below comes from a full code sweep (2026-11-22). Paths are relativ
 - **Keep `CAST_ID.area` (2) as a retired slot** rather than renumbering `CAST_ID`. Its numbers index `CASTS[]` (`sim/cast.ts:33`), `help-panel.ts:196`, `view.ts:164` and the u8 arrays `castId`, `storeCast`, `echoCast` and `bufCast` (`sim/world.ts:115,131-137,158-161,460,570-572`).
 - **"On yourself" is decided in `release()`** (`sim/cast.ts:215`) from `s.aimX/aimY` (relative to the wizard): the threshold is a new config field (`SHAPES.selfAimRadius`, about 1 u), a Tune slider. It's used by both the burst (ring) and Place (Shield ring, orbitals, motes, or an elemental patch under you).
 - **Cone narrowing curve:** the half-angle eases from today's `imbueHalf` at the minimum reach down to a narrow lance at max distance. The reach grows from `imbueRange` (+ per rune) to a new max. Power stays per target (`imbuePower` 1). Earth's line lengthens. Lightning's fork picks targets inside the current arc.
-- **Battery defences** (possessed fixtures) keep their 7 u half-ring on the burst whatever the aim distance; the fixture rule decides, not the cursor.
+- **Battery defences** (possessed fixtures) keep their 7 u half-ring on the burst whatever the aim distance; the fixture rule decides, not the cursor. (Since 2026-12-24 that holds only for defences in a wall: [a lotus throws an arc where you aim](../decisions/design/2026-12-24-lotus-arc.md).)
 
 ## Next (the checklist)
 

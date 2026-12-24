@@ -1,9 +1,9 @@
 /**
- * The infirmary's prompts (sim infirmary.ts has the fix): near a knot still standing, cut it; once Life has come, the keys
+ * The infirmary's prompts (sim infirmary.ts has the fix): where a swing reaches a knot still standing, cut it; once Life has come, the keys
  * of the cast that the people in front of you need (sim camp.ts). The words are placeholders: the real lines come from the script stage, after the blockout
  * (docs/campaign/README.md, stage 5).
  */
-import { KIND, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD_NEAR, standAt, lineId, WAYSIDE, castHint, ringMissed, type Taught } from '@wizard-sim/sim';
+import { KIND, strikeReach, MAX_BODIES, MAX_SEATS, wellFree, wellHeld, wellKnot, type World, LINES, ROAD_GUARD_NEAR, standAt, lineId, WAYSIDE, castHint, ringMissed, type Taught } from '@wizard-sim/sim';
 import { HEAL } from './battery-text';
 import type { Token } from './key-caps';
 
@@ -26,7 +26,7 @@ export const HEAL_WAY: InfPrompt = { head: 'Life: heal the hurt soldier', keys: 
 /** The guard's two lines (sim lines.ts), as a prompt in a world with no captions: the infirmary on its own. */
 export const GUARD_WAIT: InfPrompt = { head: LINES[lineId('notYet')]!.text, keys: [] };
 export const GUARD_GO: InfPrompt = { head: LINES[lineId('goOn')]!.text, keys: [] };
-/** u: a knot this near shows CUT. */
+/** u: one of the well's knots this near shows HELD while the drill runs. */
 const NEAR = 4;
 /** u: one of the hurt by the road this near shows HEAL_WAY. */
 const WAY_NEAR = 9;
@@ -38,7 +38,9 @@ export function infirmaryPrompt(w: World, i: number): InfPrompt | undefined {
   if (cast) return cast === 'ring' && ringMissed(w, i) ? RING_ON_YOU : CAST[cast];
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
     if (b.kind[k] !== KIND.enemy || !w.inf.tag[k]) continue;
-    if (Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NEAR) return wellHeld(w) && wellKnot(w, k) ? HELD : CUT;
+    const d = Math.hypot(b.x[k] - b.x[i], b.y[k] - b.y[i]);
+    if (wellHeld(w) && wellKnot(w, k)) { if (d < NEAR) return HELD; }
+    else if (d <= strikeReach(w, i) + b.r[k]) return CUT;
   }
   return guardPrompt(w, i);
 }

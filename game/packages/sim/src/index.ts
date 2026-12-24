@@ -5,7 +5,7 @@ export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, here
 export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';
 export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
-export { possessed } from './possess';
+export { onFixture, possessed } from './possess';
 export { USED } from './used';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
@@ -27,7 +27,7 @@ export { compile, imbueHalf, imbueLine, imbueReach, imbueStretch, palmHalf, palm
 export { CASTS, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldShare, queueOf, selfTarget, sigilReady, specOf } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
-export { chargeReach, closePower, placeRadius, ringRadius } from './effects';
+export { burstShape, chargeReach, closePower, placeRadius, ringRadius } from './effects';
 export { auraHolder, auraRunes, aurasOn, isHaste, openReach, opened } from './auras';
 export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';
@@ -35,11 +35,12 @@ export { HIT_KIND, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from '
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay } from './walls';
+export { clearWay, hasWay } from './nav';
 export { step } from './step';
 export { baskingIn, looseArrow, lostInSteam } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';
 export { steamAbout, steamVeil, veilLeft } from './veil';
-export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
+export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';

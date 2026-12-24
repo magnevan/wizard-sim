@@ -337,10 +337,10 @@
           "tris": 373270
         },
         "lamps": {
-          "walked": 40,
+          "walked": 70,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 3940
         },
         "glyphs": {
           "walked": 20,
@@ -529,7 +529,7 @@
           "walked": 40,
           "updated": 30,
           "calls": 20,
-          "tris": 20
+          "tris": 3940
         },
         "glyphs": {
           "walked": 20,
@@ -1712,10 +1712,21 @@
     },
     {
       "date": "2026-12-24",
+      "why": "The west road's five lamps go out one by one, so each has a glass and halo of its own instead of the shared one (5 nodes, 3.3k triangles where the road is in view); the haul road's block stack and the bend's trough are two more real models beside it (props 48k triangles at the harbor stair). Both are drawn only near those spots.",
+      "raised": [
+        "district/cliff byCategory.foliage.tris: 320 -> 410 (count 336)",
+        "district/cliff byCategory.lamps.walked: 40 -> 70 (count 45)",
+        "district/cliff byCategory.lamps.tris: 20 -> 3940 (count 3283)",
+        "district/harbor stair byCategory.props.tris: 38400 -> 57600 (count 47996)",
+        "district/harbor stair byCategory.lamps.tris: 20 -> 3940 (count 3283)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
       "why": "The harbor's real look: the icehouse (26k triangles), its two doors, the frost crystal and more rocks on the haul road's shore are real models where stand-in blocks were, in the harbor stair's picture; grass grows along the new shore at the cliff spot.",
       "raised": [
-        "district/cliff byCategory.foliage.tris: 320 -> 820 (count 680)",
-        "district/harbor stair byCategory.props.tris: 38400 -> 129590 (count 107989)"
+        "district/cliff byCategory.foliage.tris: 410 -> 820 (count 680)",
+        "district/harbor stair byCategory.props.tris: 57600 -> 129590 (count 107989)"
       ]
     }
   ],

@@ -5,7 +5,7 @@
  * why: design/2026-12-22-road-held-softly
  */
 import { roadOpenFor, type World } from '@wizard-sim/sim';
-import { ROAD_GLASS, ROAD_HALO } from '../world/kit-lights';
+import { INFIRMARY_LAMPS, ROAD_GLASS, ROAD_HALO } from '../world/kit-lights';
 
 /** s between one lamp starting and the next, and for a lamp to come up. */
 const STEP = 0.7, RISE = 0.7;
@@ -23,7 +23,7 @@ export function roadLampLevel(k: number, s: number): number {
 /** Set the road lamps' glass and halos for this moment. A world with no infirmary in it has them lit. */
 export function syncRoadOut(w: World): void {
   const s = w.inf ? roadOpenFor(w) : Infinity;
-  ROAD_GLASS.forEach((m, k) => {
+  ROAD_GLASS.slice(0, INFIRMARY_LAMPS).forEach((m, k) => {
     const level = roadLampLevel(k, s), h = ROAD_HALO[k];
     m.emissiveIntensity = level > DARK ? level * GLOW : DARK;
     h.opacity = level > DARK ? Math.min(1, level * HALO) : 0;

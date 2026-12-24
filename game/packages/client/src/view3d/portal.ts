@@ -1,10 +1,9 @@
 /**
- * A portal, drawn (sim enemy-magic.ts): the air torn open like heavy cloth, with the warband's camp in the dusk behind it (portal-camp.ts).
+ * A portal, drawn (sim enemy-magic.ts): the air torn open and burning, with the warband's camp in the dusk behind it (portal-camp.ts).
  *   - the camp really stands behind the hole. Every part of it is drawn only where the look to it passes through the hole (`lookIn`), at the
  *     hole's own depth, so the court in front hides it and the court behind never cuts into it
- *   - the rim is a strip of cloth round the hole, set out in the shader from the same outline, so every width has its own
- *     shape: teeth that fold out to whoever looks or back behind it, and a lip that rolls in, alight. Outwards it frays to
- *     rags and holes, and scraps of it tear loose and burn away
+ *   - the rim is burning air on a strip round the hole, set out in the shader from the same outline: a bright line at the
+ *     hole's edge, a short wall going back from it, and violet fire that streams outwards, thins to nothing and throws off sparks
  *   - on the stones before it: earth trodden out of the camp, the fires' light, smoke
  * why: code/2026-12-24-portal-stands-in-the-camp
  */
@@ -46,24 +45,16 @@ const OUTLINE = /* glsl */ `
 uniform vec2 uHalf; uniform float uT, uOpen, uHeld, uFlash, uSeed;
 ${HASH}
 vec2 halfNow() { float k = clamp(uOpen, 0., 1.); return vec2(max(.05, uHalf.x * k), uHalf.y * mix(.62, 1., smoothstep(0., .7, k))); }
-/** The torn edge at angle a (radians up from the ground at the right): 1 on a smooth arch. Straight pulls between uneven snags, no two alike. */
-float torn(float a, float n, float seed) {
-  float x = a * n + seed * 3.1, i = floor(x), at = .3 + .4 * h21(vec2(i, seed)), f = fract(x);
-  float lo = h21(vec2(i, seed + 5.)), mid = h21(vec2(i + .5, seed + 9.)), hi = h21(vec2(i + 1., seed + 5.));
-  return f < at ? mix(lo * .45, .45 + .55 * mid, f / at) : mix(.45 + .55 * mid, hi * .45, (f - at) / (1. - at));
-}
 /** u for each step of r, the arch's own measure. */
 float unit(vec2 h) { return mix(min(h.x, h.y), 1.7, .5); }
 /** (a slit's edge has no room for many snags) */
 float snag(float a, vec2 h) { return 1.5708 + (a - 1.5708) * mix(.45, 1., smoothstep(.3, 2.2, h.x)); }
-float norm(vec2 q) { return pow(pow(abs(q.x), 2.3) + pow(max(q.y, 0.), 2.3), 1. / 2.3); }
-/** The cloth at angle a: how far out it reaches (r), and how wide it lies from there to the hole (u). Whoever holds it pulls it together at the middle of its sides. */
-vec2 cloth(float a, vec2 h) {
-  float b = snag(a, h), sway = (vnoise(vec2(a * 3., uT * 1.1)) - .5) * .05 * mix(.5, 1., uHeld), out1 = 1.02 + .32 * torn(b, 2.15, uSeed) + .035 * torn(b, 8., uSeed + 2.) + sway;
-  vec2 dir = vec2(cos(a), sin(a) / 1.15), p = dir * h * out1 / norm(dir), pull = vec2(abs(p.x) - h.x * .98, p.y - h.y * .46);
-  float low = smoothstep(.0, .5, p.y / h.y), near = exp(-dot(pull, pull) * 2.2) * uHeld;
-  float wide = (.24 + .36 * torn(b + .13, 1.7, uSeed + 11.) + .10 * vnoise(vec2(a * 9., 4.))) * mix(.75, 1., low) * (1. - .4 * near) + sway;
-  return vec2(out1, (wide + .17 * torn(b + .4, 7., uSeed + 7.) * low) * mix(.55, 1., smoothstep(.0, .5, uOpen)));
+float norm(vec2 q) { return pow(pow(abs(q.x), 3.) + pow(max(q.y, 0.), 3.), 1. / 3.); }
+/** The hole's edge at angle a, in r: no two alike, rounded, and never still. Here and there it is drawn out further, most of all to whoever holds it at the middle of its sides. */
+float edge(float a, vec2 h) {
+  float b = snag(a, h), big = vnoise(vec2(b * 1.9 + uSeed * 5., uSeed)), out1 = vnoise(vec2(b * 3.1 + uSeed * 9., 7. + uT * .12)), live = mix(.6, 1.2, uHeld);
+  vec2 dir = vec2(cos(a), sin(a) / 1.15), q = dir / norm(dir); float held = exp(-pow((q.y - .46) * 3.4, 2.)) * uHeld;
+  return .86 + .12 * big + .12 * out1 * out1 * out1 + live * (.05 * (vnoise(vec2(b * 5.3, uT * .9)) - .5) + .035 * (vnoise(vec2(b * 12., uT * 2.1)) - .5)) + .07 * held;
 }`;
 /** lookIn(p): how far inside the hole's edge (u) the look to p, a point behind the portal, passes through its plane; less than 0 past the edge or before the plane. Sets the fragment's depth to the plane's, what is nearer behind it still before what is farther. */
 const HOLE = /* glsl */ `
@@ -74,94 +65,70 @@ float lookIn(vec3 p) {
   float t = uCam.z / (uCam.z - p.z); vec3 at = uCam + (p - uCam) * t;
   vec4 c = uClip * vec4(at, 1.); gl_FragDepth = c.z / c.w * .5 + .5 + 1e-5 * distance(at, p);
   if (at.y < 0.) return -1.;
-  vec2 h = halfNow(), q = at.xy / h; float a = atan(q.y * 1.15, q.x + .0001); vec2 c1 = cloth(a, h);
-  return (c1.x - norm(q)) * unit(h) - c1.y;
+  vec2 h = halfNow(), q = at.xy / h; float a = atan(q.y * 1.15, q.x + .0001); 
+  return (edge(a, h) - norm(q)) * unit(h);
 }`;
 
-const CLOTH_VERT = /* glsl */ `
-varying float vV, vF, vA; varying vec3 vN, vAt;
+/** How far the burning air reaches out from the hole, u, and how far its inner wall goes back. */
+const RIM = { out: 1.35, back: 0.55, edge: 0.7 } as const;
+const RIM_VERT = /* glsl */ `
+varying float vD, vA; varying vec3 vAt;
 uniform vec3 uCam; uniform mat4 uClip;
 ${OUTLINE}
-float crease(float across, float along) {
-  float n = vnoise(vec2(across + .5 * vnoise(vec2(along * 1.3, across * .3)), along * .55 + uSeed)), m = vnoise(vec2(across * 2.7 + 9., along * .8));
-  return clamp((1. - abs(2. * n - 1.)) * .75 + .4 * m - .1, 0., 1.);
-}
-const float LIP = .62;
-/** The cloth at angle a, v from its torn edge (0) over the lip (LIP) to where it hangs inside (1): where, and how high on its creases. */
-vec4 lay(float a, float v) {
-  vec2 h = halfNow(), c = cloth(a, h), dir = vec2(cos(a), sin(a) / 1.15); float u1 = unit(h), one = 1. / norm(dir), big = mix(.4, 1., smoothstep(.0, .6, uOpen));
-  float s = min(v / LIP, 1.), w = max(0., v - LIP) / (1. - LIP), b = snag(a, h);
-  // each tooth has its own mind: folded out to whoever looks, or back behind the hole
-  float mind = vnoise(vec2(b * 1.9 + uSeed * 3., 2.)) * 2. - .7, flap = mind * pow(1. - s, 1.6);
-  float d = -c.y * s - .34 * w + .30 * torn(b, 6.5, uSeed + 31.) * pow(1. - s, 2.) * big, z = big * (flap + .34 * sin(3.1416 * min(1., s * .9 + .1)) + .12 * s) * (1. - w) - w * (.42 + .2 * torn(b, 3.1, uSeed + 21.)) * big;
-  float f = crease(a * 6.5 + s * .5, d * 1.7), g = crease(a * 15., d * 2.3 + 4.);
-  vec2 p = dir * h * (c.x + d / u1) * one;
-  // hauled at the middle of its sides: drawn out to the holder, its creases tight
-  vec2 pull = vec2(abs(p.x) - h.x * .98, p.y - h.y * .46); float near = exp(-dot(pull, pull) * 1.8) * uHeld * (1. - w);
-  z += near * .35 + (f - .45) * .30 * big * (1. - .4 * w) + (g - .45) * .13 * big;
-  vec2 out2 = normalize(p / (h * h) + vec2(0., .0001)); p += out2 * ((f - .5) * .16 + flap * .10) * big;
-  // Arcane bites: it shudders
-  z += uFlash * .22 * sin(a * 23. + uT * 60.) * (1. - w); p.y = max(p.y, .02 + .03 * f);
-  return vec4(p, z, f * .7 + g * .3);
-}
 void main() {
-  float a = position.x, v = position.y; vec4 at = lay(a, v), da = lay(a + .012, v), dv = lay(a, v + .02);
-  vAt = at.xyz; vV = v; vF = at.w; vA = a; vN = cross(dv.xyz - at.xyz, da.xyz - at.xyz);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(at.xyz, 1.);
-  // what of it hangs behind the hole's plane still lies before the camp, which is drawn at that plane
-  if (at.z < .04) { float t = (uCam.z - .04 - .02 * at.z) / (uCam.z - at.z); vec4 c = uClip * vec4(uCam + (at.xyz - uCam) * t, 1.); gl_Position.z = c.z / c.w * gl_Position.w; }
+  float a = position.x, v = position.y, big = mix(.35, 1., smoothstep(.0, .6, uOpen)), u1;
+  vec2 h = halfNow(), dir = vec2(cos(a), sin(a) / 1.15); u1 = unit(h);
+  float out1 = max(0., 1. - v / ${RIM.edge.toFixed(2)}), in1 = max(0., v - ${RIM.edge.toFixed(2)}) / ${(1 - RIM.edge).toFixed(2)};
+  vD = out1 * out1 * ${RIM.out.toFixed(2)} - in1; vA = a;
+  vec2 p = dir * h * (edge(a, h) + (max(0., vD) * big - .10 * in1) / u1) / norm(dir);
+  // it burns upwards, on the sides too, and leans out to whoever looks and back again, in long slow waves
+  p.y += max(0., vD) * mix(.65, .15, sin(a)) * big; float lean = vnoise(vec2(a * 2.1 + uSeed, uT * .5)) - .25;
+  float z = max(0., vD) * lean * .8 * big + .05 - in1 * ${RIM.back.toFixed(2)} * big;
+  // Arcane bites: it shudders
+  z += uFlash * .22 * sin(a * 23. + uT * 60.) * (1. - in1); p.y = max(p.y, .02);
+  vAt = vec3(p, z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt, 1.);
+  // what of it lies behind the hole's plane still lies before the camp, which is drawn at that plane
+  if (z < .04) { float t = (uCam.z - .04 - .02 * z) / (uCam.z - z); vec4 c = uClip * vec4(uCam + (vAt - uCam) * t, 1.); gl_Position.z = c.z / c.w * gl_Position.w; }
 }`;
-const CLOTH_FRAG = /* glsl */ `
-varying float vV, vF, vA; varying vec3 vN, vAt;
-uniform vec3 uCam;
+const RIM_FRAG = /* glsl */ `
+varying float vD, vA; varying vec3 vAt;
 ${OUTLINE}
 void main() {
-  // torn air: whole along the hole, and outwards it frays to rags, then to threads and holes that slowly eat further in
-  float grain = vnoise(vec2(vA * 26. + uSeed * 7., vV * 5. - uT * .10)) * .6 + vnoise(vec2(vA * 71., vV * 11. + uSeed)) * .4, whole = vV / .56 + (vnoise(vec2(vA * 7., uSeed + 5.)) - .5) * .5;
-  float left = whole + .12 - grain; if (left < 0. || vV > .99 - .35 * vnoise(vec2(vA * 11., 8.))) discard;
-  vec3 n = normalize(vN), look = normalize(uCam - vAt); if (dot(n, look) < 0.) n = -n;
-  float inside = smoothstep(.55, .75, vV), beat = .8 + .4 * vnoise(vec2(uT * 6., 3.)), live = .75 + .25 * vnoise(vec2(vA * 6., uT * 2.));
-  // fine creases between the ones it is laid in, running from the torn edge to the hole
-  float across = vA * 15. + 1.2 * vnoise(vec2(vA * 9., vV * 4.)), fine = 1. - abs(2. * vnoise(vec2(across, vV * 1.6 + uSeed)) - 1.), thin = 1. - abs(2. * vnoise(vec2(across * 2.9 + 5., vV * 2.6)) - 1.);
-  float f = clamp(vF * .62 + (fine - .5) * .55 + (thin - .5) * .22 + .08, 0., 1.);
-  vec3 silk = mix(vec3(.010, .004, .018), vec3(.098, .042, .150), f) + vec3(.19, .12, .24) * pow(f, 5.);
-  float day = max(0., dot(n, normalize(vec3(-.45, .75, .5)))), rim = pow(1. - max(0., dot(n, look)), 3.);
-  vec3 col = silk * (.5 + .95 * day) + vec3(.10, .05, .15) * rim * .4;
-  // the camp's fires on whatever of it turns inwards
-  float warm = (max(0., dot(n, normalize(vec3(-vAt.x, 1. - vAt.y, -2.2)))) + .3) * inside;
-  col = mix(col, col * .5, inside) + (silk + .02) * vec3(6., 2.1, .6) * warm * beat * mix(.35, 1., uHeld) * smoothstep(.05, .5, uOpen);
-  // the tear itself burns, along the hole; the rags only glimmer here and there where they are going
-  float lip = exp(-abs(vV - .66) * 34.), edge = exp(-left * 26.) * (1. - smoothstep(.30, .55, vV));
-  col += vec3(.62, .22, 1.5) * (lip * 1.25 + lip * lip * .8) * live * mix(.4, 1., uHeld);
-  col += vec3(.95, .34, .75) * edge * smoothstep(.62, .85, vnoise(vec2(vA * 9., uT * 1.3))) * .8;
-  col = mix(col, vec3(.34, .05, .95) + vec3(.6, .4, .5) * edge, uFlash * .6);
-  gl_FragColor = vec4(col, 1.);
+  // d: u out from the hole; along it, s. Everything streams outwards, the finer the faster
+  float d = vD, s = vA * mix(2.2, 4.2, smoothstep(.8, 3., uHalf.x)), live = mix(.55, 1., uHeld), warp = vnoise(vec2(s * .9, d * 1.3 - uT * .6)) - .5;
+  float n = .52 * vnoise(vec2(s * 1.5 + warp * 1.6, d * 1.1 - uT * .9)) + .30 * vnoise(vec2(s * 3.7 + warp * 2.4, d * 2.1 - uT * 1.6)) + .18 * vnoise(vec2(s * 8.5 + warp * 3., d * 3.6 - uT * 2.6));
+  float reach = (.62 + .75 * pow(vnoise(vec2(s * .8 + 3., uT * .33)), 1.5) + .35 * abs(cos(vA)) + .5 * uFlash) * live * smoothstep(.0, .5, uOpen) + .08;
+  float dens = n * 1.55 - .20 + .42 * exp(-max(0., d) * 5.) - .62 * max(0., d) / reach, body = smoothstep(.0, .55, dens) * smoothstep(1.32, .95, d);
+  // the wall of the tear, thinning to nothing as it goes back
+  float wall = d < 0. ? pow(1. + d, 1.7) : 1.; body *= wall;
+  float heat = clamp(dens * 1.25, 0., 1.), line = exp(-abs(d - .02) * 17.), glow = exp(-abs(d) * 4.2);
+  // threads of it, wandering over the glow
+  float thread = exp(-abs(vnoise(vec2(s * 3.4 + warp * 2.2, d * .55 - uT * .5)) - .5) * 26.) * smoothstep(.12, .5, dens) * smoothstep(1., .2, abs(d));
+  vec3 smoke = mix(vec3(.022, .006, .060), vec3(.070, .016, .23), heat);
+  vec3 lit = vec3(.20, .045, .72) * heat * heat * .8 + vec3(.36, .10, 1.15) * glow * .55 + vec3(.85, .42, 1.5) * line * 1.25 + vec3(.55, .22, 1.2) * thread * .35;
+  lit = mix(lit, vec3(.55, .16, 1.4) * (.4 + heat) + vec3(.9, .6, 1.) * line, uFlash * .6);
+  float a = body * .86;
+  gl_FragColor = vec4(smoke * a + lit * max(body * .8, line * wall) * live, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-/** Scraps that tear loose from the rim: they turn over and over as they drift off, and burn away to sparks. `aSeed` one of 0..1 for each; x, y over the scrap. */
-const SCRAPS = 26;
-const SCRAP_VERT = /* glsl */ `
-attribute vec3 aSeed; varying vec2 vUv; varying vec3 vIs;
+/** Sparks that the rim throws off: they drift up and out, winking as they go. `aSeed` one of 0..1 for each. */
+const MOTES = 30;
+const MOTE_VERT = /* glsl */ `
+attribute vec3 aSeed; varying vec2 vUv; varying vec2 vIs;
 ${OUTLINE}
-mat3 turn(vec3 k, float a) { float c = cos(a), s = sin(a); return mat3(c) + (1. - c) * outerProduct(k, k) + s * mat3(0., k.z, -k.y, -k.z, 0., k.x, k.y, -k.x, 0.); }
 void main() {
-  float n = uT / (1.5 + 1.6 * aSeed.y) + aSeed.x * 9., f = fract(n), it = h21(vec2(floor(n), aSeed.y * 17.)), a = mix(.25, 2.9, it);
-  vec2 h = halfNow(), dir = vec2(cos(a), sin(a) / 1.15), p = dir * h * (cloth(a, h).x - .10) / norm(dir), away = normalize(dir * vec2(1., 1.4));
-  float drift = f * f * .5 + f * .5; p += away * drift * (.5 + .7 * aSeed.z) + vec2(.18 * sin(f * 5. + it * 9.), .55 * drift);
-  float size = (.09 + .09 * aSeed.z) * (1. - .75 * smoothstep(.35, 1., f)) * smoothstep(0., .06, f) * smoothstep(.1, .5, uOpen);
-  vec3 q = turn(normalize(vec3(it - .5, aSeed.xy - .4)), f * (5. + 6. * aSeed.y) + it * 6.) * vec3((uv - .5) * vec2(1., 1.6) * size * 2., 0.);
-  vUv = uv; vIs = vec3(f, it, 0.); gl_Position = projectionMatrix * modelViewMatrix * vec4(vec3(p, .12 + .5 * drift * (aSeed.x + .2)) + q, 1.);
+  float n = uT / (1.1 + 1.5 * aSeed.y) + aSeed.x * 9., f = fract(n), it = h21(vec2(floor(n), aSeed.y * 17.)), a = mix(.2, 2.94, it);
+  vec2 h = halfNow(), dir = vec2(cos(a), sin(a) / 1.15), p = dir * h * edge(a, h) / norm(dir), away = normalize(dir * vec2(1., 1.4));
+  p += away * f * (.6 + 1.1 * aSeed.z) + vec2(.16 * sin(f * 6. + it * 9.) * f, .8 * f * f);
+  vec4 m = modelViewMatrix * vec4(p, .1 + .5 * f * (aSeed.x - .2), 1.); m.xy += (uv - .5) * 2. * (.05 + .06 * aSeed.z * aSeed.z) * (1. - .55 * f) * smoothstep(.1, .5, uOpen);
+  vUv = uv; vIs = vec2(smoothstep(0., .08, f) * smoothstep(1., .45, f) * (.7 + .3 * sin(uT * 19. + it * 40.)) * mix(.45, 1., uHeld), it); gl_Position = projectionMatrix * m;
 }`;
-const SCRAP_FRAG = /* glsl */ `
-varying vec2 vUv; varying vec3 vIs;
-${HASH}
+const MOTE_FRAG = /* glsl */ `
+varying vec2 vUv; varying vec2 vIs;
 void main() {
-  vec2 p = (vUv - .5) * 2.; float left = 1. - length(p) + (vnoise(p * 2.6 + vIs.y * 40.) - .5) * .9 - .9 * smoothstep(.25, 1., vIs.x);
-  if (left < 0.) discard;
-  float hot = exp(-left * 13.) * smoothstep(.3, .6, vIs.x);
-  vec3 col = mix(vec3(.045, .018, .075), vec3(.10, .045, .15), vnoise(p * 3. + 7.)) + mix(vec3(.9, .3, 1.5), vec3(2.6, 1.05, .35), smoothstep(.35, .8, vIs.x)) * hot * 1.3;
-  gl_FragColor = vec4(col, 1.);
+  float r = length(vUv - .5) * 2., k = smoothstep(1., .0, r), hot = smoothstep(.55, .1, r);
+  gl_FragColor = vec4((vec3(.34, .09, 1.05) * k + vec3(.9, .55, 1.3) * hot) * vIs.x, k * .55 * vIs.x);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -170,7 +137,7 @@ const HALO_FRAG = /* glsl */ `
 varying vec2 vUv; varying vec3 vAt;
 ${OUTLINE}
 void main() {
-  vec2 h = halfNow(), q = vAt.xy / h; float a = atan(q.y * 1.15, q.x + .0001); float d = (norm(q) - cloth(a, h).x) * unit(h);
+  vec2 h = halfNow(), q = vAt.xy / h; float a = atan(q.y * 1.15, q.x + .0001); float d = (norm(q) - edge(a, h)) * unit(h);
   float k = exp(-max(0., d) * 9.) * .03 * (.75 + .25 * vnoise(vec2(a * 6., uT * 2.))) * mix(.5, 1., uHeld) + uFlash * exp(-max(0., d) * 1.6) * .5;
   k *= smoothstep(0., 1.9, min(min(vUv.x, 1. - vUv.x) * (uHalf.x * 2. + 5.), (1. - vUv.y) * (uHalf.y + 3.))) * smoothstep(0., .3, vAt.y) * step(-.6, d);
   gl_FragColor = vec4(vec3(.42, .13, 1.) * k, 0.);
@@ -250,7 +217,7 @@ function campPicture(): THREE.Texture {
   get(); return t;
 }
 
-/** The strip the cloth is set out on: x the angle round the arch from the ground at the right to the ground at the left, y from its torn edge to where it hangs inside. */
+/** The strip the rim is set out on: x the angle round the arch from the ground at the right to the ground at the left, y from its outermost wisps (0) over the hole's edge to the back of its wall (1). */
 function strip(): THREE.BufferGeometry {
   const N = 200, M = 16, g = new THREE.PlaneGeometry(1, 1, N, M), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setXY(i, 0.004 + (p.getX(i) + 0.5) * (Math.PI - 0.008), p.getY(i) + 0.5);
@@ -271,8 +238,8 @@ function smokeCards(): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(U.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 3));
   return g;
 }
-let shapes: { strip: THREE.BufferGeometry; scraps: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
-const shared = (): NonNullable<typeof shapes> => (shapes ??= { strip: strip(), scraps: cards(SCRAPS), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
+let shapes: { strip: THREE.BufferGeometry; motes: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
+const shared = (): NonNullable<typeof shapes> => (shapes ??= { strip: strip(), motes: cards(MOTES), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
 
 /** A goblin's hand and arm out of the hole on their left, its fingers hooked over the torn edge on to the cloth on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
 function handGeometry(): THREE.BufferGeometry {
@@ -331,11 +298,11 @@ export class Tear {
   /** How far its holders' hold shows, eased by the frame. */
   private held = 0;
   constructor() {
-    const s = shared(), cloth = new THREE.Mesh(s.strip, shader(CLOTH_VERT, CLOTH_FRAG, this.u, { transparent: false, depthWrite: true })), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
-    const flames = new THREE.Mesh(s.flames, this.look.flame), scraps = new THREE.Mesh(s.scraps, shader(SCRAP_VERT, SCRAP_FRAG, this.u, { transparent: false, depthWrite: true }));
-    this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; smoke.renderOrder = 4; this.hand.renderOrder = 2;
+    const s = shared(), rim = new THREE.Mesh(s.strip, shader(RIM_VERT, RIM_FRAG, this.u, OVER)), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
+    const flames = new THREE.Mesh(s.flames, this.look.flame), motes = new THREE.Mesh(s.motes, shader(MOTE_VERT, MOTE_FRAG, this.u, OVER));
+    this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; rim.renderOrder = 2; motes.renderOrder = 3; smoke.renderOrder = 4; this.hand.renderOrder = 2;
     for (const r of this.strands) r.renderOrder = 2;
-    this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, cloth, scraps, this.halo, this.spill, smoke, this.hand);
+    this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, rim, motes, this.halo, this.spill, smoke, this.hand);
     for (const m of [...this.group.children, ...this.strands]) m.frustumCulled = false;
   }
   /** Drawn for this camera, at t s by the sim's clock. `out`: who is on his way out of it, how many went before them, and s since the last one set off. */

@@ -123,7 +123,7 @@ function stakes(b: Build, x0: number, s0: number, x1: number, s1: number): void 
 }
 /** Someone sitting by a fire, facing it. */
 function sitting(b: Build, x: number, s: number, turn: number, size: number): void {
-  const own = new Build(), skin = 0x74902f, rag = 0x4a3324;
+  const own = new Build(), skin = 0x4d6124, rag = 0x4a3324;
   const ball = (r: [number, number, number], at: [number, number, number], hex: number, lean = 0): void => { own.add(new THREE.IcosahedronGeometry(1, 1).scale(...r).rotateX(lean).translate(...at), hex, 0.06); };
   ball([0.27, 0.36, 0.23], [0, 0.4, -0.04], skin, 0.3); ball([0.31, 0.17, 0.28], [0, 0.17, 0], rag);
   ball([0.24, 0.21, 0.22], [0, 0.86, 0.1], skin); ball([0.05, 0.05, 0.12], [0, 0.83, 0.33], skin); ball([0.12, 0.13, 0.1], [0, 1.05, 0], 0x2c1c1a);

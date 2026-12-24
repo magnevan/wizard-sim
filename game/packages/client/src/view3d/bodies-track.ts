@@ -82,6 +82,8 @@ export function modelOf(s: RigState): string | null {
 
 /** The goblins with torches (torchbearers.ts), and how much smaller than a goblin they are. */
 export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
+/** The goblins who hold magic (enemy-magic.ts): a raider until they have a model of their own, and how much bigger they are. */
+export const SHAMAN = { model: 'raider-goggles', size: 1.2 } as const;
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
 const GATE_MODEL: Readonly<Record<GateWho, string>> = { goblin: 'raider-hooded', guard: 'young-soldier~gate' };
 /** The bucket people at the dry basin (sim basin.ts). */
@@ -375,10 +377,10 @@ export class BodyTrack {
    */
   rigState(w: World, i: number, t: number, ct: number): RigState {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
-    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : 1;
+    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = arch === ARCH.torchbearer ? TORCHBEARER.model : fireBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
+    s.slug = arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : fireBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

@@ -144,6 +144,7 @@ export function wardPoints(w: World, seat: number, id: number): number {
  */
 export function taken(w: World, t: number, col: number): number {
   if (col !== RES.fire && w.bodies.kind[t] === KIND.enemy && ARCHETYPES[w.bodies.arch[t]].onlyFire) return 0; // a bramble: blows bounce off
+  if (w.bodies.kind[t] === KIND.enemy && ARCHETYPES[w.bodies.arch[t]].onlyArcane) return 0; // a portal: blows go through it
   return takenPlus(w, t, col, 0);
 }
 

@@ -83,6 +83,8 @@ const SHOTS = [
   { name: 'ice-store', q: 'shot=ice-store&local=0' },
   { name: 'ice-swim', q: 'shot=ice-swim&local=0' },
   { name: 'ice-cross', q: 'shot=ice-cross&local=0' },
+  // goblins that hold magic (--only magic-glass,magic-crack,magic-burst,magic-rip,magic-open,magic-held,magic-shut,magic-left; -close zoomed in; sim portals.ts)
+  ...['glass', 'crack', 'burst', 'rip', 'open', 'held', 'shut', 'left'].flatMap((m) => [{ name: `magic-${m}`, q: `shot=magic-${m}&cam=30&mood=golden&local=0` }, { name: `magic-${m}-close`, q: `shot=magic-${m}&cam=20&mood=golden&local=0` }]),
   // the opening's grey walk (--only district-start,district-court,district-gorge,district-cliff): the whole district as one grey room
   { name: 'district-start', q: 'shot=district&cam=34' },
   { name: 'district-court', q: 'shot=district-court&cam=34' },

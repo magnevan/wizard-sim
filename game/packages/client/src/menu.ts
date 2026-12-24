@@ -5,7 +5,8 @@
  * Esc clears the queue if it holds runes, and otherwise opens the menu; Esc in the menu closes it
  * (menu-nav.ts escAction). Start (Options) on any gamepad opens and closes it too. In the menu:
  * arrows or WASD, Enter or Space, Backspace back; the mouse hovers and clicks; a pad moves with the
- * D-pad or left stick, A selects, B goes back.
+ * D-pad or left stick, A selects, B goes back. A section too tall for the panel scrolls: the wheel, or
+ * moving the selection (up and down past the first or last item scrolls on).
  *
  * Offline the menu pauses the sim (main3d.ts asks `pausing`). Online the match keeps running and the
  * menu says so; your wizard stands still while it's open (the keyboard is let go on open).
@@ -127,6 +128,11 @@ export class EscMenu {
   private H = 0;
   private dirty = true;
   private lastDraw = 0;
+  /** How far the open section is scrolled, in art pixels, and the section it belongs to. */
+  private scroll = 0;
+  private scrolled = -1;
+  /** The selection moved by key or pad: the next draw brings it into view (the mouse never moves the list). */
+  private follow = false;
   private code = '';
   private copiedAt = -Infinity;
   private pads: (PadState | null)[] = [null, null, null, null];
@@ -150,6 +156,7 @@ export class EscMenu {
     c.addEventListener('pointermove', (e) => this.onPointer(e, false));
     c.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onPointer(e, true); });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     addEventListener('resize', () => { this.dirty = true; });
   }
 
@@ -161,6 +168,7 @@ export class EscMenu {
     if (section) { this.nav.section = SECTIONS.indexOf(section); this.nav.focus = 'tabs'; }
     if (this.open) { this.dirty = true; return; }
     this.open = true;
+    this.scroll = 0;
     if (!section) { this.nav = { section: 0, focus: 'tabs', item: 0 }; }
     this.cvs.style.display = 'block';
     this.dirty = true;
@@ -234,7 +242,11 @@ export class EscMenu {
 
   private press(key: NavKey): void {
     this.items = this.itemsOf(SECTIONS[this.nav.section]);
+    const at = this.nav.focus === 'items' ? this.nav.item : -1;
     const r = navigate(this.nav, key, SECTIONS.length, this.items);
+    // nothing further to select that way: scroll on, to the text past the first or last item
+    if (at >= 0 && this.nav.item === at && (key === 'up' || key === 'down')) this.scroll += key === 'up' ? -24 : 24;
+    else if (at !== (this.nav.focus === 'items' ? this.nav.item : -1)) this.follow = true;
     if (r.kind === 'close') this.hide();
     else if (r.kind === 'tab') { if (SECTIONS[this.nav.section] === 'Resume') this.hide(); }
     else if (r.kind === 'activate') this.items[r.item]?.act?.();
@@ -262,6 +274,15 @@ export class EscMenu {
       if (this.nav.focus !== 'items' || this.nav.item !== hit.item) { this.nav.focus = 'items'; this.nav.item = hit.item; this.dirty = true; }
       if (click) { if (it.adjust) it.adjust(e.button === 2 ? -1 : 1); else it.act?.(); this.dirty = true; }
     }
+  }
+
+  private onWheel(e: WheelEvent): void {
+    if (e.ctrlKey || e.metaKey) return; // zoom stays the browser's, as Ctrl keys do
+    e.preventDefault();
+    e.stopPropagation();
+    // deltaMode 0 is screen pixels, 1 lines, 2 pages
+    this.scroll += e.deltaMode === 0 ? e.deltaY / this.k : e.deltaY * (e.deltaMode === 1 ? 12 : 150);
+    this.dirty = true;
   }
 
   // ---- content ----
@@ -440,24 +461,32 @@ export class EscMenu {
     });
     X.rect(c, tx + tw + 4, py0 + 23, 1, ph - 23 - 14, COL.line);
 
-    // the open section
+    // the open section, shifted up by the scroll
     const cx0 = tx + tw + 10, cw = px0 + pw - 6 - cx0, cy0 = py0 + 25, cyMax = py0 + ph - 15;
+    if (this.scrolled !== this.nav.section) { this.scrolled = this.nav.section; this.scroll = 0; }
+    const shift = Math.round(this.scroll), top = cy0 - shift;
+    let end = top, focused: { y0: number; y1: number } | null = null;
     c.save();
     c.beginPath(); c.rect(cx0 - 2, cy0 - 2, cw + 4, cyMax - cy0 + 2); c.clip();
     {
-      let y = cy0, n = 0;
+      let y = top, n = 0, heading: number | null = null;
       const chars = Math.max(8, Math.floor(cw / 4));
       for (const b of blocks) {
         if ('text' in b) {
+          heading ??= y;
           const kk = b.k ?? 1;
           for (const line of wrap(b.text, Math.floor(chars / kk))) { X.text(c, line, cx0, y, b.col, kk > 1 ? COL.edge : undefined, kk); y += 6 * kk + 2; }
           if (!b.text) y += 6;
+          end = y;
           continue;
         }
         const it = b.item, idx = n++;
         const focus = this.nav.focus === 'items' && this.nav.item === idx;
         const blurb = it.blurb ? wrap(it.blurb, chars - 2) : [];
         const h = 11 + blurb.length * 7 + (blurb.length ? 2 : 0);
+        // a selected item brings the heading over it into view with it
+        if (focus) focused = { y0: (idx === 0 ? top : heading ?? y) - cy0 + shift, y1: y + h - cy0 + shift };
+        heading = null;
         if (focus) { X.rect(c, cx0 - 2, y, cw + 4, h, COL.sel); X.rect(c, cx0 - 2, y, 2, h, COL.gold); }
         const caret = it.field && focus && Math.floor(now / 400) % 2 === 0;
         let label = clean(it.label);
@@ -465,12 +494,28 @@ export class EscMenu {
         X.text(c, label, cx0 + 3, y + 3, !it.enabled ? COL.off : focus ? COL.bright : COL.text);
         if (it.tag) { const tg = clean(it.tag); X.text(c, tg, cx0 + cw - (tg.length * 4 - 1) - 1, y + 3, it.tagCol ?? COL.dim); }
         blurb.forEach((line, j) => X.text(c, line, cx0 + 7, y + 11 + j * 7, it.enabled ? COL.sub : COL.off));
-        this.hits.push({ x: cx0 - 2, y, w: cw + 4, h, item: idx });
+        // only the part in view can be pointed at
+        const hy = Math.max(y, cy0 - 2), hh = Math.min(y + h, cyMax) - hy;
+        if (hh >= 4) this.hits.push({ x: cx0 - 2, y: hy, w: cw + 4, h: hh, item: idx });
+        end = y + h;
         y += h + 3;
       }
-      if (section === 'Controls') this.drawControls(c, cx0, y + 3, cw, cyMax);
+      if (section === 'Controls') end = this.drawControls(c, cx0, y + 3, cw);
     }
     c.restore();
+
+    // keep the scroll inside the content; if that or the selection moves it, draw again from there
+    const view = cyMax - cy0, total = end - top, max = Math.max(0, total - view);
+    let want = this.scroll;
+    if (this.follow && focused) want = Math.max(focused.y1 - view, Math.min(want, focused.y0));
+    this.follow = false;
+    this.scroll = Math.max(0, Math.min(max, want));
+    if (Math.round(this.scroll) !== shift) { this.draw(now); return; }
+    if (max > 0) {
+      const thumb = Math.max(8, Math.round(view * view / total));
+      X.rect(c, px0 + pw - 3, cy0, 2, view, '#221d33');
+      X.rect(c, px0 + pw - 3, cy0 + Math.round((view - thumb) * shift / max), 2, thumb, COL.sub);
+    }
 
     // the footer: how to move
     X.rect(c, px0, py0 + ph - 12, pw, 1, COL.line);
@@ -478,12 +523,13 @@ export class EscMenu {
     X.text(c, clean(hint), px0 + 6, py0 + ph - 8, COL.dim);
   }
 
-  private drawControls(c: X.Ctx, x0: number, y0: number, cw: number, yMax: number): void {
+  /** Draws the key reference from `y0` down; returns where it ends. */
+  private drawControls(c: X.Ctx, x0: number, y0: number, cw: number): number {
     // two columns of groups when there's room, else one
     const twoCols = cw >= 300;
     const colW = twoCols ? Math.floor((cw - 8) / 2) : cw;
     const keyW = 56;
-    let x = x0, y = y0;
+    let x = x0, y = y0, end = y0;
     const groups: [string, string][][] = [];
     const rr = runeRows(); let ri = 0;
     for (const row0 of CONTROLS) {
@@ -494,15 +540,16 @@ export class EscMenu {
     groups.forEach((g, gi) => {
       if (twoCols && gi === half) { x = x0 + colW + 8; y = y0; }
       for (const [key, what] of g) {
-        if (y > yMax - 6) return;
         if (!key) { X.text(c, clean(what), x, y, COL.gold); y += 9; continue; }
         X.text(c, clean(key), x, y, COL.text);
         const lines = wrap(what, Math.floor((colW - keyW) / 4));
         lines.forEach((l, j) => X.text(c, l, x + keyW, y + j * 7, COL.sub));
         y += 7 * lines.length + 1;
       }
+      end = Math.max(end, y);
       y += 4;
     });
+    return end;
   }
 }
 

@@ -13,9 +13,11 @@ beforeAll(() => loadRoom('opening'));
 const said = (w: World): string | undefined => spokenIn(w, 'harbor')?.key;
 const dock = (w: World): [number, number] => from(w, harborBody(w, DOCK));
 const still = (w: World): void => step(w, inputs({}));
+/** Ticks that the dock worker was over water in any of these runs. */
+let wet = 0;
 /** Runs until `done`, `limit` s at most, holding everybody's health; s it took, or -1. */
 function until(w: World, done: () => boolean, limit: number, go = still): number {
-  for (let t = 0; t < limit * 60; t++) { if (done()) return t / 60; go(w); for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) w.bodies.hp[s] = w.bodies.maxHp[s]; }
+  for (let t = 0; t < limit * 60; t++) { if (done()) return t / 60; go(w); const i = harborBody(w, DOCK); if (i >= 0 && openWater(w, w.bodies.x[i], w.bodies.y[i])) wet++; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) w.bodies.hp[s] = w.bodies.maxHp[s]; }
   return done() ? limit : -1;
 }
 const at = (w: World, s: number, p: readonly [number, number]): void => put(w, s, ...byStore(w, p));
@@ -41,7 +43,7 @@ function won(p: readonly [number, number], n = 1): World {
 }
 
 describe('the dock worker, once the quay is won', () => {
-  it.each([[[-3, 14]], [[2, 30]], [[-5, 50]], [[-13, 55]]] as const)('comes to a wizard at %j, says why the lighthouse is next and points at it', (p) => {
+  it.each([[[3, 1]], [[-3, 14]], [[2, 30]], [[-5, 50]], [[-13, 55]]] as const)('comes to a wizard at %j, says why the lighthouse is next and points at it', (p) => {
     const w = won(p);
     const i = harborBody(w, DOCK);
     expect([w.bodies.arch[i], framed(w, 0, [w.bodies.x[i], w.bodies.y[i]])]).toEqual([ARCH.actor, false]);
@@ -53,6 +55,13 @@ describe('the dock worker, once the quay is won', () => {
     expect(h.far).toBeLessThan(9);
     // and then waits at the quay's end
     expect(until(w, () => dockDoes(w) === DOCK_DOES.stands && Math.hypot(dock(w)[0] - DOCK_WORKER.quay[0][0], dock(w)[1] - DOCK_WORKER.quay[0][1]) < 0.6, 15)).toBeGreaterThan(0);
+  });
+
+  it('goes to whoever is by the quay before a friend who is nearer to them but off it', () => {
+    const w = won([-3, 14], 2);
+    const s = until(w, () => { at(w, 1, [14, 70]); return said(w) === 'stoppedCold'; }, 20);
+    expect(s).toBeGreaterThan(0);
+    expect(captionNow(w, [0])?.key).toBe('stoppedCold');
   });
 
   it('drops that line when nobody can see them, and never says it later', () => {
@@ -76,17 +85,17 @@ describe('the dock worker, once the quay is won', () => {
 });
 
 describe('as the goblins come on the floes', () => {
-  it('waves at whoever is still out, and calls once they have both in the picture', () => {
+  it.each([51.4, 55, 57])('waves at whoever is still out, and calls once they have both in the picture, on the way over at %d', (y) => {
     const w = floes();
     at(w, 0, [-66, 58]);
     expect(until(w, () => floePhase(w) === FLOE_PHASE.coming, 5)).toBeGreaterThanOrEqual(0);
     let early = false;
     expect(until(w, () => { early ||= !!said(w); return dockDoes(w) === DOCK_DOES.waves && w.floes!.state[FL.t] > T(16); }, 25)).toBeGreaterThan(0);
     expect(early).toBe(false);
-    at(w, 0, [-28, 52]);
+    at(w, 0, [-28, y]);
     w.ice!.wetT[0] = 0;
     let x = 0;
-    expect(until(w, () => { at(w, 0, [-28, 52]); x = Math.max(x, faces(w, [w.bodies.x[0], w.bodies.y[0]])); return said(w) === 'onTheIce'; }, 3)).toBeGreaterThanOrEqual(0);
+    expect(until(w, () => { at(w, 0, [-28, y]); x = Math.max(x, faces(w, [w.bodies.x[0], w.bodies.y[0]])); return said(w) === 'onTheIce'; }, 3)).toBeGreaterThanOrEqual(0);
     expect(x).toBeGreaterThan(0.99);
     expect(captionNow(w, [0])?.key).toBe('onTheIce');
   });
@@ -133,16 +142,18 @@ describe('as the haul road opens', () => {
 });
 
 describe('their way and their words', () => {
-  it('runs over ground, never water', () => {
+  it('runs over ground, never water, along all their way and in every run above', () => {
     const w = gap();
-    const wet: number[][] = [];
-    DOCK_WORKER.quay.slice(1).forEach(([x1, y1], k) => { const [x0, y0] = DOCK_WORKER.quay[k]; for (let u = 0; u <= 1; u += 0.02) { const p = [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u] as const; if (openWater(w, ...byStore(w, p))) wet.push([...p]); } });
-    expect(wet).toEqual([]);
+    let off = 0;
+    DOCK_WORKER.quay.slice(1).forEach(([x1, y1], k) => { const [x0, y0] = DOCK_WORKER.quay[k]; for (let u = 0; u <= 1; u += 0.02) if (openWater(w, ...byStore(w, [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u]))) off++; });
+    expect([off, wet]).toEqual([0, 0]);
   });
   it('shows a line only on a screen that has the speaker on it', () => {
     const w = won([2, 30], 2);
     until(w, () => { at(w, 1, [-66, 58]); return said(w) === 'stoppedCold'; }, 20);
     expect([SPEAKERS.dockWorker.seen, speakerBody(w, 'dockWorker'), captionNow(w, [0])?.key, captionNow(w, [1])]).toEqual([true, harborBody(w, DOCK), 'stoppedCold', undefined]);
+    // (one screen for both: its middle is between them)
+    expect(captionNow(w, [0, 1])).toBeUndefined();
     at(w, 1, [dock(w)[0] - 20, 40]);
     expect(captionNow(w, [1])).toBeUndefined();
   });

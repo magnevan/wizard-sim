@@ -172,6 +172,13 @@ export function hears(w: World, i: number, key: LineKey): boolean {
   return !by || earshot(w, i, by) < Infinity;
 }
 
+/** The middle of the screen that `seats` share, as the camera takes it (view3d.ts): between those on their feet, or between all if nobody is. */
+function middle(w: World, seats: readonly number[]): [number, number] {
+  const b = w.bodies, up = seats.some((i) => !b.downed[i]);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const i of seats) if (!up || !b.downed[i]) { x0 = Math.min(x0, b.x[i]); x1 = Math.max(x1, b.x[i]); y0 = Math.min(y0, b.y[i]); y1 = Math.max(y1, b.y[i]); }
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
 /** The line to show on one screen, whose wizards are `seats`: of those they hear, the one whose speaker is nearest. */
 export function captionNow(w: World, seats: readonly number[]): Line | undefined {
   let best: Line | undefined, d = Infinity;
@@ -179,8 +186,8 @@ export function captionNow(w: World, seats: readonly number[]): Line | undefined
     const l = lineAt(w, p);
     if (!l?.by) continue;
     const at = SPEAKERS[l.by].seen ? speakerAt(w, l.by) : undefined;
+    if (at && !framedFrom(...middle(w, seats), at, TALK.edge)) continue;
     for (const i of seats) {
-      if (at && !framed(w, i, at, TALK.edge)) continue;
       const e = earshot(w, i, l.by, TALK.follow); if (e < d) { d = e; best = l; }
     }
   }
@@ -217,8 +224,10 @@ export function inPicture(w: World, by: SpeakerKey): boolean {
   return true;
 }
 /** Is a point on wizard i's screen, no more than `side` u to a side of them, and clear of the panel? */
-export function framed(w: World, i: number, at: readonly [number, number], side: number = TALK.picture.side): boolean {
-  const dx = at[0] - w.bodies.x[i], dy = at[1] - w.bodies.y[i];
+export const framed = (w: World, i: number, at: readonly [number, number], side: number = TALK.picture.side): boolean => framedFrom(w.bodies.x[i], w.bodies.y[i], at, side);
+/** Is a point on the screen that is centred on (x, y)? */
+function framedFrom(x: number, y: number, at: readonly [number, number], side: number): boolean {
+  const dx = at[0] - x, dy = at[1] - y;
   return Math.abs(dx) <= side && dy <= TALK.picture.south && dy >= -TALK.picture.north;
 }
 

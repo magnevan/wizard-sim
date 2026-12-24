@@ -33,7 +33,7 @@ type At = readonly [number, number];
 
 export const DOCK_WORKER = {
   /** Their way along the quay, from the crystal: the causeway's near end, where it is dry of the waves; the stair's foot; up the middle; and the road's foot. */
-  quay: [[-14, 56], [4, 50], [4, 12], [-8, 5]] as readonly At[],
+  quay: [[-14, 56], [4, 50], [4, 9], [-8, 5]] as readonly At[],
   /** u/s. */
   pace: 6.5,
   /** u from a wizard that they stop. */
@@ -46,6 +46,10 @@ export const DOCK_WORKER = {
   turns: 0.9, after: 0.8,
   /** u to each side of a wizard within which they are surely on the screen. */
   shows: 14.5,
+  /** u north of a wizard up to which a floe is surely on the screen. */
+  far: 16,
+  /** u from their way along the quay within which a wizard is spoken to before anybody further off it. */
+  beside: 8,
   /** u west of the crystal past which a wizard is still out on the bay. */
   out: -17,
   /** The most they turn, turns/s. */
@@ -81,14 +85,15 @@ function beatOf(w: World): number {
   return lampWild(w) && !over ? DOCK_BEAT.lamp : DOCK_BEAT.lands;
 }
 
-/** The nearest wizard on their feet, and how far; -1: none. */
+/** The nearest wizard on their feet, those by the quay before the others, and how far; -1: none. */
 function nearest(w: World, i: number): [number, number] {
-  const b = w.bodies;
-  let who = -1, d = Infinity;
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
+  let who = -1, d = Infinity, first = false;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || b.downed[s]) continue;
-    const l = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
-    if (l < d) { d = l; who = s; }
+    const l = len(b.x[s] - b.x[i], b.y[s] - b.y[i]), x = b.x[s] - ox, y = b.y[s] - oy, [qx, qy] = routePoint(QUAY, routeAt(QUAY, x, y));
+    const by = x < BAY.lee[0] && len(qx - x, qy - y) <= DOCK_WORKER.beside;
+    if (by === first ? l < d : by) { d = l; who = s; first = by; }
   }
   return [who, d];
 }
@@ -142,7 +147,10 @@ function call(w: World, i: number): number {
   let to: At = [lx, ly];
   for (let s = 0, most = -Infinity; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || b.downed[s] || b.x[s] - ox > DOCK_WORKER.out) continue;
-    if (floe && framed(w, s, [b.x[i], b.y[i]], DOCK_WORKER.shows) && framed(w, s, byStore(w, floe), DOCK_WORKER.shows)) say(w, 'onTheIce', 1);
+    if (floe && framed(w, s, [b.x[i], b.y[i]], DOCK_WORKER.shows)) {
+      const [fx, fy] = byStore(w, floe);
+      if (Math.abs(fx - b.x[s]) <= DOCK_WORKER.shows && Math.abs(fy - b.y[s]) <= DOCK_WORKER.far) say(w, 'onTheIce', 1);
+    }
     if (b.x[s] > most) { most = b.x[s]; to = [b.x[s], b.y[s]]; }
   }
   turnToward(w, i, atan2Turns(to[1] - b.y[i], to[0] - b.x[i]), DOCK_WORKER.turn);

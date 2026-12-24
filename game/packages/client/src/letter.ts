@@ -6,8 +6,8 @@
 import { MAX_SEATS, lanternAt, lanternFor, type World } from '@wizard-sim/sim';
 import { LETTER } from './view3d/homecoming';
 
-/** The letter's words. STAND-IN: they are story, and Magne picks them. */
-export const LETTER_TEXT = { head: 'Your posting', line: 'The place is not written in yet.' } as const;
+/** The letter's words, picked by the user. why: design/2026-12-24-the-way-back */
+export const LETTER_TEXT = { head: 'Your posting', line: 'Wherever the wells are failing.' } as const;
 const STAY = 'Stay a while', LEAVE = 'Back to the start page';
 
 /** u from their lantern past which it folds, and within which it opens again. */

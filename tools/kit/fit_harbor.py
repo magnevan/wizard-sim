@@ -24,6 +24,7 @@ FITS = {
     'setpiece.icehouse-door': dict(size=(3.0, None, 5.0), budget=2600, tint=(1.15, 0.95, 0.8)),
     'setpiece.cold-crystal': dict(size=(None, None, 2.5), budget=5000, tint=None),
     'dress.fishing-boat': dict(size=(9.0, None, None), budget=9000, tint=(1.25, 1.1, 0.85)),
+    # (the net's loose strands thin no further than to 15,600 in all, whatever is asked for)
     'dress.catch': dict(size=(None, None, None), budget=9000, tint=(1.25, 1.1, 0.85)),
 }
 # the catch: where each of the row starts and ends in x, how wide it gets, its middle, its turn, its share of the triangles

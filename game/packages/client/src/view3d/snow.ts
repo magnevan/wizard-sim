@@ -133,7 +133,10 @@ export class SnowView {
     SNOW_U.snThaw.value.set(road ? sceneX(road.x) : 0, road ? sceneZ(road.y) : 0, 0, 0);
     const pit = w.def.markers?.find((m) => m.id === 'quarry-mouth');
     if (pit) SNOW_U.snPit.value.set(sceneX(pit.x + PIT[0]), sceneX(pit.x + PIT[1]), sceneZ(pit.y + PIT[2]), sceneZ(pit.y + PIT[3]));
-    const way = HARBOR_WAY.filter((p, k, all) => !k || p[0] !== all[k - 1][0] || p[0] !== all[k + 1]?.[0]).slice(0, SNOW_WAY).map(([px, py]) => new THREE.Vector2(sceneX(px), sceneZ(py))), all = new THREE.Box2().setFromPoints(way).expandByScalar(4);
+    // (from the quay to the main gate, without the corners that hardly turn)
+    const to = HARBOR_WAY.findIndex((p) => p[0] >= gx - 3), turns = HARBOR_WAY.slice(0, to + 1).filter((p, k, all) => { const a = all[k - 1], b = all[k + 1]; return !a || !b || Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) > 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1]); });
+    if (turns.length > SNOW_WAY) throw new Error(`the trodden way has ${turns.length} corners, the snow's shader takes ${SNOW_WAY}`);
+    const way = turns.map(([px, py]) => new THREE.Vector2(sceneX(px), sceneZ(py))), all = new THREE.Box2().setFromPoints(way).expandByScalar(4);
     SNOW_U.snWay.value.forEach((v, k) => v.copy(way[Math.min(k, way.length - 1)]));
     if (foot) SNOW_U.snWayBox.value.set(all.min.x, all.min.y, all.max.x, all.max.y); else SNOW_U.snWayBox.value.set(0, 0, -1, -1);
     const still = tag(new THREE.Group(), 'props');   // (neither moves: their shaders place them)

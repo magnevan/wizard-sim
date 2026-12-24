@@ -1587,7 +1587,7 @@ const PILE = (): THREE.Material => {
   if (pileMat) return pileMat;
   const d = TEX.deck;
   if (!d) return (pileMat = mat(0x5a4632));
-  const m = d.clone(); m.onBeforeCompile = d.onBeforeCompile; m.customProgramCacheKey = d.customProgramCacheKey; m.color.setHex(0xb88152); m.side = THREE.DoubleSide;
+  const m = d.clone(); m.onBeforeCompile = d.onBeforeCompile; m.customProgramCacheKey = d.customProgramCacheKey; m.color.setHex(0xa07c5a); m.side = THREE.DoubleSide;
   return (pileMat = m);
 };
 const QUAY = { fascia: 0.35, pile: 0.17, every: 2.4, post: 0.8 };   // m

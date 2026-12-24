@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 
 /** How many corners of the trodden way the shader takes. */
-export const SNOW_WAY = 9;
+export const SNOW_WAY = 15;
 /** Shared by every material: how much lies (0 none, 1 all of it), how far (u) from the gate it has come, and the gate's middle; the round yard it leaves alone; and x of the thin end and the thick end, z it thins out to the north from, and how far a wind has carried it out of the gate (0 to 1). */
 export const SNOW_U = {
   snK: { value: new THREE.Vector4() },
@@ -92,7 +92,7 @@ export const SNOW_ALBEDO = /* glsl */ `if (snK.x > 0.0) {
   float sn = snowCover(snW, inverseTransformDirection(normal, viewMatrix).y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.12), 0.35 * snHere);   // (what isn't covered is rimed: its colour paler)
   diffuseColor.rgb = mix(diffuseColor.rgb, SNOW_WHITE, sn);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.45, 0.34, 0.24) + vec3(0.06, 0.038, 0.022), snTrod);   // (what is trodden is wet and dirty)
+  diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.33)) * vec3(0.46, 0.33, 0.23) + vec3(0.06, 0.038, 0.022), snTrod);   // (what is trodden is mud, on grass as on stone)
   snWet = snowMelt(snW, inverseTransformDirection(normal, viewMatrix).y);
   diffuseColor.rgb *= 1.0 - 0.28 * snWet.x - 0.42 * snWet.y;
   #ifdef STANDARD

@@ -65,6 +65,25 @@ describe('the guards\' yard on fire', () => {
     expect(baleBurns(w, 1)).toBe(false);
   });
 
+  it('a pack runs to and fro round its bale, and never through the old soldier at his', () => {
+    const w = yard(2), b = w.bodies, far = new Map<number, number>();
+    run(w, 1);
+    const pack = attackers(w).filter((i) => w.yardFire!.home[i] > 0), m = fireBram(w);
+    for (let t = 0; t < T(8); t++) {
+      const was = pack.map((i) => [b.x[i], b.y[i]]);
+      step(w, idle);
+      pack.forEach((i, k) => {
+        far.set(i, (far.get(i) ?? 0) + Math.hypot(b.x[i] - was[k][0], b.y[i] - was[k][1]));
+        const [x, y] = baleAt(w, w.yardFire!.home[i] - 1);
+        expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(3.2);
+      });
+    }
+    expect(pack.length).toBeGreaterThan(3);
+    for (const i of pack) expect(far.get(i)).toBeGreaterThan(4);
+    const [x, y] = baleAt(w, 0);
+    expect(Math.hypot(b.x[m] - x - YARD_FIRE.stands[0], b.y[m] - y - YARD_FIRE.stands[1])).toBeLessThan(1);
+  });
+
   it('Fire lights a dry bale, and a flame that is no bale pulls a pack off its own', () => {
     const w = yard(1), [x, y] = (run(w, 0.5), baleAt(w, 1)), mine = attackers(w).filter((i) => w.yardFire!.home[i] === 2);
     expect(mine).toHaveLength(YARD_FIRE.pack);

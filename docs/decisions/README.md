@@ -120,6 +120,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
 - 2026-12-24 · [The dock worker comes back and says why](design/2026-12-24-the-dock-worker-says-why.md)
 - 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
 - 2026-12-24 · [The harbor in its real look: the icehouse, the shore, and the thaw](design/2026-12-24-the-harbor-thaws.md)
@@ -335,6 +336,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
+- 2026-12-24 · [A door at ground level stands behind a low stone step](code/2026-12-24-ground-doors-have-a-step.md)
 - 2026-12-24 · [A mesh that spans the map is drawn a tile at a time](code/2026-12-24-ground-in-tiles.md)
 - 2026-12-24 · [The hanging ring is the armillary's own ring, and it carries its way home](code/2026-12-24-hanging-ring.md)
 - 2026-12-24 · [A portal's edge is torn cloth drawn in the shader, and the camp behind it is a painting](code/2026-12-24-portal-torn-cloth.md)

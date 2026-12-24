@@ -28,7 +28,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { /** The way back from the armillary, from one of its moments (stageHome). */ home?: HomeMoment; /** The haul road, from one of its checkpoints. */ haul?: 'wagons' | 'wreck' | 'bend' | 'lamps' | 'way'; /** The opening's quarry, played through (stageQuarry). */ quarry?: boolean; /** The opening's harbor, from one of its moments. */ harbor?: 'up' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning' | 'floes' | 'pack' | 'bolt' | 'held' | 'brute' | 'clear' | 'braced' | 'over-ice'; /** The court with the armillary's ring off its track (stageRing). */ ring?: RingMoment; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { /** The way back from the armillary, from one of its moments (stageHome). */ home?: HomeMoment; /** The haul road, from one of its checkpoints. */ haul?: 'wagons' | 'wreck' | 'bend' | 'lamps' | 'way'; /** The opening's quarry, played through (stageQuarry). */ quarry?: boolean; /** The opening's harbor, from one of its moments. */ harbor?: 'up' | 'stair' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning' | 'floes' | 'pack' | 'bolt' | 'held' | 'brute' | 'clear' | 'braced' | 'over-ice'; /** The court with the armillary's ring off its track (stageRing). */ ring?: RingMoment; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -220,6 +220,7 @@ const SHOTS: Record<string, Shot> = {
   'haul-lamps': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], haul: 'lamps', ticks: 0 },
   // the opening's harbor (sim harbor.ts; &at=harbor), played from one of its moments on; &shotTicks= or window.__advance
   'harbor-up': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.75, harbor: 'up', ticks: 0 },
+  'harbor-stair': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.5, harbor: 'stair', ticks: 0 },
   'harbor-calm': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.75, harbor: 'calm', ticks: 0 },
   'harbor-crack': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.5, harbor: 'crack', ticks: 0 },
   'harbor-over': { room: 'opening', wiz: [[0, 0], [0, 0]], gob: [], face: 0.5, harbor: 'over', ticks: 0 },
@@ -316,6 +317,8 @@ const SHOTS: Record<string, Shot> = {
     wiz: [[141.5, 134], [145.5, 136.5], [150, 134], [146, 131.5]], gob: [[139, 129], [142, 128], [146, 126.5], [149, 128], [152.5, 129.5], [138, 132], [154, 133], [144, 126.5]], face: 0.75, ticks: 190,
     casts: [{ spell: 'shield+fire+fire/self;fire+fire/force', at: [140, 129] }, { spell: 'shield+water+arcane/self;cold+cold/force', at: [145, 129] }, { spell: 'shield+fire+lightning+arcane/self;lightning+lightning/force', at: [152, 129] }, { spell: 'shield+life/self;x/strike', at: [146, 128] }],
   },
+  // a Fire ward by a storehouse door in the opening's own light, on the lawn and the warm paving (view3d/fx/ward-arc.ts, world/building/openings.ts)
+  'fire-ward': { room: 'opening', wiz: [[486, 235], [489.5, 237]], gob: [], face: 0.75, casts: [{ spell: 'shield+fire/self', at: [486, 235] }, { spell: 'shield+fire/self', at: [489.5, 237] }], ticks: 150 },
   // Life wards side by side: one rune, healed into by a friend's beam as it steps on; two runes; Life + Fire (the gold rim and the extra health, view3d/hud-marks.ts)
   'ward-life': {
     wiz: [[143, 133], [147, 133], [151, 133], [143, 137]], gob: [], face: 0.75, ticks: 60,
@@ -761,6 +764,7 @@ function stageHarbor(world: World, view: View3D, what: NonNullable<Shot['harbor'
   }
   if (what === 'over') { st[IS.phase] = ICE_PHASE.over; st[IS.open] = 1; at(-13, 54); }
   else if (what === 'up' || what === 'look') at(13.3, 48);
+  else if (what === 'stair') at(12.4, 34);   // (half-way down, over the goblins on the quay)
   else {
     at(0, 50);
     tick(Array.from({ length: MAX_SEATS }, () => NO_INPUT)); // (lays the first goblins: a few stay, for the picture)
@@ -773,7 +777,7 @@ function stageHarbor(world: World, view: View3D, what: NonNullable<Shot['harbor'
   const next = () => {
     const p = st[IS.phase];
     if (cast > 40) cast = -1;
-    if (cast < 0) {
+    if (cast < 0 && what !== 'stair') {
       let near = -1, d = 9;
       for (let i = MAX_SEATS; i < b.kind.length; i++) { const r = Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]); if (world.ice!.ours[i] && b.kind[i] === KIND.enemy && !b.frozen[i] && r < d && r > 2.4) { near = i; d = r; } }
       const [cx, cy] = byStore(world, [0, 1]);

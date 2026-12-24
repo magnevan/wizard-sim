@@ -60,6 +60,8 @@ export const YARD_FIRE = {
   blow: 0.2, again: 2.5, regrow: 8,
   /** s from the fight's start, and from a pack's coming to a bale, that one of it sets off with straw; how much sooner for each wizard past the first (a share). */
   carry: 9, sooner: 0.15,
+  /** Round its fire a torchbearer runs for so many s, then stands and hops for the rest of `turn` s, and the next time runs the other way; u it keeps from him on the way. */
+  runs: 1.5, turn: 2.8, clear: 1.8,
   /** Torchbearers over the wall in each wave, and more for each wizard past the first; s after the last one (or the start) that a wave comes at the latest, and with how many left it comes at once, but never sooner than `gap` s (by how many wizards), nor while it would make more than `most` of them. */
   waves: [4, 5, 5, 5], perWizard: 5, every: 14, few: 1, gap: [4.6, 4.6, 4.2, 4], most: 34,
   /** u from the middle that they come in, and s they are in the air (the view's). */
@@ -180,6 +182,16 @@ function lay(w: World): void {
   if (i < 0) return;
   w.bodies.hp[i] = w.bodies.maxHp[i] * YARD_FIRE.hp;
   f.state[YF.bram] = i + 1;
+}
+
+/** How far on round its bale (turns) attacker i runs: to and fro, and never into the old soldier at his. */
+function circles(w: World, i: number): number {
+  const b = w.bodies, k = w.yardFire!.home[i] - 1, t = w.clock[0] + i * 37, m = fireBram(w);
+  if (k < 0 || !ours(w, i) || t % T(YARD_FIRE.turn) >= T(YARD_FIRE.runs)) return 0;
+  const on = (Math.floor(t / T(YARD_FIRE.turn)) + i) & 1 ? 0.06 : -0.06;
+  if (m < 0 || len(b.x[m] - b.x[i], b.y[m] - b.y[i]) > YARD_FIRE.clear) return on;
+  const [x, y] = baleAt(w, k), side = angleDiff(atan2Turns(b.y[m] - y, b.x[m] - x), atan2Turns(b.y[i] - y, b.x[i] - x));
+  return side > 0 ? -0.06 : 0.06;
 }
 
 /** The slot of bale k's own flame, or -1. */
@@ -448,6 +460,7 @@ export function withYardFire(m: Mode): Mode {
     enemies: {
       ...m.enemies,
       restAt: (w, i) => { const to = mine(w) ? bringsTo(w, i) : -1; return to >= 0 ? baleAt(w, to) : m.enemies?.restAt?.(w, i); },
+      circles: (w, i) => (mine(w) ? circles(w, i) : 0) || (m.enemies?.circles?.(w, i) ?? 0),
       allyPost: (w, i) => (mine(w) ? bramPost(w, i) : undefined) ?? m.enemies?.allyPost?.(w, i),
       draws: (w, i, q) => {
         const k = mine(w) && ours(w, i) ? isBaleBlaze(w, q) : -1;

@@ -8,7 +8,7 @@
  * the beaten: those come from the deaths of the last few seconds.
  */
 import * as THREE from 'three';
-import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, SLIPPED, basinPhase, bringsTo, byWell, catchesIn, soakOf, clipRay, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BASIN, BASIN_PHASE, BA, BTAG, EL, EV, baskingIn, FTAG, KIND, MAX_BODIES, MAX_SEATS, T, SLIPPED, basinPhase, bringsTo, byWell, catchesIn, soakOf, clipRay, type World } from '@wizard-sim/sim';
 import gearUrl from '../../../../content/assets/torchbearer/gear.glb?url';
 import { modelLoader } from '../world/gltf';
 import { model, type Inst, type LivePose } from '../art/model-pose';
@@ -35,6 +35,8 @@ const TAU = Math.PI * 2;
 const EARS = { droops: 1.15, idle: 0.15, flies: 0.4, flaps: 0.14 } as const;
 /** How far it stoops (radians) and how high its torch arm points; the same with straw held over its head, reaching into the cart's fire, and under the boat it lifts. */
 const HOLDS = { stoop: 1.2, torch: 0.85, carry: 1.35, snatch: [0.6, 0.05], lift: [0.6, 0.35] } as const;
+/** Round a fire: how fast it hops (radians/s) and how high, u; how far it stoops; its other arm's share; how high its torch arm points and waves (radians). */
+const CAPER = { beat: 7, high: 0.32, stoop: 0.35, other: 0.7, torch: 1.2, wave: 0.25 } as const;
 /** Under the boat before they lift it: u from the boat's middle, and u they keep down for the hull to cover them; how big their flames are under it. */
 const HIDES = { near: 1.6, down: 1, flame: 0.45 } as const;
 /** One beaten by Water, s: down, up on its feet by, and the run eased into over; u it is bowled over; u/s it runs; the clip of its fall by the time; s it takes to vanish at the end. */
@@ -78,6 +80,10 @@ export function torchbearerBodyFx(w: World, i: number, alpha: number): BodyFx | 
   if (peeks(w, i)) return { ...fx, stoop: HOLDS.lift[0], reach: [1, 1, HOLDS.lift[1]] };
   if (bringsTo(w, i) >= 0) return { ...fx, stoop: 0.2, reach: [1, 1, HOLDS.carry] };
   if (atCart(w, i)) return Math.hypot(b.vx[i], b.vy[i]) < 1 ? { ...fx, stoop: HOLDS.snatch[0], reach: [0, 1, HOLDS.snatch[1]] } : { ...fx, stoop: HOLDS.stoop, reach: [0, 1, HOLDS.torch] };
+  if (baskingIn(w, i) >= 0) {   // round a fire: running with the torch up, or hopping before it
+    const now = (w.clock[0] + alpha) / 60 + i * 1.7, runs = Math.min(1, Math.hypot(b.vx[i], b.vy[i]) / 2), hop = Math.abs(Math.sin(now * CAPER.beat)) * (1 - runs);
+    return { ...fx, lift: fx.lift + CAPER.high * hop, stoop: CAPER.stoop, reach: [CAPER.other * (1 - runs), free, CAPER.torch + CAPER.wave * Math.sin(now * CAPER.beat * 2)], ears: [fx.ears[0], fx.ears[1] + 0.3 * hop] };
+  }
   return { ...fx, stoop: HOLDS.stoop, reach: [0, free, HOLDS.torch + 0.08 * Math.sin(w.clock[0] / 9 + i * 2)] };
 }
 

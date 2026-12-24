@@ -192,7 +192,7 @@ const SHOTS = [
   // the way back to the graduation court, in s after its moment (--only home-road-0,home-court-1, ...; -close zoomed in; sim homecoming.ts)
   ...Object.entries({ road: [0, 1.5], passage: [0], court: [0, 1], lantern: [0, 1.9], letter: [0] }).flatMap(([m, at]) => at.flatMap((s) => [{ name: `home-${m}-${s}`, q: `shot=home-${m}&at=end&cam=30&shotTicks=${Math.round(s * 60)}` }, { name: `home-${m}-${s}-close`, q: `shot=home-${m}&at=end&cam=14&shotTicks=${Math.round(s * 60)}` }])),
   // the opening's harbor (--only harbor-up-4,harbor-calm-1,harbor-crack-9,harbor-over-0, ..., in s; -close zoomed in; sim harbor.ts)
-  ...Object.entries({ up: [0, 4, 9, 16], calm: [1, 3, 6, 12], crack: [4, 8, 9, 11, 20], over: [0] }).flatMap(([m, at]) => at.flatMap((s) => [{ name: `harbor-${m}-${s}`, q: `shot=harbor-${m}&at=harbor&cam=30&shotTicks=${s * 60 + 20}` }, { name: `harbor-${m}-${s}-close`, q: `shot=harbor-${m}&at=harbor&cam=14&shotTicks=${s * 60 + 20}` }])),
+  ...Object.entries({ up: [0, 4, 9, 16], haul: [1, 3], calm: [1, 3, 6, 12], crack: [4, 8, 9, 11, 20], over: [0] }).flatMap(([m, at]) => at.flatMap((s) => [{ name: `harbor-${m}-${s}`, q: `shot=harbor-${m}&at=harbor&cam=30&shotTicks=${s * 60 + 20}` }, { name: `harbor-${m}-${s}-close`, q: `shot=harbor-${m}&at=harbor&cam=14&shotTicks=${s * 60 + 20}` }])),
   // the look round, the broken causeway, the rock and the iced road (--only harbor-look,harbor-gap,harbor-crossing,harbor-saddle,harbor-arch,harbor-road)
   ...['look', 'gap', 'crossing', 'saddle', 'arch', 'road'].map((m) => ({ name: `harbor-${m}`, q: `shot=harbor-${m}&at=harbor&cam=30&shotTicks=130` })),
   // the guards' yard on fire (--only yard-fire-0,yard-fire-10,yard-fire-20,yard-fire-34, in s; -close zoomed in; sim yard-fire.ts)

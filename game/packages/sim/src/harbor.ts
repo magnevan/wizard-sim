@@ -67,6 +67,8 @@ export const BAY = {
   thin: [[-144, 11], [-118, 11], [-100, 8], [-82, 12], [-64, 13], [-50, 20], [-37, 22], [-26, 26], [-18, 29], [-9, 35], [30, 36]] as readonly At[],
   /** u round the crystal's middle that Fire has to touch, that X reaches to haul its doors to, and that a wizard whose Fire counts may stand from it. */
   gem: 2.2, haul: 4.5, by: 10.5,
+  /** The edge the east leaf of its doors is hauled by, standing open; the west one is its mirror. */
+  edge: [3.7, 4.6] as At,
   /** One-rune Cold hits a gust is worth to a goblin. */
   chill: 0.8,
   /** Where the first goblins stand, in the order they are laid: ICE.walkers says how many. The first `slushed` waded in and are still soaked, for the first gust to freeze. */
@@ -445,10 +447,10 @@ export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i)
 const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
 /** Is wizard i near enough to the crystal to haul its doors to? */
 export const atDoors = (w: World, i: number): boolean => { const [x, y] = byStore(w, [0, 0]); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= BAY.haul; };
-/** Wizard i's work at the doors, which are hauled to by hand (mending.ts). */
+/** Wizard i's work at the doors, which are hauled to by hand (mending.ts): the leaf on their side, by the edge it swings by. */
 export function doorsWork(w: World, i: number): Work | null {
   if (!isHarbor(w) || harborPhase(w) !== ICE_PHASE.quay || !isWizard(w, i) || !atDoors(w, i) || !canHaul(w, i)) return null;
-  const [x, y] = byStore(w, [0, 0]);
+  const [x, y] = byStore(w, [w.bodies.x[i] < byStore(w, [0, 0])[0] ? -BAY.edge[0] : BAY.edge[0], BAY.edge[1]]);
   return { x, y, el: EL.cold, k: Math.min(1, w.ice!.state[IS.haul] / T(ICE.haul)), haul: true };
 }
 function press(w: World, inputs: readonly PlayerInput[]): void {

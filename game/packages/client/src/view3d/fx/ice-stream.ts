@@ -42,6 +42,7 @@ import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { knobUniforms } from './knobs3d';
 import { hash } from './math';
+import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { inFlight, specExtraOf, streamExtraOf } from './from-sim';
 
@@ -288,6 +289,7 @@ interface Rec { t: number; seed: number; kind: number; x: number; h: number; z: 
 export class IceStreamFx {
   readonly group = new THREE.Group();
   heightAt: HeightAt = () => 0;
+  air = new AirPaths((x, z) => this.heightAt(x, z));
   private shards: ParticleBatch;
   private shardTex: THREE.DataTexture;
   private sprites: THREE.Mesh;
@@ -378,7 +380,7 @@ export class IceStreamFx {
         continue;
       }
       if (this.born[j] < 0) this.born[j] = tick;
-      const x = m.x[j], z = m.y[j], g = this.heightAt(x, z), h = g + MISSILE_H * landDrop(m, j, x, z);
+      const x = m.x[j], z = m.y[j], g = this.heightAt(x, z), h = g + (this.air.slot(w, j) - g + MISSILE_H) * landDrop(m, j, x, z);
       this.last[j * 3] = x; this.last[j * 3 + 1] = h; this.last[j * 3 + 2] = z;
       {
         const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, [el, n] = this.extras.size ? streamExtraOf(w, j) : [0, 0];
@@ -482,7 +484,7 @@ export class IceStreamFx {
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (n >= MAX_MISSILES) break;
       if (!inFlight(w, j) || !this.has(w, j)) continue;
-      const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, h = this.heightAt(x, z) + MISSILE_H * landDrop(m, j, x, z);
+      const x = m.x[j] + m.vx[j] * alpha / 60, z = m.y[j] + m.vy[j] * alpha / 60, g = this.heightAt(x, z), h = g + (this.air.slot(w, j, alpha / 60) - g + MISSILE_H) * landDrop(m, j, x, z);
       const b0 = this.born[j] >= 0 ? this.born[j] : w.clock[0], s0 = j * 131 + b0 * 7.3;
       if (m.type[j] === 2) {
         const el = this.extraEl[j];

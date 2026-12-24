@@ -37,6 +37,7 @@ import {
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
+import { AirPaths } from './air-path';
 import { beamLook } from './arcane';
 import type { SpellLights } from './lights';
 import { StoneArmour } from './ward-stone';
@@ -127,6 +128,7 @@ export class Standins {
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
+  air = new AirPaths((x, y) => this.ground(x, y));
   /**
    * Which families draw as stand-ins (true) instead of their real effects (false, the default). The real effects are
    * Spells3D's: it hides a family's effects when this is set, and this file draws what they would have.
@@ -465,7 +467,7 @@ export class Standins {
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)
       if (!this.standin.life && isLifeSeed(w, j)) continue;   // the healing missiles and shards (life.ts)
-      const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], g = this.ground(x, y), h = g + MISSILE_H;
+      const x = m.x[j] + m.vx[j] * f.alpha / 60, y = m.y[j] + m.vy[j] * f.alpha / 60, ty = m.type[j], r = m.r[j], h = this.air.slot(w, j, f.alpha / 60) + MISSILE_H;
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, ux = m.vx[j] / sp, uy = m.vy[j] / sp;
       const lead = m.look[j] || leadOf(m.els, j), coat = leadOf(m.els, j, EL.earth, ty === 2 ? EL.ice : 0, ty === 2 ? EL.water : 0, ty === 2 ? EL.cold : 0);
       const P = m.flags[j] & 1 ? palOf(EL.life) : palOf(lead), C = coat ? palOf(coat) : P;

@@ -25,6 +25,7 @@ import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
+import { AirPaths } from './air-path';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
 import { BurstList, RING, RingTracker, SlotPool, centerAt, type RingRec } from './ring-shape';
@@ -480,6 +481,7 @@ interface Burst { rec: RingRec; face: number; half: number; runes?: number[] }
 export class LifeFx {
   readonly group = new THREE.Group();
   heightAt: HeightAt = () => 0;
+  air = new AirPaths((x, z) => this.heightAt(x, z));
   private readonly rings = new RingTracker(isLifeNova, ringLife);
   private readonly bursts = new BurstList<Burst>(ringLife);
   private readonly ringSlots = new SlotPool(this.group, (i) => new RingSlot(503 + i * 19, (x, y) => this.heightAt(x, y)));
@@ -647,7 +649,7 @@ export class LifeFx {
     let n = 0;
     for (let j = 0; j < m.alive.length && n < MAX_SEEDS; j++) {
       if (!isLifeSeed(w, j)) continue;
-      const x = m.x[j] + m.vx[j] * dt, y = m.y[j] + m.vy[j] * dt, sp = Math.hypot(m.vx[j], m.vy[j]) || 1, h = this.heightAt(x, y) + SEED_H;
+      const x = m.x[j] + m.vx[j] * dt, y = m.y[j] + m.vy[j] * dt, sp = Math.hypot(m.vx[j], m.vy[j]) || 1, h = this.air.slot(w, j, dt) + SEED_H;
       const [share, e1] = channelExtras(m.els.subarray(j * N_EL, j * N_EL + N_EL));
       this.MU.uMp.value[n].set(x, h, y, Math.min(0.5, m.r[j]));
       this.MU.uMv.value[n].set(m.vx[j] / sp, m.vy[j] / sp, share, e1);

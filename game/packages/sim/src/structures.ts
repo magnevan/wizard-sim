@@ -23,6 +23,7 @@ import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, 
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
 import { heldBlow } from './blows';
+import { coreWakes } from './ice';
 import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze, onlyEarth } from './hit';
@@ -421,6 +422,17 @@ export function recallOldest(w: World, seat: number): boolean {
   return true;
 }
 
+/** Glyph `k` goes off: its Place spell where it lies (a line's at both ends and its middle), and it re-arms after glyphRearm, or goes when the last charge is spent. */
+function glyphOff(w: World, k: number, owner: number): void {
+  const dv = w.devices, line = dv.type[k] === DEVICE.lineglyph;
+  if (runesIn(dv.els, k)) {
+    const spec = deviceSpell(w, k, 'place');
+    for (let f = 0; f <= (line ? 2 : 0); f++) { const px = line ? dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2 : dv.x[k], py = line ? dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2 : dv.y[k]; fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts }); }
+  }
+  burstEvent(w, owner, dv.x[k], dv.y[k], glyphRadiusOf(w, owner) * 1.5, dv.look[k]);
+  if (--dv.charges[k] > 0) dv.timer[k] = T(STRUCT.glyphRearm); else dv.type[k] = DEVICE.none;
+}
+
 /** Rune motes: each cast spends one and gives back part of a rune of that spell's form element. */
 export function spendMote(w: World, seat: number, form: number): void {
   const s = w.seats;
@@ -597,16 +609,11 @@ export function tickStructures(w: World): void {
         if (d > glyphRadiusOf(w, owner) + b.r[i] || passesTear(w, i, dv.els, k)) continue;
         if (dormant && !holdsMagic(w, i)) continue; // an Arcane glyph sleeps under bodies that hold no magic
         if (!runesIn(dv.els, k)) b.root[i] = Math.max(b.root[i], T(STRUCT.snareTime)); // the snare glyph (Sigil alone) holds them
-        else {
-          const spec = deviceSpell(w, k, 'place');
-          if (type === DEVICE.glyph) fireSpell(w, owner, spec, 0, dv.x[k], dv.y[k], 0, { ox: dv.x[k], oy: dv.y[k], scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts });
-          else for (let f = 0; f <= 2; f++) { const px = dv.x[k] + (dv.x2[k] - dv.x[k]) * f / 2, py = dv.y[k] + (dv.y2[k] - dv.y[k]) * f / 2; fireSpell(w, owner, spec, 0, px, py, 0, { ox: px, oy: py, scale: STRUCT.glyphPower, lasts: STRUCT.glyphLasts }); }
-        }
-        burstEvent(w, owner, dv.x[k], dv.y[k], glyphRadiusOf(w, owner) * 1.5, dv.look[k]);
-        // it re-arms after glyphRearm, and goes when the last is spent
-        if (--dv.charges[k] > 0) dv.timer[k] = T(STRUCT.glyphRearm); else dv.type[k] = DEVICE.none;
+        glyphOff(w, k, owner);
         break;
       }
+      // the lighthouse's crystal wakes a glyph of Water laid by it, as a portal does one of Arcane
+      if (dv.type[k] === type && !dv.timer[k] && coreWakes(w, dv.els, k, (x, y) => (type === DEVICE.glyph ? len(x - dv.x[k], y - dv.y[k]) : segDist(x, y, dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0]) - glyphRadiusOf(w, owner))) glyphOff(w, k, owner);
     } else if (type === DEVICE.orbital) {
       dv.phase[k] += STRUCT.orbitSpeed / 60;
       dv.x[k] = b.x[owner]; dv.y[k] = b.y[owner];

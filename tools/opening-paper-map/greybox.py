@@ -185,6 +185,7 @@ rect('5', 242, -196, 256, -188)
 # dry top (design/2026-12-23-the-lighthouse-rock)
 EARTH_WELL, ANVIL = (-244, -48), (-232, -48)     # the quarry's: the well's middle, and the slab's
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -8), (-162, -9), (-239, 37)     # middles
+LAMP_CRYSTAL = (LAMP_TOWER[0], LAMP_TOWER[1] + 2.6)     # under the arch: its model, its well and the marker the game counts from
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
 SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
 DRY_TOP = [(-228, 41), (-229, 36), (-234, 32), (-239, 29), (-244, 31), (-248, 35), (-249, 42), (-247, 48), (-244, 53), (-237, 54), (-231, 53), (-228, 51)]
@@ -456,6 +457,7 @@ def harbor():
         {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((GAP_E + 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the quay's side"},
         {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
+        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning crystal's middle, under the lighthouse's arch: drawn here and counted from here"},
         {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the haul road, under the ice"},
     ]
 
@@ -496,8 +498,8 @@ def lighthouse_rock():
         loose('end-e', 'setpiece.causeway-end-quay', e + 3.5, CAUSEWAY_Y, -12, 180, "the causeway's broken end at the quay", floors=[own(e - 5, e + 1.2, 6), own(e + 1, e + 5.5, 3)]),
         loose('end-w', 'setpiece.causeway-end-rock', w - 3.8, CAUSEWAY_Y, -12, 0, "the causeway's broken end at the rock", floors=[own(w - 1.2, w + 5, 6), own(w - 7, w - 1, 3)]),
         loose('lighthouse', 'setpiece.lighthouse', tx, ty, -10, 90, 'the lighthouse', solid=True),
-        loose('well', 'setpiece.lighthouse-well', tx, ty + 2.6, -9.75, 90, "the lighthouse's well"),
-        loose('crystal', 'setpiece.lighthouse-crystal', tx, ty + 2.6, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
+        loose('well', 'setpiece.lighthouse-well', *LAMP_CRYSTAL, -9.75, 90, "the lighthouse's well"),
+        loose('crystal', 'setpiece.lighthouse-crystal', *LAMP_CRYSTAL, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
         loose('hut', 'setpiece.keepers-hut', -246, 50.5, -10, 20, "the keeper's hut", solid=True),
         loose('boat', 'dress.old-boat', -230.5, 39.5, -10, 60, "the keeper's old boat", solid=True),
         loose('road-ice', 'setpiece.road-ice', -184.5, -14, -12, 90, "the ice over the haul road's foot", live=True),

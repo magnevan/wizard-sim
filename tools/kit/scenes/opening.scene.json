@@ -523,6 +523,7 @@
     {"kind": "marker", "id": "causeway-gap-e", "at": [66, 173], "name": "the gap in the causeway, the quay's side"},
     {"kind": "marker", "id": "causeway-gap-w", "at": [53, 173], "name": "the gap in the causeway, the rock's side"},
     {"kind": "marker", "id": "lighthouse", "at": [35.5, 168.5], "tag": "landmark", "name": "the lighthouse's middle, on the dry top of its rock"},
+    {"kind": "marker", "id": "lightning-well", "at": [35.5, 169.8], "tag": "landmark", "name": "the Lightning crystal's middle, under the lighthouse's arch: drawn here and counted from here"},
     {"kind": "marker", "id": "cliff-road-foot", "at": [63, 144], "name": "the foot of the haul road, under the ice"},
     {"kind": "round", "id": "earth-well-round", "name": "the foot of the hammer's well, a true circle", "centre": [33, 126], "r": 1.25, "terrace": "t-m-earth"},
     {"kind": "round", "id": "anvil-round", "name": "the slab under the hammer, a true circle", "centre": [39, 126], "r": 1.25, "terrace": "t-anvil"},

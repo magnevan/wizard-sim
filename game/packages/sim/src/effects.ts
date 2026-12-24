@@ -19,7 +19,7 @@ import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, linge
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
-import { castOnBay } from './ice';
+import { castOnBay, castOnCore } from './ice';
 import { cellAt, floorDisc, surfAt, touchFloor } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, spawnMissile, withCoat } from './missiles';
@@ -531,6 +531,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     setEnd(x + dx * reach, y + dy * reach);
     if (flames(spec)) kindle(w, x + dx * reach, y + dy * reach, 0.8, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, reach);
+    if (t % SPRAY_BAY === 0) castOnCore(w, spec.counts, 0, (px, py) => len(px - x - dx * reach, py - y - dy * reach) <= SPRAY_WIDE);
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
     if (target >= 0) {
       const dealt = hit(w, target, pc, hitOpts(pc, src, rate * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);

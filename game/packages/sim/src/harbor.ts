@@ -37,7 +37,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
-import { LAMP, LAMP_PHASE, LS, lateLamp, newLamp, pressLamp, tickLamp, touchLamp } from './lighthouse';
+import { LAMP, LAMP_PHASE, LS, lampAt, lateLamp, newLamp, pressLamp, tickLamp, douses, touchLamp } from './lighthouse';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
@@ -108,7 +108,7 @@ export function thinFrom(x: number): number {
 export const hasHarbor = (def: RoomDef): boolean => !!(markerOf(def, 'cold-well') && def.height && def.regions.some((r) => r.id === 'bay'));
 
 function siteOf(def: RoomDef): IceSite {
-  const { x, y } = markerOf(def, 'cold-well')!, g = def.regions.find((r) => r.id === 'bay')!, { rows, metres } = def.height!;
+  const { x, y } = markerOf(def, 'cold-well')!, well = markerOf(def, 'lightning-well')!, g = def.regions.find((r) => r.id === 'bay')!, { rows, metres } = def.height!;
   const gw = Math.round(def.w / CELL), bay = new Uint8Array(gw * Math.round(def.h / CELL)), low = String(metres.indexOf(Math.min(...metres)));
   const box = ([x0, y0, x1, y1]: Box): Box => [x + x0, y + y0, x + x1, y + y1], cell = (v: number, size: number): number => Math.round((v + size / 2) / CELL);
   for (let cy = cell(g.y, def.h); cy < cell(g.y + g.h, def.h); cy++) for (let cx = cell(g.x, def.w); cx < cell(g.x + g.w, def.w); cx++) {
@@ -118,7 +118,7 @@ function siteOf(def: RoomDef): IceSite {
   }
   return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: BAY.gem, by: BAY.by, lasts: BAY.lasts, bay,
     steams: (w, px, py) => { if (inBox(BAY.road, px - x, py - y) && roadIced(w)) w.ice!.state[IS.steam] = T(BAY.steams); },
-    core: { x: x + LAMP.well[0], y: y + LAMP.well[1], r: LAMP.gem, touch: touchLamp },
+    core: { x: well.x, y: well.y, r: LAMP.gem, touch: touchLamp, wakes: douses },
     beyond: (w) => (harborPhase(w) <= ICE_PHASE.quay ? undefined : box(BAY.ashore)),
     cutOff: (w, px, py) => harborPhase(w) <= ICE_PHASE.quay && inBox(BAY.rock, px - x, py - y) };
 }
@@ -453,7 +453,8 @@ export function withHarbor(m: Mode): Mode {
       baysOpen(w);
       grantRoute(w, EL.lightning, ROUTE.lightning);
       w.lamp!.state[LS.phase] = LAMP_PHASE.mended; w.lamp!.state[LS.met] = 2;
-      putParty(w, [LAMP.well[0] + 1, LAMP.well[1] + 4]);
+      const [lx, ly] = lampAt(w), [sx, sy] = byStore(w, [0, 0]);
+      putParty(w, [lx - sx + 3, ly - sy + 5]);
     } }),
   };
 }

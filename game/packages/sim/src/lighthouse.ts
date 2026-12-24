@@ -17,7 +17,7 @@ import { cosTurns, sinTurns } from './trig';
 import { len } from './geom';
 import { BAY, byStore, harborPhase, isHarbor } from './harbor';
 import { HIT_KIND, addKnock, applyHit, setHitKind, soakOf, type HitOpts } from './hit';
-import { ICE_PHASE, inBox, openWater } from './ice';
+import { ICE_PHASE, iceSite, inBox, openWater } from './ice';
 import { BTN, type PlayerInput } from './input';
 import { getUp } from './rally';
 import { ROUTE, grantRoute } from './route';
@@ -31,8 +31,8 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, WARD, alive, type Lamp, typ
 type At = readonly [number, number];
 
 export const LAMP = {
-  /** Its crystal's middle under the arch, u round it that Water or Fire has to touch, and u from it that X reaches. */
-  well: [-75, 49.6] as At, gem: 1.6, reach: 4.6,
+  /** u round its crystal (the marker lightning-well) that Water or Fire has to touch: out to the sill and both sides of the arch, since the stone stops whatever is cast at it. And u from it that X reaches. */
+  gem: 3.4, reach: 6,
   /** s from one bolt to the next, for one wizard in its reach; each one more makes them come quicker by this share. How long before it falls it has picked whom, and the least time between two at the same one. */
   every: 2.4, more: 0.3, picks: 0.4, spares: 1.5,
   /** s from the first wave that comes over the rock, once somebody is on it, to the first bolt at them; and the longest that it waits for that wave. */
@@ -129,7 +129,7 @@ const holds = (w: World, x: number, y: number): boolean => cellAt(w, x, y) >= 0 
 const TURNS = [0, 0.04, -0.04, 0.08, -0.08, 0.12, -0.12, 0.17, -0.17, 0.22, -0.22];
 /** Throws body i away from the lighthouse, `k` of its full force, never into the sea: turned aside where that has the room, else as far as the ground goes. */
 function throwOff(w: World, i: number, k: number): void {
-  const b = w.bodies, [lx, ly] = byStore(w, LAMP.well), dx = b.x[i] - lx, dy = b.y[i] - ly, d = len(dx, dy), ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : 1;
+  const b = w.bodies, [lx, ly] = lampAt(w), dx = b.x[i] - lx, dy = b.y[i] - ly, d = len(dx, dy), ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : 1;
   let best = -1, bx = 0, by = 0;
   for (const a of TURNS) {
     const c = cosTurns(a), s = sinTurns(a), x = ux * c - uy * s, y = ux * s + uy * c;
@@ -210,19 +210,23 @@ function haste(w: World): number {
   return off > T(0.15) ? 2 : off < -T(0.15) ? 0 : 1;
 }
 
+/** Would Water put it out now: wild, and the store calm? */
+export const douses = (w: World): boolean => lampWild(w) && harborPhase(w) >= ICE_PHASE.store;
 /** Water or Fire has reached its crystal. Water only counts once the store is calm: until then nobody can get back over the sea. */
 export function touchLamp(w: World, el: number): void {
   const st = w.lamp?.state;
   if (!st || !lampWild(w)) return;
-  if (el === EL.water && harborPhase(w) >= ICE_PHASE.store) { st[LS.phase] = LAMP_PHASE.flash; st[LS.t] = 0; st[LS.aim] = st[LS.flare] = st[LS.falter] = 0; }
+  if (el === EL.water && douses(w)) { st[LS.phase] = LAMP_PHASE.flash; st[LS.t] = 0; st[LS.aim] = st[LS.flare] = st[LS.falter] = 0; }
   else if (!st[LS.flare]) st[LS.flare] = T(LAMP.flares);
 }
+/** Where its crystal hangs, in the world. */
+export function lampAt(w: World): [number, number] { const { x, y } = iceSite(w).core!; return [x, y]; }
 /** Is wizard i near enough to its crystal for X? */
-export const atLamp = (w: World, i: number): boolean => { const [x, y] = byStore(w, LAMP.well); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= LAMP.reach; };
+export const atLamp = (w: World, i: number): boolean => { const [x, y] = lampAt(w); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= LAMP.reach; };
 
 /** It burns evenly again, and Lightning is everybody's. The downed get up with it. */
 function mend(w: World): void {
-  const st = w.lamp!.state, [x, y] = byStore(w, LAMP.well);
+  const st = w.lamp!.state, [x, y] = lampAt(w);
   st[LS.phase] = LAMP_PHASE.mended; st[LS.t] = 0;
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && w.bodies.downed[s]) getUp(w, s, 0.5);
   grantRoute(w, EL.lightning, ROUTE.lightning);
@@ -244,7 +248,7 @@ export function pressLamp(w: World, inputs: readonly PlayerInput[]): void {
 
 /** Nobody thinks of Water: now and then the spray of a wave that breaks on the rock's west side reaches the crystal, and for a moment it falters. */
 function hint(w: World): void {
-  const st = w.lamp!.state, [x, y] = byStore(w, LAMP.well), b = w.bodies;
+  const st = w.lamp!.state, [x, y] = lampAt(w), b = w.bodies;
   let near = false;
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && !b.downed[s] && len(b.x[s] - x, b.y[s] - y) < LAMP.by && !inLampReach(w, b.x[s], b.y[s])) near = true;
   if (st[LS.falter]) st[LS.falter]--;
@@ -253,7 +257,7 @@ function hint(w: World): void {
 
 /** One tick of the lighthouse, the storm and its waves. `here`: somebody is at the harbor. */
 export function tickLamp(w: World, here: boolean): void {
-  const st = w.lamp!.state, b = w.bodies, [x, y] = byStore(w, LAMP.well);
+  const st = w.lamp!.state, b = w.bodies, [x, y] = lampAt(w);
   if (here) { for (let n = haste(w); n > 0; n--) tickStorm(w); soakWaved(w); }
   if (st[LS.flare]) st[LS.flare]--;
   if (st[LS.phase] !== LAMP_PHASE.wild) {

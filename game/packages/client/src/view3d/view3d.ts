@@ -845,7 +845,7 @@ export class View3D implements GameView {
       this.torchbearers?.sync(w, (w.clock[0] + alpha) / 60, this.bodies, ground);
       prof.end();
       prof.begin('enemy magic');
-      if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam.position, ground); else this.magic?.hide();
+      if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam, ground); else this.magic?.hide();
       prof.end();
       prof.begin('snow');
       if (w.mainGate) (this.snow ??= new SnowView(this.scene, w)).sync(w, (w.clock[0] + alpha) / 60, this.camera.target); else this.snow?.hide();

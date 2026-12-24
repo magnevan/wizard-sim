@@ -1,6 +1,6 @@
-/** The words at the lighthouse (harbor-text.ts): its key only while it is dark and near, then Lightning's, then where the opening ends. */
+/** The words at the lighthouse (harbor-text.ts): its key only while it is dark and near, then Lightning's, then, on the haul road, where the opening ends. */
 import { describe, expect, it } from 'vitest';
-import { EL, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, T, byStore, createWorld, grantRoute, type World } from '@wizard-sim/sim';
+import { EL, FL, FLOE_PHASE, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, T, byStore, createWorld, grantRoute, type World } from '@wizard-sim/sim';
 import { THE_END } from '../src/battery-text';
 import { harborPrompt } from '../src/harbor-text';
 
@@ -17,11 +17,15 @@ describe('the lighthouse\'s words', () => {
     w.bodies.x[0] += 20;
     expect(harborPrompt(w, 0)).toBeUndefined();
   });
-  it('show Lightning\'s keys until somebody casts it, then the end', () => {
+  it('show Lightning\'s keys until somebody casts it, and the end only on the cleared road', () => {
     const w = world(LAMP_PHASE.mended, T(5));
     grantRoute(w, EL.lightning, 1);
     expect(harborPrompt(w, 0)?.keys[0]).toEqual({ key: 'lightning' });
     w.lamp!.state[LS.cast] = 1;
+    expect(harborPrompt(w, 0)).toBeUndefined();
+    [w.bodies.x[0], w.bodies.y[0]] = byStore(w, [-22, -10]);
+    expect(harborPrompt(w, 0)).toBeUndefined();
+    w.floes!.state[FL.phase] = FLOE_PHASE.won;
     expect(harborPrompt(w, 0)).toBe(THE_END);
   });
 });

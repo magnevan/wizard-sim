@@ -1,5 +1,5 @@
-/** The harbor's words on the screen (sim harbor.ts, lighthouse.ts): the crystal's shutters' key, Cold's, the dark well's, Lightning's, and that the opening ends by the lighthouse. */
-import { BAY, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, T, atLamp, atShutters, byStore, harborFought, harborPhase, inBox, isHarbor, lampPhase, type World } from '@wizard-sim/sim';
+/** The harbor's words on the screen (sim harbor.ts, lighthouse.ts): the crystal's shutters' key, Cold's, the dark well's, Lightning's, and that the opening ends on the haul road for now. */
+import { BAY, FLOE_PHASE, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, T, atLamp, atShutters, byStore, floePhase, harborFought, harborPhase, inBox, isHarbor, lampPhase, type World } from '@wizard-sim/sim';
 import { THE_END, downPrompt, type BatteryPrompt } from './battery-text';
 
 const HAUL: BatteryPrompt = { keys: [{ key: 'x', hold: true }] };
@@ -21,5 +21,5 @@ export function harborPrompt(w: World, i: number): BatteryPrompt | undefined {
   if (lamp === LAMP_PHASE.dark && atLamp(w, i)) return MEND;
   if (came && !w.lamp!.state[LS.cast]) return LIGHTNING;
   if (p === ICE_PHASE.store || p === ICE_PHASE.crack) return !st[IS.cast] && (p === ICE_PHASE.crack || st[IS.since] >= T(BAY.cold + LANDED)) ? COLD : undefined;
-  return p === ICE_PHASE.over && came && inBox(BAY.top, w.bodies.x[i] - ox, w.bodies.y[i] - oy) ? THE_END : undefined;
+  return floePhase(w) === FLOE_PHASE.won && inBox(BAY.on, w.bodies.x[i] - ox, w.bodies.y[i] - oy) ? THE_END : undefined;
 }

@@ -8,6 +8,7 @@
  *   body:  fight one given body (the soldier); once it's dead, the nearest foe (the party, as the default).
  *   busy:  keep busy at a spot: walk there and wind up at nothing, over and over (a wall, a fence, a door).
  *   flee:  walk to a spot and stand there.
+ *   jab:   stand off one given body in an arc on one side of it, dart in one at a time, strike, and hop back.
  *
  * Triggers are plain queries the encounter's rules ask (wizardNear, groupSeen, groupHit, groupSize), and `peel` moves
  * bodies between groups. Rules (`Rule`) fire once each, latched in dir.fired. No standing rules (attacker caps, squad
@@ -19,16 +20,16 @@ import { len } from './geom';
 import { KIND, MAX_SEATS, type World } from './world';
 
 export const MAX_GROUPS = 8;
-export const ORDER = { none: 0, party: 1, body: 2, busy: 3, flee: 4 } as const;
-export const ORDER_NAME = ['none', 'party', 'body', 'busy', 'flee'] as const;
+export const ORDER = { none: 0, party: 1, body: 2, busy: 3, flee: 4, jab: 5 } as const;
+export const ORDER_NAME = ['none', 'party', 'body', 'busy', 'flee', 'jab'] as const;
 
 /** The director's state: one entry per group. */
 export interface Director {
   /** ORDER, per group. */
   order: Uint8Array;
-  /** A body order's body (-1: none or dead). */
+  /** A body or jab order's body (-1: none or dead). */
   body: Int16Array;
-  /** A busy or flee order's spot, and which way a busy group faces (turns). */
+  /** A busy or flee order's spot, which way a busy group faces, and which side of its body a jab group stands (turns). */
   x: Float64Array; y: Float64Array; face: Float64Array;
   /** The tick the group's order was given (groupHit counts hits from then on). */
   since: Int32Array;
@@ -45,11 +46,11 @@ export const newDirector = (): Director => ({
 });
 
 export interface OrderOpts {
-  /** body: the body to fight. */
+  /** body, jab: the body to fight. */
   body?: number;
   /** busy, flee: the spot. */
   at?: readonly [number, number];
-  /** busy: which way they face (turns; default 0.25, south). */
+  /** busy: which way they face; jab: which side of the body they stand (turns; default 0.25, south). */
   face?: number;
 }
 

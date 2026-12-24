@@ -17,8 +17,8 @@ export interface SpeechAsk {
   head: { x: number; y: number }; feet: { x: number; y: number };
   /** What it must not cover, the speaker aside. */
   keep: readonly Rect[];
-  /** Who the arrow at the edge must not point at: it would read as their words. */
-  past?: readonly Rect[];
+  /** Who the arrow at the edge must not point at: it would read as their words; and the player's own wizard, whom it must not point across either. */
+  past?: readonly Rect[]; me?: Rect;
   /** Where it was a frame ago: it stays on that side while it can. */
   last?: Side;
 }
@@ -68,32 +68,43 @@ function lifted(keep: readonly Rect[], x: number, y: number, w: number, h: numbe
 
 /** At the view's edge, on the line from its middle to the speaker, clear of what it must not cover; slid along the edge
  *  until it and its arrow are clear of everybody else. */
-function atEdge({ w, h, arrow, view: v, keep, past = [] }: SpeechAsk, to: { x: number; y: number }): SpeechPlace {
+function atEdge({ w, h, arrow, view: v, keep, past = [], me }: SpeechAsk, to: { x: number; y: number }): SpeechPlace {
   const x0 = v.x0 + arrow, y0 = v.y0 + arrow, x1 = v.x1 - arrow - w, y1 = v.y1 - arrow - h;
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, dx = to.x - w / 2 - mx, dy = to.y - h / 2 - my;
   const t = Math.min(1, dx ? ((dx > 0 ? x1 : x0) - mx) / dx : Infinity, dy ? ((dy > 0 ? y1 : y0) - my) / dy : Infinity);
-  const x = clamp(mx + dx * t, x0, x1);
-  let y = clamp(my + dy * t, y0, y1);
-  for (const k of keep) if (hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k)) y = clamp(k.y0 - h - 4, y0, y1);
+  const x = clamp(mx + dx * t, x0, x1), edge = clamp(my + dy * t, y0, y1);
+  /** How high it stands at x: on the edge, or up over what it must not cover there. */
+  const height = (x: number): number => {
+    let y = edge;
+    for (const k of keep) if (hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k)) y = clamp(k.y0 - h - 4, y0, y1);
+    return y;
+  };
+  /** Straight below or above the view: then the arrow leaves that side of the box, nearer upright than level. */
+  const below = to.x >= v.x0 && to.x <= v.x1 && (to.y > v.y1 || to.y < v.y0);
   // the arrow leaves the box toward the speaker
-  const from = (x: number) => {
+  const from = (x: number, y: number) => {
+    if (below) {
+      const px = clamp(to.x, x + CORNER, x + w - CORNER), down = to.y > v.y1, py = down ? y + h : y, up = Math.abs(to.y - py);
+      return { x: px, y: py, angle: Math.atan2(down ? up : -up, clamp(to.x - px, -up, up)) };
+    }
     const cx = x + w / 2, cy = y + h / 2, ax = to.x - cx, ay = to.y - cy;
     const s = Math.min(ax ? (w / 2) / Math.abs(ax) : Infinity, ay ? (h / 2) / Math.abs(ay) : Infinity);
     return { x: cx + ax * s, y: cy + ay * s, angle: Math.atan2(ay, ax) };
   };
-  // is the box over someone who isn't speaking, or does its arrow, or a little past the tip, land on them?
-  const points = (x: number): boolean => {
-    const a = from(x);
-    if (past.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k))) return true;
-    return [0.5, 1, 1.5, 2].some((r) => {
+  // is the box over someone who isn't speaking, or does its arrow, or a little past the tip, land on them? And nowhere on its way out of the view on the player's own wizard
+  const points = (x: number, y: number): boolean => {
+    const a = from(x, y), at = (r: number, k: Rect): boolean => {
       const px = a.x + Math.cos(a.angle) * arrow * r, py = a.y + Math.sin(a.angle) * arrow * r;
-      return past.some((k) => px > k.x0 && px < k.x1 && py > k.y0 && py < k.y1);
-    });
+      return px > k.x0 && px < k.x1 && py > k.y0 && py < k.y1;
+    };
+    if (past.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k) || [0.5, 1, 1.5, 2].some((r) => at(r, k)))) return true;
+    if (me) for (let r = 0.5; r * arrow < v.x1 - v.x0; r += 0.5) if (at(r, me)) return true;
+    return false;
   };
   // the first place along the edge clear of them and of what it must not cover, else where it was
-  const bad = (x: number): boolean => points(x) || keep.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k));
-  let at = x;
-  for (let n = 1; n <= 8 && bad(at); n++) at = clamp(x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * w * 0.3, x0, x1);
-  if (bad(at)) at = x;
-  return { side: 'edge', x: at, y, tail: from(at) };
+  const bad = (x: number, y: number): boolean => points(x, y) || keep.some((k) => hits({ x0: x, y0: y, x1: x + w, y1: y + h }, k));
+  let at = x, y = height(x);
+  for (let n = 1; n <= 8 && bad(at, y); n++) { at = clamp(x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * w * 0.3, x0, x1); y = height(at); }
+  if (bad(at, y)) { at = x; y = height(x); }
+  return { side: 'edge', x: at, y, tail: from(at, y) };
 }

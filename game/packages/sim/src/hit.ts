@@ -405,16 +405,23 @@ export function dry(w: World, t: number, amount: number): void {
 /** A wet body cold enough freezes. */
 export function tryFreeze(w: World, t: number): void {
   const b = w.bodies;
-  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
+  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
 }
 
-/** The share of a freeze that body t stays in it: short for wizards, who can do nothing meanwhile, and for the guards beside them. */
-export const freezeShare = (w: World, t: number): number => (w.bodies.kind[t] === KIND.wizard || w.bodies.kind[t] === KIND.ally ? STATUS.freezeWizard : 1);
+/** Wizards and the guards beside them thaw sooner than enemies: they can do nothing meanwhile. */
+export const thawsSoon = (w: World, t: number): boolean => w.bodies.kind[t] === KIND.wizard || w.bodies.kind[t] === KIND.ally;
 
-/** Frozen for longer the colder it was. The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
-export function freezeBody(w: World, t: number): void {
+/** s that body t would freeze for now: longer the colder it is, longer the wetter, shorter the more of late it was frozen. */
+export function freezeTime(w: World, t: number): number {
   const b = w.bodies, k = Math.min(1, Math.max(0, (b.chill[t] - STATUS.freezeMin) / Math.max(0.01, 1 - STATUS.freezeMin)));
-  b.frozen[t] = T((STATUS.freezeShort + (STATUS.freeze - STATUS.freezeShort) * k) * (0.5 + 0.5 * soakOf(w, t)) * freezeShare(w, t)); // and longer the wetter
+  const [short, full, dry] = thawsSoon(w, t) ? [STATUS.freezeOwnShort, STATUS.freezeOwn, STATUS.freezeOwnDry] : [STATUS.freezeShort, STATUS.freeze, STATUS.freezeDry];
+  return (short + (full - short) * k) * (1 - dry * (1 - soakOf(w, t))) * Math.max(0, 1 - b.iced[t] / Math.max(0.01, STATUS.freezeTires));
+}
+
+/** The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
+export function freezeBody(w: World, t: number): void {
+  const b = w.bodies;
+  b.frozen[t] = T(freezeTime(w, t));
   b.chill[t] *= STATUS.freezeKeeps;
   b.wet[t] = 0;
   w.events.push({ tick: w.clock[0], kind: 'freeze', who: t, x: b.x[t], y: b.y[t] });
@@ -458,7 +465,8 @@ export function tickStatuses(w: World): void {
     // (wet set directly, with no soak, counts as soaked through)
     if (b.wet[i] > 0) { if (b.soak[i] <= 0) b.soak[i] = 1; b.soak[i] -= STATUS.soakDecay / 60; if (b.soak[i] <= 0) { b.soak[i] = 0; b.wet[i] = 0; } }
     else b.soak[i] = 0;
-    if (b.frozen[i] > 0) b.frozen[i]--;
+    if (b.frozen[i] > 0) { b.frozen[i]--; b.iced[i] = Math.min(STATUS.freezeTires, b.iced[i] + 1 / 60); }
+    else if (b.iced[i] > 0) b.iced[i] = Math.max(0, b.iced[i] - STATUS.freezeRests / 60);
     if (b.stun[i] > 0) b.stun[i]--;
     // the imbue decays by a share of itself, so a steady heal settles and it fades soon after (guards.ts bless)
     if (b.blessT[i] > 0) {

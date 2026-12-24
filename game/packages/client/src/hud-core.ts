@@ -1,15 +1,14 @@
 /**
  * The HUD's pixel half. The rune keyboard, health, Concentration and Bindings are the painted HUD
- * (painted-hud.ts, DOM); this reads the world for it (`info`: what its banner says, whether it shows) and draws what
- * stays in art pixels: a lesson's prompt over the health panel, and the flame turret's bar while you drive a defence (the painted HUD hides then).
+ * (painted-hud.ts, DOM), and a lesson's prompt is prompt-panel.ts; this reads the world for them (`info`: what the banner
+ * says, whether it shows; `prompt`) and draws what stays in art pixels: the flame turret's bar while you drive a defence (the painted HUD hides then).
  *
- * It draws into small canvases, each with where it goes on the view (HUD px) and whether it shows, and needs no
+ * It draws into a small canvas, with where it goes on the view (HUD px) and whether it shows, and needs no
  * renderer. The 3D view's HUD (view3d/hud3d.ts) blits them onto its 2D overlay.
  */
 import type { Element } from '@wizard-sim/rules';
 import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
-import { HEAL, downPrompt, HURT, lessonPrompt } from './battery-text';
-import { drawKeys, rowWidth } from './key-caps';
+import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import type { YardPrompt } from './yard-text';
 import * as X from './art/px';
 import { mod } from './art/util';
@@ -23,9 +22,8 @@ export const styleCap = (w: World, i: number, id: number): number => (id === ele
 const PW = STAG + COLS * SLOT + 6, PH = RH * 2 + 7;
 const CW = 240, CH = PH + 22;
 
-const TW = 320, TH = 32;
 /**
- * Where a lesson's prompt `wd` x `h` goes (HUD px, its top left): over the health panel, left of the rune keyboard, so
+ * Where a lesson's prompt `wd` x `h` goes (its top left, in the units of `paint`): over the health panel, left of the rune keyboard, so
  * it covers neither the ground at the wizard's feet nor the queue's banner. `paint` is where the painted HUD lies, shown
  * or not; the shares are its keyboard's left edge, a line above the guard's chip and the keyboard's frame, and the
  * banner's left edge: a long prompt in a narrow window that would reach it goes above the whole painted HUD instead.
@@ -65,15 +63,11 @@ const layer = (c: HTMLCanvasElement, visible = true): HudLayer => ({ c, x: 0, y:
 const place = (l: HudLayer, x: number, y: number): void => { l.x = x; l.y = y; };
 
 export class HudCore {
-  private tc = X.canvas(TW, TH);
   private c = X.canvas(CW, CH);
-  /**
-   * The canvases, back to front: `top` a lesson's prompt over the health panel, `bar` the
-   * rune bar and its chips at the bottom.
-   */
-  /** Where the prompt now showing is (HUD px), or null for none. */
-  plate: { x: number; y: number; w: number; h: number } | null = null;
-  readonly layers = { top: layer(this.tc.c), bar: layer(this.c.c) };
+  /** A lesson's prompt now asked of this seat (a mode's banner: the battery's, the yard's, the infirmary's); undefined for none. */
+  prompt: YardPrompt | undefined;
+  /** The canvases: `bar` the device's bar and its chips at the bottom. */
+  readonly layers = { bar: layer(this.c.c) };
   /** Seconds (sim time) when each element last ran dry or was spent, for seat 0. */
   readonly dryAt = new Float64Array(N_EL + 1).fill(-9);
   readonly spentAt = new Float64Array(N_EL + 1).fill(-9);
@@ -92,51 +86,28 @@ export class HudCore {
   constructor(public seat = 0) {}
 
   /** What a mode's banner may draw with (room-views.ts). */
-  private readonly bannerKit: BannerKit = { lesson: (w, t) => this.drawLesson(w, t), prompt: (p, t) => this.drawPrompt(p, t), seat: () => this.seat };
+  private readonly bannerKit: BannerKit = { lesson: (w) => this.lesson(w), prompt: (p) => { this.prompt = p; }, seat: () => this.seat };
 
   /**
    * The battery's lesson (battery-text.ts): what to do now and the keys for it, in place of any wave count or timer.
    * Away from the defences it asks you to step up to one; driving, it teaches the step's cast.
    */
-  private drawLesson(w: World, t: number): void {
+  private lesson(w: World): void {
     const step = w.enc.state[1], driving = possessed(w, this.seat);
     // hurt on your own feet: heal yourself first (the Life you brought from the infirmary)
     const b = w.bodies, low = b.hp[this.seat] < HURT * normalHp(w, this.seat);
     const healing = !driving && low && !(w.seats.used[this.seat] & USED.healSelf) && runeMax(w, this.seat, elementId('life')) > 0 ? HEAL : undefined;
     const lotus = siteOf(w.def).lotus;
     const down = driving ? undefined : downPrompt(w, this.seat, step >= BSTEP.after);
-    const p = down ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);
+    const p = down ?? fireComes(w) ?? healing ?? lessonPrompt(w, this.seat, driving, lotus);
     // (nothing is asked of anybody while the crystal gives out: they should see it)
-    this.drawPrompt(w.enc.state[0] !== 0 && !crystalGivesOut(w) ? p : undefined, t);
-  }
-
-  /**
-   * A lesson's prompt, over the health panel (a mode's banner: the battery's, the yard's, the infirmary's), or nothing
-   * for none. The top of the view stays clear: enemies come from there. why: design/2026-12-21-battery-prompt-and-camera
-   */
-  private drawPrompt(p: YardPrompt | undefined, t: number): void {
-    const c = this.tc.x;
-    c.clearRect(0, 0, TW, TH); c._fs = null;
-    this.layers.top.visible = !!p; this.plate = null;
-    if (!p) return;
-    // the keys, as pictures, pressing themselves in order (key-caps.ts); the step's one line over them, if any
-    const head = p.head ? X.fontText(p.head.toUpperCase()) : '', kw = rowWidth(p.keys), top = head ? 8 : 0, hh = top + (p.keys.length ? 22 : 3);
-    const wd = Math.min(TW - 2, Math.max(kw, head.length * 4) + 12), x = Math.round(TW / 2 - wd / 2);
-    X.rect(c, x - 1, 0, wd + 2, hh, '#0a0810'); X.rect(c, x, 1, wd, hh - 2, '#1a1726'); X.rect(c, x, 1, wd, 1, '#3a3450');
-    if (head) X.text(c, head, Math.round(TW / 2 - head.length * 2), 2, '#ffd860');
-    if (p.keys.length) drawKeys(c, p.keys, Math.round(TW / 2 - kw / 2), top + 2, t, p.press);
-    this.layers.top.dirty = true;
-    const at = promptAt(this.paintRect(), wd + 2, hh);
-    place(this.layers.top, at.x - (x - 1), at.y);
-    this.plate = { x: at.x, y: at.y, w: wd + 2, h: hh };
+    this.prompt = w.enc.state[0] !== 0 && !crystalGivesOut(w) ? p : undefined;
   }
 
   /** A mode's own banner (the battery's lesson, the yard's), where it has one; the waves' is wave-panel.ts. */
-  private drawBanner(w: World, t: number): void {
-    this.plate = null;
-    const c = this.tc.x, room = roomView(w);
-    c.clearRect(0, 0, TW, TH); c._fs = null;
-    if (room.banner) room.banner(this.bannerKit, w, t); else this.layers.top.visible = false;
+  private banner(w: World, t: number): void {
+    this.prompt = undefined;
+    roomView(w).banner?.(this.bannerKit, w, t);
   }
 
   /** Feed it each tick's events (dry runes, casts). */
@@ -178,7 +149,7 @@ export class HudCore {
 
   /** Redraws the HUD for time t (sim seconds) and places it at the bottom of a view w x h art px. */
   draw(w: World, t: number, viewW: number, viewH: number): void {
-    this.drawBanner(w, t);
+    this.banner(w, t);
     const s = w.seats, i = this.seat;
     // Locked elements (a chapter's gating: max 0) show as empty sockets in the whole bar, filling in as
     // they're given; the bar shows once any rune is.

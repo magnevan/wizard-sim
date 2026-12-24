@@ -90,20 +90,15 @@ async function serve() {
   await page.evaluate(() => {
     const { view } = window.wizardSim;
     window.__hold();
-    // the words shown: the spoken caption from the page, the prompts as the HUD is asked to draw them
-    window.__prompt = '';
-    const hud = view.hud.core, draw = hud.drawPrompt;
-    hud.drawPrompt = function (p, t) {
-      window.__prompt = p ? `${p.head ?? ''} [${p.keys.map((k) => (typeof k === 'string' ? k : (k.hold ? 'hold ' : '') + k.key)).join(' ')}]` : '';
-      return draw.call(this, p, t);
-    };
+    // the words shown: the spoken caption from the page, the prompt the HUD asks for
+    const asked = () => { const p = view.hud.core.prompt; return p ? `${p.head ?? ''} [${p.keys.map((k) => (typeof k === 'string' ? k : (k.hold ? 'hold ' : '') + k.key)).join(' ')}]` : ''; };
     view.camera.reset();
     view.ground.budget = 1e9;   // a picture seconds after the last one: the ground's cache fills in one go
     window.__step = (s, picture) => { view.opts.noRender = !picture; window.__tick(s); view.opts.noRender = false; };
     window.__words = () => {
       const captions = [...document.querySelectorAll('.speech.on')].map((c) => `${c.querySelector('b').textContent}: "${c.querySelector('span').textContent}"`);
       const b = window.wizardSim.world.bodies;
-      return { hp: (100 * b.hp[0]) / b.maxHp[0], captions, prompt: window.__prompt };
+      return { hp: (100 * b.hp[0]) / b.maxHp[0], captions, prompt: asked() };
     };
     window.__truth = () => {
       const { world: w } = window.wizardSim, b = w.bodies;

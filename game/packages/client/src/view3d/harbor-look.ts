@@ -12,7 +12,7 @@ import { BAY, EL, ICE_PHASE, byStore, harborPhase, inBox, isHarbor, lookRound, r
 import { VIEW_H } from './camera3d';
 
 /** Where the look round aims, u from the crystal, the ground it shows top to bottom, and how near to the stair's foot a followed wizard must be for it. */
-const AIM = [-34, 40] as const, SHOWS = 90, NEAR = 45;
+const AIM = [-34, 40] as const, SHOWS = 90, NEAR = BAY.sees;
 /** The shares of it that the way out ends and the way back begins at. */
 const OUT = 0.26, BACK = 0.72;
 /** Where the lean applies, u from the crystal; how far west it goes at most; the spot it never aims west of, half-way over the gap; and the ground surely in the picture to either side. */

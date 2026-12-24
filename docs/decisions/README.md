@@ -26,6 +26,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
+- 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 
 ## Design
 
@@ -41,7 +42,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-24 · [One Water and one Cold hold a goblin for over 5 s, and nobody is frozen for good](design/2026-12-24-a-one-rune-freeze-pays-off.md)
 - 2026-12-24 · [Freezes last twice as long on enemies, as long as before on wizards](design/2026-12-24-freezes-last-twice-as-long.md)
+- 2026-12-24 · [Anywhere on your own wizard is on yourself](design/2026-12-24-on-yourself-is-your-whole-figure.md)
 - 2026-12-24 · [A Water spray puts out burning ground, and still leaves no puddle](design/2026-12-24-water-spray-puts-out-fire.md)
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
 - 2026-12-23 · [Arcane's edge is against magic, by its own runes](design/2026-12-23-arcane-against-magic.md)
@@ -110,6 +113,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-24 · [A red arrow means somebody can get to you](design/2026-12-24-red-arrows-for-who-is-coming.md)
 - 2026-12-24 · [Goblins with torches are slower, move in ways of their own, and trail fire](design/2026-12-24-torch-goblins-slower-with-a-trail.md)
 - 2026-12-23 · [The cinders: small burning creatures that run to the newest flame](design/2026-12-23-fire-draws-the-cinders.md) · *superseded by [Goblins with torches bring the fire, not small burning creatures](design/2026-12-23-goblins-with-torches.md)*
 - 2026-12-23 · [Goblins fan out round you, a few hang back; brutes shove through](design/2026-12-23-goblins-fan-out.md)
@@ -123,6 +127,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-24 · [A day passes in the opening, from before sunrise to dusk, and there is no midday](design/2026-12-24-a-day-in-the-opening.md)
+- 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
 - 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
 - 2026-12-24 · [What the harbor's people run from comes round the corner behind them](design/2026-12-24-the-chase-through-the-court.md)
 - 2026-12-24 · [The dock worker comes back and says why](design/2026-12-24-the-dock-worker-says-why.md)
@@ -134,6 +139,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The hanging ring is the cause, and the court keeps saying so](design/2026-12-24-the-ring-keeps-asking.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
 - 2026-12-24 · [Three goblins run ahead from the west road to the armillary, over cracks that glow](design/2026-12-24-the-runners.md)
+- 2026-12-24 · [The cold store's doors fall shut by themselves once it is calm, and only Fire on the crystal calms it](design/2026-12-24-the-store-shuts-itself.md)
+- 2026-12-24 · [The view never goes to look at something while a goblin is about to hit somebody](design/2026-12-24-the-view-waits-for-a-gap.md)
 - 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)
 - 2026-12-24 · [The opening ends where it began: lit lamps, the people you helped, your lantern and your letter](design/2026-12-24-the-way-back.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
@@ -188,6 +195,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)
+- 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 - 2026-12-23 · [A healed soldier is startled, thanks you, and runs off to the camp](design/2026-12-23-the-healed-run-off.md)
 - 2026-12-22 · [The drill yard is the gate guards' own, beside the main gate](design/2026-12-22-guards-yard-by-the-main-gate.md)
 - 2026-12-21 · [Plants read as distinct kinds: single-kind clumps, a leafy base, branching trees](design/2026-12-21-plants-distinct-kinds.md)

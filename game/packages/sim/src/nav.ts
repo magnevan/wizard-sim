@@ -318,6 +318,9 @@ export function route(w: World, i: number, seat: number): number {
 /** No way round to that seat's wizard: walls close it off inside the window (enemies then break through, enemies.ts). */
 export const cutOff = (w: World, i: number, seat: number): boolean => route(w, i, seat) === ROUTE.cut;
 
+/** Is there a way on foot from enemy `i` to that seat's wizard, as far off as the field reaches? */
+export const hasWay = (w: World, i: number, seat: number): boolean => route(w, i, seat) === ROUTE.way;
+
 /**
  * Is enemy `i`'s way to that seat's wizard through a barrier it's standing at? Its cell, or a cell next to it that
  * leads closer, is a barrier cell: the field chose breaking through over going round (enemies.ts then batters it).

@@ -18,6 +18,7 @@ import { ARCH } from './archetypes';
 import { GEAR, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { beforeFreePlay } from './flame';
+import { LOOKS, hitSoon } from './gap';
 import { len } from './geom';
 import { harborFought, isHarbor, putParty, roadGone, roadIced } from './harbor';
 import { HIT_KIND, addKnock, applyHit, setHitKind } from './hit';
@@ -39,7 +40,7 @@ const FOOT = [-22, 4] as const;
 
 /** Every place is u from the slab's middle. */
 export const QUARRY = {
-  /** s from blow to blow, that the head takes to rise, and to fall. A brute soaked and chilled by one placed rune each stays frozen for 6.8 s: longer than one beat, so whenever he freezes on the slab, the blow finds him. */
+  /** s from blow to blow, that the head takes to rise, and to fall. A brute soaked and chilled by one placed rune each stays frozen for about 6 s the first time: longer than one beat, so wherever in the beat he freezes on the slab, the blow finds him. Frozen again at once he may thaw before it (STATUS.freezeTires). */
   beat: 3.2, rises: 1.5, falls: 0.2,
   /** The slab, u; its damage on a wizard and on a goblin, before any ward; and how hard it throws outward whoever lives, u/s. */
   slab: 2.5, dmg: 60, dmgFoe: 120, throws: 9,
@@ -53,8 +54,8 @@ export const QUARRY = {
   earth: 1.3,
   /** What all of this reaches: the floor, the haul road and the cut. Who is on the floor itself; and how near a wizard is when the first goblins are laid. */
   near: [-34, -46, 82, 40] as Box, floor: [-24, -9, 14, 26] as Box, lays: 38,
-  /** s from somebody's first step on the floor until the hammer rises for them, and that the view looks at it (client view3d/quarry-look.ts). */
-  shows: 0.9, look: 5,
+  /** s from somebody's first step on the floor until the hammer rises for them, and that the view looks at it (client view3d/quarry-look.ts); u from the slab within which a wizard's view goes; and the shares of the look that the way there ends and the way back begins at. */
+  shows: 0.9, look: 5, sees: 32, there: 0.17, back: 0.76,
   /** Where they stand as you come: the iced one, the one beside the slab, the brutes, and the other goblins. */
   iced: [1.75, 0.75] as At, beside: [-3.6, 2.2] as At, brutes: [[8, 5], [-15.5, 9]] as readonly At[], others: [[5.4, 6.6], [-6.5, 7], [10.5, 4], [-12, 8]] as readonly At[],
   /** The second lot: where they come from up the cut, the floor in front of it that they walk to first, and how much faster than their own pace they come down. */
@@ -83,11 +84,13 @@ export const QS = {
   down: 9, cast: 10,
   /** How high the head was as it stopped, in thousandths. */
   lift: 11,
+  /** Ticks into the view's look at the hammer (0: it hasn't gone). */
+  look: 12,
 } as const;
 /** w.quarry.tag: what a body is there. */
 export const QTAG = { none: 0, waits: 1, iced: 2, comes: 3, fights: 4 } as const;
 
-export const newQuarry = (): Quarry => ({ state: new Int32Array(12), tag: new Uint8Array(MAX_BODIES) });
+export const newQuarry = (): Quarry => ({ state: new Int32Array(13), tag: new Uint8Array(MAX_BODIES) });
 
 export const hasQuarry = (def: RoomDef): boolean => !!(markerOf(def, 'anvil') && markerOf(def, 'earth-well'));
 /** A place counted from the slab's middle, in the world. */
@@ -100,7 +103,7 @@ export const hammerStopped = (w: World): boolean => !!w.quarry && w.quarry.state
 export function hammerDone(w: World): void {
   if (!w.quarry) return;
   const st = w.quarry.state;
-  st[QS.phase] = QUARRY_PHASE.clear; st[QS.seen] = st[QS.mend] = T(60); st[QS.blows] = st[QS.cast] = 1; st[QS.lift] = 1000;
+  st[QS.phase] = QUARRY_PHASE.clear; st[QS.seen] = st[QS.look] = st[QS.mend] = T(60); st[QS.blows] = st[QS.cast] = 1; st[QS.lift] = 1000;
   grantRoute(w, EL.earth, ROUTE.earth);
 }
 
@@ -126,7 +129,7 @@ export function beating(w: World): boolean {
 }
 /** The first sight of the hammer, once: how far along the look at it is, 0..1, or undefined while there is none. */
 export function hammerLook(w: World): number | undefined {
-  const t = w.quarry?.state[QS.seen] ?? 0;
+  const t = w.quarry?.state[QS.look] ?? 0;
   return t && t < T(QUARRY.look) ? t / T(QUARRY.look) : undefined;
 }
 
@@ -261,6 +264,15 @@ function wake(w: World): void {
 /** The hammer starts: for the first who steps on the floor, or who picks the fight from outside it. */
 function see(w: World): void { const st = w.quarry!.state; st[QS.seen] = 1; st[QS.beat] = T(QUARRY.beat - QUARRY.rises - QUARRY.falls) - T(QUARRY.shows); }
 
+/** The view goes to it once, as it is first seen or in the first gap after that (gap.ts), and is on its way back before anybody is hit. */
+function lookAt(w: World): void {
+  const st = w.quarry!.state, [x, y] = bySlab(w, [0, 0]), all = T(QUARRY.look), back = Math.round(all * QUARRY.back);
+  if (!st[QS.look]) { if (st[QS.seen] && st[QS.seen] <= T(LOOKS.waits) && !st[QS.mend] && !hitSoon(w, x, y, QUARRY.sees)) st[QS.look] = 1; return; }
+  if (st[QS.look] >= all) return;
+  st[QS.look]++;
+  if (st[QS.look] > all * QUARRY.there && st[QS.look] < back && hitSoon(w, x, y, QUARRY.sees, all * (1 - QUARRY.back) / T(1))) st[QS.look] = back;
+}
+
 /** One tick of the hammer and its fight. */
 function tickQuarry(w: World): void {
   const st = w.quarry!.state, b = w.bodies, tag = w.quarry!.tag;
@@ -279,10 +291,11 @@ function tickQuarry(w: World): void {
   }
   if (st[QS.seen]) { if (st[QS.seen] < T(60)) st[QS.seen]++; }
   else if (anyIn(w, QUARRY.floor)) see(w);
+  lookAt(w);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!ours(w, i)) continue;
     // the ice on the first one holds until the hammer has had it, or until he is off the slab
-    if (tag[i] === QTAG.iced && b.frozen[i] && onSlab(w, i)) b.frozen[i] = Math.max(b.frozen[i], T(1));
+    if (tag[i] === QTAG.iced && b.frozen[i] && onSlab(w, i)) { b.frozen[i] = Math.max(b.frozen[i], T(1)); b.iced[i] = 0; }
     else if (tag[i] === QTAG.iced && !b.frozen[i]) tag[i] = st[QS.phase] === QUARRY_PHASE.met ? QTAG.waits : QTAG.fights;
     if ((tag[i] === QTAG.waits || tag[i] === QTAG.iced) && b.lastHit[i] > 0 && st[QS.phase] === QUARRY_PHASE.met) { wake(w); if (!st[QS.seen]) see(w); }
     if (tag[i] === QTAG.comes) { const [x, y] = bySlab(w, QUARRY.to); if (len(b.x[i] - x, b.y[i] - y) < 3 || b.lastHit[i] > 0) { tag[i] = QTAG.fights; b.speedMult[i] = 1; } }

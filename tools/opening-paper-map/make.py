@@ -220,7 +220,7 @@ def world(uid, view):
     ov('The ward line', -110, -266, 'not built · 390 × 115 u'); stop(3, -180, -244)
     ov('The waterworks', 292, -112, 'ground only'); stop(4, 236, -150)
     ov('The harbor', -230, 92, 'ground only'); stop(5, -160, 62)
-    ov('The quarry', -214, -96, 'ground only'); stop(6, -300, -64)
+    ov('The quarry', -214, -96, 'ground only'); stop(6, -226, -70)
     for wid, _, _, (lx, ly) in WALKS:
         A(f'<g class="ov"><rect x="{lx - 8}" y="{ly - 8}" width="16" height="16" rx="3" class="wl"/><text x="{lx}" y="{ly + 4.4}" class="wlt">{wid}</text></g>')
         A(f'<g class="dt"><rect x="{lx - 4.5}" y="{ly - 4.5}" width="9" height="9" rx="1.5" class="wl"/><text x="{lx}" y="{ly + 2.3}" class="wlt">{wid}</text></g>')

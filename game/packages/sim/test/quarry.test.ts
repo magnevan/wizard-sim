@@ -47,8 +47,10 @@ describe('the quarry\'s ground', () => {
       for (let t = 0; t < 120; t++) step(w, inputs({ 0: { moveX: dx * 127, moveY: dy * 127 } }));
       return [b.x[0] - o.x, b.y[0] - o.y];
     };
-    expect(push(8, 0, -1, 0)[0]).toBeGreaterThan(2.4);
-    expect(push(9, 6, 0, -1)[1]).toBeGreaterThan(-8);
-    expect(push(2, -38, 0, 1)[1]).toBeLessThan(-31);
+    // each is stopped at the wall it walks at, and gets as far as that
+    const [, toWell] = push(0, 8, 0, -1), [, toFace] = push(9, 6, 0, -1), [, toBench] = push(2, -38, 0, 1);
+    expect(toWell).toBeGreaterThan(2.4); expect(toWell).toBeLessThan(4.5);
+    expect(toFace).toBeGreaterThan(-8); expect(toFace).toBeLessThan(-3);
+    expect(toBench).toBeGreaterThan(-37); expect(toBench).toBeLessThan(-31);
   });
 });

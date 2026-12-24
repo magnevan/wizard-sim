@@ -11,7 +11,7 @@ import { LAMP_PHASE, LS } from './lighthouse';
 import type { Mode } from './mode';
 import { ROUTE, grantRoute } from './route';
 
-/** Where the party starts, u from the harbor's crystal: on the haul road's foot, where its ice lay. */
+/** Where the party starts, u from the harbor's crystal: on the haul road's foot, just before where its ice lay. */
 const FOOT = [-22, 4] as const;
 
 /** A world with the quarry among its places, over that world's own rules. */

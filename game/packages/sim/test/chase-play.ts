@@ -40,26 +40,24 @@ export function wayInput(w: World, i: number, n: number, h: Hands, how: Way): Pa
 }
 
 export interface Meeting { from: number; seconds: number; hurt: number; /** Of that, what the goblins did, not a friend's blade or one's own fire. */ bites: number; froze: number; came: number }
-export interface Walked { court: Meeting; stair: Meeting; seconds: number; downs: number; spoke: number; spokeInFight: boolean; dockHurt: boolean; runes: number[]; hp: number; w: World }
+export interface Walked { court: Meeting; road: Meeting; seconds: number; downs: number; spoke: number; spokeInFight: boolean; dockHurt: boolean; runes: number[]; hp: number; w: World }
 /** The whole walk, everybody the same way: each meeting's s from the first goblin that turned to the last one gone, health lost and goblins frozen; `alone`: without any of them. */
 export function walkDown(n: number, how: Way, seed = 5, limit = 200, each?: (w: World, t: number) => void, alone = false): Walked {
   const w = pastGate(n, seed), b = w.bodies, hs = Array.from({ length: n }, hands);
   const none = (): Meeting => ({ from: -1, seconds: 0, hurt: 0, bites: 0, froze: 0, came: 0 });
-  const out: Walked = { court: none(), stair: none(), seconds: -1, downs: 0, spoke: -1, spokeInFight: false, dockHurt: false, runes: [], hp: 0, w };
+  const out: Walked = { court: none(), road: none(), seconds: -1, downs: 0, spoke: -1, spokeInFight: false, dockHurt: false, runes: [], hp: 0, w };
   if (alone) chaseOver(w);
   const seen = new Set<number>();
   for (let t = 0; t < seed * 7; t++) step(w, inputs({})); // (nothing here is drawn by lot: the clock is what differs)
   for (let t = 0; t < T(limit); t++) {
     const hp = hs.map((_, i) => b.hp[i]);
     step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, wayInput(w, i, n, h, how)]))));
-    const m = b.x[0] > -150 ? out.court : out.stair;
+    const m = out.road.from < 0 ? out.court : out.road;
     hs.forEach((_, i) => { m.hurt += Math.max(0, hp[i] - Math.max(0, b.hp[i])); });
-    let hunts = false;
     for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && w.chase!.tag[i]) {
-      if (!seen.has(w.chase!.tag[i])) { seen.add(w.chase!.tag[i]); (w.chase!.tag[i] > 100 ? out.stair : out.court).came++; }
-      if (hunter(w, i)) hunts = true;
+      if (!seen.has(w.chase!.tag[i])) { seen.add(w.chase!.tag[i]); (w.chase!.tag[i] > 100 ? out.road : out.court).came++; }
+      if (hunter(w, i)) { const l = w.chase!.tag[i] > 100 ? out.road : out.court; if (l.from < 0) l.from = t / 60; l.seconds = t / 60 - l.from; }
     }
-    if (hunts) { if (m.from < 0) m.from = t / 60; m.seconds = t / 60 - m.from; }
     for (const e of w.events) if (e.kind === 'hit' && e.who < n && e.src === undefined && !e.look) m.bites += e.amount ?? 0;
     for (const e of w.events) { if (e.kind === 'fizzle' && e.text === 'downed') out.downs++; if (e.kind === 'freeze' && e.who >= MAX_SEATS) m.froze++; }
     if (spokenIn(w, 'harbor')?.key === 'seaFrozen') { if (out.spoke < 0) out.spoke = t / 60; if (chaseNear(w)) out.spokeInFight = true; }

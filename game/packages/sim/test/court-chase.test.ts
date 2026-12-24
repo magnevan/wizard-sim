@@ -6,7 +6,7 @@ import { cast, goTo, hands, inputs, put } from './ice-play';
 import { hunter, pastGate, walkDown, wayInput } from './chase-play';
 
 beforeAll(async () => { await loadRoom('opening'); });
-const lot = (w: World, stair = false): number[] => [...w.chase!.tag].flatMap((t, i) => (t && (t > 100) === stair && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 ? [i] : []));
+const lot = (w: World, road = false): number[] => [...w.chase!.tag].flatMap((t, i) => (t && (t > 100) === road && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 ? [i] : []));
 const off = (w: World, i: number, j: number): number => Math.hypot(w.bodies.x[i] - w.bodies.x[j], w.bodies.y[i] - w.bodies.y[j]);
 /** Steps till `until`, seat 0 walking to (x, y) if there is one; fails after `s` seconds. */
 function till(w: World, s: number, until: () => boolean, to?: readonly [number, number]): void {
@@ -21,12 +21,12 @@ function inCourt(n = 1): World {
   till(w, 5, () => lot(w).length > 0, [-60, 33.2]);
   return w;
 }
-/** Seat 0 near the head of the stair as those there set off. */
-function atStair(): World {
+/** Seat 0 coming out by the west gate as those on the road set off. */
+function outWest(): World {
   const w = pastGate();
   w.chase!.state[0] = 1;
-  put(w, 0, -186, 18.5);
-  till(w, 5, () => lot(w, true).length > 0, [-195, 18.5]);
+  put(w, 0, -134, 18.5);
+  till(w, 5, () => lot(w, true).length > 0, [-145, 18.5]);
   return w;
 }
 
@@ -69,15 +69,15 @@ describe('the goblins after the harbor\'s people', () => {
     till(w, 3, () => them.every((i) => hunter(w, i)));
   });
 
-  it('come up the harbor stair one after another, out of sight', () => {
-    const w = atStair(), b = w.bodies, them = lot(w, true);
-    expect(them.length).toBe(CHASE.stair[0]);
-    for (const i of them) expect(b.y[i] - b.y[0]).toBeGreaterThan(22);
+  it('come round the corner one after another, out of sight at first, and meet the wizard on the road', () => {
+    const w = outWest(), b = w.bodies, them = lot(w, true);
+    expect(them.length).toBe(CHASE.road[0]);
+    for (const i of them) expect(b.x[0] - b.x[i]).toBeGreaterThan(30);
     const met: number[] = [];
     for (let t = 0; t < T(40) && met.length < them.length; t++) {
-      step(w, inputs({ 0: goTo(w, 0, ...(w.bodies.x[0] > -206 ? [-207, 24] as const : [-211, 40] as const), 0.5) }));
+      step(w, inputs({ 0: goTo(w, 0, -165, 18.5, 0.5) }));
       b.hp[0] = 100;
-      them.forEach((i, k) => { if (met[k] === undefined && hunter(w, i)) met[k] = t; });
+      them.forEach((i, k) => { if (met[k] === undefined && hunter(w, i)) { met[k] = t; expect(b.x[i]).toBeGreaterThan(-180); } });
     }
     expect(met.filter((t) => t !== undefined).length).toBe(them.length);
     for (let k = 1; k < met.length; k++) expect(met[k] - met[k - 1]).toBeGreaterThan(T(1));
@@ -85,16 +85,16 @@ describe('the goblins after the harbor\'s people', () => {
 
   it.each(['water', 'fire', 'blade'] as const)('both lots are won with %s, for little health; the dock worker comes up after, and speaks in peace', (how) => {
     const o = walkDown(1, how, 3);
-    expect([o.court.came, o.stair.came, o.downs, o.spokeInFight, o.dockHurt]).toEqual([CHASE.court[0], CHASE.stair[0], 0, false, false]);
+    expect([o.court.came, o.road.came, o.downs, o.spokeInFight, o.dockHurt]).toEqual([CHASE.court[0], CHASE.road[0], 0, false, false]);
     expect(o.seconds).toBeGreaterThan(0);
-    expect(o.spoke).toBeGreaterThan(o.stair.from + o.stair.seconds);
-    expect(o.court.bites + o.stair.bites).toBeLessThan(35);
+    expect(o.spoke).toBeGreaterThan(o.road.from + o.road.seconds);
+    expect(o.court.bites + o.road.bites).toBeLessThan(35);
     if (how === 'water') expect(o.court.froze).toBeGreaterThan(1);
   });
 
   it('more of them for four, who win too', () => {
     const o = walkDown(4, 'fire', 3);
-    expect([o.court.came, o.stair.came]).toEqual([CHASE.court[0] + 3 * CHASE.court[1], CHASE.stair[0] + 3 * CHASE.stair[1]]);
+    expect([o.court.came, o.road.came]).toEqual([CHASE.court[0] + 3 * CHASE.court[1], CHASE.road[0] + 3 * CHASE.road[1]]);
     expect(o.seconds).toBeGreaterThan(0);
   });
 
@@ -108,15 +108,16 @@ describe('the goblins after the harbor\'s people', () => {
 
   it('one that a railing keeps from a wizard does not press against it', () => {
     for (const [x, y] of [[-203, 62], [-204, 76]] as const) {
-      const w = atStair(), b = w.bodies, them = lot(w, true), at = new Map<number, [number, number, number]>();
+      const w = outWest(), b = w.bodies, them = lot(w, true), at = new Map<number, [number, number, number]>();
       let still = 0;
       put(w, 0, x, y);
+      them.forEach((i, k) => put(w, i, -211 + CHASE.roadSides[k], 68 + k * 9)); // (on the harbor's stair, which has railings)
       for (let t = 0; t < T(30); t++) {
         step(w, inputs({}));
         b.hp[0] = 100;
         for (const i of them) {
           const a = at.get(i);
-          if (b.kind[i] !== KIND.enemy || !a || b.ai[i] || Math.hypot(b.x[i] - a[0], b.y[i] - a[1]) > 0.4) at.set(i, [b.x[i], b.y[i], t]); else if (off(w, i, 0) > 2) still = Math.max(still, t - a[2]);
+          if (b.kind[i] !== KIND.enemy || !w.chase!.tag[i] || !a || b.ai[i] || Math.hypot(b.x[i] - a[0], b.y[i] - a[1]) > 0.4) at.set(i, [b.x[i], b.y[i], t]); else if (off(w, i, 0) > 2) still = Math.max(still, t - a[2]);
         }
       }
       expect(still).toBeLessThan(T(3));
@@ -124,7 +125,7 @@ describe('the goblins after the harbor\'s people', () => {
   });
 
   it.each([76, 82, 88])('who runs past them and stops on the stair at y %i has no dock worker standing by the fight; he comes after it and speaks', (y) => {
-    const w = atStair(), b = w.bodies, hs = hands();
+    const w = outWest(), b = w.bodies, hs = hands();
     let stood = 0, spoke = -1, mixed = false, t = 0;
     for (; t < T(20) && b.y[0] < y - 1; t++) { step(w, inputs({ 0: wayInput(w, 0, 1, hs, 'run') })); b.hp[0] = 100; }
     for (; t < T(80) && spoke < 0; t++) {
@@ -167,8 +168,8 @@ describe('the goblins after the harbor\'s people', () => {
     for (const checkpoint of ['harbor', 'lighthouse', 'floes', 'quarry', 'bend']) {
       const w = createWorld(3, 1, { room: 'opening', checkpoint });
       expect(w.chase!.tag.some((t) => t)).toBe(false);
-      put(w, 0, -186, 18.5);
-      for (let t = 0; t < T(2); t++) step(w, inputs({ 0: goTo(w, 0, -200, 19) }));
+      put(w, 0, -134, 18.5);
+      for (let t = 0; t < T(2); t++) step(w, inputs({ 0: goTo(w, 0, -150, 19) }));
       expect(w.chase!.tag.some((t) => t)).toBe(false);
     }
   });

@@ -107,7 +107,7 @@ const footSeen = (w: World): boolean => { const [x, y] = routePoint(harborWay, 0
 const quayOn = (w: World): boolean => !!w.ice && (w.ice.state[IS.woke] > 0 || harborPhase(w) > ICE_PHASE.quay);
 function due(w: World, group: number): boolean {
   const b = w.bodies;
-  // the dock worker comes up once the goblins on the stair are seen to, out of nobody's sight, and never into the fight on the quay
+  // the dock worker comes up once no goblin follows anybody down the stair, out of nobody's sight, and never into the fight on the quay
   if (group === HARBOR.west.length && (chaseNear(w) || quayOn(w) || footSeen(w))) return false;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!here(w, i)) continue;

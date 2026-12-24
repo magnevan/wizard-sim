@@ -26,6 +26,8 @@ export function upInput(w: World, i: number, h: Hands, how: Walk): Partial<Playe
   if (b.hp[i] < b.maxHp[i] * 0.45 && rune(w, i, EL.life) >= 1) { begin(h, EL.life, BTN.self, 8); return go; }
   if (how === 'freeze' && up && up[1] < 9 && up[1] > 2.4 && rune(w, i, EL.water) >= 1 && (b.chill[up[0]] >= 0.3 || st[IS.gust] < 90) && !b.wet[up[0]] && !beside(w, i, up[0])) { begin(h, EL.water, BTN.area, 6); return go; }
   if (how === 'fire' && up && up[1] < 8 && up[1] > 1.5 && rune(w, i, EL.fire) >= 1) { begin(h, EL.fire, BTN.area, 6); return go; }
+  // (a Fire still in hand, from a cast that a friend's came before or a blow broke off, goes first: with one in everybody's hand nobody has another)
+  if (there && !fights && !st[IS.warmT] && w.seats.queueLen[i]) { begin(h, EL.fire, BTN.area, 6); h.t = 1; return {}; }
   if (there && !fights && !st[IS.warmT] && rune(w, i, EL.fire) >= 1) { begin(h, EL.fire, BTN.area, 6); return {}; }
   const strike = up && how !== 'run' && up[1] < 1.9 && w.clock[0] % 24 < 5 ? { buttons: BTN.force } : {};
   if (fights) return { ...goTo(w, i, b.x[up[0]], b.y[up[0]], 1.3), ...aim, ...strike };

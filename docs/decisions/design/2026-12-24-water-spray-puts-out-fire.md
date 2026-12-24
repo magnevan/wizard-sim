@@ -17,4 +17,12 @@ This narrows the user's note from the second playtest round: "**Sprays leave the
 
 **The burning guards' yard** is unchanged by this: its fire is straw bales, which Water already put out, and no floor there burns. The keeper's ring at the Water well is floor fire, but nobody has Water until the well is mended (mending gives it and puts the ring out).
 
+Seconds to clear the yard with scripted wizards, the same before and after (two seeds, both gave the same time; no floor cell burned in any run):
+
+| Wizards | Blade | Water spray | Water on the ground |
+|---|---|---|---|
+| 1 | 87 | 36 | 26 |
+| 2 | 67 | 28 | 23 |
+| 4 | 49 | 28 | 24 |
+
 **Record.** Issue 778, the opening lead's thread.

@@ -1574,7 +1574,7 @@ function CUT_MAT(): THREE.MeshStandardMaterial {
 /** The scene's floors, for the steps that stand on a worked face's foot (buildKit). */
 let CUT_FEET: Floor[] = [];
 /** u: how far out from its line the natural rock over a cut stands (behind the front of every block), and how far (m) it goes down behind it. */
-const CUT_OVER = { front: -0.15, sink: 1.6 };
+const CUT_OVER = { front: -0.5, sink: 1.6 };
 function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork }): THREE.Group {
   const g = new THREE.Group(), feet = CUT_FEET.filter((f) => f.h === it.low);
   const m = new THREE.Mesh(cutFace(it.pts, it.low, it.cut, yOf, (x, y) => feet.some((f) => inFloor(x, y, f))), CUT_MAT());

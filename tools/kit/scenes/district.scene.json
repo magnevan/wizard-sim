@@ -482,7 +482,6 @@
     {"kind": "loose", "id": "quarry-block-0", "piece": "dress.quarry-block-long", "at": [37.7, 135.7], "h": -8, "bearing": 160, "name": "a cut block", "solid": true},
     {"kind": "loose", "id": "quarry-block-1", "piece": "dress.quarry-block-pair", "at": [43.5, 128.3], "h": -8, "bearing": 30, "name": "two cut blocks", "solid": true},
     {"kind": "loose", "id": "quarry-corner", "piece": "dress.quarry-block-cube", "at": [46.55, 137.3], "h": -8, "bearing": 12, "name": "a cut block set on the floor's corner, where the haul road's railing ends"},
-    {"kind": "loose", "id": "quarry-barrel", "piece": "dress.barrel", "at": [36.2, 136.7], "h": -8, "bearing": 20, "name": "the crane's water", "solid": true},
     {"kind": "loose", "id": "quarry-rope", "piece": "dress.rope-coil", "at": [36, 135.9], "h": -8, "bearing": 70, "name": "the crane's spare rope"},
     {"kind": "loose", "id": "quarry-bench-0", "piece": "dress.quarry-stack", "at": [45.2, 123.7], "h": -5, "bearing": 82, "name": "cut blocks on their sledge"},
     {"kind": "loose", "id": "quarry-bench-1", "piece": "dress.quarry-block-long", "at": [43.2, 121.2], "h": -5, "bearing": 8, "name": "a cut block"},

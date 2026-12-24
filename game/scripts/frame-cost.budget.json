@@ -227,7 +227,7 @@
           "walked": 860,
           "updated": 30,
           "calls": 150,
-          "tris": 898840
+          "tris": 597780
         },
         "water": {
           "walked": 90,
@@ -290,7 +290,7 @@
         "standin surface cells": 10,
         "hedge verts": 10,
         "sigil.orbit": 10,
-        "ray tris fader": 24,
+        "ray tris fader": 10,
         "ray tris aim /tick": 34,
         "aim bodies": 10,
         "veil slots": 247,
@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 410
+          "tris": 150
         },
         "buildings": {
           "walked": 180,
@@ -322,7 +322,7 @@
           "walked": 880,
           "updated": 30,
           "calls": 100,
-          "tris": 2026360
+          "tris": 1154400
         },
         "water": {
           "walked": 90,
@@ -331,7 +331,7 @@
           "tris": 1310
         },
         "props": {
-          "walked": 200,
+          "walked": 270,
           "updated": 30,
           "calls": 50,
           "tris": 373270
@@ -375,7 +375,7 @@
       },
       "walked": 6940,
       "updated": 1540,
-      "calls": 180,
+      "calls": 230,
       "tris": 2248980
     },
     "infirmary bend": {
@@ -1719,6 +1719,14 @@
         "district/cliff byCategory.lamps.tris: 20 -> 3940 (count 3283)",
         "district/harbor stair byCategory.props.tris: 38400 -> 57600 (count 47996)",
         "district/harbor stair byCategory.lamps.tris: 20 -> 3940 (count 3283)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The quarry's real look by the cliff spot: its cut walls, the natural rock over them and the blocks on its benches are a mesh a face or model, 24 more props nodes and 7 more draw calls over budget where the quarry fills the view; triangles stay inside their budget.",
+      "raised": [
+        "district/cliff calls: 180 -> 230 (count 187)",
+        "district/cliff byCategory.props.walked: 200 -> 270 (count 224)"
       ]
     }
   ],

@@ -484,7 +484,6 @@ def quarry():
         loose('block-0', 'dress.quarry-block-long', (-234.6, -28.6), 160, 'a cut block', solid=True),
         loose('block-1', 'dress.quarry-block-pair', (-223, -43.4), 30, 'two cut blocks', solid=True),
         loose('corner', 'dress.quarry-block-cube', (-216.9, -25.4), 12, "a cut block set on the floor's corner, where the haul road's railing ends"),
-        loose('barrel', 'dress.barrel', (-237.6, -26.6), 20, "the crane's water", solid=True),
         loose('rope', 'dress.rope-coil', (-238, -28.2), 70, "the crane's spare rope"),
         # up on the benches, where nobody walks: what is cut and waits to go down
         *[loose(f'bench-{k}', 'dress.quarry-' + piece, at, turn, name, h=3) for k, (piece, at, turn, name) in enumerate((

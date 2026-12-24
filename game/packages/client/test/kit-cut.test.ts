@@ -15,6 +15,9 @@ describe('cutStretches (worked stone, code/2026-12-24-worked-stone)', () => {
   it('keeps the diagonal where the drop is cut into the high ground', () => {
     expect(cutStretches([[0, 0], [-4, 0], [-5, -1], [-5, -5]])).toHaveLength(3);
   });
+  it('leaves a prow of two diagonals as it is, rather than drawing it out to a spike', () => {
+    expect(cutStretches([[0, -6], [0, 0], [1, 1], [3, -1], [9, -1]]).flat().every(([, y]) => y <= 1)).toBe(true);
+  });
   it('goes a block round a corner it ends on, at either end', () => {
     const end = cutStretches([[0, 0], [-4, 0], [-5, 1]]), start = cutStretches([[-4, 0], [-5, 1], [-5, 5]]);
     expect(end).toHaveLength(2); expect(end[1][0]).toEqual([-5, 0]); expect(end[1][1][1]).toBeGreaterThan(1);

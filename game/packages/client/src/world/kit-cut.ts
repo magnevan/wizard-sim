@@ -42,7 +42,8 @@ export function cutStretches(pts: number[][]): [Pt, Pt][] {
     if (z && c && len(a, b) < 2.2) {
       const u = [a[0] - z[0], a[1] - z[1]], v = [c[0] - b[0], c[1] - b[1]], cr = u[0] * v[1] - u[1] * v[0], lu = Math.hypot(u[0], u[1]), lv = Math.hypot(v[0], v[1]);
       // (y runs down the plan: turning left, away from the drop's side, the high ground's corner sticks out)
-      if (cr < -0.7 * lu * lv) {
+      // (a square corner only: past it, the two straights would meet in a spike far out on the floor)
+      if (cr < -0.95 * lu * lv) {
         const t = ((b[0] - a[0]) * v[1] - (b[1] - a[1]) * v[0]) / cr;
         V[V.length - 1] = [a[0] + u[0] * t, a[1] + u[1] * t];
         continue;

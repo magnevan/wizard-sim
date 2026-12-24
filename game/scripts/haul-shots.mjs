@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// usage: node scripts/haul-shots.mjs <out-dir> <wagons|wreck|bend|lamps> <ticks,ticks,...> [--port 5293] [--cam 30] [--size 1920x1080] [--query k=v]
-// The opening's haul road, played (shots.ts stageHaul): a still at each of those ticks from the start of that shot (`haul-wagons` and so on), as
+// usage: node scripts/haul-shots.mjs <out-dir> <wagons|wreck|bend|lamps|way> <ticks,ticks,...> [--port 5293] [--cam 30] [--size 1920x1080] [--query k=v]
+// The opening's haul road, and the way from it to the court, played (shots.ts stageHaul): a still at each of those ticks from the start of that shot (`haul-wagons` and so on), as
 // <what>-<tick>.png in out-dir. One page load for all of them.
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -111,7 +111,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clHtK: MOOD_U.mdHtK, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clSunL: MOOD_U.mdSunSet, clShadeK: MOOD_U.mdShade, clHt: MOOD_U.mdHeight, clHBox: MOOD_U.mdHBox, clHtK: MOOD_U.mdHtK, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clWind: WIND_TIME };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1673,7 +1673,7 @@ float cloudShade(vec3 wp) {
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
-uniform vec4 clSunD, clShadeK, clHBox, clDap; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright;
+uniform vec4 clSunD, clShadeK, clHBox, clDap; uniform vec3 clSunL; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright;
 uniform sampler2D clHt; uniform vec2 clHtK; uniform float clWind;
 // the baked map (lamp-bake.ts bakeContact) holds the contact map in its first clHtK.x, and the drift shade in the rest
 // (clHtK.y half a row, so neither reads the other): at a world point, and at a point on y = 0 along the sun
@@ -1690,7 +1690,7 @@ ${DRIFT_GLSL}// leaf shade: trees out of view cast their crowns along the sun, s
 // where the height bake's canopy (lamp-bake.ts bakeContact, b) says leaves could hang: near trees and on open ground, not
 // in courts. soft: a softer edge to the leaf clusters (paving gets a hint, lawns the whole pattern)
 vec2 leafShade(vec3 wp, float soft, float lawn) {
-  vec3 s = clSunD.xyz; float sy = max(s.y, 0.15), sz = clShadeK.z;
+  vec3 s = clSunL; float sy = max(s.y, 0.15), sz = clShadeK.z;
   vec2 q = wp.xz - s.xz / sy * wp.y, sa = normalize(s.xz + vec2(1e-4, 0.0));
   // the pool: with the height map, where the crowns' shadows fall (its b, 1 at a pool's core, fading out at its rim; a
   // face a little off the ground looks a step toward the sun); without the map, the drifting masses at half strength.

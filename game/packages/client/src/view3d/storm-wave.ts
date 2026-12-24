@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { IS, STORM, STORM_EDGES, WAVE, WAVE_GO, byStore, cellAt, edgeOn, iceSite, inlandAt, waveCrest, waveEvery, waveHurry, waveReach, type StormEdge, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { freeze } from './kit-batch';
 import { sceneX, sceneZ } from './scene-map';
 
 /** u between the sheet's points, and over the floor that it lies. */
@@ -185,24 +186,25 @@ export class StormWave {
         const a = ids[j * (nx + 1) + i], b = ids[(j + 1) * (nx + 1) + i], c = ids[j * (nx + 1) + i + 1], d = ids[(j + 1) * (nx + 1) + i + 1];
         if (Math.min(a, b, c, d) >= 0) index.push(a, b, c, c, b, d);
       }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(into, 3)); g.setIndex(index);
-    const sheet = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm wash', uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, transparent: true, depthWrite: false }));
-    sheet.renderOrder = 1;
-    for (let k = 1; k < e.at.length; k++) {
-      const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k], long = Math.hypot(bx - ax, by - ay);
-      for (let n = Math.round(long * SPRAY); n > 0; n--) {
-        const t = random(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
-        at.push(sceneX(ox + x), sceneZ(oy + y), level + 0.5, this.shift + x * WAVE_GO[0] + y * WAVE_GO[1]); rnd.push(random(), random(), random(), random());
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aIn', new THREE.Float32BufferAttribute(into, 3)); g.setIndex(index);
+      const sheet = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'storm wash', uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG, transparent: true, depthWrite: false }));
+      sheet.renderOrder = 1;
+      for (let k = 1; k < e.at.length; k++) {
+        const [ax, ay] = e.at[k - 1], [bx, by] = e.at[k], long = Math.hypot(bx - ax, by - ay);
+        for (let n = Math.round(long * SPRAY); n > 0; n--) {
+          const t = random(), x = ax + (bx - ax) * t, y = ay + (by - ay) * t;
+          at.push(sceneX(ox + x), sceneZ(oy + y), level + 0.5, this.shift + x * WAVE_GO[0] + y * WAVE_GO[1]); rnd.push(random(), random(), random(), random());
+        }
       }
+      const s = new THREE.BufferGeometry();
+      s.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((at.length / 4) * 3), 3)); s.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 4)); s.setAttribute('aRnd', new THREE.Float32BufferAttribute(rnd, 4));
+      const spray = new THREE.Points(s, new THREE.ShaderMaterial({ name: 'storm spray', uniforms, vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false }));
+      spray.frustumCulled = false; spray.renderOrder = 4;
+      sheet.raycast = spray.raycast = () => undefined;
+      this.group.add(sheet, spray); this.edges.push(e, e);
     }
-    const s = new THREE.BufferGeometry();
-    s.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((at.length / 4) * 3), 3)); s.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 4)); s.setAttribute('aRnd', new THREE.Float32BufferAttribute(rnd, 4));
-    const spray = new THREE.Points(s, new THREE.ShaderMaterial({ name: 'storm spray', uniforms, vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false }));
-    spray.frustumCulled = false; spray.renderOrder = 4;
-    sheet.raycast = spray.raycast = () => undefined;
-    this.group.add(sheet, spray); this.edges.push(e, e);
-    }
+    this.group.updateMatrixWorld(true); freeze(this.group);
   }
 
   /** The sim's numbers for this frame, for the sea as well. `tall`: the picture, px; `storm`: how hard it is drawn (?storm). */

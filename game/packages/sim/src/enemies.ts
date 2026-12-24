@@ -36,7 +36,7 @@ import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
-import { TERRAIN_HIT, damageWall, isField, segDist } from './walls';
+import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
@@ -236,7 +236,8 @@ export function tickEnemies(w: World): void {
       if (round && !a.guard) lookFrom(w, i, faced, atan2Turns(b.vy[i], b.vx[i])); // going round a wall it looks where it walks, not at its target through the rock (but a shield stays towards you)
       const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab;
       // Walled off with no way round: a wall it's pressed against is what it attacks.
-      const ready = ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
+      const ready = pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         // out of reach of its target, a brute slams the wall in its way: the circle goes where the wall is, not on the target beyond
@@ -409,6 +410,13 @@ function wallInReach(w: World, i: number, reach: number): number {
   return best;
 }
 
+/** A shaman looses a bolt along (dx, dy), a unit vector: what it does is an arrow's, but it is slower, and magic to look at. */
+function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): void {
+  const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed;
+  if (j < 0) return;
+  w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = 0.28; w.missiles.life[j] = T(BOLT_REACH / v);
+}
+
 /** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
 export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
   const m = w.missiles, v = ARCHETYPES[ARCH.caster].bolt!.speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
@@ -417,13 +425,18 @@ export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: num
   m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
 }
 
+/** u from body i's edge to pane k's face. */
+const paneGap = (w: World, i: number, k: number): number => segDist(w.bodies.x[i], w.bodies.y[i], w.walls.x1[k], w.walls.y1[k], w.walls.x2[k], w.walls.y2[k])[0] - w.bodies.r[i] - STRUCT.wallThickness;
+
 function attack(w: World, i: number, t: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   const dmg = a.damage * b.dmgMult[i];
   if (a.attack === ATTACK.melee) {
     const dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy) || 1;
     const inFront = Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < 0.19;
-    if (len(dx, dy) - b.r[i] - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, a.hitBurn);
+    const pane = b.kind[i] === KIND.ally ? glassBetween(w, b.x[i], b.y[i], b.x[t], b.y[t]) : -1;
+    if (pane >= 0) { if (paneGap(w, i, pane) <= a.reach + 0.45) batterWall(w, pane, dmg, 0, b.x[i], b.y[i], 0, i, 0); }
+    else if (len(dx, dy) - b.r[i] - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, a.hitBurn);
     else if (cutOff(w, i, t) || atBarrier(w, i, t)) { const k = wallInReach(w, i, a.reach + 0.45); if (k >= 0) batterWall(w, k, dmg, 0, b.x[i], b.y[i], 0, i, 0); }
   } else if (a.attack === ATTACK.slam) {
     // the fists hit the ground just ahead; the shockwave rolls out from there (slamWave, during the cooldown)
@@ -434,7 +447,7 @@ function attack(w: World, i: number, t: number): void {
   } else if (a.attack === ATTACK.bolt) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1;
     b.face[i] = atan2Turns(dy, dx);
-    looseArrow(w, i, dx / d, dy / d, dmg);
+    (b.arch[i] === ARCH.shaman ? looseBolt : looseArrow)(w, i, dx / d, dy / d, dmg);
   } else if (a.attack === ATTACK.grab) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1, g = a.grab!;
     b.lockX[i] = b.x[i] + (dx / d) * g.dashSpeed * g.dashTime;

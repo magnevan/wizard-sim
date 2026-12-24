@@ -54,6 +54,8 @@ export interface Archetype {
   apart?: boolean;
   /** Only fire hurts it (a bramble): every other element, and every blow, does nothing. */
   onlyFire?: boolean;
+  /** Only Arcane touches it (a portal's tear, enemy-magic.ts): everything else goes through it, and Arcane does it no damage. */
+  onlyArcane?: boolean;
   /**
    * Fights on the wizards' side (spawn.ts spawnAlly): it goes for the nearest enemy within this many units of itself,
    * and stands (or keeps its mode's post, mode.ts EnemyRules.allyPost) while none is.
@@ -99,8 +101,12 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'torchbearer', name: 'Torchbearer', question: 'What does it want?', radius: 0.5, hp: 18, speed: 4, attack: ATTACK.melee, reach: 0.1, windup: 0.5, cooldown: 2.6, damage: 2, knockback: 1, wadesFire: true, hitBurn: [1, 0.8], putOut: 0.65, soaksThrough: true, lured: { sight: 16, rush: 1.5, snap: 1.3, ring: 0.9 } },
   // The burning yard's straw (yard-fire.ts): bodies pass over it, nothing hurts it, and Water, blows or Fire do to it what that file says.
   { id: 'bale', name: 'Straw bale', question: 'Can you put it out?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, soaksThrough: true },
+  // A goblin who holds magic (enemy-magic.ts): a pane of glass, a portal. With no portal to hold he looses bolts from behind his glass.
+  { id: 'shaman', name: 'Goblin shaman', question: 'What is he holding?', radius: 0.4, space: 0.6, hp: 60, speed: 2.4, attack: ATTACK.bolt, reach: 10, windup: 1.2, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8 } },
+  // A stretch of an open portal: what spells meet of it.
+  { id: 'tear', name: 'Portal', question: 'What shuts it?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyArcane: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21 } as const;
-/** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal and the burning yard's straw (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts): no part of any fight. */
-export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23 } as const;
+/** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw and a portal's tears (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts): no part of any fight. */
+export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear;

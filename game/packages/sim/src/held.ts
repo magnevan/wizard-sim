@@ -11,15 +11,16 @@ import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { auraHolder, aurasOn, opened, packAuras } from './auras';
+import { disruptEnemy, enemyHolds, riftHeldBy } from './enemy-magic';
 import { disruptWards, dropWards, endWard, wardsOn } from './wards';
 import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
 import { WALL } from './compile';
 
-/** What a caster can hold that Arcane can disrupt (matter is not here). */
-export const HELD = { field: 1, ward: 2, turret: 3, glyph: 4, orbital: 5, weapon: 6, aura: 7, motes: 8, imbue: 9 } as const;
+/** What a caster can hold that Arcane can disrupt (matter is not here). `portal`: an enemy's alone (enemy-magic.ts), its slot the rift. */
+export const HELD = { field: 1, ward: 2, turret: 3, glyph: 4, orbital: 5, weapon: 6, aura: 7, motes: 8, imbue: 9, portal: 10 } as const;
 
 /**
- * Everything seat pays for that Arcane can reach: [kind (HELD), slot]. The slot is the wall, the seat a ward or an aura is worn by,
+ * Everything seat (or an enemy's body) pays for that Arcane can reach: [kind (HELD), slot]. The slot is the wall, the seat a ward or an aura is worn by,
  * or the device; 0 for the rest. Matter and released effects are absent by design. For the HUD and the tests; the sim's
  * hits go straight to what they struck.
  */
@@ -35,36 +36,39 @@ export function heldMagic(w: World, seat: number): [number, number][] {
   for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([HELD.aura, j]);
   if (s.motes[seat] > 0) out.push([HELD.motes, 0]);
   if (w.bodies.blessT[seat] > 0) out.push([HELD.imbue, 0]);
+  if (riftHeldBy(w, seat) >= 0) out.push([HELD.portal, riftHeldBy(w, seat)]);
   return out;
 }
 
 /**
  * Does body i hold magic Arcane could wake on: a seat wearing a ward, an aura or Haste, an imbue or a conjured weapon, or paying
- * for motes, an orbital ring, a ward on another or a held field (the registry above, less the turrets and glyphs it stands apart from)? Plain bodies hold none.
+ * for motes, an orbital ring, a ward on another or a held field (the registry above, less the turrets and glyphs it stands apart from), or an enemy with glass or a portal? Other bodies hold none.
  * why: code/2026-12-21-arcane-gear
  */
 export function holdsMagic(w: World, i: number): boolean {
-  if (i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return false;
+  if (i >= MAX_SEATS) return enemyHolds(w, i);
+  if (i < 0 || !w.seats.active[i]) return false;
   if (strippable(w, i)) return true;
   for (const [kind] of heldMagic(w, i)) if (kind !== HELD.turret && kind !== HELD.glyph) return true;
   return false;
 }
 
-/** Does seat t hold something Siphon strips through `disruptSeat`: a ward, an aura or Haste, a conjured weapon, an imbue? */
+/** Does body t hold something Siphon strips through `disruptSeat`: a ward, an aura or Haste, a conjured weapon, an imbue; an enemy, glass or a portal? */
 export function strippable(w: World, t: number): boolean {
   const s = w.seats;
-  return t >= 0 && t < MAX_SEATS && s.active[t] === 1 && (wardsOn(w, t, WARD.ward).length > 0 || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
+  if (t >= MAX_SEATS) return enemyHolds(w, t);
+  return t >= 0 && s.active[t] === 1 && (wardsOn(w, t, WARD.ward).length > 0 || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
 }
 
 /**
- * Who seat i's Siphon is drawing on: the nearest other wizard to the cursor, within SIPHON.range of you, holding something
+ * Who seat i's Siphon is drawing on: the nearest other wizard or enemy to the cursor, within SIPHON.range of you, holding something
  * to strip; -1 when the cursor is on nothing of the kind. why: code/2026-12-21-arcane-gear
  */
 export function siphonTarget(w: World, i: number): number {
   const b = w.bodies, s = w.seats, cx = b.x[i] + s.aimX[i], cy = b.y[i] + s.aimY[i];
   let best = -1, bd = Infinity;
-  for (let j = 0; j < MAX_SEATS; j++) {
-    if (j === i || b.kind[j] !== KIND.wizard || b.downed[j] || !strippable(w, j) || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > SIPHON.range + b.r[j]) continue;
+  for (let j = 0; j < (w.magic ? b.kind.length : MAX_SEATS); j++) {
+    if (j === i || (b.kind[j] !== KIND.wizard && b.kind[j] !== KIND.enemy) || b.downed[j] || !strippable(w, j) || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > SIPHON.range + b.r[j]) continue;
     const d = len(b.x[j] - cx, b.y[j] - cy);
     if (d < b.r[j] + SIPHON.pick && d < bd) { bd = d; best = j; }
   }
@@ -119,7 +123,8 @@ function heldLead(w: World, t: number, fall: number[]): number {
  * holding nothing of the kind), which Siphon turns into regen. `spent`: the part of it that already took wards (a dispel's), which the rest don't pay again.
  */
 export function disruptSeat(w: World, t: number, d: number, spent = 0): number {
-  if (d <= 0 || t < 0 || t >= MAX_SEATS) return 0;
+  if (t >= MAX_SEATS) return disruptEnemy(w, t, d);
+  if (d <= 0 || t < 0) return 0;
   const s = w.seats, b = w.bodies, strips = strippable(w, t);
   if (opened(w, t)) d *= OPENING.disrupt;
   // what there was to strip, in points of D, so Siphon never gains more than it took (a ward drains its holder, so it takes all of d)

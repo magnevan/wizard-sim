@@ -18,7 +18,7 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, flameOn, glassFront, glassRunning, siteOf, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, flameOn, glassFront, glassRunning, isEnemyGlass, siteOf, specOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
@@ -706,8 +706,8 @@ export class ForceFields {
     this.haze.add(bendMesh); this.haze.visible = false;
   }
 
-  /** Does this module draw wall k (so the stand-ins don't)? */
-  static draws(w: World, k: number): boolean { const ty = w.walls.type[k]; return ty === WALL.barrier || (ty === WALL.curtain && w.walls.owner[k] >= 0); }
+  /** Does this module draw wall k (so the stand-ins don't)? A goblin's glass is view3d/enemy-magic.ts's. */
+  static draws(w: World, k: number): boolean { const ty = w.walls.type[k]; return (ty === WALL.barrier && !isEnemyGlass(w, k)) || (ty === WALL.curtain && w.walls.owner[k] >= 0); }
 
   private segments(w: World): Seg[] {
     const wl = w.walls, out: Seg[] = [];

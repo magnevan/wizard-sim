@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { BAY, LAMP, LAMP_PHASE, LS, underWave, freezeRound, byStore, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram } from '@wizard-sim/sim';
+import { RIFT, paneOf, BAY, LAMP, LAMP_PHASE, LS, underWave, freezeRound, byStore, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
@@ -27,7 +27,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { /** The opening's harbor, from one of its moments. */ harbor?: 'up' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { /** The opening's harbor, from one of its moments. */ harbor?: 'up' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning'; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -217,6 +217,15 @@ const SHOTS: Record<string, Shot> = {
   'ice-store': { room: 'ice', wiz: [], gob: [], ice: 'store', ticks: 300 },
   'ice-swim': { room: 'ice', wiz: [], gob: [], ice: 'swim', ticks: 300 },
   'ice-cross': { room: 'ice', wiz: [], gob: [], ice: 'cross', ticks: 150 },
+  // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
+  'magic-glass': { room: 'portals', wiz: [], gob: [], magic: 'glass' },
+  'magic-crack': { room: 'portals', wiz: [], gob: [], magic: 'crack' },
+  'magic-burst': { room: 'portals', wiz: [], gob: [], magic: 'burst', ticks: 10 },
+  'magic-rip': { room: 'portals', wiz: [], gob: [], magic: 'rip', ticks: 70 },
+  'magic-open': { room: 'portals', wiz: [], gob: [], magic: 'open' },
+  'magic-held': { room: 'portals', wiz: [], gob: [], magic: 'held' },
+  'magic-shut': { room: 'portals', wiz: [], gob: [], magic: 'shut', ticks: 9 },
+  'magic-left': { room: 'portals', wiz: [], gob: [], magic: 'left', ticks: 90 },
   // the battery's end, moment by moment: &shotTicks= or window.__advance to where you want it
   'battery-end': { room: 'opening', wiz: [[600, 91], [582, 91], [614, 91], [632, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
   'battery-end-one': { room: 'opening', wiz: [[600, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
@@ -770,6 +779,40 @@ function stageIce(world: World, view: View3D, what: NonNullable<Shot['ice']>, ti
   return next;
 }
 
+/**
+ * The room of glass and portals, played to its moment and `ticks` on: a shaman's glass whole (`glass`), worn by Fire (`crack`) and
+ * burst by an Arcane beam (`burst`); the small portal as it is hauled open (`rip`) and open (`open`); the wide one with both holders'
+ * glass up (`held`), the tick a beam shuts it (`shut`), and one whose holder is down (`left`). Wizards stand to the south and are kept well.
+ */
+function stageMagic(world: World, view: View3D, what: NonNullable<Shot['magic']>, ticks: number): () => void {
+  const b = world.bodies, m = world.magic!, wide = what === 'held' || what === 'shut', glass = what === 'glass' || what === 'crack' || what === 'burst';
+  if (!glass) world.mode.checkpoints!.find((c) => c.id === (wide ? 'wide' : 'portal'))!.apply(world);
+  const el = what === 'crack' ? EL.fire : EL.arcane, casts = what === 'crack' || what === 'burst' || what === 'shut';
+  const shamans = (): number[] => [...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.arch[i] === ARCH.shaman);
+  const target = shamans().at(-1)!, far = glass ? 0 : wide ? -5.5 : -4.5;
+  let c = -1;
+  const next = () => {
+    for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard) { b.x[s] = [-0.8, 1.6, -3.4, 4.2][s]; b.y[s] = far + (s >> 1); b.face[s] = 0.75; b.hp[s] = b.maxHp[s]; b.stun[s] = b.down[s] = 0; }
+    if (casts && c < 0 && paneOf(world, target) >= 0 && world.clock[0] - world.walls.born[paneOf(world, target)] > 30 && (glass || m.st[0] === RIFT.open)) c = 0;
+    const k = c < 0 ? -1 : c++, pane = paneOf(world, target), tx = pane >= 0 ? (world.walls.x1[pane] + world.walls.x2[pane]) / 2 : b.x[target], ty = pane >= 0 ? (world.walls.y1[pane] + world.walls.y2[pane]) / 2 : b.y[target];
+    const inputs = Array.from({ length: MAX_SEATS }, (_, s) => quantize({ ...NO_INPUT, aimX: ((s === 1 ? tx : 0) - b.x[s]) / AIM_UNIT, aimY: ((s === 1 ? ty : -13) - b.y[s]) / AIM_UNIT, press0: s === 1 && k === 0 ? el : 0, buttons: s === 1 && k > 1 && k < 200 ? BTN.force : 0 }));
+    view.beforeStep(world); step(world, inputs); view.afterStep(world);
+  };
+  const reached = (): boolean => {
+    const panes = shamans().filter((i) => paneOf(world, i) >= 0 && world.clock[0] - world.walls.born[paneOf(world, i)] > 30);
+    if (what === 'glass') return panes.length > 0;
+    if (what === 'crack') return panes.length > 0 && world.walls.hp[paneOf(world, target)] < 0.55 * world.walls.maxHp[paneOf(world, target)];
+    if (what === 'burst') return c > 0 && paneOf(world, target) < 0;
+    if (what === 'rip') return m.st[0] === RIFT.hauling;
+    if (what === 'shut') return m.st[0] === RIFT.shut;
+    return m.st[0] === RIFT.open && m.t[0] > T(2.2) && (what !== 'held' || panes.length === 2);
+  };
+  for (let k = 0; k < T(30) && !reached(); k++) next();
+  if (what === 'left') b.hp[target] = 0;
+  for (let k = 0; k < ticks; k++) next();
+  return next;
+}
+
 /** On foot with goblins about, seat 1's Life beam on seat 0 or the other way about. */
 function stageDown(world: World, view: View3D, moment: NonNullable<Shot['down']>): () => void {
   const b = world.bodies, st = world.enc.state, at = [b.x[0], b.y[0], b.x[1], b.y[1]];
@@ -850,6 +893,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
     for (let k = 0, n = optNum('shotTicks', optNum('ticks', shot.ticks ?? 0)); k < n; k++) { view.beforeStep(world); step(world, inputs); view.afterStep(world); }
   }
+  if (shot.magic) shotStep = stageMagic(world, view, shot.magic, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.ice) shotStep = stageIce(world, view, shot.ice, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.basin) shotStep = stageBasin(world, view, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.shield) shotStep = stageShield(world, view, optNum('shotTicks', shot.ticks ?? 0));

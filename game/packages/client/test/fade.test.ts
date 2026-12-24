@@ -80,6 +80,19 @@ describe('building fade, the camera side', () => {
     const { vols } = run(building(block(0, [5, 1.5, 6], [3, 3, 3]), block(1, [5, 4, 3], [3, 8, 3])));
     expect(vols[0] ?? 0).toBe(0);
   });
+  it('fades a tower there with a turret on its own roof, which goes with it', () => {
+    const tower = building(block(0, [5, 3, 6], [3, 6, 3]), block(1, [5, 6.5, 5.4], [1, 3, 1]));
+    tower.obj.userData.fadeLinks = [[1], [0]];
+    const { vols } = run(tower);
+    expect(vols[0]).toBeGreaterThan(0);
+    expect(vols[1]).toBeGreaterThan(0);
+  });
+  it('leaves a porch there standing against the hall it was grown from, though they fade together', () => {
+    // (the hall itself hides none of that ground)
+    const hall = building(block(0, [5, 1.5, 5], [3, 3, 5]), block(1, [5, 4, 0.9], [3, 8, 3]));
+    hall.obj.userData.fadeLinks = [[1], [0]];
+    expect(run(hall).vols[0] ?? 0).toBe(0);
+  });
   it('leaves a building beside the wizards on the far side alone', () => {
     expect(cut(building(block(0, [5, 3, -4], [3, 6, 3])))).toBe(0);
   });
@@ -119,6 +132,14 @@ describe('building fade, a gate passage', () => {
     const r = gateRun(building(block(0, [0, 3, 6], [6, 6, 2]), block(-2, [0, 3, 5.5], [4, 0.6, 0.4])));
     expect(r.vol).toBeGreaterThan(0);
     expect(r.gate).toBeGreaterThan(0);
+  });
+  it('says of a point in a passage how far that is faded, and of one elsewhere nothing', () => {
+    const fader = new Fader([building(block(0, [0, 3, 6], [6, 6, 2]), block(-2, [0, 3, 5.5], [4, 0.6, 0.4]))]), hangs = new THREE.Vector3(1, 3, 5.5);
+    expect(fader.passageGone(hangs)).toBe(0);
+    for (let f = 0; f < 4; f++) fader.update(camera(), [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
+    expect(fader.passageGone(hangs)).toBe(1);
+    expect(fader.passageGone(new THREE.Vector3(9, 3, 5.5))).toBe(0);
+    fader.dispose();
   });
   it('fades the passage with its volume when the volume only hides the ground in front of the wizards', () => {
     const r = gateRun(building(block(0, [5, 3, 6], [3, 6, 3]), block(-2, [5, 3, 5], [2, 0.6, 0.4])));

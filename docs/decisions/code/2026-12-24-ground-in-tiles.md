@@ -7,7 +7,7 @@ topic: 3D view
 
 **Context.** Every new stretch of ground made frames dearer everywhere ([#759](https://github.com/magnevan/wizard-sim/issues/759)), and the crop check's allowed gap was raised for five places in a row. The ground of a kit scene is a handful of meshes over the whole map, so any view crosses their bounds and draws them whole. Counted by mesh at the opening's start court (1.54M triangles a frame, 749k of them ground), the floors' tops were the small part: the kerbs were 422k (one mesh of 211k, drawn again for the shadow), the film under what stands on the ground 172k, the floors' tops about 40k and their sides about 35k.
 
-**Decision.** `batchKit` cuts any mesh it draws that is wider than 128 u and has 512 triangles or more into tiles (`view3d/kit-tiles.ts`), floors included, which it used to leave alone. It is a rule on size, not a list of meshes, so the next map-wide mesh is covered too.
+**Decision.** `batchKit` cuts any mesh it draws that is wider than 128 u and has 512 triangles or more into tiles (`view3d/kit-tiles.ts`), floors included, which it used to leave alone. It is a rule on size, not a list of meshes, so the next map-wide mesh is covered too, if `batchKit` takes it: a see-through one not marked `anyOrder` (the glyph paths' one mesh, 176 triangles) is still drawn whole.
 - A tile is an index of its own over the source's points, standing where the source stood, with the source's material: the same triangles at the same places, no seams, and no second copy of the points.
 - Tiles are squares of 64 u, 128 u and so on. A triangle goes in the smallest no narrower than it, so a lawn's few long triangles don't widen the tiles of its many short ones. A tile with under 512 triangles joins the next size up.
 - They go under the map squares `cull` leaves out (`code/2026-12-19-cull-map-squares`), in squares of their own size.
@@ -28,7 +28,7 @@ topic: 3D view
 | drill yard | 1,324,846 | 756,209 |
 | gorge bridge | 1,625,943 | 996,697 |
 
-The district's spots lose 4 to 59%. The crop check's triangle gap, what the start court pays for ground more than 200 u away, was 125k allowed in the opening and 25k in the district and now measures 308 and none. `--write` leaves 2,000 allowed, for the few wide triangles that far ground adds to the largest tiles.
+The district's spots lose 4 to 59%. The crop check's triangle gap, what the start court pays for kerbs, film and pieces more than 200 u away, was 125k allowed in the opening and 25k in the district and now measures 308 and none. `--write` leaves 2,000 allowed, for the few wide triangles that far ground adds to the largest tiles. The crop keeps every floor whole on both sides, so it can't see a floor's own growth: each spot's ground budget holds that.
 
 **Cost.** Up to 29 more draw calls a frame (13 on average in the opening) and about 100 more ground nodes to walk, so those budgets went up a little.
 

@@ -12,8 +12,8 @@
  * what is in view and not how many pieces the map has. A piece fade.ts is cutting is shown again on its own and taken out of its batches (cut()), so the
  * hole goes through that piece and not through everything that shares its material.
  *
- * Left as they were: anything transparent (but a material marked `userData.anyOrder`, the plants' contact shade, which is
- * merged with its draw order kept), moving (a model's spinning parts), already instanced, with a depth material
+ * Left as they were: anything transparent (but a material marked `userData.anyOrder`, the plants' contact shade and the
+ * film under standing things, whose draw order is kept), moving (a model's spinning parts), already instanced, with a depth material
  * of its own, a draw order or a per-object hook. Shaders that read the model matrix (the triplanar stone, the decal, the
  * water) see world positions either way, since a merged mesh's matrix is the identity. The foliage cards also read its
  * scale, so they are merged per scale with that scale left on the mesh. Their cards are put nearest first (nearFirst).
@@ -148,7 +148,7 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     if (instanced.has(s)) continue;
     // (a floor too small to cut is a tile of its own, not merged: baked into world space, its shader's joints would shift a hair)
     const tiles = isCards(s.mesh) ? null : tilesOf(s.mesh.geometry, s.m) ?? (s.piece.userData.floor ? [cornersOf(s.mesh.geometry)] : null);
-    if (tiles) { tiled.push({ s, tiles }); continue; }
+    if (tiles) { tiled.push({ s, tiles }); yield { text: 'cutting the ground into tiles' }; continue; }
     const g = s.mesh.geometry, sig = Object.keys(g.attributes).sort().map((n) => `${n}${g.attributes[n].itemSize}`).join(',');
     const k = `${(s.mesh.material as THREE.Material).uuid}|${sig}|${flags(s)}|${s.s.toFixed(4)}|${cellOf(s)}|${s.mesh.layers.mask}|${s.mesh.renderOrder}`;
     let l = merge.get(k); if (!l) merge.set(k, (l = [])); l.push(s);
@@ -200,7 +200,7 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     piece.visible = false; freeze(piece); parked.add(piece);
   }
   stats.parked = parked.size;
-  // the pieces still drawn on their own (foliage with its own shadow material, the buildings, the floors) never move
+  // the pieces still drawn on their own (foliage with its own shadow material, the buildings, the water) never move
   // either, but for a turning part (spinKit): frozen too, so no frame recomputes their matrices. why: code/2026-12-18-freeze-drawn-pieces
   for (const piece of kit.children) {
     if (parked.has(piece) || piece.userData.frozen) continue;

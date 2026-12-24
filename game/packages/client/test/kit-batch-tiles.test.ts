@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { batchKit } from '../src/view3d/kit-batch';
+import { contactFilm } from '../src/world/kit-contact';
 import { tilesOf } from '../src/view3d/kit-tiles';
 
 /** A floor lying flat, `w` u wide and deep, in cells of `cell` u, its middle at the origin. */
@@ -88,5 +89,21 @@ describe('kit batching: map-wide meshes in tiles', () => {
     expect(tiles.reduce((n, t) => n + t.length, 0)).toBe(long + 3);
     expect(tilesOf(new THREE.PlaneGeometry(400, 400, 4, 4), new THREE.Matrix4())).toBeNull();
     expect(tilesOf(new THREE.PlaneGeometry(40, 40, 40, 40).rotateX(-Math.PI / 2), new THREE.Matrix4())).toBeNull();
+  });
+});
+
+describe('the film under standing things', () => {
+  it('is cut into tiles in its own draw order, and frees them with the batch', () => {
+    const feet = Array.from({ length: 400 }, (_, i) => { const x = (i % 20) * 12, y = Math.floor(i / 20) * 12; return { pts: [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]] as [number, number][], h: 0 }; });
+    const kit = new THREE.Group(), film = contactFilm(feet).mesh!;
+    kit.add(film);
+    const b = batchKit(kit);
+    expect(b.stats.tiled).toBe(1);
+    expect(b.meshes.length).toBeGreaterThan(4);
+    expect(new Set(b.meshes.map((m) => m.renderOrder))).toEqual(new Set([film.renderOrder]));
+    let freed = 0;
+    for (const m of b.meshes) m.geometry.addEventListener('dispose', () => freed++);
+    b.dispose();
+    expect(freed).toBe(b.meshes.length);
   });
 });

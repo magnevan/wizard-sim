@@ -239,7 +239,7 @@ function flat(r) {
  * --crop: each room's first spot measured on the full map and again on a page that builds only the kit within CROP r u of
  * it (?kitnear, a box in sim u: the spot plus the page's scene-to-sim offset). Whatever a count is more on the full map
  * than on the crop grows with the map. The gaps are held to budget.crop[room][count] (a missing one is 0): --check fails
- * a count over it, --write sets them (rounded up to tens) under settle's raise rule.
+ * a count over it, --write sets them (rounded up to tens, triangles at least 2,000) under settle's raise rule.
  */
 async function cropRun(browser) {
   for (const room of rooms) {

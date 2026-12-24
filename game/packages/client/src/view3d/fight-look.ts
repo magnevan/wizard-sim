@@ -6,7 +6,7 @@
  * hold the edges, the sergeant's shove and Bram's sword, and of the goblins who find their way home gone.
  * why: design/2026-12-24-the-last-fight
  */
-import { AI, CF, FIGHT, LAST, byRing, courtBram, fightShove, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
+import { AI, CF, FIGHT, LAST, RS, byRing, courtBram, fightShove, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
 import { hitT } from '../art/enemy-attacks';
 import { VIEW_H } from './camera3d';
 import type { BodyFx } from './fx/infusion';
@@ -58,7 +58,7 @@ export class FightLook {
       const dx = m.x[n] - cx, dy = m.y[n] - cy, d = Math.hypot(dx, dy) || 1, by = Math.min(MOST * viewH / VIEW_H, d * SHARE);
       tx = (dx / d) * by; ty = (dy / d) * by;
     }
-    const since = wideOpens(w) ?? 0;
+    const since = w.ring?.state[RS.over] ? 0 : wideOpens(w) ?? 0;   // (its clock stands still once the fight is won)
     if (since < this.was) this.late = 0;
     else if (still) this.late += since - this.was;
     this.was = since;

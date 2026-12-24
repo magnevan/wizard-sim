@@ -318,6 +318,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-24 · [The quarry's models: moving parts as nodes of one file, and a hammer built around a brute](code/2026-12-24-quarry-models.md)
 - 2026-12-23 · [A basin's wall is a run of steps with another profile, and round steps are a piece of their own](code/2026-12-23-a-basins-wall-is-steps.md)
 - 2026-12-23 · [The keeper's stone lends a real ward, kept up by a seat nobody has](code/2026-12-23-a-ward-nobody-cast.md)
 - 2026-12-23 · [The battery's gulps are one function of time and distance, read by the lines, the lotuses and the flames](code/2026-12-23-battery-gulps.md)

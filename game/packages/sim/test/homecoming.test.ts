@@ -33,11 +33,23 @@ describe('the way back', () => {
     expect(createWorld(5, 1, { room: 'opening' }).home!.state[HS.t]).toBe(0);
   });
 
-  it('brings the west road\'s lamps back too', () => {
-    const w = won(), out = w.bend!.state[BS_BEND.out];
+  it('lights no lamp off the way until everybody is past the garden\'s fork, and those beyond it before it is seen', () => {
+    const w = won(2), out = w.bend!.state[BS_BEND.out], last = HOME.lamps.length - 1, seen = (i: number, y: number): void => put(w, i, ...byRing(w, [2, y]));
     expect(out).toBeGreaterThan(0);
-    idle(w, 1 + out * 0.6);
+    idle(w, 12);
+    expect(w.bend!.state[BS_BEND.out]).toBe(out);
+    // out of the passage, the two past the fork are lit and the one by the lower path is not
+    seen(0, -98); seen(1, -98); idle(w, 5);
+    expect(HOME.fork.lamps.every((k) => homeLamp(w, k) > 0)).toBe(true);
+    expect(homeLamp(w, last)).toBe(-1);
+    // one of them down the lower path, the other past the fork: still not
+    put(w, 1, ...byRing(w, [17, -112])); put(w, 0, ...byRing(w, [33, -154])); idle(w, 5);
+    expect(homeLamp(w, last - 1)).toBeGreaterThan(0);
+    expect([homeLamp(w, last), w.bend!.state[BS_BEND.out]]).toEqual([-1, out]);
+    put(w, 1, ...byRing(w, [12, -131])); idle(w, 1 + out * 0.6);
+    expect(homeLamp(w, last)).toBeGreaterThan(0);
     expect(w.bend!.state[BS_BEND.out]).toBe(0);
+    expect(HOME.lamps[HOME.court][0]).toEqual([25.8, -150.2]);
   });
 
   it('lights the first lamps by itself, with the view on them, and the rest a little ahead of whoever walks there', () => {

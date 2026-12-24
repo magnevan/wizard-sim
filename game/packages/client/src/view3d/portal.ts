@@ -69,10 +69,13 @@ float lookIn(vec3 p) {
   return (edge(a, h) - norm(q)) * unit(h);
 }`;
 
-/** How far the burning air reaches out from the hole, u, and how far its inner wall goes back. */
-const RIM = { out: 1.35, back: 0.55, edge: 0.7 } as const;
+/**
+ * The rim is so many sheets of fire fanned out round the hole's edge, from `fan` rad towards whoever looks to as much away from him, so that it has a body from the side too.
+ * How far it reaches out, how far its inner wall goes back and how thick the glowing edge is, u; `edge`: where on a sheet the hole's edge lies.
+ */
+const RIM = { sheets: 7, fan: 1.45, out: 1.35, back: 0.7, thick: 0.16, edge: 0.7 } as const;
 const RIM_VERT = /* glsl */ `
-varying float vD, vA; varying vec3 vAt;
+varying float vD, vA, vL; varying vec3 vAt;
 uniform vec3 uCam; uniform mat4 uClip;
 ${OUTLINE}
 void main() {
@@ -80,10 +83,11 @@ void main() {
   vec2 h = halfNow(), dir = vec2(cos(a), sin(a) / 1.15); u1 = unit(h);
   float out1 = max(0., 1. - v / ${RIM.edge.toFixed(2)}), in1 = max(0., v - ${RIM.edge.toFixed(2)}) / ${(1 - RIM.edge).toFixed(2)};
   vD = out1 * out1 * ${RIM.out.toFixed(2)} - in1; vA = a;
-  vec2 p = dir * h * (edge(a, h) + (max(0., vD) * big - .10 * in1) / u1) / norm(dir);
-  // it burns upwards, on the sides too, and leans out to whoever looks and back again, in long slow waves
-  p.y += max(0., vD) * mix(.65, .15, sin(a)) * big; float lean = vnoise(vec2(a * 2.1 + uSeed, uT * .5)) - .25;
-  float z = max(0., vD) * lean * .8 * big + .05 - in1 * ${RIM.back.toFixed(2)} * big;
+  vL = position.z; float far1 = max(0., vD) * big, way = vL * ${RIM.fan.toFixed(2)} + (vnoise(vec2(a * 2.1 + uSeed + vL * 5., uT * .5)) - .5) * .7, thick = ${RIM.thick.toFixed(2)} * mix(.4, 1., big) * (1. - in1);
+  vec2 p = dir * h * (edge(a, h) + (far1 * cos(way) - thick * (1. - cos(way)) - .10 * in1) / u1) / norm(dir);
+  // it burns upwards, on the sides too
+  p.y += far1 * mix(.65, .15, sin(a));
+  float z = (far1 + thick) * sin(way) + .05 + (1. - smoothstep(.0, .1, abs(vL))) * ${RIM.thick.toFixed(2)} * exp(-far1 * 3.) * big - in1 * ${RIM.back.toFixed(2)} * big;
   // Arcane bites: it shudders
   z += uFlash * .22 * sin(a * 23. + uT * 60.) * (1. - in1); p.y = max(p.y, .02);
   vAt = vec3(p, z); gl_Position = projectionMatrix * modelViewMatrix * vec4(vAt, 1.);
@@ -91,24 +95,28 @@ void main() {
   if (z < .04) { float t = (uCam.z - .04 - .02 * z) / (uCam.z - z); vec4 c = uClip * vec4(uCam + (vAt - uCam) * t, 1.); gl_Position.z = c.z / c.w * gl_Position.w; }
 }`;
 const RIM_FRAG = /* glsl */ `
-varying float vD, vA; varying vec3 vAt;
+varying float vD, vA, vL; varying vec3 vAt; uniform vec3 uCam;
 ${OUTLINE}
 void main() {
   // d: u out from the hole; along it, s. Everything streams outwards, the finer the faster
-  float d = vD, s = vA * mix(2.2, 4.2, smoothstep(.8, 3., uHalf.x)), live = mix(.55, 1., uHeld), warp = vnoise(vec2(s * .9, d * 1.3 - uT * .6)) - .5;
+  float d = vD, s = vA * mix(2.2, 4.2, smoothstep(.8, 3., uHalf.x)) + vL * 23., live = mix(.55, 1., uHeld), warp = vnoise(vec2(s * .9, d * 1.3 - uT * .6)) - .5;
   float n = .52 * vnoise(vec2(s * 1.5 + warp * 1.6, d * 1.1 - uT * .9)) + .30 * vnoise(vec2(s * 3.7 + warp * 2.4, d * 2.1 - uT * 1.6)) + .18 * vnoise(vec2(s * 8.5 + warp * 3., d * 3.6 - uT * 2.6));
   float reach = (.62 + .75 * pow(vnoise(vec2(s * .8 + 3., uT * .33)), 1.5) + .35 * abs(cos(vA)) + .5 * uFlash) * live * smoothstep(.0, .5, uOpen) + .08;
   float dens = n * 1.55 - .20 + .42 * exp(-max(0., d) * 5.) - .62 * max(0., d) / reach, body = smoothstep(.0, .55, dens) * smoothstep(1.32, .95, d);
   // the wall of the tear, thinning to nothing as it goes back
   float wall = d < 0. ? pow(1. + d, 1.7) : 1.; body *= wall * mix(1., smoothstep(.0, .3, sin(vA)), smoothstep(.0, .12, d)); // (and at the ground)
-  float heat = clamp(dens * 1.25, 0., 1.), line = exp(-abs(d - .02) * 17.), glow = exp(-abs(d) * 4.2);
+  float heat = clamp(dens * 1.25, 0., 1.), mid = 1. - smoothstep(.0, .1, abs(vL)), line = mix(.22 * exp(-max(0., d) * 5.), exp(-(d > 0. ? d * 13. : -d * 5.)), mid), glow = exp(-abs(d) * 4.2);
   // threads of it, wandering over the glow
   float thread = exp(-abs(vnoise(vec2(s * 3.4 + warp * 2.2, d * .55 - uT * .5)) - .5) * 26.) * smoothstep(.12, .5, dens) * smoothstep(1., .2, abs(d));
   vec3 smoke = mix(vec3(.022, .006, .060), vec3(.070, .016, .23), heat);
   vec3 lit = vec3(.20, .045, .72) * heat * heat * .8 + vec3(.36, .10, 1.15) * glow * .55 + vec3(.85, .42, 1.5) * line * 1.25 + vec3(.55, .22, 1.2) * thread * .35;
   lit = mix(lit, vec3(.55, .16, 1.4) * (.4 + heat) + vec3(.9, .6, 1.) * line, uFlash * .6);
+  // each sheet is a slice of it: thin by itself, and gone where it is looked at along its edge
+  float faces = smoothstep(.04, .5, abs(dot(normalize(cross(dFdx(vAt), dFdy(vAt))), normalize(uCam - vAt))));
+  float share = mix(.50, .60, mid) * faces; if (d < 0.) share = mid;
+  share *= mix(smoothstep(.0, .3, d), 1., mid); body *= share; line *= mix(smoothstep(.0, .3, d), 1., mid);
   float a = body * .86;
-  gl_FragColor = vec4(smoke * a + lit * max(body * .8, line * wall) * live, a);
+  gl_FragColor = vec4(smoke * a + lit * max(body * .8, line * wall * mix(faces, 1., mid)) * live, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -217,11 +225,14 @@ function campPicture(): THREE.Texture {
   get(); return t;
 }
 
-/** The strip the rim is set out on: x the angle round the arch from the ground at the right to the ground at the left, y from its outermost wisps (0) over the hole's edge to the back of its wall (1). */
-function strip(): THREE.BufferGeometry {
-  const N = 200, M = 16, g = new THREE.PlaneGeometry(1, 1, N, M), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setXY(i, 0.004 + (p.getX(i) + 0.5) * (Math.PI - 0.008), p.getY(i) + 0.5);
-  return g;
+/** The sheets the rim is set out on, the middle one last: x the angle round the arch from the ground at the right to the ground at the left, y from its outermost wisps (0) over the hole's edge to the back of its wall (1), which only the middle one has; z its place in the fan, -1 to 1. */
+function sheets(): THREE.BufferGeometry {
+  const N = 130, S = RIM.sheets, of = [...Array(S).keys()].map((i) => (2 * i) / (S - 1) - 1).sort((a, b) => Math.abs(b) - Math.abs(a));
+  return mergeGeometries(of.map((z) => {
+    const g = new THREE.PlaneGeometry(1, 1, N, z ? 8 : 14), p = g.attributes.position, most = z ? RIM.edge : 1;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, 0.004 + (p.getX(i) + 0.5) * (Math.PI - 0.008), (p.getY(i) + 0.5) * most, z);
+    return g;
+  }))!;
 }
 /** So many cards, each with seeds of its own. */
 function cards(many: number): THREE.BufferGeometry {
@@ -238,8 +249,8 @@ function smokeCards(): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(U.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aSeed', new THREE.Float32BufferAttribute(S, 3));
   return g;
 }
-let shapes: { strip: THREE.BufferGeometry; motes: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
-const shared = (): NonNullable<typeof shapes> => (shapes ??= { strip: strip(), motes: cards(MOTES), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
+let shapes: { sheets: THREE.BufferGeometry; motes: THREE.BufferGeometry; smoke: THREE.BufferGeometry; far: THREE.BufferGeometry; flames: THREE.BufferGeometry } | undefined;
+const shared = (): NonNullable<typeof shapes> => (shapes ??= { sheets: sheets(), motes: cards(MOTES), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
 
 /** A goblin's hand and arm out of the hole on their left, its fingers hooked round the hole's edge on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
 function handGeometry(): THREE.BufferGeometry {
@@ -300,7 +311,7 @@ export class Tear {
   /** How far its holders' hold shows, eased by the frame. */
   private held = 0;
   constructor() {
-    const s = shared(), rim = new THREE.Mesh(s.strip, shader(RIM_VERT, RIM_FRAG, this.u, OVER)), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
+    const s = shared(), rim = new THREE.Mesh(s.sheets, shader(RIM_VERT, RIM_FRAG, this.u, OVER)), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
     const flames = new THREE.Mesh(s.flames, this.look.flame), motes = new THREE.Mesh(s.motes, shader(MOTE_VERT, MOTE_FRAG, this.u, OVER));
     this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; rim.renderOrder = 2; motes.renderOrder = 2.2; smoke.renderOrder = 2.4; this.hand.renderOrder = 2;
     for (const r of this.strands) r.renderOrder = 2;

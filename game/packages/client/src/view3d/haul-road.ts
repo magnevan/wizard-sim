@@ -6,12 +6,16 @@
 import * as THREE from 'three';
 import { cloudify } from '../world/kit-ground';
 
-/** u it is wide with its frayed edges, u its ruts lie from its middle, how far apart it is measured along and across, and u it lies over the ground. */
-const WIDE = 7.6, RUTS = 1.25, STEP = 0.8, ACROSS = 6, OVER = 0.035;
+/** u it is wide with its thinning edges, u its ruts lie from its middle, how far apart it is measured along and across, and u it lies over the ground. */
+const WIDE = 9.4, RUTS = 1.25, STEP = 0.8, ACROSS = 6, OVER = 0.035;
+/** u over which it thins out to loose sand at its sides, u of it that lie over the outermost planks, and u over which it thins out there. */
+const THIN = 2.4, PLANKS = 2.6, TAIL = 3.4;
 
 const COLOUR = /* glsl */ `
   float rdFar = abs(vRoad.x), rdN = clN(vRoad.zw * .55) * .6 + clN(vRoad.zw * 2.1 + 9.) * .4, rdFine = clN(vRoad.zw * 5.5 + 3.);
-  if (rdFar > ${(WIDE / 2 - 0.15).toFixed(2)} - 1.5 * rdN) discard;
+  // whole in the middle, tongues of sand further out, then only grains between the blades and in the planks' gaps
+  float rdLies = min((${(WIDE / 2).toFixed(2)} - rdFar) / ${THIN.toFixed(2)}, (rdLong - vRoad.y) / ${TAIL.toFixed(2)} + .5 * (rdN - .5));
+  if (rdLies < .12 + .5 * rdN + .2 * clN(vRoad.zw * 4.3 + 5.) + .18 * clN(vRoad.zw * 13.)) discard;
   // each rut wanders a little, and its floor is broken by stones
   float rdRut = abs(rdFar - ${RUTS.toFixed(2)} - .22 * (clN(vec2(vRoad.y * .35, sign(vRoad.x) * 7.)) - .5));
   float rdIn = 1. - smoothstep(.16, .40, rdRut + .16 * (rdFine - .5)), rdLip = smoothstep(.34, .46, rdRut) * (1. - smoothstep(.46, .8, rdRut));
@@ -23,7 +27,8 @@ const COLOUR = /* glsl */ `
 
 /** `line`: points in the scene, x and z; `height`: of the ground there. */
 export function haulRoad(line: readonly (readonly number[])[], height: (x: number, z: number) => number): THREE.Mesh {
-  const curve = new THREE.CatmullRomCurve3(line.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.ceil(curve.getLength() / STEP);
+  const [[bx, bz], [ax, az]] = line.slice(-2), on = PLANKS / Math.hypot(ax - bx, az - bz), end = [ax + (ax - bx) * on, az + (az - bz) * on];
+  const curve = new THREE.CatmullRomCurve3([...line, end].map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.ceil(curve.getLength() / STEP);
   const pos: number[] = [], road: number[] = [], index: number[] = [];
   for (let k = 0; k <= n; k++) {
     const p = curve.getPointAt(k / n), t = curve.getTangentAt(k / n), y = height(p.x, p.z) + OVER;   // (level across: its side may lie under the cliff's foot)
@@ -38,8 +43,9 @@ export function haulRoad(line: readonly (readonly number[])[], height: (x: numbe
   g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   mat.onBeforeCompile = (s) => {
+    s.uniforms.rdLong = { value: curve.getLength() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; varying vec4 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vRoad;`).replace('#include <color_fragment>', `#include <color_fragment>\n${COLOUR}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float rdLong; varying vec4 vRoad;`).replace('#include <color_fragment>', `#include <color_fragment>\n${COLOUR}`);
   };
   mat.customProgramCacheKey = () => 'haul road';
   const m = new THREE.Mesh(g, mat);

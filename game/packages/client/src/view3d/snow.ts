@@ -5,10 +5,10 @@
  * The flakes are one mesh that goes along with the camera, the wind another at the gate; neither is drawn away from the snow.
  */
 import * as THREE from 'three';
-import { RING_PHASE, RS, T, ringPhase, drumAt, gateSnow, mainGateAt, YARD_FIRE, type World, roadBreaks } from '@wizard-sim/sim';
+import { RING_PHASE, RS, T, ringPhase, drumAt, gateSnow, mainGateAt, YARD_FIRE, type World, roadBreaks, HARBOR_WAY } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { turnLeaf } from '../world/kit-fence';
-import { SNOW_GLSL, SNOW_U } from '../world/snow';
+import { SNOW_GLSL, SNOW_U, SNOW_WAY } from '../world/snow';
 import { NOISE_GLSL } from '../world/drift-shade';
 import { yOf } from '../world/kit-render';
 import { freeze } from './kit-batch';
@@ -133,6 +133,9 @@ export class SnowView {
     SNOW_U.snThaw.value.set(road ? sceneX(road.x) : 0, road ? sceneZ(road.y) : 0, 0, 0);
     const pit = w.def.markers?.find((m) => m.id === 'quarry-mouth');
     if (pit) SNOW_U.snPit.value.set(sceneX(pit.x + PIT[0]), sceneX(pit.x + PIT[1]), sceneZ(pit.y + PIT[2]), sceneZ(pit.y + PIT[3]));
+    const way = HARBOR_WAY.filter((p, k, all) => !k || p[0] !== all[k - 1][0] || p[0] !== all[k + 1]?.[0]).slice(0, SNOW_WAY).map(([px, py]) => new THREE.Vector2(sceneX(px), sceneZ(py))), all = new THREE.Box2().setFromPoints(way).expandByScalar(4);
+    SNOW_U.snWay.value.forEach((v, k) => v.copy(way[Math.min(k, way.length - 1)]));
+    if (foot) SNOW_U.snWayBox.value.set(all.min.x, all.min.y, all.max.x, all.max.y); else SNOW_U.snWayBox.value.set(0, 0, -1, -1);
     const still = tag(new THREE.Group(), 'props');   // (neither moves: their shaders place them)
     const mesh = (geo: THREE.BufferGeometry, vertexShader: string, uniforms: Record<string, THREE.IUniform>): THREE.Mesh => {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uTime: this.time, ...uniforms }, vertexShader, fragmentShader: SOFT, transparent: true, depthWrite: false, side: THREE.DoubleSide }));

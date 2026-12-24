@@ -449,7 +449,15 @@ def harbor():
     """The harbor's own pieces: the icehouse, the crystal's foot, the steps up the
     rock, and the markers the sim and later work start from."""
     c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
-    return [
+    # the fishers' things, u from the crystal: against the stair's wall and the quay's ends, clear of the landings, of where goblins stand
+    # (sim harbor.ts BAY.spots) and of the way from the stair's foot to the icehouse
+    things = [dict(kind='loose', id=f'fishers-{k}', piece='dress.' + piece, at=c((CRYSTAL[0] + x, CRYSTAL[1] + y)), h=-12, bearing=bearing, name='what the fishers left on the quay', **({'solid': True} if piece != 'rope-coil' else {}))
+              for k, (piece, x, y, bearing) in enumerate((
+                  ('barrel', 9.2, 4.6, 20), ('barrel', 8.0, 4.2, 140), ('crates', 8.5, 6.7, 82), ('barrel', 9.3, 32.2, 60), ('crates', 8.6, 30.4, 97), ('rope-coil', 8.4, 32.6, 0),
+                  ('catch', 16.4, 53.2, 80), ('barrel', 18.2, 50.6, 0), ('barrel', 17.0, 50.0, 75), ('rope-coil', 13.6, 54.6, 0), ('crates', 12.0, 55.6, 85),
+                  ('catch', 2.6, 55.6, 95), ('barrel', 5.6, 56.2, 30), ('rope-coil', 0.2, 54.4, 0)))]
+    return things + [
+        {'kind': 'loose', 'id': 'fishing-boat', 'piece': 'dress.fishing-boat', 'at': c((CRYSTAL[0] - 20, CRYSTAL[1] + 26.6)), 'h': -13, 'bearing': 80, 'solid': True, 'live': True, 'name': "the boat the bay froze round (it floats: view3d/harbor.ts)"},
         {'kind': 'loose', 'id': 'icehouse', 'piece': 'setpiece.icehouse', 'at': c(ICEHOUSE), 'h': -12.03, 'bearing': 90, 'solid': True, 'name': "the icehouse: its arch frames the crystal, and its back is in the cliff"},
         # (the crystal and the doors are drawn by the client, which finds them by these ids: view3d/harbor.ts)
         {'kind': 'loose', 'id': 'icehouse-crystal', 'piece': 'setpiece.cold-crystal', 'at': c((CRYSTAL[0], CRYSTAL[1] - 1.2)), 'h': -11.5, 'bearing': 90, 'live': True, 'name': "the icehouse's Cold crystal"},
@@ -551,6 +559,10 @@ def lighthouse_rock():
             ('road-block-slab', -215.2, 48.3, -12.28, 340, 0.95), ('road-block-slab', -216.4, 46.9, -12.26, 100, 1), ('road-block-slab', -216.7, 44.9, -12.30, 25, 0.8), ('road-block-slab', -218.2, 47.8, -12.28, 60, 0.95),
             ('road-block-slab', -218.4, 45.9, -12.27, 350, 1), ('road-block-slab', -215.9, 50.3, -12.31, 50, 0.7), ('road-block-slab', -218, 43.6, -12.31, 115, 0.7))):
         out.append(loose(f'old-road-{k}', 'dress.' + piece, x, y, h, bearing, "the old road's paving, sunk in the rock", scale=scale))
+    # over the shore's bare corner beside the quay: drawn only, since the last floe's goblins come ashore there (sim floes.ts)
+    for k, (piece, x, y, h, bearing) in enumerate((('dry-boulder', -174.4, 1.5, -12.75, 40), ('dry-boulder', -177.1, 0.9, -12.9, 250))): out.append(loose(f'corner-{k}', 'dress.' + piece, x, y, h, bearing, "a rock at the shore's corner by the quay"))
+    # against the courtyard's corner buttress, where the sea's bed shows beside the wall
+    for k, (x, y, h, bearing) in enumerate(((-136.6, 51.4, -12.7, 30), (-136.9, 53.9, -12.8, 95))): out.append(loose(f'buttress-{k}', 'dress.skerry-boulder', x, y, h, bearing, "a rock at the courtyard wall's foot", solid=True))
     for k, (piece, x, y, h, bearing) in enumerate((
             ('skerry-ledge', -213, 37.6, -12.35, 80), ('skerry-ledge', -220, 57, -12.3, 275), ('skerry-slab', -207, 53.6, -12.35, 20),
             ('skerry-boulder', -205, 38.6, -12.5, 0), ('skerry-tooth', -222, 37, -12.3, 200), ('skerry-tooth', -204.5, 53.5, -12.7, 90),
@@ -565,6 +577,8 @@ def lighthouse_rock():
             ('dry-boulder', -225, 42.2, -11.3, 75), ('skerry-boulder', -222.2, 42.3, -12.5, 160), ('dry-boulder', -224.6, 51.9, -11.5, 200), ('skerry-boulder', -221.4, 51.8, -12.6, 20),
             # filling two pockets that a wizard could walk into and not see why they were held: under the boat beside the steps, and between the causeway's end and the rubble south of it
             ('dry-boulder', -227.2, 38.3, -11.3, 130), ('skerry-boulder', -224.6, 39.4, -12.5, 250), ('skerry-boulder', -206.2, 50.6, -12.7, 300),
+            # along the foot of the causeway's south side, so that it doesn't end in a line
+            ('skerry-slab', -173.6, 49.6, -12.9, 10), ('skerry-tooth', -170.9, 50.3, -13.1, 140), ('skerry-ledge', -177, 50.1, -12.9, 185),
             # the sea's edge of the haul road's foot, its open side left to whoever comes in over the ice
             ('dry-ledge', -187.4, -2.9, -12.9, 215), ('dry-boulder', -183.6, -0.4, -12.9, 60), ('dry-cluster', -188.6, -9.5, -12.8, 150),
             ('dry-ledge', -179.2, -0.5, -12.9, 5), ('dry-boulder', -175.8, 0.6, -13.1, 130), ('dry-boulder', -190.6, -15.5, -12.9, 200), ('dry-ledge', -191.2, -21, -12.9, 95))):

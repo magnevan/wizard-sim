@@ -10,8 +10,8 @@
  *           between them in which a blow does nothing. Whatever else meets it glances off.
  *   RISES   the third step: it goes up on to its track.
  *   HUSH    it locks in, and a wave from under it bowls the goblins over (runWave): a breath with no sound and no sparks (courtHush).
- *   MENDED  Arcane is everybody's, wherever they are, and the downed get up with it. Once it has landed goblins pour out of the wide
- *           portal behind the machine too. One Arcane hit shuts either (enemy-magic.ts).
+ *   MENDED  Arcane is everybody's, wherever they are, and the downed get up with it. The last fight comes after it:
+ *           court-fight.ts. One Arcane hit shuts a portal (enemy-magic.ts).
  *
  * Every place is counted from the armillary's middle. why: design/2026-12-24-the-ring-off-its-track
  */
@@ -54,9 +54,9 @@ export const LOOSE = {
   look: 6.3, shove: 1.8, shoves: 2.05, haul: 3.5,
   /** Where she stands at the ring: u along it from its foot and out from the middle; where she goes after, and how fast. */
   her: [4.5, 14.3] as At, aside: [16, 17] as At, walks: 3.5,
-  /** The portal up the plaza and the wide one behind the machine: where, which way it opens (turns), half its width, and the most goblins out of it at once for one wizard. */
+  /** The portal up the plaza and the wide one behind the machine, which nobody comes through before the last fight (court-fight.ts): where, which way it opens (turns), half its width, and the most goblins out of it at once for one wizard. */
   first: { at: [24.5, -5] as At, face: 0.35, half: 1.6, cap: 3 },
-  wide: { at: [17, -20] as At, face: 0.3, half: 3.2, cap: 5 },
+  wide: { at: [17, -20] as At, face: 0.3, half: 2.3 },
   /** Where the party starts for a look at all this, and where it gets up again after a fall: on the way in from the west. */
   start: [-41, 4] as At, back: [-30, 5] as At,
   /** s everybody lies there before they are up again. */
@@ -168,7 +168,7 @@ function lay(w: World): void {
   const [hx, hy] = onRing(w, ...LOOSE.her), [fx, fy] = onRing(w, 1.4, LOOSE.foot - 0.6);
   st[RS.her] = spawnAlly(w, ARCH.sergeant, hx, hy, { face: atan2Turns(fy - hy, fx - hx) }) + 1;
   [LOOSE.first, LOOSE.wide].forEach((p, k) => {
-    layRift(w, k, ...byRing(w, p.at), p.face, p.half, k ? 0 : p.cap);
+    layRift(w, k, ...byRing(w, p.at), p.face, p.half, k ? 0 : LOOSE.first.cap);
     for (const side of k ? [0, 1] as const : [1] as const) {
       const i = spawnEnemy(w, ARCH.shaman, ...holderSpot(w, k, side), { face: p.face });
       if (i >= 0 && k) holdRift(w, k, side, i);
@@ -192,13 +192,13 @@ function haul(w: World): void {
 /** She steps out of the way once she has tried, and watches the portal. */
 function tickHer(w: World): void {
   const i = ringSergeant(w), st = w.ring!.state;
-  if (i < 0 || st[RS.look] < T(LOOSE.shove + LOOSE.shoves)) return;
+  if (i < 0 || st[RS.phase] !== RING_PHASE.hangs || st[RS.look] < T(LOOSE.shove + LOOSE.shoves)) return; // (from the last blow on court-fight.ts has her)
   const [x, y] = byRing(w, LOOSE.aside), [px, py] = byRing(w, LOOSE.first.at), b = w.bodies;
   if (stride(w, i, x, y, 0.1, LOOSE.walks)) b.face[i] = atan2Turns(py - y, px - x);
 }
 
-/** Body i came out of one of the court's portals, or holds one: the ones the fight is over without. */
-const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && (w.bodies.arch[i] === ARCH.shaman || w.magic!.from[i] > 0);
+/** Body i came out of one of the court's portals, or is a shaman of theirs: the ones the fight is over without. */
+export const courtFoe = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && (w.bodies.arch[i] === ARCH.shaman || w.magic!.from[i] > 0);
 
 function raise(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && w.bodies.downed[s]) getUp(w, s, 0.5);
@@ -218,7 +218,7 @@ function putParty(w: World, at: At): void {
 }
 
 /** Is portal k no more trouble: shut by Arcane, or a rip that nobody is left to haul open? */
-function isDone(w: World, k: number): boolean {
+export function riftDone(w: World, k: number): boolean {
   const m = w.magic!;
   return m.st[k] === RIFT.shut || (m.st[k] === RIFT.rip && m.by[k * 2] < 0 && m.by[k * 2 + 1] < 0);
 }
@@ -243,7 +243,7 @@ function runWave(w: World): void {
   if (r === undefined) return;
   const [x, y] = byRing(w, [0, 0]), up = T(LOOSE.lies) + (st[RS.phase] === RING_PHASE.hush ? T(LOOSE.hush) : 0) - st[RS.t];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!ours(w, i) || b.down[i] >= up - 2 || riftHeldBy(w, i) >= 0) continue;
+    if (!courtFoe(w, i) || b.down[i] >= up - 2 || riftHeldBy(w, i) >= 0) continue;
     const d = len(b.x[i] - x, b.y[i] - y) || 1;
     if (d > r) continue;
     b.down[i] = up;
@@ -266,7 +266,7 @@ function tickRing(w: World): void {
   if (courtCalm(w)) {
     runWave(w);
     for (let k = 0; k < 2; k++) w.magic!.next[k] = Math.max(w.magic!.next[k], 2);
-  } else if (st[RS.phase] === RING_PHASE.mended && st[RS.look] >= T(LOOSE.look)) w.magic!.cap[1] = LOOSE.wide.cap;
+  }
   if (st[RS.over]) return;
   const d = byCourt(w);
   if (!st[RS.laid]) { if (d > LOOSE.lays) return; lay(w); }
@@ -278,15 +278,15 @@ function tickRing(w: World): void {
   tickSink(w);
   st[RS.down] = allDown(w) ? st[RS.down] + 1 : 0;
   if (st[RS.down] >= T(LOOSE.retry)) { st[RS.down] = 0; again(w); return; }
-  if (st[RS.phase] !== RING_PHASE.mended || ![0, 1].every((k) => isDone(w, k))) return;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) return;
+  if (st[RS.phase] !== RING_PHASE.mended || ![0, 1].every((k) => riftDone(w, k))) return;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (courtFoe(w, i)) return;
   st[RS.over] = 1;
   raise(w);
 }
 
-/** Whom one that came through goes for: the nearest wizard on their feet, not her. */
+/** Whom one of theirs goes for: the nearest wizard on their feet, not her. */
 function prey(w: World, i: number): number | undefined {
-  if (!w.magic?.from[i] || ringPhase(w) === RING_PHASE.whole) return undefined;
+  if (!w.ring || ringPhase(w) === RING_PHASE.whole || !courtFoe(w, i)) return undefined;
   const b = w.bodies;
   let best = -1, bd = Infinity;
   for (let s = 0; s < MAX_SEATS; s++) {
@@ -309,7 +309,7 @@ export function withCourtRing(m: Mode): Mode {
       if (st && st[RS.phase] === RING_PHASE.mended && !st[RS.cast] && w.events.some((e) => e.kind === 'cast' && e.look === EL.arcane && e.who >= 0 && e.who < MAX_SEATS)) st[RS.cast] = 1;
     },
     // (a shaman waits by his rip until it is time)
-    enemies: { ...m.enemies, restAt: (w, i) => m.enemies?.restAt?.(w, i) ?? (w.ring && !w.ring.state[RS.over] && ringPhase(w) === RING_PHASE.hangs && w.ring.state[RS.look] < T(LOOSE.haul) && w.bodies.arch[i] === ARCH.shaman ? holderSpot(w, 0, 1) : undefined), target: (w, i) => m.enemies?.target?.(w, i) ?? prey(w, i) as number },
+    enemies: { ...m.enemies, restAt: (w, i) => m.enemies?.restAt?.(w, i) ?? (w.ring && !w.ring.state[RS.over] && ringPhase(w) === RING_PHASE.hangs && w.ring.state[RS.look] < T(LOOSE.haul) && w.bodies.arch[i] === ARCH.shaman ? holderSpot(w, 0, 1) : undefined), target: (w, i) => prey(w, i) ?? m.enemies?.target?.(w, i) as number },
     spares: (w, i) => (!!w.ring && ringSergeant(w) === i) || (m.spares?.(w, i) ?? false),
     // a blow with nothing in the blade rings off it (one with an element meets it in hit.ts)
     struck: (w, src, i, o) => {

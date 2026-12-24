@@ -1,7 +1,7 @@
 // The armillary's ring off its track (court-ring.ts): who moves it, what the first sight holds, and Arcane, with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, EL, EV, KIND, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtHush, createWorld, hashWorld, holdRift, holderSpot, meetRing, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, shutRift, snapshot, spawnEnemy, step, type PlayerInput, type World,
+  ARCH, BTN, EL, EV, KIND, LAST, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtCalm, courtHush, createWorld, hashWorld, holdRift, holderSpot, meetRing, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, shutRift, snapshot, spawnEnemy, step, type PlayerInput, type World,
 } from '../src';
 import { aimAt, cast, goTo, inputs, put } from './ice-play';
 
@@ -166,12 +166,12 @@ describe('Arcane', () => {
 
   it('shuts the portals, and the court is won when both are shut and nobody is left', () => {
     const w = last(), b = w.bodies;
-    blow(w); idle(w, 4, () => { b.hp[0] = b.maxHp[0]; });
+    blow(w); do idle(w, 1, () => { b.hp[0] = b.maxHp[0]; }); while (courtCalm(w));
     for (const k of [0, 1]) {
       const m = w.magic!;
       if (!k) { m.st[k] = RIFT.rip; openRift(w, k); } // (whoever hauled it was taken away for the test)
       put(w, 0, m.x[k] + Math.cos(m.face[k] * 2 * Math.PI) * 5, m.y[k] + Math.sin(m.face[k] * 2 * Math.PI) * 5);
-      for (let n = 0; n < 4 && m.st[k] !== RIFT.shut; n++) { alone(w); cast(w, EL.arcane, BTN.force, m.x[k], m.y[k], 30, 10); }
+      for (let n = 0; n < 8 && m.st[k] !== RIFT.shut; n++) { alone(w); cast(w, EL.arcane, BTN.force, m.x[k], m.y[k], 30, 10); }
       expect(m.st[k], `${k}`).toBe(RIFT.shut);
     }
     alone(w); idle(w, 0.1);
@@ -189,9 +189,10 @@ describe('a shaman beaten before he has hauled his portal open', () => {
     expect(w.magic!.st[0]).toBe(RIFT.rip);
     w.ring!.state[RS.steps] = LOOSE.steps - 1;
     meetRing(w, row(w)[0], true, 0);
-    idle(w, 5, () => { b.hp[0] = b.maxHp[0]; });
+    do idle(w, 1, () => { b.hp[0] = b.maxHp[0]; }); while (courtCalm(w));
     expect(w.ring!.state[RS.over]).toBe(0);
-    shutRift(w, 1); idle(w, 0.1);
+    shutRift(w, 1); idle(w, LAST.hauls + 0.2, () => { b.hp[0] = b.maxHp[0]; }); // (the first hit has it hauled open)
+    alone(w); shutRift(w, 1); idle(w, 0.1);
     expect(w.ring!.state[RS.over]).toBe(1);
   });
 });

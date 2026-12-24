@@ -11,7 +11,8 @@
  *   CRACK  somebody has cast Cold, or a while went by: the ice cracks, and goes with the crowd on it.
  *   SWIM   they swim for the quay and climb out at the three places there are, soaked: Cold stops them.
  *   OVER   nobody is left. The bay is open water, and with Cold a wizard lays their own way over it to the lighthouse's rock,
- *          past the 20 u the storm has taken out of the causeway.
+ *          past the 20 u the storm has taken out of the causeway. Once that is mended, goblins come back to the quay on
+ *          floes (floes.ts), and the cliff road's ice goes with the last of them.
  *
  * The lighthouse is the harbor's other well gone wild: as the first wizard comes down the stair the view looks round once at
  * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile. The cliff road starts beside the store, its foot under ice until meltRoad.
@@ -23,9 +24,10 @@ import { ARCH } from './archetypes';
 import { BODY, CELL, T } from './config';
 import { EL } from './elements';
 import { beforeFreePlay } from './flame';
+import { floesComing, lateFloes, newFloes, rides, tickFloes } from './floes';
 import { len } from './geom';
 import { drench } from './hit';
-import { ICE, ICE_PHASE, IS, breakUp, calmDown, iceSpawn, inBox, justThawed, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
+import { ICE, ICE_PHASE, IS, afloat, breakUp, calmDown, iceSpawn, inBox, justThawed, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
 import { BTN, type PlayerInput } from './input';
 import { harborFolkGone } from './harbor-folk';
 import { gateWide } from './main-gate';
@@ -35,7 +37,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
-import { LAMP, lateLamp, newLamp, pressLamp, tickLamp, touchLamp } from './lighthouse';
+import { LAMP, LAMP_PHASE, LS, lateLamp, newLamp, pressLamp, tickLamp, touchLamp } from './lighthouse';
 import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
@@ -52,6 +54,8 @@ export const BAY = {
   lasts: 10,
   /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams, and s it takes to go. */
   road: [-27.5, -9, -17, 0] as Box, steams: 1.6, melts: 3,
+  /** The road's first stretch, up from its foot: where the opening ends for now. */
+  on: [-29, -40, -15, -3] as Box,
   /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; and s it takes there and back. */
   looks: 27, look: 4.2,
   /** What all of this reaches; how far a gust runs; and the stair with the ground beside its top, out of the wind. */
@@ -79,6 +83,8 @@ export const BAY = {
   rowX: -18, rowFrom: 16, rowY: 13, nerve: 6,
   /** u from a wizard who has left the harbor within which goblins still go for them. */
   chases: 25,
+  /** u from a wizard out on the way over from the lighthouse within which a goblin on the quay goes for them. */
+  nears: 14,
   /** s the ice cracks at most, waiting for the crowd to be out on it and for somebody to have come out of the store. */
   cracks: 9,
   /** s with everyone down before they are up again. */
@@ -129,7 +135,7 @@ function someone(w: World): boolean {
   return false;
 }
 /** Is it being fought: the downed and starting over are its business then, not the battery's? */
-export const harborFought = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.woke] > 0 && harborPhase(w) < ICE_PHASE.over && someone(w);
+export const harborFought = (w: World): boolean => isHarbor(w) && ((w.ice!.state[IS.woke] > 0 && harborPhase(w) < ICE_PHASE.over) || floesComing(w)) && someone(w);
 
 const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.ice!.ours[i] > 0 && w.bodies.hp[i] > 0;
 const left = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) n++; return n; };
@@ -290,7 +296,7 @@ function tickHarbor(w: World): void {
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
   tickRoad(w);
   // (the sea at the outer landing rises again by this count)
-  if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; return; }
+  if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; if (someone(w)) lastFight(w); return; }
   if (!someone(w)) return; // (left alone it waits as it is)
   if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > BAY.lays) return; lay(w); }
   if (!st[IS.woke]) { if (!looking(w)) wake(w); return; }
@@ -316,6 +322,16 @@ function tickHarbor(w: World): void {
     default: st[IS.since]++; if (!left(w)) { raise(w); go(w, ICE_PHASE.over); }
   }
 }
+/** The goblins on the floes (floes.ts). Nobody of them left, the way on is clear. */
+function lastFight(w: World): void {
+  const st = w.ice!.state;
+  if (floesComing(w)) {
+    tickSink(w);
+    st[IS.down] = allDown(w) ? st[IS.down] + 1 : 0;
+    if (st[IS.down] >= T(BAY.retry)) { st[IS.down] = 0; again(w); }
+  }
+  if (tickFloes(w)) { raise(w); meltRoad(w); }
+}
 /** A fight won gets the downed up. */
 function raise(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && w.bodies.downed[s]) getUp(w, s, 0.5);
@@ -334,14 +350,21 @@ function blow(w: World): void {
 
 /** Does one of the crowd still keep to its place out on the ice? */
 const waits = (w: World, i: number): boolean => w.ice!.ours[i] === 2 && harborPhase(w) <= ICE_PHASE.crack && !(w.bodies.lastHit[i] > 0) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.nerve;
+/** Ashore off a floe with every wizard still over by the lighthouse, it keeps the quay and waits for them: it doesn't swim out. */
+function holdsQuay(w: World, i: number): boolean {
+  const b = w.bodies, [gap] = byStore(w, [BAY.land[1][0] - 4, 0]);
+  if (!floesComing(w) || nearest(w, b.x[i], b.y[i], true) < BAY.nears || afloat(w, i)) return false;
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && !b.downed[s] && b.x[s] > gap) return false;
+  return true;
+}
 function rest(w: World, i: number): [number, number] | undefined {
   if (!ours(w, i)) return undefined;
-  if (w.ice!.ours[i] === 1 || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
+  if (w.ice!.ours[i] === 1 || rides(w, i) || holdsQuay(w, i) || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
   return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : undefined;
 }
 
-/** Is body i one of the harbor's goblins with nobody to go for: a statue, or at its place still? */
-export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i) && (!!w.bodies.frozen[i] || w.ice!.ours[i] === 1 || waits(w, i));
+/** Is body i one of the harbor's goblins with nobody to go for: a statue, at its place still, or on a floe? */
+export const idles = (w: World, i: number): boolean => isHarbor(w) && ours(w, i) && (!!w.bodies.frozen[i] || w.ice!.ours[i] === 1 || rides(w, i) || waits(w, i));
 
 const canHaul = (w: World, i: number): boolean => alive(w, i) && !w.bodies.downed[i] && !w.bodies.frozen[i] && !w.bodies.stun[i] && !w.bodies.down[i];
 /** Is wizard i near enough to the crystal to haul its shutters to? */
@@ -361,6 +384,7 @@ export function withHarbor(m: Mode): Mode {
       if (!w.yardFire || !hasHarbor(w.def)) return;
       w.ice = newIce();
       w.lamp = newLamp();
+      w.floes = newFloes();
       w.ice.state[IS.phase] = ICE_PHASE.still; w.ice.state[IS.open] = 1;
     },
     press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) { press(w, inputs); pressLamp(w, inputs); } },
@@ -372,6 +396,7 @@ export function withHarbor(m: Mode): Mode {
       holdRoad(w); // (from above as well, where nobody is at the harbor yet)
       if (!someone(w)) return;
       blow(w);
+      lateFloes(w);
       lateIce(w);
       lateLamp(w);
       if ((harborPhase(w) === ICE_PHASE.store || harborPhase(w) === ICE_PHASE.crack) && w.events.some((e) => e.kind === 'cast' && e.look === EL.cold && e.who >= 0 && e.who < MAX_SEATS)) w.ice!.state[IS.cast] = 1;
@@ -379,26 +404,37 @@ export function withHarbor(m: Mode): Mode {
     feeds: (w, i, id) => (m.feeds?.(w, i, id) ?? 0) + (id === EL.cold && isHarbor(w) && harborPhase(w) !== ICE_PHASE.still && inBox(BAY.near, w.bodies.x[i] - byStore(w, [0, 0])[0], w.bodies.y[i] - byStore(w, [0, 0])[1]) ? ICE.feed : 0),
     noFreeze: (w, i) => (isHarbor(w) && justThawed(w, i)) || (m.noFreeze?.(w, i) ?? false),
     enemies: { ...m.enemies, restAt: (w, i) => (isHarbor(w) ? rest(w, i) : undefined) ?? m.enemies?.restAt?.(w, i) },
-    pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!, w.lamp!] : [])],
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(isHarbor(w) ? [w.ice!, w.lamp!, w.floes!] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (isHarbor(w)) iceSpawn(w, i); },
-    checkpoints: beforeFreePlay(beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
+    checkpoints: beforeFreePlay(beforeFreePlay(beforeFreePlay(m.checkpoints ?? [], { id: 'harbor', name: 'The harbor: the frozen bay', apply: (w) => {
       m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
       if (isHarbor(w)) comeDown(w);
     } }), { id: 'lighthouse', name: 'The harbor: the way to the lighthouse', apply: (w) => {
       m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
+      if (isHarbor(w)) baysOpen(w);
+    } }), { id: 'floes', name: 'The harbor: the goblins on the floes', apply: (w) => {
+      m.checkpoints?.find((c) => c.id === 'gate')?.apply(w);
       if (!isHarbor(w)) return;
-      comeDown(w);
-      grantRoute(w, EL.cold, ROUTE.cold);
-      const st = w.ice!.state;
-      st[IS.phase] = ICE_PHASE.over; st[IS.open] = st[IS.cast] = st[IS.laid] = st[IS.woke] = 1; st[IS.heat] = ICE.casts; st[IS.look] = T(BAY.look);
-      putParty(w, [BAY.land[1][0] + 4, 55]);
+      baysOpen(w);
+      grantRoute(w, EL.lightning, ROUTE.lightning);
+      w.lamp!.state[LS.phase] = LAMP_PHASE.mended; w.lamp!.state[LS.met] = 2;
+      putParty(w, [LAMP.well[0] + 1, LAMP.well[1] + 4]);
     } }),
   };
+}
+/** The store calm, the bay open water, and the party with Cold at the causeway's broken end. */
+function baysOpen(w: World): void {
+  comeDown(w);
+  grantRoute(w, EL.cold, ROUTE.cold);
+  const st = w.ice!.state;
+  st[IS.phase] = ICE_PHASE.over; st[IS.open] = st[IS.cast] = st[IS.laid] = st[IS.woke] = 1; st[IS.heat] = ICE.casts; st[IS.look] = T(BAY.look);
+  putParty(w, [BAY.land[1][0] + 4, 55]);
 }
 /** The party at the stair's foot, the gate open and the store wild. */
 function comeDown(w: World): void {
   const { state, waved } = w.lamp!;
   state.fill(0); waved.fill(0);
+  Object.assign(w.floes!, newFloes());
   gateWide(w);
   harborFolkGone(w);
   callHarbor(w);

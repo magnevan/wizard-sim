@@ -8,7 +8,7 @@
  * why: code/2026-12-23-storm-sea-baked
  */
 import * as THREE from 'three';
-import { BAY, CELL, ICE_PHASE, IS, STORM, SURF, byStore, harborCalm, harborPhase, harborStorm, iceSite, workAdd, type World } from '@wizard-sim/sim';
+import { BAY, CELL, FLOES, ICE_PHASE, IS, STORM, SURF, byStore, floeAt, floeSize, floesComing, harborCalm, harborPhase, harborStorm, iceSite, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { opt, optNum } from '../dev-options';
 import type { Shore } from '../world/kit-water';
@@ -19,8 +19,8 @@ import { EDGES, PAINT_GLSL, StormWave, UNFILM_GLSL, WAVE_GLSL, waveUniforms } fr
 
 /** Its reach from the store's crystal, u: x from and to, y from and to. It holds the whole bay, and as much open sea as any view from the harbor shows. */
 const REACH = [-180, 60, -21, 170] as const;
-/** u from the ice at which the storm is all there; from the landing out in the open that goblins swim to, u within which it dies down meanwhile; and the same round ice a wizard has laid. */
-const FROM_ICE = 15, FROM_LANDING = [6, 13] as const, FROM_FLOE = [3.5, 7] as const;
+/** u from the ice at which the storm is all there; from the landing out in the open that goblins swim to, u within which it dies down meanwhile; and the same round ice a wizard has laid, and past the rim of a floe with goblins on it. */
+const FROM_ICE = 15, FROM_LANDING = [6, 13] as const, FROM_FLOE = [3.5, 7] as const, FROM_RAFT = [0.4, 3] as const;
 /** The quay's south side from that landing on (x, y, x, y from the crystal) lies in the lee of no ice: the storm comes right up to it, over so many u round it. */
 const STONE = [-14, 58, 18, 62] as const, TO_STONE = [3, 14] as const;
 /** How high the waves stand in the storm, and in the calmest water, as a share of the baked ones. */
@@ -29,6 +29,8 @@ const WILD = 1.18, CALM = 0.27;
 const NEAR = 220;
 /** s in which the sea settles round new ice, or rises again. */
 const SETTLES = 0.7;
+/** s in which it rises over the whole bay once the ice has gone. */
+const RISES = 8;
 /** The sheet is laid in blocks, this many u a side and cells across, and only where there is water in view. Where the view is wider than WIDE u they are twice as wide, with as many cells. */
 const BLOCK = 4, CELLS = 12, WIDE = 80;
 /** The highest a crest stands over the calm sea, u. */
@@ -50,7 +52,7 @@ vec2 uvA(vec2 p) { return p * wFilmA.x; }
 vec2 uvB(vec2 p) { return TURN * p * wFilmB.x; }
 /** How much of the baked waves' height there is where the sea is so wild, and so free of ice (seaAt). */
 float tall(vec2 sea) { return max(${WILD.toFixed(2)} * wHigh * sea.x, ${CALM.toFixed(2)} * sea.y); }
-uniform vec3 wEdge[${EDGES}];
+uniform vec4 wEdge[${EDGES}];
 /**
  * The wave that hits (sim storm.ts): one more swell, that stands up out of the sea on its way to an edge, tallest in front of
  * its middle, and is gone past it. x its height, y u ahead of its crest (under 0: behind), z how much of it is here, w the hush ahead of it.
@@ -58,7 +60,8 @@ uniform vec3 wEdge[${EDGES}];
 vec4 hitter(vec2 p) {
   vec4 most = vec4(0.0);
   for (int k = 0; k < ${EDGES}; k++) {
-    vec3 e = wEdge[k]; float s = dot(p, wGo), c = dot(p, vec2(-wGo.y, wGo.x)) - e.y, far = abs(c) - e.z;
+    vec4 e = wEdge[k]; if (e.z < 0.0) continue;
+    float s = dot(p, wGo), c = dot(p, vec2(-wGo.y, wGo.x)) - e.y, far = abs(c) - e.z; e.x += e.w * clamp(c, -e.z, e.z);
     if (far > 14.0 || s < e.x - 19.0 || s > e.x + 16.0 || wWave.w <= 0.0) continue;
     float turn = ceil((s - wWave.x - 0.4 * wWave.y) / wWave.y), nth = wWave.z - turn;    // which of the waves this bit of sea belongs to: each keeps its own shape
     if (nth < -0.5) continue;
@@ -198,6 +201,8 @@ export class StormSea {
   /** Where it storms, a texel a u (storm.ts stMap), and its first point in the sim's x, y. */
   private map: THREE.DataTexture; private nx: number; private ny: number; private x0: number; private y0: number;
   /** How calm the ice laid now wants each texel, the texels that aren't there yet, and the floes it was worked out from (their cells, hashed). */
+  /** How wild each texel may get while the bay's ice lies there, and how far the storm has risen over it since, 0 to 24. */
+  private iced!: Uint8Array; private risen = 0;
   private want: Uint8Array; private easing: number[] = []; private floes = 0; private last = -1;
   /** Which blocks of the box, BLOCK u a side, have any water in them. */
   private wet: Uint8Array; private bx: number; private by: number;
@@ -247,7 +252,8 @@ export class StormSea {
 
   /** The map as it is with no ice laid: r away from the bay's ice, g near the landing in the open, a under that ice. */
   private chart(w: World): Uint8Array<ArrayBuffer> {
-    const { nx, ny } = this, px = new Uint8Array(nx * ny * 4), { bay } = iceSite(w), { gw, gh, w: W, h: H } = w.dims, [ox, oy] = byStore(w, [0, 0]);
+    const { nx, ny } = this, px = new Uint8Array(nx * ny * 4); this.iced = new Uint8Array(nx * ny);
+    const { bay } = iceSite(w), { gw, gh, w: W, h: H } = w.dims, [ox, oy] = byStore(w, [0, 0]);
     // u to the nearest cell that freezes, by two sweeps over the texels
     const far = new Float32Array(nx * ny).fill(999), land = new Uint8Array(nx * ny);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -265,11 +271,21 @@ export class StormSea {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = this.x0 + i - ox, y = this.y0 + j - oy, k = (j * nx + i) * 4, ice = Math.max(0, far[j * nx + i] - (land[j * nx + i] ? 4 : 0));   // (the water runs in under a landing's steps, and is as still there as beside them)
       const stone = 1 - smooth(TO_STONE[0], TO_STONE[1], Math.hypot(x - Math.max(STONE[0], Math.min(STONE[2], x)), y - Math.max(STONE[1], Math.min(STONE[3], y))));
-      px[k] = Math.round(255 * smooth(0, FROM_ICE, ice * (1 + 2 * stone)));
+      px[k] = this.iced[k / 4] = Math.round(255 * smooth(0, FROM_ICE, ice * (1 + 2 * stone)));
       px[k + 3] = Math.round(255 * Math.max(0, 1 - ice / ICE_FAR));
       px[k + 1] = Math.round(255 * (1 - smooth(FROM_LANDING[0], FROM_LANDING[1], Math.hypot(x - cx0, y - (cy0 + cy1) / 2))));
     }
     return px;
+  }
+
+  /** With the bay's ice gone the storm comes on over where it lay, in RISES s: up to the quay's long side and the cliff road. */
+  private rise(w: World, alpha: number): void {
+    const to = harborPhase(w) === ICE_PHASE.over ? Math.round(24 * smooth(1, 1 + RISES, (w.ice!.state[IS.since] + alpha) / 60)) : 0;
+    if (to === this.risen) return;
+    this.risen = to;
+    const px = this.map.image.data as Uint8Array, k = to / 24;
+    for (let n = 0; n < this.iced.length; n++) px[n * 4] = Math.round(this.iced[n] + (255 - this.iced[n]) * k);
+    this.map.needsUpdate = true;
   }
 
   /** Calm round the ice wizards have laid, easing in and out by `dt` s. */
@@ -278,8 +294,17 @@ export class StormSea {
     let key = 0;
     for (let k = 0; k < live.n; k++) if (s.kind[live.cells[k]] === SURF.floe) key = (key + Math.imul(live.cells[k] + 1, 0x9e3779b1)) | 0;
     workAdd('storm floe cells', live.n);
+    // and the goblins' floes (sim floes.ts), where they are and where they will be once the sea has settled
+    const drift: [number, number, number][] = [], [ox, oy] = byStore(w, [0, 0]);
+    if (floesComing(w)) for (let k = 0; k < FLOES.lands.length; k++) for (const ahead of [0, SETTLES * 60]) {
+      const p = floeAt(w, k, ahead);
+      if (p) { drift.push([Math.round(ox + p[0] - this.x0), Math.round(oy + p[1] - this.y0), floeSize(w, k)]); key = (key + Math.imul(drift[drift.length - 1][0] * 509 + drift[drift.length - 1][1] + 1, 0x85ebca6b)) | 0; }
+    }
     if (key !== this.floes) {
       this.floes = key; want.fill(0);
+      for (const [i0, j0, size] of drift) for (let j = Math.max(1, j0 - 7); j <= Math.min(ny - 2, j0 + 7); j++) for (let i = Math.max(1, i0 - 7); i <= Math.min(nx - 2, i0 + 7); i++) {
+        want[j * nx + i] = Math.max(want[j * nx + i], Math.round(255 * (1 - smooth(size + FROM_RAFT[0], size + FROM_RAFT[1], Math.hypot(i - i0, j - j0)))));
+      }
       const at = new Set<number>(), r = Math.ceil(FROM_FLOE[1]);
       for (let k = 0; k < live.n; k++) {
         const c = live.cells[k];
@@ -337,7 +362,7 @@ export class StormSea {
     this.mesh.visible = there && this.cover(cam);
     if (!this.mesh.visible) { this.wave.hide(); return; }
     this.wave.sync(w, alpha, cam, renderer.domElement.height, storm);
-    this.settle(w, Math.max(0, Math.min(0.1, t - this.last))); this.last = t;
+    this.rise(w, alpha); this.settle(w, Math.max(0, Math.min(0.1, t - this.last))); this.last = t;
     this.u.wTime.value = t; this.u.wExposure.value = renderer.toneMappingExposure;
     // the bubble picture has 64 dots a u: blurred where the screen has fewer
     const tall = renderer.domElement.height, far = cam.position.distanceTo(this.ray.set(...this.middle));

@@ -37,6 +37,7 @@ import { IceView, iceBodyFx } from './ice';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
 import { HarborRockView } from './harbor-rock';
+import { FloesView, floeBodyFx } from './harbor-floes';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { SnowView } from './snow';
@@ -155,6 +156,7 @@ export class View3D implements GameView {
   private yardFire: YardFireView | null = null;
   private harbor: HarborView | null = null;
   private harborRock: HarborRockView | null = null;
+  private floes: FloesView | null = null;
   private stormSea: StormSea | null = null;
   private snow: SnowView | null = null;
   private orderly: OrderlyView | null = null;
@@ -642,7 +644,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -760,6 +762,7 @@ export class View3D implements GameView {
       if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
       if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt); else this.harbor?.hide();
       if (isHarbor(w)) (this.harborRock ??= new HarborRockView(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.harborRock?.hide();
+      if (isHarbor(w)) (this.floes ??= new FloesView(this.scene)).sync(w, alpha, ground); else this.floes?.hide();
       if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();
       prof.end();
       prof.begin('basin');

@@ -19,6 +19,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { CELL, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
+import { rides } from './floes';
 import { warm } from './guards';
 import { addChill, douse, drench, tryFreeze } from './hit';
 import { BTN, type PlayerInput } from './input';
@@ -389,7 +390,8 @@ function tickWater(w: World): void {
       drench(w, i); douse(w, i);
       continue;
     }
-    if (!afloat(w, i)) { ice.wetT[i] = 0; if (i < MAX_SEATS && !openWater(w, b.x[i], b.y[i])) { ice.dryX[i] = b.x[i]; ice.dryY[i] = b.y[i]; } continue; }
+    // (one on a floe, or in the air off it, isn't in the water: floes.ts)
+    if (rides(w, i) || !afloat(w, i)) { ice.wetT[i] = 0; if (i < MAX_SEATS && !openWater(w, b.x[i], b.y[i])) { ice.dryX[i] = b.x[i]; ice.dryY[i] = b.y[i]; } continue; }
     if (!ice.wetT[i]) {
       note(w, b.x[i], b.y[i], 1.2);
       if (i < MAX_SEATS) {
@@ -509,6 +511,7 @@ export const justThawed = (w: World, i: number): boolean => i < MAX_SEATS && w.i
 export function iceSpawn(w: World, i: number): void {
   const f = gustFront(w), b = w.bodies, ice = w.ice!, [x, y] = iceSite(w).breath;
   ice.wetT[i] = ice.ours[i] = 0;
+  if (w.floes) w.floes.on[i] = w.floes.air[i] = 0;
   ice.blown[i] = f && len(b.x[i] - x, b.y[i] - y) < f[1] ? 1 : 0;
 }
 

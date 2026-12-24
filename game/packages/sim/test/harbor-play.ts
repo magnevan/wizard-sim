@@ -1,5 +1,5 @@
 // Scripted play of the opening's harbor (harbor.ts) for its tests and its measuring: real inputs from the checkpoint on.
-import { BTN, EL, BAY, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, PHASE, T, byStore, createWorld, freezeRound, harborPhase, isWet, inBox, openWater, step, type PlayerInput, type World } from '../src';
+import { AI, ARCH, BTN, EL, BAY, FL, FLOES, FLOE_PHASE, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, PHASE, QUEUE_MAX, T, byStore, createWorld, freezeRound, harborPhase, isWet, inBox, openWater, step, type PlayerInput, type World } from '../src';
 import { aimAt, begin, casting, fightInput, foe, goTo, hands, inputs, rune, type Fight, type Hands, type Walk } from './ice-play';
 
 /** At the stair's foot, the look round over (unless `look`). */
@@ -138,5 +138,87 @@ export function climb(n: number, how: Climb, seed = 0, limit = 60): Climbed {
     if (out.top.filter((v) => v !== undefined).length === n) { out.seconds = (t - first) / 60; break; }
   }
   out.longest = Math.max(...out.top.map((v) => v ?? Infinity));
+  return out;
+}
+
+export type Last = 'lightning' | 'coldlightning' | 'fire' | 'blade' | 'water';
+/** The nearest goblin ashore or swimming, not one out on a floe. */
+const landed = (w: World, i: number, want: (t: number) => boolean = () => true): [number, number] | undefined => foe(w, i, (t) => w.ice!.ours[t] === 3 && want(t));
+const packed = (w: World, i: number, r: number, want: (t: number) => boolean = () => true): number => { let n = 0; for (let t = MAX_SEATS; t < w.bodies.kind.length; t++) if (w.ice!.ours[t] === 3 && w.bodies.kind[t] && w.bodies.hp[t] > 0 && want(t) && Math.hypot(w.bodies.x[t] - w.bodies.x[i], w.bodies.y[t] - w.bodies.y[i]) < r) n++; return n; };
+/** One tick of a wizard in the last fight on the quay: they meet each landing with one element and the blade, and Life when low. */
+export function lastInput(w: World, i: number, n: number, h: Hands, how: Last): Partial<PlayerInput> {
+  const b = w.bodies, near = landed(w, i), up = landed(w, i, (t) => !b.frozen[t]), st = w.floes!.state, k = [0, 1, 2].findIndex((j) => !st[FL.in + j]);
+  const home = byStore(w, [-3, FLOES.lands[k < 0 ? 2 : k].ashore[1] + (i - (n - 1) / 2) * 3]);
+  const mark = up ?? near, aim = h.button === BTN.weapon || !mark ? {} : aimAt(w, i, b.x[mark[0]], b.y[mark[0]]), c = casting(h);
+  if (c) return { ...aim, ...c };
+  // (runes still in hand from a cast that a blow broke off go first)
+  if (w.seats.queueLen[i]) { begin(h, 0, w.seats.queue[i * QUEUE_MAX] === EL.life ? BTN.self : BTN.area, 6); h.t = 1; return {}; }
+  if (b.hp[i] < 45 && rune(w, i, EL.life) >= 1) { begin(h, EL.life, BTN.self, 8); return {}; }
+  if (!near || near[1] > 11) return goTo(w, i, home[0], home[1], 0.6);
+  const main = how === 'fire' ? EL.fire : how === 'water' ? EL.water : how === 'blade' ? 0 : EL.lightning;
+  const cold = how === 'coldlightning' && rune(w, i, EL.cold) >= 1 && packed(w, i, 9, (t) => !b.frozen[t] && isWet(w, t)) >= 2;
+  const el = cold ? EL.cold : main && rune(w, i, main) >= 1 ? main : 0;
+  // (a brute is hit from out of its reach, and with the blade only while it gathers itself after a slam)
+  const big = landed(w, i, (t) => b.arch[t] === ARCH.brute && !b.frozen[t]);
+  if (big && big[1] < (b.ai[big[0]] === AI.cooldown ? 0 : 5.5)) {
+    const dx = b.x[i] - b.x[big[0]], dy = b.y[i] - b.y[big[0]], [px, py] = byStore(w, [-1, 26]), away = Math.hypot(b.x[i] - px, b.y[i] - py) > 9 ? [px - b.x[i], py - b.y[i]] : [dx, dy];
+    if (el && b.ai[big[0]] !== AI.windup) { begin(h, el, BTN.area, 6); return {}; }
+    // away from it, round it once it is between them and the open quay
+    const d = Math.hypot(away[0], away[1]) || 1, side = away[0] * dx + away[1] * dy < 0 ? 1 : 0;
+    return { moveX: Math.round(((side ? -dy / big[1] : away[0] / d)) * 127), moveY: Math.round(((side ? dx / big[1] : away[1] / d)) * 127), ...aim };
+  }
+  if (el && mark && mark[1] < 9) { const ring = packed(w, i, 3.6) >= 3; begin(h, el, ring ? BTN.weapon : BTN.area, 6); return {}; }
+  const strike = near[1] < 1.9 + b.r[near[0]] - 0.3 && w.clock[0] % 24 < 5 ? { buttons: BTN.force } : {};
+  return { ...goTo(w, i, b.x[near[0]], b.y[near[0]], 1 + b.r[near[0]]), ...aim, ...strike };
+}
+/** Goblins on the floes, the wizards with one rune of everything already back on the quay's south end. */
+export function floes(n = 1, seed = 5): World {
+  const w = createWorld(seed, n, { room: 'opening', checkpoint: 'floes' }), b = w.bodies;
+  w.lamp!.state[LS.cast] = 1;
+  for (let i = 0; i < n; i++) [b.x[i], b.y[i]] = byStore(w, [-3 + i * 1.5, 48]);
+  return w;
+}
+export interface LastTold { seconds: number; hurt: number; downs: number; soaked: number; came: number }
+/** The last fight, from the first landing on: s until nobody is left (-1: not done), health lost and times down, and how many came ashore, and soaked. */
+export function lastFight(n: number, how: Last, seed = 5, limit = 150): LastTold {
+  const w = floes(n, seed), out: LastTold = { seconds: -1, hurt: 0, downs: 0, soaked: 0, came: 0 }, hs = Array.from({ length: n }, hands), b = w.bodies, seen = new Map<number, number>();
+  let from0 = -1;
+  for (let t = 0; t < limit * 60; t++) {
+    const hp = hs.map((_, i) => b.hp[i]);
+    step(w, inputs(Object.fromEntries(hs.map((h, i) => [i, lastInput(w, i, n, h, how)]))));
+    hs.forEach((_, i) => { out.hurt += Math.max(0, hp[i] - Math.max(0, b.hp[i])); });
+    for (const e of w.events) if (e.kind === 'fizzle' && e.text === 'downed') out.downs++;
+    for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] && w.ice!.ours[i] === 3 && b.hp[i] > 0) {
+      if (!seen.has(i)) { seen.set(i, 0); out.came++; if (from0 < 0) from0 = t; }
+      if (isWet(w, i) && !seen.get(i)) { seen.set(i, 1); out.soaked++; }
+    }
+    if (w.floes!.state[FL.phase] === FLOE_PHASE.won) { out.seconds = (t - from0) / 60; break; }
+  }
+  return out;
+}
+
+/** The way back: from the lighthouse, `n` of them and the first laying the ice in rings round them, until each stands on the quay's landing; s until each is there, and falls into the water. */
+export function backOver(n: number, limit = 60): { arrived: number[]; falls: number } {
+  const w = createWorld(5, n, { room: 'opening', checkpoint: 'floes' }), b = w.bodies, h = hands(), out = { arrived: [] as number[], falls: 0 }, wet = [0, 0, 0, 0];
+  w.lamp!.state[LS.cast] = 1;
+  for (let t = 0; t < limit * 60 && out.arrived.filter((v) => v !== undefined).length < n; t++) {
+    const by: Record<number, Partial<PlayerInput>> = {};
+    for (let i = 0; i < n; i++) {
+      const [x, y] = from(w, i), to: [number, number] = x < -64 ? [-63, 55.5] : x < -44 ? [-42.5, LANE_Y + 0.6] : [-15, x > -22 ? 55 : LANE_Y];
+      if (x > -18.6 && y > 51) out.arrived[i] ??= t / 60;
+      if (out.arrived[i] !== undefined) { by[i] = goTo(w, i, ...byStore(w, [-12, 55]), 1); continue; }
+      by[i] = goTo(w, i, ...byStore(w, to), 0.3);
+      if (i) { if (x > -44 && from(w, 0)[0] - x < 2 * i && out.arrived[0] === undefined) by[i] = {}; continue; }
+      if (x < -44) continue;
+      let ahead = 0;
+      while (ahead < 12 && !openWater(w, b.x[0] + ahead + 0.25, b.y[0])) ahead += 0.25;
+      if (ahead <= 0.9) by[0] = {};
+      const c = casting(h);
+      if (c) by[0] = { ...by[0], ...c };
+      else if (x < GAP_X[0] && ahead < 1.2 && rune(w, 0, EL.cold) >= 1) begin(h, EL.cold, BTN.weapon, 6);
+    }
+    step(w, inputs(by));
+    for (let i = 0; i < n; i++) { const d = w.ice!.wetT[i]; if (d && !wet[i]) out.falls++; wet[i] = d; }
+  }
   return out;
 }

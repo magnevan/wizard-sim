@@ -1,0 +1,212 @@
+/**
+ * The harbor's last fight: goblins come back on ice floes. Once the lighthouse is mended and somebody has cast Lightning,
+ * three floes drift past its rock, so that everybody sees who is coming and where to, and wait off the quay's long side.
+ * When a wizard is back on the quay the first one comes in on a wave, and the others after it, each further north. The
+ * wave that carries one in soaks whoever jumps off it. The last holds a brute and lands beside the cliff road, whose ice
+ * goes when nobody is left.
+ *
+ * A goblin on a floe is a body like any other: it can be hit out there, and one knocked off swims. Nothing of it runs while
+ * nobody is at the harbor. Every place is counted from the store's crystal, as in harbor.ts. why: design/2026-12-24-the-fight-comes-back-to-the-quay
+ */
+import { ARCH } from './archetypes';
+import { T } from './config';
+import { len } from './geom';
+import { BAY, byStore, harborPhase, isHarbor } from './harbor';
+import { ICE_PHASE, inBox } from './ice';
+import { LAMP_PHASE, LS, lampPhase } from './lighthouse';
+import { spawnEnemy } from './spawn';
+import { STORM_EDGES, WAVE, inlandAt, waveCrest, waveEvery } from './storm';
+import { cosTurns, sinTurns } from './trig';
+import { KIND, MAX_BODIES, MAX_SEATS, alive, type Floes, type World } from './world';
+
+type At = readonly [number, number];
+
+export const FLOES = {
+  /** s after the first Lightning that they come into view, and the longest they wait for it once the lighthouse is mended. */
+  after: 1, anyway: 14,
+  /** u/s they drift at, and u from one to the next. */
+  pace: 4, apart: 10,
+  /** The way they all come, past the north side of the lighthouse's rock. */
+  way: [[-106, 31], [-82, 31.5], [-70, 34], [-58, 40.5], [-44, 42]] as readonly At[],
+  /** The way on for each to where it waits, where it comes to rest against the quay, and the middle of where its goblins land. */
+  lands: [
+    { to: [[-28, 41]], rests: [-16.3, 40], ashore: [-10.8, 40] },
+    { to: [[-28, 23]], rests: [-16.3, 21.7], ashore: [-10.8, 21.7] },
+    { to: [[-44, 26], [-25, 13.4]], rests: [-13.3, 13.2], ashore: [-6.8, 12.6] },
+  ] as readonly { readonly to: readonly At[]; readonly rests: At; readonly ashore: At }[],
+  /** Goblins on each for one wizard, more for each friend; and brutes on the last, for one or two wizards and for more. */
+  crew: [4, 2], brutes: [1, 2],
+  /** s the first waits at most for a wizard on the quay. */
+  waits: 45,
+  /** The next comes in once no more than this many of those ashore are left (and one more a friend), or after so many s. */
+  left: 1, next: 12,
+  /** s a goblin is in the air, and s from one to the next. */
+  jump: 0.5, each: 0.07,
+  /** s that the wave is over the quay's edge before the floe is there: whoever jumps lands in its water. */
+  behind: 0.3,
+  /** s an empty floe takes to go under. */
+  sinks: 2.5,
+} as const;
+
+export const FLOE_PHASE = { none: 0, coming: 1, won: 2 } as const;
+/** w.floes.state slots; `in` and `crew` hold one a floe. */
+export const FL = {
+  phase: 0,
+  /** Ticks since they set out (before that: since the lighthouse was mended), and that the first has waited for somebody on the quay (before that: since the first Lightning). */
+  t: 1, waited: 2,
+  /** Ticks since the last one landed. */
+  gap: 3,
+  /** Ticks since it began to come in, plus one (0: not yet). */
+  in: 4,
+  /** How many it set out with. */
+  crew: 7,
+} as const;
+/** w.ice.ours of a goblin on a floe, or in the air off one. */
+export const RIDES = 4;
+
+export const newFloes = (): Floes => ({ state: new Int32Array(10), at: new Float64Array(6), on: new Uint8Array(MAX_BODIES), air: new Int32Array(MAX_BODIES), toX: new Float64Array(MAX_BODIES), toY: new Float64Array(MAX_BODIES) });
+
+export const floePhase = (w: World): number => (isHarbor(w) && w.floes ? w.floes.state[FL.phase] : FLOE_PHASE.none);
+/** Is somebody of theirs still to be beaten? */
+export const floesComing = (w: World): boolean => floePhase(w) === FLOE_PHASE.coming;
+
+const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
+/** How far a floe reaches from its middle, u. */
+export const floeSize = (w: World, k: number): number => Math.min(3, 1.15 * Math.sqrt(w.floes!.state[FL.crew + k]));
+
+/** Where floe k would be after drifting `u` along its way: it slows over the last 4 u. */
+function along(k: number, u: number): [number, number] {
+  const way = [...FLOES.way, ...FLOES.lands[k].to];
+  let whole = 0;
+  for (let j = 1; j < way.length; j++) whole += len(way[j][0] - way[j - 1][0], way[j][1] - way[j - 1][1]);
+  const slow = u - (whole - 4);
+  let left = Math.max(0, slow > 0 ? whole - 4 + slow / (1 + slow / 4) : u);
+  for (let j = 1; ; j++) {
+    const [ax, ay] = way[j - 1], [bx, by] = way[j], d = len(bx - ax, by - ay);
+    if (left > d && j < way.length - 1) { left -= d; continue; }
+    return [ax + ((bx - ax) * left) / d, ay + ((by - ay) * left) / d];
+  }
+}
+const waits = (k: number): At => { const { to } = FLOES.lands[k]; return to[to.length - 1]; };
+/** Ticks floe k takes to come in: it keeps pace with the wave. */
+const rideIn = (k: number): number => { const { rests } = FLOES.lands[k], [x, y] = waits(k); return Math.round((len(rests[0] - x, rests[1] - y) / WAVE.pace) * T(1)); };
+/** The middle of floe k, from the crystal, at `alpha` of a tick on; undefined before it is there and once it has gone under. */
+export function floeAt(w: World, k: number, alpha = 0): [number, number] | undefined {
+  const st = w.floes!.state, u = ((st[FL.t] + alpha) / T(1)) * FLOES.pace - k * FLOES.apart, came = st[FL.in + k];
+  if (st[FL.phase] === FLOE_PHASE.none || u < 0 || floeSunk(w, k, alpha) >= 1) return undefined;
+  const [x, y] = along(k, u);
+  if (!came) return [x, y];
+  const [rx, ry] = FLOES.lands[k].rests, f = Math.min(1, (came - 1 + alpha) / rideIn(k));
+  return [x + (rx - x) * f, y + (ry - y) * f];
+}
+/** How far floe k has gone under since it came in, 0 to 1. */
+export function floeSunk(w: World, k: number, alpha = 0): number {
+  const came = w.floes!.state[FL.in + k];
+  return came ? Math.max(0, Math.min(1, (came - 1 + alpha - rideIn(k) - T(1.2)) / T(FLOES.sinks))) : 0;
+}
+/** How far through its jump body i is, 0 to 1; undefined if it isn't in one. */
+export function jumping(w: World, i: number, alpha = 0): number | undefined {
+  const left = w.floes ? w.floes.air[i] : 0;
+  return left && left <= T(FLOES.jump) ? Math.min(1, 1 - (left - alpha) / T(FLOES.jump)) : undefined;
+}
+/** Is body i a goblin on a floe, or in the air off one? */
+export const rides = (w: World, i: number): boolean => !!w.floes && !!w.ice && w.ice.ours[i] === RIDES;
+
+/** The nth of `n` round a middle, evenly spread over a circle of radius r: the first is in the middle. */
+const spread = (n: number, of: number, r: number): At => { const d = r * Math.sqrt(n / of), a = n * 0.381966; return [d * cosTurns(a), d * sinTurns(a)]; };
+
+function board(w: World, k: number): void {
+  const st = w.floes!.state, [x, y] = byStore(w, FLOES.way[0]), big = k === FLOES.lands.length - 1 ? FLOES.brutes[party(w) > 2 ? 1 : 0] : 0, n = Math.max(big, st[FL.crew + k]);
+  w.floes!.at[k * 2] = FLOES.way[0][0]; w.floes!.at[k * 2 + 1] = FLOES.way[0][1];
+  for (let j = 0; j < n; j++) {
+    const [dx, dy] = spread(j, n, floeSize(w, k) - 0.5), i = spawnEnemy(w, j < big ? ARCH.brute : ARCH.swarmer, x + dx, y + dy);
+    if (i < 0) continue;
+    w.ice!.ours[i] = RIDES; w.floes!.on[i] = k + 1; w.bodies.face[i] = 0;
+  }
+}
+
+/** Is a wizard on their feet back on the quay, or on its broken causeway? */
+function back(w: World): boolean {
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && !b.downed[s] && BAY.land.some((l) => inBox(l, b.x[s] - ox, b.y[s] - oy))) return true;
+  return false;
+}
+/** Ticks until the next wave that floe k can still ride in on comes over the quay where it lands. */
+function wave(w: World, k: number): number {
+  const over = inlandAt(w, ...byStore(w, FLOES.lands[k].ashore), STORM_EDGES.shore), every = waveEvery();
+  if (!over) return rideIn(k);
+  const to = Math.ceil(((over.edge - waveCrest(w)) / WAVE.pace) * T(1)) + T(FLOES.behind) - rideIn(k);
+  return rideIn(k) + (((to % every) + every) % every);
+}
+
+/** One tick of the fight; true as it is won. */
+export function tickFloes(w: World): boolean {
+  const f = w.floes!, st = f.state, b = w.bodies, lamp = w.lamp!.state;
+  if (harborPhase(w) !== ICE_PHASE.over || lampPhase(w) !== LAMP_PHASE.mended || st[FL.phase] === FLOE_PHASE.won) return false;
+  st[FL.t]++;
+  if (st[FL.phase] === FLOE_PHASE.none) {
+    if (lamp[LS.cast]) st[FL.waited]++;
+    if (st[FL.waited] < T(FLOES.after) && st[FL.t] < T(FLOES.anyway)) return false;
+    st[FL.phase] = FLOE_PHASE.coming; st[FL.t] = st[FL.waited] = 0; st[FL.gap] = T(999);
+    for (let k = 0; k < FLOES.lands.length; k++) st[FL.crew + k] = FLOES.crew[0] + FLOES.crew[1] * (party(w) - 1);
+  }
+  let ashore = 0, next = -1, out = 0;
+  const aboard = [0, 0, 0];
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.ice!.ours[i] && alive(w, i) && b.kind[i] === KIND.enemy) { if (rides(w, i) && f.on[i]) aboard[f.on[i] - 1]++; else ashore++; }
+  for (let k = 0; k < FLOES.lands.length; k++) {
+    const u = (st[FL.t] / T(1)) * FLOES.pace - k * FLOES.apart, now = st[FL.t] === Math.ceil((k * FLOES.apart * T(1)) / FLOES.pace);
+    if (now) { board(w, k); aboard[k] = 1; }
+    if (u < 0) out++;
+    if (st[FL.in + k]) st[FL.in + k]++;
+    else if (next < 0) next = k;
+    if (st[FL.in + k] === rideIn(k) + 1) leap(w, k);
+  }
+  if (next >= 0) {
+    const [x, y] = [f.at[next * 2], f.at[next * 2 + 1]], [wx, wy] = waits(next), there = len(x - wx, y - wy) < 1.2, st0 = next === 0;
+    st[FL.gap]++;
+    if (there && st0) st[FL.waited]++;
+    // (one that nobody is left on goes under where it is told to come in)
+    const calls = there && (st0 ? back(w) || st[FL.waited] > T(FLOES.waits) : ashore <= FLOES.left + party(w) - 1 || st[FL.gap] >= T(FLOES.next));
+    if (calls && wave(w, next) <= rideIn(next) + 1) { st[FL.in + next] = 1; st[FL.gap] = 0; }
+  }
+  if (next >= 0 || out || ashore || aboard[0] + aboard[1] + aboard[2]) return false;
+  st[FL.phase] = FLOE_PHASE.won;
+  return true;
+}
+
+/** Whoever is on floe k jumps ashore, one after the other. */
+function leap(w: World, k: number): void {
+  const f = w.floes!, b = w.bodies, [x, y] = byStore(w, FLOES.lands[k].ashore), who: number[] = [];
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (rides(w, i) && f.on[i] === k + 1 && alive(w, i)) who.push(i);
+  who.forEach((i, n) => {
+    const [dx, dy] = spread(n, who.length, 0.75 * Math.sqrt(who.length) + 0.3);
+    f.on[i] = 0; f.air[i] = T(FLOES.jump) + n * T(FLOES.each); f.toX[i] = x + dx; f.toY[i] = y + dy;
+    b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+  });
+}
+
+/** After everybody has moved: the floes carry whoever is on them, and the jumps go on. */
+export function lateFloes(w: World): void {
+  const f = w.floes!, b = w.bodies;
+  if (f.state[FL.phase] !== FLOE_PHASE.coming) return;
+  const [ox, oy] = byStore(w, [0, 0]), go = [0, 0, 0, 0, 0, 0];
+  for (let k = 0; k < FLOES.lands.length; k++) {
+    const p = floeAt(w, k);
+    if (!p) continue;
+    for (const a of [0, 1]) { go[k * 2 + a] = p[a] - f.at[k * 2 + a]; f.at[k * 2 + a] = p[a]; }
+  }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (!rides(w, i) || !alive(w, i)) continue;
+    if (f.air[i]) {
+      const n = f.air[i]--;
+      if (n > T(FLOES.jump)) continue;
+      b.x[i] += (f.toX[i] - b.x[i]) / n; b.y[i] += (f.toY[i] - b.y[i]) / n;
+      if (n === 1) w.ice!.ours[i] = 3;
+      continue;
+    }
+    const k = f.on[i] - 1;
+    b.x[i] += go[k * 2]; b.y[i] += go[k * 2 + 1];
+    // knocked off it, it swims
+    if (len(b.x[i] - ox - f.at[k * 2], b.y[i] - oy - f.at[k * 2 + 1]) > floeSize(w, k) + 0.3) { f.on[i] = 0; w.ice!.ours[i] = 3; }
+  }
+}

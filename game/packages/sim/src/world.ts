@@ -809,6 +809,8 @@ export interface GateFight { state: Int32Array }
 export interface MainGate { state: Int32Array; at: Float64Array }
 /** The harbor's people (harbor-folk.ts): per person how far they have got, their body or -1, u along their way, whether they are thawed or well, and ticks without getting on; and the dock worker's second part (dock-worker.ts). */
 export interface HarborFolk { phase: Uint8Array; slot: Int16Array; s: Float64Array; warm: Uint8Array; stuck: Int32Array; dock: Int32Array }
+/** The goblins who chase the harbor's people (court-chase.ts): whether each lot has been laid; and per body its place in its lot, and what it is at. */
+export interface CourtChase { state: Int32Array; tag: Uint8Array; does: Uint8Array }
 /** The goblin with the lantern (garden.ts): its body, how far it has got, and where it ran. */
 export interface Garden { state: Int32Array }
 /** The opening's spoken lines (talk.ts): per place the one being said and those waiting, and when each was last asked for. */
@@ -889,6 +891,8 @@ export interface World {
   /** The main gate (main-gate.ts) and the harbor's people (harbor-folk.ts): a world with the burning yard and that gate. */
   mainGate: MainGate | null;
   harbor: HarborFolk | null;
+  /** The goblins after them (court-chase.ts). */
+  chase: CourtChase | null;
   /** Spoken lines (talk.ts): the opening's one world only. */
   talk: Talk | null;
   /** Glass and portals that enemies hold (enemy-magic.ts): a mode wrapped in withEnemyMagic. */
@@ -1104,7 +1108,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, court: null, home: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

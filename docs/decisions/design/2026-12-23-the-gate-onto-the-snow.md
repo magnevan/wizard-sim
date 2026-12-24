@@ -20,7 +20,7 @@ topic: The opening and the battery
 
 **Measured** with scripted wizards, from the last fire out: the gate stands open after about 25 s, and the quay's foot is 89 s away alone and 90 s with four. Bram waits at the gate until somebody has him in the picture.
 
-**Trade-off.** Some 25 s in which you follow an old man and nothing attacks. It comes between two fights, and he talks and walks for most of it.
+**Trade-off.** Some 25 s in which you follow an old man and nothing attacks. It comes between two fights, and he talks and walks for most of it. (Past the gate, goblins have come after the people in the courtyard since 2026-12-24: [the chase](2026-12-24-the-chase-through-the-court.md).)
 
 **Rejected.** A guard at the gate who explains the snow: two lines from somebody you know say more. Snow that you see over the shut gate: it gives the moment away.
 

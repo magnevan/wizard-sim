@@ -1,10 +1,10 @@
 /**
  * The people who run up from the harbor out of the cold (sim harbor-folk.ts), as drawn: their own bodies and clothes
  * (tools/sprites-3d/looks.py), white with rime till somebody warms them, looking back over a shoulder as they run; one hangs over
- * another's shoulder (tools/sprites-3d/gate_moves.py); and the dock worker waves you to a stop to say what is coming, and later,
+ * another's shoulder (tools/sprites-3d/gate_moves.py), and a goblin at their heels has its hand out after the last (sim court-chase.ts); and the dock worker waves you to a stop to say what is coming, and later,
  * back on the quay, points at what they mean, and waves both arms at whoever is still out on the bay (sim dock-worker.ts).
  */
-import { DOCK, DOCK_DOES, HARBOR_FOLK, dockDoes, dockStops, harborFrost, harborPerson, type World } from '@wizard-sim/sim';
+import { DOCK, DOCK_DOES, HARBOR_FOLK, dockDoes, dockStops, grasps, harborFrost, harborPerson, type World } from '@wizard-sim/sim';
 import { model } from '../art/model-pose';
 import type { BodyFx } from './fx/infusion';
 import { STAND, sway } from './guide';
@@ -25,10 +25,14 @@ const POINTS = 0.12, JABS = 0.06;
  * them; and the share of the way they turn from you to the camera, for both arms to show. */
 const HAILS = 1.05, OUT = 2.3, SWINGS = 1.5, OPENS = 0.65;
 
+/** The goblin at the sister's heels bends after her and snatches at her with one hand: how far down it bends, how high its arm is held (radians, 0 level), and how far and how often it snatches. */
+const BENDS = 0.22, GRABS = 0.1, SNATCH = 0.3, OFTEN = 5;
+const grabsAt = (i: number, now: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, props: [], stoop: BENDS, reach: [0, 1, GRABS + SNATCH * Math.sin(now * OFTEN + i)] });
+
 /** The pose of one of them, as the body's own clip and its time (bodies.ts fx); null for anybody else. */
 export function harborBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const k = harborPerson(w, i);
-  if (k < 0) return null;
+  if (k < 0) return grasps(w, i) ? grabsAt(i, (w.clock[0] + alpha) / 60) : null;
   const now = (w.clock[0] + alpha) / 60, pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
   if (HARBOR_FOLK[k].on !== undefined) {
     const a = w.bodies.face[i] * Math.PI * 2;

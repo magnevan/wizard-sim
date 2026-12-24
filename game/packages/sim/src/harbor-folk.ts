@@ -11,9 +11,12 @@
  */
 import { ARCH } from './archetypes';
 import { T } from './config';
+import { chaseNear, chaseOver } from './court-chase';
 import { turnToward } from './enemies';
 import { len } from './geom';
 import { routeAt, routePoint, type LeadRoute } from './guide';
+import { harborPhase } from './harbor';
+import { ICE_PHASE, IS } from './ice';
 import { MAIN_PHASE, mainPhase } from './main-gate';
 import type { Mode } from './mode';
 import { onScreen } from './patients';
@@ -51,6 +54,8 @@ export const HARBOR_FOLK: readonly HarborPerson[] = [
 ];
 /** The dock worker on the stair. */
 export const DOCK = 5;
+/** The last of those in the courtyard, whom the goblins are after (court-chase.ts). */
+export const SISTER = 4;
 
 export const HARBOR = {
   /** Each group sets off once a wizard has come this far west (x): as the gate opens, in the forecourt; and this far down the stair (y). */
@@ -89,13 +94,17 @@ function foremost(w: World): number {
   return s;
 }
 /** The wizard furthest behind, the same way: they run on till they are past that one too. */
-function hindmost(w: World): number {
+export function hindmost(w: World): number {
   let s = 0;
   for (let i = 0; i < MAX_SEATS; i++) if (here(w, i)) s = Math.max(s, routeAt(harborWay, w.bodies.x[i], w.bodies.y[i]));
   return s;
 }
+/** Has the fight on the quay begun, or is it over? */
+const quayOn = (w: World): boolean => !!w.ice && (w.ice.state[IS.woke] > 0 || harborPhase(w) > ICE_PHASE.quay);
 function due(w: World, group: number): boolean {
   const b = w.bodies;
+  // the dock worker comes up once the goblins on the stair are seen to, out of nobody's sight, and never into the fight on the quay
+  if (group === HARBOR.west.length && (chaseNear(w) || quayOn(w) || onScreen(w, ...routePoint(harborWay, 0)))) return false;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!here(w, i)) continue;
     if (group < HARBOR.west.length ? b.x[i] < HARBOR.west[group] && b.y[i] > -13 && b.y[i] < 45 : b.x[i] < -205 && b.x[i] > -217 && b.y[i] > HARBOR.stair) return true;
@@ -103,7 +112,7 @@ function due(w: World, group: number): boolean {
   return false;
 }
 /** The point `s` u along, `side` u to the right of the way there. */
-function beside(s: number, side: number): [number, number] {
+export function beside(s: number, side: number): [number, number] {
   const [x, y] = routePoint(harborWay, s), [x1, y1] = routePoint(harborWay, s + 0.5), [x0, y0] = routePoint(harborWay, s - 0.5), dx = x1 - x0, dy = y1 - y0, d = len(dx, dy) || 1;
   return [x - (dy / d) * side, y + (dx / d) * side];
 }
@@ -124,7 +133,7 @@ function setOff(w: World, group: number, front: number): void {
 const leave = (w: World, k: number): void => { const h = w.harbor!; if (h.slot[k] >= 0) w.bodies.kind[h.slot[k]] = KIND.none; h.slot[k] = -1; h.phase[k] = HP.gone; };
 
 /** They have all run past, for a start at the quay. */
-export function harborFolkGone(w: World): void { if (w.harbor) { for (let k = 0; k < N; k++) leave(w, k); w.harbor.dock.fill(0); } }
+export function harborFolkGone(w: World): void { if (w.harbor) { for (let k = 0; k < N; k++) leave(w, k); w.harbor.dock.fill(0); chaseOver(w); } }
 
 /** Wizard nearest body i, and how far. */
 function nearestWizard(w: World, i: number): [number, number] {
@@ -156,7 +165,7 @@ export function tickHarborFolk(w: World): void {
     if (k === DOCK) {
       const [who, d] = nearestWizard(w, i);
       if (h.phase[k] === HP.run && d < HARBOR.stops && !lineDone(w, 'seaFrozen')) h.phase[k] = HP.stop;
-      if (who >= 0 && d < HARBOR.speaks && framed(w, who, [b.x[i], b.y[i]])) say(w, 'seaFrozen', 4);
+      if (who >= 0 && d < HARBOR.speaks && !chaseNear(w) && framed(w, who, [b.x[i], b.y[i]])) say(w, 'seaFrozen', 4);
       if (h.phase[k] === HP.stop) {
         if (who >= 0) turnToward(w, i, atan2Turns(b.y[who] - b.y[i], b.x[who] - b.x[i]));
         if (lineOver(w, 'seaFrozen', HARBOR.after)) h.phase[k] = HP.run;

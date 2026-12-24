@@ -119,7 +119,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-24 · [The harbor's last fight comes back to the quay on ice floes](design/2026-12-24-the-fight-comes-back-to-the-quay.md)
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
+- 2026-12-24 · [The quarry's hammer breaks whatever is frozen under it, and stopping it gives you Earth](design/2026-12-24-the-quarrys-hammer.md)
 - 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*

@@ -27,6 +27,7 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze, onlyEarth } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
@@ -86,6 +87,7 @@ function raiseWall(w: World, owner: number, type: number, els: Uint8Array, x1: n
     wl.type[k] = type; wl.owner[k] = owner; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2;
     wl.hp[k] = wl.maxHp[k] = type === WALL.rock && stackOf(w, owner, PU.bedrock) ? hp * 1.5 : hp; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
     wl.els.set(els, k * N_EL);
+    if (w.ring && type !== WALL.barrier && type !== WALL.curtain) raiseAtRing(w, x1, y1, x2, y2, type === WALL.rock, EL.ice);
     return true;
   }
   return false;

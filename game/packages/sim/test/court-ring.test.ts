@@ -1,7 +1,7 @@
 // The armillary's ring off its track (court-ring.ts): who moves it, what the first sight holds, and Arcane, with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, EL, EV, KIND, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtHush, createWorld, hashWorld, holdRift, holderSpot, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, snapshot, spawnEnemy, step, type PlayerInput, type World,
+  ARCH, BTN, EL, EV, KIND, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtHush, createWorld, hashWorld, holdRift, holderSpot, meetRing, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, shutRift, snapshot, spawnEnemy, step, type PlayerInput, type World,
 } from '../src';
 import { aimAt, cast, goTo, inputs, put } from './ice-play';
 
@@ -67,6 +67,26 @@ describe('the ring', () => {
       cast(w, EL.earth, button, ...onRing(w, 0, button === BTN.weapon ? near : LOOSE.row.out), hold, 60);
       expect(steps(w), name).toBeGreaterThan(0);
     }
+  });
+
+  it('takes a step from stone raised under it, and from a cast that mixes Earth with Life', () => {
+    const raise = atRing(), at = onRing(raise, 0, LOOSE.row.out);
+    put(raise, 0, ...onRing(raise, 0, 16.5));
+    step(raise, inputs({ 0: { ...aimAt(raise, 0, ...at), press0: EL.shield } })); step(raise, inputs({ 0: { ...aimAt(raise, 0, ...at), press0: EL.earth } }));
+    for (let t = 0; t < 70; t++) step(raise, inputs({ 0: { ...aimAt(raise, 0, ...at), ...(t < 10 ? { buttons: BTN.area } : {}) } }));
+    expect(steps(raise)).toBe(1);
+    const life = atRing();
+    put(life, 0, ...onRing(life, 0, 16.5));
+    step(life, inputs({ 0: { ...aimAt(life, 0, ...at), press0: EL.earth } })); step(life, inputs({ 0: { ...aimAt(life, 0, ...at), press0: EL.life } }));
+    for (let t = 0; t < 90; t++) step(life, inputs({ 0: { ...aimAt(life, 0, ...at), ...(t < 20 ? { buttons: BTN.area } : {}) } }));
+    expect(steps(life)).toBeGreaterThan(0);
+  });
+
+  it('has its low end back at once if a cheat clears it away', () => {
+    const w = atRing();
+    for (const i of row(w)) w.bodies.kind[i] = KIND.none;
+    step(w, inputs({}));
+    expect(row(w).length).toBe(LOOSE.row.n);
   });
 
   it('lets everything else glance off, a bare blade too, and says where', () => {
@@ -155,6 +175,23 @@ describe('Arcane', () => {
       expect(m.st[k], `${k}`).toBe(RIFT.shut);
     }
     alone(w); idle(w, 0.1);
+    expect(w.ring!.state[RS.over]).toBe(1);
+  });
+});
+
+describe('a shaman beaten before he has hauled his portal open', () => {
+  it('leaves a rip nobody minds: the court is won without it', () => {
+    const w = court(), b = w.bodies;
+    put(w, 0, ...onRing(w, 0, 16.5));
+    idle(w, LOOSE.haul + 0.5);
+    alone(w);
+    idle(w, 4);
+    expect(w.magic!.st[0]).toBe(RIFT.rip);
+    w.ring!.state[RS.steps] = LOOSE.steps - 1;
+    meetRing(w, row(w)[0], true, 0);
+    idle(w, 5, () => { b.hp[0] = b.maxHp[0]; });
+    expect(w.ring!.state[RS.over]).toBe(0);
+    shutRift(w, 1); idle(w, 0.1);
     expect(w.ring!.state[RS.over]).toBe(1);
   });
 });

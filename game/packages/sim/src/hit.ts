@@ -153,7 +153,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   }
   // The armillary's loose ring: a wizard's Earth moves it, and nothing hurts it (court-ring.ts).
   if (arch?.onlyEarth) {
-    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t])) meetRing(w, t, earth > 0, fire ? EL.fire : water ? EL.water : cold || ice ? EL.cold : lightning ? EL.lightning : arcane ? EL.arcane : 0);
+    if (!(src >= 0 && b.team[src] === b.team[t])) meetRing(w, t, earth > 0, fire ? EL.fire : water ? EL.water : cold || ice ? EL.cold : lightning ? EL.lightning : arcane ? EL.arcane : life ? EL.life : 0);
     return 0;
   }
   // Enemy blows and arrows are physical, whatever they carry.

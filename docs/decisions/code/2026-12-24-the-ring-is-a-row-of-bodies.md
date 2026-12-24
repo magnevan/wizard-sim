@@ -9,7 +9,7 @@ topic: Sim and determinism
 
 **Decision.** `sim/src/court-ring.ts`, as a wrapper round the opening's mode:
 
-- **The low end is four still bodies** (`ARCH.ring`, `onlyEarth`), as a portal is a row of `onlyArcane` ones. Every form finds bodies already. `hit` hands whatever strikes one to `meetRing`, which counts a step or notes a glance and takes no health. A bare blade has no payload and is handed over by `Mode.struck`.
+- **The low end is four still bodies** (`ARCH.ring`, `onlyEarth`), as a portal is a row of `onlyArcane` ones. Every form finds bodies already. `hit` hands whatever strikes one to `meetRing`, which counts a step or notes a glance and takes no health. A bare blade has no payload and is handed over by `Mode.struck`, and stone raised under the ring by `raiseAtRing`, since a wall hits nobody. The row is laid again if something clears it away (the F3 panel's button).
 - **Nothing stays on it**: it doesn't burn, chill or get wet, so fire on the floor puts no health bar on it. A turret and a shield's orbs pick it only with Earth in them, and lightning doesn't jump to it.
 - **State is a few numbers** (`RS`): the phase, steps, and ticks since a blow, a glance and the first sight. The ring's swing, the sparks and the camera are all worked out from those (`view3d/court-ring.ts`, `view3d/ring-look.ts`), so a rollback needs nothing undone.
 - **The model is one piece**, placed by code on the armillary's middle and not by the kit scene, because the armillary has to be whole until the harbor is over. It carries its own way home (`home`, `homeTurn`), and the armillary's outermost ring, which is the same one, is hidden while it hangs.

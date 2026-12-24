@@ -13,7 +13,7 @@ import { onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameS
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
-import { setupStage, spinKit } from '../world/kit-render';
+import { setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers } from '../world/kit-ground';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
@@ -773,7 +773,7 @@ export class View3D implements GameView {
       if (isHarbor(w)) (this.stormSea ??= new StormSea(this.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.renderer, this.camera.cam); else this.stormSea?.hide();
       prof.end();
       prof.begin('court ring');
-      if (w.ring) (this.courtRing ??= new CourtRingView(this.scene)).sync(w, alpha, this.kit.data, ground); else this.courtRing?.hide();
+      if (w.ring) (this.courtRing ??= new CourtRingView(this.scene)).sync(w, alpha, this.kit.data, ground); else { this.courtRing?.hide(); looseSpin('even'); }
       prof.end();
       prof.begin('basin');
       if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();

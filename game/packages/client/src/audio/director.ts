@@ -16,7 +16,7 @@
  */
 import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
-  courtHush, silence, type SimEvent, type SpellSpec, type Terrain, type World,
+  byRing, courtHush, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
 } from '@wizard-sim/sim';
 import {
@@ -181,6 +181,9 @@ export function spellSoundOf(spec: SpellSpec): SpellSound {
 }
 
 /** The spell a seat holds: its sound, a signature that restarts its loop, and the ticks it takes to charge full. */
+/** u from the armillary within which its ring's breath of silence is heard. */
+const HUSHED = 60;
+const atRing = (w: World, l: Listener): boolean => { const [x, y] = byRing(w, [0, 0]); return Math.hypot(l.earX - x, l.earY - y) < HUSHED; };
 interface Held { key: number; snd: SpellSound; sig: string; full: number }
 
 export class SoundDirector {
@@ -649,7 +652,7 @@ export class SoundDirector {
     if (w.clock[0] !== this.lastNowTick) { this.lastNowTick = w.clock[0]; this.stillSince = now; }
     const still = now - this.stillSince > STILL_S;
     // (the armillary's silence, and the breath as its ring is home; a pause or a stalled link inside either must not hold the menu's clicks mute)
-    this.sink.mute((silence(w) === 1 || courtHush(w)) && !still);
+    this.sink.mute((silence(w) === 1 || (courtHush(w) && atRing(w, l))) && !still);
     const want = still ? new Map<string, Want>() : this.wanted(w, l);
     const d = this.loops.sync(want);
     for (const id of d.stop) {

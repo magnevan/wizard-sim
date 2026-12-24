@@ -38,7 +38,7 @@ export class RingLook {
     const [mx, my] = byRing(w, [0, 0]), near = Math.hypot(cx - mx, cy - my) < NEAR ? 1 : 0;
     if (!this.begun) { this.begun = true; this.joins = near; }   // (whoever starts there finds it so)
     this.joins += (near - this.joins) * (1 - Math.exp(-Math.min(0.1, Math.max(0, dt)) * EASE));
-    const out = this.joins * sight(ringLook(w)), home = this.joins * homing(w, AFTER.all), up = this.joins * homing(w, AFTER.aim) * LEAN;
+    const home = this.joins * homing(w, AFTER.all), out = this.joins * sight(ringLook(w)) * (1 - home), up = this.joins * homing(w, AFTER.aim) * LEAN;
     return { x: (mx + AIM[0] - cx) * out + (mx + TOP[0] - cx) * up, y: (my + AIM[1] - cy) * out + (my + TOP[1] - cy) * up, pull: 1 + Math.max((SHOWS / VIEW_H - 1) * out, (RISEN / VIEW_H - 1) * home) };
   }
 }

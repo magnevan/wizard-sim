@@ -30,6 +30,7 @@ import { ROUTE, grantRoute } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { segDist } from './walls';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, alive, type CourtRing, type World } from './world';
 
 type At = readonly [number, number];
@@ -140,13 +141,29 @@ export function meetRing(w: World, i: number, earth: boolean, el: number): void 
   clearRow(w);
 }
 
-function clearRow(w: World): void { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.ring) w.bodies.kind[i] = KIND.none; }
+const inRow = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.ring;
+function clearRow(w: World): void { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (inRow(w, i)) w.bodies.kind[i] = KIND.none; }
+/** The low end's bodies, all of them there: none laid yet, or taken away by a cheat (F3), they are laid afresh. */
+function layRow(w: World): void {
+  const { n, out, gap, r } = LOOSE.row;
+  let there = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (inRow(w, i)) there++;
+  if (there === n) return;
+  clearRow(w);
+  for (let k = 0; k < n; k++) spawnEnemy(w, ARCH.ring, ...onRing(w, (k - (n - 1) / 2) * gap, out), { r });
+}
+
+/** A wall of `earth` (or of anything else, `el`) has come up from (x1, y1) to (x2, y2): under the ring's low end it is a blow on it like any other. */
+export function raiseAtRing(w: World, x1: number, y1: number, x2: number, y2: number, earth: boolean, el: number): void {
+  if (ringPhase(w) !== RING_PHASE.hangs) return;
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (inRow(w, i) && segDist(b.x[i], b.y[i], x1, y1, x2, y2)[0] <= b.r[i] + 0.4) { meetRing(w, i, earth, el); return; }
+}
 
 /** The ring's low end, the sergeant at it, a rip with a shaman beside it, and the wide portal held by two. */
 function lay(w: World): void {
-  const st = w.ring!.state, { n, out, gap, r } = LOOSE.row;
+  const st = w.ring!.state;
   st[RS.laid] = 1;
-  for (let k = 0; k < n; k++) spawnEnemy(w, ARCH.ring, ...onRing(w, (k - (n - 1) / 2) * gap, out), { r });
   const [hx, hy] = onRing(w, ...LOOSE.her), [fx, fy] = onRing(w, 1.4, LOOSE.foot - 0.6);
   st[RS.her] = spawnAlly(w, ARCH.sergeant, hx, hy, { face: atan2Turns(fy - hy, fx - hx) }) + 1;
   [LOOSE.first, LOOSE.wide].forEach((p, k) => {
@@ -199,6 +216,12 @@ function putParty(w: World, at: At): void {
   forgetFalls(w);
 }
 
+/** Is portal k no more trouble: shut by Arcane, or a rip that nobody is left to haul open? */
+function isDone(w: World, k: number): boolean {
+  const m = w.magic!;
+  return m.st[k] === RIFT.shut || (m.st[k] === RIFT.rip && m.by[k * 2] < 0 && m.by[k * 2 + 1] < 0);
+}
+
 /** Everybody was down: again from the steps, with what came through gone. The ring, the portals and whoever holds them stay as they are. */
 function again(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.magic!.from[i]) w.bodies.kind[i] = KIND.none;
@@ -242,10 +265,11 @@ function tickRing(w: World): void {
   if (courtCalm(w)) {
     runWave(w);
     for (let k = 0; k < 2; k++) w.magic!.next[k] = Math.max(w.magic!.next[k], 2);
-  } else if (st[RS.phase] === RING_PHASE.mended) w.magic!.cap[1] = LOOSE.wide.cap;
+  } else if (st[RS.phase] === RING_PHASE.mended && st[RS.look] >= T(LOOSE.look)) w.magic!.cap[1] = LOOSE.wide.cap;
   if (st[RS.over]) return;
   const d = byCourt(w);
   if (!st[RS.laid]) { if (d > LOOSE.lays) return; lay(w); }
+  if (st[RS.phase] === RING_PHASE.hangs) layRow(w);
   if (!st[RS.look] && d > LOOSE.round) return;
   if (st[RS.look] < T(LOOSE.look)) { if (++st[RS.look] === T(LOOSE.haul)) haul(w); }
   tickHer(w);
@@ -253,7 +277,7 @@ function tickRing(w: World): void {
   tickSink(w);
   st[RS.down] = allDown(w) ? st[RS.down] + 1 : 0;
   if (st[RS.down] >= T(LOOSE.retry)) { st[RS.down] = 0; again(w); return; }
-  if (st[RS.phase] !== RING_PHASE.mended || w.magic!.st[0] !== RIFT.shut || w.magic!.st[1] !== RIFT.shut) return;
+  if (st[RS.phase] !== RING_PHASE.mended || ![0, 1].every((k) => isDone(w, k))) return;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) return;
   st[RS.over] = 1;
   raise(w);

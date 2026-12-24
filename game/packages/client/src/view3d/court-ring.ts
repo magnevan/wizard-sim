@@ -36,7 +36,7 @@ const ease = (k: number): number => { const e = clamp(k); return e * e * (3 - 2 
 /** s into her shove, by the clip's own time; undefined with none under way. */
 function shoving(w: World, alpha: number): number | undefined {
   const st = w.ring!.state, t = (st[RS.look] + alpha) / 60 - LOOSE.shove;
-  return st[RS.look] > 0 && t >= 0 && t < LOOSE.shoves ? t : undefined;
+  return ringPhase(w) === RING_PHASE.hangs && st[RS.look] > 0 && t >= 0 && t < LOOSE.shoves ? t : undefined;
 }
 /** The sergeant's shove at the ring, as the body's own clip and its time (bodies.ts fx); null for anybody else, and while she walks or stands. */
 export function ringBodyFx(w: World, i: number, alpha = 0): BodyFx | null {

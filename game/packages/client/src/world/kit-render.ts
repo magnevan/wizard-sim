@@ -785,7 +785,10 @@ export function findSpinners(o: THREE.Object3D) {
     if (!n.name.toLowerCase().startsWith('spin')) return;
     const ax = n.userData.axis as number[] | undefined, rpm = Number(n.userData.rpm ?? 1);
     const axis = new THREE.Vector3(...(Array.isArray(ax) && ax.length === 3 ? ax : [0, 1, 0])).normalize();
-    if (axis.lengthSq() > 0 && Number.isFinite(rpm)) SPINNERS.push({ node: n, rest: n.quaternion.clone(), axis, rpm, turned: spunAt, pace: 1 });
+    if (axis.lengthSq() > 0 && Number.isFinite(rpm)) {
+      SPINNERS.push({ node: n, rest: n.quaternion.clone(), axis, rpm, turned: spinning === 'even' ? spunAt : 0, pace: spinning === 'even' ? 1 : 0 });
+      if (n.name === 'spin-0') n.visible = spinning !== 'loose';   // (a scene built while it hangs)
+    }
   });
 }
 const spinQ = new THREE.Quaternion();

@@ -48,7 +48,7 @@ export const HOME = {
    * Who walks back with them: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
    * right of its middle, and their place in the court, u from the bench's marker.
    */
-  walkers: [{ sets: 2.6, by: 1.5, side: -1.2, at: [-2.6, 6.4] }] as readonly { sets: number; by: number; side: number; at: At }[],
+  walkers: [{ sets: 2.6, by: 1.5, side: -1.2, at: [-3.2, 4.6] }] as readonly { sets: number; by: number; side: number; at: At }[],
   /** u/s they walk at least while they have somewhere to be, and at most; 1/s of that for each u they are short of their place beside the wizard; u short of the way's end from which they go on by themselves. */
   walks: 2.6, most: 7.2, pull: 0.6, near: 14,
   /** u from every wizard at which nobody sees them: there they keep to the way whatever is in it. */

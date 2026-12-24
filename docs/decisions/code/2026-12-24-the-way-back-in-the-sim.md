@@ -1,0 +1,18 @@
+---
+status: accepted
+date: 2026-12-24
+topic: Sim and determinism
+---
+# The way back keeps its own clock, and draws its lamps as covers
+
+**Context.** The opening's end lights lamps one by one, walks the sergeant home and lights a lantern for each wizard, in co-op with late joiners. The last fight is built at the same time in the same place.
+
+**Decision.** `sim/src/homecoming.ts`, a wrapper outside the court's (`withHome`).
+
+- **State of its own** (`w.home`), begun by `RS.over` and nothing else of the court's, so the fight can change freely. It holds the tick at which each group of lamps and each seat's lantern lit; the view works out everything else from those.
+- **Progress is measured along a fixed line** (`HOME.way`) to the nearest point on it, so somebody who cuts a corner still lights the lamps. The line follows the paving the morning's guide takes: a straighter one over the garden catches walkers on a lamp and a low wall.
+- **The sergeant's place is a point that moves along that line** at the foremost wizard's smoothed pace, and her body walks to it. Out of everybody's sight she is put on the line, so nothing on the way can hold her up for good. She passes through wizards (`Mode.passes`).
+- **A dark lamp is a cover over the lamp's own glass** (`view3d/homecoming.ts`), one instanced mesh for all of them. The street lamps share one glass material and the passage's lanterns are part of a merged building, so neither can be switched one by one. The cover carries the glass's picture, so a lit one looks like any other lamp.
+- **The people are scenery** drawn by the client and block nobody.
+
+**Rejected.** A material for each lamp, as the infirmary's road has: it needs the map's pieces named, and doesn't reach lanterns built into a wall. Bodies in the sim for the people: a dozen for something nobody can touch.

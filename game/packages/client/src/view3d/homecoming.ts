@@ -48,8 +48,8 @@ const PEOPLE: readonly { slug: string; at: readonly [number, number]; move: stri
   { slug: 'young-soldier~dock-boy', at: [-13.8, -3.6], move: 'idle' },
   { slug: 'wounded2~dock-sister', at: [-16.6, -5.2], move: 'idle' },
   // east of it, the guards and the first of the morning's graduates
-  { slug: 'guard', at: [-1.2, 4.2], move: 'idle' },
-  { slug: 'young-soldier', at: [0.4, 5.6], move: 'idle' },
+  { slug: 'guard', at: [-0.6, 2.7], move: 'idle' },
+  { slug: 'young-soldier', at: [1.2, 4], move: 'idle' },
   { slug: 'graduate-2', at: [-4.6, -1], move: 'watch', joy: ['cheer', 0.3, 2.6] },
   { slug: 'graduate-1', at: [-18.6, 7], move: 'watch', joy: ['cheer', 4.6, 3.6] },
 ];
@@ -106,7 +106,7 @@ export class HomeLook {
   }
 }
 /** Where it aims, u from the armillary's middle; u from there within which one has it in the picture, and past which one is somewhere else; how far it pulls out. */
-const LOOKS = { at: [0, -57], has: 12, near: 90, pull: 0.3 } as const;
+const LOOKS = { at: [0, -61], has: 12, near: 95, pull: 0.35 } as const;
 
 /** Whoever walks back with them has empty hands; how they go is the body's own (bodies.ts). */
 export function homeBodyFx(w: World, i: number): BodyFx | null {
@@ -175,6 +175,7 @@ export class HomeView {
     if (!w.home || !bench || (!home && !wayDark(w))) { this.hide(); return; }
     this.light(w, view, ground);
     this.point(w, now, home, local, drawn, ground);
+    if (home) for (const p of PEOPLE) model(p.slug);   // (fetched as the walk begins, so that nobody appears late)
     const there = ground(bench.x, bench.y);
     if (!home || Math.hypot(there.x - view.x, there.z - view.z) > SEEN) { this.court.removeFromParent(); return; }
     if (!this.court.parent) this.parent.add(this.court);

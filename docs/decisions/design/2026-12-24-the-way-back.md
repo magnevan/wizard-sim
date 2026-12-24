@@ -1,0 +1,27 @@
+---
+status: accepted
+date: 2026-12-24
+topic: The opening and the battery
+---
+# The opening ends where it began: lit lamps, the people you helped, your lantern and your letter
+
+**Context.** The plan for the last stops was agreed with its pictures on 2026-12-24. It ends quietly: a short walk to the graduation court, the people the party helped, the lantern that burst that morning, and the seal on the letter that had to wait. It is the only stretch of the opening that hurries nobody.
+
+**Decision.** It starts as the last portal is shut and nobody of the goblins' is left.
+
+- **The channels at the armillary run brighter**, and nothing comes for you any more. Whoever falls all the same gets straight back up.
+- **The lamps show the way.** Those along the road back are out from when the ring came off its track. The two at the foot of the stair light first, and the view goes there once, for five seconds, while everybody can walk on. The rest light one after another about 10 u ahead of whoever is furthest along: the arched passage pair by pair, the garden's, the court's four. A lit lamp stays lit. An arrow on the ground comes only for somebody who has got no further for 14 s and hasn't lit their lantern.
+- **The sergeant walks with you** at your own pace, stands when you stand, and goes to her place among the others at the end.
+- **Those you helped wait round the star**, in small groups, and turn to look at whoever is nearest: the nurse with two she got on their feet, the water well's keeper, the harbor's people, a guard and the young soldier, both graduates, the teacher. Only the teacher speaks, one line she has said before: "Your turn. Come and light your lamp."
+- **Each wizard's own lantern** glints in their colour until they walk up to it, then lights. One pane stays dark: it is whole enough. The first graduate's is lit already.
+- **The letter** that leant at its foot lifts, its seal breaks, and it opens at the side of that wizard's screen. "Stay a while" folds it away and "Back to the start page" leaves. Walking off folds it too, and coming back to the lantern opens it again. In co-op each wizard reads and leaves for themselves.
+
+**Why.** The first room taught that a lantern lights for whoever walks up to it, and took that away from you. Giving it back with no new rule and no prompt says the day is over better than a message would. Lamps that light as you come reward walking on, and nobody has to be told where to go.
+
+**Trade-offs.** The way is 168 u, 33 to 36 s for one, two or four scripted wizards with nothing to do but walk. The party is out of the picture for about three seconds while the view is at the stair; nothing can hurt them then.
+
+**State.** Played from `?at=end`. **The letter's words are a stand-in** (`LETTER_TEXT` in `client/src/letter.ts`): its line and the place's name are story, and the user picks them. It uses the lantern's chime from the morning and no new sound; the ones it needs are [issue 765](https://github.com/magnevan/wizard-sim/issues/765) (the lamps) and a list of its own.
+
+**Rejected.** The whole road lighting by itself at once: it is over before you have seen it, since only the stair is near. The sergeant leading the way: with the lamps there nobody needs a guide, and [guides who run ahead and look back](../code/2026-12-23-guides-keep-your-pace.md) were tiring. An end screen that takes the game away.
+
+**Record.** [The opening thread](../../threads/opening.md), [how it is built](../code/2026-12-24-the-way-back-in-the-sim.md), [the ring and Arcane](2026-12-24-the-ring-off-its-track.md), [the morning's lanterns](../code/2026-12-22-teaching-court.md).

@@ -43,6 +43,7 @@ import { QuenchFx } from './fx/quench';
 import { CastCues } from './fx/cast-cues';
 import { ArcaneNovas } from './fx/arcane-nova';
 import { WaterFx } from './fx/water';
+import { WetGround } from './fx/wet-ground';
 import { SteamFx } from './fx/steam';
 import { LightningFx } from './fx/lightning';
 import { FlameArc } from './fx/arc-flame';
@@ -170,6 +171,8 @@ export class Spells3D {
   private shakeAt = 0;
   private grid: SurfGrid | null = null;
   private floor: FireFloor | null = null;
+  /** Standing water and ice (fx/wet-ground.ts). */
+  private wetGround: WetGround | null = null;
   /** Every Arcane beam (fx/arcane.ts); `.impact` picks its impact variant. */
   readonly arcane: ArcaneBeams;
   /** Plain Earth's rock in flight and its impact (fx/earth.ts); its stones sit in the world scene (lit, shadowed) under lightRoot. */
@@ -214,7 +217,6 @@ export class Spells3D {
     this.air = new AirPaths(h);
     this.standins.ground = h; this.standins.air = this.air;
     this.weapons = new WeaponFx(h, this.air);
-    this.standins.weaponFrost = this.weapons.frostCells;
     this.show(this.weapons.group, 'weapons');
     this.show(this.standins.group, 'standins');
     this.lit(this.standins.plants, 'hedge');
@@ -332,6 +334,8 @@ export class Spells3D {
     }
     this.grid = new SurfGrid(simHeight);
     this.floor = new FireFloor(this.grid, 23);
+    this.wetGround = new WetGround(this.grid, simHeight, this.weapons.frostCells);
+    this.show(this.wetGround.decal.mesh, 'wet ground');
     this.show(this.floor.group, 'floor');
   }
 
@@ -457,7 +461,7 @@ export class Spells3D {
     this.arcNovas.group.visible = this.real('arcane') && !arcWave;
     prof.begin('arcane novas'); if (this.arcNovas.group.visible) this.arcNovas.update(t, this.fxCam, this.lights, o.localSeat ?? -1, o.castAt); prof.end();
     this.water.group.visible = this.real('water');
-    prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights, this.grid ?? null); prof.end();
+    prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights); prof.end();
     this.steam.group.visible = this.real('steam');
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
     this.lightning.group.visible = this.real('lightning');
@@ -494,6 +498,12 @@ export class Spells3D {
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
+    if (this.wetGround) {   // after the weapons: they say which ice is their frost
+      const wetOn = this.real('water') || this.real('ice');
+      prof.begin('wet ground');
+      if (wetOn) this.wetGround.update(w, t, this.real('water') ? this.water.rains : []); else this.wetGround.decal.cover(null);
+      prof.end();
+    }
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
@@ -564,7 +574,7 @@ export class Spells3D {
     this.releases.rewind(-1); this.air.reset();
     for (const l of this.logs) l.reset();
     this.fields.reset();
-    this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset();
+    this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset(); this.wetGround?.reset();
     for (const row of this.spraysBy) row.forEach(f => f.reset());
     this.arcane.reset();
   }
@@ -575,9 +585,9 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.quenches, this.floor, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.quenches, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
-    this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.grid = null;
+    this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }
 
   /**
@@ -589,6 +599,7 @@ export class Spells3D {
     if (!this.grid || !this.floor || this.standins.standin.fire) return;
     this.grid.update(w);
     this.floor.update(w.clock[0] / 60, null);
+    this.wetGround?.watch(w, w.clock[0] / 60);
   }
 
   private groundUnder(w: World, s: number): number { return this.simHeight(w.bodies.x[s], w.bodies.y[s]); }

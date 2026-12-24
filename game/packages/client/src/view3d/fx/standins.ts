@@ -201,7 +201,6 @@ export class Standins {
   }
 
   // ---- the floor ------------------------------------------------------------------------------------------------------
-  weaponFrost?: ReadonlySet<number>;
   private surfaces(w: World, f: StandinFrame): void {
     const { t, view = floorWindow(w) } = f;
     const s = w.surf, d = w.dims, B = this.batch;
@@ -219,9 +218,9 @@ export class Standins {
         continue;
       }
       if (k !== SURF.water && k !== SURF.ice) continue;
-      if (k === SURF.ice && this.weaponFrost?.has(c)) continue;
+      if (k === SURF.ice && !this.standin.cold) continue;   // wet-ground.ts
       const fade = Math.min(1, s.life[c] / 60), x0 = -d.w / 2 + (c % d.gw) * CELL, y0 = -d.h / 2 + Math.floor(c / d.gw) * CELL;
-      if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: water.ts
+      if (k === SURF.water) { if (this.standin.water) B.cell(B.tintBuf, x0, y0, CELL, scale(water.deep, 0.9 + 0.1 * Math.sin(t * 2 + c)), 0.5 * fade); }   // puddles: wet-ground.ts
       else { B.cell(B.tintBuf, x0, y0, CELL, ice.mid, 0.55 * fade); if (hash(c) < 0.12) B.cell(B.glowBuf, x0 + 0.1, y0 + 0.1, CELL * 0.3, ice.light, 0.5 * fade); }
     }
   }
@@ -246,8 +245,8 @@ export class Standins {
         }
         case ZONE.rain: {
           if (!this.standin.water && !Array.from({ length: N_EL }, (_, e) => e + 1).some((e) => e !== EL.water && z.els[k * N_EL + e - 1] > 0)) break;   // water.ts
-          B.ring(B.tintBuf, x, y, 0, r, P.deep, 0.12, P.deep, 0.3);
-          B.circle(B.tintBuf, x, y, r, 0.1, P.mid, 0.8 * fadeOut);
+          // (the wet floor under a mixed rain is the real one: wet-ground.ts)
+          if (this.standin.water) { B.ring(B.tintBuf, x, y, 0, r, P.deep, 0.12, P.deep, 0.3); B.circle(B.tintBuf, x, y, r, 0.1, P.mid, 0.8 * fadeOut); }
           // streaks falling from a cloud 6 u up
           const g = this.ground(x, y);
           for (let i = 0; i < 26; i++) {

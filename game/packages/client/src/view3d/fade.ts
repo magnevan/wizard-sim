@@ -282,6 +282,10 @@ function throughPrism(o: THREE.Vector3, d: THREE.Vector3, far: number, v: Vol): 
 export class Fader {
   enabled = true;
   private cutting = new Map<THREE.Object3D, Cutting>();
+  /** Counts the cuts begun and ended that change what a piece casts (shadow-keep.ts). */
+  casts = 0;
+  /** The meshes whose shadow is thinned now, as their piece is. */
+  *casting(): Generator<THREE.Mesh> { for (const f of this.cutting.values()) yield* f.depth.keys(); }
   private rc = new THREE.Raycaster();
   private from = new THREE.Vector3();
   private to = new THREE.Vector3();
@@ -466,6 +470,7 @@ export class Fader {
       m.material = Array.isArray(m.material) ? m.material.map((t) => cut(t, byVol)) : cut(m.material, byVol);
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = shadow(); }
     });
+    if (depth.size) this.casts++;
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
     return { o, k, mats, depth, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
@@ -481,6 +486,7 @@ export class Fader {
       for (const mt of Array.isArray(m.material) ? m.material : [m.material]) mt.dispose();
       m.material = orig;
     }
+    if (f.depth.size) this.casts++;
     for (const [m, orig] of f.depth) { m.customDepthMaterial?.dispose(); m.customDepthMaterial = orig; }
     f.o.cut?.(false);
   }

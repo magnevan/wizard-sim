@@ -21,6 +21,7 @@ import { setWaterColours } from '../lab/kit-water';
 import { applyMood, hazeAt, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../lab/mood';
 import { bakeContact, bakeLamps, useContact, type Crown } from '../lab/lamp-bake';
 import { syncInfirmary } from './infirmary';
+import { ShadowKeep } from './shadow-keep';
 import { BatteryView } from './battery';
 import { Townsfolk } from './townsfolk';
 import { Camera3D } from './camera3d';
@@ -94,6 +95,8 @@ export class View3D implements GameView {
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
   private shadowAsk = 4096;
+  /** The sun's shadow map: what stands still is kept between frames (shadow-keep.ts). */
+  readonly shadowKeep: ShadowKeep;
   sound: SoundDirector | null = null;
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
@@ -138,6 +141,11 @@ export class View3D implements GameView {
     this.scene.onAfterRender = () => { this.kit.batch?.uncull(); proxyMat.visible = true; };
     const shadows = this.renderer.shadowMap as unknown as { render(...a: unknown[]): void }, castAll = shadows.render;
     shadows.render = (...a) => { const was = proxyMat.visible; proxyMat.visible = true; castAll.apply(shadows, a); proxyMat.visible = was; };
+    this.shadowKeep = new ShadowKeep(this.renderer, {
+      scene: this.scene, still: this.kit.root, sun: this.sun,
+      on: () => optOn('keepshadows') && !this.switches.any,
+      cut: () => this.fader.casting(), version: () => `${this.fader.casts}`,
+    });
     this.camera = new Camera3D(this.kit);
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
@@ -177,10 +185,10 @@ export class View3D implements GameView {
     for (const k of ['mood', 'nightlevel', 'lamps', 'carry', 'moonshadow'] as const) onOption(k, () => { if (this.kit.name) { this.setMood(); this.spells.stage.rewarm(); } });
   }
 
-  /** The sun, if its shadow map is redrawn in the next render; a map left as it was must keep the matrices it was drawn with. */
+  /** The sun, if the next render draws the kit into its shadow map; a map left as it was must keep the matrices it was drawn with. */
   private casting(): THREE.DirectionalLight | null {
     const m = this.renderer.shadowMap;
-    return m.enabled && (m.autoUpdate || m.needsUpdate) ? this.sun : null;
+    return m.enabled && (m.autoUpdate || m.needsUpdate) && this.shadowKeep.due ? this.sun : null;
   }
 
   /** The scenes' nodes by category (census.ts): what the F7 census tab and scripts/frame-cost.mjs count. */
@@ -204,7 +212,7 @@ export class View3D implements GameView {
   setMood(): void {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[this.kit.name] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.setGrade();
+    this.setGrade(); this.shadowKeep.invalidate();
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
@@ -258,6 +266,7 @@ export class View3D implements GameView {
     this.ground.dispose();
     this.lampMap?.dispose();
     this.heightMap?.dispose();
+    this.shadowKeep.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hudCanvas.remove();
@@ -279,7 +288,7 @@ export class View3D implements GameView {
     this.setMood();
     this.fader.dispose();   // the old scene's cut pieces get their own materials back
     (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
-    this.ground.invalidate();
+    this.ground.invalidate(); this.shadowKeep.invalidate();
     this.fader.enabled = enabled;
     this.spells.stage.rewarm();
   }
@@ -426,9 +435,10 @@ export class View3D implements GameView {
     this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
     prof.end();
     prof.begin('grass pushers');
-    // the sun and its shadow box ride along with the view
+    // the sun and its shadow box follow the view (shadow-keep.ts)
     const t = this.camera.target;
-    sunAt(this.mood, t, this.sun.position); this.sun.target.position.copy(t);
+    this.camera.cam.updateMatrixWorld();
+    this.shadowKeep.place(t, (p, out) => sunAt(this.mood, p, out), this.camera.cam);
     // in a hazy mood: the haze below the lowest ground any wizard stands on, and the sun's way for the water's glitter (mood.ts)
     if (this.scene.fog) {
       let low = Infinity;
@@ -436,7 +446,7 @@ export class View3D implements GameView {
         if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
         const [x, y] = this.drawnAt(w, s, alpha); low = Math.min(low, ground(x, y).y);
       }
-      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, t, 1 / 0.6);
+      hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, this.sun.target.position, 1 / 0.6);
     }
     // the light each wizard carries at night, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {

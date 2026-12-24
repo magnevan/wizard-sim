@@ -179,6 +179,7 @@ function stems(r: Rnd, vines: Vine[], group: number): THREE.Mesh {
   const m = new THREE.Mesh(g, mat);
   m.customDepthMaterial = depth;   // (and so kit-batch.ts leaves it out of its batches: its shape moves with its level)
   m.castShadow = m.receiveShadow = true;
+  m.userData.shadowMoves = true;   // (view3d/shadow-keep.ts)
   return m;
 }
 

@@ -603,7 +603,7 @@ function rank(w: World, r: number): void {
     if (by < 0 || !inTheOpen(w, s) || shelter(w, b.x[s], b.y[s]) >= 0) continue;
     const ward = w.seats.ward[s] !== WARD.none;
     if (ward) w.events.push({ tick: w.clock[0], kind: 'fizzle', who: s, x: b.x[s], y: b.y[s], ev: EV.blocked, text: 'Glances off' });
-    hitEvent(w, s, applyHit(w, s, ARROW, 0, { scale: ((ward ? FLAME.warded : 1) * FLAME.arrow) / GEAR.arcane, heal: false, scald: false, freeze: false, source: by, dirX: 0, dirY: 1, push: 0 }), EL.arcane);
+    hitEvent(w, s, applyHit(w, s, ARROW, 0, { scale: ((ward ? FLAME.warded : 1) * FLAME.arrow) / GEAR.arcane, heal: false, scald: false, freeze: false, source: by, dirX: 0, dirY: 1, push: 0, pastWards: true }), EL.arcane);
   }
   // once a pane, however wide it is drawn: its own upkeep already grows with its width. why: design/2026-12-23-shield-walls-anywhere
   const close = (k: number): boolean => held.some((p, n) => p === k && src[n] >= 0);

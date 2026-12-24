@@ -53,7 +53,7 @@ const BOLT_REACH = 15;
 /** What an archer's arrow hits with: one arcane rune's worth (about 16 damage). It flies as a MISSILE.arrow. */
 const BOLT_ELS = new Uint8Array(N_EL);
 BOLT_ELS[EL.arcane - 1] = 1;
-const BOLT: Payload = { counts: BOLT_ELS, at: 0, heal: false, scald: false, freeze: false, mod: null, look: EL.arcane, formN: 1 };
+const BOLT: Payload = { counts: BOLT_ELS, at: 0, heal: false, scald: false, freeze: false, shot: true, mod: null, look: EL.arcane, formN: 1 };
 
 /** How much of its normal pace a chilled body keeps, walking and attacking. */
 const chillPace = (chill: number) => 1 - chillSlowOf(chill);

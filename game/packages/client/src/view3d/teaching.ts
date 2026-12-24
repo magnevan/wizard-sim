@@ -4,7 +4,7 @@
  * nothing). All of it is read from w.teach, so a rollback or a late joiner sees the same.
  */
 import * as THREE from 'three';
-import { LESSON, LESSON_PHASE, LESSON_SEAT, T, TS, benchAt, called, markerOf, nearestSeat, speakingFor, standAt, type World } from '@wizard-sim/sim';
+import { HOME, LESSON, LESSON_PHASE, LESSON_SEAT, T, TS, benchAt, byRing, called, goingHome, homeLamp, lanternFor, markerOf, nearestSeat, speakingFor, standAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { TEAMS } from '../art/px';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
@@ -12,12 +12,14 @@ import { smokeMesh } from '../world/kit-smoke';
 import { BODY_SCALE } from './bodies';
 
 const WARM = 0xffc878, AMBER = 0xff8a1a, FLAME = 0xffe9a4, VIOLET = 0xb070ff, HOT = new THREE.Color(0x8a24ff);
+/** cd: the light of the lanterns the wizards have lit again, on the bench, their robes and the paving. */
+const OWN = 42, EMBER = 0xff9a44, LIT = 0xffc050;
 /** u: a court lamp's glass above the ground and the smoked pane over it, and how far north of its marker the bench stands. */
-const LAMP_Y = 4.86, BENCH_NORTH = 5;
+export const LAMP_Y = 4.86, BENCH_NORTH = 5;
 const PANE = [0.54, 0.74, 0.54] as const;
 export const COURT_LAMPS = 4;
 /** u from the ground to the glass of the bench's lanterns (LESSON.lamps has where they are). The first graduate's, then one for each seat; the model's sixth, the second graduate's, stays dark. */
-const GLASS_Y = 2.3;
+export const GLASS_Y = 2.3;
 /** A lantern's six panes: how far out from its middle (just proud of the model's own), and how wide and tall. */
 const PANES = { out: 0.375, wide: 0.29, tall: 0.6 } as const;
 /** u the camera looks ahead to the bench while a wizard waits south of the star, how far south of its aim anyone may end up (the rune panel is there), and how quickly it eases (1/s). */
@@ -77,7 +79,7 @@ const held = (s: number): number => s < OUT ? s : s < OUT + HOLD ? OUT + (BACK -
 const CALM = Math.PI * 0.62;
 
 /** A soft round spot, made once: the halo every glow here is. */
-function halo(): THREE.Texture {
+export function halo(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -86,15 +88,30 @@ function halo(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
-/** The six panes of a lantern as one shape. */
-function lanternPanes(): THREE.BufferGeometry {
+/** How bright a wizard's own lantern is, `s` s after it lit (negative: dark): it catches and sputters for a second, then swells over 1 and holds at 1. */
+export function lanternLevel(s: number): number {
+  if (s < 0) return 0;
+  const steady = Math.min(1, Math.max(0, (s - 0.85) / 0.5)), swell = 0.35 * Math.exp(-(((s - 1.45) / 0.3) ** 2));
+  return (1 - steady) * (0.22 + 0.14 * Math.sin(s * 23) + 0.08 * Math.sin(s * 41)) + steady + swell;
+}
+
+/** A lantern's lit panes as one shape: all six, or without the `gone` that stayed broken. */
+function lanternPanes(gone: readonly number[] = []): THREE.BufferGeometry {
   const at: number[] = [], h = PANES.tall / 2;
   for (let k = 0; k < 6; k++) {
+    if (gone.includes(k)) continue;
     const a = (k + 0.5) * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), x = c * PANES.out, z = s * PANES.out, dx = -s * PANES.wide / 2, dz = c * PANES.wide / 2;
     const p = [[x - dx, -h, z - dz], [x + dx, -h, z + dz], [x + dx, h, z + dz], [x - dx, h, z - dz]];
     for (const n of [0, 1, 2, 0, 2, 3]) at.push(...p[n]);
   }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+
+/** Has the court lamp at m been lit again on the way back (sim homecoming.ts; its light is view3d/homecoming.ts's)? */
+function relit(w: World, m: { x: number; y: number }): boolean {
+  if (!goingHome(w)) return false;
+  const k = HOME.lamps.findIndex((g) => g.some((p) => { const [x, y] = byRing(w, p); return Math.hypot(x - m.x, y - m.y) < 1; }));
+  return k >= 0 && homeLamp(w, k) >= 0;
 }
 
 /** The camera looks a little toward the lanterns until the court's lamps are out, for whoever stands south of the star. */
@@ -154,6 +171,9 @@ export class TeachView {
   /** Each lantern's light: its glass, and the halo round it. */
   private readonly glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly halos: THREE.Sprite[] = [];
+  /** What a lantern is lit by in the morning, and once it has been burst and lights again (sim homecoming.ts). */
+  private readonly whole = lanternPanes();
+  private readonly mended = lanternPanes([2]);
   private readonly spots: THREE.Vector3[] = [];
   private readonly flash: THREE.Sprite;
   private readonly wave: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
@@ -186,9 +206,8 @@ export class TeachView {
       this.covers.add(d);
     }
     this.flash = glow(0x9a4cff);
-    const glass = lanternPanes();
     for (let k = 0; k < LESSON.lamps.length; k++) {
-      const g = new THREE.Mesh(glass, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+      const g = new THREE.Mesh(this.whole, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
       this.glass.push(g);
       this.group.add(g);
       // laid over what is behind it, not added to it: added light washes out on stone in the sun
@@ -233,10 +252,11 @@ export class TeachView {
     if (!this.covers.parent) this.parent.add(this.covers);
     const chokes = dying >= 0 && since < 0, k = chokes ? Math.max(0, (dying - STEADY) / (LESSON.burst - STEADY)) : 0;
     const bench = ground(at.x, at.y - BENCH_NORTH);
-    const clock = c.state[TS.clock] / T(1);
+    const clock = c.state[TS.clock] / T(1), home = goingHome(w);
 
     // the lit lanterns: warm, then brighter and quicker, violet, and nothing once they have burst
     this.spots.length = 0;
+    let burns = 0;
     // (none for the first graduate, if somebody walked out before her turn)
     const failed = dying < 0 ? Infinity : clock - dying, calls = phase === LESSON_PHASE.on && called(w);
     this.glass.forEach((g, n) => {
@@ -245,16 +265,29 @@ export class TeachView {
       g.position.set(bench.x + LESSON.lamps[n], bench.y + GLASS_Y, bench.z);
       // behind the lantern, as seen from the camera, so that its frame stays dark against the glow
       h.position.copy(g.position); h.position.y -= 0.1; h.position.z -= 0.55;
+      // the opening over, the first graduate's is lit when they come, and each wizard's own lights again as they walk up to it
+      const again = !home ? -1 : n === 0 ? homeLamp(w, HOME.lamps.length - 2) : lanternFor(w, seat);
+      g.geometry = home ? this.mended : this.whole;
+      if (again >= 0) {
+        g.visible = h.visible = true;
+        // (a wizard's own is the brightest thing there; the first graduate's only burns)
+        const level = n ? lanternLevel(again) : 0.6;
+        g.material.color.set(LIT).multiplyScalar(0.4 + 1.1 * Math.min(1, level)); g.material.opacity = 0.95; g.scale.setScalar(1);
+        h.material.color.set(AMBER); h.material.opacity = Math.min(1, 0.9 * level); h.scale.setScalar(2.2 + 1.6 * level);
+        if (n) { this.spots.push(g.position); burns += level; }
+        return;
+      }
       // a wizard who has been called sees which is theirs: a slow glint in their hat's colour
-      const theirs = !on && calls && n > 0 && !!(c.seat[seat] & LESSON_SEAT.in);
-      g.visible = h.visible = (on || theirs) && since < 0;
+      const theirs = n > 0 && (home ? w.seats.active[seat] === 1 : !on && calls && !!(c.seat[seat] & LESSON_SEAT.in));
+      g.visible = h.visible = theirs || (on && since < 0);
       if (theirs) {
         const glint = 0.5 + 0.5 * Math.sin(t * 3.2);
         g.material.color.set(TEAMS[seat % TEAMS.length].main); g.material.opacity = 0.35 + 0.35 * glint;
         h.material.color.set(TEAMS[seat % TEAMS.length].main); h.material.opacity = 0.25 + 0.4 * glint;
+        g.visible = !home;   // (at the end a dark glass with a coloured rim, so that nobody takes it for lit)
         g.scale.setScalar(1); h.scale.setScalar(1.7);
       }
-      if (!on) return;
+      if (!on || theirs) return;
       g.material.opacity = 0.95;
       this.spots.push(g.position);
       if (since >= 0) return;
@@ -269,7 +302,8 @@ export class TeachView {
     if (this.spots.length) { mid.set(0, 0, 0); for (const p of this.spots) mid.add(p); mid.divideScalar(this.spots.length); }
     this.light.position.copy(mid); this.light.position.z += 1.2;
     this.light.color.set(since < 0 ? WARM : VIOLET).lerp(HOT, k);
-    this.light.intensity = since < 0 ? (this.spots.length ? 14 + 50 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160;
+    if (home) { this.light.color.set(EMBER); this.light.intensity = OWN * Math.min(1.6, burns); this.light.position.y += 0.6; this.light.position.z += 0.5; }
+    else this.light.intensity = since < 0 ? (this.spots.length ? 14 + 50 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160;
 
     this.burst(mid, bench.y, since);
     this.smoke.visible = since > 0.3 && !over;
@@ -284,10 +318,10 @@ export class TeachView {
     const { rank } = this.order;
     this.order.at.forEach((m, n) => {
       const s = this.lamps[n], d = this.panes[n], left = m ? LAMP_FIRST + rank[n] * LAMP_NEXT - since : 0;
-      const out = since >= 0 && left <= 0;
+      const out = since >= 0 && left <= 0 && !(m && relit(w, m));
       // the next to go stutters first
       const stutter = since >= 0 && !out && left < 0.2 && Math.sin(t * 60) < 0;
-      s.visible = !!m && !out && !stutter;
+      s.visible = !!m && !out && !stutter && !goingHome(w);
       d.visible = !!m && (out || stutter);
       if (!m) return;
       s.position.copy(ground(m.x, m.y)); s.position.y += LAMP_Y;

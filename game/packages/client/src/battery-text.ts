@@ -59,7 +59,7 @@ export const OWN_FIRE: Partial<Record<number, BatteryPrompt>> = {
 };
 
 const LOTUS_STEP_UP: BatteryPrompt = { ...STEP_UP, head: 'Turrets failing! Take manual control' };
-const LOTUS_RING: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Fire nova' };
+const LOTUS_BLAST: BatteryPrompt = { ...DRIVING[BSTEP.ring]!, head: 'Shield down! Sweep them with fire' };
 
 /** u from a wizard within which a free lotus's circle is near enough to ask them onto it, once it is on their screen; and from the crystal within which they are shown the way to one. */
 const CIRCLE_NEAR = 12, CIRCLE_WAY = 45;
@@ -94,7 +94,7 @@ export function lessonPrompt(w: World, i: number, driving: boolean, lotus: boole
   if (step === BSTEP.hands && w.seats.used[i] & USED.handFire) return undefined;
   if (step >= BSTEP.hands) return OWN_FIRE[step];
   if (driving && w.seats.used[i] & (TAUGHT_BY[step] ?? 0)) return undefined;
-  if (driving) return lotus && step === BSTEP.ring ? LOTUS_RING : DRIVING[step];
+  if (driving) return lotus && step === BSTEP.ring ? LOTUS_BLAST : DRIVING[step];
   // (at a lotus the words wait for its circle; till then arrows on the ground lead there: view3d/battery.ts)
   if (step <= BSTEP.free) return !lotus ? STEP_UP : circleFor(w, i)?.near ? LOTUS_STEP_UP : undefined;
 }

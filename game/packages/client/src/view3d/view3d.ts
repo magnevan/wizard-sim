@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -294,7 +294,7 @@ export class View3D implements GameView {
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
     this.camera.pickBody = (w, ray, groundAt, but, square) => this.pickBody(w, ray, groundAt, but, square);
-    this.camera.missBody = (i, ray) => offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH;
+    this.camera.missBody = (w, i, ray) => (possessed(w, i) ? offLimbs(ray, (limb) => this.batteryView.flower(w, i, limb)) : offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH);
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {

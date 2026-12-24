@@ -57,6 +57,8 @@ export const WAY = {
   near: 45, leave: 55,
   /** s they look at whoever healed them, before they set off. */
   thanks: 4.2,
+  /** s more the pair stay, so that she can point the way on as they say they are off, and where she points (turns: up the road, west of them). */
+  points: 1.5, up: 0.5,
   /** The share of their pace they run down at, how near a point of the way counts as there (u), and s before they make for the next all the same. */
   run: 1.7, there: 1.5, patience: 30,
   /** The most a hit pushes one (u/s). */
@@ -83,8 +85,10 @@ export const wayfarerStruck = (w: World, _src: number, t: number, o: Blow): 'nud
 
 /** Ticks since wayfarer k was well, and whoever they stay with (0: not yet). */
 export const wellSince = (w: World, k: number): number => Math.min(w.inf!.wayT[k], w.inf!.wayT[WAYSIDE[k].with ?? k]);
+/** s after they are well that wayfarer k runs: the pair stay to point the way on first. */
+const offAfter = (k: number): number => WAY.thanks + (WAYSIDE[k].holds ? WAY.points : 0);
 /** Is wayfarer k on the way down? */
-export const setOff = (w: World, k: number): boolean => wellSince(w, k) >= T(WAY.thanks);
+export const setOff = (w: World, k: number): boolean => wellSince(w, k) >= T(offAfter(k));
 /** Stands wayfarer body i where it is: hurt, or not yet on the way (Mode.planted)? */
 export const wayfarerStays = (w: World, i: number): boolean => { const k = wayfarerOf(w, i); return k >= 0 && !setOff(w, k); };
 /** The point wayfarer k walks to, u from the well; the two of a pair keep side by side. */
@@ -180,6 +184,13 @@ export function lateWayside(w: World): void {
 
 /** s after they are well that they say where they are off to. */
 const OFF_AT = 2.9;
+/** How long, in ticks, wayfarer k has stood since saying where they are off to, or -1: not saying it, or gone. */
+export const pointing = (w: World, k: number): number => {
+  const t = w.inf ? wellSince(w, k) - T(OFF_AT) : -1;
+  return t >= 0 && !setOff(w, k) ? t : -1;
+};
+/** Ticks till wayfarer k, who is pointing, runs. */
+export const pointLeft = (w: World, k: number): number => T(offAfter(k)) - wellSince(w, k);
 /** Is wayfarer k about to set off? Their word on where to is due. */
 export const settingOff = (w: World, k: number): boolean => { const t = w.inf ? wellSince(w, k) : 0; return t >= T(OFF_AT) && t < T(OFF_AT + 1); };
 /** Was wayfarer k, and whoever they stay with, all well within the last second? Their line is due. */

@@ -127,6 +127,8 @@ export interface IceSite {
   readonly lasts: number;
   /** Something Fire only makes steam: may be asked for every cell a cast reaches. */
   readonly steams?: (w: World, x: number, y: number) => void;
+  /** Something else that Water and Fire do something to: its middle, u round it that they have to touch, and what they do. */
+  readonly core?: { readonly x: number; readonly y: number; readonly r: number; readonly touch: (w: World, el: number) => void };
   /** Land with no way off it on foot yet: whoever went into the water from there comes out elsewhere. */
   readonly cutOff?: (w: World, x: number, y: number) => boolean;
   /** Land over the water that it puts a wizard out on as well, once they may be there. */
@@ -173,6 +175,7 @@ export function touchBay(w: World, c: number, el: number): boolean {
   const o = iceSite(w);
   if (el === EL.fire && (c === cellAt(w, ...o.crystal) || (o.gem && nearGem(w, o, c)))) warmCrystal(w);
   if (el === EL.fire && o.steams) o.steams(w, ...middle(w, c));
+  if (o.core && (el === EL.water || el === EL.fire)) { const [x, y] = middle(w, c); if (len(x - o.core.x, y - o.core.y) <= o.core.r) o.core.touch(w, el); }
   if (!o.bay[c]) return false;
   const s = w.surf, open = o.bay[c] === 2 || w.ice!.state[IS.open];
   const next = el === EL.cold ? (open ? SURF.floe : SURF.none) : el === EL.fire ? (open ? SURF.none : SURF.hole) : s.kind[c];
@@ -190,6 +193,10 @@ export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y
   const o = iceSite(w), [x0, y0, x1, y1] = o.near;
   if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
+  if (o.core && (has(EL.water) || has(EL.fire)) && has(EL.water) !== has(EL.fire) && !(has(EL.fire) && has(EL.life))) {
+    const { x: cx, y: cy, r: cr, touch } = o.core;
+    if (inside(cx, cy) || RIM.some(([rx, ry]) => inside(cx + rx * cr, cy + ry * cr))) touch(w, has(EL.water) ? EL.water : EL.fire);
+  }
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
   const [gx0, gy0] = o.crystal;

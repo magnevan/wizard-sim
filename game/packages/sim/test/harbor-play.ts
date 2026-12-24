@@ -1,5 +1,5 @@
 // Scripted play of the opening's harbor (harbor.ts) for its tests and its measuring: real inputs from the checkpoint on.
-import { BTN, EL, BAY, ICE_PHASE, IS, MAX_SEATS, PHASE, T, byStore, createWorld, harborPhase, inBox, openWater, step, type PlayerInput, type World } from '../src';
+import { BTN, EL, BAY, ICE_PHASE, IS, LAMP_PHASE, LS, MAX_SEATS, PHASE, T, byStore, createWorld, freezeRound, harborPhase, isWet, inBox, openWater, step, type PlayerInput, type World } from '../src';
 import { aimAt, begin, casting, fightInput, foe, goTo, hands, inputs, rune, type Fight, type Hands, type Walk } from './ice-play';
 
 /** At the stair's foot, the look round over (unless `look`). */
@@ -88,6 +88,7 @@ export interface Over { seconds: number; falls: number; longest: number; casts: 
 export function crossGap(n: number, way: Lay, behind: readonly number[] = [], limit = 40, spent = false): Over {
   const w = gap(n), h = hands(), out: Over = { seconds: -1, falls: 0, longest: 0, casts: 0, arrived: [] }, [x0, y0] = byStore(w, [GAP_X[0] + 1.4, LANE_Y]), b = w.bodies, wet = [0, 0, 0, 0], road = byStore(w, [0, ROAD_Y])[1];
   if (spent) for (const el of [EL.life, EL.fire, EL.water]) w.seats.runes[el - 1] = 0;
+  w.lamp!.state[LS.phase] = LAMP_PHASE.dark; // (the way over alone, without the lightning beyond it)
   for (let i = 0; i < n; i++) { b.x[i] = x0 + (i ? behind[i - 1] : 0); b.y[i] = i ? road : y0; }
   let still = 0;
   for (let t = 0; t < limit * 60; t++) {
@@ -98,5 +99,44 @@ export function crossGap(n: number, way: Lay, behind: readonly number[] = [], li
     still = Math.abs(b.x[0] - x) < 0.01 && !onRock(w, 0) ? still + 1 : 0; out.longest = Math.max(out.longest, still / 60);
     if (out.arrived.filter((v) => v !== undefined).length === n) { out.seconds = t / 60; break; }
   }
+  return out;
+}
+
+export type Climb = 'careless' | 'warded' | 'shielded' | 'rim' | 'dried';
+/** Where the lighthouse's well is worked from, u from the crystal. */
+export const BY_LAMP: readonly [number, number] = [-74.5, 53];
+export interface Climbed { seconds: number; thrown: number; stung: number; falls: number; hp: number; longest: number; top: number[] }
+/**
+ * The party over the gap (on ice that is laid for them) and up to the lighthouse, `n` of them 2 u apart: straight up the old
+ * road, with a ward on themselves (Water's or plain Shield), by the rock's dry south rim, or drying themselves with Fire when wet.
+ * Seconds from the first one's step ashore until everybody is at the well; `longest`: s that anybody took from their own.
+ */
+export function climb(n: number, how: Climb, seed = 0, limit = 60): Climbed {
+  const w = gap(n), b = w.bodies, hs = Array.from({ length: n }, hands), out: Climbed = { seconds: -1, thrown: 0, stung: 0, falls: 0, hp: 100, longest: 0, top: [] }, on: number[] = [], wet = [0, 0, 0, 0], raised = [0, 0, 0, 0];
+  for (let t = 0; t < seed; t++) step(w, inputs({}));
+  for (let i = 0; i < n; i++) { [b.x[i], b.y[i]] = byStore(w, [-22 + i * 2, LANE_Y]); }
+  let first = -1;
+  for (let t = 0; t < limit * 60; t++) {
+    const by: Record<number, Partial<PlayerInput>> = {};
+    for (let i = 0; i < n; i++) {
+      const [x, y] = from(w, i);
+      if (x < -20 && x > -40) freezeRound(w, b.x[i], b.y[i], 2);
+      const there = Math.hypot(x - BY_LAMP[0], y - BY_LAMP[1]) < 1.6 + i * 0.8;
+      if (on[i] === undefined && x < -41) { on[i] = t; if (first < 0) first = t; }
+      if (there) out.top[i] ??= (t - on[i]) / 60;
+      const way: [number, number] = x > -37 ? [-38, LANE_Y] : x > -42 && how !== 'rim' ? [-43, 55] : how === 'rim' && x > -57 ? (x > -44 ? [-45, 58.6] : [-58, 58]) : x > -62 ? [-63, 55.5] : [...BY_LAMP];
+      const go = there ? {} : goTo(w, i, ...byStore(w, way), 0.3), c = casting(hs[i]);
+      by[i] = { ...go, ...c, ...(how === 'warded' && c?.press0 ? { press1: EL.shield } : {}) };
+      if (c) continue;
+      if (how === 'warded' && !raised[i] && x < -24) { raised[i] = 1; begin(hs[i], EL.water, BTN.self, 6); }
+      if (how === 'shielded' && !raised[i] && x < -24) { raised[i] = 1; begin(hs[i], EL.shield, BTN.self, 6); }
+      if (how === 'dried' && x < -41 && isWet(w, i) && rune(w, i, EL.fire) >= 1) begin(hs[i], EL.fire, BTN.self, 6);
+    }
+    step(w, inputs(by));
+    for (const e of w.events) if (e.kind === 'hit' && e.look === EL.lightning && e.who >= 0 && e.who < n) { if (b.down[e.who]) out.thrown++; else out.stung++; }
+    for (let i = 0; i < n; i++) { const d = w.ice!.wetT[i]; if (d && !wet[i]) out.falls++; wet[i] = d; out.hp = Math.min(out.hp, b.hp[i]); }
+    if (out.top.filter((v) => v !== undefined).length === n) { out.seconds = (t - first) / 60; break; }
+  }
+  out.longest = Math.max(...out.top.map((v) => v ?? Infinity));
   return out;
 }

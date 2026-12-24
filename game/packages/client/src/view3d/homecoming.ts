@@ -13,9 +13,10 @@ import { LAMP_PANE, setWallGlow } from '../world/kit-lights';
 import { BODY_SCALE } from './bodies';
 import type { BodyFx } from './fx/infusion';
 import { GroundArrow } from './ground-arrow';
-import { BENCH_NORTH, GLASS_Y, LAMP_Y, halo } from './teaching';
+import { BENCH_NORTH, GLASS_Y, LAMP_Y, halo, lanternLevel } from './teaching';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
+type At = readonly [number, number];
 
 /** The passage's lanterns hang on its walls: u over its floor of their glass, and which groups of HOME.lamps they are. */
 const WALL_Y = 5.41, WALLS = [1, 8] as const;
@@ -28,7 +29,7 @@ const HALO = 3.6, POOL = 9, SHINE = 0.8, SPILL = 0.3;
 /** How much brighter the armillary's channels run once the trouble is over, and s until they do. */
 const BRIGHT = 1.1, BRIGHTENS = 3;
 /** u from the view's middle within which any of this is drawn. */
-const SEEN = 48;
+const SEEN = 60;
 
 /** How bright a lamp is, `s` s after it lit (negative: dark): 0, then over 1 as it catches, then 1. */
 export function lampLevel(s: number): number {
@@ -36,35 +37,58 @@ export function lampLevel(s: number): number {
   return u >= 1 ? 1 : u + FLARE * Math.sin(Math.PI * u);
 }
 
-/** Who waits in the court: a model, where from the bench's marker (u), and its clip; `joy` is one they play as a wizard's lantern lights, from which second of it and for how long. */
-const PEOPLE: readonly { slug: string; at: readonly [number, number]; move: string; joy?: readonly [string, number, number] }[] = [
+/**
+ * Who waits in the court: a model, where from the bench's marker (u), and its clip; `joy` is one they play as a wizard's lantern
+ * lights, from which second of it and for how long; `to` the ground they walk to once the first lantern has lit, round those at
+ * the bench, `after` more s than the rest; `holds` what they keep in their hands: the swords are put away.
+ */
+const PEOPLE: readonly { slug: string; at: At; move: string; to: readonly At[]; after?: number; joy?: readonly [string, number, number]; holds?: readonly string[] }[] = [
   // west of the star, the infirmary's: the nurse, and two who can stand again
-  { slug: 'nurse', at: [-19.4, 1.2], move: 'idle' },
-  { slug: 'wounded2', at: [-21.2, -0.4], move: 'idle' },
-  { slug: 'wounded~dock-porter', at: [-20.1, 3.9], move: 'idle' },
-  // north of it, the water well's keeper and the harbor's people
-  { slug: 'well-keeper', at: [-17.6, -2.6], move: 'idle' },
-  { slug: 'wounded~dock-cook', at: [-15.4, -4.3], move: 'idle' },
-  { slug: 'young-soldier~dock-boy', at: [-13.8, -3.6], move: 'idle' },
-  { slug: 'wounded2~dock-sister', at: [-16.6, -5.2], move: 'idle' },
+  { slug: 'nurse', at: [-19.4, 1.2], move: 'idle', to: [[-5.4, 1]] },
+  { slug: 'wounded2', at: [-21.2, -0.4], move: 'idle', to: [[-7.4, 0.6]] },
+  { slug: 'wounded~dock-porter', at: [-20.1, 3.9], move: 'idle', to: [[-5.6, 3.5]] },
+  // north of it, the water well's keeper and the harbor's people, who go round the statue
+  { slug: 'well-keeper', at: [-17.6, -2.6], move: 'idle', to: [[-11, 0.8], [-9.6, -0.4]], holds: ['wrench'] },
+  { slug: 'wounded~dock-cook', at: [-15.4, -4.3], move: 'idle', to: [[-13, 1], [-7.9, 2.9]] },
+  { slug: 'young-soldier~dock-boy', at: [-13.8, -3.6], move: 'idle', to: [[-11.5, 0.8], [-3.5, 1.6]] },
+  { slug: 'wounded2~dock-sister', at: [-16.6, -5.2], move: 'idle', to: [[-14, 1], [-10.1, 1.9]] },
   // east of it, the guards and the first of the morning's graduates
-  { slug: 'guard', at: [-0.6, 2.7], move: 'idle' },
-  { slug: 'young-soldier', at: [1.2, 4], move: 'idle' },
-  { slug: 'graduate-2', at: [-4.6, -1], move: 'watch', joy: ['cheer', 0.3, 2.6] },
-  { slug: 'graduate-1', at: [-18.6, 7], move: 'watch', joy: ['cheer', 4.6, 3.6] },
+  { slug: 'guard', at: [-0.6, 2.7], move: 'idle', to: [[2.3, 1.4]] },
+  { slug: 'young-soldier', at: [1.2, 4], move: 'idle', to: [[3.8, 3.4]] },
+  { slug: 'graduate-2', at: [-4.6, -1], move: 'watch', to: [], joy: ['cheer', 0.3, 2.6], holds: ['hilt-left'] },
+  { slug: 'graduate-1', at: [-18.6, 7], move: 'watch', to: [[-1.4, 2.6]], after: 2.4, joy: ['cheer', 4.6, 3.6], holds: ['hilt'] },
 ];
+/** s after the first lantern that the first of them sets off, s between them, and u/s. */
+const GATHER = 1.4, APART = 0.12, STROLL = 3.1;
 /** Half-life (s) of the blend from one move into the next, and how fast they turn (per s). */
 const BLEND = 0.12, TURN = 5;
-/** Where they stand (sim u), for the words over people's heads to keep clear of; none until the way back begins. */
+
+/** s since the first lantern lit; negative before. */
+const firstLit = (w: World): number => { let s = -1; for (let i = 0; i < MAX_SEATS; i++) s = Math.max(s, lanternFor(w, i)); return s; };
+/** Where the nth of PEOPLE is, u from the bench's marker, `lit` s after the first lantern, and which way they walk; no `face`: they stand. */
+export function waiting(n: number, lit: number): { x: number; y: number; face?: number } {
+  const p = PEOPLE[n];
+  let [x, y] = p.at, d = Math.max(0, lit - GATHER - n * APART - (p.after ?? 0)) * STROLL;
+  if (!d) return { x, y };
+  for (const [tx, ty] of p.to) {
+    const l = Math.hypot(tx - x, ty - y);
+    if (d < l) return { x: x + (tx - x) * d / l, y: y + (ty - y) * d / l, face: Math.atan2(ty - y, tx - x) };
+    d -= l; x = tx; y = ty;
+  }
+  return { x, y };
+}
+/** Where they are (sim u), for the words over people's heads to keep clear of; none until the way back begins. */
 export function waitingSpots(w: World): [number, number][] {
-  const at = goingHome(w) ? benchAt(w) : undefined;
-  return at ? PEOPLE.map((p) => [at.x + p.at[0], at.y + p.at[1]]) : [];
+  const at = goingHome(w) ? benchAt(w) : undefined, lit = firstLit(w);
+  return at ? PEOPLE.map((_, n) => { const p = waiting(n, lit); return [at.x + p.x, at.y + p.y]; }) : [];
 }
 
 /** s after a wizard's lantern has lit that their letter lifts from its foot, that its seal breaks, and that it is open to read (letter.ts). */
-export const LETTER = { lifts: 0.7, breaks: 1.9, opens: 2.5 } as const;
-/** A letter's paper, u; how far south of the lantern's middle and over the bench it leans, and how far it lifts. */
-const PAPER = [0.62, 0.42] as const, LEANS = [0.5, -0.38] as const, LIFTS = 3.1;
+export const LETTER = { lifts: 1.8, breaks: 3.1, opens: 3.8 } as const;
+/** A letter's paper, u; how far south of the lantern's middle and over the bench it leans; where its wizard holds it, u toward the camera and up, and how much larger; u from their lantern past which it is put away. */
+const PAPER = [0.62, 0.42] as const, LEANS = [0.5, -0.38] as const, HELD = [0.95, 1.35] as const, LARGER = 2, AWAY = 7;
+/** A lit lantern's light on the bench and the paving before it: u wide, u south of the lantern, how much of it shows. */
+const THROWS = { wide: 8, south: 1.7, k: 0.5 } as const;
 /** Gold off the breaking seal. */
 const FLECKS = 26, FLECK_S = 0.9;
 
@@ -94,19 +118,21 @@ const smooth = (k: number): number => { const e = Math.max(0, Math.min(1, k)); r
 export class HomeLook {
   /** 1 for a screen that takes part, settled as it begins; undefined with none under way. */
   private joins?: number;
-  /** How far (sim u) to aim from the followed wizards' middle (cx, cy), and how far to pull out; dt in real seconds. */
-  frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
+  /** How far (sim u) to aim from the followed wizards' middle (cx, cy), who reach `half` u either way of it, and how far to pull out, so that they and the lamps share the picture. */
+  frame(w: World, cx: number, cy: number, half: number, viewH: number): { x: number; y: number; pull: number } {
     const k = homeLook(w);
     if (k === undefined) { this.joins = undefined; return { x: 0, y: 0, pull: 1 }; }
     const [x, y] = byRing(w, LOOKS.at), near = Math.hypot(cx - x, cy - y);
     // (whoever is on the way already has the lamps before them)
     this.joins ??= near > LOOKS.has && near < LOOKS.near ? 1 : 0;
     const e = this.joins * smooth(k / 0.3) * (1 - smooth((k - 0.72) / 0.28));
-    return { x: (x - cx) * e, y: (y - cy) * e, pull: 1 + LOOKS.pull * e };
+    const pull = Math.max(1, Math.min(LOOKS.most, (cy - y + half) / (viewH * (LOOKS.over + LOOKS.under))));
+    const north = Math.max(0, Math.min(cy - y, viewH * pull * LOOKS.under - half));
+    return { x: (x - cx) * 0.6 * e, y: -north * e, pull: 1 + (pull - 1) * e };
   }
 }
-/** Where it aims, u from the armillary's middle; u from there within which one has it in the picture, and past which one is somewhere else; how far it pulls out. */
-const LOOKS = { at: [0, -61], has: 12, near: 95, pull: 0.35 } as const;
+/** What it has to show, u from the armillary's middle; u from there within which one has it in the picture, and past which one is somewhere else; the most it pulls out; the shares of the view's height it shows over its aim, and under it clear of the rune panel. */
+const LOOKS = { at: [0, -55], has: 12, near: 95, most: 2.9, over: 0.5, under: 0.22 } as const;
 
 /** Whoever walks back with them has empty hands; how they go is the body's own (bodies.ts). */
 export function homeBodyFx(w: World, i: number): BodyFx | null {
@@ -128,6 +154,8 @@ export class HomeView {
   private readonly letters: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   /** The shine before each lit lantern on the bench: its panes are small, and the sun is on them. */
   private readonly shines: THREE.Sprite[] = [];
+  /** The light each lit lantern throws on what is before it. */
+  private readonly throws: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly sealed: THREE.Texture;
   private readonly opened: THREE.Texture;
   private readonly flecks: THREE.InstancedMesh;
@@ -154,8 +182,10 @@ export class HomeView {
     this.sealed = paper(true); this.opened = paper(false);
     for (let s = 0; s < MAX_SEATS; s++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(...PAPER), new THREE.MeshBasicMaterial({ map: this.sealed, side: THREE.DoubleSide }));
-      const g = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      this.letters.push(m); this.shines.push(g); this.court.add(m, g);
+      // (laid over what is there, not added to it: added light washes out to white on stone in the sun)
+      const g = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xff9414, transparent: true, depthWrite: false }));
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, color: 0xffa02c, transparent: true, depthWrite: false }));
+      this.letters.push(m); this.shines.push(g); this.throws.push(l); this.court.add(m, g, l);
     }
     this.flecks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xffd070, toneMapped: false }), FLECKS * MAX_SEATS);
     this.flecks.frustumCulled = false;
@@ -180,7 +210,7 @@ export class HomeView {
     if (!home || Math.hypot(there.x - view.x, there.z - view.z) > SEEN) { this.court.removeFromParent(); return; }
     if (!this.court.parent) this.parent.add(this.court);
     this.stand(w, bench, now / 1000, ground);
-    this.post(w, bench, now / 1000, ground);
+    this.post(w, bench, now / 1000, drawn, ground);
   }
 
   /** The lamps: a cover over each one's glass, smoked while it is out, and its light once it is lit. */
@@ -227,14 +257,15 @@ export class HomeView {
   private stand(w: World, bench: { x: number; y: number }, t: number, ground: Ground): void {
     const ease = 1 - Math.exp(-TURN * Math.min(0.1, Math.max(0, t - this.last)));
     this.last = t;
+    const lit = firstLit(w);
     let joy = Infinity;
     for (let s = 0; s < MAX_SEATS; s++) { const l = lanternFor(w, s); if (l >= 0) joy = Math.min(joy, l); }
     PEOPLE.forEach((p, n) => {
       const m = model(p.slug);
       if (!m) return;   // still loading
-      const x = bench.x + p.at[0], y = bench.y + p.at[1];
+      const on = waiting(n, lit), x = bench.x + on.x, y = bench.y + on.y;
       let e = this.people[n];
-      const s = nearestSeat(w, x, y), to = s >= 0 ? Math.atan2(w.bodies.y[s] - y, w.bodies.x[s] - x) : Math.PI / 2;
+      const s = nearestSeat(w, x, y), to = on.face ?? (s >= 0 ? Math.atan2(w.bodies.y[s] - y, w.bodies.x[s] - x) : Math.PI / 2);
       if (!e) {
         const inst = instance(p.slug, m, litLook), holder = tag(new THREE.Group(), 'bodies');
         inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -245,25 +276,28 @@ export class HomeView {
       e.holder.position.copy(ground(x, y));
       e.holder.updateMatrixWorld(true);
       e.face += Math.atan2(Math.sin(to - e.face), Math.cos(to - e.face)) * ease;
-      const cheers = p.joy && joy < p.joy[2], move = cheers ? p.joy![0] : p.move, dur = m.meta.clips[move]?.duration ?? 1;
-      pose(e.inst, m, { move, t: cheers ? p.joy![1] + joy : (t + n * 1.37) % dur, face: e.face, flash: false, hl: BLEND, now: t }, `home ${p.slug}`);
+      const cheers = on.face === undefined && p.joy && joy < p.joy[2], move = on.face !== undefined ? 'walk' : cheers ? p.joy![0] : p.move, dur = m.meta.clips[move]?.duration ?? 1;
+      pose(e.inst, m, { move, t: cheers ? p.joy![1] + joy : (t + n * 1.37) % dur, face: e.face, flash: false, hl: BLEND, now: t, props: p.holds ?? [] }, `home ${p.slug}`);
     });
   }
 
-  /** Each wizard's letter: sealed at their lantern's foot, up to them as it lights, and its seal breaks. */
-  private post(w: World, bench: { x: number; y: number }, t: number, ground: Ground): void {
+  /** Each wizard's letter: sealed at their lantern's foot, into their hands once it has lit, and there its seal breaks. It is put away while they are off elsewhere. */
+  private post(w: World, bench: { x: number; y: number }, t: number, drawn: (seat: number) => readonly [number, number], ground: Ground): void {
     const b = ground(bench.x, bench.y - BENCH_NORTH);
     let n = 0;
     this.letters.forEach((m, s) => {
-      const shine = this.shines[s], level = lampLevel(lanternFor(w, s));
+      const shine = this.shines[s], thrown = this.throws[s], level = lanternLevel(lanternFor(w, s));
       m.visible = w.seats.active[s] === 1;
-      shine.visible = m.visible && level > 0;
-      shine.position.set(b.x + LESSON.lamps[s + 1], b.y + GLASS_Y, b.z + 0.45); shine.scale.setScalar(2.4 * (0.7 + 0.3 * level)); shine.material.opacity = Math.min(1, 0.6 * level);
+      shine.visible = thrown.visible = m.visible && level > 0;
+      shine.position.set(b.x + LESSON.lamps[s + 1], b.y + GLASS_Y, b.z + 0.45); shine.scale.setScalar(2.6 * (0.6 + 0.4 * level)); shine.material.opacity = Math.min(1, 0.62 * level);
+      thrown.position.set(b.x + LESSON.lamps[s + 1], b.y + 0.1, b.z + THROWS.south); thrown.scale.setScalar(THROWS.wide); thrown.material.opacity = Math.min(1, THROWS.k * level);
       if (!m.visible) return;
       const lit = lanternFor(w, s), up = smooth((lit - LETTER.lifts) / 1), x = b.x + LESSON.lamps[s + 1], broken = lit >= LETTER.breaks;
-      m.position.set(x, b.y + GLASS_Y + LEANS[1] + LIFTS * up + 0.06 * up * Math.sin(t * 2.2), b.z + LEANS[0] + 0.9 * up);
-      m.rotation.set(-0.35 - 0.35 * up, 0, (1 - up) * 0.12 * (s % 2 ? 1 : -1));
-      m.scale.setScalar(1 + 0.4 * up);
+      const [hx, hy] = drawn(s), hand = ground(hx, hy), off = Math.hypot(hx - bench.x - LESSON.lamps[s + 1], hy - bench.y - LESSON.front);
+      // (over the wizard's head on its way from the bench, not through them)
+      m.position.set(x + (hand.x - x) * up, (b.y + GLASS_Y + LEANS[1]) * (1 - up) + (hand.y + HELD[1] + 0.05 * Math.sin(t * 2.2)) * up + 2.4 * up * (1 - up) * 2, (b.z + LEANS[0]) * (1 - up) + (hand.z + HELD[0]) * up);
+      m.rotation.set(-0.35 - 0.4 * up, 0, (1 - up) * 0.12 * (s % 2 ? 1 : -1));
+      m.scale.setScalar(Math.max(1e-3, (1 + (LARGER - 1) * up) * (1 - up * smooth((off - AWAY) / 1.5))));
       m.material.map = broken ? this.opened : this.sealed;
       const f = (lit - LETTER.breaks) / FLECK_S;
       if (f < 0 || f >= 1) return;

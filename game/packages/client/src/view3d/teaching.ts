@@ -12,6 +12,8 @@ import { smokeMesh } from '../world/kit-smoke';
 import { BODY_SCALE } from './bodies';
 
 const WARM = 0xffc878, AMBER = 0xff8a1a, FLAME = 0xffe9a4, VIOLET = 0xb070ff, HOT = new THREE.Color(0x8a24ff);
+/** cd: the light of the lanterns the wizards have lit again, on the bench, their robes and the paving. */
+const OWN = 42, EMBER = 0xff9a44, LIT = 0xffc050;
 /** u: a court lamp's glass above the ground and the smoked pane over it, and how far north of its marker the bench stands. */
 export const LAMP_Y = 4.86, BENCH_NORTH = 5;
 const PANE = [0.54, 0.74, 0.54] as const;
@@ -84,6 +86,13 @@ export function halo(): THREE.Texture {
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+/** How bright a wizard's own lantern is, `s` s after it lit (negative: dark): it catches and sputters for a second, then swells over 1 and holds at 1. */
+export function lanternLevel(s: number): number {
+  if (s < 0) return 0;
+  const steady = Math.min(1, Math.max(0, (s - 0.85) / 0.5)), swell = 0.35 * Math.exp(-(((s - 1.45) / 0.3) ** 2));
+  return (1 - steady) * (0.22 + 0.14 * Math.sin(s * 23) + 0.08 * Math.sin(s * 41)) + steady + swell;
 }
 
 /** A lantern's lit panes as one shape: all six, or without the `gone` that stayed broken. */
@@ -247,6 +256,7 @@ export class TeachView {
 
     // the lit lanterns: warm, then brighter and quicker, violet, and nothing once they have burst
     this.spots.length = 0;
+    let burns = 0;
     // (none for the first graduate, if somebody walked out before her turn)
     const failed = dying < 0 ? Infinity : clock - dying, calls = phase === LESSON_PHASE.on && called(w);
     this.glass.forEach((g, n) => {
@@ -260,9 +270,11 @@ export class TeachView {
       g.geometry = home ? this.mended : this.whole;
       if (again >= 0) {
         g.visible = h.visible = true;
-        g.material.color.set(FLAME); g.material.opacity = 0.95; g.scale.setScalar(1);
-        h.material.color.set(AMBER); h.material.opacity = 0.85; h.scale.setScalar(2.6 + 3.4 * Math.max(0, 1 - again / 0.8));
-        this.spots.push(g.position);
+        // (a wizard's own is the brightest thing there; the first graduate's only burns)
+        const level = n ? lanternLevel(again) : 0.6;
+        g.material.color.set(LIT).multiplyScalar(0.4 + 1.1 * Math.min(1, level)); g.material.opacity = 0.95; g.scale.setScalar(1);
+        h.material.color.set(AMBER); h.material.opacity = Math.min(1, 0.9 * level); h.scale.setScalar(2.2 + 1.6 * level);
+        if (n) { this.spots.push(g.position); burns += level; }
         return;
       }
       // a wizard who has been called sees which is theirs: a slow glint in their hat's colour
@@ -272,6 +284,7 @@ export class TeachView {
         const glint = 0.5 + 0.5 * Math.sin(t * 3.2);
         g.material.color.set(TEAMS[seat % TEAMS.length].main); g.material.opacity = 0.35 + 0.35 * glint;
         h.material.color.set(TEAMS[seat % TEAMS.length].main); h.material.opacity = 0.25 + 0.4 * glint;
+        g.visible = !home;   // (at the end a dark glass with a coloured rim, so that nobody takes it for lit)
         g.scale.setScalar(1); h.scale.setScalar(1.7);
       }
       if (!on || theirs) return;
@@ -289,7 +302,7 @@ export class TeachView {
     if (this.spots.length) { mid.set(0, 0, 0); for (const p of this.spots) mid.add(p); mid.divideScalar(this.spots.length); }
     this.light.position.copy(mid); this.light.position.z += 1.2;
     this.light.color.set(since < 0 ? WARM : VIOLET).lerp(HOT, k);
-    if (home) { this.light.color.set(WARM); this.light.intensity = this.spots.length ? 30 : 0; }
+    if (home) { this.light.color.set(EMBER); this.light.intensity = OWN * Math.min(1.6, burns); this.light.position.y += 0.6; this.light.position.z += 0.5; }
     else this.light.intensity = since < 0 ? (this.spots.length ? 14 + 50 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160;
 
     this.burst(mid, bench.y, since);

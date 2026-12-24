@@ -656,7 +656,7 @@ export class View3D implements GameView {
       // and out over the court for the ring off its track (ring-look.ts)
       const court = this.ringLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and once to the way back, as its lamps light (homecoming.ts)
-      const home = this.homeLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
+      const home = this.homeLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, this.camera.viewH);
       this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, home.pull);
       this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + home.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + home.y - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }

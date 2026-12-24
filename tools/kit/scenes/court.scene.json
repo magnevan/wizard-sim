@@ -160,7 +160,7 @@
     {"id": "s18", "kind": "setpiece", "name": "the armillary", "piece": "setpiece.armillary", "at": [72.5, 56.5], "front": "S", "scale": 1.5},
     {"kind": "setpiece", "name": "the sunk plaza floor", "piece": "setpiece.plaza-disc", "at": [72.5, 56.5], "front": "S", "id": "s19", "scale": 1.5},
     {"id": "w1", "kind": "scatter", "name": "the woods", "terrace": "t-woods", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 1},
-    {"id": "w2", "kind": "scatter", "name": "the woods", "terrace": "t-woods-n", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 2},
+    {"id": "w2", "kind": "scatter", "name": "the woods", "terrace": "t-woods-n", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 2, "swap": {"setpiece.tree-pine": "setpiece.tree-blossom"}, "swap_area": [16, 18, 33.5, 25]},
     {"id": "w3", "kind": "scatter", "name": "the woods", "terrace": "t-woods-z", "pieces": ["setpiece.tree-oak", "setpiece.tree-pine", "setpiece.tree-blossom"], "spacing": 4.5, "margin": 1, "seed": 3},
     {"id": "d1", "kind": "dress", "name": "courtyard formal", "style": "court-everyday", "seed": 1},
     {"kind": "setpiece", "piece": "setpiece.plaza-inlay", "at": [72.5, 56.5], "front": "S", "name": "the sunk plaza inlay", "id": "s39", "scale": 1.5},

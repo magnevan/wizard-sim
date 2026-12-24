@@ -44,6 +44,20 @@ class ScatterCrowns(unittest.TestCase):
         for spot, piece in with_road.items():
             self.assertEqual(piece, without.get(spot))
 
+    def test_a_swap_changes_only_its_piece_in_its_area(self):
+        wood = dict(kind='scatter', id='s', terrace='t-m', seed=2, spacing=4.5, margin=1, pieces=['setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-blossom'])
+        sc = dict(schema=1, name='t', G=2, corners=['M' * 30] * 30, terraces=[dict(id='t-m', glyph='M', name='grove', h=0, mat='meadow', edge='open')], objects=[wood])
+        area = [0, 0, 15, 30]
+        swapped = dict(sc, objects=[dict(wood, swap={'setpiece.tree-pine': 'setpiece.tree-blossom'}, swap_area=area)])
+        trees = lambda s: {(i['x'], i['y']): i for i in kc.compile_scene(s)['instances'] if i.get('src') == 's'}
+        was, now = trees(sc), trees(swapped)
+        self.assertEqual(was.keys(), now.keys())
+        pines = [at for at, i in was.items() if i['p'] == 'setpiece.tree-pine' and at[0] < area[2] * 2]
+        self.assertGreater(len(pines), 3)
+        for at, i in was.items():
+            if at in pines: self.assertEqual(now[at]['p'], 'setpiece.tree-blossom')
+            else: self.assertEqual(now[at], i)
+
 
 if __name__ == '__main__':
     unittest.main()

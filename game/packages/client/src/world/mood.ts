@@ -121,6 +121,8 @@ export const MOOD_U = {
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
+  /** The way to the sun as the mood was set. The leaf shade is looked up along it: by a sun that moves (setDusk) its whole pattern would slide over the ground. */
+  mdSunSet: { value: new THREE.Vector3(0, 1, 0) },
   /** The world's shade (kit-ground.ts cloudify): x the leaf shade's darkness, y the contact shade's, z the leaf patches' size. */
   mdShade: { value: new THREE.Vector4(0, 0, 1, 0) },
   /** The leaf shade's shape (Mood.dapple): x streak, y pools, z cover, w width. */
@@ -285,6 +287,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   if (m.haze) { if (!hazeChunks) installHaze(m.haze.max); st.scene.fog = new THREE.Fog(m.haze.col, 0, -1); }
   else st.scene.fog = null;
   MOOD_U.mdSun.value.w = m.glitter ?? 0;
+  MOOD_U.mdSunSet.value.fromArray(m.sunAt).normalize();
   MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, m.dapple?.core ?? 0);
   const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value.set(dp?.pave ?? 1, dp?.canopy ? 1 : 0, optNum('drift', dp?.drift ?? 0)); MOOD_U.mdUpright.value = m.uprightShade ?? 0;
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);

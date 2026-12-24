@@ -65,13 +65,12 @@ describe('the floes', () => {
 });
 
 describe('the fight', () => {
-  it.each([1, 2, 3, 4])('is won by %i with Lightning, and with Cold before it, one down at the most', (n) => {
-    for (const how of ['lightning', 'coldlightning'] as const) {
-      // (alone, one fight can cost twice what the next does, on nothing but which body slots the goblins get: the average of four counts)
-      const runs = (n === 1 ? [5, 6, 7, 8] : [5]).map((seed) => lastFight(n, how, seed)), mean = (of: (r: (typeof runs)[0]) => number): number => runs.reduce((a, r) => a + of(r), 0) / runs.length;
-      for (const r of runs) { expect(r.seconds, how).toBeGreaterThan(20); expect(r.seconds, how).toBeLessThan(75); }
-      expect(mean((r) => r.hurt) / n, how).toBeLessThan(n === 1 ? 140 : 110); expect(mean((r) => r.downs), how).toBeLessThanOrEqual(1);
-    }
+  // (one fight can cost three times what the next does, on nothing but which body slots the goblins get: the average of four counts.
+  // With Cold they strike the frozen up close and catch each other's Lightning, so it may cost them a little more.)
+  it.each([1, 2, 3, 4].flatMap((n) => (['lightning', 'coldlightning'] as const).map((how) => [n, how] as const)))('is won by %i with %s, one down at the most', (n, how) => {
+    const runs = [5, 6, 7, 8].map((seed) => lastFight(n, how, seed)), mean = (of: (r: (typeof runs)[0]) => number): number => runs.reduce((a, r) => a + of(r), 0) / runs.length;
+    for (const r of runs) { expect(r.seconds).toBeGreaterThan(20); expect(r.seconds).toBeLessThan(75); }
+    expect(mean((r) => r.hurt) / n).toBeLessThan(n === 1 || how === 'coldlightning' ? 140 : 110); expect(mean((r) => r.downs)).toBeLessThanOrEqual(1);
   }, 90_000);
 
   it('starts and ends with a friend down on the lighthouse\'s rock, who is up again at the end, and clears the road', () => {

@@ -39,7 +39,7 @@ const FOOT = [-22, 4] as const;
 
 /** Every place is u from the slab's middle. */
 export const QUARRY = {
-  /** s from blow to blow, that the head takes to rise, and to fall. A brute soaked and chilled by one placed rune each stays frozen for 3.4 s: longer than one beat, so whenever he freezes on the slab, the blow finds him. */
+  /** s from blow to blow, that the head takes to rise, and to fall. A brute soaked and chilled by one placed rune each stays frozen for 6.8 s: longer than one beat, so whenever he freezes on the slab, the blow finds him. */
   beat: 3.2, rises: 1.5, falls: 0.2,
   /** The slab, u; its damage on a wizard and on a goblin, before any ward; and how hard it throws outward whoever lives, u/s. */
   slab: 2.5, dmg: 60, dmgFoe: 120, throws: 9,

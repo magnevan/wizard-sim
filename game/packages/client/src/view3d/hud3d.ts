@@ -99,6 +99,9 @@ export class Hud3D {
     this.spoken.resize(); this.waves.resize(screenH);
   }
 
+  /** Has seat s's reader folded their letter (letter.ts)? */
+  folded(s: number): boolean { return this.letter.isFolded(s); }
+
   /** After each shown sim step: its events (dry runes, casts, hits). */
   afterStep(w: World): void {
     const t = this.simTime(w), s = w.seats;

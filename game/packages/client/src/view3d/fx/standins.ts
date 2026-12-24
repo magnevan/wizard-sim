@@ -584,13 +584,19 @@ export class Standins {
     // every seat's held imbued burst (Shift+RMB held): its ring on yourself, else its cone or line toward the aim
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
-      const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = possessed(w, i) ? onFixture(w, i) || !w.mode.possession!.open : d <= SHAPES.selfAim;
+      // (a fixture in a wall: its half-ring over the field, wherever you aim)
+      const walled = possessed(w, i) && !w.mode.possession!.open;
+      const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = walled || (possessed(w, i) ? onFixture(w, i) : d <= SHAPES.selfAim);
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), onMe ? 'area' : 'conjure'); } catch { continue; }
       if (spec.shape === 'todo') continue;
       const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 0.8 : 0.5;
       const share = heldShare(w, i);
-      if (onMe) { const r = ringRadius(w, i, spec, share); B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a); continue; }
+      if (onMe) {
+        const r = ringRadius(w, i, spec, share), to = walled ? 0 : Math.PI;
+        B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a, -Math.PI, to); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a, P.mid, 0.12 * a, -Math.PI, to);
+        continue;
+      }
       const st = imbueStretch(d), palm = spec.shape === 'palm', fan = burstShape(w, i, spec, share), reach = palm ? palmReach(spec, st) : fan.reach, face = Math.atan2(s.aimY[i], s.aimX[i]);
       if (imbueLine(spec)) {
         const ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * SHAPES.imbueLineHalf, ny = Math.cos(face) * SHAPES.imbueLineHalf;

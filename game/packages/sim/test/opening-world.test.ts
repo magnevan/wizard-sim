@@ -4,6 +4,7 @@ import {
   wellDry, yardSteps, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
+import { USED } from '../src/used';
 import { BWAVES } from '../src/battery-waves';
 import { clipRay, segLen } from '../src/walls';
 
@@ -221,6 +222,7 @@ describe('the battery in the one world, and its fight', () => {
         b.x[front] = b.x[rear] = b.x[0]; b.y[front] = b.y[0] - out; b.y[rear] = b.y[0] + 4;
         step(w, [{ ...NO_INPUT, aimY: Math.round(-aim * 32), press0: t < runes ? EL.fire : 0, buttons: t === runes ? BTN.weapon : 0 }, NO_INPUT, NO_INPUT, NO_INPUT]);
       }
+      expect(w.seats.used[0] & USED.ring).toBeTruthy(); // either shape takes the hint away
       return { shape: specOf(w, 0).shape, front: b.hp[front] < hp, rear: b.hp[rear] < hp };
     };
     expect(cast(9, 9.5)).toEqual({ shape: 'imbue', front: true, rear: false });

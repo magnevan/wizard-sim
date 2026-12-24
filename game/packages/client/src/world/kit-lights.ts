@@ -26,6 +26,15 @@ const glowTex = canvasTex(64, 64, (x) => {
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
 });
+/** That soft round glow as a picture, for others' puffs and halos. */
+export const softDisc = (): THREE.Texture | null => glowTex;
+const puffTex = canvasTex(64, 64, (x) => {
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.8)'); g.addColorStop(0.75, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+});
+/** A fuller one, for what hides what is behind it: dust, or light seen over sunlit snow. */
+export const softPuff = (): THREE.Texture | null => puffTex;
 /** Each pane's light: a candle's bright core in the middle, warm amber toward the frame. */
 const paneTex = canvasTex(64, 64, (x) => {
   const g = x.createRadialGradient(32, 38, 2, 32, 34, 40);
@@ -41,13 +50,17 @@ const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffff
  * The glass of the road out of the infirmary, one material a lamp (from the well outward, k from 0): their lanterns are
  * dark until the road up opens (view3d/road-out.ts). why: code/2026-12-22-road-lamps
  */
-export const ROAD_GLASS = [0, 1, 2, 3, 4, 5].map(() => GLASS.clone());
+export const INFIRMARY_LAMPS = 6;
+/** And after them the west road's, `lamp-west-0` to 4, which go out towards the court (view3d/west-lamps.ts). */
+export const ROAD_GLASS = Array.from({ length: INFIRMARY_LAMPS + 5 }, () => GLASS.clone());
 /** Each road lamp's soft halo (a sprite, no light), so a lamp coming on reads from far off in daylight. */
 export const ROAD_HALO = ROAD_GLASS.map(() => new THREE.SpriteMaterial({ map: glowTex, color: 0xffb45a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false }));
 /** u: a road halo's width, and how far under its lantern's finial it sits. */
 const HALO_U = 3.6, HALO_DOWN = 0.9;
 /** A road lamp's place in that order (b where the road leaves the well, c on the way, 1 to 4 along it) by its piece's id in the compiled scene, or undefined for any other piece. */
 export const roadLamp = (src: string | undefined): number | undefined => {
+  const west = src?.match(/(?:^|\.)lamp-west-([0-4])$/);
+  if (west) return INFIRMARY_LAMPS + Number(west[1]);
   const n = src?.match(/(?:^|\.)road-lamp-([bc1-4])$/);
   return n ? 'bc1234'.indexOf(n[1]) : undefined;
 };

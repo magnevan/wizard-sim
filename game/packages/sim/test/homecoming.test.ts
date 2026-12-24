@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  BS_BEND, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -31,6 +31,13 @@ describe('the way back', () => {
     step(w, inputs({}));
     expect(goingHome(w)).toBe(true);
     expect(createWorld(5, 1, { room: 'opening' }).home!.state[HS.t]).toBe(0);
+  });
+
+  it('brings the west road\'s lamps back too', () => {
+    const w = won(), out = w.bend!.state[BS_BEND.out];
+    expect(out).toBeGreaterThan(0);
+    idle(w, 1 + out * 0.6);
+    expect(w.bend!.state[BS_BEND.out]).toBe(0);
   });
 
   it('lights the first lamps by itself, with the view on them, and the rest a little ahead of whoever walks there', () => {

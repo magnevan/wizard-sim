@@ -4,7 +4,8 @@ import { HOME, RS, byRing, createWorld, lanternAt, step, NO_INPUT, type World } 
 import { courtPrompt } from '../src/court-text';
 import { letterOpen } from '../src/letter';
 import { roomView, type BannerKit } from '../src/room-views';
-import { LETTER, lampLevel } from '../src/view3d/homecoming';
+import { HomeLook, LETTER, lampLevel, waiting, waitingSpots } from '../src/view3d/homecoming';
+import { lanternLevel } from '../src/view3d/teaching';
 import opening from '../src/world/kit-opening.json';
 
 const won = (n = 1): World => createWorld(5, n, { room: 'opening', checkpoint: 'end' });
@@ -26,6 +27,33 @@ describe('the way back', () => {
     expect(lampLevel(-1)).toBe(0);
     expect(Math.max(...[0.2, 0.3, 0.4, 0.5].map(lampLevel))).toBeGreaterThan(1.2);
     expect(lampLevel(9)).toBe(1);
+  });
+
+  it('shows the way out with the wizards still in the picture', () => {
+    for (const [cx, cy, half] of [[14, -12, 1], [-10, 12, 1], [18, 14, 6]]) {
+      const w = won(), look = new HomeLook(), [x, y] = byRing(w, [cx, cy]);
+      let most = 0;
+      for (let t = 0; t < 60 * (HOME.looked + 1); t++) {
+        step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]);
+        const l = look.frame(w, x, y, half, 30);
+        most = Math.max(most, -l.y);
+        // (the rune panel begins about a quarter of the view under its middle)
+        expect(-l.y + half).toBeLessThan(30 * l.pull * 0.25 + half * (l.pull < 1.01 ? 1 : 0) + 1e-6);
+      }
+      expect(most).toBeGreaterThan(5);
+    }
+  });
+
+  it('gathers the people round the lanterns once one is lit, apart from each other and clear of the wizards', () => {
+    const w = won(), n = waitingSpots(w).length, end = Array.from({ length: n }, (_, k) => waiting(k, 30));
+    expect(waiting(0, -1)).toEqual(waiting(0, 0));
+    expect(end.every((p) => p.face === undefined && Math.hypot(p.x, p.y + 3.4) > 4 && Math.hypot(p.x, p.y + 3.4) < 12)).toBe(true);
+    for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) expect(Math.hypot(end[a].x - end[b].x, end[a].y - end[b].y), `${a} ${b}`).toBeGreaterThan(1.3);
+  });
+
+  it('sputters, swells and then holds: a lantern', () => {
+    expect([lanternLevel(-1), lanternLevel(0.5) < 0.5, lanternLevel(1.45) > 1.2]).toEqual([0, true, true]);
+    expect(lanternLevel(9)).toBeCloseTo(1);
   });
 
   it('asks nothing of anybody', () => {

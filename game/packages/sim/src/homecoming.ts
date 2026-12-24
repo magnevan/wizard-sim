@@ -11,6 +11,7 @@
  * It lives in w.home, so a late joiner and a rollback find it as it is. why: design/2026-12-24-the-way-back
  */
 import { stride } from './battery-guard';
+import { relightWestRoad } from './bend';
 import { T } from './config';
 import { LOOSE, RING_PHASE, RS, byRing, ringPhase, ringSergeant } from './court-ring';
 import { EL } from './elements';
@@ -183,6 +184,7 @@ function tickHome(w: World): void {
   const st = w.home!.state;
   if (!w.ring!.state[RS.over]) return;
   if (st[HS.t] < T(36000)) st[HS.t]++;
+  relightWestRoad(w);   // (the road they came by, and with it the academy's other street lamps; those on the way back wait their turn below)
   follow(w);
   lightLamps(w);
   for (let k = 0; k < HOME.walkers.length; k++) walkAlong(w, k);

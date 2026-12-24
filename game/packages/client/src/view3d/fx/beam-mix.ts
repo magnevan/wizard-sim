@@ -12,7 +12,7 @@
  * One knob, `3d.beam.mix`: 0 the lead's beam alone, 1 the lesser element drawn (the default).
  */
 import * as THREE from 'three';
-import { BEAM_EL, type BeamFrame } from './beam-core';
+import { BEAM_EL, beamGirth, type BeamFrame } from './beam-core';
 import { ColdVolume } from './beam-cold';
 import { FireVolume } from './beam-fire';
 import { BODY, Bolts, across, add, channel, fadeOf, latest, norm } from './beam-lightning';
@@ -70,7 +70,7 @@ export class MixParts {
     const at = (s: number): V3 => add(A, d, s);
     // the lead jet's radius about here: Fire's (beam-fire.ts radiusAt: 0.2 + 0.025n, narrower at the nozzle) or Cold's
     // (beam-cold.ts: 0.17 + 0.02n, swelling to 1.25x)
-    const R = el === BEAM_EL.cold ? (0.17 + 0.02 * f.n) * 1.05 : (0.2 + 0.025 * f.n) * 0.9;
+    const R = (el === BEAM_EL.cold ? (0.17 + 0.02 * f.n) * 1.05 : (0.2 + 0.025 * f.n) * 0.9) * beamGirth(f.n);
     const on = f.on * (f.grow >= 1 ? 1 : f.grow), end = Infinity;
     const from = 0.12;   // after the lead has landed
 

@@ -22,7 +22,7 @@
  * a frozen moment and a rollback draw the same; records seen after a rewind's tick are dropped and seen again.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, SHAPES, T, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, SHAPES, T, imbueLineHalf, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
@@ -296,7 +296,7 @@ export class EarthGround {
       if (e.kind === 'move' && seat && isEarthLine(e)) {
         const dx = (e.x2 ?? e.x) - e.x, dz = (e.y2 ?? e.y) - e.y, L = Math.hypot(dx, dz) || 1;
         const n = Math.max(1, Math.min(5, specOf(w, e.who).formN || 1));
-        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: SHAPES.imbueLineHalf, n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
+        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: imbueLineHalf(specOf(w, e.who).power), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
       }
       if (e.kind === 'cast' && seat) {
         const sp = specOf(w, e.who);
@@ -511,9 +511,9 @@ export class EarthGround {
       this.chip(k, r.x + Math.cos(ang) * rr, g + Hb * (1 - (rr / r.r) ** 2) + 0.05, r.z + Math.sin(ang) * rr, 0, 1 + 2 * f, 0, 0.04 + 0.03 * h01(sd, 43), ph, sd + cyc * 7);
     }
     // the eruption: rocks blasting up out of the middle and raining round
-    for (let i = 0; i < 16 + 4 * r.n && since >= 0; i++) {
+    for (let i = 0; i < 12 + 8 * r.n && since >= 0; i++) {
       const sd = r.seed + i * 17, ang = h01(sd, 44) * 6.28, rr = r.r * 0.45 * Math.sqrt(h01(sd, 45)), sp = 0.8 + 2.2 * h01(sd, 46);
-      this.chip(k, r.x + Math.cos(ang) * rr, g + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, 8 + 5 * h01(sd, 47), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
+      this.chip(k, r.x + Math.cos(ang) * rr, g + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, (8 + 5 * h01(sd, 47)) * (0.92 + 0.08 * r.n), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
     }
     // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; an Arcane geyser's sigil charging on
     // them too, on the same fuse (zone-sigil.ts draws it on the floor round the rim)
@@ -540,7 +540,7 @@ export class EarthGround {
       const sideAng = b === 2 ? ang + 2.6 : ang;
       (c.u.uOff.value as THREE.Vector2).set(Math.cos(sideAng) * r.r * 0.7 * Math.abs(side), Math.sin(sideAng) * r.r * 0.7 * Math.abs(side));
       c.u.uT.value = Math.max(0, since - 0.04 * b); c.u.uLife.value = b === 0 ? 1.7 : 1.4;
-      c.u.uH.value = b === 0 ? 1.4 + 0.25 * r.n : 0.5 + 0.1 * r.n; c.u.uB.value = r.r * (b === 0 ? 0.4 : 0.3);
+      c.u.uH.value = b === 0 ? 1.1 + 0.55 * r.n : 0.5 + 0.1 * r.n; c.u.uB.value = r.r * (b === 0 ? 0.4 : 0.3);
       c.u.uSeed.value = (r.seed + b * 31) % 997;
     }
     this.mark(k, r, 2, since >= 0 ? r.r : r.r * (0.15 + 0.85 * f), since >= 0 ? since : 0.5, { crater: since >= 0 });

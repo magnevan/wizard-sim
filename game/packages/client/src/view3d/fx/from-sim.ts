@@ -82,7 +82,7 @@ export function sprays(w: World, devices = true): SprayIn[] {
     if (spec.shape !== 'spray' || spec.heal) return;
     const kind = sprayKind(spec);
     const n = Math.max(1, Math.min(5, spec.sizeN || 1));
-    const drop = sprayDrop(n), reach = Math.hypot(ex - x, ey - y);
+    const drop = sprayDrop(n, w, seat), reach = Math.hypot(ex - x, ey - y);
     const fi = spec.counts[EL.fire - 1], wa = spec.counts[EL.water - 1];
     const heat = kind === 'scald' ? fi / Math.max(1, fi + wa) : kind === 'fire' ? 1 : 0;
     out.push({ seat, kind, age, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, owner, x, y, ang, drop.range, drop.rb, reach), heat });

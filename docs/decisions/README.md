@@ -45,6 +45,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-24 · [One Water and one Cold hold a goblin for over 5 s, and nobody is frozen for good](design/2026-12-24-a-one-rune-freeze-pays-off.md)
 - 2026-12-24 · [Freezes last twice as long on enemies, as long as before on wizards](design/2026-12-24-freezes-last-twice-as-long.md)
+- 2026-12-24 · [A spell's ground grows with its runes: two cover twice as much, five five times](design/2026-12-24-more-runes-more-ground.md)
 - 2026-12-24 · [Anywhere on your own wizard is on yourself](design/2026-12-24-on-yourself-is-your-whole-figure.md)
 - 2026-12-24 · [A Water spray puts out burning ground, and still leaves no puddle](design/2026-12-24-water-spray-puts-out-fire.md)
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)

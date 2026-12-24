@@ -2,7 +2,7 @@
  * Missiles in flight: spawning them, their per-tick update (seeking, arcing, coating, hitting) and the splash an
  * Earth rock carrying an element makes where it ends.
  */
-import { ARMS, SHAPES, T } from './config';
+import { ARMS, SHAPES, T, grown } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
@@ -190,11 +190,13 @@ export function splashes(w: World, j: number): boolean {
  * Missile j's splash rings, u: [the impact (part of the whole hit), the reduced ring, the status-only ring], each its outer radius,
  * grown by the charge (the hit's scale). The impact is centred where it ended, the outer two splashAhead of their radius on.
  */
-export function splashRings(w: World, j: number): [number, number, number] {
-  const m = w.missiles, S = SHAPES;
-  const f = Math.max(0.4, Math.min(1.6, S.splashCharge0 + S.splashChargeK * m.scale[j] / S.rockFull));
-  const earth = m.els[j * N_EL + EL.earth - 1], c = carriedRunes(w, j);
-  const r1 = (S.splashCore + S.splashCoreEarth * earth) * f;
+export const splashRings = (w: World, j: number): [number, number, number] =>
+  rockSplash(w.missiles.els[j * N_EL + EL.earth - 1], carriedRunes(w, j), w.missiles.scale[j]);
+
+/** The same rings for a rock not thrown yet: `earth` Earth runes, `c` carried ones, and the hit's `scale` its charge gives it. */
+export function rockSplash(earth: number, c: number, scale: number): [number, number, number] {
+  const S = SHAPES, f = Math.max(0.4, Math.min(1.6, S.splashCharge0 + S.splashChargeK * scale / S.rockFull));
+  const r1 = grown(S.splashCore + S.splashCoreEarth, earth) * f;
   if (!c) return [r1, r1, r1]; // a plain rock carries nothing further
   const r2 = r1 + (S.splashMid + S.splashMidRune * c) * f;
   return [r1, r2, r2 + S.splashOuterRune * c * f];

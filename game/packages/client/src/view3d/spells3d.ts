@@ -19,6 +19,7 @@ import { ColdNovas } from './fx/cold';
 import { FireWaves } from './fx/fire-wave';
 import { AirPaths } from './fx/air-path';
 import { ArrowsFx } from './fx/arrows';
+import { Might } from './fx/might';
 import { EarthFx } from './fx/earth';
 import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
@@ -144,6 +145,8 @@ export class Spells3D {
   readonly arcWaves = new FireWaves(EL.arcane);
   /** The Arcane shockwave as a magic circle and a shell (fx/arcane-nova.ts), the default; ?arcnova=wave: the plasma wave. */
   readonly arcNovas = new ArcaneNovas();
+  /** What more runes add to any blast: dust, chips, light, a jolt. */
+  readonly might: Might;
   /** Each seat's cast windup: motes drawn in to the hand (fx/windup.ts). */
   readonly windups = new WindupTells();
   /** One row per spray kind. Seat slots load up front, turret slots on demand. */
@@ -172,6 +175,7 @@ export class Spells3D {
   private readonly cues: CastCues;
   /** The effect time of the last frame (s), for the impact's jolt at render. */
   private shakeAt = 0;
+  private mightAt = 0;
   private grid: SurfGrid | null = null;
   private floor: FireFloor | null = null;
   /** Standing water and ice (fx/wet-ground.ts). */
@@ -263,6 +267,9 @@ export class Spells3D {
     this.show(this.iceBodies.group, 'ice.bodies');
     this.lit(this.iceBodies.meshes, 'ice.bodies.meshes');
     this.show(this.windups.group, 'windup');
+    this.might = new Might(h);
+    this.lit(this.might.meshes, 'might.chips');
+    this.show(this.might.group, 'might');
     this.earth = new EarthFx(h, this.air);
     this.earth.carry(EL.fire, new Fireball(h, this.air));
     this.earth.carry(EL.cold, new FrostBoulder(h, this.air));
@@ -305,7 +312,7 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
   }
 
   /**
@@ -494,6 +501,7 @@ export class Spells3D {
     prof.begin('earth');
     if (this.real('earth')) { this.earth.update(w, t, alpha, bodyAt, this.lights); this.shakeAt = t + alpha / 60; }
     prof.end();
+    prof.begin('might'); this.might.update(t + alpha / 60, this.lights, this.busy); this.mightAt = t + alpha / 60; prof.end();
     prof.begin('arrows'); this.arrows.update(w, t, alpha); prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
@@ -545,6 +553,8 @@ export class Spells3D {
     // the infusion's release jolts the receiver's view a little (fx/infusion.ts)
     const inf = this.infSeat >= 0 ? this.infusion.shake(this.infSeat, this.infAt, this.infJolt) : null;
     if (inf) jolt = jolt ? jolt.clone().add(inf) : inf;
+    const big = this.might.shake(this.mightAt);
+    if (big) jolt = jolt ? jolt.clone().add(big) : big;
     if (jolt) cam.position.add(jolt);
     this.syncCam(cam);
     this.stage.render(renderer, world, cam, box, this.fxCam);
@@ -599,7 +609,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

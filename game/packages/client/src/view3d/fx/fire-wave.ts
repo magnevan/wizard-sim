@@ -12,7 +12,7 @@
  * Layers, back to front: the ground (a hot line under the front, then the scorch); smoke; the wave itself, a volume of
  * burning gas (see the volume's docblock below); a white flash where it starts.
  *
- * Sizes and timing are the sim's: the ring's radius from its burst event (SHAPES.novaRadius + novaPerRune a rune), the
+ * Sizes and timing are the sim's: the ring's radius from its burst event (the sim's ringReach), the
  * burst's reach and half-angle from its imbue event (SHAPES.imbueRange...; effects.ts imbue()). The sim hits the whole
  * area at once; the wave takes the Frost ring's speed to get there (ring-shape.ts). The ring follows a caster who walks
  * (ring-shape.ts); the burst stays where it was thrown.
@@ -107,13 +107,14 @@ float edgeOf(float th) { if (isRing()) return 1.0; float d = abs(atan(sin(th - u
  * - **Taper:** as the wave sinks the tube lowers, the noise eats it and it goes out; a burst's ends are eaten the same
  *   way, so they fray.
  */
-const VOL_STEPS = 28;
+/** Steps through the volume; a taller wave takes more (uSteps, at most VOL_MOST), or its longer rays come out as grain. */
+const VOL_STEPS = 28, VOL_MOST = 48;
 
 const VOL_COMMON = /* glsl */ `
 ${HASH}
 ${NOISE}
 ${WAVE_GLSL}
-uniform float uWidth, uLift, uRoll, uFill, uSpitN, uTube;
+uniform float uWidth, uLift, uRoll, uFill, uSpitN, uTube, uSteps;
 uniform vec3 uBoxC, uBoxH;
 // the band's depth behind the front: thin as it leaves the caster, full by mid-way, narrowing as it dies
 float bandW(float age, float Rf) { float q = age / uTr; return min(Rf * uFill, uWidth * mix(0.45, 1.0, smoothstep(0.0, 0.6, q)) * mix(1.0, 0.75, smoothstep(1.0, 1.7, q))); }
@@ -233,11 +234,11 @@ void main() {
   float q = uAge / uTr;
   gC = centerAt(uAge); gRf = frontAt(uAge); gW = bandW(uAge, gRf); gH = uLift * tallAt(uAge); gQ = q;
   gSpin = -uAge * uRoll; gHot = 0.3 * smoothstep(0.6, 1.5, q);
-  float dt = (tOut - tIn) / ${VOL_STEPS}.0;
+  float dt = (tOut - tIn) / uSteps;
   // a per-pixel offset along the ray, so the steps don't show as bands
   float t = tIn + dt * marchJitter();
   vec3 col = vec3(0.0); float acc = 0.0;
-  for (int i = 0; i < ${VOL_STEPS}; i++) {
+  for (int i = 0; i < int(uSteps); i++) {
     vec2 g = gas(ro + rd * t);
     if (g.x > 0.0) {
       float a = 1.0 - exp(-g.x * 14.0 * dt);
@@ -468,7 +469,7 @@ class Slot {
       new ParticleBatch({ motion, look, cap, order, soft, upright, uniforms: { ...this.P, uCount: { value: 0 }, ...extra } });
     this.ground = new GroundDecal({ look: GROUND, uniforms: this.D, order: -1, step: 0.25 });
     this.smoke = batch(SMOKE, LOOK_SMOKE, SMOKE_CAP, 1, { uSheet: { value: FIRE_TEX.smokeburn } }, false, 0.5);
-    this.S = { ...this.P, uCount: { value: 0 }, uSeed: { value: 0 }, ...FX_U, uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: new THREE.Vector3(1, 1, 1) }, uWidth: { value: FIRE_WAVE.width }, uLift: { value: FIRE_WAVE.lift }, uRoll: { value: FIRE_WAVE.roll }, uFill: { value: FIRE_WAVE.fill }, uSpitN: { value: 12 }, uTube: { value: 1 } };
+    this.S = { ...this.P, uCount: { value: 0 }, uSeed: { value: 0 }, ...FX_U, uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: new THREE.Vector3(1, 1, 1) }, uSteps: { value: VOL_STEPS }, uWidth: { value: FIRE_WAVE.width }, uLift: { value: FIRE_WAVE.lift }, uRoll: { value: FIRE_WAVE.roll }, uFill: { value: FIRE_WAVE.fill }, uSpitN: { value: 12 }, uTube: { value: 1 } };
     this.sheet = volumeMesh(this.S);
     this.flash = batch(FLASH, LOOK_FLASH, 1, 4, {}, false, 0.6);
     this.sparks = batch(SPARKS, LOOK_SPARK, SPARK_CAP, 4, {}, false, 0.2);
@@ -482,11 +483,12 @@ class Slot {
   draw(w: Wave, age: number, heightAt: (x: number, y: number) => number): number {
     const r = w.rec;
     if (this.wave !== w) { this.wave = w; this.covered = ''; }
-    const n = w.ring ? runesOf(r.r) : Math.max(1, Math.min(5, 1 + Math.round((r.r - 2.5) / 0.6)));
+    // (the lotus's arc has its own gas, whatever its runes: FIRE_WAVE.wall)
+    const n = w.wall ? 5 : r.n ?? (w.ring ? runesOf(r.r) : 1), tall = w.wall ? 1 : 1 + 0.25 * (n - 1), deep = w.wall ? 1 : 1 + 0.2 * (n - 1);
     const Tr = FIRE_WAVE.reach * stretchOf(r.r), q = age / Tr;
     const gy = heightAt(r.x, r.y);
     const gas = w.wall ? FIRE_WAVE.wall : FIRE_WAVE;
-    this.S.uWidth.value = gas.width; this.S.uLift.value = gas.lift; this.S.uRoll.value = gas.roll; this.S.uFill.value = gas.fill;
+    this.S.uSteps.value = Math.min(VOL_MOST, Math.round(VOL_STEPS * tall)); this.S.uWidth.value = gas.width * deep; this.S.uLift.value = gas.lift * tall; this.S.uRoll.value = gas.roll; this.S.uFill.value = gas.fill;
     for (const b of [this.smoke, this.flash, this.sparks, this.embers, this.ground]) b.u.uSeed.value = r.seed;
     this.S.uSeed.value = r.seed;
     if (w.ring) fillPath(this.P.uPath.value, r); else for (const v of this.P.uPath.value) v.set(r.x, r.y);
@@ -501,7 +503,7 @@ class Slot {
     };
     this.sheet.visible = q < 1.75;
     {
-      const [bx, by] = w.ring ? centerAt(r, age) : [r.x, r.y], R = r.r * (1 + FIRE_WAVE.overrun) + 1.4, H = gas.lift * 1.6 + 0.2;
+      const [bx, by] = w.ring ? centerAt(r, age) : [r.x, r.y], R = r.r * (1 + FIRE_WAVE.overrun) + 1.4 * deep + 0.4 * (tall - 1), H = gas.lift * tall * 1.6 + 0.2;
       (this.S.uBoxC.value as THREE.Vector3).set(bx, gy + H / 2 - 0.1, by);
       (this.S.uBoxH.value as THREE.Vector3).set(R, H / 2, R);
     }
@@ -584,7 +586,7 @@ export class FireWaves {
       }
       if (dup || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e))) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false, wall: !!w.mode.possession?.open && possessed(w, e.who) });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, n: possessed(w, e.who) ? undefined : Math.min(5, specOf(w, e.who).power), path: [] }, face, half: (e.half ?? 0.17) * TAU, ring: false, wall: !!w.mode.possession?.open && possessed(w, e.who) });
     }
     // Arcane: a delayed blast going off (the sim's ZONE.blast: a burst event at the zone, not at the caster) is a whole
     // ring of the wave standing where it was placed (zone-sigil.ts draws its fuse)

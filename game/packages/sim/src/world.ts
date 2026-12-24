@@ -366,6 +366,8 @@ export const EV = {
   openPrice: 48,
   /** Notes from a portal (enemy-magic.ts; who: the rift, amount: half its width): hauled open, shut by Arcane; and a goblin through it (who: the body). */
   riftOpen: 49, riftShut: 50, riftOut: 51,
+  /** A Water spray put out burning floor there (note, who = the sprayer). */
+  quench: 52,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -587,6 +589,8 @@ export interface Floes { state: Int32Array; at: Float64Array; on: Uint8Array; ai
 export interface Wagons { state: Int32Array; at: Float64Array; tag: Uint8Array; hit: Uint8Array }
 /** The bend above the quarry and the west road's lamps (bend.ts): BS_BEND slots, and who is one of the bend's. */
 export interface Bend { state: Int32Array; tag: Uint8Array }
+/** The three who run ahead from the west road to the court (runners.ts): RN slots, who is one of them, and how far along the way the first is to be. */
+export interface Runners { state: Int32Array; tag: Uint8Array; at: Float64Array }
 
 /** The dry basin (basin.ts): BA and BP slots, and what each body is there (BTAG). */
 export interface Basin { state: Int32Array; at: Float64Array; tag: Uint8Array }
@@ -880,6 +884,8 @@ export interface World {
   /** The haul road's wagons, and the bend above the quarry. */
   wagons: Wagons | null;
   bend: Bend | null;
+  /** The three who run ahead from there to the court. */
+  runners: Runners | null;
   /** The main gate (main-gate.ts) and the harbor's people (harbor-folk.ts): a world with the burning yard and that gate. */
   mainGate: MainGate | null;
   harbor: HarborFolk | null;
@@ -1098,7 +1104,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, court: null, home: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, talk: null, magic: null, ring: null, court: null, home: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

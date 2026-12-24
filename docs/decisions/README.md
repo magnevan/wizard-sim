@@ -41,6 +41,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-24 · [A Water spray puts out burning ground, and still leaves no puddle](design/2026-12-24-water-spray-puts-out-fire.md)
 - 2026-12-23 · [A mixed-in rune counts in full, a doubled rune counts 1.2](design/2026-12-23-a-doubled-rune-counts-more.md)
 - 2026-12-23 · [Arcane's edge is against magic, by its own runes](design/2026-12-23-arcane-against-magic.md)
 - 2026-12-23 · [Burn comes from Fire's own damage, has no ceiling, and never cools when hit again](design/2026-12-23-burn-from-fire-alone.md)
@@ -125,6 +126,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [Earth comes from a quarry on the haul road up from the harbor](design/2026-12-24-the-quarry-on-the-haul-road.md)
 - 2026-12-24 · [The quarry's hammer breaks whatever is frozen under it, and stopping it gives you Earth](design/2026-12-24-the-quarrys-hammer.md)
 - 2026-12-24 · [Three Earth blows put the armillary's ring back, and Arcane comes of it](design/2026-12-24-the-ring-off-its-track.md)
+- 2026-12-24 · [Three goblins run ahead from the west road to the armillary, over cracks that glow](design/2026-12-24-the-runners.md)
 - 2026-12-24 · [Runaway wagons on the haul road, a soaked brute at the bend, and lamps that go out towards the court](design/2026-12-24-the-wagons-and-the-bend.md)
 - 2026-12-24 · [The opening ends where it began: lit lamps, the people you helped, your lantern and your letter](design/2026-12-24-the-way-back.md)
 - 2026-12-23 · [The battery's enemies run the stretch nobody sees, so the breaks between waves are half as long](design/2026-12-23-battery-breaks-shorter.md)

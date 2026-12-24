@@ -289,8 +289,8 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, s
   move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * pace);
 }
 
-/** u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */
-const AT_RING = 0.6, ABREAST = 1, ROUND = 0.06;
+/** u further out that those keep who run round their flame, to be seen beside it; u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */
+const CIRCLES = 0.5, AT_RING = 0.6, ABREAST = 1, ROUND = 0.06;
 /** Where body i goes at the flame of slot k: straight to the ring round it, never across the fire, then along that away from whoever stands too close, or `on` turns further round. Something in the way: it stays where it is. */
 function placeRound(w: World, i: number, k: number, ring: number, on = 0): [number, number] {
   const b = w.bodies, z = w.blazes, x = b.x[i], y = b.y[i], dx = x - z.x[k], dy = y - z.y[k], d = len(dx, dy), r = z.r[k] + ring;
@@ -340,7 +340,8 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
     const t = nearestPrey(w, i);
     if (t >= 0 && len(b.x[t] - b.x[i], b.y[t] - b.y[i]) - b.r[t] - b.r[i] <= l.snap) return false;
   }
-  const [x, y] = placeRound(w, i, k, l.ring, w.mode.enemies?.circles?.(w, i));
+  const on = w.mode.enemies?.circles?.(w, i);
+  const [x, y] = placeRound(w, i, k, l.ring + (on === undefined ? 0 : CIRCLES), on);
   standAt(w, i, a, [x, y], l.rush);
   if (len(x - b.x[i], y - b.y[i]) <= 0.4) turnToward(w, i, atan2Turns(dy, dx));
   return true;

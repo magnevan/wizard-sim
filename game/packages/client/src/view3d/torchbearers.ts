@@ -145,7 +145,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return vec4(c * a, a);
 }`;
 /** The fire a running one leaves behind it: how many drops of it are kept, particles in each, u it runs between two (further apart when more than `few` run, so that everybody's trail keeps its length), u/s it has to run, and s a drop is seen. */
-const TRAIL = { drops: 180, each: 5, every: 0.3, few: 10, from: 1.6, lasts: 1.2 } as const;
+const TRAIL = { drops: 180, each: 5, every: 0.3, few: 10, from: 1.6, lasts: 0.8 } as const;
 const TRAIL_MOTION = /* glsl */ `
 uniform vec4 uDrop[${TRAIL.drops}];  // where it fell: x, y, z, and s since (negative: none)
 uniform float uTime;
@@ -154,16 +154,16 @@ Particle emitParticle(float k, float back) {
   int i = int(k) / ${TRAIL.each};
   float n = mod(k, ${TRAIL.each}.0), age = uDrop[i].w, seed = floor(uDrop[i].x * 37.0) + floor(uDrop[i].y * 53.0) + n * 7.3;
   bool ember = n > 2.5;
-  float life = ember ? 0.6 + 0.6 * rnd(seed, 1.0) : 0.45 + 0.45 * rnd(seed, 1.0), q = (age - back) / life;
+  float life = ember ? 0.4 + 0.4 * rnd(seed, 1.0) : 0.3 + 0.25 * rnd(seed, 1.0), q = (age - back) / life;
   if (age < 0.0 || q <= 0.0 || q >= 1.0) return o;
   float a = rnd(seed, 2.0) * 6.2831853, t = q * life;
   o.pos = uDrop[i].xyz + vec3(cos(a), 0.0, sin(a)) * 0.1;
-  if (ember) {   // a spark: thrown up a little, then down to the ground, swinging
-    o.pos += vec3(cos(a) * 0.6 * t + 0.08 * sin(uTime * 9.0 + seed), 0.7 * t - 2.1 * t * t, sin(a) * 0.6 * t);
-    o.size = 0.085 * (1.0 - q * q); o.stretch = 0.035;
+  if (ember) {   // a spark: up and out, gone long before the ground (fire on the ground hurts, and this doesn't)
+    o.pos += vec3(cos(a) * 0.6 * t + 0.08 * sin(uTime * 9.0 + seed), 0.9 * t - 0.7 * t * t, sin(a) * 0.6 * t);
+    o.size = 0.07 * (1.0 - q * q); o.stretch = 0.035;
   } else {       // a lick of the flame, left hanging as it burns out
-    o.pos += vec3(0.0, 0.5 * t - 0.45 * rnd(seed, 3.0), 0.0) + vec3(0.09 * sin(uTime * 12.0 + seed), 0.0, 0.0);
-    o.size = (0.3 + 0.14 * rnd(seed, 4.0)) * (1.0 - 0.7 * q); o.aspect = 0.8; o.stretch = 0.04;
+    o.pos += vec3(0.0, 0.7 * t - 0.15 * rnd(seed, 3.0), 0.0) + vec3(0.09 * sin(uTime * 12.0 + seed), 0.0, 0.0);
+    o.size = (0.2 + 0.08 * rnd(seed, 4.0)) * (1.0 - 0.75 * q); o.aspect = 0.8; o.stretch = 0.04;
   }
   o.col = vec4(0.1 + 0.8 * q, rnd(seed, 5.0), 1.0, 0.0); o.alive = true;
   return o;

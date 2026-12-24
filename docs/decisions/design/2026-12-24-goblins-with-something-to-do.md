@@ -28,10 +28,10 @@ Seconds to clear the yard, one run each, with the torch goblins' slower pace in 
 
 | Wizards | Blade, before | after | Water sprayed, before | after | Water laid, before | after |
 |---|---|---|---|---|---|---|
-| 1 | 87 | 81 | 36 | 33 | 26 | 27 |
-| 2 | 67 | 57 | 28 | 31 | 23 | 23 |
-| 3 | 51 | 54 | 29 | 31 | 25 | 22 |
-| 4 | 49 | 54 | 28 | 28 | 24 | 20 |
+| 1 | 87 | 96 | 36 | 35 | 26 | 27 |
+| 2 | 67 | 69 | 28 | 31 | 23 | 26 |
+| 3 | 51 | 55 | 29 | 28 | 25 | 24 |
+| 4 | 49 | 54 | 28 | 29 | 24 | 26 |
 
 **Rejected.** Letting those on the quay come at you from further off: when they all came at once they bunched at the stair's foot, one gust chilled the lot and running past was free.
 

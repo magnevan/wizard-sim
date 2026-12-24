@@ -35,16 +35,16 @@
           "tris": 42330
         },
         "ground": {
-          "walked": 760,
+          "walked": 930,
           "updated": 30,
           "calls": 60,
-          "tris": 199760
+          "tris": 86360
         },
         "water": {
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 3920
+          "tris": 20
         },
         "props": {
           "walked": 190,
@@ -132,13 +132,13 @@
           "walked": 740,
           "updated": 30,
           "calls": 50,
-          "tris": 133720
+          "tris": 20490
         },
         "water": {
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 3920
+          "tris": 2190
         },
         "props": {
           "walked": 180,
@@ -186,7 +186,7 @@
       "walked": 6650,
       "updated": 1540,
       "calls": 200,
-      "tris": 197260
+      "tris": 83070
     },
     "gorge": {
       "work": {
@@ -226,14 +226,14 @@
         "ground": {
           "walked": 860,
           "updated": 30,
-          "calls": 120,
+          "calls": 150,
           "tris": 898840
         },
         "water": {
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 9750
+          "tris": 5550
         },
         "props": {
           "walked": 200,
@@ -319,7 +319,7 @@
           "tris": 240
         },
         "ground": {
-          "walked": 700,
+          "walked": 880,
           "updated": 30,
           "calls": 100,
           "tris": 2026360
@@ -328,7 +328,7 @@
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 3710
+          "tris": 1310
         },
         "props": {
           "walked": 200,
@@ -414,7 +414,7 @@
           "tris": 10940
         },
         "ground": {
-          "walked": 700,
+          "walked": 930,
           "updated": 30,
           "calls": 100,
           "tris": 546800
@@ -423,7 +423,7 @@
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 9090
+          "tris": 5260
         },
         "props": {
           "walked": 190,
@@ -471,7 +471,7 @@
       "walked": 7020,
       "updated": 1540,
       "calls": 380,
-      "tris": 1403160
+      "tris": 924430
     },
     "harbor stair": {
       "work": {
@@ -517,7 +517,7 @@
           "walked": 90,
           "updated": 20,
           "calls": 30,
-          "tris": 4820
+          "tris": 2210
         },
         "props": {
           "walked": 200,
@@ -604,16 +604,16 @@
           "tris": 46630
         },
         "ground": {
-          "walked": 1120,
+          "walked": 1440,
           "updated": 30,
           "calls": 90,
-          "tris": 863400
+          "tris": 179880
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 30,
-          "tris": 4050
+          "tris": 20
         },
         "props": {
           "walked": 880,
@@ -661,7 +661,7 @@
       "walked": 10560,
       "updated": 1590,
       "calls": 400,
-      "tris": 1915490
+      "tris": 1130790
     },
     "main gate": {
       "work": {
@@ -699,16 +699,16 @@
           "tris": 73200
         },
         "ground": {
-          "walked": 1190,
+          "walked": 1530,
           "updated": 30,
           "calls": 130,
-          "tris": 1536570
+          "tris": 598040
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 40,
-          "tris": 6220
+          "tris": 3190
         },
         "props": {
           "walked": 790,
@@ -756,7 +756,7 @@
       "walked": 10770,
       "updated": 1590,
       "calls": 590,
-      "tris": 3553830
+      "tris": 1904730
     },
     "road": {
       "work": {
@@ -796,13 +796,13 @@
           "walked": 1160,
           "updated": 30,
           "calls": 100,
-          "tris": 1466650
+          "tris": 441080
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 40,
-          "tris": 6200
+          "tris": 2520
         },
         "props": {
           "walked": 790,
@@ -850,7 +850,7 @@
       "walked": 10730,
       "updated": 1590,
       "calls": 380,
-      "tris": 1941890
+      "tris": 1288720
     },
     "battery": {
       "work": {
@@ -887,16 +887,16 @@
           "tris": 18260
         },
         "ground": {
-          "walked": 1180,
+          "walked": 1440,
           "updated": 30,
           "calls": 130,
-          "tris": 1094630
+          "tris": 643770
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 40,
-          "tris": 6140
+          "tris": 1300
         },
         "props": {
           "walked": 730,
@@ -985,13 +985,13 @@
           "walked": 1180,
           "updated": 30,
           "calls": 90,
-          "tris": 1165340
+          "tris": 193040
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 30,
-          "tris": 4050
+          "tris": 20
         },
         "props": {
           "walked": 720,
@@ -1039,7 +1039,7 @@
       "walked": 10870,
       "updated": 1590,
       "calls": 520,
-      "tris": 2034580
+      "tris": 907460
     },
     "guards yard": {
       "work": {
@@ -1077,16 +1077,16 @@
           "tris": 61690
         },
         "ground": {
-          "walked": 1200,
+          "walked": 1540,
           "updated": 30,
           "calls": 130,
-          "tris": 1469360
+          "tris": 481320
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 30,
-          "tris": 4900
+          "tris": 1530
         },
         "props": {
           "walked": 920,
@@ -1172,16 +1172,16 @@
           "tris": 22780
         },
         "ground": {
-          "walked": 1170,
+          "walked": 1450,
           "updated": 30,
           "calls": 150,
-          "tris": 1535400
+          "tris": 763530
         },
         "water": {
           "walked": 120,
           "updated": 20,
           "calls": 30,
-          "tris": 8420
+          "tris": 5550
         },
         "props": {
           "walked": 730,
@@ -1229,7 +1229,7 @@
       "walked": 8650,
       "updated": 1630,
       "calls": 410,
-      "tris": 2675930
+      "tris": 1196040
     }
   },
   "raises": [
@@ -1679,16 +1679,31 @@
         "crop/district tris: 22480 -> 24590 (gap 24588)",
         "crop/opening tris: 122050 -> 124620 (gap 124614)"
       ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The map-wide ground (kerbs, floors, contact shade) is cut into tiles, so a few more scene nodes and draw calls stand in for 407k to 658k fewer triangles a frame in the opening (issue 759, code/2026-12-24-ground-in-tiles)",
+      "raised": [
+        "district/start court byCategory.ground.walked: 760 -> 930 (count 772)",
+        "district/gorge byCategory.ground.calls: 120 -> 150 (count 121)",
+        "district/cliff byCategory.ground.walked: 700 -> 880 (count 728)",
+        "district/infirmary bend byCategory.ground.walked: 700 -> 930 (count 775)",
+        "opening/start court byCategory.ground.walked: 1120 -> 1440 (count 1195)",
+        "opening/main gate byCategory.ground.walked: 1190 -> 1530 (count 1274)",
+        "opening/guards yard byCategory.ground.walked: 1200 -> 1540 (count 1276)",
+        "opening/battery byCategory.ground.walked: 1180 -> 1440 (count 1199)",
+        "opening/gorge bridge byCategory.ground.walked: 1170 -> 1450 (count 1206)"
+      ]
     }
   ],
   "crop": {
     "district": {
       "walked": 1850,
-      "tris": 24590
+      "tris": 2000
     },
     "opening": {
       "walked": 2480,
-      "tris": 124620
+      "tris": 2000
     }
   }
 }

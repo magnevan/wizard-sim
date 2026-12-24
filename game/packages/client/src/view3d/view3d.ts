@@ -414,8 +414,9 @@ export class View3D implements GameView {
       // the grass floors and fight grounds, so drift shade crosses a path through a lawn but not a plaza
       const lawns: THREE.Object3D[] = [];
       this.kit.root.traverse((o) => { const f = o.userData.floor as { mat?: string } | undefined; if (f && /^(lawn|meadow|woods|arena)$/.test(f.mat ?? '')) lawns.push(o); });
-      for (const o of built) batch?.cut(o, true);
-      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of built) batch?.cut(o, false); }
+      // (batched pieces are hidden: shown on their own for the bakes that draw only them)
+      for (const o of [...built, ...lawns]) batch?.cut(o, true);
+      try { this.heightMap = bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, sun, built, lawns, sun)); } finally { for (const o of [...built, ...lawns]) batch?.cut(o, false); }
       useContact(this.heightMap, [0, 0, w, d]);
     }
     if (m.lamps > 0 && lamps.length) {

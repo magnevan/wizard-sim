@@ -92,6 +92,12 @@ export const MOODS: Record<string, Mood> = {
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
 };
 export type MoodName = keyof typeof MOODS;
+/**
+ * What changes as evening falls over the golden mood on the opening's way back (setDusk): only numbers that its materials
+ * already read, so nothing is compiled or baked for it. The sun low and red, a mauve sky, and less of both, so that the
+ * lamps count. `plants`: how much of the plants' own light is left. why: design/2026-12-24-the-way-back
+ */
+export const EVENING = { sun: 2.5, sunCol: 0xff7a3a, sunAt: [-44, 17, 14], sky: 0xb08aa8, ground: 0x7a4634, hemi: 0.95, exposure: 1.12, shadowLift: 0.1, plants: [0.52, 0.38, 0.42] } as const;
 /** A scene's own mood when ?mood= names none (others: day). */
 export const SCENE_MOOD: Record<string, string> = { opening: 'golden' };
 
@@ -115,6 +121,8 @@ export const MOOD_U = {
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
+  /** The way to the sun as the mood was set. The leaf shade is looked up along it: by a sun that moves (setDusk) its whole pattern would slide over the ground. */
+  mdSunSet: { value: new THREE.Vector3(0, 1, 0) },
   /** The world's shade (kit-ground.ts cloudify): x the leaf shade's darkness, y the contact shade's, z the leaf patches' size. */
   mdShade: { value: new THREE.Vector4(0, 0, 1, 0) },
   /** The leaf shade's shape (Mood.dapple): x streak, y pools, z cover, w width. */
@@ -279,6 +287,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   if (m.haze) { if (!hazeChunks) installHaze(m.haze.max); st.scene.fog = new THREE.Fog(m.haze.col, 0, -1); }
   else st.scene.fog = null;
   MOOD_U.mdSun.value.w = m.glitter ?? 0;
+  MOOD_U.mdSunSet.value.fromArray(m.sunAt).normalize();
   MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, m.dapple?.core ?? 0);
   const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value.set(dp?.pave ?? 1, dp?.canopy ? 1 : 0, optNum('drift', dp?.drift ?? 0)); MOOD_U.mdUpright.value = m.uprightShade ?? 0;
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
@@ -295,6 +304,26 @@ export function applyMood(name: string, st: MoodStage): Mood {
   const local = m.lamps > 0;
   if (local !== MOOD.local) { MOOD.local = local; for (const mat of patched) mat.needsUpdate = true; }
   return m;
+}
+
+const duskCol = new THREE.Color(), plantDay = new THREE.Color();
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/**
+ * Let evening fall over a mood just set by applyMood, `k` of the way (0: the mood as it is, 1: EVENING). `m` is what applyMood
+ * gave, `plants` the plants' light it left (MOOD_U.mdPlant). Gives the mood to stand the sun by.
+ */
+export function setDusk(m: Mood, plants: THREE.Color, k: number, st: MoodStage): Mood {
+  const E = EVENING, lv = MOOD.level;
+  st.sun.intensity = mix(m.sun, E.sun, k) * lv; st.sun.color.setHex(m.sunCol).lerp(duskCol.setHex(E.sunCol), k);
+  const hemi = st.scene.children.find((o): o is THREE.HemisphereLight => (o as THREE.HemisphereLight).isHemisphereLight);
+  if (hemi) {
+    hemi.color.setHex(m.sky).lerp(duskCol.setHex(E.sky), k); hemi.groundColor.setHex(m.ground).lerp(duskCol.setHex(E.ground), k);
+    hemi.intensity = mix(m.hemi, E.hemi, k) * lv;
+  }
+  st.renderer.toneMappingExposure = mix(m.exposure, E.exposure, k);
+  st.sun.shadow.intensity = 1 - mix(m.shadowLift ?? 0, E.shadowLift, k);
+  plantDay.copy(plants); MOOD_U.mdPlant.value.setRGB(plantDay.r * mix(1, E.plants[0], k), plantDay.g * mix(1, E.plants[1], k), plantDay.b * mix(1, E.plants[2], k));
+  return { ...m, sunAt: [0, 1, 2].map((i) => mix(m.sunAt[i], E.sunAt[i], k)) as [number, number, number] };
 }
 
 /** The sun's place for a mood, from the view's target. */

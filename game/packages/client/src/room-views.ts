@@ -3,7 +3,7 @@
  * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import { atInfirmary, type ModeId, type World } from '@wizard-sim/sim';
+import { atInfirmary, goingHome, type ModeId, type World } from '@wizard-sim/sim';
 import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
@@ -42,6 +42,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   // the one world: the shield fight's prompt once it is on, the harbor's, the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
+      if (goingHome(w)) { k.prompt(undefined, t); return; }   // nothing is asked of anybody any more
       const p = basinPrompt(w, k.seat()) ?? flamePrompt(w, k.seat()) ?? courtPrompt(w, k.seat()) ?? harborPrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
       if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
     },

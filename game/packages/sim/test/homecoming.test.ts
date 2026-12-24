@@ -1,0 +1,123 @@
+// The way back to the graduation court (homecoming.ts), walked with real inputs.
+import { describe, expect, it } from 'vitest';
+import {
+  HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeFor, homeLamp, homeLook, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+} from '../src';
+import { goTo, inputs, put } from './ice-play';
+
+const won = (n = 1, seed = 5): World => createWorld(seed, n, { room: 'opening', checkpoint: 'end' });
+const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
+const lit = (w: World): number => w.home!.state[HS.lit];
+
+/** Seat i's walk along the way and up to its lantern: the next point it is after. */
+function walker(w: World, i: number, side = 0): () => ReturnType<typeof goTo> {
+  const way = [...HOME.way.slice(1).map(([x, y]) => byRing(w, [x + side, y])), lanternAt(w, i)!];
+  let k = 0;
+  return () => {
+    if (k < way.length - 1 && Math.hypot(w.bodies.x[i] - way[k][0], w.bodies.y[i] - way[k][1]) < 1.5) k++;
+    return goTo(w, i, way[k][0], way[k][1]);
+  };
+}
+
+describe('the way back', () => {
+  it('begins with the last fight won, and not before', () => {
+    const w = createWorld(5, 1, { room: 'opening', checkpoint: 'court' });
+    idle(w, 1);
+    expect([goingHome(w), homeFor(w), wayDark(w)]).toEqual([false, -1, true]);
+    put(w, 0, ...lanternAt(w, 0)!);
+    idle(w, 1);
+    expect(lanternFor(w, 0)).toBe(-1);
+    w.ring!.state[RS.phase] = RING_PHASE.mended; w.ring!.state[RS.over] = 1;
+    step(w, inputs({}));
+    expect(goingHome(w)).toBe(true);
+    expect(createWorld(5, 1, { room: 'opening' }).home!.state[HS.t]).toBe(0);
+  });
+
+  it('lights the first lamps by itself, with the view on them, and the rest a little ahead of whoever walks there', () => {
+    const w = won();
+    idle(w, HOME.looked + 6);
+    expect(homeLook(w)).toBeUndefined();
+    expect(lit(w)).toBe(HOME.first);
+    expect(homeLamp(w, 0)).toBeGreaterThan(homeLamp(w, HOME.first - 1));
+    const go = walker(w, 0), at: number[] = [];
+    for (let t = 0; t < T(50) && lanternFor(w, 0) < 0; t++) {
+      const was = lit(w);
+      step(w, inputs({ 0: go() }));
+      expect(lit(w) - was).toBeLessThanOrEqual(1);
+      if (lit(w) > was) {
+        const g = HOME.lamps[was], [x, y] = byRing(w, g[0]);
+        at.push(Math.hypot(w.bodies.x[0] - x, w.bodies.y[0] - y));
+      }
+    }
+    expect(lit(w)).toBe(HOME.lamps.length);
+    expect(Math.min(...at)).toBeGreaterThan(5);
+    expect(wayDark(w)).toBe(false);
+  });
+
+  it('is walked in about half a minute, and each lantern lights for its own wizard alone', () => {
+    for (const n of [1, 2, 4]) {
+      const w = won(n), go = Array.from({ length: n }, (_, i) => walker(w, i, (i - (n - 1) / 2) * 0.4));
+      let t = 0;
+      for (; t < T(60) && go.some((_, i) => lanternFor(w, i) < 0); t++) step(w, inputs(Object.fromEntries(go.map((g, i) => [i, g()]))));
+      expect(t / 60, `${n}`).toBeLessThan(45);
+      for (let i = 0; i < n; i++) expect(w.bodies.hp[i]).toBe(w.bodies.maxHp[i]);
+    }
+    const w = won(2);
+    put(w, 1, ...lanternAt(w, 1)!);
+    idle(w, 1);
+    expect([lanternFor(w, 0), lanternFor(w, 1) > 0]).toEqual([-1, true]);
+  });
+
+  it('has the sergeant walk with them, no further off than the picture, and stand among the rest in the end', () => {
+    const w = won(), b = w.bodies, go = walker(w, 0), bench = benchAt(w)!;
+    let most = 0;
+    for (let t = 0; t < T(60); t++) {
+      step(w, inputs({ 0: go() }));
+      const i = ringSergeant(w);
+      expect(i).toBeGreaterThan(0);
+      if (t > T(18) && w.home!.walk[0] === WALK.walks) most = Math.max(most, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]));
+    }
+    const i = ringSergeant(w);
+    expect(most).toBeLessThan(9);
+    expect(Math.hypot(b.x[i] - bench.x - HOME.walkers[0].at[0], b.y[i] - bench.y - HOME.walkers[0].at[1])).toBeLessThan(0.3);
+  });
+
+  it('has her stand while they stand, and never push one', () => {
+    const w = won(), b = w.bodies, i = ringSergeant(w), go = walker(w, 0);
+    for (let t = 0; t < T(16); t++) step(w, inputs({ 0: go() }));
+    idle(w, 8);
+    const at = [b.x[0], b.y[0], b.x[i], b.y[i]];
+    idle(w, 3);
+    expect([b.x[0], b.y[0]]).toEqual(at.slice(0, 2));
+    expect(Math.hypot(b.x[i] - at[2], b.y[i] - at[3])).toBeLessThan(0.1);
+  });
+
+  it('is called by the teacher once, and only near the star', () => {
+    const w = won(), bench = benchAt(w)!;
+    idle(w, 1);
+    expect(saying(w, 'yourTurn')).toBe(false);
+    put(w, 0, bench.x + LESSON.star[0], bench.y + LESSON.star[1] + 5);
+    idle(w, 1);
+    expect(saying(w, 'yourTurn')).toBe(true);
+  });
+
+  it('leaves nobody lying', () => {
+    const w = won(2);
+    idle(w, 1);
+    w.bodies.hp[0] = 0;
+    idle(w, 4);
+    expect([w.bodies.downed[0], w.bodies.kind[0], w.bodies.hp[0] > 0]).toEqual([0, KIND.wizard, true]);
+  });
+
+  it('is the same after a rollback', () => {
+    const w = won(2), go = walker(w, 0);
+    for (let t = 0; t < T(12); t++) step(w, inputs({ 0: go() }));
+    const s = snapshot(w), runs: number[] = [];
+    for (let k = 0; k < 2; k++) {
+      for (let t = 0; t < T(6); t++) step(w, inputs({ 0: goTo(w, 0, ...byRing(w, HOME.way[6])) }));
+      runs.push(hashWorld(w)); restore(w, s);
+    }
+    expect(runs[0]).toBe(runs[1]);
+    expect(HOME_LONG).toBeGreaterThan(140);
+  });
+});

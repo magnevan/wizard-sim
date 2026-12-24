@@ -1,0 +1,216 @@
+/**
+ * The end of the opening: the way back from the armillary to the graduation court, where it began. It starts as the court's
+ * last fight is won (court-ring.ts RS.over) and nothing in it hurries anybody: no goblin, no clock, no way to lose.
+ *
+ *   THE LAMPS    along the way back, dark until then, light one after another: the first few by themselves, where the way
+ *                out of the plaza is, and the rest a little ahead of whoever is furthest along it. Once lit they stay lit.
+ *   THE WALK     the sergeant goes along with the party at its own pace, then to her place among those who wait there.
+ *   THE LANTERN  each wizard's own on the bench, which burst that morning, lights as they walk up to it.
+ *   THE LETTER   opens a moment after that, for that wizard alone (client letter.ts).
+ *
+ * It lives in w.home, so a late joiner and a rollback find it as it is. why: design/2026-12-24-the-way-back
+ */
+import { stride } from './battery-guard';
+import { T } from './config';
+import { LOOSE, RING_PHASE, RS, byRing, ringPhase, ringSergeant } from './court-ring';
+import { EL } from './elements';
+import { layRift, RIFT } from './enemy-magic';
+import { beforeFreePlay } from './flame';
+import { len } from './geom';
+import { getUp } from './rally';
+import { ARCH } from './archetypes';
+import type { Mode } from './mode';
+import { ROUTE, grantRoute } from './route';
+import { nearestSeat } from './speakers';
+import { spawnAlly } from './spawn';
+import { say } from './talk';
+import { LESSON, benchAt } from './teaching';
+import { atan2Turns } from './trig';
+import { EV, KIND, MAX_SEATS, type Home, type World } from './world';
+
+type At = readonly [number, number];
+
+export const HOME = {
+  /** The way back, u from the armillary's middle: up the stair, through the passage, round by the garden to the star in the graduation court. */
+  way: [[14, -12], [14, -44], [12, -52], [5, -68], [2, -76], [2, -122], [2, -128], [5, -131], [21, -131], [25.5, -132], [29.5, -134.5], [33, -143], [33, -154]] as readonly At[],
+  /** The lamps along it in the order they light, u from the middle: the two at the stair's foot, the passage's in pairs, the garden's, the court's. */
+  lamps: [
+    [[-16.2, -50], [16.2, -50]],
+    ...[-73.7, -78.1, -82.5, -86.85, -91.2, -95.6, -99.97, -104.34].map((y): At[] => [[-3.3, y], [3.3, y]]),
+    [[11, -115]], [[13, -127]], [[13, -135]],
+    [[25.8, -150.2], [40.2, -150.2]], [[17.4, -157.8], [48.6, -157.8]],
+  ] satisfies readonly (readonly At[])[],
+  /** s after the fight that the first lights, and between one and the next at least; how many light by themselves; u along the way ahead of the foremost wizard that the rest do. */
+  lights: 3.2, step: 0.3, first: 4, ahead: 10.5,
+  /** s after the fight that the view goes to the way out of the plaza, once, and that it is back. */
+  look: 2, looked: 7,
+  /**
+   * Who walks back with them: s after the fight that each sets off, u along the way they keep behind the foremost wizard and to the
+   * right of its middle, and their place in the court, u from the bench's marker.
+   */
+  walkers: [{ sets: 2.6, by: 1.5, side: -1.2, at: [-2.6, 6.4] }] as readonly { sets: number; by: number; side: number; at: At }[],
+  /** u/s they walk at least while they have somewhere to be, and at most; 1/s of that for each u they are short of their place beside the wizard; u short of the way's end from which they go on by themselves. */
+  walks: 2.6, most: 7.2, pull: 0.6, near: 14,
+  /** u from every wizard at which nobody sees them: there they keep to the way whatever is in it. */
+  unseen: 30,
+  /** u from the star in the floor within which the teacher calls a wizard up. */
+  called: 11,
+  /** u off the way beyond which a wizard is somewhere else. */
+  off: 45,
+} as const;
+
+/** w.home.state slots: ticks since the fight was won (0: not yet), how many of the lamps' groups are lit, and whether the teacher has called. */
+export const HS = { t: 0, lit: 1, called: 2 } as const;
+/** w.home.pos slots: how far along the way the foremost wizard has been, where they are now and their pace (u/s), and, from `on`, where each who walks with them is. */
+const HP = { far: 0, now: 1, pace: 2, on: 3 } as const;
+/** w.home.walk: what each who walks back with them is at. */
+export const WALK = { waits: 0, walks: 1, there: 2 } as const;
+/** The body of the kth of HOME.walkers, or -1. */
+export const homeWalker = (w: World, k: number): number => (k === 0 ? ringSergeant(w) : -1);
+
+/** w.home.lamps: the tick of w.home's clock each group lit at (0: dark). w.home.seat: the same for each wizard's lantern. */
+export const newHome = (): Home => ({ state: new Int32Array(3), walk: new Uint8Array(HOME.walkers.length), pos: new Float64Array(HP.on + HOME.walkers.length), lamps: new Int32Array(HOME.lamps.length), seat: new Int32Array(MAX_SEATS) });
+
+const LEGS = HOME.way.slice(1).map(([x, y], k) => { const [ax, ay] = HOME.way[k]; return { x: ax, y: ay, dx: x - ax, dy: y - ay, l: len(x - ax, y - ay) }; });
+/** u along the whole way. */
+export const HOME_LONG = LEGS.reduce((s, g) => s + g.l, 0);
+/** How far along the way the point (x, y), u from the armillary's middle, is, and how far off it. */
+function along(x: number, y: number): { s: number; off: number } {
+  let s = 0, from = 0, off = Infinity;
+  for (const g of LEGS) {
+    const u = Math.max(0, Math.min(1, ((x - g.x) * g.dx + (y - g.y) * g.dy) / (g.l * g.l))), d = len(x - g.x - g.dx * u, y - g.y - g.dy * u);
+    if (d < off) { off = d; s = from + g.l * u; }
+    from += g.l;
+  }
+  return { s, off };
+}
+/** The point `s` u along the way and `side` u to the right of its middle, u from the armillary's. */
+function wayAt(s: number, side: number): At {
+  for (const g of LEGS) {
+    if (s <= g.l || g === LEGS[LEGS.length - 1]) { const u = Math.min(1, s / g.l); return [g.x + g.dx * u - g.dy / g.l * side, g.y + g.dy * u + g.dx / g.l * side]; }
+    s -= g.l;
+  }
+  return HOME.way[0];
+}
+/** How far along the way each group of lamps stands. */
+const LAMP_S = HOME.lamps.map((g) => along(g.reduce((a, p) => a + p[0], 0) / g.length, g.reduce((a, p) => a + p[1], 0) / g.length).s);
+
+/** s since the last fight was won; negative before. */
+export const homeFor = (w: World): number => (w.home?.state[HS.t] ? w.home.state[HS.t] / T(1) : -1);
+/** Is the opening's trouble over? */
+export const goingHome = (w: World): boolean => !!w.home && w.home.state[HS.t] > 0;
+/** s since group k of the lamps lit; negative while it is dark. */
+export const homeLamp = (w: World, k: number): number => (w.home?.lamps[k] ? (w.home.state[HS.t] - w.home.lamps[k]) / T(1) : -1);
+/** Are the way's lamps out: since the ring came off its track, until the last of them is lit? */
+export const wayDark = (w: World): boolean => !!w.home && ringPhase(w) !== RING_PHASE.whole && w.home.state[HS.lit] < HOME.lamps.length;
+/** s since seat i's lantern lit again; negative while it hasn't. */
+export const lanternFor = (w: World, i: number): number => (w.home?.seat[i] ? (w.home.state[HS.t] - w.home.seat[i]) / T(1) : -1);
+/** Where seat i stands to light it: before its own lantern on the bench (sim point), in a room that has the court. */
+export function lanternAt(w: World, i: number): [number, number] | undefined { const m = benchAt(w); return m && [m.x + LESSON.lamps[i + 1], m.y + LESSON.front]; }
+/** How far through the look at the way out they are, 0..1; undefined with none under way. */
+export const homeLook = (w: World): number | undefined => { const s = homeFor(w); return s >= HOME.look && s < HOME.looked ? (s - HOME.look) / (HOME.looked - HOME.look) : undefined; };
+
+/** What seat i has left of the way, u to their lantern along it; and the point to make for next, a little further along (sim). */
+export function homeWayLeft(w: World, i: number): { left: number; next: [number, number] } {
+  const b = w.bodies, [mx, my] = byRing(w, [0, 0]), p = along(b.x[i] - mx, b.y[i] - my), at = lanternAt(w, i)!;
+  if (p.s >= HOME_LONG - 1) return { left: len(b.x[i] - at[0], b.y[i] - at[1]), next: at };
+  const [x, y] = wayAt(p.off > 3 ? p.s : p.s + 4, 0), end = HOME.way[HOME.way.length - 1];
+  return { left: HOME_LONG - p.s + p.off + len(mx + end[0] - at[0], my + end[1] - at[1]), next: [mx + x, my + y] };
+}
+
+const isWizard = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard;
+
+/** Where the foremost wizard is along the way, and how fast they go. */
+function follow(w: World): void {
+  const pos = w.home!.pos, b = w.bodies, [mx, my] = byRing(w, [0, 0]);
+  let now = -1;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!isWizard(w, s)) continue;
+    const p = along(b.x[s] - mx, b.y[s] - my);
+    if (p.off <= HOME.off) now = Math.max(now, p.s);
+  }
+  if (now < 0) { pos[HP.pace] = 0; return; }
+  // (a blink, or somebody else come foremost, counts as a tick at her fastest)
+  const pace = Math.max(0, Math.min(HOME.most, (now - pos[HP.now]) * T(1)));
+  pos[HP.pace] += (pace - pos[HP.pace]) * 0.06;
+  pos[HP.now] = now; pos[HP.far] = Math.max(pos[HP.far], now);
+}
+
+function lightLamps(w: World): void {
+  const { state: st, pos, lamps } = w.home!, k = st[HS.lit], t = st[HS.t];
+  if (k >= lamps.length || t < T(HOME.lights) || (k && t - lamps[k - 1] < T(HOME.step))) return;
+  if (k >= HOME.first && pos[HP.far] < LAMP_S[k] - HOME.ahead) return;
+  lamps[k] = t; st[HS.lit]++;
+}
+
+/** They walk beside the foremost wizard, as fast as that one does, and from the way's end to their own place, where they watch the party. */
+function walkAlong(w: World, k: number): void {
+  const o = HOME.walkers[k], i = homeWalker(w, k), { state: st, walk, pos } = w.home!, b = w.bodies, bench = benchAt(w)!;
+  if (i < 0 || st[HS.t] < T(o.sets)) return;
+  if (walk[k] === WALK.there) { if (stride(w, i, bench.x + o.at[0], bench.y + o.at[1], 0.1, LOOSE.walks)) watch(w, i); return; }
+  const [mx, my] = byRing(w, [0, 0]);
+  if (walk[k] === WALK.waits) { walk[k] = WALK.walks; pos[HP.on + k] = along(b.x[i] - mx, b.y[i] - my).s; }
+  const short = (pos[HP.now] >= HOME_LONG - HOME.near ? HOME_LONG : pos[HP.now] - o.by) - pos[HP.on + k];
+  const v = Math.min(HOME.most, Math.max(short > 1 ? HOME.walks : 0, pos[HP.pace] + HOME.pull * short));
+  const [ox, oy] = wayAt(pos[HP.on + k], o.side), x = mx + ox, y = my + oy, away = len(x - b.x[i], y - b.y[i]), s = nearestSeat(w, x, y);
+  if (away < 2) { if (short > 0) pos[HP.on + k] = Math.min(HOME_LONG, pos[HP.on + k] + v / 60); }
+  else if (s >= 0 && Math.min(len(b.x[s] - x, b.y[s] - y), len(b.x[s] - b.x[i], b.y[s] - b.y[i])) > HOME.unseen) { b.x[i] = x; b.y[i] = y; }
+  if (away > 0.3) stride(w, i, x, y, 0.1, Math.min(HOME.most, v + away)); else watch(w, i);
+  if (pos[HP.on + k] >= HOME_LONG - 0.5) walk[k] = WALK.there;
+}
+/** Body i turns to the nearest wizard. */
+function watch(w: World, i: number): void {
+  const b = w.bodies, s = nearestSeat(w, b.x[i], b.y[i]);
+  if (s >= 0) b.face[i] = atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]);
+}
+
+/** Each wizard's lantern as they come up to it, and the teacher's word to the first who comes near without. */
+function lightLanterns(w: World): void {
+  const { state: st, seat } = w.home!, b = w.bodies, at = benchAt(w);
+  if (!at) return;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!isWizard(w, s)) { seat[s] = 0; continue; }
+    if (seat[s]) continue;
+    const [x, y] = lanternAt(w, s)!;
+    if (len(b.x[s] - x, b.y[s] - y) < LESSON.light) {
+      seat[s] = st[HS.t];
+      w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.benchChime, who: s, x: at.x, y: at.y });
+    } else if (!st[HS.called] && len(b.x[s] - at.x - LESSON.star[0], b.y[s] - at.y - LESSON.star[1]) < HOME.called) { st[HS.called] = 1; say(w, 'yourTurn', 5, { again: 1 }); }
+  }
+}
+
+function tickHome(w: World): void {
+  const st = w.home!.state;
+  if (!w.ring!.state[RS.over]) return;
+  if (st[HS.t] < T(36000)) st[HS.t]++;
+  follow(w);
+  lightLamps(w);
+  for (let k = 0; k < HOME.walkers.length; k++) walkAlong(w, k);
+  lightLanterns(w);
+}
+
+/** A world whose opening ends where it began, over the court's own rules (withCourtRing). */
+export function withHome(m: Mode): Mode {
+  const ours = (w: World, i: number): boolean => goingHome(w) && HOME.walkers.some((_, k) => homeWalker(w, k) === i);
+  return {
+    ...m,
+    state: (w, opts) => { m.state?.(w, opts); if (w.ring && benchAt(w)) w.home = newHome(); },
+    director: (w) => { m.director(w); if (w.home) tickHome(w); },
+    // nobody is left to hurt anybody: whoever falls all the same (a cliff, a friend's fire) gets straight back up
+    sheltered: (w, i) => (m.sheltered?.(w, i) ?? false) || goingHome(w),
+    // they walk through whoever stands in their way, and never push them
+    passes: (w, i) => (m.passes?.(w, i) ?? false) || ours(w, i),
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.home ? [w.home] : [])],
+    checkpoints: beforeFreePlay(m.checkpoints ?? [], { id: 'end', name: 'The way back: the last fight won', apply: (w) => {
+      m.checkpoints?.find((c) => c.id === 'court')?.apply(w);
+      if (!w.ring) return;
+      const st = w.ring.state, b = w.bodies;
+      grantRoute(w, EL.arcane, ROUTE.arcane);
+      st[RS.phase] = RING_PHASE.mended; st[RS.steps] = LOOSE.steps; st[RS.t] = T(60); st[RS.look] = T(LOOSE.look); st[RS.laid] = st[RS.cast] = st[RS.over] = 1;
+      st[RS.her] = spawnAlly(w, ARCH.sergeant, ...byRing(w, LOOSE.aside), { face: 0 }) + 1;
+      [LOOSE.first, LOOSE.wide].forEach((p, k) => { layRift(w, k, ...byRing(w, p.at), p.face, p.half, 0); w.magic!.st[k] = RIFT.shut; });
+      const [x, y] = byRing(w, [21, -2]);
+      for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s)) { b.x[s] = x + (s >> 1) * 1.6; b.y[s] = y - 0.8 + (s & 1) * 1.6; b.face[s] = 0.75; getUp(w, s, 1); }
+    } }),
+  };
+}

@@ -71,6 +71,7 @@ export * from './flame';
 export * from './ice';
 export * from './enemy-magic';
 export * from './court-ring';
+export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './yard-fire';

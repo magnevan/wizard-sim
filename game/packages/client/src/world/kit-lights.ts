@@ -32,6 +32,8 @@ const paneTex = canvasTex(64, 64, (x) => {
   g.addColorStop(0, '#fff6d8'); g.addColorStop(0.35, '#ffc866'); g.addColorStop(1, '#c8641c');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
 });
+/** The same for a cover drawn over a lamp's glass (view3d/homecoming.ts). */
+export const LAMP_PANE = paneTex;
 /** The lantern's glass: lit from inside, bright enough to read in full sun. */
 const GLASS = new THREE.MeshStandardMaterial({ color: 0x2a1a0c, emissive: 0xffffff, emissiveMap: paneTex, emissiveIntensity: 1.0, roughness: 0.3 });
 
@@ -50,6 +52,10 @@ export const roadLamp = (src: string | undefined): number | undefined => {
   return n ? 'bc1234'.indexOf(n[1]) : undefined;
 };
 
+/** The warm light behind every wall's lantern, and how much of it shows. */
+const GLOWS: THREE.MeshBasicMaterial[] = [], WALL_GLOW = 0.8;
+export function setWallGlow(k: number): void { for (const m of GLOWS) m.opacity = WALL_GLOW * k; }
+
 /** The lantern's iron and lit glass as materials of their own (a building's lamps: building/place.ts buildingMats). */
 export const lanternIron = (): THREE.MeshStandardMaterial => IRON.clone();
 export const lanternGlass = (): THREE.MeshStandardMaterial => GLASS.clone();
@@ -58,8 +64,9 @@ export const lanternGlass = (): THREE.MeshStandardMaterial => GLASS.clone();
  * shadow (userData.noShadow: building/mesh.ts and place.ts leave its mesh out of the shadow map).
  */
 export const lanternGlow = (): THREE.MeshBasicMaterial => {
-  const m = new THREE.MeshBasicMaterial({ color: 0xff9a3c, map: glowTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const m = new THREE.MeshBasicMaterial({ color: 0xff9a3c, map: glowTex, transparent: true, opacity: WALL_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   m.userData.noShadow = true;
+  GLOWS.push(m);
   return m;
 };
 

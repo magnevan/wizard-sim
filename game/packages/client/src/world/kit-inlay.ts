@@ -25,6 +25,10 @@ export type InlaySpec = {
 };
 export type InlayMats = { top: THREE.Material; side: THREE.Material; rim: THREE.Material };
 
+/** The channels' materials and each one's own glow. */
+const CHANNELS = new Map<THREE.MeshStandardMaterial, number>();
+/** Sets how many times their own glow the channels run at (view3d/homecoming.ts). */
+export function setChannelGlow(k: number): void { for (const [m, own] of CHANNELS) m.emissiveIntensity = own * k; }
 /** The flowing textures of the inlays built, each scrolled at its speed (u a second over its tile) by flowInlays. */
 const FLOWING: { tex: THREE.Texture; rate: number }[] = [];
 export function clearInlays() { FLOWING.length = 0; }
@@ -92,6 +96,7 @@ export function inlayInto(g: THREE.Group, k: InlaySpec, mats: InlayMats, field: 
     geo.setIndex([0, 2, 1, 0, 3, 2]); geo.computeVertexNormals();
     const tint = new THREE.Color(r.tint ?? '#ffffff');
     const m = new THREE.MeshStandardMaterial({ color: tint, map: tex, emissive: tint, emissiveMap: tex, emissiveIntensity: ch.glow ?? 0.6, roughness: 0.4 });
+    CHANNELS.set(m, ch.glow ?? 0.6);
     const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true;
     g.add(mesh);
   }

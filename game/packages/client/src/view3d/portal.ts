@@ -100,7 +100,7 @@ void main() {
   float reach = (.62 + .75 * pow(vnoise(vec2(s * .8 + 3., uT * .33)), 1.5) + .35 * abs(cos(vA)) + .5 * uFlash) * live * smoothstep(.0, .5, uOpen) + .08;
   float dens = n * 1.55 - .20 + .42 * exp(-max(0., d) * 5.) - .62 * max(0., d) / reach, body = smoothstep(.0, .55, dens) * smoothstep(1.32, .95, d);
   // the wall of the tear, thinning to nothing as it goes back
-  float wall = d < 0. ? pow(1. + d, 1.7) : 1.; body *= wall;
+  float wall = d < 0. ? pow(1. + d, 1.7) : 1.; body *= wall * mix(1., smoothstep(.0, .55, vAt.y), smoothstep(.0, .3, d));
   float heat = clamp(dens * 1.25, 0., 1.), line = exp(-abs(d - .02) * 17.), glow = exp(-abs(d) * 4.2);
   // threads of it, wandering over the glow
   float thread = exp(-abs(vnoise(vec2(s * 3.4 + warp * 2.2, d * .55 - uT * .5)) - .5) * 26.) * smoothstep(.12, .5, dens) * smoothstep(1., .2, abs(d));

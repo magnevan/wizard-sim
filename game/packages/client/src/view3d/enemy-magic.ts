@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, riftHeld, riftHeldBy, type World } from '@wizard-sim/sim';
 import campUrl from '../../../../content/assets/shaman/camp.jpg?url';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
 import type { Bodies3D } from './bodies';
@@ -25,6 +26,11 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
 /** The portal: u it stands high and that for each u of its half width, room beside it for the cloth, and over it for each u it stands high, s it takes to close, and how open a rip is. */
 const TEAR = { high: 3, more: 0.55, room: 1.3, over: 0.5, shuts: 0.42, rip: 0.07 } as const;
+/**
+ * A portal with nobody at it, a door left ajar: how open it hangs, and the goblins' hands that tug at it from inside. s from one
+ * time to the next, to a hand's coming out, to each tug (and how long one lasts) and to its slipping back; how much a tug opens it.
+ */
+const AJAR = { open: 0.62, every: 5.5, out: 0.25, tugs: [0.7, 1.25, 2], tug: 0.45, gone: 2.8, gives: 0.09 } as const;
 /** s a flinch lasts. */
 const FLINCH = 0.4;
 /** s a goblin takes to step out, and u behind the portal it starts from. */
@@ -186,9 +192,9 @@ void main() {
   silk *= mix(.65, 1.15, clamp(.5 + .5 * q.y, 0., 1.));
   float edge = exp(-abs(d) * 30.), lip = exp(-abs(hole) * 34.), live = .75 + .25 * vnoise(vec2(a * 6., uT * 2.));
   vec3 light = vec3(.62, .22, 1.5), col = inside > 0. ? camp(vAt) : vec3(0.);
-  // nobody holding it: the fires over there gutter behind a violet murk
+  // nobody holding it: the camp is still there, dim and far
   vec3 murk = mix(vec3(.035, .015, .075), vec3(.17, .07, .32), fbm(vAt * .9 + vec2(uT * .12, -uT * .2)));
-  col = mix(mix(murk, col, .18), col, uHeld);
+  col = mix(mix(murk, col * .8, .72), col, uHeld);
   col *= mix(.45, 1., smoothstep(0., .5, hole));                                                  // the cloth's own shade on what lies behind it
   col = mix(col, silk, cloth);
   col += light * (edge * 1.3 + lip * .5) * live * mix(.45, 1., uHeld);
@@ -281,6 +287,39 @@ function campPicture(): THREE.Texture {
   get(); return t;
 }
 
+/** A goblin's hand and arm out of the hole on their left, its fingers hooked over the torn edge on to the cloth on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
+function handGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [], skin = new THREE.Color(0x70892f), deep = new THREE.Color(0x120a20), claw = new THREE.Color(0xe6d9a8);
+  const add = (g: THREE.BufferGeometry, tint: (i: number) => THREE.Color): void => {
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, (_, i) => tint(i).toArray()).flat(), 3)); g.deleteAttribute('uv'); parts.push(g);
+  };
+  /** A limb through `at`, `r` thick at each of them, rounded off at its end. */
+  const limb = (at: [number, number, number][], r: number[], from: THREE.Color, to: THREE.Color): void => {
+    const curve = new THREE.CatmullRomCurve3(at.map((p) => new THREE.Vector3(...p))), N = 12, M = 8, g = new THREE.TubeGeometry(curve, N, 1, M), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    const thick = (k: number): number => { const f = k * (r.length - 1), i = Math.min(r.length - 2, Math.floor(f)); return r[i] + (r[i + 1] - r[i]) * (f - i); };
+    for (let i = 0; i < p.count; i++) { const k = Math.floor(i / (M + 1)) / N; curve.getPointAt(k, c); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(thick(k)).add(c); p.setXYZ(i, v.x, v.y, v.z); }
+    add(g, (i) => from.clone().lerp(to, Math.floor(i / (M + 1)) / N));
+    const end = at[at.length - 1]; add(new THREE.SphereGeometry(r[r.length - 1], M, 6).translate(...end), () => to);
+  };
+  const back = new THREE.SphereGeometry(1, 14, 10); back.scale(0.21, 0.2, 0.1).rotateZ(0.25).translate(-0.17, -0.02, 0.13); add(back, () => skin);
+  limb([[-0.66, -0.72, -0.3], [-0.5, -0.36, -0.05], [-0.26, -0.07, 0.1]], [0.09, 0.11, 0.13], deep, skin);
+  // (first finger to little one, and the thumb under the edge)
+  for (const [y, far, lift, thin] of [[0.13, 0.3, 0.1, 1], [0.045, 0.37, 0.03, 1.05], [-0.045, 0.34, -0.05, 1], [-0.125, 0.24, -0.11, 0.85]]) {
+    limb([[-0.12, y * 0.9, 0.15], [0.05, y + lift * 0.3, 0.25], [far - 0.07, y + lift * 0.9, 0.17], [far, y + lift * 1.1, 0.07]], [0.062 * thin, 0.06 * thin, 0.05 * thin, 0.04 * thin], skin, skin);
+    limb([[far - 0.01, y + lift * 1.1, 0.085], [far + 0.05, y + lift * 1.2, 0.05], [far + 0.1, y + lift * 1.35, 0.03]], [0.034 * thin, 0.026 * thin, 0.006], claw, claw);
+  }
+  limb([[-0.22, 0.1, 0.14], [-0.12, 0.26, 0.15], [-0.01, 0.33, 0.08]], [0.065, 0.055, 0.042], skin, skin);
+  return mergeGeometries(parts)!;
+}
+/** One of each for every portal's hand. */
+const HAND = handGeometry(), HAND_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+const swell = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
+/** The hand at portal k with nobody at it, t s by the clock: which edge it is at (-1, 1), how far out it is and how hard it tugs, 0..1. */
+export function tugging(k: number, t: number): { side: number; out: number; tug: number } {
+  const at = t + k * 2.3, n = Math.floor(at / AJAR.every), s = at - n * AJAR.every;
+  return { side: (n + k) % 2 ? 1 : -1, out: swell(s / AJAR.out) * (1 - swell((s - AJAR.gone) / AJAR.out)), tug: Math.max(0, ...AJAR.tugs.map((q) => (s > q && s < q + AJAR.tug ? Math.sin(Math.PI * (s - q) / AJAR.tug) : 0))) };
+}
+
 class Tear {
   readonly group = new THREE.Group();
   private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() } };
@@ -289,6 +328,7 @@ class Tear {
   private readonly hole = new THREE.Mesh(new THREE.BufferGeometry(), shader(TEAR_VERT, TEAR_FRAG, this.u));
   private readonly floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shader(UV_VERT, GLOW_FRAG, this.glow, { blending: THREE.AdditiveBlending }));
   readonly strands = this.strand.map((u) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), shader(UV_VERT, STRAND_FRAG, u, { blending: THREE.AdditiveBlending })));
+  private readonly hand = new THREE.Mesh(HAND, HAND_SKIN);
   private made = -1;
   /** How far its holders' hold shows, eased by the frame. */
   private held = 0;
@@ -296,7 +336,8 @@ class Tear {
     this.hole.renderOrder = 1; this.floor.renderOrder = 0;
     for (const m of [this.hole, this.floor, ...this.strands]) m.frustumCulled = false;
     for (const s of this.strands) s.renderOrder = 2;
-    this.group.add(this.hole, this.floor);
+    this.hand.renderOrder = 2;
+    this.group.add(this.hole, this.floor, this.hand);
   }
   sync(w: World, k: number, t: number, dt: number, tips: ReadonlyMap<number, THREE.Vector3>, cam: THREE.Vector3, ground: Ground): boolean {
     const m = w.magic!, st = m.st[k], half = m.half[k], high = TEAR.high + TEAR.more * half, s = (m.t[k] + (t * 60 - w.clock[0])) / 60;
@@ -307,14 +348,18 @@ class Tear {
     const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
     this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
     const shut = st === RIFT.shut ? s / TEAR.shuts : 0, bitten = st === RIFT.shut ? 0 : flinch(w, k, t * 60);
+    const pull = tugging(k, t);
     this.u.uHalf.value.set(half, high); this.u.uT.value = t; this.u.uSeed.value = k * 1.37 + 0.4;
-    this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : 1 - 0.4 * bitten;
+    this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : (AJAR.open + (1 - AJAR.open) * this.held + AJAR.gives * pull.out * pull.tug * (1 - this.held)) * (1 - 0.4 * bitten);
     this.u.uHeld.value = st === RIFT.shut ? 1 : this.held; this.u.uFlash.value = st === RIFT.shut ? 1 - shut * shut : 0.75 * bitten;
     this.group.visible = true;
     this.group.position.copy(ground(m.x[k], m.y[k]));
     this.group.rotation.y = Math.PI / 2 - m.face[k] * TAU;
     this.floor.position.set(0, 0.05, 0.7); this.floor.scale.set(half * 2 + 4, 1, 5.2);
     this.glow.uK.value = (0.22 + 0.4 * this.u.uHeld.value) * Math.min(1, this.u.uOpen.value + 0.25) + this.u.uFlash.value * 0.6;
+    const grips = st === RIFT.open ? pull.out * (1 - this.held) : 0;
+    this.hand.visible = grips > 0.02;
+    if (this.hand.visible) { this.hand.position.set(pull.side * (half * this.u.uOpen.value * 0.98 - 0.62 - 0.4 * (1 - grips)), high * 0.36, 0.04); this.hand.scale.set(pull.side * grips, grips, grips); }
     this.group.updateMatrixWorld();
     if (st !== RIFT.shut && on) for (let side = 0; side < 2; side++) {
       const tip = tips.get(m.by[k * 2 + side]);

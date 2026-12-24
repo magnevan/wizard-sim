@@ -131,13 +131,13 @@ export const harborPhase = (w: World): number => (isHarbor(w) ? w.ice!.state[IS.
 const isWizard = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard;
 const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 /** Is a wizard anywhere at the harbor? */
-function someone(w: World): boolean {
+export function atHarbor(w: World): boolean {
   const [ox, oy] = byStore(w, [0, 0]);
   for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && inBox(BAY.near, w.bodies.x[s] - ox, w.bodies.y[s] - oy)) return true;
   return false;
 }
 /** Is it being fought: the downed and starting over are its business then, not the battery's? */
-export const harborFought = (w: World): boolean => isHarbor(w) && ((w.ice!.state[IS.woke] > 0 && harborPhase(w) < ICE_PHASE.over) || floesComing(w)) && someone(w);
+export const harborFought = (w: World): boolean => isHarbor(w) && ((w.ice!.state[IS.woke] > 0 && harborPhase(w) < ICE_PHASE.over) || floesComing(w)) && atHarbor(w);
 
 const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.ice!.ours[i] > 0 && w.bodies.hp[i] > 0;
 const left = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) n++; return n; };
@@ -302,8 +302,8 @@ function tickHarbor(w: World): void {
   if (st[IS.phase] <= ICE_PHASE.crack && st[IS.laid]) keepStatues(w);
   tickRoad(w);
   // (the sea at the outer landing rises again by this count)
-  if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; if (someone(w)) lastFight(w); return; }
-  if (!someone(w)) return; // (left alone it waits as it is)
+  if (st[IS.phase] === ICE_PHASE.over) { if (st[IS.since] < T(60)) st[IS.since]++; if (atHarbor(w)) lastFight(w); return; }
+  if (!atHarbor(w)) return; // (left alone it waits as it is)
   if (!st[IS.laid]) { if (nearest(w, ...byStore(w, [0, 0])) > BAY.lays) return; lay(w); }
   if (!st[IS.woke]) { if (!looking(w)) wake(w); return; }
   st[IS.woke]++;
@@ -392,7 +392,7 @@ function leaveRock(w: World): void {
 }
 function rest(w: World, i: number): [number, number] | undefined {
   if (!ours(w, i)) return undefined;
-  if (w.ice!.ours[i] === 1 || rides(w, i) || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
+  if (w.ice!.ours[i] === 1 || rides(w, i) || (!atHarbor(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
   return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : homes(w, i);
 }
 
@@ -421,13 +421,13 @@ export function withHarbor(m: Mode): Mode {
       w.ice.state[IS.phase] = ICE_PHASE.still; w.ice.state[IS.open] = 1;
     },
     press: (w, inputs) => { m.press?.(w, inputs); if (isHarbor(w)) { press(w, inputs); pressLamp(w, inputs); } },
-    director: (w) => { m.director(w); if (isHarbor(w)) { tickHarbor(w); tickLamp(w, someone(w)); } },
+    director: (w) => { m.director(w); if (isHarbor(w)) { tickHarbor(w); tickLamp(w, atHarbor(w)); } },
     late: (w) => {
       m.late?.(w);
       if (!isHarbor(w)) return;
       thawing(w);
       holdRoad(w); // (from above as well, where nobody is at the harbor yet)
-      if (!someone(w)) return;
+      if (!atHarbor(w)) return;
       blow(w);
       lateFloes(w);
       lateIce(w);

@@ -134,10 +134,17 @@ export function closePower(spec: SpellSpec, burst: boolean, share?: number): num
 /** How far src's burst stretches, 0..1: aimed further out it grows longer and narrower (a seat's own aim; anything else casts it unstretched). */
 const stretchOf = (w: World, src: number): number => (src < MAX_SEATS && w.seats.active[src] ? imbueStretch(len(w.seats.aimX[src], w.seats.aimY[src])) : 0);
 
+/** src's imbued burst: how far it reaches (u) at the `share` it was charged to, and its half-angle (turns). A fixture's has its own shape, whatever the aim's distance. */
+export function burstShape(w: World, src: number, spec: SpellSpec, share = 1): { reach: number; half: number } {
+  const open = possessed(w, src) ? possession(w).open : undefined;
+  if (open) return { reach: open.reach + open.perRune * Math.max(0, spec.power - 1), half: open.half };
+  const st = stretchOf(w, src);
+  return { reach: imbueReach(spec, st) * chargeReach(share), half: imbueHalf(st) };
+}
+
 /** The imbued burst: every queued element at full power in a short cone in front of you, as Magicka's imbue-and-release. Nothing stays in hand. `k` is the caster's scale. */
 function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y: number, face: number, dx: number, dy: number, k: number, share?: number): void {
-  const st = stretchOf(w, src);
-  const b = w.bodies, reach = imbueReach(spec, st) * chargeReach(share ?? 1), half = imbueHalf(st);
+  const b = w.bodies, { reach, half } = burstShape(w, src, spec, share);
   if (spec.form === EL.lightning) fork(w, src, spec, face, reach, k, half);
   else {
     setHitKind(HIT_KIND.burst);
@@ -205,14 +212,14 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       break;
     }
     case 'imbue': case 'nova': case 'quake': {
-      // a fixture has one close-range blast: the Weapon's burst and the Area ring both make its half-ring (the battery's defences)
+      // a wall's fixture has one close-range blast: the Weapon's burst and the Area ring both make its half-ring (the battery's defences)
       const fixed = possessed(w, src);
       const sh = ex.share ?? 1;
-      if (spec.shape === 'imbue' && !fixed) { imbue(w, src, p, spec, x, y, face, dx, dy, k, ex.share); break; }
+      if (spec.shape === 'imbue' && (!fixed || possession(w).open)) { imbue(w, src, p, spec, x, y, face, dx, dy, k, ex.share); break; }
       const r = ringRadius(w, src, spec, sh);
       // Leaves the floor alone: a floor laid round you soaks or burns you, the caster (Place is for floors).
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, power = spec.heal ? SHAPES.healRingPower : closePower(spec, false, ex.share), scale = k * power;
-      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).fullRing ? y : undefined, spec.heal ? 1 : power, struck); // the Healing ring heals you too; a wall fixture covers only the field
+      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).open ? y : undefined, spec.heal ? 1 : power, struck); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
       castOnBay(w, spec.counts, 0, x, y, r, (px, py) => len(px - x, py - y) <= r);
       if (flames(spec)) kindle(w, x, y, 1, FLASH);

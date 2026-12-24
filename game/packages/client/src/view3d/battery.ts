@@ -1,6 +1,7 @@
 /** Wall-mounted defences and opening lotuses share possession circles and well feeds. */
 import { FALL, glassTry } from './glass-try';
 import { shieldLine } from './shield-line';
+import type { Limb } from './body-pick';
 import { Lotus } from './lotus';
 import * as THREE from 'three';
 import { armsRoped, FLAME_PHASE, FS, TERRAIN, WALL, flameOn, flamePylons, flameSite, glassEnd, BSTEP, MAX_SEATS, WELL, crystalState, drained, faltering, glassFront, pedestalNear, possessed, shutDown, siteOf, wellDry, type BatterySite, type World } from '@wizard-sim/sim';
@@ -45,6 +46,8 @@ export function suppliedAt(site: BatterySite, k: number, t: number): number {
   const off = site.towers[k][0] - site.well[0];
   return supply(t - (off > 0 ? EAST_LATE : 0), STEM + Math.abs(off) + BRANCH);
 }
+/** A lotus's flower as the cursor meets it: from and to (u over its plinth), and how thick. */
+const FLOWER = [2.1, 3.1, 0.95] as const, FLOWER_A = new THREE.Vector3(), FLOWER_B = new THREE.Vector3();
 /** The colour a free lotus's circle beats in: its own fire. And how far (u) the wave it sends out goes. */
 const CALL = 0xf02a04, WAVE = 1.1;
 /** u: the medallion the feed line ends in lies this far south of the circle's middle; its ring of light goes round it. */
@@ -98,6 +101,12 @@ export class BatteryView {
     if (!siteOf(w.def).lotus) return [x, ground(x, y).y + MUZZLE_H, y];
     const a = w.mode.possession!.face(w, i) * Math.PI * 2;
     return [x + 2.45 * Math.cos(a), ground(x, y).y + 3.2, y + 2.45 * Math.sin(a)];
+  }
+
+  /** The flower of the lotus seat i is in, as one thick limb for the cursor (body-pick.ts). */
+  flower(w: World, i: number, limb: Limb): void {
+    const head = this.heads[w.battery ? w.battery.drive[i] : -1];
+    if (head instanceof Lotus) limb(FLOWER_A.copy(head.position).setY(head.position.y + FLOWER[0]), FLOWER_B.copy(head.position).setY(head.position.y + FLOWER[1]), FLOWER[2]);
   }
 
   /** How well the crystal feeds seat i's lotus now, 0..1: 1 but while it falters (its flame, lotus and line all choke by this). */

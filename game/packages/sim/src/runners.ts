@@ -4,7 +4,7 @@
  *   IDLES  they stand at the head of the west gate's stair, until somebody comes along the road from the bend, or one of them is hit or killed.
  *   RUNS   they start at the sight and run for the machine, as fast as they can and never stopping on the way from one waiting place
  *          to the next. There they wait, behind a bench or a tree of the arcade or else a long way off, until the last wizard has
- *          come up; when one of them is hit or killed there, the rest run on at once. They hit nobody on the way.
+ *          come up or the first is close by; when one of them is hit or killed there, they run on at once. They hit nobody on the way.
  *   JOINS  as the party sees the hanging ring for the first time (court-ring.ts RS.look) they are the near portal's, as if they
  *          had come out of it: they count against its room, and run to it. Once the sight is over this file has no more to do with them.
  *
@@ -44,8 +44,8 @@ export const RUN = {
     { s: 145, till: 15, at: [[-43.8, 0], [-45.2, 1.8], [-46.4, -1.6]] },
     { s: 164, till: 0, at: [[-24.8, 0], [-26.2, 1.8], [-27.4, -1.6]] },
   ] as readonly { s: number; till: number; at: readonly At[] }[],
-  /** They run on from the first wizard too, once that one is so near, wherever the last is; and u from its place at which one of them is there. */
-  close: 8, there: 1.5,
+  /** They run on from the first wizard too, once that one is so near, wherever the last is; and u from its place at which one of them counts as there. */
+  close: 8, there: 5,
   /** u/s they run. */
   fast: 6.6,
   /** u from the three beyond which a wizard is somewhere else, and nobody to wait for. */
@@ -58,10 +58,10 @@ export const RUN = {
   late: 60, unseen: 32,
 } as const;
 
-/** w.runners.state slots: whether they have been laid; ticks since they saw somebody (0: not yet); which of RUN.waits they make for; and how many of them there were. */
-export const RN = { laid: 0, t: 1, wait: 2, left: 3 } as const;
+/** w.runners.state slots: whether they have been laid; ticks since they saw somebody (0: not yet); which of RUN.waits they make for; how many of them there were; and who of them was being hurt (a bit each). */
+export const RN = { laid: 0, t: 1, wait: 2, left: 3, hit: 4 } as const;
 /** w.runners.tag: a body's place among them + 1. */
-export const newRunners = (): Runners => ({ state: new Int32Array(4), tag: new Uint8Array(MAX_BODIES) });
+export const newRunners = (): Runners => ({ state: new Int32Array(5), tag: new Uint8Array(MAX_BODIES) });
 
 const LEGS = RUN.way.slice(1).map(([x, y], k) => { const [ax, ay] = RUN.way[k]; return { x: ax, y: ay, dx: x - ax, dy: y - ay, l: len(x - ax, y - ay) }; });
 /** u along the whole way. */
@@ -121,7 +121,7 @@ function lead(w: World, hurt: boolean): void {
     const at = runAlong(w, b.x[s], b.y[s]);
     last = Math.min(last, at); first = Math.max(first, at);
   }
-  // (shot at on the run they only run)
+  // (hit on the run between two places, they only run on to the next)
   if (hurt) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.runners!.tag[i] && (b.kind[i] === KIND.enemy)) { const [px, py] = waitAt(w, i); if (len(b.x[i] - px, b.y[i] - py) < RUN.there) there = true; }
   if (there || first > to.s - RUN.close || (last < Infinity && last > to.s - to.till)) st[RN.wait]++;
 }
@@ -146,10 +146,11 @@ function tickRunners(w: World): void {
     if (look || ringPhase(w) !== RING_PHASE.hangs || bendPhase(w) !== BEND_PHASE.won || nearest(w, ...runAt(w, RUN.stands)).d > RUN.lays) return;
     lay(w);
   }
-  let left = 0, seen = false, hurt = false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) { left++; if (b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < 2) hurt = true; if (nearest(w, b.x[i], b.y[i]).d < RUN.sees) seen = true; }
-  if (left < st[RN.left]) hurt = true;
-  st[RN.left] = left;
+  let left = 0, seen = false, hit = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) { left++; if (b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < 2) hit |= 1 << r.tag[i]; if (nearest(w, b.x[i], b.y[i]).d < RUN.sees) seen = true; }
+  // (a burn hurts every tick: only its start counts, or one goblin on fire would send them past every place)
+  const hurt = left < st[RN.left] || (hit & ~st[RN.hit]) !== 0;
+  st[RN.left] = left; st[RN.hit] = hit;
   if (!left) return;
   if (!st[RN.t] && !seen && !hurt && !look) return;
   if (st[RN.t] < T(60)) st[RN.t]++;

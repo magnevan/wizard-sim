@@ -83,8 +83,9 @@ describe('the three who run ahead to the court', () => {
       for (let t = 0; t < 60 * 8; t++) step(w, inputs({}));
       expect(w.runners!.state[RN.wait]).toBe(0);
       const [i, ...rest] = three(w);
-      if (kills) b.hp[i] = 0; else b.lastHit[i] = w.clock[0];
-      for (let t = 0; t < 60 * 6; t++) step(w, inputs({}));
+      // (hurt every tick from here on, as by a burn: that sends them on once)
+      if (kills) b.hp[i] = 0;
+      for (let t = 0; t < 60 * 6; t++) { if (!kills) b.lastHit[i] = w.clock[0]; step(w, inputs({})); }
       expect(w.runners!.state[RN.wait]).toBe(1);
       for (const k of rest) { const [x, y] = byRing(w, RUN.waits[1].at[w.runners!.tag[k] - 1]); expect(Math.hypot(b.x[k] - x, b.y[k] - y)).toBeLessThan(1); }
     }
@@ -93,14 +94,14 @@ describe('the three who run ahead to the court', () => {
   it('are not shot down one by one by a wizard who stops at the terrace and casts at them', () => {
     for (const [el, button, hold] of [[EL.lightning, BTN.force, 60], [EL.fire, BTN.force, 30], [EL.lightning, BTN.area, 6], [EL.earth, BTN.force, 30], [EL.cold, BTN.force, 60]] as const) {
       const w = onRoad(1), go = walker(0), b = w.bodies;
-      for (let t = 0; t < 60 * 30 && !three(w).some((i) => gap(w, i, 0) < 14); t++) step(w, inputs({ 0: go(w) }));
+      for (let t = 0; t < 60 * 30 && !w.runners!.state[RN.t]; t++) step(w, inputs({ 0: go(w) }));
       for (let k = 0; k < 12; k++) {
         const near = three(w).sort((p, q) => gap(w, p, 0) - gap(w, q, 0))[0];
         if (near === undefined) break;
         cast(w, el, button, b.x[near], b.y[near], hold, 40);
       }
-      if (process.env.TOLD) process.stdout.write(`shot at with ${el}, ${button}: ${three(w).length} left, bound for ${w.runners!.state[RN.wait]}\n`);
-      expect(three(w).length, `${el}`).toBeGreaterThanOrEqual(1);
+      if (process.env.TOLD) process.stdout.write(`shot at with ${el}, ${button}: ${three(w).length} left with ${three(w).map((i) => b.hp[i].toFixed(0))} hp, bound for ${w.runners!.state[RN.wait]}\n`);
+      expect(three(w).length, `${el}`).toBeGreaterThanOrEqual(2);
     }
   });
 

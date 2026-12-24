@@ -77,7 +77,7 @@ describe('force field', () => {
       f.dispose();
       return out.sort((a, b) => a[0] - b[0]);
     };
-    const slope = feet((x) => -0.25 * Math.ceil(x / 0.5)).filter(([x]) => x > 1 && x < 2.6);   // clear of the wall's ends
+    const slope = feet((x) => -0.25 * Math.ceil(x / 0.5));
     for (const [x, y] of slope) expect(Math.abs(y - slope[0][1] + 0.5 * (x - slope[0][0]))).toBeLessThan(0.08);
     expect(feet((x) => (x > 2 ? -5 : 0)).every(([x, y]) => y === (x > 2 ? -5 : 0) || Math.abs(x - 2) < 0.15)).toBe(true);
   });

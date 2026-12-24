@@ -50,6 +50,8 @@ const GORGE = -4;
 const STOREY = 1.5;
 /** A wizard's glass follows a stair as a slope: its foot is the ground's mean this far to each side along the wall (u), read every FOOT_STEP. */
 const FOOT_REACH = 1, FOOT_STEP = 0.25;
+/** u: the most a stair climbs from one such read to the next. */
+const STAIR = 0.3;
 /** u: over uneven ground the seam is laid in cells this small, so it lies on every step, and only this far to each side: each cell reads the ground. */
 const SEAM_CELL = 0.25, SEAM_NEAR = 1.75;
 /** An ally's spell through the glass: the tent's radius and depth (u), and pixels of bend a unit of the normal's lean gives. */
@@ -909,17 +911,15 @@ export class ForceFields {
     const n = Math.round(FOOT_REACH / FOOT_STEP);
     let sum = g, all = 1, rough = 0;
     for (const dir of [-1, 1]) {
-      let on: Seg | undefined = s, way = dir, at = f * s.len, was = g;
+      let on = s, way = dir, at = f * s.len, was = g, free = false;
       for (let k = 1; k <= n; k++) {
         at += way * FOOT_STEP;
-        while (on && (at < 0 || at > on.len)) {   // on along the chain, into the next piece from whichever end meets this one
+        while (!free && (at < 0 || at > on.len)) {   // on along the chain, into the next piece from whichever end meets this one
           const past: number = at < 0 ? -at : at - on.len, end: 'a' | 'b' = at < 0 ? 'a' : 'b', next: Joint | undefined = end === 'a' ? on.onA : on.onB;
-          on = next?.seg;
-          if (next) { way = next.end === 'a' ? 1 : -1; at = next.end === 'a' ? past : next.seg.len - past; }
+          if (next) { on = next.seg; way = next.end === 'a' ? 1 : -1; at = next.end === 'a' ? past : on.len - past; } else free = true;
         }
-        if (!on) break;
         const h = heightAt(on.ax + ((on.bx - on.ax) * at) / on.len, on.ay + ((on.by - on.ay) * at) / on.len);
-        if (Math.abs(h - was) > STOREY) break;
+        if (Math.abs(h - was) > (free ? STAIR : STOREY)) break;   // past a free end the stair goes on under the line, but a rail or a kerb isn't the glass's ground
         const wt = 0.5 + 0.5 * Math.cos((Math.PI * k) / (n + 1));
         sum += h * wt; all += wt; rough += Math.abs(h - was) * wt; was = h;
       }

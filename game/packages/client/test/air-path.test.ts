@@ -44,17 +44,69 @@ describe('a projectile\'s line over the ground', () => {
     expect(f.y[279]).toBeCloseTo(-5, 1);
   });
 
-  test('a missile in the sim follows it tick by tick, a turning one without a jump', () => {
-    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), m = w.missiles, air = new AirPaths(stair), ys: number[] = [];
-    m.alive[0] = 1; m.life[0] = 80; m.x[0] = 1; m.y[0] = 0; m.vx[0] = 20; m.vy[0] = 0;
-    for (let k = 0; k < 60; k++) {
-      ys.push(air.slot(w, 0));
-      const a = Math.max(0, Math.min(0.6, (k - 20) * 0.03));   // it turns as it flies
-      m.vx[0] = 20 * Math.cos(a); m.vy[0] = 20 * Math.sin(a);
-      m.x[0] += m.vx[0] / 60; m.y[0] += m.vy[0] / 60; m.life[0]--;
+  test('follows a wide terrace and a wide court, which are no wall or ditch', () => {
+    const terrace = flown(grid((x) => (x > 4 && x < 22 ? 3 : 0))), court = flown(grid((x) => (x > 4 && x < 26 ? -5 : 0)));
+    expect(terrace.y[130]).toBeCloseTo(3, 5);
+    expect(court.y[200]).toBeCloseTo(-5, 5);
+  });
+});
+
+describe('a missile in the sim', () => {
+  const ledge = grid((x) => (x > 5 ? -5 : 0)), ditch = grid((x) => (x > 5 && x < 13 ? -9 : 0));
+  /** One 20 u/s missile in slot 0, its heading by tick, its height drawn each tick. */
+  function flight(ground: (x: number) => number, heading: (k: number) => number, air = new AirPaths(ground), at = 1) {
+    const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), m = w.missiles, seen: { x: number; y: number }[] = [];
+    m.alive[0] = 1;
+    const go = (from: number, to: number): number[] => {
+      const ys: number[] = [];
+      for (let k = from; k < to; k++) {
+        // where it is at tick k, from scratch, so a rewind is only another k
+        let x = at, z = 0;
+        for (let i = 0; i < k; i++) { x += Math.cos(heading(i)) / 3; z += Math.sin(heading(i)) / 3; }
+        w.clock[0] = 100 + k; m.life[0] = 80 - k; m.x[0] = x; m.y[0] = z; m.vx[0] = 20 * Math.cos(heading(k)); m.vy[0] = 20 * Math.sin(heading(k));
+        ys.push(air.slot(w, 0)); seen[k] = { x, y: ys[ys.length - 1] };
+      }
+      return ys;
+    };
+    return { go, seen, air, w };
+  }
+  const steepest = (ys: number[]): number => Math.max(...ys.slice(1).map((y, i) => Math.abs(y - ys[i])));
+  const TICK = 0.25;   // u: a third of a u flown at the steepest descent (0.6) is 0.2; the rest is a new heading finding the ledge a grid cell sooner or later
+  const turnThenStraight = (k: number): number => Math.max(0, Math.min(0.4, (k - 3) * 0.05)), turning = (k: number): number => 0.01 * k;
+
+  test('goes down a stair tick by tick while it turns, never back up', () => {
+    const ys = flight(stair, turnThenStraight).go(0, 60);
+    expect(steepest(ys)).toBeLessThan(TICK);
+    expect(Math.max(...ys.slice(1).map((y, i) => y - ys[i]))).toBeLessThan(0.05);
+  });
+
+  test('comes down past a ledge with no jump, having turned or still turning', () => {
+    for (const heading of [turnThenStraight, turning]) {
+      const ys = flight(ledge, heading).go(0, 70);
+      expect(steepest(ys)).toBeLessThan(TICK);
+      expect(ys[69]).toBeCloseTo(-5, 1);
     }
-    const steps = ys.slice(1).map((y, i) => y - ys[i]);
-    expect(Math.max(...steps.map(Math.abs))).toBeLessThan(0.3);   // 0.333 u a tick at a slope of 0.5: 0.17
-    expect(Math.max(...steps)).toBeLessThan(0.05);   // never back up
+  });
+
+  test('a rollback puts it back where it was, and the replay draws the same', () => {
+    for (const ground of [ledge, ditch]) for (const heading of [turnThenStraight, turning]) {
+      const f = flight(ground, heading), first = f.go(0, 40);
+      const again = f.go(28, 40);
+      again.forEach((y, i) => expect(y).toBeCloseTo(first[28 + i], 6));
+      expect(steepest([...first, ...f.go(40, 70)])).toBeLessThan(TICK);
+    }
+  });
+
+  test('a new missile in a used slot has its own line', () => {
+    const air = new AirPaths(ditch);
+    flight(ditch, () => 0, air).go(0, 40);
+    const w = flight(ditch, () => 0.1, air), fresh = flight(ditch, () => 0.1);
+    w.w.clock[0] = 0;
+    const later = (f: typeof w): number[] => { const m = f.w.missiles; return Array.from({ length: 50 }, (_, k) => {
+      f.w.clock[0] = 300 + k; m.life[0] = 80 - k; m.x[0] = 1 + (k * Math.cos(0.1)) / 3; m.y[0] = (k * Math.sin(0.1)) / 3; m.vx[0] = 20 * Math.cos(0.1); m.vy[0] = 20 * Math.sin(0.1);
+      return f.air.slot(f.w, 0);
+    }); };
+    expect(later(w)).toEqual(later(fresh));
+    expect(Math.min(...later(fresh))).toBeCloseTo(0, 6);   // over the ditch, not into it
   });
 });

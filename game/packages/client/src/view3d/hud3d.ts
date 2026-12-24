@@ -4,8 +4,8 @@
  * stays crisp in whole art pixels (screen height / 270, rounded down).
  *
  * Back to front: the marks attached to the world (hud-marks.ts: health bars, numbers, the rally ring), the arrows at the
- * edge to what's off screen (edge-marks-core.ts), and the HUD's canvases (hud-core.ts: a lesson's prompt, the
- * device bar). The painted HUD (painted-hud.ts) and the waves' panel (wave-panel.ts) are DOM over all of it.
+ * edge to what's off screen (edge-marks-core.ts), and the HUD's canvas (hud-core.ts: the
+ * device bar). The painted HUD (painted-hud.ts), a lesson's prompt (prompt-panel.ts) and the waves' panel (wave-panel.ts) are DOM over all of it.
  */
 import { waitingSpots } from './homecoming';
 import { graduateSpots } from './teaching';
@@ -16,6 +16,7 @@ import { Captions, GoalArrow } from '../captions';
 import { LetterPanel } from '../letter';
 import { HudCore } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
+import { PromptPanel } from '../prompt-panel';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
 import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
@@ -41,6 +42,8 @@ export class Hud3D {
   readonly marks = new HudMarks();
   /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
   readonly paint: PaintedHud;
+  /** A lesson's prompt (DOM). */
+  private readonly asks: PromptPanel;
   /** The waves' banner, the power-ups and the run's last card (DOM). */
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
@@ -75,6 +78,7 @@ export class Hud3D {
     this.edgeCtx = this.edge.getContext('2d')!;
     canvas.after(this.edge);
     this.paint = new PaintedHud(canvas.parentElement!);
+    this.asks = new PromptPanel(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
     this.goal = new GoalArrow(canvas.parentElement!);
@@ -95,7 +99,7 @@ export class Hud3D {
     this.edge.width = Math.round(screenW * d); this.edge.height = Math.round(screenH * d);
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
-    this.paintBox = this.paint.resize(screenW, screenH);
+    this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox);
     this.spoken.resize(); this.waves.resize(screenH);
   }
 
@@ -139,14 +143,15 @@ export class Hud3D {
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.draw(w, t, this.hudW, this.hudH);
-    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner);
+    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.core.prompt, t);
     this.letter.update(w, this.isLocal);
-    const L = this.core.layers, m = Math.round(this.sh * SPEECH_M), pl = this.core.plate;
+    const l = this.core.layers.bar, m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {
-      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: pl ? { x0: pl.x * k, y0: pl.y * k, x1: (pl.x + pl.w) * k, y1: (pl.y + pl.h) * k } : undefined,
+      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies,
       others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
-    for (const l of [L.top, L.bar]) { if (l.visible) c.drawImage(l.c, l.x, l.y); l.dirty = false; }
+    if (l.visible) c.drawImage(l.c, l.x, l.y);
+    l.dirty = false;
     this.drawRune(c, t, toHud);
     if (this.caption) { const wd = this.caption.length * 4 + 6, x = Math.round(this.hudW / 2 - wd / 2); X.rect(c, x, 36, wd, 11, '#0a0810'); X.text(c, this.caption, x + 3, 39, '#ffd860'); }
     const o = this.out;

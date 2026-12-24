@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 410
+          "tris": 1060
         },
         "buildings": {
           "walked": 180,
@@ -331,7 +331,7 @@
           "tris": 1310
         },
         "props": {
-          "walked": 200,
+          "walked": 250,
           "updated": 30,
           "calls": 50,
           "tris": 373270
@@ -493,7 +493,7 @@
           "walked": 1640,
           "updated": 20,
           "calls": 30,
-          "tris": 3970
+          "tris": 4920
         },
         "buildings": {
           "walked": 180,
@@ -523,7 +523,7 @@
           "walked": 200,
           "updated": 30,
           "calls": 20,
-          "tris": 57600
+          "tris": 129590
         },
         "lamps": {
           "walked": 40,
@@ -1719,6 +1719,23 @@
         "district/cliff byCategory.lamps.tris: 20 -> 3940 (count 3283)",
         "district/harbor stair byCategory.props.tris: 38400 -> 57600 (count 47996)",
         "district/harbor stair byCategory.lamps.tris: 20 -> 3940 (count 3283)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The harbor's real look: the icehouse (26k triangles), its two doors, the frost crystal and more rocks on the haul road's shore are real models where stand-in blocks were, in the harbor stair's picture; grass grows along the new shore at the cliff spot.",
+      "raised": [
+        "district/cliff byCategory.foliage.tris: 410 -> 820 (count 680)",
+        "district/harbor stair byCategory.props.tris: 57600 -> 129590 (count 107989)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The harbor's real look together with the wagons' road: grass along the new shore, and the icehouse, its doors, crystal and shore rocks as nodes of their own. A few nodes and some hundred triangles over what each change measured alone.",
+      "raised": [
+        "district/cliff byCategory.foliage.tris: 820 -> 1060 (count 880)",
+        "district/cliff byCategory.props.walked: 200 -> 250 (count 202)",
+        "district/harbor stair byCategory.foliage.tris: 3970 -> 4920 (count 4092)"
       ]
     }
   ],

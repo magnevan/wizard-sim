@@ -1,8 +1,8 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, grantRoute, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World } from '../src';
 import { cellAt } from '../src/surfaces';
-import { aimAt, inputs, put, rune } from './ice-play';
+import { aimAt, goTo, inputs, put, rune } from './ice-play';
 import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
 
 const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
@@ -315,5 +315,48 @@ describe('the way to the lighthouse', () => {
     meltRoad(w); idle(w, BAY.holds + BAY.melts + 0.2);
     expect(roadIced(w)).toBe(false);
     expect(up(5)).toBeLessThan(y0);
+  });
+
+  it('the icehouse\'s stone stops bodies, and nobody gets past the crystal in its arch', () => {
+    for (const x of [-3.4, -2.4, -2, 0, 2, 2.4, 3.4]) {
+      const w = quiet(x, 4);
+      for (let t = 0; t < T(3); t++) step(w, inputs({ 0: { moveY: -127 } }));
+      expect(from(w, 0)[1], `straight up at ${x}`).toBeGreaterThan(Math.abs(x) > 3 ? 0 : -1.6);
+    }
+  });
+
+  it('a spray of Fire reaches the crystal from all along the front of its arch', () => {
+    for (const [x, y] of [[-4, 4], [-2, 4], [0, 3.5], [0, 5.5], [2, 4], [4, 4]]) {
+      const spray = (tx: number, ty: number): number => {
+        const w = quiet(x, y);
+        for (let t = 0; t < T(1.5); t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [tx, ty])), ...(t === 0 ? { press0: EL.fire } : t > 1 ? { buttons: BTN.force } : {}) } }));
+        return w.ice!.state[IS.heat];
+      };
+      expect(spray(0, 0), `from ${x}, ${y}`).toBeGreaterThan(0);
+      expect(spray(x, y + 8), `from ${x}, ${y}, the other way`).toBe(0);
+    }
+  });
+
+  it('the way from the quay on to the haul road is a wagon wide, with nothing unseen in it', () => {
+    const goals = [[-13.5, 3], [-18.5, 0], [-21.5, -7], [-22, -14], [-25, -20], [-32, -22]];
+    for (const [x, y] of [[-6, 2], [-6, 4], [-6, 6.5], [-3, 14], [-7, 12]]) {
+      const w = gap(); roadGone(w); at(w, 0, x, y);
+      for (const [gx, gy] of goals) for (let t = 0; t < T(5); t++) step(w, inputs({ 0: goTo(w, 0, ...byStore(w, [gx, gy]), 0.6) }));
+      expect(from(w, 0)[0], `from ${x}, ${y}: at ${from(w, 0)}`).toBeLessThan(-30);
+    }
+  });
+
+  it('a beam and a blade with Fire on them reach the crystal too', () => {
+    // (Arcane and a second Sigil come later in the route)
+    const heat = (y: number, els: number[], button: number, hold: number, strike = false): number => {
+      const w = quiet(0, y), aim = aimAt(w, 0, ...byStore(w, [0, 0])), t0 = els.length * 2 + 1;
+      for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, 4);
+      w.party!.sigilFull[0] = 1;
+      for (let t = 0; t < T(2); t++) step(w, inputs({ 0: { ...aim, ...(t < t0 - 1 ? (t % 2 ? {} : { press0: els[t / 2] }) : t >= t0 && t < t0 + hold ? { buttons: button } : strike && t > 40 && t < 45 ? { buttons: BTN.force } : {}) } }));
+      return w.ice!.state[IS.heat];
+    };
+    expect(heat(8, [EL.fire, EL.arcane], BTN.force, 60), 'a beam').toBeGreaterThan(0);
+    expect(heat(3.4, [EL.sigil, EL.fire], BTN.weapon, 6), 'a blade not swung').toBe(0);
+    expect(heat(3.4, [EL.sigil, EL.fire], BTN.weapon, 6, true), 'a blade').toBeGreaterThan(0);
   });
 });

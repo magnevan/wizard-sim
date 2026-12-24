@@ -26,12 +26,21 @@ const PIT = [3, 24, 8, 20] as const;
 const NORTH = -12;
 /** How far (u) east of the gate the camera looks at when none of the snow is in its picture any more: no pixel works it out from there on. */
 const OUT = 75;
+/** The thaw, from the moment that ice breaks up: s until it sets in at the road's foot, how fast (u/s) it runs out from there over the quay, s after which the rest goes with it, and how fast. */
+const SETS_IN = 1.2, DRAWS = 3.7, QUAY_DONE = 20, REST = 70;
+/** How much warmer the sun is round the road's foot once it is clear. */
+const WARMER = 0.14;
+/** How near (u) the camera is to the road's foot for the wet planks to be in its picture. */
+const WET = 120;
 /** s in which the flakes thin out to none, from the moment the ice over the haul road breaks up and the harbor's cold is over. */
 const ENDS = 2.5;
 /** Flakes, and the box (u) they fill round what the camera looks at. */
 const FLAKES = 2000, BOX = [64, 15, 44] as const;
 /** What the wind carries out through the gate: streaks and flakes; how far (u) it reaches. */
 const STREAKS = 70, CHAFF = 170, WIND_REACH = 24;
+
+/** How far (u) from the road's foot the snow is gone, `s` seconds after its ice began to break up. */
+export const thawedTo = (s: number): number => Math.max(0, s - SETS_IN) * DRAWS + Math.max(0, s - QUAY_DONE) * REST;
 
 const smooth = (u: number): number => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
 /** How hard the wind blows out of the gate, s seconds after the snow set in: a gust as it opens, then a steady draught. */
@@ -100,7 +109,7 @@ const SOFT = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
-/** s the last of it takes to go once the party has Earth, far off in the quarry: the harbor has long been calm, and the court they come back to is the golden one. */
+/** s the last of it takes to go once the party has Earth, if the harbor's thaw hasn't had it: the court they come back to is the golden one. */
 const THAWS = 6;
 const thawed = (w: World): number => (!w.ring || ringPhase(w) === RING_PHASE.whole ? 0 : ringPhase(w) !== RING_PHASE.hangs ? 1 : smooth(w.ring.state[RS.t] / T(THAWS)));
 
@@ -120,6 +129,8 @@ export class SnowView {
     const foot = w.def.markers?.find((m) => m.id === 'quay-stair-foot');
     SNOW_U.snQuay.value.set(foot ? sceneX(foot.x - QUAY[0]) : 0, foot ? sceneZ(foot.y + QUAY[1]) : 0, foot ? yOf(QUAY[2]) : -1000);
     SNOW_U.snEnds.value.set(x, x - THICKEST, sceneZ(NORTH), 0);
+    const road = w.def.markers?.find((m) => m.id === 'cliff-road-foot');
+    SNOW_U.snThaw.value.set(road ? sceneX(road.x) : 0, road ? sceneZ(road.y) : 0, 0, 0);
     const pit = w.def.markers?.find((m) => m.id === 'quarry-mouth');
     if (pit) SNOW_U.snPit.value.set(sceneX(pit.x + PIT[0]), sceneX(pit.x + PIT[1]), sceneZ(pit.y + PIT[2]), sceneZ(pit.y + PIT[3]));
     const still = tag(new THREE.Group(), 'props');   // (neither moves: their shaders place them)
@@ -144,11 +155,15 @@ export class SnowView {
     SNOW_U.snEnds.value.w = s < 0 ? 0 : smooth(s / 7);
     this.time.value = t;
     this.at.value.copy(target);
-    this.falls.value = 1 - smooth(roadBreaks(w) / ENDS);
+    const broke = roadBreaks(w), thaw = SNOW_U.snThaw.value;
+    thaw.z = thawedTo(broke); thaw.w = WARMER * smooth(broke / QUAY_DONE);
+    // (all of it gone, only the quay is wet: nowhere else works anything out)
+    if (thaw.z > THICKEST * 1.4 && Math.hypot(target.x - thaw.x, target.z - thaw.y) > WET) k.x = 0;
+    this.falls.value = 1 - smooth(broke / ENDS);
     this.flakes.visible = s >= 0 && this.falls.value > 0 && k.x > 0 && target.x < k.z + BOX[0] / 2;
     this.wind.visible = s >= 0 && far < WIND_REACH + BOX[0] / 2;
   }
 
   /** Nothing of it is in this world. */
-  hide(): void { SNOW_U.snK.value.x = 0; SNOW_U.snEnds.value.w = 0; this.flakes.visible = this.wind.visible = false; }
+  hide(): void { SNOW_U.snK.value.x = 0; SNOW_U.snEnds.value.w = 0; SNOW_U.snThaw.value.z = SNOW_U.snThaw.value.w = 0; this.flakes.visible = this.wind.visible = false; }
 }

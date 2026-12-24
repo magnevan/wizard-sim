@@ -188,12 +188,17 @@ export function touchBay(w: World, c: number, el: number): boolean {
 
 const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = middle(w, c); return len(x - o.crystal[0], y - o.crystal[1]) <= o.gem; };
 
-/** A cast that may touch the site's `core`: Water or Fire, not both, and no healing Fire. */
+/** Does a cast touch a round thing, r u about (x, y)? */
+const touches = (inside: (px: number, py: number) => boolean, x: number, y: number, r: number): boolean =>
+  inside(x, y) || RINGS.some((k) => RIM.some(([rx, ry]) => inside(x + rx * r * k, y + ry * r * k)));
+
+/** A cast that may touch the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. */
 export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean): void {
-  const core = w.ice && iceSite(w).core, water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
-  if (!core || water === fire || (fire && counts[at * N_EL + EL.life - 1])) return;
-  const { x, y, r } = core;
-  if (inside(x, y) || RINGS.some((k) => RIM.some(([rx, ry]) => inside(x + rx * r * k, y + ry * r * k)))) core.touch(w, water ? EL.water : EL.fire);
+  if (!w.ice) return;
+  const { core, crystal, gem } = iceSite(w), water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
+  if (water === fire || (fire && counts[at * N_EL + EL.life - 1])) return;
+  if (fire && touches(inside, crystal[0], crystal[1], gem)) warmCrystal(w);
+  if (core && touches(inside, core.x, core.y, core.r)) core.touch(w, water ? EL.water : EL.fire);
 }
 
 /** Does the site's `core` set off a glyph of elements `els` at `k`: Water it can still be put out with, `off` u or less from its edge? */
@@ -211,8 +216,6 @@ export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y
   castOnCore(w, counts, at, inside);
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
-  const [gx0, gy0] = o.crystal;
-  if (el === EL.fire && (inside(gx0, gy0) || (o.gem && RIM.some(([rx, ry]) => inside(gx0 + rx * o.gem, gy0 + ry * o.gem))))) warmCrystal(w);
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);

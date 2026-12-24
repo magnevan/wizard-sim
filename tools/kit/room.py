@@ -82,8 +82,9 @@ BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # A building's open archways: ranges of its width (u, from its centre, +x to the right when it faces south) left out of
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
 # (kit.json: "whose archway carries the north road through it", pin p5). Belongs in kit.json once the editor reads it.
+# The icehouse's arch is 5.5 u wide, and its crystal's foot, 3.8 u across, stands in it: open only as wide as the foot, so nobody squeezes past.
 # The bridge tower's arch is 3.4 u clear at the ground in its model (bridge-tower.glb, issue #326).
-PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)], 'setpiece.bridge-tower': [(-1.7, 1.7)]}
+PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)], 'setpiece.bridge-tower': [(-1.7, 1.7)], 'setpiece.icehouse': [(-2.1, 2.1)]}
 
 
 def cos_sin(a):
@@ -446,7 +447,11 @@ def export(name, r=None):
         if pc.get('class') not in BLOCKING_CLASSES or 'footprint' not in pc: continue
         if it.get('up', 0) > 0 or pc.get('height', 99) < MIN_BLOCK_M or pc.get('walked'): continue
         cx_, cy_ = int(it['x'] // CELL), int(it['y'] // CELL)
-        if not (0 <= cx_ < gw and 0 <= cy_ < gh) or not (walk[cy_, cx_] or low[cy_, cx_]): continue    # in the woods or the sea: nobody comes near
+        near = (walk | low)[cy_:cy_ + 1, cx_:cx_ + 1] if 0 <= cx_ < gw and 0 <= cy_ < gh else walk[:0]
+        if it['p'] in PASSAGES:   # (its middle may be shut by what stands in its archway: any ground under it counts)
+            rx, ry = (math.hypot(*pc['footprint']) / 2,) * 2
+            near = (walk | low)[max(0, int((it['y'] - ry) // CELL)):int((it['y'] + ry) // CELL) + 1, max(0, int((it['x'] - rx) // CELL)):int((it['x'] + rx) // CELL) + 1]
+        if not near.any(): continue    # in the woods or the sea: nobody comes near
         foot.append(it)
     foot.sort(key=lambda it: (snap(it['y']), snap(it['x']), it['p']))
     prop_rock, prop_low = [], []

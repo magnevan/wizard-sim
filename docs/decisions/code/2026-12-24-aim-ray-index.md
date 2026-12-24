@@ -27,4 +27,5 @@ average before and 0.09 ms after, 0.17 ms the first time through (its slowest 12
   larger change to how the ground is built and shaded, and it isn't needed for the cursor.
 
 **Consequences.** As for the fader: a mesh is read the first time a ray reaches its piece, so a walkable piece that
-swapped its geometry or a material's side later would be aimed at as it was (none does). One that moves is followed.
+swapped its geometry or a material's side later would be aimed at as it was (none does). Nor may one move: its
+box, as before, is taken once when the scene is built.

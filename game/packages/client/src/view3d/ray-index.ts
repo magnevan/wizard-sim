@@ -13,7 +13,7 @@
  * why: code/2026-12-19-fade-ray-index, code/2026-12-24-aim-ray-index
  */
 import * as THREE from 'three';
-import { rayTagNow, workAdd } from '@wizard-sim/sim';
+import { rayTagNow, workAdd, workOn } from '@wizard-sim/sim';
 
 /** Triangles a leaf holds at most. */
 const LEAF = 8;
@@ -114,7 +114,7 @@ export class RayIndex {
         if (f === 2 ? ray.intersectTriangle(vc, vb, va, true, hit) : ray.intersectTriangle(va, vb, vc, f === 0, hit)) len = met(hit);
       }
     }
-    workAdd(`ray tris ${rayTagNow()}`, tested);
+    if (workOn()) workAdd(`ray tris ${rayTagNow()}`, tested);
     return len < 0;
   }
 

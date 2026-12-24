@@ -65,11 +65,11 @@ function quoin(a: Pt, b: Pt, c: Pt, way: number): [Pt, Pt] | null {
   const q: Pt = [b[0] + u[0] * on, b[1] + u[1] * on], k = (Math.abs(off) + 0.6) / Math.abs(off);
   return [q, [q[0] - u[1] * off * k, q[1] + u[0] * off * k]];
 }
-/** How far (u) a run's courses go past its end at the corner to the run after it, a share of how far they stand out: enough to meet the next run's where the high ground sticks out, none where it is cut in (they run into each other there). */
+/** How far (u) a run's courses go past its end at the corner to the run after it, a share of how far they stand out: enough to meet the next run's where the high ground sticks out, and well into the rock behind it where it is cut in, or a gap shows between their backs. */
 function past(a: Pt, b: Pt, c: Pt | undefined): number {
   if (!c) return 0;
   const L = len(a, b) * len(b, c), cr = ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) / L, co = ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / L;
-  return Math.max(0, -Math.tan(Math.atan2(cr, co) / 2));
+  return cr > 0.1 ? 3 : Math.max(0, -Math.tan(Math.atan2(cr, co) / 2));
 }
 
 /** The faces' points, their normals, and what the stone's shader reads: aCut (u along the block, u below its top, its length, its height), aCutAt (its seed, u above the foot). */
@@ -127,9 +127,9 @@ function shares(L: number, r: readonly number[], seed: number): number[] {
 
 /**
  * A worked face in one geometry: `h`, `low` and `work.top` in m, yOf to three's y. `free` says whether a point of the ground at its
- * foot has room for a step.
+ * foot has room for a step; `back`: how far (u) the top course reaches back, more where natural rock stands on it.
  */
-export function cutFace(pts: number[][], low: number, work: CutWork, yOf: (m: number) => number, free: (x: number, y: number) => boolean = () => false): THREE.BufferGeometry {
+export function cutFace(pts: number[][], low: number, work: CutWork, yOf: (m: number) => number, free: (x: number, y: number) => boolean = () => false, back: number = CUT.back): THREE.BufferGeometry {
   const out: CutParts = { pos: [], cut: [], at: [] }, foot = yOf(low), tall = yOf(work.top) - foot, runs = cutStretches(pts), S = CUT.step, K = CUT.chip;
   const rows = Math.max(1, Math.round((work.top - low) / CUT.course));
   for (const [i, [a, b]] of runs.entries()) {
@@ -144,7 +144,7 @@ export function cutFace(pts: number[][], low: number, work: CutWork, yOf: (m: nu
       let s = -e0;
       for (const [k, w] of shares(L + e0 + e1, L < 3 ? [L + 1, L + 1] : CUT.block, key + r * 13.1).entries()) {
         const sd = hash(key + k * 2.3, r * 5.1 + 0.7), f = mix(CUT.out, 0.62 * sd + 0.38 * hash(key + k, 9)) * 0.75 + lean, p = spot(s + CUT.joint, f);
-        cutBlock(out, [p[0], foot + y, p[1]], u, w - 2 * CUT.joint, CUT.back + f, t - CUT.joint, sd, foot);
+        cutBlock(out, [p[0], foot + y, p[1]], u, w - 2 * CUT.joint, (r === rows - 1 ? back : CUT.back) + f, t - CUT.joint, sd, foot);
         s += w;
       }
       y += t;

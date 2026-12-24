@@ -1573,15 +1573,32 @@ function CUT_MAT(): THREE.MeshStandardMaterial {
 }
 /** The scene's floors, for the steps that stand on a worked face's foot (buildKit). */
 let CUT_FEET: Floor[] = [];
-/** u: how far out from its line the natural rock over a cut stands (behind the front of every block), and how far (m) it goes down behind it. */
-const CUT_OVER = { front: -0.15, sink: 1.1 };
+/** u: how far out from its line the natural rock over a cut stands (behind the front of every block), how far (m) its model is sunk, how far under the cut's top it ends (endAt) and how far back the top course reaches under it. */
+const CUT_OVER = { front: -0.15, sink: 1.1, under: 0.5, back: 2.2 };
+/** Ends a natural face level at `y` (three's): what of it lies lower, its wet foot too, is drawn up to there, so none of it shows through the joints of the cut or of another cut round a corner. */
+function endAt(rock: THREE.Group, y: number): void {
+  rock.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), inv = new THREE.Matrix4();
+  rock.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const from = m.geometry.getAttribute('position'), to = new THREE.Float32BufferAttribute(from.count * 3, 3);
+    inv.copy(m.matrixWorld).invert();
+    for (let i = 0; i < from.count; i++) {
+      v.fromBufferAttribute(from, i).applyMatrix4(m.matrixWorld);
+      v.y = Math.max(v.y, y);
+      v.applyMatrix4(inv); to.setXYZ(i, v.x, v.y, v.z);
+    }
+    m.geometry = m.geometry.clone().setAttribute('position', to);
+  });
+}
 function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork }): THREE.Group {
-  const g = new THREE.Group(), feet = CUT_FEET.filter((f) => f.h === it.low);
-  const m = new THREE.Mesh(cutFace(it.pts, it.low, it.cut, yOf, (x, y) => feet.some((f) => inFloor(x, y, f))), CUT_MAT());
+  const g = new THREE.Group(), feet = CUT_FEET.filter((f) => f.h === it.low), over = it.h - it.cut.top > 0.3;
+  const m = new THREE.Mesh(cutFace(it.pts, it.low, it.cut, yOf, (x, y) => feet.some((f) => inFloor(x, y, f)), over ? CUT_OVER.back : undefined), CUT_MAT());
   m.castShadow = m.receiveShadow = true; g.add(m);
-  if (it.h - it.cut.top > 0.3) {
+  if (over) {
     const rock = cliffFace(it.pts, it.h, it.cut.top, true, CUT_OVER.sink, undefined, false, CUT_OVER.front - CLIFF.depth / 2);
-    if (rock) g.add(rock);
+    if (rock) { endAt(rock, yOf(it.cut.top) - CUT_OVER.under); g.add(rock); }
   }
   return g;
 }

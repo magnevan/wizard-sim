@@ -304,7 +304,7 @@
           "walked": 1730,
           "updated": 20,
           "calls": 30,
-          "tris": 320
+          "tris": 820
         },
         "buildings": {
           "walked": 180,
@@ -316,7 +316,7 @@
           "walked": 2550,
           "updated": 20,
           "calls": 30,
-          "tris": 240
+          "tris": 20
         },
         "ground": {
           "walked": 880,
@@ -523,7 +523,7 @@
           "walked": 200,
           "updated": 30,
           "calls": 20,
-          "tris": 38400
+          "tris": 129590
         },
         "lamps": {
           "walked": 40,
@@ -1708,6 +1708,14 @@
       "why": "The quarry's hammer: its real models are pieces of their own on the map (the hammer moves, the well glows), one hidden or culled node each, where a few stand-in blocks were: 7 walked nodes over in props at the drill yard, none of them drawn there.",
       "raised": [
         "opening/drill yard byCategory.props.walked: 720 -> 880 (count 727)"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "why": "The harbor's real look: the icehouse (26k triangles), its two doors, the frost crystal and more rocks on the haul road's shore are real models where stand-in blocks were, in the harbor stair's picture; grass grows along the new shore at the cliff spot.",
+      "raised": [
+        "district/cliff byCategory.foliage.tris: 320 -> 820 (count 680)",
+        "district/harbor stair byCategory.props.tris: 38400 -> 129590 (count 107989)"
       ]
     }
   ],

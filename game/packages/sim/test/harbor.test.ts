@@ -1,8 +1,8 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, gustFront, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World } from '../src';
 import { cellAt } from '../src/surfaces';
-import { aimAt, inputs, put, rune } from './ice-play';
+import { aimAt, goTo, inputs, put, rune } from './ice-play';
 import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
 
 const idle = (w: World, s: number): void => { for (let t = 0; t < T(s); t++) step(w, inputs({})); };
@@ -334,6 +334,15 @@ describe('the way to the lighthouse', () => {
       };
       expect(spray(0, 0), `from ${x}, ${y}`).toBeGreaterThan(0);
       expect(spray(x, y + 8), `from ${x}, ${y}, the other way`).toBe(0);
+    }
+  });
+
+  it('the way from the quay on to the haul road is a wagon wide, with nothing unseen in it', () => {
+    const goals = [[-13.5, 3], [-18.5, 0], [-21.5, -7], [-22, -14], [-25, -20], [-32, -22]];
+    for (const [x, y] of [[-6, 2], [-6, 4], [-6, 6.5], [-3, 14], [-7, 12]]) {
+      const w = gap(); roadGone(w); at(w, 0, x, y);
+      for (const [gx, gy] of goals) for (let t = 0; t < T(5); t++) step(w, inputs({ 0: goTo(w, 0, ...byStore(w, [gx, gy]), 0.6) }));
+      expect(from(w, 0)[0], `from ${x}, ${y}: at ${from(w, 0)}`).toBeLessThan(-30);
     }
   });
 });

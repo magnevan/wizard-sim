@@ -146,10 +146,12 @@ export class KeyboardMouse {
    * mean the ground behind whoever it points at. why: design/2026-12-22-aim-at-the-body-under-the-cursor
    * A cast you size by its shape on the floor keeps to the ground, or the shape would jump as the cursor crosses somebody.
    * why: design/2026-12-23-floor-shapes-follow-the-floor
-   * Your own figure is the exception: on any part of it a burst, a Place or a Self cast is on yourself. why: design/2026-12-24-on-yourself-is-your-whole-figure
+   * Your own figure, or the lotus you are in, is the exception: on any part of it a burst, a Place or a Self cast is on yourself. why: design/2026-12-24-on-yourself-is-your-whole-figure
    */
   private aimPoint(w: World, seat: number, ground: { x: number; y: number }): { x: number; y: number } {
     const s = w.seats, b = w.bodies, runes = s.queueLen[seat] > 0, me = { x: b.x[seat], y: b.y[seat] }, mine = !possessed(w, seat);
+    /** u round where you stand that the sim counts as on yourself; none in a wall's defence, which has one blast. */
+    const round = mine ? SHAPES.selfAim : w.mode.possession?.open?.at;
     const shaping = !runes ? 0 : this.held & BTN.weapon ? BTN.weapon : this.held & BTN.force && compile(queueOf(w, seat), 'force').shape === 'turret' ? BTN.force : 0;
     if (shaping) this.onFloor = shaping;
     else if (this.onFloor && !castGoing(w, seat, this.onFloor)) this.onFloor = 0;
@@ -174,11 +176,11 @@ export class KeyboardMouse {
       }
       return { x: ground.x + this.placeFrom.x, y: ground.y + this.placeFrom.y };
     }
-    if (this.onFloor === BTN.weapon && mine) {
+    if (this.onFloor === BTN.weapon && round !== undefined) {
       const give = this.onMe ? GIVE : 0;
-      if (this.onMe === null || !still) this.onMe = off <= SHAPES.selfAim + give || this.camera.offBody(w, this.sx, this.sy, seat) <= give;
+      if (this.onMe === null || !still) this.onMe = off <= round + give || this.camera.offBody(w, this.sx, this.sy, seat) <= give;
       // within the circle the sim counts as on yourself, the way the cursor is, so you go on facing it
-      if (this.onMe && off > SHAPES.selfAim) return { x: me.x + ((ground.x - me.x) / off) * SHAPES.selfAim * 0.5, y: me.y + ((ground.y - me.y) / off) * SHAPES.selfAim * 0.5 };
+      if (this.onMe && off > round) return { x: me.x + ((ground.x - me.x) / off) * round * 0.5, y: me.y + ((ground.y - me.y) / off) * round * 0.5 };
     }
     const wall = placing && runes && compile(queueOf(w, seat), 'place').form === EL.shield, floor = placing ? atFeet || wall : this.onFloor !== 0;
     // a Place and a Self cast are on yourself anywhere on your figure, but for whoever stands in front of it there

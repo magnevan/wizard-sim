@@ -29,7 +29,7 @@ import { AIM_UNIT, BTN, WARD_CLICK, type PlayerInput } from './input';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
-import { possessed, possession } from './possess';
+import { onFixture, possessed, possession } from './possess';
 import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
@@ -316,8 +316,7 @@ function burstArms(w: World, i: number): boolean {
  * motes. Possessed fixtures keep their own shapes.
  */
 function onYou(w: World, i: number, c: number): number {
-  // The lotus always emits a nova, including when the cursor is off the island.
-  if (c === CAST_ID.conjure && possessed(w, i) && possession(w).fullRing) return CAST_ID.area;
+  if (c === CAST_ID.conjure && onFixture(w, i)) return CAST_ID.area;
   if (!aimOnYou(w, i)) return c;
   const made = madeOnYou(w, i);
   if (c === CAST_ID.conjure) return made ? c : CAST_ID.area;

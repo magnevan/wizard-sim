@@ -30,7 +30,7 @@ describe('the floes', () => {
     });
     expect([...new Set(off)]).toEqual([]);
     expect([0, 1, 2].map((k) => w.floes!.state[FL.in + k])).toEqual([0, 0, 0]);
-    expect(theirs(w)).toHaveLength(3 * FLOES.crew[0]);
+    expect(theirs(w)).toHaveLength(2 * FLOES.crew[0] + FLOES.alone);
     expect(theirs(w).every((i) => rides(w, i) && idles(w, i) && !w.ice!.wetT[i])).toBe(true);
     // the first of them in the picture from the crossing: at most 14 u up and 26 aside
     const [x, y] = floeAt(w, 0)!; expect(Math.abs(x + 30)).toBeLessThan(26); expect(51.5 - y).toBeLessThan(14);
@@ -47,7 +47,7 @@ describe('the floes', () => {
     });
     expect(floePhase(w)).toBe(FLOE_PHASE.won);
     expect(sea).toEqual([]);
-    expect(since.size).toBe(3 * (FLOES.crew[0] + FLOES.crew[1] * (n - 1)));
+    expect(since.size).toBe(n === 1 ? 2 * FLOES.crew[0] + FLOES.alone : 3 * (FLOES.crew[0] + FLOES.crew[1] * (n - 1)));
     expect(dry.length, dry.join(' ')).toBeLessThanOrEqual(since.size / 10);
   });
 
@@ -69,7 +69,7 @@ describe('the fight', () => {
     for (const how of ['lightning', 'coldlightning'] as const) {
       const r = lastFight(n, how);
       expect(r.seconds, how).toBeGreaterThan(20); expect(r.seconds, how).toBeLessThan(75);
-      expect(r.hurt / n, how).toBeLessThan(n === 1 ? 240 : 110); expect(r.downs, how).toBeLessThanOrEqual(1);
+      expect(r.hurt / n, how).toBeLessThan(n === 1 ? 140 : 110); expect(r.downs, how).toBeLessThanOrEqual(1);
     }
   });
 
@@ -81,14 +81,14 @@ describe('the fight', () => {
     expect(fought).toBe(true); expect(floePhase(w)).toBe(FLOE_PHASE.won);
     step(w, inputs({}));
     expect(w.bodies.downed[1]).toBe(0);
-    run(w, 4); expect(roadIced(w)).toBe(false); expect(harborFought(w)).toBe(false);
+    run(w, 5); expect(roadIced(w)).toBe(false); expect(harborFought(w)).toBe(false);
   });
 
   it('comes to the quay by itself after a while, and waits there for wizards who stay by the lighthouse', () => {
     const w = mended(); w.lamp!.state[LS.cast] = 1; put(w, 0, ...byStore(w, [LAMP.well[0], LAMP.well[1] + 4]));
     run(w, 110, () => whole(w));
     expect([0, 1, 2].every((k) => w.floes!.state[FL.in + k] > 0)).toBe(true);
-    expect(theirs(w, 3)).toHaveLength(12);
+    expect(theirs(w, 3)).toHaveLength(11);
     for (const i of theirs(w, 3)) expect(from(w, i)[0]).toBeGreaterThan(-14);
     put(w, 0, ...byStore(w, [-3, 40]));
     expect(run(w, 12, () => theirs(w).some((i) => Math.hypot(...[0, 1].map((a) => from(w, i)[a] - from(w, 0)[a])) < 1.5))).toBeGreaterThan(0);
@@ -122,4 +122,42 @@ it('the waves break over the quay\'s long side once the ice is gone, and not bef
   expect(thinFrom(-10)).toBeGreaterThan(13);
   const before = createWorld(5, 1, { room: 'opening', checkpoint: 'harbor' }); before.ice!.state[IS.look] = 1e6; wet = 0;
   run(before, 8, () => { put(before, 0, ...byStore(before, [-8.5, 30])); before.bodies.hp[0] = 100; before.ice!.state[IS.gust] = 999; if (before.lamp!.waved[0]) wet++; }); expect(wet).toBe(0);
+});
+
+describe('goblins off their floe', () => {
+  it('swim to the quay from all round the lighthouse\'s rock, once nobody is near', () => {
+    const lost: string[] = [];
+    for (const [at, dx, dy] of [[10, 0, 6], [13, 6, 0], [13, 0, 6], [16, 0, 6]] as const) {
+      const w = floes(1), b = w.bodies, mine: number[] = [];
+      put(w, 0, ...byStore(w, [-50, 53]));
+      for (let t = 0; t < T(62); t++) {
+        if (t === T(at)) for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.floes!.on[i] === 1) { mine.push(i); b.x[i] += dx; b.y[i] += dy; }
+        if (t === T(26)) put(w, 0, ...byStore(w, [-3, 45]));
+        step(w, inputs({})); b.hp[0] = 100;
+      }
+      for (const i of mine) if (from(w, i)[0] < -24) lost.push(`${at} ${dx},${dy}: ${from(w, i).map(Math.round)}`);
+    }
+    expect(lost).toEqual([]);
+  });
+
+  it('wait on the quay for the one by the lighthouse, wherever else a friend is', () => {
+    const w = mended(2); w.lamp!.state[LS.cast] = 1; put(w, 1, w.bodies.x[0] + 230, w.bodies.y[0]);
+    run(w, 118, () => whole(w));
+    expect(theirs(w, 3).length).toBeGreaterThan(12);
+    for (const i of theirs(w, 3)) expect(from(w, i)[0]).toBeGreaterThan(-14);
+  });
+
+  it('lay no ice while they drift frozen', () => {
+    const w = mended(); w.lamp!.state[LS.cast] = 1; run(w, 8);
+    const n = w.live.n; run(w, 6, () => { for (const i of theirs(w)) w.bodies.frozen[i] = 9; });
+    expect(w.live.n).toBe(n);
+  });
+});
+
+it('every floe goes under in the end, also when all of them are won out at sea', () => {
+  const w = mended(); w.lamp!.state[LS.cast] = 1; run(w, 24);
+  for (const i of theirs(w)) w.bodies.hp[i] = 0;
+  put(w, 0, ...byStore(w, [-3, 40]));
+  run(w, 70, () => floePhase(w) === FLOE_PHASE.won); expect(floePhase(w)).toBe(FLOE_PHASE.won);
+  run(w, 8); expect([0, 1, 2].map((k) => floeAt(w, k))).toEqual([undefined, undefined, undefined]);
 });

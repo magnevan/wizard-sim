@@ -19,9 +19,9 @@ const SKIRT = 6, LIP = 2, SLOPE = 7, FALL = 0.2, STEP = 2;
 /** Pieces of spray to a u of edge. */
 const SPRAY = 26;
 
-/** The waves' numbers, read by the sea too. wWave: the newest crest along wGo (u, in the scene), u between two, how many came before it, u they run in. wRun: s in, standing and out. wEdge: the swells' place along wGo and across it, half their length across (under 0: none now), and how much further along wGo they lie for each u across. */
 /** The swells that stand up in front of the edges: which bit of an edge each belongs to (by its points), and whether that lies aslant to the waves, so that they meet one end of it well before the other. The quay's landing has the same one whichever edge it is part of. */
 const SWELLS: readonly { edge: string; points?: number; aslant?: boolean }[] = [{ edge: 'quay' }, { edge: 'saddle' }, { edge: 'shore', points: 10, aslant: true }];
+/** The waves' numbers, read by the sea too. wWave: the newest crest along wGo (u, in the scene), u between two, how many came before it, u they run in. wRun: s in, standing and out. wEdge: the swells' place along wGo and across it, half their length across (under 0: none now), and how much further along wGo they lie for each u across. */
 export const waveUniforms = () => ({ wWave: { value: new THREE.Vector4(0, 30, 0, 0) }, wRun: { value: new THREE.Vector3(1, 1, 1) }, wPace: { value: WAVE.pace as number }, wEdge: { value: SWELLS.map(() => new THREE.Vector4()) } });
 export const EDGES = SWELLS.length;
 export const WAVE_GLSL = /* glsl */ `

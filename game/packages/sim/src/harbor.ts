@@ -24,10 +24,10 @@ import { ARCH } from './archetypes';
 import { BODY, CELL, T } from './config';
 import { EL } from './elements';
 import { beforeFreePlay } from './flame';
-import { floesComing, lateFloes, newFloes, rides, tickFloes } from './floes';
+import { FLOES, floesComing, leapTo, lateFloes, newFloes, rides, tickFloes } from './floes';
 import { len } from './geom';
 import { drench } from './hit';
-import { ICE, ICE_PHASE, IS, afloat, breakUp, calmDown, iceSpawn, inBox, justThawed, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
+import { ICE, ICE_PHASE, IS, afloat, breakUp, calmDown, iceSpawn, inBox, justThawed, openWater, keepStatues, lateIce, newIce, tickGust, thawing, iceSite, type Box, type IceSite } from './ice';
 import { BTN, type PlayerInput } from './input';
 import { harborFolkGone } from './harbor-folk';
 import { gateWide } from './main-gate';
@@ -52,8 +52,8 @@ export const BAY = {
   ashore: [-62, 52, -42, 58] as Box,
   /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
   lasts: 10,
-  /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams, and s it takes to go. */
-  road: [-27.5, -9, -17, 0] as Box, steams: 1.6, melts: 3,
+  /** The ice over the cliff road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after. */
+  road: [-27.5, -9, -17, 0] as Box, steams: 1.6, holds: 1, melts: 3, after: 4,
   /** The road's first stretch, up from its foot: where the opening ends for now. */
   on: [-29, -40, -15, -3] as Box,
   /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; and s it takes there and back. */
@@ -83,7 +83,9 @@ export const BAY = {
   rowX: -18, rowFrom: 16, rowY: 13, nerve: 6,
   /** u from a wizard who has left the harbor within which goblins still go for them. */
   chases: 25,
-  /** u from a wizard out on the way over from the lighthouse within which a goblin on the quay goes for them. */
+  /** The quay with its landings and the causeway's near end, and the road's foot beside it. */
+  quay: [-19.5, -10, 24, 64] as Box,
+  /** u from a wizard within which a goblin off a floe goes for them wherever it is. */
   nears: 14,
   /** s the ice cracks at most, waiting for the crowd to be out on it and for somebody to have come out of the store. */
   cracks: 9,
@@ -160,7 +162,9 @@ function lay(w: World): void {
 }
 
 /** Is the cliff road's foot under the ice? */
-export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.melts);
+export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.holds + BAY.melts);
+/** s since that ice began to break up, at `alpha` of a tick on; under 0: not yet. */
+export const roadBreaks = (w: World, alpha = 0): number => (isHarbor(w) && w.ice!.state[IS.road] ? (w.ice!.state[IS.road] - 1 + alpha) / T(1) - BAY.holds : -BAY.holds);
 /** The ice on the road goes: for whatever is won last at the harbor to call. */
 export function meltRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
 /** Nobody walks through it: whoever is in it is put out on the nearer side of it, the quay's or the road's. */
@@ -176,7 +180,7 @@ function holdRoad(w: World): void {
 function tickRoad(w: World): void {
   const st = w.ice!.state;
   if (st[IS.steam]) st[IS.steam]--;
-  if (st[IS.road] && st[IS.road] < T(BAY.melts)) st[IS.road]++;
+  if (st[IS.road] && st[IS.road] < T(BAY.holds + BAY.melts + BAY.after)) st[IS.road]++;
 }
 
 /** The look round, once: how far along it is, 0..1, or undefined while there is none. */
@@ -327,6 +331,7 @@ function lastFight(w: World): void {
   const st = w.ice!.state;
   if (floesComing(w)) {
     tickSink(w);
+    leaveRock(w);
     st[IS.down] = allDown(w) ? st[IS.down] + 1 : 0;
     if (st[IS.down] >= T(BAY.retry)) { st[IS.down] = 0; again(w); }
   }
@@ -350,17 +355,43 @@ function blow(w: World): void {
 
 /** Does one of the crowd still keep to its place out on the ice? */
 const waits = (w: World, i: number): boolean => w.ice!.ours[i] === 2 && harborPhase(w) <= ICE_PHASE.crack && !(w.bodies.lastHit[i] > 0) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.nerve;
-/** Ashore off a floe with every wizard still over by the lighthouse, it keeps the quay and waits for them: it doesn't swim out. */
-function holdsQuay(w: World, i: number): boolean {
-  const b = w.bodies, [gap] = byStore(w, [BAY.land[1][0] - 4, 0]);
-  if (!floesComing(w) || nearest(w, b.x[i], b.y[i], true) < BAY.nears || afloat(w, i)) return false;
-  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && !b.downed[s] && b.x[s] > gap) return false;
-  return true;
+/** Is a wizard on their feet on the quay, or on the causeway's near end? */
+function onQuay(w: World): boolean {
+  const [ox, oy] = byStore(w, [0, 0]);
+  for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && !w.bodies.downed[s] && inBox(BAY.quay, w.bodies.x[s] - ox, w.bodies.y[s] - oy)) return true;
+  return false;
+}
+/**
+ * Where a goblin off a floe goes while no wizard is near it and none has just hit it; undefined: for a wizard, as ever. Out in
+ * the water, or on the lighthouse's rock, it makes for the nearest landing; on the quay it waits there until somebody is back.
+ */
+function homes(w: World, i: number): [number, number] | undefined {
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), x = b.x[i] - ox, y = b.y[i] - oy;
+  if (!floesComing(w) || w.ice!.ours[i] !== 3 || b.lastHit[i] > 0 || nearest(w, b.x[i], b.y[i], true) < BAY.nears) return undefined;
+  if (x > BAY.quay[0] && !afloat(w, i)) return onQuay(w) ? undefined : [b.x[i], b.y[i]];
+  // (clear of the rock first: its sides have bays that the straight way ends in)
+  if (inBox(BAY.rock, x, y) && x < -40) return y < 56 ? [b.x[i], oy + BAY.rock[1] - 5] : [ox + BAY.rock[2], b.y[i]];
+  const to = FLOES.lands.reduce<At>((m, l) => (len(l.ashore[0] - x, l.ashore[1] - y) < len(m[0] - x, m[1] - y) ? l.ashore : m), FLOES.lands[0].ashore);
+  return [ox + to[0], oy + to[1]];
+}
+/** Its rims are too steep for a goblin to walk off, so one that has climbed the lighthouse's rock and has nobody near jumps back into the sea; and one in the water by it, among its boulders, jumps on every 2 s. */
+function leaveRock(w: World): void {
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (w.ice!.ours[i] !== 3 || !alive(w, i) || b.frozen[i] || b.stun[i] || b.down[i] || !inBox(BAY.rock, b.x[i] - ox, b.y[i] - oy)) continue;
+    const swims = afloat(w, i);
+    if ((swims && w.clock[0] % T(2)) || !homes(w, i)) continue;
+    // to the north or the east, whichever has open water sooner
+    for (let d = swims ? 3 : 1.5; d < 24; d += 0.5) {
+      const to = ([[0, -d], [d, 0]] as const).find(([dx, dy]) => openWater(w, b.x[i] + dx, b.y[i] + dy) && openWater(w, b.x[i] + dx * (1 + 1 / d), b.y[i] + dy * (1 + 1 / d)));
+      if (to) { leapTo(w, i, b.x[i] + to[0], b.y[i] + to[1], 0); break; }
+    }
+  }
 }
 function rest(w: World, i: number): [number, number] | undefined {
   if (!ours(w, i)) return undefined;
-  if (w.ice!.ours[i] === 1 || rides(w, i) || holdsQuay(w, i) || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
-  return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : undefined;
+  if (w.ice!.ours[i] === 1 || rides(w, i) || (!someone(w) && nearest(w, w.bodies.x[i], w.bodies.y[i], true) > BAY.chases)) return [w.bodies.x[i], w.bodies.y[i]];
+  return waits(w, i) ? byStore(w, rowSpot(w, nth(w, i))) : homes(w, i);
 }
 
 /** Is body i one of the harbor's goblins with nobody to go for: a statue, at its place still, or on a floe? */

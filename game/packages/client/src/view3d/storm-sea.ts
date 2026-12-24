@@ -200,9 +200,9 @@ export class StormSea {
   };
   /** Where it storms, a texel a u (storm.ts stMap), and its first point in the sim's x, y. */
   private map: THREE.DataTexture; private nx: number; private ny: number; private x0: number; private y0: number;
-  /** How calm the ice laid now wants each texel, the texels that aren't there yet, and the floes it was worked out from (their cells, hashed). */
   /** How wild each texel may get while the bay's ice lies there, and how far the storm has risen over it since, 0 to 24. */
   private iced!: Uint8Array; private risen = 0;
+  /** How calm the ice laid now wants each texel, the texels that aren't there yet, and the floes it was worked out from (their cells, hashed). */
   private want: Uint8Array; private easing: number[] = []; private floes = 0; private last = -1;
   /** Which blocks of the box, BLOCK u a side, have any water in them. */
   private wet: Uint8Array; private bx: number; private by: number;

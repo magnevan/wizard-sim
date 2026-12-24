@@ -36,6 +36,8 @@ export const FLOES = {
   ] as readonly { readonly to: readonly At[]; readonly rests: At; readonly ashore: At }[],
   /** Goblins on each for one wizard, more for each friend; and brutes on the last, for one or two wizards and for more. */
   crew: [4, 2], brutes: [1, 2],
+  /** How many are on the last for one wizard, the brute among them. */
+  alone: 3,
   /** s the first waits at most for a wizard on the quay. */
   waits: 45,
   /** The next comes in once no more than this many of those ashore are left (and one more a friend), or after so many s. */
@@ -139,16 +141,25 @@ function wave(w: World, k: number): number {
   return rideIn(k) + (((to % every) + every) % every);
 }
 
+/** The fight is over: the floes still there go on sinking. */
+function sinkAll(w: World): void {
+  const st = w.floes!.state;
+  if (FLOES.lands.every((_, k) => floeSunk(w, k) >= 1)) return;
+  st[FL.t]++;
+  for (let k = 0; k < FLOES.lands.length; k++) st[FL.in + k]++;
+}
+
 /** One tick of the fight; true as it is won. */
 export function tickFloes(w: World): boolean {
   const f = w.floes!, st = f.state, b = w.bodies, lamp = w.lamp!.state;
-  if (harborPhase(w) !== ICE_PHASE.over || lampPhase(w) !== LAMP_PHASE.mended || st[FL.phase] === FLOE_PHASE.won) return false;
+  if (harborPhase(w) !== ICE_PHASE.over || lampPhase(w) !== LAMP_PHASE.mended) return false;
+  if (st[FL.phase] === FLOE_PHASE.won) { sinkAll(w); return false; }
   st[FL.t]++;
   if (st[FL.phase] === FLOE_PHASE.none) {
     if (lamp[LS.cast]) st[FL.waited]++;
     if (st[FL.waited] < T(FLOES.after) && st[FL.t] < T(FLOES.anyway)) return false;
     st[FL.phase] = FLOE_PHASE.coming; st[FL.t] = st[FL.waited] = 0; st[FL.gap] = T(999);
-    for (let k = 0; k < FLOES.lands.length; k++) st[FL.crew + k] = FLOES.crew[0] + FLOES.crew[1] * (party(w) - 1);
+    for (let k = 0; k < FLOES.lands.length; k++) st[FL.crew + k] = party(w) === 1 && k === FLOES.lands.length - 1 ? FLOES.alone : FLOES.crew[0] + FLOES.crew[1] * (party(w) - 1);
   }
   let ashore = 0, next = -1, out = 0;
   const aboard = [0, 0, 0];
@@ -165,7 +176,7 @@ export function tickFloes(w: World): boolean {
     const [x, y] = [f.at[next * 2], f.at[next * 2 + 1]], [wx, wy] = waits(next), there = len(x - wx, y - wy) < 1.2, st0 = next === 0;
     st[FL.gap]++;
     if (there && st0) st[FL.waited]++;
-    // (one that nobody is left on goes under where it is told to come in)
+    // (one that nobody is left on comes in all the same, and goes under there)
     const calls = there && (st0 ? back(w) || st[FL.waited] > T(FLOES.waits) : ashore <= FLOES.left + party(w) - 1 || st[FL.gap] >= T(FLOES.next));
     if (calls && wave(w, next) <= rideIn(next) + 1) { st[FL.in + next] = 1; st[FL.gap] = 0; }
   }
@@ -174,14 +185,19 @@ export function tickFloes(w: World): boolean {
   return true;
 }
 
+/** Goblin i jumps to (x, y), `nth` in a row of them: in the air it is like one on a floe. */
+export function leapTo(w: World, i: number, x: number, y: number, nth: number): void {
+  const f = w.floes!, b = w.bodies;
+  w.ice!.ours[i] = RIDES; f.on[i] = 0; f.air[i] = T(FLOES.jump) + nth * T(FLOES.each); f.toX[i] = x; f.toY[i] = y;
+  b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+}
 /** Whoever is on floe k jumps ashore, one after the other. */
 function leap(w: World, k: number): void {
-  const f = w.floes!, b = w.bodies, [x, y] = byStore(w, FLOES.lands[k].ashore), who: number[] = [];
+  const f = w.floes!, [x, y] = byStore(w, FLOES.lands[k].ashore), who: number[] = [];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (rides(w, i) && f.on[i] === k + 1 && alive(w, i)) who.push(i);
   who.forEach((i, n) => {
     const [dx, dy] = spread(n, who.length, 0.75 * Math.sqrt(who.length) + 0.3);
-    f.on[i] = 0; f.air[i] = T(FLOES.jump) + n * T(FLOES.each); f.toX[i] = x + dx; f.toY[i] = y + dy;
-    b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+    leapTo(w, i, x + dx, y + dy, n);
   });
 }
 

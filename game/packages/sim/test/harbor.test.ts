@@ -312,7 +312,7 @@ describe('the way to the lighthouse', () => {
     expect(w.ice!.state[IS.steam]).toBeGreaterThan(0);
     idle(w, 3);
     expect(roadIced(w)).toBe(true);
-    meltRoad(w); idle(w, BAY.melts + 0.2);
+    meltRoad(w); idle(w, BAY.holds + BAY.melts + 0.2);
     expect(roadIced(w)).toBe(false);
     expect(up(5)).toBeLessThan(y0);
   });

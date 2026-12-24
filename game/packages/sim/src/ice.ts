@@ -377,7 +377,7 @@ function tickWater(w: World): void {
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i)) { ice.wetT[i] = 0; continue; }
     if (b.frozen[i]) {
-      if (afloat(w, i)) freezeRound(w, b.x[i], b.y[i], ICE.block);
+      if (afloat(w, i) && !rides(w, i)) freezeRound(w, b.x[i], b.y[i], ICE.block);
       ice.wetT[i] = 0;
       continue;
     }

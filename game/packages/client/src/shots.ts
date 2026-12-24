@@ -122,7 +122,7 @@ const SHOTS: Record<string, Shot> = {
   // the buildings yard (188 x 80 u; the gatehouses in its east part): one wizard up on stone-demo's porch landing, one on its bottom step
   buildings: { room: 'buildings', wiz: [[44, 36], [46, 40.5]], gob: [], face: 0.75 },
   // the opening's grey walk (746 x 466 u; a paper-map point (x, y) is (x + 310, y + 300) here): the start court, the armillary,
-  // the gorge bridge by the battery, the cliff road's middle tier
+  // the gorge bridge by the battery, the quarry floor
   district: { room: 'district', wiz: [[342, 168], [344, 169]], gob: [], face: 0.75 },
   // the opening as one world (tools/kit/compose.py; scene points as the district's): the courtyard's main gate, the road
   // down to the infirmary, and the infirmary's north gate
@@ -231,7 +231,7 @@ const SHOTS: Record<string, Shot> = {
   'battery-end-one': { room: 'opening', wiz: [[600, 91]], gob: [], face: 0.75, ending: true, ticks: 0 },
   'district-court': { room: 'district', wiz: [[310, 310], [314, 311]], gob: [], face: 0.75 },
   'district-gorge': { room: 'district', wiz: [[520, 108], [524, 109]], gob: [], face: 0.75 },
-  'district-cliff': { room: 'district', wiz: [[90, 262], [94, 263]], gob: [], face: 0.75 },
+  'district-cliff': { room: 'district', wiz: [[70, 258], [74, 259]], gob: [], face: 0.75 },
   // the pull-out test's lookouts (view3d/lookout.ts, with &lookout=3): the court's overlook bay above the plaza, and the grey
   // walk's three (the last bend above the infirmary, the harbor stair's head, the ward line's back gate)
   'lookout-plaza': { wiz: [[153, 77], [155, 77.8]], gob: [], face: 0.75 },

@@ -3,9 +3,9 @@ status: accepted
 date: 2026-12-24
 topic: Enemies
 ---
-# A red arrow means somebody is coming for you
+# A red arrow means somebody can get to you
 
-**Decision.** The red arrows at the edge of the screen show only enemies who are after somebody and are within 45 u of a wizard on this screen. One who stands at a post, runs away or has lost sight of everybody gets none.
+**Decision.** The red arrows at the edge of the screen show only enemies within 45 u of a wizard on this screen, and only those who are after somebody or have a way to that wizard on foot. One who is shut off behind a wall, or running away from the shield fight, gets none.
 
 A goblin left on the wrong side when the shield fight's wall shuts gets away too. If your own glass stands in its way it beats it down in about 5 s, then runs up the log road it came by. One caught on your side of the wall has nowhere to go, so it fights on.
 
@@ -15,6 +15,6 @@ A goblin left on the wrong side when the shield fight's wall shuts gets away too
 
 **Trade-off.** A wave that sets out from further off is announced a few steps later.
 
-**Rejected.** Only a distance: a goblin behind the shut wall would still be pointed at from the bend. Removing the goblin as the wall shuts: it would vanish in view.
+**Rejected.** Only those already after somebody: the goblins round the well in the dry basin haven't seen you yet as you come down, and their arrows show where the fight is. Only a distance: a goblin behind the shut wall would still be pointed at from the bend. Removing the goblin as the wall shuts: it would vanish in view.
 
-**How.** `game/packages/client/src/edge-marks-core.ts` (`coming`, `FAR`); `game/packages/sim/src/flame.ts` (`scatter`, `flee`, `FLAME.breakOut`).
+**How.** `game/packages/client/src/edge-marks-core.ts` (`threat`, `FAR`), `game/packages/sim/src/nav.ts` (`hasWay`); `game/packages/sim/src/flame.ts` (`scatter`, `flee`, `FLAME.breakOut`).

@@ -5,7 +5,7 @@
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, idles, type World, isTorchbearer } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, hasWay, idles, makesOff, type World, isTorchbearer } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 
 /** px at a view 1080 high: how far in from the edge a mark stands, and how near along the edge enemies' marks merge. */
@@ -45,11 +45,14 @@ export interface EdgeCamera {
 /** A panel lying over the view, screen px. */
 export interface Cover { x0: number; y0: number; x1: number; y1: number }
 
-/** Is enemy i after somebody, and near enough to a wizard of this screen's to matter? One that stands at a post, makes off or has lost sight of everybody isn't. */
-function coming(w: World, i: number, mine: (seat: number) => boolean): boolean {
+/** Is enemy i a threat to a wizard of this screen's: near enough, and after somebody or with a way to that wizard? One shut off behind a wall, or making off, isn't. */
+function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies;
-  if (b.target[i] < 0) return false;
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && mine(s) && Math.hypot(b.x[i] - b.x[s], b.y[i] - b.y[s]) <= FAR) return true;
+  if (makesOff(w, i)) return false;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || !mine(s) || Math.hypot(b.x[i] - b.x[s], b.y[i] - b.y[s]) > FAR) continue;
+    if (b.target[i] >= 0 || hasWay(w, i, s)) return true;
+  }
   return false;
 }
 
@@ -106,7 +109,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || chases(w, i) || !coming(w, i, mine)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
+    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || chases(w, i) || !threat(w, i, mine)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);

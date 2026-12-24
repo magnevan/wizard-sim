@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { KIND, PHASE_ENC, PU, createWorld, loadRoom, type World } from '@wizard-sim/sim';
+import { KIND, PHASE_ENC, NO_INPUT, PU, createWorld, loadRoom, step, type World } from '@wizard-sim/sim';
 import { PERKS, perkOf } from '../src/art/perks';
 import { edgeMarks } from '../src/edge-marks-core';
 import { waveLines } from '../src/wave-text';
@@ -105,13 +105,18 @@ describe('marks at the edge', () => {
     const down = edgeMarks(w, cam, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [list, tip]).find((m) => m.kind === 'wizard')!;
     expect(down.y).toBeLessThan(490);
   });
-  it('leaves out a foe who is after nobody, or a long way off', () => {
+  it('leaves out a foe who cannot get to me, or a long way off', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
     for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
+    step(w, [NO_INPUT, NO_INPUT]);
     w.bodies.kind[10] = KIND.enemy; w.bodies.target[10] = 0; w.bodies.x[10] = 0; w.bodies.y[10] = -40;
     expect(marks()).toHaveLength(1);
-    w.bodies.target[10] = -1;
+    // it has seen nobody yet: marked if it could walk to me
+    w.bodies.target[10] = -1; w.bodies.y[10] = -32;
+    w.nav.field.fill(1);
+    expect(marks()).toHaveLength(1);
+    w.nav.field.fill(0x3fffffff);
     expect(marks()).toEqual([]);
     w.bodies.target[10] = 0; w.bodies.y[10] = -60;
     expect(marks()).toEqual([]);

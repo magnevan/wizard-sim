@@ -377,7 +377,7 @@ const spot = (w: World, i: number): [number, number] => [at(w).x + w.flame!.spot
 export function stamperSpot(w: World, i: number): [number, number] | undefined {
   const f = w.flame!, b = w.bodies;
   if (f.tag[i] === FTAG.roped) return spot(w, i);
-  if (f.tag[i] === FTAG.pusher && f.state[FS.phase] === FLAME_PHASE.done) return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : undefined;
+  if (makesOff(w, i)) return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : undefined;
   if (f.tag[i] !== FTAG.stamper) return undefined;
   return paneInWay(w, i) >= 0 ? [b.x[i], b.y[i]] : spot(w, i);
 }
@@ -840,6 +840,8 @@ function scatter(w: World): void {
     if (!running && !onScreen(w, b.x[i], b.y[i])) { b.kind[i] = KIND.none; f.tag[i] = FTAG.none; }
   }
 }
+/** Is body i making off from the shut wall? */
+export const makesOff = (w: World, i: number): boolean => !!w.flame && w.flame.tag[i] === FTAG.pusher && w.flame.state[FS.phase] === FLAME_PHASE.done;
 /** Body i makes off north, by the log road it came down, and is gone among the trees. */
 function flee(w: World, i: number): void {
   const f = w.flame!, b = w.bodies, x = X(w, b.x[i]), y = Y(w, b.y[i]), side = Math.max(-FLAME.road, Math.min(FLAME.road, x - CART_MID));

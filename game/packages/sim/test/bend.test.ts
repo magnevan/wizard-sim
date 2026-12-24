@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, BEND_PHASE, EL, KIND, MAX_SEATS, atWestGate, bendPhase, byBend, lampOut, markerOf, runeMax, step, westLamps } from '../src';
+import { ARCH, BEND_PHASE, EL, KIND, MAX_SEATS, atWestGate, bendPhase, byBend, lampOut, markerOf, relightWestRoad, runeMax, step, westLamps } from '../src';
 import { bend, bruteOf, clearBend } from './bend-play';
 import { goTo, inputs } from './ice-play';
 
@@ -68,5 +68,10 @@ describe('the west road', () => {
     expect(went).toEqual([0, 1, 2, 3, 4]);
     for (const d of ahead) expect(d).toBeGreaterThan(9);
     expect(atWestGate(w, 0)).toBe(true);
+    // and back on from the court outward, when the opening's end asks for it
+    relightWestRoad(w);
+    const back: number[] = [];
+    for (let t = 0; t < 60 * 4; t++) { step(w, inputs({})); for (let k = 0; k < all; k++) if (lampOut(w, k) < 0 && !back.includes(k)) back.push(k); }
+    expect(back).toEqual([4, 3, 2, 1, 0]);
   });
 });

@@ -40,25 +40,24 @@ export const BEND = {
 } as const;
 
 export const BEND_PHASE = { wait: 0, on: 1, won: 2 } as const;
-/** w.bend.state slots: laid, the phase, ticks in it, lamps out, and ticks since the last one went. */
-export const BS_BEND = { laid: 0, phase: 1, t: 2, out: 3, since: 4 } as const;
+/** w.bend.state slots: laid, the phase, ticks in it, lamps out, ticks since the last one went or came back, and whether they are coming back. */
+export const BS_BEND = { laid: 0, phase: 1, t: 2, out: 3, since: 4, back: 5 } as const;
 /** w.bend.tag: 1 the brute, 2 and on the archers by their place. */
 
-export const newBend = (): Bend => ({ state: new Int32Array(5), tag: new Uint8Array(MAX_BODIES) });
+export const newBend = (): Bend => ({ state: new Int32Array(6), tag: new Uint8Array(MAX_BODIES) });
 export const hasBend = (def: RoomDef): boolean => !!markerOf(def, 'quarry-bend');
 export const bendPhase = (w: World): number => (w.bend ? w.bend.state[BS_BEND.phase] : BEND_PHASE.won);
 /** The west road's lamps in the order they go out: the map's markers west-lamp-0 and on. */
-const lampsOf = new WeakMap<RoomDef, At[]>();
 export function westLamps(def: RoomDef): readonly At[] {
-  let l = lampsOf.get(def);
-  if (!l) { l = []; for (let m; (m = markerOf(def, `west-lamp-${l.length}`)); ) l.push([m.x, m.y]); lampsOf.set(def, l); }
+  const l: At[] = [];
+  for (let m; (m = markerOf(def, `west-lamp-${l.length}`)); ) l.push([m.x, m.y]);
   return l;
 }
 /** s since lamp k of the west road went out, or -1 while it burns. */
 export function lampOut(w: World, k: number): number {
   const st = w.bend?.state;
   // (only the newest one's moment is kept: the one before it is out for good)
-  return !st || k >= st[BS_BEND.out] ? -1 : k === st[BS_BEND.out] - 1 ? st[BS_BEND.since] / 60 : 60;
+  return !st || k >= st[BS_BEND.out] ? -1 : k === st[BS_BEND.out] - 1 && !st[BS_BEND.back] ? st[BS_BEND.since] / 60 : 60;
 }
 
 const isWizard = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard;
@@ -107,9 +106,14 @@ function tickBend(w: World): void {
   if (st[BS_BEND.phase] === BEND_PHASE.wait && (hurt || nearest(w, byBend(w, BEND.brute)) < BEND.wakes)) st[BS_BEND.phase] = BEND_PHASE.on;
 }
 
+/** From now on the lamps come back, one after another from the court outward (for the opening's end). */
+export function relightWestRoad(w: World): void { if (w.bend && !w.bend.state[BS_BEND.back]) { w.bend.state[BS_BEND.back] = 1; w.bend.state[BS_BEND.since] = 0; } }
+
 function tickLamps(w: World): void {
-  const st = w.bend!.state, l = westLamps(w.def);
+  const st = w.bend!.state;
   if (st[BS_BEND.since] < T(60)) st[BS_BEND.since]++;
+  if (st[BS_BEND.back]) { if (st[BS_BEND.out] && st[BS_BEND.since] >= T(BEND.every)) { st[BS_BEND.out]--; st[BS_BEND.since] = 0; } return; }
+  const l = westLamps(w.def);
   if (st[BS_BEND.out] >= l.length || (st[BS_BEND.out] && st[BS_BEND.since] < T(BEND.every)) || nearest(w, l[st[BS_BEND.out]]) > BEND.lamp) return;
   st[BS_BEND.out]++; st[BS_BEND.since] = 0;
 }

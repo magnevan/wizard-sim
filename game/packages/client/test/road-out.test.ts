@@ -6,11 +6,12 @@ import { IS } from '../../sim/src/infirmary';
 import { GUARD_GO, GUARD_WAIT, guardPrompt, HEAL_WAY } from '../src/infirmary-text';
 import { type BannerKit, roomView } from '../src/room-views';
 import { roadLampLevel, syncRoadOut } from '../src/view3d/road-out';
-import { ROAD_GLASS, roadLamp } from '../src/world/kit-lights';
+import { INFIRMARY_LAMPS, ROAD_GLASS, roadLamp } from '../src/world/kit-lights';
 import infirmary from '../src/world/kit-infirmary.json';
 import opening from '../src/world/kit-opening.json';
 
-const lit = () => ROAD_GLASS.map((m) => m.emissiveIntensity >= 1);
+// (the west road's lamps come after them in the same list: view3d/west-lamps.ts)
+const GLASS = ROAD_GLASS.slice(0, INFIRMARY_LAMPS), lit = () => GLASS.map((m) => m.emissiveIntensity >= 1);
 const free = (w: World, on: boolean) => { w.inf!.state[IS.life] = on ? 1 : 0; };
 
 describe('the road out of the infirmary', () => {
@@ -19,7 +20,7 @@ describe('the road out of the infirmary', () => {
     step(w, [NO_INPUT]);
     free(w, true);
     syncRoadOut(w);
-    expect(ROAD_GLASS.every((m) => m.emissiveIntensity < 0.1)).toBe(true);
+    expect(GLASS.every((m) => m.emissiveIntensity < 0.1)).toBe(true);
     const at = (s: number) => { w.inf!.state[IS.road] = 1 + s * 60; syncRoadOut(w); return lit(); };
     expect(at(0.7)).toEqual([true, false, false, false, false, false]);
     expect(at(1.4)).toEqual([true, true, false, false, false, false]);
@@ -44,7 +45,7 @@ describe('the road out of the infirmary', () => {
 
   it('knows its lamps by their piece ids in both rooms', () => {
     for (const d of [infirmary, opening]) {
-      const found = (d.instances as { src?: string }[]).map((i) => roadLamp(i.src)).filter((k) => k !== undefined);
+      const found = (d.instances as { src?: string }[]).map((i) => roadLamp(i.src)).filter((k) => k !== undefined && k < INFIRMARY_LAMPS);
       expect(found.sort()).toEqual([0, 1, 2, 3, 4, 5]);
     }
   });

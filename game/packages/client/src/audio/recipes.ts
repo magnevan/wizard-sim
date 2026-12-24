@@ -575,5 +575,35 @@ export function composeFlight(el: ElementName): Plan {
   return { name: `flight:${el}`, wet: 0, layers: [{ clip, gain: 0.3 * g * v.gain, rate: 1.2 * v.rate, at: 0, attack: 0.05, hold: 0, release: 0.1, loop: true }] };
 }
 
+// ---- the opening's second half (set-pieces.ts). why: design/2026-12-24-sounds-of-the-second-half
+const held = (name: string, ...ls: [string, number, number, number][]): Plan => ({ name, wet: 0, layers: ls.map(([clip, gain, rate, offset]) => ({ clip, gain, rate, at: 0, attack: 0.15, hold: 0, release: 0.25, loop: true, offset })) });
+
+/** The quarry's hammer: its beam creaking up, stopped short if the hammer is; and the block coming down. */
+export const composeHammerRise = (): Plan => one('hammer:rise', 'hammer-rise', 0.6);
+export const composeHammerBlow = (rand: Rand = Math.random): Plan => one('hammer:blow', 'hammer-blow', 0.8, 0.95 + 0.1 * rand());
+/** The lighthouse: a crackle that stops dead just before the bolt; the bolt on somebody wet, somebody dry, or the sea; and the crystal's buzz, which chokes as water reaches it. */
+export const composeBoltWarning = (): Plan => one('bolt:warn', 'lightning-warn', 0.6);
+export function composeBolt(on: 'wet' | 'dry' | 'sea', rand: Rand = Math.random): Plan {
+  const l = (clip: string, gain: number, rate: number, at: number, hold: number, release: number, lowpass?: number): Layer => ({ clip, gain, rate, at, attack: 0.002, hold, release, lowpass });
+  if (on !== 'wet') return { name: `bolt:${on}`, wet: 0, layers: [l('thunder-crack', on === 'dry' ? 0.5 : 0.25, 1.5 + 0.2 * rand(), 0, 0.3, 0.55)] };
+  return { name: 'bolt:wet', wet: 0, layers: [l('thunder-crack', 0.55, 1, 0, 1.4, 1), l('boom-1', 0.38, 1, 0, 0, 0.06), l('thunder-crack', 0.28, 0.6, 0.35, 1.4, 1, 500)] };
+}
+export const composeCrystalWild = (rand: Rand = Math.random): Plan => held('crystal:wild', ['crystal-wild', 0.28, 1, rand()]);
+export const composeCrystalFalter = (): Plan => one('crystal:falter', 'crystal-falter', 0.6);
+/** The haul road's wagons: goblins putting their backs into it, no two heaves alike; the wheels; and the load going everywhere. */
+export function composeWagonHeave(rand: Rand = Math.random): Plan {
+  const growls = ['growl-1', 'growl-2', 'growl-3', 'growl-4'], first = pick(growls, rand), second = pick(growls, rand, first), last = pick(growls, rand, second);
+  return many('wagon:heave', 0, [first, 0.3, 1.05 + 0.2 * rand()], [second, 0.32, 0.95 + 0.2 * rand(), 0.06 + 0.1 * rand()], [last, 0.5, 1.1 + 0.15 * rand(), 0.36 + 0.1 * rand()]);
+}
+export const composeWagonRoll = (k: number, rand: Rand = Math.random): Plan => held('wagon:roll', ['wagon-roll', 0.95, k ? 1.12 : 0.94, rand()]);
+export const composeWagonCrash = (rand: Rand = Math.random): Plan => many('wagon:crash', 0, [pick(['boom-1', 'boom-2'], rand), 0.3], ['chop-1', 0.27, 0.55 + 0.1 * rand(), 0.02], ['chop-1', 0.2, 0.7 + 0.15 * rand(), 0.16 + 0.08 * rand()],
+  ['debris', 0.3, 0.85 + 0.1 * rand(), 0.05], [pick(['earth-hit-1', 'earth-hit-2'], rand), 0.19, 1, 0.28 + 0.1 * rand()], [pick(['earth-hit-3', 'earth-hit-4'], rand), 0.13, 1, 0.5 + 0.15 * rand()]);
+/** The court's ring: a low grind, two turns of it at different speeds, so that together they don't come round again for minutes; and its way up to its track, where it lands. */
+export const composeRingGrind = (rand: Rand = Math.random): Plan => held('ring:grind', ['ring-grind', 0.11, 1, rand()], ['ring-grind', 0.11, 0.87, rand()]);
+/** Its landing is timed to the ring's rise, so nothing may stretch it. */
+export const composeRingLand = (): Plan => { const p = one('ring:land', 'ring-land', 0.8); p.layers[0].fixedRate = true; return p; };
+/** Your lantern catching, as you come home to it; a friend's is quieter (director.ts). */
+export const composeLanternHome = (): Plan => one('lantern:home', 'lantern-home', 1);
+
 /** Every clip a plan can name, so the tests can hold the bank to it. */
 export function clipsOf(p: Plan): string[] { return p.layers.map((l) => l.clip); }

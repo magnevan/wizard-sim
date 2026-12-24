@@ -9,6 +9,7 @@ Part of [Current state](../current-state.md). The game code and data own exact v
 - **Every sound varies** by rune count, room (hall, cave or outdoor reverb), walls in the way, pan and distance from the camera, and random pitch and clip; a limiter keeps crowds pleasant. Same decision.
 - **Swords** are drawn, swung and land as steel, with no rune bell ([decision](../decisions/design/2026-12-22-sword-sounds.md)).
 - **Thorns and vines** chop like wood when you hit them and fall apart in twigs when they break ([decision](../decisions/design/2026-12-23-vines-sound-like-vines.md)).
+- **The opening's second half**: the quarry's hammer, the wagons, the lighthouse's wild crystal and its bolts, the court's loose ring and the lanterns at home have their own sounds. The ring being struck loose, the lamp's crystal going dark and the portals don't yet ([decision](../decisions/design/2026-12-24-sounds-of-the-second-half.md)).
 - **Archers' arrows** land with a thunk in a body, and a clack on the ground or a wall ([decision](../decisions/design/2026-12-22-arrows-sound-like-arrows.md)).
 
 - **Ambience** (on trial, silent by default): `?ambience=plain` or `=magic` plays a quiet background under each place of the opening, fading from one to the next as you walk. B switches set, V plays the calm or uneasy mix, and the Esc menu's Settings gain an Ambience volume. [Decision](../decisions/code/2026-12-22-ambience-layers.md).

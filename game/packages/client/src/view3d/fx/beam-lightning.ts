@@ -17,7 +17,7 @@
  * The chain bolt to the next enemy isn't drawn: the beam's frame carries no second target.
  */
 import * as THREE from 'three';
-import { LINE_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
+import { LINE_HEAD, beamGirth, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { BeamStrip } from './beam-strip';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { knobUniforms } from './knobs3d';
@@ -73,7 +73,7 @@ vec4 look(float along, float across, float len) {
   // the rail: a white core in its own pale lavender glow, over the haze
   // (finishing round 2 kept the rail always bright with only its extra light striking, a darker uneven spindle and three
   // short faint filaments: the judge called it "a smooth lavender bar", weak; reverted to round 1)
-  float cw2 = (0.032 + 0.004 * uN) * (1.0 + 0.1 * uStroke);
+  float cw2 = (0.032 + 0.004 * uN) * (1.0 + 0.16 * (uN - 1.0)) * (1.0 + 0.1 * uStroke);
   float core2 = exp(-pow(side / cw2, 2.0) * 1.2) * ends * on * railPower, glow2 = exp(-pow(side / (cw2 * 1.9), 2.0)) * ends * on * railPower;
   c = c * (1.0 - glow2 * 0.5) + vec3(0.75, 0.62, 1.4) * glow2 * 0.55;
   c = c * (1.0 - core2) + vec3(1.7, 1.65, 1.8) * core2;
@@ -255,7 +255,7 @@ class LightningParts implements BeamParts {
     B.hazeT.value = t;
     // the rail and sheath's strip
     const CU = this.CU;
-    CU.uT.value = f.t; CU.uOnC.value = f.on * (f.grow >= 1 ? 1 : 0); CU.uAfterC.value = f.after; CU.uN.value = n; CU.uWmax.value = 0.18 + 0.015 * n;
+    CU.uT.value = f.t; CU.uOnC.value = f.on * (f.grow >= 1 ? 1 : 0); CU.uAfterC.value = f.after; CU.uN.value = n; CU.uWmax.value = (0.18 + 0.015 * n) * beamGirth(n);
     this.core.mesh.visible = !arc && len > 0.05 && (f.on > 0 || f.after < 1);
     if (this.core.mesh.visible) this.core.set(f.a, f.b, 0.5, 0.15);
     if (len < 0.05) { B.end(); return; }
@@ -265,7 +265,7 @@ class LightningParts implements BeamParts {
     const at = (s: number): V3 => add(A, d, s);
     const radial = (th: number): V3 => add(add([0, 0, 0], u, Math.cos(th)), v, Math.sin(th));
     const gy = f.groundY, seed0 = this.ctx.seed;
-    const half = 0.032 + 0.008 * Math.min(n, 5);
+    const half = (0.032 + 0.008 * Math.min(n, 5)) * beamGirth(n);
     // the bolt's landing: on the body's near side (the beam's end is the edge of its collision circle)
     const land = (sd: number): V3 => (f.hit ? add(add(E, d, 0.1 + 0.08 * hash(sd + 41)), [0, 1, 0], (hash(sd + 42) - 0.6) * 0.35) : E);
     let stroke = 0;

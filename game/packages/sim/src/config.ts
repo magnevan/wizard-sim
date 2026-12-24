@@ -307,7 +307,7 @@ export const SHAPES = {
    * past the first, ending in a round bulb of sprayBulb (+ sprayBulbPerRune a rune) of that reach; its straight edges
    * run from the hands tangent to the bulb.
    */
-  sprayRange: 6, sprayPerRune: 1, sprayBulb: 0.2, sprayBulbPerRune: 0.02,
+  sprayRange: 6, sprayPerRune: 1, sprayBulb: 0.2, sprayBulbPerRune: 0.03,
   /**
    * Each form's number: one for every element, on everything in the spell, effects included. Held forms are per second (arcPower is
    * one zap, every arcInterval). Harder to land or closer to danger is worth more; a cast from safety, or one that aims itself, less.
@@ -343,7 +343,7 @@ export const SHAPES = {
   /**
    * An Earth missile carrying an element, or fully charged, splashes where it ends (on a body or at the end of its flight), in three rings, each
    * radius times the charge factor (splashCharge0 + splashChargeK x the hit's scale over rockFull: 0.55 on a quick throw, 1 fully charged):
-   * the impact, splashCore + splashCoreEarth an Earth rune, splashPower of the whole hit (but only the body it struck can be floored) round where it
+   * the impact, splashCore + splashCoreEarth at one Earth rune and grown() with more, splashPower of the whole hit (but only the body it struck can be floored) round where it
    * ended; then out to splashMid + splashMidRune a carried rune further, splashPower of what it carries; then
    * splashOuterRune a carried rune further, the status alone. A plain rock, fully charged, makes the impact alone. The outer two are centred splashAhead of their radius on along
    * the flight, so it washes on. The body it struck has had its hit.
@@ -398,7 +398,7 @@ export const SHAPES = {
   streamJitter: 0.6, streamArcJitter: 0.015,
   /** 1: each round of the lanes fires in its own shuffled order (effects.ts streamLaneOf), so the shards don't arrive in the same waves every round; 0: in order. */
   streamShuffle: 1,
-  novaRadius: 4.2, novaPerRune: 0.6,
+  novaRadius: 4.2,
   patchRadius: 2, patchLife: 8,
   /** How long a Healing spring lasts, s, whatever its runes: they make it stronger and wider. */
   springLife: 8,
@@ -408,8 +408,8 @@ export const SHAPES = {
   rainLife: 7, rainPerRune: 1,
   delayedBlast: 0.6, // geyser rumble / arcane blast fuse
   swingRange: 1.6, swingHalfAngle: 0.15,
-  /** The imbued burst (Weapon cast with elements, no Sigil or Shield): a cone in front of you, a little longer per extra rune. */
-  imbueRange: 2.5, imbuePerRune: 0.6, imbueHalf: 0.17, // it grows a rune like the nova
+  /** The imbued burst (Weapon cast with elements, no Sigil or Shield): a cone in front of you. Its reach grows with its runes (grown) up to imbueReachMax; aimed far, where it is narrow, it widens with them instead. */
+  imbueRange: 2.5, imbueHalf: 0.17,
   /**
    * An Earth-led burst is a line, a tremor through the ground (narrow and long), whatever else is infused: whoever stands within lineHalf of it (u, plus their own radius) is hit.
    */
@@ -819,10 +819,16 @@ export const ARMS = {
 };
 
 /**
- * A spray's raindrop at n runes (SHAPES; geom.ts inDrop): its reach, its bulb's radius, and the tangent of its edges'
- * half-angle (the views take atan of it). `base` is the reach at one rune (a possessed fixture's own).
+ * How far a spell of n runes reaches, from its reach at one: the ground it covers grows with the runes (two cover twice
+ * as much, five five times), so the reach grows with their square root.
  */
-export function sprayShape(n: number, base: number = SHAPES.sprayRange): { range: number; rb: number; tanHalf: number } {
-  const k = Math.max(1, n) - 1, range = base + SHAPES.sprayPerRune * k, rb = range * (SHAPES.sprayBulb + SHAPES.sprayBulbPerRune * k), c = range - rb;
+export const grown = (one: number, n: number): number => one * Math.sqrt(Math.max(1, n));
+
+/**
+ * A spray's raindrop at n runes (SHAPES; geom.ts inDrop): its reach, its bulb's radius, and the tangent of its edges'
+ * half-angle (the views take atan of it). `base` is the reach at one rune and `perRune` what the bulb gains a rune (a possessed fixture's own).
+ */
+export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune: number = SHAPES.sprayBulbPerRune): { range: number; rb: number; tanHalf: number } {
+  const k = Math.max(1, n) - 1, range = base + SHAPES.sprayPerRune * k, rb = range * (SHAPES.sprayBulb + perRune * k), c = range - rb;
   return { range, rb, tanHalf: rb / Math.sqrt(Math.max(1e-6, c * c - rb * rb)) };
 }

@@ -33,7 +33,7 @@ import { isTear, passesTear } from './enemy-magic';
 import { coatRunes, drainShield, heldBindings, energyLoad, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
-import { auraHolder, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
+import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
@@ -664,13 +664,14 @@ function pulseAura(w: World, i: number, at: number): void {
   const life = els[at * N_EL + EL.life - 1], earth = els[at * N_EL + EL.earth - 1];
   const shock = els[at * N_EL + EL.lightning - 1];
   const steam = Math.min(fire, water); // the Steam veil: Water and Fire together scald and hide, instead of soaking and burning (why: code/2026-12-21-water-states)
-  if (shock) shockAura(w, i, shock);
+  const reach = auraReach(w, at);
+  if (shock) shockAura(w, i, shock, reach);
   for (let t = 0; t < b.kind.length; t++) {
     if (!alive(w, t) || isTear(w, t)) continue;
     const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-    if (d > STRUCT.auraRadius + b.r[t]) continue;
+    if (d > reach + b.r[t]) continue;
     const foe = b.team[t] !== b.team[i];
-    // the damaging auras reach friends too, closer in (STRUCT.auraFriendShare)
+    // the damaging auras reach friends too, closer in and no further with more runes (STRUCT.auraFriendShare)
     const harms = foe || (!b.downed[t] && d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t]);
     if (life && t === i) { // regeneration is the wearer's alone
       const h = Math.min(STRUCT.regenAura * life, b.maxHp[t] - b.hp[t]); // each half second
@@ -707,14 +708,13 @@ function spikeStab(w: World, i: number, t: number, ice: number, water: number): 
 
 /**
  * The Lightning aura's half-second arcs from seat `i`: one to the enemy in reach, and one to a friend inside the closer
- * friendly radius (STRUCT.auraFriendShare), each the wettest first, then the nearest.
+ * friendly radius (STRUCT.auraFriendShare), each the wettest first, then the nearest. `reach`: the aura's (auraReach).
  */
-function shockAura(w: World, i: number, n: number): void {
+function shockAura(w: World, i: number, n: number, reach: number): void {
   const scale = STRUCT.shockAura * formCurve(EL.lightning, n, COMBAT.formScaling);
   const b = w.bodies;
   for (const friend of [false, true]) {
-    const reach = friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : STRUCT.auraRadius;
-    const best = jumpTarget(w, b.x[i], b.y[i], reach, [i], b.team[i], undefined, friend ? 1 : -1);
+    const best = jumpTarget(w, b.x[i], b.y[i], friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : reach, [i], b.team[i], undefined, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });

@@ -63,13 +63,19 @@ const GAS_STEPS = 24;
 const SMALL = { from: 3, to: 4.2, lit: 0.8 };
 const PATCHES = 10, BIN = 3, STEEPEST = 0.6, EDGE = 0.6;
 
+/** Where the fire's maps are read for a ground point: up to 0.22 u beside it, in swings, so the rim of a wide round patch doesn't show the long straight runs of the sim's cells. */
+const WANDER = /* glsl */ `
+vec2 wander(vec2 p) { return p + 0.22 * vec2(sin(p.y * 2.7 + 2.0 * sin(p.x * 0.9)), sin(p.x * 2.4 + 2.0 * sin(p.y * 1.0 + 2.0))); }`;
+
 const GAS_COMMON = /* glsl */ `
 ${HASH}
 ${NOISE}
 ${CELL_GLSL}
+${WANDER}
 uniform sampler2D uChar; uniform float uClock, uGy, uH;
 // the ignition at a ground point, blurred over a cell round it (read raw, each 0.5 u cell flashed as a square)
 float ignAt(vec2 xz) {
+  xz = wander(xz);
   float k = 0.0;
   for (int i = 0; i < 5; i++) {
     vec2 o = i == 0 ? vec2(0.0) : vec2(i == 1 ? 0.6 : i == 2 ? -0.6 : 0.0, i == 3 ? 0.6 : i == 4 ? -0.6 : 0.0);
@@ -94,7 +100,7 @@ out vec4 fxColor;
 ${FLOOR_GAS_RAMP}
 // how hard the patch burns at ground point xz (0..1): its cells' fire, roughened so it never follows the grid
 float burnAt(vec2 xz) {
-  vec2 guv = (xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
+  vec2 guv = (wander(xz) - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
   vec4 s = texture(uSurf, guv);
   float life = s.r > 0.01 ? clamp(s.g / s.r, 0.0, 1.0) : 0.0;
   float rough = vnoise3(vec3(xz * 1.7, 5.0)) - 0.5;
@@ -276,8 +282,10 @@ export const BARE_STEPS = { value: new THREE.Vector3() };
  */
 const BED = /* glsl */ `
 ${CELL_GLSL}
+${WANDER}
 uniform sampler2D uChar, uCracks; uniform float uClock; uniform vec3 uBare;
 float ignAt(vec2 xz) {
+  xz = wander(xz);
   float k = 0.0;
   for (int i = 0; i < 5; i++) {
     vec2 o = i == 0 ? vec2(0.0) : vec2(i == 1 ? 0.6 : i == 2 ? -0.6 : 0.0, i == 3 ? 0.6 : i == 4 ? -0.6 : 0.0);
@@ -307,11 +315,11 @@ vec2 charNear(vec2 xz) {
 }
 vec4 decal(vec3 wp) {
   if (distance(wp.xz, uBare.xy) < uBare.z) return vec4(0.0);
-  vec2 guv = (wp.xz - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
+  vec2 at = wander(wp.xz), guv = (at - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
   vec3 ch3 = texture(uChar, guv).rgb;
   vec2 ch = ch3.rg;
-  float ignB = ignWide(wp.xz);
-  vec2 cn = charNear(wp.xz);
+  float ignB = ignWide(at);
+  vec2 cn = charNear(at);
   if (ch.g < 0.01 && cn.x < 0.01 && ch3.b < 0.01 && ignB < 0.01) return vec4(0.0);
   vec4 s = texture(uSurf, guv);
   // a fuzzy, ragged rim: two scales of noise, a wide soft ramp

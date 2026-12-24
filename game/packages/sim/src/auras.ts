@@ -4,7 +4,7 @@
  * `i + p * MAX_SEATS` of Seats.aura, auraEls and auraBy.
  * why: design/2026-12-23-several-sigil-buffs
  */
-import { OPENING } from './config';
+import { grown, OPENING, STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { AURA_SLOTS, EV, KIND, MAX_SEATS, type World } from './world';
@@ -22,6 +22,13 @@ export const auraHolder = (w: World, k: number): number => (w.seats.auraBy[k] >=
 
 /** Runes of element `id` in the aura at `k`. */
 export const auraRunes = (w: World, k: number, id: number): number => w.seats.auraEls[k * N_EL + id - 1];
+
+/** How far the aura at `k` reaches (u): it grows with its element runes like any spell. why: design/2026-12-24-more-runes-more-ground */
+export function auraReach(w: World, k: number): number {
+  let n = 0;
+  for (let id = 1; id <= N_EL; id++) if (id !== EL.sigil) n += auraRunes(w, k, id);
+  return grown(STRUCT.auraRadius, n);
+}
 
 /** Is the aura at `k` a Haste (Sigil alone: no elements)? */
 export function isHaste(w: World, k: number): boolean {

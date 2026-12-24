@@ -5,7 +5,7 @@ import { turretZap } from './turret';
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
  * is noted and which families' real effects draw it (`real`); standins.ts only draws.
  */
-import { EL, EV, GUARD, MAX_SEATS, N_EL, imbueLine, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, EV, GUARD, MAX_SEATS, N_EL, imbueLine, ringReach, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
@@ -149,8 +149,8 @@ export class StandinNotes {
           for (let el = 1; el <= N_EL; el++) if (selfDraws(sp, el)) selfs |= 1 << el;
           add('self', { look: sp.counts[EL.fire - 1] > 0 ? EL.fire : sp.counts[EL.cold - 1] > 0 ? EL.cold : sp.counts[EL.arcane - 1] > 0 ? EL.arcane : sp.counts[EL.lightning - 1] > 0 && !sp.heal ? EL.lightning : sp.look || sp.form, heal: sp.heal, selfs });
         }
-        // a Discharge's reach (effects.ts: 4 u and one a rune), shown even when it finds nobody to zap
-        if (sp?.shape === 'discharge' && this.standin.lightning) add('burst', { r: 4 + Math.max(1, sp.sizeN), look: EL.lightning });   // else lightning.ts
+        // a Discharge's reach (effects.ts ringReach), shown even when it finds nobody to zap
+        if (sp?.shape === 'discharge' && this.standin.lightning) add('burst', { r: ringReach(sp), look: EL.lightning });   // else lightning.ts
         return;
       }
       case 'move': {

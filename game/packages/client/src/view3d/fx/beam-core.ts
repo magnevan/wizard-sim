@@ -29,6 +29,13 @@ export const ARCANE_PAL: BeamPal = {
   floor: [1.0, 0.14, 1.15], star: 1, grav: 2.2, shedLife: 0.4, shedK: 1, light: [0xd050ff, 0xff50f0], launch: 0,
 };
 
+/**
+ * How much thicker a beam of n runes is drawn than its widths alone say: each look's own widths already grow a little a
+ * rune, and this on top makes five runes over twice one. It strikes one body either way, so its worth
+ * shows in its weight, not in ground covered. why: design/2026-12-24-more-runes-more-ground
+ */
+export const beamGirth = (n: number): number => 1 + 0.16 * (Math.max(1, n) - 1);
+
 export const v3 = (c: V3) => new THREE.Vector3(...c);
 
 /**

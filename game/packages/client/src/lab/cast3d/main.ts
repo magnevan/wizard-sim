@@ -14,6 +14,7 @@
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
  *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), mob (a dozen round the caster, a scratch from dying), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
+ *   &rings=-4,0;3:4;5:7     raiders in rings of radius r round a point, n to a ring (r:n), instead of the scene's own
  *   &cool=0.5                one of the caster's Bindings cooling, back 0.5 s into the run (its spark)
  *   &bound=1                 every Binding cooling, so a Sigil is refused
  *   &conc=0                  the caster's Concentration pinned at that share of its headroom over the reserve (0 or less:
@@ -175,6 +176,12 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; h
   wall: { gob: [[-5.2, -5.5, ARCH.swarmer], [-2.8, -5.5, ARCH.swarmer], [-4, -6.6, ARCH.swarmer], [-4.5, -9.5, ARCH.brute], [-1, -9, ARCH.caster]], hold: false },
 };
 
+/** ?rings=x,y;r:n;r:n: raiders standing in rings of radius r round (x, y), n to a ring, instead of the scene's own. */
+function ringsOf(src: string): [number, number, number][] {
+  const [at, ...rings] = src.split(';'), [x, y] = at.split(',').map(Number);
+  return rings.flatMap((ring, k) => { const [r, n] = ring.split(':').map(Number); return Array.from({ length: n }, (_, i): [number, number, number] => { const a = ((i + 0.5 * (k % 2) + 0.21) / n) * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, ARCH.swarmer]; }); });
+}
+
 /** A scene of falls and get-ups (?knock=). */
 const knocking = () => SCENE === 'knock' || SCENE === 'knockband';
 
@@ -293,6 +300,7 @@ interface Run { w: World; bodies: Bodies3D; bursts: { x: number; y: number; r: n
 
 function makeWorld(): World {
   const sc = { ...(SCENES[SCENE] ?? SCENES.crowd) };
+  if (q.has('rings')) sc.gob = ringsOf(q.get('rings')!);
   if (sc.ally && q.has('ally')) sc.ally = q.get('ally')!.split(',').map(Number) as [number, number];
   const w = createWorld(7, sc.ally ? 2 : 1, { room: 'sanctum', dummies: false });
   w.bodies.x[0] = AT[0]; w.bodies.y[0] = AT[1]; w.bodies.face[0] = atan2Turns(TARGET[1] - AT[1], TARGET[0] - AT[0]);

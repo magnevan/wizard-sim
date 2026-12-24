@@ -8,7 +8,7 @@
  * with its colours (pal), its own line shader (LINE_HEAD + look()) and its parts.
  */
 import * as THREE from 'three';
-import { LINE_HEAD, PART_HEAD, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
+import { LINE_HEAD, PART_HEAD, beamGirth, type BeamFrame, type BeamLookDef, type BeamParts, type BeamPartsCtx } from './beam-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial, streamMotion } from './particles';
@@ -268,7 +268,7 @@ export class FireVolume {
     if (L > 1e-4) u.uDir.value.set(dx / L, 0, dz / L);
     u.uSide.value.set(-u.uDir.value.z, 0, u.uDir.value.x);
     u.uA.value.copy(f.a);
-    const w = 0.2 + 0.025 * f.n;
+    const girth = beamGirth(f.n), w = (0.2 + 0.025 * f.n) * girth;
     u.uW.value = w; u.uLen.value = f.len; u.uClock.value = f.t; u.uAge.value = f.age; u.uOn.value = f.on; u.uAfter.value = Math.min(1, f.after * 2.5);   // fire burns out faster than Arcane's 1.6 s linger
     // the fire's front travels out behind the sim's line (which reaches in 0.1 s), so the launch reads as flame thrown
     const front = Math.min(f.len, Math.max(0, f.age) * FRONT_V), arrive = f.len / FRONT_V;
@@ -277,7 +277,8 @@ export class FireVolume {
     u.uHit.value = f.hit && front >= f.len - 1e-3 ? Math.min(1, f.hitOn * 1.5 + f.after) : 0; u.uV.value = 12 + 1.5 * f.n; u.uFloorY.value = f.groundY + 0.02;
     // the box: from behind the staff to past the end, from the floor to well over the beam, a body's width across
     const below = f.a.y - f.groundY;
-    u.uLo.value.set(-0.6, -below, -1.1); u.uHi.value.set(f.len + 0.9, 2.2, 1.1);    this.mesh.visible = f.len > 0.01 && (f.on > 0 || f.after < 1);
+    u.uLo.value.set(-0.6, -below, -1.1 * girth); u.uHi.value.set(f.len + 0.9, 2.2, 1.1 * girth);
+    this.mesh.visible = f.len > 0.01 && (f.on > 0 || f.after < 1);
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
@@ -295,7 +296,7 @@ class FireParts implements BeamParts {
   }
 
   update(f: BeamFrame): void {
-    this.FW.uFlameW.value = 0.8 + 0.1 * f.n;
+    this.FW.uFlameW.value = (0.8 + 0.1 * f.n) * beamGirth(f.n);
     this.flameSmoke.u.uRate.value = FLAME_RATE.smoke(f.n);
     this.gas.update(f);
   }

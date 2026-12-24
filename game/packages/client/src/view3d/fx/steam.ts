@@ -43,7 +43,7 @@ ${FAN_K}`;
  * front is a low rolling wall; the first third stay low and dense (the wall), the rest are billows that boil up off it
  * and keep rising and swelling where they were left. uMode 1, Scald: puffs bursting out of the body and climbing.
  */
-const N_PUFFS = 420;
+const N_PUFFS = 560;
 const PUFFS = /* glsl */ `
 uniform float uMode, uAge, uR, uT, uDrag, uLife;
 uniform vec3 uC;
@@ -52,7 +52,8 @@ float frontAt(float b) { return ${RING.r0.toFixed(3)} + (uR * 1.02 - ${RING.r0.t
 Particle emitParticle(float k, float back) {
   Particle o = P0();
   // enough, and big enough, to merge into one wall rather than read as separate puffs
-  float n = uMode < 0.5 ? 120.0 + uR * 55.0 : 140.0;
+  // (a wide ring's puffs are bigger as well as more, so it stays one bank of cloud)
+  float n = uMode < 0.5 ? 100.0 + uR * 62.0 : 140.0;
   if (k >= n) return o;
   float ang = rnd(k, 1.0) * 6.2831853;
   if (uMode < 0.5 && fanK(ang) <= 0.0) return o;
@@ -68,7 +69,7 @@ Particle emitParticle(float k, float back) {
     float d = frontAt(tb) * (0.88 + 0.16 * rnd(k, 5.0)) + 0.35 * a;
     float rise = wall > 0.5 ? 0.15 + 0.35 * a : 0.3 + 0.6 * a + 0.9 * a * a;
     o.pos = uC + vec3(cos(ang) * d, rise + 0.25 * rnd(k, 6.0), sin(ang) * d);
-    o.size = (wall > 0.5 ? 0.5 : 0.62) * (0.6 + 1.6 * (1.0 - pow(1.0 - q, 1.6))) * (0.85 + 0.1 * min(uR, 6.0) * 0.5);
+    o.size = (wall > 0.5 ? 0.5 : 0.62) * (0.6 + 1.6 * (1.0 - pow(1.0 - q, 1.6))) * (0.85 + 0.1 * min(uR, 6.0) * 0.5) * sqrt(max(1.0, uR / 3.0));
   } else {
     // Scald: out of the robes, up past the hat
     float h = 0.3 + 1.3 * rnd(k, 5.0), d = 0.25 + 0.5 * a + 0.15 * rnd(k, 6.0);

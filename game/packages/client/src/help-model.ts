@@ -9,7 +9,7 @@
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import {
   ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
-  WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, imbueReach, palmReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
+  WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, grown, imbueReach, palmReach, placeReach, ringReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 import { costNow, costTag, spellText, type Add } from './help-text';
@@ -232,21 +232,19 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       m.push({ key: 'jumps', label: 'Jumps', v: SHAPES.arcJumps + Math.max(0, count(spec, 'lightning') - 1) + (spec.mod === 'chain' ? 1 : 0), unit: '' });
       break;
     case 'missile': m.push({ key: 'size', label: 'Size', v: 0.22 + 0.08 * n, unit: ' m', hidden: true }); break;
-    case 'nova': reach('Radius', SHAPES.novaRadius + SHAPES.novaPerRune * (n - 1)); break;
-    case 'quake': reach('Radius', SHAPES.novaRadius + 1 + SHAPES.novaPerRune * (n - 1)); break;
-    case 'discharge': reach('Radius', 4 + n); break;
+    case 'nova': case 'quake': case 'discharge': reach('Radius', ringReach(spec)); break;
     case 'patch': {
-      reach('Radius', SHAPES.patchRadius + 0.4 * (n - 1));
+      reach('Radius', placeReach(spec));
       // the same branches as the sim's (effects.ts, case 'patch'): caltrops, steam, freezing fog, rain, then a floor
       const water = spec.form === EL_ID('water') && !spec.freeze;
       const fog = !spec.scald && !spec.freeze && count(spec, 'cold') > 0;
       lasts(caltrops ? SHAPES.caltropLife * longer : spec.scald ? SHAPES.patchLife * longer : fog ? SHAPES.patchLife : water ? SHAPES.rainLife + SHAPES.rainPerRune * (n - 1) : SURFACE.fire);
       break;
     }
-    case 'blast': reach('Radius', 2 + 0.4 * n); m.push({ key: 'fuse', label: 'Goes off after', v: SHAPES.delayedBlast, unit: ' s' }); break;
-    case 'geyser': reach('Radius', 0.9 + 0.4 * n); m.push({ key: 'fuse', label: 'Goes off after', v: SHAPES.delayedBlast, unit: ' s' }); break;
-    case 'spring': reach('Radius', 1.8 + 0.4 * n); lasts(SHAPES.springLife); break;
-    case 'strike': reach('Radius', 0.9); if (spec.heal) m.push({ key: 'jumps', label: 'Jumps', v: SHAPES.arcJumps + count(spec, 'lightning'), unit: '' }); break;
+    case 'blast': reach('Radius', placeReach(spec)); m.push({ key: 'fuse', label: 'Goes off after', v: SHAPES.delayedBlast, unit: ' s' }); break;
+    case 'geyser': reach('Radius', placeReach(spec)); m.push({ key: 'fuse', label: 'Goes off after', v: SHAPES.delayedBlast, unit: ' s' }); break;
+    case 'spring': reach('Radius', placeReach(spec)); lasts(SHAPES.springLife); break;
+    case 'strike': reach('Radius', placeReach(spec)); if (spec.heal) m.push({ key: 'jumps', label: 'Jumps', v: SHAPES.arcJumps + count(spec, 'lightning'), unit: '' }); break;
     case 'imbue': reach('Reach', imbueReach(spec)); break;
     case 'palm': reach('Reach', palmReach(spec)); break;
     case 'wave': m.push({ key: 'width', label: 'Width', v: 2 * (STRUCT.waveHalf + STRUCT.waveHalfPerRune * (spec.formN - 1)), unit: ' m' }); break;
@@ -308,7 +306,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       break;
     }
     case 'aura': {
-      // every half second (structures.ts): Life regenerates the wearer, Cold chills, Earth shoves; Fire, Haste and Glass don't grow
+      // every half second (structures.ts): Life regenerates the wearer, Cold chills, Earth shoves; every one that works on others reaches further
       const life = count(spec, 'life'), cold = count(spec, 'cold'), earth = count(spec, 'earth'), ice = count(spec, 'ice');
       const water = count(spec, 'water'), fire = count(spec, 'fire'), zap = count(spec, 'lightning'), steam = Math.min(water, fire);
       const pulse = (el: number, n: number): number => 2 * STRUCT.auraPower * formCurve(el, n, COMBAT.formScaling); // two beats a second
@@ -320,7 +318,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       if (cold) m.push({ key: 'chill', label: 'Slows by', v: slowBy(5 * cold), unit: '% after a second' });
       if (earth) m.push({ key: 'shove', label: 'Push', v: 6 * earth, unit: ' m/s' });
       lasts(STRUCT.auraTime);
-      if (queue.some((e) => e !== 'sigil' && e !== 'life' && e !== 'arcane')) reach('Radius', STRUCT.auraRadius); // Haste, Regeneration and Opening are the wearer's alone
+      if (queue.some((e) => e !== 'sigil' && e !== 'life' && e !== 'arcane')) reach('Radius', grown(STRUCT.auraRadius, spec.counts.reduce((t, c, k) => t + (k === EL.sigil - 1 ? 0 : c), 0))); // Haste, Regeneration and Opening are the wearer's alone
       break;
     }
     case 'blink': {

@@ -35,7 +35,7 @@ import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
 import type { HeightAt } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
-import { ARCANE_PAL, BEAM_EL, LINE_HEAD, PART_HEAD as HEAD, v3, type BeamFrame, type BeamParts } from './beam-core';
+import { ARCANE_PAL, BEAM_EL, LINE_HEAD, PART_HEAD as HEAD, beamGirth, v3, type BeamFrame, type BeamParts } from './beam-core';
 import { BEAM_LOOKS } from './beam-looks';
 import { MixParts, mixOf } from './beam-mix';
 import type { SpellLights } from './lights';
@@ -144,10 +144,10 @@ export function beamsArriving(w: World, devices = true): Map<number, number> {
 /** The surges: spacing (u), speed (u/s) and length (u) at n runes; slow and soft, since racing white blocks read as beads. */
 const surgeOf = (n: number) => { const v = 16.5 + 2.25 * n; return { v, sp: 2.4, len: 1.5 + 0.15 * n }; };
 /** The body's and the core's half-widths (u) at n runes; the halo's reach and strength. A wizard is 2.7 u tall. */
-const widthOf = (n: number) => ({
-  body: 0.1 + 0.02 * n,
-  core: n >= 4 ? 0.035 + 0.01 * n : 0.025 + 0.008 * n,
-  halo: 0.45 + 0.09 * n,
+const widthOf = (n: number, g = beamGirth(n)) => ({
+  body: (0.1 + 0.02 * n) * g,
+  core: (n >= 4 ? 0.035 + 0.01 * n : 0.025 + 0.008 * n) * g,
+  halo: 0.45 + 0.09 * n, // (the haze stays: any wider it hides whoever the beam holds)
   haloK: 0.55 + 0.1 * n,
 });
 
@@ -449,7 +449,7 @@ export class ArcaneBeam {
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);
       lights.add(this.a.x, this.a.y, this.a.z, this.pal.light[0], (0.9 + 0.25 * n) * wide * flick, 3);
-      if (hitOn > 0) lights.add(this.b.x, this.b.y, this.b.z, this.pal.light[1], (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * hitOn * flick, imp ? 4 + 0.4 * n : 3 + 0.2 * n);
+      if (hitOn > 0) lights.add(this.b.x, this.b.y, this.b.z, this.pal.light[1], (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * beamGirth(n) * hitOn * flick, (imp ? 4 + 0.4 * n : 3 + 0.2 * n) * beamGirth(n));
     }
   }
 

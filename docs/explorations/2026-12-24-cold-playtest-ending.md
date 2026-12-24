@@ -9,7 +9,7 @@ One player (Opus), from `?at=bend`, build `afb2668`: 107 moves, 4 min 18 s of ga
 ## What the lead asked
 
 - **Do they find the way to the great machine?** Yes, without a stop: 33 s from the west gate's terrace to the round steps, where the last player lost 45. They followed the violet cracks "like breadcrumbs".
-- **Do they work out alone that the ring needs something heavy?** Yes, but not without words: the sergeant's line told them, 9 s after the first sight. "Heavy means my Earth rune, clear as day." First rock 2 s later, ring home within 9 s of the line. They tried nothing wrong first, so the ring's "no" to other elements and the casters who come back are still untested.
+- **Do they work out alone that the ring needs something heavy?** Yes, but not without words: the sergeant's line told them, about 8 s after the first sight. "Heavy means my Earth rune, clear as day." First rock 2 s later, ring home about 11 s after the line. They tried nothing wrong first, so the ring's "no" to other elements and the casters who come back are still untested.
 - **Do they get the last fight?** Yes: the wide portal opened, goblins poured out, and they shut it with Arcane after about 40 s of fighting from Arcane's arrival.
 - **The walk back?** "Restful and about the right length, a good breather." The lamps lighting as they passed were the "best moment": "the exact reverse of the violet ones that died on my way here".
 - **The ending?** "It feels like a real ending, warm and slightly funny." The teacher repeating the morning's words gave them "goosebumps: the day picks up where it broke". Of the letter: "exactly what I've been doing all day. A perfect last line." They want to go on. They would not have quit anywhere.
@@ -41,8 +41,8 @@ Each was checked against the pictures, and against the code or the sim.
 
 ## What didn't hold, or isn't settled
 
-- *The beam goes through a row, then stops at the first body.* Not checked further.
-- *The brute under the leak doesn't freeze.* They sprayed their one Cold rune from too far off three times before he came, so he met a weak one. Not settled: the hint was read at once ("This looks set up for me"), and it still didn't pay off.
+- *The Arcane beam goes through a row of goblins*, they thought at first, and later that it *stops at the first body*. Not checked.
+- *The brute under the leak doesn't freeze.* They sprayed their one Cold rune from too far off three times before he came, so little Cold was left for him once he was near. Not settled: the hint was read at once ("This looks set up for me"), and it still didn't pay off.
 - *An arrow flying through the brute is unfair.* Goblins' arrows pass through other goblins by the rules.
 
 ## Seconds at each stop
@@ -55,12 +55,12 @@ Game time, from the log. Time stands still while an agent thinks, so fights are 
 | Up the ramp and the west road to the terrace | 30 |
 | The three runners | 12 |
 | From the terrace to the round steps | 33 |
-| First sight of the ring until it is home | 16 |
-| The last fight, both portals | 50 |
+| First sight of the ring until it is home | 18 |
+| The last fight, both portals | 49 |
 | Standing about | 21 |
 | The walk back, until the teacher speaks | 35 |
 | To the lantern and the letter | 14 |
 
 ## How cold they were
 
-Not perfectly: agents started from a project thread are given the project's recent notes. This one listed what had reached them: that the last stops are a quarry (Earth) and a court with portals (Arcane), an armillary, the sergeant and Bram. They couldn't rule out that it helped them see the violet holes as doors and try the beam on them, so treat the portals as weaker evidence. The ring's answer they put down to the sergeant's line, and they noted nothing on the ending. No sound, and the words are handed over as text. One player only, so no finding but the first is shared.
+Not perfectly: agents started from a project thread are given the project's recent notes. This one listed what had reached them: that the last stops are a quarry (Earth) and a court with portals (Arcane), an armillary, the sergeant and Bram. They couldn't rule out that it helped them see the violet holes as doors and try the beam on them, so treat the portals as weaker evidence. The ring's answer they put down to the sergeant's line, and nothing they listed was about the ending. No sound, and the words are handed over as text. One player only, so only the first finding is backed by an earlier run.

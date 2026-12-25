@@ -46,20 +46,26 @@ What the story and the code call wells. **They are not wells of water**, and not
 
 *An early painting of the four conditions. Failing is too close to steady here; it needs a clearer lean.*
 
-Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life nearly does: its crystal sits on its base. Water, Cold, Lightning and Earth need a new look. The paintings below wait for the user's yes, and nothing is built from them before that. Until then the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
+Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life, Water, Cold, Lightning and Earth have [new looks the user likes](../decisions/design/2026-12-25-five-sources-in-motion.md), judged on [a page where they move](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD). They aren't in the game yet, and going there waits for the user's word. Until then the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
 
-![The eight power sources: Fire, Shield and Arcane as they are in the game, and Life, Water, Cold, Lightning and Earth painted over pictures of the game](../reference/art-direction-2026-12-25-power-sources.jpg)
-
-The user on these paintings (2026-12-25): Water "looks pretty good", but has to be "animated in a satisfying way where it looks lively and magical". Lightning as "a solid thing in the shape of a lightning bolt" would be "a big fail"; think of ball lightning. Cold is "quite boring and static". Earth looks more like the machine than the power source, and a quarry should have more than a hammer to power. Life is "a bit plain", and its plant shouldn't grow straight out of the stone. The second round, [in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD), waits for the user's answer.
+![Water, Lightning, Cold, Earth and Life in the new looks, each caught in the middle of its movement](../reference/art-direction-2026-12-25-sources-moving.jpg)
 
 - **A source is judged moving, not from a still.** Something is always happening in it, and it has a rhythm of its own.
 - **The source is not the machine.** The magic is plainly the magic, and what it drives stands apart from it, joined by a shaft, cable or channel.
+- **Nobody should see how an effect was made.** The user on the first moving Water: "sometimes visual effects read poorly when you can look at it, and instantly see how it was created. It looks fake." A flat ribbon, one picture repeated along a path, or everything moving at one speed gives it away.
+- **It never repeats.** A loop that can be counted reads as a loop. Vary the shape, the timing and the order, and set a floor so that no roll comes out bare.
+- **What gathers is what scatters.** Pieces come from somewhere and go back there: Cold's star is the storm's own snow, so it breaks into the storm and doesn't drop to the ground and vanish.
 
 ## People and enemies
 
 - Bodies share the goblins' and wizards' proportions: big heads and hands, short legs, simple faces, clear bright clothes. Not thin, and not realistic.
 - Each group is told apart by outline first, then by one main colour.
 - Early concepts may ignore this while an idea is being found. The drawing a model is made from may not.
+- Look at every design from the game's camera before modelling it. A wide brim hides a face from there, and a back is seen as often as a front.
+
+![Six new enemies beside the wizard: skeleton, cultist, cult bruiser, masked priest, necromancer and dead knight](../reference/art-direction-2026-12-25-new-enemies.jpg)
+
+*The drawings of these six "look good" (the user, 2026-12-25). The [models made from them](https://claude.ai/artifact/8XhUD7k2QKx42un9Bhqtag) wait for the user's answer, and aren't in the game. The necromancer's hat still hides the face.*
 
 ## Places
 

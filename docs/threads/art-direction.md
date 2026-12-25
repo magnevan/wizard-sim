@@ -1,13 +1,15 @@
 # One art direction
 
-Status: active; the rules are agreed, the new looks for five power sources wait for the user · Last touched: 2026-12-25
+Status: active; the rules and the looks of five power sources are agreed; putting them in the game, and six enemy models, wait for the user · Last touched: 2026-12-25
 Record: [art direction](../presentation/art-direction.md) · [decision](../decisions/design/2026-12-25-one-art-direction.md) · [first pass](https://claude.ai/artifact/4AUrQgB46vhUCH5PMHfm4f)
 
 ## Next
 
-- [ ] The user's answer on the second round, [five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD). The first round's paintings were turned down except Water, which needed movement. A yes to Water replaces [its ring of glass](../decisions/design/2026-12-23-the-basins-look.md), so that needs its own record.
+- [x] Five power sources agreed, moving: [the record](../decisions/design/2026-12-25-five-sources-in-motion.md).
+- [ ] The user's word on putting them in the game. Water first, Earth last. Keep each to few shaders, and time Cold on the laptop's own graphics card first: the user saw it stutter there, and it has been made about 40% cheaper since, measured only without a graphics card.
+- [ ] The user's answer on [six enemies and five holders as models](https://claude.ai/artifact/8XhUD7k2QKx42un9Bhqtag). Known weak spots: the necromancer's hat hides the face from the game's camera, and the back of the priest's sun disc is plain.
 - [ ] Then the power sources' name. "Cradle" is one to try aloud: "The Fire cradle is failing."
-- [ ] Rebuild the sources that don't fit, Water first. Paint each one steady, failing, running wild and dead before it's modelled.
+- [ ] Paint each new source one steady, failing, running wild and dead before it's built.
 - [ ] One sheet for each people who build things: materials, colours, three shapes. Goblins and villagers first.
 - [x] Redraw the new enemies (cultists, necromancer, the dead) in the game's proportions. The user, 2026-12-25: "new enemies look good."
 - [ ] The quarry with more than a hammer to power: a new layout for that stop, once Earth's look is agreed.

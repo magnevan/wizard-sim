@@ -53,6 +53,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   flame: () => import('../world/kit-flame.json'),
   ice: () => import('../world/kit-ice.json'),
   portals: () => import('../world/kit-portals.json'),
+  foes: () => import('../world/kit-foes.json'),
   wilds: () => import('../world/kit-wilds.json'),
   trip: () => import('../world/kit-trip.json'),
   crossing: () => import('../world/kit-crossing.json'),

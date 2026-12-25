@@ -11,7 +11,7 @@ import type { PlayerInput } from './input';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'wilds' | 'trip' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'wilds' | 'trip' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */

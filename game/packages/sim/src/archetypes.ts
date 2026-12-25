@@ -26,7 +26,7 @@ export interface Archetype {
   slamRadius?: number;
   /** Slam: how fast its shockwave rolls out from the fists, u/s. */
   slamSpeed?: number;
-  bolt?: { speed: number; keepAway: number };
+  bolt?: { speed: number; keepAway: number; /** Slower than an arrow, and magic to look at (enemies.ts looseBolt). */ magic?: boolean };
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
   /** Shieldbearer: a frontal guard (half angle in turns) that turns slowly (turns per second). */
   guard?: { half: number; turnRate: number };
@@ -104,7 +104,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The burning yard's straw (yard-fire.ts): bodies pass over it, nothing hurts it, and Water, blows or Fire do to it what that file says.
   { id: 'bale', name: 'Straw bale', question: 'Can you put it out?', radius: 1, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, soaksThrough: true },
   // A goblin who holds magic (enemy-magic.ts): a pane of glass, a portal. With no portal to hold he looses bolts from behind his glass.
-  { id: 'shaman', name: 'Goblin shaman', question: 'What is he holding?', radius: 0.4, space: 0.6, hp: 60, speed: 2.4, attack: ATTACK.bolt, reach: 10, windup: 1.2, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8 } },
+  { id: 'shaman', name: 'Goblin shaman', question: 'What is he holding?', radius: 0.4, space: 0.6, hp: 60, speed: 2.4, attack: ATTACK.bolt, reach: 10, windup: 1.2, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8, magic: true } },
   // A stretch of an open portal: what spells meet of it.
   { id: 'tear', name: 'Portal', question: 'What shuts it?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyArcane: true },
   // A stretch of the armillary's ring where it hangs in the paving (court-ring.ts).
@@ -112,8 +112,15 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The shadow town's (trip.ts): a shape that comes out of the dark and won't cross a lit lamp's light, and the lamps, which only Fire touches.
   { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.55, cooldown: 1.1, damage: 9, knockback: 2 },
   { id: 'lamp', name: 'Dark lamp', question: 'Can you light it?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
+  // The dead and the sun cult (foes.ts, their test room). They fight as goblins, brutes and shamans do for now: what each of them asks of you is still to be designed.
+  { id: 'skeleton', name: 'Skeleton', question: 'Can you hit many at once?', radius: 0.3, space: 0.6, fans: true, hp: 24, speed: 3.2, attack: ATTACK.melee, reach: 0.5, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
+  { id: 'cultist', name: 'Cultist', question: 'Can you hit many at once?', radius: 0.35, space: 0.6, fans: true, hp: 45, speed: 3.0, attack: ATTACK.melee, reach: 0.35, windup: 0.6, cooldown: 1.0, damage: 7, knockback: 3 },
+  { id: 'cult-bruiser', name: 'Cult bruiser', question: 'Can you keep away?', radius: 0.5, space: 0.8, hp: 130, speed: 2.4, attack: ATTACK.melee, reach: 0.5, windup: 0.6, cooldown: 1.4, damage: 16, knockback: 9 },
+  { id: 'cult-priest', name: 'Masked priest', question: 'Can you reach past the front?', radius: 0.4, space: 0.7, hp: 80, speed: 2.3, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8, magic: true } },
+  { id: 'necromancer', name: 'Necromancer', question: 'Can you reach past the front?', radius: 0.55, space: 0.8, hp: 220, speed: 2.0, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 2.6, damage: 18, knockback: 4, bolt: { speed: 9, keepAway: 7, magic: true } },
+  { id: 'dead-knight', name: 'Dead knight', question: 'Can you keep away?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 2.0, attack: ATTACK.melee, reach: 1.2, windup: 0.7, cooldown: 1.6, damage: 30, knockback: 14 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring || arch === ARCH.lamp;

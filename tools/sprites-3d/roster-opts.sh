@@ -18,6 +18,10 @@ declare -A OPTS=(
   [master]="--height=1.26 --prop=$P:list-board@LeftHand" [graduate-1]="--height=1.28 --prop=$P:hilt@RightHand" [graduate-2]="--height=1.28 --prop=$P:hilt-left@LeftHand"
   # the water well's keeper, as tall as the wizard in his hat
   [well-keeper]="--height=1.24 --prop=$P:wrench@RightHand"
+  # the dead and the sun cult (2026-12-25, export.sh only): sizes against the wizard's 1.28 as Magne saw them
+  [skeleton]="--prop=$P:pitchfork@RightHand --height=1.11" [cultist]="--prop=$P:sickle@RightHand --height=1.14"
+  [cult-bruiser]="--prop=$P:club@RightHand --height=1.32" [cult-priest]="--height=1.34"
+  [necromancer]="--prop=$P:shovel@RightHand --prop=$P:grave-lantern@LeftHand --height=1.82" [dead-knight]="--prop=$P:chipped-sword@RightHand --height=1.82"
   # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
   [nurse]="--height=1.2" [guard]="--height=1.3 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
   # (two of them bring what they fought with to the freed well; hidden unless the game asks, view3d/patients.ts)

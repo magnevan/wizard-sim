@@ -79,6 +79,7 @@ export * from './day';
 export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
+export * from './foes';
 export * from './wilds';
 export { TRIP, TRIP_MODE, MAX_LAMPS, STOPS, STOP_PHASE, lampAt as townLamp, lampHeat as townLampHeat, lampLit as townLampLit, lurks, moves as tripMoves, stopPhase, type Stop } from './trip';
 export * from './yard-fire';

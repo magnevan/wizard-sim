@@ -139,6 +139,8 @@ if ANIM:
         xv = (head - elbow).normalized()
         zv = Vector((0, -1, 0)); zv = (zv - xv * zv.dot(xv)).normalized()
         f = Matrix((xv, zv.cross(xv), zv)).transposed().to_4x4(); f.translation = head
+        # the hand's frame at the body's size, and how tall that body is, for a prop placed in the world (props.py in_hand)
+        ns['FRAME'], ns['BODY'], ns['PALM'] = f @ Matrix.Scale(FIT_H, 4), 1.98 * FIT_H, head + 0.42 * (head - elbow)
         parts = ns['PROPS'][name]()
         bpy.context.view_layer.update()
         for o in parts:

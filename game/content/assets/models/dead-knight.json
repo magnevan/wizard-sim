@@ -1,0 +1,75 @@
+{
+ "slug": "dead-knight",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 1.908
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 4.0845
+  },
+  "attack0": {
+   "source": "attack",
+   "duration": 1.3333
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0.0,
+   "hit": 0.625,
+   "last": 1.2916666666666667,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 3.6036,
+ "props": [
+  {
+   "node": "chipped-sword carrier",
+   "name": "chipped-sword",
+   "bone": "RightHand",
+   "drop": true
+  }
+ ],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

@@ -483,6 +483,6 @@ ENEMY_ARMS = {
     'club': lambda: in_hand('cult-bruiser', 'club', 1.5 / 2.6, 0.16, UPRIGHT - 0.3),
     'shovel': lambda: in_hand('necromancer', 'shovel', 2.1 / 3.6, 0.5, UPRIGHT - 0.1),
     'grave-lantern': lambda: in_hand('necromancer', 'grave-lantern', 0.85 / 3.6, 0.93, 0),
-    'chipped-sword': lambda: in_hand('dead-knight', 'chipped-sword', 2.9 / 3.6, 0.13, UPRIGHT - 0.3),
+    'chipped-sword': lambda: in_hand('dead-knight', 'chipped-sword', 2.9 / 3.6, 0.13, UPRIGHT - 0.3, UPRIGHT),
 }
 PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'hooked-blade': hooked_blade, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff, **ENEMY_ARMS}

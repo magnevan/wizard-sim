@@ -131,6 +131,9 @@ describe('the court\'s portals', () => {
     expect([near[0], last[0]]).toEqual(['portal:snap', 'portal:snap']);
     expect(last[1]!).toBeGreaterThan(near[1]!);
     expect(names()).toEqual([]);
+    // somebody who comes only now, or whose screen starts over, hears none of it
+    p.reset(); expect(names()).toEqual([]);
+    expect(new SetPieces(seeded(1)).step(w)).toEqual([]);
   });
 });
 
@@ -147,6 +150,18 @@ describe('the letter', () => {
     const [lift, open, ...rest] = after(0);
     expect([lift[0], open[0], rest]).toEqual(['letter:lift', 'letter:open', []]);
     expect(lift[1]).toBeCloseTo(LETTER.lifts, 1); expect(open[1]).toBeCloseTo(LETTER.breaks, 1);
+  });
+  it('is quieter where it is a friend\'s', () => {
+    const heard: { name: string; gain: number }[] = [], w = opening('end');
+    const sink: SoundSink = { ready: true, play: (p: Plan, _at, gain) => { heard.push({ name: p.name, gain }); }, loop() {}, place() {}, stop() {}, dip() {}, setEnv() {}, ambience() {}, mute() {} };
+    const d = new SoundDirector(sink, seeded(1)), st = w.home!.state;
+    go(w);
+    w.seats.active[1] = 1; st[0] = T(5);
+    for (const s of [0, 1]) { const [x, y] = lanternAt(w, s)!; w.bodies.x[s] = x; w.bodies.y[s] = y + 1; }
+    const show = (lit0: number, lit1: number, now: number): void => { w.home!.seat[0] = st[0] - T(lit0); w.home!.seat[1] = st[0] - T(lit1); w.events = []; d.afterStep(w, (s) => s === 0); d.frame(w, near(w), now); };
+    show(1, 0.5, 1); show(2, 0.5, 2); show(2.1, 2, 3);
+    const [mine, theirs] = heard.filter((h) => h.name === 'letter:lift');
+    expect(mine.gain).toBeGreaterThan(theirs.gain * 2);
   });
   it('makes no sound with its wizard off elsewhere', () => { expect(after(LETTER.away + 3)).toEqual([]); });
 });

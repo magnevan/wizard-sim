@@ -121,6 +121,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
 - 2026-12-25 · [Six new enemies, the dead and the sun cult, look like the goblins' neighbours](design/2026-12-25-the-dead-and-the-sun-cult.md)
 - 2026-12-24 · [Goblins who cast: one element each, and one touch of Arcane undoes them](design/2026-12-24-casters-that-cast.md)
 - 2026-12-24 · [A red arrow means somebody can get to you](design/2026-12-24-red-arrows-for-who-is-coming.md)

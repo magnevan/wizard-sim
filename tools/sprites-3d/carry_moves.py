@@ -9,7 +9,7 @@ project's shared files. Plain Python with numpy and Pillow, no Blender. What Mes
 - The skeleton's pitchfork swung about like a loose stick, so in its walk and run both hands hold it (CARRY), and its
   attack is a two-handed stab made from the bind pose (STAB).
 - Heavy Hammer Swing lands 1.5 s in. The bruiser's and the knight's run faster and stand up again after it (RETIME),
-  and the weapon goes over and down with its edge first and both hands on it (BLOW).
+  and the weapon goes over and down with its edge first (BLOW).
 
 The hands are placed for a pitchfork held as props.py in_hand holds it: PALM and FORK_TILT here are its numbers.
 """
@@ -43,13 +43,14 @@ RETIME = {
     'dead-knight': (((0, 0.5), (0.38, 1.08), (0.48, 1.2), (0.61, 1.56), (0.85, 1.6)), 0.5),
 }
 
-# what a big one's weapon does in the blow: (second, degrees up from straight ahead), and how far below the right hand the left is (m)
+# what a big one's weapon does in the blow: (second, degrees up from straight ahead)
 # The clip turns the wrists for a hammer it can't see, so the knight struck with the flat of his sword, its point behind him.
 BLOW_TILT = 0.3                                              # radians up the weapon points in the bind pose (props.py)
 BLOW = {
-    'cult-bruiser': (((0, 60), (0.3, 135), (0.38, 120), (0.44, 60), (0.5, -12), (0.68, -12), (1.1, 60)), 0.2),
-    'dead-knight': (((0, 60), (0.38, 140), (0.48, 125), (0.55, 60), (0.61, -14), (0.85, -14), (1.35, 60)), 0.3),
+    'cult-bruiser': ((0, 60), (0.3, 135), (0.38, 120), (0.44, 60), (0.5, -12), (0.68, -12), (1.1, 60)),
+    'dead-knight': ((0, 60), (0.38, 140), (0.48, 125), (0.55, 60), (0.61, -14), (0.85, -14), (1.35, 60)),
 }
+OFF_ARM = (0.45, -0.7, 0.25)                                 # the other hand from its shoulder, in arm lengths, as the chest is turned
 
 # second: hips ahead and down (m), lean and twist (rad), the right hand from the hips, where the fork points, left foot z, right foot z, left foot up
 READY = (0, 0.04, 0.08, -0.3, (-0.28, 0.12, 0), (0.08, -0.02, 1), 0.15, -0.15, 0)
@@ -265,15 +266,17 @@ def retime(rig, keys, back):
     rig.replace('attack', ts, poses)
 
 
-def blow(rig, keys, below):
-    """Swings the weapon over and down in one upright plane, edge first, with the left hand under the right."""
+def blow(rig, keys):
+    """Swings the weapon over and down in one upright plane, edge first. The other arm hangs bent out to its side for balance."""
     tracks = rig.tracks('attack'); ts = tracks[rig.at['RightArm'], 'rotation'][0][:, 0]; poses = []
+    since = lambda pose, bone: times(rig.world(pose, bone)[1], inverse(rig.bind[bone][1]))    # its turn since the bind pose
+    arm = np.linalg.norm(rig.bind['LeftHand'][0] - rig.bind['LeftArm'][0])
     for t in ts:
-        pose = rig.pose_at(tracks, t); up = np.radians(np.interp(t, *zip(*keys))); q = about_x(BLOW_TILT - up)
-        rig.lean(pose, 'RightHand', q)
-        at = rig.world(pose, 'RightHand')[0] + turned(q, rig.palm('Right')) - np.array([0, np.sin(up), np.cos(up)]) * below
-        rig.reach(pose, 'Left', at - turned(q, rig.palm('Left')), np.array([1, -0.6, -0.3]))
-        rig.lean(pose, 'LeftHand', q)
+        pose = rig.pose_at(tracks, t)
+        rig.lean(pose, 'RightHand', about_x(BLOW_TILT - np.radians(np.interp(t, *zip(*keys)))))
+        chest = since(pose, 'Spine02')
+        rig.reach(pose, 'Left', rig.world(pose, 'LeftArm')[0] + turned(chest, np.array(OFF_ARM)) * arm, turned(chest, np.array([1, 0, -0.6])))
+        rig.lean(pose, 'LeftHand', since(pose, 'LeftForeArm'))
         poses.append(pose)
     rig.replace('attack', ts, poses)
 
@@ -308,7 +311,7 @@ def make(folder, slug):
     if slug == 'skeleton':
         stab(rig)
         for move in CARRY: carry(rig, move)
-    if slug in RETIME: retime(rig, *RETIME[slug]); blow(rig, *BLOW[slug])
+    if slug in RETIME: retime(rig, *RETIME[slug]); blow(rig, BLOW[slug])
     out = os.path.join(HERE, 'output', slug, 'clips.glb'); os.makedirs(os.path.dirname(out), exist_ok=True)
     rig.write(out); print(slug, os.path.getsize(out) // 1024, 'KB')
 

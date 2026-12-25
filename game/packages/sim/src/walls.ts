@@ -73,7 +73,7 @@ export const rayHitsSeg = (ox: number, oy: number, dx: number, dy: number, x1: n
  * the place (the battery's gate fire) is not one: it stops nothing and burns whoever crosses.
  */
 export const isField = (w: World, k: number): boolean => k < MAX_WALLS && (w.walls.type[k] === WALL.barrier || (w.walls.type[k] === WALL.curtain && w.walls.owner[k] >= 0));
-const fieldTeam = (w: World, k: number) => w.walls.owner[k] === TERRAIN ? TEAM.players : w.bodies.team[w.walls.owner[k]];
+export const fieldTeam = (w: World, k: number) => w.walls.owner[k] === TERRAIN ? TEAM.players : w.bodies.team[w.walls.owner[k]];
 /** Is wall k a pane of glass held by an enemy's body (enemy-magic.ts)? Its pool is Walls.hp. */
 export const isEnemyGlass = (w: World, k: number): boolean => k < MAX_WALLS && w.walls.type[k] === WALL.barrier && w.walls.owner[k] >= MAX_SEATS;
 /** The pane enemy body i holds, or -1. */

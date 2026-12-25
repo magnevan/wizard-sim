@@ -66,8 +66,8 @@ try {
   console.log(`stages seen on the screen: ${stages.join(', ')}`);
   // (the quick ones can come and go between two looks)
   for (const name of ['Compiling shaders', 'First frames', ...(query.includes('norehearse=1') ? [] : ['Casting every spell once'])]) if (!stages.includes(name)) fail(`the loading screen never named the stage "${name}"`);
-  const again = await p.evaluate(() => window.wizardSim.view.spells.stage.madeAgain);
-  if (again) fail(`${again} floor shaders were compiled twice (view3d.ts LATE_LIGHTS)`);
+  const once = async (when) => { const n = await p.evaluate(() => window.wizardSim.view.spells.stage.madeAgain); if (n) fail(`${n} floor shaders were compiled twice ${when} (view3d.ts LATE_LIGHT)`); };
+  await once('at boot');
   const programs = await p.evaluate(() => window.wizardSim.view.renderer.info.programs?.length ?? 0);
   await p.evaluate(() => { window.wizardSim.perf.frame.length = 0; });
   await sleep(500);
@@ -106,6 +106,7 @@ try {
   if (!heldTick) fail('the world ran on while the new room loaded');
   if (!(await gone())) fail('the loading screen stayed up after the room switch');
   if ((await timed()) < 2) fail('the room switch was never timed');
+  await once('after the room switch');
 } finally {
   await browser.close();
   stop();

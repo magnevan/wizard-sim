@@ -269,7 +269,7 @@ export class FxStage {
   get holding(): boolean { return this.hold && (this.pending || this.warming !== null); }
 
   /** Stop handing over and waiting: another scene is about to load, whose own warm-up (rewarm) hands over what is left. */
-  stopWarm(): void { this.turn++; }
+  stopWarm(): void { this.turn++; this.first.clear(); }
 
   /** Compile again at the next render: a new scene brought its own materials. */
   rewarm(): void { this.pending = true; }
@@ -435,7 +435,7 @@ export class FxStage {
         if (this.warming !== job) return;
         this.madeAgain = [...this.first].filter(([m, p]) => wornProgram(renderer, m) !== p).length;
         this.first.clear();
-        if (this.madeAgain) console.warn(`[load] ${this.madeAgain} floor shaders were compiled twice: a light or a haze joined the scene after them (view3d.ts LATE_LIGHTS)`);
+        if (this.madeAgain) console.warn(`[load] ${this.madeAgain} floor shaders were compiled twice: a light or a haze joined the scene after them (view3d.ts LATE_LIGHT)`);
         told.enter('ground', 'the ground in view');
         await painted();
       }).finally(() => {

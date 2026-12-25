@@ -1,10 +1,10 @@
 # The old wood
 
-The first region beyond the academy, picked by the user on 2026-12-25 ([record](../decisions/design/2026-12-25-regions-not-locations.md)). The user has agreed to the region, the painting's direction and the road's story. Everything else here is a proposal until they have seen it painted, and none of its pieces are built yet.
+**A draft of a direction being tried, not a commitment** ([proposal](../decisions/design/2026-12-25-try-regions-first.md)). The user picked this wood on 2026-12-25 as the region to explore first beyond the academy. Everything below can change with each round of pictures, and nothing is built.
 
 ![The given-up road through the old wood](../reference/old-wood-2026-12-25.jpg)
 
-*The look to aim for, painted over a frame of the game. The far trees at the top show more than the game's camera does.*
+*The direction being tried, painted over a frame of the game. The far trees at the top show more than the game's camera does.*
 
 ## The land
 

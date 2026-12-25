@@ -64,7 +64,8 @@ export class TripWatch {
 
   /** Keeps how the try at stop `id` unfolded, and gives everybody's numbers of it. */
   private over(w: World, id: string, how: string): PlayerFight[] {
-    this.told = [...this.told, { id, name: stopName(id), how, text: this.tally.unfolded(w, true) ?? '' }].slice(-KEPT);
+    const text = this.tally.unfolded(w, true); // (null when they leave right after a lost try: that one is kept already)
+    if (text !== null) this.told = [...this.told, { id, name: stopName(id), how, text }].slice(-KEPT);
     return this.tally.done(w);
   }
 

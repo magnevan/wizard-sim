@@ -504,20 +504,23 @@ const townShades = (w: World): number => (TRIP.town.round + rounds(w, TOWN)) * (
 /** A kind of enemy at a stop: how many (standing, or still to come), and what one of them has, tuned as they are. */
 export interface FoesAt { arch: number; n: number; health: number; damage: number; speed: number }
 export function foesAt(w: World, k: number): FoesAt[] {
-  const by = new Map<number, FoesAt>(), b = w.bodies;
-  if (!w.trip || !midOf(w, k)) return [];
+  const out: FoesAt[] = [], b = w.bodies;
+  if (!w.trip || !midOf(w, k)) return out;
   const one = (arch: number, health: number, hurts: number, speed: number): void => {
-    const f = by.get(arch) ?? { arch, n: 0, health: 0, damage: 0, speed: 0 }, a = ARCHETYPES[arch], more = f.n + 1;
-    by.set(arch, { arch, n: more, health: (f.health * f.n + health) / more, damage: (f.damage * f.n + a.damage * hurts) / more, speed: (f.speed * f.n + a.speed * speed) / more });
+    let f = out.find((o) => o.arch === arch);
+    if (!f) out.push(f = { arch, n: 0, health: 0, damage: 0, speed: 0 });
+    const a = ARCHETYPES[arch], mean = (was: number, now: number): number => (was * f.n + now) / (f.n + 1);
+    f.health = mean(f.health, health); f.damage = mean(f.damage, a.damage * hurts); f.speed = mean(f.speed, a.speed * speed); f.n++;
   };
   if (w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.ahead) {
-    for (const arch of k === TOWN ? Array.from({ length: townShades(w) }, () => ARCH.shade) : comers(w, k).map((c) => c.arch)) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed); }
+    const kinds = k === TOWN ? Array.from({ length: townShades(w) }, () => ARCH.shade as number) : comers(w, k).map((c) => c.arch);
+    for (const arch of kinds) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed); }
   } else for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip.stop[i] !== k + 1 || b.kind[i] !== KIND.enemy || !alive(w, i) || b.arch[i] === ARCH.lamp) continue;
     // (a guard on his round walks slower than he fights)
     one(b.arch[i], b.maxHp[i], b.dmgMult[i], lurks(w, i) ? tuned(w, b.arch[i])[2] : b.speedMult[i]);
   }
-  return [...by.values()].sort((p, q) => q.n - p.n || p.arch - q.arch);
+  return out.sort((p, q) => q.n - p.n || p.arch - q.arch);
 }
 
 /** Has the party been to stop k: is it fought, or has anybody come as far as the road to it begins? */

@@ -16,7 +16,9 @@ import { MOOD_U } from './mood';
 /** A lamp: its head (world, u), the reach of its light (u), how far out its own post and lantern stand (u), colour, candela. */
 export interface Lamp { x: number; y: number; z: number; range: number; self: number; color: number; power: number;
   /** Dark at first and lit in play by its own code (kit-lights.ts ROAD_GLASS), so no light of it is baked for the hours. */
-  late?: boolean }
+  late?: boolean;
+  /** Where its glow is drawn, when that isn't over its middle (a lantern on a hook). */
+  glow?: THREE.Vector3 }
 
 /** Texels a u, and the most lamps one bake takes (the nearest to the scene's middle win past it). */
 const DENSITY = 4, MAX_LAMPS = 64, MAX_SIDE = 2048, MAX_TREES = 256;

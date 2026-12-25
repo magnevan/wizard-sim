@@ -37,6 +37,8 @@ export const BODY_SCALE = 17 / 16;
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
+/** What a shade's stand-in body is darkened by, till it has a model of its own. */
+const SHADE = 0x121216;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
@@ -136,7 +138,7 @@ export class Bodies3D {
       this.lastFx[i] = null;
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
       // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts.
-      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring))) { this.release(i); continue; }
+      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
@@ -162,7 +164,7 @@ export class Bodies3D {
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
-      const tint = 0xffffff;
+      const tint = real.bodies.kind[i] === KIND.enemy && real.bodies.arch[i] === ARCH.shade ? SHADE : 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {

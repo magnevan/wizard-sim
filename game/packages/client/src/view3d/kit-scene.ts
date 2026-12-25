@@ -53,6 +53,8 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   flame: () => import('../world/kit-flame.json'),
   ice: () => import('../world/kit-ice.json'),
   portals: () => import('../world/kit-portals.json'),
+  wilds: () => import('../world/kit-wilds.json'),
+  trip: () => import('../world/kit-trip.json'),
   crossing: () => import('../world/kit-crossing.json'),
   infirmary: () => import('../world/kit-infirmary.json'),
   buildings: () => import('../world/kit-buildings.json'),
@@ -101,6 +103,9 @@ type Told = ReturnType<typeof loadTiming.mine>;
 
 /** What a build step is about to do, told to the load's timing. */
 const says = (told: Told) => (s: Step): void => { if (s.total) told.count(s.done ?? 0, s.total, s.unit ?? '', s.text); else told.detail(s.text ?? ''); };
+
+/** Where a hook lamp's lantern hangs, from its foot (u): out to the side of its post, on the camera's side of its glass. */
+export const HOOK_LANTERN = [0.62, 2.25, 0.6] as const;
 
 export class KitScene {
   readonly root = new THREE.Group();
@@ -248,7 +253,7 @@ export class KitScene {
         const b = new THREE.Box3().setFromObject(o);
         const road = roadLamp(inst.src);
         if (road !== undefined && !b.isEmpty()) halos.push(roadHalo(road, (b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2));
-        if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: LAMP_COLOR, power: 34, late: road !== undefined && road < INFIRMARY_LAMPS });
+        if (!b.isEmpty()) this.lamps.push({ x: (b.min.x + b.max.x) / 2, y: b.max.y + 0.25, z: (b.min.z + b.max.z) / 2, range: 15, self: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 + 0.25, color: LAMP_COLOR, power: 34, late: road !== undefined && road < INFIRMARY_LAMPS, ...(inst.p === 'dress.hook-lamp' ? { glow: o.localToWorld(new THREE.Vector3(...HOOK_LANTERN)) } : {}) });
       }
       if (inst && WALKABLE_PIECE.test(inst.p)) {
         this.walkable.push(o);

@@ -36,6 +36,8 @@ export interface RigState {
   burn: number; burnF: number;
   wet: number; wetF: number;
   frozen: number;
+  /** How far the ice on it has given, 0..1 in the freeze's last second (thaw.ts). */
+  thaw: number;
   chill: number;
   shock: number;
   /** Hit flash level 0..16 (dithered white silhouette). */

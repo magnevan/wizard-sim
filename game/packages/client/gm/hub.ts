@@ -78,7 +78,7 @@ export class GmHub {
         for (const m of this.moves) if (!m.met) this.log({ kind: 'never met', id: m.id });
         this.moves = this.moves.filter((m) => m.met);
       },
-      'gm:news': (d) => { if (this.main?.line === line) for (const n of d.news) { this.log({ kind: 'news', tick: n.tick, text: n.text }); this.tell(n.text, n.wake); } },
+      'gm:news': (d) => { if (this.main?.line === line) for (const n of d.news) { this.log({ kind: 'news', tick: n.tick, text: n.text, players: n.players }); this.tell(n.text, n.wake); } },
       'gm:met': (d) => { const m = this.moves.find((x) => x.id === d.id); if (this.main?.line === line && m && !m.met) { m.met = true; this.log({ kind: 'met', id: m.id }); } },
       'gm:message': (d) => {
         const text = String(d.text).trim().slice(0, MAX_TEXT), who = `Player ${seatOf(d.seat) + 1}`;

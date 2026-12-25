@@ -18,6 +18,8 @@ topic: Client and UI
 - One page is asked and believed: the lowest seat on a trip, among the pages on the same machine. A friend's page over the network can write to the game master and judge, nothing more: what the page says goes straight to a Claude with a shell.
 - The log is a file a day in `game/gm-log/`, ignored by git: the repo is public and it holds what players wrote.
 - `/__gm/` answers only this machine, and only with an `x-gm` header, which another site's page can't send to it.
+- At the end of every try at a fight each player's numbers come along: the lowest health, Concentration and runes, runes spent, casts, damage by spell and who hurt them (`src/gm/fight-stats.ts`). Falls and time alone don't tell a close fight from a careless one. The log keeps them as numbers, so trips can be compared.
+- A hit is credited to the player's last spell of that element, not simply the last spell as the F4 meters do: a turret or a burn often works on while another spell is cast.
 - A move is reported done when the world has counted it (`Trip.made`), since in a match it runs some ticks after it is sent.
 
 **Rejected.**

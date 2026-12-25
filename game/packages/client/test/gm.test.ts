@@ -1,9 +1,10 @@
 /** The live game master: its words made into moves, what it reads, and the dev server's hub between it and the pages. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, tripSpots, type World } from '@wizard-sim/sim';
+import { ARCH, BTN, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, tripSpots, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import { met, readMove, refusal, type GmMove } from '../src/gm/moves';
-import { TripWatch } from '../src/gm/watch';
+import { PlayerTally, playerText } from '../src/gm/fight-stats';
+import { TripWatch, type News } from '../src/gm/watch';
 import type { GmBoard } from '../src/gm/wire';
 
 const trip = (seats = 1): World => createWorld(3, seats, { room: 'trip', dummies: false });
@@ -59,7 +60,7 @@ describe('what the game master reads', () => {
     w.bodies.hp[0] = -50; look(5);
     expect(woke.at(-1)).toMatch(/Everybody is down at the cart/);
     look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(60);
-    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time$/);
+    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time\. In the last try\n  Player 1: /);
     expect(news.filter((n) => n.startsWith('Beaten'))).toHaveLength(1);
     put(w, 'way-0'); look(60 * 80);
     expect(woke.filter((n) => n.startsWith('Quiet'))).toHaveLength(1);
@@ -77,6 +78,43 @@ describe('what the game master reads', () => {
     put(w, 'trap-0'); look(20); kill(w); look(20);
     expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in [01] s\. .*falls: 0/);
     expect(watch.beaten).toBe(1);
+  });
+
+  it('counts what one player spends, casts and deals, and how low they get', () => {
+    const w = createWorld(3, 1, { room: 'practice', dummies: false }), tally = new PlayerTally(0), foe = new Uint8Array(MAX_BODIES);
+    const run = (ticks: number, input = NO_INPUT): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s ? NO_INPUT : input))); tally.add(w, foe); } };
+    const press = (el: number): void => { run(1, { ...NO_INPUT, press0: el }); run(3); };
+    run(30);
+    press(EL.water); press(EL.fire); press(EL.earth); // (steam and a rock)
+    expect(tally.report(60).runes).toBe(0);
+    expect(tally.report(60).lowRunes.earth).toBeLessThan(w.seats.runes[EL.fire - 1] + 1);
+    run(20, { ...NO_INPUT, aimX: 40, buttons: BTN.force }); run(60); // (let go early: what wasn't charged comes back)
+    const p = tally.report(60);
+    expect(p.casts).toBe(1);
+    expect(Object.keys(p.runesBy).sort()).toEqual(['earth', 'fire', 'water']);
+    expect(p.runes).toBeGreaterThan(1.5); expect(p.runes).toBeLessThan(2.5);
+    foe[9] = 1;
+    w.events.length = 0;
+    const hit = (who: number, src: number | undefined, amount: number): void => { w.events.push({ tick: 0, kind: 'hit', who, src, x: 0, y: 0, amount, look: EL.arcane }); };
+    hit(9, 0, 40); hit(8, 0, 5); hit(0, 0, 7); hit(0, 1, 6); hit(0, undefined, 5); hit(0, -1, 4); w.bodies.hp[0] = 30; w.seats.conc[0] = 0;
+    tally.add(w, foe);
+    const q = tally.report(120);
+    expect(q.damage).toBe(40); expect(q.dps).toBe(20);
+    expect(q.spells[0]).toMatchObject({ casts: 1, damage: 40 });
+    expect(q.hurt).toEqual({ own: 7, friends: 6, enemies: 5, other: 4 });
+    expect(q.lowHealth).toBeCloseTo(30 / w.bodies.maxHp[0]); expect(q.lowConcentration).toBe(0);
+    expect(playerText(q)).toMatch(/^Player 1: lowest health \d+%, lowest Concentration 0%.*Dealt 40 \(20 a second\)/);
+  });
+
+  it('gives back a cancelled rune, and counts each try at a fight for itself', () => {
+    const w = trip(), watch = new TripWatch(w), ends: News[] = [];
+    const look = (ticks: number, press = 0): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s || t ? NO_INPUT : { ...NO_INPUT, press0: press }))); for (const n of watch.step(w)) if (n.players?.length) ends.push(n); } };
+    put(w, 'trap-0'); look(20); look(5, EL.fire); look(5, EL.water); look(5, EL.cold); look(5, EL.lightning);
+    w.bodies.hp[0] = -50; look(5);
+    look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(30);
+    expect(ends).toHaveLength(2);
+    expect(ends[0].players![0]).toMatchObject({ player: 1, casts: 0, lowHealth: 0 });
+    expect(ends[1].players![0].lowHealth).toBeGreaterThan(0);
   });
 
   it('offers spots only ahead of the party', () => {

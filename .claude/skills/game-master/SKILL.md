@@ -42,6 +42,8 @@ The game refuses to change a stop within 40 u of a player or in a fight, and say
 - Doing nothing is a good answer. A fight that went well needs no change after it.
 - One hard fight is no pattern. Change how strong enemies are after two that point the same way, or when somebody asks; and change the size of one fight before the strength of a kind.
 - Everybody down twice at one stop is a wall: ease what they are fighting. Those who have noticed them can't be changed, but after they fall, the rest go back to not noticing, and `tune` reaches those.
+- Each player's numbers say what kind of hard it was. Lowest health near nothing, no runes left and spent Concentration: stretched to the end. Half the health and runes to spare: comfortable. Low health with most runes unused: caught out, not outlasted, so fewer enemies help less than a different crew. Much harm from their own or a friend's spells is no reason to weaken the enemies.
+- The spells they lean on tell you which crew would make them think again. One such surprise is fun; blocking what they like every time is not.
 - Quiet road is part of a trip. Fill it only when it has been long and nothing waits soon.
 - Vary what you add: not the crew they just fought.
 - Health lost, falls and time say how hard it was. They don't say whether it was fun: believe the players over the numbers.

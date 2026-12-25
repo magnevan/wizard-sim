@@ -3,10 +3,14 @@
  * ever looks at the world. Healths are shares of one wizard's full health; places are u along the road.
  */
 import { FOE_STATS, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, markerOf, stopsNow, tripSpots, type StopNow, type World } from '@wizard-sim/sim';
+import { FightTally, playerText, type PlayerFight } from './fight-stats';
 import { foeName, stopName } from './moves';
 
-/** Something that happened. `wake`: worth the game master's thinking about now; the rest it reads along with the next one that is. */
-export interface News { tick: number; text: string; wake: boolean }
+/**
+ * Something that happened. `wake`: worth the game master's thinking about now; the rest it reads along with the next one that is.
+ * `players`: at the end of a try at a fight, how it went for each, as numbers for the log.
+ */
+export interface News { tick: number; text: string; wake: boolean; players?: PlayerFight[] }
 interface Fight { name: string; from: number; secs: number | null; lost: number; low: number; falls: number; wipes: number; size: number }
 
 /** Every so many ticks the stops are looked at. */
@@ -27,6 +31,7 @@ export class TripWatch {
   private on: number | null = null;
   /** Fights beaten so far, by fighting. */
   beaten = 0;
+  private tally = new FightTally();
   private quietFrom = 0;
   private saidQuiet = false;
   private wiped = false;
@@ -50,12 +55,13 @@ export class TripWatch {
 
   /** Stop `id` (or the crew at `spot`) is made anew: what was fought there before is another fight's. */
   forget(w: World, about: { stop: string } | { spot: number }): void {
-    for (const s of stopsNow(w)) if ('stop' in about ? s.spot < 0 && s.id === about.stop : s.spot === about.spot) { this.fights.delete(s.k); this.phases.set(s.k, STOP_PHASE.ahead); }
+    for (const s of stopsNow(w)) if ('stop' in about ? s.spot < 0 && s.id === about.stop : s.spot === about.spot) { this.fights.delete(s.k); this.phases.set(s.k, STOP_PHASE.ahead); if (s.k === this.on) this.tally.reset(); }
   }
 
   /** After a step of a trip's world. */
   step(w: World): News[] {
     const out: News[] = [], t = w.clock[0], b = w.bodies, say = (text: string, wake = false): void => { out.push({ tick: t, text, wake }); };
+    const tell = (text: string, players: PlayerFight[]): void => { out.push({ tick: t, text: [text, ...players.map(playerText)].join('\n  '), wake: true, players }); };
     const fight = this.on === null ? undefined : this.fights.get(this.on);
     let up = 0, here = 0;
     for (let s = 0; s < MAX_SEATS; s++) {
@@ -69,7 +75,12 @@ export class TripWatch {
       }
       this.hp[s] = Math.max(0, b.hp[s]); this.down[s] = b.downed[s];
     }
-    if (here && !up && !this.wiped) { this.wiped = true; if (fight) fight.wipes++; say(`Everybody is down${fight ? ` at ${fight.name}, ${clock(t - fight.from)} in` : ''}. They get up at its start and try again.`, true); }
+    if (!this.wiped) this.tally.step(w, !!fight);
+    if (here && !up && !this.wiped) {
+      this.wiped = true;
+      if (fight) fight.wipes++;
+      tell(`Everybody is down${fight ? ` at ${fight.name}, ${clock(t - fight.from)} in` : ''}. They get up at its start and try again.`, fight ? this.tally.done(w) : []);
+    }
     if (up) this.wiped = false;
     if (t % LOOK) return out;
     const stops = stopsNow(w);
@@ -86,7 +97,7 @@ export class TripWatch {
       if (s.phase === STOP_PHASE.won && was === STOP_PHASE.fight) {
         const f = this.fights.get(s.k);
         this.beaten++;
-        if (f) { f.secs = Math.round((t - f.from) / SIM_HZ); say(`Beaten: ${f.name} in ${this.fightText(f)}`, true); }
+        if (f) { f.secs = Math.round((t - f.from) / SIM_HZ); tell(`Beaten: ${f.name} in ${this.fightText(f)}${f.wipes ? '. In the last try' : ''}`, s.k === this.on ? this.tally.done(w) : []); }
       }
     }
     if (on || this.on !== null) { this.quietFrom = t; this.saidQuiet = false; }
@@ -111,7 +122,7 @@ export class TripWatch {
       const f = this.fights.get(s.k), name = s.spot < 0 ? `${s.id} (${stopName(s.id)})` : `added at spot ${s.spot}: ${stopName(s.id)}`, sized = s.size ? `, size ${s.size}` : '';
       const d = Math.round(s.u - me), where = d > 0 ? `${d} u ahead` : `${-d} u back`;
       if (s.phase === STOP_PHASE.won) out.push(`- ${name}, ${where}: ${f?.secs != null ? `beaten in ${this.fightText(f)}` : 'nobody there'}`);
-      else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}`);
+      else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}${s.k === this.on ? this.tally.report(w).map((p) => `\n  ${playerText(p)}`).join('') : ''}`);
       else out.push(`- ${name}, ${where}: ${s.foes} enemies wait${sized}${f?.wipes ? `. The party has been beaten here ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`);
     }
     const tuned = FOES.flatMap((_, f) => FOE_STATS.flatMap((s, n) => { const by = foeSteps(w, f, n); return by ? [`${foeName(f)} ${s.id} ${by > 0 ? '+' : ''}${by}`] : []; }));

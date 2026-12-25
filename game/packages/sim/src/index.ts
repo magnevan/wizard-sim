@@ -33,7 +33,7 @@ export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';
 export { HIT_KIND, chillSlowOf, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
-export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
+export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, queuedOf, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay } from './walls';
 export { clearWay, hasWay } from './nav';
 export { step } from './step';

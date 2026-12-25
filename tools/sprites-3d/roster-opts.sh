@@ -3,7 +3,7 @@
 P=tools/sprites-3d/props.py
 # slug: render options (props and grafted parts on bones, size, and a clip's body turn or bow release)
 declare -A OPTS=(
-  [raider-hooded]="--add=tools/sprites-3d/raider_codex.py:blade"
+  [raider-hooded]="--fists=Right:0.65 --prop=$P:hooked-blade@RightHand"
   [raider-goggles]="--fists=Right:0.62 --prop=$P:knife@RightHand"
   [shaman]=""   # his staff is drawn by the game (view3d/enemy-magic.ts; shaman_staff.py; export.sh only)
   [torchbearer]=""   # his straw and torch are drawn by the game (view3d/torchbearers.ts; torch_gear.py; export.sh only)

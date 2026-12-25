@@ -16,7 +16,7 @@ Places are built from made pieces on a square grid ([flexible building](../../do
 | `worker.py` | The map editor's long-lived compiler (JSON lines in and out) |
 | `fit.py` | Blender: fits a generated model to its piece's box; write the result to `<sources>/kit-full/` (full size, kept for later uses such as LoD; outside git, see `sources.py`) |
 | `fit_lighthouse.py` | Blender: the lighthouse rock's models that `fit.py`'s box can't fit (the causeway's broken ends, the lighthouse from its foot and tower) and the paint of its pier feet and well ([why](../../docs/decisions/code/2026-12-23-lighthouse-models.md)) |
-| `fit_harbor.py` | Blender: the harbor's icehouse, one leaf of its doors (squared, hung from its hinge) and its Cold crystal ([why](../../docs/decisions/design/2026-12-24-the-harbor-thaws.md)) |
+| `fit_harbor.py` | Blender: the harbor's icehouse, and one leaf of its doors (squared, hung from its hinge) ([why](../../docs/decisions/design/2026-12-24-the-harbor-thaws.md)) |
 | `fit_quarry.py` | Blender: the quarry's models that `fit.py`'s box can't fit: those with parts that move (hammer, wagon, crane), the Earth well's glow, the slab level with the floor and the rock face's cut ends ([why](../../docs/decisions/code/2026-12-24-quarry-models.md)) |
 | `fit_ring.py` | Blender: the armillary's outer ring hung off its track, with its bracket and the broken paving, as nodes of one piece ([why](../../docs/decisions/code/2026-12-24-hanging-ring.md)) |
 | `iron_rail.py` | Blender: builds the causeway's iron railing, straight and torn, straight into `meshy/kit/` |

@@ -56,7 +56,7 @@
     {"id": "t-m-battery", "glyph": "o", "name": "the battery's well (a stand-in)", "h": 7.5, "mat": "brass", "edge": "parapet", "walk": false},
     {"id": "t-m-pylons", "glyph": "q", "name": "the three dark pylons: the gap in the ward line", "h": 10, "mat": "brass", "edge": "wall", "walk": false},
     {"id": "t-m-water", "glyph": "u", "name": "the ground the Water well stands on, under its round steps", "h": 0.14, "mat": "flags", "edge": "open", "walk": false},
-    {"id": "t-m-cold", "glyph": "v", "name": "the foot of the icehouse's Cold crystal", "h": -11.5, "mat": "flags", "edge": "retain", "walk": false}
+    {"id": "t-m-cold", "glyph": "v", "name": "the floor under the icehouse's Cold source, where nobody walks", "h": -11.98, "mat": "flags", "edge": "open", "walk": false, "flush": true}
   ],
   "corners": [
     "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWVVVVVVVVVWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWS",
@@ -483,12 +483,13 @@
     {"kind": "loose", "id": "fishers-11", "piece": "dress.barrel", "at": [76.8, 173.6], "h": -12, "bearing": 30, "name": "what the fishers left on the quay", "solid": true},
     {"kind": "loose", "id": "fishers-12", "piece": "dress.rope-coil", "at": [74.1, 172.7], "h": -12, "bearing": 0, "name": "what the fishers left on the quay"},
     {"kind": "loose", "id": "fishing-boat", "piece": "dress.fishing-boat", "at": [64, 158.8], "h": -13, "bearing": 80, "solid": true, "live": true, "name": "the boat the bay froze round (it floats: view3d/harbor.ts)"},
-    {"kind": "loose", "id": "icehouse", "piece": "setpiece.icehouse", "at": [74, 144.35], "h": -12.03, "bearing": 90, "solid": true, "name": "the icehouse: its arch frames the crystal, and its back is in the cliff"},
-    {"kind": "loose", "id": "icehouse-crystal", "piece": "setpiece.cold-crystal", "at": [74, 144.9], "h": -11.5, "bearing": 90, "live": true, "name": "the icehouse's Cold crystal"},
+    {"kind": "loose", "id": "icehouse", "piece": "setpiece.icehouse", "at": [74, 144.35], "h": -12.03, "bearing": 90, "solid": true, "name": "the icehouse: its arch frames the source, and its back is in the cliff"},
+    {"kind": "loose", "id": "icehouse-claw-west", "piece": "setpiece.cold-claw", "at": [72.925, 144.9], "h": -12, "bearing": 90, "solid": true, "live": true, "name": "the claw west of the icehouse's Cold source"},
+    {"kind": "loose", "id": "icehouse-claw-east", "piece": "setpiece.cold-claw", "at": [75.075, 144.9], "h": -12, "bearing": 90, "solid": true, "live": true, "name": "the claw east of the icehouse's Cold source"},
     {"kind": "loose", "id": "icehouse-leaf", "piece": "setpiece.icehouse-door", "at": [75.475, 146], "h": -12, "bearing": 90, "live": true, "name": "the hinge of the icehouse's doors, east: the west leaf is its mirror"},
-    {"kind": "round", "id": "crystal-round", "name": "the foot of the icehouse's crystal, a true circle", "centre": [74, 144.9], "r": 0.95, "terrace": "t-m-cold"},
+    {"kind": "round", "id": "cold-round", "name": "the floor under the icehouse's Cold source, a true circle", "centre": [74, 144.9], "r": 0.95, "terrace": "t-m-cold"},
     {"id": "f-rock-steps", "kind": "flight", "name": "the steps up the lighthouse's rock, out of the waves", "head": [[41.5, 172], [41.5, 175]], "style": "rock"},
-    {"kind": "marker", "id": "cold-well", "at": [74, 145.5], "tag": "landmark", "name": "the Cold crystal's middle, in the icehouse"},
+    {"kind": "marker", "id": "cold-well", "at": [74, 145.5], "tag": "landmark", "name": "the Cold source's middle, in the icehouse"},
     {"kind": "marker", "id": "icehouse-door", "at": [74, 150.5], "name": "just outside the icehouse's doorway"},
     {"kind": "marker", "id": "quay-stair-foot", "at": [81, 169.5], "name": "the foot of the stair, on the quay"},
     {"kind": "marker", "id": "causeway-gap-e", "at": [66, 173], "name": "the gap in the causeway, the quay's side"},

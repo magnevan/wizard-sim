@@ -553,7 +553,7 @@ def lighthouse_rock():
         loose('crystal', 'setpiece.lighthouse-crystal', *LAMP_CRYSTAL, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
         loose('hut', 'setpiece.keepers-hut', -246, 50.5, -10, 20, "the keeper's hut", solid=True),
         loose('boat', 'dress.old-boat', -230.5, 39.5, -10, 60, "the keeper's old boat", solid=True),
-        loose('road-ice', 'setpiece.road-ice', -184.5, -14, -12, 90, "the ice over the haul road's foot", live=True),
+        loose('road-fall', 'dress.skerry-boulder', -184.5, -14, -12, 90, "the rocks over the haul road's foot", live=True),
     ]
     for k, (piece, dx, dy, h, bearing) in enumerate((
             ('pier-stump-capped', 4.5, -0.4, -13.9, 80), ('pier-stump-split', 9.2, 0.6, -13.95, 290), ('pier-stump-low', 13.6, -0.2, -13.35, 60),

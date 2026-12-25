@@ -21,7 +21,7 @@ You start in a court off the north road, on the morning of your graduation, and 
 | 3 | The ward line | (1, −200) | 390 × 115 | +4 m | Grey ground east of x 62: [the shield fight's place](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) |
 | 4 | The waterworks: the dry basin, its well and the chain house | (184, −106), the well at (206, −118) | 60 × 45 | 0 m (the basin −0.9 m) | Grey ground: [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) |
 | 5 | The harbor: the quay, the icehouse, the bay and the lighthouse's rock | the quay (−157, 24), the icehouse (−162, −11), the lighthouse (−239, 37) | 110 × 86 | −12 m | [The harbor under the west wall](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md); its real look: [the lighthouse's rock](../../decisions/design/2026-12-23-the-lighthouse-rock.md), [the icehouse, the shore and the thaw](../../decisions/design/2026-12-24-the-harbor-thaws.md) |
-| 6 | The quarry | (−236, −40) | a floor of 38 × 30, the haul road up to it and the bend above | −12 m to 0 m, the floor at −8 m | Plain ground; thick ice shuts the road's foot |
+| 6 | The quarry | (−236, −40) | a floor of 38 × 30, the haul road up to it and the bend above | −12 m to 0 m, the floor at −8 m | Plain ground; snowy rocks shut the road's foot |
 
 Heights are against the courtyard's gates. The infirmary's drop is as built; every other height is a proposal for the grey walk to test.
 
@@ -35,7 +35,7 @@ Heights are against the courtyard's gates. The infirmary's drop is as built; eve
 | C | The battery to the ward line | 191 u | 6 | 45 | 0% |
 | D | The ward line to the waterworks, by [the log road's ramp](../../decisions/design/2026-12-23-shield-fight-on-the-map.md) | 184 u | 6 | 44 | 0% |
 | E | The waterworks to the harbor | 497 u | 17 | 118 | 14% |
-| F | The haul road home through the quarry, from above the ice | 423 u | 14 | 101 | 19% |
+| F | The haul road home through the quarry, from above the rocks | 423 u | 14 | 101 | 19% |
 | | **All seven** | 2,182 u | 72 | 8.7 min | 8% |
 
 About 235 u of walk F is the haul road and the quarry, which is a stop. The walks follow [rules 24 and 25](../level-design.md#between-places): a walk's length follows the spell list, and no long direct return.

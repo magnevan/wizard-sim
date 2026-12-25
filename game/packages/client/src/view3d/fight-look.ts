@@ -7,7 +7,7 @@
  * one once more, and stays, for as long as the brute's fists hold it open.
  * why: design/2026-12-24-the-last-fight
  */
-import { AI, CF, FIGHT, LAST, LOOKS, RS, byRing, courtBram, courtFriend, fightShove, hitSoon, homeFor, wideFists, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
+import { AI, CF, FIGHT, LAST, LOOKS, RS, byRing, courtBram, courtFriend, fightShove, hitSoon, homeSaid, wideFists, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
 import { hitT } from '../art/enemy-attacks';
 import { VIEW_H } from './camera3d';
 import type { BodyFx } from './fx/infusion';
@@ -124,12 +124,12 @@ export function fightBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
 const HOLDS: readonly (readonly string[] | undefined)[] = [undefined, ['practice-sword'], ['soldier-shield'], []];
 /** The young guard's `practise` (s): the cut begun, landed, and done with. */
 const CUT = { from: 0.15, meets: 0.6, back: 1.1 } as const;
-/** s after the fight that the first of them throws up an arm, s between them, and s it lasts. */
+/** s after the sergeant has said how quiet it is that the first of them throws up an arm, s between them, and s it lasts. */
 const CHEER = { from: 0.5, apart: 0.22, lasts: 2.4 } as const;
 
 /** One of the four soldiers: their own clips where they have one for a blow, else a blow with the arms; and a cheer once it is over. */
 function friendFx(w: World, i: number, n: number, alpha: number): BodyFx {
-  const b = w.bodies, fx: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: HOLDS[n] }, won = homeFor(w) - CHEER.from - CHEER.apart * n;
+  const b = w.bodies, fx: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: HOLDS[n] }, won = homeSaid(w) - CHEER.from - CHEER.apart * n;
   if (b.down[i] > 0) return fx;
   if (won > 0 && won < CHEER.lasts) {
     const k = smooth(won / 0.25) * smooth((CHEER.lasts - won) / 0.4), up = 1.25 + 0.15 * Math.sin(won * 9);

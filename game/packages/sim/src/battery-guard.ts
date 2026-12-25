@@ -206,11 +206,11 @@ function leaveYard(w: World): void {
   st[BS.her] = -1;
 }
 
-/** Her step toward (x, y), to `near` u from it; true once she is there. */
-export function stride(w: World, her: number, x: number, y: number, near: number, speed: number): boolean {
+/** Her step toward (x, y), to `near` u from it; true once she is there. `seat`: the wizard it is by, whose way round what stands between she takes (nav.ts). */
+export function stride(w: World, her: number, x: number, y: number, near: number, speed: number, seat = -1): boolean {
   const b = w.bodies, dx = x - b.x[her], dy = y - b.y[her], d = len(dx, dy);
   if (d <= near + 0.05) return true;
-  const [ux, uy] = steer(w, her, x, y, -1), step = Math.min(speed / 60, d - near);
+  const [ux, uy] = steer(w, her, x, y, seat), step = Math.min(speed / 60, d - near);
   b.x[her] += ux * step; b.y[her] += uy * step;
   b.face[her] = atan2Turns(dy, dx);
   return false;

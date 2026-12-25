@@ -31,6 +31,25 @@ export const FOLIAGE_DENSITY = { value: 1 };
 /** Overgrowth groups a scene can hold (world/overgrowth.ts), and each group's level now (0 cut back, 1 fully grown): what the shaders read. */
 export const OVER_MAX = 48;
 export const OVERGROWTH = { value: new Float32Array(OVER_MAX).fill(1) };
+/**
+ * A blow on a vine that can't be cut, as it runs along every vine from where it landed: for each of the last two, where (x, z) and
+ * which way (a unit), scene u; and s since it, how hard, u (0: over). `overTremor(p)`: how far it moves scene place p now.
+ */
+export const OVER_TREMOR = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] };
+/** u/s it runs, how near the blow an arm springs back, and u it lasts for. */
+export const TREMORS = { runs: 11, near: 2.6, fades: 9 } as const;
+export const TREMOR_GLSL = `uniform vec4 uTremor[4];
+vec3 overTremor(vec3 p) {
+  vec3 o = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    vec4 a = uTremor[i * 2], b = uTremor[i * 2 + 1];
+    if (b.y <= 0.0) continue;
+    float d = distance(p.xz, a.xy), arm = (1.0 - smoothstep(0.4, ${TREMORS.near.toFixed(1)}, d)) * exp(-3.4 * b.x) * cos(14.0 * b.x) * smoothstep(0.0, 0.05, b.x);
+    float w = (d - ${TREMORS.runs.toFixed(1)} * b.x) / 1.3, run = exp(-w * w) * exp(-d / ${TREMORS.fades.toFixed(1)}) * smoothstep(0.8, 2.5, d) * sin(46.0 * b.x + d * 2.0);
+    o += (vec3(a.z, 0.25, a.w) * arm + 0.5 * vec3(0.25 * a.w, 0.6, -0.25 * a.z) * run) * b.y;
+  }
+  return o;
+}`;
 /** How far (m) each group is thrown aside just now by a blow (shakeOvergrowth). */
 export const OVER_SHAKE = { value: new Float32Array(OVER_MAX) };
 /**
@@ -287,13 +306,13 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fTime = FOLIAGE_TIME; sh.uniforms.fDens = FOLIAGE_DENSITY; sh.uniforms.fWind = WEATHER.wind; sh.uniforms.fDebug = FOLIAGE_DEBUG; sh.uniforms.fMap = { value: atlasTexture() }; sh.uniforms.fPal = { value: paletteTexture() };
-    if (over) { sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE; }
+    if (over) { sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE; sh.uniforms.uTremor = OVER_TREMOR; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aCorner; attribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec2 aC;
         uniform float fTime, fWind, fDens; uniform vec3 mdPlant; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;
         const vec2 FWIND = vec2(0.93, 0.37);   // the wind's heading over the ground (x, z)
-        ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}];` : ''}`)
+        ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}];\n${TREMOR_GLSL}` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         // wind: the card's centre leans with slow gusts, more the further out on the plant it sits (aB.x), each on its own beat (aB.y)
         vFuv = aUv; vFa = vec3(aA.z, aA.w, aB.z);
@@ -308,6 +327,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
           transformed.y = max(aRest, transformed.y - oQ * oQ * 2.4);
           transformed.xz += FWIND * oQ * 0.5;
           transformed += vec3(0.8, 0.2, 0.45) * uShake[int(aGrow.w + 0.5)] * (1.0 + 0.5 * sin(aB.y));   // a blow: each leaf by its own amount
+          transformed += overTremor((modelMatrix * vec4(transformed, 1.0)).xyz) * (1.0 + 0.5 * sin(aB.y)) / length(modelMatrix[0].xyz) * mat3(modelMatrix) / length(modelMatrix[0].xyz);
           oK = 1.0 - smoothstep(0.5, 1.0, oQ);
         }` : ''}
         if (fDens < 0.999) oK *= aB.y * 0.159155 < fDens ? pow(fDens, -0.25) : 0.0;   // thinned (FOLIAGE_DENSITY)`)

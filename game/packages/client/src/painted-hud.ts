@@ -18,6 +18,7 @@ import { KEY_ROWS, runeKeys } from './rune-keys';
 import { orderSlots } from './slot-order';
 import { WARD_ROOM, WardChips } from './ward-chips';
 import type { HudCore, PaintInfo } from './hud-core';
+import { THEN, word } from './prompt-panel';
 import { styleCap } from './hud-core';
 
 /** The box the HUD is laid out in (base px) and where its parts sit in it. */
@@ -128,6 +129,7 @@ export class PaintedHud {
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
+  private refused = -1;
   private bannerTitle = mk('div', 'ttl'); private chan = mk('div', 'chan'); private chanFill = mk('s');
   /** The wards you hold and wear, over the left panel. */
   readonly wards = new WardChips();
@@ -202,6 +204,7 @@ export class PaintedHud {
     const bn = this.banner;
     place(bn, BANNER.x, BANNER.y); bn.style.opacity = '0';
     this.chan.append(this.chanFill);
+    this.bannerTitle.onanimationend = (e) => { if (e.animationName === 'ph-no') this.bannerTitle.classList.remove('no'); }; // (or a HUD shown again would replay it)
     bn.append(img('banner', 'bg'), this.bannerTitle, this.chan);
     (bn.firstChild as HTMLElement).style.cssText += 'left:0;top:0;width:380px;height:61px';
     r.append(bn);
@@ -440,16 +443,23 @@ export class PaintedHud {
   /** The banner over the keys: the spell being cast (name, runes, the channel's time), or the queue being built. */
   private bannerOf(info: PaintInfo, t: number): void {
     const on = info.mode !== 'none';
+    const refused = info.refused !== this.refused;
+    if (refused) {
+      if (on && this.refused >= 0) { const c = this.bannerTitle.classList; c.remove('no'); void this.bannerTitle.offsetWidth; c.add('no'); } // (again on a second one)
+      this.refused = info.refused;
+    }
     if (on !== this.bannerOn) { this.bannerOn = on; this.banner.style.opacity = on ? '1' : '0'; }
     if (!on) return;
     const blink = info.ghosts.some(Boolean) && Math.floor(t * 4) % 2 ? 1 : 0;
-    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${blink}`;
+    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${blink}|${info.space}`;
     if (key !== this.bannerKey) {
       this.bannerKey = key;
+      if (!refused) this.bannerTitle.classList.remove('no'); // (what is new in it would start the shake again)
       const kids: Node[] = info.els.map((id, k) => { const e = mk('i', info.ghosts[k] && blink ? 'ghost' : ''); e.append(img(ELEMENT_BY_ID(id))); return e; });
       const ttl = mk('b', '', info.mode === 'queue' ? '' : info.title); // a queue shows its runes alone; a cast names its spell
       ttl.style.fontSize = info.title.length > 26 ? '14px' : info.title.length > 20 ? '17px' : '20px';
       ttl.style.opacity = info.mode === 'fade' ? '.7' : '1';
+      if (info.space) { const then = mk('em'); then.innerHTML = THEN; kids.push(then, word('Space')); }
       this.bannerTitle.replaceChildren(...kids, ttl);
     }
     const q = info.channel ? Math.round(info.chanLeft * 20) : -1;

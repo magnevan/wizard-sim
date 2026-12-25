@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   ARCH, BAY, DOCK, DOCK_DOES, DOCK_WORKER, EL, FL, FLOE_PHASE, ICE_PHASE, KIND, LAMP_PHASE, LS, MAX_SEATS, SPEAKERS, T, byStore, captionNow, createWorld, dockDoes, floePhase, framed, harborBody, harborPhase, lampAt, lineBegun,
-  openWater, roadBreaks, roadIced, speakerBody, spokenIn, step, type LineKey, type World,
+  openWater, roadBreaks, roadShut, speakerBody, spokenIn, step, type LineKey, type World,
 } from '../src';
 import { loadRoom } from '../src/rooms/load';
 import { applyHit, type HitOpts } from '../src/hit';
@@ -126,7 +126,7 @@ describe('as the haul road opens', () => {
     const s = until(w, () => said(w) === 'roadClear', 20);
     expect(s).toBeGreaterThan(BAY.holds + BAY.melts - 0.1);
     expect(s).toBeLessThan(9);
-    expect(roadIced(w)).toBe(false);
+    expect(roadShut(w)).toBe(false);
     const h = hear(w, 'roadClear', byStore(w, [-22.25, -4.5]));
     expect(h).toMatchObject({ seen: true, points: true });
     // and is gone once nobody is there to see

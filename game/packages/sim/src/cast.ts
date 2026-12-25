@@ -211,6 +211,13 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
 const tooFarToOpen = (w: World, i: number, spec: SpellSpec): boolean =>
   spec.form === EL.sigil && spec.shape === 'aura' && spec.counts[EL.arcane - 1] > 0 && !openReach(w, i, selfTarget(w, i));
 
+/** Would the runes seat i has loaded do something with Space, cast on yourself? */
+export function selfWorks(w: World, i: number): boolean {
+  if (!w.seats.queueLen[i]) return false;
+  const spec = compile(queueOf(w, i), 'self');
+  return spec.shape !== 'none' && !(spec.counts[EL.sigil - 1] && spec.shape !== 'weapon' && sigilWeaponsOnly(w, i)) && stylePays(w, i, spec);
+}
+
 function startCast(w: World, i: number, castId: number): void {
   const s = w.seats;
   s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
@@ -588,14 +595,14 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
       if (owing(w, i)) break; // ghost runes not yet paid: the cast waits for them (it stays buffered)
       const queued = compile(queueOf(w, i), CASTS[c]);
-      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
+      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       // weapons only: any other cast with Sigil in it stays closed, and the queue stays
-      if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked' }); break; }
+      if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked', refused: 1 }); break; }
       if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(queued) ? concNeed(queued) : undefined;
         const far = tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
-        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, ...far }); break;
+        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far }); break;
       }
       startCast(w, i, c);
       // Instant spells (Blink) go off this very tick.

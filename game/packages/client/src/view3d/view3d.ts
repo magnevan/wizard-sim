@@ -28,6 +28,7 @@ import { GroundArrow } from './ground-arrow';
 import { HopMark } from './hop-mark';
 import { SunkRings } from './sunk-ring';
 import { SurviveView } from './survive';
+import { VineArms } from './vine-arms';
 import { VineKnots } from './vine-knots';
 import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
@@ -259,6 +260,7 @@ export class View3D implements GameView {
   private hopMark: HopMark | null = null;
   /** The vine knots there are to cut, and what flies off them (vine-knots.ts, cuttings.ts). */
   private knots: VineKnots | null = null;
+  private arms: VineArms | null = null;
   private cuttings: Cuttings | null = null;
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
   private readonly smooth = new Corrections();
@@ -660,6 +662,7 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
+    this.arms?.afterStep(w);
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
@@ -853,6 +856,8 @@ export class View3D implements GameView {
       else this.road?.hide();
       if (w.inf) (this.knots ??= new VineKnots((this.cuttings ??= new Cuttings(this.scene)))).sync(w, this.kit.root, ground);
       else this.knots?.hide();
+      if (w.inf) (this.arms ??= new VineArms(this.scene, this.cuttings!)).sync(w, this.kit.root, now / 1000, ground);
+      else this.arms?.hide();
       this.cuttings?.sync(now);
       if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
       else this.teaching?.hide();

@@ -1,6 +1,6 @@
 // The opening's harbor (harbor.ts): the bay on the map, the walk into the wind, calming the crystal, and the ice going, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, doorsShut, grantRoute, gustFront, QUAY_DOES, quayDoes, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, meltRoad, roadIced, type World, HARBOR_WAY } from '../src';
+import { ARCH, BTN, CELL, EL, BAY, ICE, ICE_PHASE, IS, KEYED_EL, KIND, MAX_SEATS, SURF, T, afloat, byStore, createWorld, doorsShut, grantRoute, gustFront, QUAY_DOES, quayDoes, harborFought, harborPhase, hashWorld, iceSite, idles, inBox, isHarbor, nearestEdge, openWater, restore, roadGone, snapshot, spawnEnemy, step, yardSaved, freeRoad, roadShut, type World, HARBOR_WAY } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, goTo, inputs, put, rune } from './ice-play';
 import { GAP_X, calmed, crossGap, from, gap, harbor, holdQuay, onRock, walkUp, type Lay } from './harbor-play';
@@ -339,7 +339,7 @@ describe('the way to the lighthouse', () => {
     expect(st[IS.look]).toBe(T(BAY.look));
   });
 
-  it('the haul road\'s ice holds a lone wizard who comes down the road, whatever the harbor is up to', () => {
+  it('the rocks on the haul road hold a lone wizard who comes down the road, whatever the harbor is up to', () => {
     const [x0, y0, x1] = BAY.road, x = (x0 + x1) / 2;
     for (const phase of [ICE_PHASE.still, ICE_PHASE.quay, ICE_PHASE.over]) {
       const w = gap(); w.ice!.state[IS.phase] = phase;
@@ -355,16 +355,15 @@ describe('the way to the lighthouse', () => {
     expect(end(ICE_PHASE.quay)).toBeGreaterThan(GAP_X[0]);
   });
 
-  it('the haul road\'s ice holds whoever walks into it, steams under Fire, and is gone after meltRoad', () => {
+  it('the rocks on the haul road hold whoever walks into them, whatever is cast at them, and are gone after freeRoad', () => {
     const [x0, y0, x1, y1] = BAY.road, x = (x0 + x1) / 2, w = gap(), up = (s: number): number => { for (let t = 0; t < T(s); t++) step(w, inputs({ 0: { moveY: -127 } })); return from(w, 0)[1]; };
     at(w, 0, x, y1 + 3);
     expect(up(3)).toBeGreaterThanOrEqual(y1);
     for (let t = 0; t < 30; t++) step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, [x, y1 - 2])), ...(t === 0 ? { press0: EL.fire } : t > 1 && t < 12 ? { buttons: BTN.area } : {}) } }));
-    expect(w.ice!.state[IS.steam]).toBeGreaterThan(0);
     idle(w, 3);
-    expect(roadIced(w)).toBe(true);
-    meltRoad(w); idle(w, BAY.holds + BAY.melts + 0.2);
-    expect(roadIced(w)).toBe(false);
+    expect(roadShut(w)).toBe(true);
+    freeRoad(w); idle(w, BAY.holds + BAY.melts + 0.2);
+    expect(roadShut(w)).toBe(false);
     expect(up(5)).toBeLessThan(y0);
   });
 

@@ -1,6 +1,6 @@
 // The quarry's hammer (quarry.ts): its beat, what it does to whoever is under it, the fight round it, and Earth, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, FL, FLOE_PHASE, KIND, MAX_SEATS, QS, QUARRY, QUARRY_PHASE, T, atEarthWell, bySlab, createWorld, hammerLift, hammerStopped, hashWorld, liftAt, markerOf, meltRoad, quarryPhase, restore, roadIced, runeMax, snapshot, spawnEnemy, step, type World } from '../src';
+import { ARCH, BTN, EL, FL, FLOE_PHASE, KIND, MAX_SEATS, QS, QUARRY, QUARRY_PHASE, T, atEarthWell, bySlab, createWorld, hammerLift, hammerStopped, hashWorld, liftAt, markerOf, freeRoad, quarryPhase, restore, roadShut, runeMax, snapshot, spawnEnemy, step, type World } from '../src';
 import { aimAt, begin, casting, hands, inputs, put } from './ice-play';
 import { aliveFoes, atMouth, clearQuarry, fromSlab, mendInput, s, toBlow } from './quarry-play';
 
@@ -187,9 +187,9 @@ describe('the fight on the quarry floor', () => {
     const w = createWorld(5, 1, { room: 'opening', checkpoint: 'floes' });
     at(w, 0, 15.5, 16.4); idle(w, 0.2);
     expect(quarryPhase(w)).toBe(QUARRY_PHASE.asleep);
-    w.floes!.state[FL.phase] = FLOE_PHASE.won; meltRoad(w); // (what winning it does)
+    w.floes!.state[FL.phase] = FLOE_PHASE.won; freeRoad(w); // (what winning it does)
     idle(w, 6);
-    expect(roadIced(w)).toBe(false);
+    expect(roadShut(w)).toBe(false);
     at(w, 0, 15.5, 16.4); idle(w, 0.2);
     expect(quarryPhase(w)).toBe(QUARRY_PHASE.met);
   });

@@ -9,7 +9,7 @@ topic: The opening and the battery
 
 **Decision.** The academy cut its stone from the cliff behind the harbor. The road home goes through the quarry, because it is the road the wagons used.
 
-- **The haul road** starts where the ice shut it, beside the icehouse, and climbs along the cliff with the bay beside it: 4 m up to the quarry floor.
+- **The haul road** starts where the rocks shut it, beside the icehouse, and climbs along the cliff with the bay beside it: 4 m up to the quarry floor.
 - **The quarry floor** is 38 × 30 u at -8 m, open to the bay on the south. The hammer stands up the screen from where you come in: an Earth well in the west, a post, and a slab 5 u across that is level with the floor, so it blocks nobody.
 - **The bend.** A cut 8 u wide climbs north out of the floor to a level 4 m under the plateau, turns east there and climbs on to the plateau.
 - **The west road** runs from there past the west ranges to the west gate, and you come to the armillary from the west, by the lawn road.
@@ -37,7 +37,7 @@ topic: The opening and the battery
 - **First sight of the hammer.** From the floor's entrance it stands above the picture. Slab, post and the head at rest are first all on screen at about sim (-295, 26), some 14 u in from the entrance (camera 30, 16:9). The hammer's first blow should start there, or the view lean there once. A head raised higher than the stand-in's needs a step more.
 - **Free width.** The cut is 8 u between its walls all the way up. The bend is level for only 12 × 8 u, and the ramp on from it is 8 u wide as well: tight for a brute with archers behind it.
 - **The real look** is [cut stone by rule](../code/2026-12-24-worked-stone.md): sawn sandstone round the floor, the benches and the cut, red rock only above it and outside; dust with the wagons' ruts from the haul road past the slab and up the cut. The edges are dressed, never the ground you fight on, and nothing there is brighter than the hammer.
-- **The ice on the road's foot** is still there in normal play: whatever ends the harbor's fighting calls `meltRoad`.
+- **What shuts the road's foot** is still there in normal play: whatever ends the harbor's fighting calls `freeRoad`.
 
 **Rejected.** Frost splitting the stone (a rule for one place only) and a well that holds the cliff together ("a little odd", the user, 2026-12-23). Coming home by the grand stair from the north instead of the lawn road: the last fight is planned to open on the armillary from its western steps.
 

@@ -15,6 +15,8 @@ export const USED = {
   handFire: 2,
   /** In a defence: its close blast (a ring, or a lotus's fan), its spray, a Place, and a spray of three Fire. */
   ring: 4, spray: 8, place: 16, brute: 32,
+  /** A ward, on yourself or a friend. */
+  ward: 64,
 } as const;
 
 /** How many Fire runes seat i's cast holds. */
@@ -33,6 +35,7 @@ export function noteUsed(w: World): void {
     if (e.kind === 'heal') { if (e.src === i) s.used[i] |= USED.healSelf; continue; }
     if (e.kind !== 'cast') continue;
     const n = fires(w, i), c = s.castId[i];
+    if (specOf(w, i).shape === 'ward') s.used[i] |= USED.ward;
     if (!n) continue;
     const spray = c === CAST_ID.force && specOf(w, i).shape === 'spray';
     if (!possessed(w, i)) { if (spray) s.used[i] |= USED.handFire; }

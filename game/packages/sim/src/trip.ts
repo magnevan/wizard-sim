@@ -107,13 +107,14 @@ export const newTrip = (): Trip => ({
 });
 
 interface Spot { readonly x: number; readonly y: number }
-/** The room's markers `<name>-0`, `<name>-1` and on, found once for a room: they are asked for every tick. */
-const runs = new WeakMap<object, Map<string, readonly Spot[]>>();
+/** The room's markers `<name>-0`, `<name>-1` and on, found once for the room last asked about: they are asked for every tick. Only what
+ * the room's own data says, so it is no game state. */
+let runs: { def: World['def']; of: Record<string, readonly Spot[]> } | null = null;
 function run(w: World, name: string): readonly Spot[] {
-  let of = runs.get(w.def);
-  if (!of) runs.set(w.def, (of = new Map()));
-  let all = of.get(name);
-  if (!all) { const got: Spot[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${got.length}`)) got.push(m); of.set(name, (all = got)); }
+  if (runs?.def !== w.def) runs = { def: w.def, of: {} };
+  const of = runs.of;
+  let all = of[name];
+  if (!all) { const got: Spot[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${got.length}`)) got.push(m); of[name] = all = got; }
   return all;
 }
 

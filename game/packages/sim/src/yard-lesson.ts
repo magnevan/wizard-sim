@@ -13,12 +13,15 @@
  *             and didn't, never somebody who has learned it or walked in late.
  *   DONE      everyone at it has hopped twice, or YARD_LESSON.limit s from the split.
  *
+ * With more than one wizard a step ends when each at it has done it, or YARD_LESSON.wait s after the first did (stepOver).
+ * why: code/2026-12-25-lesson-waits-for-friends
+ *
  * All of it lives in w.bout and her body, and runs inside step(). why: code/2026-12-22-four-steps-in-the-yard
  */
 import { ARCH } from './archetypes';
 import { BOUT, BOUT_PHASE, BOUT_SEAT, BS, dodged, faceHer, glance, go, layHer, markHops, meet, onFloor, steady } from './bout';
 import { T } from './config';
-import { DRUM_PHASE, DS, STRAW_OUT, drumAt, drumCounted, endLesson, flungBy, practiceDrum } from './drum';
+import { DID, DRUM_PHASE, DS, STRAW_OUT, drumAt, drumCounted, endLesson, flungBy, practiceDrum } from './drum';
 import { len } from './geom';
 import { roadGroups } from './road';
 import { lineBegun, lineDone } from './talk';
@@ -39,6 +42,8 @@ export const YARD_LESSON = {
   gone: 0.6, lean: 0.9, lower: 0.45,
   /** Hops each. */
   hops: 2,
+  /** s a step waits for friends once the first has done it. */
+  wait: 8,
   /** s after the drum split that it is over whoever has hopped, and the same for whoever is still at it. */
   limit: 40, longest: 55,
   /** u a thorn knot on the road is near: whoever went past the yard needs their runes there. */
@@ -75,10 +80,29 @@ export function quietLesson(w: World): void {
 function restart(w: World): void {
   const bt = w.bout!, st = bt.state, [x, y] = drumAt(w);
   st[BS.shown] = st[BS.held] = st[BS.bram] = st[BS.bramT] = 0;
+  st[BS.firstBlade] = st[BS.firstStrike] = st[BS.firstHop] = 0;
   for (let i = 0; i < MAX_SEATS; i++) bt.seat[i] &= BOUT_SEAT.in | BOUT_SEAT.asked;
   bt.at[0] = x + YARD_LESSON.bramX; bt.at[1] = y + YARD_LESSON.bramY;
   if (w.talk && practiceDrum(w)) { w.talk.told.fill(0); w.talk.queue.fill(0); } // (elsewhere it runs once, and others have spoken)
   go(w, BOUT_PHASE.wait);
+}
+
+type Step = 'blade' | 'strike' | 'hop';
+/** (made when asked: this module and bout.ts import each other) */
+const steps = (): Record<Step, { since: number; done: (w: World, i: number) => boolean }> => ({
+  blade: { since: BS.firstBlade, done: (w, i) => (w.drum!.did[i] & (DID.blade | DID.strike)) !== 0 },
+  strike: { since: BS.firstStrike, done: (w, i) => (w.drum!.did[i] & DID.strike) !== 0 },
+  hop: { since: BS.firstHop, done: (w, i) => hopsOf(w, i) >= YARD_LESSON.hops },
+});
+/** Is a step of the lesson behind the party: each at it has done it, or the first did YARD_LESSON.wait s ago? */
+export function stepOver(w: World, step: Step): boolean {
+  const { since, done } = steps()[step], party = drumCounted(w);
+  return party.length > 0 && (party.every((i) => done(w, i)) || w.bout!.state[since] > T(YARD_LESSON.wait));
+}
+/** Each step's clock, from the first who does it. */
+function countSteps(w: World): void {
+  const st = w.bout!.state, party = drumCounted(w);
+  for (const { since, done } of Object.values(steps())) st[since] = party.some((i) => done(w, i)) ? st[since] + 1 : 0; // (who did it has gone: nobody waits)
 }
 
 /** How many of her blows wizard i has hopped, up to YARD_LESSON.hops. */
@@ -135,6 +159,7 @@ export function tickLesson(w: World): void {
   steady(w);
   st[BS.t]++;
   markHops(w);
+  countSteps(w);
   const over = st[BS.t] >= st[BS.dur], [cx, cy] = drumAt(w);
   if (st[BS.phase] === BOUT_PHASE.spin) { if (over) go(w, BOUT_PHASE.wait); return; } // (she finishes it whatever the drum does)
   if (phase === DRUM_PHASE.calm) {
@@ -147,7 +172,7 @@ export function tickLesson(w: World): void {
   }
   if (phase !== DRUM_PHASE.split) { if (phase !== DRUM_PHASE.done) faceHer(w, cx, cy); return; }
 
-  const party = drumCounted(w), learned = party.length > 0 && party.every((i) => hopsOf(w, i) >= YARD_LESSON.hops);
+  const learned = stepOver(w, 'hop');
   let best = -1, under = false, fresh = false;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || !canHop(w, i)) continue;

@@ -42,7 +42,7 @@ export const DRUM = {
   /** Turns the calm arms give for one goblin struck, and for a pair swept, and the share of their speed they keep each tick. */
   give: 0.018, giveSwept: 0.13, drag: 0.965,
   /** s after the first pair swept that the next one breaks it loose, though a friend has still to do theirs; u from the drum a friend is waited for. */
-  sweptFor: 15, waitR: 45,
+  sweptFor: 8, waitR: 45,
   /** s of breaking loose; s in it at which the arms are at their fastest, and at which they start to slow to the wild turn. */
   breaking: 2.7, fastest: 1.2, slows: 2.1,
   /** s in it from which a goblin may fly off, as it comes round to where the old soldier is ahead of it, and at the latest; u/s it flies. */
@@ -211,7 +211,8 @@ function knockStraw(w: World, k: number, src: number, o: Blow): void {
   const speed = d.arm[DA.speed], turning = d.state[DS.phase] === DRUM_PHASE.wild || d.state[DS.phase] === DRUM_PHASE.brake;
   d.foldT[a] = turning && speed > 0 ? Math.round(1 / speed) : T(DRUM.calmFold);
   d.downT[k] = d.downT[j] = 0;
-  d.did[src] |= DID.fold; d.did[d.by[j]] |= DID.fold;
+  // a Sweep is learned by whoever made it; the friend who felled the other one has theirs still to do
+  d.did[src] |= DID.fold; if (o.move !== 'sweep') d.did[d.by[j]] |= DID.fold;
   note(w, EV.drumFold, a, b.x[i], b.y[i]);
   if (!calm) return;
   push(d, DRUM.giveSwept);

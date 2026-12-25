@@ -49,7 +49,7 @@ export const BASIN = {
   /** With this many left, the cart no longer holds them: they go for the nearest wizard, so none is overlooked behind its fire. */
   few: 2,
   /** u from the well that X reaches, u round it that has to be clear of torchbearers, and s of hands that steady it (each wizard's count). */
-  reach: 4.2, clear: 4.6, hands: 2.5,
+  reach: 4.9, clear: 4.6, hands: 2.5,
   /** The keeper's ward stone: its middle, counted from the well (X reaches from anywhere on it). She stands on it, in nobody's way but her own (u round her), until s after the well is steady. */
   stone: [5, 5.1], keeper: [5, 4.3], keeperBody: 0.4, leaves: 2.6,
   /** She first calls with the stone's front edge within so many u south of a wizard, where their rune bar doesn't cover it; and again after s with the well clear and nobody at it. */
@@ -59,7 +59,7 @@ export const BASIN = {
    * sixteenth of a turn from east by south, u from the well. It is out past X's reach all round, thick by the cart, and
    * thin where the road comes in, to the north. It licks at the stone from behind and from both sides; in front there is a way on. The well itself stands clear.
    */
-  heat: 2, middle: 2.8, bare: 0.1, burns: [5.6, 5.6, 6.6, 6.2, 6.3, 6.6, 6, 5.3, 4.9, 5.1, 4.8, 5.1, 4.8, 5, 4.8, 5.2],
+  heat: 2, middle: 2.8, bare: 0.1, burns: [5.6, 5.6, 6.6, 6.2, 6.3, 6.6, 6, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5],
   /** Straw alight on the stone's far side, and a little at its front corners: where, counted from the well, and u across half of it. */
   strays: [[6.2, 2.4, 1.2], [7.6, 3.1, 1.3], [8.2, 4.6, 1.2], [8.1, 6, 1], [7.7, 7.1, 0.6], [2.6, 7.1, 0.5]],
   /** The ramp's foot, counted from the well, and how near it (or the well) a wizard wakes the place, u. */

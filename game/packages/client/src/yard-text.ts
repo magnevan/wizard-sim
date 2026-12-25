@@ -7,7 +7,7 @@ import { EL, MAX_SEATS, YARD, YST, yardDone, yardMarker, type World } from '@wiz
 import type { Token } from './key-caps';
 
 /** `press`: its keys wait for their moment, dimmed (soon), or are to be pressed this instant, lit and held down (now); else they press themselves in order. */
-export interface YardPrompt { keys: Token[]; head?: string; press?: 'soon' | 'now' }
+export interface YardPrompt { keys: Token[]; head?: string; press?: 'soon' | 'now'; /** How far the work it asks for has come, 0..1: the bar under a key to hold shows that, not the press. */ done?: number }
 
 const RMB: Token = { key: 'rmb' };
 export const WALK: YardPrompt = { head: 'Walk', keys: [{ key: 'lmb', hold: true }] };

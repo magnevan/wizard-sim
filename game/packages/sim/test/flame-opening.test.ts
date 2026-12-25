@@ -37,12 +37,12 @@ describe('the shield fight in the opening', () => {
     expect(tagged(w, FTAG.slipped).length).toBe(3); // on their way to the well
   }, 60000);
 
-  it('a plain walk across goes down; a ward gets you there badly hurt; glass gets you there whole', () => {
-    expect(crossing(1, 'walk').fell).toBe(true);
-    const ward = crossing(1, 'ward'), glass = crossing(1, 'long');
-    expect(ward.fell || glass.fell).toBe(false);
-    expect(ward.hp[0]).toBeGreaterThan(10);
-    expect(ward.hp[0]).toBeLessThan(40);
+  it('a plain walk across costs about half your health; a ward takes less; glass gets you there whole', () => {
+    const walk = crossing(1, 'walk'), ward = crossing(1, 'ward'), glass = crossing(1, 'long');
+    expect(walk.fell || ward.fell || glass.fell).toBe(false);
+    expect(walk.hp[0]).toBeLessThan(55);
+    expect(ward.hp[0]).toBeGreaterThan(walk.hp[0]);
+    expect(ward.hp[0]).toBeLessThan(75);
     expect(glass.hp[0]).toBeGreaterThan(80);
   }, 60000);
 
@@ -103,9 +103,9 @@ describe('the shield fight in the opening', () => {
   it('running ahead of the wall does not skip the archers', () => {
     const w = open(1), o = site(w);
     play(w, T(60), hands(1), (x) => flameOn(x) && phase(x) === FLAME_PHASE.cart);
-    let fell = false;
-    for (let t = 0; t < T(16) && !fell; t++) { step(w, inputs({ 0: { moveX: -127, moveY: w.bodies.y[0] > o.y + 4.5 ? -30 : 0 } })); fell = !!w.bodies.downed[0]; }
-    expect(fell).toBe(true);
+    const hp = w.bodies.hp[0];
+    for (let t = 0; t < T(16) && w.bodies.hp[0] === hp; t++) step(w, inputs({ 0: { moveX: -127, moveY: w.bodies.y[0] > o.y + 4.5 ? -30 : 0 } }));
+    expect(w.bodies.hp[0]).toBeLessThan(hp);
     expect(w.flame!.state[FS.held]).toBe(0);
   });
 

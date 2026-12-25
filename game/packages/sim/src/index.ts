@@ -37,7 +37,7 @@ export { BIND, arcShape, bindingSlots, freeBindings, fullMask, poolCap, glyphFul
 export { chargeCap, chargeOf, clipRay } from './walls';
 export { clearWay, hasWay } from './nav';
 export { step } from './step';
-export { baskingIn, looseArrow, lostInSteam } from './enemies';
+export { baskingIn, looseArrow, lostInSteam, slamRolling } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';
 export { steamAbout, steamVeil, veilLeft, veilReach } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';

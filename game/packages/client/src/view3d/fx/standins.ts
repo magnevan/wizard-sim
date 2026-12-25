@@ -30,7 +30,7 @@ import { prof } from '../../profiler';
 import { WardFx, type Warded } from './ward';
 import { aimedAt } from '../patients';
 import * as THREE from 'three';
-import {
+import { slamRolling,
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
@@ -553,7 +553,15 @@ export class Standins {
       B.circle(B.glowBuf, enc.px[p], enc.py[p], 1.2, 0.12, PORTAL, 0.6 + 0.3 * Math.sin(t * 6 + p));
     }
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-      if (b.kind[i] !== KIND.enemy || b.ai[i] !== AI.windup) continue;
+      if (b.kind[i] !== KIND.enemy) continue;
+      const rolling = slamRolling(w, i);
+      if (rolling >= 0) {
+        // the circle stays till the shockwave has crossed it, dying away behind it. why: code/2026-12-25-circle-till-the-wave-has-passed
+        const r = ARCHETYPES[b.arch[i]].slamRadius ?? 2, k = 1 - 0.7 * rolling;
+        B.ring(B.tintBuf, b.lockX[i], b.lockY[i], 0, r, SLAM, 0.12 * k, SLAM, 0.35 * k);
+        B.circle(B.tintBuf, b.lockX[i], b.lockY[i], r, 0.12, SLAM, 0.9 * k);
+      }
+      if (b.ai[i] !== AI.windup) continue;
       const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, a.windup * 60));
       if (a.attack === ATTACK.slam) {
         const r = a.slamRadius ?? 2;

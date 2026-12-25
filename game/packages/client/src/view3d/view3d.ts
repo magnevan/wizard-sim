@@ -140,8 +140,12 @@ const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new T
 /** The yard's young one, while he is the guard who fetches you (guide.ts). */
 const YOUNG_SOLDIER = 'young-soldier', SLING_SOLDIER = 'sling-soldier';
 
-/** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
-const LATE_LIGHTS = new Set(['drum']);
+/**
+ * Scenes with point lights that join only with the first frame drawn, and how many: the lessons' burst (teaching.ts), the cart fight's fire (flame.ts), the ice (ice.ts). A
+ * floor's program is compiled for the number of lights, so stand-ins hold their places while the floors compile early.
+ * NaN: floors aren't compiled early there (drum.ts, orderly.ts). why: code/2026-12-25-floors-compiled-once
+ */
+const LATE_LIGHTS: Readonly<Record<string, number>> = { opening: 1, flame: 1, ice: 1, drum: NaN };
 /** u: a body whose middle is further than this from the cursor's ray can't be under it, a brute with its arms up included. */
 const PICK_REACH = 3.2;
 /** u that a wizard's hat and robe stand out past the limbs under them. */
@@ -593,8 +597,14 @@ export class View3D implements GameView {
         if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0 || MOOD.hours);
         void stage.warmEarly(this.renderer, this.camera.cam);
       };
-      const floorsUp = (floors: THREE.Mesh[]) => { this.setLight(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
-      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_LIGHTS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
+      const late = LATE_LIGHTS[scene] ?? 0;
+      const floorsUp = (floors: THREE.Mesh[]) => {
+        this.setLight(scene);
+        const standIns = Array.from({ length: late }, () => new THREE.PointLight(0xffffff, 0));
+        for (const l of standIns) this.scene.add(l);
+        try { stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); } finally { for (const l of standIns) this.scene.remove(l); }
+      };
+      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: Number.isNaN(late) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();

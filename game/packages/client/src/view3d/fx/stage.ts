@@ -188,6 +188,9 @@ interface Group { scene: THREE.Scene; camera: THREE.Camera; objects: readonly TH
  */
 const HAND_OUT = 24, HAND_MS = 25, HAND_ASK = 8, HAND_WAIT = 500, HAND_MATS = 4;
 
+/** The program three last compiled for a material. */
+const wornProgram = (renderer: THREE.WebGLRenderer, m: THREE.Material): unknown => (renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram;
+
 /** The lights that shine in a scene now. */
 export function lightsOf(scene: THREE.Object3D): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
@@ -298,8 +301,15 @@ export class FxStage {
 
   /** Hand over the programs of some of the world's meshes now, ahead of the warm-up: they must be lit as they will be drawn. */
   warmFirst(renderer: THREE.WebGLRenderer, camera: THREE.Camera, world: THREE.Scene, meshes: readonly THREE.Object3D[]): void {
-    if (this.hold) this.compileInto(renderer, camera, world, meshes);
+    if (!this.hold) return;
+    this.compileInto(renderer, camera, world, meshes);
+    this.first.clear();
+    for (const o of meshes) for (const m of [(o as THREE.Mesh).material ?? []].flat()) this.first.set(m, wornProgram(renderer, m));
   }
+  /** What warmFirst compiled, until the warm-up after it has gone over the same materials. */
+  private readonly first = new Map<THREE.Material, unknown>();
+  /** How many of warmFirst's programs the last warm-up had to make again, for other lights or haze: 0, or that work was wasted (scripts/loading-check.mjs). */
+  madeAgain = 0;
 
   /**
    * Hand over the programs one mesh of the world's scene is drawn with, in play (newcomers.ts), its shadow's too, and give them back. `lights` are all
@@ -423,6 +433,9 @@ export class FxStage {
         programsReady([...(renderer.info.programs ?? [])] as unknown as Prog[], { told, names, current }),
       ).then(async () => {
         if (this.warming !== job) return;
+        this.madeAgain = [...this.first].filter(([m, p]) => wornProgram(renderer, m) !== p).length;
+        this.first.clear();
+        if (this.madeAgain) console.warn(`[load] ${this.madeAgain} floor shaders were compiled twice: a light or a haze joined the scene after them (view3d.ts LATE_LIGHTS)`);
         told.enter('ground', 'the ground in view');
         await painted();
       }).finally(() => {

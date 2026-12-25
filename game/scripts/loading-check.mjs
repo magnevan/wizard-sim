@@ -66,6 +66,8 @@ try {
   console.log(`stages seen on the screen: ${stages.join(', ')}`);
   // (the quick ones can come and go between two looks)
   for (const name of ['Compiling shaders', 'First frames', ...(query.includes('norehearse=1') ? [] : ['Casting every spell once'])]) if (!stages.includes(name)) fail(`the loading screen never named the stage "${name}"`);
+  const again = await p.evaluate(() => window.wizardSim.view.spells.stage.madeAgain);
+  if (again) fail(`${again} floor shaders were compiled twice (view3d.ts LATE_LIGHTS)`);
   const programs = await p.evaluate(() => window.wizardSim.view.renderer.info.programs?.length ?? 0);
   await p.evaluate(() => { window.wizardSim.perf.frame.length = 0; });
   await sleep(500);

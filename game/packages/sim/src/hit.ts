@@ -160,8 +160,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (!(src >= 0 && b.team[src] === b.team[t])) meetRing(w, t, earth > 0, fire ? EL.fire : water ? EL.water : cold || ice ? EL.cold : lightning ? EL.lightning : arcane ? EL.arcane : life ? EL.life : 0);
     return 0;
   }
-  // Enemy blows and arrows are physical, whatever they carry.
-  const physical = o.shot || (src >= MAX_SEATS && b.kind[src] === KIND.enemy);
+  // Enemy blows and arrows are physical, whatever they carry; a caster's spell (casters.ts) is its element.
+  const physical = o.shot || (!o.spell && src >= MAX_SEATS && b.kind[src] === KIND.enemy);
 
   // Spell shaping (a plain blade held once the technique is unlocked): your harm spares allies, your heals spare enemies.
   if (srcSeat >= 0 && shapes(w, srcSeat) && t !== src) {
@@ -266,7 +266,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale * past(EL.water));
     if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * past(EL.water));
     // Water can finish what Cold started, so the order doesn't matter. (Cold in the same spell goes through its own branch; Fire would only thaw it.)
-    if (!cold && !ice && !fire && !o.scald) tryFreeze(w, t);
+    if (!cold && !ice && !fire && !o.scald) tryFreeze(w, t, src);
   }
   if (fire) {
     // Fire on ice is spent freeing the body; on a chilled one each rune thaws some, and what is left of the flame burns
@@ -291,7 +291,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // a Cold-coated ward refuses the chill (Ice's or Cold's), and Ice's impact above is matter it can't refuse
     const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) * past(EL.cold);
     addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * coldK);
-    if (wasWet) tryFreeze(w, t);
+    if (wasWet) tryFreeze(w, t, src);
   }
   if (lightning) {
     const col = physical ? RES.physical : RES.lightning, lr = guard ? resist(w, tSeat, col) : 0;
@@ -402,10 +402,10 @@ export function dry(w: World, t: number, amount: number): void {
   if (b.soak[t] <= 0) { b.soak[t] = 0; b.wet[t] = 0; }
 }
 
-/** A wet body cold enough freezes. */
-export function tryFreeze(w: World, t: number): void {
+/** A wet body cold enough freezes. `src`: whose cold or water it is, -1 the ground's. */
+export function tryFreeze(w: World, t: number, src = -1): void {
   const b = w.bodies;
-  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t)) freezeBody(w, t);
+  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t)) freezeBody(w, t, src);
 }
 
 /** Wizards and the guards beside them thaw sooner than enemies: they can do nothing meanwhile. */
@@ -419,9 +419,10 @@ export function freezeTime(w: World, t: number): number {
 }
 
 /** The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
-export function freezeBody(w: World, t: number): void {
+export function freezeBody(w: World, t: number, src = -1): void {
   const b = w.bodies;
-  b.frozen[t] = T(freezeTime(w, t));
+  const foe = b.kind[t] === KIND.wizard && src >= MAX_SEATS && b.kind[src] === KIND.enemy;
+  b.frozen[t] = T(foe ? Math.min(STATUS.freezeByFoe, freezeTime(w, t)) : freezeTime(w, t));
   b.chill[t] *= STATUS.freezeKeeps;
   b.wet[t] = 0;
   w.events.push({ tick: w.clock[0], kind: 'freeze', who: t, x: b.x[t], y: b.y[t] });

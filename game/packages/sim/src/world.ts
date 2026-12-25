@@ -370,8 +370,12 @@ export const EV = {
   riftOpen: 49, riftShut: 50, riftOut: 51,
   /** A Water spray put out burning floor there (note, who = the sprayer). */
   quench: 52,
+  /** Notes from a goblin caster (casters.ts; who: the body, look: his element): he begins a spell at (x2, y2), out in `amount` s; and Arcane has undone him, goblins within `amount` u with him. */
+  castBegins: 53, castUndone: 54,
+  /** Notes from the court's wide portal (court-fight.ts; who: the rift): Arcane snapped it on two fists; and the brute tears it open. */
+  riftCaught: 55, riftTorn: 56,
   /** A note as the hands on a machine are done with it at (x, y) (mending.ts; look: its element). */
-  mended: 53,
+  mended: 57,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -809,6 +813,14 @@ export interface EnemyMagic {
   /** Ticks for which Arcane doesn't shut it yet, only bites; and the tick it last did. */
   firm: Int32Array; bit: Int32Array;
   tear: Uint8Array; from: Uint8Array; glassT: Int32Array;
+  /**
+   * Casters (casters.ts), per body: element (0: none), ticks into a cast + 1 (0: none), ticks to the next, whom it is for, health as it
+   * began, the way he faces in it, where it lands (Fire's ground, a spray's or beam's far end), ticks his ground still burns, which way
+   * he steps next, and ticks before Arcane can floor him again.
+   */
+  el: Uint8Array; cast: Int32Array; rest: Int32Array; onto: Int16Array; was: Float64Array; face0: Float64Array; cx: Float64Array; cy: Float64Array; laid: Int32Array; side: Uint8Array; undone: Int32Array;
+  /** Where Fire's ground lies that still burns, and whom it was laid for: his next cast has its own (cx, cy, onto). */
+  lx: Float64Array; ly: Float64Array; lonto: Int16Array;
 }
 
 /** People who lead the way (guide.ts): per leader ints and places along their route, and per seat ticks without input. */

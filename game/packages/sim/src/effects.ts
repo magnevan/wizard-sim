@@ -554,13 +554,13 @@ const SPRAY_BAY = 6, SPRAY_WIDE = 0.8;
 /**
  * One tick of a channel (beam, spray, arc) from body `src`, aimed at `face`. With `from`, it runs from a
  * turret's spot (or the Echo's): the hits are still `src`'s, but the channel keeps its own clock and its own far end. A
- * turret also gives how far off its target is (`aimD`).
+ * turret also gives how far off its target is (`aimD`). `power`: a share of its strength.
  */
-export function channelTick(w: World, src: number, spec: SpellSpec, face: number, from?: { x: number; y: number; t: number; aimD?: number; end: (ex: number, ey: number) => void }): void {
+export function channelTick(w: World, src: number, spec: SpellSpec, face: number, from?: { x: number; y: number; t: number; aimD?: number; power?: number; end: (ex: number, ey: number) => void }): void {
   const mends = spec.heal && from?.aimD !== undefined; // a healing turret mends its owner too; your own hands and your Echo never do
   const b = w.bodies, s = w.seats, x = from ? from.x : b.x[src], y = from ? from.y : b.y[src], p = spellPayload(spec);
   const dx = cosTurns(face), dy = sinTurns(face);
-  const rate = COMBAT.channelRate * DT * (spec.heal ? 1 : spec.shape === 'beam' ? SHAPES.beamPower : SHAPES.sprayPower);
+  const rate = COMBAT.channelRate * DT * (from?.power ?? 1) * (spec.heal ? 1 : spec.shape === 'beam' ? SHAPES.beamPower : SHAPES.sprayPower);
   const t = from ? from.t : s.chanTicks[src];
   setHitKind(HIT_KIND.channel);
   const cools = !spec.heal && (spec.counts[EL.cold - 1] > 0 || spec.counts[EL.ice - 1] > 0); // Cold through steam condenses it

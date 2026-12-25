@@ -7,7 +7,7 @@
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
 import { harborModel } from './harbor-folk';
-import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
+import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
   heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
 } from '@wizard-sim/sim';
@@ -95,6 +95,12 @@ const looked = (model: string, id: string): string => liveMeta(model)?.looks?.[i
 const LEADER_MODEL = ['young-soldier~guard', 'nurse', 'guard'];
 /** Who the shield fight brings (sim flame.ts, slipped.ts): the archers, the goblins at the cart, and the young guard with the news. */
 export const FLAME_MODELS = ['archer', 'raider-hooded', 'raider-goggles', TORCHBEARER.model, LEADER_MODEL[0]];
+/**
+ * The four soldiers who come to the last fight (sim court-fight.ts), whom the party has met on the way: the one from the lawn, the young guard of the
+ * shield fight, and the two who held each other up by the wall below the battery. Where the one on the lawn was left lying, somebody from the camp comes.
+ */
+export const FRIENDS = ['guard', LEADER_MODEL[0], 'wounded2~pair-0', 'wounded~pair-1'], CAMP_FRIEND = 'young-soldier~joss';
+const friendModel = (w: World, i: number): string | undefined => { const n = courtFriend(w, i); return n === 0 && w.ambush && soldierFallen(w) ? CAMP_FRIEND : FRIENDS[n]; };
 /** Leader n's model: who leads west is one of the patients, or the guard. */
 const leaderModel = (w: World, n: number): string => (n === WEST_LEAD && leadWho(w) >= 0 ? patientModel(leadWho(w)) : LEADER_MODEL[n]);
 export const patientModel = (k: number): string => looked(PATIENTS[k].model, PATIENTS[k].id);
@@ -114,6 +120,7 @@ export class BodyTrack {
   private turnOwe = new Float64Array(MAX_BODIES);
   private flashT = new Float64Array(MAX_BODIES).fill(-9);
   private flashSoft = new Uint8Array(MAX_BODIES);
+  private flashFar = new Uint8Array(MAX_BODIES);
   /** Each body's last real hit, for its recoil (bodies.ts): when, the unit direction away from who dealt it (sim x, y), how hard. */
   private recT = new Float64Array(MAX_BODIES).fill(-9);
   private recX = new Float32Array(MAX_BODIES);
@@ -216,6 +223,8 @@ export class BodyTrack {
         // a repeat hit, or one on a burning body (burning is spent as a steady trickle of hits), only glimmers: as full
         // flashes they keep burning goblins ghost-white
         this.flashSoft[e.who] = t - this.flashT[e.who] < 0.35 || b.burn[e.who] > 0 ? 1 : 0;
+        // blows that soldiers and goblins trade only glimmer too: the white is for what a wizard deals or takes (a goblin's blow names nobody)
+        this.flashFar[e.who] = e.who >= MAX_SEATS && !((e.src ?? -1) >= 0 && e.src! < MAX_SEATS) ? 1 : 0;
         // a beam's first hit flashes (and flinches) as its look reaches the body, not at the sim's first tick
         // why: code/2026-12-14-beam-status-wait
         const at = t + ((arriving ??= beamsArriving(w)).get(e.who) ?? 0);
@@ -380,7 +389,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
+    s.slug = arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;
@@ -418,7 +427,7 @@ export class BodyTrack {
     const fa = t - this.flashT[i];
     const ha = t - this.hurtAt[i] - this.stops.victimLag(i, t);   // held still through a hit-stop, as the recoil
     s.hurtT = ha >= 0 && ha < HURT_S ? ha : NaN;
-    s.flash = fa < 0 ? 0 : this.flashSoft[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
+    s.flash = fa < 0 ? 0 : this.flashSoft[i] || this.flashFar[i] ? (fa < 0.08 ? 4 : 0) : fa < 0.05 ? 16 : fa < 0.1 ? 9 : fa < 0.18 ? 4 : 0;
     s.dead = b.downed[i] ? 1 : b.down[i] > 0 ? 0.7 : 0;
     s.fell = t - this.fellAt[i]; s.toUp = this.upAt[i] - t; s.fallFace = this.fallFace[i]; s.revived = this.revived[i];
     if (s.toUp < -riseTail(s.revived > 0)) s.fell = NaN;

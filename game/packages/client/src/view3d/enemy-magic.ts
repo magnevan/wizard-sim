@@ -15,6 +15,7 @@ import { modelLoader } from '../world/gltf';
 import type { Bodies3D } from './bodies';
 import { SHAMAN } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
+import { CasterLook, castPose, levelled } from './caster-look';
 import { TickList } from './fx/tick-list';
 import { HASH, STEP, Tear, flinch, nextOne, type Leaver } from './portal';
 
@@ -22,7 +23,7 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 
 /** The pane, u: how tall and how thick, and s it takes to rise, to sink again when it is let go, and its shards to be gone. */
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
-const SHAMANS = 8, UP = new THREE.Vector3(0, 1, 0);
+const SHAMANS = 16, UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
 
 const PANE_VERT = /* glsl */ `
@@ -175,20 +176,26 @@ function loadStaff(use: (m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardM
 }
 /** s his clip for holding a portal open runs before it starts over. */
 const HAUL_S = liveMeta(SHAMAN.model)?.clips.haul?.duration ?? 1;
+/** A holder's strain: how often he throws his weight back (rad/s), how far that takes him (u) and tips him (rad), and u he is dragged in as his portal flinches. */
+const STRAIN = { often: 2.6, back: 0.16, lean: 0.24, dragged: 0.9 } as const;
 /** u from the grip to the middle of the crook. */
 const CROOK = 1.18;
 
-/** How he holds himself: a little bent, the staff up in one hand, the other out to the portal he holds; and a goblin stepping out of one starts from behind it. */
-export function shamanBodyFx(w: World, i: number): BodyFx | null {
+/** How he holds himself: a little bent, the staff up in one hand, the other out to the portal he holds, or as he casts (caster-look.ts); and a goblin stepping out of one starts from behind it. */
+export function shamanBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.magic || i < MAX_SEATS || w.bodies.kind[i] !== KIND.enemy || w.bodies.arch[i] !== ARCH.shaman) return null;
   const b = w.bodies, base: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
   if (b.down[i] || b.frozen[i]) return base;
   if (b.stun[i]) return { ...base, stoop: 0.75, reach: [0.2, 0.5, -0.1] };
   const rift = riftHeldBy(w, i), holds = rift >= 0, sway = 0.07 * Math.sin(w.clock[0] / 11 + i), up = b.ai[i] === AI.windup ? Math.min(1, b.aiT[i] / T(0.6)) * 0.55 : 0;
-  // holding a portal he hauls: braced and leaning back (his model's own clip), with an arm out to it
-  const hurt = holds ? flinch(w, rift) : 0;
-  if (hurt > 0.05) return { ...base, move: 'haul', t: (w.clock[0] / 60 + i * 0.9) % HAUL_S, reach: [0.95, 0.6, 0.75], stoop: 0.85 * hurt, flash: 0.7 * hurt };
-  if (holds) return { ...base, move: 'haul', t: (w.clock[0] / 60 + i * 0.9) % HAUL_S, reach: [0.95, 0.6, 0.75 + sway] };
+  if (holds) {
+    // he hauls: braced (his model's own clip) with an arm out to it, his weight thrown back again and again; and as it flinches it drags him a step in
+    const now = (w.clock[0] + alpha) / 60, hurt = flinch(w, rift, w.clock[0] + alpha), m = w.magic, dx = m.x[rift] - b.x[i], dy = m.y[rift] - b.y[i], d = Math.hypot(dx, dy) || 1, heave = Math.max(0, Math.sin(now * STRAIN.often + i * 2.1)) ** 2;
+    const drag = Math.min(STRAIN.dragged, d * 0.5) * hurt - STRAIN.back * heave * (1 - hurt);
+    return { ...base, move: 'haul', t: (now + i * 0.9) % HAUL_S, reach: [0.95, 0.6, 0.75 + sway], off: [dx / d * drag, dy / d * drag], lean: STRAIN.lean * (0.45 + 0.55 * heave) * (1 - 2.2 * hurt), away: [-dx / d, -dy / d], stoop: 0.85 * hurt, flash: 0.7 * hurt };
+  }
+  const cast = castPose(w, i, base, alpha);
+  if (cast) return cast;
   return { ...base, stoop: 0.18, reach: [0.25, 1, 0.45 + sway + up] };
 }
 
@@ -219,6 +226,7 @@ export class EnemyMagicView {
   private readonly staffs: THREE.InstancedMesh;
   private readonly box = new THREE.BoxGeometry(1, 1, 1);
   private readonly bits = shardGeometry();
+  private readonly casters = new CasterLook();
   private readonly blows = new TickList<Blow>((r) => r, () => 20);
   private readonly ends = new TickList<End>((r) => r, (r) => (r.broke ? PANE.falls : PANE.sinks));
   /** Who has just come out: of which portal, after the one of which tick, from how far behind it (u), and which way (sim, a unit vector). */
@@ -236,6 +244,7 @@ export class EnemyMagicView {
     this.staffs.castShadow = this.staffs.receiveShadow = true; this.staffs.frustumCulled = false; this.staffs.count = 0;
     loadStaff((m) => { this.staffs.geometry = m.geometry; this.staffs.material = m.material; this.root.add(this.staffs); });
     for (let k = 0; k < MAX_RIFTS; k++) { const t = new Tear(); this.tears.push(t); this.root.add(t.group, ...t.strands); }
+    this.root.add(this.casters.group);
     parent.add(this.root);
   }
 
@@ -246,6 +255,7 @@ export class EnemyMagicView {
     if (!w.magic) return;
     const tick = w.clock[0], wl = w.walls;
     this.blows.rewind(tick - 1); this.ends.rewind(tick - 1); this.outs.rewind(tick - 1); for (const x of this.exits) x.rewind(tick - 1); // (a tick stepped again replaces what was kept of it)
+    this.casters.afterStep(w);
     for (const e of w.events) {
       if (e.ev === EV.riftOut) {
         const rift = riftAt(w, e.x ?? 0, e.y ?? 0);
@@ -273,7 +283,7 @@ export class EnemyMagicView {
 
   rewind(w: World): void {
     const tick = w.clock[0], wl = w.walls;
-    this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick); for (const x of this.exits) x.rewind(tick);
+    this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick); for (const x of this.exits) x.rewind(tick); this.casters.rewind(tick);
     this.stood = new Map();
     if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
   }
@@ -297,7 +307,7 @@ export class EnemyMagicView {
   bodyFx(w: World, i: number, alpha: number): BodyFx | null {
     if (!w.magic) return null;
     const go = this.toGo(w, i, w.clock[0] + alpha);
-    if (!go) return shamanBodyFx(w, i);
+    if (!go) return shamanBodyFx(w, i, alpha);
     return { lift: 0, off: [-go.out.dx * go.back, -go.out.dy * go.back], lean: 0, away: [1, 0], flash: 0 };
   }
 
@@ -308,7 +318,8 @@ export class EnemyMagicView {
     // out of the scene while there is none of it in the world: a hidden part is still walked every frame
     if (!this.any(w, bodies)) { this.root.removeFromParent(); return; }
     if (!this.root.parent) this.parent.add(this.root);
-    const tips = this.dress(w, bodies);
+    const tips = this.dress(w, bodies, t * 60 - w.clock[0]);
+    this.casters.sync(w, t, tips, ground);
     this.tears.forEach((r, k) => {
       const now: Leaver[] = this.outs.items.filter((o) => o.rift === k).flatMap((o) => { const go = this.toGo(w, o.who, t * 60); return go ? [{ s: go.s, x: go.x, from: o.from, n: o.n }] : []; });
       const last = this.exits[k].items.at(-1)?.tick ?? -1e6;
@@ -322,14 +333,14 @@ export class EnemyMagicView {
   }
 
   private any(w: World, bodies: Bodies3D): boolean {
-    if (this.ends.items.length || w.magic!.st.some((st) => st !== RIFT.none)) return true;
+    if (this.ends.items.length || this.casters.busy || w.magic!.st.some((st) => st !== RIFT.none)) return true;
     for (const _ of bodies.drawn(w, ARCH.shaman)) return true;
     for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) return true;
     return false;
   }
 
   /** The staff in every shaman's hand, standing or fallen. Returns their crooks, by body. */
-  private dress(w: World, bodies: Bodies3D): Map<number, THREE.Vector3> {
+  private dress(w: World, bodies: Bodies3D, alpha: number): Map<number, THREE.Vector3> {
     const tips = new Map<number, THREE.Vector3>(), at = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
     let n = 0;
     for (const d of bodies.drawn(w, ARCH.shaman)) {
@@ -338,7 +349,7 @@ export class EnemyMagicView {
       const joints = jointsOf(d.inst.root);
       if (!joints) continue;
       const [elbow, hand] = joints.map((j, q) => j.getWorldPosition(AT[q]));
-      const along = hand.clone().sub(elbow).normalize(), lean = along.clone().addScaledVector(UP, d.dead < 0 ? 2.4 : 0).normalize(), grip = hand.clone().addScaledVector(along, 0.1);
+      const along = hand.clone().sub(elbow).normalize(), lean = along.clone().addScaledVector(UP, d.dead < 0 ? 2.4 : 0).normalize().lerp(new THREE.Vector3(Math.cos(d.face), 0.12, Math.sin(d.face)), d.dead < 0 ? 0.9 * levelled(w, d.who, alpha) : 0).normalize(), grip = hand.clone().addScaledVector(along, 0.1);
       this.staffs.setMatrixAt(n++, at.compose(grip, new THREE.Quaternion().setFromUnitVectors(UP, lean), one));
       if (d.dead < 0) tips.set(d.who, grip.addScaledVector(lean, CROOK));
     }

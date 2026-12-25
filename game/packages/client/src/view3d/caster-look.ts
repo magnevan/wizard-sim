@@ -1,0 +1,170 @@
+/**
+ * The goblins who cast, as seen (sim casters.ts): each one's element glowing in the crook of his staff, brighter as he
+ * casts; the ground that Fire has marked, until it burns; and the violet ring that Arcane leaves round one it has undone.
+ * His frost and his mending are the wizards' own effects (fx/foe-casts.ts), his glass is a shaman's (enemy-magic.ts).
+ * why: design/2026-12-24-casters-that-cast
+ */
+import * as THREE from 'three';
+import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, castSpec, castTime, elementOf, placeRadius, riftHeldBy, type World } from '@wizard-sim/sim';
+import { crooks } from './fx/foe-casts';
+import type { BodyFx } from './fx/infusion';
+import { TickList } from './fx/tick-list';
+import { HASH } from './portal';
+
+type Ground = (x: number, y: number) => THREE.Vector3;
+
+/** What glows in his staff, by element: strong enough to tell the four apart on pale stone. Violet as he is undone. */
+const GLOW: Readonly<Record<number, readonly [number, number, number]>> = { [EL.fire]: [1, 0.3, 0.03], [EL.cold]: [0.2, 0.66, 1], [EL.life]: [0.22, 0.92, 0.2], [EL.shield]: [0.62, 1, 0.84], [EL.arcane]: [0.62, 0.18, 1] };
+const MANY = 16, MARKS = 4, RINGS = 4;
+/** s the violet ring takes to be gone. */
+const UNDONE = 0.75;
+
+/** Laid over what is there: added alone, light on the evening's pale stone is lost. */
+const OVER: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+const OUT = '\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}';
+
+const GLOW_VERT = /* glsl */ `
+attribute float aWho; varying vec2 vUv; varying vec4 vCol; varying float vSeed;
+uniform vec4 uAt[${MANY}]; uniform vec4 uCol[${MANY}];   // where it is and how big (u); its colour and how much it casts, 0..1
+void main() {
+  int k = int(aWho); vec4 at = uAt[k]; vUv = uv * 2. - 1.; vCol = uCol[k]; vSeed = aWho;
+  vec4 m = viewMatrix * vec4(at.xyz, 1.); m.xy += vUv * at.w; m.z += .25; gl_Position = projectionMatrix * m;
+}`;
+const GLOW_FRAG = /* glsl */ `
+varying vec2 vUv; varying vec4 vCol; varying float vSeed; uniform float uT;
+${HASH}
+void main() {
+  float r = length(vUv), a = atan(vUv.y, vUv.x), much = vCol.a;
+  float beat = .85 + .15 * sin(uT * (5. + 9. * much) + vSeed * 2.1);
+  float wisp = vnoise(vec2(a * 2.4 + vSeed * 5., r * 5. - uT * (1.5 + 3. * much)));
+  float core = 1. - smoothstep(.10, .24, r), halo = pow(max(0., 1. - r), 2.2) * (.55 + .7 * wisp) * beat;
+  // cast, it throws rays
+  halo += much * pow(max(0., 1. - r), 1.4) * pow(abs(sin(a * 3. + uT * 1.7)), 14.) * .8;
+  gl_FragColor = vec4(vCol.rgb * halo * 1.5 + mix(vCol.rgb, vec3(1.), .5) * core * 1.1, clamp(halo * .75 + core, 0., 1.));${OUT}`;
+
+/** The warning: scorched stone out to where it will burn, cracks that light up, and a ring of fire that runs out to the rim as the time is up. */
+const MARK_VERT = 'varying vec2 vAt; uniform float uR; void main() { vAt = position.xz * uR * 1.25; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uR * 1.25, 0., position.z * uR * 1.25, 1.); }';
+const MARK_FRAG = /* glsl */ `
+varying vec2 vAt; uniform float uR, uK, uT, uSeed;
+${HASH}
+float edge(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float a = 8., b = 8.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + h22(i + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+  return sqrt(b) - sqrt(a);
+}
+void main() {
+  float r = length(vAt), n = vnoise(vAt * 2.3 + uSeed), rag = r + (n - .5) * .35, inside = 1. - smoothstep(uR - .15, uR + .02, rag);
+  float run = uR * uK, lit = inside * (1. - smoothstep(run - .1, run + .25, rag));
+  float crack = (1. - smoothstep(.02, .12, edge(vAt * 1.25 + uSeed))) * lit, front = exp(-abs(rag - run) * 7.) * step(rag, uR);
+  float rim = exp(-abs(rag - uR + .06) * 9.), flick = .75 + .5 * vnoise(vec2(atan(vAt.y, vAt.x) * 5., uT * 7.));
+  vec3 fire = vec3(1., .22, .015), hot = vec3(1., .62, .14);
+  float in1 = smoothstep(0., .12, uK);
+  vec3 col = vec3(.035, .014, .010) * inside * .6 + fire * (rim * (.7 + .6 * uK) * flick + front * 1.1) + mix(fire, hot, uK) * crack * (.6 + 1.1 * uK) + fire * lit * .16 * uK;
+  float a = max(inside * (.62 + .16 * uK), max(rim * .95, max(front * .9, crack)));
+  gl_FragColor = vec4(col, a) * in1;${OUT}`;
+
+/** Arcane has undone him: a ring runs out to where goblins went down, and his magic goes up in rags. */
+const RING_FRAG = /* glsl */ `
+varying vec2 vAt; uniform float uR, uK, uT, uSeed;
+${HASH}
+void main() {
+  float r = length(vAt), a = atan(vAt.y, vAt.x), e = 1. - (1. - uK) * (1. - uK) * (1. - uK), run = uR * e;
+  float n = vnoise(vec2(a * 3. + uSeed, r * 1.7 - uT * 2.)), d = r - run + (n - .5) * .5;
+  float ring = exp(-abs(d) * 5.) + .45 * exp(-max(0., -d) * 1.5) * step(d, 0.) * (.4 + n);
+  float k = ring * (1. - uK) * (1. - smoothstep(uR * 1.05, uR * 1.22, r));
+  gl_FragColor = vec4(mix(vec3(.45, .12, 1.), vec3(.95, .75, 1.), clamp(ring - .6, 0., 1.)) * k * 1.3, k * .55);${OUT}`;
+
+/** A flat pool of light or scorched ground on the floor. */
+class Patch {
+  readonly mesh: THREE.Mesh;
+  private readonly u = { uR: { value: 1 }, uK: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 } };
+  constructor(plane: THREE.BufferGeometry, frag: string) {
+    this.mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({ vertexShader: MARK_VERT, fragmentShader: frag, uniforms: this.u, ...OVER }));
+    this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  show(at: THREE.Vector3, r: number, k: number, t: number, seed: number): void {
+    this.mesh.visible = true; this.mesh.position.set(at.x, at.y + 0.06, at.z);
+    this.u.uR.value = r; this.u.uK.value = k; this.u.uT.value = t; this.u.uSeed.value = seed;
+  }
+}
+
+/** How far shaman i is into his warning (0..1) and how much of his spell is out (0..1, eased in); null while he casts nothing. */
+export function casting(w: World, i: number, alpha = 0): { el: number; warns: number; out: number } | null {
+  const t = castTime(w, i, alpha), el = elementOf(w, i);
+  if (t === undefined || !el) return null;
+  const s = el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : CASTER.shield;
+  return { el, warns: Math.min(1, t / s.warns), out: Math.max(0, Math.min(1, (t - s.warns) / 0.2)) };
+}
+
+/** How a goblin who casts stands: Fire's both arms up, then flung out; Cold's staff levelled at you; Life's and Shield's held out to a friend. */
+export function castPose(w: World, i: number, base: BodyFx, alpha: number): BodyFx | null {
+  const c = casting(w, i, alpha);
+  if (!c) return null;
+  const k = c.warns * (2 - c.warns), shake = 0.04 * Math.sin((w.clock[0] + alpha) * 0.9 + i);
+  if (c.el === EL.fire) return { ...base, stoop: -0.12 * k + 0.5 * c.out, reach: [k, 1, 0.45 + 0.95 * k - 1.15 * c.out + shake, 0.8] };
+  if (c.el === EL.cold) return { ...base, stoop: 0.18 + 0.2 * k, reach: [0.85 * k, 1, 0.45 - 0.5 * k + shake * c.out, 0.25] };
+  if (c.el === EL.life) return { ...base, stoop: 0.05, reach: [k, 1, 0.45 + 0.25 * k + shake * c.out, 0.5] };
+  return { ...base, stoop: 0.3 * k, reach: [k, 1, 0.2 + shake, 0.7] };
+}
+
+/** How far he has levelled his staff at whoever he is about to freeze, 0..1. */
+export const levelled = (w: World, i: number, alpha = 0): number => { const c = casting(w, i, alpha); return c?.el === EL.cold ? c.warns * c.warns * (3 - 2 * c.warns) : 0; };
+
+export class CasterLook {
+  readonly group = new THREE.Group();
+  private readonly g = { uAt: { value: Array.from({ length: MANY }, () => new THREE.Vector4()) }, uCol: { value: Array.from({ length: MANY }, () => new THREE.Vector4()) }, uT: { value: 0 } };
+  private readonly glows: THREE.Mesh;
+  private readonly marks: Patch[];
+  private readonly rings: Patch[];
+  private readonly undone = new TickList<{ tick: number; who: number; x: number; y: number; r: number }>((r) => r, () => UNDONE);
+
+  constructor() {
+    const quad = new THREE.PlaneGeometry(1, 1), uv = quad.attributes.uv, index = quad.index!, U: number[] = [], W: number[] = [];
+    for (let k = 0; k < MANY; k++) for (let j = 0; j < index.count; j++) { const v = index.getX(j); U.push(uv.getX(v), uv.getY(v)); W.push(k); }
+    const cards = new THREE.BufferGeometry();
+    cards.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(W.length * 3), 3)); cards.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); cards.setAttribute('aWho', new THREE.Float32BufferAttribute(W, 1));
+    this.glows = new THREE.Mesh(cards, new THREE.ShaderMaterial({ vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG, uniforms: this.g, ...OVER }));
+    this.glows.frustumCulled = false; this.glows.renderOrder = 5;
+    const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.marks = Array.from({ length: MARKS }, () => new Patch(flat, MARK_FRAG)); this.rings = Array.from({ length: RINGS }, () => new Patch(flat, RING_FRAG));
+    this.group.add(this.glows, ...[...this.marks, ...this.rings].map((p) => p.mesh));
+  }
+
+  afterStep(w: World): void {
+    const tick = w.clock[0];
+    this.undone.rewind(tick - 1);
+    for (const e of w.events) if (e.ev === EV.castUndone) this.undone.push({ tick, who: e.who, x: e.x ?? 0, y: e.y ?? 0, r: e.amount ?? CASTER.undone.near });
+    this.undone.prune(tick);
+  }
+  rewind(tick: number): void { this.undone.rewind(tick); }
+  /** Is there still something of theirs to draw with none of them about? */
+  get busy(): boolean { return this.undone.length > 0; }
+
+  /** `tips`: the crooks of the staffs, by body. */
+  sync(w: World, t: number, tips: ReadonlyMap<number, THREE.Vector3>, ground: Ground): void {
+    const alpha = Math.max(0, t * 60 - w.clock[0]), b = w.bodies, m = w.magic!;
+    crooks.clear();
+    let n = 0, k = 0;
+    this.g.uT.value = t;
+    for (const [i, tip] of tips) {
+      const el = elementOf(w, i);
+      if (!el || n >= MANY) continue;
+      const foot = ground(b.x[i], b.y[i]);
+      crooks.set(i, [b.x[i] + tip.x - foot.x, tip.y, b.y[i] + tip.z - foot.z]);
+      const c = casting(w, i, alpha), much = c ? Math.max(c.warns * 0.8, c.out) : 0, dim = m.undone[i] > 0 && b.stun[i] > 0, holds = riftHeldBy(w, i) >= 0, rgb = GLOW[el];
+      this.g.uAt.value[n].set(tip.x, tip.y, tip.z, dim ? 0.22 : (holds ? 0.5 : 0.62) + 0.55 * much);
+      this.g.uCol.value[n++].set(rgb[0], rgb[1], rgb[2], much);
+    }
+    this.glows.visible = n > 0;
+    for (; n < MANY; n++) this.g.uAt.value[n].set(0, -999, 0, 0);
+    for (let i = MAX_SEATS; i < MAX_BODIES && k < MARKS; i++) {
+      const c = m.el[i] === EL.fire ? casting(w, i, alpha) : null;
+      if (!c || c.warns >= 1) continue;
+      this.marks[k++].show(ground(m.cx[i], m.cy[i]), placeRadius(w, i, castSpec(EL.fire)), c.warns, t, i * 1.7);
+    }
+    for (; k < MARKS; k++) this.marks[k].mesh.visible = false;
+    k = 0;
+    for (const u of this.undone.items) { const s = t - u.tick / 60; if (s >= 0 && s < UNDONE && k < RINGS) this.rings[k++].show(ground(u.x, u.y), u.r, s / UNDONE, t, u.who); }
+    for (; k < RINGS; k++) this.rings[k].mesh.visible = false;
+  }
+}

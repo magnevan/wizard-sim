@@ -5,9 +5,10 @@
  * rollback see the same. The lanterns on the bench are drawn with the morning's (teaching.ts). why: design/2026-12-24-the-way-back
  */
 import * as THREE from 'three';
-import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeLook, homeLooked, homeWalker, homeWave, homeWayLeft, lanternFor, nearestSeat, wayDark, type World } from '@wizard-sim/sim';
+import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeLook, homeLooked, homeWalker, homeWave, homeWayLeft, lanternFor, nearestSeat, soldierFallen, wayDark, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
+import { CAMP_FRIEND, FRIENDS } from './bodies-track';
 import { setChannelGlow } from '../world/kit-inlay';
 import { LAMP_PANE, setWallGlow } from '../world/kit-lights';
 import { BODY_SCALE } from './bodies';
@@ -57,16 +58,16 @@ export const burstLevel = (s: number): number => (s <= 0 || s >= BURST.lasts ? 0
 const PEOPLE: readonly { slug: string; at: At; move: string; to: readonly At[]; after?: number; joy?: readonly [string, number, number]; holds?: readonly string[] }[] = [
   // west of the star, the infirmary's: the nurse, and two who can stand again
   { slug: 'nurse', at: [-19.4, 1.2], move: 'idle', to: [[-5.4, 1]] },
-  { slug: 'wounded2', at: [-21.2, -0.4], move: 'idle', to: [[-7.4, 0.6]] },
+  { slug: 'wounded2~pair-0', at: [-21.2, -0.4], move: 'idle', to: [[-7.4, 0.6]] },
   { slug: 'wounded~dock-porter', at: [-20.1, 3.9], move: 'idle', to: [[-5.6, 3.5]] },
   // north of it, the water well's keeper and the harbor's people, who go round the statue
   { slug: 'well-keeper', at: [-17.6, -2.6], move: 'idle', to: [[-11, 0.8], [-9.6, -0.4]], holds: ['wrench'] },
   { slug: 'wounded~dock-cook', at: [-15.4, -4.3], move: 'idle', to: [[-13, 1], [-7.9, 2.9]] },
   { slug: 'young-soldier~dock-boy', at: [-13.8, -3.6], move: 'idle', to: [[-11.5, 0.8], [-3.5, 1.6]] },
   { slug: 'wounded2~dock-sister', at: [-16.6, -5.2], move: 'idle', to: [[-14, 1], [-10.1, 1.9]] },
-  // east of it, the guards and the first of the morning's graduates
+  // east of it, two of the soldiers who came to the last fight, and the first of the morning's graduates
   { slug: 'guard', at: [-0.6, 2.7], move: 'idle', to: [[2.3, 1.4]] },
-  { slug: 'young-soldier', at: [1.2, 4], move: 'idle', to: [[3.8, 3.4]] },
+  { slug: 'young-soldier~guard', at: [1.2, 4], move: 'idle', to: [[3.8, 3.4]] },
   { slug: 'graduate-2', at: [-4.6, -1], move: 'watch', to: [], joy: ['cheer', 0.3, 2.6], holds: ['hilt-left'] },
   { slug: 'graduate-1', at: [-18.6, 7], move: 'watch', to: [[-1.4, 2.6]], after: 2.4, joy: ['cheer', 4.6, 3.6], holds: ['hilt'] },
 ];
@@ -75,6 +76,8 @@ const GATHER = 1.4, APART = 0.12, STROLL = 3.1;
 /** Half-life (s) of the blend from one move into the next, and how fast they turn (per s). */
 const BLEND = 0.12, TURN = 5;
 
+/** Whose model they have: where the soldier on the lawn was left lying, the one who took his place in the last fight stands here too. */
+const slugOf = (w: World, p: { slug: string }): string => (p.slug === FRIENDS[0] && soldierFallen(w) ? CAMP_FRIEND : p.slug);
 /** s since the first lantern lit; negative before. */
 const firstLit = (w: World): number => { let s = -1; for (let i = 0; i < MAX_SEATS; i++) s = Math.max(s, lanternFor(w, i)); return s; };
 /** Where the nth of PEOPLE is, u from the bench's marker, `lit` s after the first lantern, and which way they walk; no `face`: they stand. */
@@ -244,7 +247,7 @@ export class HomeView {
     if (!w.home || !bench || (!home && !wayDark(w))) { this.point(w, now, false, local, drawn, ground); this.hide(); return; }
     this.light(w, view, ground, gone);
     this.point(w, now, home, local, drawn, ground);
-    if (home) for (const p of PEOPLE) model(p.slug);   // (fetched as the walk begins, so that nobody appears late)
+    if (home) for (const p of PEOPLE) model(slugOf(w, p));   // (fetched as the walk begins, so that nobody appears late)
     const there = ground(bench.x, bench.y);
     if (!home || Math.hypot(there.x - view.x, there.z - view.z) > SEEN) { this.court.removeFromParent(); return; }
     if (!this.court.parent) this.parent.add(this.court);
@@ -312,13 +315,13 @@ export class HomeView {
     let joy = Infinity;
     for (let s = 0; s < MAX_SEATS; s++) { const l = lanternFor(w, s); if (l >= 0) joy = Math.min(joy, l); }
     PEOPLE.forEach((p, n) => {
-      const m = model(p.slug);
+      const slug = slugOf(w, p), m = model(slug);
       if (!m) return;   // still loading
       const on = waiting(n, lit), x = bench.x + on.x, y = bench.y + on.y;
       let e = this.people[n];
       const s = nearestSeat(w, x, y), to = on.face ?? (s >= 0 ? Math.atan2(w.bodies.y[s] - y, w.bodies.x[s] - x) : Math.PI / 2);
       if (!e) {
-        const inst = instance(p.slug, m, litLook), holder = tag(new THREE.Group(), 'bodies');
+        const inst = instance(slug, m, litLook), holder = tag(new THREE.Group(), 'bodies');
         inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         holder.scale.setScalar(BODY_SCALE); holder.add(inst.root);
         this.court.add(holder);
@@ -328,7 +331,7 @@ export class HomeView {
       e.holder.updateMatrixWorld(true);
       e.face += Math.atan2(Math.sin(to - e.face), Math.cos(to - e.face)) * ease;
       const cheers = on.face === undefined && p.joy && joy < p.joy[2], move = on.face !== undefined ? 'walk' : cheers ? p.joy![0] : p.move, dur = m.meta.clips[move]?.duration ?? 1;
-      pose(e.inst, m, { move, t: cheers ? p.joy![1] + joy : (t + n * 1.37) % dur, face: e.face, flash: false, hl: BLEND, now: t, props: p.holds ?? [] }, `home ${p.slug}`);
+      pose(e.inst, m, { move, t: cheers ? p.joy![1] + joy : (t + n * 1.37) % dur, face: e.face, flash: false, hl: BLEND, now: t, props: p.holds ?? [] }, `home ${slug}`);
     });
   }
 

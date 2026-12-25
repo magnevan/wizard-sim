@@ -132,3 +132,18 @@ test('killed in a knockdown, a goblin dies from the pose it is in', () => {
   for (let k = 1; k < rising.length; k++) expect(rising[k]!.from).toBeLessThanOrEqual(rising[k - 1]!.from);
   expect(from[69]).toBeNull();
 });
+
+test('a hit flashes a body white when a wizard gives or takes it, and only glimmers between others', () => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), i = devSpawnEnemy(w, ARCH.swarmer, 6, 0);
+  /** The flash of `who`, struck by `src` (undefined: a goblin's blow, which names nobody). */
+  const flash = (who: number, src?: number): number => {
+    const track = new BodyTrack();
+    track.beforeStep(w); step(w, [NO_INPUT]);
+    w.events.push({ tick: w.clock[0], kind: 'hit', who, src, x: w.bodies.x[who], y: w.bodies.y[who], amount: 5 });
+    track.afterStep(w);
+    const t = track.simTime(w);
+    return track.rigState(w, who, t, t).flash;
+  };
+  expect([flash(i, 0), flash(0), flash(0, i)]).toEqual([16, 16, 16]);
+  expect([flash(i), flash(i, i)]).toEqual([4, 4]);
+});

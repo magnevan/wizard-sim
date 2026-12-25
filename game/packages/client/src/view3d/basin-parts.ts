@@ -62,8 +62,7 @@ function thinned(g: THREE.TubeGeometry, path: THREE.Curve<THREE.Vector3>, rings:
   return g;
 }
 
-/** What the arms' painted bronze is multiplied by, and the shaft's own. */
-const BRONZE = 0x949c97, SHAFT_BRONZE = 0x6e4f30;
+const SHAFT_BRONZE = 0x5a4a3a;
 /** What holds the Water source: its group stands on the ground, in the world's scene. */
 export class WaterArms {
   readonly group = new THREE.Group();
@@ -79,8 +78,6 @@ export class WaterArms {
 
   constructor() {
     basinModel('arm', (m) => {
-      // darker and cooler than it was painted: beside warm stone in golden light it would sink into it
-      m.traverse((o) => { ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.color.setHex(BRONZE); });
       m.scale.setScalar(SOURCE.size); m.position.set(-SOURCE.foot[0] * SOURCE.size, -SOURCE.foot[1] * SOURCE.size - 0.03, 0);
       this.arms.forEach((arm, n) => arm.add(n ? m.clone() : m));
     });

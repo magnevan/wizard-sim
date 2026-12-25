@@ -100,7 +100,7 @@ const look = (map: THREE.Texture): THREE.ShaderMaterial => new THREE.ShaderMater
     float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     vec3 shown(vec3 x) { x *= uE; return pow(clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }
     vec3 light(vec3 c) { vec3 y = pow(clamp(c, 0.0, 0.985), vec3(2.2)), b = 0.59 * y - 0.03; return (b + sqrt(b * b + 4.0 * (2.51 - 2.43 * y) * 0.14 * y)) / (2.0 * (2.51 - 2.43 * y) * uE); }
-    float up(vec2 q) { vec4 s = texture2D(uMap, q); return (s.r > 0.004 ? s.r : ${BACK}) + 0.02 * (1.0 - exp(-s.a * 0.55)) + 0.009 * (s.b - 0.4) * min(s.a, 1.0); }
+    float up(vec2 q) { vec4 s = texture2D(uMap, q); return (s.r > 0.004 ? s.r : ${BACK}) + 0.02 * (1.0 - exp(-s.a * 0.55)) + 0.013 * (s.b - 0.4) * min(s.a, 1.0); }
     void main() {
       vec2 pix = max(vec2(dFdx(v.x), dFdy(v.y)), 1e-6);   // (before any pixel is given up)
       vec4 s = texture2D(uMap, v); float edge = smoothstep(0.3, 0.5, s.a);
@@ -114,14 +114,14 @@ const look = (map: THREE.Texture): THREE.ShaderMaterial => new THREE.ShaderMater
       // through it: the place behind, bent, and coloured by the water the light went through
       vec2 bend = -n.xy * (0.02 + 0.03 * min(thick, 1.5)) / vec2(${WIDE.toFixed(3)}, ${HIGH.toFixed(3)}) / pix;
       vec3 through = shown(min(textureLod(uScene, (gl_FragCoord.xy + bend) / uRes, 0.0).rgb, 8.0)) * exp(-thick * vec3(1.15, 0.24, 0.13));
-      vec3 inner = mix(vec3(0.02, 0.36, 0.56), vec3(0.36, 0.9, 0.96), n.y * 0.5 + 0.5) * (1.0 - exp(-thick * 0.95));
-      vec3 c = mix(through, inner, 0.42) + inner * 0.3;
+      vec3 inner = mix(vec3(0.0, 0.29, 0.45), vec3(0.24, 0.82, 0.9), n.y * 0.5 + 0.5) * (1.0 - exp(-thick * 0.95));
+      vec3 c = mix(through, inner, 0.4) + inner * 0.24;
       // off it: pale sky above, warm stone below, and the sun
       vec3 ray = reflect(vec3(0.0, 0.0, -1.0), n);
       vec3 sky = mix(vec3(0.42, 0.36, 0.28), mix(vec3(0.62, 0.86, 0.95), vec3(1.0, 0.98, 0.92), smoothstep(0.45, 0.95, ray.y)), smoothstep(-0.25, 0.35, ray.y));
       c = mix(c, sky, min(0.04 + 0.96 * pow(1.0 - n.z, 3.4), 0.85));
       float sun = max(0.0, dot(ray, normalize(vec3(-0.42, 0.62, 0.66))));
-      c += vec3(1.0, 0.97, 0.88) * (pow(sun, 90.0) * 1.6 + pow(sun, 14.0) * 0.16) + vec3(0.55, 0.9, 1.0) * pow(max(0.0, dot(ray, normalize(vec3(0.6, 0.25, 0.75)))), 36.0) * 0.35;
+      c += vec3(1.0, 0.97, 0.88) * (pow(sun, 130.0) * 2.4 + pow(sun, 14.0) * 0.08) + vec3(0.55, 0.9, 1.0) * pow(max(0.0, dot(ray, normalize(vec3(0.6, 0.25, 0.75)))), 36.0) * 0.35;
       // light gathered where the surface folds
       float fold = (l + r + u + d - 4.0 * here) * even.x * even.y;
       c += vec3(0.42, 0.95, 1.0) * clamp(-fold * 90.0, 0.0, 1.0) * 0.36 + vec3(0.75, 1.0, 1.0) * clamp(fold * 100.0, 0.0, 1.0) * 0.22;
@@ -208,12 +208,12 @@ export class WaterStream {
 
   /** A swell breaks somewhere, and what it throws comes back by itself. */
   private breaks(): void {
-    this.swell = rnd() < 0.35 ? some(0.12, 0.4) : some(0.5, 2.2);
+    this.swell = rnd() < 0.35 ? some(0.12, 0.4) : some(0.4, 1.6);
     const s0 = rnd(), wide = rnd() < 0.5 ? some(0.004, 0.012) : some(0.012, 0.04), force = some(0.14, 0.36), g = this.strands[Math.floor(rnd() * 3)], i = Math.floor(s0 * K) * 3;
     const l = Math.hypot(g[i], g[i + 2]) || 1, dx = (g[i] / l) * some(0.2, 0.9), dy = some(0.45, 1.1), dz = (g[i + 2] / l) * some(0.2, 0.9);
     this.bits.forEach((b, n) => {
       let e = Math.abs(b.along - s0); e = Math.min(e, 1 - e);
-      if (e > wide || b.age < JOINS || rnd() < 0.45) return;
+      if (e > wide || b.age < JOINS || rnd() < 0.3) return;
       const k = force * (1 - (e / wide) * 0.6) * some(0.45, 1.15), j = n * 3;
       this.go[j] += (dx + gauss() * 0.16) * k; this.go[j + 1] += (dy + gauss() * 0.16) * k; this.go[j + 2] += (dz + gauss() * 0.16) * k;
       b.loose = some(0.25, 0.95); b.foam = Math.min(1, b.foam + some(0.25, 0.9));
@@ -288,7 +288,7 @@ export class WaterStream {
     const keep = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear, [a, b] = this.targets, { uMap, uD } = this.meltMat.uniforms;
     renderer.autoClear = true; renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(a); renderer.render(this.inner, this.eye);
-    for (const wide of [1, 1.7]) {
+    for (const wide of [0.9, 1.25]) {
       uMap.value = a.texture; uD.value.set(wide / PW, 0); renderer.setRenderTarget(b); renderer.render(this.quad, this.eye);
       uMap.value = b.texture; uD.value.set(0, wide / PH); renderer.setRenderTarget(a); renderer.render(this.quad, this.eye);
     }

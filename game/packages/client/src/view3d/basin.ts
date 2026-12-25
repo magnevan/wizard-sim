@@ -295,7 +295,7 @@ function glowing(): THREE.Mesh {
       vec2 d = (vUv - 0.5) * 2.0, q = d + 0.12 * vec2(n2(d * 3.0 + uT * 0.3), n2(d * 3.0 - uT * 0.27 + 5.0));
       float a = n2(q * 5.2 + vec2(uT * 0.7, -uT * 0.4)), b = n2(q * 5.2 + vec2(-uT * 0.5, uT * 0.6) + 9.0), out1 = smoothstep(1.0, 0.25, length(d));
       float web = pow(max(0.0, 1.0 - abs(a - b) * 1.35), 6.0) * out1 * (0.5 + 0.5 * uStir);
-      gl_FragColor = vec4(uC * web * 1.5 * uK, 0.3 * out1 * uK);   // (the light through it, in its own shade)
+      gl_FragColor = vec4(uC * web * 2.3 * uK, 0.3 * out1 * uK);   // (the light through it, in its own shade)
     }` }));
   m.position.y = SOURCE.floor + 0.03;
   return m;

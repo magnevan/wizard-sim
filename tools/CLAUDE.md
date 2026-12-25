@@ -26,6 +26,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `art-import/`: scripts turning bought art into game assets.
 - `sprites-3d/`: characters from 3D models (export for the 3D game).
 - `grass-review/`, `dirt-review/`: the grass and bare-ground looks.
+- `wilds/`: the land generator (`land/`) and `camp-scene.mjs <seed>`, which cuts a goblin camp out of a generated land as a kit scene (trial).
 - `spell-fx-review/`: Spell Effects Review, one round per page.
 - `vfx-loop/`: prompts for agents iterating a spell effect.
 - `infusion-fx/`: the Infusion Moment effect.

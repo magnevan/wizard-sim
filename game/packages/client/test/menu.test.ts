@@ -15,7 +15,7 @@ describe('the scenario registry', () => {
   });
 
   it('has only rooms with a kit scene', () => {
-    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'opening', 'portals', 'practice', 'survive']);
+    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'opening', 'portals', 'practice', 'survive', 'wilds']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
@@ -23,7 +23,7 @@ describe('the scenario registry', () => {
     expect(scenarioById('district')?.hidden).toBe(true);
     expect(scenarioById('infirmary')?.hidden).toBe(true);
     expect(scenarioById('court')?.hidden).toBe(true);
-    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'practice', 'survive', 'drum', 'flame', 'ice', 'portals', 'buildings']);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'practice', 'survive', 'drum', 'flame', 'ice', 'portals', 'wilds', 'buildings']);
     expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });
 

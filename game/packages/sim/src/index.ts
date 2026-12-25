@@ -79,6 +79,7 @@ export * from './day';
 export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
+export * from './wilds';
 export * from './yard-fire';
 export * from './harbor';
 export * from './dock-worker';

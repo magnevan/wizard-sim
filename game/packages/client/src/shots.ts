@@ -244,6 +244,7 @@ const SHOTS: Record<string, Shot> = {
   // the way back to the graduation court (sim homecoming.ts; &at=end), walked by stageHome; &shotTicks= or window.__advance runs it on
   ...Object.fromEntries((['road', 'passage', 'court', 'lantern', 'letter'] as const).map((home) => [`home-${home}`, { room: 'opening', wiz: [], gob: [], home, ticks: 0 }])),
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
+  wilds: { room: 'wilds', wiz: [], gob: [] },   // the generated goblin camp as it starts (sim wilds.ts)
   'magic-glass': { room: 'portals', wiz: [], gob: [], magic: 'glass' },
   'magic-crack': { room: 'portals', wiz: [], gob: [], magic: 'crack' },
   'magic-burst': { room: 'portals', wiz: [], gob: [], magic: 'burst', ticks: 10 },

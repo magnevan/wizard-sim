@@ -53,7 +53,7 @@ import { runAll, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
 export { setupStage } from './stage-lights';
 
-export type Inst = { p: string; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
+export type Inst = { p: string; /** a ramp with no balustrade down its sides (a track in the wilds) */ bare?: true; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** a cliff.face over a ravine's water: its rock leans out (kit-ravine.ts) */ ravine?: number;
@@ -2855,7 +2855,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
         { pts: [q(cin, t0, -0.02), q(cpo, t0, -0.02), q(cpo, t0, th), q(cin, t0, th)], out: up3 },
         { pts: [q(cin, t1, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cin, t1, th)], out: down });
       // the balustrade on it, following the slope, with piers between (as on a flight's cheeks)
-      if (h.kind === 'drop') {
+      if (h.kind === 'drop' && !it.bare) {
         // the balustrade on it down the slope, a post at each joint about RAIL_EVERY apart: on a wall it rides, on the
         // wall's rail line, from the wall's post at the head (or its own) to the wall's at the foot (or its own), those
         // drawn by their joints (rampRail, RAIL_POSTS)

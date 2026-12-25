@@ -5,6 +5,7 @@ import {
   AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
+import { slamRolling } from '../src/enemies';
 import { applyHit, slabBlock, type HitOpts } from '../src/hit';
 import { weaponBlow } from '../src/blows';
 
@@ -199,6 +200,21 @@ describe('enemies', () => {
     expect(w.bodies.ai[e]).toBe(AI.windup);
     d.tick({ moveX: -127 }, 70); // run while it winds up (1.1 s)
     expect(w.bodies.hp[0]).toBe(100);
+  });
+
+  it('its circle stays till the shockwave has crossed it, so no hit lands on ground already clear', () => {
+    const { w, d, e } = pit(ARCH.brute, 3);
+    for (let t = 0; t < 120 && w.bodies.ai[e] !== AI.windup; t++) d.tick();
+    expect(slamRolling(w, e)).toBe(-1); // (the wind-up draws its own)
+    let shown = 0, hit = 0;
+    for (let t = 0; t < 120 && !hit; t++) {
+      const k = slamRolling(w, e), hp = w.bodies.hp[0];
+      d.tick();
+      if (w.bodies.hp[0] < hp) { hit = 1; expect(Math.max(k, slamRolling(w, e))).toBeGreaterThanOrEqual(0); }
+      if (slamRolling(w, e) >= 0) shown++;
+    }
+    expect(hit).toBe(1);
+    expect(shown).toBeGreaterThan(0);
   });
 
   it('a grabber holds you; enough damage breaks the hold', () => {

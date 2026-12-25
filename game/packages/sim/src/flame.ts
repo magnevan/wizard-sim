@@ -46,16 +46,18 @@ export const FLAME = {
   /** The line's y, and the pylons' x from the east end: the well is by the first, the glass stops at the second, the cart lies between the last two. */
   lineY: 0, pylons: [24, 6, -24, -32],
   /** The first pylon's well, u from it that X reaches, u round it that nobody walks into while its shields lie open and once they have closed, u round it that has to be clear of goblins, and the goblins at it (one more a wizard past the first). */
-  well: [21, 4.4], wellReach: 4.3, wellBody: [2.85, 2.05], wellClear: 7, haulers: 3,
+  well: [21, 4.4], wellReach: 4.5, wellBody: [2.85, 2.05], wellClear: 7, haulers: 3,
   /** In the opening: s of hands on the well that steady it (each wizard's count), s of quiet at most behind this pylon's own glass before the wall runs on (sooner once somebody has put up a shield, but not before Shield has landed), and how near a goblin on a rope lets a wizard come, u. */
   hands: 2.5, calm: 10, landed: 3, nerve: 5,
   /** u/s the glass runs west once the well is steady. */
   glassPace: 7,
-  /** Volleys: ranks of arrows in one, s over which they land, damage each, s from the shout to the first rank (longer for the first volley), and s from one volley's shout to the next (sooner after the first, or a plain walk across outruns the second). */
-  ranks: 4, rankSpan: 1, arrow: 20, warn: 1.7, firstWarn: 1.9, volleyEvery: 4, firstEvery: 3,
+  /** Volleys: ranks of arrows in one, s over which they land, damage each, s from the shout to the first rank (longer for the first volley), and s from one volley's shout to the next: the last rank lands 2.5 s before the next shout, enough to cross half the field. why: design/2026-12-25-arrow-field-leaves-time-to-run */
+  ranks: 4, rankSpan: 1, arrow: 14, warn: 1.7, firstWarn: 1.9, volleyEvery: 5.2, firstEvery: 5.4,
+  /** s of clear ground that have to be left for the words to say run. */
+  run: 1.5,
   /** The very first volley is a warning, once: called as a wizard comes this near (x), before they are out in the open, it lands in front of the glass's end (x from and to, and how far south), with this many s from its first arrow to its last. No other is called till it is down. */
   warnFrom: 18, warnOn: [0.5, 5], warnDeep: 7, warnSpan: 0.5,
-  /** The share of an arrow that gets through a ward on yourself: the rest glances off. You reach the cart alive but badly hurt, where glass brings you there whole. */
+  /** The share of an arrow that gets through a ward on yourself: the rest glances off. You reach the cart alive but hurt, where glass brings you there whole. */
   warded: 0.7,
   /** The open stretch the arrows land on, x from and to: past it the cart is cover. */
   stretch: [-22, 5],
@@ -707,7 +709,7 @@ export function lineGuardMinds(w: World, i: number, t: number): boolean {
 
 /**
  * Alone and shot down in the open, you don't get up there by yourself (sink.ts): the crossing starts over. Otherwise
- * running straight across costs one fall and is quicker than crossing behind your glass. why: code/2026-12-22-flame-volleys
+ * running straight across would cost a hurt wizard one fall and be quicker than crossing behind your glass. why: code/2026-12-22-flame-volleys
  */
 function noRiseInTheOpen(w: World): void {
   if (!shooting(w) || w.flame!.state[FS.held]) return;
@@ -791,6 +793,12 @@ function placeJoiners(w: World): void {
 
 /** Ticks the last rank of the volley under way has still to land (0 or less: it is on the ground, or none is called). */
 export const volleyLeft = (w: World): number => (w.flame!.state[FS.volley] ? warnTicks(w) + T(FLAME.rankSpan) - w.flame!.state[FS.volley] : 0);
+
+/** Ticks from now to the shout of the next volley (Infinity while none is under way). */
+export const clearLeft = (w: World): number => {
+  const st = w.flame!.state;
+  return st[FS.volley] ? T(st[FS.volleys] <= 1 ? FLAME.firstEvery : FLAME.volleyEvery) - st[FS.volley] : Infinity;
+};
 
 /** Where nobody walks: through the cart, which fills the causeway, and out ahead of the glass before it has stopped (else a friend at the cart lights it before a volley is called). */
 function keepIn(w: World): void {

@@ -6,6 +6,8 @@ Since 2026-11-23 the opening's places are stylised 3D renders ([stylised 3D](../
 
 ## The procedure
 
+The style itself, and the quick check for any new thing, are in [art direction](../presentation/art-direction.md).
+
 1. **Look at full size.** Use single frames at 1920 × 1080, never contact sheets: thumbnails hide seams, noise and repetition. Look at three frames at least, including one with a building and one with a change of material.
 2. **Calibrate first.** Read the user's own notes on the anchors (at the end) before judging: they show what the user looks for. The concept art is 9–10. A bare grey-box is 1. [The anchors](anchors/) are frames the user has rated, each named with its rating. No frame scores above an anchor it doesn't clearly beat in craft.
 3. **Hard caps.** For each one, answer pass or fail and point to where it fails. **Any failure caps the score at 3.**

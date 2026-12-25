@@ -3,7 +3,7 @@
  * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import { atInfirmary, goingHome, type ModeId, type World } from '@wizard-sim/sim';
+import { atInfirmary, goingHome, machineNear, type ModeId, type World } from '@wizard-sim/sim';
 import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
@@ -26,6 +26,12 @@ export interface BannerKit {
   prompt(p: YardPrompt | undefined, t: number): void;
 }
 
+/** A prompt to hold X at a machine tells how far the work there has come, whoever is doing it. */
+function atWork(p: YardPrompt | undefined, w: World, i: number): YardPrompt | undefined {
+  const hold = p?.keys.some((k) => typeof k === 'object' && k.key === 'x' && k.hold), work = hold ? machineNear(w, i) : null;
+  return work ? { ...p!, done: work.k } : p;
+}
+
 export interface RoomView {
   /** The banner, drawn by the mode instead of the wave count. */
   banner?(k: BannerKit, w: World, t: number): void;
@@ -40,14 +46,14 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
   trip: { banner: () => { /* you see it as you walk */ } },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
-  flame: { banner: (k, w, t) => k.prompt(flamePrompt(w, k.seat()), t) },
+  flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },
   ice: { banner: (k, w, t) => k.prompt(icePrompt(w, k.seat()), t) },
   // the one world: the shield fight's prompt once it is on, the quarry's, the harbor's, the drill's prompt on the yard's floor, the infirmary's near its well, the ambush's on its lawn, else the battery's lesson once it has begun
   opening: {
     banner: (k, w, t) => {
       if (goingHome(w)) { k.prompt(undefined, t); return; }   // nothing is asked of anybody any more
       const p = basinPrompt(w, k.seat()) ?? flamePrompt(w, k.seat()) ?? quarryPrompt(w, k.seat()) ?? courtPrompt(w, k.seat()) ?? harborPrompt(w, k.seat()) ?? teachPrompt(w, k.seat()) ?? drumPrompt(w, k.seat()) ?? (atInfirmary(w) ? infirmaryPrompt(w, k.seat()) : guardPrompt(w, k.seat())) ?? wayPrompt(w, k.seat()) ?? ambushPrompt(w, k.seat());
-      if (p || !w.battery) k.prompt(p, t); else k.lesson(w, t);
+      if (p || !w.battery) k.prompt(atWork(p, w, k.seat()), t); else k.lesson(w, t);
     },
   },
 };

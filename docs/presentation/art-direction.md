@@ -1,0 +1,77 @@
+# Art direction
+
+What Wizard Sim looks like, and the rules every new thing is checked against. The user agreed to them on 2026-12-25 ([record](../decisions/design/2026-12-25-one-art-direction.md)). They describe what the best places in the game already do, so new work should sit beside those places without standing out. Particular models can be revisited; the style stays close to this.
+
+![Four places that hold the style: the graduation court, the guards' yard, the harbor and the armillary court](../reference/art-direction-2026-12-25-places.jpg)
+
+## The style
+
+- **Storybook shapes.** Chunky, rounded and slightly oversized. You can tell what a thing is from its outline alone.
+- **Painted, not photographed.** Few colours on each object, broad brushwork, wear where hands and feet go.
+- **Warm light, cool shade.** Low golden sun, violet shade on stone, blue-green shade on grass. The time of day shifts it, but the pair stays.
+- **The world is quiet and magic is loud.** The brightest and purest colours belong to spells, power sources and the players' robes.
+- **Built by somebody.** Every object shows who made it and what for. The academy is cream stone, brass and navy with a gold star.
+- **Seen from above.** Tops matter more than fronts, and anything important must read from the game's camera in a second.
+
+## The elements
+
+One colour, shape and movement for each element, the same in its spells, its power source, its banner and its icon. The [element cards](../systems/spell-look.md) own the spells' looks and exact colours; this is the short form for everything else.
+
+| Element | Colour | Shape | Movement |
+|---|---|---|---|
+| Fire | white-yellow through orange to deep red | hollow tongues, bright at the edge | raging, never still |
+| Water | foam white, aqua, deep teal; never purple, no glow of its own | one broad smooth sheet or ribbon | flows on without a break |
+| Cold | white and pale cyan to steel blue | thin sharp points, frost stars | spreads at one steady speed, then stands dead still; mist sinks off it |
+| Lightning | white core, pale lavender glow; never magenta | jagged arcs, many and brief; as a source, a crackling ball and never a solid bolt | each arc flashes in place, then is gone |
+| Earth | ochre to dark brown, in dark values; its spells have no glow | heavy cut blocks | slow and weighty, then a drop |
+| Life | spring green and gold-white; never neon | a curling shoot, leaves | grows and streams upward |
+| Arcane | magenta to white-hot, a dark violet rim | exact circles, runes, shards | turns in even steps |
+| Shield | clear glass, amber-gold lines | one curved pane | calm until touched |
+
+What doesn't follow this yet: the Lightning and Arcane sources are the same strong violet, Arcane's banner is violet too, Water's banner is royal blue, and Lightning has no banner.
+
+## Power sources
+
+What the story and the code call wells. **They are not wells of water**, and nothing about them should look as if it holds or gives water: no basin, pool, bucket or round brick wall. Write "power source" in every brief for art, because the word "well" gets a water well drawn. The name itself is still open.
+
+**Held, never touched.** Something of the element hangs in an empty gap, and what people built leans in to hold it without touching it.
+
+- **What hangs** is made of light or solid matter, in the element's own shape from the table above. It can be a crystal, but it doesn't have to be. Water's is a ribbon of light that moves like a current: no drops, splashes, wet stone or surface to look into.
+- **What holds it** belongs to whoever built it: brass arms at the academy, rope and timber in a village, bones and chain for a cult.
+- **Its condition shows.** Steady hangs level. Failing sinks and leans towards its frame, and flickers. Running wild outgrows the frame. Dead is dark, with nothing hanging; pieces may lie by the frame so that it looks like something you can mend.
+- **What it powers is visibly joined to it:** a shaft, a cable, a carved channel.
+- **From across the screen** a player can tell that it's a power source, which element it is, whether it's all right, what it powers, and where to stand to mend it.
+
+![Fire and Earth in four conditions, from left to right: steady, failing, running wild, dead](../reference/art-direction-2026-12-25-power-source-states.jpg)
+
+*An early painting of the four conditions. Failing is too close to steady here; it needs a clearer lean.*
+
+Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life nearly does: its crystal sits on its base. Water, Cold, Lightning and Earth need a new look. The paintings below wait for the user's yes, and nothing is built from them before that. Until then the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
+
+![The eight power sources: Fire, Shield and Arcane as they are in the game, and Life, Water, Cold, Lightning and Earth painted over pictures of the game](../reference/art-direction-2026-12-25-power-sources.jpg)
+
+The user on these paintings (2026-12-25): Water "looks pretty good", but has to be "animated in a satisfying way where it looks lively and magical". Lightning as "a solid thing in the shape of a lightning bolt" would be "a big fail"; think of ball lightning. Cold is "quite boring and static". Earth looks more like the machine than the power source, and a quarry should have more than a hammer to power. Life is "a bit plain", and its plant shouldn't grow straight out of the stone. The second round, [in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD), waits for the user's answer.
+
+- **A source is judged moving, not from a still.** Something is always happening in it, and it has a rhythm of its own.
+- **The source is not the machine.** The magic is plainly the magic, and what it drives stands apart from it, joined by a shaft, cable or channel.
+
+## People and enemies
+
+- Bodies share the goblins' and wizards' proportions: big heads and hands, short legs, simple faces, clear bright clothes. Not thin, and not realistic.
+- Each group is told apart by outline first, then by one main colour.
+- Early concepts may ignore this while an idea is being found. The drawing a model is made from may not.
+
+## Places
+
+- Each place has one cooler or darker colour to set things against, so the golden light doesn't swallow it. The quarry is the warning: rock, timber, machine and ground are all orange-brown there.
+- Each people who build things get one sheet: their materials, colours and three typical shapes. Only the academy has one so far, in the style rules above.
+- Prototypes of wondrous places may be plain. They get the game's surfaces and light when one is picked to be built.
+
+## Checking new work
+
+1. Put a still from the game's camera beside the four places at the top. Does it belong?
+2. Make it small and grey. Can you still find what matters?
+3. Does each element keep to its row in the table?
+4. For a power source: is there clear air between what hangs and what holds it?
+
+The [beauty rubric](../campaign/beauty-rubric.md) judges the craft of a place in more detail. The order of the work that's left is in the [art direction thread](../threads/art-direction.md).

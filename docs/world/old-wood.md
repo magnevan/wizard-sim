@@ -1,6 +1,6 @@
 # The old wood
 
-The first region beyond the academy, picked by the user on 2026-12-25 ([record](../decisions/design/2026-12-25-regions-not-locations.md)). What it should look like; none of its own pieces are built yet.
+The first region beyond the academy, picked by the user on 2026-12-25 ([record](../decisions/design/2026-12-25-regions-not-locations.md)). The user has agreed to the region, the painting's direction and the road's story. Everything else here is a proposal until they have seen it painted, and none of its pieces are built yet.
 
 ![The given-up road through the old wood](../reference/old-wood-2026-12-25.jpg)
 
@@ -16,11 +16,9 @@ The first region beyond the academy, picked by the user on 2026-12-25 ([record](
 
 ## The road
 
-It served a town, and people gave up on it when the town's lamps went out. Old paving, lifted by roots, with leaves closing over it.
+It served a town, and people gave up on it when the town's lamps went out, so goblins moved in to pick over what was left. (The user on this story, 2026-12-25: "Yeah, that sounds fine.") Old paving, lifted by roots, with leaves closing over it.
 
 ## Who builds here
-
-Proposals until the user has seen them painted.
 
 | Group | Builds with | Shapes |
 |---|---|---|

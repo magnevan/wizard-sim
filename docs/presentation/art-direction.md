@@ -46,7 +46,7 @@ What the story and the code call wells. **They are not wells of water**, and not
 
 *An early painting of the four conditions. Failing is too close to steady here; it needs a clearer lean.*
 
-Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life, Water, Cold, Lightning and Earth have [new looks the user likes](../decisions/design/2026-12-25-five-sources-in-motion.md), judged on [a page where they move](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD). They aren't in the game yet, and going there waits for the user's word. Until then the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
+Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life, Water, Cold, Lightning and Earth have [new looks the user likes](../decisions/design/2026-12-25-five-sources-in-motion.md), judged on [a page where they move](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD). The user has said yes to putting them in the game, one at a time (2026-12-25). Until each is there, the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
 
 ![Water, Lightning, Cold, Earth and Life in the new looks, each caught in the middle of its movement](../reference/art-direction-2026-12-25-sources-moving.jpg)
 
@@ -72,8 +72,8 @@ Shield, Arcane and Fire fit the rule as they stand in the game, and keep their a
 - Each place has one cooler or darker colour to set things against, so the golden light doesn't swallow it. The quarry is the warning: rock, timber, machine and ground are all orange-brown there.
 - Each people who build things get one sheet: their materials, colours and three typical shapes. Only the academy has one so far, in the style rules above.
 - **Beyond the academy, design regions, not single places.** Each place there is made of the land (ground, plants, rock, light, one main colour), the people (what each group builds with) and what happened to it. One region is finished before the next starts, and judged on about a dozen generated versions side by side. The first is [the old wood](../world/old-wood.md). ([Record](../decisions/design/2026-12-25-regions-not-locations.md).)
-- **What a group builds shows what it fears.** A fence faces the danger, and is made of what that group could find or steal.
-- **The camera never sees the horizon**, so a region is told by its floor, trunks and shadows, and what calls you off the road lies on the ground or in the air near it: tracks, smoke, light, a sound.
+- **What a group builds shows what it fears** *(proposed)*. A fence faces the danger, and is made of what that group could find or steal.
+- **The camera never sees the horizon** *(the rule from it is proposed)*, so a region is told by its floor, trunks and shadows, and what calls you off the road lies on the ground or in the air near it: tracks, smoke, light, a sound.
 - Prototypes of wondrous places may be plain. They get the game's surfaces and light when one is picked to be built.
 
 ## Checking new work

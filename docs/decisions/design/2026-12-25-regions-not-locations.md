@@ -7,7 +7,7 @@ topic: Maps and content
 
 **Decision.** Beyond the academy we design a region at a time, not one location after another. Every place in it is made of three things: the land, the people who build there, and what happened to it. One region is taken all the way before a second starts, and it is judged on about a dozen generated versions side by side. The first is [the old wood](../../world/old-wood.md), with the [given-up road](2026-12-25-a-trip-through-generated-land.md) running through it.
 
-**Why.** Land made from a seed is only as varied as its pieces. The first playable trip borrowed the academy's houses, lamps and lawn, so its village and dark town looked like the academy's garden. A few lands, peoples and conditions combine into many places. The user on the approach: "Sounds reasonable". They picked the wood on a card from three paintings of the same stretch of road. It looks the least like the academy, a town under trees needs its lamps all day, and trunks break up the circling the user complained of on the trip.
+**Why.** Land made from a seed is only as varied as its pieces. The first playable trip borrowed the academy's houses, lamps and lawn, so its village and dark town looked like the academy's garden. A few lands, peoples and conditions combine into many places. The user on the approach: "Sounds reasonable". They picked the wood on a card from three paintings of the same stretch of road. Why it was recommended: it looks the least like the academy, a town under trees needs its lamps all day, and trunks break up the circling the user noticed on the trip.
 
 ![The old wood, the chalk hills and the reed marsh on the same stretch of road](../../reference/first-regions-2026-12-25.jpg)
 

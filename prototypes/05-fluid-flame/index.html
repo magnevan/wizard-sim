@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fluid flamethrower</title>
-<meta name="claude:search" content="A small playable page comparing two looks of a wizard's flamethrower spell in a 3D fantasy game, seen from above: the flame made of painted puffs, and one moved by a live fluid simulation. Drag to aim, switch between Today and Fluid, let go to see it burn out, and change its strength. Also a stable fluids demo.">
+<meta name="claude:search" content="A small playable page comparing two looks of a wizard's flamethrower spell in a 3D fantasy game, seen from above: the flame made of painted puffs, and one moved by a live fluid simulation. Also a ring of fire (nova) and a fan of fire (burst). Drag to aim, switch between Today and Fluid, let go to see it burn out, and change its strength. Also a stable fluids demo.">
 <style>
   html, body { margin: 0; height: 100%; background: #211b2b; color: #fbf1dc; font: 16px/1.35 Georgia, "Times New Roman", serif; }
   body { display: flex; flex-direction: column; overflow: hidden; height: 100dvh; }
@@ -16,7 +16,7 @@
   nav { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
   .pair { display: flex; }
   button { font: inherit; color: inherit; background: #3a3048; border: 1px solid #6d5c80; padding: 10px 16px; min-height: 44px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
-  .pair button:first-child { border-radius: 6px 0 0 6px; border-right: 0; } .pair button:last-child { border-radius: 0 6px 6px 0; }
+  .pair button:first-child { border-radius: 6px 0 0 6px; border-right: 0; } .pair button:last-child { border-radius: 0 6px 6px 0; } .pair button:nth-child(2):not(:last-child) { border-radius: 0; border-right: 0; }
   button[aria-pressed="true"] { background: #e8a33c; color: #24150a; border-color: #e8a33c; }
   button:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
   [hidden] { display: none; }
@@ -26,6 +26,7 @@
 <div id="view"><div id="wait">Loading the wizard…</div><div id="hint">Drag to aim</div><div id="fps"></div></div>
 <nav>
   <div class="pair"><button id="today" aria-pressed="false">Today</button><button id="fluid" aria-pressed="true">Fluid</button></div>
+  <div class="pair"><button id="spray" aria-pressed="true">Spray</button><button id="nova" aria-pressed="false">Nova</button><button id="burst" aria-pressed="false">Burst</button></div>
   <button id="fire">Let go</button>
   <button id="runes">3 runes</button>
   <button id="tint" hidden>Hot fire: gold</button>

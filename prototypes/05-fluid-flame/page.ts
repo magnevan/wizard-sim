@@ -1,9 +1,9 @@
 /**
- * The page: the game's own wizard, goblins, camera, light and sim, with the flamethrower drawn as today or by the fluid
+ * The page: the game's own wizard, goblins, camera, light and sim, with the flamethrower, the Fire nova and the Fire burst drawn as today or by the fluid
  * solver (fluid.ts), switched live. The spell itself is the sim's either way. README.md says how to run it.
  */
 import * as THREE from 'three';
-import { AIM_UNIT, ARCH, BTN, EL, KEYED_EL, KIND, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, quantize, step, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, ARCH, BTN, EL, KEYED_EL, KIND, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, quantize, specOf, step, type World } from '@wizard-sim/sim';
 import { setupStage } from '../../game/packages/client/src/world/kit-render';
 import { Spells3D } from '../../game/packages/client/src/view3d/spells3d';
 import { Bodies3D } from '../../game/packages/client/src/view3d/bodies';
@@ -11,13 +11,14 @@ import { setSceneOrigin } from '../../game/packages/client/src/view3d/scene-map'
 import { FOV, PITCH } from '../../game/packages/client/src/view3d/camera3d';
 import { liveModel, liveSlugs, setLiveClock } from '../../game/packages/client/src/art/model-pose';
 import { fxTexReady } from '../../game/packages/client/src/view3d/fx/tex-ready';
-import { sprays } from '../../game/packages/client/src/view3d/fx/from-sim';
+import { isFireBurst, isFireNova, burstSpec, sprays } from '../../game/packages/client/src/view3d/fx/from-sim';
 import { FluidFlame, LOOK } from './fluid';
 import floorUrl from '../../game/content/generated/textures/cobble.png?url';
 
+type Spell = 'spray' | 'nova' | 'burst';
 const q = new URLSearchParams(location.search), FILM = q.has('film');
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
-let fluid = q.get('look') !== 'today', runes = Number(q.get('runes') ?? 3), firing = true, touched = false;
+let fluid = q.get('look') !== 'today', runes = Number(q.get('runes') ?? 3), spell = (q.get('spell') ?? 'spray') as Spell, firing = true, touched = false;
 for (const [k, v] of q) if (k in LOOK) (LOOK as Record<string, number>)[k] = Number(v);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: FILM, powerPreference: 'high-performance' });
@@ -69,11 +70,13 @@ function input(): ReturnType<typeof quantize> {
   const ax = touched ? aim.x - b.x[0] : Math.cos(a) * 6, ay = touched ? aim.y - b.y[0] : Math.sin(a) * 6;
   const press0 = firing && k >= 8 && k < 8 + runes * 6 && (k - 8) % 6 === 0 ? EL.fire : 0;
   const mx = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), my = (keys.has('s') ? 1 : 0) - (keys.has('w') ? 1 : 0);
+  // a burst is the Weapon button let go; with the aim on yourself it is the nova
+  if (spell !== 'spray') return quantize({ ...NO_INPUT, press0, buttons: firing && k >= go && k < go + 6 ? BTN.weapon : 0, moveX: mx * 127, moveY: my * 127, aimX: spell === 'nova' ? 0 : ax / AIM_UNIT, aimY: spell === 'nova' ? 0 : ay / AIM_UNIT });
   return quantize({ ...NO_INPUT, press0, buttons: firing && k >= go ? BTN.force : 0, moveX: mx * 127, moveY: my * 127, aimX: ax / AIM_UNIT, aimY: ay / AIM_UNIT });
 }
 function tick(): void {
   bodies.beforeStep(w);
-  if (w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
+  if (spell !== 'spray' || w.seats.phase[0] === PHASE.channel) devRefillRunes(w, 0);
   const mine = input();
   step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p ? NO_INPUT : mine)));
   now++;
@@ -81,8 +84,15 @@ function tick(): void {
   // the goblins are there to be flowed round: they heal, and stay where they are
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) { b.hp[i] = b.maxHp[i]; b.x[i] = home[i][0]; b.y[i] = home[i][1]; b.kx[i] = b.ky[i] = 0; b.down[i] = 0; }
   bodies.afterStep(w); spells.afterStep(w); spells.watchFloor(w);
+  if (fluid) for (const e of w.events) {
+    if (e.who !== 0) continue;
+    if (e.kind === 'burst' && isFireNova(burstSpec(w, e, specOf(w, 0)))) flame.start(renderer, { x: e.x, z: e.y, r: e.amount ?? 4.2, face: 0, half: Math.PI, n: runes });
+    if (e.kind === 'move' && isFireBurst(e)) flame.start(renderer, { x: e.x, z: e.y, r: e.amount ?? 2.5, face: Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), half: (e.half ?? 0.17) * Math.PI * 2, n: runes });
+  }
+  // the next nova or burst goes off once this one's smoke has thinned
+  if (firing && spell !== 'spray' && now - castAt > 150 + runes * 12) recast();
   // a cast that ended by itself starts again
-  if (firing && now - castAt > 90 && w.seats.phase[0] !== PHASE.channel) recast();
+  if (firing && spell === 'spray' && now - castAt > 90 && w.seats.phase[0] !== PHASE.channel) recast();
   if (fluid && FILM) flow(1 / 60);
 }
 const hand = new THREE.Vector3();
@@ -92,14 +102,17 @@ function flow(dt: number): void {
   for (let i = MAX_SEATS; i < b.kind.length && near.length < 8; i++) if (b.kind[i]) near.push({ x: b.x[i], z: b.y[i], r: b.r[i] * 1.25, h: b.r[i] * 3.6 });
   flame.step(renderer, dt, s, p ? [p.x, p.y, p.z] : null, near);
 }
-const HIDE = /^spray\.(smoke|glow|puffs|core|embers)$/;
+const HIDE = /^spray\.(smoke|glow|puffs|core|embers)$|^wave\.(gas|smoke|embers|sparks)$/;
 function draw(): void {
   place(w);
   const t = w.clock[0] / 60;
   setLiveClock(() => t);
   bodies.update(spells.statusView(w, t), 0, t * 1000, (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(w, t, { alpha: 0, localSeat: 0, cam, weaponAt: (i) => bodies.weaponAt(i), weaponBase: (i) => bodies.weaponBase(i), guardAt: (i) => bodies.guardAt(i), staffTip: (i) => bodies.staffTip(i), wardMesh: (i) => bodies.wardMesh(i), castAt: (i) => { const p = bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
-  spells.stage.scene.traverse((o) => { if (HIDE.test(o.name)) o.visible = !fluid; });
+  spells.stage.scene.traverse((o) => { if (HIDE.test(o.name)) o.visible = !fluid;
+    // today's thin line racing ahead of a nova is a drawn circle beside the fluid's ragged front
+    if (fluid && o.name === 'wave.ground') ((o as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uShockA.value = 0;
+  });
   if (!fluid) flame.group.visible = false;
   spells.render(renderer, scene, cam);
 }
@@ -107,13 +120,17 @@ function draw(): void {
 // ---- the controls ------------------------------------------------------------------------------------------------------
 function show(): void {
   $('today').setAttribute('aria-pressed', String(!fluid)); $('fluid').setAttribute('aria-pressed', String(fluid));
+  for (const k of ['spray', 'nova', 'burst'] as Spell[]) $(k).setAttribute('aria-pressed', String(k === spell));
   $('fire').textContent = firing ? 'Let go' : 'Fire'; $('runes').textContent = `${runes} ${runes === 1 ? 'rune' : 'runes'}`;
   $('tint').hidden = !fluid || runes < 4; $('tint').textContent = `Hot fire: ${['gold', 'white', 'blue'][LOOK.tint]}`;
 }
 $('today').onclick = () => { fluid = false; show(); };
 $('fluid').onclick = () => { if (!fluid) flame.clear(renderer); fluid = true; show(); };
+for (const k of ['spray', 'nova', 'burst'] as Spell[]) $(k).onclick = () => { if (k !== spell) change(() => { spell = k; }); };
 $('fire').onclick = () => { firing = !firing; if (firing) recast(); show(); };
-$('runes').onclick = () => { runes = (runes % 5) + 1; firing = false; show(); setTimeout(() => { firing = true; recast(); show(); }, 350); };
+// a new spell or rune count: let go, then cast afresh
+function change(what: () => void): void { what(); firing = false; show(); setTimeout(() => { firing = true; recast(); show(); }, 350); }
+$('runes').onclick = () => change(() => { runes = (runes % 5) + 1; });
 $('tint').onclick = () => { LOOK.tint = (LOOK.tint + 1) % 3; show(); };
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8), hit = new THREE.Vector3();
 const point = (e: PointerEvent): void => {
@@ -137,13 +154,13 @@ if (FILM) {
   const rate = { Today: [] as number[], Fluid: [] as number[] };
   let last = performance.now(), acc = 0, was = '', settled = last, shown = last;
   const loop = (): void => {
-    const t = performance.now(), took = t - last, name = fluid ? 'Fluid' : 'Today', state = `${name} ${runes} ${firing}`;
+    const t = performance.now(), took = t - last, name = fluid ? 'Fluid' : 'Today', state = `${name} ${runes}${spell} ${firing}`;
     acc = Math.min(acc + took / 1000, 3 / 60); last = t;
     let n = 0;
     while (acc >= 1 / 60) { acc -= 1 / 60; tick(); n++; }
     if (fluid && n) flow(n / 60);   // one step of air for a drawn frame, however many ticks it covers: a slow device isn't slowed further
     draw();
-    if (state !== was) { if (was && was.split(' ')[1] !== String(runes)) rate.Today = [], rate.Fluid = []; was = state; settled = t + 3000; }
+    if (state !== was) { if (was && was.split(' ')[1] !== runes + spell) rate.Today = [], rate.Fluid = []; was = state; settled = t + 3000; }
     if (firing && t > settled && took < 250) {
       const all = rate[name]; all.push(took);
       while (all.reduce((a, b) => a + b, 0) > 10000) all.shift();

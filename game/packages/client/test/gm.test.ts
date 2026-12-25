@@ -23,13 +23,13 @@ describe('the game master\'s moves', () => {
 
   it('are refused with a reason, and trying one changes nothing', () => {
     const w = trip(), h = hashWorld(w);
-    expect(refusal(w, read('scale camp 1'))).toBeNull();
-    expect(refusal(w, read('replay camp'))).toMatch(/not been there/);
+    expect(refusal(w, read('scale cutters 1'))).toBeNull();
+    expect(refusal(w, read('replay cutters'))).toMatch(/not been there/);
     expect(hashWorld(w)).toBe(h);
     put(w, 'cut-0'); go(w, 5);
-    expect(refusal(w, read('skip camp'))).toMatch(/fighting/);
+    expect(refusal(w, read('skip cutters'))).toMatch(/fighting/);
     expect(refusal(w, read('add pack 0'))).toMatch(/Free spots/);
-    expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset camp'))).toMatch(/not on the trip/);
+    expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset cutters'))).toMatch(/not on the trip/);
   });
 
   it('are told to the players only once they have come to what changed', () => {

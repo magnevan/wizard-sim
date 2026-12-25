@@ -29,7 +29,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: a shaman behind his glass, one hauling a portal open, then two holding a wide one. One Arcane hit undoes it.', room: 'portals', kind: 'sandbox' },
   { id: 'foes', name: 'The dead and the sun cult', blurb: 'Six new enemies: in a row, where each fights only once you come near or strike it, then the sun cult, then the dead.', room: 'foes', kind: 'sandbox' },
   { id: 'wilds', name: 'A camp in the wilds', blurb: 'A trial: a goblin camp cut out of a generated land. Woodcutters by the road, a palisade with two ways in, and everybody busy until they notice you.', room: 'wilds', kind: 'sandbox' },
-  { id: 'trip', name: 'A trip through the wilds', blurb: 'A trial: a long road through generated land, alone or with friends. Woodcutters and their camp, a cart left on the road, a town that wakes at dusk, and a village at the end.', room: 'trip', kind: 'sandbox' },
+  { id: 'trip', name: 'A trip through the wilds', blurb: 'A trial: a long road through generated land, alone or with friends. Woodcutters, a cart left on the road, a camp in the woods you may pass by, a town that wakes at dusk, and a village at the end.', room: 'trip', kind: 'sandbox' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
   { id: 'court', name: 'The old courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'sandbox', hidden: true },
   { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'sandbox', hidden: true },
@@ -48,7 +48,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   portals: [{ id: 'portal', name: 'A portal, held by one' }, { id: 'wide', name: 'A wide portal, held by two' }, { id: 'fire', name: 'A caster of Fire' }, { id: 'cold', name: 'A caster of Cold' }, { id: 'life', name: 'A caster of Life' }, { id: 'shield', name: 'A caster of Shield' }],
   foes: [{ id: 'cult', name: 'The sun cult' }, { id: 'dead', name: 'The dead' }],
   wilds: [{ id: 'camp', name: 'The track down to the camp' }],
-  trip: [{ id: 'camp', name: 'The woodcutters' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
+  trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },

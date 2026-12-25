@@ -6,7 +6,7 @@ topic: Enemies
 # Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground
 
 **Decision.** In the fights of `#trip`:
-- **A runner.** One goblin makes off as the fight starts, a little slower than a wizard walks. If he gets there, the others come: the camp behind the woodcutters, a second band up the road from the ambush, the rest of the raiders in the village. Stop him and nobody comes by his doing.
+- **A runner.** One goblin makes off as the fight starts, a little slower than a wizard walks. If he gets there, the others come: those who haul the logs for the woodcutters, a second band from the camp for the ambush, the rest of the raiders in the village. Stop him and nobody comes by his doing.
 - **Some go round.** They pass you on the side they are on and come at you from behind, aimed a little ahead of where you walk.
 - **Archers keep their ground** while you are in their range, and don't trail after you.
 - **An ambush you can't see.** Nobody is on the screen until you are at the cart. Some come down the road at you, the others from the side.

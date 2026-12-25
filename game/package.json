@@ -74,6 +74,7 @@
     "probe": "vitest run --config vitest.probe.config.ts",
     "edit-replace": "node scripts/edit-replace.mjs",
     "move-decls": "node scripts/move-decls.mjs",
+    "gm": "node scripts/gm.mjs",
     "check:comments": "node scripts/comments.mjs check"
   },
   "devDependencies": {

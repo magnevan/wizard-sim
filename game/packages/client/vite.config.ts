@@ -5,6 +5,7 @@ import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { parseKnobValues } from './src/art/fx-knobs-check';
+import { gameMaster } from './gm/hub';
 import { mapEditor } from './map-editor/plugin';
 import { packArt, packedFiles } from './pack-art';
 import { kitArtFor, kitArtPaths } from './src/view3d/kit-art-for';
@@ -276,7 +277,7 @@ function kitGameArt(): Plugin {
 // base './' so the built dist/ works from any path (the artifact, itch.io, a file server).
 export default defineConfig({
   base: './',
-  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder(), gameFiles()],
+  plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), gameMaster(join(here, '../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder(), gameFiles()],
   define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
   // (the compressed textures, world/tex-ktx2.ts, are files like the PNGs)
   assetsInclude: ['**/*.ktx2'],

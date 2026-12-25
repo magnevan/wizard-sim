@@ -549,8 +549,8 @@ def lighthouse_rock():
         loose('end-e', 'setpiece.causeway-end-quay', e + 3.5, CAUSEWAY_Y, -12, 180, "the causeway's broken end at the quay", floors=[own(e - 5, e + 1.2, 6), own(e + 1, e + 5.5, 3)]),
         loose('end-w', 'setpiece.causeway-end-rock', w - 3.8, CAUSEWAY_Y, -12, 0, "the causeway's broken end at the rock", floors=[own(w - 1.2, w + 5, 6), own(w - 7, w - 1, 3)]),
         loose('lighthouse', 'setpiece.lighthouse', tx, ty, -10, 90, 'the lighthouse', solid=True),
-        loose('well', 'setpiece.lighthouse-well', *LAMP_CRYSTAL, -9.75, 90, "the lighthouse's well"),
-        loose('crystal', 'setpiece.lighthouse-crystal', *LAMP_CRYSTAL, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
+        # (the client puts a coil on each side of this and hangs the source between them: view3d/harbor-rock.ts)
+        loose('crystal', 'setpiece.lightning-coil', *LAMP_CRYSTAL, -9.75, 90, "the lighthouse's Lightning source", live=True),
         loose('hut', 'setpiece.keepers-hut', -246, 50.5, -10, 20, "the keeper's hut", solid=True),
         loose('boat', 'dress.old-boat', -230.5, 39.5, -10, 60, "the keeper's old boat", solid=True),
         loose('road-fall', 'dress.skerry-boulder', -184.5, -14, -12, 90, "the rocks over the haul road's foot", live=True),

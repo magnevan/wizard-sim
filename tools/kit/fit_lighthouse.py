@@ -1,18 +1,17 @@
 """Fits the models of the lighthouse rock that fit.py's box can't (the causeway's broken ends and the lighthouse), and repaints
-the ones that need it of those that fit.py has fitted (the pier feet and the well).
+the ones that need it of those that fit.py has fitted (the pier feet).
 
   blender --background --python tools/kit/fit_lighthouse.py -- <in.glb> <out.glb> setpiece.causeway-end-quay
   blender --background --python tools/kit/fit_lighthouse.py -- <in.glb> <out.glb> setpiece.causeway-end-rock
   blender --background --python tools/kit/fit_lighthouse.py -- <foot.glb>,<tower.glb> <out.glb> setpiece.lighthouse
   blender --background --python tools/kit/fit_lighthouse.py -- <capped.glb>,<split.glb>,<low.glb> <out-dir> pier-feet
-  blender --background --python tools/kit/fit_lighthouse.py -- <fitted well.glb> <out.glb> setpiece.lighthouse-well
 
 A broken end is squared to its kerbs, scaled so that the paving between them is as wide as the causeway (INNER), and cut
 flat at its back, where the causeway's own paving goes on (the quay side keeps a low lip there, as a threshold). Its origin is the middle of the paved part with the paving
 LIFT over the floor, so it stands on the causeway's floor and hides it, and its torn end reaches out past the footprint.
 The lighthouse's tower is set on the foot's rim, a ledge narrower. The pier feet are painted dark, wet and weedy up to a
-wavering line halfway from the sea to their tops, all three in the one picture they share, and the split one's hollow is filled to over the sea. The well's blue disc is turned
-to dark stone, its star kept: blue reads as water from the game's camera, and a well never holds water. Units are u, Blender axes, the front at -y.
+wavering line halfway from the sea to their tops, all three in the one picture they share, and the split one's hollow is filled to over the sea.
+Units are u, Blender axes, the front at -y.
 """
 import math, os, sys
 import bpy, bmesh
@@ -167,14 +166,7 @@ def pier_feet():
         bpy.ops.export_scene.gltf(filepath=os.path.join(dst, name + '.glb'), export_format='GLB', use_selection=True)
 
 
-def well():
-    ob = load(src); im, px = picture(ob); r, g, b = (px[..., i] for i in range(3))
-    blue = step(0.02, 0.10, b - np.maximum(r, g))[..., None]; lum = px[..., :3].mean(-1, keepdims=True)
-    px[..., :3] = px[..., :3] * (1 - blue) + blue * np.array((0.50, 0.44, 0.40)) * (0.25 + 0.9 * lum)
-    repaint(im, px)
-
-
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if piece == 'pier-feet': pier_feet(); sys.exit()
-well() if piece == 'setpiece.lighthouse-well' else lighthouse() if piece == 'setpiece.lighthouse' else end()
+lighthouse() if piece == 'setpiece.lighthouse' else end()
 bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=False)

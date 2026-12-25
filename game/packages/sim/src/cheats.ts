@@ -9,14 +9,14 @@ import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, d
 import { EL, KEYED_EL, N_EL } from './elements';
 import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
 import { grant } from './survive';
-import { FOE_STATS, MOVES, STOPS, TUNE_STEPS, moves } from './trip';
+import { FOE_STATS, MOVES, STOPS, STOP_PHASE, TUNE_STEPS, moves, stopsNow } from './trip';
 import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, runeMax, type World } from './world';
 
 /** What a cheat can do. Their order is their number on the wire. */
 export const CHEATS = [
   'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal', 'fullSigil', 'usualSigil',
   'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp', 'dummy',
-  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune',
+  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune', 'gmHelp', 'gmHelpAt',
 ] as const;
 export interface Cheat {
   do: (typeof CHEATS)[number];
@@ -35,6 +35,8 @@ export const GM_ARG = {
   stop: (stop: number, by: number): number => (stop << 3) | (Math.max(MOVES.least, Math.min(MOVES.most, by)) - MOVES.least),
   /** gmAdd: the crew (trip.ts CREWS), and the spot by the road (addSpots). */
   add: (crew: number, spot: number): number => (crew << 5) | spot,
+  /** gmHelp: the stop, gmHelpAt: the spot an added crew waits at; and what a runner fetches (trip.ts HELP). */
+  help: (at: number, help: number): number => (at << 3) | help,
   /** gmTune: which of FOES, which of FOE_STATS, and how many steps. */
   tune: (foe: number, stat: number, by: number): number => (foe * FOE_STATS.length + stat) * (2 * TUNE_STEPS + 1) + by + TUNE_STEPS,
 } as const;
@@ -48,6 +50,8 @@ function gmMove(w: World, what: Cheat['do'], arg: number): boolean {
     case 'gmReplay': return moves.replay(w, id, by);
     case 'gmAdd': return moves.add(w, arg >> 5, arg & 31);
     case 'gmTune': { const steps = 2 * TUNE_STEPS + 1, k = Math.floor(arg / steps); return moves.tune(w, Math.floor(k / FOE_STATS.length), k % FOE_STATS.length, (arg % steps) - TUNE_STEPS); }
+    case 'gmHelp': return arg >> 3 < STOPS.length && moves.help(w, arg >> 3, arg & 7);
+    case 'gmHelpAt': return moves.help(w, stopsNow(w).find((s) => s.spot === arg >> 3 && s.phase !== STOP_PHASE.won)?.k ?? -1, arg & 7);
     default: return false;
   }
 }

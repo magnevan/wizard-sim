@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
@@ -75,13 +75,54 @@ describe('the trip', () => {
       for (const j of foes(v)) v.bodies.hp[j] = 0;
       still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won);
     }
-  
     // with the camp beaten there is nobody to fetch at the cart
     const w = room(1, 'ambush'), here = (): number => stopsNow(w).find((q) => q.id === 'ambush')!.foes, all = here();
     put(w, at(w, 'way-0')); expect(tripMoves.skip(w, 'camp')).toBe(true);
     expect(here()).toBeLessThan(all);
     put(w, at(w, 'trap')); hold(w, 20);
     expect(of(w, 'ambush').length).toBe(6);
+  });
+
+  it('a game master has a runner fetch a crew more, at a stop or an added crew, or keeps everybody from running', () => {
+    const come = (w: World): number[] => foes(w).filter((i) => w.trip!.place[i] >= 200);
+    for (const id of ['cutters', 'ambush', 'village', 'added']) for (const stop of [false, true]) {
+      const w = room(1, id === 'added' ? 'cutters' : id), named = STOPS.findIndex((s) => s.id === id);
+      put(w, at(w, id === 'village' ? 'way-15' : 'way-0')); still(w, 1);
+      const spot = tripSpots(w)[1]?.id;
+      if (id === 'added') expect(tripMoves.add(w, 2, spot)).toBe(true);
+      const k = named >= 0 ? named : STOPS.length, now = () => stopsNow(w).find((s) => s.k === k)!, had = now().foes;
+      expect(tripMoves.help(w, k, 2), id).toBe(true);
+      expect(now().foes, id).toBe(had + 6);
+      if (named >= 0) { expect(tripMoves.scale(w, id, 1)).toBe(true); expect(now().help).toBe(2); tripMoves.scale(w, id, 0); }
+      const r = STOPS[named]?.runner, place = r?.n ?? 3;
+      const [x, y] = id === 'added' ? at(w, `way-${spot}`) : id === 'ambush' ? at(w, 'trap') : at(w, STOPS[named].who[place][0]);
+      put(w, [x + 5, y + (id === 'ambush' ? 0 : 4)]); still(w, 3);
+      expect(now().phase, id).toBe(STOP_PHASE.fight);
+      if (stop) w.bodies.hp[foes(w).find((i) => w.trip!.stop[i] === k + 1 && w.trip!.place[i] === place)!] = 0;
+      let near = Infinity, first = Infinity;
+      hold(w, 40, () => { for (const i of come(w)) { const d = Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]); if (first === Infinity) first = d; near = Math.min(near, d); } });
+      if (stop) { expect(come(w).length, id).toBe(0); expect(now().runner, id).toBe('stopped'); continue; }
+      expect(come(w).length, id).toBe(6); expect(first, id).toBeGreaterThan(TRIP.arrives - 3); expect(near, id).toBeLessThan(3);
+      // (walk off, and they come after you like the rest)
+      if (id === 'ambush') { const [ox, oy] = at(w, 'way-9'); put(w, [ox, oy]); near = Infinity; hold(w, 30, () => { for (const i of come(w)) near = Math.min(near, Math.hypot(w.bodies.x[i] - ox, w.bodies.y[i] - oy)); }); expect(near).toBeLessThan(3); }
+      const snap = snapshot(w); still(w, 100); const h = hashWorld(w); restore(w, snap); still(w, 100); expect(hashWorld(w)).toBe(h);
+      // (beaten there, they are still about the next time, and busy)
+      w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1)); w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1));
+      expect(come(w).length, id).toBe(6);
+      for (const i of foes(w)) w.bodies.hp[i] = 0;
+      still(w, 5); expect(now().phase, id).toBe(STOP_PHASE.won);
+    }
+    const w = room(1, 'cutters'); put(w, at(w, 'way-0')); still(w, 1);
+    expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === 'ambush'), HELP.none)).toBe(true);
+    expect(stopsNow(w).find((s) => s.id === 'ambush')).toMatchObject({ runner: 'none', coming: 0 });
+    for (const id of ['town', 'camp']) expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === id), 1), id).toBe(false); // (nobody runs there)
+    // (the camp skipped, so only those the game master sends come to the cart)
+    const v = room(1, 'cutters'), cart = STOPS.findIndex((s) => s.id === 'ambush'); put(v, at(v, 'way-0')); still(v, 1);
+    expect(tripMoves.skip(v, 'camp')).toBe(true); expect(tripMoves.help(v, cart, 2)).toBe(true);
+    expect(stopsNow(v)[cart].coming).toBe(6);
+    put(v, at(v, 'trap')); hold(v, 25);
+    expect(come(v).length).toBe(6); expect(of(v, 'ambush').length).toBe(12);
+    expect(tripMoves.help(w, STOPS.length, 1)).toBe(false);
   });
 
   it('nobody of the ambush is on the screen as you come up to the cart, and they come at you from both sides', () => {
@@ -268,6 +309,7 @@ describe('the trip', () => {
       [{ do: 'gmSkip', arg: named('ambush') }, (w) => tripMoves.skip(w, 'ambush')], [{ do: 'gmReset', arg: named('village') }, (w) => tripMoves.reset(w, 'village')],
       [{ do: 'gmReplay', arg: GM_ARG.stop(0, 2) }, (w) => tripMoves.replay(w, 'cutters', 2)],
     ];
+    for (const help of [HELP.usual, 6, HELP.none]) all.push([{ do: 'gmHelp', arg: GM_ARG.help(named('village'), help) }, (w) => tripMoves.help(w, named('village'), help)]);
     for (const by of [-2, -1, 0, 1, 2, 3]) all.push([{ do: 'gmScale', arg: GM_ARG.stop(named('village'), by) }, (w) => tripMoves.scale(w, 'village', by)]);
     for (const by of [-3, 0, 3]) for (const stat of [0, 2]) for (const f of [goblin, FOES.length - 1]) all.push([{ do: 'gmTune', arg: GM_ARG.tune(f, stat, by) }, (w) => tripMoves.tune(w, f, stat, by)]);
     const start = (): World => { const w = room(); put(w, at(w, 'before-cutters')); still(w, 5); return w; };
@@ -283,5 +325,10 @@ describe('the trip', () => {
     }
     expect(off).toEqual([]);
     expect(applyCheat(start(), { do: 'gmReset', arg: 200 })).toBe(false);
+    const w = start(), spot = tripSpots(w)[0].id;
+    expect(applyCheat(w, { do: 'gmHelpAt', arg: GM_ARG.help(spot, 1) })).toBe(false);
+    tripMoves.add(w, 0, spot);
+    expect(GM_ARG.help(31, 7)).toBe(255); expect(applyCheat(w, { do: 'gmHelpAt', arg: GM_ARG.help(spot, 1) })).toBe(true);
+    expect(stopsNow(w).at(-1)!.help).toBe(1);
   });
 });

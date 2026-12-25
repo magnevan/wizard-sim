@@ -42,9 +42,9 @@ vec4 decal(vec3 wp) {
   return vec4(vec3(1.0, 0.5, 0.1) * g * 2.1, s * (1.0 - g));
 }`;
 
-/** Dust driven out over the floor, uSize.x u far. */
+/** Dust driven out over the floor, uSize.x u far; it thins where a puff meets the floor (vUp: u over it), or the floor would cut it off along a line. */
 const dust = (n: number, size: readonly [number, number, number]): ReturnType<typeof motes> => motes(n, size, 'float a = (aSeed.x + .02 * aSeed.z) * 6.2832, go = 1. - exp(-uTime * (3.4 + 1.2 * aSeed.y)); p = vec3(cos(a) * uSize.x * go * (.82 + .18 * aSeed.z), .25 + uSize.y * aSeed.y * go * (1. - .4 * go), sin(a) * uSize.x * go * (.82 + .18 * aSeed.z)); s = vec2((1. + 1.5 * aSeed.z) * (.5 + go)); vA = uK * smoothstep(0., .06, uTime) * (1. - smoothstep(.35, 1.25, uTime + .3 * aSeed.y));',
-    'gl_FragColor = vec4(mix(vec3(.62, .44, .25), vec3(.86, .7, .47), vUv.y), .42 * vA * smoothstep(1., .05, d));');
+    'gl_FragColor = vec4(mix(vec3(.62, .44, .25), vec3(.86, .7, .47), vUv.y), .42 * vA * smoothstep(1., .05, d) * smoothstep(0., .8, vUp));');
 
 export class QuarryView {
   private group = tag(new THREE.Group(), 'ground');
@@ -56,7 +56,7 @@ export class QuarryView {
   private under: GroundDecal;
   /** The floor under the source, in the effects' scene. */
   private foot = new THREE.Vector3();
-  /** Grit off the head and the beam as it climbs; and what gathers over the well while hands are on it. */
+  /** Grit off the head and the beam as it climbs; and what rises round the source as things go light. */
   private grit = motes(34, [3.4, 5.4, 1.6], 'float t = fract(uTime * (.75 + .5 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, -uSize.y * t * t, (aSeed.z - .5) * uSize.z); s = mix(vec2(.1, .16), vec2(.75), step(.72, aSeed.z)) * (1. + t); vA = uK * min(1., t * 6.) * (1. - t) * mix(.95, .4, step(.72, aSeed.z));',
     'gl_FragColor = vec4(.55, .4, .24, vA * smoothstep(1., .2, d));');
   private gather = motes(26, [3.3, 2.6, 3.3], 'float t = fract(uTime * (.5 + .3 * aSeed.y) + aSeed.x), a = aSeed.z * 6.2832; p = vec3(cos(a) * uSize.x * (1. - .5 * t), .3 + uSize.y * t, sin(a) * uSize.z * (1. - .5 * t)); s = vec2(.12 + .16 * aSeed.y); vA = uK * min(1., t * 5.) * (1. - t);',
@@ -109,9 +109,9 @@ export class QuarryView {
     const st = w.quarry!.state, t = (w.clock[0] + alpha) / 60, lift = hammerLift(w, alpha), wild = beating(w), stopped = hammerStopped(w), beat = st[QS.beat] + (wild ? alpha : 0);
     const top = T(QUARRY.beat - QUARRY.falls), climbs = stopped ? lift : liftAt(Math.min(beat, top)), climbing = wild && beat > T(QUARRY.beat - QUARRY.falls - QUARRY.rises) && beat < top;
     if (this.arm) this.arm.rotation.z = UP * lift;
-    // the source: it draws apart as the head climbs and slams shut as it lands, strains and rattles under hands that hold it, and is quiet once mended
+    // the source: it draws apart as the head climbs and slams shut as that falls, strains and rattles under hands that hold it, and is quiet once mended
     const hold = Math.min(1, (st[QS.hold] + (st[QS.hold] ? alpha : 0)) / T(QUARRY.hold)), mend = stopped ? (st[QS.mend] + alpha) / 60 : 0, calm = ease((mend - QUARRY.earth) / 2.2);
-    const open = stopped ? lift + (CALM + 0.1 * Math.sin(t * 0.9) - lift) * calm : climbs, since = wild && st[QS.blows] > 0 ? beat / 60 : 9;
+    const open = lift + (CALM + 0.1 * Math.sin(t * 0.9) - lift) * calm, since = st[QS.blows] > 0 ? beat / 60 + mend : 9;   // (the beat stands still once it is stopped)
     const glow = stopped ? open + (EMBER + 0.08 * Math.sin(t * 1.6) - open) * calm : climbs + (0.07 + 0.1 * hold) * Math.sin(t * 13) + 0.7 * hold;
     this.heart.sync(this.foot, t, open, wild && beat >= top ? 1 : open, since, Math.max(0, glow), wild ? 0.018 + 0.2 * hold * (1 - hold) : 0);
     (this.under.u.uS.value as THREE.Vector4).set(this.foot.x, this.foot.z, 2.4, 0.95 - 0.3 * open);
@@ -125,7 +125,7 @@ export class QuarryView {
     const fresh = Math.max(0, 1 - since / 0.75);
     (this.slab.u.uS.value as THREE.Vector4).set(at.x, at.y, QUARRY.slab, stopped ? 0.35 * lift : ease(climbs));
     (this.slab.u.uG.value as THREE.Vector3).set(fresh * fresh, Math.min(1, since / 0.08), (st[QS.blows] % 7) * 0.9);
-    for (const d of [this.wave, this.puff]) { d.mesh.visible = since < 1.4; d.u.uK.value = 1; d.u.uTime.value = since; }
+    for (const d of [this.wave, this.puff]) { d.mesh.visible = since < 1.4; d.u.uK.value = d === this.wave ? 1 : 0.6; d.u.uTime.value = since; }
     this.wave.mesh.position.copy(head);
     if (wild && st[QS.blows] && beat < T(1)) {
       const y = head.y + 0.4;

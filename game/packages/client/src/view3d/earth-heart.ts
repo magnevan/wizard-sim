@@ -13,7 +13,7 @@ import { rockGeometry } from './fx/rock-mesh';
 import { TAU, noisePicture } from './source-kit';
 
 /** Rocks, and loose pebbles under them; u from its middle down to the floor; and u to one of its own measure, so that it clears the stones when it is open. */
-const ROCKS = 13, PEBBLES = 58, HIGH = 2.6, SIZE = 0.88;
+const ROCKS = 13, PEBBLES = 58, HIGH = 2.5, SIZE = 0.84;
 
 const rnd = rng(23), some = (a: number, b: number): number => a + rnd() * (b - a);
 /** The rock browns: page values, as the screen shows them. */

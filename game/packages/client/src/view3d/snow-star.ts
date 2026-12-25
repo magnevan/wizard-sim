@@ -150,6 +150,8 @@ export class SnowStar {
   private next: ReturnType<typeof starPlan> | null = null;
   private phase: 'storm' | 'draw' | 'grow' | 'still' | 'crack' | 'burst' = 'storm';
   private clock = 0; private last = -1; private gust = 1; private tight = 1; private spin = 1; private spins = 1; private axis = some(0, 99); private feed = 0; private due = 0;
+  /** What a new star or a burst leaves for the next frames, one piece each, so that no one frame has it all to do. */
+  private later: (() => void)[] = [];
   private readonly off: P3 = [0, 0, 0]; private from: P3 = [0, 0, 0]; private cracks = 0.7;
   /** The wind's middle and lean this tick. */
   private lean = { ax: 0, az: 0, x: 0, y: 0, z: 0 };
@@ -228,17 +230,18 @@ export class SnowStar {
     this.pulses = [];
     this.turn(t, 0);
     // each flake goes to a place on its own side; the ones that start later keep flying in the wind until then
-    const near = this.flakes.map((p) => ({ p, d: Math.hypot(...p.p), a: Math.atan2(p.p[1] + p.p[2] * 0.5, p.p[0]) })).sort((x, y) => x.d - y.d).slice(0, BUILD).sort((x, y) => x.a - y.a), o: P3 = [0, 0, 0];
-    let k = 0;
-    const goals = near.map((_, i) => {
+    let near: { p: Flake; d: number; a: number }[] = [], goals: { s: Piece; f: number; a: number }[] = [];
+    this.later = [() => { near = this.flakes.map((p) => ({ p, d: Math.hypot(...p.p), a: Math.atan2(p.p[1] + p.p[2] * 0.5, p.p[0]) })).sort((x, y) => x.d - y.d).slice(0, BUILD).sort((x, y) => x.a - y.a); }, () => {
+    const o: P3 = [0, 0, 0]; let k = 0;
+    goals = near.map((_, i) => {
       const x = ((i + rnd()) / near.length) * total;
       while (k < sum.length - 1 && sum[k] < x) k++;
       while (k > 0 && sum[k - 1] >= x) k--;
       const s = main[k], f = rnd();
       this.hung(mix(s.ax, s.bx, f), mix(s.ay, s.by, f), o);
       return { s, f, a: Math.atan2(o[1] + o[2] * 0.5, o[0]) };
-    }).sort((x, y) => x.a - y.a);
-    near.forEach(({ p }, i) => { const g = goals[i]; p.to = g.s; p.f = g.f; p.lands = mix(g.s.born, g.s.done, g.f); p.flies = Math.min(some(0.45, 1.05), p.lands); p.doing = 1; p.p0 = null; });
+    }).sort((x, y) => x.a - y.a); }, () =>
+    near.forEach(({ p }, i) => { const g = goals[i]; p.to = g.s; p.f = g.f; p.lands = mix(g.s.born, g.s.done, g.f); p.flies = Math.min(some(0.45, 1.05), p.lands); p.doing = 1; p.p0 = null; })];
   }
 
   /** A crack runs through it, from a tip or from the middle, in the time there is until the gust. */
@@ -270,12 +273,12 @@ export class SnowStar {
       const l = Math.hypot(...p.p) + 0.015;
       for (let j = 0; j < 3; j++) p.v[j] += (p.p[j] / l) * some(0.25, 0.6) * hard * Math.exp(-l * 7);
     }
-    this.puffs.forEach((p, i) => {
+    this.later = [() => { this.puffs.forEach((p, i) => {
       if (i % 3) return;
       const d = [gauss(), gauss() * 0.8, gauss()], l = Math.hypot(...d) || 1, near = some(0.01, 0.05), fast = some(0.12, 0.42);
       p.p = d.map((x) => (x / l) * near) as P3; p.v = d.map((x) => (x / l) * fast) as P3; p.age = 0; p.life = some(1.1, 2.4); p.w = some(0.03, 0.065); p.pop = true;
     });
-    for (let i = 0; i < 22; i++) { const s = star.pieces[Math.floor(rnd() * star.pieces.length)]; this.flash(s.B, some(0.006, 0.013), s.B.map((x, j) => (x - this.off[j]) * some(1.5, 5) + (j === 1 ? 0.08 : 0)) as P3); }
+    for (let i = 0; i < 22; i++) { const s = star.pieces[Math.floor(rnd() * star.pieces.length)]; this.flash(s.B, some(0.006, 0.013), s.B.map((x, j) => (x - this.off[j]) * some(1.5, 5) + (j === 1 ? 0.08 : 0)) as P3); } }];
     this.spins = (rnd() < 0.35 ? -1 : 1) * Math.sign(this.spin || 1) * some(0.75, 1.35);
   }
 
@@ -291,6 +294,7 @@ export class SnowStar {
 
   private step(dt: number, t: number, gust: number, blew: boolean): void {
     this.clock += dt;
+    this.later.shift()?.();
     this.phases(t, gust, blew);
     const c = this.clock, ph = this.phase, grown = ph === 'grow' ? smooth(0, this.star!.grows, c) : 1, near = (k: number): number => 1 - Math.exp(-dt * k);
     const wind = { storm: 1, draw: 1.35, grow: mix(0.95, 0.32, grown), still: 0.22, crack: 0.1, burst: smooth(0.12, 1, c) * 1.25 }[ph];

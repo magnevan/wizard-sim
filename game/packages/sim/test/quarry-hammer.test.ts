@@ -176,7 +176,7 @@ describe('the fight on the quarry floor', () => {
     expect(quarryPhase(w)).toBe(QUARRY_PHASE.fight); expect(s(w, 'seen')).toBeGreaterThan(0);
   });
 
-  // (two of these scripts go round and round the last brute on about four seeds in ten, wherever the source stands: 7 isn't one)
+  // (two of these scripts go round and round the last brute on half the seeds, and did before the source moved: 7 isn't one)
   it('is won by one, two and four scripted wizards with Water, Cold and Lightning', () => {
     for (const [n, how] of [[1, 'hammer'], [2, 'hammer'], [4, 'hammer']] as const) {
       const told = clearQuarry(n, how, 7, 100);

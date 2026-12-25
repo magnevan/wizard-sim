@@ -32,7 +32,7 @@ import { PLACES, SPEAKERS, nearestSeat, speakerAt, type Place, type SpeakerKey }
 import { roadOpen, roadOpenFor } from './way-on';
 import { justWell, settingOff } from './wayside';
 import { EV, KIND, MAX_SEATS, type Talk, type World } from './world';
-import { hopsOf, outsideRing, someDid, yardLaid, yetTo } from './yard-lesson';
+import { hopsOf, outsideRing, someDid, stepOver, yardLaid, yetTo } from './yard-lesson';
 
 export const TALK = {
   /** Lines that can wait their turn at one place. */
@@ -316,8 +316,8 @@ function tellYard(w: World): void {
     return;
   }
   if (!lineDone(w, 'dangerous')) return;
-  if (someDid(w, DID.blade) && yetTo(w, DID.strike) && !someDid(w, DID.strike)) say(w, 'hitOne', TALK.hold);
-  if (someDid(w, DID.strike) && yetTo(w, DID.fold)) { if (waiting(w, 'hitOne')) unsay(w, 'hitOne'); say(w, 'many', TALK.hold); }
+  if (stepOver(w, 'blade') && !someDid(w, DID.strike)) say(w, 'hitOne', TALK.hold);
+  if (stepOver(w, 'strike') && yetTo(w, DID.fold)) { if (waiting(w, 'hitOne')) unsay(w, 'hitOne'); say(w, 'many', TALK.hold); }
 }
 
 /** One of the hurt by the road calls as they come into a wizard's picture, once, while whoever it is about (wayfarer k) is still hurt. */
@@ -364,8 +364,9 @@ function tellCamp(w: World): void {
 
 /** The road down: the sergeant's word at the main gate and, once the yard is over, the guard there, the nurse at the infirmary's, the guard past it. */
 function tellRoad(w: World): void {
-  const over = drumStopped(w);
-  if (over) greetAt(w, 'court--gate-battery', 'wellLight');
+  // what was true of the well only while it was choked is dropped once it is mended
+  if (w.inf && wellFree(w)) unsay(w, 'wellLight');
+  else if (w.inf && drumStopped(w)) greetAt(w, 'court--gate-battery', 'wellLight');
   if (w.inf && !wellFree(w)) greetAt(w, 'infirmary--gate-court', 'thorns');
   if (w.inf && wellFree(w)) tellCamp(w);
   // where next, as the road up opens (its lamps come on with it)

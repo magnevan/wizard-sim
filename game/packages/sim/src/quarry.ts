@@ -50,7 +50,7 @@ export const QUARRY = {
   /** The head, u, which nobody stands inside of while it is lower than this share of its rise, and how fast it shoulders them aside, u/s. */
   head: 1.45, low: 0.45, aside: 14,
   /** u round the well's middle that X reaches, and that a blow throws off it; and s of X that stop it. */
-  reach: 4.6, hold: 1.8,
+  reach: 5.4, hold: 1.8,
   /** s from the hammer's stop until Earth comes. */
   earth: 1.3,
   /** What all of this reaches: the floor, the haul road and the cut. Who is on the floor itself; and how near a wizard is when the first goblins are laid. */

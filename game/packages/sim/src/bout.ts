@@ -44,8 +44,10 @@ export const BS = {
   glanceT: 6,
   /** What the old soldier is doing (BRAM) and for how many ticks. */
   bram: 7, bramT: 8,
+  /** Ticks since the first wizard at it made a blade, struck a goblin, hopped her blows (0: nobody yet): yard-lesson.ts stepOver. */
+  firstBlade: 9, firstStrike: 10, firstHop: 11,
 } as const;
-const BS_LEN = 9;
+const BS_LEN = 12;
 /** w.bout.seat bits. */
 export const BOUT_SEAT = {
   /** Seen in this seat. */

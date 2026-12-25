@@ -483,6 +483,14 @@ function attack(w: World, i: number, t: number): void {
   setAi(w, i, AI.cooldown);
 }
 
+/** How far brute i's shockwave is through its circle, 0 as the fists land to 1 as it leaves it; -1 while none is rolling. */
+export function slamRolling(w: World, i: number): number {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
+  if (b.ai[i] !== AI.cooldown || a.attack !== ATTACK.slam) return -1;
+  const front = (b.aiT[i] * a.slamSpeed!) / 60, end = len(b.lockX[i] - b.slamX[i], b.lockY[i] - b.slamY[i]) + a.slamRadius!;
+  return front < end ? front / end : -1;
+}
+
 /**
  * A brute's shockwave: a front rolling out from its fists at slamSpeed. It hits the wizards inside the
  * locked circle as it reaches them (each once), and when it reaches the circle's centre breaks rock and batters a force field there.

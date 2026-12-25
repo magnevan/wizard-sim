@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOUT_PHASE, BS, DRUM_PHASE, DS, LINES, NO_INPUT, SPEAKERS, T, captionNow as shown, createWorld, hears, infirmaryWell, lineBegun, lineId, markerOf, restore, say, sergeantAtGate, snapshot, soundNow, speakerAt, spokenIn, standAt, step, yardSteps, type Line, type World } from '../src';
+import { IS } from '../src/infirmary';
 
 import { TALK } from '../src';
 import { LESSON_PHASE, TS } from '../src/teaching';
@@ -92,6 +93,18 @@ describe('spoken lines', () => {
     const seen = new Set<string>();
     for (let k = 0; k < T(30); k++) { run(w, 1); for (const l of [captionNow(w), soundNow(w)]) if (l) seen.add(l.key); }
     expect([...seen]).toEqual(expect.arrayContaining(['choked', 'mend', 'mostly', 'hornTwice', 'thatsUs']));
+  });
+
+  it('says nothing of the well being dark once it is mended, however late the party passes', () => {
+    const heard = (mended: boolean): boolean => {
+      const w = opening(), m = markerOf(w.def, 'court--gate-battery')!;
+      w.drum!.state[DS.phase] = DRUM_PHASE.done; w.drum!.state[DS.split] = T(40);
+      if (mended) w.inf!.state[IS.life] = 1;
+      put(w, 0, m.x, m.y); put(w, 1, m.x + 1, m.y);
+      run(w, T(2));
+      return !!w.talk!.told[lineId('wellLight')];
+    };
+    expect([heard(false), heard(true)]).toEqual([true, false]);
   });
 });
 

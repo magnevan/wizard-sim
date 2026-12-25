@@ -1,7 +1,7 @@
 // The sergeant's lesson (yard-lesson.ts) in the practice room, played by scripted players with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BOUT, BOUT_PHASE, BOUT_SEAT, BRAM, BS, BTN, DID, DRUM, DRUM_PHASE, DS, EL, NO_INPUT, T, YARD_LESSON, captionNow, drumAt, hashWorld, hopsOf, restore, snapshot, step, unasked,
+  BOUT, BOUT_PHASE, BOUT_SEAT, BRAM, BS, BTN, DID, DRUM, DRUM_PHASE, DS, EL, NO_INPUT, T, YARD_LESSON, captionNow, drumAt, hashWorld, hopsOf, restore, snapshot, step, stepOver, unasked,
   type World,
 } from '../src';
 import { aimAt, conjure, drum, heavy, inputs, phase, put, run, stand, strike } from './drum-play';
@@ -49,6 +49,17 @@ describe('the lesson, played', () => {
     ways.forEach((way, i) => expect(hopsOf(w, i) === YARD_LESSON.hops).toBe(way === 'reads' || way === 'knows'));
   });
 
+  it('gives a friend YARD_LESSON.wait s after the first to do a step, and goes on without them', () => {
+    const w = drum(2), did = w.drum!.did;
+    did[0] = DID.blade;
+    run(w, T(YARD_LESSON.wait) - 2);
+    expect([stepOver(w, 'blade'), stepOver(w, 'strike')]).toEqual([false, false]);
+    run(w, 4);
+    expect(stepOver(w, 'blade')).toBe(true);
+    did[0] |= DID.strike; did[1] = DID.strike;
+    expect(stepOver(w, 'strike')).toBe(true); // both have: no wait
+  });
+
   it('lets one who knows it skip her words, and waits as long as it takes for one who does nothing', () => {
     const { w, bots } = lesson(['knows'], 0.3), said: [string, number][] = [];
     expect(play(w, bots, (x) => phase(x) === DRUM_PHASE.breaking, 8, listen(said))).toBe(true);
@@ -59,7 +70,7 @@ describe('the lesson, played', () => {
   });
 
   it('is set off by the last wizard’s Sweep, or the first after sweptFor s', () => {
-    const { w, bots } = lesson(['knows', 'reads'], 1.5);
+    const { w, bots } = lesson(['knows', 'knows'], 1.5);
     expect(play(w, bots, (x) => !!(x.drum!.did[0] & DID.fold), 20)).toBe(true);
     expect(phase(w)).toBe(DRUM_PHASE.calm);
     expect(play(w, bots, (x) => phase(x) === DRUM_PHASE.breaking, 25)).toBe(true);
@@ -124,8 +135,9 @@ describe('the sergeant', () => {
 
   it('hits nobody she gave no warning: one who has learned it, or who walks in as it falls', () => {
     const w = stopped(3);
-    w.bout!.seat[1] |= BOUT_SEAT.once | BOUT_SEAT.twice;
-    run(w, T(8)); upTo(w, 0); upTo(w, 1, 1);
+    run(w, T(8));
+    w.bout!.seat[1] |= BOUT_SEAT.once | BOUT_SEAT.twice; // (only now: the wait for the others counts from here)
+    upTo(w, 0); upTo(w, 1, 1);
     while (bp(w) !== BOUT_PHASE.swing) run(w, 1);
     run(w, 10); upTo(w, 2, -1);
     while (bp(w) !== BOUT_PHASE.lean) run(w, 1);

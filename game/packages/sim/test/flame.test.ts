@@ -65,7 +65,11 @@ describe('the volleys', () => {
     for (let t = 0; t < T(12) && w.bodies.x[0] > FLAME.stretch[0]; t++) step(w, inputs({ 0: { moveX: -127 } }));
     expect(w.bodies.x[0]).toBeLessThanOrEqual(FLAME.stretch[0]);
     expect(w.bodies.hp[0]).toBe(hp);
-    expect(w.flame!.state[FS.volleys]).toBeGreaterThan(1);
+    expect(w.flame!.state[FS.volleys]).toBeGreaterThan(0);
+  });
+
+  it('the last rank of a volley lands 2.5 s or more before the next one is called, the first one too', () => {
+    for (const [every, warn] of [[FLAME.firstEvery, FLAME.firstWarn], [FLAME.volleyEvery, FLAME.warn]]) expect(every - warn - FLAME.rankSpan).toBeGreaterThanOrEqual(2.5 - 1e-9);
   });
 
   it('a volley costs a pane the same whichever end it is drawn from, also one that starts outside the stretch', () => {
@@ -106,24 +110,26 @@ describe('the volleys', () => {
     expect(w.bodies.y[0]).toBeCloseTo(-9, 0);
   });
 
-  it('a wizard who walks straight across goes down, and one who plants a pane at each shout is not touched', () => {
+  it('a wizard who walks straight across loses about half their health, and one who plants a pane at each shout is not touched', () => {
     const run = (cross: 'walk' | 'pane') => {
       const w = atStretch(), hands = party(1), hp = w.bodies.hp[0];
       let low = hp;
       until(w, 40, (x) => { low = Math.min(low, x.bodies.hp[0]); return !!x.bodies.downed[0] || lit(x); }, hands, { cross });
       return { down: w.bodies.downed[0], lost: hp - low };
     };
-    expect(run('walk').down).toBe(1);
+    const walk = run('walk');
+    expect(walk.down).toBe(0);
+    expect(walk.lost / flame(1).bodies.maxHp[0]).toBeGreaterThan(0.45);
     expect(run('pane')).toEqual({ down: 0, lost: 0 });
   });
 
   it('alone, falling in the open starts the crossing over: you do not get up halfway and walk on', () => {
     const w = atStretch(), hands = party(1);
-    until(w, 40, (x) => !!x.bodies.downed[0], hands, { cross: 'walk' });
+    // (hurt already: the next arrow puts them down)
+    until(w, 40, (x) => { if (!x.bodies.downed[0]) x.bodies.hp[0] = Math.min(x.bodies.hp[0], 1); return !!x.bodies.downed[0]; }, hands, { cross: 'walk' });
     expect(w.bodies.x[0]).toBeLessThan(FLAME.stretch[1]);
     until(w, 10, (x) => !x.bodies.downed[0], hands, { cross: 'walk' });
     expect(w.bodies.x[0]).toBeGreaterThan(FLAME.stretch[1]);
-    expect(until(w, 40, lit, hands, { cross: 'walk' })).toBe(false);
   });
 
   it('one volley taken in the open does not put a wizard down', () => {

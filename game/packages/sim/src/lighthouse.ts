@@ -33,7 +33,7 @@ type At = readonly [number, number];
 
 export const LAMP = {
   /** u round its crystal (the marker lightning-well) that Water or Fire has to touch: out to the sill and both sides of the arch, since the stone stops whatever is cast at it. And u from it that X reaches. */
-  gem: 3.4, reach: 6,
+  gem: 3.4, reach: 6.3,
   /** s of X that mend it once it is dark. */
   hands: 2,
   /** s from one bolt to the next, for one wizard in its reach; each one more makes them come quicker by this share. How long before it falls it has picked whom, and the least time between two at the same one. */

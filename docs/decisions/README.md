@@ -29,6 +29,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-24 · [Mending a machine looks like work, the same way at every machine](design/2026-12-24-mending-looks-like-work.md) · *proposed*
 - 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
+- 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 
 ## Design
 
@@ -132,6 +133,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-24 · [A day passes in the opening, from before sunrise to dusk, and there is no midday](design/2026-12-24-a-day-in-the-opening.md)
 - 2026-12-24 · [A defence's bar is drawn like the rest of the HUD](design/2026-12-24-a-defences-bar-is-painted.md)
 - 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
@@ -272,7 +274,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-25 · [The sergeant's lesson waits 8 s for a friend, then goes on](code/2026-12-25-lesson-waits-for-friends.md)
 - 2026-12-25 · [An enemy with no field finds its own way round the rock beside it](code/2026-12-25-way-round-without-a-field.md)
+- 2026-12-25 · [X answers at least 1.2 u past where a wizard touches the thing](code/2026-12-25-x-reaches-past-the-touch.md)
 - 2026-12-24 · [A goblin's glass is a barrier with a pool, and a portal is a row of bodies only Arcane can touch](code/2026-12-24-enemies-hold-magic.md)
 - 2026-12-24 · [An enemy's arrow is a blow by its payload, not by who is alive to own it](code/2026-12-24-enemy-arrows-are-blows.md)
 - 2026-12-24 · [The loose ring is a row of bodies only Earth moves, and its swing is drawn from the clock](code/2026-12-24-the-ring-is-a-row-of-bodies.md)
@@ -362,6 +366,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-24 · [A goblin caster is read from his staff, and the brute's fists are a model of their own](code/2026-12-24-a-caster-is-read-from-his-staff.md)
 - 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
 - 2026-12-24 · [A door at ground level stands behind a low stone step](code/2026-12-24-ground-doors-have-a-step.md)

@@ -117,10 +117,12 @@ export class PromptPanel {
     if (!p) return;
     const at = p.press ? { group: p.press === 'now' ? 0 : -1, k: 0 } : pressAt(p.keys, t), gs = groupsOf(p.keys);
     this.keys.forEach((e, n) => {
-      const down = at.group === gs[n], bar = this.bars[n], q = down ? 1 + (bar ? Math.round(at.k * 40) : 0) : 0;
+      // (a key that is pressed: 1; with a bar, 1 and up by how full it is. Where the work itself is told, the bar is that, pressed or not.)
+      const down = at.group === gs[n], bar = this.bars[n], told = bar && p.done !== undefined;
+      const full = told ? Math.round(p.done! * 40) : down && bar ? Math.round(at.k * 40) : 0, q = (down ? 1 : 0) + full * 2;
       if (q === this.drawn[n]) return;
-      if ((q > 0) !== (this.drawn[n] > 0)) e.classList.toggle('down', down);
-      if (bar) bar.style.transform = `scaleX(${down ? (q - 1) / 40 : 0})`;
+      if (down !== (this.drawn[n] > 0 && this.drawn[n] % 2 === 1)) e.classList.toggle('down', down);
+      if (bar) bar.style.transform = `scaleX(${full / 40})`;
       this.drawn[n] = q;
     });
     const b = this.beat ? Math.round(circleBeat(t) * 10) : -1;
@@ -141,7 +143,7 @@ export class PromptPanel {
       if (tok === 'then' || tok === 'plus') { line.append(markup(tok === 'then' ? THEN : PLUS, 'sep')); continue; }
       const e = keyOf(tok.key), bar = tok.hold ? mk('s') : null;
       if (bar) e.append(mk('div', 'hold', bar));
-      line.append(e); this.keys.push(e); this.bars.push(bar); this.drawn.push(0);
+      line.append(e); this.keys.push(e); this.bars.push(bar); this.drawn.push(-1);
     }
     this.root.replaceChildren(...(head ? [mk('div', 'say', head)] : []), ...(row.length ? [line] : []));
     this.beat = this.root.querySelector<SVGElement>('.beat');

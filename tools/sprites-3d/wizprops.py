@@ -133,7 +133,7 @@ def icebow():
     keep = WOOD, LEATHER, STRING
     WOOD, LEATHER, STRING = ICE, FROST, lambda: glow('arm bowstring', (0.75, 0.95, 1.0), 2.0)
     try:
-        parts = bow()
+        parts = bow(rod_bow)
     finally:
         WOOD, LEATHER, STRING = keep
     g = GRIP; up = Vector((0, 0, 1)); fwd = Vector((1, 0, 0))

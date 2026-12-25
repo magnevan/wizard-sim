@@ -10,11 +10,11 @@
 import { waitingSpots } from './homecoming';
 import { graduateSpots } from './teaching';
 import * as THREE from 'three';
-import { EL, WELL, siteOf, wellAway, type World } from '@wizard-sim/sim';
+import { EL, WELL, selfWorks, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
 import { LetterPanel } from '../letter';
-import { HudCore } from '../hud-core';
+import { HudCore, queueIds } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
 import { DevicePanel } from '../device-panel';
 import { PromptPanel } from '../prompt-panel';
@@ -119,6 +119,7 @@ export class Hud3D {
       this.core.onEvent(e.kind, e.who, e.look, e.text, t);
       this.marks.onEvent(e.kind, e.who, e.x, e.y, e.amount, e.text, e.tick, t);
       if (e.kind === 'dry' && e.look === EL.shield && e.amount && e.who === this.core.seat) this.paint.shieldShort(w, e.who, e.amount);
+      if (e.refused && e.who === this.core.seat) this.core.refuse(t, queueIds(w, e.who).join(), selfWorks(w, e.who));
       if (e.kind === 'cast' && e.who === this.core.seat) for (let k = 0; k < s.castLen[e.who]; k++) this.core.spent(s.castQueue[e.who * 5 + k], t);
     }
   }

@@ -410,6 +410,8 @@ export interface SimEvent {
   text?: string;
   look?: number;
   amount?: number;
+  /** dry: a cast with runes loaded that did nothing; they stay loaded. */
+  refused?: 1;
   /** A blow's move (blows.ts): how many bodies it met, whatever it did to them; 0 is a miss. Not on a timed Sweep, which goes out before it has met any. */
   met?: number;
   /** The imbued burst's move: which elements it carried (bit 1 << element id). */

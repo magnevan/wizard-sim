@@ -11,9 +11,9 @@ topic: The opening and the battery
 
 1. **The quay is won:** "You stopped the cold! Now the lighthouse has gone wild!" They run to the nearest wizard by the quay (a friend further off only if nobody is there), say it to their face, then turn and point at the lighthouse.
 2. **The goblins come on the floes:** "They're on the ice! Get back here!" They stand on the causeway's near end and wave both arms from the moment the floes set out. They call once a wizard on the way back has them and the first floe in the picture.
-3. **The haul road's ice is gone:** "The road's clear! The quarry hammer won't stop!" They run to the nearest wizard again and point at the road.
+3. **The rocks on the haul road are gone:** "The road's clear! The quarry hammer won't stop!" They run to the nearest wizard again and point at the road.
 
-- **You always see who is talking.** A line begins only while a wizard has the dock worker on their screen. The first waits 30 s from the quay's being won, the second until the first floe comes in, the third 18 s from the ice's breaking up. After that it is dropped for good. A friend whose screen doesn't show the dock worker doesn't get the line either, and two wizards who share one screen are judged by that screen's middle.
+- **You always see who is talking.** A line begins only while a wizard has the dock worker on their screen. The first waits 30 s from the quay's being won, the second until the first floe comes in, the third 18 s from the rocks' going. After that it is dropped for good. A friend whose screen doesn't show the dock worker doesn't get the line either, and two wizards who share one screen are judged by that screen's middle.
 - **They are in nobody's fight.** Nothing hits, chills or pushes them, and no goblin goes for them. While goblins land they stand on the stair's foot.
 - They come on to the stair where no screen shows it, and leave the same way once the last line is over.
 

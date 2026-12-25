@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  ARCH, BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeSaid, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, spawnEnemy, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -108,6 +108,44 @@ describe('the way back', () => {
     put(w, 1, ...lanternAt(w, 1)!);
     idle(w, 1);
     expect([lanternFor(w, 0), lanternFor(w, 1) > 0]).toEqual([-1, true]);
+  });
+
+  it('has the sergeant say once how quiet it is, near a wizard, before anybody of theirs sets off or a lamp lights', () => {
+    for (const [n, x, y] of [[1, 21, -2], [4, 21, -2], [2, -4, -12], [1, -25, 0], [1, -20, 18], [1, 0, 40], [1, -18, 0], [1, 0, 18], [1, -18, -6]] as const) {
+      const w = won(n), b = w.bodies, two = [ringSergeant(w), courtBram(w)], said: number[] = [];
+      for (let i = 0; i < n; i++) put(w, i, ...byRing(w, [x + i, y]));
+      for (let t = 0; t < T(16); t++) {
+        step(w, inputs({}));
+        const on = saying(w, 'listen');
+        if (on && !said.length) { said.push(homeFor(w)); expect(Math.min(...Array.from({ length: n }, (_, i) => Math.hypot(b.x[i] - b.x[two[0]], b.y[i] - b.y[two[0]])))).toBeLessThan(HOME.lead.near + 1.1); }
+        if (on) said[1] = homeFor(w);
+        if (homeSaid(w) < 0) expect([w.home!.state[HS.look], lit(w), [...w.home!.walk]]).toEqual([0, 0, [WALK.waits, WALK.waits]]);
+      }
+      expect(said[0], `${n}`).toBeGreaterThan(1.9); expect(said[0], `${n}`).toBeLessThan(x > 0 ? 3 : 9);
+      expect(said[1] - said[0], `${n}`).toBeLessThan(3.1);
+    }
+  });
+
+  it('has her say it clear of whoever fell there, and on the camera\'s side of them', () => {
+    for (const giant of [true, false]) {
+      const w = won(); idle(w, 0.1);
+      const b = w.bodies, her = ringSergeant(w), [x, y] = [b.x[her], b.y[her]];
+      // the dead lie where she stands and all along her way to the wizard, as the fight leaves them
+      const lie: number[] = [];
+      for (let k = 0; k < (giant ? 1 : 7); k++) {
+        const u = giant ? 0.55 : k / 7, i = spawnEnemy(w, giant ? ARCH.brute : ARCH.swarmer, x + (b.x[0] - x) * u, y + (b.y[0] - y) * u + (k % 2));
+        b.hp[i] = 0; b.lastHit[i] = w.clock[0]; lie.push(i);
+      }
+      let said = 0;
+      for (let t = 0; t < T(9) && !said; t++) { step(w, inputs({})); if (saying(w, 'listen')) said = homeFor(w); }
+      expect(said).toBeGreaterThan(1.9); expect(said).toBeLessThan(5);
+      for (const i of lie) {
+        const dx = b.x[i] - b.x[her], dy = b.y[i] - b.y[her];
+        expect(Math.hypot(dx, dy)).toBeGreaterThan(1.5 + b.r[i] - 0.01);
+        expect(dy > 0 && dy < 3 && Math.abs(dx) < 1.4).toBe(false);
+      }
+      expect(Math.hypot(b.x[her] - b.x[0], b.y[her] - b.y[0])).toBeLessThan(HOME.lead.near + 0.1);
+    }
   });
 
   it('has the sergeant walk with them, no further off than the picture, and stand among the rest in the end', () => {

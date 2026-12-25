@@ -5,7 +5,7 @@
  *   LAMP   the store is shut and the quay won: they come to the nearest wizard and point at the lighthouse.
  *   LANDS  they wait at the causeway's near end; as the goblins come on the floes they wave both arms at whoever is still out on the bay.
  *   HIDES  the goblins land: up on the stair's foot, out of the way.
- *   ROAD   the haul road's ice goes: they come to the nearest wizard again and point at the road.
+ *   ROAD   the rocks on the haul road go: they come to the nearest wizard again and point at the road.
  *
  * A line begins only while a wizard has them in the picture. It waits a while for that, and is then dropped. They are no part
  * of any fight (Archetype.apart), and walk here, not in enemies.ts. All of it lives in w.harbor. why: design/2026-12-24-the-dock-worker-says-why

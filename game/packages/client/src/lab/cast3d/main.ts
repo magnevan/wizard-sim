@@ -13,7 +13,7 @@
  *   &aim=x,y                 where the wizard aims (sim u; the caster stands at -4, 0 and the goblins round 1.5, 0)
  *   &scene=crowd             crowd (the pixel VFX Lab's: a brute and ten goblins held round the target, the default),
  *                            sparse (the old four goblins), empty, ward (incoming bolts, &wallhp=0.04 to drain), attack (a warband winding up
- *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), mob (a dozen round the caster, a scratch from dying), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow)
+ *                            its attacks at the caster: the telegraphs), melee (three in a weapon's reach ahead), ring (four all round the caster), mob (a dozen round the caster, a scratch from dying), partner (a second wizard 2 u ahead: the Link), range (four 8 to 10 u ahead: the bow), ice (two goblins and a brute, apart: with &frozen=1, the ice giving after 3 s)
  *   &rings=-4,0;3:4;5:7     raiders in rings of radius r round a point, n to a ring (r:n), instead of the scene's own
  *   &cool=0.5                one of the caster's Bindings cooling, back 0.5 s into the run (its spark)
  *   &bound=1                 every Binding cooling, so a Sigil is refused
@@ -167,6 +167,8 @@ const SCENES: Record<string, { gob: [number, number, number][]; hold: boolean; h
   // camera): they come at it, the brute last, a caster shooting
   // goblins held well beyond a barrier at the wall scene's spot, so shots cross it in the open
   pass: { gob: [[-4, -10, ARCH.swarmer], [-5.6, -10.6, ARCH.swarmer], [-2.4, -10.6, ARCH.swarmer]], hold: true },
+  // one of each size, apart: the ice on them (?frozen=1), giving or shattered
+  ice: { gob: [[1.2, 1.2, ARCH.swarmer], [1.4, -2, ARCH.grabber], [3.8, 0, ARCH.brute]], hold: true },
   // falls and get-ups (?knock=)
   knock: { gob: [[0.5, 0, ARCH.brute]], hold: true },
   // the rest of the band and the ally soldier: raiders, archer, shieldbearer, hooker, soldier

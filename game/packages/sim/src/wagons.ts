@@ -15,7 +15,7 @@ import { ARCH } from './archetypes';
 import { T } from './config';
 import { canAct } from './cast';
 import { EL } from './elements';
-import { roadIced } from './harbor';
+import { roadShut } from './harbor';
 import { addKnock, slabBlock, softenBlow } from './hit';
 import { len } from './geom';
 import type { Mode } from './mode';
@@ -198,7 +198,7 @@ function someone(w: World): boolean {
   return false;
 }
 function tickWagons(w: World): void {
-  if (!someone(w) || roadIced(w)) return;
+  if (!someone(w) || roadShut(w)) return;
   if (!w.wagons!.state[WS.laid]) lay(w);
   for (let k = 0; k < COUNT; k++) tickWagon(w, k);
 }

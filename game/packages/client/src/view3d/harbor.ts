@@ -59,7 +59,7 @@ const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); ret
 const GEM = new THREE.Color(0x7fd0ff), COLD = new THREE.Color(0x4cc4ff), EMBER = new THREE.Color(0xff7a2c);
 type Ground = (x: number, y: number) => THREE.Vector3;
 
-/** The thaw's drips, s after the road's ice begins to go: from when to when they are at their most, and the share that go on after. */
+/** The thaw's drips, s after the rocks on the haul road begin to go: from when to when they are at their most, and the share that go on after. */
 const DRIPS = [1.5, 4, 14, 22] as const, LAST = 0.35;
 /** A drop's fall from `top` to the ground at 0, each on its own beat (motes). */
 const FALL = 'float t = fract(uTime * (.75 + .5 * aSeed.y) + aSeed.x), top = TOP; p = vec3((aSeed.y - .5) * uSize.x, max(.05, top * (1. - t * t)), (fract(aSeed.z * 7.3) - .5) * uSize.z); s = vec2(.13, .2 + .6 * t); vA = min(1., t * 5.) * step(aSeed.z, uK);';

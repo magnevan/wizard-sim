@@ -10,7 +10,7 @@
  *   CLEAR  nobody is left but the hammer.
  *
  * X held at the well between two blows stops it, with its head in the air, and Earth comes to everybody; each blow throws whoever has hands on
- * the well off it. That can be done while they still fight. All of it sleeps until the haul road is open (harbor.ts roadIced). Places are
+ * the well off it. That can be done while they still fight. All of it sleeps until the haul road is open (harbor.ts roadShut). Places are
  * counted from the map's own markers (tools/opening-paper-map/greybox.py quarry()).
  * why: design/2026-12-24-the-quarry-on-the-haul-road, design/2026-12-24-the-quarrys-hammer
  */
@@ -21,7 +21,7 @@ import { EL, N_EL } from './elements';
 import { beforeFreePlay } from './flame';
 import { LOOKS, hitSoon } from './gap';
 import { len } from './geom';
-import { harborFought, isHarbor, putParty, roadGone, roadIced } from './harbor';
+import { harborFought, isHarbor, putParty, roadGone, roadShut } from './harbor';
 import { HIT_KIND, addKnock, applyHit, setHitKind } from './hit';
 import { inBox, type Box } from './ice';
 import type { PlayerInput } from './input';
@@ -36,7 +36,7 @@ import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, hopSafe, isApart, type Quar
 
 type At = readonly [number, number];
 
-/** Where the party starts, u from the harbor's crystal: on the haul road's foot, just before where its ice lay. */
+/** Where the party starts, u from the harbor's crystal: on the haul road's foot, just before where the rocks lay. */
 const FOOT = [-22, 4] as const;
 
 /** Every place is u from the slab's middle. */
@@ -289,7 +289,7 @@ function tickQuarry(w: World): void {
   }
   if (!anyIn(w, QUARRY.near)) return; // (left alone it waits as it is)
   if (st[QS.phase] === QUARRY_PHASE.asleep) {
-    if (roadIced(w)) return;
+    if (roadShut(w)) return;
     const [ox, oy] = bySlab(w, [0, 0]);
     let near = false;
     for (let s = 0; s < MAX_SEATS; s++) if (isWizard(w, s) && len(b.x[s] - ox, b.y[s] - oy) < QUARRY.lays) near = true;

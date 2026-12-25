@@ -61,6 +61,8 @@ class Pool {
   }
 }
 
+const rnd = (a: number, b: number): number => a + Math.random() * (b - a), any = (xs: readonly number[]): number => xs[Math.floor(Math.random() * xs.length)];
+
 /** A leaf: a pointed oval, folded a little along its middle. */
 function leaf(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -80,9 +82,30 @@ export class Cuttings {
     this.wood = new Pool(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), WOOD, scene);
   }
 
+  /** A few leaves shaken off at `at` by a blow along (dx, dz), a unit, that cut nothing: no petals, no wood. */
+  rustle(at: THREE.Vector3, floor: number, dx: number, dz: number): void {
+    for (let k = 0; k < 11; k++) {
+      const s = rnd(0.18, 0.28);
+      this.leaves.add({
+        p: new THREE.Vector3(at.x + rnd(-0.5, 0.5), at.y + rnd(-0.1, 0.5), at.z + rnd(-0.5, 0.5)), v: new THREE.Vector3(dx * rnd(0, 2) + rnd(-1.6, 1.6), rnd(5, 9), dz * rnd(0, 2) + rnd(-1.6, 1.6)),
+        turn: new THREE.Vector3(rnd(0, 6), rnd(0, 6), rnd(0, 6)), spin: new THREE.Vector3(rnd(-7, 7), rnd(-5, 5), rnd(-7, 7)), size: new THREE.Vector3(s, s, s), age: rnd(0, 0.2), floor: floor + 0.05, drag: 0.35,
+      }, any(GREENS));
+    }
+  }
+
+  /** Pink petals thrown up all round off a knot standing at `at`, which nothing cut. */
+  puff(at: THREE.Vector3, floor: number): void {
+    for (let k = 0; k < 18; k++) {
+      const s = rnd(0.2, 0.32), a = rnd(0, 6.28), out = rnd(1.5, 5);
+      this.leaves.add({
+        p: new THREE.Vector3(at.x + Math.cos(a) * 0.6, at.y + rnd(0.9, 1.9), at.z + Math.sin(a) * 0.6), v: new THREE.Vector3(Math.cos(a) * out, rnd(6, 11), Math.sin(a) * out),
+        turn: new THREE.Vector3(rnd(0, 6), rnd(0, 6), rnd(0, 6)), spin: new THREE.Vector3(rnd(-7, 7), rnd(-5, 5), rnd(-7, 7)), size: new THREE.Vector3(s * 1.3, s, s), age: rnd(0, 0.2), floor: floor + 0.05, drag: 0.3,
+      }, any(PETALS));
+    }
+  }
+
   /** A blow bites at `at`, thrown along (dx, dz), a unit; `felled`: it was the last. */
   burst(at: THREE.Vector3, floor: number, dx: number, dz: number, size: number, felled: boolean): void {
-    const rnd = (a: number, b: number) => a + Math.random() * (b - a), any = (xs: number[]) => xs[Math.floor(Math.random() * xs.length)];
     const bit = (s: THREE.Vector3, up: number, out: number, drag: number): Bit => ({
       p: new THREE.Vector3(at.x + rnd(-0.4, 0.4) * size, at.y + rnd(-0.3, 0.4) * size, at.z + rnd(-0.4, 0.4) * size),
       v: new THREE.Vector3(dx * rnd(0, out) + rnd(-1, 1) * out * 0.6, rnd(0.45, 1) * up, dz * rnd(0, out) + rnd(-1, 1) * out * 0.6),

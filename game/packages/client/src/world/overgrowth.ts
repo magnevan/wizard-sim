@@ -16,7 +16,7 @@
  */
 import * as THREE from 'three';
 import { tag } from '../census';
-import { blossom, Foliage, LEAVES, OVER_MAX, OVER_SHAKE, OVER_STAND, OVERGROWTH, rng, type Pal, type Rnd } from './foliage';
+import { blossom, Foliage, LEAVES, OVER_MAX, OVER_SHAKE, OVER_STAND, OVER_TREMOR, TREMOR_GLSL, TREMORS, OVERGROWTH, rng, type Pal, type Rnd } from './foliage';
 
 /** kit.json's `overgrowth` on a set piece: the cage it chokes, in its model's frame (m; post angles in degrees, atan2(z, x)). */
 export type OvergrowthSpec = {
@@ -44,7 +44,7 @@ let lastT = -1;
 const THROW = new Float32Array(OVER_MAX), SINCE = new Float32Array(OVER_MAX);
 
 /** Forget every group (a new scene is being built). */
-export function clearOvergrowth() { IDS.clear(); LEVEL.fill(1); TARGET.fill(1); THROW.fill(0); OVER_SHAKE.value.fill(0); }
+export function clearOvergrowth() { IDS.clear(); LEVEL.fill(1); TARGET.fill(1); THROW.fill(0); OVER_SHAKE.value.fill(0); OVER_TREMOR.value[1].y = OVER_TREMOR.value[3].y = 0; }
 /** The group index for an id, made if new (at `level`); undefined once the scene holds OVER_MAX groups. */
 export function overgrowthSlot(id: string, level = 1): number | undefined {
   let i = IDS.get(id);
@@ -74,11 +74,37 @@ export function shakeOvergrowth(id: string, by: number): void {
   const i = IDS.get(id);
   if (i !== undefined) { THROW[i] = by; SINCE[i] = 0; }
 }
+/** u an arm springs aside where a blow lands on it that can't cut it. */
+const SPRINGS = 0.85;
+let tremor = 0;
+/** A blow at (x, z) along (dx, dz), a unit, in the scene, that cuts nothing: the vines there spring back and it runs out along all of them. */
+export function tremble(x: number, z: number, dx: number, dz: number): void {
+  OVER_TREMOR.value[tremor * 2].set(x, z, dx, dz); OVER_TREMOR.value[tremor * 2 + 1].set(0, SPRINGS, 0, 0);
+  tremor = 1 - tremor;
+}
+/** A place on a standing vine, in the scene (u): how far along its vine it is, how long that is and its lag (m; Vine), and the overgrowth it belongs to. */
+export interface Limb { x: number; y: number; z: number; s: number; len: number; lag: number; id: string }
+/** Every place along the vines grown under `root`, a step apart: what a blow can meet of them (view3d/vine-arms.ts). */
+export function limbsOf(root: THREE.Object3D): Limb[] {
+  const out: Limb[] = [], ids = [...IDS.keys()], p = new THREE.Vector3();
+  root.traverse((g) => {
+    const vines = g.userData.limbs as { vines: Vine[]; group: number } | undefined;
+    if (!vines) return;
+    g.updateWorldMatrix(true, false);
+    for (const v of vines.vines) {
+      const sm = sample(v, 0.25);
+      for (let i = 0; i <= sm.n; i++) { p.copy(sm.pts[i]).applyMatrix4(g.matrixWorld); out.push({ x: p.x, y: p.y, z: p.z, s: (i / sm.n) * sm.len, len: sm.len, lag: v.lag, id: ids[vines.group] }); }
+    }
+  });
+  return out;
+}
+export { TREMORS };
 /** A group's level now (0 to 1), or undefined. */
 export const overgrowthLevel = (id: string): number | undefined => { const i = IDS.get(id); return i === undefined ? undefined : LEVEL[i]; };
 /** Advance every group's level toward its target to time t (seconds): linear, so a vine draws back at a steady pace. Called by spinKit. */
 export function stepOvergrowth(t: number) {
   const dt = lastT < 0 ? 0 : Math.max(0, Math.min(0.25, t - lastT)); lastT = t;
+  for (let k = 1; k < 4; k += 2) { const b = OVER_TREMOR.value[k]; if (b.y > 0 && (b.x += dt) > 2.2) b.y = 0; }
   for (const i of IDS.values()) {
     const d = TARGET[i] - LEVEL[i];
     if (THROW[i]) {
@@ -107,15 +133,17 @@ const STEM_VERT = `{
   float oD = oF - aGrow.x;
   transformed = aAxis + (transformed - aAxis) * sqrt(clamp(oD / ${STEM.taper.toFixed(2)}, 0.0, 1.0));
   transformed += vec3(0.8, 0.2, 0.45) * uShake[int(aGrow.w + 0.5)] * min(1.0, aGrow.x * 2.0);
+  transformed += overTremor((modelMatrix * vec4(aAxis, 1.0)).xyz) * min(1.0, aGrow.x * 2.0) / length(modelMatrix[0].xyz) * mat3(modelMatrix) / length(modelMatrix[0].xyz);
   vOw = (1.0 - smoothstep(0.85, 1.0, oL)) * (1.0 - smoothstep(0.0, 1.2, oD));
   if (aGrow.z < 0.0) vOw *= 1.0 - oT;   // a loop still standing stays green: green cane can be cut
 }`;
-const STEM_DECL = `attribute vec3 aAxis; attribute vec4 aGrow; attribute float aStump; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}]; varying float vOw;`;
+const STEM_DECL = `attribute vec3 aAxis; attribute vec4 aGrow; attribute float aStump; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}]; varying float vOw;
+${TREMOR_GLSL}`;
 function stemMaterials() {
   if (stemMats) return stemMats;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE;
+    sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE; sh.uniforms.uTremor = OVER_TREMOR;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${STEM_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${STEM_VERT}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOw;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.26), vOw * 0.7);   // drying as it draws back');
@@ -124,7 +152,7 @@ function stemMaterials() {
   // the shadow follows the stems as they draw back
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (sh) => {
-    sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE;
+    sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE; sh.uniforms.uTremor = OVER_TREMOR;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${STEM_DECL}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${STEM_VERT}`);
   };
   depth.customProgramCacheKey = () => 'overgrowth-stem-depth';
@@ -396,7 +424,7 @@ export function cageOvergrowth(o: OvergrowthSpec, seed: number, group: number): 
   const F = new Foliage(rng(seed + 2));
   leaves(F, vines, group, cageRest(o), 0.6 + 0.3 * (o.density ?? 1));
   g.add(F.build());
-  g.userData.overgrowth = true;
+  g.userData.overgrowth = true; g.userData.limbs = { vines, group };
   return g;
 }
 
@@ -465,6 +493,6 @@ export function pathOvergrowth(pts: V3[], w: number, len: number, seed: number, 
   const F = new Foliage(rng(seed + 2));
   leaves(F, vines, group, (p) => Math.min(p.y, pts[0][1] + 0.03), 0.8 * density, 0.6);
   g.add(F.build());
-  g.userData.overgrowth = true;
+  g.userData.overgrowth = true; g.userData.limbs = { vines, group };
   return g;
 }

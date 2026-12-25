@@ -24,6 +24,12 @@ export const promptAt = (paint: { x: number; y: number; w: number; h: number }, 
   return { x, y: Math.max(3, Math.floor(paint.y + (clear ? paint.h * 0.2 : 0)) - h) };
 };
 
+/** The element ids of seat i's loaded runes. */
+export const queueIds = (w: World, i: number): number[] => Array.from(w.seats.queue.subarray(i * QUEUE_MAX, i * QUEUE_MAX + w.seats.queueLen[i]));
+
+/** s Space's cap stands beside runes that did nothing with another gesture. */
+const SPACE_S = 2;
+
 /** What the painted HUD reads from the HUD core each frame (HudCore.info). */
 export interface PaintInfo {
   /** The bar shows: a rune is given and the wizard is not driving a defence. */
@@ -42,6 +48,10 @@ export interface PaintInfo {
   upkeep: number;
   /** The guard in your hands, its colour element and its health left, 0..1. */
   guard: { el: string; k: number } | null;
+  /** How many casts have done nothing so far: one more shakes the banner once. */
+  refused: number;
+  /** One just did nothing, and the same runes work with Space: its cap stands beside them. */
+  space: boolean;
 }
 
 export class HudCore {
@@ -100,6 +110,14 @@ export class HudCore {
     if (kind === 'dry' && text === 'far') { this.lastCastAt = t; this.lastTitle = 'Too far off to open'; }
     if (kind === 'cast') { this.lastCastAt = t; this.spellRecovery = true; if (text) this.lastTitle = text; }
   }
+
+  private refusals = 0;
+  /** Does the prompt now up show Space already? */
+  private promptsSpace(): boolean { return !!this.prompt?.keys.some((k) => typeof k !== 'string' && k.key === 'space'); }
+  private spaceAt = -9;
+  private spaceFor = '';
+  /** This seat's cast did nothing (its runes, `queue`, stay loaded); `self`: they'd work with Space. */
+  refuse(t: number, queue: string, self: boolean): void { this.refusals++; this.spaceAt = self ? t : -9; this.spaceFor = queue; }
 
   /** Call after each sim step, before its events: a spell phase marks the coming recovery as a spell's; idle clears it. */
   noteStep(w: World): void {
@@ -161,9 +179,8 @@ export class HudCore {
 
   /** What the painted HUD needs besides the world: whether it shows, its banner (the queue or the spell), the guard. */
   private paintInfo(w: World, i: number, t: number, show: boolean, spec: ReturnType<typeof specOf> | null, channel: boolean, upkeep: number): PaintInfo {
-    const s = w.seats, queue: number[] = [];
-    for (let k = 0; k < s.queueLen[i]; k++) queue.push(s.queue[i * QUEUE_MAX + k]);
-    const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null };
+    const s = w.seats, queue = queueIds(w, i);
+    const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null, refused: this.refusals, space: false };
     if (s.guard[i]) {
       const GE = ['shield', 'earth', 'shield', 'fire', 'cold', 'lightning', 'water', 'arcane', 'life'][s.guard[i]] ?? 'shield';
       const name = GUARD_NAME[s.guard[i]] ?? 'mirror';
@@ -175,14 +192,14 @@ export class HudCore {
       if (spec) for (let k = 0; k < s.castLen[i]; k++) { out.els.push(s.castQueue[i * QUEUE_MAX + k]); out.ghosts.push(false); }
       if (channel && spec) { out.channel = true; out.chanLeft = Math.max(0, 1 - s.chanTicks[i] / T(RHYTHM.naturalChannel)); }
     } else if (queue.length) {
-      out.mode = 'queue'; out.title = 'Queued';
+      out.mode = 'queue'; out.title = 'Queued'; out.space = t - this.spaceAt < SPACE_S && t >= this.spaceAt && queue.join() === this.spaceFor && !this.promptsSpace();
       queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0); }); // a ghost rune is regen-filled: it blinks until paid
     }
     return out;
   }
 
   /** What the painted HUD reads each frame (set by update). */
-  info: PaintInfo = { show: false, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue: [], upkeep: 0, guard: null };
+  info: PaintInfo = { show: false, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue: [], upkeep: 0, guard: null, refused: 0, space: false };
 
   /** A rune was spent from the pool (a cast): its icon hops. */
   spent(id: number, t: number): void { this.spentAt[id] = t; }

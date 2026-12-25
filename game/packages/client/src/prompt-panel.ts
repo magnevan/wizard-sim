@@ -52,7 +52,7 @@ export const mouse = (left: boolean): string => {
 <rect x="2" y="4" width="32" height="44" rx="15" fill="${PLUM}" stroke="${BRONZE}" stroke-width="2.4"/>${half}<path class="up" d="${right}" fill="#d0701c"/><path class="dn" d="${right}" fill="#ffc04a" style="filter:drop-shadow(0 0 4px #ff9a2a)"/></g>
 <path d="M3 23 H33 M18 5 V23" stroke="${BRONZE}" stroke-width="1.8" fill="none"/>`);
 };
-const THEN = '<svg viewBox="0 0 18 50" width="18" height="50"><path d="M2 25 H14 M9 19 L15 25 L9 31" stroke="#e0b06a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export const THEN = '<svg viewBox="0 0 18 50" width="18" height="50"><path d="M2 25 H14 M9 19 L15 25 L9 31" stroke="#e0b06a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLUS = '<svg viewBox="0 0 18 50" width="18" height="50"><path d="M9 18 V32 M2 25 H16" stroke="#e0b06a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
 /** The circle you stand in to possess a defence, as it lies on the ground (view3d/battery.ts), beating with it. */
 const CIRCLE = svg(66, '<g fill="none"><ellipse cx="33" cy="27" rx="30" ry="17" stroke="#7a2410" stroke-width="7"/><ellipse class="beat" cx="33" cy="27" rx="30" ry="17" stroke="#ffa040" stroke-width="4"/></g><path d="M33 34 V24 M33 27 q-9 0 -10 -7 q9 0 10 7 q1 -7 10 -7 q-1 7 -10 7" stroke="#ffe6b0" stroke-width="2" fill="#ffe6b0"/>');
@@ -62,7 +62,7 @@ const SHIFT = '<svg viewBox="0 0 16 18" width="16" height="18" style="vertical-a
 
 const markup = (html: string, cls: string): HTMLElement => { const e = mk('div', cls); e.innerHTML = html; return e; };
 /** A key whose cap carries a word. */
-const word = (text: string, before = ''): HTMLElement => { const s = markup(before, ''), w = mk('span'); w.append(...s.childNodes, text); return mk('div', 'k word', mk('div', 'f', mk('i', 'up'), mk('i', 'dn'), w)); };
+export const word = (text: string, before = ''): HTMLElement => { const s = markup(before, ''), w = mk('span'); w.append(...s.childNodes, text); return mk('div', 'k word', mk('div', 'f', mk('i', 'up'), mk('i', 'dn'), w)); };
 const pic = (html: string): HTMLElement => mk('div', 'k pic', markup(html, 'f'));
 
 function keyOf(key: Key): HTMLElement {

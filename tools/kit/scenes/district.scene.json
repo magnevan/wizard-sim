@@ -341,7 +341,7 @@
     {"kind": "loose", "id": "rock-crystal", "piece": "setpiece.lighthouse-crystal", "at": [35.5, 169.8], "h": -8.9, "bearing": 90, "name": "the lighthouse's Lightning crystal", "scale": 0.72, "live": true},
     {"kind": "loose", "id": "rock-hut", "piece": "setpiece.keepers-hut", "at": [32, 175.25], "h": -10, "bearing": 20, "name": "the keeper's hut", "solid": true},
     {"kind": "loose", "id": "rock-boat", "piece": "dress.old-boat", "at": [39.75, 169.75], "h": -10, "bearing": 60, "name": "the keeper's old boat", "solid": true},
-    {"kind": "loose", "id": "rock-road-ice", "piece": "setpiece.road-ice", "at": [62.75, 143], "h": -12, "bearing": 90, "name": "the ice over the haul road's foot", "live": true},
+    {"kind": "loose", "id": "rock-road-fall", "piece": "dress.skerry-boulder", "at": [62.75, 143], "h": -12, "bearing": 90, "name": "the rocks over the haul road's foot", "live": true},
     {"kind": "loose", "id": "rock-gap-0", "piece": "dress.pier-stump-capped", "at": [62.25, 172.8], "h": -13.9, "bearing": 80, "name": "what is left of the causeway's middle, awash", "solid": true, "low": true},
     {"kind": "loose", "id": "rock-gap-1", "piece": "dress.pier-stump-split", "at": [59.9, 173.3], "h": -13.95, "bearing": 290, "name": "what is left of the causeway's middle, awash", "solid": true, "low": true},
     {"kind": "loose", "id": "rock-gap-2", "piece": "dress.pier-stump-low", "at": [57.7, 172.9], "h": -13.35, "bearing": 60, "name": "what is left of the causeway's middle, awash", "solid": true, "low": true},

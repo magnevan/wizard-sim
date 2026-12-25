@@ -16,7 +16,7 @@ topic: The opening and the battery
 - **Teleporting over is a fair way across** once you have Cold.
 - **The water puts you back where you went in**, in the grey room `#ice` too, or at the nearest edge if your own ice went from under you; the rock counts as an edge once the icehouse is calm. A teleport that falls short gains nothing. Until the icehouse is calm it never puts anybody on the rock, so whoever got there by some odd way walks into the water and comes out at the quay.
 - **Your own ice lasts 10 s with nobody by it**, up from 4 s here, so that a friend who lags isn't cut off. Cold refills by 0.5 runes/s more anywhere at the harbor, as in the grey room, so also in the fight in the water.
-- **An ordinary road instead of a rockslide.** The cliff road starts beside the icehouse with its foot under thick ice. Fire makes it steam and no more. It drips once the icehouse is calm. `meltRoad` in `harbor.ts` clears it, for the last fight at the harbor to call.
+- **An ordinary road instead of a rockslide.** The cliff road starts beside the icehouse with its foot shut: by thick ice at first, since 2026-12-25 by [snowy rocks](2026-12-25-rocks-on-the-haul-road.md) that nothing cast at them moves. `freeRoad` in `harbor.ts` clears it, for the last fight at the harbor to call.
 
 **Measured** with test wizards. Over the 20 u gap, seconds until everybody is on the rock:
 
@@ -30,6 +30,6 @@ Nobody fell in. Before Cold, a teleport as far as a 16:9 screen lets you aim fal
 
 The [fight on the quay](2026-12-23-the-frozen-bay.md) costs the same on the way up as before the ice's edge moved (one to four wizards, health each run of the same script on both maps: 5, 12, 14 and 34 freezing, 50, 65, 95 and 100 running). The fight in the water is as hard for one, two and four (within about a tenth) and came out harder for three in the one run made (232 against 130).
 
-**Trade-offs.** The road's ice, the crystal and the bolts are drawn by the game, not the map, so that they can melt and flash. The view of both troubles takes 4.2 s of a wide picture in which wizards are small.
+**Trade-offs.** The rocks on the road, the crystal and the bolts are drawn by the game, not the map, so that they can go and flash. The view of both troubles takes 4.2 s of a wide picture in which wizards are small.
 
 **Still open.** Sounds for any of it. The opening ends on the dry rise for now.

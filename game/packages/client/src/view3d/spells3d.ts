@@ -339,12 +339,12 @@ export class Spells3D {
   /** Add a refracting haze to the stage's distortion pass. */
   private distort(o: THREE.Object3D, name: string): void { o.name = name; this.stage.distort.add(o); }
 
-  /** The floor's height (u) under sim point (x, z); 0 off the scene. */
-  private simHeight(x: number, z: number): number { const h = this.heightAt(sceneX(x), sceneZ(z)); return Number.isNaN(h) ? 0 : h; }
+  /** The floor's height (u) under sim point (x, z); 0 off the scene. It is handed on to effects as it stands, so it is bound. */
+  private readonly simHeight = (x: number, z: number): number => { const h = this.heightAt(sceneX(x), sceneZ(z)); return Number.isNaN(h) ? 0 : h; };
 
   /** Make the fire effects (the painted sheets load with fx/fire-sheets.ts). */
   async load(): Promise<void> {
-    const simHeight = (x: number, z: number) => this.simHeight(x, z);
+    const { simHeight } = this;
     for (let s = 0; s < this.seats; s++) {
       SPRAYS.forEach((d, k) => {
         const f = new FireSpray(d.seed[0] + s * d.seed[1], d.el);

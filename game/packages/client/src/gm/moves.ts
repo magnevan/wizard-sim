@@ -3,11 +3,11 @@
  * (sim cheats.ts, trip.ts moves), tried on a copy of the world first, and said back in plain words for the panel.
  */
 import {
-  ARCHETYPES, FOES, FOE_STATS, GM_ARG, STOPS, TRIP_CREWS, TRIP_MOVES, TUNE_STEPS, applyCheat, createWorld, restore, snapshot, stopPhase, stopsNow, STOP_PHASE, tripSpots,
+  ARCHETYPES, FOES, FOE_STATS, GM_ARG, HELP, STOPS, TRIP_CREWS, TRIP_MOVES, TUNE_STEPS, applyCheat, createWorld, markerOf, restore, snapshot, stopPhase, stopsNow, STOP_PHASE, tripSpots,
   type Cheat, type Room, type World,
 } from '@wizard-sim/sim';
 
-export const STOP_NAMES: Record<string, string> = { camp: 'the woodcutters\' camp', ambush: 'the cart on the road', town: 'the shadow town', village: 'the village' };
+export const STOP_NAMES: Record<string, string> = { cutters: 'the woodcutters', camp: 'the camp in the woods', ambush: 'the cart on the road', town: 'the shadow town', village: 'the village' };
 export const stopName = (id: string): string => STOP_NAMES[id] ?? TRIP_CREWS.find((c) => c.id === id)?.name ?? id;
 const foeId = (f: number): string => ARCHETYPES[FOES[f]].id;
 export const foeName = (f: number): string => ARCHETYPES[FOES[f]].name;
@@ -18,10 +18,11 @@ export interface GmMove { cheat: Cheat; about: About; says: string }
 
 const HOW = `Moves:
   reset <stop>               it comes back as built
-  skip <stop>                nobody waits there
+  skip <stop>                nobody waits there (skip camp: nor does a second band come to the cart)
   scale <stop> <size>        ${TRIP_MOVES.least} to ${TRIP_MOVES.most}, 0 as built; +1 is what one more friend would bring
   replay <stop> [size]       only when a player asks: laid again, and the party stands at its start
   add <crew> <spot>          a crew waits by the road
+  help <stop or spot> <crew> one of them runs, and this crew comes too if he gets away; none: nobody runs; usual: as built
   tune <enemy> <stat> <step> -${TUNE_STEPS} to ${TUNE_STEPS}, 0 its own; one step is ${FOE_STATS.map((s) => `${s.id} ${s.step * 100}%`).join(', ')}
 Stops: ${STOPS.map((s) => s.id).join(', ')}
 Crews: ${TRIP_CREWS.map((c) => `${c.id} (${c.name})`).join(', ')}
@@ -36,6 +37,12 @@ export function readMove(words: readonly string[]): GmMove | string {
   if (what === 'add') {
     const crew = TRIP_CREWS.findIndex((x) => x.id === a), spot = whole(b, 0, 31);
     return crew < 0 || spot === null ? `add <crew> <spot>.\n${HOW}` : { cheat: { do: 'gmAdd', arg: GM_ARG.add(crew, spot) }, about: { spot }, says: `Put a fight by the road: ${TRIP_CREWS[crew].name.toLowerCase()}` };
+  }
+  if (what === 'help') {
+    const spot = whole(a, 0, 31), crew = TRIP_CREWS.findIndex((x) => x.id === b), help = b === 'none' ? HELP.none : b === 'usual' ? HELP.usual : crew + 1;
+    if ((k < 0 && spot === null) || (help === HELP.usual && b !== 'usual')) return `help <stop, or an added crew's spot> <crew, none or usual>.\n${HOW}`;
+    const where = spot === null ? stopName(a) : 'a fight by the road', says = help === HELP.none ? `Nobody runs for help at ${where}` : help === HELP.usual ? `Help comes to ${where} as it usually does` : `Someone at ${where} can fetch more: ${TRIP_CREWS[crew].name.toLowerCase()}`;
+    return spot === null ? { cheat: { do: 'gmHelp', arg: GM_ARG.help(k, help) }, about: { stop: a }, says } : { cheat: { do: 'gmHelpAt', arg: GM_ARG.help(spot, help) }, about: { spot }, says };
   }
   if (what === 'tune') {
     const f = FOES.findIndex((_, n) => foeId(n) === a), stat = FOE_STATS.findIndex((s) => s.id === b), by = whole(c, -TUNE_STEPS, TUNE_STEPS);
@@ -63,8 +70,16 @@ export function refusal(w: World, m: GmMove): string | null {
   if (m.cheat.do === 'gmReplay') return 'They have not been there yet.';
   if (m.cheat.do === 'gmTune') return 'Shades are being fought right now. Try again when the town is over.';
   if (m.cheat.do === 'gmAdd') return `Nothing can wait there now. Free spots: ${tripSpots(w).map((s) => s.id).join(', ') || 'none'}.`;
+  if (m.cheat.do === 'gmHelp' && stop === 'town') return 'Shades fetch nobody.';
+  if (m.cheat.do === 'gmHelp' && !STOPS.find((x) => x.id === stop)?.runner) return 'Nobody runs for help there: its guards wake the rest. Make it bigger with scale.';
+  if (m.cheat.do === 'gmHelpAt') {
+    const spot = (m.about as { spot: number }).spot, s = stopsNow(w).find((x) => x.spot === spot && x.phase !== STOP_PHASE.won);
+    if (!s) return 'No added crew waits at that spot.';
+    if (s.phase === STOP_PHASE.fight) return 'They are fighting there right now.';
+    if (!markerOf(w.def, `way-${spot + 1}`)) return 'The road ends there: nobody can run for help.';
+  }
   if (phase === STOP_PHASE.fight) return 'They are fighting there right now.';
-  if (m.cheat.do === 'gmScale' && phase === STOP_PHASE.won) return 'It is beaten already. Reset it first.';
+  if ((m.cheat.do === 'gmScale' || m.cheat.do === 'gmHelp') && phase === STOP_PHASE.won) return 'It is beaten already. Reset it first.';
   return `Somebody is within ${TRIP_MOVES.unseen} u of it and would see it change.`;
 }
 

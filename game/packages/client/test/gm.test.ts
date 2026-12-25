@@ -23,13 +23,13 @@ describe('the game master\'s moves', () => {
 
   it('are refused with a reason, and trying one changes nothing', () => {
     const w = trip(), h = hashWorld(w);
-    expect(refusal(w, read('scale camp 1'))).toBeNull();
-    expect(refusal(w, read('replay camp'))).toMatch(/not been there/);
+    expect(refusal(w, read('scale cutters 1'))).toBeNull();
+    expect(refusal(w, read('replay cutters'))).toMatch(/not been there/);
     expect(hashWorld(w)).toBe(h);
     put(w, 'cut-0'); go(w, 5);
-    expect(refusal(w, read('skip camp'))).toMatch(/fighting/);
+    expect(refusal(w, read('skip cutters'))).toMatch(/fighting/);
     expect(refusal(w, read('add pack 0'))).toMatch(/Free spots/);
-    expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset camp'))).toMatch(/not on the trip/);
+    expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset cutters'))).toMatch(/not on the trip/);
   });
 
   it('are told to the players only once they have come to what changed', () => {
@@ -62,7 +62,7 @@ describe('what the game master reads', () => {
     w.bodies.hp[0] = -50; look(5);
     expect(woke.at(-1)).toMatch(/Everybody is down at the cart/);
     look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(60);
-    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time\. In the last try\n  Player 1: /);
+    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time(; [^.]*)?\. In the last try\n  Player 1: /);
     expect(news.filter((n) => n.startsWith('Beaten'))).toHaveLength(1);
     put(w, 'way-0'); look(60 * 80);
     expect(woke.filter((n) => n.startsWith('Quiet'))).toHaveLength(1);
@@ -179,6 +179,26 @@ describe('what the game master reads', () => {
     expect(other.fightText(v)).toMatch(/^the cart on the road, try 1, left behind:\n0-/);
   });
 
+  it('sends help to a fight, says who only comes if fetched, and tells what became of the runner', () => {
+    const w = trip(), watch = new TripWatch(w), news: string[] = [], look = (ticks: number): void => go(w, ticks, () => { w.bodies.hp[0] = w.bodies.maxHp[0]; for (const n of watch.step(w)) news.push(n.text); });
+    for (const [words, no] of [['help town pack', /fetch nobody/], ['help camp pack', /Nobody runs/], ['help 3 pack', /No added crew/]] as const) expect(refusal(w, read(words))).toMatch(no);
+    for (const bad of ['help', 'help cutters', 'help cutters nobody', 'help moon pack']) expect(readMove(bad.split(' ')), bad).toMatch(/^help <stop/);
+    expect(foesText(w, 'camp')).not.toMatch(/fetched/);
+    expect(refusal(w, read('help cutters pack'))).toBeNull(); applyCheat(w, read('help cutters pack').cheat);
+    expect(foesText(w, 'cutters')).toMatch(/One of them will run for the others\. You sent more to fetch:\n.*\. 7 of them only if fetched/);
+    expect(watch.text(w)).toMatch(/cutters .* 13 enemies wait, 9 of them only if one runs for them/);
+    applyCheat(w, read('help village none').cheat);
+    expect(foesText(w, 'village')).toMatch(/Nobody runs for help/);
+    put(w, 'watch'); look(60 * 20);
+    expect(news.join('\n')).toMatch(/one of them ran for help[^]*help was fetched/);
+    expect(watch.fightText(w)).toMatch(/one of them ran for help at \d+ s[^]*help was fetched at \d+ s/);
+    // (told once, also when they fall and come back)
+    w.bodies.hp[0] = -200; go(w, 60 * (TRIP.again + 1), () => { watch.step(w); }); put(w, 'watch'); w.bodies.hp[0] = -200; go(w, 60 * (TRIP.again + 1), () => { watch.step(w); }); put(w, 'watch'); look(60);
+    expect(news.filter((n) => /help was fetched/.test(n))).toHaveLength(1);
+    kill(w); look(20);
+    expect(news.at(-1)).toMatch(/^Beaten: .*; help was fetched/);
+  });
+
   it('tells a long fight in no more than a dozen rows, and a rune that keeps running out once a row', () => {
     const line = new FightLine(0);
     for (let t = 0; t <= 60 * 300; t += 60) line.stands(t, 0, t === 600 ? 0.1 : 0.5, t % 120 ? [] : ['ran out of fire', ...(t === 600 ? ['fell'] : [])]);
@@ -206,9 +226,9 @@ describe('what the game master reads', () => {
 
   it('tells what each player has', () => {
     const w = trip(2);
-    w.seats.runes[EL.fire - 1] = 2.7; w.seats.queue[0] = EL.fire; w.seats.queueLen[0] = 1; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
+    w.seats.runes[EL.fire - 1] = 0.7; w.seats.queue[0] = EL.fire; w.seats.queueLen[0] = 1; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
     const text = playersText(w);
-    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 3\/5 \(1 queued\)/);
+    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 1\/1 \(1 queued\)/);
     expect(text).toMatch(/Player 2: [^P]*a fire weapon, 6 uses left/);
   });
 

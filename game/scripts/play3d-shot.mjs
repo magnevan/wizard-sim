@@ -113,6 +113,8 @@ const SHOTS = [
   { name: 'opening-battery', q: 'shot=opening-battery&cam=60' },   // (--only opening-battery,opening-battery-wall)
   { name: 'opening-battery-cue', q: 'shot=opening-battery-cue&cam=60' },
   { name: 'opening-battery-wall', q: 'shot=opening-battery-wall&cam=60' },
+  // the Water source by the dry basin: dead, under hands, just steady, and the basin filling (--only water-dead,water-hands,water-steady,water-lit; -close zoomed in)
+  ...[['dead', 200], ['hands', 560], ['steady', 700], ['lit', 1300]].flatMap(([n, t]) => [['', 26], ['-close', 11]].map(([c, cam]) => ({ name: `water-${n}${c}`, q: `shot=opening-basin&at=water&shotTicks=${t}&cam=${cam}` }))),
   // the hurt at the freed well (--only hurt-lying,hurt-coming,hurt-sinking,hurt-healing,hurt-low,hurt-nurse,hurt-led,hurt-cot,hurt-mended,opening-hurt,opening-hurt-three, and road-pair,road-bench,road-pair-mended,road-pair-down,road-bench-mended; sim patients.ts), at the game's own distance
   { name: 'hurt-lying', q: 'shot=hurt-lying&at=free&cam=30' },
   { name: 'hurt-coming', q: 'shot=hurt-coming&at=free&cam=30' },

@@ -75,8 +75,8 @@
  "height": 1.98,
  "props": [
   {
-   "node": "blade carrier",
-   "name": "blade",
+   "node": "hooked-blade carrier",
+   "name": "hooked-blade",
    "bone": "RightHand",
    "drop": true
   }

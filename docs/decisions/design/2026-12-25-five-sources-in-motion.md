@@ -7,7 +7,7 @@ topic: Visuals and deaths
 
 **Context.** [Every power source is "held, never touched"](2026-12-25-one-art-direction.md), and five of the eight didn't follow it. Paintings of new ones didn't settle it: "this is one of those cases where it's very difficult for a static image to capture the vibe" (the user). So they were made to move, over a painted picture of each place, in five rounds.
 
-**Decision.** The looks on [the page of five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD) are the agreed looks: the user liked all five, and they are what gets built when the user says so.
+**Decision.** The looks on [the page of five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD) are the agreed looks: the user liked all five, and they are what gets built. The user said yes to building them the same day: "Yeah, we can put in the power sources. We may need to check their performance impact, but we need to test it on the laptop."
 
 ![Water, Lightning, Cold, Earth and Life, each caught in the middle of its movement](../../reference/art-direction-2026-12-25-sources-moving.jpg)
 
@@ -21,6 +21,10 @@ topic: Visuals and deaths
 
 What the rounds taught about effects is in [art direction](../../presentation/art-direction.md#power-sources).
 
-**Not decided.** When they go into the game. Until each is built, the source in the game keeps its look; Water's will then replace [the ring of glass vessels](2026-12-23-the-basins-look.md). The quarry needs a new layout for Earth. The four conditions (steady, failing, running wild, dead) are still to be made for each.
+**In the game.** The user, 2026-12-25: "Yeah, we can put in the power sources. We may need to check their performance impact, but we need to test it on the laptop."
+
+- **Water** stands by the dry basin, in place of [the ring of glass vessels](2026-12-23-the-basins-look.md). Dead, its arms sag, each its own way, round an empty gap. Hands on it call drops up from the stone, which join into the stream as the arms straighten; let go, and the water falls back. Mended, it turns a shaft to the chain house. How it is drawn: [melted small](../code/2026-12-25-water-is-melted-small.md).
+
+**Not decided.** The other four keep their old looks until each is built. The quarry needs a new layout for Earth. The four conditions (steady, failing, running wild, dead) are still to be made for each.
 
 **Rejected.** A solid bolt for Lightning ("a big fail"); a still frost star for Cold ("quite boring and static"); blocks in a timber frame for Earth ("looks more like it is the machine rather than it is the power source"); a cage round a shoot for Life ("a bit plain").

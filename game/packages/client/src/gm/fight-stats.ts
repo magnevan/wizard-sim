@@ -208,6 +208,9 @@ export class FightTally {
     for (let i = 0; i < MAX_BODIES; i++) if (w.bodies.kind[i] !== KIND.none) { this.arch[i] = w.bodies.arch[i]; this.foe[i] = w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp ? 1 : 0; }
   }
 
+  /** Something in the fight that is no player's doing alone (fight-line.ts). */
+  mark(w: World, what: string): void { this.line?.mark(w.clock[0], what); }
+
   /** Counts from nothing. */
   reset(): void { this.now = this.fresh(); this.next = this.fresh(); this.waits = []; this.counted = this.seen; this.line = null; }
 

@@ -22,8 +22,8 @@ One colour, shape and movement for each element, the same in its spells, its pow
 | Fire | white-yellow through orange to deep red | hollow tongues, bright at the edge | raging, never still |
 | Water | foam white, aqua, deep teal; never purple, no glow of its own | one broad smooth sheet or ribbon | flows on without a break |
 | Cold | white and pale cyan to steel blue | thin sharp points, frost stars | spreads at one steady speed, then stands dead still; mist sinks off it |
-| Lightning | white core, pale lavender glow; never magenta | a jagged forked bolt | frozen in place, then gone |
-| Earth | ochre to dark brown, in dark values; no glow | heavy cut blocks | slow and weighty, then a drop |
+| Lightning | white core, pale lavender glow; never magenta | jagged arcs, many and brief; as a source, a crackling ball and never a solid bolt | each arc flashes in place, then is gone |
+| Earth | ochre to dark brown, in dark values; its spells have no glow | heavy cut blocks | slow and weighty, then a drop |
 | Life | spring green and gold-white; never neon | a curling shoot, leaves | grows and streams upward |
 | Arcane | magenta to white-hot, a dark violet rim | exact circles, runes, shards | turns in even steps |
 | Shield | clear glass, amber-gold lines | one curved pane | calm until touched |
@@ -50,7 +50,10 @@ Shield, Arcane and Fire fit the rule as they stand in the game, and keep their a
 
 ![The eight power sources: Fire, Shield and Arcane as they are in the game, and Life, Water, Cold, Lightning and Earth painted over pictures of the game](../reference/art-direction-2026-12-25-power-sources.jpg)
 
-*What to change when they're built: the bolt must not touch the arch above it, and its glow should be paler; the blocks of Earth shouldn't glow; Water's shaft should reach the chain house.*
+The user on these paintings (2026-12-25): Water "looks pretty good", but has to be "animated in a satisfying way where it looks lively and magical". Lightning as "a solid thing in the shape of a lightning bolt" would be "a big fail"; think of ball lightning. Cold is "quite boring and static". Earth looks more like the machine than the power source, and a quarry should have more than a hammer to power. Life is "a bit plain", and its plant shouldn't grow straight out of the stone. The second round, [in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD), waits for the user's answer.
+
+- **A source is judged moving, not from a still.** Something is always happening in it, and it has a rhythm of its own.
+- **The source is not the machine.** The magic is plainly the magic, and what it drives stands apart from it, joined by a shaft, cable or channel.
 
 ## People and enemies
 

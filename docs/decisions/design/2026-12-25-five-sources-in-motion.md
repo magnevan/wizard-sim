@@ -7,7 +7,7 @@ topic: Visuals and deaths
 
 **Context.** [Every power source is "held, never touched"](2026-12-25-one-art-direction.md), and five of the eight didn't follow it. Paintings of new ones didn't settle it: "this is one of those cases where it's very difficult for a static image to capture the vibe" (the user). So they were made to move, over a painted picture of each place, in five rounds.
 
-**Decision.** The looks on [the page of five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD) are the agreed looks: the user liked all five, and they are what gets built when the user says so.
+**Decision.** The looks on [the page of five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD) are the agreed looks: the user liked all five, and they are what gets built. The user said yes to building them the same day: "Yeah, we can put in the power sources. We may need to check their performance impact, but we need to test it on the laptop."
 
 ![Water, Lightning, Cold, Earth and Life, each caught in the middle of its movement](../../reference/art-direction-2026-12-25-sources-moving.jpg)
 

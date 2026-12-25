@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { workAdd } from '@wizard-sim/sim';
 import { PITCH } from './camera3d';
 import { FX_U } from './fx/stage';
+import { TAU, clamp, swirl, swirlAt, swirlTo, wander } from './source-kit';
 import { rng } from '../world/foliage';
 
 /** u to one of the course's own measure. */
@@ -26,33 +27,10 @@ const OUT = 0.108;
 const BACK = '0.24';
 /** How far out from the middle the drops rise that hands call up, and s one takes to join the stream. */
 const RISE = 0.095, JOINS = 1.3;
-const TAU = Math.PI * 2;
 
 const rnd = rng(7), some = (a: number, b: number): number => a + rnd() * (b - a);
-const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
 /** About normal, spread 1. */
 const gauss = (): number => { let u = 0; for (let i = 0; i < 5; i++) u += rnd(); return (u - 2.5) * 1.55; };
-/** Smooth noise along x, -1 to 1, another for each seed. */
-const TABLE = Float32Array.from({ length: 4096 }, () => some(-1, 1));
-function wander(seed: number, x: number): number {
-  const i = Math.floor(x), f = x - i, u = f * f * f * (f * (f * 6 - 15) + 10), a = (i * 31 + seed * 977) & 4095, b = ((i + 1) * 31 + seed * 977) & 4095;
-  return TABLE[a] + (TABLE[b] - TABLE[a]) * u;
-}
-
-/** Three crossings of waves whose phases drift apart, so the swirl has no period. */
-const WAVES = Array.from({ length: 18 }, (_, i) => ({ at: some(0, TAU), pace: some(0.5, 1.4) * (1 + Math.floor(i / 6) * 0.7) })), PHASE = new Float64Array(18);
-const swirl = { x: 0, y: 0, z: 0 };
-function swirlAt(x: number, y: number, z: number): void {
-  let vx = 0, vy = 0, vz = 0, k = 22, a = 0.5;
-  for (let p = 0; p < 18; p += 6) {
-    vx += a * (Math.sin(k * z + PHASE[p]) + Math.cos(k * 0.83 * y + PHASE[p + 1]));
-    vy += a * (Math.sin(k * x + PHASE[p + 2]) + Math.cos(k * 0.91 * z + PHASE[p + 3]));
-    vz += a * (Math.sin(k * 0.87 * y + PHASE[p + 4]) + Math.cos(k * 1.07 * x + PHASE[p + 5]));
-    k *= 1.93; a *= 0.55;
-  }
-  swirl.x = vx; swirl.y = vy; swirl.z = vz;
-}
-
 const VIEW = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Each bit as a round lump, drawn out along its way. Red: the nearest surface; green: foam; blue: a grain that travels with it; alpha: how much water there is, summed. */
 const lumps = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
@@ -237,7 +215,7 @@ export class WaterStream {
 
   private move(dt: number, t: number, much: number, set: boolean): void {
     const { at, go, run, looks, strands, speed, fat } = this, floor = -this.low / SIZE;
-    for (let i = 0; i < 18; i++) PHASE[i] = WAVES[i].at + t * WAVES[i].pace;
+    swirlTo(t);
     this.lay(t);
     if ((this.swell -= dt) < 0) this.breaks();
     let live = 0, free = 0;

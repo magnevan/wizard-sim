@@ -12,23 +12,15 @@ import { rng } from '../world/foliage';
 import { PITCH } from './camera3d';
 import { channel, segsFor, type BoltBatch } from './fx/lightning';
 import type { V3 } from './fx/math';
+import { TAU, noisePicture } from './source-kit';
 
 /** The ball's radius; the coils: u from its middle to each, u from there up to the knob's middle, down to the winding's top and down to the ground, and the winding's radius. */
 export const BALL = 0.92, COILS = { out: 1.72, knob: 0.62, top: 0.2, foot: 1.72, r: 0.33 } as const;
-const FLASHES = 5, STEP = 1 / 60, TAU = Math.PI * 2;
+const FLASHES = 5, STEP = 1 / 60;
 const rnd = rng(11), some = (a: number, b: number): number => a + rnd() * (b - a);
 
-/** One picture of noise read as a solid of it: green is red moved by a layer's step. */
-function noise(): THREE.DataTexture {
-  const n = 64, px = new Uint8Array(n * n * 4), v = Uint8Array.from({ length: n * n }, () => rnd() * 256);
-  for (let i = 0; i < n * n; i++) { const x = i % n, y = (i / n) | 0; px[i * 4] = v[i]; px[i * 4 + 1] = v[((y + 17) % n) * n + ((x + 37) % n)]; px[i * 4 + 3] = 255; }
-  const t = new THREE.DataTexture(px, n, n);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  return t;
-}
-
 const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uK: { value: 1 }, uN: { value: noise() }, uF: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4()) } },
+  uniforms: { uT: { value: 0 }, uK: { value: 1 }, uN: { value: noisePicture() }, uF: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4()) } },
   transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   vertexShader: 'varying vec2 q; void main() { q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform float uT, uK; uniform sampler2D uN; uniform vec4 uF[${FLASHES}]; varying vec2 q;

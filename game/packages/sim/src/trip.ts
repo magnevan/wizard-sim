@@ -29,7 +29,7 @@ import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, type World } from './world';
+import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, type World } from './world';
 
 export const TRIP = {
   /** u from a stop's middle that a wizard comes and it is laid: past what any screen shows. */
@@ -42,7 +42,7 @@ export const TRIP = {
   runs: 4.4, there: 1.5,
   /** Those he fetches come in at the first of their places that no wizard is this near, u. */
   arrives: 24,
-  /** Who goes round: u from the wizard they pass, and stop beyond; s ahead of their walk it is aimed; u from them that they go for them; s at most from noticing. */
+  /** Who goes round: u from the wizard they pass, and stop beyond; s ahead of their walk it is aimed; u from them that they go for them; s at most from the last crew's noticing. */
   flank: { wide: 7, past: 6, ahead: 0.8, near: 3.2, most: 14 },
   /** u from the wizard at which an archer stays on their own ground: nearer or further, they move as archers do. */
   holds: [5, 10.5],
@@ -126,7 +126,7 @@ export const STOPS: readonly Stop[] = [
 ];
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
-/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the first crew noticed, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN. */
+/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN. */
 const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5 } as const;
 const SLOTS = 6;
 /** Where a stop's runner has got to: not off yet, on his way (his crew is up), or there. */
@@ -230,9 +230,9 @@ function comers(w: World, k: number, fetched = false): { n: number; at: string; 
   let spare = Math.max(0, -more) * 2;
   for (let n = s.who.length + Math.max(0, more) * s.more.length - 1; n >= 0; n--) {
     const [at, arch, crew] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
-    if (!!s.crews[crew].comes !== fetched) continue;
+    if (at === 'chief' && n >= s.who.length + s.more.length) continue; // (a camp has one)
     if (spare && n && arch === ARCH.swarmer) { spare--; continue; }
-    out.push({ n, at, arch });
+    if (!!s.crews[crew].comes === fetched) out.push({ n, at, arch });
   }
   return out;
 }
@@ -242,6 +242,14 @@ function settle(w: World, k: number): void {
   const st = w.trip!.stops, p = slot(k, SS.ran);
   st[slot(k, SS.phase)] = STOP_PHASE.laid; st[slot(k, SS.up)] = st[slot(k, SS.t)] = st[slot(k, SS.heard)] = 0;
   if (st[p] === RAN.off) st[p] = RAN.no;
+}
+/** Those of stop k its runner can still fetch. */
+function toFetch(w: World, k: number): { n: number; at: string; arch: number }[] {
+  const t = w.trip!, r = stopOf(w, k).runner, ran = t.stops[slot(k, SS.ran)];
+  if (!r || ran === RAN.there || t.stops[slot(k, SS.phase)] === STOP_PHASE.won) return [];
+  let here = t.stops[slot(k, SS.phase)] === STOP_PHASE.ahead;
+  for (let i = MAX_SEATS; i < MAX_BODIES && !here; i++) here = t.stop[i] === k + 1 && t.place[i] === r.n && w.bodies.kind[i] === KIND.enemy && alive(w, i);
+  return here ? comers(w, k, true) : [];
 }
 /** Lays stop k: everybody at their place, busy. */
 export function layStop(w: World, k: number): void {
@@ -307,7 +315,7 @@ function won(w: World, k: number): void {
 
 /** A stop of goblins: who notices, who hears of it, and whether it is over. */
 function tickStop(w: World, k: number): void {
-  const st = w.trip!.stops, b = w.bodies, s = stopOf(w, k), u = slot(k, SS.up);
+  const st = w.trip!.stops, b = w.bodies, s = stopOf(w, k), u = slot(k, SS.up), was = st[u];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip!.stop[i] !== k + 1) continue;
     if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = (lurks(w, i) ? TRIP.round.pace : 1) * tuned(w, b.arch[i])[2];
@@ -321,7 +329,7 @@ function tickStop(w: World, k: number): void {
     if (f && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && ++st[slot(k, SS.heard)] >= T(f.secs) && (!f.heard || left(w, k, f.crew))) st[u] |= 1 << c;
   }
   tickRunner(w, k);
-  if (st[u]) { st[slot(k, SS.phase)] = STOP_PHASE.fight; st[slot(k, SS.t)]++; }
+  if (st[u]) { st[slot(k, SS.phase)] = STOP_PHASE.fight; st[slot(k, SS.t)] = st[u] === was ? st[slot(k, SS.t)] + 1 : 0; }
   if (!left(w, k)) won(w, k);
 }
 
@@ -559,7 +567,7 @@ function fits(w: World, way: number): boolean {
 /** The spots by the road a crew can wait at now: `id` is what moves.add takes, `far` how far along the road it is, 0 to 1. */
 export const addSpots = (w: World): { id: number; x: number; y: number; far: number }[] =>
   (w.trip ? run(w, 'way').map((m, id, all) => ({ id, x: m.x, y: m.y, far: id / (all.length - 1) })).filter((p) => fits(w, p.id)) : []);
-/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be. */
+/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be, with those a runner can still fetch. */
 export interface StopNow { k: number; id: string; spot: number; phase: number; size: number; foes: number; x: number; y: number }
 /** Every stop of the road, and the added ones there have been, in no order of the road. */
 export function stopsNow(w: World): StopNow[] {
@@ -568,7 +576,7 @@ export function stopsNow(w: World): StopNow[] {
     const m = midOf(w, k);
     if (!m) continue;
     const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], coming = k === TOWN ? townShades(w) : comers(w, k).length;
-    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : w.trip.added[(k - STOPS.length) * 2] - 1, phase, size: w.trip.stops[slot(k, SS.by)], foes: phase === STOP_PHASE.ahead ? coming : left(w, k), x: m.x, y: m.y });
+    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : w.trip.added[(k - STOPS.length) * 2] - 1, phase, size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? coming : left(w, k)) + toFetch(w, k).length, x: m.x, y: m.y });
   }
   return out;
 }
@@ -594,6 +602,7 @@ export function foesAt(w: World, k: number): FoesAt[] {
     // (a guard on his round walks slower than he fights)
     one(b.arch[i], b.maxHp[i], b.dmgMult[i], lurks(w, i) ? tuned(w, b.arch[i])[2] : b.speedMult[i]);
   }
+  for (const { arch } of toFetch(w, k)) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed); }
   return out.sort((p, q) => q.n - p.n || p.arch - q.arch);
 }
 
@@ -663,7 +672,7 @@ function nearestWizard(w: World, i: number): number {
 /** The way of whoever goes round: past the wizard on the side they are on, to beyond them, seen from the rest of the stop. Undefined once there, or with no clear way: then they fight like anybody. */
 function goesRound(w: World, i: number): Post | undefined {
   const t = w.trip!, b = w.bodies, k = t.stop[i] - 1, f = TRIP.flank, p = nearestWizard(w, i);
-  if (p < 0 || t.stops[slot(k, SS.t)] > T(f.most)) return undefined;
+  if (p < 0 || b.ai[i] !== AI.approach || t.stops[slot(k, SS.t)] > T(f.most)) return undefined;
   let gx = 0, gy = 0, n = 0;
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (t.stop[j] === k + 1 && b.kind[j] === KIND.enemy && alive(w, j) && !lurks(w, j) && !running(w, j) && placeOf(w, j)?.[3] !== ROUND_YOU) { gx += b.x[j]; gy += b.y[j]; n++; }
   if (!n) return undefined;

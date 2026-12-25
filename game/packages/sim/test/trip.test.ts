@@ -67,10 +67,11 @@ describe('the trip', () => {
       expect(came, s.id).toBeGreaterThan(2);
       expect(came, s.id).toBeLessThan(16);
       const [v, i] = start();
-      const near = stopPhase(v, s.id);
-      v.bodies.hp[i] = 0; still(v, 60);
-      expect(near).toBe(STOP_PHASE.fight);
-      if (s.id === 'ambush') { hold(v, 20); expect(lies(v, r.wakes)).toBe(0); for (const j of foes(v)) v.bodies.hp[j] = 0; still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won); }
+      v.bodies.hp[i] = 0; hold(v, 20);
+      expect(lies(v, r.wakes), s.id).toBe(0);
+      if (s.id !== 'ambush') continue;
+      for (const j of foes(v)) v.bodies.hp[j] = 0;
+      still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won);
     }
   });
 

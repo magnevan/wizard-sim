@@ -1,0 +1,116 @@
+/**
+ * What the game master reads of a trip: the news as it happens (step), and the whole of it as text (text). Pure, and only
+ * ever looks at the world. Healths are shares of one wizard's full health; places are u along the road.
+ */
+import { FOE_STATS, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, markerOf, stopsNow, tripSpots, type StopNow, type World } from '@wizard-sim/sim';
+import { foeName, stopName } from './moves';
+
+/** Something that happened. `wake`: worth the game master's thinking about now; the rest it reads along with the next one that is. */
+export interface News { tick: number; text: string; wake: boolean }
+interface Fight { name: string; from: number; secs: number | null; lost: number; low: number; falls: number; wipes: number; size: number }
+
+/** Every so many ticks the stops are looked at. */
+const LOOK = 10;
+/** s of quiet road that is news. */
+const QUIET = 75;
+/** Free spots told of: the next ones. */
+const SPOTS = 10;
+const at = (w: World, n: number) => markerOf(w.def, `way-${n}`);
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+const clock = (ticks: number): string => { const s = Math.floor(ticks / SIM_HZ); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+export class TripWatch {
+  private phases = new Map<number, number>();
+  private fights = new Map<number, Fight>();
+  private hp = new Float64Array(MAX_SEATS);
+  private down = new Uint8Array(MAX_SEATS);
+  private on: number | null = null;
+  private quietFrom = 0;
+  private saidQuiet = false;
+  private wiped = false;
+  /** How far along the road each `way-<n>` is, u. */
+  private readonly road: number[] = [];
+
+  constructor(w: World) {
+    for (let n = 0; ; n++) { const m = at(w, n), p = at(w, n - 1); if (!m) break; this.road.push(p ? this.road[n - 1] + Math.hypot(m.x - p.x, m.y - p.y) : 0); }
+    this.quietFrom = w.clock[0];
+    for (const s of stopsNow(w)) this.phases.set(s.k, s.phase);
+    for (let i = 0; i < MAX_SEATS; i++) { this.hp[i] = w.bodies.hp[i]; this.down[i] = w.bodies.downed[i]; }
+  }
+
+  /** u along the road of the marker nearest a point. */
+  private along(w: World, x: number, y: number): number {
+    let best = 0, d = Infinity;
+    for (let n = 0; n < this.road.length; n++) { const m = at(w, n)!, e = Math.hypot(m.x - x, m.y - y); if (e < d) { d = e; best = n; } }
+    return this.road[best] ?? 0;
+  }
+  private party(w: World): number { let far = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) far = Math.max(far, this.along(w, w.bodies.x[s], w.bodies.y[s])); return far; }
+
+  /** After a step of a trip's world. */
+  step(w: World): News[] {
+    const out: News[] = [], t = w.clock[0], b = w.bodies, say = (text: string, wake = false): void => { out.push({ tick: t, text, wake }); };
+    const fight = this.on === null ? undefined : this.fights.get(this.on);
+    let up = 0, here = 0;
+    for (let s = 0; s < MAX_SEATS; s++) {
+      if (!w.seats.active[s]) continue;
+      here++; if (!b.downed[s]) up++;
+      const lost = Math.max(0, this.hp[s] - Math.max(0, b.hp[s])) / b.maxHp[s];
+      if (fight) { fight.lost += lost; fight.low = Math.min(fight.low, Math.max(0, b.hp[s]) / b.maxHp[s]); }
+      if (b.downed[s] !== this.down[s]) {
+        if (b.downed[s] && fight) fight.falls++;
+        say(`Player ${s + 1} ${b.downed[s] ? 'fell' : 'is up again'}${fight ? ` at ${fight.name}` : ''}`);
+      }
+      this.hp[s] = Math.max(0, b.hp[s]); this.down[s] = b.downed[s];
+    }
+    if (here && !up && !this.wiped) { this.wiped = true; if (fight) fight.wipes++; say(`Everybody is down${fight ? ` at ${fight.name}, ${clock(t - fight.from)} in` : ''}. They get up at its start and try again.`, true); }
+    if (up) this.wiped = false;
+    if (t % LOOK) return out;
+    const stops = stopsNow(w);
+    let on: StopNow | null = null, near = Infinity;
+    for (const s of stops) {
+      const was = this.phases.get(s.k) ?? STOP_PHASE.ahead;
+      this.phases.set(s.k, s.phase);
+      if (s.phase === STOP_PHASE.fight) {
+        for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { const d = Math.hypot(b.x[i] - s.x, b.y[i] - s.y); if (d < near) { near = d; on = s; } }
+        // (one they fell in goes on when they come back: its own count goes on too)
+        if (was !== STOP_PHASE.fight && (!this.fights.has(s.k) || this.fights.get(s.k)!.secs !== null)) this.fights.set(s.k, { name: stopName(s.id), from: t, secs: null, lost: 0, low: 1, falls: 0, wipes: 0, size: s.size });
+        if (was !== STOP_PHASE.fight) say(`A fight began: ${stopName(s.id)}, ${s.foes} enemies`);
+      }
+      if (s.phase === STOP_PHASE.won && was === STOP_PHASE.fight) {
+        const f = this.fights.get(s.k);
+        if (f) { f.secs = Math.round((t - f.from) / SIM_HZ); say(`Beaten: ${f.name} in ${this.fightText(f)}`, true); }
+      }
+    }
+    if (on || this.on !== null) { this.quietFrom = t; this.saidQuiet = false; }
+    this.on = on ? on.k : null;
+    if (!this.saidQuiet && up && t - this.quietFrom > QUIET * SIM_HZ) { this.saidQuiet = true; say(`Quiet for ${QUIET} s, ${Math.round(this.party(w))} u along the road`, true); }
+    return out;
+  }
+
+  private fightText(f: Fight): string {
+    return `${f.secs} s${f.size ? ` (size ${f.size})` : ''}. Health lost: ${pct(f.lost)} of one wizard's; lowest anybody got: ${pct(f.low)}; falls: ${f.falls}${f.wipes ? `; all down ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`;
+  }
+
+  /** The trip as it is now. */
+  text(w: World): string {
+    const b = w.bodies, me = this.party(w), out: string[] = [], hour = w.day?.pos[0], end = this.road.at(-1) ?? 0;
+    const seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]);
+    out.push(`${clock(w.clock[0])} on the clock. ${Math.round(me)} of ${Math.round(end)} u along the road (${Math.round((end - me) / BODY.walkSpeed)} s of walking left).${hour === undefined ? '' : ` Light: ${hour < HOUR.sunset - 0.3 ? 'day' : hour < HOUR.dusk - 0.2 ? 'sunset' : 'dusk'}.`}`);
+    out.push(seats.map((s) => `Player ${s + 1}: ${b.downed[s] ? 'down' : `${pct(b.hp[s] / b.maxHp[s])} health`}`).join('; '));
+    out.push('Stops, in the order of the road:');
+    const stops = stopsNow(w).map((s) => ({ ...s, u: this.along(w, s.x, s.y) })).sort((p, q) => p.u - q.u);
+    for (const s of stops) {
+      const f = this.fights.get(s.k), name = s.spot < 0 ? `${s.id} (${stopName(s.id)})` : `added at spot ${s.spot}: ${stopName(s.id)}`, sized = s.size ? `, size ${s.size}` : '';
+      const d = Math.round(s.u - me), where = d > 0 ? `${d} u ahead` : `${-d} u back`;
+      if (s.phase === STOP_PHASE.won) out.push(`- ${name}, ${where}: ${f?.secs != null ? `beaten in ${this.fightText(f)}` : 'nobody there'}`);
+      else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}`);
+      else out.push(`- ${name}, ${where}: ${s.foes} enemies wait${sized}${f?.wipes ? `. The party has been beaten here ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`);
+    }
+    const tuned = FOES.flatMap((_, f) => FOE_STATS.flatMap((s, n) => { const by = foeSteps(w, f, n); return by ? [`${foeName(f)} ${s.id} ${by > 0 ? '+' : ''}${by}`] : []; }));
+    out.push(`Tuned: ${tuned.join(', ') || 'nothing'}`);
+    const free = tripSpots(w).filter((s) => this.road[s.id] > me).slice(0, SPOTS).map((s) => `${s.id} (${Math.round(this.road[s.id] - me)} u ahead)`);
+    out.push(`Next free spots for a crew: ${free.join(', ') || 'none'}. Nothing changes within ${TRIP_MOVES.unseen} u of a player.`);
+    out.push(`Crews: ${TRIP_CREWS.map((c) => c.id).join(', ')}`);
+    return out.join('\n');
+  }
+}

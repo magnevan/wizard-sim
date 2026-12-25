@@ -6,7 +6,7 @@
  * passes everything to the panel.
  * why: code/2026-12-10-lazy-dev-panels
  */
-import { KIND, cheatInput, tuningHash, type Cheat, type PlayerInput, type World } from '@wizard-sim/sim';
+import { KIND, applyCheat, cheatInput, tuningHash, type Cheat, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import type { Inspect } from './inspect';
 import { Meters } from './meters';
@@ -103,6 +103,7 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   private sections: [string, (body: HTMLElement) => void][] = [];
   private onlineNow: () => boolean = () => false;
   private names: (seat: number) => string = (seat) => `Player ${seat + 1}`;
+  private byHand = false;
   /** Online: the cheats waiting to go out, one to a tick's input. */
   private waiting: Cheat[] = [];
   constructor(private world: World, private camera: ViewCamera, canvas: HTMLElement, openNow: boolean) {
@@ -120,8 +121,10 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   }
   get paused(): boolean { return this.real?.paused ?? false; }
   get timeScale(): number { return this.real?.timeScale ?? 1; }
-  /** The panel has changed the world by hand since the page loaded. */
-  get edited(): boolean { return this.real?.devEdited ?? false; }
+  /** A cheat has changed the world by hand since the page loaded. */
+  get edited(): boolean { return this.byHand || (this.real?.devEdited ?? false); }
+  /** A cheat from outside the panel (the game master's, gm/link.ts): in a match with this player's next input, else at once. */
+  cheat(c: Cheat): void { if (this.onlineNow()) this.waiting.push(c); else { applyCheat(this.world, c); this.byHand = true; } }
   takeSteps(): number { return this.real?.takeSteps() ?? 0; }
   afterStep(): void {
     if (!this.onlineNow()) this.dropWaiting();

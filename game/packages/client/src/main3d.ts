@@ -224,6 +224,12 @@ async function boot(): Promise<void> {
     build: `${BUILD_COMMIT} ${SIM_BUILD}`,
   }, optOn('prof'));
 
+  /** The live game master's link, on a trip from the dev server (gm/link.ts). */
+  let gm: import('./gm/link').GmLink | null = null;
+  if (import.meta.env.DEV && !headless) void import('./gm/link').then((m) => {
+    gm = m.startGm({ world, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data) });
+  });
+
   const inputsFor = (): PlayerInput[] => {
     const out: PlayerInput[] = [];
     // (each its own profiler scope, under sim/input: the cursor's ground, the gamepads, the ally's bot)
@@ -256,7 +262,7 @@ async function boot(): Promise<void> {
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else view.replayStep(w); },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
@@ -433,6 +439,7 @@ async function boot(): Promise<void> {
     prof.begin('step'); step(world, inputs); prof.end();
     log?.afterStep(tools.edited);
     log?.shown();
+    gm?.step();
     if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
     prof.begin('view'); view.afterStep(world); prof.end();
     prof.begin('panels');

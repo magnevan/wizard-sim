@@ -92,7 +92,7 @@ const CONTROLS: [string, string][] = [
     ['F8', 'Report a problem'],
     ['F9', 'Pins: note what you see here, for Claude (dev server)'],
   ] satisfies [string, string][] : [['F9 or F8', 'Report a problem']] satisfies [string, string][]),
-  ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],
+  ['F10', 'Game master, on a trip (dev server only); grey walk: next walk on the route line (Shift: hide)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];
 

@@ -9,22 +9,47 @@ import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, d
 import { EL, KEYED_EL, N_EL } from './elements';
 import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
 import { grant } from './survive';
+import { FOE_STATS, MOVES, STOPS, TUNE_STEPS, moves } from './trip';
 import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, runeMax, type World } from './world';
 
 /** What a cheat can do. Their order is their number on the wire. */
 export const CHEATS = [
   'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal', 'fullSigil', 'usualSigil',
   'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp', 'dummy',
+  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune',
 ] as const;
 export interface Cheat {
   do: (typeof CHEATS)[number];
   /** The seat it is for; missing, every seat (one still empty too, so a player who joins later has it). */
   who?: number;
-  /** give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU. 0 to 255. */
+  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU. 0 to 255. */
   arg?: number;
   /** spawn, ally, dummy: where (world u). */
   x?: number;
   y?: number;
+}
+
+/** What a game master's move says in its one byte. gmReset, gmSkip: the stop's place in STOPS. */
+export const GM_ARG = {
+  /** gmScale, gmReplay: the stop, and how big it should stand. */
+  stop: (stop: number, by: number): number => (stop << 3) | (Math.max(MOVES.least, Math.min(MOVES.most, by)) - MOVES.least),
+  /** gmAdd: the crew (trip.ts CREWS), and the spot by the road (addSpots). */
+  add: (crew: number, spot: number): number => (crew << 5) | spot,
+  /** gmTune: which of FOES, which of FOE_STATS, and how many steps. */
+  tune: (foe: number, stat: number, by: number): number => (foe * FOE_STATS.length + stat) * (2 * TUNE_STEPS + 1) + by + TUNE_STEPS,
+} as const;
+/** Makes the game master's move in a cheat (trip.ts moves). False: it can't be made now, and nothing changed. */
+function gmMove(w: World, what: Cheat['do'], arg: number): boolean {
+  const id = STOPS[what === 'gmReset' || what === 'gmSkip' ? arg : arg >> 3]?.id ?? '', by = (arg & 7) + MOVES.least;
+  switch (what) {
+    case 'gmReset': return moves.reset(w, id);
+    case 'gmSkip': return moves.skip(w, id);
+    case 'gmScale': return moves.scale(w, id, by);
+    case 'gmReplay': return moves.replay(w, id, by);
+    case 'gmAdd': return moves.add(w, arg >> 5, arg & 31);
+    case 'gmTune': { const steps = 2 * TUNE_STEPS + 1, k = Math.floor(arg / steps); return moves.tune(w, Math.floor(k / FOE_STATS.length), k % FOE_STATS.length, (arg % steps) - TUNE_STEPS); }
+    default: return false;
+  }
 }
 
 /** `input` (seat `seat`'s for the next tick) with the cheat in it. It takes the place of the tick's element presses and aim. */
@@ -92,7 +117,8 @@ function setRunes(w: World, s: number, id: number, n: number, driving: boolean):
   else if (id !== EL.sigil) seats.runes[k] = Math.min(runeMax(w, s, id), seats.runes[k] + Math.max(0, more));
 }
 
-export function applyCheat(w: World, c: Cheat): void {
+/** False: a game master's move that couldn't be made. */
+export function applyCheat(w: World, c: Cheat): boolean {
   const arg = c.arg ?? 0, from = c.who ?? 0, to = c.who ?? MAX_SEATS - 1;
   const seats = (f: (s: number) => void): void => { for (let s = from; s <= to; s++) f(s); };
   const here = (f: (s: number) => void): void => seats((s) => { if (w.seats.active[s]) f(s); });
@@ -124,5 +150,7 @@ export function applyCheat(w: World, c: Cheat): void {
     case 'stopWaves': devStopWaves(w); break;
     case 'newRun': devRestartRun(w); break;
     case 'powerUp': if (w.run && arg > 0 && arg < N_PU) here((s) => grant(w, s, arg, arg === PU.deepEl ? EL.fire : 0)); break;
+    default: return gmMove(w, c.do, arg);
   }
+  return true;
 }

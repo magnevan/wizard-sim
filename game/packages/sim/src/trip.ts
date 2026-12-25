@@ -12,7 +12,7 @@
  * With everybody down the party gets up where the stop's road begins, and the stop goes back to how it was, but for lamps lit
  * and goblins beaten. All of it lives in w.trip and runs inside step().
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
 import { withEnemyMagic } from './enemy-magic';
@@ -126,8 +126,13 @@ function midOf(w: World, k: number): Spot | undefined {
 const rounds = (w: World, k: number): number => Math.max(MOVES.least, friends(w) + w.trip!.stops[slot(k, SS.by)]);
 export const MAX_LAMPS = 8;
 
+/** The kinds of enemy that can be tuned (moves.tune), and what of them: each step is this share of the archetype's own, up to TUNE_STEPS either way. */
+export const FOES = [ARCH.swarmer, ARCH.caster, ARCH.shieldbearer, ARCH.grabber, ARCH.brute, ARCH.shaman, ARCH.shade] as const;
+export const FOE_STATS = [{ id: 'health', step: 0.2 }, { id: 'damage', step: 0.2 }, { id: 'speed', step: 0.1 }] as const;
+export const TUNE_STEPS = 3;
+
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
@@ -173,6 +178,19 @@ function wizardNear(w: World, x: number, y: number): number {
   return d;
 }
 
+/** How many steps stat `stat` (FOE_STATS) of enemy kind `f` (FOES) stands from its own. */
+export const foeSteps = (w: World, f: number, stat: number): number => w.trip?.foes[f * FOE_STATS.length + stat] ?? 0;
+/** What archetype `arch` is tuned to, times its own: health, damage, speed. */
+function tuned(w: World, arch: number): readonly [number, number, number] {
+  const f = (FOES as readonly number[]).indexOf(arch), times = (n: number): number => 1 + (f < 0 ? 0 : foeSteps(w, f, n) * FOE_STATS[n].step);
+  return [times(0), times(1), times(2)];
+}
+/** One of a stop's enemies comes in, tuned. Returns its slot, or -1. */
+function foe(w: World, arch: number, x: number, y: number, face = 0): number {
+  const [hpMult, dmg, speed] = tuned(w, arch);
+  return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
+}
+
 /** Lays stop k: everybody at their place, busy. */
 export function layStop(w: World, k: number): void {
   const s = stopOf(w, k), t = w.trip!, mid = midOf(w, k)!, more = rounds(w, k), all = s.who.length + Math.max(0, more) * s.more.length;
@@ -181,7 +199,7 @@ export function layStop(w: World, k: number): void {
   for (let n = all - 1; n >= 0; n--) {
     const [at, arch] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length], m = at ? markerOf(w.def, at) : mid;
     if (spare && n && arch === ARCH.swarmer) { spare--; continue; }
-    const i = m ? spawnEnemy(w, arch, m.x, m.y, { face: atan2Turns(mid.y - m.y, mid.x - m.x) }) : -1;
+    const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x)) : -1;
     if (i < 0) continue;
     t.stop[i] = k + 1; t.place[i] = n;
     const [x, y] = spot(w, i);
@@ -212,7 +230,7 @@ function tickStop(w: World, k: number): void {
   const st = w.trip!.stops, b = w.bodies, s = stopOf(w, k), u = slot(k, SS.up);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip!.stop[i] !== k + 1) continue;
-    if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = lurks(w, i) ? TRIP.round.pace : 1;
+    if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = (lurks(w, i) ? TRIP.round.pace : 1) * tuned(w, b.arch[i])[2];
     if (!lurks(w, i)) continue;
     const crew = placeOf(w, i)![2];
     if (b.hp[i] < b.maxHp[i] || wizardNear(w, b.x[i], b.y[i]) < s.crews[crew].sees) st[u] |= 1 << crew;
@@ -264,7 +282,7 @@ function layTown(w: World): void {
   for (let n = 0; n < MAX_LAMPS; n++) {
     const m = lampAt(w, n);
     for (let k = guards - 1; m && !t.lamps[n] && k >= 0; k--) {
-      const a = k / (guards), i = spawnEnemy(w, ARCH.shade, m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, { face: (a + 0.5) % 1 });
+      const a = k / (guards), i = foe(w, ARCH.shade, m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, (a + 0.5) % 1);
       if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
     }
   }
@@ -300,7 +318,7 @@ function tickTown(w: World): void {
   const from: [number, number, number][] = [];
   for (const m of run(w, 'shade')) { const d = wizardNear(w, m.x, m.y); if (d > 7 && !inLight(w, m.x, m.y)) from.push([d, m.x, m.y]); }
   from.sort((q, r) => q[0] - r[0] || q[1] - r[1] || q[2] - r[2]);
-  for (let n = 0; n < Math.min(Math.max(1, of.pack + more), most - shades, from.length); n++) { const i = spawnEnemy(w, ARCH.shade, from[n][1], from[n][2]); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; } }
+  for (let n = 0; n < Math.min(Math.max(1, of.pack + more), most - shades, from.length); n++) { const i = foe(w, ARCH.shade, from[n][1], from[n][2]); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; } }
 }
 
 /** A shade goes for the nearest wizard who isn't in the light. */
@@ -390,19 +408,23 @@ function tickJoined(w: World): void {
     here[s] = w.seats.active[s];
   }
 }
-/** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
-function again(w: World): void {
-  const t = w.trip!, b = w.bodies;
-  // the fight they fell in is the nearest one still on; one they had run past stays as it is
-  let k = -1, d = Infinity;
-  for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
-  if (k >= 0) resetFight(w, k);
+/** Every wizard on their feet, with all their health and runes. */
+function wholeAgain(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
+    if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1);
     for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
     w.seats.conc[i] = concMax(w, i);
   }
+}
+/** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
+function again(w: World): void {
+  const t = w.trip!;
+  // the fight they fell in is the nearest one still on; one they had run past stays as it is
+  let k = -1, d = Infinity;
+  for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
+  if (k >= 0) resetFight(w, k);
+  wholeAgain(w);
   if (k >= 0) standAt(w, k < STOPS.length ? `before-${STOPS[k].id}` : `way-${Math.max(0, t.added[(k - STOPS.length) * 2] - 2)}`); // (on quiet road they get up where they lie)
   forgetFalls(w);
 }
@@ -436,6 +458,7 @@ function unseen(w: World, k: number): boolean {
 /** Stop k as if nobody had come yet, made bigger or smaller by `by`. */
 function anew(w: World, k: number, by: number): void {
   clearStop(w, k);
+  if (STOPS[k]?.id === 'village') for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && w.trip!.stop[i] === VILLAGERS) { w.bodies.kind[i] = KIND.none; w.trip!.stop[i] = 0; } // (back behind their doors)
   if (k === TOWN) { w.trip!.lamps.fill(0); w.trip!.heat.fill(0); }
   w.trip!.stops.fill(0, slot(k, 0), slot(k + 1, 0));
   w.trip!.stops[slot(k, SS.by)] = by;
@@ -452,8 +475,23 @@ function fits(w: World, way: number): boolean {
 /** The spots by the road a crew can wait at now: `id` is what moves.add takes, `far` how far along the road it is, 0 to 1. */
 export const addSpots = (w: World): { id: number; x: number; y: number; far: number }[] =>
   (w.trip ? run(w, 'way').map((m, id, all) => ({ id, x: m.x, y: m.y, far: id / (all.length - 1) })).filter((p) => fits(w, p.id)) : []);
+/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be. */
+export interface StopNow { k: number; id: string; spot: number; phase: number; size: number; foes: number; x: number; y: number }
+/** Every stop of the road, and the added ones there have been, in no order of the road. */
+export function stopsNow(w: World): StopNow[] {
+  const out: StopNow[] = [];
+  for (let k = 0; w.trip && k < ALL; k++) {
+    const m = midOf(w, k);
+    if (!m) continue;
+    const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], more = rounds(w, k), spare = Math.min(Math.max(0, -more) * 2, s.who.filter((p, n) => n && p[1] === ARCH.swarmer).length);
+    const coming = k === TOWN ? (TRIP.town.round + more) * (run(w, 'lamp').length - TRIP.town.lit) : s.who.length + Math.max(0, more) * s.more.length - spare;
+    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : w.trip.added[(k - STOPS.length) * 2] - 1, phase, size: w.trip.stops[slot(k, SS.by)], foes: phase === STOP_PHASE.ahead ? coming : left(w, k), x: m.x, y: m.y });
+  }
+  return out;
+}
 const named = (id: string): number => STOPS.findIndex((s) => s.id === id);
-/** why: code/2026-12-25-moves-on-the-trip
+/**
+ * why: code/2026-12-25-moves-on-the-trip
  * The moves a game master has, made between two steps of play. Each says whether it could be done: never in a fight, or where a wizard would see it. */
 export const moves = {
   /** A stop comes back as it was, whatever became of it. */
@@ -471,6 +509,30 @@ export const moves = {
     if (free === ALL) return false;
     anew(w, free, 0);
     t.added[(free - STOPS.length) * 2] = way + 1; t.added[(free - STOPS.length) * 2 + 1] = crew;
+    return true;
+  },
+  /** A stop the party has come to is laid afresh, `by` as in scale, and they stand, whole, where the road to it begins. The one move that shows: for when a player asks. */
+  replay: (w: World, id: string, by: number): boolean => {
+    const k = named(id);
+    if (!w.trip || k < 0 || w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.ahead) return false;
+    anew(w, k, Math.max(MOVES.least, Math.min(MOVES.most, Math.round(by))));
+    wholeAgain(w); standAt(w, `before-${id}`); forgetFalls(w);
+    w.trip.down[0] = 0;
+    return true;
+  },
+  /** One stat of a kind of enemy stands `by` steps from its own: in all who come from now on, and in those laid who haven't noticed anybody. Who is being fought stays as they are. */
+  tune: (w: World, f: number, stat: number, by: number): boolean => {
+    const t = w.trip, b = w.bodies, arch = FOES[f];
+    if (!t || arch === undefined || !FOE_STATS[stat] || !Number.isInteger(by) || Math.abs(by) > TUNE_STEPS) return false;
+    // (the town's shades keep coming while it is on, so they would change under the party's hands)
+    if (arch === ARCH.shade && t.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight) return false;
+    t.foes[f * FOE_STATS.length + stat] = by;
+    const [hp, dmg, speed] = tuned(w, arch);
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+      const k = t.stop[i] - 1;
+      if (b.kind[i] !== KIND.enemy || b.arch[i] !== arch || k < 0 || k >= ALL || t.stops[slot(k, SS.phase)] !== STOP_PHASE.laid) continue;
+      b.hp[i] = b.maxHp[i] = ARCHETYPES[arch].hp * hp; b.dmgMult[i] = dmg; b.speedMult[i] = speed;
+    }
     return true;
   },
 };

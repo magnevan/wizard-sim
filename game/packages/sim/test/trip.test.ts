@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, hashWorld, markerOf, restore, snapshot, step, stopPhase, townLamp, tripMoves, tripSpots, TRIP_CREWS, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, KIND, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
@@ -163,5 +163,55 @@ describe('the trip', () => {
     const snap = snapshot(w); still(w, 200);
     const h = hashWorld(w); restore(w, snap); still(w, 200);
     expect(hashWorld(w)).toBe(h);
+  });
+
+  it('a kind of enemy is tuned in all who come and in those who haven\'t noticed anybody, never in a fight', () => {
+    const w = room(), goblin = FOES.indexOf(ARCH.swarmer), hp = (): number[] => [...new Set(foes(w, ARCH.swarmer).map((i) => w.bodies.maxHp[i]))], own = ARCHETYPES[ARCH.swarmer].hp;
+    expect(tripMoves.tune(w, goblin, 0, -2)).toBe(true);
+    put(w, at(w, 'before-camp')); still(w, 5);
+    expect(hp()).toEqual([own * 0.6]);
+    expect(tripMoves.tune(w, goblin, 0, 1)).toBe(true);
+    expect(hp()).toEqual([own * 1.2]);
+    put(w, at(w, 'cut-0')); still(w, 2);
+    tripMoves.tune(w, goblin, 0, 3);
+    expect(hp()).toEqual([own * 1.2]);
+    for (const bad of [[99, 0, 1], [goblin, 9, 1], [goblin, 0, 4], [goblin, 0, 0.5]]) expect(tripMoves.tune(w, bad[0], bad[1], bad[2]), String(bad)).toBe(false);
+    put(w, at(w, 'town')); still(w, 5);
+    expect(tripMoves.tune(w, FOES.indexOf(ARCH.shade), 1, 1)).toBe(false);
+  });
+
+  it('a stop is played again, at the size asked for, with the party whole at its start; one they never came to is not', () => {
+    const w = room(2);
+    expect(tripMoves.replay(w, 'village', 0)).toBe(false);
+    put(w, at(w, 'cut-0')); still(w, 5);
+    expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.fight);
+    const n = foes(w).length;
+    w.bodies.hp[0] = 5; w.bodies.hp[1] = -50; still(w, 2);
+    expect(tripMoves.replay(w, 'camp', -2)).toBe(true); still(w, 2);
+    expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.laid);
+    expect(foes(w).length).toBeLessThan(n);
+    for (const s of [0, 1]) { expect(w.bodies.downed[s]).toBe(0); expect(w.bodies.hp[s]).toBe(w.bodies.maxHp[s]); expect(Math.abs(w.bodies.x[s] - at(w, 'before-camp')[0])).toBeLessThan(3); }
+  });
+
+  it('every game master\'s move comes through a player\'s input as it does by hand', () => {
+    const off: string[] = [], goblin = FOES.indexOf(ARCH.brute);
+    const all: [Cheat, (w: World) => boolean][] = [
+      [{ do: 'gmSkip', arg: 1 }, (w) => tripMoves.skip(w, 'ambush')], [{ do: 'gmReset', arg: 3 }, (w) => tripMoves.reset(w, 'village')],
+      [{ do: 'gmReplay', arg: GM_ARG.stop(0, 2) }, (w) => tripMoves.replay(w, 'camp', 2)],
+    ];
+    for (const by of [-2, -1, 0, 1, 2, 3]) all.push([{ do: 'gmScale', arg: GM_ARG.stop(3, by) }, (w) => tripMoves.scale(w, 'village', by)]);
+    for (const by of [-3, 0, 3]) for (const stat of [0, 2]) for (const f of [goblin, FOES.length - 1]) all.push([{ do: 'gmTune', arg: GM_ARG.tune(f, stat, by) }, (w) => tripMoves.tune(w, f, stat, by)]);
+    const start = (): World => { const w = room(); put(w, at(w, 'before-camp')); still(w, 5); return w; };
+    for (const spot of tripSpots(start()).slice(-2)) all.push([{ do: 'gmAdd', arg: GM_ARG.add(5, spot.id) }, (w) => tripMoves.add(w, 5, spot.id)]);
+    for (const [c, move] of all) {
+      const a = start(), b = start();
+      step(a, [cheatInput(a, 0, NO_INPUT, c)]);
+      if (!move(b)) off.push(`${c.do} ${c.arg} was refused`);
+      step(b, [NO_INPUT]);
+      if (hashWorld(a) !== hashWorld(b)) off.push(`${c.do} ${c.arg}`);
+      if (c.arg! > 255) off.push(`${c.do} ${c.arg} is more than a byte`);
+    }
+    expect(off).toEqual([]);
+    expect(applyCheat(start(), { do: 'gmReset', arg: 200 })).toBe(false);
   });
 });

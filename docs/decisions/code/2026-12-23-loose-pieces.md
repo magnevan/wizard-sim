@@ -10,7 +10,7 @@ topic: Content pipeline
 **Decision.** A scene object of kind `loose` has its own height (`h`, m) and bearing (0 east, 90 south) and is drawn there, with no check on the ground under it. By itself it stops nobody: the terraces still say where wizards walk.
 
 - `solid`: its footprint blocks bodies as a set piece's does. `low`: shots fly over it.
-- `live`: the map keeps its place, but the game draws it (`view3d/harbor-rock.ts`: the crystal, and the ice on the road), so it can move.
+- `live`: the map keeps its place, but the game draws it (`view3d/harbor-rock.ts`: the lightning's coils, and the rocks on the road), so it can move.
 - `floors`: boxes in corners under which the drawn floor is left out, with the steps at its edge, where the model brings its own paving. Walking is unchanged.
 
 A compiled loose piece carries a tiny `up`, the mark the game already had for things that don't stand on the ground.

@@ -1,16 +1,15 @@
-"""Fits the harbor's own models, which fit.py's one box can't: the icehouse, one leaf of its doors, its Cold crystal, the fishing
+"""Fits the harbor's own models, which fit.py's one box can't: the icehouse, one leaf of its doors, the fishing
 boat, and the fishers' things.
 
   blender --background --python tools/kit/fit_harbor.py -- <in.glb> <out.glb> setpiece.icehouse
   blender --background --python tools/kit/fit_harbor.py -- <in.glb> <out.glb> setpiece.icehouse-door
-  blender --background --python tools/kit/fit_harbor.py -- <in.glb> <out.glb> setpiece.cold-crystal
   blender --background --python tools/kit/fit_harbor.py -- <in.glb> <out.glb> dress.fishing-boat
   blender --background --python tools/kit/fit_harbor.py -- <in.glb> <out.glb> dress.catch
 
 (`pip install bpy` does in place of Blender: python tools/kit/fit_harbor.py -- ...) Then slim.py. Units are u, Blender
 axes, the front at -y. The icehouse stands on z 0, its buttresses' feet at the footprint's front. The leaf hangs from the z
 axis and reaches to -x, its outside to -y: Meshy drew it curved down on the side it doesn't hang from, so it is squared, and the
-pair stands in front of the arch, not in it. The crystal stands on z 0 round the z axis. The boat lies along x, its keel on z 0. The catch is
+pair stands in front of the arch, not in it. The boat lies along x, its keel on z 0. The catch is
 the picture's row of three (a crate of fish, a heap of net, two lobster pots) pushed together, so that one piece and one paint do for them.
 """
 import os, sys
@@ -22,7 +21,6 @@ src, dst, piece = sys.argv[sys.argv.index('--') + 1:][:3]
 FITS = {
     'setpiece.icehouse': dict(size=(16.4, 7.9, 7.4), budget=26000, tint=(1.9, 1.3, 0.8)),
     'setpiece.icehouse-door': dict(size=(3.0, None, 5.0), budget=2600, tint=(1.15, 0.95, 0.8)),
-    'setpiece.cold-crystal': dict(size=(None, None, 2.5), budget=5000, tint=None),
     'dress.fishing-boat': dict(size=(9.0, None, None), budget=9000, tint=(1.25, 1.1, 0.85)),
     # (the net's loose strands thin no further than to 15,600 in all, whatever is asked for)
     'dress.catch': dict(size=(None, None, None), budget=9000, tint=(1.25, 1.1, 0.85)),

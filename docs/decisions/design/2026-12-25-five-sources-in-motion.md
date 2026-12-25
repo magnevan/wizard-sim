@@ -25,6 +25,10 @@ What the rounds taught about effects is in [art direction](../../presentation/ar
 
 - **Water** stands by the dry basin, in place of [the ring of glass vessels](2026-12-23-the-basins-look.md). Dead, its arms sag, each its own way, round an empty gap. Hands on it call drops up from the stone, which join into the stream as the arms straighten; let go, and the water falls back. Mended, it turns a shaft to the chain house. How it is drawn: [melted small](../code/2026-12-25-water-is-melted-small.md).
 
-**Not decided.** The other four keep their old looks until each is built. The quarry needs a new layout for Earth. The four conditions (steady, failing, running wild, dead) are still to be made for each.
+- **Lightning** stands in the lighthouse's arch, in place of the blue crystal. Running wild, the ball is swollen past its coils, dark and purple, and flings bolts at the sea; under Water it goes off once. Dead, there are two bare coils with nothing between them. Hands on it bring sparks up the coils and a small cloud that catches by fits. Mended, it hangs level, and an arc that finds a knob winds down the copper. The cloud is one shader; its arcs are drawn with the bolts the lighthouse already throws.
+
+- **Cold** hangs in the icehouse's arch over the open floor, between two iced posts with iron claws, in place of the blue crystal on its stone block. Running wild it follows the gusts: snow draws in and builds a star of ice, no two alike; it cracks as a gust is about to come and bursts as it goes out. Each cast of Fire makes it smaller, dimmer and warmer. Calmed, it hangs whole, small and quiet, until the doors shut on it. How it is drawn: [snow in one draw](../code/2026-12-25-snow-in-one-draw.md).
+
+**Not decided.** The other two keep their old looks until each is built. The quarry needs a new layout for Earth. The four conditions (steady, failing, running wild, dead) are still to be made for each.
 
 **Rejected.** A solid bolt for Lightning ("a big fail"); a still frost star for Cold ("quite boring and static"); blocks in a timber frame for Earth ("looks more like it is the machine rather than it is the power source"); a cage round a shoot for Life ("a bit plain").

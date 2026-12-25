@@ -72,7 +72,7 @@ TERRACES = [   # glyph, id, name, h (m), mat, edge, walk
     ('o', 't-m-battery', "the battery's well (a stand-in)", 7.5, 'brass', 'parapet', False),
     ('q', 't-m-pylons', 'the three dark pylons: the gap in the ward line', 10, 'brass', 'wall', False),
     ('u', 't-m-water', "the ground the Water well stands on, under its round steps", 0.14, 'flags', 'open', False),
-    ('v', 't-m-cold', "the foot of the icehouse's Cold crystal", -11.5, 'flags', 'retain', False),
+    ('v', 't-m-cold', "the floor under the icehouse's Cold source, where nobody walks", -11.98, 'flags', 'open', False),
 ]
 
 grid = [['S'] * NX for _ in range(NY)]
@@ -187,7 +187,7 @@ rect('5', 242, -196, 256, -188)
 # dry top (design/2026-12-23-the-lighthouse-rock)
 EARTH_WELL, HAMMER, ANVIL = (-243.5, -48), (-238.4, -48), (-232, -48)     # the quarry's: the middles of the well, of the post its hammer swings on and of the slab, on one line (the models' own distances: code/2026-12-24-quarry-models)
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -11.3), (-162, -9), (-239, 37)     # middles
-LAMP_CRYSTAL = (LAMP_TOWER[0], LAMP_TOWER[1] + 2.6)     # under the arch: its model, its well and the marker the game counts from
+LAMP_CRYSTAL = (LAMP_TOWER[0], LAMP_TOWER[1] + 2.6)     # under the arch: its source and the marker the game counts from
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
 SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
 DRY_TOP = [(-228, 41), (-229, 36), (-234, 32), (-239, 29), (-244, 31), (-248, 35), (-249, 42), (-247, 48), (-244, 53), (-237, 54), (-231, 53), (-228, 51)]
@@ -458,20 +458,21 @@ def harbor():
                   ('catch', 2.6, 55.6, 95), ('barrel', 5.6, 56.2, 30), ('rope-coil', 0.2, 54.4, 0)))]
     return things + [
         {'kind': 'loose', 'id': 'fishing-boat', 'piece': 'dress.fishing-boat', 'at': c((CRYSTAL[0] - 20, CRYSTAL[1] + 26.6)), 'h': -13, 'bearing': 80, 'solid': True, 'live': True, 'name': "the boat the bay froze round (it floats: view3d/harbor.ts)"},
-        {'kind': 'loose', 'id': 'icehouse', 'piece': 'setpiece.icehouse', 'at': c(ICEHOUSE), 'h': -12.03, 'bearing': 90, 'solid': True, 'name': "the icehouse: its arch frames the crystal, and its back is in the cliff"},
-        # (the crystal and the doors are drawn by the client, which finds them by these ids: view3d/harbor.ts)
-        {'kind': 'loose', 'id': 'icehouse-crystal', 'piece': 'setpiece.cold-crystal', 'at': c((CRYSTAL[0], CRYSTAL[1] - 1.2)), 'h': -11.5, 'bearing': 90, 'live': True, 'name': "the icehouse's Cold crystal"},
+        {'kind': 'loose', 'id': 'icehouse', 'piece': 'setpiece.icehouse', 'at': c(ICEHOUSE), 'h': -12.03, 'bearing': 90, 'solid': True, 'name': "the icehouse: its arch frames the source, and its back is in the cliff"},
+        # (the source's claws and the doors are drawn by the client, which finds them by these ids: view3d/harbor.ts)
+        *[{'kind': 'loose', 'id': f'icehouse-claw-{k}', 'piece': 'setpiece.cold-claw', 'at': c((CRYSTAL[0] + x, CRYSTAL[1] - 1.2)), 'h': -12, 'bearing': 90, 'solid': True, 'live': True, 'name': f"the claw {k} of the icehouse's Cold source"} for k, x in (('west', -2.15), ('east', 2.15))],
         {'kind': 'loose', 'id': 'icehouse-leaf', 'piece': 'setpiece.icehouse-door', 'at': c((CRYSTAL[0] + 2.95, CRYSTAL[1] + 1)), 'h': -12, 'bearing': 90, 'live': True, 'name': "the hinge of the icehouse's doors, east: the west leaf is its mirror"},
-        {'kind': 'round', 'id': 'crystal-round', 'name': "the foot of the icehouse's crystal, a true circle", 'centre': c((CRYSTAL[0], CRYSTAL[1] - 1.2)), 'r': 1.9 / G, 'terrace': 't-m-cold'},
+        # (a true circle, as small as the hole the building leaves for it: Fire is stopped where the floor nobody walks on begins, and has to come this near)
+        {'kind': 'round', 'id': 'cold-round', 'name': "the floor under the icehouse's Cold source, a true circle", 'centre': c((CRYSTAL[0], CRYSTAL[1] - 1.2)), 'r': 1.9 / G, 'terrace': 't-m-cold'},
         flight_e('f-rock-steps', "the steps up the lighthouse's rock, out of the waves", -226, 44, 50) | {'style': 'rock'},
-        {'kind': 'marker', 'id': 'cold-well', 'at': c(CRYSTAL), 'tag': 'landmark', 'name': "the Cold crystal's middle, in the icehouse"},
+        {'kind': 'marker', 'id': 'cold-well', 'at': c(CRYSTAL), 'tag': 'landmark', 'name': "the Cold source's middle, in the icehouse"},
         {'kind': 'marker', 'id': 'icehouse-door', 'at': c((ICEHOUSE[0], 1)), 'name': "just outside the icehouse's doorway"},
         {'kind': 'marker', 'id': 'quay-stair-foot', 'at': c((-148, 39)), 'name': 'the foot of the stair, on the quay'},
         {'kind': 'marker', 'id': 'causeway-gap-e', 'at': c((GAP_E + 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the quay's side"},
         {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
         {'kind': 'wear', 'id': 'haul-foot', 'name': "the haul road's foot, worn by wagons (drawn by the client: view3d/haul-road.ts)", 'w': 6.4, 'pts': [c(p) for p in HAUL_FOOT]},
-        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning crystal's middle, under the lighthouse's arch: drawn here and counted from here"},
+        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning source's middle, under the lighthouse's arch: drawn here and counted from here"},
         {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the haul road, under the ice"},
     ]
 
@@ -549,8 +550,8 @@ def lighthouse_rock():
         loose('end-e', 'setpiece.causeway-end-quay', e + 3.5, CAUSEWAY_Y, -12, 180, "the causeway's broken end at the quay", floors=[own(e - 5, e + 1.2, 6), own(e + 1, e + 5.5, 3)]),
         loose('end-w', 'setpiece.causeway-end-rock', w - 3.8, CAUSEWAY_Y, -12, 0, "the causeway's broken end at the rock", floors=[own(w - 1.2, w + 5, 6), own(w - 7, w - 1, 3)]),
         loose('lighthouse', 'setpiece.lighthouse', tx, ty, -10, 90, 'the lighthouse', solid=True),
-        loose('well', 'setpiece.lighthouse-well', *LAMP_CRYSTAL, -9.75, 90, "the lighthouse's well"),
-        loose('crystal', 'setpiece.lighthouse-crystal', *LAMP_CRYSTAL, -8.9, 90, "the lighthouse's Lightning crystal", scale=0.72, live=True),
+        # (the client puts a coil on each side of this and hangs the source between them: view3d/harbor-rock.ts)
+        loose('crystal', 'setpiece.lightning-coil', *LAMP_CRYSTAL, -9.75, 90, "the lighthouse's Lightning source", live=True),
         loose('hut', 'setpiece.keepers-hut', -246, 50.5, -10, 20, "the keeper's hut", solid=True),
         loose('boat', 'dress.old-boat', -230.5, 39.5, -10, 60, "the keeper's old boat", solid=True),
         loose('road-fall', 'dress.skerry-boulder', -184.5, -14, -12, 90, "the rocks over the haul road's foot", live=True),
@@ -793,7 +794,7 @@ objects += planting.plant(grid, OX, OY, G, cx, cy, objects, {t[0]: (t[3], t[5]) 
 used = {g for row in grid for g in row}
 scene = {'schema': 1, 'name': 'district', 'G': G,
          'notes': "The opening's grey walk: the whole district on one sheet, generated by tools/opening-paper-map/greybox.py from docs/campaign/01-opening/district.md. Don't edit by hand: change the generator.",
-         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {}), **({'unlit': True, 'flush': True} if i == 't-guard-way' else {}), **({'shots': 'over', 'region': 'bay'} if i == 't-bay' else {}), **({'worked': True} if i in ('t-quarry', 't-quarry-bench', 't-tier-2') else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
+         'terraces': [dict({'id': i, 'glyph': g, 'name': n, 'h': h, 'mat': m, 'edge': e}, **({} if wk else {'walk': False}), **({'flush': True} if i == 't-m-cold' else {}), **({'tread': GY_TREAD} if i == 't-guards-steps' else {}), **({'over': True} if i == 't-shore-road' else {}), **({'banks': 'ravine'} if i == 't-river' else {'banks': 'gully'} if i == 't-gully' else {}), **({'unlit': True, 'flush': True} if i == 't-guard-way' else {}), **({'shots': 'over', 'region': 'bay'} if i == 't-bay' else {}), **({'worked': True} if i in ('t-quarry', 't-quarry-bench', 't-tier-2') else {})) for g, i, n, h, m, e, wk in TERRACES if g in used],
          'corners': [''.join(r) for r in grid], 'objects': objects}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit', 'scenes', 'district.scene.json')
 # the scene files' one layout (tools/kit/scene.py dump, the same as the map editor's), so the editor's test holds

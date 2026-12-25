@@ -12,6 +12,6 @@ topic: 3D view
 - **The lighthouse** is two models, foot and tower, so that the foot is sharp close up; the tower stands on the foot's rim, a ledge narrower.
 - **Paint** is changed in the picture, not by a material: wet rocks darker (`fit.py`'s `tint=0.6,0.62,0.68`), road ice much bluer (`tint=0.62,0.82,1`; golden light turns it cream), the pier feet dark and weedy up to a wavering line, the well's blue disc dark stone, since blue looked like water. The three pier feet keep one shared picture, so a build ships it once.
 
-The well's crystal is a piece of its own, so that it can swell and go dark. The railing is made in code (`iron_rail.py`). `"grime": false` in `kit.json` leaves out the dark film round a piece's foot: over water, or round boulders, it drew a hard dark outline.
+The well and its crystal were pieces of their own until 2026-12-25, when [a ball of storm between two coils](../design/2026-12-25-five-sources-in-motion.md) took their place. The railing is made in code (`iron_rail.py`). `"grime": false` in `kit.json` leaves out the dark film round a piece's foot: over water, or round boulders, it drew a hard dark outline.
 
 **Rejected.** The film dropped by finding water under a piece: boulders on dry ground had the same outline. Vertex colours for the wet stone: the game merges kit meshes by their attributes, so they would split the batches. Dark rock asked for in Meshy's picture: it came back smooth and black.

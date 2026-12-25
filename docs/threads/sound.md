@@ -20,7 +20,7 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 
 ## Next
 
-- [ ] **The opening's second half, what's left:** new takes for the ring struck by Earth and the lamp's crystal going dark (both refused twice). **Charge cries:** each kind of enemy has its own, played as it comes through a portal, with a cooldown and variation (the user's idea, 2026-12-25). Then the gate, gusts, snow, waves, lamps going out and crowds (issues 694, 754, 760, 762, 765, 767, 781, 784).
+- [ ] **The opening's second half, what's left:** new takes for the ring struck by Earth and the lamp's source going dark (both refused twice). **Charge cries:** each kind of enemy has its own, played as it comes through a portal, with a cooldown and variation (the user's idea, 2026-12-25). Then the gate, gusts, snow, waves, lamps going out and crowds (issues 694, 754, 760, 762, 765, 767, 781, 784).
 - [ ] **Life, still only Close:** the beam's contact (Grace) and stream (Canopy), and the spring's heal (Grace). The user's words are in `lab-notes.json` under `life/`.
 - [ ] Hear the picked Life and Arcane clips in the casts that borrowed them on 2026-12-22 (sprays, palm, mixes, weapons), and give any that feels wrong its own layer.
 - [ ] **The Astra pass ([#339](https://github.com/magnevan/wizard-sim/issues/339)).** Astra can hear; the aim is less human review. The pilot, Life and Arcane, is in the game (2026-12-22). Generate only a little for each element, then the user hears the result. The approve-before-paid-calls rule can loosen if it does. Open: a credit cap, how Astra hears (clip directly or CLAP and spectrogram prescreen), what "good enough" means.

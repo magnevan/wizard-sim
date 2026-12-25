@@ -1,6 +1,6 @@
 /**
  * The opening's harbor, drawn (sim harbor.ts): the frozen sheet over the bay with the kit's own water showing wherever it is
- * open, the sheet cracking and coming apart, the Cold crystal and the icehouse's doors, and what the store breathes out. All of it is read from w.ice, so a rollback needs nothing undone.
+ * open, the sheet cracking and coming apart, the Cold source (snow-star.ts) between its two claws and the icehouse's doors, and what the store breathes out. All of it is read from w.ice, so a rollback needs nothing undone.
  * Nothing is drawn while nobody is near, and each frame touches only the cells that are lit or were a frame ago.
  * why: code/2026-12-23-the-bay-on-the-map, design/2026-12-24-the-harbor-thaws
  */
@@ -13,15 +13,18 @@ import { haulRoad } from './haul-road';
 import { motes } from './harbor-rock';
 import { CRACKS, TRAIL_FRAG, WALL_FRAG, WIND_FRAG } from './ice';
 import { sceneX, sceneZ, simX, simY } from './scene-map';
+import { SnowStar } from './snow-star';
 
-/** u from the crystal to the nearest wizard within which it is drawn. */
+/** u from the source to the nearest wizard within which it is drawn. */
 const NEAR = 130;
 /** u the sheet lies over the water, and s it takes to come apart once it breaks. */
 const OVER = 0.05, PARTS = 2.6;
 /** The breath's height, u. */
 const WALL_H = 3.4;
-/** The crystal's size and glare after none, one, two and three casts of Fire: each shrinks and dims it, and it takes ICE.between to settle. */
-const SWELL = [1.62, 1.36, 1.14, 0.92], GLARE = [1, 0.68, 0.4, 0.12];
+/** The source's size and glare after none, one, two and three casts of Fire: each shrinks and dims it, and it takes ICE.between to settle. */
+const SWELL = [0.94, 0.86, 0.76, 0.66], GLARE = [1, 0.8, 0.6, 0.45];
+/** Its middle over the floor, u; and the claws it hangs between: their size, and how far up the middle of one stands. */
+const HANGS = 1.7, CLAWS = { size: 1.45, up: 1.37 } as const;
 /** The fishing boat: how deep it sits, u, and how far it leans where the ice caught it, rad. */
 const DRAUGHT = 0.12, CAUGHT = 0.1;
 
@@ -56,7 +59,7 @@ vec3 sheetColour(vec2 p, out float rough) {
 const cold = (frag: string): string => frag.replace(/vec3\(\.93?, \.9[78], 1\.\)/g, 'vec3(.26, .55, 1.3)');
 const PASS = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vec4 p = modelMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
-const GEM = new THREE.Color(0x7fd0ff), COLD = new THREE.Color(0x4cc4ff), EMBER = new THREE.Color(0xff7a2c);
+const COLD = new THREE.Color(0x4cc4ff), EMBER = new THREE.Color(0xff7a2c);
 type Ground = (x: number, y: number) => THREE.Vector3;
 
 /** The thaw's drips, s after the rocks on the haul road begin to go: from when to when they are at their most, and the share that go on after. */
@@ -78,22 +81,23 @@ export class HarborView {
   private breath = { uK: { value: 0 }, uTime: { value: 0 }, uR: { value: 0 } };
   private windU = { uK: { value: 0 }, uTime: { value: 0 } };
   private sheet: THREE.Mesh; private wind: THREE.Mesh; private wall: THREE.Mesh; private trail: THREE.Mesh;
-  /** The crystal and the doors, once their models are there, and the crystal's own copy of its material. */
-  private crystal: THREE.Object3D | null = null;
-  private glass = new THREE.MeshStandardMaterial();
+  /** The source, where it hangs once the claws' model is there, and s to the store's next gust when it was last drawn. */
+  private star = new SnowStar();
+  private home: THREE.Vector3 | null = null;
+  private due = 0;
   /** Its glow on the floor and over the doorstep: no light, which every lit surface of the map would pay for. */
   private glow = { uC: { value: new THREE.Color() }, uK: { value: 0 } };
   private pool: THREE.Mesh;
   private doors: THREE.Object3D[] = [];
   /** The kit it was placed on (when that was loaded). */
   private placed = -1;
-  /** The crystal's middle, x in the scene. */
-  private home = 0;
   /** The fishing boat, and the height of the calm sea it lies in. */
   private boat: THREE.Object3D | null = null;
   private sea = 0;
 
-  constructor(private parent: THREE.Object3D, w: World) {
+  /** `sky`: the effects' scene, which the source is drawn in. */
+  constructor(private parent: THREE.Object3D, private sky: THREE.Object3D, w: World) {
+    this.sky.add(this.star.mesh);   // (there from the start, unseen, so that its shader is compiled behind the loading screen)
     const { gw, w: W, h: H } = w.dims, r = w.def.regions.find((g) => g.id === 'bay')!, o = iceSite(w), [ox, oy] = byStore(w, [0, 0]);
     const x0 = Math.round((r.x + W / 2) / CELL), y0 = Math.round((r.y + H / 2) / CELL), nx = Math.round(r.w / CELL), ny = Math.round(r.h / CELL), px = new Uint8Array(nx * ny * 4);
     this.box = [x0, y0, nx, ny];
@@ -157,9 +161,9 @@ export class HarborView {
     for (const m of [this.wall, this.trail]) { m.position.copy(at(0, 2)); m.position.y = quay.y + 0.08; }
   }
 
-  /** The pieces the map leaves to it (greybox.py harbor()): the crystal, and one leaf of the doors with its mirror; and the haul road's line. */
+  /** The pieces the map leaves to it (greybox.py harbor()): the source's two claws, and one leaf of the doors with its mirror; and the haul road's line. */
   private furnish(data: KitData, ground: Ground): void {
-    if (!['cold-crystal', 'icehouse-door', 'fishing-boat'].every(hasKitModel)) return;   // (asked again next frame)
+    if (!['cold-claw', 'icehouse-door', 'fishing-boat'].every(hasKitModel)) return;   // (asked again next frame)
     const by = (src: string): THREE.Object3D | null => {
       const it = data.instances.find((i) => i.src === src), o = it && kitModel(it.p.slice(it.p.indexOf('.') + 1));
       if (!it || !o) return null;
@@ -168,20 +172,17 @@ export class HarborView {
       o.traverse((c) => { c.castShadow = c.receiveShadow = true; });
       return g;
     };
-    const crystal = by('icehouse-crystal'), east = by('icehouse-leaf'), west = by('icehouse-leaf'), boat = by('fishing-boat');
-    if (!crystal || !east || !west || !boat) return;
-    crystal.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      this.glass = (m.material as THREE.MeshStandardMaterial).clone();
-      this.glass.emissiveMap = this.glass.map; this.glass.color.copy(GEM); this.glass.roughness = 0.3; this.glass.metalness = 0; m.material = this.glass;
-    });
-    cloudify(east); cloudify(west); cloudify(boat);   // (they take the snow and its light as the walls do; the crystal has its own)
-    west.children[0].scale.x *= -1; west.position.x = 2 * crystal.position.x - east.position.x;
+    const left = by('icehouse-claw-west'), right = by('icehouse-claw-east'), east = by('icehouse-leaf'), west = by('icehouse-leaf'), boat = by('fishing-boat');
+    if (!left || !right || !east || !west || !boat) return;
+    // (the model's middle is its origin, and its claw reaches west)
+    for (const [claw, side] of [[left, -1], [right, 1]] as const) { claw.children[0].position.y = CLAWS.up; claw.children[0].scale.set(-side * CLAWS.size, CLAWS.size, CLAWS.size); cloudify(claw); }
+    const middle = left.position.clone().lerp(right.position, 0.5);
+    cloudify(east); cloudify(west); cloudify(boat);   // (they take the snow and its light as the walls do)
+    west.children[0].scale.x *= -1; west.position.x = 2 * middle.x - east.position.x;
     east.userData.side = 1; west.userData.side = -1;
-    this.crystal = crystal; this.doors = [east, west]; this.home = crystal.position.x;
+    this.doors = [east, west]; this.home = new THREE.Vector3(simX(middle.x), middle.y + HANGS, simY(middle.z));
     boat.rotation.y = 0.17; boat.rotation.order = 'YXZ'; this.boat = boat; this.sea = boat.position.y;
-    this.group.add(crystal, east, west, boat);
+    this.group.add(left, right, east, west, boat);
     const line = data.instances.find((i) => i.src === 'haul-foot')?.pts;
     if (line) this.group.add(haulRoad(line, (x, z) => ground(simX(x), simY(z)).y));
   }
@@ -194,7 +195,7 @@ export class HarborView {
     if (!near) { this.hide(); return; }
     if (!this.group.parent) this.parent.add(this.group);
     if (this.placed !== loadedAt) { this.place(w, ground, kit); this.placed = loadedAt; }
-    if (!this.crystal && data) this.furnish(data, ground);
+    if (!this.home && data) this.furnish(data, ground);
     const st = w.ice!.state, t = (w.clock[0] + alpha) / 60, p = harborPhase(w), since = (st[IS.since] + alpha) / 60;
     this.paint(w);
     this.breath.uTime.value = t;
@@ -203,18 +204,17 @@ export class HarborView {
     this.u.uApart.value = p === ICE_PHASE.swim ? Math.min(1, since / PARTS) : p >= ICE_PHASE.over ? 1 : 0;
 
     const wild = p === ICE_PHASE.quay, tell = wild && st[IS.woke] ? gustTell(w) : 0, front = gustFront(w), n = Math.min(ICE.casts, st[IS.heat]);
-    // how far the crystal has settled since the last cast: only then can the next count
+    // how far the source has settled since the last cast: only then can the next count
     const done = p === ICE_PHASE.still || p >= ICE_PHASE.crack ? 1 : wild ? (n ? 1 - Math.max(0, st[IS.warmT] - alpha) / T(ICE.between) : 1) : Math.min(1, since / ICE.between), left = n || !wild ? 1 - done : 0;
     const shut = doorsShut(w, alpha), to = wild ? n : ICE.casts, from = wild ? Math.max(0, n - 1) : n ? n - 1 : 0;
     const level = (of: readonly number[]): number => (p === ICE_PHASE.still ? of[ICE.casts] : of[from] + (of[to] - of[from]) * ease(done));
-    const beat = wild ? 0.035 * Math.sin(t * 5.2) * (1 - n / ICE.casts) + 0.12 * tell : 0, size = level(SWELL) * (1 + beat);
-    if (this.crystal) {
-      this.crystal.scale.setScalar(size);
-      this.crystal.position.x = this.home + Math.sin(t * 61) * 0.09 * left; this.crystal.rotation.y = Math.sin(t * 47) * 0.05 * left;
-    }
-    this.glass.emissive.copy(COLD).lerp(EMBER, Math.min(1, 1.25 * left));
-    this.glass.emissiveIntensity = level(GLARE) * (0.7 + 0.8 * tell) + 0.7 * left * left;
-    this.glow.uC.value.copy(this.glass.emissive); this.glow.uK.value = 0.3 * level(GLARE) + 0.45 * tell + 0.35 * left;
+    const next = wild && st[IS.woke] ? st[IS.gust] / 60 : -1, ember = Math.min(1, 1.25 * left);
+    if (this.home && shut < 1) {
+      this.star.mesh.position.copy(this.home); this.star.mesh.position.x += Math.sin(t * 61) * 0.05 * left; this.star.mesh.scale.setScalar(level(SWELL));
+      this.star.sync(next, next > this.due + 1 && this.due >= 0, ember, t);   // (its count starts over as a gust goes out)
+    } else this.star.hide();
+    this.due = next;
+    this.glow.uC.value.copy(COLD).lerp(EMBER, ember); this.glow.uK.value = (0.16 + 0.3 * this.star.glow) * level(GLARE) + 0.3 * tell + 0.35 * left;
     for (const d of this.doors) d.rotation.y = d.userData.side * BAY.doors.ajar * Math.PI * 2 * (1 - shut);
 
     if (this.boat) {
@@ -253,5 +253,5 @@ export class HarborView {
     if (changed) this.cells.needsUpdate = true;
   }
 
-  hide(): void { this.group.removeFromParent(); }
+  hide(): void { this.group.removeFromParent(); this.star.hide(); this.due = -1; }
 }

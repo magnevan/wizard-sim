@@ -1,21 +1,19 @@
 /**
  * The help panel (F1, the "?" button, or D-pad up on a gamepad): it slides out on the right edge and says what your
- * queued runes will do, one row per cast gesture (RMB, Shift+RMB burst or on you, Shift+LMB, Space), each with its
- * key, the spell's name, its description and the traits its other elements add. With nothing queued it shows your
- * hands' moves for the weapon and guard you hold. Numbers (cost, damage, reach, duration, hold) are behind a switch,
- * off by default (Shift+F1).
+ * queued runes will do, one row per cast gesture (RMB, Shift+RMB burst or on you, Shift+LMB, Space), each with its keys,
+ * the spell's name and one sentence. With nothing queued it shows your hands' moves for the weapon and guard you hold.
  *
- * At the top, one live preview (help-preview3d.ts) casts the chosen row at a dummy, with the row's whole description (and
- * numbers) under it: the row under the mouse, else the one you're casting, else the last one clicked (the first to start
- * with). D-pad left and right pick it on a pad. The rows below have as much of theirs as fits.
+ * One row is chosen: the one under the mouse, else the one you're casting, else the last one clicked (the first to start
+ * with; D-pad left and right on a pad). A live preview at the top (help-preview3d.ts) casts it at a dummy, and under the
+ * rows stands the rest about it: what else to know, what each added element does. Its
+ * numbers (damage, reach, how long, one more rune) are behind a switch, off by default (Shift+F1).
  *
- * New-player touches: every element key with its letter, an "opposites cancel" note when a cancel happens (in the
- * panel, and as a toast over the rune bar the first few times), and a "F1: what will my runes do?" hint the first
- * time a browser plays.
+ * New-player touches: an "opposites cancel" note when a cancel happens (in the panel, and as a toast over the rune bar
+ * the first few times), and a "What will my runes do?" hint the first time a browser plays.
  *
- * Client only: it reads the game's world and never writes it. Drawn like the HUD, in 3x5 pixel text on a small canvas
- * shown at a whole-number scale (one step under the HUD's on big screens, so a long line fits), clear of the rune bar.
- * The preview is drawn on the game's canvas, under a hole left in this one.
+ * Client only: it reads the game's world and never writes it. DOM in the painted HUD's dress (hud-style.ts), clear of the
+ * HUD; the page is written only when what it says changed. The preview is drawn on the game's canvas, under a hole left
+ * in the panel. The words: help-text.ts and help-model.ts. why: design/2026-12-24-help-panel-in-plain-words
  *
  * URL options (dev-options.ts): ?help=1 opens it at boot; ?helpq=water,cold shows that queue (?helpq=hands:water the
  * hands with a Tide trident, hands:water:tide with a Tide shield too); ?helprow=2 picks the previewed row; ?helphint=1
@@ -24,28 +22,21 @@
 import { rules, type Element } from '@wizard-sim/rules';
 import { CAST_ID, GUARD_NAME, N_EL, PHASE, STRUCT, elementId, queueOf, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
-import { clip, helpModel, wrap, type HandsState, type HelpModel, type HelpRow, type KeyGlyph } from './help-model';
+import { CAST_ROWS, helpModel, type HandsState, type HelpModel, type HelpRow, type KeyGlyph } from './help-model';
+import { el as mk, ensureHudStyle, img } from './hud-style';
 import { Preview3D, type Setup } from './help-preview3d';
 import { topBarAdd } from './panel-bar';
 import { PAD, type PadSeats } from './gamepad';
+import { YOU, mouse } from './prompt-panel';
 import { runeKeys } from './rune-keys';
 import type { View3D } from './view3d/view3d';
 
-const clean = X.fontText;
-
-/** Panel width in its art px. */
-const PW = 184;
-/** The header's height, the preview's at most and at least, the footer's (art px). */
-const HEAD = 40, PREV_H = 84, PREV_MIN = 54, FOOT = 13;
-/** The smallest a row gets before the panel stops shrinking, and what it is given before the preview grows (art px): the name and a line, and two lines more. */
-const ROW_MIN = 20, ROW_ROOM = 32;
-/** A line of text, and the lines under the preview for the chosen row's description, and for its numbers. */
-const LINE = 6, SAY_LINES = 7, NUM_LINES = 4;
+/** px of text at a view 1080 high, and the least and most it may be; a long page takes down to SQUEEZE of it before the preview gives way. */
+const TEXT = 16.5, TEXT_MIN = 11, TEXT_MAX = 36, SQUEEZE = 0.86;
+/** The panel's width, and its preview's height at most and at least (ems of its text). */
+const WIDE = 29, PREV_MAX = 12.5, PREV_MIN = 6;
 /** Below the top bar's buttons (CSS px). */
-const TOP = 34;
-const COL = { edge: '#0a0810', fill: '#141220', rowA: '#1a1726', rowOn: '#262038', hi: '#3a3450', text: '#cfc9e6', dim: '#8a8498', faint: '#4a4560', gold: '#ffd860', scale: '#8fd0f0', warn: '#ff9a50', white: '#e8e4f0' };
-/** The element keys in the rune bar's order (Q W E R over A S D F G). */
-const LEGEND: Element[] = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth'];
+const TOP = 38;
 const SLIDE_S = 0.18;
 /** The preview is freed this long after the panel has shut (s): a quick close and reopen keeps it. */
 const FREE_S = 1;
@@ -54,6 +45,49 @@ const HINT_KEY = 'wizardSim.helpHint', STATS_KEY = 'wizardSim.helpStats', TOASTS
 const TOASTS = 5;
 /** D-pad left and right (standard mapping): pick the previewed row on a pad. */
 const PAD_LEFT = 14, PAD_RIGHT = 15;
+
+const CSS = `
+.hp { position: fixed; right: 4px; top: ${TOP}px; z-index: 18; width: ${WIDE}em; box-sizing: border-box; display: flex; flex-direction: column; border: .12em solid #c98b3c; border-radius: .7em; overflow: hidden; box-shadow: 0 .15em .6em #000a; line-height: 1.28; cursor: default; user-select: none; }
+.hp .top { flex: none; padding: .5em .8em .5em; background: linear-gradient(#2c1a2a, #1f121d); }
+.hp .top h2 { margin: 0; font-size: 1.12em; line-height: 1.25; color: #ffdf9a; display: flex; align-items: baseline; justify-content: space-between; }
+.hp .q { display: flex; align-items: center; gap: .35em; min-height: 1.75em; color: #d8c6b4; }
+.hp .rune { display: inline-flex; align-items: center; gap: .2em; color: #f3e6cc; font-weight: 700; }
+.hp img { position: static; width: 1.45em; height: 1.45em; flex: none; }
+.hp .kb { display: inline-block; padding: 0 .42em; border-radius: .3em; border: 1px solid #c98b3c; background: linear-gradient(#3a2418, #1c0f12); color: #ffe2a0; font-size: .82em; line-height: 1.45; font-weight: 700; white-space: nowrap; }
+.hp .prev { flex: 0 1 auto; position: relative; border: solid #c98b3c; border-width: 1px 0; background: #120a12; color: #a8968a; display: flex; align-items: center; justify-content: center; }
+.hp .prev.hole { background: none; }
+.hp .prev.hole i { display: none; }
+.hp .prev b { position: absolute; left: 0; top: 0; padding: .1em .7em .15em; background: #1a0d18d9; border-radius: 0 0 .5em 0; font-size: 1.12em; }
+.hp .rows { flex: none; background: #180c17; padding: .3em .35em 0; }
+.hp .row { padding: .28em .5em .34em .55em; border-left: .2em solid transparent; border-radius: .35em; cursor: pointer; }
+.hp .row + .row { margin-top: .12em; }
+.hp .row.on { background: #3a2432; border-left-color: #ffc04a; }
+.hp .row.cast { box-shadow: inset 0 0 0 1px #ffc04a; }
+.hp .hd { display: flex; align-items: center; gap: .32em; }
+.hp .hd svg { height: 1.4em; width: auto; flex: none; }
+.hp .hd .n { font-weight: 700; font-size: 1.06em; margin-left: .25em; }
+.hp .hd small { font-size: .84em; color: #cdbba9; }
+.hp .hd .tag { margin-left: auto; font-size: .82em; color: #d9b8ff; white-space: nowrap; }
+.hp .hd .tag.conc { color: #ffdf7a; }
+.hp .hd .tag.hurts { color: #ff9b85; }
+.hp .row p { margin: .06em 0 0; color: #f3e6cc; }
+.hp .row.idle p { color: #b5a496; }
+.hp .say { flex: none; background: #180c17; padding: .45em .9em .5em; }
+.hp .say > div { border-top: 1px solid #5a3a2a; padding-top: .45em; }
+.hp .say p { margin: 0 0 .28em; color: #dccbb8; }
+.hp .say .add { display: flex; gap: .4em; }
+.hp .say .add img { width: 1.25em; height: 1.25em; margin-top: .02em; }
+.hp dl { margin: .1em 0 .28em; display: grid; grid-template-columns: max-content 1fr; gap: 0 .9em; font-variant-numeric: tabular-nums; }
+.hp dt { color: #b5a496; }
+.hp dd { margin: 0; color: #ffdf9a; }
+.hp .say .more1 { color: #a5d8f0; }
+.hp .foot { flex: none; display: flex; align-items: center; gap: .7em; padding: .35em .8em .42em; background: #1f121d; border-top: 1px solid #5a3a2a; color: #cdbba9; font-size: .92em; }
+.hp .foot button { font: inherit; font-weight: 700; color: #f3e6cc; padding: .1em .7em; border-radius: .4em; border: 1px solid #c98b3c; background: linear-gradient(#4a2c2a, #2a1520); cursor: pointer; white-space: nowrap; }
+.hp .foot .warn { color: #ffb27a; }
+.hp-note { position: fixed; z-index: 19; pointer-events: none; padding: .3em .8em .35em; border-radius: .5em; background: #1a0d18ee; border: 1px solid #c98b3c; white-space: nowrap; }
+.hp-note.hot { color: #ffb27a; }
+.help-btn { color: #ffd860; font-weight: 700; }
+`;
 
 const store = {
   get(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } },
@@ -92,12 +126,15 @@ export function parseForce(s: string | null | undefined): Forced | null {
   return { queue, hands: null };
 }
 
-type Box = { x: number; y: number; w: number; h: number };
+/** An element's colour for its words on the panel's dark plum: the brighter of its ramp. */
+const tint = (e: Element | null): string => (e ? X.EL[e][1] : '#ffffff');
 
 export class HelpPanel {
-  private cv = X.canvas(PW, 200);
-  private hintCv = X.canvas(124, 13);
-  private toastCv = X.canvas(200, 13);
+  private readonly head = mk('div', 'top'); private readonly rowsBox = mk('div', 'rows'); private readonly say = mk('div', 'say'); private readonly foot = mk('div', 'foot');
+  private readonly prevName = mk('b'); private readonly prev = mk('div', 'prev', this.prevName, mk('i', '', 'Preparing the preview…'));
+  private readonly root = mk('div', 'ph hp', this.head, this.prev, this.rowsBox, this.say, this.foot);
+  private readonly hint = mk('div', 'ph hp-note'); private readonly toast = mk('div', 'ph hp-note hot');
+  private rowEls: HTMLElement[] = [];
   private preview: Preview3D | null = null;
   private btn: HTMLButtonElement;
   private isOpen = false;
@@ -118,37 +155,25 @@ export class HelpPanel {
   private cancelAt = -99;
   private toastUntil = -99;
   private hintUntil = -99;
-  /** The rows' rectangles (art px), for the mouse. */
-  private rowRects: Box[] = [];
-  /** The preview's box (art px), and the stats switch's. */
-  private prevBox: Box = { x: 3, y: HEAD, w: PW - 6, h: PREV_H };
-  private statsBox: Box = { x: 4, y: 0, w: 58, h: 9 };
   /** The row under the mouse (-1: none), the row last clicked or picked with a pad. */
   private hover = -1;
   private pinned = 0;
-  private ps = 2;
-  private ph = 0;
+  /** What the page was last laid out for (fit), and the text's size and room then (CSS px). */
+  private fitKey = '';
+  private room = '';
 
   constructor(private world: World, private view: View3D, private pads: PadSeats | null, o: HelpOptions) {
     this.forced = parseForce(o.force);
     if (o.stats) this.stats = true;
     if (o.row !== undefined && o.row >= 0) this.pinned = Math.min(4, Math.floor(o.row));
+    ensureHudStyle();
     injectStyle();
-    const panel = this.cv.c;
-    panel.className = 'help-panel';
-    panel.addEventListener('mousemove', (e) => { const p = this.artAt(e); this.setHover(this.rowAt(p.x, p.y)); });
-    panel.addEventListener('mouseleave', () => this.setHover(-1));
-    panel.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      const p = this.artAt(e), s = this.statsBox;
-      if (p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h) { this.toggleStats(); return; }
-      const r = this.rowAt(p.x, p.y);
-      if (r >= 0) { this.pinned = r; this.drawnKey = ''; }
-    });
-    panel.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.hintCv.c.className = 'help-note';
-    this.toastCv.c.className = 'help-note';
-    document.body.append(panel, this.hintCv.c, this.toastCv.c);
+    this.root.addEventListener('mouseleave', () => this.setHover(-1));
+    this.root.addEventListener('mousedown', (e) => e.preventDefault());
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.hint.append(mk('span', 'kb', 'F1'), ' What will my runes do?');
+    this.hint.style.display = this.toast.style.display = this.root.style.display = 'none';
+    document.body.append(this.root, this.hint, this.toast);
 
     this.btn = document.createElement('button');
     this.btn.className = 'tune-btn help-btn';
@@ -192,16 +217,6 @@ export class HelpPanel {
 
   private setHover(r: number): void { if (r !== this.hover) { this.hover = r; this.drawnKey = ''; } }
 
-  /** A mouse event's point in the panel's art px. */
-  private artAt(e: MouseEvent): { x: number; y: number } {
-    const r = this.cv.c.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * PW, y: ((e.clientY - r.top) / r.height) * this.ph };
-  }
-
-  private rowAt(x: number, y: number): number {
-    return this.rowRects.findIndex((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-  }
-
   /** After each sim step of the game's world: a cancel in the shown seat's queue. */
   afterStep(w: World): void {
     const seat = this.shownSeat();
@@ -224,9 +239,9 @@ export class HelpPanel {
     let q = queueOf(w, i), active = -1;
     if (!q.length && s.phase[i] !== PHASE.idle && s.castLen[i] > 0) {
       q = queueOf(w, i, true);
-      active = s.castId[i] - CAST_ID.force; // force 1 .. conjure 5 -> row 0..4
+      active = CAST_ROWS.findIndex((r) => CAST_ID[r.cast] === s.castId[i]);
     }
-    const hands: HandsState = { weapon: s.weaponUses[i] > 0 ? s.weapon[i] : 0, uses: s.weaponUses[i], guard: s.guard[i], wand: !!s.wand[i] };
+    const hands: HandsState = { weapon: s.weaponUses[i] > 0 ? s.weapon[i] : 0, uses: s.weaponUses[i], guard: s.guard[i], wand: !!s.wand[i], els: s.weaponUses[i] > 0 ? s.weaponEls.slice(i * N_EL, i * N_EL + N_EL) : undefined };
     return { model: helpModel(q, hands), active };
   }
 
@@ -259,24 +274,24 @@ export class HelpPanel {
     if (target > this.openK) this.openK = Math.min(1, this.openK + dt / SLIDE_S);
     else if (target < this.openK) this.openK = Math.max(0, this.openK - dt / SLIDE_S);
     if (dt === 0) this.openK = target;
-    this.layout();
-    this.drawHint(t);
-    this.drawToast(t);
-    const shown = this.openK > 0, style = this.cv.c.style;
+    this.notes(t);
+    const shown = this.openK > 0, style = this.root.style;
     style.display = shown ? '' : 'none';
     if (shown) this.shownAt = t;
     else if (this.preview && t - this.shownAt >= FREE_S) { this.preview.dispose(); this.preview = null; this.playingKey = ''; this.drawnKey = ''; }
     if (!shown) return;
     const ease = 1 - (1 - this.openK) * (1 - this.openK);
-    style.transform = `translateX(${Math.round((1 - ease) * (PW * this.ps + 8))}px)`;
+    style.transform = ease < 1 ? `translateX(${((1 - ease) * 102).toFixed(1)}%)` : '';
 
     const { model, active } = this.currentModel();
     const row = this.hover >= 0 ? this.hover : active >= 0 ? active : this.pinned;
     const live = this.openK === 1;
     if (live && !this.preview) this.preview = new Preview3D(this.view.renderer);
     const hole = live && !!this.preview?.ready;
-    const key = `${model.key}|${model.header}|${this.stats ? 1 : 0}|${active}|${row}|${this.hover}|${this.pinned}|${this.ph}|${this.ps}|${this.padGlyphs ? 1 : 0}|${hole ? 1 : 0}|${this.cancelNote(t)}`;
-    if (key !== this.drawnKey) { this.drawnKey = key; this.drawPanel(model, active, row, t, hole); }
+    const what = `${model.key}|${model.header}|${this.stats ? 1 : 0}|${this.padGlyphs ? 1 : 0}|${runeKeys.version}`;
+    const key = `${what}|${active}|${row}|${hole ? 1 : 0}|${this.cancelNote(t)}`;
+    if (key !== this.drawnKey) { this.drawnKey = key; this.fill(model, what, active, row, t, hole); }
+    this.fit(model, what, row);
 
     // the preview: the chosen row, restarted when it or the rows change
     const p = this.preview;
@@ -292,187 +307,123 @@ export class HelpPanel {
     this.acc -= n / 60;
     if (this.acc > 0.1) this.acc = 0;
     p.steps(n, this.acc * 60);
-    // the box in the game canvas's CSS px, from its bottom left (as the renderer's viewport takes it)
-    const pr = this.cv.c.getBoundingClientRect(), cr = this.view.canvas.getBoundingClientRect(), b = this.prevBox, k = pr.width / PW;
-    p.draw(this.view.renderer, { x: Math.round(pr.left + b.x * k - cr.left), y: Math.round(cr.bottom - (pr.top + (b.y + b.h) * k)), w: Math.round(b.w * k), h: Math.round(b.h * k) }, now, this.ps);
+    // the box in the game canvas's CSS px, from its bottom left (as the renderer's viewport takes it), inside the panel's rims
+    const pr = this.prev.getBoundingClientRect(), cr = this.view.canvas.getBoundingClientRect();
+    p.draw(this.view.renderer, { x: Math.round(pr.left - cr.left), y: Math.round(cr.bottom - pr.bottom + 1), w: Math.round(pr.width), h: Math.round(pr.height - 2) }, now);
   }
 
-  /** Scale and height: under the top bar, down to the screen's bottom, or to the rune bar's top where they'd overlap. */
-  private layout(): void {
-    const base = this.view.hud.base, ps = base >= 3 ? base - 1 : base, sh = innerHeight, sw = innerWidth;
-    let bottom = sh - 4;
-    const bar = this.view.hud.barRect(), barX1 = bar.x + bar.w, barY0 = bar.y;
-    if (sw - (PW * ps + 4) < barX1 + 2) bottom = Math.min(bottom, barY0 - 4);
-    const say = this.sayH(), ph = Math.max(HEAD + PREV_MIN + say + 4 + FOOT + 5 * ROW_MIN, Math.floor((bottom - TOP) / ps));
-    // the chosen row's words always fit; what is left goes to the preview once every row has its name and a line
-    this.prevBox.h = Math.max(PREV_MIN, Math.min(PREV_H, ph - HEAD - say - 4 - FOOT - 5 * ROW_ROOM));
-    if (ps !== this.ps || ph !== this.ph) {
-      this.ps = ps; this.ph = ph;
-      this.cv.c.height = ph; this.cv.x.imageSmoothingEnabled = false; this.cv.x._fs = null;
-      this.drawnKey = '';
+  /**
+   * Sizes the page to its room: under the top bar, down to the window's end, or to the HUD's top where they'd overlap. The
+   * chosen row's words lie under the rows and take the room the longest of them needs, so nothing moves as the mouse goes
+   * from row to row; what is left over is the preview's. Measured only when the words or the window change.
+   */
+  private fit(m: HelpModel, what: string, row: number): void {
+    const sh = innerHeight, sw = innerWidth, bar = this.view.hud.barRect(), room = `${sw},${sh},${bar.x},${bar.y},${bar.w}`;
+    if (what === this.fitKey && room === this.room) return;
+    this.fitKey = what; this.room = room;
+    const base = Math.max(TEXT_MIN, Math.min(TEXT_MAX, (sh / 1080) * TEXT)), st = this.root.style;
+    let em = base;
+    for (let left = 0; ; em *= 0.96) {
+      st.fontSize = `${em.toFixed(2)}px`;
+      const over = sw - (WIDE * em + 4) < bar.x + bar.w + 2, bottom = over ? Math.min(sh - 4, bar.y - 4) : sh - 4;
+      this.say.style.minHeight = '';
+      let most = 0;
+      for (const r of m.rows) { this.fillSay(r); most = Math.max(most, this.say.offsetHeight); }
+      left = bottom - TOP - most - this.head.offsetHeight - this.rowsBox.offsetHeight - this.foot.offsetHeight - 4;
+      this.prev.style.height = `${Math.round(Math.max(PREV_MIN * em, Math.min(PREV_MAX * em, left)))}px`;
+      this.say.style.minHeight = `${most}px`;
+      if (left >= PREV_MIN * em || em * 0.96 < Math.max(TEXT_MIN, base * SQUEEZE)) break;
     }
-    const st = this.cv.c.style;
-    st.width = `${PW * ps}px`; st.height = `${ph * ps}px`; st.top = `${TOP}px`;
+    if (m.rows[row]) this.fillSay(m.rows[row]);
   }
-
-  /** The height of the chosen row's description under the preview, its numbers included when they're on. */
-  private sayH(): number { return (SAY_LINES + (this.stats ? NUM_LINES : 0)) * LINE + (this.stats ? 7 : 4); }
 
   /** The panel's note on a cancel, for a few seconds after it. */
   private cancelNote(t: number): string {
     if (t - this.cancelAt > 4 || !this.cancelText) return '';
     const txt = this.cancelText, [a, , b] = txt.split(' ');
-    return a && a === b ? `${txt}: a double tap dismisses` : `${txt}: opposites cancel, runes back`;
+    return a && a === b ? `A second ${a} cancels the first. A quick double tap ends what you made with it.` : `${txt}. You get both runes back.`;
   }
 
-  private drawPanel(m: HelpModel, active: number, row: number, t: number, hole: boolean): void {
-    const c = this.cv.x, H = this.ph;
-    c.clearRect(0, 0, PW, H); c._fs = null;
-    X.rect(c, 0, 0, PW, H, COL.edge); X.rect(c, 1, 1, PW - 2, H - 2, COL.fill); X.rect(c, 1, 1, PW - 2, 1, COL.hi);
-    // the title and the key that closes it
-    X.text(c, 'WHAT YOUR RUNES DO', 4, 4, COL.gold);
-    this.cap(c, PW - 16, 3, 'F1');
-    // the queue (with its keys), or what your hands hold
-    const y = 12;
-    if (m.mode === 'spell') {
-      let x = 4;
-      x += X.text(c, 'QUEUED', x, y + 1, COL.dim) + 4;
-      m.queue.forEach((el, k) => {
-        if (k) { X.text(c, '+', x, y + 1, COL.faint); x += 5; }
-        X.icon(c, el, x, y, X.EL[el][2]); x += 8;
-        x += X.keyLetter(c, runeKeys.keyOf(el), x, y + 1, COL.white) + 3;
-      });
-    } else {
-      X.text(c, 'NOTHING QUEUED: YOUR HANDS', 4, y + 1, COL.dim);
-      X.text(c, clean(m.header).slice(0, 44), 4, y + 8, COL.white);
+  /** Writes the page: all of it for new words (`what`), else only what the chosen row and the notes change. */
+  private fill(m: HelpModel, what: string, active: number, row: number, t: number, hole: boolean): void {
+    if (this.root.dataset.what !== what) {
+      this.root.dataset.what = what;
+      this.fillHead(m);
+      this.rowEls = m.rows.map((r, k) => this.row(r, k));
+      this.rowsBox.replaceChildren(...this.rowEls);
     }
-    // every element key, with its letter (the rune bar's order)
-    LEGEND.forEach((el, k) => {
-      const lx = 4 + k * 20;
-      X.icon(c, el, lx, 29, X.EL[el][2]);
-      X.keyLetter(c, runeKeys.keyOf(el), lx + 9, 30, COL.dim);
-    });
-    X.rect(c, 3, HEAD - 3, PW - 6, 1, COL.hi);
+    this.rowEls.forEach((e, k) => { e.classList.toggle('on', k === row); e.classList.toggle('cast', k === active); });
+    const sel = m.rows[row];
+    this.prev.classList.toggle('hole', hole);
+    if (sel) { this.prevName.textContent = sel.title; this.prevName.style.color = tint(sel.look); this.fillSay(sel); }
+    // the numbers' switch, then a cancel's note
+    const note = this.cancelNote(t), b = mk('button', '', `${this.stats ? 'Hide' : 'Show'} numbers`);
+    b.title = 'Shift + F1';
+    b.addEventListener('click', () => this.toggleStats());
+    this.foot.replaceChildren(b, mk('span', note ? 'warn' : '', note || (m.mode === 'spell' ? '' : 'Queue runes to see what they do.')));
+  }
 
-    // the preview's frame; its inside is a hole the game's canvas shows through once the preview draws
-    const pb = this.prevBox, sel = m.rows[row];
-    X.rect(c, pb.x - 1, pb.y - 1, pb.w + 2, pb.h + 2, COL.hi);
-    X.rect(c, pb.x, pb.y, pb.w, pb.h, '#0e0c16');
-    if (hole) c.clearRect(pb.x, pb.y, pb.w, pb.h);
-    else X.text(c, 'PREPARING THE PREVIEW...', pb.x + 4, pb.y + pb.h / 2 - 2, COL.faint);
-    if (sel) {
-      // the previewed row's name, on a strip over the picture
-      const s = clean(sel.title).slice(0, 40), ramp = sel.look ? X.EL[sel.look] : null;
-      X.rect(c, pb.x, pb.y, s.length * 4 + 5, 9, 'rgba(10, 8, 16, 0.8)');
-      X.text(c, s, pb.x + 3, pb.y + 2, ramp ? ramp[1] : COL.white);
+  /** The title, and the queue with its keys, or what your hands hold. */
+  private fillHead(m: HelpModel): void {
+    const q = mk('div', 'q');
+    if (m.mode === 'spell') m.queue.forEach((e, k) => { if (k) q.append('+'); q.append(mk('span', 'rune', img(e), rules.ELEMENTS[e].name)); });
+    else q.append('You hold: ', mk('b', '', m.header));
+    this.head.replaceChildren(mk('h2', '', m.mode === 'spell' ? 'What your runes do' : 'What your hands do', this.key('F1')), q);
+  }
+
+  /** One cast: how, its name, what it is paid with besides runes, and its sentence. */
+  private row(r: HelpRow, k: number): HTMLElement {
+    const hd = mk('div', 'hd', ...this.gesture(r.keys)), n = mk('span', 'n', r.title);
+    n.style.color = tint(r.look);
+    hd.append(n);
+    if (r.hurts) hd.append(mk('span', 'tag hurts', 'Hurts you'));
+    else if (r.costTag) hd.append(mk('span', r.costTag === 'Concentration' ? 'tag conc' : 'tag', r.costTag));
+    const e = mk('div', r.idle ? 'row idle' : 'row', hd, mk('p', '', r.text));
+    e.addEventListener('mouseenter', () => this.setHover(k));
+    e.addEventListener('mousedown', () => { this.pinned = k; this.drawnKey = ''; });
+    return e;
+  }
+
+  /** The rest about one row: what else to know, what each added element does, and with numbers on those and what one more rune would change. */
+  private fillSay(r: HelpRow): void {
+    const box = mk('div');
+    if (r.more) box.append(mk('p', '', r.more));
+    for (const a of r.adds) box.append(mk('p', 'add', img(a.el), mk('span', '', a.text)));
+    if (this.stats) {
+      if (r.stats.length) box.append(mk('dl', '', ...r.stats.flatMap(([l, v]) => [mk('dt', '', l), mk('dd', '', v)])));
+      if (r.scale) box.append(mk('p', 'more1', r.scale));
     }
-
-    if (sel) this.drawSay(c, sel, pb.y + pb.h + 3);
-
-    // the rows
-    const top = HEAD + pb.h + 4 + this.sayH(), rowH = Math.floor((H - top - FOOT) / m.rows.length);
-    this.rowRects = [];
-    m.rows.forEach((r, k) => this.drawRow(c, r, 3, top + k * rowH, PW - 6, rowH - 2, k === active, k === row));
-
-    // the footer: the numbers switch, then the cancel note or the key
-    const fy = H - FOOT + 2, note = this.cancelNote(t);
-    X.rect(c, 3, fy - 2, PW - 6, 1, COL.hi);
-    this.statsBox = { x: 4, y: fy, w: 58, h: 9 };
-    X.rect(c, 4, fy, 58, 9, this.stats ? '#2c2614' : '#1f1c2e');
-    X.text(c, `NUMBERS: ${this.stats ? 'ON' : 'OFF'}`, 7, fy + 2, this.stats ? COL.gold : COL.dim);
-    if (note) X.text(c, clean(note).slice(0, 29), 66, fy + 2, COL.warn);
-    else X.text(c, 'SHIFT+F1', 66, fy + 2, COL.faint);
+    if (box.childNodes.length) this.say.replaceChildren(box); else this.say.replaceChildren();
   }
 
-  private drawRow(c: X.Ctx, r: HelpRow, x: number, y: number, w: number, h: number, casting: boolean, picked: boolean): void {
-    this.rowRects.push({ x, y, w, h });
-    X.rect(c, x, y, w, h, casting || picked ? COL.rowOn : COL.rowA);
-    if (picked) X.rect(c, x, y, 1, h, COL.gold);
-    const ramp = r.look ? X.EL[r.look] : null;
-    // the key glyph, then the name
-    const gx = this.glyph(c, r.keys, x + 3, y + 2);
-    X.text(c, clean(r.title).slice(0, Math.floor((w - gx + x - 4) / 4)), gx + 3, y + 4, ramp ? ramp[1] : COL.white);
-    // as much of the description as fits, and a line of the numbers if there is room for two lines
-    const cols = Math.floor((w - 6) / 4), max = Math.max(1, Math.floor((h - 13) / LINE)), nums = this.stats && max > 1 ? clip(wrap(r.stats.join(' - '), cols), 1, cols) : [];
-    const lines = clip(wrap(clean(r.text), cols), max - nums.length, cols);
-    lines.forEach((ln, k) => X.text(c, ln, x + 3, y + 13 + k * LINE, r.idle ? COL.dim : COL.text));
-    nums.forEach((ln) => X.text(c, ln, x + 3, y + 13 + lines.length * LINE, COL.gold));
+  private key(label: string): HTMLElement { return mk('span', 'kb', label); }
+
+  /** The gesture as pictures: Shift, the mouse with its button lit, on yourself; Space; or the pad's buttons. */
+  private gesture(k: KeyGlyph): HTMLElement[] {
+    const pic = (html: string, says: string): HTMLElement => { const s = mk('span'); s.style.display = 'inline-flex'; s.innerHTML = html; s.title = says; return s; };
+    const note = k.note === 'TAP' ? 'tap' : k.note === 'HOLD' ? 'hold' : '';
+    if (this.padGlyphs) return [this.key(k.pad)];
+    const out: HTMLElement[] = [];
+    if (k.space) out.push(this.key('Space'));
+    if (k.shift) out.push(this.key('Shift'));
+    if (k.mouse) out.push(pic(mouse(k.mouse === 'L'), k.mouse === 'L' ? 'Left click' : 'Right click'));
+    if (note) out.push(mk('small', '', note));
+    if (k.note === 'ON YOU') out.push(mk('small', '', 'on'), pic(YOU, 'With the cursor on yourself'));
+    return out;
   }
 
-  /** The chosen row's whole description and the traits its other elements add, then (with numbers on) its numbers and what one more rune would change. */
-  private drawSay(c: X.Ctx, r: HelpRow, y: number): void {
-    const cols = Math.floor((PW - 10) / 4), x = 5;
-    const more = this.stats && r.scale ? clip(wrap(r.scale, cols), 2, cols) : [], nums = this.stats ? clip(wrap(r.stats.join(' - '), cols), NUM_LINES + 1 - more.length, cols) : [];
-    const max = SAY_LINES + (this.stats ? NUM_LINES : 0) - nums.length - more.length, tagged = r.tags.length ? 1 : 0;
-    let k = 0;
-    for (const ln of clip(wrap(clean(r.text), cols), max - tagged, cols)) X.text(c, ln, x, y + k++ * LINE, r.idle ? COL.dim : COL.text);
-    let tx = x;
-    for (const tg of r.tags) {
-      const s = '+' + clean(tg.text);
-      if (tx + s.length * 4 > PW - 4) break;
-      tx += X.text(c, s, tx, y + k * LINE, tg.el ? X.EL[tg.el][1] : COL.dim) + 4;
+  /** The first-session hint under the "?" button, and the cancel toast over the rune bar (the first few a browser sees). */
+  private notes(t: number): void {
+    const hint = t < this.hintUntil && !this.isOpen, note = this.cancelNote(t), toast = t < this.toastUntil && !!note;
+    const size = `${Math.max(TEXT_MIN, Math.min(TEXT_MAX, (innerHeight / 1080) * TEXT)).toFixed(1)}px`;
+    const show = (e: HTMLElement, on: boolean): void => { const d = on ? '' : 'none'; if (e.style.display !== d) e.style.display = d; };
+    show(this.hint, hint); show(this.toast, toast);
+    if (hint) Object.assign(this.hint.style, { fontSize: size, right: '8px', top: `${TOP}px`, color: Math.floor(t * 2) % 2 ? '#ffdf9a' : '#ffffff' });
+    if (toast) {
+      const bar = this.view.hud.barRect();
+      if (this.toast.textContent !== note) this.toast.textContent = note;
+      Object.assign(this.toast.style, { fontSize: size, left: `${Math.round(bar.x + bar.w / 2)}px`, top: `${Math.round(bar.y - 6)}px`, transform: 'translate(-50%, -100%)' });
     }
-    k += tagged;
-    if (nums.length + more.length) y += 3;
-    for (const ln of nums) X.text(c, ln, x, y + k++ * LINE, COL.gold);
-    if (more.length) y += 2;
-    for (const ln of more) X.text(c, ln, x, y + k++ * LINE, COL.scale);
-  }
-
-  /** A key cap with a label. */
-  private cap(c: X.Ctx, x: number, y: number, label: string): number {
-    const w = label.length * 4 + 3;
-    X.rect(c, x, y, w, 8, COL.edge); X.rect(c, x, y, w, 7, '#2a2638'); X.rect(c, x, y, w, 1, '#4a4560');
-    X.text(c, label, x + 2, y + 1, COL.white);
-    return w;
-  }
-
-  /** The gesture's glyph: Shift, the mouse with the button lit, TAP / HOLD / ON YOU; Space; or the pad's buttons. Returns the x after it. */
-  private glyph(c: X.Ctx, k: KeyGlyph, x: number, y: number): number {
-    if (this.padGlyphs) return x + this.cap(c, x, y, k.pad);
-    if (k.space) return x + this.cap(c, x, y, 'SPACE') + (k.note ? 2 + X.text(c, k.note, x + 25, y + 1, COL.dim) + 1 : 0);
-    let cx = x;
-    if (k.shift) {
-      // a small up arrow: Shift
-      const A = ['..#..', '.###.', '#####', '.###.', '.###.'];
-      A.forEach((line, j) => { for (let i = 0; i < 5; i++) if (line[i] === '#') X.px(c, cx + i, y + 1 + j, COL.white); });
-      cx += 7;
-    }
-    // the mouse: two buttons over a body, the one used lit
-    X.rect(c, cx, y, 7, 9, COL.dim); X.rect(c, cx + 1, y + 1, 5, 7, '#1f1c2e');
-    X.rect(c, cx + 3, y + 1, 1, 3, COL.dim); X.rect(c, cx + 1, y + 4, 5, 1, COL.dim);
-    if (k.mouse === 'L') X.rect(c, cx + 1, y + 1, 2, 3, COL.gold);
-    if (k.mouse === 'R') X.rect(c, cx + 4, y + 1, 2, 3, COL.gold);
-    cx += 9;
-    if (k.note) cx += X.text(c, k.note, cx, y + 2, COL.dim) + 1;
-    return cx;
-  }
-
-  /** The first-session hint: under the "?" button, for a few seconds. */
-  private drawHint(t: number): void {
-    const on = t < this.hintUntil && !this.isOpen, st = this.hintCv.c.style;
-    st.display = on ? '' : 'none';
-    if (!on) return;
-    const c = this.hintCv.x, s = 'F1: WHAT WILL MY RUNES DO?', w = s.length * 4 + 5;
-    c.clearRect(0, 0, 124, 13); c._fs = null;
-    X.rect(c, 0, 0, w, 11, COL.edge); X.rect(c, 1, 1, w - 2, 9, COL.fill); X.rect(c, 1, 1, w - 2, 1, COL.hi);
-    X.text(c, s, 3, 3, Math.floor(t * 2) % 2 ? COL.gold : COL.white);
-    st.width = `${124 * this.ps}px`; st.height = `${13 * this.ps}px`;
-    st.left = `${Math.round(innerWidth - 8 - w * this.ps)}px`; st.top = `${TOP}px`;
-  }
-
-  /** The cancel toast, centred over the rune bar (the first few cancels a browser sees). */
-  private drawToast(t: number): void {
-    const note = this.cancelNote(t), on = t < this.toastUntil && !!note, st = this.toastCv.c.style;
-    st.display = on ? '' : 'none';
-    if (!on) return;
-    const c = this.toastCv.x, s = clean(note).slice(0, 48), w = s.length * 4 + 5;
-    c.clearRect(0, 0, 200, 13); c._fs = null;
-    X.rect(c, 0, 0, w, 11, COL.edge); X.rect(c, 1, 1, w - 2, 9, '#2a1a14');
-    X.text(c, s, 3, 3, COL.warn);
-    const base = this.view.hud.base, bar = this.view.hud.barRect();
-    st.width = `${200 * base}px`; st.height = `${13 * base}px`;
-    st.left = `${Math.round(bar.x + bar.w / 2 - (w * base) / 2)}px`; st.top = `${Math.round(bar.y - 13 * base)}px`;
   }
 
   /**
@@ -501,7 +452,7 @@ export class HelpPanel {
 
   dispose(): void {
     this.preview?.dispose();
-    this.cv.c.remove(); this.hintCv.c.remove(); this.toastCv.c.remove(); this.btn.remove();
+    this.root.remove(); this.hint.remove(); this.toast.remove(); this.btn.remove();
   }
 }
 
@@ -509,12 +460,5 @@ let styled = false;
 function injectStyle(): void {
   if (styled) return;
   styled = true;
-  const st = document.createElement('style');
-  st.textContent = `
-.help-panel { position: fixed; right: 4px; z-index: 18; image-rendering: pixelated; cursor: pointer; }
-.help-note { position: fixed; z-index: 19; image-rendering: pixelated; pointer-events: none; }
-.help-btn { color: #ffd860; font-weight: 700; }
-`;
-  document.head.appendChild(st);
+  document.head.append(mk('style', '', CSS));
 }
-

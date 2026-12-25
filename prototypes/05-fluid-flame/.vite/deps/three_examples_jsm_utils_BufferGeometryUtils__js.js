@@ -1,0 +1,1 @@
+export { computeMikkTSpaceTangents, computeMorphedAttributes, deepCloneAttribute, deinterleaveAttribute, deinterleaveGeometry, estimateBytesUsed, interleaveAttributes, mergeAttributes, mergeGeometries, mergeGroups, mergeVertices, remapAttribute, toCreasedNormals, toTrianglesDrawMode } from "./three_addons_utils_BufferGeometryUtils__js.js";

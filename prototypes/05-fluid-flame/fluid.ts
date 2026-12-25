@@ -1,0 +1,424 @@
+/**
+ * A flame moved by a fluid solver: Stam's Stable Fluids (1999) in three dimensions, in a box of air that follows the
+ * caster. A coarse grid holds the wind, a finer one the heat and soot it carries; the flame is a ray march through the
+ * fine one. Only the look: it reads the spray the sim hands it (from-sim.ts SprayIn) and nothing reads it back.
+ *
+ * WebGL2 has no cheap way to draw into a whole 3D texture, so each grid is an atlas: its flat layers (x, z) side by side
+ * in one 2D texture, height picking the layer. One pass is then one draw.
+ */
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { DEPTH, HASH, MARCH, NOISE } from '../../game/packages/client/src/view3d/fx/glsl';
+import { premulMaterial } from '../../game/packages/client/src/view3d/fx/particles';
+import { FX_U } from '../../game/packages/client/src/view3d/fx/stage';
+import type { SprayIn } from '../../game/packages/client/src/view3d/fx/from-sim';
+
+/** The box (u), and how many cells of wind and of heat fill it (x, up, z). FINE cells of heat fit along one of wind. */
+const SIZE = new THREE.Vector3(16, 4, 16);
+const WIND = { n: new THREE.Vector3(64, 16, 64), cols: 4, rows: 4 };
+// (a phone gets 2; ?fine= sets it)
+const FINE = Number(new URLSearchParams(location.search).get('fine')) || (matchMedia('(pointer: coarse)').matches ? 2 : 3);
+const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
+const CELL = SIZE.x / WIND.n.x;
+/** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
+const BODIES = 8, SPARKS = 10;
+
+const v3 = (v: THREE.Vector3): string => `vec3(${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)})`;
+const GRID = /* glsl */ `
+precision highp float; precision highp int; precision highp sampler2D;
+const vec3 WN = ${v3(WIND.n)}, HN = ${v3(HEAT.n)}, SIZE = ${v3(SIZE)};
+const vec2 WT = vec2(${WIND.cols}.0, ${WIND.rows}.0), HT = vec2(${HEAT.cols}.0, ${HEAT.rows}.0);
+const float CELL = ${CELL.toFixed(4)}, FINE = ${FINE}.0;
+// a grid at p (in its cells, 0 .. n): the two layers round the height, each filtered by the hardware
+vec4 at(sampler2D t, vec3 p, vec3 n, vec2 tiles) {
+  p.xz = clamp(p.xz, vec2(0.5), n.xz - 0.5);
+  float y = clamp(p.y - 0.5, 0.0, n.y - 1.0), y0 = floor(y), y1 = min(y0 + 1.0, n.y - 1.0);
+  vec2 s = 1.0 / tiles, q = p.xz / n.xz * s;
+  return mix(textureLod(t, vec2(mod(y0, tiles.x), floor(y0 / tiles.x)) * s + q, 0.0), textureLod(t, vec2(mod(y1, tiles.x), floor(y1 / tiles.x)) * s + q, 0.0), y - y0);
+}
+vec4 cellOf(sampler2D t, ivec3 c, vec3 n, vec2 tiles) {
+  c = clamp(c, ivec3(0), ivec3(n) - 1);
+  int k = int(tiles.x);
+  return texelFetch(t, ivec2(c.y % k, c.y / k) * ivec2(n.xz) + c.xz, 0);
+}
+ivec3 here(vec3 n, vec2 tiles) { ivec2 p = ivec2(gl_FragCoord.xy), m = ivec2(n.xz), t = p / m; return ivec3(p.x % m.x, t.x + t.y * int(tiles.x), p.y % m.y); }
+`;
+
+/** What several passes know of the spray and the bodies round it. */
+const SCENE = /* glsl */ `
+uniform vec3 uOrg, uNoz, uDir;      // the box's low corner; where the flame leaves the hand; its way (level)
+uniform float uTime, uDt, uOn, uReach, uHalf, uFloor, uSpeed;
+uniform vec4 uBody[${BODIES}];      // x, z, radius, height (0: none)
+// how deep a point is inside a body: 1 in it, 0 clear; out: the way out of it
+float inBody(vec3 w, out vec3 away) {
+  float k = 0.0; away = vec3(0.0);
+  for (int i = 0; i < ${BODIES}; i++) {
+    vec4 b = uBody[i];
+    if (b.w <= 0.0) continue;
+    vec2 d = w.xz - b.xy; float r = length(d), in1 = (1.0 - smoothstep(b.z * 0.8, b.z * 1.15, r)) * (1.0 - smoothstep(b.w - 0.25, b.w + 0.1, w.y - uFloor));
+    if (in1 > k) { k = in1; away = vec3(d.x, 0.0, d.y) / max(r, 1e-3); }
+  }
+  return k;
+}
+// the jet at w: x how far out it is (u), y 0 in the middle to 1 at the spell's edge
+vec2 jet(vec3 w) {
+  vec3 d = w - uNoz; float s = dot(d, uDir);
+  vec2 side = vec2(d.x * -uDir.z + d.z * uDir.x, d.y + s * 0.05);
+  float wide = 0.13 + max(s, 0.0) * tan(uHalf), tall = 0.13 + max(s, 0.0) * min(tan(uHalf), 0.34) * 0.55;
+  return vec2(s, length(side / vec2(wide, tall)));
+}
+`;
+
+const PASS: Record<string, string> = {
+  // which way the wind turns at each cell
+  curl: /* glsl */ `
+uniform sampler2D tWind;
+#define V(a, b, c) cellOf(tWind, p + ivec3(a, b, c), WN, WT).xyz
+void main() {
+  ivec3 p = here(WN, WT);
+  vec3 dx = V(1, 0, 0) - V(-1, 0, 0), dy = V(0, 1, 0) - V(0, -1, 0), dz = V(0, 0, 1) - V(0, 0, -1);
+  vec3 c = vec3(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x) * 0.5;
+  o = vec4(c, length(c));
+}`,
+  // the wind carried along by itself (Stam: look back to where this air was), then pushed
+  wind: /* glsl */ `
+uniform sampler2D tWind, tCurl, tHeat;
+uniform vec3 uShift;
+uniform float uSwirl, uLift, uRough;
+void main() {
+  ivec3 c = here(WN, WT); vec3 p = vec3(c) + 0.5, w = uOrg + p * CELL;
+  vec3 v0 = at(tWind, p + uShift, WN, WT).xyz, v = at(tWind, p + uShift - v0 * uDt / CELL, WN, WT).xyz;
+  vec4 h = at(tHeat, (p + uShift) * FINE, HN, HT);
+  // heat rises, more once it has slowed
+  v.y += (h.x * uLift + h.y * 1.6) * uDt;
+  // swirls the grid would smear away are spun up again (vorticity confinement)
+  #define W(a, b, d) cellOf(tCurl, c + ivec3(a, b, d), WN, WT).w
+  vec3 g = vec3(W(1, 0, 0) - W(-1, 0, 0), W(0, 1, 0) - W(0, -1, 0), W(0, 0, 1) - W(0, 0, -1));
+  v += cross(g / (length(g) + 1e-3), cellOf(tCurl, c, WN, WT).xyz) * uSwirl * uDt * smoothstep(0.0, 0.15, h.x + h.y);
+  // the jet: strong at the hand, then only a nudge, so the flame flies on by itself and lags behind a turning caster
+  vec2 j = jet(w);
+  float in1 = (1.0 - smoothstep(0.75, 1.15, j.y)) * step(-0.1, j.x) * uOn;
+  float far = j.x / uReach;
+  vec3 out1 = normalize(w - uNoz + uDir * 0.05);
+  // gusts: the push is uneven across the jet and beats as it burns
+  float gust = vnoise3(vec3(w.xz * 1.6 - uDir.xz * uTime * 9.0, w.y * 1.6 + uTime * 2.5));
+  vec3 kick = vec3(vnoise3(w * 1.3 + vec3(0.0, uTime * 4.0, 3.0)), vnoise3(w * 1.3 + vec3(9.0, uTime * 4.0, 0.0)), vnoise3(w * 1.3 + vec3(5.0, uTime * 4.0, 7.0))) - 0.5;
+  vec3 want = out1 * uSpeed * (0.72 + 0.56 * gust) * (1.0 - 0.7 * clamp(far, 0.0, 1.0)) + kick * uSpeed * uRough * smoothstep(0.03, 0.4, far);
+  float pull = (45.0 * exp(-max(j.x, 0.0) / 0.9) + 5.0) * in1 * (1.0 - smoothstep(0.85, 1.1, far));
+  v = mix(want, v, exp(-pull * uDt));
+  // the air stops it where the spell stops
+  float past = max(j.x, length(w.xz - uNoz.xz)) / uReach;
+  v.xz *= exp(-uDt * (0.7 + 7.0 * smoothstep(0.9, 1.2, past)));
+  v.y *= exp(-uDt * 1.2);
+  vec3 away; float b = inBody(w, away);
+  v = mix(v, away * 2.0, b);
+  if (c.y == 0) v.y = max(v.y, 0.0);
+  o = vec4(clamp(v, -40.0, 40.0), 0.0);
+}`,
+  // how much each cell gives out more air than it takes in; burning gas swells
+  div: /* glsl */ `
+uniform sampler2D tWind, tHeat;
+uniform float uSwell;
+#define V(a, b, d) cellOf(tWind, c + ivec3(a, b, d), WN, WT)
+void main() {
+  ivec3 c = here(WN, WT);
+  float lo = c.y == 0 ? 0.0 : V(0, -1, 0).y;
+  float d = 0.5 * (V(1, 0, 0).x - V(-1, 0, 0).x + V(0, 1, 0).y - lo + V(0, 0, 1).z - V(0, 0, -1).z);
+  float h = at(tHeat, (vec3(c) + 0.5) * FINE, HN, HT).x;
+  o = vec4(d - uSwell * smoothstep(0.35, 0.8, h) * (1.0 - smoothstep(0.85, 1.0, h)), 0.0, 0.0, 1.0);
+}`,
+  // the pressure that evens it out, a little nearer each round
+  press: /* glsl */ `
+uniform sampler2D tPress, tDiv;
+#define P(a, b, d) cellOf(tPress, c + ivec3(a, b, d), WN, WT).x
+void main() {
+  ivec3 c = here(WN, WT), m = ivec3(WN) - 1;
+  float s = P(1, 0, 0) + P(-1, 0, 0) + P(0, 1, 0) + P(0, -1, 0) + P(0, 0, 1) + P(0, 0, -1);
+  bool open = c.x == 0 || c.z == 0 || c.x == m.x || c.z == m.z || c.y == m.y;
+  o = vec4(open ? 0.0 : (s - cellOf(tDiv, c, WN, WT).x) / 6.0, 0.0, 0.0, 1.0);
+}`,
+  still: /* glsl */ `
+uniform sampler2D tWind, tPress;
+#define P(a, b, d) cellOf(tPress, c + ivec3(a, b, d), WN, WT).x
+void main() {
+  ivec3 c = here(WN, WT);
+  vec3 v = cellOf(tWind, c, WN, WT).xyz - 0.5 * vec3(P(1, 0, 0) - P(-1, 0, 0), P(0, 1, 0) - P(0, -1, 0), P(0, 0, 1) - P(0, 0, -1));
+  if (c.y == 0) v.y = max(v.y, 0.0);
+  o = vec4(v, 0.0);
+}`,
+  // heat (x) and soot (y) carried by the wind; uBack -1 looks back a step, +1 undoes it (to find what carrying smeared)
+  carry: /* glsl */ `
+uniform sampler2D tWind, tHeat;
+uniform vec3 uShift; uniform float uBack;
+void main() {
+  vec3 p = vec3(here(HN, HT)) + 0.5;
+  vec3 v = at(tWind, p / FINE, WN, WT).xyz;
+  o = at(tHeat, p + (uBack < 0.0 ? uShift * FINE : vec3(0.0)) + uBack * v * uDt / CELL * FINE, HN, HT);
+}`,
+  // the smearing taken off again (MacCormack), then burning
+  burn: /* glsl */ `
+uniform sampler2D tWind, tHeat, tFwd, tBwd;
+uniform vec3 uShift; uniform float uLife, uFeed;
+void main() {
+  ivec3 c = here(HN, HT); vec3 p = vec3(c) + 0.5, w = uOrg + p * CELL / FINE;
+  vec3 v = at(tWind, p / FINE, WN, WT).xyz, q = p + uShift * FINE - v * uDt / CELL * FINE;
+  ivec3 s = ivec3(round(uShift * FINE)), i = ivec3(floor(q - 0.5));
+  vec4 h = cellOf(tFwd, c, HN, HT) + 0.5 * (cellOf(tHeat, c + s, HN, HT) - cellOf(tBwd, c, HN, HT));
+  // never more or less than there was where it came from
+  vec4 lo = vec4(9.0), hi = vec4(-9.0);
+  for (int k = 0; k < 8; k++) { vec4 a = cellOf(tHeat, i + ivec3(k & 1, (k >> 1) & 1, k >> 2), HN, HT); lo = min(lo, a); hi = max(hi, a); }
+  h = clamp(h, lo, hi);
+  if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, HN))) h = vec4(0.0);
+  // it burns down at its own pace here and there, so the flame tears into tongues instead of shrinking evenly
+  float n = vnoise3(w * 2.3 + vec3(0.0, -uTime * 2.2, 0.0)), was = h.x;
+  h.x = max(0.0, h.x - uDt / uLife * (0.35 + 0.5 * n + 1.3 * (1.0 - h.z) * (1.0 - h.z)) * (0.7 + 1.1 * (1.0 - h.x)));
+  h.y = h.y * exp(-uDt * 1.7) + max(0.0, was - h.x) * 0.55 * (1.0 - smoothstep(0.1, 0.45, h.x));
+  h.y = max(0.0, h.y - uDt * 0.05);
+  // fresh fire at the hand
+  vec2 j = jet(w);
+  // (solid at the hand, then in gusts flying out with the jet, so it leaves in tongues and not as a hose)
+  vec3 g = vec3(w.xz * 1.7 - uDir.xz * uTime * uSpeed * 1.5, w.y * 1.7 + uTime * 3.0);
+  float puff = mix(1.0, smoothstep(0.36, 0.62, 0.65 * vnoise3(g) + 0.35 * vnoise3(g * 2.3 + 5.0)), smoothstep(0.25, 1.2, j.x));
+  float src = (1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
+  float in2 = src * min(puff, 1.0);
+  h.x = max(h.x, in2);
+  // the grain of it (z): rich and lean threads thrown out side by side, which the wind then draws out and rolls up
+  vec3 gr = vec3(dot(w - uNoz, vec3(-uDir.z, 0.0, uDir.x)) / (0.25 + max(j.x, 0.0) * 0.45) * 10.0, (w.y - uNoz.y) * 9.0, j.x * 1.8 - uTime * uSpeed * 1.5);
+  float grain = smoothstep(0.25, 0.75, 0.6 * vnoise3(gr) + 0.4 * vnoise3(gr * 2.1 + 9.0));
+  h.z = mix(h.z, grain, clamp(in2 * 1.5, 0.0, 1.0));
+  vec3 away; float b = inBody(w, away);
+  h *= 1.0 - 0.9 * b;
+  vec3 e = min(p, HN - p) / HN; h *= smoothstep(0.0, 0.03, min(e.x, e.z)) * smoothstep(0.0, 0.06, 1.0 - p.y / HN.y);
+  o = h;
+}`,
+  // sparks: where each is (xyz) and how much of it is left (w)
+  spark: /* glsl */ `
+uniform sampler2D tSpark, tWind; uniform float uTick;
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy); vec4 s = texelFetch(tSpark, c, 0);
+  float k = float(c.x + c.y * ${SPARKS});
+  if (s.w <= 0.0) {
+    float go = step(rnd(k, uTick), 0.035) * uOn;
+    vec3 r = vec3(rnd(k, uTick + 1.0), rnd(k, uTick + 2.0), rnd(k, uTick + 3.0)) - 0.5;
+    o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35, 1.0) : vec4(0.0);
+    return;
+  }
+  vec3 v = at(tWind, (s.xyz - uOrg) / CELL, WN, WT).xyz;
+  vec3 j = vec3(vnoise3(s.xyz * 2.0 + k), vnoise3(s.xyz * 2.0 + k + 40.0), vnoise3(s.xyz * 2.0 + k + 80.0)) - 0.5;
+  s.xyz += (v + j * 2.6 + vec3(0.0, 0.5, 0.0)) * uDt;
+  if (s.y < uFloor + 0.04) { s.y = uFloor + 0.04; s.w -= uDt * 0.8; }
+  s.w -= uDt * (0.55 + 0.9 * rnd(k, 5.0));
+  o = s;
+}`,
+};
+
+/** The flame drawn: a march through the heat, front to back, few colours, dark soot behind it. */
+const FLAME = /* glsl */ `
+#include <packing>
+uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail;
+in vec3 vWorld; out vec4 fxColor;
+${HASH}
+${NOISE}
+${DEPTH}
+${MARCH}
+uniform vec3 uOrg; uniform float uTime; uniform sampler2D tHeat, tWind;
+// hot to going out
+vec3 flameCol(float h) {
+  vec3 c0 = vec3(3.2, 2.2, 0.8), c1 = vec3(2.3, 0.88, 0.05), c2 = vec3(1.95, 0.34, 0.014), c3 = vec3(1.25, 0.085, 0.012), c4 = vec3(0.42, 0.018, 0.01);
+  h = clamp(1.0 - h, 0.0, 1.0);
+  if (h < 0.18) return mix(c0, c1, h / 0.18);
+  if (h < 0.42) return mix(c1, c2, (h - 0.18) / 0.24);
+  if (h < 0.68) return mix(c2, c3, (h - 0.42) / 0.26);
+  return mix(c3, c4, (h - 0.68) / 0.32);
+}
+vec3 heat(vec3 w) { return at(tHeat, (w - uOrg) / CELL * FINE, HN, HT).xyz; }
+void main() {
+  vec3 ro = cameraPosition, rd = normalize(vWorld - ro), lo = uLoC, hi = uHiC, inv = 1.0 / rd;
+  float t0 = boxEntry(ro, rd, lo, hi);
+  vec3 tx = max((lo - ro) * inv, (hi - ro) * inv);
+  float t1 = min(min(tx.x, min(tx.y, tx.z)), sceneDist(rd));
+  if (t1 <= t0) discard;
+  const float ST = 0.075;
+  float t = t0 + ST * 2.0 * marchJitter();
+  vec4 acc = vec4(0.0);
+  for (int i = 0; i < 96; i++) {
+    if (t > t1 || acc.a > 0.97) break;
+    vec3 w = ro + rd * t;
+    vec3 d = heat(w);
+    if (d.x + d.y < 0.02) { t += ST * 2.0; continue; }
+    // finer than the grid holds: noise carried a little way by the wind, then faded for a fresh one, so it draws out into
+    // licks along the flow and never slides over the flame
+    vec3 v = at(tWind, (w - uOrg) / CELL, WN, WT).xyz, q = w * vec3(3.6, 3.0, 3.6);
+    float f0 = fract(uTime * 3.0), f1 = fract(f0 + 0.5), pick = abs(f0 * 2.0 - 1.0), r0 = floor(uTime * 3.0) * 7.3, r1 = floor(uTime * 3.0 + 0.5) * 7.3 + 50.0;
+    vec3 q0 = q - v * (f0 - 0.5) * 0.7 + r0, q1 = q - v * (f1 - 0.5) * 0.7 + r1;
+    float fine = mix(vnoise3(q0) * 0.6 + vnoise3(q0 * 2.3) * 0.4, vnoise3(q1) * 0.6 + vnoise3(q1 * 2.3) * 0.4, pick) - 0.5;
+    // lean threads are cooler and thinner than rich ones: the flame opens up between them
+    float h0 = d.x * (0.62 + 0.5 * d.z) + fine * uDetail * smoothstep(0.02, 0.25, d.x) * (1.0 - smoothstep(0.9, 1.0, d.x));
+    float body = smoothstep(uCut, uCut + 0.12, h0), soot = smoothstep(0.04, 0.35, d.y) * (1.0 - body);
+    // which way the heat falls off: a roll's top is brighter than its underside, so it has a shape
+    vec3 u3 = heat(w + vec3(-0.1, 0.2, 0.06));
+    float lit = clamp((d.x * (0.62 + 0.5 * d.z) - u3.x * (0.62 + 0.5 * u3.z)) * 2.6 + 0.35, 0.0, 1.0);
+    float h = clamp((h0 - uCut) / (1.0 - uCut), 0.0, 1.0);
+    // (white only in the freshest fire; the rest runs from yellow to a deep red)
+    float k = pow(h, 1.4) * 0.95 - 0.1 + (lit - 0.5) * 0.75 + (d.z - 0.62) * 0.6 + fine * 1.1;
+    vec3 c = flameCol(clamp(min(k, 0.76 + 0.26 * smoothstep(0.86, 0.98, d.x)), 0.0, 1.0));
+    float a = 1.0 - exp(-ST * (body * uInk * (0.35 + 0.9 * h) + soot * 1.3));
+    c = mix(vec3(0.016, 0.013, 0.012), c, body);
+    acc += vec4(c * a, a) * (1.0 - acc.a);
+    t += ST;
+  }
+  if (acc.a < 0.004) discard;
+  fxColor = acc;
+}`;
+
+const SPARK_VERT = /* glsl */ `
+uniform sampler2D tSpark, tWas; uniform float uPx; in float aId; out float vLife; out vec2 vDir;
+void main() {
+  ivec2 c = ivec2(int(aId) % ${SPARKS}, int(aId) / ${SPARKS}); vec4 s = texelFetch(tSpark, c, 0);
+  vLife = s.w;
+  vec4 mv = viewMatrix * vec4(s.xyz, 1.0);
+  gl_Position = s.w > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+  gl_PointSize = max(1.5, uPx * 0.06 * (0.5 + 0.5 * s.w) / -mv.z);
+}`;
+const SPARK_FRAG = /* glsl */ `
+in float vLife; out vec4 fxColor;
+void main() {
+  float m = 1.0 - smoothstep(0.25, 1.0, length(gl_PointCoord * 2.0 - 1.0));
+  vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(3.2, 1.7, 0.3), smoothstep(0.15, 0.8, vLife));
+  fxColor = vec4(c, 1.0) * m * smoothstep(0.0, 0.2, vLife);
+}`;
+
+/** Dials: how the air behaves and how the flame is drawn. */
+export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7 };
+
+type RT = THREE.WebGLRenderTarget;
+type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor?: number];
+const target = (g: { n: THREE.Vector3; cols: number; rows: number }, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter): RT =>
+  new THREE.WebGLRenderTarget(g.n.x * g.cols, g.n.z * g.rows, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: filter, magFilter: filter, depthBuffer: false, generateMipmaps: false });
+
+export class FluidFlame {
+  readonly group = new THREE.Group();
+  private quad = new FullScreenQuad();
+  private wind = [target(WIND), target(WIND)];
+  private press = [target(WIND, THREE.NearestFilter), target(WIND, THREE.NearestFilter)];
+  private curl = target(WIND, THREE.NearestFilter);
+  private div = target(WIND, THREE.NearestFilter);
+  private heat = [target(HEAT), target(HEAT)];
+  private fwd = target(HEAT);
+  private bwd = target(HEAT);
+  private spark = [0, 1].map(() => new THREE.WebGLRenderTarget(SPARKS, SPARKS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
+  private S = {
+    uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
+    uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
+    uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
+    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uRough: { value: 0.5 },
+    tWind: { value: null as THREE.Texture | null }, tCurl: { value: null as THREE.Texture | null }, tHeat: { value: null as THREE.Texture | null },
+    tDiv: { value: null as THREE.Texture | null }, tPress: { value: null as THREE.Texture | null }, tFwd: { value: null as THREE.Texture | null }, tBwd: { value: null as THREE.Texture | null }, tSpark: { value: null as THREE.Texture | null },
+  };
+  private mats: Record<string, THREE.RawShaderMaterial> = {};
+  private draw = { uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: SIZE.clone().multiplyScalar(0.5) }, uLoC: { value: new THREE.Vector3() }, uHiC: { value: new THREE.Vector3() }, uCut: { value: 0 }, uInk: { value: 0 }, uDetail: { value: 0 }, uPx: { value: 1000 } };
+  private placed = false;
+  private tick = 0;
+  /** Steps since the spray stopped: once the last soot has gone nothing is worked out or drawn. */
+  private idle = 1e9;
+  private readonly mesh: THREE.Mesh;
+
+  constructor() {
+    for (const [k, body] of Object.entries(PASS)) this.mats[k] = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3, uniforms: this.S, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `${GRID}\nout vec4 o;\n${HASH}${NOISE}${SCENE}${body}`,
+    });
+    const flame = premulMaterial(new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, uniforms: { ...FX_U, ...this.S, ...this.draw }, side: THREE.BackSide,
+      vertexShader: 'uniform vec3 uBoxC, uBoxH; out vec3 vWorld; void main() { vWorld = uBoxC + position * uBoxH; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }',
+      fragmentShader: GRID + FLAME,
+    }));
+    flame.depthTest = false;   // (the box's far side can lie under the floor; the march stops at the scene itself)
+    this.mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), flame);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3;
+    const g = new THREE.BufferGeometry(), n = SPARKS * SPARKS;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('aId', new THREE.BufferAttribute(Float32Array.from({ length: n }, (_, i) => i), 1));
+    const pts = new THREE.Points(g, premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...this.S, ...this.draw }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG })));
+    pts.frustumCulled = false; pts.renderOrder = 5;
+    this.group.add(this.mesh, pts);
+    this.group.visible = false;
+  }
+
+  private pass(r: THREE.WebGLRenderer, name: string, to: RT): void { this.quad.material = this.mats[name]; r.setRenderTarget(to); this.quad.render(r); }
+
+  /** What the last steps cost on the graphics card (ms), where the browser can tell; 0 until known. */
+  ms = 0;
+  private asked: WebGLQuery | null = null;
+  private timed(r: THREE.WebGLRenderer, work: () => void): void {
+    const gl = r.getContext() as WebGL2RenderingContext, x = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (this.asked && gl.getQueryParameter(this.asked, gl.QUERY_RESULT_AVAILABLE)) {
+      const v = gl.getQueryParameter(this.asked, gl.QUERY_RESULT) / 1e6;
+      if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.ms = this.ms ? this.ms * 0.95 + v * 0.05 : v;
+      gl.deleteQuery(this.asked); this.asked = null;
+    }
+    if (!x || this.asked) { work(); return; }
+    const q = gl.createQuery()!;
+    gl.beginQuery(x.TIME_ELAPSED_EXT, q); work(); gl.endQuery(x.TIME_ELAPSED_EXT); this.asked = q;
+  }
+
+  /** Empty air. */
+  clear(r: THREE.WebGLRenderer): void {
+    const keep = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha();
+    r.setClearColor(0, 0);
+    for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark]) { r.setRenderTarget(t); r.clear(true, false, false); }
+    r.setClearColor(col, a); r.setRenderTarget(keep);
+    this.placed = false; this.idle = 1e9;
+  }
+
+  /**
+   * One step of dt seconds: `spray` as the sim has it (null: not casting), `hand` where the flame leaves the caster, and
+   * the bodies it has to go round.
+   */
+  step(r: THREE.WebGLRenderer, ...rest: Rest): void { this.timed(r, () => this.advance(r, ...rest)); }
+
+  private advance(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor = 0): void {
+    const S = this.S;
+    this.idle = spray ? 0 : this.idle + 1;
+    this.group.visible = this.idle < 240;
+    if (!this.group.visible) { this.placed = false; return; }
+    this.tick++;
+    S.uTime.value += dt; S.uDt.value = dt; S.uTick.value = (this.tick % 9973) * 7; S.uFloor.value = floor;
+    S.uOn.value = spray ? 1 : 0;
+    if (spray) {
+      S.uDir.value.set(Math.cos(spray.ang), 0, Math.sin(spray.ang));
+      S.uNoz.value.set(spray.x + S.uDir.value.x * 0.6, floor + 1.2, spray.z + S.uDir.value.z * 0.6);
+      if (hand) S.uNoz.value.set(...hand);
+      S.uReach.value = Math.max(1.2, Math.min(spray.reach || spray.range, spray.range)); S.uHalf.value = spray.half;
+      S.uSpeed.value = LOOK.speed * spray.range;
+      // the box: most of it ahead of the caster, moved by whole cells of wind so nothing blurs
+      const want = new THREE.Vector3(spray.x + S.uDir.value.x * SIZE.x * 0.24 - SIZE.x / 2, floor, spray.z + S.uDir.value.z * SIZE.z * 0.24 - SIZE.z / 2);
+      const org = new THREE.Vector3(Math.round(want.x / CELL) * CELL, floor, Math.round(want.z / CELL) * CELL);
+      if (!this.placed) { this.clear(r); this.idle = 0; S.uOrg.value.copy(org); this.placed = true; }
+      S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(CELL).round();
+      S.uOrg.value.copy(org);
+    } else S.uShift.value.set(0, 0, 0);
+    S.uBody.value.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.h); else v.set(0, 0, 0, 0); });
+    S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; S.uRough.value = LOOK.rough;
+    const keep = r.getRenderTarget(), auto = r.autoClear;
+    r.autoClear = false;
+    const flip = (p: RT[]): void => { p.reverse(); };
+    S.tWind.value = this.wind[0].texture; S.tHeat.value = this.heat[0].texture;
+    this.pass(r, 'curl', this.curl); S.tCurl.value = this.curl.texture;
+    this.pass(r, 'wind', this.wind[1]); flip(this.wind); S.tWind.value = this.wind[0].texture;
+    this.pass(r, 'div', this.div); S.tDiv.value = this.div.texture;
+    for (let k = 0; k < LOOK.rounds; k++) { S.tPress.value = this.press[0].texture; this.pass(r, 'press', this.press[1]); flip(this.press); }
+    S.tPress.value = this.press[0].texture;
+    this.pass(r, 'still', this.wind[1]); flip(this.wind); S.tWind.value = this.wind[0].texture;
+    S.uBack.value = -1; this.pass(r, 'carry', this.fwd);
+    S.tHeat.value = this.fwd.texture; S.uBack.value = 1; this.pass(r, 'carry', this.bwd);
+    S.tHeat.value = this.heat[0].texture; S.tFwd.value = this.fwd.texture; S.tBwd.value = this.bwd.texture;
+    this.pass(r, 'burn', this.heat[1]); flip(this.heat); S.tHeat.value = this.heat[0].texture;
+    S.tSpark.value = this.spark[0].texture; this.pass(r, 'spark', this.spark[1]); flip(this.spark); S.tSpark.value = this.spark[0].texture;
+    r.setRenderTarget(keep); r.autoClear = auto;
+    const D = this.draw;
+    D.uLoC.value.copy(S.uOrg.value); D.uHiC.value.copy(S.uOrg.value).add(SIZE); D.uBoxC.value.copy(S.uOrg.value).addScaledVector(SIZE, 0.5);
+    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uPx.value = r.domElement.height * 2;
+  }
+}

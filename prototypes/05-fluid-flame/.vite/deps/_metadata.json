@@ -1,0 +1,86 @@
+{
+  "hash": "8c8ab915",
+  "configHash": "88c6fd7d",
+  "lockfileHash": "e3b0c442",
+  "browserHash": "f0f3363b",
+  "optimized": {
+    "meshoptimizer/simplifier": {
+      "src": "../../../../game/node_modules/meshoptimizer/meshopt_simplifier.js",
+      "file": "meshoptimizer_simplifier.js",
+      "fileHash": "e846932c",
+      "needsInterop": false
+    },
+    "three": {
+      "src": "../../../../game/node_modules/three/build/three.module.js",
+      "file": "three.js",
+      "fileHash": "e9c5796c",
+      "needsInterop": false
+    },
+    "three/addons/environments/RoomEnvironment.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/environments/RoomEnvironment.js",
+      "file": "three_addons_environments_RoomEnvironment__js.js",
+      "fileHash": "02cd0d5f",
+      "needsInterop": false
+    },
+    "three/addons/geometries/ConvexGeometry.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/geometries/ConvexGeometry.js",
+      "file": "three_addons_geometries_ConvexGeometry__js.js",
+      "fileHash": "5d10d503",
+      "needsInterop": false
+    },
+    "three/addons/libs/meshopt_decoder.module.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/libs/meshopt_decoder.module.js",
+      "file": "three_addons_libs_meshopt___decoder__module__js.js",
+      "fileHash": "063572d3",
+      "needsInterop": false
+    },
+    "three/addons/loaders/GLTFLoader.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+      "file": "three_addons_loaders_GLTFLoader__js.js",
+      "fileHash": "060888e1",
+      "needsInterop": false
+    },
+    "three/addons/postprocessing/OutputPass.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/postprocessing/OutputPass.js",
+      "file": "three_addons_postprocessing_OutputPass__js.js",
+      "fileHash": "a70ee5db",
+      "needsInterop": false
+    },
+    "three/addons/postprocessing/Pass.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/postprocessing/Pass.js",
+      "file": "three_addons_postprocessing_Pass__js.js",
+      "fileHash": "ec01d635",
+      "needsInterop": false
+    },
+    "three/addons/utils/BufferGeometryUtils.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+      "file": "three_addons_utils_BufferGeometryUtils__js.js",
+      "fileHash": "e37199bf",
+      "needsInterop": false
+    },
+    "three/addons/utils/SkeletonUtils.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+      "file": "three_addons_utils_SkeletonUtils__js.js",
+      "fileHash": "eb2766ff",
+      "needsInterop": false
+    },
+    "three/examples/jsm/loaders/KTX2Loader.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/loaders/KTX2Loader.js",
+      "file": "three_examples_jsm_loaders_KTX2Loader__js.js",
+      "fileHash": "a95fcecb",
+      "needsInterop": false
+    },
+    "three/examples/jsm/utils/BufferGeometryUtils.js": {
+      "src": "../../../../game/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+      "file": "three_examples_jsm_utils_BufferGeometryUtils__js.js",
+      "fileHash": "81ae82a8",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "three.module-B95AqMs8": {
+      "file": "three.module-B95AqMs8.js",
+      "isDynamicEntry": false
+    }
+  }
+}

@@ -6,6 +6,9 @@
  * have the markers, so any road's camp or ambush runs on the same rules, and a stop can be put in, taken out or laid again as the
  * party walks (moves).
  *
+ * Not everybody in a fight does the same. A stop's runner makes off to fetch the others, and nobody comes if he is stopped. Some go
+ * round and come at you from the other side, where you were backing off to. An archer keeps the ground he stands on.
+ *
  * The shadow town is a stop of another kind. Shades keep coming while any of its lamps is dark, and none crosses into a lit lamp's
  * light. Fire lights a lamp for good. With all of them lit the shades are gone.
  *
@@ -16,11 +19,13 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
 import { withEnemyMagic } from './enemy-magic';
-import { N_EL } from './elements';
+import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
+import { clearWay, wayTo } from './nav';
 import { getUp } from './rally';
 import { markerOf } from './room';
+import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -31,10 +36,16 @@ export const TRIP = {
   lay: 72,
   /** s with everybody down before they get up, and the share of their health the fallen get up with once a stop is beaten. */
   again: 2.5, risen: 0.5,
-  /** s from the camp's guards noticing to the whole camp up. */
-  shout: 3,
   /** Share of their own pace the guards walk their round at, how far round the fence it goes (turns, either way), and s for all of it. */
   round: { pace: 0.4, turns: 0.07, secs: 22 },
+  /** The runner's pace, u/s (a wizard walks a little faster), and u from where he is going that he is there. */
+  runs: 4.4, there: 1.5,
+  /** Those he fetches come in at the first of their places that no wizard is this near, u. */
+  arrives: 24,
+  /** Who goes round: u from the wizard they pass, and stop beyond; s ahead of their walk it is aimed; u from them that they go for them; s at most from noticing. */
+  flank: { wide: 7, past: 6, ahead: 0.8, near: 3.2, most: 14 },
+  /** u from the wizard at which an archer stays on their own ground: nearer or further, they move as archers do. */
+  holds: [5, 10.5],
   town: {
     /** u from its middle that the shades come out at. */
     wakes: 27,
@@ -54,9 +65,19 @@ export const TRIP = {
 } as const;
 
 /** What wakes a crew: a wizard this near one of them, or one of them hurt. */
-interface Crew { readonly sees: number }
-/** At a marker, of an archetype, in a crew. */
-type Place = readonly [at: string, arch: number, crew: number];
+interface Crew {
+  readonly sees: number;
+  /** Or a wizard this near the stop's middle. */
+  readonly near?: number;
+  /** Or another crew that has been up for so many s; `heard`: only if one of that crew still stands. */
+  readonly follows?: { readonly crew: number; readonly secs: number; readonly heard?: boolean };
+  /** They aren't there until the runner has fetched them: the markers they come in at (TRIP.arrives). */
+  readonly comes?: readonly string[];
+}
+/** What somebody does in a fight besides coming at you: goes round to your other side. */
+const ROUND_YOU = 1;
+/** At a marker, of an archetype, in a crew; and what they do in the fight. */
+type Place = readonly [at: string, arch: number, crew: number, does?: number];
 export interface Stop {
   readonly id: string;
   /** Its middle. The marker `before-<id>` is where the party gets up again, and `<id>-way` how far along the road it lies. */
@@ -65,39 +86,51 @@ export interface Stop {
   readonly who: readonly Place[];
   /** For each friend past the first wizard, beside the marker. */
   readonly more: readonly Place[];
+  /** The runner: his number in `who`, where he runs, and the crew he wakes there. (Never one a smaller stop leaves at home: comers.) */
+  readonly runner?: { readonly n: number; readonly to: string; readonly wakes: number };
 }
 const CUT = 0, GUARD = 1, CAMP = 2;
 export const STOPS: readonly Stop[] = [
   {
-    id: 'camp', at: 'fire', crews: [{ sees: 8 }, { sees: 11 }, { sees: 8 }],
+    id: 'camp', at: 'fire', crews: [{ sees: 8 }, { sees: 11 }, { sees: 8, follows: { crew: GUARD, secs: 3, heard: true } }],
+    // the lookout by the woodcutters runs for the camp
+    runner: { n: 3, to: 'guard-0', wakes: CAMP },
     who: [
-      ['cut-0', ARCH.swarmer, CUT], ['cut-1', ARCH.swarmer, CUT], ['cut-2', ARCH.swarmer, CUT], ['cut-3', ARCH.swarmer, CUT], ['watch', ARCH.caster, CUT],
+      ['cut-0', ARCH.swarmer, CUT], ['cut-1', ARCH.swarmer, CUT, ROUND_YOU], ['cut-2', ARCH.swarmer, CUT], ['watch', ARCH.caster, CUT],
       ['guard-0', ARCH.swarmer, GUARD], ['guard-1', ARCH.shieldbearer, GUARD],
-      ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP], ['camp-2', ARCH.caster, CAMP], ['camp-3', ARCH.swarmer, CAMP], ['camp-4', ARCH.swarmer, CAMP], ['chief', ARCH.brute, CAMP], ['shaman', ARCH.shaman, CAMP],
+      ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU],
     ],
-    more: [['cut-1', ARCH.swarmer, CUT], ['camp-5', ARCH.swarmer, CAMP], ['camp-3', ARCH.shieldbearer, CAMP]],
+    more: [['cut-3', ARCH.swarmer, CUT], ['chief', ARCH.brute, CAMP]],
   },
   {
-    id: 'ambush', at: 'trap', crews: [{ sees: 6 }],
-    who: [['trap-0', ARCH.swarmer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.grabber, 0], ['trap-4', ARCH.swarmer, 0], ['trap-5', ARCH.shieldbearer, 0]],
-    more: [['trap-0', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 0], ['trap-4', ARCH.caster, 0]],
+    // out of sight until you are at the cart: some come down the road at you, then the others from the side. One of those runs up the road for the rest
+    id: 'ambush', at: 'trap', crews: [{ sees: 5, near: 6 }, { sees: 5, follows: { crew: 0, secs: 1 } }, { sees: 8, comes: ['way-12', 'way-13'] }],
+    runner: { n: 0, to: 'way-12', wakes: 2 },
+    who: [
+      ['trap-3', ARCH.swarmer, 1], ['trap-4', ARCH.swarmer, 1, ROUND_YOU], ['trap-5', ARCH.grabber, 1, ROUND_YOU], ['trap-0', ARCH.shieldbearer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.swarmer, 0],
+      ['trap-0', ARCH.shieldbearer, 2], ['trap-1', ARCH.swarmer, 2], ['trap-2', ARCH.swarmer, 2, ROUND_YOU], ['trap-4', ARCH.swarmer, 2, ROUND_YOU],
+    ],
+    more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
   },
   { id: 'town', at: 'town', crews: [], who: [], more: [] },
   {
     // those who weren't in the camp: they have come down on the village while it got dark, and its people have shut their doors
     id: 'village', at: 'village', crews: [{ sees: 10 }, { sees: 13 }],
+    runner: { n: 0, to: 'raid-5', wakes: 1 },
     who: [
       ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
-      ['raid-3', ARCH.swarmer, 1], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1], ['raid-7', ARCH.brute, 1], ['raid-8', ARCH.swarmer, 1],
+      ['raid-3', ARCH.swarmer, 1, ROUND_YOU], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1],
     ],
-    more: [['raid-0', ARCH.swarmer, 0], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.grabber, 1]],
+    more: [['raid-1', ARCH.swarmer, 0], ['raid-7', ARCH.grabber, 1, ROUND_YOU]],
   },
 ];
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
-/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since a crew that shouts did, or since the last shades. */
-const SS = { phase: 0, up: 1, t: 2, by: 3 } as const;
-const SLOTS = 4;
+/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the first crew noticed, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN. */
+const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5 } as const;
+const SLOTS = 6;
+/** Where a stop's runner has got to: not off yet, on his way (his crew is up), or there. */
+export const RAN = { no: 0, off: 1, there: 2 } as const;
 
 /** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
 export const CREWS: readonly (Stop & { readonly name: string })[] = [
@@ -191,22 +224,29 @@ function foe(w: World, arch: number, x: number, y: number, face = 0): number {
   return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
 }
 
-/** Who comes to stop k as it is laid now: their numbers in its list, last first. Of a smaller stop the last goblins stay at home, never its leaders. */
-function comers(w: World, k: number): { n: number; at: string; arch: number }[] {
+/** Who comes to stop k as it is laid now, or, `fetched`, with its runner: their numbers in its list, last first. Of a smaller stop the last goblins stay at home, never its leaders. */
+function comers(w: World, k: number, fetched = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [];
   let spare = Math.max(0, -more) * 2;
   for (let n = s.who.length + Math.max(0, more) * s.more.length - 1; n >= 0; n--) {
-    const [at, arch] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
+    const [at, arch, crew] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
+    if (!!s.crews[crew].comes !== fetched) continue;
     if (spare && n && arch === ARCH.swarmer) { spare--; continue; }
     out.push({ n, at, arch });
   }
   return out;
 }
 
+/** Nobody at stop k has noticed anything. Whoever its runner fetched has come. */
+function settle(w: World, k: number): void {
+  const st = w.trip!.stops, p = slot(k, SS.ran);
+  st[slot(k, SS.phase)] = STOP_PHASE.laid; st[slot(k, SS.up)] = st[slot(k, SS.t)] = st[slot(k, SS.heard)] = 0;
+  if (st[p] === RAN.off) st[p] = RAN.no;
+}
 /** Lays stop k: everybody at their place, busy. */
 export function layStop(w: World, k: number): void {
   const t = w.trip!, mid = midOf(w, k)!;
-  t.stops[slot(k, SS.phase)] = STOP_PHASE.laid; t.stops[slot(k, SS.up)] = t.stops[slot(k, SS.t)] = 0;
+  settle(w, k);
   for (const { n, at, arch } of comers(w, k)) {
     const m = at ? markerOf(w.def, at) : mid;
     const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x)) : -1;
@@ -216,6 +256,36 @@ export function layStop(w: World, k: number): void {
     w.bodies.x[i] = x; w.bodies.y[i] = y;
   }
   if (k === TOWN) layTown(w);
+}
+/** Is body i its stop's runner, on his way? */
+export function running(w: World, i: number): boolean {
+  const k = w.trip ? w.trip.stop[i] - 1 : -1;
+  if (k < 0 || k >= ALL || w.bodies.kind[i] !== KIND.enemy) return false;
+  return w.trip!.stops[slot(k, SS.ran)] === RAN.off && w.trip!.place[i] === stopOf(w, k).runner?.n;
+}
+/** The runner of stop k is off once his crew is up, and there when he is there: the crew he runs for is up, and comes in if it wasn't here. */
+function tickRunner(w: World, k: number): void {
+  const st = w.trip!.stops, s = stopOf(w, k), r = s.runner, p = slot(k, SS.ran);
+  if (!r) return;
+  if (st[p] === RAN.no && st[slot(k, SS.up)] & (1 << s.who[r.n][2])) st[p] = RAN.off;
+  if (st[p] !== RAN.off) return;
+  const to = markerOf(w.def, r.to)!, b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (w.trip!.stop[i] !== k + 1 || !running(w, i) || !alive(w, i) || len(b.x[i] - to.x, b.y[i] - to.y) > TRIP.there) continue;
+    st[p] = RAN.there;
+    st[slot(k, SS.up)] |= 1 << r.wakes;
+    const at = s.crews[r.wakes].comes?.map((id) => markerOf(w.def, id)!);
+    if (at) fetch(w, k, at.find((m) => wizardNear(w, m.x, m.y) > TRIP.arrives) ?? at[at.length - 1]);
+    return;
+  }
+}
+/** Those the runner fetched come in round a point of the road. */
+function fetch(w: World, k: number, m: Spot): void {
+  let q = 0;
+  for (const { n, arch } of comers(w, k, true)) {
+    const a = (q * 0.382) % 1, r = Math.min(2.6, 0.9 * Math.sqrt(q++)), i = foe(w, arch, m.x + cosTurns(a) * r, m.y + sinTurns(a) * r);
+    if (i >= 0) { w.trip!.stop[i] = k + 1; w.trip!.place[i] = n; }
+  }
 }
 /** Takes away everybody of stop k. */
 function clearStop(w: World, k: number): void {
@@ -245,9 +315,13 @@ function tickStop(w: World, k: number): void {
     const crew = placeOf(w, i)![2];
     if (b.hp[i] < b.maxHp[i] || wizardNear(w, b.x[i], b.y[i]) < s.crews[crew].sees) st[u] |= 1 << crew;
   }
-  // the guards' shout only carries if one of them is still there to give it
-  if (s.id === 'camp' && st[u] & (1 << GUARD) && !(st[u] & (1 << CAMP)) && ++st[slot(k, SS.t)] >= T(TRIP.shout) && left(w, k, GUARD)) st[u] |= 1 << CAMP;
-  if (st[u]) st[slot(k, SS.phase)] = STOP_PHASE.fight;
+  for (let c = 0; c < s.crews.length; c++) {
+    const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
+    if (near && wizardNear(w, m.x, m.y) < near) st[u] |= 1 << c;
+    if (f && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && ++st[slot(k, SS.heard)] >= T(f.secs) && (!f.heard || left(w, k, f.crew))) st[u] |= 1 << c;
+  }
+  tickRunner(w, k);
+  if (st[u]) { st[slot(k, SS.phase)] = STOP_PHASE.fight; st[slot(k, SS.t)]++; }
   if (!left(w, k)) won(w, k);
 }
 
@@ -401,7 +475,7 @@ function wizardFallen(w: World, m: Spot): number {
 /** Whoever is left at stop k goes back to what they did, whole. */
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
-  t.stops[slot(k, SS.phase)] = STOP_PHASE.laid; t.stops[slot(k, SS.up)] = t.stops[slot(k, SS.t)] = 0;
+  settle(w, k);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
     if (isShade(w, i) && lampOf(w, i) < 0) { b.kind[i] = KIND.none; continue; }
@@ -579,10 +653,39 @@ export const moves = {
   },
 };
 
-/** Where an enemy stands that hasn't noticed anybody: at its place, or somewhere on a guard's round. */
+/** The nearest standing wizard to body i, or -1. */
+function nearestWizard(w: World, i: number): number {
+  const b = w.bodies;
+  let by = -1, d = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) { const e = w.seats.active[s] && alive(w, s) ? len(b.x[s] - b.x[i], b.y[s] - b.y[i]) : Infinity; if (e < d) { d = e; by = s; } }
+  return by;
+}
+/** The way of whoever goes round: past the wizard on the side they are on, to beyond them, seen from the rest of the stop. Undefined once there, or with no clear way: then they fight like anybody. */
+function goesRound(w: World, i: number): Post | undefined {
+  const t = w.trip!, b = w.bodies, k = t.stop[i] - 1, f = TRIP.flank, p = nearestWizard(w, i);
+  if (p < 0 || t.stops[slot(k, SS.t)] > T(f.most)) return undefined;
+  let gx = 0, gy = 0, n = 0;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (t.stop[j] === k + 1 && b.kind[j] === KIND.enemy && alive(w, j) && !lurks(w, j) && !running(w, j) && placeOf(w, j)?.[3] !== ROUND_YOU) { gx += b.x[j]; gy += b.y[j]; n++; }
+  if (!n) return undefined;
+  const px = b.x[p] + b.vx[p] * f.ahead, py = b.y[p] + b.vy[p] * f.ahead, ax = gx / n - px, ay = gy / n - py, al = len(ax, ay), rx = b.x[i] - px, ry = b.y[i] - py;
+  if (al < 1 || len(b.x[i] - b.x[p], b.y[i] - b.y[p]) < f.near) return undefined;
+  const ux = ax / al, uy = ay / al, front = rx * ux + ry * uy, side = rx * uy - ry * ux < 0 ? -1 : 1;
+  if (front < -f.near) return undefined;
+  const x = front > 1 ? px + uy * side * f.wide : px - ux * f.past, y = front > 1 ? py - ux * side * f.wide : py - uy * f.past;
+  return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : undefined;
+}
+/** Where an archer stays: on their own ground, while the wizard is in their range from there. */
+function ownGround(w: World, i: number, t: number): [number, number] | undefined {
+  const k = w.trip!.stop[i] - 1;
+  if (k < 0 || k >= STOPS.length || t >= MAX_SEATS || stopOf(w, k).crews[placeOf(w, i)?.[2] ?? 0]?.comes) return undefined;
+  const [x, y] = spot(w, i), d = len(w.bodies.x[t] - x, w.bodies.y[t] - y);
+  return d > TRIP.holds[0] && d < TRIP.holds[1] ? [x, y] : undefined;
+}
+/** Where an enemy goes that isn't after a wizard: on its errand; or, if it hasn't noticed anybody, at its place, or somewhere on a guard's round. */
 function post(w: World, i: number): Post | undefined {
   if (isShade(w, i)) return shadeWaits(w, i);
-  if (!lurks(w, i)) return undefined;
+  if (running(w, i)) { const m = markerOf(w.def, stopOf(w, w.trip!.stop[i] - 1).runner!.to)!, [x, y] = wayTo(w, i, m.x, m.y); return [x, y, TRIP.runs / (ARCHETYPES[w.bodies.arch[i]].speed * w.bodies.speedMult[i])]; }
+  if (!lurks(w, i)) return w.trip!.stop[i] && w.trip!.stop[i] <= ALL && placeOf(w, i)?.[3] === ROUND_YOU ? goesRound(w, i) : undefined;
   const [at, , crew] = placeOf(w, i)!, [x, y] = spot(w, i);
   if (at.startsWith('cut-')) return undefined; // at its log (log)
   if (!at.startsWith('guard-') || crew !== GUARD) return [x, y];
@@ -606,12 +709,14 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   state: (w) => { w.trip = newTrip(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = TRIP.hours[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   director,
+  /** What the opening leaves a wizard with. How they grow after it isn't settled. */
+  runeMax: (_, __, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   pools: (w) => [w.trip!, w.wilds!, w.day!],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
   spares: (w, i) => w.bodies.kind[i] === KIND.ally,
-  enemies: { holdAt: log, restAt: post, target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
+  enemies: { holdAt: log, restAt: post, standoff: ownGround, target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('camp', 'The woodcutters', 0, 0.1), from('ambush', 'The cart on the road', 1, 0.36), from('town', 'The shadow town', 2, 0.62), from('village', 'The last of the road', 3, 0.85),

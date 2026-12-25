@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, KIND, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
@@ -44,9 +44,49 @@ describe('the trip', () => {
     expect(foes(w).length).toBe(0);
     put(w, at(w, 'before-camp')); still(w, 60 * 5);
     expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.laid);
-    expect(foes(w).length).toBe(14);
+    expect(foes(w).length).toBe(10);
     put(w, [at(w, 'cut-0')[0] + 4, at(w, 'cut-0')[1]]); still(w, 2);
     expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.fight);
+  });
+
+  /** Holds the wizard where they are, unhurt, for so many s. `each` may look every tick. */
+  const hold = (w: World, secs: number, each = (): void => {}): void => { const [x, y] = [w.bodies.x[0], w.bodies.y[0]]; for (let t = 0; t < secs * 60; t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = x; w.bodies.y[0] = y; still(w, 1); each(); } };
+
+  it('a runner fetches the others, and nobody comes if he is stopped', () => {
+    for (const s of STOPS.filter((q) => q.runner)) {
+      const r = s.runner!, lies = (w: World, crew: number): number => foes(w).filter((i) => { const n = w.trip!.place[i], p = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; return w.trip!.stop[i] === STOPS.indexOf(s) + 1 && p[2] === crew && !lurks(w, i); }).length;
+      const start = (): [World, number] => {
+        const w = room(1, s.id);
+        put(w, s.id === 'ambush' ? at(w, 'trap') : [at(w, s.who[r.n][0])[0] + 5, at(w, s.who[r.n][0])[1] + 4]); still(w, 2);
+        expect(stopPhase(w, s.id), s.id).toBe(STOP_PHASE.fight);
+        return [w, foes(w).find((i) => w.trip!.place[i] === r.n && w.trip!.stop[i] === STOPS.indexOf(s) + 1)!];
+      };
+      const [w] = start();
+      let came = -1, t = 0;
+      hold(w, 20, () => { t++; if (came < 0 && lies(w, r.wakes)) came = t / 60; });
+      expect(came, s.id).toBeGreaterThan(2);
+      expect(came, s.id).toBeLessThan(16);
+      const [v, i] = start();
+      const near = stopPhase(v, s.id);
+      v.bodies.hp[i] = 0; still(v, 60);
+      expect(near).toBe(STOP_PHASE.fight);
+      if (s.id === 'ambush') { hold(v, 20); expect(lies(v, r.wakes)).toBe(0); for (const j of foes(v)) v.bodies.hp[j] = 0; still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won); }
+    }
+  });
+
+  it('nobody of the ambush is on the screen as you come up to the cart, and they come at you from both sides', () => {
+    const w = room(1, 'ambush'), b = w.bodies, [x, y] = at(w, 'trap'), [x0, y0] = at(w, 'before-ambush'), seen: string[] = [];
+    for (let u = 0; u <= 1; u += 0.02) {
+      put(w, [x0 + (x - x0) * u, y0 + (y - y0) * u]); still(w, 1);
+      if (stopPhase(w, 'ambush') !== STOP_PHASE.laid) break;
+      // (the camera shows about 20 u to the sides, 18 up and 10 down of whoever stands on the road)
+      for (const i of foes(w)) if (Math.abs(b.x[i] - b.x[0]) < 20 && b.y[i] - b.y[0] > -18 && b.y[i] - b.y[0] < 10) seen.push(`${w.trip!.place[i]} from ${Math.round(b.x[0])}, ${Math.round(b.y[0])}`);
+    }
+    expect(seen).toEqual([]);
+    put(w, [x, y]);
+    const sides = new Set<number>();
+    hold(w, 14, () => { for (const i of foes(w)) if (Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < 5) sides.add((b.x[i] < b.x[0] ? 1 : 0) + (b.y[i] < b.y[0] ? 2 : 0)); });
+    expect(sides.size).toBeGreaterThan(2);
   });
 
   it('shades keep out of a lit lamp\'s light, and are gone once Fire has lit them all', () => {
@@ -116,10 +156,10 @@ describe('the trip', () => {
     });
     const back = snapshot(w), p = spots[2];
     tripMoves.add(w, 3, p.id); put(w, [p.x + 5, p.y]); still(w, 60);
-    expect(w.trip!.stops[STOPS.length * 4]).toBe(STOP_PHASE.fight);
+    expect(stopsNow(w)[STOPS.length].phase).toBe(STOP_PHASE.fight);
     for (const i of foes(w)) w.bodies.hp[i] = 0;
     still(w, 5);
-    expect(w.trip!.stops[STOPS.length * 4]).toBe(STOP_PHASE.won);
+    expect(stopsNow(w)[STOPS.length].phase).toBe(STOP_PHASE.won);
     restore(w, back);
     expect(tripSpots(w)).toEqual(spots);
   });

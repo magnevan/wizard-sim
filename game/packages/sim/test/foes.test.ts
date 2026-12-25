@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, FOES, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, createWorld, startFoes, step, type World } from '../src';
+import { ARCH, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, createWorld, startFoes, step, type World } from '../src';
 
 const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, s: number) => { for (let k = 0; k < T(s); k++) step(w, none); };
@@ -21,16 +21,16 @@ describe('the room of the dead and the sun cult', () => {
     w.bodies.x[0] = w.bodies.x[sk]; w.bodies.y[0] = w.bodies.y[sk] + 2;
     run(w, 3);
     expect(w.bodies.hp[0]).toBeLessThan(w.bodies.maxHp[0]);
-    expect(w.bodies.y[cu]).toBe(FOES.row);
+    expect(w.bodies.y[cu]).toBe(FOE_ROOM.row);
     const v = createWorld(7, 1, { room: 'foes' }), kn = find(v, ARCH.deadKnight);
     v.bodies.hp[kn] -= 1;
     run(v, 1);
-    expect(v.bodies.y[kn]).toBeGreaterThan(FOES.row + 0.5);
+    expect(v.bodies.y[kn]).toBeGreaterThan(FOE_ROOM.row + 0.5);
   });
 
   it('goes on to the cult, the dead, and round again once nobody is left', () => {
     const w = createWorld(7, 1, { room: 'foes' }), seen = [w.enc.state[1]];
-    for (let n = 0; n < 3; n++) { for (const i of foes(w)) w.bodies.hp[i] = 0; run(w, FOES.rest + 0.5); seen.push(w.enc.state[1]); expect(foes(w).length).toBeGreaterThan(5); }
+    for (let n = 0; n < 3; n++) { for (const i of foes(w)) w.bodies.hp[i] = 0; run(w, FOE_ROOM.rest + 0.5); seen.push(w.enc.state[1]); expect(foes(w).length).toBeGreaterThan(5); }
     expect(seen).toEqual([FOE_STAGE.row, FOE_STAGE.cult, FOE_STAGE.dead, FOE_STAGE.row]);
   });
 
@@ -40,7 +40,7 @@ describe('the room of the dead and the sun cult', () => {
       startFoes(w, FOE_STAGE.row);
       const i = find(w, arch);
       for (const j of foes(w)) if (j !== i) w.bodies.kind[j] = KIND.none;
-      w.bodies.x[0] = w.bodies.x[i]; w.bodies.y[0] = w.bodies.y[i] + FOES.wakes - 0.2;
+      w.bodies.x[0] = w.bodies.x[i]; w.bodies.y[0] = w.bodies.y[i] + FOE_ROOM.wakes - 0.2;
       let thrown = false;
       for (let k = 0; k < T(8) && !thrown; k++) { step(w, none); thrown = w.missiles.alive.some(Boolean); }
       expect(thrown).toBe(true);

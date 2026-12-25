@@ -22,18 +22,14 @@ def mat(name, rgb, emit=0.0):
     return m
 
 
-STEEL = lambda: mat('prop steel', (0.62, 0.64, 0.66))
 IRON = lambda: mat('prop iron', (0.32, 0.32, 0.34))
 WOOD = lambda: mat('prop wood', (0.45, 0.24, 0.10))
 LEATHER = lambda: mat('prop leather', (0.30, 0.15, 0.07))
 BRASS = lambda: mat('prop brass', (0.78, 0.55, 0.15))
-ASH = lambda: mat('prop ash', (0.72, 0.50, 0.26))
 STONE = lambda: mat('prop stone', (0.50, 0.50, 0.50))
-CLOTH = lambda: mat('prop cloth', (0.10, 0.14, 0.42))
 RUNE = lambda: mat('prop rune', (0.70, 0.30, 1.0), emit=3.0)
 STRING = lambda: mat('prop string', (0.85, 0.78, 0.55))
 GILT = lambda: mat('prop gilt', (0.76, 0.44, 0.08))
-OLD_BRASS = lambda: mat('prop old brass', (0.36, 0.19, 0.045))
 PAPER = lambda: mat('prop paper', (0.86, 0.78, 0.60))
 INK = lambda: mat('prop ink', (0.20, 0.12, 0.08))
 
@@ -75,25 +71,45 @@ def cone(name, a, b, r, material, verts=8):
 
 CHIEF_FIST = 1.4   # his fist against the sergeant's (roster-opts.sh gives render.py the same)
 GRIP = Vector((0.09, 0, 0))   # the palm, just past the wrist along the hand
+CLOSED = Vector((0.175, 0.083, 0))   # the middle of the fist render.py --fists closes: the same for the goblins' five and the guard,
+#                                      whose hands differ in size about as they do in height (the left hand's palm is at -y)
 DOWNFWD = Vector((0.55, 0, 1)).normalized()   # a held blade points forward and a little past the fingers
 
 
+def _meshy(name, length, at, out, side, hold, reach=None):
+    """One of the weapons made in Meshy (output/weapons-r2/<name>.glb, from input/weapons-r2/), `length` long, its foot-to-top line along `out`
+    and its flat face's right-hand side toward `side`; the point `hold` of the way up it sits at `at`. `reach(v, h)` may
+    move a vertex first: v in the model's own metres with its foot at 0, h its height."""
+    had = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output', 'weapons-r2', name + '.glb'))
+    new = [o for o in bpy.data.objects if o not in had]
+    o = next(o for o in new if o.type == 'MESH')
+    o.data.transform(o.matrix_world.copy()); o.parent = None
+    for x in new:
+        if x is not o: bpy.data.objects.remove(x)
+    o.name = o.data.materials[0].name = name
+    span = lambda k: (min(v.co[k] for v in o.data.vertices), max(v.co[k] for v in o.data.vertices))
+    (x0, x1), (y0, y1), (z0, z1) = span(0), span(1), span(2)
+    o.data.transform(Matrix.Translation((-(x0 + x1) / 2, -(y0 + y1) / 2, -z0)))
+    if reach:
+        for v in o.data.vertices: v.co = reach(v.co.copy(), z1 - z0)
+        z0, z1 = span(2)
+        o.data.transform(Matrix.Translation((0, 0, -z0)))
+    s = length / (z1 - z0)
+    out = Vector(out).normalized(); side = (Vector(side) - out * out.dot(Vector(side))).normalized()
+    turn = Matrix((side, out.cross(side), out)).transposed().to_4x4()    # the model: x to its right, y away from its face, z up
+    o.matrix_world = Matrix.Translation(Vector(at) - out * length * hold) @ turn @ Matrix.Scale(s, 4)
+    return o
+
+
 def knife():
-    g = GRIP; d = DOWNFWD
-    return [rod('knife grip', g - d * 0.07, g + d * 0.07, 0.03, LEATHER()),
-            box('knife guard', g + d * 0.08, (0.12, 0.05, 0.03), IRON(), toward=d),
-            box('knife blade', g + d * 0.30, (0.04, 0.12, 0.40), STEEL(), toward=d)]
+    # its edge (the notched side, the model's left) toward the fingers, so the slash leads with it
+    return [_meshy('knife', 0.66, CLOSED, DOWNFWD, (-1, 0, 0), 0.13)]
 
 
 def shortsword():
-    # the academy guard's arming sword (the ally soldier, 2026-12-18): the knife's build, a blade long enough to read
-    # beside a goblin's at play zoom, a crossguard wide enough to see
-    g = GRIP; d = DOWNFWD
-    return [rod('shortsword grip', g - d * 0.09, g + d * 0.09, 0.032, LEATHER()),
-            rod('shortsword pommel', g - d * 0.13, g - d * 0.09, 0.05, IRON()),
-            box('shortsword guard', g + d * 0.11, (0.24, 0.06, 0.04), IRON(), toward=d),
-            box('shortsword blade', g + d * 0.43, (0.06, 0.15, 0.60), STEEL(), toward=d),
-            cone('shortsword tip', g + d * 0.73, g + d * 0.85, 0.075, STEEL(), verts=4)]
+    # the academy guard's arming sword (the ally soldier, 2026-12-18): long enough to read beside a goblin's at play zoom
+    return [_meshy('shortsword', 1.0, CLOSED, DOWNFWD, (-1, 0, 0), 0.18)]
 
 
 def _empty(name, p):
@@ -114,19 +130,33 @@ RELEASE = {k: round(int(v) * _F12) for k, v in (a[10:].rsplit(':', 1) for a in _
 UPDATES = []
 
 
-def bow():
-    # Held in the left fist with the limbs along the hand frame's Z: Meshy's archery clip holds the hand so that Z is
-    # world-up at full draw (measured: about 0.99), and the bow belly faces +X, along the forearm toward the target.
-    # The string runs tip to tip, and while the right hand is behind the grip and near the arrow line (before the
-    # clip's --release frame) it bends back to that hand with an arrow nocked. Thick enough to survive at 32 px.
+def branch_bow():
+    g = Vector((CLOSED.x, -CLOSED.y, 0))
+    o = _meshy('bow', 1.2, g, (0, 0, 1), (-1, 0, 0), 0.5)    # its limbs' tips toward the archer
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    ends = [[v for v in vs if s * v.z > 0.55] for s in (1, -1)]
+    return [o], g, [sum(e, Vector()) / len(e) for e in ends]
+
+
+def rod_bow():
+    # the wizard's ice bow (wizprops.py) bends the same string between rods, at an open palm
     g = GRIP; up = Vector((0, 0, 1)); fwd = Vector((1, 0, 0))
     parts = [rod('bow grip', g - up * 0.08, g + up * 0.08, 0.05, LEATHER())]
     for s in (1, -1):
         mid = g + up * s * 0.32 + fwd * 0.12
         tip = g + up * s * 0.56 - fwd * 0.02
         parts += [rod('bow limb a' + str(s), g + up * s * 0.07, mid, 0.05, WOOD()), rod('bow limb b' + str(s), mid, tip, 0.042, WOOD())]
-    tips = [_empty('bow tip+', g + up * 0.56 - fwd * 0.02), _empty('bow tip-', g - up * 0.56 - fwd * 0.02)]
-    nock, grip = _empty('bow nock', g - fwd * 0.02), _empty('bow grip point', g)
+    return parts, g, [g + up * s * 0.56 - fwd * 0.02 for s in (1, -1)]
+
+
+def bow(body=branch_bow):
+    # Held in the left fist with the limbs along the hand frame's Z: Meshy's archery clip holds the hand so that Z is
+    # world-up at full draw (measured: about 0.99), and the bow belly faces +X, along the forearm toward the target.
+    # The string runs tip to tip, and while the right hand is behind the grip and near the arrow line (before the
+    # clip's --release frame) it bends back to that hand with an arrow nocked. Thick enough to survive at 32 px.
+    parts, g, ends = body()
+    tips = [_empty('bow tip' + k, e) for k, e in zip('+-', ends)]
+    nock, grip = _empty('bow nock', (ends[0] + ends[1]) / 2), _empty('bow grip point', g)
     cu = bpy.data.curves.new('bow string', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.014; cu.bevel_resolution = 1
     sp = cu.splines.new('POLY'); sp.points.add(2); cu.materials.append(STRING())
     string = bpy.data.objects.new('bow string', cu); bpy.context.scene.collection.objects.link(string)
@@ -153,39 +183,25 @@ def bow():
 
 
 def spear():
-    g = GRIP; d = Vector((0.15, 0, 1)).normalized()
-    return [rod('spear shaft', g - d * 0.55, g + d * 0.85, 0.03, WOOD()),
-            cone('spear tip', g + d * 0.82, g + d * 1.12, 0.07, IRON(), verts=4)]
+    # a thinner and longer shaft than Meshy's below the binding, for the goblin's fist and the reach of his push
+    def reach(v, h):
+        neck = 0.44 * h
+        if v.z < neck: v.x *= 0.6; v.y *= 0.6; v.z = neck - (neck - v.z) * 2.6
+        return v
+    return [_meshy('spear', 1.6, CLOSED, (0.15, 0, 1), (0, 1, 0), 0.34, reach)]
 
 
 def shield():
     # strapped along the forearm, its face outward from the back of the forearm (Y: up in the palms-down T-pose), so a
     # forearm raised across the chest holds it square to the front. (Facing the frame's Z, the T-pose's forward, it
     # stood edge-on in the push: the user, 2026-11-17.)
-    n = Vector((0, 1, 0)); c = Vector((0.26, 0, 0)) + n * 0.17
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.36, depth=0.05, location=c)
-    face = _obj('shield face', BRASS()); face.rotation_euler = n.to_track_quat('Z', 'Y').to_euler()
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.36, minor_radius=0.03, location=c + n * 0.02)
-    rim = _obj('shield rim', IRON()); rim.rotation_euler = n.to_track_quat('Z', 'Y').to_euler()
-    grille = box('shield grille', c + n * 0.035 + Vector((0.10, 0, -0.08)), (0.14, 0.015, 0.12), IRON())
-    gear = rod('shield gear', c + n * 0.02 + Vector((-0.12, 0, 0.12)), c + n * 0.06 + Vector((-0.12, 0, 0.12)), 0.07, BRASS(), verts=10)
-    rag = box('shield cloth', c + Vector((0.38, 0.04, 0.12)), (0.18, 0.015, 0.08), CLOTH())
-    return [face, rim, grille, gear, rag]
+    n = Vector((0, 1, 0)); c = Vector((0.26, 0, 0)) + n * 0.33   # clear of his knuckles when the wrist bends
+    return [_meshy('shield', 0.8, c, (1, 0, 0), (0, 0, 1), 0.5)]
 
 
 def hook():
-    g = GRIP; dn = Vector((1, 0, 0.25)).normalized()
-    parts = [rod('hook shank', g - dn * 0.05, g + dn * 0.30, 0.035, IRON())]
-    end = g + dn * 0.30
-    for k, a in enumerate((0, 2.1, 4.2)):
-        side = Vector((0, math.cos(a), math.sin(a)))
-        mid = end + side * 0.12 - dn * 0.02
-        parts += [rod('hook prong a' + str(k), end, mid, 0.028, IRON()), cone('hook prong b' + str(k), mid, mid - dn * 0.13 + side * 0.03, 0.03, IRON(), verts=5)]
-    # a short throwing length of chain hanging from the fist
-    for k in range(3):
-        a = g - dn * (0.08 + k * 0.09) + Vector((0, 0, -0.03 * k))
-        parts.append(rod('hook chain' + str(k), a, a - dn * 0.07, 0.025, IRON(), verts=6))
-    return parts
+    # held by the links next to the claws, which stand out past the thumb; the rest of the chain hangs behind
+    return [_meshy('hook', 0.85, CLOSED, -DOWNFWD, (0, 1, 0), 0.5)]
 
 
 def maul():
@@ -277,28 +293,13 @@ def staff():
 PROP_AXIS = {'staff': tuple(STAFF_DIR)}
 
 def practice_sword():
-    # the guards' wooden drill sword (the yard's young soldier): the arming sword's build in ash, a blunt round end
-    g = GRIP; d = DOWNFWD
-    return [rod('practice grip', g - d * 0.10, g + d * 0.09, 0.034, LEATHER()),
-            box('practice guard', g + d * 0.11, (0.24, 0.07, 0.05), WOOD(), toward=d),
-            box('practice blade', g + d * 0.42, (0.05, 0.13, 0.58), ASH(), toward=d),
-            rod('practice tip', g + d * 0.69, g + d * 0.77, 0.055, ASH())]
+    # the guards' wooden drill sword (the yard's young soldier)
+    return [_meshy('practice-sword', 0.92, (0.14, 0.07, 0), DOWNFWD, (-1, 0, 0), 0.2)]
 
 
 def wrench():
-    # the water well's keeper's: brass and heavy, an open jaw at the far end and a ring at the near one,
-    # in the palm of her small fist
-    g = Vector((0.076, 0.036, 0)); d = DOWNFWD; side = Vector((0, 1, 0)); up = d.cross(side).normalized(); at = lambda a, b=0: g + d * a + side * b
-    rows = [(-0.36, 0.0), (-0.33, 0.09), (-0.25, 0.12), (-0.17, 0.09), (-0.12, 0.05), (0.42, 0.055), (0.5, 0.13), (0.58, 0.19), (0.7, 0.2), (0.8, 0.13)]
-    inner = [(0.78, 0.075), (0.6, 0.075), (0.55, 0.0)]   # the jaw's mouth, open at the far end
-    edge = rows + inner; outline = edge + [(a, -w) for a, w in reversed(edge[1:-1])]
-    bpy.ops.object.select_all(action='DESELECT')
-    me = bpy.data.meshes.new('wrench'); n = len(outline); t = 0.045
-    top, low = ([at(a, w) + up * k for a, w in outline] for k in (t, -t))
-    me.from_pydata([tuple(v) for v in top + low], [], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)])
-    o = bpy.data.objects.new('wrench', me); bpy.context.scene.collection.objects.link(o); me.materials.append(OLD_BRASS())
-    bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
-    return [o]
+    # the water well's keeper's: brass and heavy
+    return [_meshy('wrench', 1.1, CLOSED, DOWNFWD, (0, 1, 0), 0.2)]
 
 
 def one_mesh(parts):

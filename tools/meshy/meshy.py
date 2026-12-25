@@ -10,6 +10,7 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
   meshy.py animate <rig-task-id> <out-dir> <action-id>[,<action-id>...]
   meshy.py motion <rig-task-id> <out-dir> <seconds> <prompt>
   meshy.py actions [quadruped|biped]
+  meshy.py list [N]          the newest N tasks (20), including ones made on Meshy's agent page
   meshy.py get <task-id>
   meshy.py fetch <task-id> <out-dir>
 
@@ -140,6 +141,13 @@ def main(a):
     cmd = a[0] if a else "help"
     if cmd == "balance":
         print(json.dumps(call("GET", "/v1/balance")))
+    elif cmd == "list":
+        n = min(int(a[1]) if len(a) > 1 else 20, 50)
+        for t in call("GET", f"/v2/tasks?page_size={n}&sort_by=-created_at")["data"]:
+            made = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t["created_at"] / 1000))
+            o = t.get("output") or {}
+            kind = "" if "face_count" not in o else f"{o['face_count']} faces, " + ("textured" if o.get("texture_urls") else "NO texture")
+            print(made, t["id"], t["type"], t["status"], t.get("name") or "", kind)
     elif cmd == "get":
         print(json.dumps(call("GET", f"/v2/tasks/{a[1]}"), indent=1))
     elif cmd == "fetch":

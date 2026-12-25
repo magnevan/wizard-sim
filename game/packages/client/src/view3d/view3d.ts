@@ -911,7 +911,7 @@ export class View3D implements GameView {
       if (w.home && this.kit.name === sceneOf(w.def.id)) (this.home ??= new HomeView(this.scene)).sync(w, now, this.camera.target, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground, (p) => this.fader.passageGone(p), (s) => this.hud.folded(s)); else this.home?.hide();
       prof.end();
       prof.begin('basin');
-      if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= new BasinView(this.scene, this.spells.stage.scene)).sync(w, now, ground); else this.basin?.hide();
+      if (w.basin && this.kit.name === sceneOf(w.def.id)) (this.basin ??= this.withBefore(new BasinView(this.scene, this.spells.stage.scene))).sync(w, now, ground, this.busy); else this.basin?.hide();
       prof.end();
       // what the goblins with torches carry, made with the room where they come so that its shaders are ready
       prof.begin('torchbearers');
@@ -1026,6 +1026,9 @@ export class View3D implements GameView {
     const shines = (o: THREE.Object3D | null): boolean => !o || (o.visible && shines(o.parent));
     return this.scene.children.flatMap((c) => (c === root ? this.kitLights!.lights.filter(shines) : lightsOf(c)));
   }
+
+  /** `v`, whose small pictures the stage draws before each frame from now on. */
+  private withBefore<V extends { before: (r: THREE.WebGLRenderer, eye: THREE.Camera) => void }>(v: V): V { this.spells.stage.before.add(v.before); return v; }
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
   render(): void {

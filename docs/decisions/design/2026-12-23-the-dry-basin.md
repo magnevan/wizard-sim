@@ -16,7 +16,7 @@ topic: The opening and the battery
 - The wheel house, its ledge and the stair down the gorge are gone, and so are the two academy ranges south-east of the basin, whose roofs covered a third of the view at the well. A low shed stands on the grass instead.
 - Small burning creatures sit on the well. Hitting them is the plain way through. Fire draws them, which is a faster trick for whoever finds it: "I don't think we have to lean too heavy on the fire lures concept, you could also just hit them. But its ok if fire luring is a faster way to do things."
 
-**State.** Built. How it looks: [one upright wall, a ring of glass vessels](2026-12-23-the-basins-look.md). What happens there: [the fight at the Water well](2026-12-23-the-fight-at-the-water-well.md).
+**State.** Built. How it looks: [one upright wall, and what the Water source was before its stream](2026-12-23-the-basins-look.md). What happens there: [the fight at the Water well](2026-12-23-the-fight-at-the-water-well.md).
 
 **Rejected.** Relighting a boiler (the battery again); the stop in the gorge (a long stair down and back for one cast); keeping the ranges (they hide the well from the camera).
 

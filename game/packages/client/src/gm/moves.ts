@@ -7,7 +7,7 @@ import {
   type Cheat, type Room, type World,
 } from '@wizard-sim/sim';
 
-export const STOP_NAMES: Record<string, string> = { camp: 'the woodcutters\' camp', ambush: 'the cart on the road', town: 'the shadow town', village: 'the village' };
+export const STOP_NAMES: Record<string, string> = { cutters: 'the woodcutters', camp: 'the camp in the woods', ambush: 'the cart on the road', town: 'the shadow town', village: 'the village' };
 export const stopName = (id: string): string => STOP_NAMES[id] ?? TRIP_CREWS.find((c) => c.id === id)?.name ?? id;
 const foeId = (f: number): string => ARCHETYPES[FOES[f]].id;
 export const foeName = (f: number): string => ARCHETYPES[FOES[f]].name;
@@ -18,7 +18,7 @@ export interface GmMove { cheat: Cheat; about: About; says: string }
 
 const HOW = `Moves:
   reset <stop>               it comes back as built
-  skip <stop>                nobody waits there
+  skip <stop>                nobody waits there (skip camp: nor does a second band come to the cart)
   scale <stop> <size>        ${TRIP_MOVES.least} to ${TRIP_MOVES.most}, 0 as built; +1 is what one more friend would bring
   replay <stop> [size]       only when a player asks: laid again, and the party stands at its start
   add <crew> <spot>          a crew waits by the road
@@ -71,6 +71,7 @@ export function refusal(w: World, m: GmMove): string | null {
   if (m.cheat.do === 'gmTune') return 'Shades are being fought right now. Try again when the town is over.';
   if (m.cheat.do === 'gmAdd') return `Nothing can wait there now. Free spots: ${tripSpots(w).map((s) => s.id).join(', ') || 'none'}.`;
   if (m.cheat.do === 'gmHelp' && stop === 'town') return 'Shades fetch nobody.';
+  if (m.cheat.do === 'gmHelp' && !STOPS.find((x) => x.id === stop)?.runner) return 'Nobody runs for help there: its guards wake the rest. Make it bigger with scale.';
   if (m.cheat.do === 'gmHelpAt') {
     const spot = (m.about as { spot: number }).spot, s = stopsNow(w).find((x) => x.spot === spot && x.phase !== STOP_PHASE.won);
     if (!s) return 'No added crew waits at that spot.';

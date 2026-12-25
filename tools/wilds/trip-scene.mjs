@@ -16,11 +16,17 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), [seed = 'trip 23', na
 const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U;
 /** What lies along the road, in order: how far along (share of the road), its size, and how far off the road its middle is. */
 const STOPS = {
-  camp: { at: 0.21, r: 17, off: 40 },
+  cutters: { at: 0.21, r: 15, off: 9 },
   ambush: { at: 0.46, r: 27, off: 0 },
   town: { at: 0.69, r: 38, off: 0 },
   village: { at: 1, r: 58, off: 0 },
 };
+/**
+ * The country inside the road's bend: a track leaves the road at `from` and meets it again at `to` (shares of the road), with the goblins'
+ * camp on it, `along` of the way. Open wood you can walk through lies `wide` u to either side of the track. It has the road's level at each
+ * end, so one ramp takes up the difference, `down` of the way along.
+ */
+const BACK = { from: 0.12, to: 0.542, along: 0.42, r: 19, wide: 27, down: 0.68 };
 /** How much of the land's own rise and fall is kept: its hills are taller than the walk needs. */
 const RELIEF = 0.55;
 /** u beside the road: the open verge, where the trees stand, and how far the ground is made at all. */
@@ -38,7 +44,7 @@ for (let pass = 0; pass < 6; pass++) road = road.map((p, i) => (i && i < road.le
 road = evenly(road, 2);
 const last = road.length - 1, stopAt = (s) => Math.round(s.at * last);
 /** No ramp within this many u of a stop's place on the road. */
-const flat = (i) => Object.values(STOPS).some((s) => Math.abs(i - stopAt(s)) * 2 < s.r + LEN / 2 + 12);
+const flat = (i) => [...Object.values(STOPS), { at: BACK.from, r: 6 }, { at: BACK.to, r: 6 }].some((s) => Math.abs(i - stopAt(s)) * 2 < s.r + LEN / 2 + 12);
 const high = road.map((p) => (L.height(...p) / U) * RELIEF), low = [...high].sort((a, b) => a - b)[Math.floor(high.length * 0.3)];
 const smooth = high.map((_, i) => { let sum = 0, n = 0; for (let k = -12; k <= 12; k++) if (high[i + k] !== undefined) { sum += high[i + k]; n++; } return (sum / n - low) / STEP; });
 const ramps = [];
@@ -78,33 +84,52 @@ const spots = Object.entries(STOPS).map(([id, s]) => {
   return { id, ...s, i, level: levelAt[i], ux, uy, nx: uy * side, ny: -ux * side, x: x + uy * side * s.off, y: y - ux * side * s.off, on: [x, y] };
 });
 const spot = Object.fromEntries(spots.map((s) => [s.id, s]));
-/** The camp's two tracks from the road, one either side of the cutting. */
-const camp = spot.camp, tracks = [-1, 1].map((q) => {
-  const a = road[camp.i + q * 13], d = dist([camp.x, camp.y], a), k = (d - camp.r + 1) / d, g = [a[0] + (camp.x - a[0]) * k, a[1] + (camp.y - a[1]) * k];
-  return { pts: evenly([a, [(a[0] + g[0]) / 2 + q * camp.ux * 5, (a[1] + g[1]) / 2 + q * camp.uy * 5], g], 2), gate: Math.atan2(g[1] - camp.y, g[0] - camp.x) };
-});
+// ---- the track through the country inside the bend, straight along y or x at its ramp, and the camp on it
+const joins = [BACK.from, BACK.to].map((q) => Math.round(q * last)), [away0, away1] = joins.map((i) => road[i]), rise = levelAt[joins[1]] - levelAt[joins[0]];
+if (Math.abs(rise) > 1) throw new Error('the track through the bend would need two ramps');
+let track = [];
+{
+  const dx = away1[0] - away0[0], dy = away1[1] - away0[1], q = (u, o) => [away0[0] + dx * u - dy * o, away0[1] + dy * u + dx * o];
+  track = evenly([away0, q(0.14, 0.05), q(0.28, 0.1), q(0.42, 0.08), q(0.55, 0), q(0.7, -0.06), q(0.86, -0.04), away1], 2);
+  for (let pass = 0; pass < 10; pass++) track = track.map((p, i) => (i && i < track.length - 1 ? [(track[i - 1][0] + 2 * p[0] + track[i + 1][0]) / 4, (track[i - 1][1] + 2 * p[1] + track[i + 1][1]) / 4] : p));
+}
+const slope = rise ? (() => {
+  const i = Math.round(BACK.down * (track.length - 1)), a = track[i - rampHalf], b = track[i + rampHalf], alongX = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]), s = Math.sign(alongX ? b[0] - a[0] : b[1] - a[1]) || 1, on = (v) => Math.round(v / G) * G;
+  const r = { alongX, s, x: on(track[i][0]), y: on(track[i][1]), from: levelAt[joins[0]], to: levelAt[joins[1]], i };
+  for (let k = -rampHalf - 8; k <= rampHalf + 8; k++) { const p = track[i + k]; if (!p) continue; const keep = clamp((Math.abs(k) - rampHalf) / 8, 0, 1), c = alongX ? [r.x + s * k * 2, r.y] : [r.x, r.y + s * k * 2]; track[i + k] = [p[0] * keep + c[0] * (1 - keep), p[1] * keep + c[1] * (1 - keep)]; }
+  return r;
+})() : null;
+const campAt = Math.round(BACK.along * (track.length - 1)), camp = { id: 'camp', r: BACK.r, i: joins[0], level: levelAt[joins[0]], x: track[campAt][0], y: track[campAt][1], ux: 0, uy: -1, nx: 1, ny: 0 };
+spots.push(camp); spot.camp = camp;
+/** Where the track goes through the camp's fence, there and back: the way it lies from the camp's middle. */
+const gates = [-1, 1].map((q) => { const p = track[campAt + q * Math.round(camp.r / 2)]; return Math.atan2(p[1] - camp.y, p[0] - camp.x); });
 
 // ---- the ground: which level and what kind each corner is
-const every = [...road, ...spots.flatMap((s) => [[s.x - s.r, s.y - s.r], [s.x + s.r, s.y + s.r]])], xs = every.map((p) => p[0]), ys = every.map((p) => p[1]), RIM = 38, snap = (v) => Math.round(v / G) * G;
+const every = [...road, ...track, ...spots.flatMap((s) => [[s.x - s.r, s.y - s.r], [s.x + s.r, s.y + s.r]])], xs = every.map((p) => p[0]), ys = every.map((p) => p[1]), RIM = 38, snap = (v) => Math.round(v / G) * G;
 const x0 = snap(Math.min(...xs) - RIM), y0 = snap(Math.min(...ys) - RIM), W = Math.ceil((Math.max(...xs) + RIM - x0) / G), H = Math.ceil((Math.max(...ys) + RIM - y0) / G), N = (W + 1) * (H + 1);
 const id = (i, j) => j * (W + 1) + i, X = (k) => x0 + (k % (W + 1)) * G, Y = (k) => y0 + Math.floor(k / (W + 1)) * G, cell = (x, y) => [Math.round((x - x0) / G), Math.round((y - y0) / G)];
 const level = new Int8Array(N), kind = new Array(N).fill('F'), roadD = new Float32Array(N).fill(1e9), roadI = new Int32Array(N);
 road.forEach((p, i) => { const [a, b] = cell(...p), R = Math.ceil(SEEN / G); for (let j = Math.max(0, b - R); j <= Math.min(H, b + R); j++) for (let q = Math.max(0, a - R); q <= Math.min(W, a + R); q++) { const k = id(q, j), d = dist(p, [X(k), Y(k)]); if (d < roadD[k]) { roadD[k] = d; roadI[k] = i; } } });
-const trackD = (x, y) => Math.min(...tracks.map((t) => Math.min(...t.pts.map((p) => dist(p, [x, y])))));
+const backD = new Float32Array(N).fill(1e9), backI = new Int32Array(N);
+track.forEach((p, i) => { const [a, b] = cell(...p), R = Math.ceil(SEEN / G); for (let j = Math.max(0, b - R); j <= Math.min(H, b + R); j++) for (let q = Math.max(0, a - R); q <= Math.min(W, a + R); q++) { const k = id(q, j), d = dist(p, [X(k), Y(k)]); if (d < backD[k]) { backD[k] = d; backI[k] = i; } } });
+/** How far the open wood reaches from the track at its point i. */
+const reachOf = (i) => BACK.wide + 5 * Math.sin(i * 0.13) + 3 * Math.sin(i * 0.31 + 1);
+/** Is corner k nearer to the track than to the road, for the level it lies on? */
+const inBack = (k) => backD[k] < reachOf(backI[k]) + 14 && roadD[k] > VERGE + 6;
 /** Ground you can walk: the verge, wider here and there, the camp with its tracks, the town, the village. */
-const glade = [camp.on[0] + camp.nx * 9, camp.on[1] + camp.ny * 9], wide = (i) => VERGE + 2.5 * Math.sin(i * 0.11) + 1.5 * Math.sin(i * 0.043 + 2);
+const wide = (i) => VERGE + 2.5 * Math.sin(i * 0.11) + 1.5 * Math.sin(i * 0.043 + 2);
 const open = (k) => {
   const x = X(k), y = Y(k);
   if (roadD[k] < (ramps.some((r) => Math.abs(roadI[k] - r.i) <= rampHalf + 2) ? 8 : wide(roadI[k]))) return true;
   if (spots.some((s) => dist([s.x, s.y], [x, y]) < s.r)) return true;
-  return dist(glade, [x, y]) < 16 || (dist([camp.x, camp.y], [x, y]) < 62 && trackD(x, y) < 5);
+  return backD[k] < reachOf(backI[k]);
 };
 const walk = new Uint8Array(N), inner = (k) => { const i = k % (W + 1), j = Math.floor(k / (W + 1)); return i > 2 && j > 2 && i < W - 2 && j < H - 2; };
 for (let k = 0; k < N; k++) walk[k] = inner(k) && open(k) ? 1 : 0;
 /** Is there ground you walk on up to VEIL u north of this corner? */
 const veils = (k) => { for (let q = 1; q <= VEIL / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
-  const x = X(k), y = Y(k), near = spots.find((s) => dist([s.x, s.y], [x, y]) < s.r + 7) ?? (dist([camp.x, camp.y], [x, y]) < 62 && (dist(glade, [x, y]) < 22 || trackD(x, y) < 12) ? camp : null);
+  const x = X(k), y = Y(k), near = spots.find((s) => dist([s.x, s.y], [x, y]) < s.r + 7) ?? (inBack(k) ? { level: slope && ((slope.alongX ? x - slope.x : y - slope.y) * slope.s > 0) ? slope.to : camp.level } : null);
   const far = near ? 0 : Math.max(0, roadD[k] - VERGE - 6), base = near ? near.level : levelAt[roadI[k]];
   if (roadD[k] > 1e8 && !near) { level[k] = -9; continue; }
   // beside the road the land rises and falls as it does in the land itself, a shelf or two at most
@@ -123,12 +148,12 @@ const own = L.sights.find((o) => o.f.id === 'village' && o.spot.place === 1).spo
 for (let k = 0; k < N; k++) {
   if (!walk[k]) continue;
   const p = [X(k), Y(k)];
-  if (dist([camp.x, camp.y], p) < camp.r + 1 || (roadD[k] > 5 && dist([camp.x, camp.y], p) < 62 && trackD(...p) < 2.6)) kind[k] = 'C';
+  if (dist([camp.x, camp.y], p) < camp.r + 1 || (roadD[k] > 2.7 && backD[k] < 1.9)) kind[k] = 'C';
   if (dist([spot.town.x, spot.town.y], p) < 13 || dist([spot.village.x, spot.village.y], p) < 13) kind[k] = 'C';
   if (roadD[k] < 2.7 || (dist([spot.village.x, spot.village.y], p) < spot.village.r - 2 && lanes.some((l) => l.some((q) => dist(q, p) < 2.3)))) kind[k] = 'R';
 }
 const flights = [];
-ramps.forEach((r, n) => {
+[...ramps, ...(slope ? [slope] : [])].forEach((r, n) => {
   // the flight's head: the upper side is flat ground, the ramp lies on the lower
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2);
   for (let k = 0; k < N; k++) {
@@ -140,7 +165,7 @@ ramps.forEach((r, n) => {
     walk[k] = 'RG'.includes(kind[k]) ? 1 : 0;
   }
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
-  flights.push({ id: `ramp-${n}`, kind: 'flight', style: 'ramp', gradient: GRADE, mat: 'dirt', bare: true, name: `the road, ${r.to > r.from ? 'up' : 'down'} a shelf`, head: r.alongX ? [[line, mid - 2], [line, mid + 2]] : [[mid - 2, line], [mid + 2, line]] });
+  flights.push({ id: `ramp-${n}`, kind: 'flight', style: 'ramp', gradient: GRADE, mat: 'dirt', bare: true, name: `${r === slope ? 'the track' : 'the road'}, ${r.to > r.from ? 'up' : 'down'} a shelf`, head: r.alongX ? [[line, mid - 2], [line, mid + 2]] : [[mid - 2, line], [mid + 2, line]] });
 });
 
 // two grounds that meet only at a corner's point can't be drawn: one of the four gives way
@@ -177,7 +202,7 @@ const objects = [], taken = [], at = (x, y) => [+((x - x0) / G).toFixed(2), +((y
 const roadNear = (x, y) => Math.min(...road.map((p) => dist(p, [x, y])));
 const clear = (x, y, r) => taken.every((t) => dist(t, [x, y]) > t[2] + r);
 /** Is all the ground within r u one level, and walked on? */
-const even = (x, y, r, same = false) => { const g = new Set(); for (let a = -r; a <= r; a += G) for (let b = -r; b <= r; b += G) { const k = id(...cell(x + a, y + b)); g.add(walk[k] ? (same ? glyphOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
+const even = (x, y, r, same = false) => { const g = new Set(); const steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const a = (2 * p / steps - 1) * r, b = (2 * q / steps - 1) * r; const k = id(...cell(x + a, y + b)); g.add(walk[k] ? (same ? glyphOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
 let n = 0;
 /** u from a house's middle to its sides, and to its front and back, its eaves in (tools/kit/buildings; it stands on the middle of its plan). */
 const HALF = { 'river-cottage': [5.9, 4.4], 'river-cottage-wing': [6.6, 6.5], 'river-mill': [6.4, 5.5], 'academy-lodge': [9.8, 9.8] };
@@ -187,16 +212,16 @@ function plan(building, x, y, turn) {
   for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]);
   return out;
 }
-/** Stands a piece if there is room for it: r u clear of everything else, on level ground, off the road by `keep`. A house's room is its plan. */
+/** Stands a piece if there is room for it: r u clear of everything else, on level ground, off the road by `keep`, and off the track. A house's room is its plan. */
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, ...more } = {}) {
   const small = piece.startsWith('dress.'), ground = piece.startsWith('house.') ? plan(piece.slice(6), x, y, turn) : null;
-  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > 3.8) : !clear(x, y, r) || !even(x, y, clamp(r + 1, 2.4, 4), small) || roadNear(x, y) < r * 0.8 + keep) return false;
+  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > 3.8) : !clear(x, y, r) || !even(x, y, clamp(r + 1, 2.4, 4), small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && Math.min(...track.map((p) => dist(p, [x, y]))) < r * 0.8 + 1.4)) return false;
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
   const house = piece.startsWith('house.'), big = piece.startsWith('setpiece');
   objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: house ? 'building' : big ? 'setpiece' : 'vignette', ...(house ? { building: piece.slice(6) } : { piece }), at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(turn) } : { front: turn }), ...more });
   return true;
 }
-for (const r of ramps) for (let d = -LEN / 2 - 6; d <= LEN / 2 + 10; d += 4) for (const e of [-1, 1]) taken.push(r.alongX ? [r.x + d * e, r.y, 6] : [r.x, r.y + d * e, 6]);
+for (const r of [...ramps, ...(slope ? [slope] : [])]) for (let d = -LEN / 2 - 6; d <= LEN / 2 + 10; d += 4) for (const e of [-1, 1]) taken.push(r.alongX ? [r.x + d * e, r.y, 6] : [r.x, r.y + d * e, 6]);
 const mark = (mid, x, y, r = 0) => { if (r) taken.push([x, y, r]); objects.push({ id: mid, kind: 'marker', at: at(x, y) }); };
 const facing = (a) => 'ESWN'[((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4], ring = (s, a, r) => [s.x + Math.cos(a) * r, s.y + Math.sin(a) * r];
 /** A point beside the road: d u further along than stop s, o u to its up-screen side. */
@@ -206,25 +231,38 @@ const beside = (s, d, o) => { const i = clamp(s.i + Math.round(d / 2), 0, last),
 [0, 1, 2, 3].forEach((q) => { const i = 9 + (q >> 1), [ux, uy] = dir(i), e = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, road[i][0] - uy * e, road[i][1] + ux * e, 0.5); });
 
 // where the party gets up again, and how far along they are
-for (const s of spots) { const i = clamp(s.i - Math.round((s.r + 26) / 2), 6, last); mark(`before-${s.id}`, ...road[i]); }
+// (the camp has the track's two ends: `behind` is its far side. `track-<n>` lie along the track, the camp's place half way)
+for (const [mid, q] of [['before-camp', -1], ['behind-camp', 1]]) mark(mid, ...track[campAt + q * Math.round((camp.r + 24) / 2)]);
+for (let q = 0; q <= 6; q++) mark(`track-${q}`, ...track[Math.round(q < 3 ? (campAt * q) / 3 : campAt + ((track.length - 1 - campAt) * (q - 3)) / 3)]);
+for (const s of spots) if (s !== camp) { const i = clamp(s.i - Math.round((s.r + 26) / 2), 6, last); mark(`before-${s.id}`, ...road[i]); }
 const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 // the goblins: woodcutters by the road, and the camp their wood is for
 put('dress.mossy-log', camp.x, camp.y, 1.4, { turn: 'E', scale: 0.42, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
 mark('fire', camp.x, camp.y);
-const inward = Math.atan2(-camp.ny, -camp.nx), away = inward + Math.PI, offGate = (a) => Math.min(...tracks.map((t) => Math.abs(Math.atan2(Math.sin(a - t.gate), Math.cos(a - t.gate)))));
+const inward = Math.atan2(-camp.ny, -camp.nx), away = inward + Math.PI, offGate = (a) => Math.min(...gates.map((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
 mark('chief', ...ring(camp, away, 7.5), 1); mark('shaman', ...ring(camp, away + 0.8, 7), 1);
-for (let i = 0; i < 6; i++) mark(`camp-${i}`, ...ring(camp, inward + 0.6 + i * 0.95, 4.6), 0.8);
-tracks.forEach((t, q) => mark(`guard-${q}`, ...ring(camp, t.gate + 0.15, camp.r - 2.5), 1));
-[[-6, 8], [-1, 12], [4, 8], [7, 13]].forEach(([d, o], i) => mark(`cut-${i}`, ...beside(camp, d, o), 0.8));
-mark('watch', ...beside(camp, -9, 5.5), 0.8);
+for (let i = 0; i < 7; i++) mark(`camp-${i}`, ...ring(camp, inward + 0.6 + i * 0.8, 4.6), 0.8);
+gates.forEach((g, q) => mark(`guard-${q}`, ...ring(camp, g + 0.15, camp.r - 2.5), 1));
+// those by the road: they fell trees for the camp's fires, with one to look out
+const cutters = spot.cutters;
+mark('cutters', cutters.x, cutters.y);
+[[-6, 8], [-1, 12], [4, 8], [7, 13]].forEach(([d, o], i) => mark(`cut-${i}`, ...beside(cutters, d, o), 0.8));
+mark('watch', ...beside(cutters, -9, 5.5), 0.8);
 for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.tent-canvas', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI) });
 for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
-for (const t of tracks) for (const q of [-0.32, 0.32]) put('dress.spiked-barricade', ...ring(camp, t.gate + q, camp.r - 0.8), 0.6, { turn: facing(t.gate) });
-const cuts = tracks.map((t) => t.gate).sort((a, b) => a - b);
-cuts.forEach((g, i) => { const b = g + 0.24, e = (cuts[i + 1] ?? cuts[0] + Math.PI * 2) - 0.24, k = Math.max(3, Math.round((e - b) / 0.32)); objects.push({ id: `palisade-${i}`, kind: 'fence', name: "the camp's palisade", style: 'paling', h: 1.9, pts: Array.from({ length: k + 1 }, (_, q) => at(...ring(camp, b + ((e - b) * q) / k, camp.r - 1.6))) }); });
-for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(camp, d, o), 1.4, { turn: 'E' });
+for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.spiked-barricade', ...ring(camp, g + q, camp.r - 0.8), 0.6, { turn: facing(g), keep: 0 });
+// what they are afraid of lies west, so that is the side they have fenced: palings, and whatever else they could drag there
+const toTown = Math.atan2(spot.town.y - camp.y, spot.town.x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+{
+  let run = [], n = 0;
+  const end = () => { if (run.length > 1) objects.push({ id: `palisade-${n++}`, kind: 'fence', name: "the camp's palisade", style: 'paling', h: 1.9, pts: run.map((p) => at(...p)) }); run = []; };
+  for (let a = -1.9; a <= 1.9; a += 0.19) { const q = toTown + a, gap = Math.abs(Math.abs(a) - 0.95) < 0.12; if (offGate(q) < 0.24 || gap) end(); else run.push(ring(camp, q, camp.r - 1.6)); }
+  end();
+  for (const a of [-0.95, 0.95]) put('dress.cart', ...ring(camp, toTown + a, camp.r - 1.6), 1.2, { turn: facing(toTown + a + Math.PI / 2), keep: 0 });
+}
+for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(cutters, d, o), 1.4, { turn: 'E' });
 
 // the ambush: a cart stands across the road, and they wait past the edge of the screen from the cart: some up the road, the rest up the slope behind you
 const trap = spot.ambush;
@@ -278,7 +316,21 @@ const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-r
 for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 30; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1; if (put(piece, road[i][0] + uy * side * o, road[i][1] - ux * side * o, r)) break; }
 // the land's own trees that stand on open ground, and the wood behind them
 let trees = 0;
-for (const t of L.trees) if (t[0] > x0 + 8 && t[1] > y0 + 8 && t[0] < x0 + W * G - 8 && t[1] < y0 + H * G - 8 && kindAt(t[0], t[1]) === 'G' && !veils(id(...cell(t[0], t[1]))) && !spots.some((s) => dist([s.x, s.y], t) < s.r) && dist(glade, t) > 16 && put(t[5] ? 'setpiece.tree-pine' : 'setpiece.tree-oak', t[0], t[1], 2.4, { keep: 4 })) trees++;
+for (const t of L.trees) if (t[0] > x0 + 8 && t[1] > y0 + 8 && t[0] < x0 + W * G - 8 && t[1] < y0 + H * G - 8 && kindAt(t[0], t[1]) === 'G' && !veils(id(...cell(t[0], t[1]))) && !spots.some((s) => dist([s.x, s.y], t) < s.r) && put(t[5] ? 'setpiece.tree-pine' : 'setpiece.tree-oak', t[0], t[1], 2.4, { keep: 4 })) trees++;
+// the step across it is a drop nobody sees from above when the high side is nearer the camera: stones and logs lie along its edge
+if (slope && !slope.alongX) {
+  const up = slope.to < slope.from ? -slope.s : slope.s, line = slope.y - (slope.to < slope.from ? slope.s : -slope.s) * LEN / 2;
+  for (let d = -46, q = 0; d <= 46; d += 3.2) if (Math.abs(d) > 9) for (const o of [2.6, 4, 6]) if (put(q % 3 === 1 ? 'dress.dry-boulder' : 'dress.mossy-log', slope.x + d, line + up * o, 1.3, { turn: 'S' })) { q++; break; }
+}
+// the open wood inside the bend: clumps of trees to walk between, none by the track or a fight, or where they would stand before one
+let clumps = 0;
+for (let q = 0; q < 900 && clumps < 26; q++) {
+  const i = Math.floor(rnd() * track.length), a = rnd() * Math.PI * 2, c = [track[i][0] + Math.cos(a) * reachOf(i) * rnd() ** 0.6, track[i][1] + Math.sin(a) * reachOf(i) * rnd() ** 0.6];
+  if (roadNear(...c) < 15 || Math.min(...track.map((p) => dist(p, c))) < 7.5 || spots.some((s) => dist([s.x, s.y], c) < s.r + 7 || (c[1] > s.y && c[1] - s.y < s.r + VEIL + 6 && Math.abs(c[0] - s.x) < s.r + 3)) || !clear(...c, 7)) continue;
+  let got = 0;
+  for (let k = 0, m = 2 + Math.floor(rnd() * 3); k < m; k++) { const u = (k / m) * Math.PI * 2 + rnd(), d = k ? 3.6 + rnd() * 2 : 0; if (put(rnd() < 0.55 ? 'setpiece.tree-pine' : rnd() < 0.6 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', c[0] + Math.cos(u) * d, c[1] + Math.sin(u) * d, 1.6)) got++; }
+  if (got) clumps++;
+}
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 5.4, margin: 1.4, seed: 5 });
 objects.push(...flights);
 

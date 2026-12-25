@@ -22,7 +22,7 @@ const FINE = Math.min(4, Math.max(0, Math.round(Number(new URLSearchParams(locat
 const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
 const CELL = SIZE.x / WIND.n.x;
 /** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
-const BODIES = 8, SPARKS = 16;
+const BODIES = 8, SPARKS = 16, EMITS = 4;
 /** Seconds after letting go until the last smoke has gone. */
 const REST = 7;
 
@@ -54,6 +54,12 @@ const SCENE = /* glsl */ `
 uniform vec3 uOrg, uNoz, uDir;      // the box's low corner; where the flame leaves the hand; its way (level)
 uniform float uTime, uDt, uOn, uReach, uHalf, uFloor, uSpeed, uHot, uTwist;
 uniform vec4 uBody[${BODIES}];      // x, z, radius, height (0: none)
+uniform float uBurn[${BODIES}];     // how hard each of them burns (0: not)
+uniform float uKind;                // 0 fire, 1 frost, 2 steam, 3 water, 4 life
+uniform vec4 uEmA[${EMITS}], uEmB[${EMITS}]; // small fires of their own, each along a line: from (xyz, radius) to (xyz, how hot; 0: none)
+uniform vec3 uEmV[${EMITS}];        // and how fast each throws its fire (u/s)
+uniform float uGround;              // 1: something burns or steams on the floor (tGround, one texel a cell of wind)
+uniform sampler2D tGround;
 uniform vec4 uBl;                   // a nova or burst: its centre x, z; how far out its front is (u); how strongly it's fed (0: none going)
 uniform vec4 uBlA;                  // which way it faces (rad), how far to either side (rad; a nova's is pi), its front's speed (u/s), its height (u)
 // how deep a point is inside a body: 1 in it, 0 clear; out: the way out of it
@@ -108,6 +114,40 @@ float blast(vec3 w, out vec3 away) {
   float tall = uBlA.w * (0.55 + 0.75 * vnoise3(vec3(away.xz * (1.5 + uBl.z * 0.9) + 20.0, uTime * 3.0)));
   return smoothstep(-0.15, 0.2, b) * (1.0 - smoothstep(wide * 0.5, wide, b)) * edge * (1.0 - smoothstep(tall * 0.6, tall, w.y - uFloor));
 }
+// the small fires at w (a fireball, a campfire): how hot, and which way they're thrown
+float small(vec3 w, out vec3 way) {
+  float k = 0.0; way = vec3(0.0);
+  for (int i = 0; i < ${EMITS}; i++) {
+    if (uEmB[i].w <= 0.0) continue;
+    vec3 a = uEmA[i].xyz, ab = uEmB[i].xyz - a; float r = uEmA[i].w;
+    // (thinner and cooler toward where it was: a flying ball leaves a tail, not a pipe)
+    float at1 = clamp(dot(w - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0), d = length(w - a - ab * at1) / (r * mix(0.6, 1.0, at1));
+    if (d > 1.2) continue;
+    float n = mix(0.55, 1.0, smoothstep(0.3, 0.65, vnoise3(w * (1.1 / r) - vec3(0.0, uTime * 4.0, 0.0)))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
+    if (k1 > k) { k = k1; way = uEmV[i]; }
+  }
+  return k;
+}
+// what comes off the floor (a Fire patch, a frost fog, a steam cloud) and off burning bodies at w: how much
+float seeps(vec3 w) {
+  float hh = w.y - uFloor, k = 0.0;
+  if (uGround > 0.0 && hh < 1.0) {
+    float on = smoothstep(0.25, 0.7, textureLod(tGround, (w.xz - uOrg.xz) / (CELL * WN.xz), 0.0).r);
+    if (on > 0.0) {
+      // tongues that come and go, not a slab
+      float lick = uKind < 0.5 ? smoothstep(0.5, 0.72, 0.65 * vnoise3(vec3(w.xz * 2.4, uTime * 1.6)) + 0.35 * vnoise3(vec3(w.xz * 5.2 + 9.0, uTime * 2.6))) : smoothstep(0.35, 0.72, vnoise3(vec3(w.xz * 1.9, uTime * 0.5))), tall = uKind < 0.5 ? 0.1 + 0.5 * lick : uKind < 1.5 ? 0.3 + 0.2 * lick : 0.5 + 0.4 * lick;
+      k = on * (1.0 - smoothstep(tall * 0.5, tall, hh)) * (uKind < 0.5 ? mix(0.3, 0.9, lick) : mix(0.4, 0.8, lick));
+    }
+  }
+  for (int i = 0; i < ${BODIES}; i++) {
+    if (uBurn[i] <= 0.0 || uBody[i].w <= 0.0) continue;
+    vec4 b = uBody[i]; float r = length(w.xz - b.xy) / b.z;
+    if (r > 1.7 || hh > b.w) continue;
+    float lick = smoothstep(0.35, 0.7, vnoise3(vec3(w.xz * 2.6 + float(i) * 9.0, w.y * 1.5 - uTime * 3.0)));
+    k = max(k, (0.45 + 0.55 * uBurn[i]) * smoothstep(0.75, 1.0, r) * (1.0 - smoothstep(1.2, 1.6, r)) * (1.0 - smoothstep(0.5, 1.0, hh / b.w)) * mix(0.3, 0.95, lick));
+  }
+  return k;
+}
 // the jet at w: x how far out it is (u), y 0 in the middle to 1 at the spell's edge
 vec2 jet(vec3 w) {
   vec3 d = w - uNoz; float s = dot(d, uDir);
@@ -132,13 +172,13 @@ void main() {
   wind: /* glsl */ `
 uniform sampler2D tWind, tCurl, tHeat;
 uniform vec3 uShift;
-uniform float uSwirl, uLift, uRough;
+uniform float uSwirl, uLift, uRough, uLiftS, uCast;
 void main() {
   ivec3 c = here(WN, WT), sh = ivec3(round(uShift)); vec3 p = vec3(c) + 0.5, w = uOrg + p * CELL;
   vec3 v0 = at(tWind, p + uShift, WN, WT).xyz, v = at(tWind, p + uShift - v0 * uDt / CELL, WN, WT).xyz;
   vec4 h = at(tHeat, (p + uShift) * FINE, HN, HT);
   // heat rises, more once it has slowed
-  v.y += (h.x * uLift + h.y * 4.5) * uDt;
+  v.y += (h.x * uLift + h.y * uLiftS) * uDt;
   // swirls the grid would smear away are spun up again (vorticity confinement)
   #define W(a, b, d) cellOf(tCurl, c + sh + ivec3(a, b, d), WN, WT).w
   vec3 g = vec3(W(1, 0, 0) - W(-1, 0, 0), W(0, 1, 0) - W(0, -1, 0), W(0, 0, 1) - W(0, 0, -1));
@@ -166,8 +206,10 @@ void main() {
     vec3 want = bo * uBlA.z * (0.8 + 0.4 * vnoise3(w * 1.5)) + kick * uBlA.z * uRough * 0.6 + vec3(-bo.z, 0.0, bo.x) * uBlA.z * uTwist;
     v = mix(want, v, exp(-24.0 * bl * (1.0 - 0.95 * lee(w)) * uDt));
   }
+  vec3 sv; float sm = small(w, sv);
+  if (sm > 0.0) v = mix(v, sv, 1.0 - exp(-uDt * 30.0 * sm));
   // the air stops it where the spell stops
-  float past = max(j.x, length(w.xz - uNoz.xz)) / uReach;
+  float past = uCast > 0.0 ? max(j.x, length(w.xz - uNoz.xz)) / uReach : 0.0;
   v.xz *= exp(-uDt * (0.7 + 7.0 * smoothstep(0.9, 1.2, past)));
   v.y *= exp(-uDt * 1.2);
   // what strikes a body goes round it and up its front: none of it is lost, it only turns
@@ -236,7 +278,8 @@ void main() {
   float src = (1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
   vec4 fwd = cellOf(tFwd, c, HN, HT);
   vec3 bo; float bl = blast(w, bo) * uBl.w * (1.0 - lee(w));
-  if (src <= 0.0 && bl <= 0.0 && fwd.x + fwd.y < 0.004) { o = vec4(0.0); return; }
+  vec3 sv; float sp = max(seeps(w), small(w, sv));
+  if (src <= 0.0 && bl <= 0.0 && sp <= 0.0 && fwd.x + fwd.y < 0.004) { o = vec4(0.0); return; }
   vec4 h = fwd + 0.5 * (cellOf(tHeat, c + s, HN, HT) - cellOf(tBwd, c, HN, HT));
   // never more or less than there was where it came from
   vec4 lo = vec4(9.0), hi = vec4(-9.0);
@@ -246,7 +289,7 @@ void main() {
   // it burns down at its own pace here and there, so the flame tears into tongues instead of shrinking evenly
   float n = vnoise3(w * 2.3 + vec3(0.0, -uTime * 2.2, 0.0)), was = h.x;
   h.x = max(0.0, h.x - uDt / uLife * (0.35 + 0.5 * n + 1.3 * (1.0 - h.z) * (1.0 - h.z)) * (0.7 + 1.1 * (1.0 - h.x)));
-  h.y = h.y * exp(-uDt * (0.35 + 1.6 * smoothstep(0.45, 0.95, p.y / HN.y))) + max(0.0, was - h.x) * uSmoke * (1.0 - smoothstep(0.1, 0.5, h.x));
+  h.y = h.y * exp(-uDt * (0.35 + 1.6 * smoothstep(0.45, 0.95, p.y / HN.y))) + max(0.0, was - h.x) * uSmoke * (uKind > 0.5 ? 1.0 : 1.0 - smoothstep(0.1, 0.5, h.x));
   h.y = max(0.0, h.y - uDt * (0.05 + 0.12 * n));
   // fresh fire at the hand
   // (solid at the hand, then in gusts flying out with the jet, so it leaves in tongues and not as a hose)
@@ -254,6 +297,7 @@ void main() {
   float puff = mix(1.0, smoothstep(0.36, 0.62, 0.65 * vnoise3(g) + 0.35 * vnoise3(g * 2.3 + 5.0)), smoothstep(0.25, 1.2, j.x));
   float in2 = src * min(puff, 1.0) * (1.0 - lee(w));
   h.x = max(h.x, in2);
+  if (sp > h.x) { h.x = sp; h.z = mix(h.z, 0.35 + 0.6 * vnoise3(vec3(w.xz * 3.0, uTime * 2.0)), 0.5); }
   // the grain of it (z): rich and lean threads thrown out side by side, which the wind then draws out and rolls up
   vec3 gr = vec3(dot(w - uNoz, vec3(-uDir.z, 0.0, uDir.x)) / (0.25 + max(j.x, 0.0) * 0.45) * 10.0, (w.y - uNoz.y) * 9.0, j.x * 1.8 - uTime * uSpeed * 1.5);
   float grain = smoothstep(0.25, 0.75, 0.6 * vnoise3(gr) + 0.4 * vnoise3(gr * 2.1 + 9.0));
@@ -268,7 +312,7 @@ void main() {
     h.x = max(h.x, bl * mix(0.55, 1.0, tongue)); h.z = mix(h.z, max(tongue, smoothstep(0.6, 1.0, uHot) * 0.6), clamp(bl * 1.5, 0.0, 1.0));
   }
   // four and five: a lance of the hottest fire down the middle
-  float lance = smoothstep(0.55, 0.85, uHot) * uOn * smoothstep(-0.1, 0.05, j.x) * (1.0 - smoothstep(0.3, 0.5, j.x / uReach)) * (1.0 - smoothstep(0.14, 0.3, length(cross(w - uNoz, uDir)))) * (1.0 - lee(w));
+  float lance = step(uKind, 0.5) * smoothstep(0.55, 0.85, uHot) * uOn * smoothstep(-0.1, 0.05, j.x) * (1.0 - smoothstep(0.3, 0.5, j.x / uReach)) * (1.0 - smoothstep(0.14, 0.3, length(cross(w - uNoz, uDir)))) * (1.0 - lee(w));
   h.x = max(h.x, lance); h.z = max(h.z, lance);
   // where it strikes a body it piles up and burns brighter
   vec3 off; float skin = nearBody(w, off), hit = skin * smoothstep(1.0, 6.0, -dot(v, off) + length(v) * 0.5) * smoothstep(0.1, 0.4, h.x) * (1.0 - lee(w));
@@ -307,7 +351,7 @@ void main() {
 /** The flame drawn: a march through the heat, front to back, few colours, dark soot behind it. */
 const FLAME = /* glsl */ `
 #include <packing>
-uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint, uJet; uniform vec3 uNoz, uDir;
+uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint, uJet, uKind; uniform vec3 uNoz, uDir;
 in vec3 vWorld; out vec4 fxColor;
 ${HASH}
 ${NOISE}
@@ -365,6 +409,46 @@ void main() {
     // lean threads are cooler and thinner than rich ones: the flame opens up between them
     float h0 = d.x * (0.62 + 0.5 * d.z) + fine * uDetail * smoothstep(0.02, 0.25, d.x) * (1.0 - smoothstep(0.9, 1.0, d.x));
     float body = smoothstep(uCut, uCut + 0.12, h0), soot = smoothstep(0.03, 0.5, d.y + fine * 0.25 * smoothstep(0.0, 0.1, d.y)) * (1.0 - body);
+    if (uKind > 3.5) {
+      // life: strands of green and gold light drawn out by the air, seen through
+      float m = d.x + d.y * 0.4, strand = smoothstep(0.5, 0.95, d.z + fine * 0.25), glow = smoothstep(0.04, 0.5, m);
+      vec3 lc = mix(vec3(0.0, 0.3, 0.06), vec3(0.25, 0.95, 0.06), smoothstep(0.0, 0.45, strand)); lc = mix(lc, vec3(1.9, 1.25, 0.08), smoothstep(0.55, 1.0, strand) * smoothstep(0.25, 0.7, m));
+      float al = 1.0 - exp(-ST * glow * (0.12 + 3.2 * strand));
+      acc += vec4(lc * al, al) * (1.0 - acc.a);
+      t += ST * 1.3;
+      continue;
+    }
+    if (uKind > 2.5) {
+      // water: a skin where it is thick enough, lit by how it leans; foam where it is torn or fresh off a splash
+      float m = d.x * (0.75 + 0.4 * d.z) + fine * 0.5 * smoothstep(0.02, 0.2, d.x), dens = smoothstep(0.2, 0.3, m);
+      if (dens <= 0.0) { t += ST; continue; }
+      const float E = 0.14;
+      vec3 nr = vec3(heat(w + vec3(E, 0.0, 0.0)).x - heat(w - vec3(E, 0.0, 0.0)).x, heat(w + vec3(0.0, E, 0.0)).x - heat(w - vec3(0.0, E, 0.0)).x, heat(w + vec3(0.0, 0.0, E)).x - heat(w - vec3(0.0, 0.0, E)).x);
+      nr = -nr / (length(nr) + 0.05) + fine * vec3(0.9, 0.4, -0.7); nr /= length(nr) + 1e-3;
+      float up = 0.5 + 0.5 * nr.y, gl = pow(max(dot(nr, normalize(vec3(-0.45, 0.75, 0.4) - rd)), 0.0), 24.0), rim = pow(1.0 - abs(dot(nr, rd)), 2.0);
+      float foam = smoothstep(0.62, 0.8, d.z + fine * 0.9 + (0.45 - d.x) * 0.35);
+      vec3 wc = mix(vec3(0.01, 0.1, 0.2), vec3(0.05, 0.36, 0.56), up) + vec3(0.12, 0.35, 0.42) * rim * 0.6;
+      wc = mix(wc, vec3(0.72, 0.88, 0.95) * (0.55 + 0.5 * up), foam * 0.8) + vec3(1.6) * gl;
+      float aw = 1.0 - exp(-ST * dens * 9.0);
+      acc += vec4(wc * aw, aw) * (1.0 - acc.a);
+      t += ST;
+      continue;
+    }
+    if (uKind > 0.5) {
+      // frost and steam: one mist, thick where it is fresh, in a few steps of light; no glow of its own
+      float m = d.x * (0.7 + 0.4 * d.z) + d.y * 0.8, dens = smoothstep(0.1, 0.75, m * (0.55 + 0.75 * d.z) + fine * (uKind < 1.5 ? 0.55 : 0.9) * smoothstep(0.04, 0.3, m));
+      vec3 up = heat(w + vec3(-0.12, 0.22, 0.08)); float mu = up.x * (0.7 + 0.4 * up.z) + up.y * 0.8;
+      float li = clamp((m - mu) * 2.6 + 0.1 + fine * 0.8 + (d.z - 0.5) * 0.45 + d.x * 0.3, 0.0, 1.0);
+      if (uKind < 1.5) li = mix(li, floor(li * 4.0 + 0.5) / 4.0, 0.45);
+      vec3 mc = uKind < 1.5 ? mix(mix(vec3(0.03, 0.13, 0.36), vec3(0.14, 0.42, 0.78), smoothstep(0.0, 0.45, li)), vec3(0.8, 1.05, 1.2), smoothstep(0.4, 0.95, li))
+        : mix(mix(vec3(0.13, 0.115, 0.14), vec3(0.36, 0.33, 0.33), smoothstep(0.0, 0.45, li)), vec3(0.95, 0.9, 0.82), smoothstep(0.4, 0.95, li));
+      // steam is warm where it leaves the hand
+      if (uKind > 1.5) mc += vec3(0.5, 0.2, 0.05) * smoothstep(0.75, 1.0, d.x) * 0.5;
+      float am = 1.0 - exp(-ST * 1.3 * dens * uThick * (0.7 + 0.8 * d.x));
+      acc += vec4(mc * am, am) * (1.0 - acc.a);
+      t += ST * 1.3;
+      continue;
+    }
     // which way the heat falls off: a roll's top is brighter than its underside, so it has a shape
     vec3 u3 = heat(w + vec3(-0.1, 0.2, 0.06));
     float lit = clamp((d.x * (0.62 + 0.5 * d.z) - u3.x * (0.62 + 0.5 * u3.z)) * 2.6 + 0.35, 0.0, 1.0);
@@ -399,10 +483,11 @@ void main() {
   gl_PointSize = max(1.5, uPx * 0.06 * (0.5 + 0.5 * s.w) / -mv.z);
 }`;
 const SPARK_FRAG = /* glsl */ `
-in float vLife; out vec4 fxColor;
+uniform float uKind; in float vLife; out vec4 fxColor;
 void main() {
   float m = 1.0 - smoothstep(0.25, 1.0, length(gl_PointCoord * 2.0 - 1.0));
   vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(3.2, 1.7, 0.3), smoothstep(0.15, 0.8, vLife));
+  if (uKind > 0.5) c = uKind < 1.5 ? vec3(1.3, 1.9, 2.4) : uKind > 3.5 ? vec3(2.2, 2.4, 0.7) : uKind > 2.5 ? vec3(0.8, 1.3, 1.6) : vec3(1.1);
   fxColor = vec4(c, 1.0) * m * smoothstep(0.0, 0.2, vLife);
 }`;
 
@@ -414,8 +499,19 @@ export interface Blast { x: number; z: number; r: number; face: number; half: nu
 /** Seconds its front takes to reach a nova of one rune's radius (4.2 u); a bigger one takes longer, so fronts all run at one speed. */
 const RUN = 0.34, RUN_R = 4.2;
 
+/** What the air carries. Frost sinks and creeps, steam swells and rises, water falls; life is light, and only drifts. */
+export type Kind = 'fire' | 'frost' | 'steam' | 'water' | 'life';
+const KINDS: readonly Kind[] = ['fire', 'frost', 'steam', 'water', 'life'];
+/** A body in the way; burn: how hard it burns, 0..1. */
+export interface Body { x: number; z: number; r: number; h: number; burn?: number }
+/** A small fire along a line a-b, its radius, how hot (0..1) and how fast it throws its fire (u/s). */
+export interface Emit { a: readonly [number, number, number]; b: readonly [number, number, number]; r: number; hot: number; v: readonly [number, number, number] }
+/** What burns without being cast: what seeps from the floor at (x, z), 0..1, and the small fires; the middle of the box
+ * while nothing is being cast, and how big its cells of wind are (a small fire wants small ones); how long its flames last, beside the spray's (0.75 unless given). */
+export interface Ground { at: ((x: number, z: number) => number) | null; x: number; z: number; emits?: readonly Emit[]; cell?: number; life?: number }
+
 type RT = THREE.WebGLRenderTarget;
-type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor?: number];
+type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor?: number, kind?: Kind, ground?: Ground | null];
 const target = (g: { n: THREE.Vector3; cols: number; rows: number }, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter): RT =>
   new THREE.WebGLRenderTarget(g.n.x * g.cols, g.n.z * g.rows, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: filter, magFilter: filter, depthBuffer: false, generateMipmaps: false });
 
@@ -434,7 +530,8 @@ export class FluidFlame {
     uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
-    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 },
+    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
+    uEmA: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmB: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmV: { value: Array.from({ length: EMITS }, () => new THREE.Vector3()) }, tGround: { value: null as THREE.Texture | null },
     tWind: { value: null as THREE.Texture | null }, tCurl: { value: null as THREE.Texture | null }, tHeat: { value: null as THREE.Texture | null },
     tDiv: { value: null as THREE.Texture | null }, tPress: { value: null as THREE.Texture | null }, tFwd: { value: null as THREE.Texture | null }, tBwd: { value: null as THREE.Texture | null }, tSpark: { value: null as THREE.Texture | null },
   };
@@ -492,8 +589,10 @@ export class FluidFlame {
     this.group.visible = false;
   }
 
+  private readonly mask = new THREE.DataTexture(new Uint8Array(WIND.n.x * WIND.n.z), WIND.n.x, WIND.n.z, THREE.RedFormat);
   private blast: Blast | null = null;
   private blastAge = 0;
+  private sinceCast = 9;
   /** Set a nova or burst off; step() then runs it. */
   start(r: THREE.WebGLRenderer, b: Blast): void {
     const S = this.S, nova = b.half > 3, cell = nova ? Math.max(CELL, ((b.r * 1.15 + 0.8) * 2) / WIND.n.x) : CELL;
@@ -533,18 +632,21 @@ export class FluidFlame {
    */
   step(r: THREE.WebGLRenderer, ...rest: Rest): void {
     // (idle air costs nothing, and would drag the figure down)
-    if (rest[1] || this.blast || this.idle < REST - 0.1) this.timed(r, () => this.advance(r, ...rest)); else this.advance(r, ...rest);
+    if (rest[1] || this.blast || rest[6]?.at || this.idle < REST - 0.1) this.timed(r, () => this.advance(r, ...rest)); else this.advance(r, ...rest);
   }
 
-  private advance(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor = 0): void {
+  private advance(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor = 0, kind: Kind = 'fire', ground: Ground | null = null): void {
     const S = this.S;
     let b = this.blast;
     const run = b ? RUN * Math.min(3, Math.max(0.7, b.r / RUN_R)) : 1;
     if (b && (this.blastAge += dt) > run) b = this.blast = null;
-    this.idle = spray || b ? 0 : this.idle + dt;
+    if (KINDS[S.uKind.value] !== kind) { const keepB = b, age = this.blastAge; this.clear(r); this.blast = keepB; this.blastAge = age; S.uKind.value = KINDS.indexOf(kind); }
+    const alight = kind === 'fire' && bodies.some((x) => x.burn), seeping = !!ground && (!!ground.at || alight || !!ground.emits?.length), fine = ground?.cell ?? CELL;
+    if (seeping && !spray && !b && this.idle >= 1 && S.uCell.value !== fine) { this.clear(r); S.uCell.value = fine; }
+    this.idle = spray || b || seeping ? 0 : this.idle + dt;
     this.group.visible = this.idle < REST;
     if (!this.group.visible) { this.placed = false; return; }
-    this.tick++;
+    this.tick++; this.sinceCast = spray || b ? 0 : this.sinceCast + dt;
     S.uTime.value += dt; S.uDt.value = dt; S.uTick.value = (this.tick % 9973) * 7; S.uFloor.value = floor;
     S.uOn.value = spray ? 1 : 0; S.uBl.value.w = 0;
     const cell = S.uCell.value, size = WIND.n.clone().multiplyScalar(cell);
@@ -574,7 +676,28 @@ export class FluidFlame {
       if (!this.placed) { S.uOrg.value.copy(org); this.placed = true; }
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round(); S.uOrg.value.copy(org);
       this.box.copy(org);
+    } else if (seeping && ground) {
+      const want = new THREE.Vector3(ground.x - size.x / 2, floor, ground.z - size.z / 2);
+      if (!this.placed) { this.box.copy(want); S.uOrg.value.copy(want).divideScalar(cell).round().multiplyScalar(cell).setY(floor); this.placed = true; }
+      this.box.lerp(want, 1 - Math.exp(-dt * 5));
+      const org = this.box.clone().divideScalar(cell).round().multiplyScalar(cell).setY(floor);
+      S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round(); S.uOrg.value.copy(org);
     } else S.uShift.value.set(0, 0, 0);
+    // what lies on the floor under the box, a texel a cell of wind
+    const spots: THREE.Box3[] = [];
+    S.uGround.value = ground?.at ? 1 : 0;
+    if (ground?.at) {
+      const px = this.mask.image.data as Uint8Array, n = WIND.n.x, all = new THREE.Box3(), p = new THREE.Vector3();
+      for (let j = 0, k = 0; j < WIND.n.z; j++) for (let i = 0; i < n; i++, k++) {
+        const x = S.uOrg.value.x + (i + 0.5) * cell, z = S.uOrg.value.z + (j + 0.5) * cell, v = ground.at(x, z);
+        px[k] = Math.round(255 * Math.min(1, v)); if (v > 0) all.expandByPoint(p.set(x, 0, z));
+      }
+      this.mask.magFilter = this.mask.minFilter = THREE.LinearFilter; this.mask.needsUpdate = true; S.tGround.value = this.mask;
+      if (!all.isEmpty()) spots.push(all.expandByScalar(1.2));
+    }
+    bodies.forEach((x, i) => { if (i < BODIES) S.uBurn.value[i] = kind === 'fire' && ground ? x.burn ?? 0 : 0; if (S.uBurn.value[i]) spots.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x.x, 0, x.z), new THREE.Vector3(3, 1, 3))); });
+    S.uCast.value = spray || this.sinceCast < 1.5 ? 1 : 0;
+    for (let i = 0; i < EMITS; i++) { const e = ground?.emits?.[i]; if (!e) { S.uEmB.value[i].w = 0; continue; } S.uEmA.value[i].set(...e.a, e.r); S.uEmB.value[i].set(...e.b, e.hot); S.uEmV.value[i].set(...e.v); spots.push(new THREE.Box3().setFromPoints([new THREE.Vector3(...e.a), new THREE.Vector3(...e.b)]).expandByScalar(e.r + 1)); }
     S.uBody.value.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.h); else v.set(0, 0, 0, 0); });
     S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; 
     // what the runes change besides size and colour: one is a lazy lick of fire (its smoke kept thin: a small flame is soon lost in it); five a fast, clean, spinning jet
@@ -583,6 +706,15 @@ export class FluidFlame {
     S.uSpeed.value *= 1 - 0.3 * less + 0.2 * more; S.uLift.value *= 1 + 0.2 * less - 0.4 * more;
     // a nova or burst burns out behind its front, so it stays a ring
     if (!S.uJet.value) { S.uLife.value *= LOOK.blastLife; S.uSmoke.value *= LOOK.blastSmoke; S.uTwist.value *= 1.3; }
+    S.uLiftS.value = 4.5;
+    // a floor or a body burns low and steadily: shorter flames, and hardly any smoke or it would hide them
+    if (kind === 'fire' && !spray && seeping && this.sinceCast > 1) { S.uSmoke.value = LOOK.smoke * 0.25; S.uLife.value = LOOK.life * (ground?.life ?? 0.75); }
+    // frost falls and creeps outward; steam swells, rises and hangs
+    if (kind === 'frost') { S.uLift.value = -9; S.uLiftS.value = -5; S.uSwell.value = 0; S.uLife.value = 0.7; S.uSmoke.value = 0.9; }
+    if (kind === 'steam') { S.uLift.value = 7; S.uLiftS.value = 3; S.uSwell.value = LOOK.swell * 1.2; S.uLife.value = 0.55; S.uSmoke.value = 0.6; }
+    // water keeps its shape, falls, and is gone soon after it lands
+    if (kind === 'water') { S.uLift.value = -16; S.uLiftS.value = 0; S.uSwell.value = 0; S.uLife.value = 0.75; S.uSmoke.value = 0; S.uRough.value *= 0.8; }
+    if (kind === 'life') { S.uLift.value = 3; S.uLiftS.value = 1.5; S.uSwell.value = 0; S.uLife.value = 1.1; S.uSmoke.value = 0.4; S.uTwist.value = LOOK.twist; }
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;
     const flip = (p: RT[]): void => { p.reverse(); };
@@ -604,7 +736,10 @@ export class FluidFlame {
     const lo = S.uOrg.value.clone(), hi = lo.clone().add(size);
     if (spray || b) {
       const n = S.uNoz.value, nova = b && b.half > 3, e = n.clone().addScaledVector(S.uDir.value, nova ? 0 : S.uReach.value * 1.15), wide = 1.2 + S.uReach.value * (nova ? 1.15 : b ? Math.sin(Math.min(b.half, 1.5)) * 0.9 : 0.3);
-      const near = n.clone().min(e).subScalar(wide), far = n.clone().max(e).addScalar(wide);
+      spots.push(new THREE.Box3().setFromPoints([n, e]).expandByScalar(wide));
+    }
+    if (spots.length) {
+      const { min: near, max: far } = spots.reduce((a, x) => a.union(x), new THREE.Box3());
       if (this.fresh) { this.lo.copy(near); this.hi.copy(far); this.fresh = false; }
       const k = 1 - Math.exp(-dt * 0.8);   // it grows at once and shrinks slowly, behind the smoke
       this.lo.set(Math.min(near.x, this.lo.x + (near.x - this.lo.x) * k), 0, Math.min(near.z, this.lo.z + (near.z - this.lo.z) * k));
@@ -612,6 +747,6 @@ export class FluidFlame {
     }
     lo.x = Math.max(lo.x, this.lo.x); lo.z = Math.max(lo.z, this.lo.z); hi.x = Math.min(hi.x, this.hi.x); hi.z = Math.min(hi.z, this.hi.z);
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
-    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick; D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
+    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
 }

@@ -12,6 +12,7 @@ topic: Enemies
 **Moves.** The user, on the first ones: "Skeleton holds weapon weird while running", "Skeleton attack animation also looks wrong. And bruiser and dead knight attack is very sluggish". So:
 - The skeleton holds its pitchfork in both hands past its hip, pointing ahead, and stabs with both. Across its belly it read as a tray.
 - The bruiser's club lands about half a second into its blow and the knight's sword a little later, where Meshy's clip took one and a half.
+- Both swing over and straight down with two hands, and the knight's edge leads. The user, playing it: "the dead knight seems to hit with the side of the sword".
 
 **Rejected.**
 - The first concepts, thin and realistic: they don't match the goblins and wizards.

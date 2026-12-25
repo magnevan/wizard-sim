@@ -284,6 +284,7 @@ uniform vec3 uOrg; uniform float uTime; uniform sampler2D tHeat, tWind;
 // hot to going out; uHot 0 (one rune: a low red fire) .. 0.5 (three) .. 1 (five: white and gold)
 vec3 flameCol(float h, float far) {
   float a = clamp(uHot * 2.0, 0.0, 1.0), b = clamp(uHot * 2.0 - 1.0, 0.0, 1.0);
+  if (uTint > 1.5) b = smoothstep(0.55, 0.72, uHot);   // (half blue is violet, so four runes are all the way there)
   // the hottest fire's colours: gold, white (paler all through, orange only at its rim) or blue (gold and orange further out, where it cools; far: 0 at the hand, 1 at its reach)
   vec3 t0 = vec3(3.6, 2.9, 1.5), t1 = vec3(3.0, 1.3, 0.1), t2 = vec3(2.5, 0.5, 0.02), t3 = vec3(1.7, 0.12, 0.03), t4 = vec3(0.5, 0.02, 0.02);
   if (uTint > 0.5 && uTint < 1.5) { t0 = vec3(3.8, 3.7, 3.4); t1 = vec3(3.4, 2.5, 1.1); t2 = vec3(2.9, 1.15, 0.1); t3 = vec3(2.1, 0.28, 0.02); }

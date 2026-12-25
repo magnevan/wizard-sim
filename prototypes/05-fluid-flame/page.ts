@@ -32,7 +32,7 @@ function size(): void {
   renderer.setPixelRatio(FILM ? 1 : Math.min(devicePixelRatio, 1.5)); renderer.setSize(W, H);
   cam.aspect = W / H; cam.updateProjectionMatrix();
 }
-addEventListener('resize', size); size();
+new ResizeObserver(size).observe($('view')); size();
 function place(w: World): void {
   // the game's camera; a tall phone sees as much ground across as it can
   const view = FILM ? Number(q.get('view') ?? 16) : Math.min(30, Math.max(17, 17 / Math.max(0.55, W / H))), dist = (view * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));

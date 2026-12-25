@@ -33,9 +33,9 @@ const FULL = 1.05, FIRST = 0.16;
 /** u the sheet's outline is from the basin's middle: in behind the wall's face, under its coping. */
 const SHEET = 17.7;
 /** The source's light: its colour, and how far out the web of it on the stone under the stream reaches, u. */
-const LIGHT = 0x35b4e6, GLOW = 2.65;
-/** The light the mended well throws on the steps and the grass: from between the arms and from in front of them (u out from the well, u up, how strong, how far it reaches). */
-const THROWS = [[0, 0, 2.6, 44, 6], [1.4, 2.8, 2.4, 12, 4]] as const;
+const LIGHT = 0x35b4d2, GLOW = 2.65;
+/** The light the mended well throws on the steps and the grass, faint enough that the arms round it stay bronze: from between the arms and from in front of them (u out from the well, u up, how strong, how far it reaches). */
+const THROWS = [[0, 0, 2.6, 7, 6], [1.4, 2.8, 2.4, 10, 4]] as const;
 /** Clumps of sedge in the mud, u from the basin's middle, and the share of its water that hides them. */
 const SEDGE = [[-9.5, -8], [-4.5, -10.5], [4, -11.5], [-12.5, 1.5], [-6, 6.5], [1.5, 9.5], [9, 5.5], [-1, -4], [12, -3.5]] as const, DROWNED = 0.75;
 /** The chain of buckets, u from the well (greybox.py `bucket-chain`), and u back from it to the solid ground it stands level with. */

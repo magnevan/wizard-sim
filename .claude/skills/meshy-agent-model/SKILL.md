@@ -73,11 +73,11 @@ Add a line per model to `tools/meshy/ledger.jsonl`, with `"note": "agent credits
 
 Look at it from all sides first. If the shape is wrong, fix the picture and go again; don't mend it by hand.
 
-- **Something held:** `tools/meshy/slim.py model.glb tools/sprites-3d/output/<character>/<prop>.glb --tris 2000 --tex 512`, then load it in `tools/sprites-3d/props.py` (`maul()` is the example) and run `export.sh <character>` ([how](../../../tools/sprites-3d/README.md)). The raw download stays out of git.
+- **Something held:** `/tmp/bvenv/bin/python tools/meshy/slim.py model.glb tools/sprites-3d/output/<character>/<prop>.glb --tris 2000 --tex 512`, then load it in `tools/sprites-3d/props.py` (`maul()` is the example) and run `BLENDER=tools/sprites-3d/bpy-blender.sh bash tools/sprites-3d/export.sh <character>` (set up `/tmp/bvenv` once from the header of `bpy-blender.sh`; [how](../../../tools/sprites-3d/README.md)). The raw download stays out of git.
   - The hand: Meshy's characters have open hands. `--fists=<Side>:<size>` in `roster-opts.sh` closes one round the grip.
   - The size: painted heads look small in the game. The hammer's was made 1.28 times bigger.
   - The way it faces: the part that hits should lead the blow.
-  - `tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop>` draws eight views of the grip in ten seconds. Repeat until it's right, before any game still.
+  - `/tmp/bvenv/bin/python tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop>` draws eight views of the grip in ten seconds. Repeat until it's right, before any game still.
 - **A character:** [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
 - **A set piece:** `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
 

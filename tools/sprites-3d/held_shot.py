@@ -4,8 +4,8 @@
   /tmp/bvenv/bin/python tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop> [--hand RightHand] [shot ...]
 
 A shot is <clip>:<seconds>:<bearing>:<height>:<width>[:hand], angles in degrees, the width in metres; with `:hand` the
-picture is centred on the hand. Example: chieftain.glb sheet.jpg maul walk:.2:-50:35:6 attack0:1.54:180:20:7
-walk:.2:180:10:1.8:hand
+picture is centred on the hand. A prop is named as in props.py; a wrong name lists the model's own. Example:
+  chieftain.glb sheet.jpg maul walk:.2:-50:35:6 attack0:1.54:180:20:7 walk:.2:180:10:1.8:hand
 """
 import argparse, json, math, os, struct, tempfile
 import bpy
@@ -21,17 +21,16 @@ DEFAULT = ["walk:.2:-50:35:6", "walk:.2:130:35:6", "attack0:1.2:-140:35:7", "att
            "walk:.2:-90:10:1.8:hand", "walk:.2:180:10:1.8:hand", "walk:.2:-45:50:1.8:hand", "attack0:1.5:-140:30:1.8:hand"]
 
 
-def rest_places(glb, hand, props):
-    """Where each prop sits relative to the armature at rest. Blender's importer puts a prop that hangs from a bone in
-    the wrong place, so this reads the file itself: the bind pose, then the prop's `carrier`, then the prop."""
+def rest_places(glb, hand, prop):
+    """Where each piece of the prop sits relative to the armature at rest. Blender's importer puts a prop that hangs from a bone in
+    the wrong place, so this reads the file itself: the bind pose, then everything under the prop's `carrier`."""
     data = open(glb, "rb").read()
     n = struct.unpack("<I", data[12:16])[0]
     j, blob = json.loads(data[20:20 + n]), data[20 + n + 8:]
     nodes = j["nodes"]
     index = {x.get("name"): i for i, x in enumerate(nodes)}
 
-    def local(name):
-        x = nodes[index[name]]
+    def local(x):
         q = x.get("rotation", [0, 0, 0, 1])
         return Matrix.LocRotScale(Vector(x.get("translation", (0, 0, 0))), Quaternion((q[3], *q[:3])),
                                   Vector(x.get("scale", (1, 1, 1))))
@@ -43,7 +42,17 @@ def rest_places(glb, hand, props):
     f = struct.unpack_from("<16f", blob, at)
     bind = Matrix([f[i::4] for i in range(4)]).inverted()
     up = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))    # glTF's y up to Blender's z up
-    return {p: up @ bind @ local(f"{p} carrier") @ local(p) @ up.inverted() for p in props}
+    if f"{prop} carrier" not in index:
+        raise SystemExit(f"no such prop; this model has: {', '.join(n[:-8] for n in index if n and n.endswith(' carrier'))}")
+    out = {}
+
+    def walk(x, m):
+        m = m @ local(x)
+        if "mesh" in x: out[x["name"]] = up @ m @ up.inverted()
+        for c in x.get("children", []): walk(nodes[c], m)
+
+    walk(nodes[index[f"{prop} carrier"]], bind)
+    return out
 
 
 def main():
@@ -54,9 +63,8 @@ def main():
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     for o in list(bpy.data.objects):
         if o.name.startswith("Icosphere"): bpy.data.objects.remove(o)    # the importer's bone shape
-    held = bpy.data.objects[a.prop]
-    rest = rest_places(a.glb, a.hand, [a.prop])[a.prop]
-    held.parent = None
+    rest = {bpy.data.objects[name]: m for name, m in rest_places(a.glb, a.hand, a.prop).items()}
+    for o in rest: o.parent = None
 
     sc.world = bpy.data.worlds.new("w"); sc.world.use_nodes = True
     bg = sc.world.node_tree.nodes["Background"].inputs
@@ -79,7 +87,8 @@ def main():
             if act.slots: arm.animation_data.action_slot = act.slots[0]
             sc.frame_set(round(float(t) * sc.render.fps))
             bone = arm.pose.bones[a.hand]
-            held.matrix_world = arm.matrix_world @ bone.matrix @ bone.bone.matrix_local.inverted() @ arm.matrix_world.inverted() @ rest
+            moved = arm.matrix_world @ bone.matrix @ bone.bone.matrix_local.inverted() @ arm.matrix_world.inverted()
+            for o, m in rest.items(): o.matrix_world = moved @ m
             at = arm.matrix_world @ (bone.head if close else arm.pose.bones["Hips"].head)
             if not close: at = at + Vector((0, 0, 0.4))
             b, h = math.radians(float(bearing)), math.radians(float(height))

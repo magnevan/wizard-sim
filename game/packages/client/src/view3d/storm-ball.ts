@@ -8,6 +8,7 @@
  * All of it stands on the ball's middle, in u. The sim reads none of it. why: design/2026-12-25-five-sources-in-motion
  */
 import * as THREE from 'three';
+import { workAdd } from '@wizard-sim/sim';
 import { rng } from '../world/foliage';
 import { PITCH } from './camera3d';
 import { channel, segsFor, type BoltBatch } from './fx/lightning';
@@ -46,7 +47,7 @@ const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
         lit += left * vec3(0.016, 0.012, 0.09);
       }
       // the thin bright skin, and the haze that frays off it
-      float body = smoothstep(1.0, 0.93, e), flare = smoothstep(0.52, 0.86, n2(dir * 1.9 + vec2(uT * 1.3, -uT * 0.9))), skin = exp(-pow((e - 0.97) * mix(34.0, 15.0, flare), 2.0)) * (0.22 + 1.9 * flare);
+      float body = smoothstep(1.0, 0.93, e), flare = smoothstep(0.52, 0.86, n2(dir * 1.9 + vec2(uT * 1.3, -uT * 0.9))), off = (e - 0.97) * mix(34.0, 15.0, flare), skin = exp(-off * off) * (0.22 + 1.9 * flare);
       float haze = exp(-max(0.0, e - 0.96) * 5.5) * step(0.96, e) * (0.12 + 0.45 * n2(dir * 4.0 + vec2(e * 3.0 - uT * 2.0, uT)) + 0.5 * flare) * smoothstep(1.5, 1.1, r);
       // what it throws on the wall behind it, brighter as it flashes
       float wall = (1.0 - body) * uG * pow(max(0.0, 1.0 - r / 2.4), 2.0);
@@ -58,6 +59,9 @@ const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
 interface Arc { pts: V3[]; half: number; life: number; amp: number; age: number; with: V3 | null }
 /** What runs down a coil: which (−1 or 1), u under the middle, how fast, how far round, which way, and where it gives out. */
 interface Run { side: number; y: number; pace: number; turn: number; way: number; stop: number; amp: number }
+
+/** The two ends of the piece being drawn, so that none is made anew. */
+const ENDS: [V3, V3] = [[0, 0, 0], [0, 0, 0]];
 
 export class StormBall {
   /** The cloud, in the effects' scene, its middle where the source hangs. */
@@ -95,8 +99,9 @@ export class StormBall {
       else { const a = some(0, TAU), h = some(-1, 1), r = Math.cbrt(rnd()) * 0.78, s = Math.sqrt(1 - h * h); v.set(r * s * Math.cos(a), r * h, r * s * Math.sin(a) * 0.8 + 0.15, 0); f.again = rnd() < 0.5 ? Math.floor(some(1, 4)) : 0; }
       v.w = some(0.7, 2.3); f.fall = some(4, 16); f.next = f.again ? some(0.04, 0.11) : some(0.12, 1.1);
     });
-    for (const a of this.arcs) a.age += dt;
-    this.arcs = this.arcs.filter((a) => a.age < a.life);
+    let kept = 0;
+    for (const a of this.arcs) if ((a.age += dt) < a.life) this.arcs[kept++] = a;
+    this.arcs.length = kept;
     if (size > 0.03) this.skin(dt, R, wild);
     this.leaps(dt, size, R, wild, coils);
     // (in even steps, so that a trail is as bright at any frame rate, and none is left while time stands still)
@@ -163,11 +168,16 @@ export class StormBall {
 
   /** Its arcs, into the batch the caller is filling. */
   draw(B: BoltBatch, c: V3): void {
+    workAdd('storm arcs', this.arcs.length);
     for (const a of this.arcs) {
       const h = a.age / a.life, dx = a.with ? this.stray[0] - a.with[0] : 0, up = a.with ? this.stray[1] - a.with[1] : 0, y = c[1] + up * Math.cos(PITCH), z = c[2] - up * Math.sin(PITCH);
-      B.line(a.pts.map((p): V3 => [p[0] + c[0] + dx, p[1] + y, p[2] + z]), a.half * 0.7, a.amp * (h < 0.22 ? 1 : 0.55 * (1 - h) ** 1.3 + 0.06));
+      const half = a.half * 0.7, amp = a.amp * (h < 0.22 ? 1 : 0.55 * (1 - h) ** 1.3 + 0.06), p = a.pts;
+      for (let k = 0; k < p.length; k++) {
+        const q = ENDS[k & 1]; q[0] = p[k][0] + c[0] + dx; q[1] = p[k][1] + y; q[2] = p[k][2] + z;
+        if (k) B.seg(ENDS[(k - 1) & 1], q, half, amp);
+      }
     }
   }
 
-  hide(): void { this.card.visible = false; this.arcs = []; this.runs = []; this.last = -1; }
+  hide(): void { this.card.visible = false; this.arcs.length = this.runs.length = 0; this.last = -1; }
 }

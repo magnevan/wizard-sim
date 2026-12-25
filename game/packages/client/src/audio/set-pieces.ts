@@ -1,8 +1,8 @@
 /**
  * What the big things along the opening's second half sound like: the quarry's hammer, the haul road's wagons, the lighthouse's
- * wild crystal and its bolts, the court's loose ring and its portals, and each wizard's letter. Pure: it reads the sim's state against what the last shown step saw,
+ * source running wild and its bolts, the court's loose ring and its portals, and each wizard's letter. Pure: it reads the sim's state against what the last shown step saw,
  * as the director's own watchers do, so a change made inside a replay is heard at the next shown step and nothing sounds twice.
- * No wall muffles them: they stand in or against rock of their own (the crystal in its tower, a wagon on the cliff).
+ * No wall muffles them: they stand in or against rock of their own (the source in its tower, a wagon on the cliff).
  * why: design/2026-12-24-sounds-of-the-second-half
  */
 import { CF, FIGHT, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, lanternAt, lanternFor, onRing, ringPhase, wagonOf, type World } from '@wizard-sim/sim';

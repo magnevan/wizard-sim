@@ -618,7 +618,7 @@ export function tickStructures(w: World): void {
         glyphOff(w, k, owner);
         break;
       }
-      // the lighthouse's crystal wakes a glyph of Water that would reach it, as a portal does one of Arcane
+      // the lighthouse's source wakes a glyph of Water that would reach it, as a portal does one of Arcane
       if (dv.type[k] === type && !dv.timer[k] && coreWakes(w, dv.els, k, (x, y) => Math.min(...glyphSpots(w, k).map(([px, py]) => len(x - px, y - py))) - glyphRadiusOf(w, owner))) glyphOff(w, k, owner);
     } else if (type === DEVICE.orbital) {
       dv.phase[k] += STRUCT.orbitSpeed / 60;

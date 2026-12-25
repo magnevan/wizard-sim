@@ -93,6 +93,17 @@ export class Cuttings {
     }
   }
 
+  /** Pink petals thrown up all round off a knot standing at `at`, which nothing cut. */
+  puff(at: THREE.Vector3, floor: number): void {
+    for (let k = 0; k < 18; k++) {
+      const s = rnd(0.2, 0.32), a = rnd(0, 6.28), out = rnd(1.5, 5);
+      this.leaves.add({
+        p: new THREE.Vector3(at.x + Math.cos(a) * 0.6, at.y + rnd(0.9, 1.9), at.z + Math.sin(a) * 0.6), v: new THREE.Vector3(Math.cos(a) * out, rnd(6, 11), Math.sin(a) * out),
+        turn: new THREE.Vector3(rnd(0, 6), rnd(0, 6), rnd(0, 6)), spin: new THREE.Vector3(rnd(-7, 7), rnd(-5, 5), rnd(-7, 7)), size: new THREE.Vector3(s * 1.3, s, s), age: rnd(0, 0.2), floor: floor + 0.05, drag: 0.3,
+      }, any(PETALS));
+    }
+  }
+
   /** A blow bites at `at`, thrown along (dx, dz), a unit; `felled`: it was the last. */
   burst(at: THREE.Vector3, floor: number, dx: number, dz: number, size: number, felled: boolean): void {
     const bit = (s: THREE.Vector3, up: number, out: number, drag: number): Bit => ({

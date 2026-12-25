@@ -112,6 +112,8 @@ export class HudCore {
   }
 
   private refusals = 0;
+  /** Does the prompt now up show Space already? */
+  private promptsSpace(): boolean { return !!this.prompt?.keys.some((k) => typeof k !== 'string' && k.key === 'space'); }
   private spaceAt = -9;
   private spaceFor = '';
   /** This seat's cast did nothing (its runes, `queue`, stay loaded); `self`: they'd work with Space. */
@@ -190,7 +192,7 @@ export class HudCore {
       if (spec) for (let k = 0; k < s.castLen[i]; k++) { out.els.push(s.castQueue[i * QUEUE_MAX + k]); out.ghosts.push(false); }
       if (channel && spec) { out.channel = true; out.chanLeft = Math.max(0, 1 - s.chanTicks[i] / T(RHYTHM.naturalChannel)); }
     } else if (queue.length) {
-      out.mode = 'queue'; out.title = 'Queued'; out.space = t - this.spaceAt < SPACE_S && t >= this.spaceAt && queue.join() === this.spaceFor;
+      out.mode = 'queue'; out.title = 'Queued'; out.space = t - this.spaceAt < SPACE_S && t >= this.spaceAt && queue.join() === this.spaceFor && !this.promptsSpace();
       queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0); }); // a ghost rune is regen-filled: it blinks until paid
     }
     return out;

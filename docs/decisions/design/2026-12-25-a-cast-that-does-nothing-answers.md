@@ -10,7 +10,7 @@ topic: Menus, UI and onboarding
 **Decision.**
 
 - **Everywhere in the game, a refused cast shows on the runes.** The loaded runes shake once and go dull for a moment, and stay loaded. It is so for any cast that has no effect, that you can't pay for, or that you haven't learned.
-- **If the same runes do something with Space, its key shows beside them for two seconds.** No words. They only ever see it after they have tried another key.
+- **If the same runes do something with Space, its key shows beside them for two seconds.** No words. They only ever see it after they have tried another key, and not while a prompt on the screen shows Space already.
 - **By the keeper in the fire, "Ward yourself" with Space** shows to a wizard who has exactly Shield and Fire loaded and has never cast a ward. It never shows before the pair is loaded, so the riddle stays theirs. One ward cast anywhere ends it for good.
 - **No new sound.** A refused cast with no effect is silent until the user has heard one.
 

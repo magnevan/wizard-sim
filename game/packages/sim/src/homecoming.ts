@@ -26,14 +26,14 @@ import { layRift, RIFT } from './enemy-magic';
 import { beforeFreePlay } from './flame';
 import { len } from './geom';
 import { getUp } from './rally';
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import type { Mode } from './mode';
 import { ROUTE, grantRoute } from './route';
 import { nearestSeat } from './speakers';
 import { spawnAlly } from './spawn';
 import { lineAsked, lineDone, say } from './talk';
 import { LESSON, benchAt } from './teaching';
-import { atan2Turns } from './trig';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, type Home, type World } from './world';
 
 type At = readonly [number, number];
@@ -56,6 +56,12 @@ export const HOME = {
    * is more than `lead.near` off, and says it `says` s after the fight at the soonest, once she is there; `latest` s after it she says it wherever she is.
    */
   quiet: { lifts: 0.7, says: 2, latest: 12 },
+  /**
+   * Where she stands to say it, so that nobody lying there hides her: `off` u clear of a body's edge, and none for `below` u on the camera's side of her within
+   * `wide` u to either side. Who fell lies `thrown` u along the blow (a goblin; the bigger the less) for `lies` s. She tries `turns` directions from the
+   * wizard at each of `rings` u, no further `up` or `down` the picture than that; the nearest to her is taken.
+   */
+  clear: { off: 1.5, below: 3.2, wide: 1.4, thrown: 0.8, lies: 6, turns: 24, rings: [6.5, 5, 7.2], up: 6.5, down: 4 },
   /** u from the armillary's middle that it is solid to, and that somebody walking round it keeps to; and how much further round they make for (the cosine and sine of it). */
   machine: { solid: 14, out: 17, turn: [0.8, 0.6] },
   /**
@@ -223,6 +229,34 @@ function roundMachine(w: World, i: number, x: number, y: number): At {
   return [mx + (ux * r.turn[0] - uy * side * r.turn[1]) * r.out, my + (uy * r.turn[0] + ux * side * r.turn[1]) * r.out];
 }
 
+/** Does somebody standing at (x, y) show, with no body on them or lying before them? `i`: whose place it is. */
+function shows(w: World, i: number, x: number, y: number): boolean {
+  const b = w.bodies, o = HOME.clear, [mx, my] = byRing(w, [0, 0]), t = w.clock[0];
+  if (len(x - mx, y - my) < HOME.machine.solid + 1) return false;
+  for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
+    if (k === i || !b.r[k]) continue;
+    // (a slot keeps its last body's place: that is where who fell lies)
+    const fell = b.kind[k] === KIND.none;
+    if (fell && (!b.lastHit[k] || t - b.lastHit[k] > T(o.lies))) continue;
+    const far = fell ? o.thrown * Math.min(1, ARCHETYPES[ARCH.swarmer].radius / b.r[k]) : 0, dx = b.x[k] + b.lastDX[k] * far - x, dy = b.y[k] + b.lastDY[k] * far - y;
+    if (len(dx, dy) < o.off + b.r[k] || (fell && dy > 0 && dy < o.below + b.r[k] && Math.abs(dx) < o.wide + b.r[k])) return false;
+  }
+  return true;
+}
+/** The place near wizard s, the nearest to body i, where it shows; straight towards them if there is none. */
+function placeBy(w: World, i: number, s: number): At {
+  const b = w.bodies, o = HOME.clear, dx = b.x[i] - b.x[s], dy = b.y[i] - b.y[s], d = len(dx, dy) || 1, to = HOME.lead.to;
+  const straight: At = [b.x[s] + dx / d * to, b.y[s] + dy / d * to];
+  if (shows(w, i, ...straight)) return straight;
+  let best = straight, bd = Infinity;
+  for (const r of o.rings) for (let k = 0; k < o.turns; k++) {
+    const ox = cosTurns(k / o.turns) * r, oy = sinTurns(k / o.turns) * r, x = b.x[s] + ox, y = b.y[s] + oy, l = len(x - b.x[i], y - b.y[i]);
+    if (oy < -o.up || oy > o.down || l >= bd || !shows(w, i, x, y)) continue;
+    bd = l; best = [x, y];
+  }
+  return best;
+}
+
 /** The sergeant's one line, once the fight's noise has gone: she says it near a wizard, and everything else waits until it is said. */
 function listens(w: World): void {
   const st = w.home!.state, b = w.bodies, i = homeWalker(w, 0), o = HOME.quiet, L = HOME.lead, t = st[HS.t];
@@ -230,11 +264,12 @@ function listens(w: World): void {
   const free = i >= 0 && !b.frozen[i] && !b.stun[i] && !b.down[i];
   if (t < T(o.lifts)) return;
   if (i < 0) { st[HS.said] = t; return; }
-  const s = nearestSeat(w, b.x[i], b.y[i]), dx = s < 0 ? 0 : b.x[i] - b.x[s], dy = s < 0 ? 0 : b.y[i] - b.y[s], d = len(dx, dy), far = d > L.near;
-  // (she keeps up with whoever runs on)
-  if (free) { if (far) stride(w, i, ...roundMachine(w, i, b.x[s] + dx / d * L.to, b.y[s] + dy / d * L.to), 0.1, Math.min(d > HOME.behind.past ? HOME.behind.most : HOME.most, L.walks + 3 * (d - L.near)), s); else watch(w, i); }
-  if (lineAsked(w, 'listen')) { if (lineDone(w, 'listen')) st[HS.said] = t; return; }
-  if (t >= T(o.latest) || (t >= T(o.says) && d <= L.near + 1)) say(w, 'listen', 1);
+  const s = nearestSeat(w, b.x[i], b.y[i]), d = s < 0 ? 0 : len(b.x[i] - b.x[s], b.y[i] - b.y[s]), asked = lineAsked(w, 'listen');
+  // (she keeps up with whoever runs on; once she speaks she only moves to do that)
+  const there = d <= L.near && (asked || s < 0 || shows(w, i, b.x[i], b.y[i]));
+  if (free) { if (there) watch(w, i); else stride(w, i, ...roundMachine(w, i, ...placeBy(w, i, s)), 0.1, Math.min(d > HOME.behind.past ? HOME.behind.most : HOME.most, L.walks + 3 * Math.max(0, d - L.near)), s); }
+  if (asked) { if (lineDone(w, 'listen')) st[HS.said] = t; return; }
+  if (t >= T(o.latest) || (t >= T(o.says) && there)) say(w, 'listen', 1);
 }
 
 /** The view goes to the way out once: as there is somebody on their way there. */

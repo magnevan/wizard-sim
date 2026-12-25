@@ -1,6 +1,6 @@
 /**
  * The leafy arms round the infirmary's well can't be cut, but a blow at one is answered: it springs back and loses a few
- * leaves, and the tremor runs along the vines to the knots that can be, which shake and glint as it gets there. So the
+ * leaves, and the tremor runs along the vines to the knots that can be, which jerk, throw off petals and glint as it gets there. So the
  * blow itself says where it should have gone. Seen only: the sim knows nothing of it.
  * why: design/2026-12-25-a-blow-at-the-wrong-vine
  */
@@ -19,7 +19,9 @@ const LEAF = 0.45, HIGH = 3.4, SIDE = 0.25;
 /** u of a knot's own rim: a blow that can reach one is the knot's to answer. */
 const RIM = 0.9;
 /** m a knot is thrown as the tremor gets to it. */
-const THROWN = 0.09;
+const THROWN = 0.3;
+/** s after a blow that the nearest knots answer at the soonest: once the blow itself has been seen, and while they still look that way. */
+const SOONEST = 0.45;
 /** Glints on a knot: how many, s from one to the next, s each lasts, and u across at its widest. */
 const GLINT = { many: 3, apart: 0.13, lasts: 0.55, wide: 2.3 } as const;
 const MOVES = new Set(['strike', 'sweep', 'heavy']);
@@ -65,7 +67,7 @@ export class VineArms {
     if (root !== this.root) { this.root = root; this.limbs = null; this.hide(); }
     for (const s of this.struck.splice(0)) this.answer(w, root, t, ground, s);
     if (!this.coming.length) { this.stars?.removeFromParent(); return; }
-    for (const c of this.coming) if (!c.shook && t >= c.at) { c.shook = true; shakeOvergrowth(c.id, THROWN); }
+    for (const c of this.coming) if (!c.shook && t >= c.at) { c.shook = true; shakeOvergrowth(c.id, THROWN); if (c.glints) { const g = ground(c.x, c.y); this.cuttings.puff(g, g.y); } }
     this.coming = this.coming.filter((c) => t < c.at + GLINT.many * GLINT.apart + GLINT.lasts && t > c.at - 5);
     this.glint(t, ground);
   }
@@ -81,7 +83,7 @@ export class VineArms {
     tremble(met.x, met.z, dx, dz);
     this.cuttings.rustle(new THREE.Vector3(met.x, met.y, met.z), Math.min(from.y, met.y), dx, dz);
     const pre = `${infirmaryWell(w.def)!.id === 'well' ? '' : 'infirmary.'}knot-well-`;
-    const next: Coming[] = knots.map((k) => ({ id: `${pre}${k.i}`, x: k.x, y: k.y, at: t + Math.hypot(k.x + off.x - met.x, k.y + off.z - met.z) / TREMORS.runs, glints: !wellHeld(w), shook: false }));
+    const next: Coming[] = knots.map((k) => ({ id: `${pre}${k.i}`, x: k.x, y: k.y, at: t + Math.max(SOONEST, Math.hypot(k.x + off.x - met.x, k.y + off.z - met.z) / TREMORS.runs), glints: !wellHeld(w), shook: false }));
     // (one that is on its way already, or glinting, has its turn first: whoever keeps swinging still sees it get to the far ones)
     this.coming = next.map((c) => this.coming.find((o) => o.id === c.id && o.at <= c.at) ?? c);
   }

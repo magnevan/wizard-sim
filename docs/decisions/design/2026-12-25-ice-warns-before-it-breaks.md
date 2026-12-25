@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-25
 topic: Spell grammar and elements
 ---
@@ -15,6 +15,8 @@ topic: Spell grammar and elements
 
 **The limit.** The harbor's cold store and the quarry's hammer hold their frozen at 1 s left for as long as they need them, so the warning can't be longer than 1 s without that ice looking cracked all the time (`THAW_WARN`).
 
-**Rejected.** Chips falling off the ice: the nearest thing to a shatter. A ring or a timer over the head: another marker to read, and the body can say it.
+**How strong.** The user turned down a first version with dark, thick cracks, half the ice gone and a bigger shake ("Make it subtler"), and picked the stronger of two softer ones: thin blue cracks, a few bare patches, a smaller shake.
+
+**Rejected.** The softest version, with almost no bare patches: hard to notice on the harbor's snow. Chips falling off the ice: the nearest thing to a shatter. A ring or a timer over the head: another marker to read, and the body can say it.
 
 **Record.** `game/packages/client/src/art/thaw.ts` (the timing), `litLook` in `art/model-pose.ts` (the cracks); tests in `game/packages/client/test/thaw.test.ts`. To see it: the effects lab, `cast3d.html?spell=life/self&scene=ice&frozen=1`.

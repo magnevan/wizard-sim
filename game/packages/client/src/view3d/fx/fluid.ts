@@ -702,6 +702,7 @@ export class FluidFlame {
     // water keeps its shape, falls, and is gone soon after it lands
     if (kind === 'water') { S.uLift.value = -16; S.uLiftS.value = 0; S.uSwell.value = 0; S.uLife.value = 0.75; S.uSmoke.value = 0; S.uRough.value *= 0.8; }
     if (kind === 'life') { S.uLift.value = 3; S.uLiftS.value = 1.5; S.uSwell.value = 0; S.uLife.value = 1.1; S.uSmoke.value = 0.4; S.uTwist.value = LOOK.twist; }
+    S.uSmoke.value *= this.haze;
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;
     const flip = (p: RT[]): void => { p.reverse(); };
@@ -737,6 +738,9 @@ export class FluidFlame {
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
     D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
+
+  /** How much of its smoke it makes (1: all of it). */
+  haze = 1;
 
   /** Its place in the order the effects are drawn in. */
   set layer(k: number) { this.group.children[0].renderOrder = k; }

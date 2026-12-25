@@ -87,7 +87,10 @@ export class FluidFire {
     }
     // each flame is laid over the frame whole, so the ones further from the camera (north) go first
     [...this.seats.values()].sort((p, q) => p.z - q.z).forEach((s, k) => { s.flame.layer = 3 + k * 0.1; });
+    // where several burn at once their smoke lies in layers, and would hide the wizards: each makes less
+    const burning = [...this.seats.values()].filter((s) => s.spray || s.wave || s.flame.busy).length;
     for (const s of this.seats.values()) {
+      s.flame.haze = 1 / Math.max(1, burning);
       s.wave = null;
       // (nothing moves while the game stands still)
       if (dt > 0 && (s.spray || s.flame.busy)) s.flame.step(r, dt, s.spray, s.hand, s.bodies, s.floor);

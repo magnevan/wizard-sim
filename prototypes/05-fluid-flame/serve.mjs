@@ -7,7 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url)), game = join(here, '../../g
 const vite = await import(pathToFileURL(createRequire(join(game, 'package.json')).resolve('vite')).href);
 const three = join(game, 'node_modules/three');
 const config = {
-  configFile: false, root: here, base: './', logLevel: 'warn',
+  configFile: false, root: here, cacheDir: join(here, 'node_modules/.vite'), base: './', logLevel: 'warn',
   resolve: { alias: [
     { find: /^@wizard-sim\/(sim|rules|net)$/, replacement: `${pk}/$1/src/index.ts` }, { find: /^@wizard-sim\/(sim|rules|net)\/(.*)$/, replacement: `${pk}/$1/src/$2.ts` },
     { find: /^three\/addons\/(.*)$/, replacement: `${three}/examples/jsm/$1` }, { find: /^three$/, replacement: `${three}/build/three.module.js` },

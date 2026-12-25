@@ -20,6 +20,7 @@ import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
+import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
 import { growthOf } from './fx/ward-arc';
@@ -55,6 +56,9 @@ interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: n
 // a held spray or beam re-hits every few ticks: those repeat hits (level 4) only glimmer, or the rim never goes out
 // soft, since the recoil carries the hit
 const flashLevel = (f: number): number => (f >= 16 ? 0.5 : f >= 9 ? 0.26 : f >= 4 ? 0.06 : 0);
+
+/** How far the ice shakes either way before it breaks, u, on a goblin. */
+const SHIVER = 0.1;
 
 const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIMB_A = new THREE.Vector3(), LIMB_B = new THREE.Vector3();
 
@@ -150,6 +154,9 @@ export class Bodies3D {
       // a hit-stop holds the victim's pose (hitstop.ts) and shakes it along the blow's line
       const stopped = this.track.stops.victimIn(i, t);
       if (stopped) { const q = toScene(x + stopped.s.dx, y + stopped.s.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); sh.holder.position.addScaledVector(q, 0.04 + 0.035 * Math.sin(stopped.k * 47 + i * 3)); }
+      // the ice about to break shakes with whoever is in it (art/thaw.ts), across the screen
+      const shiver = s.thaw > 0 ? shiverOf(s.thaw, t + i * 0.029) : 0;
+      if (shiver) sh.holder.position.x += shiver * SHIVER * Math.sqrt(s.size * (s.kind === 'brute' ? 2 : 1));
       // a hit tips the body back from its feet, away from the blow (bodies-track.ts recoil)
       const rc = this.track.recoil(real, i, t) ?? (fx?.lean ? { dx: fx.away[0], dy: fx.away[1], lean: fx.lean } : heaving(real, i) >= 0 ? { dx: 1, dy: 0, lean: heaveLean(real, heaving(real, i), alpha) } : null);
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
@@ -174,7 +181,7 @@ export class Bodies3D {
         sh.grow = sh.grownAt === undefined ? big : big + (sh.grow! - big) * Math.exp(-6 * Math.min(0.1, Math.abs(ct - sh.grownAt)));
         sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;
-        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size);
+        this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size, s.thaw);
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
       else this.poseStand(sh, s, statusTint(s), tint);
@@ -387,7 +394,7 @@ export class Bodies3D {
     return mesh;
   }
 
-  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0, frozen = 0, size = 1): void {
+  private poseInst(sh: Shown, m: Model, p: LivePose, key: string, status: number, tint: number, flash = 0, wet = 0, frozen = 0, size = 1, thaw = 0): void {
     const inst = sh.inst!;
     sh.holder.scale.setScalar(this.scale * size * (sh.grow ?? 1));
     sh.holder.updateMatrixWorld(true);
@@ -395,7 +402,7 @@ export class Bodies3D {
     inst.flash.value = flashLevel(flash);
     // wet and frozen show in the body's own shader (litLook) instead of a tint
     inst.tint.value.setHex(status === WET_TINT || frozen > 0 ? 0xffffff : status).multiply(new THREE.Color(tint));
-    inst.wet.value = wet; inst.frozen.value = frozen;
+    inst.wet.value = wet; inst.frozen.value = frozen; inst.thaw.value = thaw;
     if (inst.bow) stringOf(inst, m, p, sh.holder);
   }
 
@@ -435,7 +442,7 @@ export class Bodies3D {
       const at = toScene(d.x, d.y);
       d.shown.holder.position.set(at.x, at.y - sink * sink * 1.2 * this.scale, at.z);
       d.shown.holder.updateMatrixWorld(true);
-      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, props: d.last.props, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size);
+      this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, props: d.last.props, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
     }
   }
 
@@ -461,6 +468,6 @@ export class Bodies3D {
       if (w2 > 0 && d.last.reach) p.reach = [d.last.reach[0] * w2, d.last.reach[1] * w2, d.last.reach[2]];
       if (w2 > 0 && d.last.ears) p.ears = [d.last.ears[0] * w2, d.last.ears[1] * w2];
     }
-    this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size);
+    this.poseInst(d.shown, model(d.slug)!, p, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
   }
 }

@@ -15,6 +15,7 @@ import type { RigKind, RigState } from '../art/rig-state';
 import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
 import { liveMeta } from '../art/model-pose';
 import { comboNext } from '../art/live-pose';
+import { thawOf } from '../art/thaw';
 import { attackK, hitT } from '../art/enemy-attacks';
 import { HURT_S, riseLead, riseTail } from '../art/live-pose';
 import { infusion } from '../art/infuse';
@@ -44,7 +45,7 @@ const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   fell: NaN, toUp: 0, fallFace: 0, revived: 0,
-  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
+  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
   bare: 0, size: 1,
 });
 
@@ -217,6 +218,7 @@ export class BodyTrack {
     const b = w.bodies, s = w.seats, t = this.simTime(w);
     let arriving: Map<number, number> | undefined;
     this.seenTick = w.clock[0];
+    for (let i = 0; i < b.kind.length; i++) this.iceLen[i] = b.frozen[i] > 0 ? Math.max(this.iceLen[i], b.frozen[i]) : 0;
     for (const e of w.events) {
       if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0) {
         if (!e.dot) this.struckAt[e.who] = e.tick;
@@ -335,6 +337,8 @@ export class BodyTrack {
     }
   }
 
+  /** The longest each body's freeze has had to go, ticks: how long it was. */
+  private iceLen = new Int32Array(MAX_BODIES);
   /** The tick each body was last hurt by a blow, not by its own burning. */
   private struckAt = new Int32Array(MAX_BODIES).fill(-99);
   /** The bodies that died in the step being read, waiting for sendFalls. */
@@ -435,6 +439,7 @@ export class BodyTrack {
     s.burnF = s.burn ? Math.floor(ct * 16) % 4 : 0;
     s.wet = b.wet[i] > 0 ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;   // drying as the soak drains (sim hit.ts soakOf)
     s.frozen = b.frozen[i] > 0 ? 1 : 0;
+    s.thaw = thawOf(b.frozen[i], Math.max(this.iceLen[i], b.frozen[i]));
     s.chill = Math.round(b.chill[i] * 4) / 4;
     s.shock = b.stun[i] > 0 ? Math.floor(ct * 26) % 2 : 0;
     if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) {

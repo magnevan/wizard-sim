@@ -13,7 +13,7 @@ First runs: the big goblin's hammer (PR 864), then 17 enemies, weapons and power
 
 ## 1. Paint the choices in Codex
 
-`tools/concept-gen/gen.sh <prompt.txt> <out-dir> [references]`, about a minute a picture from a cloud session, up to three at once. Set-up in the cloud: `npm i -g @openai/codex`, the saved sign-in (project memory says where), `export CODEX_EXE=$(which codex)`. Check first how much of the week's Codex use is left, and tell the user if it's nearly gone.
+`bash tools/concept-gen/gen.sh <prompt.txt> <out-dir> [references]`, about a minute a picture from a cloud session, up to three at once. Set-up in the cloud: `npm i -g @openai/codex`, the saved sign-in (project memory says where), `export CODEX_EXE=$(which codex)`. Check first how much of the week's Codex use is left, and tell the user if it's nearly gone.
 
 1. **One sheet of about three ideas**, lettered. For something held, show the character holding each, with a game still and the character's picture as references. Read `docs/presentation/art-direction.md` first. Ask for an outline that reads small, two or three colours, and a sign of who made it.
 2. The user picks (`request_decision`). Send the sheet first. Don't model before the pick.

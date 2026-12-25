@@ -21,6 +21,18 @@ You sit beside a running trip (room `trip`) and change what is ahead of the play
 
 Stop when they say they are done, or when three waits in a row bring nothing and no trip is on.
 
+## Asking for more
+
+The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it costs one short command, so not after every fight.
+
+| Ask | What it tells |
+|---|---|
+| `fight [stop]` | how the fight going on, or the last try, unfolded a few seconds at a time: which enemy hurt whom, what died, who ran dry or fell |
+| `foes [stop]` | who waits there, or at every stop: kinds, health, damage and speed, your changes counted in |
+| `players` | what each has now: health, Concentration, runes, wards, weapon |
+
+`fight` is a second behind while one goes on. Look at it before you `tune`: the kind of enemy that did the harm is the one to change. Look at `players` before you make what comes next busier.
+
 ## Moves
 
 `npm run gm -- do <move> --why "<reason>"`. With a trip on, `npm run gm -- do` alone lists them with every id.

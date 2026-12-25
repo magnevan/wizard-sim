@@ -3,6 +3,7 @@
  * trip's news, answers what Claude asks, and makes its moves as cheats, so in a match every player's page makes them on the same tick.
  */
 import type { World } from '@wizard-sim/sim';
+import { foesText, playersText } from './ask';
 import { met, readMove, refusal, type GmMove } from './moves';
 import { GmPanel } from './panel';
 import { PanelButton } from '../panel-bar';
@@ -97,6 +98,12 @@ export class GmLink {
   ask(d: ToPage['gm:ask']): void {
     const w = this.host.world, answer = (ok: boolean, text: string): void => this.answer(d.n, ok, text);
     if (d.what === 'look') { answer(true, w.trip ? (this.watch ??= new TripWatch(w)).text(w) : 'The game is not on the trip.'); return; }
+    if (d.what !== 'move') {
+      if (!w.trip) { answer(false, 'The game is not on the trip.'); return; }
+      const id = d.words[0];
+      answer(true, d.what === 'players' ? playersText(w) : d.what === 'foes' ? foesText(w, id) : (this.watch ??= new TripWatch(w)).fightText(w, id));
+      return;
+    }
     const m = readMove(d.words);
     if (typeof m === 'string') { answer(false, m); return; }
     const no = refusal(w, m);

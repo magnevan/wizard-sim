@@ -226,6 +226,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-25 · [The game has one art direction page, and power sources are "held, never touched"](design/2026-12-25-one-art-direction.md)
 - 2026-12-24 · [Rain wets the ground it falls on, and ice is a clear sheet over it](design/2026-12-24-rain-wets-the-ground.md)
 - 2026-12-23 · [The Regeneration aura is quiet](design/2026-12-23-quiet-regeneration-aura.md)
 - 2026-12-23 · [Several Sigil buffs on one wizard keep their own looks, each fainter](design/2026-12-23-several-buffs-each-fainter.md)

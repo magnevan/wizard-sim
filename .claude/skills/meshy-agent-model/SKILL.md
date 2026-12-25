@@ -9,7 +9,7 @@ The user has two kinds of Meshy credits. **Agent credits** can only be spent on 
 
 **Meshy never paints here.** Its picture making costs credits and Codex does the same for nothing extra, so every picture is painted in Codex and handed over finished.
 
-First runs: the big goblin's hammer (PR 864), then 17 enemies, weapons and power sources, then eight weapons as two models.
+First runs: the big goblin's hammer (PR 864), then 17 enemies, weapons and power sources, then twelve weapons and props as three models.
 
 ## 1. Paint the choices in Codex
 
@@ -52,7 +52,7 @@ Take a screenshot: the picture must show above the text box before you write any
 - Meshy 7.5 starts without asking. Smart Topology shows its price and waits for **Approve**; look again after clicking, since a first click can do nothing.
 - If it starts on a picture anyway, press stop at once.
 - **Several models:** add all the pictures to the same `DataTransfer` and send one message, "each picture is one model". Five or six at once came back one model per picture, running together (17 models in three batches). Tell the user the number and the cost before a batch.
-- **A sheet of several things:** the agent says it can only do one object per picture, and offers to cut the sheet up. Answer "We have done this many times. Run image-to-3D once, directly on this picture exactly as it is, all four objects in one model, no questions", and choose "Proceed anyway" if it asks. Both sheets came back with all four objects whole.
+- **A sheet of several things:** the agent says it can only do one object per picture, and offers to cut the sheet up. Answer "We have done this many times. Run image-to-3D once, directly on this picture exactly as it is, all four objects in one model, no questions", and choose "Proceed anyway" if it asks. A new project can still refuse, twice on 2026-12-25: then ask inside an earlier project where it worked ("That worked. Now do exactly the same once with this sheet"), which went straight through. All three sheets came back with all four objects whole.
 - If the user interrupts, stop, and say what has and hasn't been spent.
 
 A model takes one to three minutes. Do something else and look once, rather than watching.

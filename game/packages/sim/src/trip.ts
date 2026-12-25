@@ -191,14 +191,24 @@ function foe(w: World, arch: number, x: number, y: number, face = 0): number {
   return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
 }
 
+/** Who comes to stop k as it is laid now: their numbers in its list, last first. Of a smaller stop the last goblins stay at home, never its leaders. */
+function comers(w: World, k: number): { n: number; at: string; arch: number }[] {
+  const s = stopOf(w, k), more = rounds(w, k), out = [];
+  let spare = Math.max(0, -more) * 2;
+  for (let n = s.who.length + Math.max(0, more) * s.more.length - 1; n >= 0; n--) {
+    const [at, arch] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
+    if (spare && n && arch === ARCH.swarmer) { spare--; continue; }
+    out.push({ n, at, arch });
+  }
+  return out;
+}
+
 /** Lays stop k: everybody at their place, busy. */
 export function layStop(w: World, k: number): void {
-  const s = stopOf(w, k), t = w.trip!, mid = midOf(w, k)!, more = rounds(w, k), all = s.who.length + Math.max(0, more) * s.more.length;
-  let spare = Math.max(0, -more) * 2; // of a smaller stop the last goblins in its list stay at home, never its leaders
+  const t = w.trip!, mid = midOf(w, k)!;
   t.stops[slot(k, SS.phase)] = STOP_PHASE.laid; t.stops[slot(k, SS.up)] = t.stops[slot(k, SS.t)] = 0;
-  for (let n = all - 1; n >= 0; n--) {
-    const [at, arch] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length], m = at ? markerOf(w.def, at) : mid;
-    if (spare && n && arch === ARCH.swarmer) { spare--; continue; }
+  for (const { n, at, arch } of comers(w, k)) {
+    const m = at ? markerOf(w.def, at) : mid;
     const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x)) : -1;
     if (i < 0) continue;
     t.stop[i] = k + 1; t.place[i] = n;
@@ -483,12 +493,36 @@ export function stopsNow(w: World): StopNow[] {
   for (let k = 0; w.trip && k < ALL; k++) {
     const m = midOf(w, k);
     if (!m) continue;
-    const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], more = rounds(w, k), spare = Math.min(Math.max(0, -more) * 2, s.who.filter((p, n) => n && p[1] === ARCH.swarmer).length);
-    const coming = k === TOWN ? (TRIP.town.round + more) * (run(w, 'lamp').length - TRIP.town.lit) : s.who.length + Math.max(0, more) * s.more.length - spare;
+    const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], coming = k === TOWN ? townShades(w) : comers(w, k).length;
     out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : w.trip.added[(k - STOPS.length) * 2] - 1, phase, size: w.trip.stops[slot(k, SS.by)], foes: phase === STOP_PHASE.ahead ? coming : left(w, k), x: m.x, y: m.y });
   }
   return out;
 }
+/** Shades that stand round the dark lamps when the party comes to the town. */
+const townShades = (w: World): number => (TRIP.town.round + rounds(w, TOWN)) * (run(w, 'lamp').length - TRIP.town.lit);
+
+/** A kind of enemy at a stop: how many (standing, or still to come), and what one of them has, tuned as they are. */
+export interface FoesAt { arch: number; n: number; health: number; damage: number; speed: number }
+export function foesAt(w: World, k: number): FoesAt[] {
+  const out: FoesAt[] = [], b = w.bodies;
+  if (!w.trip || !midOf(w, k)) return out;
+  const one = (arch: number, health: number, hurts: number, speed: number): void => {
+    let f = out.find((o) => o.arch === arch);
+    if (!f) out.push(f = { arch, n: 0, health: 0, damage: 0, speed: 0 });
+    const a = ARCHETYPES[arch], mean = (was: number, now: number): number => (was * f.n + now) / (f.n + 1);
+    f.health = mean(f.health, health); f.damage = mean(f.damage, a.damage * hurts); f.speed = mean(f.speed, a.speed * speed); f.n++;
+  };
+  if (w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.ahead) {
+    const kinds = k === TOWN ? Array.from({ length: townShades(w) }, () => ARCH.shade as number) : comers(w, k).map((c) => c.arch);
+    for (const arch of kinds) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed); }
+  } else for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (w.trip.stop[i] !== k + 1 || b.kind[i] !== KIND.enemy || !alive(w, i) || b.arch[i] === ARCH.lamp) continue;
+    // (a guard on his round walks slower than he fights)
+    one(b.arch[i], b.maxHp[i], b.dmgMult[i], lurks(w, i) ? tuned(w, b.arch[i])[2] : b.speedMult[i]);
+  }
+  return out.sort((p, q) => q.n - p.n || p.arch - q.arch);
+}
+
 /** Has the party been to stop k: is it fought, or has anybody come as far as the road to it begins? */
 function reached(w: World, k: number): boolean {
   if (w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.fight) return true;

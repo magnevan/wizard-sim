@@ -22,6 +22,8 @@ topic: Client and UI
 - A hit is credited to the player's last spell of that element, not simply the last spell as the F4 meters do: a turret or a burn often works on while a spell of another element is cast. Two spells of one element are not told apart, and a weapon's swings count for a spell.
 - Runes are what left the player, with the regrowth of each tick put back. Without that, what a held beam costs is hidden by what grows back.
 - Events are counted a second late, so that a friend's spell that rollback puts in afterwards replaces what was first seen of that tick.
+- What isn't always needed is asked for, not sent: how a fight unfolded, who waits ahead, what each player has (`gm fight`, `foes`, `players`; `src/gm/fight-line.ts`, `ask.ts`). Each question is logged: one asked every time belongs in the news. A picture of the screen is left out until a trip shows that it is missed; it costs far more to read.
+- A goblin's plain blow names who struck it in its own event field, `by`. In `src` it would make the view rock the player at every blow.
 - A move is reported done when the world has counted it (`Trip.made`), since in a match it runs some ticks after it is sent.
 
 **Rejected.**

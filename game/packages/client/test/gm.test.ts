@@ -1,8 +1,10 @@
 /** The live game master: its words made into moves, what it reads, and the dev server's hub between it and the pages. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, RHYTHM, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, tripSpots, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, RHYTHM, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, stopsNow, tripSpots, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import { met, readMove, refusal, type GmMove } from '../src/gm/moves';
+import { foesText, playersText } from '../src/gm/ask';
+import { FightLine } from '../src/gm/fight-line';
 import { FightTally, PlayerTally, playerText } from '../src/gm/fight-stats';
 import { TripWatch, type News } from '../src/gm/watch';
 import type { GmBoard } from '../src/gm/wire';
@@ -115,9 +117,10 @@ describe('what the game master reads', () => {
     tally.take({ ...at, kind: 'cast', who: 0, text: 'Turret', look: EL.fire }, false);
     tally.take({ ...at, kind: 'cast', who: 0, text: 'Beam', look: EL.arcane }, false);
     hit(9, 0, 40); hit(9, 0, 10, EL.fire); hit(8, 0, 5, EL.arcane, false); hit(0, 0, 7); hit(0, 1, 6); hit(0, undefined, 5); hit(0, -1, 4);
+    tally.take({ ...at, kind: 'hit', who: 0, by: 9, amount: 3, look: 0 }, false, ARCH.brute);
     w.bodies.hp[0] = 30; w.seats.conc[0] = 0; tally.look(w); w.bodies.hp[0] = 50; tally.look(w);
     const p = tally.report();
-    expect(p).toMatchObject({ damage: 50, regained: 20, casts: 2, hurt: { own: 7, friends: 6, enemies: 5, other: 4 }, lowConcentration: 0 });
+    expect(p).toMatchObject({ damage: 50, regained: 20, casts: 2, hurt: { own: 7, friends: 6, enemies: 8, other: 4 }, hurtBy: { enemies: 5, brute: 3 }, lowConcentration: 0 });
     expect(p.spells).toEqual([{ name: 'Beam', casts: 1, damage: 40 }, { name: 'Turret', casts: 1, damage: 10 }]);
     expect(p.lowHealth).toBeCloseTo(30 / w.bodies.maxHp[0]);
     expect(playerText(p)).toMatch(/^Player 1: lowest health \d+%, lowest Concentration 0%, spent no runes.*Dealt 50/);
@@ -127,18 +130,17 @@ describe('what the game master reads', () => {
     const w = trip(2), tally = new FightTally(), cast = (who: number): void => { w.events.length = 0; w.events.push({ tick: w.clock[0], kind: 'cast', who, x: 0, y: 0, text: 'Rock', look: EL.earth }); };
     const go1 = (fight: boolean, who = -1): void => { go(w, 1); if (who >= 0) cast(who); tally.step(w, fight); };
     go1(true, 0); go1(true); w.clock[0]--; cast(0); w.events.push({ ...w.events[0], who: 1 }); tally.note(w); w.clock[0]++;
-    expect(tally.report(w).map((p) => p.casts)).toEqual([1, 1]);
-    tally.note(w); cast(1); tally.note(w);
+    tally.report(w); // (a look in between closes nothing)
     expect(tally.done(w).map((p) => p.casts)).toEqual([1, 1]);
     cast(0); tally.note(w); go1(true);
-    expect(tally.report(w).map((p) => p.casts)).toEqual([0, 0]);
+    expect(tally.done(w).map((p) => p.casts)).toEqual([0, 0]);
   });
 
   it('counts the spell that began a fight, and drops what was long before', () => {
     const w = trip(), tally = new FightTally();
     const seconds = (n: number, fight: boolean, casts = false): void => go(w, 60 * n, () => { if (casts && w.clock[0] % 60 === 0) w.events.push({ tick: w.clock[0], kind: 'cast', who: 0, x: 0, y: 0, text: 'Rock', look: EL.earth }); tally.step(w, fight); });
     seconds(1, false, true); seconds(10, false); seconds(1, false, true); seconds(2, true);
-    const [p] = tally.report(w);
+    const [p] = tally.done(w);
     expect(p.casts).toBe(1); expect(p.secs).toBeGreaterThan(2); expect(p.secs).toBeLessThan(10);
   });
 
@@ -153,6 +155,61 @@ describe('what the game master reads', () => {
       if (ends[1]) expect(ends[1].players![0].lowHealth).toBeGreaterThan(0);
       expect(ends.map((n) => n.text.split(' ')[0]), `${seats}`).toEqual(seats === 1 ? ['Beaten:'] : ['Everybody', 'Beaten:']);
     }
+  });
+
+  it('tells how a fight unfolded: which enemy hurt whom, when, and what died', () => {
+    const w = trip(), watch = new TripWatch(w);
+    const look = (ticks: number): void => go(w, ticks, () => { watch.step(w); });
+    expect(watch.fightText(w)).toMatch(/Nobody has fought/);
+    put(w, 'trap-0'); look(60 * 4);
+    const now = watch.fightText(w);
+    expect(now).toMatch(/^the cart on the road, going on:\n0-\d+ s: Player 1 took \d+ from (goblin|shieldbearer|grabber|archer)/);
+    kill(w); look(60);
+    const over = watch.fightText(w, 'ambush');
+    expect(over).toMatch(/^the cart on the road, try 1, won:/); expect(over).toMatch(/died: \d goblin/);
+    expect(watch.fightText(w, 'camp')).toMatch(/Nobody has fought at camp yet\. There are: ambush/);
+  });
+
+  it('tells what died also when rollback plays that tick again, and a fight they walked away from', () => {
+    const w = trip(), watch = new TripWatch(w), look = (ticks: number, again = false): void => go(w, ticks, () => { watch.step(w); if (again) watch.again(w); });
+    put(w, 'trap-0'); look(60 * 2); kill(w); look(10, true); look(60);
+    expect(watch.fightText(w, 'ambush')).toMatch(/died: \d goblin/);
+    const v = trip(), other = new TripWatch(v), see = (ticks: number): void => go(v, ticks, () => { other.step(v); });
+    put(v, 'trap-0'); see(60 * 2); put(v, 'way-0'); see(20);
+    expect(other.fightText(v)).toMatch(/^the cart on the road, try 1, left behind:\n0-/);
+  });
+
+  it('tells a long fight in no more than a dozen rows, and a rune that keeps running out once a row', () => {
+    const line = new FightLine(0);
+    for (let t = 0; t <= 60 * 300; t += 60) line.stands(t, 0, t === 600 ? 0.1 : 0.5, t % 120 ? [] : ['ran out of fire', ...(t === 600 ? ['fell'] : [])]);
+    const rows = line.text().split('\n');
+    expect(rows.length).toBeLessThanOrEqual(12);
+    expect(rows[0].match(/ran out of fire/g)).toHaveLength(1);
+    expect(rows[0]).toMatch(/fell at 10 s, down to 10%, ends at 50%/);
+  });
+
+  it('tells who waits at a stop as they will be, changed or not, and as they are once laid', () => {
+    const w = trip(), count = (text: string): number => [...text.matchAll(/^ {2}(\d+) /gm)].reduce((n, m) => n + Number(m[1]), 0);
+    for (const by of [0, 2, -2]) {
+      applyCheat(w, read(`scale ambush ${by}`).cheat);
+      expect(count(foesText(w, 'ambush')), `${by}`).toBe(stopsNow(w).find((s) => s.id === 'ambush')!.foes);
+    }
+    applyCheat(w, read('scale ambush 1').cheat); applyCheat(w, read('tune swarmer health 2').cheat);
+    const ahead = foesText(w, 'ambush');
+    expect(ahead).toContain(`(swarmer): ${Math.round(ARCHETYPES[ARCH.swarmer].hp * 1.4)} health`);
+    expect(count(foesText(w, 'town'))).toBe(stopsNow(w).find((s) => s.id === 'town')!.foes);
+    put(w, 'before-ambush'); go(w, 3);
+    const laid = foesText(w, 'ambush');
+    expect(laid).toContain('noticed nobody'); expect(laid.split('\n').slice(1)).toEqual(ahead.split('\n').slice(1));
+    expect(foesText(w, 'moon')).toMatch(/No stop or crew called moon/);
+  });
+
+  it('tells what each player has', () => {
+    const w = trip(2);
+    w.seats.runes[EL.fire - 1] = 2.7; w.seats.queue[0] = EL.fire; w.seats.queueLen[0] = 1; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
+    const text = playersText(w);
+    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 3\/5 \(1 queued\)/);
+    expect(text).toMatch(/Player 2: [^P]*a fire weapon, 6 uses left/);
   });
 
   it('offers spots only ahead of the party', () => {
@@ -189,6 +246,25 @@ describe('the hub', () => {
     expect(text).toContain('- one fell\n- Player 1 writes: "too hard"');
     expect(text).toContain('trip 0');
     expect(await hub.wait(5)).toMatch(/Nothing new/);
+  });
+
+  it('answers a question over the wire, from this machine only', async () => {
+    const { hub } = start(), a = page(hub);
+    const get = async (url: string, from = '127.0.0.1'): Promise<[number, string]> => {
+      let text = ''; const res = { statusCode: 0, setHeader: () => {}, on: () => {}, end: (t: string) => { text = t; } };
+      await hub.http({ url, method: 'GET', headers: { 'x-gm': '1' }, socket: { remoteAddress: from } } as never, res as never);
+      return [res.statusCode, text];
+    };
+    expect(await get('/fight/camp')).toEqual([200, 'Done.\n']); expect(a.got.asked.at(-1)).toEqual(['camp']);
+    expect(await get('/players')).toEqual([200, 'Done.\n']); expect(await get('/foes/')).toEqual([200, 'Done.\n']);
+    expect(a.got.asked.slice(-2)).toEqual([[], []]);
+    expect((await get('/moon'))[0]).toBe(404); expect((await get('/players', '192.168.1.9'))[0]).toBe(403);
+  });
+
+  it('passes on a question about a stop, and logs it', async () => {
+    const { hub, log } = start(); page(hub);
+    expect((await hub.question('foes', 'camp')).text).toBe('Done.');
+    expect(log.at(-1)).toEqual({ kind: 'asked', what: 'foes', about: 'camp' });
   });
 
   it('keeps the news when whoever waited has hung up', async () => {

@@ -26,6 +26,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
+- 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 
 ## Design
@@ -250,6 +251,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-23 · [The HUD shows your wards, and a click ends one](design/2026-12-23-wards-on-the-hud.md)
 - 2026-12-22 · [Friends meet in a lobby, pick a scenario and start together](design/2026-12-22-lobby.md)
 - 2026-12-20 · [The grey walk leaves the pickers, and the opening gets checkpoints; the infirmary scenario stays for now](design/2026-12-20-scenario-cleanup-opening-checkpoints.md)

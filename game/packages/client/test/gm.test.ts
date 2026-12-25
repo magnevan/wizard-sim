@@ -206,9 +206,9 @@ describe('what the game master reads', () => {
 
   it('tells what each player has', () => {
     const w = trip(2);
-    w.seats.runes[EL.fire - 1] = 2.7; w.seats.queue[0] = EL.fire; w.seats.queueLen[0] = 1; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
+    w.seats.runes[EL.fire - 1] = 0.7; w.seats.queue[0] = EL.fire; w.seats.queueLen[0] = 1; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
     const text = playersText(w);
-    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 3\/5 \(1 queued\)/);
+    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 1\/1 \(1 queued\)/);
     expect(text).toMatch(/Player 2: [^P]*a fire weapon, 6 uses left/);
   });
 

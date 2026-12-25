@@ -262,7 +262,7 @@ async function boot(): Promise<void> {
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); view.replayStep(w); } },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
@@ -428,7 +428,7 @@ async function boot(): Promise<void> {
   if (help) help.padsBlocked = () => !!menu?.open;
 
   /** The effects take note of a step. A mistake in one must not end the frame loop, nor leave a match between two steps. */
-  function shownStep(w: World): void { try { view.afterStep(w); } catch (err) { failed('effects', err); } }
+  function shownStep(w: World, again = false): void { try { if (again) view.replayStep(w); else view.afterStep(w); } catch (err) { failed('effects', err); } }
   const runStep = () => {
     prof.begin('input');
     const inputs = inputsFor().map(plainInput); // what a replay of the log will run
@@ -500,7 +500,9 @@ async function boot(): Promise<void> {
     hud.style.display = '';
     hud.textContent = `${what} error at tick ${world.clock[0]}: ${(err as Error).stack ?? err}`;
   };
-  const frame = () => {
+  /** The page's loop. Nothing that goes wrong in a frame may end it: that is a picture frozen for good, with no word of why. */
+  const frame = () => { try { oneFrame(); } catch (err) { failed('frame', err); nextFrame(); } };
+  const oneFrame = () => {
     const now = performance.now();
     lastFrame = now;
     if (benching) { spikes?.skip(); last = now; nextFrame(); return; }

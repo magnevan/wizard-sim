@@ -5,7 +5,7 @@ topic: Spell grammar and elements
 ---
 # Ice cracks and shakes for a second before it breaks
 
-**Decision.** In the last second of a freeze the ice on a body cracks, lets the body's own colours back through piece by piece, and shakes three times, each harder than the last. About half the ice stays on until the body is free, so a body that still stands frozen, and that Earth would still shatter, never looks free already. No text, no bar, nothing on the ground.
+**Decision.** In the last second of a freeze the ice on a body cracks, lets the body's own colours back through piece by piece, and shakes three times, each harder than the last. Most of the ice stays on until the body is free, so a body that still stands frozen, and that Earth would still shatter, never looks free already. No text, no bar, nothing on the ground.
 
 **Why.** Enemies stay frozen for 6 to 10 s since [2026-12-24](2026-12-24-a-one-rune-freeze-pays-off.md), long enough to walk up to a brute, and the ice was there in full and then gone ([#832](https://github.com/magnevan/wizard-sim/issues/832)). A second is enough to step away or land the breaking blow.
 

@@ -58,7 +58,7 @@ interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: n
 const flashLevel = (f: number): number => (f >= 16 ? 0.5 : f >= 9 ? 0.26 : f >= 4 ? 0.06 : 0);
 
 /** How far the ice shakes either way before it breaks, u, on a goblin. */
-const SHIVER = 0.1;
+const SHIVER = 0.06;
 
 const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIMB_A = new THREE.Vector3(), LIMB_B = new THREE.Vector3();
 

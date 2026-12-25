@@ -264,8 +264,8 @@ vec2 iceCracks(vec3 p, float k) {
     vec3 g = vec3(float(x), float(y), float(z)), h = iceHash(c + g), r = g + h - f; float d = dot(r, r);
     if (d < d1) { d2 = d1; d1 = d; who = h; } else if (d < d2) d2 = d;
   }
-  float edge = sqrt(d2) - sqrt(d1), wide = 0.1 + 0.07 * k;
-  return vec2(smoothstep(wide, wide * 0.5, edge) * smoothstep(0.03, 0.12, k), step(who.x, 0.45 * k * k));
+  float edge = sqrt(d2) - sqrt(d1), wide = 0.06 + 0.05 * k;
+  return vec2(smoothstep(wide, wide * 0.5, edge) * smoothstep(0.03, 0.12, k), step(who.x, 0.25 * k * k));
 }
 `;
 /**
@@ -335,7 +335,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
             + ice * (vec3(0.9, 1.15, 1.35) * glint * 0.6);
           float top = dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
           outgoingLight = mix(outgoingLight, vec3(0.78, 0.98, 1.25), ice * 0.75 * max(smoothstep(0.35, 0.75, fr), smoothstep(0.84, 1.0, top + 0.35 * (h3 - 0.5))));
-          outgoingLight = mix(outgoingLight, vec3(0.01, 0.05, 0.14), crack.x * 0.9);
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.16, 0.38, 0.62), crack.x * 0.9);
         }
         #include <opaque_fragment>
         // the hit flash as a rim of light round the silhouette and a light wash inside, not a solid white body (on a big

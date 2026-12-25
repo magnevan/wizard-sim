@@ -298,9 +298,14 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
   if (face === 0.25) { b.lockX[i] = b.x[i]; b.lockY[i] = b.y[i] + 1.5; } // south, exactly (the battery's replays)
   else { b.lockX[i] = b.x[i] + cosTurns(face) * 1.5; b.lockY[i] = b.y[i] + sinTurns(face) * 1.5; }
   if (b.ai[i] === AI.approach && b.aiT[i] > T(0.3)) setAi(w, i, AI.windup);
-  else if (b.ai[i] === AI.windup && b.aiT[i] >= T(a.windup)) setAi(w, i, AI.cooldown);
-  else if (b.ai[i] === AI.cooldown && b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
+  else if (b.ai[i] === AI.windup && b.aiT[i] >= T(a.windup)) {
+    setAi(w, i, AI.cooldown);
+    if (a.attack === ATTACK.slam) b.slamX[i] = b.slamY[i] = NOWHERE; // battering sends no shockwave (slamRolling)
+  } else if (b.ai[i] === AI.cooldown && b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
 }
+
+/** A shockwave's start that is off any map: none was sent, or an old one's start would be taken for it. */
+const NOWHERE = 1e9;
 
 /** The mode has it wait at a spot (mode.ts restAt): it walks back there and stands, out of any attack. */
 function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, seat = -1]: Post, pace = 1): void {
@@ -486,7 +491,7 @@ function attack(w: World, i: number, t: number): void {
 /** How far brute i's shockwave is through its circle, 0 as the fists land to 1 as it leaves it; -1 while none is rolling. */
 export function slamRolling(w: World, i: number): number {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
-  if (b.ai[i] !== AI.cooldown || a.attack !== ATTACK.slam) return -1;
+  if (b.ai[i] !== AI.cooldown || a.attack !== ATTACK.slam || b.slamX[i] === NOWHERE) return -1;
   const front = (b.aiT[i] * a.slamSpeed!) / 60, end = len(b.lockX[i] - b.slamX[i], b.lockY[i] - b.slamY[i]) + a.slamRadius!;
   return front < end ? front / end : -1;
 }

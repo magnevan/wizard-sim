@@ -58,6 +58,8 @@ describe('the lesson, played', () => {
     expect(stepOver(w, 'blade')).toBe(true);
     did[0] |= DID.strike; did[1] = DID.strike;
     expect(stepOver(w, 'strike')).toBe(true); // both have: no wait
+    did.fill(0); run(w, 2);
+    expect(stepOver(w, 'blade')).toBe(false); // whoever had done it has gone: no old clock counts
   });
 
   it('lets one who knows it skip her words, and waits as long as it takes for one who does nothing', () => {

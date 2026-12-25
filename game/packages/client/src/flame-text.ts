@@ -37,7 +37,7 @@ export function flamePrompt(w: World, i: number): BatteryPrompt | undefined {
   if (!glassStopped(w) && !inTheOpen(w, i)) return undefined;
   const knows = !!(f.state[FS.caught] & (1 << i)); // your own glass has caught a volley: nothing more to tell
   if (inTheOpen(w, i) && (!f.state[FS.held] || volleyLeft(w) > 0)) return knows ? undefined : volleyLeft(w) <= 0 ? (clearLeft(w) >= T(FLAME.run) ? RUN : undefined) : shelter(w, b.x[i], b.y[i]) >= 0 || stoppedAt(w, b.x[i]) ? COVERED : ARROWS;
-  if (f.wedge[FW.lit] && !f.state[FS.held]) return knows ? undefined : RUN;
+  if (f.wedge[FW.lit] && !f.state[FS.held]) return knows || volleyLeft(w) > 0 || clearLeft(w) < T(FLAME.run) ? undefined : RUN;
   // how much has burned is the bar's to tell
   if (f.wedge[FW.lit]) return f.state[FS.came] > 0 && f.state[FS.came] < T(FENCE) ? SHIELD : undefined;
   // (with goblins on it, fire goes out again at once)

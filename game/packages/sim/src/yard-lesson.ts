@@ -102,7 +102,7 @@ export function stepOver(w: World, step: Step): boolean {
 /** Each step's clock, from the first who does it. */
 function countSteps(w: World): void {
   const st = w.bout!.state, party = drumCounted(w);
-  for (const { since, done } of Object.values(steps())) if (st[since] || party.some((i) => done(w, i))) st[since]++;
+  for (const { since, done } of Object.values(steps())) st[since] = party.some((i) => done(w, i)) ? st[since] + 1 : 0; // (who did it has gone: nobody waits)
 }
 
 /** How many of her blows wizard i has hopped, up to YARD_LESSON.hops. */

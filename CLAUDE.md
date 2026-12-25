@@ -9,6 +9,7 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 ## Layout
 
 - `docs/vision.md`: design pillars and open questions. Changes slowly, only when the user agrees.
+- `docs/presentation/art-direction.md`: what the game looks like. Read it before drawing, prompting or modelling anything, and check new looks against it.
 - `docs/tasks.md`: how work is tracked. Threads (ordered lines of work) live in `docs/threads/`, loose discoveries are GitHub issues on magnevan/wizard-sim, and memory holds working preferences only.
 - `docs/current-state.md`: playable behaviour; links to code and data for exact values.
 - `docs/decisions/`: one record per decision: `design/` (the user decides: anything a player would notice) and `code/` (agents write them as they build; the user can veto). `README.md` says how; `log.md` is the closed log up to 2026-11-30.

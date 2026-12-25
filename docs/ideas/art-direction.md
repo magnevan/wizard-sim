@@ -1,10 +1,12 @@
 ---
-status: adopted
+status: superseded
 pillars: [5]
 related: [../../tools/art-styles/]
 ---
 
-# Art direction
+# Art direction (the pixel game)
+
+*Superseded 2026-12-25 by [Art direction](../presentation/art-direction.md). This is the record of how the retired pixel look was chosen; the game has been 3D since 2026-11-30.*
 
 ## One-liner
 The visual style that keeps chaotic co-op spell fights readable while staying cartoony and arcadey.

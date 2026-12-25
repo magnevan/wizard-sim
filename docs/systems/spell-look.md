@@ -2,6 +2,8 @@
 
 What each element looks like in the 3D game, one card per element, written when its first effects pass closed. Phase 2 of [spell effects in 3D](../threads/spell-effects-3d.md) (rune combinations) reads from these cards: a combined spell takes its carrier's card and borrows from each extra's.
 
+Power sources, banners and icons take the same colours and shapes, in short form in [art direction](../presentation/art-direction.md#the-elements).
+
 The general rules every effect follows (a life of start, run, end and aftermath; narrow and strong over wide and soft; no hard edges; a dark layer on pale stone; impacts by motion and timing; concepts as breakdowns) are in [lessons from the first four](../explorations/2026-11-26-spell-effects-lessons.md). What each element *is* comes from [elements](../world/elements.md); this page is only how it looks. Exact values live in the code under `game/packages/client/src/view3d/fx/`; the numbers below are there to orient, so check the file before quoting one.
 
 Status: first-pass cards for all eight elements and Steam (2026-11-30; Ice 2026-12-02), and Shield's force field (2026-12-06). They show on the [Spell Effects Review](https://claude.ai/artifact/Kwh9yrDCTVmnXQRcHQ6vxT)'s Cards tab with each element's clips (`tools/spell-fx-review/cards.mjs` builds it from this page). The user, 2026-11-30, on the cards and the first combination: "these all look pretty reasonable".

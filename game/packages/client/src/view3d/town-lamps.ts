@@ -3,12 +3,12 @@
  * drawn as wide as the rule is, so where it ends is where they stop. Read from the world each frame.
  */
 import * as THREE from 'three';
-import { MAX_LAMPS, TRIP, townLamp, townLampLit, type World } from '@wizard-sim/sim';
+import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 
-/** u up the lantern hangs; s a lamp takes to come up to its full light. */
-const HEAD = 3.3, RISES = 0.7;
+/** u up the lantern's glow hangs, and out to the side of its post, on the camera's side of the glass; s a lamp takes to come up to its full light. */
+const OUT = 0.62, HEAD = 1.75, RISES = 0.7;
 const WARM = 0xffb45a;
 
 function glow(stops: readonly (readonly [number, number])[]): THREE.CanvasTexture {
@@ -37,7 +37,7 @@ export class TownLamps {
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.8], [0.55, 0.5], [0.86, 0.34], [0.95, 0.12], [1, 0]]) }));
     pool.position.y = 0.07; pool.scale.setScalar(TRIP.town.light * 2);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.15, 0.7], [0.5, 0.15], [1, 0]]) }));
-    halo.position.y = HEAD; halo.scale.setScalar(3.4);
+    halo.position.set(OUT, HEAD + 0.5, 0.6); halo.scale.setScalar(2.6);
     pool.raycast = halo.raycast = () => {};
     stand.position.copy(at); stand.add(pool, halo);
     this.group.add(stand);
@@ -55,9 +55,11 @@ export class TownLamps {
       if (!l) return;
       l.k = Math.max(0, Math.min(1, l.k + (townLampLit(w, n) ? dt : -dt) / RISES));
       const flick = 0.94 + 0.06 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n);
-      l.pool.visible = l.halo.visible = l.k > 0;
+      // (while the Fire is on it the lantern itself comes up; the light on the ground is only there once it burns)
+      const glows = Math.max(l.k, 0.7 * townLampHeat(w, n));
+      l.pool.visible = l.k > 0; l.halo.visible = glows > 0;
       l.pool.material.opacity = 0.62 * l.k * flick;
-      l.halo.material.opacity = l.k * flick;
+      l.halo.material.opacity = glows * flick;
     }
   }
 }

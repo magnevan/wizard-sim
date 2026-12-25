@@ -1,6 +1,7 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
 import { ARCH, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, hashWorld, markerOf, restore, snapshot, step, stopPhase, townLamp, tripMoves, type World } from '../src';
+import { wayTo } from '../src/nav';
 import { at, foes, room } from './trip-walk';
 
 const still = (w: World, ticks: number): void => { for (let t = 0; t < ticks; t++) step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); };
@@ -10,6 +11,29 @@ describe('the trip', () => {
   it('has every marker its stops name', () => {
     const w = room();
     for (const s of STOPS) for (const id of [s.at, `before-${s.id}`, ...s.who.map((p) => p[0]), ...s.more.map((p) => p[0])]) expect(markerOf(w.def, id), id).toBeTruthy();
+  });
+
+  // (a house that the scene script stood on the road, or a lamp it shut in, can't be seen in its own numbers)
+  it('can be walked from end to end, and every lamp and everybody walked up to', () => {
+    const w = room(1, 'town'), b = w.bodies;
+    /** Follows the way from one marker to another in half-u steps: how far from it that ends. */
+    const reach = (from: string, to: string): number => {
+      const [gx, gy] = at(w, to);
+      [b.x[0], b.y[0]] = at(w, from);
+      for (let n = 0; n < 900; n++) {
+        const [tx, ty] = wayTo(w, 0, gx, gy), dx = tx - b.x[0], dy = ty - b.y[0], d = Math.hypot(dx, dy);
+        if (d < 0.05) break;
+        const k = Math.min(1, 0.5 / d);
+        b.x[0] += dx * k; b.y[0] += dy * k;
+      }
+      return Math.hypot(b.x[0] - gx, b.y[0] - gy);
+    };
+    let ways = 0;
+    while (markerOf(w.def, `way-${ways}`)) ways++;
+    const legs = Array.from({ length: ways - 1 }, (_, n) => [`way-${n}`, `way-${n + 1}`]);
+    legs.push([`way-${ways - 1}`, 'village'], ...STOPS.flatMap((s) => s.who.map((p) => [`before-${s.id}`, p[0]])));
+    for (const [from, name] of [['town', 'lamp'], ['town', 'folk'], ['town', 'shade'], ['village', 'villager']]) for (let n = 0; markerOf(w.def, `${name}-${n}`); n++) legs.push([from, `${name}-${n}`]);
+    for (const [from, to] of legs) expect(reach(from, to), `${from} to ${to}`).toBeLessThan(1);
   });
 
   it('lays a stop only as somebody comes, and they keep busy until they notice', () => {
@@ -26,11 +50,13 @@ describe('the trip', () => {
   it('shades keep out of a lit lamp\'s light, and are gone once Fire has lit them all', () => {
     const w = room(1, 'town'), l = townLamp(w, 0)!;
     put(w, [l.x + 1.5, l.y]); still(w, 60 * 14);
-    expect(foes(w, ARCH.shade).length).toBe(TRIP.town.most);
+    expect(foes(w, ARCH.shade).length).toBe(TRIP.town.most + TRIP.town.round * (5 - TRIP.town.lit));
     for (const i of foes(w, ARCH.shade)) expect(Math.hypot(w.bodies.x[i] - l.x, w.bodies.y[i] - l.y)).toBeGreaterThan(TRIP.town.light - 1);
     expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
-    for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp) w.bodies.burn[i] = 1;
-    still(w, 3);
+    const burn = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp) w.bodies.burn[i] = 1; still(w, 1); } };
+    burn(TRIP.town.catches / 2);
+    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight); // (one touch isn't enough)
+    burn(TRIP.town.catches);
     expect(foes(w).length).toBe(0);
     expect(stopPhase(w, 'town')).toBe(STOP_PHASE.won);
   });

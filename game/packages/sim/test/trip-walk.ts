@@ -18,15 +18,17 @@ export function walk(seats: number, from: string | undefined, secs: number, seed
     const x = b.x[s], y = b.y[s], near = foes(w).map((i) => [Math.hypot(b.x[i] - x, b.y[i] - y), i]).sort((p, q) => p[0] - q[0])[0];
     if (stopPhase(w, 'town') === STOP_PHASE.fight) {
       const dark = [0, 1, 2, 3, 4].filter((n) => !townLampLit(w, n)).map((n) => townLamp(w, n)!).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
-      if (near && (near[0] < (dark ? 4 : 12) || (near[0] < 9 && fire[s] % 70))) { // (the practice bot would go for the lamps)
-        const i = near[1], dx = b.x[i] - x, dy = b.y[i] - y, k = fire[s]++ % 70;
-        return quantize({ ...NO_INPUT, moveX: (-dx / near[0]) * 60, moveY: (-dy / near[0]) * 60, aimX: dx / AIM_UNIT, aimY: dy / AIM_UNIT, press0: k < 2 ? EL.fire : 0, buttons: k > 4 && k < 60 ? BTN.force : 0 });
-      }
+      // (no fighter: it makes for the lamps, whatever comes, which is all that ever ends this one)
       if (dark) {
         const dx = dark.x - x, dy = dark.y - y, d = Math.hypot(dx, dy);
+        if (d > 12) { // (a far lamp is outside the field wayTo reads: a step along the road's middle first)
+          fire[s] = 0;
+          const [, ty] = at(w, 'town'), k = Math.min(1, 6 / Math.abs(dx || 1));
+          return toward(w, s, x + dx * k, Math.abs(dx) > 6 ? ty : dark.y);
+        }
         if (d > 3.5) { fire[s] = 0; return toward(w, s, dark.x, dark.y); }
-        const k = fire[s]++ % 70;
-        return quantize({ ...NO_INPUT, aimX: dx / AIM_UNIT, aimY: dy / AIM_UNIT, press0: k < 2 ? EL.fire : 0, buttons: k > 4 && k < 60 ? BTN.force : 0 });
+        const k = fire[s]++ % 200;
+        return quantize({ ...NO_INPUT, aimX: dx / AIM_UNIT, aimY: dy / AIM_UNIT, press0: k < 2 ? EL.fire : 0, buttons: k > 4 && k < 190 ? BTN.force : 0 });
       }
     }
     if (near && near[0] < 10 && wayTo(w, s, b.x[near[1]], b.y[near[1]])[0] === b.x[near[1]]) return botInput(w, s, mem[s]);
@@ -45,7 +47,7 @@ export function walk(seats: number, from: string | undefined, secs: number, seed
     for (const s of STOPS) if (!over[s.id] && stopPhase(w, s.id) === STOP_PHASE.won) over[s.id] = Math.round(t / 60);
     watch?.(w, t);
     laid = Math.max(laid, foes(w).length);
-    if (Math.hypot(b.x[0] - end[0], b.y[0] - end[1]) < 8) break;
+    if (Math.hypot(b.x[0] - end[0], b.y[0] - end[1]) < 8 && over.village) break;
   }
   return { secs: Math.round(t / 60), there: t < secs * 60, over, falls, most: laid, at: [Math.round(b.x[0]), Math.round(b.y[0])], left: foes(w).length };
 }

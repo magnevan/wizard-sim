@@ -110,7 +110,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // A stretch of the armillary's ring where it hangs in the paving (court-ring.ts).
   { id: 'ring', name: 'Loose ring', question: 'What shifts it?', radius: 0.9, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, inStone: true, onlyEarth: true },
   // The shadow town's (trip.ts): a shape that comes out of the dark and won't cross a lit lamp's light, and the lamps, which only Fire touches.
-  { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 3.7, attack: ATTACK.melee, reach: 0.4, windup: 0.55, cooldown: 1.1, damage: 9, knockback: 2 },
+  { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.55, cooldown: 1.1, damage: 9, knockback: 2 },
   { id: 'lamp', name: 'Dark lamp', question: 'Can you light it?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
 ];
 

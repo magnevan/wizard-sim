@@ -80,7 +80,7 @@ export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './wilds';
-export { TRIP, TRIP_MODE, MAX_LAMPS, STOPS, STOP_PHASE, lampAt as townLamp, lampLit as townLampLit, lurks, moves as tripMoves, stopPhase, type Stop } from './trip';
+export { TRIP, TRIP_MODE, MAX_LAMPS, STOPS, STOP_PHASE, lampAt as townLamp, lampHeat as townLampHeat, lampLit as townLampLit, lurks, moves as tripMoves, stopPhase, type Stop } from './trip';
 export * from './yard-fire';
 export * from './harbor';
 export * from './dock-worker';

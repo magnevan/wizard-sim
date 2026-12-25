@@ -42,8 +42,12 @@ export const TRIP = {
     light: 6.5,
     /** Lamps lit when you come. */
     lit: 2,
-    /** At most so many shades at once, and more for each friend; how many come together; s between, sooner by a share for each friend. */
-    most: 5, perFriend: 3, pack: 2, every: 4.2, sooner: 0.15,
+    /** Shades that stand round each dark lamp, and one more for each friend; u at which they notice you. They hunt like the rest once it burns. */
+    round: 3, sees: 13,
+    /** At most so many hunting shades at once, and more for each friend; how many come together; s between, sooner by a share for each friend. */
+    most: 4, perFriend: 2, pack: 2, every: 4, sooner: 0.15,
+    /** s of Fire a lamp takes to catch; it cools as fast once the Fire has been off it for `cools` s. */
+    catches: 2.5, cools: 1.2,
   },
   /** Hours (day.ts HOUR) at these shares of the road: gold, then the sunset, and dusk by the time the town is near. */
   hours: [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]], hourTakes: 40,
@@ -79,6 +83,15 @@ export const STOPS: readonly Stop[] = [
     more: [['trap-0', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 0], ['trap-4', ARCH.caster, 0]],
   },
   { id: 'town', at: 'town', crews: [], who: [], more: [] },
+  {
+    // those who weren't in the camp: they have come down on the village while it got dark, and its people have shut their doors
+    id: 'village', at: 'village', crews: [{ sees: 10 }, { sees: 13 }],
+    who: [
+      ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
+      ['raid-3', ARCH.swarmer, 1], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1], ['raid-7', ARCH.brute, 1], ['raid-8', ARCH.swarmer, 1],
+    ],
+    more: [['raid-0', ARCH.swarmer, 0], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.grabber, 1]],
+  },
 ];
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
@@ -88,7 +101,7 @@ const SLOTS = 3;
 export const MAX_LAMPS = 8;
 
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(STOPS.length * SLOTS), lamps: new Uint8Array(MAX_LAMPS), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(STOPS.length * SLOTS), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
 });
 
@@ -167,6 +180,8 @@ function tickStop(w: World, k: number): void {
 // ---- the shadow town
 
 export const lampAt = (w: World, n: number): { x: number; y: number } | undefined => markerOf(w.def, `lamp-${n}`);
+/** How near a lamp is to burning, 0 to 1. */
+export const lampHeat = (w: World, n: number): number => (!w.trip ? 0 : w.trip.lamps[n] ? 1 : Math.min(1, w.trip.heat[n * 2] / T(TRIP.town.catches)));
 export const lampLit = (w: World, n: number): boolean => !!w.trip && w.trip.lamps[n] === 1;
 /** Is this point in a lit lamp's light, with `more` u added to it? */
 export function inLight(w: World, x: number, y: number, more = 0): boolean {
@@ -175,6 +190,21 @@ export function inLight(w: World, x: number, y: number, more = 0): boolean {
 }
 const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.shade;
 
+/** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's. */
+function standFolk(w: World, name: string, tag: number): void {
+  const t = w.trip!;
+  for (let n = 0; ; n++) {
+    const m = markerOf(w.def, `${name}-${n}`);
+    if (!m) return;
+    if (w.bodies.kind.some((kind, i) => kind === KIND.ally && t.stop[i] === tag && t.place[i] === n)) continue;
+    const i = spawnAlly(w, ARCH.patient, m.x, m.y, { face: 0.25 });
+    if (i >= 0) { t.stop[i] = tag; t.place[i] = n; }
+  }
+}
+/** u from a dark lamp that its shades stand. */
+const ROUND = 1.9;
+/** The dark lamp shade i still stands round, or -1: `place` is 0 for a shade that hunts, else its lamp + 1. */
+const lampOf = (w: World, i: number): number => (w.trip!.place[i] && !w.trip!.lamps[w.trip!.place[i] - 1] ? w.trip!.place[i] - 1 : -1);
 /** The lamps, each a body that only Fire touches, and the townsfolk in the light of the ones that burn. */
 function layTown(w: World): void {
   const t = w.trip!;
@@ -185,11 +215,14 @@ function layTown(w: World): void {
     const i = spawnEnemy(w, ARCH.lamp, m.x, m.y);
     if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n; }
   }
-  for (let n = 0; ; n++) {
-    const m = markerOf(w.def, `folk-${n}`);
-    if (!m) break;
-    if (!w.bodies.kind.some((kind, i) => kind === KIND.ally && w.trip!.stop[i] === TOWN + 1 && w.trip!.place[i] === n)) { const i = spawnAlly(w, ARCH.patient, m.x, m.y, { face: 0.25 }); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n; } }
+  for (let n = 0; n < MAX_LAMPS; n++) {
+    const m = lampAt(w, n);
+    for (let k = TRIP.town.round + friends(w) - 1; m && !t.lamps[n] && k >= 0; k--) {
+      const a = k / (TRIP.town.round + friends(w)), i = spawnEnemy(w, ARCH.shade, m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, { face: (a + 0.5) % 1 });
+      if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
+    }
   }
+  standFolk(w, 'folk', TOWN + 1);
 }
 
 function tickTown(w: World): void {
@@ -197,12 +230,15 @@ function tickTown(w: World): void {
   let dark = 0, shades = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
-    if (b.arch[i] === ARCH.shade) shades++;
+    if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0) shades++;
     if (b.arch[i] !== ARCH.lamp) continue;
     // (only Fire gets this far, so anything it felt since the last tick is Fire)
-    if (b.lastHit[i] > 0 || b.burn[i] > 0) t.lamps[t.place[i]] = 1;
+    const n = t.place[i], h = n * 2;
+    if (b.lastHit[i] > 0 || b.burn[i] > 0) t.heat[h + 1] = T(of.cools);
+    if (t.heat[h + 1]) { t.heat[h + 1]--; t.heat[h]++; } else if (t.heat[h]) t.heat[h]--;
+    if (t.heat[h] >= T(of.catches)) t.lamps[n] = 1;
     b.lastHit[i] = 0; b.burn[i] = 0; b.burnPool[i] = 0; b.hp[i] = b.maxHp[i];
-    if (!t.lamps[t.place[i]]) dark++;
+    if (!t.lamps[n]) dark++;
   }
   const p = slot(TOWN, SS.phase), c = slot(TOWN, SS.t);
   if (t.stops[p] === STOP_PHASE.laid) { if (near > of.wakes) return; t.stops[p] = STOP_PHASE.fight; t.stops[c] = T(of.every); }
@@ -224,7 +260,7 @@ function tickTown(w: World): void {
 /** A shade goes for the nearest wizard who isn't in the light. */
 function shadeTarget(w: World, i: number): number {
   const b = w.bodies;
-  let best = -1, d = Infinity;
+  let best = -1, d = lampOf(w, i) >= 0 && b.hp[i] >= b.maxHp[i] ? TRIP.town.sees : Infinity;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || !alive(w, s) || inLight(w, b.x[s], b.y[s])) continue;
     const e = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
@@ -236,6 +272,8 @@ function shadeTarget(w: World, i: number): number {
 function shadeWaits(w: World, i: number): Post | undefined {
   const b = w.bodies;
   if (!inLight(w, b.x[i], b.y[i], -0.2) && shadeTarget(w, i) >= 0) return undefined;
+  const own = lampOf(w, i), m = own >= 0 ? lampAt(w, own) : undefined;
+  if (m) { const a = len(m.x - b.x[i], m.y - b.y[i]) > 1e-6 ? atan2Turns(b.y[i] - m.y, b.x[i] - m.x) : 0; return [m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND]; }
   let best: { x: number; y: number } | undefined, d = Infinity;
   for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined, e = m ? len(m.x - b.x[i], m.y - b.y[i]) : Infinity; if (e < d) { d = e; best = m; } }
   if (!best) return undefined;
@@ -276,7 +314,7 @@ function again(w: World): void {
   t.stops[slot(k, SS.phase)] = STOP_PHASE.laid; t.stops[slot(k, SS.up)] = t.stops[slot(k, SS.t)] = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
-    if (isShade(w, i)) { b.kind[i] = KIND.none; continue; }
+    if (isShade(w, i) && lampOf(w, i) < 0) { b.kind[i] = KIND.none; continue; }
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
   }
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -296,6 +334,8 @@ function director(w: World): void {
   if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
   let fight = 0;
+  // the villagers come out of their houses once the goblins are beaten
+  if (w.clock[0] % T(1) === 0 && stopPhase(w, 'village') === STOP_PHASE.won) standFolk(w, 'villager', STOPS.length + 1);
   for (let k = 0; k < STOPS.length; k++) {
     const p = slot(k, SS.phase), m = markerOf(w.def, STOPS[k].at);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
@@ -310,7 +350,7 @@ function director(w: World): void {
 /** The moves a game master has: they are made between two steps' worth of play, on stops the party hasn't reached. */
 export const moves = {
   /** A stop comes back as it was, whatever became of it. */
-  reset: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); if (k === TOWN) w.trip.lamps.fill(0); w.trip.stops.fill(0, slot(k, 0), slot(k + 1, 0)); },
+  reset: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); if (k === TOWN) { w.trip.lamps.fill(0); w.trip.heat.fill(0); } w.trip.stops.fill(0, slot(k, 0), slot(k + 1, 0)); },
   /** A stop is passed by: nobody waits there. */
   skip: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); w.trip.stops[slot(k, SS.phase)] = STOP_PHASE.won; },
 };

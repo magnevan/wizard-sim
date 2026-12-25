@@ -597,7 +597,7 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 /** The way back to the graduation court (homecoming.ts): HS slots; what each who walks back with the party is at (WALK); how far along it everybody is; and the tick of its clock each group of lamps, and each seat's lantern, lit at. */
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop; which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
-export interface Trip { stops: Int32Array; lamps: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+export interface Trip { stops: Int32Array; lamps: Uint8Array; heat: Int32Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
 /** The hour (day.ts): DP slots. */
 export interface Day { pos: Float64Array }
 /** The goblins' ice floes (floes.ts): FL slots; where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */

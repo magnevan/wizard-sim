@@ -18,7 +18,7 @@ const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U;
 const STOPS = {
   camp: { at: 0.21, r: 17, off: 40 },
   ambush: { at: 0.46, r: 20, off: 0 },
-  town: { at: 0.69, r: 33, off: 0 },
+  town: { at: 0.69, r: 38, off: 0 },
   village: { at: 1, r: 58, off: 0 },
 };
 /** How much of the land's own rise and fall is kept: its hills are taller than the walk needs. */
@@ -179,11 +179,19 @@ const clear = (x, y, r) => taken.every((t) => dist(t, [x, y]) > t[2] + r);
 /** Is all the ground within r u one level, and walked on? */
 const even = (x, y, r, same = false) => { const g = new Set(); for (let a = -r; a <= r; a += G) for (let b = -r; b <= r; b += G) { const k = id(...cell(x + a, y + b)); g.add(walk[k] ? (same ? glyphOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
 let n = 0;
-/** Stands a piece if there is room for it: r u clear of everything else, on level ground, off the road by `keep`. */
+/** u from a house's middle to its sides, and to its front and back, its eaves in (tools/kit/buildings; it stands on the middle of its plan). */
+const HALF = { 'river-cottage': [5.9, 4.4], 'river-cottage-wing': [6.6, 6.5], 'river-mill': [6.4, 5.5], 'academy-lodge': [9.8, 9.8] };
+/** Points over the ground a house takes, `turn` the bearing its front looks along (0 north, 90 east). */
+function plan(building, x, y, turn) {
+  const [w, d] = HALF[building], a = (turn * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = [];
+  for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]);
+  return out;
+}
+/** Stands a piece if there is room for it: r u clear of everything else, on level ground, off the road by `keep`. A house's room is its plan. */
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, ...more } = {}) {
-  const small = piece.startsWith('dress.');
-  if (!clear(x, y, r) || !even(x, y, clamp(r + 1, 2.4, 4), small) || roadNear(x, y) < r * 0.8 + keep) return false;
-  taken.push([x, y, r]);
+  const small = piece.startsWith('dress.'), ground = piece.startsWith('house.') ? plan(piece.slice(6), x, y, turn) : null;
+  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > 3.8) : !clear(x, y, r) || !even(x, y, clamp(r + 1, 2.4, 4), small) || roadNear(x, y) < r * 0.8 + keep) return false;
+  for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
   const house = piece.startsWith('house.'), big = piece.startsWith('setpiece');
   objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: house ? 'building' : big ? 'setpiece' : 'vignette', ...(house ? { building: piece.slice(6) } : { piece }), at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(turn) } : { front: turn }), ...more });
   return true;
@@ -223,15 +231,15 @@ const trap = spot.ambush;
 mark('trap', ...trap.on, 0);
 put('dress.cart', ...beside(trap, 3, 0), 1.4, { turn: 'E', keep: -9, name: 'the cart left on the road' });
 for (const [d, o] of [[5, -3], [8, 4]]) put('dress.crates', ...beside(trap, d, o), 1, { keep: -9 });
-[[-8, 11], [-1, 12.5], [7, 12], [12, 10], [-6, -10], [8, -10.5]].forEach(([d, o], i) => { put(i % 2 ? 'dress.mossy-log' : 'dress.dry-boulder', ...beside(trap, d, o - Math.sign(o) * 2.4), 1.3, { turn: 'E' }); mark(`trap-${i}`, ...beside(trap, d, o), 0.8); });
+[[-8, 11], [-1, 12.5], [7, 12], [12, 10], [-6, -10], [8, -10.5]].forEach(([d, o], i) => { put(i % 2 ? 'dress.mossy-log' : 'dress.dry-boulder', ...beside(trap, d, o - Math.sign(o) * 3.4), 1.3, { turn: 'E' }); mark(`trap-${i}`, ...beside(trap, d, o), 0.8); });
 
 /** Houses along the road through a place, their doors to it: closest together at its middle, with the square left open. */
 function houses(s, most, kinds, square, extra) {
   let got = 0;
-  for (let q = 0; q < 400 && got < most; q++) {
-    const side = q % 2 ? 1 : -1, d = (q % 4 < 2 ? 1 : -1) * (square * 0.75 + (q >> 2) * 1.5), i = s.i + Math.round(d / 2);
+  for (let q = 0; q < 800 && got < most; q++) {
+    const side = q % 2 ? 1 : -1, d = (q % 4 < 2 ? 1 : -1) * (square * 0.75 + ((q % 400) >> 2) * 1.5), i = s.i + Math.round(d / 2);
     if (!road[i]) continue;
-    const [ux, uy] = dir(i), [building, r] = kinds[(got * 7 + (got >> 1)) % kinds.length], o = (Math.hypot(d) < square ? square : 0) + r + 4.4, x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
+    const [ux, uy] = dir(i), [building, r] = kinds[(got * 7 + (got >> 1)) % kinds.length], o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
     if (dist([x, y], [s.x, s.y]) > s.r - r) continue;
     // (a bearing: 0 is north, 90 east)
     if (put(`house.${building}`, x, y, r, { keep: 0.5, turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) got++;
@@ -243,9 +251,9 @@ const HOUSES = [['river-cottage', 5.8], ['river-cottage-wing', 7], ['river-cotta
 // the shadow town: five lamps, two still burning, and people who keep to their light
 const town = spot.town;
 mark('town', town.x, town.y);
-const inTown = houses(town, 12, HOUSES, 11, { name: 'a house of the shadow town' });
-[[0, 8.5], [-15, -4.6], [15, 4.6], [-26, 4.6], [27, -4.6]].forEach(([d, o], i) => { const [x, y] = beside(town, d, o); mark(`lamp-${i}`, x, y, 0.8); });
+[[0, 8.5], [-15, -3.4], [15, 3.4], [-28, 3.4], [29, -3.4]].forEach(([d, o], i) => { const [x, y] = beside(town, d, o); mark(`lamp-${i}`, x, y, 1); }); // (before the houses, which keep off them: a lamp nobody can walk up to can't be lit)
 for (const [q, [d, o]] of [[-3, 9.5], [3, 10], [12, 7]].entries()) mark(`folk-${q}`, ...beside(town, d, o), 0.6);
+const inTown = houses(town, 12, HOUSES, 11, { name: 'a house of the shadow town' });
 // the shades come out from between the houses, wherever there is room for one
 for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
 for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [5, 7, 'dress.barrel'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
@@ -254,7 +262,9 @@ for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], 
 const hub = spot.village;
 mark('village', hub.x, hub.y);
 put('dress.well-head', ...beside(hub, -8, 8), 2);
-for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-16, 6]].entries()) mark(`villager-${q}`, ...beside(hub, d, o), 0.8);
+for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5]].entries()) mark(`villager-${q}`, ...beside(hub, d, o), 0.8);
+// the goblins who have come down on it: three at the first houses, the rest in the square
+for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`raid-${q}`, ...beside(hub, d, o));
 let inVillage = 0;
 for (const l of own.lots) { const big = l.kind === 'inn' || l.kind === 'chapel', [b, r] = big ? ['academy-lodge', 11] : l.kind === 'smithy' ? ['river-mill', 7] : l.kind === 'barn' ? ['river-cottage-wing', 7.6] : ['river-cottage', 6.6]; if (put(`house.${b}`, l.x, l.y, r * 0.8, { keep: 0, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
 inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house' });

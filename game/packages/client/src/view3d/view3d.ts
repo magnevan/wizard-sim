@@ -515,7 +515,7 @@ export class View3D implements GameView {
     for (const [group, some] of [[this.lampGlow, lamps.filter((l) => !way.includes(l))], [this.wayGlow, way]] as const) {
       if (!some.length) continue;
       const glows = new THREE.InstancedMesh(this.glowQuad, this.glowMat, some.length);
-      some.forEach((l, i) => glows.setMatrixAt(i, at.makeTranslation(l.x, l.y - 0.6, l.z)));
+      some.forEach((l, i) => glows.setMatrixAt(i, l.glow ? at.makeTranslation(l.glow) : at.makeTranslation(l.x, l.y - 0.6, l.z)));
       group.add(glows);
     }
     return bake(() => bakeLamps(this.renderer, this.scene, this.kit.root, [0, 0, w, d], lamps, this.kit.canopies, (l) => {

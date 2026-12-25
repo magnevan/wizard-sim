@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { HOOK_LANTERN } from './kit-scene';
 import { kitModel } from '../world/kit-render';
 
-/** u up the lantern's glow hangs, and out to the side of its post, on the camera's side of the glass; s a lamp takes to come up to its full light. */
-const OUT = 0.62, HEAD = 1.75, RISES = 0.7;
+/** s a lamp takes to come up to its full light. */
+const RISES = 0.7;
 const WARM = 0xffb45a;
 
 function glow(stops: readonly (readonly [number, number])[]): THREE.CanvasTexture {
@@ -34,10 +35,10 @@ export class TownLamps {
     if (!model) return null;
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.8], [0.55, 0.5], [0.86, 0.34], [0.95, 0.12], [1, 0]]) }));
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.6], [0.75, 0.3], [0.92, 0.16], [1, 0]]) }));
     pool.position.y = 0.07; pool.scale.setScalar(TRIP.town.light * 2);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.15, 0.7], [0.5, 0.15], [1, 0]]) }));
-    halo.position.set(OUT, HEAD + 0.5, 0.6); halo.scale.setScalar(2.6);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
+    halo.position.set(...HOOK_LANTERN); halo.scale.setScalar(3.4);
     pool.raycast = halo.raycast = () => {};
     stand.position.copy(at); stand.add(pool, halo);
     this.group.add(stand);

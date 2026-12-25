@@ -53,8 +53,8 @@ export const TRIP = {
   hours: [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]], hourTakes: 40,
 } as const;
 
-/** What wakes a crew: a wizard this near one of them, or one of them hurt; `with` another crew at once. */
-interface Crew { readonly sees: number; readonly with?: number }
+/** What wakes a crew: a wizard this near one of them, or one of them hurt. */
+interface Crew { readonly sees: number }
 /** At a marker, of an archetype, in a crew. */
 type Place = readonly [at: string, arch: number, crew: number];
 export interface Stop {
@@ -103,7 +103,19 @@ export const MAX_LAMPS = 8;
 export const newTrip = (): Trip => ({
   stops: new Int32Array(STOPS.length * SLOTS), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
+  here: new Uint8Array(MAX_SEATS),
 });
+
+interface Spot { readonly x: number; readonly y: number }
+/** The room's markers `<name>-0`, `<name>-1` and on, found once for a room: they are asked for every tick. */
+const runs = new WeakMap<object, Map<string, readonly Spot[]>>();
+function run(w: World, name: string): readonly Spot[] {
+  let of = runs.get(w.def);
+  if (!of) runs.set(w.def, (of = new Map()));
+  let all = of.get(name);
+  if (!all) { const got: Spot[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${got.length}`)) got.push(m); of.set(name, (all = got)); }
+  return all;
+}
 
 const slot = (k: number, s: number): number => k * SLOTS + s;
 export const stopPhase = (w: World, id: string): number => (w.trip ? w.trip.stops[slot(STOPS.findIndex((s) => s.id === id), SS.phase)] : STOP_PHASE.ahead);
@@ -168,7 +180,9 @@ function won(w: World, k: number): void {
 function tickStop(w: World, k: number): void {
   const st = w.trip!.stops, b = w.bodies, s = STOPS[k], u = slot(k, SS.up);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (w.trip!.stop[i] !== k + 1 || !lurks(w, i)) continue;
+    if (w.trip!.stop[i] !== k + 1) continue;
+    if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = lurks(w, i) ? TRIP.round.pace : 1;
+    if (!lurks(w, i)) continue;
     const crew = placeOf(w, i)![2];
     if (b.hp[i] < b.maxHp[i] || wizardNear(w, b.x[i], b.y[i]) < s.crews[crew].sees) st[u] |= 1 << crew;
   }
@@ -180,7 +194,7 @@ function tickStop(w: World, k: number): void {
 
 // ---- the shadow town
 
-export const lampAt = (w: World, n: number): { x: number; y: number } | undefined => markerOf(w.def, `lamp-${n}`);
+export const lampAt = (w: World, n: number): Spot | undefined => run(w, 'lamp')[n];
 /** How near a lamp is to burning, 0 to 1. */
 export const lampHeat = (w: World, n: number): number => (!w.trip ? 0 : w.trip.lamps[n] ? 1 : Math.min(1, w.trip.heat[n * 2] / T(TRIP.town.catches)));
 export const lampLit = (w: World, n: number): boolean => !!w.trip && w.trip.lamps[n] === 1;
@@ -194,9 +208,9 @@ const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enem
 /** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's. */
 function standFolk(w: World, name: string, tag: number): void {
   const t = w.trip!;
-  for (let n = 0; ; n++) {
-    const m = markerOf(w.def, `${name}-${n}`);
-    if (!m) return;
+  const spots = run(w, name);
+  for (let n = 0; n < spots.length; n++) {
+    const m = spots[n];
     if (w.bodies.kind.some((kind, i) => kind === KIND.ally && t.stop[i] === tag && t.place[i] === n)) continue;
     const i = spawnAlly(w, ARCH.patient, m.x, m.y, { face: 0.25 });
     if (i >= 0) { t.stop[i] = tag; t.place[i] = n; }
@@ -253,7 +267,7 @@ function tickTown(w: World): void {
   t.stops[c] = 0;
   // from the dark places nearest a wizard, but never on top of one
   const from: [number, number, number][] = [];
-  for (let n = 0; ; n++) { const m = markerOf(w.def, `shade-${n}`); if (!m) break; const d = wizardNear(w, m.x, m.y); if (d > 7 && !inLight(w, m.x, m.y)) from.push([d, m.x, m.y]); }
+  for (const m of run(w, 'shade')) { const d = wizardNear(w, m.x, m.y); if (d > 7 && !inLight(w, m.x, m.y)) from.push([d, m.x, m.y]); }
   from.sort((q, r) => q[0] - r[0] || q[1] - r[1] || q[2] - r[2]);
   for (let n = 0; n < Math.min(of.pack + more, most - shades, from.length); n++) { const i = spawnEnemy(w, ARCH.shade, from[n][1], from[n][2]); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; } }
 }
@@ -269,10 +283,24 @@ function shadeTarget(w: World, i: number): number {
   }
   return best;
 }
+/** A lit lamp whose light lies on shade i's straight way to a point: the next spot along that light's edge, on the shorter way round. */
+function roundLight(w: World, i: number, x: number, y: number): Post | undefined {
+  const b = w.bodies, ax = b.x[i], ay = b.y[i], dx = x - ax, dy = y - ay, l2 = dx * dx + dy * dy || 1, r = TRIP.town.light;
+  for (let n = 0; n < MAX_LAMPS; n++) {
+    const m = lampLit(w, n) ? lampAt(w, n) : undefined;
+    if (!m || len(m.x - ax, m.y - ay) > r + 2.5) continue; // (far from it, straight on)
+    const k = Math.min(1, Math.max(0, ((m.x - ax) * dx + (m.y - ay) * dy) / l2));
+    if (len(ax + dx * k - m.x, ay + dy * k - m.y) >= r + 0.1) continue;
+    const from = atan2Turns(ay - m.y, ax - m.x), way = atan2Turns(y - m.y, x - m.x) - from, side = way - Math.round(way), a = from + Math.sign(side || 1) * Math.min(0.07, Math.abs(side));
+    return [m.x + cosTurns(a) * (r + 0.9), m.y + sinTurns(a) * (r + 0.9)];
+  }
+  return undefined;
+}
 /** With nobody to go for, or in the light, a shade stands at the light's edge, on its own side of the nearest lit lamp. */
 function shadeWaits(w: World, i: number): Post | undefined {
   const b = w.bodies;
-  if (!inLight(w, b.x[i], b.y[i], -0.2) && shadeTarget(w, i) >= 0) return undefined;
+  const to = shadeTarget(w, i);
+  if (to >= 0) return roundLight(w, i, b.x[to], b.y[to]);
   const own = lampOf(w, i), m = own >= 0 ? lampAt(w, own) : undefined;
   if (m) { const a = len(m.x - b.x[i], m.y - b.y[i]) > 1e-6 ? atan2Turns(b.y[i] - m.y, b.x[i] - m.x) : 0; return [m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND]; }
   let best: { x: number; y: number } | undefined, d = Infinity;
@@ -287,11 +315,9 @@ function shadeWaits(w: World, i: number): Post | undefined {
 /** How far along the road the foremost wizard has ever been, 0 to 1, from the markers `way-<n>` laid evenly along it. */
 function along(w: World): number {
   const t = w.trip!, b = w.bodies;
-  let ways = 0;
-  while (markerOf(w.def, `way-${ways}`)) ways++;
-  for (let n = 0; n < ways; n++) {
-    const m = markerOf(w.def, `way-${n}`)!;
-    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - m.x, b.y[s] - m.y) < 24) t.far[0] = Math.max(t.far[0], n / Math.max(1, ways - 1));
+  const ways = run(w, 'way');
+  for (let n = 0; n < ways.length; n++) for (let s = 0; s < MAX_SEATS; s++) {
+    if (w.seats.active[s] && len(b.x[s] - ways[n].x, b.y[s] - ways[n].y) < 24) t.far[0] = Math.max(t.far[0], n / Math.max(1, ways.length - 1));
   }
   return t.far[0];
 }
@@ -307,29 +333,52 @@ function standAt(w: World, id: string): void {
   const m = markerOf(w.def, id), b = w.bodies;
   for (let i = 0; m && i < MAX_SEATS; i++) if (w.seats.active[i] && b.kind[i] === KIND.wizard) { b.x[i] = m.x + (i >> 1) * 1.6; b.y[i] = m.y + (i & 1 ? 0.9 : -0.9); b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; }
 }
-/** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
-function again(w: World): void {
+/** The nearest wizard to a point, up or down, u. */
+function wizardFallen(w: World, m: Spot): number {
+  let d = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) d = Math.min(d, len(w.bodies.x[s] - m.x, w.bodies.y[s] - m.y));
+  return d;
+}
+/** Whoever is left at stop k goes back to what they did, whole. */
+function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
-  let k = STOPS.findIndex((_, n) => t.stops[slot(n, SS.phase)] === STOP_PHASE.fight);
-  if (k < 0) k = 0;
   t.stops[slot(k, SS.phase)] = STOP_PHASE.laid; t.stops[slot(k, SS.up)] = t.stops[slot(k, SS.t)] = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
     if (isShade(w, i) && lampOf(w, i) < 0) { b.kind[i] = KIND.none; continue; }
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
   }
+}
+/** Who joins after the others have set out comes in beside the foremost of them, not back at the road's start. */
+function tickJoined(w: World): void {
+  const here = w.trip!.here, b = w.bodies;
+  let by = -1;
+  for (let s = 0; s < MAX_SEATS; s++) if (here[s] && w.seats.active[s] && alive(w, s) && (by < 0 || b.x[s] < b.x[by])) by = s;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!here[s] && w.seats.active[s] && by >= 0 && len(b.x[s] - b.x[by], b.y[s] - b.y[by]) > 20) { b.x[s] = b.x[by] + 1.2; b.y[s] = b.y[by]; }
+    here[s] = w.seats.active[s];
+  }
+}
+/** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
+function again(w: World): void {
+  const t = w.trip!, b = w.bodies;
+  // the fight they fell in is the nearest one still on; one they had run past stays as it is
+  let k = -1, d = Infinity;
+  for (let n = 0; n < STOPS.length; n++) { const m = markerOf(w.def, STOPS[n].at)!, e = wizardFallen(w, m); if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
+  if (k >= 0) resetFight(w, k);
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1);
     for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
     w.seats.conc[i] = concMax(w, i);
   }
-  standAt(w, `before-${STOPS[k].id}`);
+  if (k >= 0) standAt(w, `before-${STOPS[k].id}`); // (on quiet road they get up where they lie)
   forgetFalls(w);
 }
 
 function director(w: World): void {
   const t = w.trip!;
+  tickJoined(w);
   tickSink(w);
   tickHour(w);
   if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
@@ -353,7 +402,7 @@ export const moves = {
   /** A stop comes back as it was, whatever became of it. */
   reset: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); if (k === TOWN) { w.trip.lamps.fill(0); w.trip.heat.fill(0); } w.trip.stops.fill(0, slot(k, 0), slot(k + 1, 0)); },
   /** A stop is passed by: nobody waits there. */
-  skip: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); w.trip.stops[slot(k, SS.phase)] = STOP_PHASE.won; },
+  skip: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); if (k === TOWN) w.trip.lamps.fill(1); w.trip.stops[slot(k, SS.phase)] = STOP_PHASE.won; },
 };
 
 /** Where an enemy stands that hasn't noticed anybody: at its place, or somewhere on a guard's round. */
@@ -373,7 +422,7 @@ const log = (w: World, i: number): [number, number] | undefined => (!isShade(w, 
 /** A start part-way: what lies behind it is over. */
 const from = (id: string, name: string, done: number, far: number): Checkpoint => ({
   id, name,
-  apply: (w) => { for (let k = 0; k < done; k++) w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; standAt(w, `before-${id}`); w.trip!.far[0] = far; let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
+  apply: (w) => { for (let k = 0; k < done; k++) w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } standAt(w, `before-${id}`); w.trip!.far[0] = far; let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
 });
 
 export const TRIP_MODE: Mode = withEnemyMagic({

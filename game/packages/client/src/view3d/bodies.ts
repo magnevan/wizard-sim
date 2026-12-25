@@ -36,9 +36,9 @@ export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
-/** What a shade's stand-in body is darkened by, till it has a model of its own. */
-const SHADE = 0x16162e;
 const WET_TINT = 0xa8c4ff;
+/** What a shade's stand-in body is darkened by, till it has a model of its own. */
+const SHADE = 0x121216;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 

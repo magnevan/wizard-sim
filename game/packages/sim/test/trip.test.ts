@@ -1,6 +1,8 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
 import { ARCH, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, hashWorld, markerOf, restore, snapshot, step, stopPhase, townLamp, tripMoves, type World } from '../src';
+import { spawnEnemy } from '../src/spawn';
+import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
 import { at, foes, room } from './trip-walk';
 
@@ -67,6 +69,40 @@ describe('the trip', () => {
     expect(foes(w).length).toBe(0);
     tripMoves.reset(w, 'ambush'); still(w, 2);
     expect(foes(w).length).toBe(6);
+  });
+
+  /** Everybody falls at once; steps until they are up. */
+  const wipe = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) w.bodies.hp[s] = -200; still(w, 60 * (TRIP.again + 1)); };
+
+  it('gets the party up before the fight they fell in, and on quiet road where they lie', () => {
+    const w = room(2, 'village');
+    // (they ran past the town: it is still on)
+    tripMoves.reset(w, 'town'); put(w, at(w, 'town')); still(w, 10);
+    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight);
+    put(w, at(w, 'raid-3')); still(w, 60);
+    expect(stopPhase(w, 'village')).toBe(STOP_PHASE.fight);
+    wipe(w);
+    expect(Math.abs(w.bodies.x[0] - at(w, 'before-village')[0])).toBeLessThan(3);
+    const q = room(1, 'camp');
+    tripMoves.skip(q, 'camp'); put(q, at(q, 'way-2')); still(q, 5); wipe(q);
+    expect(q.bodies.downed[0]).toBe(0);
+    expect(Math.hypot(q.bodies.x[0] - at(q, 'way-2')[0], q.bodies.y[0] - at(q, 'way-2')[1])).toBeLessThan(3);
+    expect(stopPhase(q, 'camp')).toBe(STOP_PHASE.won);
+  });
+
+  it('brings a late friend in beside the others', () => {
+    const w = room(1, 'town'); still(w, 5);
+    joinSeat(w, 1); still(w, 2);
+    expect(Math.abs(w.bodies.x[1] - w.bodies.x[0])).toBeLessThan(3);
+  });
+
+  it('shades go round a lamp\'s light to somebody behind it', () => {
+    const w = room(1, 'town'), l = townLamp(w, 0)!;
+    put(w, [l.x, l.y + TRIP.town.light + 2]); still(w, 1);
+    const i = spawnEnemy(w, ARCH.shade, l.x + 1, l.y - TRIP.town.light - 2);
+    let near = Infinity;
+    for (let t = 0; t < 60 * 8; t++) { still(w, 1); w.bodies.hp[0] = w.bodies.maxHp[0]; near = Math.min(near, Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0])); }
+    expect(near).toBeLessThan(1.6);
   });
 
   it('plays on the same from a snapshot, as a rollback needs', () => {

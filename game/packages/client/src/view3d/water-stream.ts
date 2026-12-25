@@ -108,13 +108,13 @@ const look = (map: THREE.Texture): THREE.ShaderMaterial => new THREE.ShaderMater
       vec2 e = PX * 1.4;
       float here = up(v), l = up(v - vec2(e.x, 0.0)), r = up(v + vec2(e.x, 0.0)), d = up(v - vec2(0.0, e.y)), u = up(v + vec2(0.0, e.y));
       // (where one strand passes before another, the step between them is no slope)
-      vec2 past = vec2(r, u) - here, from = here - vec2(l, d), even = 1.0 - smoothstep(0.003, 0.0075, max(abs(past), abs(from))), rise = 0.5 * (past + from) * mix(0.25, 1.0, even.x * even.y);
+      vec2 past = vec2(r, u) - here, from = here - vec2(l, d), even = 1.0 - smoothstep(0.003, 0.0075, max(abs(past), abs(from))), rise = 0.5 * (past + from) * mix(0.05, 1.0, even.x * even.y);
       vec3 n = normalize(vec3(-clamp(rise / (e * vec2(${WIDE.toFixed(3)}, ${HIGH.toFixed(3)})), -3.5, 3.5), 1.15));
       float thick = min(s.a * 0.3, 2.6);
       // through it: the place behind, bent, and coloured by the water the light went through
       vec2 bend = -n.xy * (0.02 + 0.03 * min(thick, 1.5)) / vec2(${WIDE.toFixed(3)}, ${HIGH.toFixed(3)}) / pix;
       vec3 through = shown(min(textureLod(uScene, (gl_FragCoord.xy + bend) / uRes, 0.0).rgb, 8.0)) * exp(-thick * vec3(1.15, 0.24, 0.13));
-      vec3 inner = mix(vec3(0.0, 0.29, 0.45), vec3(0.24, 0.82, 0.9), n.y * 0.5 + 0.5) * (1.0 - exp(-thick * 0.95));
+      vec3 inner = mix(vec3(0.0, 0.33, 0.44), vec3(0.22, 0.84, 0.88), n.y * 0.5 + 0.5) * (1.0 - exp(-thick * 1.7));
       vec3 c = mix(through, inner, 0.4) + inner * 0.24;
       // off it: pale sky above, warm stone below, and the sun
       vec3 ray = reflect(vec3(0.0, 0.0, -1.0), n);

@@ -22,9 +22,9 @@ const OVER = 0.05, PARTS = 2.6;
 /** The breath's height, u. */
 const WALL_H = 3.4;
 /** The source's size and glare after none, one, two and three casts of Fire: each shrinks and dims it, and it takes ICE.between to settle. */
-const SWELL = [0.94, 0.86, 0.76, 0.66], GLARE = [1, 0.8, 0.6, 0.45];
+const SWELL = [1.16, 1.02, 0.88, 0.74], GLARE = [1, 0.8, 0.6, 0.45];
 /** Its middle over the floor, u; and the claws it hangs between: their size, and how far up the middle of one stands. */
-const HANGS = 1.7, CLAWS = { size: 1.45, up: 1.37 } as const;
+const HANGS = 1.95, CLAWS = { size: 1.45, up: 1.37 } as const;
 /** The fishing boat: how deep it sits, u, and how far it leans where the ice caught it, rad. */
 const DRAUGHT = 0.12, CAUGHT = 0.1;
 

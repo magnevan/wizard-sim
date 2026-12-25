@@ -108,8 +108,8 @@ const shader = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
         if (e > w) discard; e /= w;
         if (kind > 1.5) { gl_FragColor = icy(mix(vec3(0.03, 0.16, 0.42), vec3(0.12, 0.38, 0.74), c.r), c.a * 0.75); return; }
         float lit = mix(c.r, c.g, smoothstep(-0.06, 0.06, q.y)), grain = n(vec2(x * 1.3 + seed * 7.0, q.y * 1.5 + seed));
-        vec3 k = mix(vec3(0.07, 0.31, 0.64), vec3(0.7, 0.9, 1.0), clamp(lit * 0.8 + grain * 0.25, 0.0, 1.0)) + vec3(1.0, 0.99, 0.95) * pow(max(lit - 0.62, 0.0), 2.0) * 4.5;
-        k = mix(k, vec3(0.93, 1.0, 1.0), smoothstep(0.78, 0.97, e) * 0.65 + smoothstep(0.12, 0.0, e) * 0.45) + vec3(0.62, 0.88, 1.0) * c.b;
+        vec3 k = mix(vec3(0.05, 0.27, 0.66), vec3(0.52, 0.8, 1.0), clamp(lit * 0.72 + grain * 0.22, 0.0, 1.0)) + vec3(1.0, 0.99, 0.95) * pow(max(lit - 0.62, 0.0), 2.0) * 4.5;
+        k = mix(k, vec3(0.93, 1.0, 1.0), smoothstep(0.8, 0.98, e) * 0.5 + smoothstep(0.1, 0.0, e) * 0.35) + vec3(0.62, 0.88, 1.0) * c.b;
         gl_FragColor = icy(min(k, vec3(1.7)), c.a * (0.8 + 0.2 * min(lit, 1.0))); return;
       }
       vec2 o = vec2(q.x * 2.0 - 1.0, q.y); float d = length(o); if (d > 1.0) discard;

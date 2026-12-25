@@ -46,7 +46,7 @@ What the story and the code call wells. **They are not wells of water**, and not
 
 *An early painting of the four conditions. Failing is too close to steady here; it needs a clearer lean.*
 
-Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life, Water, Cold, Lightning and Earth have [new looks the user likes](../decisions/design/2026-12-25-five-sources-in-motion.md), judged on [a page where they move](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD). They aren't in the game yet, and going there waits for the user's word. Until then the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
+Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life, Water, Cold, Lightning and Earth have [new looks the user likes](../decisions/design/2026-12-25-five-sources-in-motion.md), judged on [a page where they move](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD). Water's is in the game, by the dry basin; the other four keep their old looks until each is built.
 
 ![Water, Lightning, Cold, Earth and Life in the new looks, each caught in the middle of its movement](../reference/art-direction-2026-12-25-sources-moving.jpg)
 

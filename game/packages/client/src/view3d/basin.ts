@@ -1,6 +1,6 @@
 /**
- * The dry basin, drawn (sim basin.ts): the handcart burning by the well and its black frame after, the well's vessels
- * lighting under hands, the boat stranded in the mud, water coming up the chain of buckets, down the channel and out of the
+ * The dry basin, drawn (sim basin.ts): the handcart burning by the well and its black frame after, the water that hangs
+ * in the source gathering under hands, the boat stranded in the mud, water coming up the chain of buckets, down the channel and out of the
  * lion's mouth, and the basin filling. All of it is read from w.basin, so a rollback needs nothing undone. The machinery is
  * in basin-parts.ts.
  *
@@ -25,14 +25,15 @@ import { TRAIL } from './flame';
 import { MAX } from './fx/statuses';
 import { Keeper } from './keeper';
 import { Scorch } from './basin-scorch';
-import { BucketChain, NOISE, RING, WATER_VERTEX, basinModel, running, waterWell } from './basin-parts';
+import { BucketChain, NOISE, SOURCE, WATER_VERTEX, WaterArms, basinModel, running } from './basin-parts';
+import { WaterStream } from './water-stream';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
 const FULL = 1.05, FIRST = 0.16;
 /** u the sheet's outline is from the basin's middle: in behind the wall's face, under its coping. */
 const SHEET = 17.7;
-/** The well's light on the stone round it: its colour, u out over the ring and its steps, u up the inside of the vessels, and u out over the grass: faint there, and soon gone, or it would read as a pond round the well. */
-const LIGHT = 0x2a92ff, GLOW = 4.2, GLOW_UP = 1, GLOW_OUT = 5.7;
+/** The source's light: its colour, and how far out the web of it on the stone under the stream reaches, u. */
+const LIGHT = 0x35b4e6, GLOW = 2.65;
 /** The light the mended well throws on the steps and the grass: from the ring's middle and from in front of it (u out from the well, u up, how strong, how far it reaches). */
 const THROWS = [[0, 0, 2.6, 44, 6], [1.4, 2.8, 2.4, 12, 4]] as const;
 /** Clumps of sedge in the mud, u from the basin's middle, and the share of its water that hides them. */
@@ -96,7 +97,8 @@ export class BasinView {
   private wood: THREE.MeshStandardMaterial[] = [];
   private boat = new THREE.Group();
   private lion = new THREE.Group();
-  private well = waterWell();
+  private arms = new WaterArms();
+  private stream = new WaterStream(SOURCE.hangs);
   private chain = new BucketChain();
   private keeper = new Keeper();
   private scorch: Scorch | null = null;
@@ -109,7 +111,8 @@ export class BasinView {
   private run: Creep | null = null;
 
   constructor(parent: THREE.Object3D, private fx: THREE.Object3D) {
-    this.well.group.add(this.glow);
+    this.arms.group.add(this.glow);
+    fx.add(this.stream.group);
     const hull = new THREE.Group();
     basinModel('boat', (m) => { m.position.y = -BOAT_RIM; hull.add(m); });
     hull.add(boards());
@@ -118,7 +121,7 @@ export class BasinView {
     this.cart.rotation.y = -0.6;
     this.boat.rotation.y = 0.5;
     for (const x of [-0.6, 0.5]) { const m = smokeMesh(SMOKE, 1 / 0.6, 3 + x); m.position.set(x, 1, 0); this.smoke.add(m); }
-    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.well.group, this.chain.group);
+    this.group.add(this.smoke, this.cart, this.boat, this.lion, this.arms.group, this.chain.group);
     parent.add(this.group);
     fx.add(this.burn.mesh);
   }
@@ -126,7 +129,10 @@ export class BasinView {
   /** Whom the keeper's stone wards, while she can be seen. */
   warded(): readonly Warded[] { return this.group.visible ? this.keeper.warded : []; }
 
-  hide(): void { BARE_STEPS.value.z = 0; this.group.visible = false; this.scorch?.sync(0); this.burn.count = 0; }
+  /** Before the world is drawn: the stream's own small picture (view3d.ts hands it to the effects' stage). */
+  readonly before = (r: THREE.WebGLRenderer): void => { if (this.group.visible) this.stream.melt(r); };
+
+  hide(): void { BARE_STEPS.value.z = 0; this.group.visible = this.stream.group.visible = false; this.scorch?.sync(0); this.burn.count = 0; }
 
   sync(w: World, now: number, ground: Ground): void {
     const o = basinSite(w.def)!, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
@@ -138,16 +144,19 @@ export class BasinView {
     if (near !== !!this.keeper.group.parent) { if (near) this.group.add(this.keeper.group); else this.keeper.group.removeFromParent(); }
     BARE_STEPS.value.set(o.well[0], o.well[1], STEPS);
     this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
-    if (!near) return;
+    if (!near) { this.stream.group.visible = false; return; }
     for (const slug of BUCKET_MODEL) model(slug);   // (asked for before they are in the picture)
     // the water rights the boat and lifts it
     const hull = this.boat.children[0], full = ease(basinLevel(w)), floats = ease(full * 1.6 - 0.6), [up, over] = lifted(w);
     this.boat.position.copy(ground(...byWell(w, BASIN.boat)));
     hull.rotation.x = (over < 1 ? Math.PI + LIFT.over * up + (Math.PI + LIES - LIFT.over) * over : LIES * (1 - floats)) + 0.04 * floats * Math.sin(t * 1.1);
     hull.position.y = (over < 1 ? (0.05 + LIFT.up * up) * (1 - over) + 0.62 * over + LIFT.high * 4 * over * (1 - over) : 0.62) + (FULL + 0.95 - DRAFT - 0.62) * floats + 0.03 * floats * Math.sin(t * 1.5);
-    this.well.group.position.copy(ground(...o.well)).y -= RING.floor;   // (what stands there is the top of its steps)
-    const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands));
-    this.well.sync(steady ? RING.vessels : hands * RING.vessels, steady);
+    const foot = this.arms.group.position.copy(ground(...o.well));
+    foot.y -= SOURCE.floor;   // (what stands there is the top of its steps)
+    const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands)), much = steady ? 1 : 0.85 * hands;
+    this.arms.sync(steady ? 1 : hands, p < BASIN_PHASE.lesson ? 0 : p > BASIN_PHASE.lesson ? t : basinTicks(w) / 60);
+    this.stream.group.position.set(o.well[0], foot.y + SOURCE.floor + SOURCE.hangs, o.well[1]);
+    this.stream.sync(much, t);
     this.chain.group.position.copy(ground(o.well[0] + CHAIN_AT[0] - ARM_FOOT, o.well[1] + CHAIN_AT[1])).x += ARM_FOOT;
     this.chain.sync(p >= BASIN_PHASE.lesson, t);
     this.keeper.sync(w, t, ground, basinStoneLit(w) ? 1 : 0);
@@ -159,9 +168,9 @@ export class BasinView {
       clearEdgeGrass(x - 0.6, x + 3, z - 1.2, 2);   // (under the slab behind the lion)
     }
     this.sedge.visible = basinLevel(w) < DROWNED;
-    const k = steady ? 1 : 0.5 * hands;
-    this.glow.visible = k > 0;
-    for (const m of this.glow.children) ((m as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uK.value = k * (0.92 + 0.08 * Math.sin(t * 1.7));
+    this.glow.visible = much > 0;
+    const { uK, uT, uStir } = (this.glow.material as THREE.ShaderMaterial).uniforms;
+    uK.value = much; uT.value = t % 500; uStir.value = this.stream.stir;
   }
 
   /** The cart alight, and what is left of it: before anybody comes it stands there burning already. */
@@ -276,20 +285,20 @@ function cart(g: THREE.Group): THREE.MeshStandardMaterial[] {
   return out;
 }
 
-/** The well's light on the stone about it: a soft disc over the steps and a band up the inside of the ring. */
-function glowing(): THREE.Group {
-  const mat = (fade: string) => new THREE.ShaderMaterial({
-    uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(LIGHT) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uK; uniform vec3 uC; varying vec2 vUv; void main() { float a = ${fade}; gl_FragColor = vec4(uC, a * uK); }`,
-  });
-  const g = new THREE.Group(), floor = new THREE.Mesh(new THREE.CircleGeometry(GLOW, 32).rotateX(-Math.PI / 2), mat('0.62 * smoothstep(0.5, 0.0, length(vUv - 0.5))'));
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(RING.out - RING.r, RING.out - RING.r, GLOW_UP, 32, 1, true), mat('0.5 * (1.0 - vUv.y)'));
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(GLOW_OUT, 40).rotateX(-Math.PI / 2), mat('0.16 * smoothstep(0.5, 0.32, length(vUv - 0.5))'));
-  grass.position.y = 0.12;
-  floor.position.y = RING.floor + 0.03; wall.position.y = RING.floor + GLOW_UP / 2;
-  g.add(floor, wall, grass);
-  return g;
+/** The source's light on the stone under the stream: a wandering web, as water throws it. */
+function glowing(): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(GLOW, 40).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { uK: { value: 0 }, uT: { value: 0 }, uStir: { value: 0 }, uC: { value: new THREE.Color(LIGHT) } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: WATER_VERTEX,
+    fragmentShader: `uniform float uK, uT, uStir; uniform vec3 uC; varying vec2 vUv; varying vec3 vW, vN; ${NOISE}
+    void main() {
+      vec2 d = (vUv - 0.5) * 2.0, q = d + 0.12 * vec2(n2(d * 3.0 + uT * 0.3), n2(d * 3.0 - uT * 0.27 + 5.0));
+      float a = n2(q * 5.2 + vec2(uT * 0.7, -uT * 0.4)), b = n2(q * 5.2 + vec2(-uT * 0.5, uT * 0.6) + 9.0), out1 = smoothstep(1.0, 0.25, length(d));
+      float web = pow(max(0.0, 1.0 - abs(a - b) * 1.35), 6.0) * out1 * (0.5 + 0.5 * uStir);
+      gl_FragColor = vec4(uC * web * 1.5 * uK, 0.3 * out1 * uK);   // (the light through it, in its own shade)
+    }` }));
+  m.position.y = SOURCE.floor + 0.03;
+  return m;
 }
 
 /** The stream that falls from the spout to the water under it, with foam where it lands. */

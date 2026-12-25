@@ -285,18 +285,24 @@ void main() {
   if (t1 <= t0) discard;
   float ST = uStep;
   float t = t0 + ST * 2.0 * marchJitter();
-  vec4 acc = vec4(0.0);
+  vec4 acc = vec4(0.0); bool empty = false;
   for (int i = 0; i < 96; i++) {
-    if (t > t1 || acc.a > 0.97) break;
+    if (t > t1 || acc.a > 0.94) break;
     vec3 w = ro + rd * t;
     vec3 d = heat(w);
-    if (d.x + d.y < 0.02) { t += ST * 2.5; continue; }
+    if (d.x + d.y < 0.02) { t += 0.28; empty = true; continue; }
+    // (long strides through empty air; at the flame's edge back up a little, so its skin isn't skipped)
+    if (empty) { empty = false; t -= 0.14; continue; }
     // finer than the grid holds: noise carried a little way by the wind, then faded for a fresh one, so it draws out into
     // licks along the flow and never slides over the flame
+    // (only where something burns: smoke is soft enough without it, and there is a lot of smoke)
+    float fine = 0.0;
+    if (d.x > 0.03) {
     vec3 v = at(tWind, (w - uOrg) / CELL, WN, WT).xyz, q = w * vec3(3.6, 3.0, 3.6);
     float f0 = fract(uTime * 3.0), f1 = fract(f0 + 0.5), pick = abs(f0 * 2.0 - 1.0), r0 = floor(uTime * 3.0) * 7.3, r1 = floor(uTime * 3.0 + 0.5) * 7.3 + 50.0;
     vec3 q0 = q - v * (f0 - 0.5) * 0.7 + r0, q1 = q - v * (f1 - 0.5) * 0.7 + r1;
-    float fine = mix(vnoise3(q0) * 0.6 + vnoise3(q0 * 2.3) * 0.4, vnoise3(q1) * 0.6 + vnoise3(q1 * 2.3) * 0.4, pick) - 0.5;
+    fine = mix(vnoise3(q0) * 0.6 + vnoise3(q0 * 2.3) * 0.4, vnoise3(q1) * 0.6 + vnoise3(q1 * 2.3) * 0.4, pick) - 0.5;
+    }
     // lean threads are cooler and thinner than rich ones: the flame opens up between them
     float h0 = d.x * (0.62 + 0.5 * d.z) + fine * uDetail * smoothstep(0.02, 0.25, d.x) * (1.0 - smoothstep(0.9, 1.0, d.x));
     float body = smoothstep(uCut, uCut + 0.12, h0), soot = smoothstep(0.03, 0.5, d.y + fine * 0.25 * smoothstep(0.0, 0.1, d.y)) * (1.0 - body);
@@ -310,13 +316,13 @@ void main() {
     // from four runes on the root burns blue, like a forced torch
     float root = dot(w - uNoz, uDir);
     c = mix(c, vec3(0.4, 1.7, 4.2) * (0.6 + 0.6 * lit), smoothstep(0.6, 1.0, uHot) * smoothstep(0.8, 0.97, d.x) * (1.0 - smoothstep(0.3, 2.4, root + fine * 1.5)));
-    float a = 1.0 - exp(-ST * (body * uInk * (0.35 + 0.9 * h) + soot * uThick));
+    float a = 1.0 - exp(-(body > 0.0 ? ST : ST * 1.8) * (body * uInk * (0.35 + 0.9 * h) + soot * uThick));
     // smoke: dark underneath, a little sky on its tops, and lit from inside where there's still heat in it
     float top = clamp((d.y - u3.y) * 3.0 + 0.4, 0.0, 1.0);
     vec3 sm = mix(vec3(0.02, 0.016, 0.016), vec3(0.2, 0.17, 0.165), top) + vec3(0.9, 0.16, 0.02) * smoothstep(0.03, 0.2, d.x) * 0.6;
     c = mix(sm, c, body);
     acc += vec4(c * a, a) * (1.0 - acc.a);
-    t += ST;
+    t += body > 0.0 ? ST : ST * 1.8;
   }
   if (acc.a < 0.004) discard;
   fxColor = acc;
@@ -340,7 +346,7 @@ void main() {
 }`;
 
 /** Dials: how the air behaves and how the flame is drawn. */
-export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, thick: 2.2, res: 0.55, step: 0.08 };
+export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, thick: 2.2, res: COARSE ? 0.42 : 0.5, step: COARSE ? 0.12 : 0.1 };
 
 type RT = THREE.WebGLRenderTarget;
 type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor?: number];

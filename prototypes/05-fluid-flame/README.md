@@ -9,7 +9,19 @@
    - Making goblins solid was not enough for the flame to seem to hit them: the jet kept pushing, and fuel kept appearing, behind them. Now a body shelters what is behind it, turns the flow aside and up, and the fire piles up brighter on its front.
    - Runes change the colour as well as the size: one is a low red fire with smoke, three today's orange, five gold with a blue-white start at the hand, as today's flame has from four.
    - A flat (2D) simulation would be cheaper, but it can't rise, or go round a body and over it at once. This one is 3D: a box of 16 x 4 x 16 u that follows the caster.
-   - **Cost: not measured.** It was built on a machine without a graphics card. Each step runs 20 passes over 65,000 cells of wind and 3 over 1.8 million cells of heat (0.5 million on a phone), and the drawing walks up to 96 steps through the box for each pixel it covers. Since the first version it is drawn at about half size (`res`) and only round where the spray has lately been. `node bench.mjs` times a frame on the machine's own card. That is for one flame; four wizards casting would each need a box. The page shows frames a second and, where the browser tells, the milliseconds the simulation takes.
+   - **Cost:** more than today's flame, and most of the difference is drawing it, not simulating it. On an AMD Radeon 780M at 1920 x 1080 (`node bench.mjs`, 2026-12-25, commit 0f8ec62, middle of 300 frames, two runs; runs differ by up to 2 ms):
+
+     | ms a frame | run 1 | run 2 |
+     |---|---|---|
+     | today, 3 runes | 19.8 | 17.6 |
+     | fluid, 3 runes | 21.6 | 22.5 |
+     | the same with coarser heat | 20.5 | 21.3 |
+     | the same drawn at full size | 32.0 | 32.1 |
+     | today, 5 runes | 18.3 | 18.4 |
+     | fluid, 5 runes | 24.6 | 24.6 |
+
+     On the user's phone the same version ran at 29 frames a second against today's 43. Since then it is drawn smaller again (half size, 0.42 on a phone) and strides faster through empty air and smoke; not timed yet. All of this is for one flame: four wizards casting would each need a box of their own, or share one.
+   - One step is 20 passes over 65,000 cells of wind and 3 over 1.8 million cells of heat (0.5 million on a phone, with 12 passes of wind), and stops early where the air is empty.
 
 - `fluid.ts` is the flame: Stam's Stable Fluids (1999) with vorticity confinement, in WebGL2 passes, and the ray march that draws it. `LOOK` holds its dials; each can be set in the address (`?swirl=30&life=1`), and `?fine=2` sets how fine the heat grid is.
 - `page.ts` is the place: the game's own sim, wizard, goblins, camera, light and today's flame. The fluid look keeps today's glow on the floor and its drifting ash.

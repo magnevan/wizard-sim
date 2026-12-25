@@ -152,8 +152,9 @@ def main(a):
         print(json.dumps(call("GET", f"/v2/tasks/{a[1]}"), indent=1))
     elif cmd == "fetch":
         kind = "rigging" if "--rig" in a else "animations" if "--move" in a else None
-        t = {"output": call("GET", f"/v1/{kind}/{a[1]}").get("result")} if kind else call("GET", f"/v2/tasks/{a[1]}")
-        print(fetch(t, a[2]) or "no files: this task has none to give")
+        t = call("GET", f"/v1/{kind}/{a[1]}" if kind else f"/v2/tasks/{a[1]}")
+        if kind: t["output"] = t.get("result")
+        print(fetch(t, a[2]) or f"no files; the task is {t.get('status')} {t.get('task_error') or ''}")
     elif cmd == "image":
         pic, outdir = a[1], a[2]
         if "--smart" in a:   # low poly, riggable as made: 15 credits textured

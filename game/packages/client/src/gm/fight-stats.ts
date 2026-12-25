@@ -204,23 +204,22 @@ export class FightTally {
       const notes = this.now[s].look(w);
       if (fight) this.line!.stands(w.clock[0], s, Math.max(0, w.bodies.hp[s]) / w.bodies.maxHp[s], notes); else this.next[s].look(w);
     }
-    for (let i = 0; i < MAX_BODIES; i++) this.foe[i] = w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp ? 1 : 0;
-    this.arch.set(w.bodies.arch);
+    // (a body that is gone keeps what it was: rollback may play the tick it died in again)
+    for (let i = 0; i < MAX_BODIES; i++) if (w.bodies.kind[i] !== KIND.none) { this.arch[i] = w.bodies.arch[i]; this.foe[i] = w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp ? 1 : 0; }
   }
 
   /** Counts from nothing. */
   reset(): void { this.now = this.fresh(); this.next = this.fresh(); this.waits = []; this.counted = this.seen; this.line = null; }
 
-  /** How the try going on has unfolded, or null with none. */
-  unfolded(w: World): string | null { this.count(w.clock[0]); return this.line?.text() ?? null; }
+  /** How the try going on has unfolded, or null with none. `end`: it is over, so the last second counts too. */
+  unfolded(w: World, end = false): string | null { if (end) this.count(w.clock[0]); return this.line?.text() ?? null; }
 
-  /** How it has gone so far for everybody here. */
+  /** How it has gone so far for everybody here, but for the last second (LATE). */
   report(w: World): PlayerFight[] {
-    this.count(w.clock[0]);
     const all = this.now.filter((t) => w.seats.active[t.seat]).map((t) => t.report());
     return all.some(took) ? all.filter(took) : all;
   }
 
   /** The same at the end of a try: the next one is counted from nothing. */
-  done(w: World): PlayerFight[] { const out = this.report(w); this.reset(); return out; }
+  done(w: World): PlayerFight[] { this.count(w.clock[0]); const out = this.report(w); this.reset(); return out; }
 }

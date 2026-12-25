@@ -130,18 +130,17 @@ describe('what the game master reads', () => {
     const w = trip(2), tally = new FightTally(), cast = (who: number): void => { w.events.length = 0; w.events.push({ tick: w.clock[0], kind: 'cast', who, x: 0, y: 0, text: 'Rock', look: EL.earth }); };
     const go1 = (fight: boolean, who = -1): void => { go(w, 1); if (who >= 0) cast(who); tally.step(w, fight); };
     go1(true, 0); go1(true); w.clock[0]--; cast(0); w.events.push({ ...w.events[0], who: 1 }); tally.note(w); w.clock[0]++;
-    expect(tally.report(w).map((p) => p.casts)).toEqual([1, 1]);
-    tally.note(w); cast(1); tally.note(w);
+    tally.report(w); // (a look in between closes nothing)
     expect(tally.done(w).map((p) => p.casts)).toEqual([1, 1]);
     cast(0); tally.note(w); go1(true);
-    expect(tally.report(w).map((p) => p.casts)).toEqual([0, 0]);
+    expect(tally.done(w).map((p) => p.casts)).toEqual([0, 0]);
   });
 
   it('counts the spell that began a fight, and drops what was long before', () => {
     const w = trip(), tally = new FightTally();
     const seconds = (n: number, fight: boolean, casts = false): void => go(w, 60 * n, () => { if (casts && w.clock[0] % 60 === 0) w.events.push({ tick: w.clock[0], kind: 'cast', who: 0, x: 0, y: 0, text: 'Rock', look: EL.earth }); tally.step(w, fight); });
     seconds(1, false, true); seconds(10, false); seconds(1, false, true); seconds(2, true);
-    const [p] = tally.report(w);
+    const [p] = tally.done(w);
     expect(p.casts).toBe(1); expect(p.secs).toBeGreaterThan(2); expect(p.secs).toBeLessThan(10);
   });
 
@@ -171,6 +170,15 @@ describe('what the game master reads', () => {
     expect(watch.fightText(w, 'camp')).toMatch(/Nobody has fought at camp yet\. There are: ambush/);
   });
 
+  it('tells what died also when rollback plays that tick again, and a fight they walked away from', () => {
+    const w = trip(), watch = new TripWatch(w), look = (ticks: number, again = false): void => go(w, ticks, () => { watch.step(w); if (again) watch.again(w); });
+    put(w, 'trap-0'); look(60 * 2); kill(w); look(10, true); look(60);
+    expect(watch.fightText(w, 'ambush')).toMatch(/died: \d goblin/);
+    const v = trip(), other = new TripWatch(v), see = (ticks: number): void => go(v, ticks, () => { other.step(v); });
+    put(v, 'trap-0'); see(60 * 2); put(v, 'way-0'); see(20);
+    expect(other.fightText(v)).toMatch(/^the cart on the road, try 1, left behind:\n0-/);
+  });
+
   it('tells a long fight in no more than a dozen rows, and a rune that keeps running out once a row', () => {
     const line = new FightLine(0);
     for (let t = 0; t <= 60 * 300; t += 60) line.stands(t, 0, t === 600 ? 0.1 : 0.5, t % 120 ? [] : ['ran out of fire', ...(t === 600 ? ['fell'] : [])]);
@@ -198,9 +206,9 @@ describe('what the game master reads', () => {
 
   it('tells what each player has', () => {
     const w = trip(2);
-    w.seats.runes[EL.fire - 1] = 2.7; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
+    w.seats.runes[EL.fire - 1] = 2.7; w.seats.queue[0] = EL.fire; w.seats.queueLen[0] = 1; w.seats.weapon[1] = EL.fire; w.seats.weaponUses[1] = 6;
     const text = playersText(w);
-    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 2\/5/);
+    expect(text).toMatch(/Player 1: 100\/100 health, 100% Concentration, \d free Bindings\n {2}runes: .*fire 3\/5 \(1 queued\)/);
     expect(text).toMatch(/Player 2: [^P]*a fire weapon, 6 uses left/);
   });
 
@@ -238,6 +246,19 @@ describe('the hub', () => {
     expect(text).toContain('- one fell\n- Player 1 writes: "too hard"');
     expect(text).toContain('trip 0');
     expect(await hub.wait(5)).toMatch(/Nothing new/);
+  });
+
+  it('answers a question over the wire, from this machine only', async () => {
+    const { hub } = start(), a = page(hub);
+    const get = async (url: string, from = '127.0.0.1'): Promise<[number, string]> => {
+      let text = ''; const res = { statusCode: 0, setHeader: () => {}, on: () => {}, end: (t: string) => { text = t; } };
+      await hub.http({ url, method: 'GET', headers: { 'x-gm': '1' }, socket: { remoteAddress: from } } as never, res as never);
+      return [res.statusCode, text];
+    };
+    expect(await get('/fight/camp')).toEqual([200, 'Done.\n']); expect(a.got.asked.at(-1)).toEqual(['camp']);
+    expect(await get('/players')).toEqual([200, 'Done.\n']); expect(await get('/foes/')).toEqual([200, 'Done.\n']);
+    expect(a.got.asked.slice(-2)).toEqual([[], []]);
+    expect((await get('/moon'))[0]).toBe(404); expect((await get('/players', '192.168.1.9'))[0]).toBe(403);
   });
 
   it('passes on a question about a stop, and logs it', async () => {

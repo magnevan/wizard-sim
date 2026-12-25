@@ -31,7 +31,7 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 | `foes [stop]` | who waits there, or at every stop: kinds, health, damage and speed, your changes counted in |
 | `players` | what each has now: health, Concentration, runes, wards, weapon |
 
-Look at `fight` before you `tune`: the kind of enemy that did the harm is the one to change. Look at `players` before you make what comes next busier.
+`fight` is a second behind while one goes on. Look at it before you `tune`: the kind of enemy that did the harm is the one to change. Look at `players` before you make what comes next busier.
 
 ## Moves
 

@@ -64,7 +64,7 @@ export class TripWatch {
 
   /** Keeps how the try at stop `id` unfolded, and gives everybody's numbers of it. */
   private over(w: World, id: string, how: string): PlayerFight[] {
-    this.told = [...this.told, { id, name: stopName(id), how, text: this.tally.unfolded(w) ?? '' }].slice(-KEPT);
+    this.told = [...this.told, { id, name: stopName(id), how, text: this.tally.unfolded(w, true) ?? '' }].slice(-KEPT);
     return this.tally.done(w);
   }
 
@@ -124,7 +124,10 @@ export class TripWatch {
     }
     if (on || this.on !== null) { this.quietFrom = t; this.saidQuiet = false; }
     const k = (stays ?? on)?.k ?? null;
-    if (this.on !== null && k !== null && k !== this.on) this.tally.reset();
+    if (this.on !== null && k !== this.on) {
+      const was = stops.find((s) => s.k === this.on);
+      if (was?.phase === STOP_PHASE.fight) this.over(w, was.id, `try ${(this.fights.get(was.k)?.wipes ?? 0) + 1}, left behind`); else this.tally.reset();
+    }
     this.on = k;
     if (!this.saidQuiet && up && t - this.quietFrom > QUIET * SIM_HZ) { this.saidQuiet = true; say(`Quiet for ${QUIET} s, ${Math.round(this.party(w))} u along the road`, true); }
     return out;

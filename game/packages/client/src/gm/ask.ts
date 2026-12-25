@@ -1,6 +1,6 @@
 /** What the game master can ask for beyond the news and the look (watch.ts): who waits at a stop, and what each player has now. Only looks. */
 import {
-  ARCHETYPES, GUARD_NAME, KEYED_EL, MAX_SEATS, N_EL, WARD, aurasOn, concMax, elementName, freeBindings, isHaste, runeMax, wardsOn, STOP_PHASE, foesAt, stopsNow, type World,
+  ARCHETYPES, GUARD_NAME, KEYED_EL, MAX_SEATS, N_EL, WARD, aurasOn, concMax, elementName, freeBindings, isHaste, queuedOf, runeMax, wardsOn, STOP_PHASE, foesAt, stopsNow, type World,
 } from '@wizard-sim/sim';
 import { stopName } from './moves';
 
@@ -30,7 +30,7 @@ export function playersText(w: World): string {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i]) continue;
     const runes: string[] = [], has: string[] = [];
-    for (let id = 1; id <= KEYED_EL; id++) if (runeMax(w, i, id) > 0) runes.push(`${elementName(id)} ${Math.floor(s.runes[i * N_EL + id - 1])}/${Math.round(runeMax(w, i, id))}`);
+    for (let id = 1; id <= KEYED_EL; id++) if (runeMax(w, i, id) > 0) runes.push(`${elementName(id)} ${Math.floor(s.runes[i * N_EL + id - 1] + queuedOf(w, i, id))}/${Math.round(runeMax(w, i, id))}${queuedOf(w, i, id) ? ` (${queuedOf(w, i, id)} queued)` : ''}`);
     for (const k of wardsOn(w, i)) has.push(`a ${s.ward[k] === WARD.stone ? 'stone ward' : 'ward'}${carries(s.wardEls, k) ? ` (${carries(s.wardEls, k)})` : ''}`);
     for (const k of aurasOn(w, i)) has.push(isHaste(w, k) ? 'Haste' : `an aura (${carries(s.auraEls, k)})`);
     if (s.weapon[i]) has.push(`a ${elementName(s.weapon[i])} weapon, ${s.weaponUses[i]} uses left`);

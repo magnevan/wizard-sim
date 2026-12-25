@@ -69,7 +69,7 @@ export function wellArrow(w: World, i: number): [number, number] | undefined {
 }
 
 /** u from the source to the nearest wizard within which it is drawn; and its bed: its top over the ground, and its radius, u. */
-const NEAR = 60, BED = { top: 1.6, r: 1.62 } as const;
+const NEAR = 45, BED = { top: 1.6, r: 1.62 } as const;
 
 /** The bed the plant hangs over: a low mound of moss, bare earth in the middle. */
 function mound(): THREE.Mesh {
@@ -91,7 +91,7 @@ function mound(): THREE.Mesh {
 export class LifeSource {
   private bed = tag(new THREE.Group(), 'foliage');
   private plant = new LifePlant();
-  private placed: KitData | null = null;
+  private placed: KitData | null = null; private id = '';
 
   /** `sky`: the effects' scene, which counts in sim u. */
   constructor(private parent: THREE.Object3D, private sky: THREE.Object3D) { this.bed.add(mound()); cloudify(this.bed); }
@@ -100,11 +100,14 @@ export class LifeSource {
     const b = w.bodies, at = infirmaryWell(w.def);
     let near = false;
     if (at) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.hypot(b.x[s] - at.x, b.y[s] - at.y) < NEAR) near = true;
-    const id = vineSceneId(w.def, 'well'), it = near && data?.instances.find((i) => i.src === id);
-    if (!near || !data || !it) { this.hide(); return; }
-    if (this.placed !== data) { this.bed.position.set(it.x, yOf(it.h) + BED.top, it.y - 0.1); this.plant.group.position.set(simX(it.x), this.bed.position.y + 0.2 + BED_LOW * SIZE, simY(it.y)); this.placed = data; }
+    if (!near || !data) { this.hide(); return; }
+    if (this.placed !== data) {
+      const id = this.id = vineSceneId(w.def, 'well'), it = data.instances.find((i) => i.src === id);
+      if (!it) { this.hide(); return; }
+      this.bed.position.set(it.x, yOf(it.h) + BED.top, it.y - 0.1); this.plant.group.position.set(simX(it.x), this.bed.position.y + 0.2 + BED_LOW * SIZE, simY(it.y)); this.placed = data;
+    }
     if (!this.bed.parent) { this.parent.add(this.bed); this.sky.add(this.plant.group); }
-    this.plant.sync(1 - (overgrowthLevel(id) ?? 0), (w.clock[0] + alpha) / 60);
+    this.plant.sync(1 - (overgrowthLevel(this.id) ?? 0), (w.clock[0] + alpha) / 60);
   }
   hide(): void { if (!this.bed.parent) return; this.bed.removeFromParent(); this.plant.group.removeFromParent(); this.plant.hide(); }
 }

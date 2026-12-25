@@ -4,7 +4,7 @@
  * let their seeds go; leaves turn gold and drop. Where a seed lands something new grows in the bed, and the next plant is already
  * climbing. No two plants have the same leaves, flowers, habit or pace.
  *
- * Choked by the thorns there is only the seed, dim; the first plant climbs as the last of them draw back.
+ * Choked by the thorns there is only the seed, dim, over what grows in the bed; the first plant climbs as the last of them draw back.
  *
  * Everything painted (life-parts.webp) is an instance of one bent card, every stem and root a ribbon of one mesh, and every light a
  * dot of one more: three draws. Lengths in here are in the plant's own measure, SIZE u to one, y up. The sim reads none of it.
@@ -18,6 +18,8 @@ import { TAU, clamp, smooth, wander } from './source-kit';
 
 /** u to one of the plant's own measure; how far under its middle the bed lies, and the bed's radius, in that measure. */
 export const SIZE = 16.5, BED_LOW = 0.15;
+/** How far the thorns must have drawn back before the plant climbs: past where they stand with one knot left. */
+const FREED = 0.9;
 const BED = 0.083, SEED_Y = -0.066, FL = -BED_LOW;
 /** The most cards, stems, twigs and roots there are, the points in each, and the lights. */
 const CARDS = 520, STEMS = 6, TWIGS = 20, ROOTS = 9, ALONG = 34, SHORT = 10, DOTS = 520, POLLEN = 260;
@@ -196,7 +198,7 @@ export class LifePlant {
     const back = this.last < 0 || t < this.last || t - this.last > 1, dt = back ? 1 / 60 : Math.min(0.05, t - this.last);
     this.last = t; this.group.visible = true; this.uT.value = t % 3600;
     if (dt <= 0) return;
-    if (free < 0.7) this.plants.length = 0;
+    if (free < FREED) { if (this.plants.length) { this.plants.length = this.loose.length = this.motes.length = this.feed = 0; for (const p of this.pollen) p.age = p.life; } }
     // (whoever comes upon it free finds it in leaf; whoever frees it sees the first plant climb, faster than any after it)
     else if (!this.plants.length) { this.plants.push(plant(back ? 9 : 0)); this.quick = back ? 1 : 3; }
     used = 0; this.cards.n = this.dots.n = this.stem = this.twig = this.flowers.length = this.pods.length = 0; this.burst = null;
@@ -205,11 +207,11 @@ export class LifePlant {
     for (const p of this.plants) this.grow(p, t, dt * this.quick);
     this.plants = this.plants.filter((p) => p.age < p.lasts);
     const newest = this.plants[this.plants.length - 1];
-    if (free >= 0.7 && (!newest || (this.plants.length < 2 && newest.age > newest.lasts * newest.next))) this.plants.push(plant(0));
+    if (free >= FREED && (!newest || (this.plants.length < 2 && newest.age > newest.lasts * newest.next))) this.plants.push(plant(0));
     while (this.stem < STEMS) this.ribbon(this.stem++, 0, 0, 0, 0, null);
     while (this.twig < TWIGS) this.ribbon(STEMS + this.twig++, 0, 0, 0, 0, null);
     this.falls(dt); this.bedding(t, dt);
-    if (free >= 0.7) for (const f of this.flies) this.fly(f, t, dt);
+    if (free >= FREED) for (const f of this.flies) this.fly(f, t, dt);
     this.lights(t, dt, free);
     this.cards.done(); this.dots.done();
     for (const k of ['position', 'aAlong', 'aU', 'aL']) this.stems.geometry.getAttribute(k).needsUpdate = true;
@@ -385,6 +387,7 @@ export class LifePlant {
       }
     }
     this.bed = this.bed.filter((q) => q.age <= q.life);
+    if (this.bed.length < 6 && rnd() < dt * 0.5) { const [x, z] = this.spot(); this.sow(x, z); }   // (never bare, also while it is choked and no pod drops a seed)
   }
 
   /** A butterfly wanders, picks an open flower, sits a while with slow wings, and goes on. */

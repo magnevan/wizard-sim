@@ -167,8 +167,8 @@ def write_clips(sc, arm, made):
     for pb in arm.pose.bones: pb.matrix_basis = Matrix()
 
 
-def close_fists(arm, mesh, sides=('Right', 'Left'), size=1.0):
-    """Curls the fingers round the haft: past the palm each hand's skin is wound round a line across it. `size`: the hand's, against the sergeant's."""
+def close_fists(arm, mesh, sides=('Right', 'Left'), size=1.0, thin=0.012):
+    """Curls the fingers round the haft: past the palm each hand's skin is wound round a line across it. `size`: the hand's, against the sergeant's; `thin`: the least skin keeps from the haft's middle."""
     for side in sides:
         b = arm.data.bones[side + 'Hand']
         F = rest_frame(arm, side + 'Hand').to_4x4(); F.translation = b.head_local
@@ -180,7 +180,7 @@ def close_fists(arm, mesh, sides=('Right', 'Left'), size=1.0):
             p = inv @ v.co
             y = p.y * palm   # toward the palm
             if p.x > x0:
-                th = min(CURL * (p.x - x0) / R, 3.4); r = max(R - y, 0.012)
+                th = min(CURL * (p.x - x0) / R, 3.4); r = max(R - y, thin)
                 v.co = F @ Vector((x0 + r * math.sin(th), palm * (R - r * math.cos(th)), p.z * (1 - 0.12 * min(1, th))))
 
 

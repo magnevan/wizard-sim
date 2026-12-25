@@ -132,9 +132,15 @@ export class BasinView {
   /** Before the world is drawn: the stream's own small picture (view3d.ts hands it to the effects' stage). */
   readonly before = (r: THREE.WebGLRenderer, eye: THREE.Camera): void => { if (this.group.visible) this.stream.melt(r, eye); };
 
+  /** Put the source in the scenes, or take it out: every node there costs time each frame, hidden or not. */
+  private stand(here: boolean): void {
+    for (const [o, on] of [[this.arms.group, this.group], [this.stream.group, this.fx]] as const) if (here !== !!o.parent) { if (here) on.add(o); else o.removeFromParent(); }
+  }
+
   hide(): void { BARE_STEPS.value.z = 0; this.group.visible = this.stream.group.visible = false; this.scorch?.sync(0); this.burn.count = 0; }
 
-  sync(w: World, now: number, ground: Ground): void {
+  /** `loading`: behind the loading screen, where whatever stands in the scenes is compiled. */
+  sync(w: World, now: number, ground: Ground, loading: boolean): void {
     const o = basinSite(w.def)!, t = now / 1000, st = w.basin!.state, p = basinPhase(w);
     const near = within(w, o.mid[0], o.mid[1], NEAR);
     this.water(w, ground);
@@ -142,6 +148,7 @@ export class BasinView {
     this.group.visible = near;
     // out of the scene while nobody is near: a hidden group's matrices would still be updated every frame
     if (near !== !!this.keeper.group.parent) { if (near) this.group.add(this.keeper.group); else this.keeper.group.removeFromParent(); }
+    this.stand(near || loading);
     BARE_STEPS.value.set(o.well[0], o.well[1], STEPS);
     this.fire(w, t, ground, near, (x, y) => within(w, x, y, FIRE_NEAR));
     if (!near) { this.stream.group.visible = false; return; }

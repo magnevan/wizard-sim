@@ -206,6 +206,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Maps and content
 
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
+- 2026-12-25 · [New places are designed as regions, and the first one is the old wood](design/2026-12-25-regions-not-locations.md)
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)
 - 2026-12-10 · [The camera may pull out at some lookouts](design/2026-12-10-camera-pulls-out-at-lookouts.md)

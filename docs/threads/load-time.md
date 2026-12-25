@@ -22,7 +22,6 @@ The scenario-change rows also run when switching rooms in a running game. A room
 [#107](https://github.com/magnevan/wizard-sim/issues/107) room data and effects eager in the bundle · [#219](https://github.com/magnevan/wizard-sim/issues/219) bake building meshes at content-build time · [#260](https://github.com/magnevan/wizard-sim/issues/260) KTX2 textures (measure texture cost before building a pipeline) · [#295](https://github.com/magnevan/wizard-sim/issues/295) GPU re-measure of the rehearsal.
 
 ## Next
-- [ ] A budget for each map's shaders (how many, how much source), so a PR that adds to them says why.
 - [ ] Return visits compile nearly everything again. Laptop, 2026-12-25, opening, the same shader sources every load, public page and dev server alike: 148 s first, 122 and 118 s after. Chrome keeps 6 MB of compiled shaders by default and the opening has more. Raising it (`--gpu-disk-cache-size-kb`, `--gpu-program-cache-size-kb`, `--enable-features=ANGLEPerContextBlobCache`) gave 32 to 34 s on loads soon after each other, but the first load after a pause of minutes to hours lost them all, five times of five; why is not known. So: fewer and smaller programs.
 - [ ] The opening's programs doubled in weight since 2026-12-22: 344 to 451, 15.5 to 25.7 MB of source. Compiled one at a time, the 108 largest take 241 s: the ground 125 s (58 s of it the twins now gone), pieces that can be cut away 63 s, 31 of those 40 never drawn on a walk of the route.
 - [ ] Download the opening's far places after play begins: a first visit fetches every model on the route before the start court shows.
@@ -37,6 +36,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] A budget for the shaders of the two full maps, in `check:frame-cost` ([code/2026-12-25-shader-budget](../decisions/code/2026-12-25-shader-budget.md)).
 - [x] Walls cut away in front of a wizard no longer need a second copy of their shader ([code/2026-12-25-cut-by-depth](../decisions/code/2026-12-25-cut-by-depth.md)). First load on the laptop 103 s twice, from 124 and 116 s; return loads 89 and 77 s, from 134 and 111 s.
 - [x] The opening's 20 floor programs were compiled twice, for 8 lights and again for 9; now once, and `check:loading` fails if any floor is ([code/2026-12-25-floors-compiled-once](../decisions/code/2026-12-25-floors-compiled-once.md)). First load on the laptop 148 and 141 s to 124 and 116 s.
 - [x] The lobby downloads the picked room while people gather, so Start has about 0.6 MB left to fetch ([code/2026-12-23-lobby-downloads-ahead](../decisions/code/2026-12-23-lobby-downloads-ahead.md)).

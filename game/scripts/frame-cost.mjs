@@ -28,6 +28,9 @@
 //        frame): 'ray tris <aim|height|fader|other>' (triangles raycasts test), 'surface cells', ... They are exact and
 //        the same on every run, so --check fails any over budget[room][spot].work by name, a counter the budget lacks
 //        counts as 0, and --write sets them to the count plus a tenth (or 10).
+// shaders the shader programs a room's load makes, the effects' included, and their source in KB: what the loading screen
+//        waits for (decisions code/2026-12-25-shader-budget). --check holds them to budget.shaders[room], and over it lists
+//        the largest with what wears them; --write sets the count plus a twentieth.
 // Raising a budget takes a reason (decisions code/2026-12-21-perf-work-gate): --write keeps a budget the count still fits,
 // lowers one with over half again what it would set, and raises one only for a count over it, and only with --why "<reason>",
 // which it logs under `raises` in the budget file with the date and what it raised (without --why it writes nothing
@@ -147,6 +150,7 @@ try {
     const err = await page.evaluate(() => window.__error);
     if (err) throw new Error(err);
     const loadS = (Date.now() - t0) / 1000;
+    const shaders = await page.evaluate(shadersOf);   // (before a spot adds its own)
     const rows = {}, first = Object.values(STATIONS[room].at)[0];
     for (const [name, at] of Object.entries(STATIONS[room].at)) {
       rows[name] = await page.evaluate(measure, at, first, !soft, name === Object.keys(STATIONS[room].at)[0], !!STATIONS[room].sim);
@@ -156,8 +160,9 @@ try {
     const gpu = await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown'; });
     const textures = await page.evaluate(texturesOf);
     await page.close();
-    writeFileSync(join(out, `${room}.json`), `${JSON.stringify({ room, made: new Date().toISOString(), gpu, size, query, loadS, textures, spots: rows }, null, 2)}\n`);
+    writeFileSync(join(out, `${room}.json`), `${JSON.stringify({ room, made: new Date().toISOString(), gpu, size, query, loadS, shaders, textures, spots: rows }, null, 2)}\n`);
     printTextures(textures);
+    failed += checkShaders(room, shaders);
     console.log(`\n${room}: ${gpu}, ${size.join('x')}${query ? ', ' + query : ''}, ready in ${loadS.toFixed(0)} s`);
     console.log(`${'spot'.padEnd(16)}${'walked'.padStart(8)}${'updated'.padStart(9)}${'calls'.padStart(7)}${'tris'.padStart(10)}${soft ? '' : `${'cpuMs'.padStart(8)}${'frameMs'.padStart(9)}${'(median)'.padStart(9)}${'fps'.padStart(6)}`}`);
     for (const [name, r] of Object.entries(rows)) {
@@ -285,6 +290,38 @@ async function cropRun(browser) {
       (budget.crop ??= {})[room] = out;
     }
   }
+}
+
+/** In the page: how many programs the load made, their source (KB, both stages), and the largest with what wears each. */
+function shadersOf() {
+  const { view } = window.wizardSim, { stage } = view.spells, gl = view.renderer.getContext(), who = new Map();
+  for (const scene of [view.scene, stage.scene, stage.distort]) scene.traverse((o) => {
+    for (const m of [o.material ?? []].flat()) {
+      const q = view.renderer.properties.get(m).currentProgram;
+      if (q && !who.has(q)) who.set(q, `${m.name || m.type} on ${o.name || o.parent?.name || o.type}`);
+    }
+  });
+  const all = view.renderer.info.programs.map((q) => ({ kb: [q.vertexShader, q.fragmentShader].reduce((n, x) => n + (gl.getShaderSource(x) ?? '').length, 0) / 1024, who: who.get(q) ?? 'a pass, a shadow or a stand-in' }));
+  return { programs: all.length, kb: Math.round(all.reduce((n, x) => n + x.kb, 0)), largest: all.sort((a, b) => b.kb - a.kb).slice(0, 15).map((x) => ({ ...x, kb: Math.round(x.kb) })) };
+}
+
+/** Prints a room's shaders and holds them to their budget (--check) or sets it (--write); how many are over. */
+function checkShaders(room, now) {
+  const was = budget.shaders?.[room], set = {};
+  let over = 0;
+  console.log(`shaders: ${now.programs} programs, ${now.kb} KB of source`);
+  for (const k of ['programs', 'kb']) {
+    const fresh = Math.ceil(now[k] * 1.05), up = was?.[k] === undefined || now[k] > was[k];
+    if (check && up) { over++; console.log(`  OVER: shaders.${k} ${now[k]}, budget ${was?.[k] ?? 'none'}`); }
+    if (write && up) raises.push(`${room} shaders.${k}: ${was?.[k] ?? 'new'} -> ${fresh} (count ${now[k]})`);
+    set[k] = up || was[k] > 1.15 * fresh ? fresh : was[k];
+  }
+  if (write) (budget.shaders ??= {})[room] = set;
+  if (over) {
+    console.log('  every load compiles all of these, about a second of the driver\'s work for a large one: share a program, or drop a variant, before raising it. The largest:');
+    for (const x of now.largest) console.log(`    ${String(x.kb).padStart(4)} KB  ${x.who}`);
+  }
+  return over;
 }
 
 /** Each count of a spot's row with its budget and the budget --write would set now: [path, count, budget, fresh]. */

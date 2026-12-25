@@ -5,10 +5,11 @@
  *   - the rim is burning air on a strip round the hole, set out in the shader from the same outline: a bright line at the
  *     hole's edge, a short wall going back from it, and violet fire that streams outwards, thins to nothing and throws off sparks
  *   - on the stones before it: earth trodden out of the camp, the fires' light, smoke
+ *   - the brute's fists on its edges as he holds the wide one open, and his eyes in the dark between them (sim court-fight.ts)
  * why: code/2026-12-24-portal-stands-in-the-camp
  */
 import * as THREE from 'three';
-import { HEX, RIFT, T, riftHeld, type World } from '@wizard-sim/sim';
+import { HEX, RIFT, T, riftHeld, wideFists, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import campUrl from '../../../../content/assets/shaman/camp.jpg?url';
 import { CAMP, STEPS, campGeometry, campMaterials, farGeometry, goblinFolk, flameGeometry } from './portal-camp';
@@ -253,8 +254,8 @@ let shapes: { sheets: THREE.BufferGeometry; motes: THREE.BufferGeometry; smoke: 
 const shared = (): NonNullable<typeof shapes> => (shapes ??= { sheets: sheets(), motes: cards(MOTES), smoke: smokeCards(), far: farGeometry(), flames: flameGeometry() });
 
 /** A goblin's hand and arm out of the hole on their left, its fingers hooked round the hole's edge on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
-function handGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [], skin = new THREE.Color(0x70892f), deep = new THREE.Color(0x120a20), claw = new THREE.Color(0xe6d9a8);
+function handGeometry(tint = 0x70892f, arm: [number, number, number][] = [[-0.66, -0.72, -0.3], [-0.5, -0.36, -0.05], [-0.26, -0.07, 0.1]], grips = false): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [], skin = new THREE.Color(tint), deep = new THREE.Color(0x120a20), claw = new THREE.Color(0xe6d9a8);
   const add = (g: THREE.BufferGeometry, tint: (i: number) => THREE.Color): void => {
     g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, (_, i) => tint(i).toArray()).flat(), 3)); g.deleteAttribute('uv'); parts.push(g);
   };
@@ -267,17 +268,21 @@ function handGeometry(): THREE.BufferGeometry {
     const end = at[at.length - 1]; add(new THREE.SphereGeometry(r[r.length - 1], M, 6).translate(...end), () => to);
   };
   const back = new THREE.SphereGeometry(1, 14, 10); back.scale(0.21, 0.2, 0.1).rotateZ(0.25).translate(-0.17, -0.02, 0.13); add(back, () => skin);
-  limb([[-0.66, -0.72, -0.3], [-0.5, -0.36, -0.05], [-0.26, -0.07, 0.1]], [0.09, 0.11, 0.13], deep, skin);
+  limb(arm, [0.09, 0.11, 0.13], deep, skin);
   // (first finger to little one, and the thumb under the edge)
   for (const [y, far, lift, thin] of [[0.13, 0.3, 0.1, 1], [0.045, 0.37, 0.03, 1.05], [-0.045, 0.34, -0.05, 1], [-0.125, 0.24, -0.11, 0.85]]) {
+    // (closed round it, or laid out over it)
+    if (grips) { limb([[-0.14, y * 0.95, 0.13], [0.03, y * 1.1, 0.27], [0.2, y * 1.1, 0.2], [0.24, y * 1.1, 0.02], [0.16, y * 1.1, -0.1]], [0.072 * thin, 0.074 * thin, 0.066 * thin, 0.056 * thin, 0.045 * thin], skin, skin); continue; }
     limb([[-0.12, y * 0.9, 0.15], [0.05, y + lift * 0.3, 0.25], [far - 0.07, y + lift * 0.9, 0.17], [far, y + lift * 1.1, 0.07]], [0.062 * thin, 0.06 * thin, 0.05 * thin, 0.04 * thin], skin, skin);
     limb([[far - 0.01, y + lift * 1.1, 0.085], [far + 0.05, y + lift * 1.2, 0.05], [far + 0.1, y + lift * 1.35, 0.03]], [0.034 * thin, 0.026 * thin, 0.006], claw, claw);
   }
-  limb([[-0.22, 0.1, 0.14], [-0.12, 0.26, 0.15], [-0.01, 0.33, 0.08]], [0.065, 0.055, 0.042], skin, skin);
+  limb(grips ? [[-0.24, 0.12, 0.12], [-0.12, 0.25, 0.2], [0.05, 0.22, 0.24]] : [[-0.22, 0.1, 0.14], [-0.12, 0.26, 0.15], [-0.01, 0.33, 0.08]], [0.065, 0.055, 0.042], skin, skin);
   return mergeGeometries(parts)!;
 }
-/** One of each for every portal's hand. */
-const HAND = handGeometry(), HAND_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+/** The brute's: how big beside a goblin's hand, how high up the edge each takes hold, u, how far he slips back when he is hit, u, and how far behind the hole he stands as they take hold and once he is close, u. */
+const FISTS = { big: 2.1, grips: 0.12, high: [1.55, 1.85], slips: 0.5, stands: [2.3, 1.7] } as const;
+/** One of each for every portal's hands. */
+const HAND = handGeometry(), FIST = handGeometry(0x6f8238, [[-0.36, -0.3, -0.8], [-0.33, -0.18, -0.3], [-0.26, -0.05, 0.06]], true), HAND_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
 const swell = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 /** The hand at portal k with nobody at it, t s by the clock: which edge it is at (-1, 1), how far out it is and how hard it tugs, 0..1. */
 export function tugging(k: number, t: number): { side: number; out: number; tug: number } {
@@ -307,15 +312,16 @@ export class Tear {
   private readonly line = Array.from({ length: LEAVING + 4 }, () => new THREE.Mesh(new THREE.BufferGeometry(), this.look.figure()));
   readonly strands = this.strand.map((u) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), shader(UV_VERT, STRAND_FRAG, u, { blending: THREE.AdditiveBlending })));
   private readonly hand = new THREE.Mesh(HAND, HAND_SKIN);
+  private readonly fists = [-1, 1].map(() => new THREE.Mesh(FIST, HAND_SKIN));
   private made = -1;
   /** How far its holders' hold shows, eased by the frame. */
   private held = 0;
   constructor() {
     const s = shared(), rim = new THREE.Mesh(s.sheets, shader(RIM_VERT, RIM_FRAG, this.u, OVER)), smoke = new THREE.Mesh(s.smoke, shader(SMOKE_VERT, SMOKE_FRAG, this.u, OVER));
     const flames = new THREE.Mesh(s.flames, this.look.flame), motes = new THREE.Mesh(s.motes, shader(MOTE_VERT, MOTE_FRAG, this.u, OVER));
-    this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; rim.renderOrder = 2; motes.renderOrder = 2.2; smoke.renderOrder = 2.4; this.hand.renderOrder = 2;
+    this.spill.renderOrder = 0; this.halo.renderOrder = 1; flames.renderOrder = 1; rim.renderOrder = 2; motes.renderOrder = 2.2; smoke.renderOrder = 2.4; for (const h of [this.hand, ...this.fists]) h.renderOrder = 2;
     for (const r of this.strands) r.renderOrder = 2;
-    this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, rim, motes, this.halo, this.spill, smoke, this.hand);
+    this.group.add(new THREE.Mesh(campGeometry(), this.look.camp), new THREE.Mesh(s.far, this.look.far), ...this.line, flames, rim, motes, this.halo, this.spill, smoke, this.hand, ...this.fists);
     for (const m of [...this.group.children, ...this.strands]) m.frustumCulled = false;
   }
   /** Drawn for this camera, at t s by the sim's clock. `out`: who is on his way out of it, the tick the last one set off, and s since. */
@@ -333,7 +339,7 @@ export class Tear {
     this.group.position.copy(ground(m.x[k], m.y[k]));
     SEEN.setFromProjectionMatrix(CLIP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); ROUND.center.copy(this.group.position); ROUND.center.y += high / 2; ROUND.radius = Math.max(high / 2 + 3, half + 5);
     if (!SEEN.intersectsSphere(ROUND)) return (this.group.visible = false);
-    const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
+    const fists = k === 1 ? wideFists(w, t * 60 - w.clock[0]) : undefined, on = fists || riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
     this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
     const shut = st === RIFT.shut ? s / TEAR.shuts : 0, bitten = st === RIFT.shut ? 0 : flinch(w, k, t * 60);
     const pull = tugging(k, t);
@@ -344,6 +350,7 @@ export class Tear {
     const grips = st === RIFT.open ? pull.out * (1 - this.held) : 0;
     this.hand.visible = grips > 0.02;
     if (this.hand.visible) { this.hand.position.set(pull.side * (half * this.u.uOpen.value * 0.98 - 0.62 - 0.4 * (1 - grips)), high * 0.36, 0.3); this.hand.scale.set(pull.side * grips, grips, grips); }
+    this.grip(fists, half * this.u.uOpen.value, dt, t);
     this.group.updateMatrixWorld();
     this.group.worldToLocal(this.u.uCam.value.setFromMatrixPosition(cam.matrixWorld)); this.u.uClip.value.copy(CLIP).multiply(this.group.matrixWorld);
     this.queue(t, k, half * this.u.uOpen.value, out);
@@ -359,6 +366,21 @@ export class Tear {
     }
     return true;
   }
+  /** How far his fists are out of the hole, eased by the frame: he loses hold for a moment when he is hit. */
+  private hold = 0;
+  /** The brute's fists on both edges, `half` u from the middle: they catch it, shake with the strain, haul harder and harder, and go with it as it tears. */
+  private grip(f: ReturnType<typeof wideFists>, half: number, dt: number, t: number): void {
+    const there = !!f && f.out < 0.9, s = f?.t ?? 0, tears = f ? f.out : 0;
+    this.hold = there ? this.hold + ((f.shaken ? 0.45 : 1) - this.hold) * (1 - Math.exp(-dt * (f.shaken ? 18 : 9))) : 0;
+    this.fists.forEach((m, n) => {
+      const side = n ? 1 : -1, out = this.hold * swell((s + tears * 9 - 0.1 - 0.16 * n) / 0.16) * (1 - swell((tears - 0.6) / 0.3));
+      m.visible = there && out > 0.02;
+      if (!m.visible) return;
+      const strain = 0.03 * Math.sin(t * 43 + n * 2) + 0.1 * Math.max(0, Math.sin(t * 5.2 + n * 0.7)) ** 3, k = FISTS.big * (0.7 + 0.3 * out);
+      m.position.set(side * (half - FISTS.grips + strain - FISTS.slips * (1 - out)), FISTS.high[n] + 0.02 * Math.sin(t * 37 + n), 0.3 * out);
+      m.rotation.z = side * -0.12; m.scale.set(side * k, k, k);
+    });
+  }
   /** The goblins behind it: as one steps out the next runs up from the back, and round him they shove, haul and warm their hands. */
   private queue(t: number, k: number, half: number, out: Leaving): void {
     const all = goblinFolk(), cos = Math.cos(this.u.uTurn.value), sin = Math.sin(this.u.uTurn.value), wide = Math.min(2.1, half * 0.62), B = BEHIND;
@@ -371,6 +393,8 @@ export class Tear {
       const place = (m.material as THREE.ShaderMaterial).uniforms.uAt.value as THREE.Matrix4, big = CAMP.goblin * size;
       place.makeRotationY(face - this.u.uTurn.value * (1 - swell((s - 0.5) / 2.5))).scale(BIG.setScalar(big)).setPosition(x * cos, up, x * sin - s);
     };
+    // while the brute holds it there is nobody else at it, and he is a shadow with eyes
+    if (this.hold > 0) { put(all.brute, 0, FISTS.stands[0] + (FISTS.stands[1] - FISTS.stands[0]) * this.hold + 0.06 * Math.sin(t * 5.2), 0.05 * Math.sin(t * 2.3)); return; }
     const side = (n: number): number => ((((n * 0.618 + k * 0.37) % 1 + 1) % 1) * 2 - 1) * wide, frame = (g: readonly THREE.BufferGeometry[], u: number): THREE.BufferGeometry => g[((Math.floor(u * STEPS) % STEPS) + STEPS) % STEPS];
     for (const o of out.now.slice(-LEAVING)) if (o.s > STEP.shows) {
       const x = side(o.n) * 0.6 + 0.2 * wide;

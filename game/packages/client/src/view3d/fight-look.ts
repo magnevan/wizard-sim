@@ -3,10 +3,11 @@
  * little towards the portal the party is to see to next, and as the wide one is hauled open it goes there once, pulled out
  * as far as it must for the portal and the party to be in one picture, and comes back. It is drawn only: the sim doesn't
  * know, and it holds still while a wizard it follows casts, so their aim stays where it was. And the poses of those who
- * hold the edges, the sergeant's shove and Bram's sword, and of the goblins who find their way home gone.
+ * hold the edges, the sergeant's shove, Bram's sword and the four soldiers', and of the goblins who find their way home gone. It goes to the wide
+ * one once more, and stays, for as long as the brute's fists hold it open.
  * why: design/2026-12-24-the-last-fight
  */
-import { AI, CF, FIGHT, LAST, LOOKS, RS, byRing, courtBram, fightShove, hitSoon, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
+import { AI, CF, FIGHT, LAST, LOOKS, RS, byRing, courtBram, courtFriend, fightShove, hitSoon, homeFor, wideFists, nextRift, ringSergeant, stares, wideOpens, type World } from '@wizard-sim/sim';
 import { hitT } from '../art/enemy-attacks';
 import { VIEW_H } from './camera3d';
 import type { BodyFx } from './fx/infusion';
@@ -47,6 +48,8 @@ export class FightLook {
   private late = 0;
   private hold = 0;
   private was = 0;
+  /** s somebody has cast while the fists show. */
+  private wait = 0;
 
   /** How far (sim u) to aim from the followed wizards' middle (cx, cy), who reach halfX and halfY either way of it, and how far to pull out; dt in real seconds, viewH the ground the camera shows top to bottom; `still`: one of them is casting. */
   frame(w: World, cx: number, cy: number, halfX: number, halfY: number, dt: number, viewH: number, still = false): { x: number; y: number; pull: number } {
@@ -68,7 +71,10 @@ export class FightLook {
     // (whoever is still at it so long after has seen it for themselves)
     const t = since && this.late < WAITS && this.hold < GAP ? (since - this.late - this.hold) / TAKES : 1, out = smooth(t / OUT) * (1 - smooth((t - BACK) / (1 - BACK)));
     if (!still) { this.x += (tx - this.x) * k; this.y += (ty - this.y) * k; }
-    if (!still || this.late >= WAITS) this.out += clamp(out - this.out, -step * 2, step * 3);
+    // his fists on its edges, until he has climbed out (and whoever casts through all of it has their aim left alone)
+    const fists = near && !!wideFists(w);
+    this.wait = fists && still ? this.wait + step : fists ? this.wait : 0;
+    if (!still || this.late >= WAITS || this.wait >= WAITS) this.out += clamp(Math.max(out, fists ? 1 : 0) - this.out, -step * 2, step * 3);
     if (!tx && Math.abs(this.x) < 1e-3) this.x = 0;
     if (!ty && Math.abs(this.y) < 1e-3) this.y = 0;
     const to = bothIn(m.x[1] - cx, m.y[1] - TOP - cy, halfX, halfY, viewH), o = this.out * this.joins;
@@ -90,6 +96,8 @@ const DROOP = [0.9, 0.9] as const;
 /** What the last fight's own people do, as the body's clip and its time (bodies.ts fx); null for anybody else, and wherever they move as any body does. */
 export function fightBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (!w.court) return null;
+  const friend = courtFriend(w, i);
+  if (friend >= 0) return friendFx(w, i, friend, alpha);
   const her = ringSergeant(w) === i;
   if (!her && courtBram(w) !== i && !stares(w, i)) return null;
   const b = w.bodies, now = (w.clock[0] + alpha) / 60, none = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
@@ -110,4 +118,27 @@ export function fightBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const h = hitT(w, i), wind = 0.5;
   if (b.ai[i] !== AI.approach && h === h && h < STRIKE.after) return { ...sword, move: 'strike', t: h < 0 ? STRIKE.meets + (STRIKE.meets - STRIKE.from) * (h / wind) : STRIKE.meets + (STRIKE.back - STRIKE.meets) * (h / STRIKE.after) };
   return sword;
+}
+
+/** What each of the four soldiers holds: the one from the lawn his own sword, the young guard a practice sword, one of the two from the wall a shield, and the other his bare hands. */
+const HOLDS: readonly (readonly string[] | undefined)[] = [undefined, ['practice-sword'], ['soldier-shield'], []];
+/** The young guard's `practise` (s): the cut begun, landed, and done with. */
+const CUT = { from: 0.15, meets: 0.6, back: 1.1 } as const;
+/** s after the fight that the first of them throws up an arm, s between them, and s it lasts. */
+const CHEER = { from: 0.5, apart: 0.22, lasts: 2.4 } as const;
+
+/** One of the four soldiers: their own clips where they have one for a blow, else a blow with the arms; and a cheer once it is over. */
+function friendFx(w: World, i: number, n: number, alpha: number): BodyFx {
+  const b = w.bodies, fx: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: HOLDS[n] }, won = homeFor(w) - CHEER.from - CHEER.apart * n;
+  if (b.down[i] > 0) return fx;
+  if (won > 0 && won < CHEER.lasts) {
+    const k = smooth(won / 0.25) * smooth((CHEER.lasts - won) / 0.4), up = 1.25 + 0.15 * Math.sin(won * 9);
+    return { ...fx, reach: [n === 2 ? 0 : k, k, up, 0.7], lift: 0.12 * k * Math.max(0, Math.sin(won * 9)) };
+  }
+  const h = hitT(w, i) + alpha / 60, wind = 0.5;
+  if (n === 0 || b.ai[i] === AI.approach || h !== h || h >= STRIKE.after) return fx;
+  if (n === 1) return { ...fx, move: 'practise', t: h < 0 ? CUT.meets + (CUT.meets - CUT.from) * Math.max(-1, h / wind) : CUT.meets + (CUT.back - CUT.meets) * (h / STRIKE.after) };
+  // the shield, or both hands, drawn back and thrown out
+  const out = h < 0 ? smooth((h + 0.12) / 0.12) : 1 - smooth(h / STRIKE.after), back = h < 0 ? smooth((h + wind) / 0.3) * (1 - out) : 0;
+  return { ...fx, reach: [out + 0.3 * back, n === 3 ? out + 0.3 * back : 0.2, 0.1 + 0.5 * back, 0.5], stoop: 0.35 * out - 0.2 * back };
 }

@@ -258,6 +258,8 @@ export const STATUS = {
   freezeMin: 0.3, freezeShort: 6, freeze: 10, freezeDry: 0.25,
   /** The same for wizards and their allies, who can do nothing meanwhile. */
   freezeOwnShort: 1.5, freezeOwn: 4, freezeOwnDry: 0.5,
+  /** The longest an enemy's cold holds a wizard, s. */
+  freezeByFoe: 1.2,
   /**
    * Nobody is frozen for good: each second in the ice takes 1/freezeTires off the length of the next freeze, and each one
    * out of it gives freezeRests s back. What would hold for less than freezeLeast s doesn't freeze. A freeze that is broken early costs little.

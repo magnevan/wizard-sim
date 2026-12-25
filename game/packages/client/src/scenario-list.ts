@@ -42,7 +42,7 @@ export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);
  */
 export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; name: string }[]>> = {
   ice: [{ id: 'cold', name: 'Take Cold' }, { id: 'gap', name: 'The gap in the causeway' }],
-  portals: [{ id: 'portal', name: 'A portal, held by one' }, { id: 'wide', name: 'A wide portal, held by two' }],
+  portals: [{ id: 'portal', name: 'A portal, held by one' }, { id: 'wide', name: 'A wide portal, held by two' }, { id: 'fire', name: 'A caster of Fire' }, { id: 'cold', name: 'A caster of Cold' }, { id: 'life', name: 'A caster of Life' }, { id: 'shield', name: 'A caster of Shield' }],
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },

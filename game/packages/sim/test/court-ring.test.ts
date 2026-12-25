@@ -1,7 +1,7 @@
 // The armillary's ring off its track (court-ring.ts): who moves it, what the first sight holds, and Arcane, with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, EL, EV, KIND, LAST, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtCalm, courtHush, createWorld, hashWorld, holdRift, holderSpot, meetRing, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, shutRift, snapshot, spawnEnemy, step, type PlayerInput, type World,
+  ARCH, BTN, CF, EL, EV, FIGHT, KIND, LAST, LOOSE, MAX_SEATS, NO_INPUT, RIFT, RING_PHASE, RS, T, byRing, courtCalm, courtHush, createWorld, hashWorld, holdRift, holderSpot, meetRing, onRing, openRift, restore, ringLook, ringLoose, ringPhase, ringSergeant, shutRift, snapshot, spawnEnemy, step, type PlayerInput, type World,
 } from '../src';
 import { aimAt, cast, goTo, inputs, put } from './ice-play';
 
@@ -171,8 +171,9 @@ describe('Arcane', () => {
       const m = w.magic!;
       if (!k) { m.st[k] = RIFT.rip; openRift(w, k); } // (whoever hauled it was taken away for the test)
       put(w, 0, m.x[k] + Math.cos(m.face[k] * 2 * Math.PI) * 5, m.y[k] + Math.sin(m.face[k] * 2 * Math.PI) * 5);
-      for (let n = 0; n < 8 && m.st[k] !== RIFT.shut; n++) { alone(w); cast(w, EL.arcane, BTN.force, m.x[k], m.y[k], 30, 10); }
+      for (let n = 0; n < 30 && m.st[k] !== RIFT.shut; n++) { alone(w); cast(w, EL.arcane, BTN.force, m.x[k], m.y[k], 30, 10); } // (the wide one: hauled open, his fists, torn open, and then it shuts)
       expect(m.st[k], `${k}`).toBe(RIFT.shut);
+      if (k) expect(w.court!.state[CF.phase]).toBe(FIGHT.last);
     }
     alone(w); idle(w, 0.1);
     expect(w.ring!.state[RS.over]).toBe(1);
@@ -192,7 +193,8 @@ describe('a shaman beaten before he has hauled his portal open', () => {
     do idle(w, 1, () => { b.hp[0] = b.maxHp[0]; }); while (courtCalm(w));
     expect(w.ring!.state[RS.over]).toBe(0);
     shutRift(w, 1); idle(w, LAST.hauls + 0.2, () => { b.hp[0] = b.maxHp[0]; }); // (the first hit has it hauled open)
-    alone(w); shutRift(w, 1); idle(w, 0.1);
+    idle(w, 2, () => { b.hp[0] = b.maxHp[0]; }); alone(w); shutRift(w, 1); idle(w, 9, () => { b.hp[0] = b.maxHp[0]; }); // (the second has the brute tear it open)
+    alone(w); shutRift(w, 1); alone(w); idle(w, 0.1);
     expect(w.ring!.state[RS.over]).toBe(1);
   });
 });

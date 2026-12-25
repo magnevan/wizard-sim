@@ -1,4 +1,5 @@
-import { FIRST_TURRET, socketHeight, turretChannels } from './turret';
+import { nozzle, otherChannels } from './foe-casts';
+import { FIRST_TURRET } from './turret';
 /**
  * Life's casts in 3D, a first pass built to Codex's sheets (docs/reference/spell-concepts/life/; the picks below are
  * their panels). Life is what grows: it heals whatever it touches, friend or foe, the mirror of Fire. Palette:
@@ -284,7 +285,7 @@ interface LifeChannel { slot: number; n: number; age: number; x: number; y: numb
 const isLifeChannel = (s: SpellSpec | null | undefined): boolean => isLifeBeam(s) || (!!s && s.shape === 'spray' && !!s.heal && s.form === EL.life);
 
 /**
- * Every Life channel the sim is channelling, by slot (seat × 2; turrets after the seats'), as arcane.ts reads its own.
+ * Every Life channel the sim is channelling, by slot (seat × 2; turrets and goblins who mend after the seats'), as arcane.ts reads its own.
  * A spray is the beam's river fanned out to the spray's teardrop (`spread`: its half-angle), ending at its reach.
  */
 function lifeBeams(w: World, devices = true): LifeChannel[] {
@@ -307,7 +308,7 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
     const spec = specOf(w, i), age = s.chanTicks[i] / 60;
     one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]);
   }
-  if (devices) for (const { slot, spec, age, x, y, ex, ey } of turretChannels(w))
+  if (devices) for (const { slot, spec, age, x, y, ex, ey } of otherChannels(w))
     one(slot, spec, age, x, y, ex, ey);
   return out;
 }
@@ -607,10 +608,9 @@ export class LifeFx {
     for (const bm of lifeBeams(w, devices)) {
       seen.add(bm.slot);
       const ang = Math.atan2(bm.ey - bm.y, bm.ex - bm.x);
-      const device = bm.slot >= FIRST_TURRET, forward = device ? 0 : FROM.forward;
-      const ax = bm.x + Math.cos(ang) * forward, ay = bm.y + Math.sin(ang) * forward;
+      const [ax, ah, ay] = bm.slot >= FIRST_TURRET ? nozzle(w, bm.slot, t, g) : [bm.x + Math.cos(ang) * FROM.forward, g(bm.x, bm.y) + FROM.height, bm.y + Math.sin(ang) * FROM.forward];
       // a spray falls from the hands toward the ground at its reach
-      const a = new THREE.Vector3(ax, g(bm.x, bm.y) + (device ? socketHeight(bm.x, bm.y, t) : FROM.height), ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spread > 0 ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
+      const a = new THREE.Vector3(ax, ah, ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spread > 0 ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
       const r = this.beams.get(bm.slot), t0 = t - bm.age;
       if (r && Math.abs(r.t0 - t0) < 0.05) { r.a.copy(a); r.b.copy(b); r.n = bm.n; r.t1 = t; r.len = a.distanceTo(b); r.live = true; r.spread = bm.spread; r.extras = bm.extras; }
       else this.beams.set(bm.slot, { a, b, n: bm.n, t0, t1: t, len: a.distanceTo(b), live: true, spread: bm.spread, extras: bm.extras });

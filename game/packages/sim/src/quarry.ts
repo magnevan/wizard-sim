@@ -1,6 +1,6 @@
 /**
  * The opening's quarry, over the opening's rules: the haul road up from the harbor, the floor with its hammer, and the bend
- * above it. It is where Earth is learned. The Earth well that drives the hammer has too much in it, and the hammer pounds by itself:
+ * above it. It is where Earth is learned. The Earth source that drives the hammer has too much in it, and the hammer pounds by itself:
  *
  *   BEAT   the head lies on its slab, rises, and comes down, the same on every screen. The rise is the warning. On the slab it hurts badly, and
  *          whatever is frozen breaks outright, a brute as well; round it the ground throws everybody off their feet, both sides.
@@ -60,7 +60,7 @@ export const QUARRY = {
   /** Where they stand as you come: the iced one, the one beside the slab, the brutes, and the other goblins. */
   iced: [1.75, 0.75] as At, beside: [-3.6, 2.2] as At, brutes: [[8, 5], [-15.5, 9]] as readonly At[], others: [[5.4, 6.6], [-6.5, 7], [10.5, 4], [-12, 8]] as readonly At[],
   /** The second lot: where they come from up the cut, the floor in front of it that they walk to first, and how much faster than their own pace they come down. */
-  from: [-20, -16] as At, to: [-16.8, 3] as At, hurry: 2.2,
+  from: [-20, -16] as At, to: [-18.8, 4] as At, hurry: 2.2,
   /** s after the first blow that the second lot sets out at the latest; as soon as the first brutes are down otherwise, this long after. */
   second: 30, then: 1.5,
   /** Goblins in the first lot and in the second, for one wizard, and more for each one past the first. */

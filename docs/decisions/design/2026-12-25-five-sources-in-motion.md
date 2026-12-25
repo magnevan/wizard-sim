@@ -29,6 +29,8 @@ What the rounds taught about effects is in [art direction](../../presentation/ar
 
 - **Cold** hangs in the icehouse's arch over the open floor, between two iced posts with iron claws, in place of the blue crystal on its stone block. Running wild it follows the gusts: snow draws in and builds a star of ice, no two alike; it cracks as a gust is about to come and bursts as it goes out. Each cast of Fire makes it smaller, dimmer and warmer. Calmed, it hangs whole, small and quiet, until the doors shut on it. How it is drawn: [snow in one draw](../code/2026-12-25-snow-in-one-draw.md).
 
-**Not decided.** The other two keep their old looks until each is built. The quarry needs a new layout for Earth. The four conditions (steady, failing, running wild, dead) are still to be made for each.
+- **Earth** hangs between five standing stones in the quarry, in place of the glowing drum and its cog. It takes the weight off things: thirteen pieces of the hill draw apart, lit from inside, and as they do the loose stones under them lift and the hammer's head floats up. They slam shut, the weight comes back, and the hammer lands. Hands on it hold it open, rattling. Mended, it hangs a little open and breathes. The stones are greyer than on the page: in the quarry's light the page's violet turned to plain purple.
+
+**Not decided.** Life keeps its old look until it is built. The quarry needs a new layout for Earth, with more for it to drive than the hammer. The four conditions (steady, failing, running wild, dead) are still to be made for each.
 
 **Rejected.** A solid bolt for Lightning ("a big fail"); a still frost star for Cold ("quite boring and static"); blocks in a timber frame for Earth ("looks more like it is the machine rather than it is the power source"); a cage round a shoot for Life ("a bit plain").

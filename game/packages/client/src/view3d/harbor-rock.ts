@@ -44,8 +44,8 @@ export function motes(n: number, size: readonly [number, number, number], vertex
   g.instanceCount = n;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false,
-    vertexShader: `attribute vec3 aSeed; uniform float uTime, uK; uniform vec3 uSize; varying vec2 vUv; varying float vA; void main() { vUv = uv; vec3 p; vec2 s, r = vec2(0., 1.); ${vertex} vec4 v = viewMatrix * (modelMatrix * vec4(p, 1.)); v.xy += position.x * s.x * vec2(r.y, -r.x) + position.y * s.y * r; gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `uniform vec3 uTint; varying vec2 vUv; varying float vA; void main() { float d = length(vUv - .5) * 2.; ${fragment} }`,
+    vertexShader: `attribute vec3 aSeed; uniform float uTime, uK; uniform vec3 uSize; varying vec2 vUv; varying float vA, vUp; void main() { vUv = uv; vec3 p; vec2 s, r = vec2(0., 1.); ${vertex} vec4 v = viewMatrix * (modelMatrix * vec4(p, 1.)); v.xy += position.x * s.x * vec2(r.y, -r.x) + position.y * s.y * r; vUp = p.y + position.y * s.y * viewMatrix[1][1]; gl_Position = projectionMatrix * v; }`,
+    fragmentShader: `uniform vec3 uTint; varying vec2 vUv; varying float vA, vUp; void main() { float d = length(vUv - .5) * 2.; ${fragment} }`,
   }));
   mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false;
   return { mesh, u };

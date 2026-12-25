@@ -26,6 +26,8 @@ topic: The opening and the battery
 
 So the hammer saves health for every number, by 10 to 25 percent for two and by a third or more for one and for four, and nobody had to start over with it. The time it saves varies: one of the two runs for two wizards was slower than fighting anywhere. Fire with Lightning won no run with any number: it neither stops a brute nor breaks one, and the scripts stand still to cast within his reach. A person will do better, but the brutes are hard without freezing.
 
+**Since.** The well is [the Earth source of five standing stones](2026-12-25-five-sources-in-motion.md): it lifts the head by taking its weight, so the cog is gone, and it stands 3.5 u further south-west, clear of the hammer's tail.
+
 **Trade-offs.** The hammer floors you as well as them, so whoever lures has to time it; friends can soak and chill from outside the ring. A plain fight away from it works too, so nobody is made to learn the rule here; the bend after it asks again.
 
 **Rejected.** A 4 s beat (above). A ring of 9 u and one brute more than there are wizards, the first numbers: the ring reached nearly the whole floor, so every blow floored the friends who were soaking and chilling as well as the one who lured, and leading brutes paid only for a wizard alone. A head that blocks like a wall: while it is low it shoulders people aside instead. A dust ring drawn like the Earth rock's impact: at that size it looked like a rope lying on the floor.

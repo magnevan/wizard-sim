@@ -20,15 +20,15 @@ const FLASHES = 5, STEP = 1 / 60;
 const rnd = rng(11), some = (a: number, b: number): number => a + rnd() * (b - a);
 
 const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uK: { value: 1 }, uN: { value: noisePicture() }, uF: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4()) } },
+  uniforms: { uT: { value: 0 }, uK: { value: 1 }, uG: { value: 0 }, uN: { value: noisePicture() }, uF: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4()) } },
   transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   vertexShader: 'varying vec2 q; void main() { q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float uT, uK; uniform sampler2D uN; uniform vec4 uF[${FLASHES}]; varying vec2 q;
+  fragmentShader: `uniform float uT, uK, uG; uniform sampler2D uN; uniform vec4 uF[${FLASHES}]; varying vec2 q;
     float n3(vec3 x) { vec3 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); vec2 r = textureLod(uN, (i.xy + vec2(37.0, 17.0) * i.z + f.xy + 0.5) / 64.0, 0.0).rg; return mix(r.x, r.y, f.z); }
     float n2(vec2 p) { return n3(vec3(p, 3.5)); }
     void main() {
       float r = length(q); vec2 dir = q / max(r, 1e-4);
-      float e = r + 0.10 * (n2(dir * 2.6 + vec2(uT * 1.1, -uT * 0.8)) - 0.5) + 0.07 * (n2(dir * 7.0 + vec2(-uT * 2.0, uT * 1.6)) - 0.5);
+      float e = r + 0.05 + 0.26 * (n2(dir * 1.7 + vec2(uT * 0.7, -uT * 0.5)) - 0.5) + 0.17 * (n2(dir * 4.1 + vec2(-uT * 1.1, uT * 0.9)) - 0.5) + 0.08 * (n2(dir * 9.0 + vec2(uT * 2.0, uT * 1.6)) - 0.5);
       vec3 lit = vec3(0.0); float left = 1.0;
       if (e < 1.0) {
         float deep = sqrt(1.0 - e * e), ds = deep / 6.0, ca = cos(uT * 0.33), sa = sin(uT * 0.33), dither = 0.4 * (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) - 0.5);
@@ -38,7 +38,7 @@ const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
           float n = n3(m + vec3(0.0, -uT * 0.6, 0.0)) * 0.62 + n3(m * 2.3 + vec3(uT * 0.7, 0.0, -uT * 0.5)) * 0.28 + n3(m * 5.1 - vec3(0.0, uT * 1.1, 0.0)) * 0.13;
           float thick = smoothstep(0.44, 0.64, n + 0.06 * (length(p) - 0.5)), rise = smoothstep(0.47, 0.72, n), flash = 0.0;
           for (int k = 0; k < ${FLASHES}; k++) { vec3 d = p - uF[k].xyz; flash += uF[k].w * exp(-dot(d, d) * 13.0); }
-          vec3 c = mix(vec3(0.010, 0.008, 0.035), vec3(0.085, 0.070, 0.23), rise * rise * clamp(0.55 + 0.55 * p.y - 0.25 * p.x + 0.25 * p.z, 0.12, 1.2)) + vec3(0.46, 0.40, 1.6) * flash * (0.45 + 0.95 * rise);
+          vec3 c = mix(vec3(0.008, 0.006, 0.026), vec3(0.066, 0.054, 0.17), rise * rise * clamp(0.55 + 0.55 * p.y - 0.25 * p.x + 0.25 * p.z, 0.12, 1.2)) + vec3(0.46, 0.40, 1.6) * flash * (0.45 + 0.95 * rise);
           float a = 1.0 - exp(-thick * ds * 5.0);
           lit += left * (c * a + vec3(0.5, 0.42, 1.9) * flash * ds * 0.55); left *= 1.0 - a;
           if (left < 0.02) break;
@@ -46,9 +46,11 @@ const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
         lit += left * vec3(0.016, 0.012, 0.09);
       }
       // the thin bright skin, and the haze that frays off it
-      float body = smoothstep(1.0, 0.93, e), skin = exp(-pow((e - 0.965) * 15.0, 2.0)) * 1.9 * pow(n2(dir * 4.0 + vec2(uT * 2.4, -uT * 1.7)), 2.4);
-      float haze = exp(-max(0.0, e - 0.96) * 5.5) * step(0.96, e) * (0.30 + 0.55 * n2(dir * 4.0 + vec2(e * 3.0 - uT * 2.0, uT))) * smoothstep(1.5, 1.1, r);
-      gl_FragColor = vec4(lit * body * 0.93 + vec3(0.95, 0.90, 2.0) * skin + vec3(0.30, 0.25, 1.1) * haze * 0.55, clamp(body * 0.93 + skin * 0.3, 0.0, 1.0)) * uK;
+      float body = smoothstep(1.0, 0.93, e), flare = smoothstep(0.52, 0.86, n2(dir * 1.9 + vec2(uT * 1.3, -uT * 0.9))), skin = exp(-pow((e - 0.97) * mix(34.0, 15.0, flare), 2.0)) * (0.22 + 1.9 * flare);
+      float haze = exp(-max(0.0, e - 0.96) * 5.5) * step(0.96, e) * (0.12 + 0.45 * n2(dir * 4.0 + vec2(e * 3.0 - uT * 2.0, uT)) + 0.5 * flare) * smoothstep(1.5, 1.1, r);
+      // what it throws on the wall behind it, brighter as it flashes
+      float wall = (1.0 - body) * uG * pow(max(0.0, 1.0 - r / 2.4), 2.0);
+      gl_FragColor = vec4(lit * body * 0.93 + vec3(0.95, 0.90, 2.0) * skin + vec3(0.30, 0.25, 1.1) * haze * 0.55 + vec3(0.16, 0.11, 0.42) * wall, clamp(body * 0.93 + skin * 0.3, 0.0, 1.0)) * uK;
     }`,
 });
 
@@ -59,7 +61,7 @@ interface Run { side: number; y: number; pace: number; turn: number; way: number
 
 export class StormBall {
   /** The cloud, in the effects' scene, its middle where the source hangs. */
-  readonly card = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), cloud());
+  readonly card = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.8), cloud());
   private u = this.card.material.uniforms;
   private arcs: Arc[] = [];
   private runs: Run[] = [];
@@ -84,7 +86,7 @@ export class StormBall {
     for (let i = 0; i < 2; i++) this.stray[i] += (this.to[i] - this.stray[i]) * (1 - Math.exp(-dt * 5));
     const R = BALL * size * (1 + 0.05 * this.flash), [x, y] = this.stray;
     this.card.position.set(c[0] + x, c[1] + y * Math.cos(PITCH), c[2] - y * Math.sin(PITCH)); this.card.scale.setScalar(Math.max(0.01, R));
-    u.uT.value = t % 3600; u.uK.value = Math.min(1, size * 3);
+    u.uT.value = t % 3600; u.uK.value = Math.min(1, size * 3); u.uG.value = 0.55 + 0.9 * this.flash + 0.12 * Math.min(4, this.flashes.reduce((sum, _, i) => sum + (u.uF.value[i] as THREE.Vector4).w, 0));
     this.flashes.forEach((f, i) => {
       const v = u.uF.value[i] as THREE.Vector4;
       v.w *= Math.exp(-dt * f.fall);

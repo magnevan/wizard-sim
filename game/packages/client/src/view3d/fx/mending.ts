@@ -28,7 +28,7 @@ const LOOKS: Readonly<Record<number, Look>> = {
   [EL.shield]: { col: 0xffc65a, up: 1.5, jag: 0, wind: 1 },
   [EL.water]: { col: 0x2f9dff, up: 1.7, jag: 0, wind: 1 },
   [EL.earth]: { col: 0xff8a24, up: 2.7, jag: 0.25, wind: 1 },
-  [EL.lightning]: { col: 0x8a5cff, up: 1.5, jag: 1, wind: 1 },
+  [EL.lightning]: { col: 0x8a5cff, up: 2.2, jag: 1, wind: 1 },
 };
 /** The light a door is hauled by: no element's, and drawn taut. */
 const PULL_BY: Look = { col: 0xc9d4e6, up: 1.5, jag: 0, wind: 0.3 };

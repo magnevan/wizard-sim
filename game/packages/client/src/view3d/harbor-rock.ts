@@ -99,6 +99,7 @@ export class HarborRockView {
     this.bolts.mesh.name = 'lighthouse.bolts';   // ?fxoff= (view3d/fx-off.ts)
     (this.bolts.mesh.material as THREE.ShaderMaterial).uniforms.uGlow.value.multiplyScalar(0.55);   // (a spell's glow is for sand; on snow it saturates)
     this.group.add(this.powder.mesh, this.spray.mesh, this.splash.mesh);
+    this.sky.add(this.ball.card);   // (there from the start, unseen, so that its shader is compiled behind the loading screen)
   }
 
   /** The two pieces the map leaves to it, once their models are there. */
@@ -159,7 +160,7 @@ export class HarborRockView {
     if (tower) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && Math.hypot(b.x[s] - tower.x, b.y[s] - tower.y) < NEAR) near = true;
     if (!near || !data) { this.hide(); return; }
     if (this.placed !== data) this.place(data);
-    if (!this.group.parent) { this.parent.add(this.group); this.sky.add(this.bolts.mesh, this.ball.card); }
+    if (!this.group.parent) { this.parent.add(this.group); this.sky.add(this.bolts.mesh); }
     const t = (w.clock[0] + alpha) / 60;
     this.strike(w, t, alpha);
     if (this.coils) {

@@ -3,8 +3,8 @@
  *
  *   WILD    its lantern throws lightning at the sea, and at whoever stands on the low wet end of its rock: at the wettest of
  *           them. Wet, it throws you back; dry, it only stings. The waves (storm.ts) are what soaks you. The dry rise by the
- *           lighthouse is out of reach of both, but the crystal throws off whoever puts hands on it. Fire makes it flare.
- *   FLASH   Water has reached the crystal: everything in it goes off at once, at nobody.
+ *           lighthouse is out of reach of both, but the source throws off whoever puts hands on it. Fire makes it flare.
+ *   FLASH   Water has reached the source: everything in it goes off at once, at nobody.
  *   DARK    X mends it.
  *   MENDED  it burns evenly, everybody has Lightning, and the sea eases.
  *
@@ -32,7 +32,7 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, WARD, alive, type Lamp, typ
 type At = readonly [number, number];
 
 export const LAMP = {
-  /** u round its crystal (the marker lightning-well) that Water or Fire has to touch: out to the sill and both sides of the arch, since the stone stops whatever is cast at it. And u from it that X reaches. */
+  /** u round its source (the marker lightning-well) that Water or Fire has to touch: out to the sill and both sides of the arch, since the stone stops whatever is cast at it. And u from it that X reaches. */
   gem: 3.4, reach: 6.3,
   /** s of X that mend it once it is dark. */
   hands: 2,
@@ -52,7 +52,7 @@ export const LAMP = {
   near: 150,
   /** s the flash lasts, the flare that Fire makes, and the sea takes to ease; and the share of its storm that stays: enough that the waves still run in 5 u at the quay. */
   flash: 1.6, flares: 1.1, eases: 6, stays: 0.77,
-  /** With nobody thinking of Water: s somebody is by the lighthouse before a wave's spray reaches the crystal and it falters, s between two, s one lasts, and how near they are. */
+  /** With nobody thinking of Water: s somebody is by the lighthouse before a wave's spray reaches the source and it falters, s between two, s one lasts, and how near they are. */
   hint: 20, again: 12, falters: 1.4, by: 15,
 } as const;
 
@@ -73,7 +73,7 @@ export const LS = {
   flare: 10, falter: 11, idle: 12,
   /** 1 once somebody has cast Lightning since it came. */
   cast: 13,
-  /** Ticks of hands on the dark crystal. */
+  /** Ticks of hands on the dark source. */
   hands: 14,
 } as const;
 
@@ -217,16 +217,16 @@ function haste(w: World): number {
 
 /** Would Water put it out now: wild, and the store calm? */
 export const douses = (w: World): boolean => lampWild(w) && harborPhase(w) >= ICE_PHASE.store;
-/** Water or Fire has reached its crystal. Water only counts once the store is calm: until then nobody can get back over the sea. */
+/** Water or Fire has reached its source. Water only counts once the store is calm: until then nobody can get back over the sea. */
 export function touchLamp(w: World, el: number): void {
   const st = w.lamp?.state;
   if (!st || !lampWild(w)) return;
   if (el === EL.water && douses(w)) { st[LS.phase] = LAMP_PHASE.flash; st[LS.t] = 0; st[LS.aim] = st[LS.flare] = st[LS.falter] = 0; }
   else if (!st[LS.flare]) st[LS.flare] = T(LAMP.flares);
 }
-/** Where its crystal hangs, in the world. */
+/** Where its source hangs, in the world. */
 export function lampAt(w: World): [number, number] { const { x, y } = iceSite(w).core!; return [x, y]; }
-/** Is wizard i near enough to its crystal for X? */
+/** Is wizard i near enough to its source for X? */
 export const atLamp = (w: World, i: number): boolean => { const [x, y] = lampAt(w); return len(w.bodies.x[i] - x, w.bodies.y[i] - y) <= LAMP.reach; };
 
 /** It burns evenly again, and Lightning is everybody's. The downed get up with it. */
@@ -238,13 +238,13 @@ function mend(w: World, hands: number): void {
   grantRoute(w, EL.lightning, ROUTE.lightning);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: 1, look: EL.lightning, ev: EV.infuse, text: 'lightning' });
 }
-/** Wizard i's work at the dark crystal (mending.ts). */
+/** Wizard i's work at the dark source (mending.ts). */
 export function lampWork(w: World, i: number): Work | null {
   if (!w.lamp || harborPhase(w) < ICE_PHASE.store || w.lamp.state[LS.phase] !== LAMP_PHASE.dark || !canWork(w, i) || !atLamp(w, i)) return null;
   const [x, y] = lampAt(w);
   return { x, y, el: EL.lightning, k: Math.min(1, w.lamp.state[LS.hands] / T(LAMP.hands)) };
 }
-/** X at the crystal, held: mends it once it is dark, and before that throws whoever tries off it. */
+/** X at the source, held: mends it once it is dark, and before that throws whoever tries off it. */
 export function pressLamp(w: World, inputs: readonly PlayerInput[]): void {
   const lamp = w.lamp!;
   if (harborPhase(w) < ICE_PHASE.store) return;
@@ -262,7 +262,7 @@ export function pressLamp(w: World, inputs: readonly PlayerInput[]): void {
   }
 }
 
-/** Nobody thinks of Water: now and then the spray of a wave that breaks on the rock's west side reaches the crystal, and for a moment it falters. */
+/** Nobody thinks of Water: now and then the spray of a wave that breaks on the rock's west side reaches the source, and for a moment it falters. */
 function hint(w: World): void {
   const st = w.lamp!.state, [x, y] = lampAt(w), b = w.bodies;
   let near = false;

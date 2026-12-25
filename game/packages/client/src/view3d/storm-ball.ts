@@ -15,7 +15,7 @@ import type { V3 } from './fx/math';
 
 /** The ball's radius; the coils: u from its middle to each, u from there up to the knob's middle, down to the winding's top and down to the ground, and the winding's radius. */
 export const BALL = 0.92, COILS = { out: 1.72, knob: 0.62, top: 0.2, foot: 1.72, r: 0.33 } as const;
-const FLASHES = 5, TAU = Math.PI * 2;
+const FLASHES = 5, STEP = 1 / 60, TAU = Math.PI * 2;
 const rnd = rng(11), some = (a: number, b: number): number => a + rnd() * (b - a);
 
 /** One picture of noise read as a solid of it: green is red moved by a layer's step. */
@@ -49,6 +49,7 @@ const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
           vec3 c = mix(vec3(0.012, 0.008, 0.06), vec3(0.12, 0.09, 0.40), rise * rise * clamp(0.55 + 0.55 * p.y - 0.25 * p.x + 0.25 * p.z, 0.12, 1.2)) + vec3(0.42, 0.34, 1.9) * flash * (0.45 + 0.95 * rise);
           float a = 1.0 - exp(-thick * ds * 5.0);
           lit += left * (c * a + vec3(0.5, 0.42, 1.9) * flash * ds * 0.55); left *= 1.0 - a;
+          if (left < 0.02) break;
         }
         lit += left * vec3(0.03, 0.02, 0.2);
       }
@@ -70,7 +71,7 @@ export class StormBall {
   private arcs: Arc[] = [];
   private runs: Run[] = [];
   private flashes = Array.from({ length: FLASHES }, () => ({ fall: 8, again: 0, next: 0 }));
-  private last = -1; private crawl = 0; private loop = 0; private leap = 0.4;
+  private last = -1; private crawl = 0; private loop = 0; private leap = 0.4; private due = 0;
   private stray: V3 = [0, 0, 0]; private to: V3 = [0, 0, 0]; private shift = 0;
   /** How bright the flash of its last leap still is. */
   flash = 0;
@@ -78,7 +79,7 @@ export class StormBall {
   constructor() { this.card.rotation.x = -PITCH; this.card.renderOrder = 3; this.card.visible = false; }
 
   /**
-   * `size`: how much of the ball there is, 0 (none) to over 1 (swollen); `wild`: how restless, 0 to 1; `coils`: how much leaps between
+   * `size`: how much of the ball there is, 0 (none) to over 1 (swollen); `wild`: how restless, 0 to 1, and up to 3 as it flares; `coils`: how much leaps between
    * the coils with no ball there, 0 to 1. `c`: its middle in the effects' scene; t: s.
    */
   sync(size: number, wild: number, coils: number, c: V3, t: number): void {
@@ -90,7 +91,7 @@ export class StormBall {
     for (let i = 0; i < 2; i++) this.stray[i] += (this.to[i] - this.stray[i]) * (1 - Math.exp(-dt * 5));
     const R = BALL * size * (1 + 0.05 * this.flash), [x, y] = this.stray;
     this.card.position.set(c[0] + x, c[1] + y * Math.cos(PITCH), c[2] - y * Math.sin(PITCH)); this.card.scale.setScalar(Math.max(0.01, R));
-    u.uT.value = t % 600; u.uK.value = Math.min(1, size * 3);
+    u.uT.value = t % 3600; u.uK.value = Math.min(1, size * 3);
     this.flashes.forEach((f, i) => {
       const v = u.uF.value[i] as THREE.Vector4;
       v.w *= Math.exp(-dt * f.fall);
@@ -103,7 +104,8 @@ export class StormBall {
     this.arcs = this.arcs.filter((a) => a.age < a.life);
     if (size > 0.03) this.skin(dt, R, wild);
     this.leaps(dt, size, R, wild, coils);
-    this.ground(dt);
+    // (in even steps, so that a trail is as bright at any frame rate, and none is left while time stands still)
+    for (this.due = Math.min(0.1, this.due + dt); this.due >= STEP; this.due -= STEP) this.ground(STEP);
   }
 
   /** A point in the ball's own flat measure (right, up, 1 at its edge), laid on its near side. */
@@ -165,5 +167,5 @@ export class StormBall {
     for (const a of this.arcs) { const h = a.age / a.life; B.line(a.pts.map(at), a.half * 0.7, a.amp * (h < 0.22 ? 1 : 0.55 * (1 - h) ** 1.3 + 0.06)); }
   }
 
-  hide(): void { this.card.removeFromParent(); this.arcs = []; this.runs = []; this.last = -1; }
+  hide(): void { this.card.visible = false; this.arcs = []; this.runs = []; this.last = -1; }
 }

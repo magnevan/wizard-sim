@@ -581,7 +581,7 @@ const held = (name: string, ...ls: [string, number, number, number][]): Plan => 
 /** The quarry's hammer: its beam creaking up, stopped short if the hammer is; and the block coming down. */
 export const composeHammerRise = (): Plan => one('hammer:rise', 'hammer-rise', 0.6);
 export const composeHammerBlow = (rand: Rand = Math.random): Plan => one('hammer:blow', 'hammer-blow', 0.8, 0.95 + 0.1 * rand());
-/** The lighthouse: a crackle that stops dead just before the bolt; the bolt on somebody wet, somebody dry, or the sea; and the crystal's buzz, which chokes as water reaches it. */
+/** The lighthouse: a crackle that stops dead just before the bolt; the bolt on somebody wet, somebody dry, or the sea; and the source's buzz, which chokes as water reaches it. */
 export const composeBoltWarning = (): Plan => one('bolt:warn', 'lightning-warn', 0.6);
 export function composeBolt(on: 'wet' | 'dry' | 'sea', rand: Rand = Math.random): Plan {
   const l = (clip: string, gain: number, rate: number, at: number, hold: number, release: number, lowpass?: number): Layer => ({ clip, gain, rate, at, attack: 0.002, hold, release, lowpass });

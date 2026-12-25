@@ -187,7 +187,7 @@ rect('5', 242, -196, 256, -188)
 # dry top (design/2026-12-23-the-lighthouse-rock)
 EARTH_WELL, HAMMER, ANVIL = (-243.5, -48), (-238.4, -48), (-232, -48)     # the quarry's: the middles of the well, of the post its hammer swings on and of the slab, on one line (the models' own distances: code/2026-12-24-quarry-models)
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -11.3), (-162, -9), (-239, 37)     # middles
-LAMP_CRYSTAL = (LAMP_TOWER[0], LAMP_TOWER[1] + 2.6)     # under the arch: its model, its well and the marker the game counts from
+LAMP_CRYSTAL = (LAMP_TOWER[0], LAMP_TOWER[1] + 2.6)     # under the arch: its source and the marker the game counts from
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
 SADDLE = [(-205, 43), (-208, 40), (-213, 37), (-219, 39), (-224, 36), (-230, 36), (-236, 44), (-243, 52), (-242, 57), (-236, 58), (-231, 60), (-224, 57), (-219, 58), (-214, 53), (-208, 53), (-207, 49)]
 DRY_TOP = [(-228, 41), (-229, 36), (-234, 32), (-239, 29), (-244, 31), (-248, 35), (-249, 42), (-247, 48), (-244, 53), (-237, 54), (-231, 53), (-228, 51)]
@@ -471,7 +471,7 @@ def harbor():
         {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
         {'kind': 'wear', 'id': 'haul-foot', 'name': "the haul road's foot, worn by wagons (drawn by the client: view3d/haul-road.ts)", 'w': 6.4, 'pts': [c(p) for p in HAUL_FOOT]},
-        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning crystal's middle, under the lighthouse's arch: drawn here and counted from here"},
+        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning source's middle, under the lighthouse's arch: drawn here and counted from here"},
         {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the haul road, under the ice"},
     ]
 

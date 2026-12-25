@@ -62,7 +62,7 @@ describe('what the game master reads', () => {
     w.bodies.hp[0] = -50; look(5);
     expect(woke.at(-1)).toMatch(/Everybody is down at the cart/);
     look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(60);
-    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time\. In the last try\n  Player 1: /);
+    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time(; [^.]*)?\. In the last try\n  Player 1: /);
     expect(news.filter((n) => n.startsWith('Beaten'))).toHaveLength(1);
     put(w, 'way-0'); look(60 * 80);
     expect(woke.filter((n) => n.startsWith('Quiet'))).toHaveLength(1);
@@ -177,6 +177,23 @@ describe('what the game master reads', () => {
     const v = trip(), other = new TripWatch(v), see = (ticks: number): void => go(v, ticks, () => { other.step(v); });
     put(v, 'trap-0'); see(60 * 2); put(v, 'way-0'); see(20);
     expect(other.fightText(v)).toMatch(/^the cart on the road, try 1, left behind:\n0-/);
+  });
+
+  it('sends help to a fight, says who only comes if fetched, and tells what became of the runner', () => {
+    const w = trip(), watch = new TripWatch(w), news: string[] = [], look = (ticks: number): void => go(w, ticks, () => { w.bodies.hp[0] = w.bodies.maxHp[0]; for (const n of watch.step(w)) news.push(n.text); });
+    for (const [words, no] of [['help town pack', /fetch nobody/], ['help 3 pack', /No added crew/]] as const) expect(refusal(w, read(words))).toMatch(no);
+    for (const bad of ['help', 'help camp', 'help camp nobody', 'help moon pack']) expect(readMove(bad.split(' ')), bad).toMatch(/^help <stop/);
+    expect(foesText(w, 'camp')).not.toMatch(/fetched/);
+    expect(refusal(w, read('help camp pack'))).toBeNull(); applyCheat(w, read('help camp pack').cheat);
+    expect(foesText(w, 'camp')).toMatch(/One of them will run for the others\. You sent more to fetch:\n.*\. 6 of them only if fetched/);
+    expect(watch.text(w)).toMatch(/camp .* 16 enemies wait, 6 of them only if one runs for them/);
+    applyCheat(w, read('help village none').cheat);
+    expect(foesText(w, 'village')).toMatch(/Nobody runs for help/);
+    put(w, 'watch'); look(60 * 20);
+    expect(news.join('\n')).toMatch(/one of them ran for help[^]*help was fetched/);
+    expect(watch.fightText(w)).toMatch(/one of them ran for help at \d+ s[^]*help was fetched at \d+ s/);
+    kill(w); look(20);
+    expect(news.at(-1)).toMatch(/^Beaten: .*; help was fetched/);
   });
 
   it('tells a long fight in no more than a dozen rows, and a rune that keeps running out once a row', () => {

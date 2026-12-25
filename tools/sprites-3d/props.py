@@ -73,6 +73,7 @@ def cone(name, a, b, r, material, verts=8):
     return o
 
 
+CHIEF_FIST = 1.4   # his fist against the sergeant's (roster-opts.sh gives render.py the same)
 GRIP = Vector((0.09, 0, 0))   # the palm, just past the wrist along the hand
 DOWNFWD = Vector((0.55, 0, 1)).normalized()   # a held blade points forward and a little past the fingers
 
@@ -188,14 +189,31 @@ def hook():
 
 
 def maul():
-    g = GRIP; d = Vector((0.35, 0, 1)).normalized(); side = Vector((0, 1, 0))
-    head_c = g + d * 0.80
-    parts = [rod('maul haft', g - d * 0.22, g + d * 0.85, 0.045, WOOD()),
-             box('maul head', head_c, (0.32, 0.64, 0.36), STONE(), toward=d)]
-    for s in (-1, 1):
-        parts.append(box('maul band' + str(s), head_c + side * s * 0.2, (0.34, 0.07, 0.38), BRASS(), toward=d))
-    parts.append(box('maul rune', head_c + d.cross(side).normalized() * 0.165, (0.16, 0.16, 0.02), RUNE(), toward=d.cross(side)))
-    return parts
+    """The big goblin's hammer: a block of quarry stone strapped onto a branch (Meshy, from input/chieftain-hammer/hammer-A.jpg:
+    output/chieftain/hammer.glb), through the fist that render.py --fists closes for it."""
+    length, below, size = 1.36, 0.36, CHIEF_FIST   # its length, and how much of the haft is below the hand
+    k = 1.98 / 1.4   # his rig's metres to a prop's units: he stands 1.4 m in the bind pose
+    haft = Vector((0.35, 0, 1)).normalized()
+    had = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output', 'chieftain', 'hammer.glb'))
+    new = [o for o in bpy.data.objects if o not in had]
+    o = next(o for o in new if o.type == 'MESH')
+    mw = o.matrix_world.copy(); o.parent = None; o.data.transform(mw)
+    for x in new:
+        if x is not o: bpy.data.objects.remove(x)
+    o.name = 'maul'; o.data.materials[0].name = 'maul'
+    zs = [v.co.z for v in o.data.vertices]
+    s = length / (max(zs) - min(zs))
+    # the head a quarter bigger than Meshy made it, to read from the game's camera, as big against him as it was painted
+    foot, at = min(zs) + 0.58 * (max(zs) - min(zs)), Vector((0, 0, min(zs) + 0.74 * (max(zs) - min(zs))))
+    for v in o.data.vertices:
+        if v.co.z > foot: v.co = at + (v.co - at) * 1.28
+    # it stands up along Z, its head long in X. The clip's blow travels along the fingers, so a face of the head has to
+    # lead that way (the boxes it replaces struck with their side)
+    lead = Vector((haft.z, 0, -haft.x))
+    turn = Matrix((lead, haft.cross(lead), haft)).transposed().to_4x4()
+    o.matrix_world = Matrix.Translation(Vector((0.13, 0.062, 0)) * size * k) @ turn @ Matrix.Scale(s, 4) @ Matrix.Translation((0, 0, -(min(zs) + below / s)))
+    return [o]
 
 
 def sergeant_maul():

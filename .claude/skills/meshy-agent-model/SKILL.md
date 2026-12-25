@@ -1,0 +1,95 @@
+---
+name: meshy-agent-model
+description: Make a 3D model with Meshy's agent page (the user's agent credits) from a picture painted in Codex, and get it into the game. Use when a prop, weapon, character or set piece needs a new Meshy model, or when the user wants agent credits spent.
+---
+
+# A model from Meshy's agent page
+
+The user has two kinds of Meshy credits. **Agent credits** can only be spent on meshy.ai/agent, in the user's own Chrome; general ones are what `tools/meshy/meshy.py image` spends. Use this skill for models while agent credits last, and `meshy.py` when they run out.
+
+**Meshy never paints here.** Its picture making costs credits and Codex does the same for nothing extra, so every picture is painted in Codex and handed over finished.
+
+First runs: the big goblin's hammer (PR 864), then 17 enemies, weapons and power sources.
+
+## 1. Paint the choices in Codex
+
+`tools/concept-gen/gen.sh <prompt.txt> <out-dir> [references]`, about a minute a picture from a cloud session, up to three at once. Set-up in the cloud: `npm i -g @openai/codex`, the saved sign-in (project memory says where), `export CODEX_EXE=$(which codex)`. Check first how much of the week's Codex use is left, and tell the user if it's nearly gone.
+
+1. **One sheet of about three ideas**, lettered. For something held, show the character holding each, with a game still and the character's picture as references. Read `docs/presentation/art-direction.md` first. Ask for an outline that reads small, two or three colours, and a sign of who made it.
+2. The user picks (`request_decision`). Send the sheet first. Don't model before the pick.
+3. **The picked one alone**, painted from the sheet: "the same hammer, same shapes and colours, the hand gone and the hidden part filled in, the whole thing in frame, turned about 30 degrees so the front and one side show, plain pure white background, soft even light, no shadow, no text."
+
+A character's weapon is its own picture and its own model. Never model it into the hand.
+
+## 2. Hand the picture to the agent
+
+The user must be signed in to Meshy in Chrome; ask, never sign in for them. Work in a tab of your own at `https://www.meshy.ai/agent`.
+
+Commit the picture under the model's `input/` folder and push. Pictures that won't be kept come out again before the merge. Then run this in the tab (the repo is public, so the page can fetch it), with the commit in the address:
+
+```js
+const r = await fetch('https://raw.githubusercontent.com/magnevan/wizard-sim/<commit>/<path>.jpg');
+const f = new File([await r.blob()], 'hammer.jpg', { type: 'image/jpeg' });
+const d = new DataTransfer(); d.items.add(f);
+const i = document.querySelector('input[type=file]');
+i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+```
+
+Take a screenshot: the picture must show above the text box before you write anything.
+
+## 3. Ask for the model
+
+> Make a 3D model from this picture. Use this picture as it is: don't generate or edit any images. Use Meshy 7.5 with textures. Make one model, then stop.
+
+| Model | Credits (2026-12-25) | Good for | Fetching |
+|---|---|---|---|
+| Meshy 7.5 | 30 | Everything by default. Half a million faces and up; `slim.py` thins it | By command, step 4 |
+| Smart Topology (T3 Preview), a face count, "with texture" | 20 | Something small seen from afar, already light | Only through the page, and the user must answer a save box |
+
+- Name the model, or the agent chooses. Say how many: it's happy to make extras.
+- Meshy 7.5 starts without asking. Smart Topology shows its price and waits for **Approve**; look again after clicking, since a first click can do nothing.
+- If it starts on a picture anyway, press stop at once.
+- **Several models:** add all the pictures to the same `DataTransfer` and send one message, "each picture is one model". Five or six at once came back one model per picture, running together (17 models in three batches). Tell the user the number and the cost before a batch.
+- If the user interrupts, stop, and say what has and hasn't been spent.
+
+A model takes one to three minutes. Do something else and look once, rather than watching.
+
+## 4. Fetch it, without the user
+
+Models made on the page are in Meshy's ordinary task list:
+
+```sh
+python3 tools/meshy/meshy.py list
+python3 tools/meshy/meshy.py fetch <task-id> <out-dir>
+```
+
+Each appears **twice** under one name: a bare shape and the finished model. Take the one marked `textured`. The links last about three days.
+
+Smart Topology models were not in the list. For one of those: click its card, the green arrow, Download as glb. Chrome asks the user where to save **each** file and nothing arrives until they answer, so say beforehand how many boxes will come. Then ask for the Downloads folder read-only and stage the file from there.
+
+Add a line per model to `tools/meshy/ledger.jsonl`, with `"note": "agent credits"` (the task itself says 0 credits; the cost is in the agent's chat).
+
+## 5. Put it in the game
+
+Look at it from all sides first. If the shape is wrong, fix the picture and go again; don't mend it by hand.
+
+- **Something held:** `/tmp/bvenv/bin/python tools/meshy/slim.py model.glb tools/sprites-3d/output/<character>/<prop>.glb --tris 2000 --tex 512`, then load it in `tools/sprites-3d/props.py` (`maul()` is the example) and run `BLENDER=tools/sprites-3d/bpy-blender.sh bash tools/sprites-3d/export.sh <character>` (set up `/tmp/bvenv` once from the header of `bpy-blender.sh`; [how](../../../tools/sprites-3d/README.md)). The raw download stays out of git.
+  - The hand: Meshy's characters have open hands. `--fists=<Side>:<size>` in `roster-opts.sh` closes one round the grip.
+  - The size: painted heads look small in the game. The hammer's was made 1.28 times bigger.
+  - The way it faces: the part that hits should lead the blow.
+  - `/tmp/bvenv/bin/python tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop>` draws eight views of the grip in ten seconds, from the exported character. Repeat until it's right, before any game still.
+- **A character:** the agent page also remeshes, rigs and adds library clips, at no cost on 2026-12-25.
+  - A rig is refused above 300,000 faces, which every Meshy 7.5 character is over. Ask for a remesh to 20,000 triangles first (the card has a custom field).
+  - Each rig opens a dialog: Rig Model, Next, check the joint markers, Confirm. Look at the groin marker: on three of six it sat at the waist and had to be dragged down.
+  - Remeshed and rigged files were not in the task list, so expect the page's own download and its save boxes (step 4).
+  - Then [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
+- **A set piece:** `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
+
+## 6. Check it and ship it
+
+- Two stills in the effects lab, before and after, from `game/`: `CHROME_PATH=/opt/pw-browsers/chromium node scripts/lab-shot.mjs <out> --page cast3d --query "scene=knock&spell=fire/self&t=0.1&view=8&look=1.5,0"` (the brute standing, close; `scene=attack` with `look=-4,-3` for his blow; the top of `packages/client/src/lab/cast3d/main.ts` lists the rest). Give two runs at once their own `DEV_PORT`.
+- **One still from the real game at its own camera with the new thing in plain view.** The look reviewer will ask for it, and goblins in a pack hide each other.
+- For anything a player would notice, a design record. Then the PR rules in `CLAUDE.md`: code reviewer, look reviewer, pictures by `tools/pr-pictures/add.mjs`.
+- Close your browser tab.
+
+If a step here turned out wrong or slow, change this file in the same PR.

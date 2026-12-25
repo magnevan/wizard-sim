@@ -57,6 +57,12 @@ if ANIM:
     drop = [o for o in new if o is not arm and o not in meshes and not o.children]
     new = [o for o in new if o not in drop]
     for o in drop: bpy.data.objects.remove(o)
+    # --fists=Right:<size>: that hand closed round what it holds, in the bind pose, `size` times the sergeant's (Meshy's rigs have no fingers)
+    for a in [a for a in args if a.startswith('--fists=')]:
+        from sergeant_moves import close_fists
+        side, size = a[8:].split(':')
+        u = 1 / arm.matrix_world.to_scale()[0]   # (his rig is in centimetres)
+        for m in meshes: close_fists(arm, m, (side,), float(size) * u, thin=0.012 * u)
     CLIPS = [a for a in bpy.data.actions if a not in acts_before]
     print('clips:', [a.name for a in CLIPS])
     print('bones:', [b.name for b in arm.data.bones])

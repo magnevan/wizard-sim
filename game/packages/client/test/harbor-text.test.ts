@@ -9,10 +9,10 @@ describe('the lighthouse\'s words', () => {
   it('say nothing while it is wild or going off', () => { for (const p of [LAMP_PHASE.wild, LAMP_PHASE.flash]) expect(harborPrompt(world(p), 0)).toBeUndefined(); });
   it('show X at the dark well, and only there', () => {
     const w = world(LAMP_PHASE.dark);
-    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x' }]);
+    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x', hold: true }]);
     // while friends still fight the goblins in the water, too
     w.ice!.state[IS.phase] = ICE_PHASE.swim;
-    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x' }]);
+    expect(harborPrompt(w, 0)?.keys).toEqual([{ key: 'x', hold: true }]);
     w.bodies.x[0] += 20;
     expect(harborPrompt(w, 0)).toBeUndefined();
   });

@@ -177,13 +177,15 @@ export class HarborRockView {
       const st = w.lamp!.state, phase = p === ICE_PHASE.still ? LAMP_PHASE.mended : lampPhase(w), at = (st[LS.t] + alpha) / 60;
       // how alive it is, 0 (dark) to 1, and how restless
       const falter = st[LS.falter] ? 1 - st[LS.falter] / T(LAMP.falters) : 0, dip = falter > 0.55 ? 1 - ease((falter - 0.55) / 0.12) * (1 - ease((falter - 0.8) / 0.2)) : 1;
-      const live = phase === LAMP_PHASE.dark ? 0 : phase === LAMP_PHASE.flash ? 1 - ease((at / LAMP.flash - 0.45) / 0.45) : phase === LAMP_PHASE.mended ? (p === ICE_PHASE.still ? 1 : ease(at / 1.2)) : dip;
+      const live = phase === LAMP_PHASE.dark ? 0 : phase === LAMP_PHASE.flash ? 1 - ease((at / LAMP.flash - 0.45) / 0.45) : phase === LAMP_PHASE.mended ? 1 : dip;
+      // dark, it catches under hands: by fits at first, then for good
+      const hands = phase === LAMP_PHASE.dark ? Math.min(1, st[LS.hands] / T(LAMP.hands)) : 0, catches = hands ? hands * (0.45 + 0.55 * Math.max(hands, hash(Math.floor(t * 14)))) + 0.12 : 0;
       const wild = phase === LAMP_PHASE.wild ? 1 : 0, flare = st[LS.flare] ? Math.sin((Math.PI * (st[LS.flare] - alpha)) / T(LAMP.flares)) : 0;
-      this.crystal.rotation.y = wild ? t * 0.5 : phase === LAMP_PHASE.mended ? t * 0.12 : 0;
+      this.crystal.rotation.y = wild ? t * 0.5 : phase === LAMP_PHASE.mended ? t * 0.12 : 1.6 * hands * hands;
       this.crystal.scale.setScalar(0.72 * (0.94 + 0.06 * live + 0.05 * wild * Math.sin(t * 9) + 0.16 * flash + 0.3 * flare));
       for (const m of this.glass) {
-        m.color.copy(DEAD).lerp(GLASS, live);
-        m.emissiveIntensity = live * (wild ? 0.7 + 0.25 * Math.sin(t * 13) : 0.95 + 0.08 * Math.sin(t * 1.6)) + 1.6 * flash + 1.8 * flare;
+        m.color.copy(DEAD).lerp(GLASS, Math.max(live, 0.8 * catches));
+        m.emissiveIntensity = live * (wild ? 0.7 + 0.25 * Math.sin(t * 13) : 0.95 + 0.08 * Math.sin(t * 1.6)) + 1.6 * flash + 1.8 * flare + 0.9 * catches + (phase === LAMP_PHASE.mended && p !== ICE_PHASE.still ? 1.8 * Math.max(0, 1 - at / 0.7) ** 2 : 0);
       }
       this.spray.mesh.visible = falter > 0 && falter < 0.8; this.spray.u.uK.value = 1; this.spray.u.uTime.value = falter / 0.8;
     }
@@ -252,8 +254,12 @@ export class HarborRockView {
         const k = 1 - ease(at / LAMP.flash);
         B.dot([lx, ly, lz], -7, 1.8 * k); B.dot(this.well, -6, 1.8 * k);
         this.loose(t, 10 * k, 2.1);
+      } else if (phase === LAMP_PHASE.dark && st[LS.hands]) {
+        const k = Math.min(1, st[LS.hands] / T(LAMP.hands));
+        B.dot(this.well, -2.6 - 1.2 * k, 0.25 + 0.5 * k);
+        this.loose(t, 2 + 5 * k, 0.8 + 0.5 * k);
       } else if (phase === LAMP_PHASE.mended || still) {
-        const k = still ? 1 : ease(st[LS.t] / T(1.2));
+        const k = still ? 1 : 1 + 1.2 * Math.max(0, 1 - (st[LS.t] + alpha) / T(0.7)) ** 2;
         B.dot([lx, ly, lz], -4.8, (0.8 + 0.03 * Math.sin(t * 1.6)) * k); B.dot(this.well, -3.4, 0.5 * k);
       }
     }

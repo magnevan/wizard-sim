@@ -6,7 +6,7 @@ import { NAMED, gained } from './gained';
 const HAUL: BatteryPrompt = { head: 'Shut the doors', keys: [{ key: 'x', hold: true }] };
 const COLD: BatteryPrompt = { head: 'You\'ve learned to call Cold', keys: [{ key: 'cold' }, 'then', { key: 'rmb', hold: true }] };
 
-const MEND: BatteryPrompt = { head: 'Mend the well', keys: [{ key: 'x' }] };
+const MEND: BatteryPrompt = { head: 'Mend the well', keys: [{ key: 'x', hold: true }] };
 const LIGHTNING: BatteryPrompt = { head: 'You\'ve learned to call Lightning', keys: [{ key: 'lightning' }, 'then', { key: 'rmb', hold: true }] };
 
 export function harborPrompt(w: World, i: number): BatteryPrompt | undefined {

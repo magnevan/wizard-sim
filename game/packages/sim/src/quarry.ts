@@ -14,6 +14,7 @@
  * counted from the map's own markers (tools/opening-paper-map/greybox.py quarry()).
  * why: design/2026-12-24-the-quarry-on-the-haul-road, design/2026-12-24-the-quarrys-hammer
  */
+import { canWork, handsAt, handsOn, tellMended, type Work } from './mending';
 import { ARCH } from './archetypes';
 import { GEAR, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
@@ -23,7 +24,7 @@ import { len } from './geom';
 import { harborFought, isHarbor, putParty, roadGone, roadIced } from './harbor';
 import { HIT_KIND, addKnock, applyHit, setHitKind } from './hit';
 import { inBox, type Box } from './ice';
-import { BTN, type PlayerInput } from './input';
+import type { PlayerInput } from './input';
 import { LAMP_PHASE, LS } from './lighthouse';
 import type { Mode } from './mode';
 import { getUp } from './rally';
@@ -210,17 +211,23 @@ function shoulder(w: World): void {
 
 /** Is wizard i near enough to the well for X? */
 export function atEarthWell(w: World, i: number): boolean { const at = markerOf(w.def, 'earth-well'); return !!at && len(w.bodies.x[i] - at.x, w.bodies.y[i] - at.y) <= QUARRY.reach; }
-const canHold = (w: World, i: number): boolean => { const b = w.bodies; return alive(w, i) && !b.downed[i] && !b.frozen[i] && !b.stun[i] && !b.down[i]; };
 /** X held at the well: s of it between two blows stop the hammer. */
 function press(w: World, inputs: readonly PlayerInput[]): void {
   const st = w.quarry!.state;
   if (!beating(w) || !st[QS.blows]) return;
-  let held = false;
-  for (let i = 0; i < MAX_SEATS; i++) if (inputs[i] && isWizard(w, i) && inputs[i].buttons & BTN.use && atEarthWell(w, i) && canHold(w, i)) held = true;
-  st[QS.hold] = held ? st[QS.hold] + 1 : 0;
+  const hands = handsAt(w, inputs, atEarthWell);
+  st[QS.hold] = handsOn(w, st[QS.hold], hands);
   if (st[QS.hold] < T(QUARRY.hold)) return;
   st[QS.lift] = Math.round(hammerLift(w) * 1000); st[QS.mend] = 1; st[QS.hold] = 0;
+  const { x, y } = markerOf(w.def, 'earth-well')!;
+  tellMended(w, x, y, EL.earth, hands);
   raise(w);
+}
+/** Wizard i's work at the well (mending.ts). */
+export function quarryWork(w: World, i: number): Work | null {
+  if (!w.quarry || !beating(w) || !w.quarry.state[QS.blows] || !canWork(w, i) || !atEarthWell(w, i)) return null;
+  const { x, y } = markerOf(w.def, 'earth-well')!;
+  return { x, y, el: EL.earth, k: Math.min(1, w.quarry.state[QS.hold] / T(QUARRY.hold)) };
 }
 /** What is won gets the downed up. */
 function raise(w: World): void {

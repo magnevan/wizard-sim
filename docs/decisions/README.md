@@ -27,6 +27,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 - 2026-12-23 · [You see the crystal fail your lotus, and see it burst; a circle in the scene asks for you, not a prompt on the stairs](design/2026-12-23-crystal-gives-out-in-view.md) · *proposed*
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
+- 2026-12-24 · [Mending a machine looks like work, the same way at every machine](design/2026-12-24-mending-looks-like-work.md) · *proposed*
 - 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 - 2026-12-25 · [Ice cracks and shakes for a second before it breaks](design/2026-12-25-ice-warns-before-it-breaks.md) · *proposed*
 
@@ -137,6 +138,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
 - 2026-12-24 · [Goblins have something to do until they notice you, and so does the old soldier](design/2026-12-24-goblins-with-something-to-do.md)
 - 2026-12-24 · [A lotus throws an arc where you aim, and a ring when you aim at it](design/2026-12-24-lotus-arc.md)
+- 2026-12-24 · [Mending a machine looks like work, the same way at every machine](design/2026-12-24-mending-looks-like-work.md) · *proposed*
 - 2026-12-24 · [The last fight grows: three swells, a brute who won't let go, and the soldiers you helped](design/2026-12-24-the-bigger-last-fight.md)
 - 2026-12-24 · [What the harbor's people run from comes round the corner behind them](design/2026-12-24-the-chase-through-the-court.md)
 - 2026-12-24 · [The dock worker comes back and says why](design/2026-12-24-the-dock-worker-says-why.md)
@@ -271,6 +273,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-25 · [An enemy with no field finds its own way round the rock beside it](code/2026-12-25-way-round-without-a-field.md)
 - 2026-12-24 · [A goblin's glass is a barrier with a pool, and a portal is a row of bodies only Arcane can touch](code/2026-12-24-enemies-hold-magic.md)
 - 2026-12-24 · [An enemy's arrow is a blow by its payload, not by who is alive to own it](code/2026-12-24-enemy-arrows-are-blows.md)
 - 2026-12-24 · [The loose ring is a row of bodies only Earth moves, and its swing is drawn from the clock](code/2026-12-24-the-ring-is-a-row-of-bodies.md)

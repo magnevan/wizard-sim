@@ -374,6 +374,8 @@ export const EV = {
   castBegins: 53, castUndone: 54,
   /** Notes from the court's wide portal (court-fight.ts; who: the rift): Arcane snapped it on two fists; and the brute tears it open. */
   riftCaught: 55, riftTorn: 56,
+  /** A note as the hands on a machine are done with it at (x, y) (mending.ts; look: its element). */
+  mended: 57,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -412,6 +414,8 @@ export interface SimEvent {
   met?: number;
   /** The imbued burst's move: which elements it carried (bit 1 << element id). */
   els?: number;
+  /** EV.mended: whose hands were on it, a bit a seat. */
+  hands?: number;
   /** The imbued burst's move: its cone's half-angle (turns), narrower the further out it was aimed. */
   half?: number;
 }

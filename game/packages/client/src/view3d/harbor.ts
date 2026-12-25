@@ -24,8 +24,6 @@ const WALL_H = 3.4;
 const SWELL = [1.62, 1.36, 1.14, 0.92], GLARE = [1, 0.68, 0.4, 0.12];
 /** The fishing boat: how deep it sits, u, and how far it leans where the ice caught it, rad. */
 const DRAUGHT = 0.12, CAUGHT = 0.1;
-/** How far the doors stand open, rad: past square, clear of the buttresses. */
-const AJAR = 1.95;
 
 const SHEET = /* glsl */`
 const vec3 OWN_LIGHT = vec3(.55), SUNLIT = vec3(.28, .42, .62);
@@ -217,7 +215,7 @@ export class HarborView {
     this.glass.emissive.copy(COLD).lerp(EMBER, Math.min(1, 1.25 * left));
     this.glass.emissiveIntensity = level(GLARE) * (0.7 + 0.8 * tell) + 0.7 * left * left;
     this.glow.uC.value.copy(this.glass.emissive); this.glow.uK.value = 0.3 * level(GLARE) + 0.45 * tell + 0.35 * left;
-    for (const d of this.doors) d.rotation.y = d.userData.side * AJAR * (1 - shut);
+    for (const d of this.doors) d.rotation.y = d.userData.side * BAY.doors.ajar * Math.PI * 2 * (1 - shut);
 
     if (this.boat) {
       // held fast and leaning while the bay is ice, and rocking on the swell otherwise

@@ -9,7 +9,7 @@ topic: Visuals and deaths
 - **Goblins**, taken or patched together: a round shield of boards with the academy's star, a chipped stone spear, a notched knife, a bow of branch and bone, a grapple on a chain.
 - **The academy's people**, made for them: the guard's shortsword with its star, the soldiers' wooden practice sword, the brass wrench of the waterworks' keeper.
 
-The goblins and the guard now close their hands round what they hold.
+The goblins, the guard and the keeper now close their hands round what they hold.
 
 **Why.** They were plain boxes and rods from when characters were 32 pixels tall. The user was shown the eight paintings beside the old ones and chose "Yes, all eight" (card, 2026-12-25).
 

@@ -130,15 +130,33 @@ RELEASE = {k: round(int(v) * _F12) for k, v in (a[10:].rsplit(':', 1) for a in _
 UPDATES = []
 
 
-def bow():
+def branch_bow():
+    g = Vector((CLOSED.x, -CLOSED.y, 0))
+    o = _meshy('bow', 1.2, g, (0, 0, 1), (-1, 0, 0), 0.5)    # its limbs' tips toward the archer
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    ends = [[v for v in vs if s * v.z > 0.55] for s in (1, -1)]
+    return [o], g, [sum(e, Vector()) / len(e) for e in ends]
+
+
+def rod_bow():
+    # the wizard's ice bow (wizprops.py) bends the same string between rods, at an open palm
+    g = GRIP; up = Vector((0, 0, 1)); fwd = Vector((1, 0, 0))
+    parts = [rod('bow grip', g - up * 0.08, g + up * 0.08, 0.05, LEATHER())]
+    for s in (1, -1):
+        mid = g + up * s * 0.32 + fwd * 0.12
+        tip = g + up * s * 0.56 - fwd * 0.02
+        parts += [rod('bow limb a' + str(s), g + up * s * 0.07, mid, 0.05, WOOD()), rod('bow limb b' + str(s), mid, tip, 0.042, WOOD())]
+    return parts, g, [g + up * s * 0.56 - fwd * 0.02 for s in (1, -1)]
+
+
+def bow(body=branch_bow):
     # Held in the left fist with the limbs along the hand frame's Z: Meshy's archery clip holds the hand so that Z is
     # world-up at full draw (measured: about 0.99), and the bow belly faces +X, along the forearm toward the target.
     # The string runs tip to tip, and while the right hand is behind the grip and near the arrow line (before the
     # clip's --release frame) it bends back to that hand with an arrow nocked. Thick enough to survive at 32 px.
-    g = Vector((CLOSED.x, -CLOSED.y, 0)); up = Vector((0, 0, 1)); fwd = Vector((1, 0, 0))
-    parts = [_meshy('bow', 1.2, g, up, -fwd, 0.5)]    # its limbs' tips toward the archer
-    tips = [_empty('bow tip+', g + up * 0.56 - fwd * 0.02), _empty('bow tip-', g - up * 0.56 - fwd * 0.02)]
-    nock, grip = _empty('bow nock', g - fwd * 0.02), _empty('bow grip point', g)
+    parts, g, ends = body()
+    tips = [_empty('bow tip' + k, e) for k, e in zip('+-', ends)]
+    nock, grip = _empty('bow nock', (ends[0] + ends[1]) / 2), _empty('bow grip point', g)
     cu = bpy.data.curves.new('bow string', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.014; cu.bevel_resolution = 1
     sp = cu.splines.new('POLY'); sp.points.add(2); cu.materials.append(STRING())
     string = bpy.data.objects.new('bow string', cu); bpy.context.scene.collection.objects.link(string)
@@ -177,7 +195,7 @@ def shield():
     # strapped along the forearm, its face outward from the back of the forearm (Y: up in the palms-down T-pose), so a
     # forearm raised across the chest holds it square to the front. (Facing the frame's Z, the T-pose's forward, it
     # stood edge-on in the push: the user, 2026-11-17.)
-    n = Vector((0, 1, 0)); c = Vector((0.26, 0, 0)) + n * 0.2
+    n = Vector((0, 1, 0)); c = Vector((0.26, 0, 0)) + n * 0.33   # clear of his knuckles when the wrist bends
     return [_meshy('shield', 0.8, c, (1, 0, 0), (0, 0, 1), 0.5)]
 
 
@@ -280,8 +298,8 @@ def practice_sword():
 
 
 def wrench():
-    # the water well's keeper's: brass and heavy, in the palm of her small fist
-    return [_meshy('wrench', 1.1, (0.076, 0.036, 0), DOWNFWD, (0, 1, 0), 0.25)]
+    # the water well's keeper's: brass and heavy
+    return [_meshy('wrench', 1.1, CLOSED, DOWNFWD, (0, 1, 0), 0.2)]
 
 
 def one_mesh(parts):

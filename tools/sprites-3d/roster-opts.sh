@@ -17,7 +17,7 @@ declare -A OPTS=(
   # the start court's teacher and graduates, as tall as the wizard in his hat
   [master]="--height=1.26 --prop=$P:list-board@LeftHand" [graduate-1]="--height=1.28 --prop=$P:hilt@RightHand" [graduate-2]="--height=1.28 --prop=$P:hilt-left@LeftHand"
   # the water well's keeper, as tall as the wizard in his hat
-  [well-keeper]="--height=1.24 --prop=$P:wrench@RightHand"
+  [well-keeper]="--height=1.24 --fists=Right:1.1 --prop=$P:wrench@RightHand"
   # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
   [nurse]="--height=1.2" [guard]="--height=1.3 --fists=Right:1.2 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
   # (two of them bring what they fought with to the freed well; hidden unless the game asks, view3d/patients.ts)

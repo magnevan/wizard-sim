@@ -262,7 +262,7 @@ async function boot(): Promise<void> {
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); view.afterStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); view.replayStep(w); } },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
@@ -427,6 +427,8 @@ async function boot(): Promise<void> {
   if (menuAsk) menu.show(menuSection ?? 'Resume');
   if (help) help.padsBlocked = () => !!menu?.open;
 
+  /** The effects take note of a step. A mistake in one must not end the frame loop, nor leave a match between two steps. */
+  function shownStep(w: World, again = false): void { try { if (again) view.replayStep(w); else view.afterStep(w); } catch (err) { failed('effects', err); } }
   const runStep = () => {
     prof.begin('input');
     const inputs = inputsFor().map(plainInput); // what a replay of the log will run
@@ -441,7 +443,7 @@ async function boot(): Promise<void> {
     log?.shown();
     gm?.step();
     if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
-    prof.begin('view'); view.afterStep(world); prof.end();
+    prof.begin('view'); shownStep(world); prof.end();
     prof.begin('panels');
     help?.afterStep(world);
     stats.afterStep();
@@ -492,7 +494,15 @@ async function boot(): Promise<void> {
   /** Which asked-for frame is the live one: the pump below can draw one in a hidden tab, and the frame asked for before it must not run too. */
   let asked = 0;
   const nextFrame = () => { const n = ++asked; schedule(() => { if (n === asked) frame(); }); };
-  const frame = () => {
+  /** Something in a frame went wrong: it is said on screen and in the match log, and the game goes on. */
+  const failed = (what: string, err: unknown): void => {
+    log?.error(err);
+    hud.style.display = '';
+    hud.textContent = `${what} error at tick ${world.clock[0]}: ${(err as Error).stack ?? err}`;
+  };
+  /** The page's loop. Nothing that goes wrong in a frame may end it: that is a picture frozen for good, with no word of why. */
+  const frame = () => { try { oneFrame(); } catch (err) { failed('frame', err); nextFrame(); } };
+  const oneFrame = () => {
     const now = performance.now();
     lastFrame = now;
     if (benching) { spikes?.skip(); last = now; nextFrame(); return; }
@@ -502,6 +512,7 @@ async function boot(): Promise<void> {
     const busy = view.busy;
     loading?.frame(now, busy, () => scenario.name);
     prof.begin('sim');
+    try {
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
@@ -510,8 +521,9 @@ async function boot(): Promise<void> {
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
-      while (acc >= DT) { runStep(); acc -= DT; }
+      while (acc >= DT) { acc -= DT; runStep(); }
     }
+    } catch (err) { failed('game', err); }
     prof.end();
     last = now;
     if (net) { settled = busy ? 0 : settled + 1; if (settled > 3) net.ready(); }
@@ -547,9 +559,7 @@ async function boot(): Promise<void> {
       // a shot draws a few frames (the fading settles), then stops, so a slow software renderer leaves the page free to be read
       if (headless && ++frames >= SHOT_FRAMES) { (window as unknown as { __ready: boolean }).__ready = true; return; }
     } catch (err) {
-      log?.error(err);
-      hud.style.display = '';
-      hud.textContent = `draw error at tick ${world.clock[0]}: ${(err as Error).stack ?? err}`;
+      failed('draw', err);
     }
     nextFrame();
   };

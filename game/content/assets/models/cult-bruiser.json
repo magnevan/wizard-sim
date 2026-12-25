@@ -1,0 +1,87 @@
+{
+ "slug": "cult-bruiser",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 1.3555
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 2.9129
+  },
+  "attack0": {
+   "source": "attack",
+   "duration": 1.1
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0.0,
+   "hit": 0.5,
+   "last": 1.0416666666666667,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.6136,
+ "props": [
+  {
+   "node": "club carrier",
+   "name": "club",
+   "bone": "RightHand",
+   "drop": true
+  }
+ ],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHandThumb1",
+  "LeftHandThumb2",
+  "LeftHandThumb3",
+  "LeftHandMiddle1",
+  "LeftHandMiddle2",
+  "LeftHandMiddle3",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHandThumb1",
+  "RightHandThumb2",
+  "RightHandThumb3",
+  "RightHandMiddle1",
+  "RightHandMiddle2",
+  "RightHandMiddle3",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

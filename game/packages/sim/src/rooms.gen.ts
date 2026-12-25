@@ -19,6 +19,7 @@ export const ROOM_META = {
   crossing: { w: 136, h: 108, hash: 0x069fac3c },
   district: { w: 746, h: 466, hash: 0x8976aaf3 },
   flame: { w: 90, h: 46, hash: 0xaf94049b },
+  foes: { w: 64, h: 44, hash: 0xa74d3752 },
   ice: { w: 96, h: 48, hash: 0x25b39ff1 },
   opening: { w: 746, h: 466, hash: 0xdeb262b9 },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },

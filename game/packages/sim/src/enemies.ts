@@ -439,7 +439,7 @@ function wallInReach(w: World, i: number, reach: number): number {
   return best;
 }
 
-/** A shaman looses a bolt along (dx, dy), a unit vector: what it does is an arrow's, but it is slower, and magic to look at. */
+/** A shaman or a priest looses a bolt along (dx, dy), a unit vector: what it does is an arrow's, but it is slower, and magic to look at. */
 function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): void {
   const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed;
   if (j < 0) return;
@@ -476,7 +476,7 @@ function attack(w: World, i: number, t: number): void {
   } else if (a.attack === ATTACK.bolt) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1;
     b.face[i] = atan2Turns(dy, dx);
-    (b.arch[i] === ARCH.shaman ? looseBolt : looseArrow)(w, i, dx / d, dy / d, dmg);
+    (a.bolt!.magic ? looseBolt : looseArrow)(w, i, dx / d, dy / d, dmg);
   } else if (a.attack === ATTACK.grab) {
     const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1, g = a.grab!;
     b.lockX[i] = b.x[i] + (dx / d) * g.dashSpeed * g.dashTime;

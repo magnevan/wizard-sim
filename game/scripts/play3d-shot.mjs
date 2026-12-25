@@ -87,6 +87,11 @@ const SHOTS = [
   { name: 'ice-store', q: 'shot=ice-store&local=0' },
   { name: 'ice-swim', q: 'shot=ice-swim&local=0' },
   { name: 'ice-cross', q: 'shot=ice-cross&local=0' },
+  // the dead and the sun cult (--only foes-row,foes-row-close,foes-cult,foes-dead; sim foes.ts)
+  { name: 'foes-row', q: 'shot=foes&cam=30&mood=golden&local=0' },
+  { name: 'foes-row-close', q: 'shot=foes&cam=16&mood=golden&local=0' },
+  { name: 'foes-cult', q: 'shot=foes&at=cult&shotTicks=170&cam=20&mood=golden&local=0' },
+  { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },
   // goblins that hold magic (--only magic-glass,magic-crack,magic-burst,magic-rip,magic-open,magic-held,magic-shut,magic-left; -close zoomed in; sim portals.ts)
   ...['glass', 'crack', 'burst', 'rip', 'open', 'held', 'shut', 'left'].flatMap((m) => [{ name: `magic-${m}`, q: `shot=magic-${m}&cam=30&mood=golden&local=0` }, { name: `magic-${m}-close`, q: `shot=magic-${m}&cam=20&mood=golden&local=0` }]),
   // the opening's grey walk (--only district-start,district-court,district-gorge,district-cliff): the whole district as one grey room

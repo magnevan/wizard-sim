@@ -65,7 +65,7 @@ Shield, Arcane and Fire fit the rule as they stand in the game, and keep their a
 
 ![Six new enemies beside the wizard: skeleton, cultist, cult bruiser, masked priest, necromancer and dead knight](../reference/art-direction-2026-12-25-new-enemies.jpg)
 
-*Models, not approved yet and not in the game; [turn them round here](https://claude.ai/artifact/8XhUD7k2QKx42un9Bhqtag). The user approved the drawings they were made from ("new enemies look good", 2026-12-25). The necromancer's hat still hides the face.*
+*The models, approved by the user ("Looks right", 2026-12-25) and standing in the [test room](../decisions/design/2026-12-25-the-dead-and-the-sun-cult.md) `#foes`; [turn them round here](https://claude.ai/artifact/8XhUD7k2QKx42un9Bhqtag). The necromancer's hat still hides the face from the game's camera.*
 
 ## Places
 

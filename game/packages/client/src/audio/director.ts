@@ -113,7 +113,11 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
+  [ARCH.skeleton]: 'swarmer', [ARCH.cultist]: 'swarmer', [ARCH.cultBruiser]: 'brute', [ARCH.deadKnight]: 'brute', // borrowed until they have sounds of their own; the two who cast are as quiet as the shaman
 };
+
+/** Bodies that fall and tread with a brute's weight. */
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.deadKnight]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
 const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);
@@ -403,7 +407,7 @@ export class SoundDirector {
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);
-          const kind = e.look === ARCH.brute ? 'big' : 'small', killer = plain ? null : elOf(e.el);
+          const kind = HEAVY.has(e.look ?? 0) ? 'big' : 'small', killer = plain ? null : elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);
         else if (e.ev === EV.blocked) this.ask('impact', x, y, () => composeBlocked(r));
@@ -492,7 +496,7 @@ export class SoundDirector {
     const b = w.bodies, n = b.kind.length;
     if (!this.walked) { this.walked = new Float64Array(n); this.lastX = Float64Array.from(b.x); this.lastY = Float64Array.from(b.y); return; }
     for (let i = 0; i < n; i++) {
-      const k = b.kind[i], heavy = k === KIND.enemy && b.arch[i] === ARCH.brute;
+      const k = b.kind[i], heavy = k === KIND.enemy && HEAVY.has(b.arch[i]);
       if (k !== KIND.wizard && !heavy) continue;
       const d = Math.hypot(b.x[i] - this.lastX![i], b.y[i] - this.lastY![i]);
       this.lastX![i] = b.x[i]; this.lastY![i] = b.y[i];

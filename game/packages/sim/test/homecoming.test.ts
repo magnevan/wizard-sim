@@ -111,7 +111,7 @@ describe('the way back', () => {
   });
 
   it('has the sergeant say once how quiet it is, near a wizard, before anybody of theirs sets off or a lamp lights', () => {
-    for (const [n, x, y] of [[1, 21, -2], [4, 21, -2], [2, -4, -12], [1, -25, 0], [1, -20, 18], [1, 0, 40]] as const) {
+    for (const [n, x, y] of [[1, 21, -2], [4, 21, -2], [2, -4, -12], [1, -25, 0], [1, -20, 18], [1, 0, 40], [1, -18, 0], [1, 0, 18], [1, -18, -6]] as const) {
       const w = won(n), b = w.bodies, two = [ringSergeant(w), courtBram(w)], said: number[] = [];
       for (let i = 0; i < n; i++) put(w, i, ...byRing(w, [x + i, y]));
       for (let t = 0; t < T(16); t++) {

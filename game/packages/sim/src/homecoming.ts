@@ -224,34 +224,36 @@ function atStair(w: World): boolean {
 function roundMachine(w: World, i: number, x: number, y: number): At {
   const b = w.bodies, [mx, my] = byRing(w, [0, 0]), ax = b.x[i] - mx, ay = b.y[i] - my, dx = x - mx - ax, dy = y - my - ay, r = HOME.machine;
   const u = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
-  if (len(ax + dx * u, ay + dy * u) >= r.solid) return [x, y];
+  if (!u || len(ax + dx * u, ay + dy * u) >= r.solid) return [x, y];   // (0: away from it, from however close)
   const l = len(ax, ay) || 1, side = ax * dy - ay * dx < 0 ? -1 : 1, ux = ax / l, uy = ay / l;
   return [mx + (ux * r.turn[0] - uy * side * r.turn[1]) * r.out, my + (uy * r.turn[0] + ux * side * r.turn[1]) * r.out];
 }
 
-/** Does somebody standing at (x, y) show, with no body on them or lying before them? `i`: whose place it is. */
-function shows(w: World, i: number, x: number, y: number): boolean {
+/** Does somebody standing at (x, y) show, with no body on them or lying before them? `i`: whose place it is; `more`: u to spare. */
+function shows(w: World, i: number, x: number, y: number, more = 0): boolean {
   const b = w.bodies, o = HOME.clear, [mx, my] = byRing(w, [0, 0]), t = w.clock[0];
-  if (len(x - mx, y - my) < HOME.machine.solid + 1) return false;
+  if (len(x - mx, y - my) < HOME.machine.solid + 1 + more) return false;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) {
     if (k === i || !b.r[k]) continue;
     // (a slot keeps its last body's place: that is where who fell lies)
     const fell = b.kind[k] === KIND.none;
     if (fell && (!b.lastHit[k] || t - b.lastHit[k] > T(o.lies))) continue;
     const far = fell ? o.thrown * Math.min(1, ARCHETYPES[ARCH.swarmer].radius / b.r[k]) : 0, dx = b.x[k] + b.lastDX[k] * far - x, dy = b.y[k] + b.lastDY[k] * far - y;
-    if (len(dx, dy) < o.off + b.r[k] || (fell && dy > 0 && dy < o.below + b.r[k] && Math.abs(dx) < o.wide + b.r[k])) return false;
+    if (len(dx, dy) < o.off + b.r[k] + more || (fell && dy > -more && dy < o.below + b.r[k] + more && Math.abs(dx) < o.wide + b.r[k] + more)) return false;
   }
   return true;
 }
+/** u to spare a place is picked with: she stops a little short of it. */
+const SPARE = 0.2;
 /** The place near wizard s, the nearest to body i, where it shows; straight towards them if there is none. */
 function placeBy(w: World, i: number, s: number): At {
   const b = w.bodies, o = HOME.clear, dx = b.x[i] - b.x[s], dy = b.y[i] - b.y[s], d = len(dx, dy) || 1, to = HOME.lead.to;
   const straight: At = [b.x[s] + dx / d * to, b.y[s] + dy / d * to];
-  if (shows(w, i, ...straight)) return straight;
+  if (shows(w, i, ...straight, SPARE)) return straight;
   let best = straight, bd = Infinity;
   for (const r of o.rings) for (let k = 0; k < o.turns; k++) {
     const ox = cosTurns(k / o.turns) * r, oy = sinTurns(k / o.turns) * r, x = b.x[s] + ox, y = b.y[s] + oy, l = len(x - b.x[i], y - b.y[i]);
-    if (oy < -o.up || oy > o.down || l >= bd || !shows(w, i, x, y)) continue;
+    if (oy < -o.up || oy > o.down || l >= bd || !shows(w, i, x, y, SPARE)) continue;
     bd = l; best = [x, y];
   }
   return best;
@@ -266,8 +268,13 @@ function listens(w: World): void {
   if (i < 0) { st[HS.said] = t; return; }
   const s = nearestSeat(w, b.x[i], b.y[i]), d = s < 0 ? 0 : len(b.x[i] - b.x[s], b.y[i] - b.y[s]), asked = lineAsked(w, 'listen');
   // (she keeps up with whoever runs on; once she speaks she only moves to do that)
-  const there = d <= L.near && (asked || s < 0 || shows(w, i, b.x[i], b.y[i]));
-  if (free) { if (there) watch(w, i); else stride(w, i, ...roundMachine(w, i, ...placeBy(w, i, s)), 0.1, Math.min(d > HOME.behind.past ? HOME.behind.most : HOME.most, L.walks + 3 * Math.max(0, d - L.near)), s); }
+  let there = d <= L.near && (asked || s < 0 || shows(w, i, b.x[i], b.y[i]));
+  if (free) {
+    const to = there ? undefined : placeBy(w, i, s);
+    // (with no such place near them, where she gets to is it)
+    if (!to || len(to[0] - b.x[i], to[1] - b.y[i]) < 0.2) { there = true; watch(w, i); }
+    else stride(w, i, ...roundMachine(w, i, ...to), 0.1, Math.min(d > HOME.behind.past ? HOME.behind.most : HOME.most, L.walks + 3 * Math.max(0, d - L.near)), s);
+  }
   if (asked) { if (lineDone(w, 'listen')) st[HS.said] = t; return; }
   if (t >= T(o.latest) || (t >= T(o.says) && there)) say(w, 'listen', 1);
 }

@@ -601,7 +601,13 @@ export const composeWagonCrash = (rand: Rand = Math.random): Plan => many('wagon
 /** The court's ring: a low grind, two turns of it at different speeds, so that together they don't come round again for minutes; and its way up to its track, where it lands. */
 export const composeRingGrind = (rand: Rand = Math.random): Plan => held('ring:grind', ['ring-grind', 0.11, 1, rand()], ['ring-grind', 0.11, 0.87, rand()]);
 /** Its landing is timed to the ring's rise, so nothing may stretch it. */
-export const composeRingLand = (): Plan => { const p = one('ring:land', 'ring-land', 0.8); p.layers[0].fixedRate = true; return p; };
+export const composeRingLand = (): Plan => { const p = one('ring:land', 'ring-land', 1.1); p.layers[0].fixedRate = true; return p; };
+/** A portal hauled wide: heavy cloth ripping, timed to the hauling; and one snapping shut on Arcane, no two alike. */
+export const composePortalRip = (): Plan => { const p = one('portal:rip', 'portal-rip', 0.8); p.layers[0].fixedRate = true; return p; };
+export const composePortalSnap = (rand: Rand = Math.random): Plan => one('portal:snap', 'portal-snap', 0.95, 0.96 + 0.08 * rand());
+/** Your letter: lifted from the bench; and its seal cracking, and the paper unfolding. */
+export const composeLetterLift = (): Plan => one('letter:lift', 'letter-lift', 0.3);
+export const composeLetterOpen = (): Plan => one('letter:open', 'letter-open', 0.9);
 /** Your lantern catching, as you come home to it; a friend's is quieter (director.ts). */
 export const composeLanternHome = (): Plan => one('lantern:home', 'lantern-home', 1);
 

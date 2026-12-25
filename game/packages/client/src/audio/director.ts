@@ -506,11 +506,11 @@ export class SoundDirector {
     }
   }
 
-  /** The hammer, the wagons, the lighthouse and the loose ring (set-pieces.ts). A bolt about to fall on you is a warning like an enemy's. */
+  /** The hammer, the wagons, the lighthouse, the court and the letters (set-pieces.ts). A bolt about to fall on you is a warning like an enemy's. */
   private watchPieces(w: World): void {
-    for (const { x, y, make, aimed } of this.pieces.step(w)) {
+    for (const { x, y, make, aimed, seat, gain = 1 } of this.pieces.step(w)) {
       const yours = aimed !== undefined && this.isMine(aimed);
-      this.ask(yours ? 'warning' : 'piece', x, y, make, 1, false, '', yours ? TIER.you : TIER.near, true);
+      this.ask(yours ? 'warning' : 'piece', x, y, make, seat === undefined || this.isMine(seat) ? gain : gain * 0.35, false, '', yours ? TIER.you : TIER.near, true);
     }
   }
 

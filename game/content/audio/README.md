@@ -78,6 +78,8 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 `sources/made/hammer-rise.ogg`, `hammer-blow`, `crystal-wild` and `ring-grind` (2026-12-24): from foley generated for this game with ElevenLabs sound effects, trimmed and evened out. `lightning-warn`, `crystal-falter`, `ring-land`, `lantern-home` and `wagon-roll` (same day): layered from those and recordings already here. Made by measurement, not by ear; the user heard them on films of the game before they went in, except `wagon-roll`, which was rebuilt after his note on it.
 
+`sources/made/ring-land.ogg` (a new take), `portal-rip`, `letter-lift` and `letter-open` (2026-12-25): from foley generated for this game with ElevenLabs sound effects, trimmed and re-ordered; `ring-land` also has the grind under it. `portal-snap` (same day): layered from recordings already here. Made by measurement; the user heard them on films of the game before they went in.
+
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
 
 ### The opening's ambience (2026-12-22)

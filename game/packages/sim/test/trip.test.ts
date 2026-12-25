@@ -183,6 +183,9 @@ describe('the trip', () => {
   it('a stop is played again, at the size asked for, with the party whole at its start; one they never came to is not', () => {
     const w = room(2);
     expect(tripMoves.replay(w, 'village', 0)).toBe(false);
+    tripMoves.skip(w, 'village');
+    expect(tripMoves.replay(w, 'village', 0)).toBe(false); // (nobody there is not the same as been there)
+    tripMoves.reset(w, 'village');
     put(w, at(w, 'cut-0')); still(w, 5);
     expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.fight);
     const n = foes(w).length;
@@ -207,6 +210,7 @@ describe('the trip', () => {
       const a = start(), b = start();
       step(a, [cheatInput(a, 0, NO_INPUT, c)]);
       if (!move(b)) off.push(`${c.do} ${c.arg} was refused`);
+      b.trip!.made[0]++;
       step(b, [NO_INPUT]);
       if (hashWorld(a) !== hashWorld(b)) off.push(`${c.do} ${c.arg}`);
       if (c.arg! > 255) off.push(`${c.do} ${c.arg} is more than a byte`);

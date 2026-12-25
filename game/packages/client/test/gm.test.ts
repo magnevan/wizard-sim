@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCH, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, tripSpots, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
-import { beaten, met, readMove, refusal, type GmMove } from '../src/gm/moves';
+import { met, readMove, refusal, type GmMove } from '../src/gm/moves';
 import { TripWatch } from '../src/gm/watch';
 import type { GmBoard } from '../src/gm/wire';
 
@@ -31,14 +31,15 @@ describe('the game master\'s moves', () => {
 
   it('are told to the players only once they have come to what changed', () => {
     const w = trip(), spot = tripSpots(w).at(-1)!, all = ['scale ambush 1', 'skip ambush', `add pack ${spot.id}`, 'tune swarmer health 1'].map(read);
-    const was = beaten(w), told = (): boolean[] => all.map((m) => met(w, m, was));
+    let fought = 0;
+    const told = (): boolean[] => all.map((m) => met(w, m, fought));
     for (const m of [all[0], all[2], all[3]]) applyCheat(w, m.cheat);
     expect(told()).toEqual([false, false, false, false]);
     put(w, 'trap-0'); go(w, 5);
     expect(stopPhase(w, 'ambush')).toBe(STOP_PHASE.fight);
     put(w, 'trap'); go(w, 1);
     expect(told()).toEqual([false, true, false, false]);
-    kill(w); go(w, 30);
+    kill(w); go(w, 30); fought = 1;
     expect(told()).toEqual([true, true, false, true]);
     w.bodies.x[0] = spot.x; w.bodies.y[0] = spot.y; go(w, 5); kill(w); go(w, 30);
     expect(told()[2]).toBe(true);
@@ -67,6 +68,17 @@ describe('what the game master reads', () => {
     expect(text).not.toMatch(/NaN|undefined|Infinity/);
   });
 
+  it('counts a fight set up again from its own start', () => {
+    const w = trip(), watch = new TripWatch(w), woke: string[] = [];
+    const look = (ticks: number): void => go(w, ticks, () => { for (const n of watch.step(w)) if (n.wake) woke.push(n.text); });
+    put(w, 'trap-0'); look(60 * 6); w.bodies.hp[0] = 40; look(2);
+    applyCheat(w, read('replay ambush').cheat); watch.forget(w, { stop: 'ambush' }); look(30);
+    expect(watch.text(w)).not.toMatch(/ambush.*(beaten|FIGHT)/);
+    put(w, 'trap-0'); look(20); kill(w); look(20);
+    expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in [01] s\. .*falls: 0/);
+    expect(watch.beaten).toBe(1);
+  });
+
   it('offers spots only ahead of the party', () => {
     const w = trip(); w.trip!.far[0] = 0; put(w, 'way-12');
     const n = [...new TripWatch(w).text(w).matchAll(/\((-?\d+) u ahead\)/g)].map((m) => Number(m[1]));
@@ -77,9 +89,9 @@ describe('what the game master reads', () => {
 
 describe('the hub', () => {
   /** A page that answers every ask, and what it was shown last. */
-  const page = (hub: GmHub, seat = 0, isTrip = true) => {
+  const page = (hub: GmHub, seat = 0, isTrip = true, local = true) => {
     const got = { board: null as GmBoard | null, asked: [] as string[][] };
-    const line: PageLine = { send: (e, d) => {
+    const line: PageLine = { local, send: (e, d) => {
       if (e === 'gm:board') { got.board = d as GmBoard; return; }
       const a = d as { n: number; what: string; words: string[] };
       got.asked.push(a.words);
@@ -122,6 +134,26 @@ describe('the hub', () => {
     expect(await hub.look()).toContain('trip 1');
     hub.gone(friend.line);
     expect(await hub.look()).toMatch(/No game is on the trip/);
+  });
+
+  it('takes a page elsewhere for a player only: it can write, never answer or bring news', async () => {
+    const { hub } = start(), far = page(hub, 0, true, false);
+    expect(await hub.look()).toMatch(/No game is on the trip/);
+    const own = page(hub, 1);
+    hub.from(far.line, 'gm:news', { news: [{ tick: 1, text: 'false news', wake: true }] });
+    hub.from(far.line, 'gm:message', { seat: -5, text: 'from afar' });
+    hub.from(far.line, 'gm:hello', null as never);
+    const text = await hub.look();
+    expect(text).toContain('from afar'); expect(text).toContain('trip 1'); expect(text).not.toContain('false news');
+    expect(far.got.asked).toHaveLength(0); expect(own.got.asked).toHaveLength(2 - 1);
+  });
+
+  it('forgets what waited on a trip that is over', async () => {
+    const { hub, log } = start(), a = page(hub);
+    await hub.move(['reset', 'camp'], 'why');
+    hub.from(a.line, 'gm:fresh', {});
+    expect(a.got.board!.moves).toEqual([]);
+    expect(log.at(-1)!.kind).toBe('never met');
   });
 
   it('wants a reason, hides a move until it is met, and logs it with the verdict', async () => {

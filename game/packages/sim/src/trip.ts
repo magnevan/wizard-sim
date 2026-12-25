@@ -132,7 +132,7 @@ export const FOE_STATS = [{ id: 'health', step: 0.2 }, { id: 'damage', step: 0.2
 export const TUNE_STEPS = 3;
 
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
@@ -489,6 +489,14 @@ export function stopsNow(w: World): StopNow[] {
   }
   return out;
 }
+/** Has the party been to stop k: is it fought, or has anybody come as far as the road to it begins? */
+function reached(w: World, k: number): boolean {
+  if (w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.fight) return true;
+  const ways = run(w, 'way'), m = markerOf(w.def, `before-${STOPS[k].id}`)!;
+  let best = 0;
+  for (let n = 1; n < ways.length; n++) if (len(ways[n].x - m.x, ways[n].y - m.y) < len(ways[best].x - m.x, ways[best].y - m.y)) best = n;
+  return w.trip!.far[0] >= best / (ways.length - 1);
+}
 const named = (id: string): number => STOPS.findIndex((s) => s.id === id);
 /**
  * why: code/2026-12-25-moves-on-the-trip
@@ -514,7 +522,7 @@ export const moves = {
   /** A stop the party has come to is laid afresh, `by` as in scale, and they stand, whole, where the road to it begins. The one move that shows: for when a player asks. */
   replay: (w: World, id: string, by: number): boolean => {
     const k = named(id);
-    if (!w.trip || k < 0 || w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.ahead) return false;
+    if (!w.trip || k < 0 || !reached(w, k)) return false;
     anew(w, k, Math.max(MOVES.least, Math.min(MOVES.most, Math.round(by))));
     wholeAgain(w); standAt(w, `before-${id}`); forgetFalls(w);
     w.trip.down[0] = 0;

@@ -68,11 +68,11 @@ export function refusal(w: World, m: GmMove): string | null {
   return `Somebody is within ${TRIP_MOVES.unseen} u of it and would see it change.`;
 }
 
-/** May the players be told of this move: have they met what it changed? `was`: how many fights had been beaten when it was made. */
-export function met(w: World, m: Pick<GmMove, 'about' | 'cheat'>, was: number): boolean {
+/** May the players be told of this move: have they met what it changed? `fought`: how many fights they have beaten since it was made. */
+export function met(w: World, m: GmMove, fought: number): boolean {
   if (!w.trip || m.cheat.do === 'gmReplay') return true;
   const all = stopsNow(w), won = all.filter((s) => s.phase === STOP_PHASE.won), about = m.about;
-  if (about === 'fights') return won.length > was;
+  if (about === 'fights') return fought > 0;
   if ('spot' in about) return won.some((s) => s.spot === about.spot);
   const s = all.find((x) => x.id === about.stop && x.spot < 0);
   if (!s) return true;
@@ -80,4 +80,3 @@ export function met(w: World, m: Pick<GmMove, 'about' | 'cheat'>, was: number): 
   if (m.cheat.do === 'gmSkip') { const b = w.bodies; for (let i = 0; i < w.seats.active.length; i++) if (w.seats.active[i] && Math.hypot(b.x[i] - s.x, b.y[i] - s.y) < 12) return true; return false; }
   return s.phase === STOP_PHASE.won;
 }
-export const beaten = (w: World): number => stopsNow(w).filter((s) => s.phase === STOP_PHASE.won).length;

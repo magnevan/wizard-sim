@@ -3,7 +3,7 @@
  * trip's news, answers what Claude asks, and makes its moves as cheats, so in a match every player's page makes them on the same tick.
  */
 import type { World } from '@wizard-sim/sim';
-import { beaten, met, readMove, refusal, type GmMove } from './moves';
+import { met, readMove, refusal, type GmMove } from './moves';
 import { GmPanel } from './panel';
 import { PanelButton } from '../panel-bar';
 import { TripWatch, type News } from './watch';
@@ -12,18 +12,24 @@ import type { FromPage, GmBoard, ToPage } from './wire';
 export interface GmHost {
   world: World;
   seat: () => number;
+  /** Not while waiting for a match to begin. */
+  playing: () => boolean;
   /** Puts a cheat in the game: in a match through this player's input (lazy-panels.ts ToolsSlot). */
   cheat: (c: GmMove['cheat']) => void;
   /** Into the match log, beside the inputs. */
   note: (kind: string, data: Record<string, string>) => void;
 }
 
+/** Ticks a move has to be made in: in a match it goes out with an input, and the world may have changed before it runs. */
+const MADE_TICKS = 180;
 /** Ticks between two looks at whether the players have met a move. */
 const MET_TICKS = 30;
 
 export class GmLink {
   private watch: TripWatch | null = null;
   private ahead: { id: string; move: GmMove; was: number }[] = [];
+  /** The move on its way: how many had been made before it, and when it was sent. */
+  private sent: { d: ToPage['gm:ask']; move: GmMove; made: number; at: number } | null = null;
   private hello = '';
   private last = -1;
   private readonly button = new PanelButton('right', 'F10', 'Master', 'Write to the game master', 5);
@@ -34,12 +40,15 @@ export class GmLink {
       message: (text) => send('gm:message', { seat: host.seat(), text }),
       verdict: (id, good, note) => send('gm:verdict', { id, good, note }),
     });
+    // (the key works in every room, and F10 is the grey walk's in one)
+    const toggle = this.button.onToggle;
+    this.button.onToggle = () => { if (host.world.trip) toggle(); };
     this.greet();
   }
 
   /** Says who we are, when that has changed. */
   greet(again = false): void {
-    const d = { trip: !!this.host.world.trip, seat: this.host.seat() }, s = JSON.stringify(d);
+    const d = { trip: !!this.host.world.trip && this.host.playing(), seat: this.host.seat() }, s = JSON.stringify(d);
     if (s === this.hello && !again) return;
     this.hello = s;
     this.button.el.style.display = d.trip ? '' : 'none';
@@ -53,26 +62,47 @@ export class GmLink {
     this.greet();
     if (!w.trip) { this.watch = null; this.ahead = []; return; }
     // (another trip: a room switch, a match begun, a rejoin)
-    if (!this.watch || t < this.last || t > this.last + 600) { this.watch = new TripWatch(w); this.ahead = []; }
+    if (!this.watch || t < this.last || t > this.last + 600) { this.watch = new TripWatch(w); this.ahead = []; this.sent = null; this.send('gm:fresh', {}); }
     this.last = t;
+    this.arrived();
     const news: News[] = this.watch.step(w);
     if (news.length) this.send('gm:news', { news });
-    if (t % MET_TICKS === 0) this.ahead = this.ahead.filter((a) => { if (!met(w, a.move, a.was)) return true; this.send('gm:met', { id: a.id }); return false; });
+    if (t % MET_TICKS === 0) this.ahead = this.ahead.filter((a) => { if (!met(w, a.move, this.watch!.beaten - a.was)) return true; this.send('gm:met', { id: a.id }); return false; });
+  }
+
+  private answer(n: number, ok: boolean, text: string, says?: string): void { this.send('gm:answer', { n, ok, text, says }); }
+
+  /** Has the move on its way been made? Then it is answered for. */
+  private arrived(): void {
+    const s = this.sent, w = this.host.world;
+    if (!s) return;
+    if (!w.trip || w.trip.made[0] <= s.made) {
+      if (w.trip && w.clock[0] - s.at < MADE_TICKS) return;
+      this.sent = null;
+      this.answer(s.d.n, false, 'It did not happen: the game had moved on. Look again.');
+      return;
+    }
+    this.sent = null;
+    if (s.move.cheat.do !== 'gmTune' && s.move.about !== 'fights') this.watch!.forget(w, s.move.about);
+    this.ahead.push({ id: s.d.id, move: s.move, was: this.watch!.beaten });
+    this.host.note('game master', { move: s.d.words.join(' '), why: s.d.why.slice(0, 300) });
+    this.answer(s.d.n, true, `Done. ${s.move.says}.`, s.move.says);
   }
 
   board(b: GmBoard): void { this.panel.show(b); }
 
   ask(d: ToPage['gm:ask']): void {
-    const w = this.host.world, answer = (ok: boolean, text: string, says?: string): void => this.send('gm:answer', { n: d.n, ok, text, says });
+    const w = this.host.world, answer = (ok: boolean, text: string): void => this.answer(d.n, ok, text);
     if (d.what === 'look') { answer(true, w.trip ? (this.watch ??= new TripWatch(w)).text(w) : 'The game is not on the trip.'); return; }
     const m = readMove(d.words);
     if (typeof m === 'string') { answer(false, m); return; }
     const no = refusal(w, m);
     if (no) { answer(false, no); return; }
-    this.ahead.push({ id: d.id, move: m, was: beaten(w) });
+    if (this.sent) { answer(false, 'Another move is on its way. Try again in a moment.'); return; }
+    this.watch ??= new TripWatch(w);
+    this.sent = { d, move: m, made: w.trip!.made[0], at: w.clock[0] };
     this.host.cheat(m.cheat);
-    this.host.note('game master', { move: d.words.join(' '), why: d.why.slice(0, 300) });
-    answer(true, `Done. ${m.says}.`, m.says);
+    if (w.trip!.made[0] > this.sent.made) this.arrived(); // (offline it is made at once)
   }
 }
 

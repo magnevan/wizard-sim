@@ -25,6 +25,8 @@ export class TripWatch {
   private hp = new Float64Array(MAX_SEATS);
   private down = new Uint8Array(MAX_SEATS);
   private on: number | null = null;
+  /** Fights beaten so far, by fighting. */
+  beaten = 0;
   private quietFrom = 0;
   private saidQuiet = false;
   private wiped = false;
@@ -45,6 +47,11 @@ export class TripWatch {
     return this.road[best] ?? 0;
   }
   private party(w: World): number { let far = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) far = Math.max(far, this.along(w, w.bodies.x[s], w.bodies.y[s])); return far; }
+
+  /** Stop `id` (or the crew at `spot`) is made anew: what was fought there before is another fight's. */
+  forget(w: World, about: { stop: string } | { spot: number }): void {
+    for (const s of stopsNow(w)) if ('stop' in about ? s.spot < 0 && s.id === about.stop : s.spot === about.spot) { this.fights.delete(s.k); this.phases.set(s.k, STOP_PHASE.ahead); }
+  }
 
   /** After a step of a trip's world. */
   step(w: World): News[] {
@@ -78,6 +85,7 @@ export class TripWatch {
       }
       if (s.phase === STOP_PHASE.won && was === STOP_PHASE.fight) {
         const f = this.fights.get(s.k);
+        this.beaten++;
         if (f) { f.secs = Math.round((t - f.from) / SIM_HZ); say(`Beaten: ${f.name} in ${this.fightText(f)}`, true); }
       }
     }

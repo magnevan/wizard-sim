@@ -11,6 +11,8 @@ export interface GmBoard { gm: 'listening' | 'thinking' | 'away'; moves: MoveRow
 export interface FromPage {
   'gm:hello': { trip: boolean; seat: number };
   'gm:news': { news: News[] };
+  /** Another trip than the one before: what waited on that one never comes. */
+  'gm:fresh': Record<string, never>;
   'gm:met': { id: string };
   'gm:message': { seat: number; text: string };
   'gm:verdict': { id: string; good: boolean; note: string };

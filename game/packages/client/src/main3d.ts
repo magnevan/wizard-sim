@@ -227,7 +227,7 @@ async function boot(): Promise<void> {
   /** The live game master's link, on a trip from the dev server (gm/link.ts). */
   let gm: import('./gm/link').GmLink | null = null;
   if (import.meta.env.DEV && !headless) void import('./gm/link').then((m) => {
-    gm = m.startGm({ world, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data) });
+    gm = m.startGm({ world, playing: () => !net?.waiting, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data) });
   });
 
   const inputsFor = (): PlayerInput[] => {

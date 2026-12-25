@@ -15,9 +15,10 @@ topic: Client and UI
 - A move is tried on a copy of the world first. So a refused one is never sent, and Claude is told why.
 - Tuning reaches enemies who are laid but haven't noticed anybody. After a wipe a stop's survivors go back to that, so a wall can be eased while the party gets up.
 - Players read of a change, and judge it, only once they have come to it. The server holds back the text until then, not only the panel.
-- One page is asked and believed: the lowest seat on a trip.
+- One page is asked and believed: the lowest seat on a trip, among the pages on the same machine. A friend's page over the network can write to the game master and judge, nothing more: what the page says goes straight to a Claude with a shell.
 - The log is a file a day in `game/gm-log/`, ignored by git: the repo is public and it holds what players wrote.
-- `/__gm/` answers only requests with an `x-gm` header, which another site's page can't send to it.
+- `/__gm/` answers only this machine, and only with an `x-gm` header, which another site's page can't send to it.
+- A move is reported done when the world has counted it (`Trip.made`), since in a match it runs some ticks after it is sent.
 
 **Rejected.**
 - Calling the Claude API from the page or the server: a key on the machine, a cost beside the plan, and our own loop to write.

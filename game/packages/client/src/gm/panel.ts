@@ -19,7 +19,7 @@ export class GmPanel extends DebugPanel {
 
   protected fill(root: HTMLDivElement): void {
     this.titleEl!.textContent = 'Game master';
-    const is = h('div', 'tune-hint'), talk = h('div', 'gm-talk'), line = h('div', 'tune-line'), field = h('input', 'gm-field'), send = h('button', '', 'Send');
+    const is = h('div', 'tune-hint gm-is'), talk = h('div', 'gm-talk'), line = h('div', 'tune-line'), field = h('input', 'gm-field'), send = h('button', '', 'Send');
     const moves = h('div', 'gm-moves'), ahead = h('div', 'tune-hint');
     field.placeholder = 'That camp was too easy...'; field.maxLength = 600;
     const go = (): void => { const text = field.value.trim(); if (text) this.act.message(text); field.value = ''; };
@@ -71,6 +71,7 @@ export class GmPanel extends DebugPanel {
 function style(): HTMLStyleElement {
   const st = h('style');
   st.textContent = `
+.gm-is { margin-top: 10px; }
 .gm-talk { max-height: 34vh; overflow-y: auto; margin: 8px 0; font-size: 13px; }
 .gm-talk > div { margin: 4px 0; overflow-wrap: anywhere; }
 .gm-field { flex: 1; min-width: 0; background: #0a0810; border: 1px solid #3e3854; border-radius: 3px; padding: 4px 6px; }

@@ -1,7 +1,8 @@
 /**
  * The game master's place on the dev server (dev only, never in a build): between the game's pages and Claude, who
- * reads and moves through scripts/gm.mjs. The pages talk over Vite's own WebSocket (src/gm/wire.ts), Claude over HTTP
- * at /__gm/. One page is asked and believed: the lowest seat on a trip, the newest of those. Every message, move, its
+ * reads and moves through scripts/gm.mjs. Only this machine may do that, and only its own pages are asked and
+ * believed; a friend's page over the network shows the panel, and can write and judge. The pages talk over Vite's own WebSocket (src/gm/wire.ts), Claude over HTTP
+ * at /__gm/. One page is asked: the lowest seat on a trip, the newest of those. Every message, move, its
  * reason and the players' verdict goes in a file a day under game/gm-log/, which git ignores: it holds what players said.
  * why: code/2026-12-25-live-game-master
  */
@@ -12,18 +13,21 @@ import type { Plugin } from 'vite';
 import type { FromPage, GmBoard, MoveRow, TalkRow, ToPage } from '../src/gm/wire';
 
 /** A page's way back: Vite's client, or a test's. */
-export interface PageLine { send(event: string, data: unknown): void }
+export interface PageLine { send(event: string, data: unknown): void; /** On this machine. */ local: boolean }
 interface Page { line: PageLine; trip: boolean; seat: number; order: number }
 
 const ANSWER_MS = 8000;
 /** Claude is away when nothing has been heard from it for so long. */
 const AWAY_MS = 4 * 60e3;
-const MAX_TEXT = 600, KEEP = 200;
+const MAX_TEXT = 600, KEEP = 200, KEEP_ROWS = 60;
+const SEATS = 4;
+const seatOf = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < SEATS ? (v as number) : SEATS - 1);
+const onThisMachine = (address: string | undefined): boolean => address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
 
 export class GmHub {
   private pages = new Map<PageLine, Page>();
   private order = 0;
-  private asks = new Map<number, (a: FromPage['gm:answer']) => void>();
+  private asks = new Map<number, { of: PageLine; done: (a: FromPage['gm:answer']) => void }>();
   private asked = 0;
   private news: { text: string; wake: boolean }[] = [];
   private waiting: (() => void) | null = null;
@@ -51,7 +55,7 @@ export class GmHub {
     if (this.news.length > KEEP) this.news.shift();
     if (wake) this.waiting?.();
   }
-  private get main(): Page | undefined { return [...this.pages.values()].filter((p) => p.trip).sort((a, b) => a.seat - b.seat || b.order - a.order)[0]; }
+  private get main(): Page | undefined { return [...this.pages.values()].filter((p) => p.trip && p.line.local).sort((a, b) => a.seat - b.seat || b.order - a.order)[0]; }
 
   // ---- the pages' side
 
@@ -65,16 +69,21 @@ export class GmHub {
     const on: { [E in keyof FromPage]: (d: FromPage[E]) => void } = {
       'gm:hello': (d) => {
         const was = this.main;
-        this.pages.set(line, { line, trip: !!d.trip, seat: Number(d.seat) || 0, order: ++this.order });
+        this.pages.set(line, { line, trip: !!d.trip, seat: seatOf(d.seat), order: ++this.order });
         line.send('gm:board', this.board());
         if (!was && this.main) { this.log({ kind: 'trip' }); this.tell('A trip is on.', true); } else if (was && !this.main) this.tell('The game left the trip.', false);
+      },
+      'gm:fresh': () => {
+        if (this.main?.line !== line) return;
+        for (const m of this.moves) if (!m.met) this.log({ kind: 'never met', id: m.id });
+        this.moves = this.moves.filter((m) => m.met);
       },
       'gm:news': (d) => { if (this.main?.line === line) for (const n of d.news) { this.log({ kind: 'news', tick: n.tick, text: n.text }); this.tell(n.text, n.wake); } },
       'gm:met': (d) => { const m = this.moves.find((x) => x.id === d.id); if (this.main?.line === line && m && !m.met) { m.met = true; this.log({ kind: 'met', id: m.id }); } },
       'gm:message': (d) => {
-        const text = String(d.text).trim().slice(0, MAX_TEXT), who = `Player ${(Number(d.seat) || 0) + 1}`;
+        const text = String(d.text).trim().slice(0, MAX_TEXT), who = `Player ${seatOf(d.seat) + 1}`;
         if (!text) return;
-        this.talk.push({ id: this.id(), who, text });
+        this.talk = [...this.talk, { id: this.id(), who, text }].slice(-KEEP_ROWS);
         this.log({ kind: 'message', who, text });
         this.tell(`${who} writes: ${JSON.stringify(text)}`, true);
       },
@@ -85,8 +94,9 @@ export class GmHub {
         this.log({ kind: 'verdict', id: m.id, good: m.good, note: m.note, says: m.says, why: m.why });
         this.tell(`Verdict on "${m.says}": ${m.good ? 'good' : 'bad'}${m.note ? `, ${JSON.stringify(m.note)}` : ''}`, !m.good);
       },
-      'gm:answer': (d) => { this.asks.get(d.n)?.(d); this.asks.delete(d.n); },
+      'gm:answer': (d) => { const a = this.asks.get(d.n); if (a?.of === line) { this.asks.delete(d.n); a.done(d); } },
     };
+    if (!data || typeof data !== 'object') return;
     on[event]?.(data);
     this.show();
   }
@@ -97,7 +107,7 @@ export class GmHub {
     if (!to) return Promise.resolve({ n, ok: false, text: 'No game is on the trip. In the game: Esc, Scenarios, A trip through the wilds.' });
     return new Promise((done) => {
       const late = setTimeout(() => { this.asks.delete(n); done({ n, ok: false, text: 'The game did not answer: its tab may be hidden, or still loading.' }); }, ANSWER_MS);
-      this.asks.set(n, (a) => { clearTimeout(late); done(a); });
+      this.asks.set(n, { of: to.line, done: (a) => { clearTimeout(late); done(a); } });
       to.line.send('gm:ask', { n, id, what, words, why } satisfies ToPage['gm:ask']);
     });
   }
@@ -105,34 +115,37 @@ export class GmHub {
   // ---- Claude's side
 
   /** The news since it was last read, and the trip as it is now. */
-  private async read(): Promise<string> {
-    const news = this.news.splice(0).map((n) => `- ${n.text}`), now = await this.ask('look');
+  private async read(gone: () => boolean): Promise<string> {
+    const now = await this.ask('look');
+    if (gone()) return ''; // (nobody reads it: the news stays for the next one)
+    const news = this.news.splice(0).map((n) => `- ${n.text}`);
     return `${news.length ? `News:\n${news.join('\n')}\n\n` : ''}${now.text}\n`;
   }
-  async look(): Promise<string> { this.heard = this.now(); this.show(); return this.read(); }
+  async look(gone = (): boolean => false): Promise<string> { this.heard = this.now(); this.show(); return this.read(gone); }
 
-  /** Answers when there is news worth thinking about, or after `ms`. `gone`: whoever waits hung up. */
-  async wait(ms: number, gone: (stop: () => void) => void = () => {}): Promise<string> {
+  /** Answers when there is news worth thinking about, or after `ms`. `hangsUp` is told what to call if whoever waits hangs up. */
+  async wait(ms: number, hangsUp: (stop: () => void) => void = () => {}): Promise<string> {
     this.waiting?.(); // (one wait at a time: the older one is let go)
-    let left = false;
+    let left = false, stop = (): void => {};
+    hangsUp(() => { left = true; stop(); });
     if (!this.news.some((n) => n.wake)) await new Promise<void>((done) => {
       const end = (): void => { clearTimeout(late); if (this.waiting === end) this.waiting = null; done(); };
       const late = setTimeout(end, ms);
       this.waiting = end;
-      gone(() => { left = true; end(); });
+      stop = end;
       this.show();
     });
     this.heard = this.now(); this.show();
     if (left) return '';
     if (!this.news.some((n) => n.wake)) return 'Nothing new. Wait again.\n';
-    return this.read();
+    return this.read(() => left);
   }
 
   async move(words: string[], why: string): Promise<{ ok: boolean; text: string }> {
     this.heard = this.now();
     if (!why.trim()) return { ok: false, text: 'Say why: --why "...". The players judge the move by it, and later maps learn from it.' };
     const id = this.id(), a = await this.ask('move', words, why, id);
-    if (a.ok) this.moves.push({ id, says: a.says ?? words.join(' '), why: why.trim(), met: false });
+    if (a.ok) this.moves = [...this.moves, { id, says: a.says ?? words.join(' '), why: why.trim(), met: false }].slice(-KEEP_ROWS);
     if (words.length) this.log({ kind: a.ok ? 'move' : 'refused', id, move: words.join(' '), why, ...(a.ok ? { says: a.says } : { text: a.text }) });
     this.show();
     return { ok: a.ok, text: a.text };
@@ -140,16 +153,16 @@ export class GmHub {
 
   say(text: string): void {
     this.heard = this.now();
-    this.talk.push({ id: this.id(), who: 'Game master', text: text.trim().slice(0, MAX_TEXT) });
+    this.talk = [...this.talk, { id: this.id(), who: 'Game master', text: text.trim().slice(0, MAX_TEXT) }].slice(-KEEP_ROWS);
     this.log({ kind: 'said', text });
     this.show();
   }
 
   async http(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://gm'), end = (code: number, text: string): void => { res.statusCode = code; res.setHeader('content-type', 'text/plain; charset=utf-8'); res.end(text); };
-    // (a header no other site's page can send without the server's leave, so only something on this machine moves the game)
-    if (req.headers['x-gm'] !== '1') return end(403, 'This is for scripts/gm.mjs.\n');
-    if (req.method === 'GET' && url.pathname === '/look') return end(200, await this.look());
+    // (the header is one no other site's page can send without the server's leave)
+    if (req.headers['x-gm'] !== '1' || !onThisMachine(req.socket.remoteAddress)) return end(403, 'This is for scripts/gm.mjs.\n');
+    if (req.method === 'GET' && url.pathname === '/look') return end(200, await this.look(() => res.destroyed));
     const waits = /^\/wait\/(\d+)$/.exec(url.pathname);
     if (req.method === 'GET' && waits) {
       const s = Number(waits[1]);
@@ -166,7 +179,7 @@ export class GmHub {
   }
 }
 
-const EVENTS = ['gm:hello', 'gm:news', 'gm:met', 'gm:message', 'gm:verdict', 'gm:answer'] as const;
+const EVENTS = ['gm:hello', 'gm:fresh', 'gm:news', 'gm:met', 'gm:message', 'gm:verdict', 'gm:answer'] as const;
 
 export function gameMaster(gameDir: string): Plugin {
   const dir = join(gameDir, 'gm-log');
@@ -178,12 +191,17 @@ export function gameMaster(gameDir: string): Plugin {
         mkdirSync(dir, { recursive: true });
         appendFileSync(join(dir, `${at.slice(0, 10)}.jsonl`), `${JSON.stringify({ at, ...row })}\n`);
       });
-      const known = new WeakSet<object>();
+      const lines = new WeakMap<object, PageLine>(), local = new WeakSet<object>();
+      server.ws.on('connection', (socket, req) => { if (onThisMachine(req.socket.remoteAddress)) local.add(socket); });
       for (const e of EVENTS) server.ws.on(e, (data, client) => {
-        if (!known.has(client.socket)) { known.add(client.socket); lines.set(client.socket, { send: (ev, d) => client.send(ev, d) }); client.socket.on('close', () => { hub.gone(lines.get(client.socket)!); hub.show(); }); }
-        hub.from(lines.get(client.socket)!, e, data);
+        let line = lines.get(client.socket);
+        if (!line) {
+          const made: PageLine = line = { send: (ev, d) => client.send(ev, d), local: local.has(client.socket) };
+          lines.set(client.socket, made);
+          client.socket.on('close', () => { hub.gone(made); hub.show(); });
+        }
+        hub.from(line, e, data);
       });
-      const lines = new WeakMap<object, PageLine>();
       const tick = setInterval(() => hub.show(), 5000);
       tick.unref();
       server.httpServer?.on('close', () => clearInterval(tick));

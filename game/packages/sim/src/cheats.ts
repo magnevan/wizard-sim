@@ -150,7 +150,7 @@ export function applyCheat(w: World, c: Cheat): boolean {
     case 'stopWaves': devStopWaves(w); break;
     case 'newRun': devRestartRun(w); break;
     case 'powerUp': if (w.run && arg > 0 && arg < N_PU) here((s) => grant(w, s, arg, arg === PU.deepEl ? EL.fire : 0)); break;
-    default: return gmMove(w, c.do, arg);
+    default: if (!gmMove(w, c.do, arg)) return false; w.trip!.made[0]++;
   }
   return true;
 }

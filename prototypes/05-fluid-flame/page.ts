@@ -108,11 +108,13 @@ function draw(): void {
 function show(): void {
   $('today').setAttribute('aria-pressed', String(!fluid)); $('fluid').setAttribute('aria-pressed', String(fluid));
   $('fire').textContent = firing ? 'Let go' : 'Fire'; $('runes').textContent = `${runes} ${runes === 1 ? 'rune' : 'runes'}`;
+  $('tint').hidden = !fluid || runes < 4; $('tint').textContent = `Hot fire: ${['gold', 'white', 'blue'][LOOK.tint]}`;
 }
 $('today').onclick = () => { fluid = false; show(); };
 $('fluid').onclick = () => { if (!fluid) flame.clear(renderer); fluid = true; show(); };
 $('fire').onclick = () => { firing = !firing; if (firing) recast(); show(); };
 $('runes').onclick = () => { runes = (runes % 5) + 1; firing = false; show(); setTimeout(() => { firing = true; recast(); show(); }, 350); };
+$('tint').onclick = () => { LOOK.tint = (LOOK.tint + 1) % 3; show(); };
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8), hit = new THREE.Vector3();
 const point = (e: PointerEvent): void => {
   const r = renderer.domElement.getBoundingClientRect();
@@ -131,7 +133,7 @@ if (FILM) {
     gpu: () => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; }, grab: () => renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1], ready: true });
 } else {
   // the average rate of each look while it sprays, over its last 10 seconds: one number to read, not one that jumps about.
-  // A change (look, runes, letting go) is given a second to settle first
+  // A change (look, runes, letting go) is given three seconds to settle first, and a stall is not counted: it is a shader being made
   const rate = { Today: [] as number[], Fluid: [] as number[] };
   let last = performance.now(), acc = 0, was = '', settled = last, shown = last;
   const loop = (): void => {
@@ -141,8 +143,8 @@ if (FILM) {
     while (acc >= 1 / 60) { acc -= 1 / 60; tick(); n++; }
     if (fluid && n) flow(n / 60);   // one step of air for a drawn frame, however many ticks it covers: a slow device isn't slowed further
     draw();
-    if (state !== was) { if (was && was.split(' ')[1] !== String(runes)) rate.Today = [], rate.Fluid = []; was = state; settled = t + 1000; }
-    if (firing && t > settled && took < 500) {
+    if (state !== was) { if (was && was.split(' ')[1] !== String(runes)) rate.Today = [], rate.Fluid = []; was = state; settled = t + 3000; }
+    if (firing && t > settled && took < 250) {
       const all = rate[name]; all.push(took);
       while (all.reduce((a, b) => a + b, 0) > 10000) all.shift();
     }

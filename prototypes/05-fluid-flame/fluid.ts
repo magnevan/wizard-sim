@@ -22,7 +22,7 @@ const FINE = Math.min(4, Math.max(0, Math.round(Number(new URLSearchParams(locat
 const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
 const CELL = SIZE.x / WIND.n.x;
 /** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
-const BODIES = 8, SPARKS = 10;
+const BODIES = 8, SPARKS = 16;
 /** Seconds after letting go until the last smoke has gone. */
 const REST = 7;
 
@@ -50,7 +50,7 @@ ivec3 here(vec3 n, vec2 tiles) { ivec2 p = ivec2(gl_FragCoord.xy), m = ivec2(n.x
 /** What several passes know of the spray and the bodies round it. */
 const SCENE = /* glsl */ `
 uniform vec3 uOrg, uNoz, uDir;      // the box's low corner; where the flame leaves the hand; its way (level)
-uniform float uTime, uDt, uOn, uReach, uHalf, uFloor, uSpeed;
+uniform float uTime, uDt, uOn, uReach, uHalf, uFloor, uSpeed, uHot, uTwist;
 uniform vec4 uBody[${BODIES}];      // x, z, radius, height (0: none)
 // how deep a point is inside a body: 1 in it, 0 clear; out: the way out of it
 float inBody(vec3 w, out vec3 away) {
@@ -62,6 +62,13 @@ float inBody(vec3 w, out vec3 away) {
     if (in1 > k) { k = in1; away = vec3(d.x, 0.0, d.y) / max(r, 1e-3); }
   }
   return k;
+}
+// where w sits round the jet's middle line (rad), and the way round it
+float round1(vec3 w, out vec3 way) {
+  vec3 d = w - uNoz, side = vec3(-uDir.z, 0.0, uDir.x); float a = dot(d, side), b = d.y;
+  float l = max(length(vec2(a, b)), 1e-3);
+  way = (-b / l) * side + vec3(0.0, a / l, 0.0);
+  return atan(b, a);
 }
 // air close to a body: 1 at its skin, 0 a body's width off
 float nearBody(vec3 w, out vec3 away) {
@@ -132,6 +139,9 @@ void main() {
   float gust = vnoise3(vec3(w.xz * 1.6 - uDir.xz * uTime * 9.0, w.y * 1.6 + uTime * 2.5));
   vec3 kick = vec3(vnoise3(w * 1.3 + vec3(0.0, uTime * 4.0, 3.0)), vnoise3(w * 1.3 + vec3(9.0, uTime * 4.0, 0.0)), vnoise3(w * 1.3 + vec3(5.0, uTime * 4.0, 7.0))) - 0.5;
   vec3 want = out1 * uSpeed * (0.72 + 0.56 * gust) * (1.0 - 0.7 * clamp(far, 0.0, 1.0)) + kick * uSpeed * uRough * smoothstep(0.03, 0.4, far);
+  // from three runes up the jet spins as it flies, tightest by five
+  vec3 way; round1(w, way);
+  want += way * uSpeed * uTwist * smoothstep(0.0, 0.5, j.y) * (1.0 - smoothstep(0.5, 1.0, far));
   float pull = (45.0 * exp(-max(j.x, 0.0) / 0.9) + 5.0) * in1 * (1.0 - smoothstep(0.85, 1.1, far)) * (1.0 - 0.95 * lee(w));
   v = mix(want, v, exp(-pull * uDt));
   }
@@ -225,7 +235,13 @@ void main() {
   // the grain of it (z): rich and lean threads thrown out side by side, which the wind then draws out and rolls up
   vec3 gr = vec3(dot(w - uNoz, vec3(-uDir.z, 0.0, uDir.x)) / (0.25 + max(j.x, 0.0) * 0.45) * 10.0, (w.y - uNoz.y) * 9.0, j.x * 1.8 - uTime * uSpeed * 1.5);
   float grain = smoothstep(0.25, 0.75, 0.6 * vnoise3(gr) + 0.4 * vnoise3(gr * 2.1 + 9.0));
+  // spinning, it's fed in two arms, rich and lean, so the twist can be seen
+  vec3 way; float arm = 0.5 + 0.5 * cos(2.0 * round1(w, way) + j.x * 2.4 - uTime * 16.0);
+  grain = mix(grain, 0.25 * grain + 0.85 * smoothstep(0.2, 0.8, arm), min(uTwist * 2.0, 0.8));
   h.z = mix(h.z, grain, clamp(in2 * 1.5, 0.0, 1.0));
+  // four and five: a lance of the hottest fire down the middle
+  float lance = smoothstep(0.55, 0.85, uHot) * uOn * smoothstep(-0.1, 0.05, j.x) * (1.0 - smoothstep(0.3, 0.5, j.x / uReach)) * (1.0 - smoothstep(0.14, 0.3, length(cross(w - uNoz, uDir)))) * (1.0 - lee(w));
+  h.x = max(h.x, lance); h.z = max(h.z, lance);
   // where it strikes a body it piles up and burns brighter
   vec3 off; float skin = nearBody(w, off), hit = skin * smoothstep(1.0, 6.0, -dot(v, off) + length(v) * 0.5) * smoothstep(0.1, 0.4, h.x) * (1.0 - lee(w));
   h.x = min(1.0, h.x + hit * uDt * 5.0); h.z = min(1.0, h.z + hit * uDt * 6.0);
@@ -241,7 +257,7 @@ void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec4 s = texelFetch(tSpark, c, 0);
   float k = float(c.x + c.y * ${SPARKS});
   if (s.w <= 0.0) {
-    float go = step(rnd(k, uTick), 0.035) * uOn;
+    float go = step(rnd(k, uTick), 0.004 + 0.05 * uHot * uHot) * uOn;
     vec3 r = vec3(rnd(k, uTick + 1.0), rnd(k, uTick + 2.0), rnd(k, uTick + 3.0)) - 0.5;
     o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35, 1.0) : vec4(0.0);
     return;
@@ -258,7 +274,7 @@ void main() {
 /** The flame drawn: a march through the heat, front to back, few colours, dark soot behind it. */
 const FLAME = /* glsl */ `
 #include <packing>
-uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep; uniform vec3 uNoz, uDir;
+uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint; uniform vec3 uNoz, uDir;
 in vec3 vWorld; out vec4 fxColor;
 ${HASH}
 ${NOISE}
@@ -266,11 +282,19 @@ ${DEPTH}
 ${MARCH}
 uniform vec3 uOrg; uniform float uTime; uniform sampler2D tHeat, tWind;
 // hot to going out; uHot 0 (one rune: a low red fire) .. 0.5 (three) .. 1 (five: white and gold)
-vec3 flameCol(float h) {
+vec3 flameCol(float h, float far) {
   float a = clamp(uHot * 2.0, 0.0, 1.0), b = clamp(uHot * 2.0 - 1.0, 0.0, 1.0);
-  vec3 c0 = mix(mix(vec3(2.6, 1.3, 0.2), vec3(3.2, 2.2, 0.8), a), vec3(3.6, 2.9, 1.5), b), c1 = mix(mix(vec3(1.9, 0.5, 0.025), vec3(2.3, 0.88, 0.05), a), vec3(3.0, 1.3, 0.1), b);
-  vec3 c2 = mix(mix(vec3(1.35, 0.17, 0.012), vec3(1.95, 0.34, 0.014), a), vec3(2.5, 0.5, 0.02), b), c3 = mix(mix(vec3(0.75, 0.04, 0.01), vec3(1.25, 0.085, 0.012), a), vec3(1.7, 0.12, 0.03), b);
-  vec3 c4 = mix(vec3(0.3, 0.014, 0.01), vec3(0.5, 0.02, 0.02), uHot);
+  // the hottest fire's colours: gold, white (paler all through, orange only at its rim) or blue (gold and orange further out, where it cools; far: 0 at the hand, 1 at its reach)
+  vec3 t0 = vec3(3.6, 2.9, 1.5), t1 = vec3(3.0, 1.3, 0.1), t2 = vec3(2.5, 0.5, 0.02), t3 = vec3(1.7, 0.12, 0.03), t4 = vec3(0.5, 0.02, 0.02);
+  if (uTint > 0.5 && uTint < 1.5) { t0 = vec3(3.8, 3.7, 3.4); t1 = vec3(3.4, 2.5, 1.1); t2 = vec3(2.9, 1.15, 0.1); t3 = vec3(2.1, 0.28, 0.02); }
+  if (uTint > 1.5) {
+    // (kept dim, since a bright blue goes to lavender in the tone map; and it changes tongue by tongue, since blue mixed with orange is violet)
+    float cool = smoothstep(0.5, 0.54, far);
+    t0 = mix(vec3(1.0, 2.2, 3.4), t0, cool); t1 = mix(vec3(0.04, 0.5, 2.0), t1, cool); t2 = mix(vec3(0.015, 0.16, 1.15), t2, cool); t3 = mix(vec3(0.01, 0.06, 0.5), t3, cool); t4 = mix(vec3(0.005, 0.02, 0.16), t4, cool);
+  }
+  vec3 c0 = mix(mix(vec3(2.6, 1.3, 0.2), vec3(3.2, 2.2, 0.8), a), t0, b), c1 = mix(mix(vec3(1.9, 0.5, 0.025), vec3(2.3, 0.88, 0.05), a), t1, b);
+  vec3 c2 = mix(mix(vec3(1.35, 0.17, 0.012), vec3(1.95, 0.34, 0.014), a), t2, b), c3 = mix(mix(vec3(0.75, 0.04, 0.01), vec3(1.25, 0.085, 0.012), a), t3, b);
+  vec3 c4 = mix(vec3(0.3, 0.014, 0.01), t4, b);
   h = clamp(1.0 - h, 0.0, 1.0);
   if (h < 0.18) return mix(c0, c1, h / 0.18);
   if (h < 0.42) return mix(c1, c2, (h - 0.18) / 0.24);
@@ -313,10 +337,12 @@ void main() {
     float h = clamp((h0 - uCut) / (1.0 - uCut), 0.0, 1.0);
     // (white only in the freshest fire; the rest runs from yellow to a deep red)
     float k = pow(h, 1.4) * 0.95 - 0.1 + (lit - 0.5) * 0.75 + (d.z - 0.62) * 0.6 + fine * 1.1;
-    vec3 c = flameCol(clamp(min(k, 0.76 + 0.26 * smoothstep(0.86, 0.98, d.x)), 0.0, 1.0));
-    // from four runes on the root burns blue, like a forced torch
-    float root = dot(w - uNoz, uDir);
-    c = mix(c, vec3(0.4, 1.7, 4.2) * (0.6 + 0.6 * lit), smoothstep(0.6, 1.0, uHot) * smoothstep(0.8, 0.97, d.x) * (1.0 - smoothstep(0.3, 2.4, root + fine * 1.5)));
+    k -= 0.14 * smoothstep(0.5, 1.0, uHot);
+    float root = dot(w - uNoz, uDir), mid = length(cross(w - uNoz, uDir));
+    vec3 c = flameCol(clamp(min(k, 0.76 + 0.26 * smoothstep(0.86, 0.98, d.x)), 0.0, 1.0), max(root, 0.0) / uReach + fine * 0.9 + (d.z - 0.5) * 0.2);
+    // from four runes on its middle burns blue-white, like a forced torch
+    c = mix(c, mix(vec3(0.4, 1.7, 4.2), vec3(3.4, 3.8, 4.6), 1.0 - smoothstep(0.05, 0.22, mid)) * (0.6 + 0.6 * lit),
+      smoothstep(0.55, 0.85, uHot) * smoothstep(0.72, 0.92, d.x) * (1.0 - smoothstep(0.25, 0.55, (root + fine * 1.5) / uReach)) * (1.0 - smoothstep(0.25, 0.6, mid + fine * 0.3)));
     float a = 1.0 - exp(-(body > 0.0 ? ST : ST * 1.8) * (body * uInk * (0.35 + 0.9 * h) + soot * uThick));
     // smoke: dark underneath, a little sky on its tops, and lit from inside where there's still heat in it
     float top = clamp((d.y - u3.y) * 3.0 + 0.4, 0.0, 1.0);
@@ -347,7 +373,7 @@ void main() {
 }`;
 
 /** Dials: how the air behaves and how the flame is drawn. */
-export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, thick: 2.2, res: COARSE ? 0.42 : 0.5, step: COARSE ? 0.12 : 0.1 };
+export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, twist: 0.55, tint: 0, thick: 2.2, res: COARSE ? 0.42 : 0.5, step: COARSE ? 0.12 : 0.1 };
 
 type RT = THREE.WebGLRenderTarget;
 type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor?: number];
@@ -369,12 +395,12 @@ export class FluidFlame {
     uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
-    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 },
+    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 },
     tWind: { value: null as THREE.Texture | null }, tCurl: { value: null as THREE.Texture | null }, tHeat: { value: null as THREE.Texture | null },
     tDiv: { value: null as THREE.Texture | null }, tPress: { value: null as THREE.Texture | null }, tFwd: { value: null as THREE.Texture | null }, tBwd: { value: null as THREE.Texture | null }, tSpark: { value: null as THREE.Texture | null },
   };
   private mats: Record<string, THREE.RawShaderMaterial> = {};
-  private draw = { uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: SIZE.clone().multiplyScalar(0.5) }, uLoC: { value: new THREE.Vector3() }, uHiC: { value: new THREE.Vector3() }, uCut: { value: 0 }, uInk: { value: 0 }, uDetail: { value: 0 }, uThick: { value: 1 }, uHot: { value: 0.5 }, uStep: { value: 0.08 }, uPx: { value: 1000 } };
+  private draw = { uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: SIZE.clone().multiplyScalar(0.5) }, uLoC: { value: new THREE.Vector3() }, uHiC: { value: new THREE.Vector3() }, uCut: { value: 0 }, uInk: { value: 0 }, uDetail: { value: 0 }, uThick: { value: 1 }, uStep: { value: 0.08 }, uTint: { value: 0 }, uPx: { value: 1000 } };
   private placed = false;
   private fresh = true;
   private readonly lo = new THREE.Vector3();
@@ -473,7 +499,7 @@ export class FluidFlame {
     if (spray) {
       S.uDir.value.set(Math.cos(spray.ang), 0, Math.sin(spray.ang));
       S.uNoz.value.set(spray.x + S.uDir.value.x * 0.6, floor + 1.2, spray.z + S.uDir.value.z * 0.6);
-      this.draw.uHot.value += ((spray.n - 1) / 4 - this.draw.uHot.value) * (this.placed ? 1 - Math.exp(-dt * 8) : 1);
+      S.uHot.value += ((spray.n - 1) / 4 - S.uHot.value) * (this.placed ? 1 - Math.exp(-dt * 8) : 1);
       if (hand) S.uNoz.value.set(...hand);
       S.uReach.value = Math.max(1.2, Math.min(spray.reach || spray.range, spray.range)); S.uHalf.value = spray.half;
       S.uSpeed.value = LOOK.speed * spray.range;
@@ -487,7 +513,11 @@ export class FluidFlame {
       S.uOrg.value.copy(org);
     } else S.uShift.value.set(0, 0, 0);
     S.uBody.value.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.h); else v.set(0, 0, 0, 0); });
-    S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; S.uRough.value = LOOK.rough; S.uSmoke.value = LOOK.smoke;
+    S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; 
+    // what the runes change besides size and colour: one is a lazy, sooty lick of fire; five a fast, clean, spinning jet
+    const hot = S.uHot.value, more = Math.max(0, hot - 0.5) * 2, less = Math.max(0, 0.5 - hot) * 2;
+    S.uRough.value = LOOK.rough * (1 + 0.5 * less - 0.45 * more); S.uSmoke.value = LOOK.smoke * (1 + 0.5 * less - 0.65 * more); S.uTwist.value = LOOK.twist * more;
+    S.uSpeed.value *= 1 - 0.3 * less + 0.2 * more; S.uLift.value *= 1 + 0.6 * less - 0.4 * more;
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;
     const flip = (p: RT[]): void => { p.reverse(); };
@@ -517,6 +547,6 @@ export class FluidFlame {
     }
     lo.x = Math.max(lo.x, this.lo.x); lo.z = Math.max(lo.z, this.lo.z); hi.x = Math.min(hi.x, this.hi.x); hi.z = Math.min(hi.z, this.hi.z);
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
-    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick; D.uStep.value = LOOK.step; D.uPx.value = r.domElement.height * 2;
+    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick; D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
 }

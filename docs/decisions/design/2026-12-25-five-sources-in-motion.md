@@ -31,6 +31,8 @@ What the rounds taught about effects is in [art direction](../../presentation/ar
 
 - **Earth** hangs between five standing stones in the quarry, in place of the glowing drum and its cog. It takes the weight off things: thirteen pieces of the hill draw apart, lit from inside, and as they do the loose stones under them lift and the hammer's head floats up. They slam shut, the weight comes back, and the hammer lands. Hands on it hold it open, rattling. Mended, it hangs a little open and breathes. The stones are greyer than on the page: in the quarry's light the page's violet turned to plain purple.
 
-**Not decided.** Life keeps its old look until it is built. The quarry needs a new layout for Earth, with more for it to drive than the hammer. The four conditions (steady, failing, running wild, dead) are still to be made for each.
+- **Life** hangs over a planter in the infirmary, between two gilded wings, in place of the brass cage and its crystal. While the thorns choke it, they climb the wings and only a dim seed shows, its roots in the air. As the last of them are cut it brightens and a plant climbs out of it: leaves, buds, flowers, butterflies, pods full of light, falling gold. Where a seed lands the bed grows something new, and the next plant is already on its way up; no two are alike.
+
+**Not decided.** The quarry needs a new layout for Earth, with more for it to drive than the hammer. The four conditions (steady, failing, running wild, dead) are still to be made for each.
 
 **Rejected.** A solid bolt for Lightning ("a big fail"); a still frost star for Cold ("quite boring and static"); blocks in a timber frame for Earth ("looks more like it is the machine rather than it is the power source"); a cage round a shoot for Life ("a bit plain").

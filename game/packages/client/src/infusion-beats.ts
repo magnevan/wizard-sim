@@ -16,7 +16,7 @@ export const INF = {
   rise: 0.5, hang: 0.75, catch: 1.85, release: 2.69, land: 2.94, rune: 3.64, runeFly: 0.6, end: 5.14,
   /** The slow-mo before the release: from this beat at this rate; then the hitstop (real s) at the release. */
   slowFrom: 2.56, slowRate: 0.35, stop: 0.09,
-  /** The source's light above its foot: the well's crystal, its core 1.26 to 2.96 m up the model (kit.json), 1/0.6 u a metre. */
+  /** The source's light above its foot, u: over the Life source's seed, and in the battery's crystal. */
   crystal: 3.5,
   hover: 1.3, chest: 1.75, lift: 1.0, laps: 2, rIn: 0.3,
 } as const;

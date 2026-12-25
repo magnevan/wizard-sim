@@ -5,11 +5,11 @@ description: Make a 3D model with Meshy's agent page (the user's agent credits) 
 
 # A model from Meshy's agent page
 
-The user has two kinds of Meshy credits. **Agent credits** can only be spent on meshy.ai/agent, in the user's own Chrome; general ones are what `tools/meshy/meshy.py image` spends. Use this skill for models while agent credits last, and `meshy.py` for rigs, clips and the rest.
+The user has two kinds of Meshy credits. **Agent credits** can only be spent on meshy.ai/agent, in the user's own Chrome; general ones are what `tools/meshy/meshy.py image` spends. Use this skill for models while agent credits last, and `meshy.py` when they run out.
 
 **Meshy never paints here.** Its picture making costs credits and Codex does the same for nothing extra, so every picture is painted in Codex and handed over finished.
 
-First run: the big goblin's hammer, PR 864.
+First runs: the big goblin's hammer (PR 864), then 17 enemies, weapons and power sources.
 
 ## 1. Paint the choices in Codex
 
@@ -25,7 +25,7 @@ A character's weapon is its own picture and its own model. Never model it into t
 
 The user must be signed in to Meshy in Chrome; ask, never sign in for them. Work in a tab of your own at `https://www.meshy.ai/agent`.
 
-Commit the picture under the model's `input/` folder and push. Then run this in the tab (the repo is public, so the page can fetch it), with the commit in the address:
+Commit the picture under the model's `input/` folder and push. Pictures that won't be kept come out again before the merge. Then run this in the tab (the repo is public, so the page can fetch it), with the commit in the address:
 
 ```js
 const r = await fetch('https://raw.githubusercontent.com/magnevan/wizard-sim/<commit>/<path>.jpg');
@@ -49,7 +49,7 @@ Take a screenshot: the picture must show above the text box before you write any
 - Name the model, or the agent chooses. Say how many: it's happy to make extras.
 - Meshy 7.5 starts without asking. Smart Topology shows its price and waits for **Approve**; look again after clicking, since a first click can do nothing.
 - If it starts on a picture anyway, press stop at once.
-- Several models can run at the same time, one request each. Tell the user the number and the cost before a batch.
+- **Several models:** add all the pictures to the same `DataTransfer` and send one message, "each picture is one model". Five or six at once came back one model per picture, running together (17 models in three batches). Tell the user the number and the cost before a batch.
 - If the user interrupts, stop, and say what has and hasn't been spent.
 
 A model takes one to three minutes. Do something else and look once, rather than watching.
@@ -77,8 +77,12 @@ Look at it from all sides first. If the shape is wrong, fix the picture and go a
   - The hand: Meshy's characters have open hands. `--fists=<Side>:<size>` in `roster-opts.sh` closes one round the grip.
   - The size: painted heads look small in the game. The hammer's was made 1.28 times bigger.
   - The way it faces: the part that hits should lead the blow.
-  - `/tmp/bvenv/bin/python tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop>` draws eight views of the grip in ten seconds. Repeat until it's right, before any game still.
-- **A character:** [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
+  - `/tmp/bvenv/bin/python tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop>` draws eight views of the grip in ten seconds, from the exported character. Repeat until it's right, before any game still.
+- **A character:** the agent page also remeshes, rigs and adds library clips, at no cost on 2026-12-25.
+  - A rig is refused above 300,000 faces, which every Meshy 7.5 character is over. Ask for a remesh to 20,000 triangles first (the card has a custom field).
+  - Each rig opens a dialog: Rig Model, Next, check the joint markers, Confirm. Look at the groin marker: on three of six it sat at the waist and had to be dragged down.
+  - Remeshed and rigged files were not in the task list, so expect the page's own download and its save boxes (step 4).
+  - Then [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
 - **A set piece:** `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
 
 ## 6. Check it and ship it

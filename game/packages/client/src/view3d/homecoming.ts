@@ -5,6 +5,7 @@
  * rollback see the same. The lanterns on the bench are drawn with the morning's (teaching.ts). why: design/2026-12-24-the-way-back
  */
 import * as THREE from 'three';
+import { LETTER } from '../letter-beats';
 import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeListens, homeLook, homeLooked, homeWalker, homeWave, homeWayLeft, lanternFor, nearestSeat, soldierFallen, wayDark, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
@@ -98,10 +99,8 @@ export function waitingSpots(w: World): [number, number][] {
   return at ? PEOPLE.map((_, n) => { const p = waiting(n, lit); return [at.x + p.x, at.y + p.y]; }) : [];
 }
 
-/** s after a wizard's lantern has lit that their letter lifts from its foot, that its seal breaks, and that it is open to read (letter.ts). */
-export const LETTER = { lifts: 1.8, breaks: 3.1, opens: 3.8 } as const;
-/** A letter's paper, u; how far south of the lantern's middle and over the bench it leans; where its wizard holds it, u toward the camera and up, and how much larger; u from their lantern past which it is put away. */
-const PAPER = [0.62, 0.42] as const, LEANS = [0.5, -0.38] as const, HELD = [0.95, 1.35] as const, LARGER = 2, AWAY = 8;
+/** A letter's paper, u; how far south of the lantern's middle and over the bench it leans; where its wizard holds it, u toward the camera and up, and how much larger. */
+const PAPER = [0.62, 0.42] as const, LEANS = [0.5, -0.38] as const, HELD = [0.95, 1.35] as const, LARGER = 2;
 /** s it takes to go once its reader has folded it. */
 const PUT_AWAY = 0.3;
 /** A lit lantern's light on the bench and the paving before it: u wide, u south of the lantern, how much of it shows. */
@@ -357,7 +356,7 @@ export class HomeView {
       // (over the wizard's head on its way from the bench, not through them)
       m.position.set(x + (hand.x - x) * up, (b.y + GLASS_Y + LEANS[1]) * (1 - up) + (hand.y + HELD[1] + 0.05 * Math.sin(t * 2.2)) * up + 2.4 * up * (1 - up) * 2, (b.z + LEANS[0]) * (1 - up) + (hand.z + HELD[0]) * up);
       m.rotation.set(-0.35 - 0.4 * up, 0, (1 - up) * 0.12 * (s % 2 ? 1 : -1));
-      m.scale.setScalar(Math.max(1e-3, (1 + (LARGER - 1) * up) * (1 - up * smooth((off - AWAY) / 1.5)) * smooth(this.kept[s])));
+      m.scale.setScalar(Math.max(1e-3, (1 + (LARGER - 1) * up) * (1 - up * smooth((off - LETTER.away) / 1.5)) * smooth(this.kept[s])));
       m.material.map = broken ? this.opened : this.sealed;
       const f = (lit - LETTER.breaks) / FLECK_S;
       if (f < 0 || f >= 1) return;

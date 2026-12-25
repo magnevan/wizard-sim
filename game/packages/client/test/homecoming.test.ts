@@ -4,7 +4,8 @@ import { HOME, RS, byRing, createWorld, lanternAt, step, NO_INPUT, type World } 
 import { courtPrompt } from '../src/court-text';
 import { letterOpen } from '../src/letter';
 import { roomView, type BannerKit } from '../src/room-views';
-import { HomeLook, LETTER, lampLevel, waiting, waitingSpots } from '../src/view3d/homecoming';
+import { LETTER } from '../src/letter-beats';
+import { HomeLook, lampLevel, waiting, waitingSpots } from '../src/view3d/homecoming';
 import { lanternLevel } from '../src/view3d/teaching';
 import opening from '../src/world/kit-opening.json';
 

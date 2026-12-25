@@ -1,16 +1,17 @@
 /**
  * What the big things along the opening's second half sound like: the quarry's hammer, the haul road's wagons, the lighthouse's
- * wild crystal and its bolts, and the court's loose ring. Pure: it reads the sim's state against what the last shown step saw,
+ * wild crystal and its bolts, the court's loose ring and its portals, and each wizard's letter. Pure: it reads the sim's state against what the last shown step saw,
  * as the director's own watchers do, so a change made inside a replay is heard at the next shown step and nothing sounds twice.
  * No wall muffles them: they stand in or against rock of their own (the crystal in its tower, a wagon on the cliff).
  * why: design/2026-12-24-sounds-of-the-second-half
  */
-import { LAMP, LOOSE, LS, QS, QUARRY, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, onRing, ringPhase, wagonOf, type World } from '@wizard-sim/sim';
-import { composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalWild, composeHammerBlow, composeHammerRise, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
+import { CF, FIGHT, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, lanternAt, lanternFor, onRing, ringPhase, wagonOf, type World } from '@wizard-sim/sim';
+import { composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalWild, composeHammerBlow, composeHammerRise, composeLetterLift, composeLetterOpen, composePortalRip, composePortalSnap, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
+import { LETTER } from '../letter-beats';
 import type { Listener, Rand } from './variation';
 
 /** One sound to play once. `aimed`: the body it warns, where it is a warning. */
-export interface Beat { x: number; y: number; make: () => Plan; aimed?: number }
+export interface Beat { x: number; y: number; make: () => Plan; aimed?: number; /** Whose it is, where it is one wizard's own: quieter for the rest. */ seat?: number; gain?: number }
 /** One that lasts as long as the state says so. */
 export interface Hum { id: string; x: number; y: number; gain: number; plan: () => Plan }
 
@@ -26,7 +27,7 @@ export const hushed = (w: World): boolean => courtHush(w) && w.ring!.state[RS.t]
 
 export class SetPieces {
   /** What the last shown step saw; null before the first, when nothing has changed yet. */
-  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[] } | null = null;
+  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[]; rifts: number[]; wide: boolean; lit: number[] } | null = null;
 
   constructor(private rand: Rand) {}
 
@@ -39,6 +40,8 @@ export class SetPieces {
       beat: q ? q[QS.beat] : 0, bolts: l ? l[LS.bolts] : 0, falter: l ? l[LS.falter] : 0, ring: ringPhase(w),
       // (it is aimed at somebody for the last moment before it falls)
       aim: l && l[LS.next] <= T(LAMP.picks) ? l[LS.aim] : 0, next: l ? l[LS.next] : 0,
+      rifts: w.magic ? [...w.magic.st] : [], wide: !!w.court && w.court.state[CF.phase] !== FIGHT.near,
+      lit: w.home ? Array.from(w.seats.active, (_, s) => lanternFor(w, s)) : [],
       wagons: w.wagons ? WAGON.at.map((_, k) => wagonOf(w, k).phase) : [],
     };
     const was = this.was;
@@ -60,6 +63,20 @@ export class SetPieces {
       else if (p === WAGON_PHASE.wreck) out.push({ x: g.x + WAGON.long, y: g.y, make: () => composeWagonCrash(r) });
     });
     if (now.ring === RING_PHASE.rises && was.ring === RING_PHASE.hangs) { const [x, y] = onRing(w, 0, LOOSE.foot); out.push({ x, y, make: () => composeRingLand() }); }
+    if (w.magic) {
+      const m = w.magic;
+      // (they see it from across the court)
+      if (now.wide && !was.wide) out.push({ x: m.x[1], y: m.y[1], gain: 1.7, make: () => composePortalRip() });
+      // the last one to go is the loudest
+      now.rifts.forEach((st, k) => { if (st === RIFT.shut && was.rifts[k] !== RIFT.shut) out.push({ x: m.x[k], y: m.y[k], gain: now.rifts.some((o) => o === RIFT.open || o === RIFT.hauling) ? 0.55 : 1, make: () => composePortalSnap(r) }); });
+    }
+    now.lit.forEach((lit, s) => {
+      const before = was.lit[s] ?? -1, at = lanternAt(w, s);
+      // (put away while its wizard is off elsewhere)
+      if (lit < LETTER.lifts || before < 0 || before >= LETTER.breaks || !w.seats.active[s] || !at || Math.hypot(w.bodies.x[s] - at[0], w.bodies.y[s] - at[1]) > LETTER.away) return;
+      if (before < LETTER.lifts) out.push({ x: at[0], y: at[1], seat: s, make: () => composeLetterLift() });
+      else if (lit >= LETTER.breaks) out.push({ x: at[0], y: at[1], seat: s, make: () => composeLetterOpen() });
+    });
     return out;
   }
 

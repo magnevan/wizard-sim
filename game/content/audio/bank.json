@@ -118,6 +118,10 @@
     {"id": "crystal-falter", "src": "made/crystal-falter.ogg"},
     {"id": "ring-land", "src": "made/ring-land.ogg"},
     {"id": "lantern-home", "src": "made/lantern-home.ogg"},
+    {"id": "portal-rip", "src": "made/portal-rip.ogg"},
+    {"id": "portal-snap", "src": "made/portal-snap.ogg"},
+    {"id": "letter-lift", "src": "made/letter-lift.ogg"},
+    {"id": "letter-open", "src": "made/letter-open.ogg"},
     {"id": "crystal-wild", "src": "made/crystal-wild.ogg", "loop": 5.5},
     {"id": "ring-grind", "src": "made/ring-grind.ogg", "loop": 6.4},
     {"id": "wagon-roll", "src": "made/wagon-roll.ogg", "loop": 6.3}

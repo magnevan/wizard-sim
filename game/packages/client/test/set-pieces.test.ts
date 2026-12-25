@@ -1,6 +1,7 @@
 /** The sounds of the opening's second half (audio/set-pieces.ts), against the real opening. */
 import { describe, expect, it } from 'vitest';
-import { EV, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
+import { CF, EV, FIGHT, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, lanternAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
+import { LETTER } from '../src/letter-beats';
 import { SetPieces, hushed } from '../src/audio/set-pieces';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
 import { CENTRE, seeded, type Listener } from '../src/audio/variation';
@@ -115,6 +116,39 @@ describe('the court\'s ring', () => {
     expect(hush).toBe(T(LOOSE.hush));
     expect(quiet).toBeGreaterThan(hush / 2); expect(quiet).toBeLessThan(hush);
   });
+});
+
+describe('the court\'s portals', () => {
+  it('rip once as the wide one is hauled open, and snap as they shut, the last one loudest', () => {
+    const w = opening('court'), p = new SetPieces(seeded(1)), m = w.magic!, names = (): [string, number | undefined][] => p.step(w).map((b) => [b.make().name, b.gain]);
+    go(w);
+    m.st[0] = m.st[1] = RIFT.open;
+    p.step(w);
+    w.court!.state[CF.phase] = FIGHT.widens; expect(names().map(([n]) => n)).toEqual(['portal:rip']);
+    w.court!.state[CF.phase] = FIGHT.pours; expect(names()).toEqual([]);
+    m.st[0] = RIFT.shut; const [near] = names();
+    m.st[1] = RIFT.shut; const [last] = names();
+    expect([near[0], last[0]]).toEqual(['portal:snap', 'portal:snap']);
+    expect(last[1]!).toBeGreaterThan(near[1]!);
+    expect(names()).toEqual([]);
+  });
+});
+
+describe('the letter', () => {
+  const after = (off: number): [string, number][] => {
+    const w = opening('end'), p = new SetPieces(seeded(1)), out: [string, number][] = [];
+    go(w);
+    const [x, y] = lanternAt(w, 0)!, st = w.home!.state;
+    st[0] = Math.max(st[0], 1); w.home!.seat[0] = st[0];
+    for (let t = 0; t < T(LETTER.opens); t++) { put(w, x + off, y + 1); st[0]++; for (const b of p.step(w)) if (b.seat === 0) out.push([b.make().name, t / T(1)]); }
+    return out;
+  };
+  it('is lifted, and its seal breaks, as they do in the picture', () => {
+    const [lift, open, ...rest] = after(0);
+    expect([lift[0], open[0], rest]).toEqual(['letter:lift', 'letter:open', []]);
+    expect(lift[1]).toBeCloseTo(LETTER.lifts, 1); expect(open[1]).toBeCloseTo(LETTER.breaks, 1);
+  });
+  it('makes no sound with its wizard off elsewhere', () => { expect(after(LETTER.away + 3)).toEqual([]); });
 });
 
 it('nothing sounds for what was there when you came, and nothing twice after a replay', () => {

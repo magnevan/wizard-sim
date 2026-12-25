@@ -4,7 +4,7 @@
  * wizards stands at their lantern. It holds nobody, and folds away on "Stay a while" or as they walk off, to open again when they come back to their lantern.
  */
 import { MAX_SEATS, atLantern, lanternAt, lanternFor, type World } from '@wizard-sim/sim';
-import { LETTER } from './view3d/homecoming';
+import { LETTER } from './letter-beats';
 
 /** The letter's words, picked by the user. why: design/2026-12-24-the-way-back */
 export const LETTER_TEXT = { head: 'Your posting', line: 'Wherever the wells are failing.' } as const;

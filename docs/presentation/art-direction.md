@@ -21,14 +21,14 @@ One colour, shape and movement for each element, the same in its spells, its pow
 |---|---|---|---|
 | Fire | white-yellow through orange to deep red | hollow tongues, bright at the edge | raging, never still |
 | Water | foam white, aqua, deep teal; never purple, no glow of its own | one broad smooth sheet or ribbon | flows on without a break |
-| Cold | white and pale cyan to steel blue | thin sharp points, frost stars | still; mist sinks off it |
+| Cold | white and pale cyan to steel blue | thin sharp points, frost stars | spreads at one steady speed, then stands dead still; mist sinks off it |
 | Lightning | white core, pale lavender glow; never magenta | a jagged forked bolt | frozen in place, then gone |
 | Earth | ochre to dark brown, in dark values; no glow | heavy cut blocks | slow and weighty, then a drop |
 | Life | spring green and gold-white; never neon | a curling shoot, leaves | grows and streams upward |
 | Arcane | magenta to white-hot, a dark violet rim | exact circles, runes, shards | turns in even steps |
 | Shield | clear glass, amber-gold lines | one curved pane | calm until touched |
 
-What doesn't follow this yet: the Lightning and Arcane sources are the same strong violet, and Arcane's banner is violet too.
+What doesn't follow this yet: the Lightning and Arcane sources are the same strong violet, Arcane's banner is violet too, Water's banner is royal blue, and Lightning has no banner.
 
 ## Power sources
 
@@ -36,9 +36,9 @@ What the story and the code call wells. **They are not wells of water**, and not
 
 **Held, never touched.** Something of the element hangs in an empty gap, and what people built leans in to hold it without touching it.
 
-- **What hangs** is the element's own shape from the table above. It can be a crystal, but it doesn't have to be.
+- **What hangs** is made of light or solid matter, in the element's own shape from the table above. It can be a crystal, but it doesn't have to be. Water's is a ribbon of light that moves like a current: no drops, splashes, wet stone or surface to look into.
 - **What holds it** belongs to whoever built it: brass arms at the academy, rope and timber in a village, bones and chain for a cult.
-- **Its condition shows.** Steady hangs level. Failing sinks and leans towards its frame, and flickers. Running wild outgrows the frame. Dead is an empty frame.
+- **Its condition shows.** Steady hangs level. Failing sinks and leans towards its frame, and flickers. Running wild outgrows the frame. Dead is dark, with nothing hanging; pieces may lie by the frame so that it looks like something you can mend.
 - **What it powers is visibly joined to it:** a shaft, a cable, a carved channel.
 - **From across the screen** a player can tell that it's a power source, which element it is, whether it's all right, what it powers, and where to stand to mend it.
 
@@ -46,9 +46,11 @@ What the story and the code call wells. **They are not wells of water**, and not
 
 *An early painting of the four conditions. Failing is too close to steady here; it needs a clearer lean.*
 
-Shield, Arcane and Fire fit the rule as they stand in the game. Life nearly does: its crystal sits on its base. Water, Cold, Lightning and Earth need a new look. The paintings below wait for the user's yes, and nothing is built from them before that.
+Shield, Arcane and Fire fit the rule as they stand in the game, and keep their approved looks, broken and dead ones included ([Fire](../decisions/design/2026-12-22-battery-crystal.md), [Shield](../decisions/design/2026-12-23-the-shield-wells-look.md)). Life nearly does: its crystal sits on its base. Water, Cold, Lightning and Earth need a new look. The paintings below wait for the user's yes, and nothing is built from them before that. Until then the looks in the game stand, such as [Water's ring of glass](../decisions/design/2026-12-23-the-basins-look.md).
 
 ![The eight power sources: Fire, Shield and Arcane as they are in the game, and Life, Water, Cold, Lightning and Earth painted over pictures of the game](../reference/art-direction-2026-12-25-power-sources.jpg)
+
+*What to change when they're built: the bolt must not touch the arch above it, and its glow should be paler; the blocks of Earth shouldn't glow; Water's shaft should reach the chain house.*
 
 ## People and enemies
 

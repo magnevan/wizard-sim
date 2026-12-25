@@ -1,5 +1,5 @@
 ---
-status: superseded
+status: parked
 pillars: [5]
 related: [../../tools/art-styles/]
 ---

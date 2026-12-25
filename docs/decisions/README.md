@@ -286,6 +286,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)
 - 2026-12-25 · [A whole road of generated land is one kit scene, and its places are data](code/2026-12-25-a-road-of-generated-land-as-a-room.md)
 - 2026-12-25 · [The sergeant's lesson waits 8 s for a friend, then goes on](code/2026-12-25-lesson-waits-for-friends.md)
+- 2026-12-25 · [A game master's moves on the trip refuse for themselves](code/2026-12-25-moves-on-the-trip.md)
 - 2026-12-25 · [An enemy with no field finds its own way round the rock beside it](code/2026-12-25-way-round-without-a-field.md)
 - 2026-12-25 · [X answers at least 1.2 u past where a wizard touches the thing](code/2026-12-25-x-reaches-past-the-touch.md)
 - 2026-12-24 · [A goblin's glass is a barrier with a pool, and a portal is a row of bodies only Arcane can touch](code/2026-12-24-enemies-hold-magic.md)

@@ -4,12 +4,12 @@ P=tools/sprites-3d/props.py
 # slug: render options (props and grafted parts on bones, size, and a clip's body turn or bow release)
 declare -A OPTS=(
   [raider-hooded]="--add=tools/sprites-3d/raider_codex.py:blade"
-  [raider-goggles]="--prop=$P:knife@RightHand"
+  [raider-goggles]="--fists=Right:0.62 --prop=$P:knife@RightHand"
   [shaman]=""   # his staff is drawn by the game (view3d/enemy-magic.ts; shaman_staff.py; export.sh only)
   [torchbearer]=""   # his straw and torch are drawn by the game (view3d/torchbearers.ts; torch_gear.py; export.sh only)
-  [archer]="--prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
-  [shieldbearer]="--prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"
-  [hooker]="--prop=$P:hook@RightHand --prop=$P:lantern@Spine02 --prop=$P:lantern-cap@Spine02 --show=hook"   # (one makes off with the tower's lantern: view3d/garden.ts)
+  [archer]="--fists=Left:0.73 --prop=$P:bow@LeftHand --release=archery_shot:39 --yaw=archery_shot:-90:14:30:48:58"   # the clip shoots out of its left side
+  [shieldbearer]="--fists=Right:0.68 --fists=Left:0.75 --prop=$P:spear@RightHand --prop=$P:shield@LeftForeArm"
+  [hooker]="--fists=Right:0.74 --prop=$P:hook@RightHand --prop=$P:lantern@Spine02 --prop=$P:lantern-cap@Spine02 --show=hook"   # (one makes off with the tower's lantern: view3d/garden.ts)
   [chieftain]="--fists=Right:1.4 --prop=$P:maul@RightHand --canvas=96 --height=1.8"   # (the fist: props.py CHIEF_FIST)
   [wizard]="--prop=$P:staff~0.1@RightHand --firm=sword_slash --canvas=64 --height=1.28"   # 1.4x the code wizard (the user: 1.7 too big)
   [sergeant]="--prop=$P:sergeant-maul@RightHand --height=1.5"   # the guards' yard's drill sergeant (export.sh only)
@@ -19,7 +19,7 @@ declare -A OPTS=(
   # the water well's keeper, as tall as the wizard in his hat
   [well-keeper]="--height=1.24 --prop=$P:wrench@RightHand"
   # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
-  [nurse]="--height=1.2" [guard]="--height=1.3 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
+  [nurse]="--height=1.2" [guard]="--height=1.3 --fists=Right:1.2 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
   # (two of them bring what they fought with to the freed well; hidden unless the game asks, view3d/patients.ts)
   [wounded]="--height=1.28 --prop=$P:soldier-bow@Spine02 --show=none" [wounded2]="--height=1.22 --prop=$P:soldier-shield@LeftForeArm --show=none"
 )

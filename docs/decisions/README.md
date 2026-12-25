@@ -228,6 +228,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-25 · [The goblins fight with scrap and the academy's people with proper gear](design/2026-12-25-eight-new-weapons.md)
 - 2026-12-25 · [The game has one art direction page, and power sources are "held, never touched"](design/2026-12-25-one-art-direction.md)
 - 2026-12-25 · [The big goblin carries quarry stone strapped onto a branch](design/2026-12-25-the-big-goblins-hammer.md)
 - 2026-12-24 · [Rain wets the ground it falls on, and ice is a clear sheet over it](design/2026-12-24-rain-wets-the-ground.md)

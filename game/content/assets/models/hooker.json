@@ -78,7 +78,7 @@
  "show": [
   "hook"
  ],
- "tris": 5000,
+ "tris": 4999,
  "bones": [
   "Hips",
   "Spine02",

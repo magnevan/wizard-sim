@@ -8,17 +8,18 @@
  */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { DEPTH, HASH, MARCH, NOISE } from '../../game/packages/client/src/view3d/fx/glsl';
-import { premulMaterial } from '../../game/packages/client/src/view3d/fx/particles';
-import { FX_U } from '../../game/packages/client/src/view3d/fx/stage';
-import type { SprayIn } from '../../game/packages/client/src/view3d/fx/from-sim';
+import { optNum } from '../../dev-options';
+import type { SprayIn } from './from-sim';
+import { DEPTH, HASH, MARCH, NOISE } from './glsl';
+import { premulMaterial } from './particles';
+import { FX_U } from './stage';
 
 /** The box (u), and how many cells of wind and of heat fill it (x, up, z). FINE cells of heat fit along one of wind. */
 const SIZE = new THREE.Vector3(16, 4, 16);
 const WIND = { n: new THREE.Vector3(64, 16, 64), cols: 4, rows: 4 };
-// (a phone gets 2; ?fine= sets it)
-const COARSE = matchMedia('(pointer: coarse)').matches;
-const FINE = Math.min(4, Math.max(0, Math.round(Number(new URLSearchParams(location.search).get('fine'))))) || (COARSE ? 2 : 3);
+// (a phone gets 2; ?fluidfine= sets it)
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const FINE = Math.min(4, Math.max(1, Math.round(optNum('fluidfine', COARSE ? 2 : 3))));
 const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
 const CELL = SIZE.x / WIND.n.x;
 /** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
@@ -511,7 +512,6 @@ export interface Emit { a: readonly [number, number, number]; b: readonly [numbe
 export interface Ground { at: ((x: number, z: number) => number) | null; x: number; z: number; emits?: readonly Emit[]; cell?: number; life?: number }
 
 type RT = THREE.WebGLRenderTarget;
-type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor?: number, kind?: Kind, ground?: Ground | null];
 const target = (g: { n: THREE.Vector3; cols: number; rows: number }, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter): RT =>
   new THREE.WebGLRenderTarget(g.n.x * g.cols, g.n.z * g.rows, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: filter, magFilter: filter, depthBuffer: false, generateMipmaps: false });
 
@@ -579,6 +579,7 @@ export class FluidFlame {
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lay);
     sheet.frustumCulled = false; sheet.renderOrder = 3;
     sheet.onBeforeRender = (r, _s, cam) => {
+      if (FX_U.uGraded.value) return;   // the grade's mask: the same picture again
       const keep = r.getRenderTarget(), auto = r.autoClear, col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(), W = keep?.width ?? r.domElement.width, H = keep?.height ?? r.domElement.height;
       this.pic.setSize(Math.max(1, Math.round(W * LOOK.res)), Math.max(1, Math.round(H * LOOK.res)));
       const res = FX_U.uRes.value, was = res.clone(); res.set(this.pic.width, this.pic.height);
@@ -602,21 +603,6 @@ export class FluidFlame {
 
   private pass(r: THREE.WebGLRenderer, name: string, to: RT): void { this.quad.material = this.mats[name]; r.setRenderTarget(to); this.quad.render(r); }
 
-  /** What the last steps cost on the graphics card (ms), where the browser can tell; 0 until known. */
-  ms = 0;
-  private asked: WebGLQuery | null = null;
-  private timed(r: THREE.WebGLRenderer, work: () => void): void {
-    const gl = r.getContext() as WebGL2RenderingContext, x = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    if (this.asked && gl.getQueryParameter(this.asked, gl.QUERY_RESULT_AVAILABLE)) {
-      const v = gl.getQueryParameter(this.asked, gl.QUERY_RESULT) / 1e6;
-      if (!gl.getParameter(x.GPU_DISJOINT_EXT)) this.ms = this.ms ? this.ms * 0.95 + v * 0.05 : v;
-      gl.deleteQuery(this.asked); this.asked = null;
-    }
-    if (!x || this.asked) { work(); return; }
-    const q = gl.createQuery()!;
-    gl.beginQuery(x.TIME_ELAPSED_EXT, q); work(); gl.endQuery(x.TIME_ELAPSED_EXT); this.asked = q;
-  }
-
   /** Empty air. */
   clear(r: THREE.WebGLRenderer): void {
     const keep = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha();
@@ -630,12 +616,7 @@ export class FluidFlame {
    * One step of dt seconds: `spray` as the sim has it (null: not casting), `hand` where the flame leaves the caster, and
    * the bodies it has to go round.
    */
-  step(r: THREE.WebGLRenderer, ...rest: Rest): void {
-    // (idle air costs nothing, and would drag the figure down)
-    if (rest[1] || this.blast || rest[6]?.at || this.idle < REST - 0.1) this.timed(r, () => this.advance(r, ...rest)); else this.advance(r, ...rest);
-  }
-
-  private advance(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor = 0, kind: Kind = 'fire', ground: Ground | null = null): void {
+  step(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor = 0, kind: Kind = 'fire', ground: Ground | null = null): void {
     const S = this.S;
     let b = this.blast;
     const run = b ? RUN * Math.min(3, Math.max(0.7, b.r / RUN_R)) : 1;
@@ -748,5 +729,18 @@ export class FluidFlame {
     lo.x = Math.max(lo.x, this.lo.x); lo.z = Math.max(lo.z, this.lo.z); hi.x = Math.min(hi.x, this.hi.x); hi.z = Math.min(hi.z, this.hi.z);
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
     D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
+  }
+
+  /** Whether anything still burns, falls or hangs in the air. */
+  get busy(): boolean { return this.idle < REST || !!this.blast; }
+
+  /** Let go of everything in the air: the next cast starts in an empty box. */
+  forget(): void { this.idle = 1e9; this.blast = null; this.placed = false; this.fresh = true; this.group.visible = false; }
+
+  dispose(): void {
+    for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark, this.curl, this.div, this.fwd, this.bwd, this.pic]) t.dispose();
+    for (const m of Object.values(this.mats)) m.dispose();
+    for (const o of [...this.group.children, this.mesh] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+    this.mask.dispose(); this.quad.dispose();
   }
 }

@@ -1,6 +1,6 @@
 /**
  * The page: the game's own wizard, goblins, camera, light and sim, with the flamethrower, the Fire nova and the Fire burst drawn as today or by the fluid
- * solver (fluid.ts), switched live. The spell itself is the sim's either way. README.md says how to run it.
+ * solver (view3d/fx/fluid.ts in the game), switched live. The spell itself is the sim's either way. README.md says how to run it.
  */
 import * as THREE from 'three';
 import { AIM_UNIT, ARCH, BTN, CELL, EL, KEYED_EL, KIND, MAX_SEATS, NO_INPUT, PHASE, QUEUE_MAX, SURF, ZONE, atan2Turns, createWorld, devRefillRunes, devSpawnEnemy, devStage, quantize, specOf, step, type World } from '@wizard-sim/sim';
@@ -15,7 +15,7 @@ import { isColdBurst, isColdNova, isFireBurst, isFireNova, isLifeNova, isSteamBu
 import { flames } from '../../game/packages/client/src/view3d/burning';
 import { CampfireView } from '../../game/packages/client/src/view3d/campfire';
 import { sprayDrop } from '../../game/packages/client/src/spray-drop';
-import { FluidFlame, LOOK, type Body, type Emit, type Ground, type Kind } from './fluid';
+import { FluidFlame, LOOK, type Body, type Emit, type Ground, type Kind } from '../../game/packages/client/src/view3d/fx/fluid';
 import floorUrl from '../../game/content/generated/textures/cobble.png?url';
 
 type Spell = 'spray' | 'nova' | 'burst' | 'patch' | 'ball' | 'camp';
@@ -224,7 +224,7 @@ if (FILM) {
     if (t - shown > 500) {
       shown = t;
       const say = (k: 'Today' | 'Fluid'): string => { const all = rate[k], ms = all.reduce((a, b) => a + b, 0); return `${k} ${ms < 1500 ? '…' : Math.round((all.length * 1000) / ms)}`; };
-      $('fps').textContent = `${say('Today')}   ${say('Fluid')}   frames a second${fluid && flame.ms ? `, simulation ${flame.ms.toFixed(1)} ms` : ''}`;
+      $('fps').textContent = `${say('Today')}   ${say('Fluid')}   frames a second`;
     }
     requestAnimationFrame(loop);
   };

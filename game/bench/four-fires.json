@@ -1,0 +1,18 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "four-fires",
+  "note": "The court's plaza: four wizards at once with nothing but Fire (sprays, then novas, then bursts) at 12 goblins held round one spot. The worst case for the fluid fire (--query fluidfire=1) against today's.",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 900,
+  "setup": ["place 0 88 92", "place 1 92 96", "place 2 98 96", "place 3 102 92", "hold", "spawn swarmer 12 95 88 6"],
+  "each": ["god", "keep swarmer 12 95 88 6"],
+  "casts": [
+    "fire+fire+fire/force@95,88;fire+fire+fire/area;fire+fire+fire/weapon@95,88",
+    "fire+fire+fire/force@95,88;fire+fire+fire/area;fire+fire+fire/weapon@95,88",
+    "fire+fire+fire/force@95,88;fire+fire+fire/area;fire+fire+fire/weapon@95,88",
+    "fire+fire+fire/force@95,88;fire+fire+fire/area;fire+fire+fire/weapon@95,88"
+  ]
+}

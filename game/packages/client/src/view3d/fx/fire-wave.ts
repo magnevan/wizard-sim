@@ -67,7 +67,7 @@ export const FIRE_WAVE = {
 const lifeOf = (): number => FIRE_WAVE.scorchEnd + 0.1;
 
 /** A burst's or a ring's wave: a ring is a fan of half-angle π. */
-interface Wave { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
+export interface Wave { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
 const SMOKE_CAP = 90, SPARK_CAP = 96, EMBER_CAP = 700;
 
@@ -480,7 +480,7 @@ class Slot {
   }
 
   /** Draw wave `w` at age `age` s; `heightAt` reads the floor (sim x, y). Returns the light's strength (0: none). */
-  draw(w: Wave, age: number, heightAt: (x: number, y: number) => number): number {
+  draw(w: Wave, age: number, heightAt: (x: number, y: number) => number, fluid = false): number {
     const r = w.rec;
     if (this.wave !== w) { this.wave = w; this.covered = ''; }
     // (the lotus's arc has its own gas, whatever its runes: FIRE_WAVE.wall)
@@ -518,6 +518,7 @@ class Slot {
     if (this.P.uArc.value > 0.5) this.smoke.mesh.visible = false;   // Arcane: no smoke
     this.sparks.u.uCount.value = w.ring || w.splash ? SPARK_CAP : Math.round(SPARK_CAP * 0.45); this.sparks.count = SPARK_CAP; this.sparks.mesh.visible = age < 0.6;
     this.flash.count = 1; this.flash.mesh.visible = age < 0.17;
+    if (fluid) this.sheet.visible = this.smoke.mesh.visible = this.embers.mesh.visible = this.sparks.mesh.visible = false;
     // the ground: the hot line under the front, then the scorch
     const qq = Math.min(1, q), Rn = q <= 1 ? frontR(r.r, qq) : r.r * (1 + FIRE_WAVE.overrun * (1 - Math.exp(-(q - 1) * 2.2)));
     const [cx, cy] = w.ring ? centerAt(r, age) : [r.x, r.y];
@@ -528,6 +529,7 @@ class Slot {
     const Tb = FIRE_WAVE.burstLead * Tr;
     this.D.uShock.value = Math.min(r.r * (1 + FIRE_WAVE.overrun), frontR(r.r, (age / FIRE_WAVE.burstLead + 0.02) / Tr) + FIRE_WAVE.burstAhead);
     this.D.uShockA.value = age < Tb * 1.1 ? Math.min(1, age * 40) * (1 - 0.7 * Math.min(1, age / (Tb * 1.1))) * (age > Tb ? 1 - (age - Tb) / (Tb * 0.1) : 1) : 0;
+    if (fluid) this.D.uShockA.value = 0;   // (a drawn circle beside the fluid's ragged front)
     this.D.uHot.value = Math.exp(-Math.max(0, age - Tr * 0.5) * 2.2) * Math.min(1, q * 2);
     this.D.uScorch.value = Math.min(1, q * 1.5) * (1 - Math.min(1, Math.max(0, (age - FIRE_WAVE.scorchHold) / (FIRE_WAVE.scorchEnd - FIRE_WAVE.scorchHold))));
     if (w.wall) { this.D.uHot.value *= FIRE_WAVE.wall.hot; this.D.uScorch.value *= FIRE_WAVE.wall.scorch; }
@@ -555,6 +557,8 @@ export class FireWaves {
   private readonly slots: SlotPool<Slot>;
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
+  /** Shown each live wave and its age (s): true if the fluid draws its flames (fluid-fire.ts), so only its light and scorch are drawn here. */
+  fluid: ((w: Wave, age: number) => boolean) | null = null;
 
   /**
    * `element`: EL.fire (the Fire ring and burst) or EL.arcane (the same wave in Arcane's colours). One slot is made up
@@ -627,7 +631,7 @@ export class FireWaves {
     live.sort((a, b) => b.rec.tick - a.rec.tick);
     this.slots.each(live.length, (s, i) => {
       const wv = live[i];
-      const age = t - wv.rec.tick / 60, front = s.draw(wv, age, this.heightAt);
+      const age = t - wv.rec.tick / 60, front = s.draw(wv, age, this.heightAt, this.fluid?.(wv, age) ?? false);
       if (!lights) return;
       const r = wv.rec, [cx, cy] = wv.ring ? centerAt(r, age) : [r.x, r.y];
       if (age < 0.16) lights.add(cx, this.heightAt(cx, cy) + 0.9, cy, this.element === EL.arcane ? 0xf0c8ff : 0xffd9a0, age < 0.06 ? 10 : 5, r.r + 3);

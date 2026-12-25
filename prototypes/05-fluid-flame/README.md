@@ -29,6 +29,6 @@
      On the user's phone the same version ran at 29 frames a second against today's 43. Since then it is drawn smaller again (half size, 0.42 on a phone) and strides faster through empty air and smoke; not timed yet. All of this is for one flame: four wizards casting would each need a box of their own, or share one.
    - One step is 20 passes over 65,000 cells of wind and 3 over 1.8 million cells of heat (0.5 million on a phone, with 12 passes of wind), and stops early where the air is empty.
 
-- `fluid.ts` is the fire: Stam's Stable Fluids (1999) with vorticity confinement, in WebGL2 passes, and the ray march that draws it. `LOOK` holds its dials; each can be set in the address (`?swirl=30&life=1`), and `?fine=2` sets how fine the heat grid is.
+- The fire itself is the game's, `game/packages/client/src/view3d/fx/fluid.ts` (behind `?fluidfire=1` there): Stam's Stable Fluids (1999) with vorticity confinement, in WebGL2 passes, and the ray march that draws it. `LOOK` holds its dials; each can be set in the page's address (`?swirl=30&life=1`), and `?fluidfine=2` sets how fine the heat grid is.
 - `page.ts` is the place: the game's own sim, wizard, goblins, camera, light and today's flame. The fluid look keeps today's glow on the floor and its drifting ash.
 - A published page may not load `.glb` files, or fetch the `blob:` links three.js reads a model's pictures through. `serve.mjs build` works round both.

@@ -765,7 +765,7 @@ export class View3D implements GameView {
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
     this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
-    this.bodies.standAt = (i) => this.batteryView.standAt(w, i);
+    this.bodies.standAt = (i) => (w.magic && this.magic?.behind(w, i, alpha) ? false : this.batteryView.standAt(w, i));
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
@@ -907,7 +907,7 @@ export class View3D implements GameView {
       this.torchbearers?.sync(w, (w.clock[0] + alpha) / 60, this.bodies, ground);
       prof.end();
       prof.begin('enemy magic');
-      if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam.position, ground); else this.magic?.hide();
+      if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam, ground); else this.magic?.hide();
       prof.end();
       prof.begin('snow');
       if (w.mainGate) (this.snow ??= new SnowView(this.scene, w)).sync(w, (w.clock[0] + alpha) / 60, this.camera.target); else this.snow?.hide();

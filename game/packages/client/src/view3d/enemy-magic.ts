@@ -1,7 +1,6 @@
 /**
- * Magic that goblins hold, drawn (sim enemy-magic.ts): a shaman's flat pane of clear green glass, and a portal: the air torn
- * open like cloth, with the warband's camp, a painted picture, to see through it. The goblin himself is drawn with the others
- * (bodies.ts); here he gets his staff.
+ * Magic that goblins hold, drawn (sim enemy-magic.ts): a shaman's flat pane of clear green glass, and the portals
+ * (portal.ts). The goblin himself is drawn with the others (bodies.ts); here he gets his staff.
  *
  * His glass is nothing like Shield's gold (fx/force-field.ts) on purpose: nobody should take it for a friend's.
  *
@@ -9,40 +8,22 @@
  * so a rewind takes it back.
  */
 import * as THREE from 'three';
-import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, riftHeld, riftHeldBy, type World } from '@wizard-sim/sim';
-import campUrl from '../../../../content/assets/shaman/camp.jpg?url';
+import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, riftHeldBy, type World } from '@wizard-sim/sim';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
 import type { Bodies3D } from './bodies';
 import { SHAMAN } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
 import { TickList } from './fx/tick-list';
+import { HASH, STEP, Tear, flinch, nextOne, type Leaver } from './portal';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
 /** The pane, u: how tall and how thick, and s it takes to rise, to sink again when it is let go, and its shards to be gone. */
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
-/** The portal: u it stands high and that for each u of its half width, room beside it for the cloth, and over it for each u it stands high, s it takes to close, and how open a rip is. */
-const TEAR = { high: 3, more: 0.55, room: 1.3, over: 0.5, shuts: 0.42, rip: 0.07 } as const;
-/**
- * A portal with nobody at it, a door left ajar: how open it hangs, and the goblins' hands that tug at it from inside. s from one
- * time to the next, to a hand's coming out, to each tug (and how long one lasts) and to its slipping back; how much a tug opens it.
- */
-const AJAR = { open: 0.62, every: 5.5, out: 0.25, tugs: [0.7, 1.25, 2], tug: 0.45, gone: 2.8, gives: 0.09 } as const;
-/** s a flinch lasts. */
-const FLINCH = 0.4;
-/** s a goblin takes to step out, and u behind the portal it starts from. */
-const STEP = { s: 0.4, from: 1.1 } as const;
 const SHAMANS = 8, UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
-
-const HASH = /* glsl */ `
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 h22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
-float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-`;
 
 const PANE_VERT = /* glsl */ `
 varying vec3 vAt; varying vec3 vN; varying vec3 vWorld;
@@ -133,99 +114,6 @@ function shardGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-const TEAR_VERT = /* glsl */ `
-varying vec2 vAt; varying vec3 vRay;
-void main() { vAt = position.xy; vRay = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-// why: code/2026-12-24-portal-torn-cloth
-/** The hole: x along the ground from its middle, y up, u. Its rim is torn cloth; inside, the camp at dusk, which shifts as you walk past. */
-const TEAR_FRAG = /* glsl */ `
-varying vec2 vAt; varying vec3 vRay;
-uniform vec2 uHalf; uniform float uT, uOpen, uHeld, uFlash, uSeed; uniform sampler2D uCamp;
-${HASH}
-float fbm(vec2 p) { return .55 * vnoise(p) + .28 * vnoise(p * 2.1 + 7.) + .17 * vnoise(p * 4.3 + 3.); }
-/** The goblins' camp at dusk (camp.jpg), drawn wider than the hole: opening it uncovers more, and what is far off shifts less as you walk past. */
-const float CAMP_HIGH = 6.;
-const vec2 NEAR_FIRE = vec2(.518, .42), FAR_FIRE = vec2(.455, .625);
-vec3 camp(vec2 p) {
-  vec2 v = vRay.xy / max(.4, -vRay.z), at = vec2(.518 + p.x / (CAMP_HIGH * 1.792), .10 + p.y / CAMP_HIGH);
-  at.x += clamp(v.x, -1.5, 1.5) * mix(.03, .12, smoothstep(.3, .8, at.y));
-  // the flames lick and what they light breathes with them; the rest is a still picture
-  vec2 a = (at - NEAR_FIRE) * vec2(1.792, 1.), b = (at - FAR_FIRE) * vec2(1.792, 1.);
-  float lick = max(1. - smoothstep(.03, .09, length(a * vec2(1.3, .8))), 1. - smoothstep(.03, .08, length(b * vec2(1.3, .8))));
-  at.x += (vnoise(vec2(at.x * 40., at.y * 26. - uT * 4.5)) - .5) * .014 * lick;
-  float beat = .55 * vnoise(vec2(uT * 5., 1.)) + .45 * vnoise(vec2(uT * 11., 7.)) - .5, lit = exp(-dot(a, a) * 14.) + exp(-dot(b, b) * 22.);
-  return texture2D(uCamp, clamp(at, .002, .998)).rgb * (1. + .5 * beat * min(1., lit));
-}
-/** The torn edge at angle a (radians up from the ground at the right): 1 on a smooth arch. Straight pulls between uneven snags, no two alike. */
-float torn(float a, float n, float seed) {
-  float x = a * n + seed * 3.1, i = floor(x), at = .3 + .4 * h21(vec2(i, seed)), f = fract(x);
-  float lo = h21(vec2(i, seed + 5.)), mid = h21(vec2(i + .5, seed + 9.)), hi = h21(vec2(i + 1., seed + 5.));
-  return f < at ? mix(lo * .45, .45 + .55 * mid, f / at) : mix(.45 + .55 * mid, hi * .45, (f - at) / (1. - at));
-}
-/** Creases: long, uneven, drawn from where the cloth is pulled; along runs down them. 0 in the hollow to 1 on the crest. */
-float crease(float across, float along) {
-  float n = vnoise(vec2(across + .5 * vnoise(vec2(along * 1.3, across * .3)), along * .55 + uSeed)), m = vnoise(vec2(across * 2.7 + 9., along * .8));
-  return clamp((1. - abs(2. * n - 1.)) * .75 + .4 * m - .1, 0., 1.);
-}
-void main() {
-  float k = clamp(uOpen, 0., 1.);
-  vec2 half1 = vec2(max(.05, uHalf.x * k), uHalf.y * mix(.62, 1., smoothstep(0., .7, k)));
-  // a torn arch: up off the floor, then over. The cloth lies between its outer edge (d = 0) and the hole's (d = -wide)
-  vec2 q = vec2(vAt.x / half1.x, vAt.y / half1.y);
-  float a = atan(q.y * 1.15, q.x + .0001), r = pow(pow(abs(q.x), 2.3) + pow(max(q.y, 0.), 2.3), 1. / 2.3), u1 = mix(min(half1.x, half1.y), 1.7, .5);
-  // (a slit's edge has no room for many snags)
-  float b = 1.5708 + (a - 1.5708) * mix(.45, 1., smoothstep(.3, 2.2, half1.x));
-  float stir = mix(.5, 1., uHeld), sway = (vnoise(vec2(a * 3., uT * 1.1)) - .5) * .05 * stir, low = smoothstep(.0, .5, q.y);
-  // whoever holds it pulls at the middle of its sides: it is drawn in there, and the creases gather
-  vec2 pull = vec2(abs(vAt.x) - half1.x * .98, vAt.y - half1.y * .46); float near = exp(-dot(pull, pull) * 2.2) * uHeld;
-  float out1 = 1.02 + .32 * torn(b, 2.15, uSeed) + .035 * torn(b, 8., uSeed + 2.) + sway, d = (r - out1) * u1;
-  // its foot is torn too, just clear of the floor
-  float foot = .03 + .17 * torn(vAt.x * .16 + 2., 9., uSeed + 4.) + .04 * vnoise(vec2(vAt.x * 9., uSeed)); d = max(d, foot - vAt.y);
-  float wide = (.24 + .48 * torn(b + .13, 1.7, uSeed + 11.) + .10 * vnoise(vec2(a * 9., 4.)) + .035 * vnoise(vec2(a * 31., uSeed))) * mix(.75, 1., low) * (1. - .45 * near) + sway;
-  // tatters off the inner edge
-  wide += .17 * torn(b + .4, 7., uSeed + 7.) * low;
-  float up = smoothstep(.1, .9, vAt.y); wide = mix(.10 + .12 * torn(vAt.x * .2, 9., uSeed + 6.), wide, up);
-  float hole = -d - wide, cloth = smoothstep(.015, -.015, d) * smoothstep(.015, -.015, hole), inside = smoothstep(.015, -.015, d) * smoothstep(.0, .2, k);
-  // creases run from the snags at the edge into the hole, and round a holder's fist out of it
-  float f = mix(mix(crease(vAt.x * 2.2, vAt.y * 2.), crease(a * 6.5 + d * .9, d * 2.), up), crease(atan(pull.y, -pull.x + .2) * 3.2, length(pull)), clamp(near * 1.6, 0., .9));
-  vec3 silk = mix(vec3(.018, .008, .055), vec3(.15, .07, .31), f) + vec3(.26, .17, .40) * pow(f, 4.);
-  silk *= mix(.65, 1.15, clamp(.5 + .5 * q.y, 0., 1.));
-  float edge = exp(-abs(d) * 30.), lip = exp(-abs(hole) * 34.), live = .75 + .25 * vnoise(vec2(a * 6., uT * 2.));
-  vec3 light = vec3(.62, .22, 1.5), col = inside > 0. ? camp(vAt) : vec3(0.);
-  // nobody holding it: the camp is still there, dim and far
-  vec3 murk = mix(vec3(.035, .015, .075), vec3(.17, .07, .32), fbm(vAt * .9 + vec2(uT * .12, -uT * .2)));
-  col = mix(mix(murk, col * .8, .72), col, uHeld);
-  col *= mix(.45, 1., smoothstep(0., .5, hole));                                                  // the cloth's own shade on what lies behind it
-  col = mix(col, silk, cloth);
-  col += light * (edge * 1.3 + lip * .5) * live * mix(.45, 1., uHeld);
-  float halo = d > 0. ? exp(-d * 9.) * .55 * live * mix(.5, 1., uHeld) * smoothstep(0., .14, vAt.y) : 0.; col = mix(col, light * .8, step(0., d) * (1. - edge));
-  float al = max(inside, max(halo, edge));
-  col = mix(col, vec3(.34, .05, .95) + vec3(.6, .4, .5) * lip, uFlash * (d < 0. ? .9 : .3));
-  // never a hard end where its sheet stops
-  al *= smoothstep(0., .25, uHalf.x + ${TEAR.room.toFixed(2)} - abs(vAt.x)) * smoothstep(0., .25, uHalf.y * ${(1 + TEAR.over).toFixed(2)} - vAt.y);
-  al *= smoothstep(-.02, .05, vAt.y);
-  if (al < .004) discard;
-  gl_FragColor = vec4(col, al);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-/** What the rim throws on the floor, and the strand from a holder's staff to it. */
-const GLOW_FRAG = /* glsl */ `
-varying vec2 vUv; uniform float uK;
-void main() { float r = length((vUv - .5) * 2.); gl_FragColor = vec4(vec3(.42, .13, .95), uK * pow(max(0., 1. - r), 1.8)); 
-  #include <colorspace_fragment>
-}`;
-const STRAND_FRAG = /* glsl */ `
-varying vec2 vUv; uniform float uK, uT;
-${HASH}
-void main() {
-  float y = (vUv.y - .5) * 2., w = .55 * (vnoise(vec2(vUv.x * 4. - uT * 3., 1.)) - .5) * sin(vUv.x * 3.1416), w2 = .8 * (vnoise(vec2(vUv.x * 5. - uT * 4.1, 9.)) - .5) * sin(vUv.x * 3.1416);
-  float a = exp(-abs(y - w) * 9.) + .6 * exp(-abs(y - w2) * 13.);
-  gl_FragColor = vec4(mix(vec3(.48, .12, 1.1), vec3(1.2, .85, 1.4), clamp(a - .55, 0., 1.)), clamp(a, 0., 1.) * uK);
-  #include <colorspace_fragment>
-}`;
-const UV_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-
 const shader = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more: THREE.ShaderMaterialParameters = {}) =>
   new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...more });
 
@@ -278,103 +166,6 @@ const along = (x1: number, y1: number, x2: number, y2: number, x: number, y: num
   return Math.max(-L / 2, Math.min(L / 2, ((x - (x1 + x2) / 2) * dx + (y - (y1 + y2) / 2) * dy) / L));
 };
 
-let campTexture: THREE.Texture | undefined;
-/** The camp's picture, one for all portals; dark until it is here. */
-function campPicture(): THREE.Texture {
-  if (campTexture) return campTexture;
-  const t = campTexture = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace;
-  const get = (): void => { new THREE.ImageLoader().load(campUrl, (img) => { t.image = img; t.needsUpdate = true; }, undefined, () => { console.warn('no camp behind the portals yet'); setTimeout(get, 5000); }); };
-  get(); return t;
-}
-
-/** A goblin's hand and arm out of the hole on their left, its fingers hooked over the torn edge on to the cloth on their right: knuckles out, with pale claws. x runs across the edge, y up, z to whoever looks. */
-function handGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [], skin = new THREE.Color(0x70892f), deep = new THREE.Color(0x120a20), claw = new THREE.Color(0xe6d9a8);
-  const add = (g: THREE.BufferGeometry, tint: (i: number) => THREE.Color): void => {
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, (_, i) => tint(i).toArray()).flat(), 3)); g.deleteAttribute('uv'); parts.push(g);
-  };
-  /** A limb through `at`, `r` thick at each of them, rounded off at its end. */
-  const limb = (at: [number, number, number][], r: number[], from: THREE.Color, to: THREE.Color): void => {
-    const curve = new THREE.CatmullRomCurve3(at.map((p) => new THREE.Vector3(...p))), N = 12, M = 8, g = new THREE.TubeGeometry(curve, N, 1, M), p = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
-    const thick = (k: number): number => { const f = k * (r.length - 1), i = Math.min(r.length - 2, Math.floor(f)); return r[i] + (r[i + 1] - r[i]) * (f - i); };
-    for (let i = 0; i < p.count; i++) { const k = Math.floor(i / (M + 1)) / N; curve.getPointAt(k, c); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(thick(k)).add(c); p.setXYZ(i, v.x, v.y, v.z); }
-    add(g, (i) => from.clone().lerp(to, Math.floor(i / (M + 1)) / N));
-    const end = at[at.length - 1]; add(new THREE.SphereGeometry(r[r.length - 1], M, 6).translate(...end), () => to);
-  };
-  const back = new THREE.SphereGeometry(1, 14, 10); back.scale(0.21, 0.2, 0.1).rotateZ(0.25).translate(-0.17, -0.02, 0.13); add(back, () => skin);
-  limb([[-0.66, -0.72, -0.3], [-0.5, -0.36, -0.05], [-0.26, -0.07, 0.1]], [0.09, 0.11, 0.13], deep, skin);
-  // (first finger to little one, and the thumb under the edge)
-  for (const [y, far, lift, thin] of [[0.13, 0.3, 0.1, 1], [0.045, 0.37, 0.03, 1.05], [-0.045, 0.34, -0.05, 1], [-0.125, 0.24, -0.11, 0.85]]) {
-    limb([[-0.12, y * 0.9, 0.15], [0.05, y + lift * 0.3, 0.25], [far - 0.07, y + lift * 0.9, 0.17], [far, y + lift * 1.1, 0.07]], [0.062 * thin, 0.06 * thin, 0.05 * thin, 0.04 * thin], skin, skin);
-    limb([[far - 0.01, y + lift * 1.1, 0.085], [far + 0.05, y + lift * 1.2, 0.05], [far + 0.1, y + lift * 1.35, 0.03]], [0.034 * thin, 0.026 * thin, 0.006], claw, claw);
-  }
-  limb([[-0.22, 0.1, 0.14], [-0.12, 0.26, 0.15], [-0.01, 0.33, 0.08]], [0.065, 0.055, 0.042], skin, skin);
-  return mergeGeometries(parts)!;
-}
-/** One of each for every portal's hand. */
-const HAND = handGeometry(), HAND_SKIN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
-const swell = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
-/** The hand at portal k with nobody at it, t s by the clock: which edge it is at (-1, 1), how far out it is and how hard it tugs, 0..1. */
-export function tugging(k: number, t: number): { side: number; out: number; tug: number } {
-  const at = t + k * 2.3, n = Math.floor(at / AJAR.every), s = at - n * AJAR.every;
-  return { side: (n + k) % 2 ? 1 : -1, out: swell(s / AJAR.out) * (1 - swell((s - AJAR.gone) / AJAR.out)), tug: Math.max(0, ...AJAR.tugs.map((q) => (s > q && s < q + AJAR.tug ? Math.sin(Math.PI * (s - q) / AJAR.tug) : 0))) };
-}
-
-class Tear {
-  readonly group = new THREE.Group();
-  private readonly u = { uHalf: { value: new THREE.Vector2(1, 1) }, uT: { value: 0 }, uOpen: { value: 0 }, uHeld: { value: 0 }, uFlash: { value: 0 }, uSeed: { value: 0 }, uCamp: { value: campPicture() } };
-  private readonly glow = { uK: { value: 0 } };
-  private readonly strand = [0, 1].map(() => ({ uK: { value: 0 }, uT: { value: 0 } }));
-  private readonly hole = new THREE.Mesh(new THREE.BufferGeometry(), shader(TEAR_VERT, TEAR_FRAG, this.u));
-  private readonly floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shader(UV_VERT, GLOW_FRAG, this.glow, { blending: THREE.AdditiveBlending }));
-  readonly strands = this.strand.map((u) => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), shader(UV_VERT, STRAND_FRAG, u, { blending: THREE.AdditiveBlending })));
-  private readonly hand = new THREE.Mesh(HAND, HAND_SKIN);
-  private made = -1;
-  /** How far its holders' hold shows, eased by the frame. */
-  private held = 0;
-  constructor() {
-    this.hole.renderOrder = 1; this.floor.renderOrder = 0;
-    for (const m of [this.hole, this.floor, ...this.strands]) m.frustumCulled = false;
-    for (const s of this.strands) s.renderOrder = 2;
-    this.hand.renderOrder = 2;
-    this.group.add(this.hole, this.floor, this.hand);
-  }
-  sync(w: World, k: number, t: number, dt: number, tips: ReadonlyMap<number, THREE.Vector3>, cam: THREE.Vector3, ground: Ground): boolean {
-    const m = w.magic!, st = m.st[k], half = m.half[k], high = TEAR.high + TEAR.more * half, s = (m.t[k] + (t * 60 - w.clock[0])) / 60;
-    for (const r of this.strands) r.visible = false;
-    if (!st || (st === RIFT.shut && s > TEAR.shuts)) return (this.group.visible = false);
-    const fresh = this.made < 0 || !this.group.visible;
-    if (this.made !== half) { this.made = half; this.hole.geometry.dispose(); this.hole.geometry = new THREE.PlaneGeometry(2 * (half + TEAR.room), high * (1 + TEAR.over)).translate(0, (high * (1 + TEAR.over)) / 2, 0); }
-    const on = riftHeld(w, k) ? 1 : 0, q = Math.min(1, s / HEX.haul), hauled = TEAR.rip + (1 - TEAR.rip) * (q * q * (3 - 2 * q)) * (1 - 0.06 * Math.sin(q * 26) * (1 - q));
-    this.held = fresh ? on : this.held + (on - this.held) * (1 - Math.exp(-dt * 5));
-    const shut = st === RIFT.shut ? s / TEAR.shuts : 0, bitten = st === RIFT.shut ? 0 : flinch(w, k, t * 60);
-    const pull = tugging(k, t);
-    this.u.uHalf.value.set(half, high); this.u.uT.value = t; this.u.uSeed.value = k * 1.37 + 0.4;
-    this.u.uOpen.value = st === RIFT.rip ? TEAR.rip : st === RIFT.hauling ? hauled : st === RIFT.shut ? (1 - shut) ** 2 : (AJAR.open + (1 - AJAR.open) * this.held + AJAR.gives * pull.out * pull.tug * (1 - this.held)) * (1 - 0.4 * bitten);
-    this.u.uHeld.value = st === RIFT.shut ? 1 : this.held; this.u.uFlash.value = st === RIFT.shut ? 1 - shut * shut : 0.75 * bitten;
-    this.group.visible = true;
-    this.group.position.copy(ground(m.x[k], m.y[k]));
-    this.group.rotation.y = Math.PI / 2 - m.face[k] * TAU;
-    this.floor.position.set(0, 0.05, 0.7); this.floor.scale.set(half * 2 + 4, 1, 5.2);
-    this.glow.uK.value = (0.22 + 0.4 * this.u.uHeld.value) * Math.min(1, this.u.uOpen.value + 0.25) + this.u.uFlash.value * 0.6;
-    const grips = st === RIFT.open ? pull.out * (1 - this.held) : 0;
-    this.hand.visible = grips > 0.02;
-    if (this.hand.visible) { this.hand.position.set(pull.side * (half * this.u.uOpen.value * 0.98 - 0.62 - 0.4 * (1 - grips)), high * 0.36, 0.04); this.hand.scale.set(pull.side * grips, grips, grips); }
-    this.group.updateMatrixWorld();
-    if (st !== RIFT.shut && on) for (let side = 0; side < 2; side++) {
-      const tip = tips.get(m.by[k * 2 + side]);
-      if (!tip) continue;
-      const to = new THREE.Vector3((side ? -1 : 1) * half * this.u.uOpen.value * 0.96, high * 0.5, 0);
-      // side 1 is to the right of whoever comes out of it, so to the left of whoever looks at it
-      const end = this.group.localToWorld(to), run = end.clone().sub(tip), mesh = this.strands[side], x = run.clone().normalize(), z = cam.clone().sub(tip).cross(x).cross(x).negate().normalize();
-      mesh.visible = true; mesh.position.copy(tip);
-      mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); mesh.scale.set(run.length(), 0.7, 1);
-      this.strand[side].uK.value = 0.9; this.strand[side].uT.value = t + side;
-    }
-    return true;
-  }
-}
-
 /** The staff (tools/sprites-3d/shaman_staff.py): y runs up it from the grip to the crook. Fetched once and tried again until it comes. */
 let staffModel: Promise<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>> | null = null;
 function loadStaff(use: (m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>) => void): void {
@@ -386,9 +177,6 @@ function loadStaff(use: (m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardM
 const HAUL_S = liveMeta(SHAMAN.model)?.clips.haul?.duration ?? 1;
 /** u from the grip to the middle of the crook. */
 const CROOK = 1.18;
-
-/** How hard portal k still flinches from Arcane that couldn't shut it yet, 1 as it bites to 0; t in ticks. */
-export const flinch = (w: World, k: number, t = w.clock[0]): number => Math.max(0, 1 - Math.max(0, t - w.magic!.bit[k]) / T(FLINCH)) ** 2;
 
 /** How he holds himself: a little bent, the staff up in one hand, the other out to the portal he holds; and a goblin stepping out of one starts from behind it. */
 export function shamanBodyFx(w: World, i: number): BodyFx | null {
@@ -417,6 +205,13 @@ function jointsOf(root: THREE.Object3D): THREE.Object3D[] | null {
   return its;
 }
 
+/** The portal that somebody at sim (x, y) has just come out of: the nearest there is, or -1. (Whose he counts as, `from`, may be another's or none.) */
+export function riftAt(w: World, x: number, y: number): number {
+  const m = w.magic!; let best = -1, near = Infinity;
+  for (let k = 0; k < MAX_RIFTS; k++) { const d = Math.hypot(m.x[k] - x, m.y[k] - y); if (m.st[k] !== RIFT.none && d < near) { near = d; best = k; } }
+  return best;
+}
+
 export class EnemyMagicView {
   private readonly root = new THREE.Group();
   private readonly panes: Pane[] = [];
@@ -426,7 +221,10 @@ export class EnemyMagicView {
   private readonly bits = shardGeometry();
   private readonly blows = new TickList<Blow>((r) => r, () => 20);
   private readonly ends = new TickList<End>((r) => r, (r) => (r.broke ? PANE.falls : PANE.sinks));
-  private readonly outs = new TickList<{ tick: number; who: number; dx: number; dy: number }>((r) => r, () => STEP.s);
+  /** Who has just come out: of which portal, after the one of which tick, from how far behind it (u), and which way (sim, a unit vector). */
+  private readonly outs = new TickList<{ tick: number; who: number; rift: number; n: number; from: number; dx: number; dy: number }>((r) => r, () => STEP.s);
+  /** The tick of every coming out, by portal. */
+  private readonly exits = Array.from({ length: MAX_RIFTS }, () => new TickList<{ tick: number }>((r) => r, () => Infinity));
   /** Every pane as the last step left it, to know where one that went had stood. */
   private stood = new Map<number, { born: number; x1: number; y1: number; x2: number; y2: number }>();
   private spare: typeof this.stood = new Map();
@@ -447,9 +245,15 @@ export class EnemyMagicView {
   afterStep(w: World): void {
     if (!w.magic) return;
     const tick = w.clock[0], wl = w.walls;
-    this.blows.rewind(tick - 1); this.ends.rewind(tick - 1); this.outs.rewind(tick - 1); // (a tick stepped again replaces what was kept of it)
+    this.blows.rewind(tick - 1); this.ends.rewind(tick - 1); this.outs.rewind(tick - 1); for (const x of this.exits) x.rewind(tick - 1); // (a tick stepped again replaces what was kept of it)
     for (const e of w.events) {
-      if (e.ev === EV.riftOut) { const a = w.bodies.face[e.who] * TAU; this.outs.push({ tick, who: e.who, dx: -Math.cos(a), dy: -Math.sin(a) }); }
+      if (e.ev === EV.riftOut) {
+        const rift = riftAt(w, e.x ?? 0, e.y ?? 0);
+        if (rift < 0) continue;
+        const a = w.magic.face[rift] * TAU, dx = Math.cos(a), dy = Math.sin(a), before = this.exits[rift].items.at(-1)?.tick ?? -1e6;
+        this.exits[rift].push({ tick });
+        this.outs.push({ tick, who: e.who, rift, n: before, from: Math.min(STEP.most, nextOne((tick - before) / 60)), dx, dy });
+      }
       const was = e.ev === EV.wallHit ? this.stood.get(e.who) : undefined;
       if (was) this.blows.push({ tick, owner: e.who * 1e7 + was.born, x: e.x ?? 0, y: e.y ?? 0, hard: Math.min(1, 0.35 + (e.amount ?? 0) * 0.06) });
     }
@@ -469,7 +273,7 @@ export class EnemyMagicView {
 
   rewind(w: World): void {
     const tick = w.clock[0], wl = w.walls;
-    this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick);
+    this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick); for (const x of this.exits) x.rewind(tick);
     this.stood = new Map();
     if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
   }
@@ -480,24 +284,36 @@ export class EnemyMagicView {
     return undefined;
   }
 
-  /** A goblin that has just come through is drawn from behind the portal on. */
+  /** Of body i, on his way out of a portal, `at` ticks by the clock: how far back of where the sim has him he is drawn (u), how far behind the hole that is, and where along it. He sets out where the goblin behind the hole runs from (portal.ts). Null for anybody else. */
+  private toGo(w: World, i: number, at: number): { out: { dx: number; dy: number; from: number; n: number; rift: number }; back: number; s: number; x: number } | null {
+    const out = this.outs.items.find((o) => o.who === i), m = w.magic!, b = w.bodies;
+    if (!out || !b.kind[i]) return null;
+    const back = Math.max(0, 1 - Math.max(0, at - out.tick) / 60 / STEP.s) * (out.from + STEP.before), x = b.x[i] - m.x[out.rift], y = b.y[i] - m.y[out.rift];
+    return { out, back, s: back - x * out.dx - y * out.dy, x: x * out.dy - y * out.dx };
+  }
+  /** Is body i still behind his portal? Then the goblin in the hole is him: his own body would stand in the court beside it. */
+  behind(w: World, i: number, alpha: number): boolean { return (this.toGo(w, i, w.clock[0] + alpha)?.s ?? 0) > STEP.shows; }
+  /** A goblin that has just come through is drawn from the portal on. */
   bodyFx(w: World, i: number, alpha: number): BodyFx | null {
     if (!w.magic) return null;
-    const out = this.outs.items.find((o) => o.who === i);
-    if (!out) return shamanBodyFx(w, i);
-    const q = Math.max(0, 1 - (w.clock[0] + alpha - out.tick) / 60 / STEP.s) * STEP.from;
-    return { lift: 0, off: [out.dx * q, out.dy * q], lean: 0, away: [1, 0], flash: 0 };
+    const go = this.toGo(w, i, w.clock[0] + alpha);
+    if (!go) return shamanBodyFx(w, i);
+    return { lift: 0, off: [-go.out.dx * go.back, -go.out.dy * go.back], lean: 0, away: [1, 0], flash: 0 };
   }
 
   /** After the bodies are posed. `t` is the sim's clock (s). */
-  sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Vector3, ground: Ground): void {
+  sync(w: World, t: number, bodies: Bodies3D, cam: THREE.PerspectiveCamera, ground: Ground): void {
     const dt = Math.min(0.1, Math.max(0, t - this.last));
     this.last = t; this.root.visible = true;
     // out of the scene while there is none of it in the world: a hidden part is still walked every frame
     if (!this.any(w, bodies)) { this.root.removeFromParent(); return; }
     if (!this.root.parent) this.parent.add(this.root);
     const tips = this.dress(w, bodies);
-    this.tears.forEach((r, k) => r.sync(w, k, t, dt, tips, cam, ground));
+    this.tears.forEach((r, k) => {
+      const now: Leaver[] = this.outs.items.filter((o) => o.rift === k).flatMap((o) => { const go = this.toGo(w, o.who, t * 60); return go ? [{ s: go.s, x: go.x, from: o.from, n: o.n }] : []; });
+      const last = this.exits[k].items.at(-1)?.tick ?? -1e6;
+      r.sync(w, k, t, dt, tips, cam, ground, { n: last, since: Math.max(0, t - last / 60), now });
+    });
     let n = 0;
     const next = (): Pane => { if (!this.panes[n]) { const p = new Pane(this.box, this.bits); this.panes.push(p); this.root.add(p.group); } return this.panes[n++]; };
     for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) next().whole(w, k, t, this.blowOn(k, w.walls.born[k]), ground);

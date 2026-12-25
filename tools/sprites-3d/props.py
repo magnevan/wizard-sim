@@ -408,7 +408,7 @@ def soldier_shield():
     # the back, which is what shows when its bearer walks ahead of you (Meshy's repeats the front): planks, and two straps the forearm goes through
     plank = lambda k, z0, z1: _plate(f'soldier shield plank{k}', _between(at(rim, 0.86), z0, z1), 0.115, 0.135, mat('prop shield wood', (0.34, 0.18, 0.08)) if k % 2 else WOOD())
     planks = [plank(k, -0.33 + k * 0.165, -0.33 + (k + 1) * 0.165) for k in range(4)]
-    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.10, 0.05, 0.56), mat('prop strap', (0.09, 0.035, 0.015))) for k, x in enumerate((-0.27, 0.06))]
+    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.10, 0.05, 0.44), mat('prop strap', (0.09, 0.035, 0.015))) for k, x in enumerate((-0.27, 0.06))]
     face = _meshy('soldier-shield', 0.98, (0.23, 0.222, 0), (-1, 0, 0), (0, 0, -1), 0.5)
     return one_mesh([*planks, *straps], face)
 
@@ -417,14 +417,15 @@ def soldier_bow():
     # A soldier's longbow, stouter than the goblins' so it reads lying on the ground: a navy grip and brass tips,
     # strung tip to tip. Slung flat across the back (on Spine02: X up the spine, Z the character's forward), its top
     # over the right shoulder, on a strap round the chest, so the hands are free and it clears the ground when they sit.
-    lean = math.radians(40); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
-    g = Vector((0.08, 0, -0.27))
+    lean = math.radians(32); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
+    chest = Vector((0.08, 0, -0.27)); g = chest + up * 0.16   # high enough for the left hand to swing past its foot
     def reach(v, h):
         v.x *= 0.6   # flatter than Meshy's, to lie along the back
         return v
-    o = _meshy('soldier-bow', 1.54, g - out * 0.06, up, out, 0.5, reach)
-    ends = _tips(o, g, up, 0.70)
-    loop = [g + up * (0.36 * math.cos(a) - 0.05) + Vector((0, 0, 0.285 + 0.285 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
+    o = _meshy('soldier-bow', 1.4, g - out * 0.06, up, out, 0.5, reach)
+    ends = _tips(o, g, up, 0.64)
+    # the strap's back half runs under the bow, which bends away from its string
+    loop = [chest + up * (0.36 * math.cos(a) - 0.05) - out * 0.075 * (1 - math.sin(a)) + Vector((0, 0, 0.285 + 0.285 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
     strap = [rod(f'soldier bow strap{k}', loop[k], loop[(k + 1) % 16], 0.026, LEATHER(), verts=6) for k in range(16)]
     return one_mesh(strap + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)], o)
 

@@ -36,7 +36,7 @@ import { DT, EV, KIND, MAX_BODIES, MAX_SEATS, alive, hopSafe, isApart, type Quar
 
 type At = readonly [number, number];
 
-/** Where the party starts, u from the harbor's crystal: on the haul road's foot, just before where its ice lay. */
+/** Where the party starts, u from the harbor's crystal: on the haul road's foot, just before where the rocks lay. */
 const FOOT = [-22, 4] as const;
 
 /** Every place is u from the slab's middle. */

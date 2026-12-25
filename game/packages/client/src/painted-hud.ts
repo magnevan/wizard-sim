@@ -443,7 +443,8 @@ export class PaintedHud {
   /** The banner over the keys: the spell being cast (name, runes, the channel's time), or the queue being built. */
   private bannerOf(info: PaintInfo, t: number): void {
     const on = info.mode !== 'none';
-    if (info.refused !== this.refused) {
+    const refused = info.refused !== this.refused;
+    if (refused) {
       if (on && this.refused >= 0) { const c = this.bannerTitle.classList; c.remove('no'); void this.bannerTitle.offsetWidth; c.add('no'); } // (again on a second one)
       this.refused = info.refused;
     }
@@ -453,6 +454,7 @@ export class PaintedHud {
     const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${blink}|${info.space}`;
     if (key !== this.bannerKey) {
       this.bannerKey = key;
+      if (!refused) this.bannerTitle.classList.remove('no'); // (what is new in it would start the shake again)
       const kids: Node[] = info.els.map((id, k) => { const e = mk('i', info.ghosts[k] && blink ? 'ghost' : ''); e.append(img(ELEMENT_BY_ID(id))); return e; });
       const ttl = mk('b', '', info.mode === 'queue' ? '' : info.title); // a queue shows its runes alone; a cast names its spell
       ttl.style.fontSize = info.title.length > 26 ? '14px' : info.title.length > 20 ? '17px' : '20px';

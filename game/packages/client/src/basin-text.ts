@@ -1,5 +1,5 @@
 /** The dry basin's prompts (sim basin.ts): only what the place can't show, which key does it. */
-import { BA, BASIN, BASIN_PHASE, MAX_SEATS, T, USED, atBasinWell, basinPhase, basinSite, basinTicks, basinWellClear, queueOf, type World } from '@wizard-sim/sim';
+import { BA, BASIN, BASIN_PHASE, MAX_SEATS, T, USED, atBasinWell, basinPhase, basinSite, basinTicks, basinWellClear, queueOf, selfWorks, type World } from '@wizard-sim/sim';
 import { downPrompt, type BatteryPrompt } from './battery-text';
 import { gained } from './gained';
 
@@ -11,11 +11,11 @@ const WARD: BatteryPrompt = { head: 'Ward yourself', keys: [{ key: 'space' }] };
 /** u from the keeper within which it shows. */
 const KEEPER_NEAR = 16;
 
-/** Has wizard i loaded what her stone says, Shield and Fire and nothing else, near her, with no ward cast yet? */
+/** Has wizard i loaded what her stone says, Shield and Fire and nothing else, near her, with no ward cast yet, and could cast it now? */
 function wardAsked(w: World, i: number, dx: number, dy: number): boolean {
   if (w.seats.used[i] & USED.ward || Math.hypot(dx - BASIN.keeper[0], dy - BASIN.keeper[1]) > KEEPER_NEAR) return false;
   const q = queueOf(w, i);
-  return q.includes('shield') && q.includes('fire') && q.every((e) => e === 'shield' || e === 'fire');
+  return q.includes('shield') && q.includes('fire') && q.every((e) => e === 'shield' || e === 'fire') && selfWorks(w, i);
 }
 
 export function basinPrompt(w: World, i: number): BatteryPrompt | undefined {

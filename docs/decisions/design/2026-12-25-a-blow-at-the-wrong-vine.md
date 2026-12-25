@@ -5,7 +5,7 @@ topic: The opening and the battery
 ---
 # A blow at a vine that can't be cut shakes the knots that can
 
-**Context.** At the infirmary's well players cut at the long leafy arms, which can't be cut, and nothing happened ([#854](https://github.com/magnevan/wizard-sim/issues/854), second cold playtest of the whole opening (2026-12-25)). Only the pink knots can be cut. The choices are the opening lead's and the builder's; the user can turn them round.
+**Context.** At the infirmary's well players cut at the long leafy arms, which can't be cut, and nothing happened ([#854](https://github.com/magnevan/wizard-sim/issues/854), [second cold playtest of the whole opening](../../explorations/2026-12-25-cold-playtest-second-whole-opening.md)). Only the pink knots can be cut. The choices are the opening lead's and the builder's; the user can turn them round.
 
 **Decision.** The arm springs back from the blow and swings out, and drops a few leaves. A tremor runs from there along the vines, and as it gets to each knot still standing, the knot shakes and glints, the nearest first. A blow that reaches a knot is that knot's to answer. While goblins hold the well the knots shake but don't glint. There is no prompt and no sound of its own, and the sim knows nothing of it.
 

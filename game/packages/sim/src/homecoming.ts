@@ -53,9 +53,11 @@ export const HOME = {
   court: 11,
   /**
    * What the sergeant does before anything else: `lifts` s after the fight she lets go and looks up, comes to `lead.to` u from the nearest wizard if she
-   * is more than `lead.near` off, and says it `says` s after the fight, or once she has got there, by `latest` s whatever holds her up.
+   * is more than `lead.near` off, and says it `says` s after the fight at the soonest, once she is there; `latest` s after it she says it wherever she is.
    */
-  quiet: { lifts: 0.7, says: 2, latest: 6 },
+  quiet: { lifts: 0.7, says: 2, latest: 12 },
+  /** u from the armillary's middle that it is solid to, and that somebody walking round it keeps to; and how much further round they make for (the cosine and sine of it). */
+  machine: { solid: 14, out: 17, turn: [0.8, 0.6] },
   /**
    * The view goes to the way out of the plaza, once, for `look` s, with those two walking there in it: as they set off, or as a wizard comes near
    * enough to it, and `latest` s after the fight whatever holds them up. The first lamp lights as she is `nears` u from the stair's foot, or a
@@ -212,6 +214,15 @@ function atStair(w: World): boolean {
   const { walk, pos } = w.home!, b = w.bodies, her = homeWalker(w, 0), [x, y] = byRing(w, HOME.walkers[0].foot);
   return pos[HP.far] > LAMP_S[0] - HOME.ahead || (her >= 0 && walk[0] === WALK.leads && len(b.x[her] - x, b.y[her] - y) < HOME.nears);
 }
+/** Where body i makes for on its way to (x, y): that, or with the machine in the way a point a little further round it, on the shorter side. */
+function roundMachine(w: World, i: number, x: number, y: number): At {
+  const b = w.bodies, [mx, my] = byRing(w, [0, 0]), ax = b.x[i] - mx, ay = b.y[i] - my, dx = x - mx - ax, dy = y - my - ay, r = HOME.machine;
+  const u = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+  if (len(ax + dx * u, ay + dy * u) >= r.solid) return [x, y];
+  const l = len(ax, ay) || 1, side = ax * dy - ay * dx < 0 ? -1 : 1, ux = ax / l, uy = ay / l;
+  return [mx + (ux * r.turn[0] - uy * side * r.turn[1]) * r.out, my + (uy * r.turn[0] + ux * side * r.turn[1]) * r.out];
+}
+
 /** The sergeant's one line, once the fight's noise has gone: she says it near a wizard, and everything else waits until it is said. */
 function listens(w: World): void {
   const st = w.home!.state, b = w.bodies, i = homeWalker(w, 0), o = HOME.quiet, L = HOME.lead, t = st[HS.t];
@@ -221,7 +232,7 @@ function listens(w: World): void {
   if (i < 0) { st[HS.said] = t; return; }
   const s = nearestSeat(w, b.x[i], b.y[i]), dx = s < 0 ? 0 : b.x[i] - b.x[s], dy = s < 0 ? 0 : b.y[i] - b.y[s], d = len(dx, dy), far = d > L.near;
   // (she keeps up with whoever runs on)
-  if (free) { if (far) stride(w, i, b.x[s] + dx / d * L.to, b.y[s] + dy / d * L.to, 0.1, Math.min(HOME.most, L.walks + 3 * (d - L.near))); else watch(w, i); }
+  if (free) { if (far) stride(w, i, ...roundMachine(w, i, b.x[s] + dx / d * L.to, b.y[s] + dy / d * L.to), 0.1, Math.min(d > HOME.behind.past ? HOME.behind.most : HOME.most, L.walks + 3 * (d - L.near)), s); else watch(w, i); }
   if (lineAsked(w, 'listen')) { if (lineDone(w, 'listen')) st[HS.said] = t; return; }
   if (t >= T(o.latest) || (t >= T(o.says) && d <= L.near + 1)) say(w, 'listen', 1);
 }

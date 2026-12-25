@@ -5,7 +5,7 @@ topic: The opening and the battery
 ---
 # Snowy rocks shut the haul road, and nothing steams that can't melt
 
-**Context.** A heap of ice shut the haul road by the harbor's icehouse. A cold player with Fire took it for something to melt and burned it for nine seconds: "The steam says yes, the ice says no" ([#853](https://github.com/magnevan/wizard-sim/issues/853), second cold playtest of the whole opening (2026-12-25)). The choices are the opening lead's and the builder's; the user can turn them round.
+**Context.** A heap of ice shut the haul road by the harbor's icehouse. A cold player with Fire took it for something to melt and burned it for nine seconds: "The steam says yes, the ice says no" ([#853](https://github.com/magnevan/wizard-sim/issues/853), [second cold playtest of the whole opening](../../explorations/2026-12-25-cold-playtest-second-whole-opening.md)). The choices are the opening lead's and the builder's; the user can turn them round.
 
 **Decision.** Rocks that came down the cliff lie there under their snow, the same rock as the shore round them. Whatever is cast at them does nothing, and nothing says otherwise: no steam under Fire, no drips once the store is calm. As the last goblin on the quay falls they stir, shake their snow off and roll into the sea one after another, in the same time as the ice took, and the thaw starts from there as before.
 

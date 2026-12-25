@@ -79,7 +79,7 @@ export class HarborRockView {
   private piles: Pile[] = [];
   /** The snow they shake off as they go. */
   private powder = motes(PUFFS, [9, 5, 8], 'float t = fract(uTime * (.35 + .2 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, aSeed.z * 1.2 + t * uSize.y, (.25 + .5 * aSeed.z) * uSize.z); s = vec2(2.2 + 3.6 * t); vA = uK * (1. - t) * min(1., t * 6.);',
-    'gl_FragColor = vec4(.62, .78, 1., .7 * vA * smoothstep(1., .1, d));');
+    'gl_FragColor = vec4(.36, .58, 1., .7 * vA * smoothstep(1., .1, d));');
   /** The spray of a wave from the rock's west side, over the crystal: a throw of drops that land on it, uTime 0 to 1 through it. */
   private spray = motes(60, [12, 4.2, 3], 'float t = clamp(uTime * 1.5 - .5 * aSeed.x, 0., 1.); p = vec3(-uSize.x * (1. - t) + (aSeed.y - .5) * 2.6, uSize.y * 4. * t * (1. - t) * (.5 + .5 * aSeed.z) + (1. - t) * -2. + .3, (aSeed.z - .5) * uSize.z * (1.6 - t)); s = vec2(.16 + .3 * aSeed.z * aSeed.z); vA = uK * step(.001, t) * step(t, .999);',
     'gl_FragColor = vec4(.8, .92, 1., .8 * vA * smoothstep(1., .3, d));');
@@ -139,7 +139,8 @@ export class HarborRockView {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
         const mesh = new THREE.InstancedMesh(m.geometry, (m.material as THREE.Material).clone(), rocks.length);
-        mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(-TO_SEA / 2, 0, 0), 14);   // (wherever they roll)
         this.piles.push({ mesh, own: m.matrixWorld.clone(), rocks }); g.add(mesh);
       });
     });

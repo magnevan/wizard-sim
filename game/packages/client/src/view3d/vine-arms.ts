@@ -81,7 +81,9 @@ export class VineArms {
     tremble(met.x, met.z, dx, dz);
     this.cuttings.rustle(new THREE.Vector3(met.x, met.y, met.z), Math.min(from.y, met.y), dx, dz);
     const pre = `${infirmaryWell(w.def)!.id === 'well' ? '' : 'infirmary.'}knot-well-`;
-    this.coming = knots.map((k) => ({ id: `${pre}${k.i}`, x: k.x, y: k.y, at: t + Math.hypot(k.x + off.x - met.x, k.y + off.z - met.z) / TREMORS.runs, glints: !wellHeld(w), shook: false }));
+    const next: Coming[] = knots.map((k) => ({ id: `${pre}${k.i}`, x: k.x, y: k.y, at: t + Math.hypot(k.x + off.x - met.x, k.y + off.z - met.z) / TREMORS.runs, glints: !wellHeld(w), shook: false }));
+    // (one that is on its way already, or glinting, has its turn first: whoever keeps swinging still sees it get to the far ones)
+    this.coming = next.map((c) => this.coming.find((o) => o.id === c.id && o.at <= c.at) ?? c);
   }
 
   private glint(t: number, ground: Ground): void {

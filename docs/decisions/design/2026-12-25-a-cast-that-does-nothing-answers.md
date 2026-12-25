@@ -5,7 +5,7 @@ topic: Menus, UI and onboarding
 ---
 # A cast that does nothing answers, and shows Space where Space would work
 
-**Context.** In the second cold playtest of the whole opening (2026-12-25) players solved the ward stone's riddle by the Water well (Shield and Fire) and enjoyed it, then stood there with the right runes loaded and tried every key but Space ([#850](https://github.com/magnevan/wizard-sim/issues/850)). The opening had never named that key, and the casts they tried gave no answer at all. The user's bar is hints, not explanations: too many prompts are condescending. The choices are the opening lead's and the builder's; the user can turn them round.
+**Context.** In the [second cold playtest of the whole opening](../../explorations/2026-12-25-cold-playtest-second-whole-opening.md) players solved the ward stone's riddle by the Water well (Shield and Fire) and enjoyed it, then stood there with the right runes loaded and tried every key but Space ([#850](https://github.com/magnevan/wizard-sim/issues/850)). The opening had never named that key, and the casts they tried gave no answer at all. The user's bar is hints, not explanations: too many prompts are condescending. The choices are the opening lead's and the builder's; the user can turn them round.
 
 **Decision.**
 

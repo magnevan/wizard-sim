@@ -111,17 +111,17 @@ describe('the way back', () => {
   });
 
   it('has the sergeant say once how quiet it is, near a wizard, before anybody of theirs sets off or a lamp lights', () => {
-    for (const [n, x, y] of [[1, 21, -2], [4, 21, -2], [2, -4, -12]] as const) {
+    for (const [n, x, y] of [[1, 21, -2], [4, 21, -2], [2, -4, -12], [1, -25, 0], [1, -20, 18], [1, 0, 40]] as const) {
       const w = won(n), b = w.bodies, two = [ringSergeant(w), courtBram(w)], said: number[] = [];
       for (let i = 0; i < n; i++) put(w, i, ...byRing(w, [x + i, y]));
-      for (let t = 0; t < T(12); t++) {
+      for (let t = 0; t < T(16); t++) {
         step(w, inputs({}));
         const on = saying(w, 'listen');
         if (on && !said.length) { said.push(homeFor(w)); expect(Math.min(...Array.from({ length: n }, (_, i) => Math.hypot(b.x[i] - b.x[two[0]], b.y[i] - b.y[two[0]])))).toBeLessThan(HOME.lead.near + 1.1); }
         if (on) said[1] = homeFor(w);
         if (homeSaid(w) < 0) expect([w.home!.state[HS.look], lit(w), [...w.home!.walk]]).toEqual([0, 0, [WALK.waits, WALK.waits]]);
       }
-      expect(said[0], `${n}`).toBeGreaterThan(1.9); expect(said[0], `${n}`).toBeLessThan(HOME.quiet.latest + 0.2);
+      expect(said[0], `${n}`).toBeGreaterThan(1.9); expect(said[0], `${n}`).toBeLessThan(x > 0 ? 3 : 9);
       expect(said[1] - said[0], `${n}`).toBeLessThan(3.1);
     }
   });

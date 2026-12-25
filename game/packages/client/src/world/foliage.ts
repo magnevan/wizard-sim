@@ -31,7 +31,6 @@ export const FOLIAGE_DENSITY = { value: 1 };
 /** Overgrowth groups a scene can hold (world/overgrowth.ts), and each group's level now (0 cut back, 1 fully grown): what the shaders read. */
 export const OVER_MAX = 48;
 export const OVERGROWTH = { value: new Float32Array(OVER_MAX).fill(1) };
-/** How far (m) each group is thrown aside just now by a blow (shakeOvergrowth). */
 /**
  * A blow on a vine that can't be cut, as it runs along every vine from where it landed: for each of the last two, where (x, z) and
  * which way (a unit), scene u; and s since it, how hard, u (0: over). `overTremor(p)`: how far it moves scene place p now.
@@ -51,6 +50,7 @@ vec3 overTremor(vec3 p) {
   }
   return o;
 }`;
+/** How far (m) each group is thrown aside just now by a blow (shakeOvergrowth). */
 export const OVER_SHAKE = { value: new Float32Array(OVER_MAX) };
 /**
  * GLSL: how much of a vine stands (0 to 1) at its group's level `oL` for its lag `z`: drawing back all the way from full, or, for a

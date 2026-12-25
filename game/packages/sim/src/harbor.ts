@@ -176,11 +176,11 @@ function lay(w: World): void {
   for (let n = left(w), k = 0; n < most(w); n++, k++) { const i = goblin(w, BAY.spots[k], 1); if (i >= 0) { st[IS.came]++; w.ice!.spot[i] = k + 1; } }
 }
 
-/** Is the haul road's foot under the ice? */
+/** Do the rocks shut the haul road's foot? */
 export const roadShut = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.holds + BAY.melts);
-/** s since that ice began to break up, at `alpha` of a tick on; under 0: not yet. */
+/** s since those rocks began to go, at `alpha` of a tick on; under 0: not yet. */
 export const roadBreaks = (w: World, alpha = 0): number => (isHarbor(w) && w.ice!.state[IS.road] ? (w.ice!.state[IS.road] - 1 + alpha) / T(1) - BAY.holds : -BAY.holds);
-/** The ice on the road goes: for whatever is won last at the harbor to call. */
+/** The rocks on the road go: for whatever is won last at the harbor to call. */
 export function freeRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
 /** The road as it is once its rocks have gone, for starting past it. */
 export function roadGone(w: World): void { w.ice!.state[IS.road] = T(BAY.holds + BAY.melts + BAY.after); floesGone(w); }

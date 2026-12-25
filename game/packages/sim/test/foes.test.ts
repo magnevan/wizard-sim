@@ -34,15 +34,15 @@ describe('the room of the dead and the sun cult', () => {
     expect(seen).toEqual([FOE_STAGE.row, FOE_STAGE.cult, FOE_STAGE.dead, FOE_STAGE.row]);
   });
 
-  it('has priests and necromancers cast from afar', () => {
+  it('has priests and necromancers cast at whoever walks up, backing off as they do', () => {
     for (const arch of [ARCH.cultPriest, ARCH.necromancer]) {
       const w = createWorld(7, 1, { room: 'foes' });
       startFoes(w, FOE_STAGE.row);
       const i = find(w, arch);
       for (const j of foes(w)) if (j !== i) w.bodies.kind[j] = KIND.none;
-      w.bodies.hp[i] -= 1; w.bodies.x[0] = w.bodies.x[i]; w.bodies.y[0] = w.bodies.y[i] + 9;
+      w.bodies.x[0] = w.bodies.x[i]; w.bodies.y[0] = w.bodies.y[i] + FOES.wakes - 0.2;
       let thrown = false;
-      for (let k = 0; k < T(5) && !thrown; k++) { step(w, none); thrown = w.missiles.alive.some(Boolean); }
+      for (let k = 0; k < T(8) && !thrown; k++) { step(w, none); thrown = w.missiles.alive.some(Boolean); }
       expect(thrown).toBe(true);
     }
   });

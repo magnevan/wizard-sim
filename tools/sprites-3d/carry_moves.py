@@ -29,10 +29,11 @@ PEOPLE = {
     'necromancer': ('necromancer', 'grim_witch_hunter', 'mage_spell_cast'), 'dead-knight': ('dead-knight', 'armored_skeleton_knight', 'heavy_hammer_swi'),
 }
 
+# the fork lies past the hip and points ahead: held across the belly it read as a tray from the game's camera
 # move: (where the fork points, the right hand from the hips in metres, how far ahead of it the left hand is)
 CARRY = {
-    'run': ((0.22, 0.05, 1), (-0.24, 0.12, 0.02), 0.42),
-    'walk': ((0.3, 0.55, 1), (-0.22, 0.1, 0.06), 0.36),
+    'run': ((0.06, -0.06, 1), (-0.3, 0.1, 0.0), 0.42),
+    'walk': ((0.05, 0.02, 1), (-0.3, 0.06, 0.0), 0.4),
 }
 
 # (new second, the clip's second) pairs, then how long the body takes back to its first pose
@@ -42,10 +43,10 @@ RETIME = {
 }
 
 # second: hips ahead and down (m), lean and twist (rad), the right hand from the hips, where the fork points, left foot z, right foot z, left foot up
-READY = (0, 0.04, 0.08, -0.35, (-0.22, 0.14, 0), (0.2, 0, 1), 0.15, -0.15, 0)
+READY = (0, 0.04, 0.08, -0.3, (-0.28, 0.12, 0), (0.08, -0.02, 1), 0.15, -0.15, 0)
 STAB = (
     (0, *READY),
-    (0.26, -0.12, 0.09, -0.04, -0.6, (-0.25, 0.17, -0.2), (0.22, 0.02, 1), 0.12, -0.15, 0.05),    # drawn back
+    (0.26, -0.12, 0.09, -0.04, -0.6, (-0.3, 0.16, -0.2), (0.1, 0.02, 1), 0.12, -0.15, 0.05),    # drawn back
     (0.36, 0.3, 0.17, 0.36, 0.35, (-0.08, 0.21, 0.33), (0.06, -0.02, 1), 0.46, -0.17, 0),         # struck, a step into it
     (0.52, 0.32, 0.17, 0.38, 0.37, (-0.08, 0.21, 0.34), (0.06, -0.02, 1), 0.46, -0.17, 0),        # held
     (0.7, 0.1, 0.1, 0.16, -0.05, (-0.17, 0.16, 0.1), (0.14, 0, 1), 0.25, -0.15, 0.04),

@@ -7,13 +7,13 @@ topic: Visuals and deaths
 
 **Context.** [Every power source is "held, never touched"](2026-12-25-one-art-direction.md), and five of the eight didn't follow it. Paintings of new ones didn't settle it: "this is one of those cases where it's very difficult for a static image to capture the vibe" (the user). So they were made to move, over a painted picture of each place, in five rounds.
 
-**Decision.** The looks on [the page of five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD) are the ones to build.
+**Decision.** The looks on [the page of five sources in motion](https://claude.ai/artifact/NjF4XTF6H5cxFbmDvJc6cD) are the agreed looks: the user liked all five, and they are what gets built when the user says so.
 
 ![Water, Lightning, Cold, Earth and Life, each caught in the middle of its movement](../../reference/art-direction-2026-12-25-sources-moving.jpg)
 
 | Source | What hangs in the gap | What holds it | The user |
 |---|---|---|---|
-| Water | A stream with no channel: it hurries downhill, labours up, parts and joins | Three bronze arms | "excellent" |
+| Water | A stream with no channel: it runs fast downhill and slowly uphill, splits and rejoins | Three bronze arms | "excellent" |
 | Lightning | A thundercloud rolled into a ball, with flashes inside; an arc that finds a knob winds down the copper | Two copper coils | "excellent" |
 | Cold | A snowstorm that winds itself into a star of ice, never the same twice, and breaks back into the storm | Two frosted posts with iron claws | "thats much better" |
 | Earth | A piece of the hill that beats like a heart, and drives every machine in the quarry | Five standing stones with bronze bands | "very nice" |

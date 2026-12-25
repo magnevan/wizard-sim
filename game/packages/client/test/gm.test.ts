@@ -23,13 +23,13 @@ describe('the game master\'s moves', () => {
 
   it('are refused with a reason, and trying one changes nothing', () => {
     const w = trip(), h = hashWorld(w);
-    expect(refusal(w, read('scale camp 1'))).toBeNull();
-    expect(refusal(w, read('replay camp'))).toMatch(/not been there/);
+    expect(refusal(w, read('scale cutters 1'))).toBeNull();
+    expect(refusal(w, read('replay cutters'))).toMatch(/not been there/);
     expect(hashWorld(w)).toBe(h);
     put(w, 'cut-0'); go(w, 5);
-    expect(refusal(w, read('skip camp'))).toMatch(/fighting/);
+    expect(refusal(w, read('skip cutters'))).toMatch(/fighting/);
     expect(refusal(w, read('add pack 0'))).toMatch(/Free spots/);
-    expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset camp'))).toMatch(/not on the trip/);
+    expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset cutters'))).toMatch(/not on the trip/);
   });
 
   it('are told to the players only once they have come to what changed', () => {
@@ -181,12 +181,12 @@ describe('what the game master reads', () => {
 
   it('sends help to a fight, says who only comes if fetched, and tells what became of the runner', () => {
     const w = trip(), watch = new TripWatch(w), news: string[] = [], look = (ticks: number): void => go(w, ticks, () => { w.bodies.hp[0] = w.bodies.maxHp[0]; for (const n of watch.step(w)) news.push(n.text); });
-    for (const [words, no] of [['help town pack', /fetch nobody/], ['help 3 pack', /No added crew/]] as const) expect(refusal(w, read(words))).toMatch(no);
-    for (const bad of ['help', 'help camp', 'help camp nobody', 'help moon pack']) expect(readMove(bad.split(' ')), bad).toMatch(/^help <stop/);
+    for (const [words, no] of [['help town pack', /fetch nobody/], ['help camp pack', /Nobody runs/], ['help 3 pack', /No added crew/]] as const) expect(refusal(w, read(words))).toMatch(no);
+    for (const bad of ['help', 'help cutters', 'help cutters nobody', 'help moon pack']) expect(readMove(bad.split(' ')), bad).toMatch(/^help <stop/);
     expect(foesText(w, 'camp')).not.toMatch(/fetched/);
-    expect(refusal(w, read('help camp pack'))).toBeNull(); applyCheat(w, read('help camp pack').cheat);
-    expect(foesText(w, 'camp')).toMatch(/One of them will run for the others\. You sent more to fetch:\n.*\. 6 of them only if fetched/);
-    expect(watch.text(w)).toMatch(/camp .* 16 enemies wait, 6 of them only if one runs for them/);
+    expect(refusal(w, read('help cutters pack'))).toBeNull(); applyCheat(w, read('help cutters pack').cheat);
+    expect(foesText(w, 'cutters')).toMatch(/One of them will run for the others\. You sent more to fetch:\n.*\. 7 of them only if fetched/);
+    expect(watch.text(w)).toMatch(/cutters .* 13 enemies wait, 9 of them only if one runs for them/);
     applyCheat(w, read('help village none').cheat);
     expect(foesText(w, 'village')).toMatch(/Nobody runs for help/);
     put(w, 'watch'); look(60 * 20);

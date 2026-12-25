@@ -41,7 +41,7 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 |---|---|
 | `scale <stop> <-2..3>` | busier or emptier; 0 is as built, +1 what one more friend would bring |
 | `add <crew> <spot>` | a crew waits by the road, at a free spot from the list |
-| `help <stop or an added crew's spot> <crew, none or usual>` | one of them runs for help, and this crew comes besides those he always fetches, unless the players stop him; `none`: nobody runs |
+| `help <stop or an added crew's spot> <crew, none or usual>` | one of them runs for help, and this crew comes besides those he always fetches, unless the players stop him; `none`: nobody runs. Not at the camp or the town: nobody runs there |
 | `skip <stop>` / `reset <stop>` | nobody waits there / it is back as built |
 | `tune <enemy> <health, damage or speed> <-3..3>` | a kind of enemy, in all who come from now on |
 | `replay <stop> [size]` | they stand at its start, whole, and fight it again. **Only when a player asks** |

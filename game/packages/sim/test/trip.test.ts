@@ -7,6 +7,8 @@ import { wayTo } from '../src/nav';
 import { at, foes, room } from './trip-walk';
 
 const still = (w: World, ticks: number): void => { for (let t = 0; t < ticks; t++) step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); };
+/** Those of one stop. */
+const of = (w: World, id: string, arch = -1): number[] => foes(w, arch).filter((i) => w.trip!.stop[i] === STOPS.findIndex((s) => s.id === id) + 1);
 const put = (w: World, [x, y]: readonly [number, number]): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { w.bodies.x[s] = x + s; w.bodies.y[s] = y; } };
 
 describe('the trip', () => {
@@ -33,7 +35,7 @@ describe('the trip', () => {
     let ways = 0;
     while (markerOf(w.def, `way-${ways}`)) ways++;
     const legs = Array.from({ length: ways - 1 }, (_, n) => [`way-${n}`, `way-${n + 1}`]);
-    legs.push([`way-${ways - 1}`, 'village'], ...STOPS.flatMap((s) => s.who.map((p) => [`before-${s.id}`, p[0]])));
+    legs.push([`way-${ways - 1}`, 'village'], ['camp-0', 'way-13'], ...STOPS.flatMap((s) => s.who.map((p) => [`before-${s.id}`, p[0]])));
     for (const [from, name] of [['town', 'lamp'], ['town', 'folk'], ['town', 'shade'], ['village', 'villager']]) for (let n = 0; markerOf(w.def, `${name}-${n}`); n++) legs.push([from, `${name}-${n}`]);
     for (const [from, to] of legs) expect(reach(from, to), `${from} to ${to}`).toBeLessThan(1);
   });
@@ -42,11 +44,11 @@ describe('the trip', () => {
     const w = room();
     still(w, 10);
     expect(foes(w).length).toBe(0);
-    put(w, at(w, 'before-camp')); still(w, 60 * 5);
-    expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.laid);
-    expect(foes(w).length).toBe(10);
+    put(w, at(w, 'before-cutters')); still(w, 60 * 5);
+    expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.laid);
+    expect(of(w, 'cutters').length).toBe(4);
     put(w, [at(w, 'cut-0')[0] + 4, at(w, 'cut-0')[1]]); still(w, 2);
-    expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.fight);
+    expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.fight);
   });
 
   /** Holds the wizard where they are, unhurt, for so many s. `each` may look every tick. */
@@ -73,12 +75,18 @@ describe('the trip', () => {
       for (const j of foes(v)) v.bodies.hp[j] = 0;
       still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won);
     }
+    // with the camp beaten there is nobody to fetch at the cart
+    const w = room(1, 'ambush'), here = (): number => stopsNow(w).find((q) => q.id === 'ambush')!.foes, all = here();
+    put(w, at(w, 'way-0')); expect(tripMoves.skip(w, 'camp')).toBe(true);
+    expect(here()).toBeLessThan(all);
+    put(w, at(w, 'trap')); hold(w, 20);
+    expect(of(w, 'ambush').length).toBe(6);
   });
 
   it('a game master has a runner fetch a crew more, at a stop or an added crew, or keeps everybody from running', () => {
     const come = (w: World): number[] => foes(w).filter((i) => w.trip!.place[i] >= 200);
-    for (const id of ['camp', 'ambush', 'village', 'added']) for (const stop of [false, true]) {
-      const w = room(1, id === 'added' ? 'camp' : id), named = STOPS.findIndex((s) => s.id === id);
+    for (const id of ['cutters', 'ambush', 'village', 'added']) for (const stop of [false, true]) {
+      const w = room(1, id === 'added' ? 'cutters' : id), named = STOPS.findIndex((s) => s.id === id);
       put(w, at(w, id === 'village' ? 'way-15' : 'way-0')); still(w, 1);
       const spot = tripSpots(w)[1]?.id;
       if (id === 'added') expect(tripMoves.add(w, 2, spot)).toBe(true);
@@ -104,10 +112,16 @@ describe('the trip', () => {
       for (const i of foes(w)) w.bodies.hp[i] = 0;
       still(w, 5); expect(now().phase, id).toBe(STOP_PHASE.won);
     }
-    const w = room(1, 'camp'); put(w, at(w, 'way-0')); still(w, 1);
-    expect(tripMoves.help(w, 1, HELP.none)).toBe(true);
-    expect(stopsNow(w)[1]).toMatchObject({ runner: 'none', coming: 0 });
-    expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === 'town'), 1)).toBe(false);
+    const w = room(1, 'cutters'); put(w, at(w, 'way-0')); still(w, 1);
+    expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === 'ambush'), HELP.none)).toBe(true);
+    expect(stopsNow(w).find((s) => s.id === 'ambush')).toMatchObject({ runner: 'none', coming: 0 });
+    for (const id of ['town', 'camp']) expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === id), 1), id).toBe(false); // (nobody runs there)
+    // (the camp skipped, so only those the game master sends come to the cart)
+    const v = room(1, 'cutters'), cart = STOPS.findIndex((s) => s.id === 'ambush'); put(v, at(v, 'way-0')); still(v, 1);
+    expect(tripMoves.skip(v, 'camp')).toBe(true); expect(tripMoves.help(v, cart, 2)).toBe(true);
+    expect(stopsNow(v)[cart].coming).toBe(6);
+    put(v, at(v, 'trap')); hold(v, 25);
+    expect(come(v).length).toBe(6); expect(of(v, 'ambush').length).toBe(12);
     expect(tripMoves.help(w, STOPS.length, 1)).toBe(false);
   });
 
@@ -152,11 +166,11 @@ describe('the trip', () => {
 
   it('a stop ahead can be made bigger or smaller, and never one in sight, in a fight or beaten', () => {
     const count = (id: string, by: number): number => {
-      const w = room(1, 'camp');
+      const w = room();
       put(w, at(w, 'way-0')); expect(tripMoves.scale(w, id, by)).toBe(true);
       const m = at(w, STOPS.find((s) => s.id === id)!.at);
       put(w, [m[0] + 60, m[1]]); w.bodies.hp[0] = 1e6; still(w, 1);
-      return foes(w).filter((i) => w.bodies.arch[i] !== ARCH.lamp).length;
+      return of(w, id).length;
     };
     for (const id of STOPS.map((s) => s.id)) {
       const n = [-2, 0, 3].map((by) => count(id, by));
@@ -220,6 +234,22 @@ describe('the trip', () => {
     expect(stopPhase(q, 'camp')).toBe(STOP_PHASE.won);
   });
 
+  it('the camp can be passed by, and whoever crosses the bend has left the road round it behind', () => {
+    const w = room(1), out = (): number[] => tripSpots(w).map((p) => p.id);
+    for (const n of [0, 2, 4, 6, 8, 10]) { put(w, at(w, `way-${n}`)); still(w, 2); }
+    expect(stopPhase(w, 'camp')).not.toBe(STOP_PHASE.fight);
+    expect(tripMoves.replay(w, 'camp', 0)).toBe(false); // (never been there)
+    const v = room(1);
+    put(v, at(v, 'way-3')); still(v, 5); put(v, at(v, 'behind-camp')); still(v, 5);
+    expect(Math.min(...tripSpots(v).map((p) => p.id))).toBeGreaterThan(12);
+    put(v, at(v, 'guard-1')); still(v, 5);
+    expect(stopPhase(v, 'camp')).toBe(STOP_PHASE.fight);
+    put(v, at(v, 'behind-camp')); wipe(v);
+    expect(Math.hypot(v.bodies.x[0] - at(v, 'behind-camp')[0], v.bodies.y[0] - at(v, 'behind-camp')[1])).toBeLessThan(4);
+    expect(out().length).toBeGreaterThan(0);
+    expect(tripMoves.replay(v, 'camp', 0)).toBe(true);
+  });
+
   it('brings a late friend in beside the others', () => {
     const w = room(1, 'town'); still(w, 5);
     joinSeat(w, 1); still(w, 2);
@@ -243,9 +273,9 @@ describe('the trip', () => {
   });
 
   it('a kind of enemy is tuned in all who come and in those who haven\'t noticed anybody, never in a fight', () => {
-    const w = room(), goblin = FOES.indexOf(ARCH.swarmer), hp = (): number[] => [...new Set(foes(w, ARCH.swarmer).map((i) => w.bodies.maxHp[i]))], own = ARCHETYPES[ARCH.swarmer].hp;
+    const w = room(), goblin = FOES.indexOf(ARCH.swarmer), hp = (): number[] => [...new Set(of(w, 'cutters', ARCH.swarmer).map((i) => w.bodies.maxHp[i]))], own = ARCHETYPES[ARCH.swarmer].hp;
     expect(tripMoves.tune(w, goblin, 0, -2)).toBe(true);
-    put(w, at(w, 'before-camp')); still(w, 5);
+    put(w, at(w, 'before-cutters')); still(w, 5);
     expect(hp()).toEqual([own * 0.6]);
     expect(tripMoves.tune(w, goblin, 0, 1)).toBe(true);
     expect(hp()).toEqual([own * 1.2]);
@@ -264,25 +294,25 @@ describe('the trip', () => {
     expect(tripMoves.replay(w, 'village', 0)).toBe(false); // (nobody there is not the same as been there)
     tripMoves.reset(w, 'village');
     put(w, at(w, 'cut-0')); still(w, 5);
-    expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.fight);
-    const n = foes(w).length;
+    expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.fight);
+    const n = of(w, 'cutters').length;
     w.bodies.hp[0] = 5; w.bodies.hp[1] = -50; still(w, 2);
-    expect(tripMoves.replay(w, 'camp', -2)).toBe(true); still(w, 2);
-    expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.laid);
-    expect(foes(w).length).toBeLessThan(n);
-    for (const s of [0, 1]) { expect(w.bodies.downed[s]).toBe(0); expect(w.bodies.hp[s]).toBe(w.bodies.maxHp[s]); expect(Math.abs(w.bodies.x[s] - at(w, 'before-camp')[0])).toBeLessThan(3); }
+    expect(tripMoves.replay(w, 'cutters', -2)).toBe(true); still(w, 2);
+    expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.laid);
+    expect(of(w, 'cutters').length).toBeLessThan(n);
+    for (const s of [0, 1]) { expect(w.bodies.downed[s]).toBe(0); expect(w.bodies.hp[s]).toBe(w.bodies.maxHp[s]); expect(Math.abs(w.bodies.x[s] - at(w, 'before-cutters')[0])).toBeLessThan(3); }
   });
 
   it('every game master\'s move comes through a player\'s input as it does by hand', () => {
-    const off: string[] = [], goblin = FOES.indexOf(ARCH.brute);
+    const off: string[] = [], named = (id: string): number => STOPS.findIndex((q) => q.id === id), goblin = FOES.indexOf(ARCH.brute);
     const all: [Cheat, (w: World) => boolean][] = [
-      [{ do: 'gmSkip', arg: 1 }, (w) => tripMoves.skip(w, 'ambush')], [{ do: 'gmReset', arg: 3 }, (w) => tripMoves.reset(w, 'village')],
-      [{ do: 'gmReplay', arg: GM_ARG.stop(0, 2) }, (w) => tripMoves.replay(w, 'camp', 2)],
+      [{ do: 'gmSkip', arg: named('ambush') }, (w) => tripMoves.skip(w, 'ambush')], [{ do: 'gmReset', arg: named('village') }, (w) => tripMoves.reset(w, 'village')],
+      [{ do: 'gmReplay', arg: GM_ARG.stop(0, 2) }, (w) => tripMoves.replay(w, 'cutters', 2)],
     ];
-    for (const help of [HELP.usual, 6, HELP.none]) all.push([{ do: 'gmHelp', arg: GM_ARG.help(3, help) }, (w) => tripMoves.help(w, 3, help)]);
-    for (const by of [-2, -1, 0, 1, 2, 3]) all.push([{ do: 'gmScale', arg: GM_ARG.stop(3, by) }, (w) => tripMoves.scale(w, 'village', by)]);
+    for (const help of [HELP.usual, 6, HELP.none]) all.push([{ do: 'gmHelp', arg: GM_ARG.help(named('village'), help) }, (w) => tripMoves.help(w, named('village'), help)]);
+    for (const by of [-2, -1, 0, 1, 2, 3]) all.push([{ do: 'gmScale', arg: GM_ARG.stop(named('village'), by) }, (w) => tripMoves.scale(w, 'village', by)]);
     for (const by of [-3, 0, 3]) for (const stat of [0, 2]) for (const f of [goblin, FOES.length - 1]) all.push([{ do: 'gmTune', arg: GM_ARG.tune(f, stat, by) }, (w) => tripMoves.tune(w, f, stat, by)]);
-    const start = (): World => { const w = room(); put(w, at(w, 'before-camp')); still(w, 5); return w; };
+    const start = (): World => { const w = room(); put(w, at(w, 'before-cutters')); still(w, 5); return w; };
     for (const spot of tripSpots(start()).slice(-2)) all.push([{ do: 'gmAdd', arg: GM_ARG.add(5, spot.id) }, (w) => tripMoves.add(w, 5, spot.id)]);
     for (const [c, move] of all) {
       const a = start(), b = start();

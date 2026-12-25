@@ -1,8 +1,8 @@
 /**
- * The dry basin's machinery, made in code because it lights and moves (basin.ts puts it where it stands): the Water well, an
- * open ring of tall glass vessels round a brass post, and the chain of buckets that hangs from the chain house's arm down into
+ * The dry basin's machinery, made in code because it lights and moves (basin.ts puts it where it stands): the Water source, three
+ * bronze arms leaning in round a stream that hangs in the air (water-stream.ts) with the shaft it turns, and the chain of buckets that hangs from the chain house's arm down into
  * the gorge. Sizes in u; each stands on 0.
- * why: design/2026-12-23-the-basins-look
+ * why: design/2026-12-23-the-basins-look, design/2026-12-25-five-sources-in-motion
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,7 +11,7 @@ import { TP_TIME } from '../world/kit-render';
 
 const URLS = import.meta.glob<string>('../../../../content/assets/basin/*.glb', { eager: true, query: '?url', import: 'default' });
 /** Gives `use` the basin's own model of that name (Meshy; its base on 0, a lion's face to +z) once it has come. */
-export function basinModel(name: 'boat' | 'spout', use: (m: THREE.Object3D) => void): void {
+export function basinModel(name: 'boat' | 'spout' | 'arm', use: (m: THREE.Object3D) => void): void {
   const url = Object.entries(URLS).find(([k]) => k.endsWith(`/${name}.glb`))![1];
   const get = (): Promise<THREE.Object3D> => modelLoader().loadAsync(url).then((g) => g.scene).catch((e) => { console.warn(`the basin's ${name} has no model yet`, e); return new Promise((r) => setTimeout(r, 5000)).then(get); });
   void get().then((m) => { m.traverse((o) => { o.castShadow = o.receiveShadow = true; }); use(m); });
@@ -30,10 +30,16 @@ export const running = (low: { value: number }): THREE.ShaderMaterial => new THR
     gl_FragColor = vec4(mix(c, vec3(0.86, 0.95, 0.93), white), 1.0);
   }  ` });
 
-/** The well's light at a vessel's edge, at its heart and in the air round it, and a vessel's glass with none in it. */
-const HALO = 0x1f7dff, LIGHT = 0x0a5cff, CORE = 0xb4e6ff, DEAD = 0x74797c;
-/** The well: how many vessels, how far out they stand, how high its floor is (greybox.py `water-well-steps`), and one vessel's radius and height. */
-export const RING = { vessels: 11, out: 1.95, floor: 1, r: 0.36, tall: 1.5 } as const;
+/**
+ * The Water source over its round steps, u: how high its floor is over the ground (greybox.py `water-well-steps`), how far up
+ * from it the stream's middle hangs, and its arms: how far out their feet stand, their scale to the model's, and where a foot's
+ * middle is in the model.
+ */
+export const SOURCE = { floor: 1, hangs: 2.15, out: 2.08, size: 2.4, foot: [0.142, -0.952] } as const;
+/** Each arm: where round the ring it stands (rad, east by south), and how it has sagged while the source is dead: inward (negative: out) and sideways, rad. */
+const ARMS = [[Math.PI / 6, -0.3, 0.1], [(5 * Math.PI) / 6, 0.12, -0.2], [-Math.PI / 2, -0.17, 0.24]] as const;
+/** The shaft that carries its turning to the chain house, counted from the source: from, to, u over the ground, how thick, and rad/s. */
+const SHAFT = { from: [2.95, -1.31], to: [6.9, -3.07], up: 0.3, r: 0.13, pace: 1.9 } as const;
 
 const brass = () => new THREE.MeshStandardMaterial({ color: 0xa88b4c, roughness: 0.42, metalness: 0.35 });
 const lathe = (pts: readonly (readonly [number, number])[], sides: number) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), sides);
@@ -56,65 +62,44 @@ function thinned(g: THREE.TubeGeometry, path: THREE.Curve<THREE.Vector3>, rings:
   return g;
 }
 
-/** The vessels that lean out of the ring, or in, until the well is mended (which, and by how much): never sideways, into the next. */
-const LEANS: Record<number, number> = { 1: 0.3, 4: -0.2, 7: 0.24 };
-
-/** The Water well over its round steps. */
-export interface Well { group: THREE.Group; /** `lit`: how many of its vessels glow; `mended`: all of them stand straight again. */ sync(lit: number, mended: boolean): void }
-
-export function waterWell(): Well {
-  const lit = { value: 0 }, group = new THREE.Group(), { r, tall } = RING;
-  const body = lathe([[r * 0.8, 0.1], [r, 0.2], [r, tall - 0.3], [r * 0.93, tall - 0.14], [r * 0.6, tall]], 14);
-  body.setAttribute('aVessel', new THREE.InstancedBufferAttribute(Float32Array.from({ length: RING.vessels }, (_, n) => n), 1));
-  const caps = mergeGeometries([
-    lathe([[r * 1.12, 0], [r * 1.12, 0.12], [r * 0.95, 0.2]], 14),
-    lathe([[r * 0.72, tall - 0.06], [r * 0.78, tall + 0.02], [r * 0.7, tall + 0.14], [r * 0.3, tall + 0.2], [0.07, tall + 0.24], [0.12, tall + 0.34], [0, tall + 0.44]], 12),
-  ])!;
-  // the post in the middle and the ring it carries on four arms
-  const post = [
-    lathe([[0.62, 0], [0.62, 0.16], [0.36, 0.3], [0.2, 0.5], [0.17, 1.9], [0.3, 2.05], [0.2, 2.2], [0.16, 2.75], [0.27, 2.86], [0.1, 3.05], [0.13, 3.2], [0, 3.5]], 14),
-    new THREE.TorusGeometry(0.92, 0.12, 8, 28).rotateX(Math.PI / 2).translate(0, 2.12, 0),
-    ...[0, 1, 2, 3].map((k) => new THREE.CylinderGeometry(0.065, 0.065, 0.9, 6).rotateZ(Math.PI / 2).translate(0.45, 2.12, 0).rotateY((k * Math.PI) / 2 + 0.4)),
-  ];
-  const pane = new THREE.MeshStandardMaterial({ color: DEAD, roughness: 0.3 });
-  pane.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uLit: lit, uLight: { value: new THREE.Color(LIGHT) }, uCore: { value: new THREE.Color(CORE) } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aVessel;\nvarying float vVessel;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvVessel = aVessel;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uLight, uCore;\nvarying float vVessel;')
-      // (the same light from top to bottom: a well holds none of its element, so nothing in it may look like a level)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float glow = clamp(uLit - floor(vVessel + 0.5), 0.0, 1.0), side = dot(normalize(inverseTransformDirection(normalize(vNormal), viewMatrix).xz + 1e-4), vec2(viewMatrix[0][0], viewMatrix[2][0])), facing = 1.0 - side * side;   // (round the vessel only, so its shoulder is no brighter)
-        diffuseColor.rgb *= 1.0 - 0.9 * glow;
-        totalEmissiveRadiance += (uLight * 0.95 + uCore * 0.75 * pow(facing, 3.0)) * glow;`);
-  };
-  pane.customProgramCacheKey = () => 'water-well';
-  // the glow round each: a wider shell of light, strongest where it is seen through deepest
-  const halo = new THREE.ShaderMaterial({
-    uniforms: { uLit: lit, uLight: { value: new THREE.Color(HALO) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'attribute float aVessel; varying float vVessel, vUp; varying vec3 vN, vV; void main() { vVessel = aVessel; vUp = uv.y; vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform float uLit; uniform vec3 uLight; varying float vVessel, vUp; varying vec3 vN, vV; void main() { float f = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), ends = smoothstep(0.0, 0.3, vUp) * smoothstep(1.0, 0.7, vUp); gl_FragColor = vec4(uLight * f * f * ends * 0.55 * clamp(uLit - floor(vVessel + 0.5), 0.0, 1.0), 1.0); }',
+const SHAFT_BRONZE = 0x5a4a3a;
+/** What holds the Water source: its group stands on the ground, in the world's scene. */
+export class WaterArms {
+  readonly group = new THREE.Group();
+  private readonly arms = ARMS.map(([a]) => {
+    const stand = new THREE.Group(), lean = new THREE.Group();
+    stand.position.set(Math.cos(a) * SOURCE.out, SOURCE.floor, Math.sin(a) * SOURCE.out);
+    stand.rotation.y = -a;   // (the model's own lean is toward -x: in to the middle)
+    stand.add(lean); this.group.add(stand);
+    return lean;
   });
-  const shell = lathe([[r * 2.1, -0.15], [r * 2.3, 0.3], [r * 2.3, tall - 0.2], [r * 2.1, tall + 0.35]], 18);
-  shell.setAttribute('aVessel', body.getAttribute('aVessel'));
-  const halos = new THREE.InstancedMesh(shell, halo, RING.vessels);
-  const metal = brass(), glass = new THREE.InstancedMesh(body, pane, RING.vessels), mounts = new THREE.InstancedMesh(caps, metal, RING.vessels), column = mesh(mergeGeometries(post)!, metal);
-  column.position.y = RING.floor;
-  for (const m of [glass, mounts, halos]) { m.castShadow = m.receiveShadow = m !== halos; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, RING.floor + 1, 0), RING.out + 2); }
-  /** `up`: how many vessels have come upright, one after another, each as it lights. */
-  const stand = (up: number) => {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-    for (let n = 0; n < RING.vessels; n++) {
-      const a = ((n + 0.5) / RING.vessels) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), lean = (LEANS[n] ?? 0) * (1 - Math.max(0, Math.min(1, up - n)));
-      m.compose(new THREE.Vector3(x * RING.out, RING.floor + r * Math.sin(Math.abs(lean)), z * RING.out), q.setFromAxisAngle(new THREE.Vector3(z, 0, -x), lean), one);
-      glass.setMatrixAt(n, m); mounts.setMatrixAt(n, m); halos.setMatrixAt(n, m);
-    }
-    glass.instanceMatrix.needsUpdate = mounts.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
-  };
-  let stood = 0;
-  stand(0);
-  halos.renderOrder = 4;
-  group.add(glass, mounts, column, halos);
-  return { group, sync: (n, mended) => { lit.value = n; halos.visible = n > 0; const up = mended ? RING.vessels : n; if (up !== stood) stand(stood = up); } };
+  private readonly shaft: THREE.Mesh;
+  private last = 0;
+
+  constructor() {
+    basinModel('arm', (m) => {
+      m.scale.setScalar(SOURCE.size); m.position.set(-SOURCE.foot[0] * SOURCE.size, -SOURCE.foot[1] * SOURCE.size - 0.03, 0);
+      this.arms.forEach((arm, n) => arm.add(n ? m.clone() : m));
+    });
+    const { from, to, up, r } = SHAFT, dx = to[0] - from[0], dz = to[1] - from[1], long = Math.hypot(dx, dz), metal = new THREE.MeshStandardMaterial({ color: SHAFT_BRONZE, roughness: 0.5, metalness: 0.3 }), way = new THREE.Group();
+    way.position.set(from[0], up, from[1]); way.rotation.y = -Math.atan2(dz, dx);
+    // (six-sided, with square collars, so that it is seen to turn)
+    const collar = (x: number, w: number, q: number) => new THREE.BoxGeometry(w, q, q).translate(x, 0, 0);
+    this.shaft = mesh(mergeGeometries([new THREE.CylinderGeometry(r, r, long, 6).rotateZ(Math.PI / 2).translate(long / 2, 0, 0).toNonIndexed(), ...[collar(0.12, 0.24, 0.5), collar(long * 0.5, 0.16, 0.38), collar(long - 0.1, 0.2, 0.46)].map((g) => g.toNonIndexed())])!, metal);
+    way.add(this.shaft, mesh(mergeGeometries([0.27, 0.76].map((k) => new THREE.BoxGeometry(0.34, 0.62, 0.62).translate(long * k, -0.1, 0)))!, metal));
+    this.group.add(way);
+  }
+
+  /** `up`: how far the arms have come upright, 0 to 1; `turns`: does the shaft; t: s. */
+  sync(up: number, turns: boolean, t: number): void {
+    ARMS.forEach(([, inward, aside], n) => {
+      const k = 1 - Math.max(0, Math.min(1, up * 1.5 - n * 0.25));   // (one after another)
+      const e = k * k * (3 - 2 * k), l = this.arms[n];
+      l.rotation.set(aside * e, 0, inward * e); l.position.y = -0.4 * (Math.abs(inward) + Math.abs(aside)) * e;   // (the foot's raised edge has gone into the broken paving as far as the other has come up)
+    });
+    if (turns) this.shaft.rotation.x = (this.shaft.rotation.x + Math.max(0, Math.min(0.1, t - this.last)) * SHAFT.pace) % (Math.PI * 2);
+    this.last = t;
+  }
 }
 
 /**

@@ -403,6 +403,9 @@ export class FxStage {
   }
   private readonly anyTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
 
+  /** Pictures of their own that effects draw before the frame, each into a target of its own (water-stream.ts); `eye` is the camera they are seen with. */
+  readonly before = new Set<(renderer: THREE.WebGLRenderer, eye: THREE.Camera) => void>();
+
   /** Draw calls and triangles of the effects alone in the last frame (renderer.info, for the lab's stats). */
   readonly stats = { calls: 0, triangles: 0 };
 
@@ -446,6 +449,11 @@ export class FxStage {
     }
     // the canvas keeps the last frame drawn (or the page's background) meanwhile
     if (this.hold && this.warming) return;
+    if (this.before.size && !this.noEffects) {
+      prof.begin('small pictures'); prof.gpuBegin('small pictures');
+      for (const draw of this.before) draw(renderer, fxCamera);
+      prof.gpuEnd(); prof.end();
+    }
     const auto = renderer.autoClear;
     renderer.setRenderTarget(this.rt);
     // the world pass, split for the profiler (F7): the scene's matrices first (three would do it inside render), then the

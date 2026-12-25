@@ -31,6 +31,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
+- 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
 
 ## Design
 
@@ -120,6 +121,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
 - 2026-12-25 · [Six new enemies, the dead and the sun cult, look like the goblins' neighbours](design/2026-12-25-the-dead-and-the-sun-cult.md)
 - 2026-12-24 · [Goblins who cast: one element each, and one touch of Arcane undoes them](design/2026-12-24-casters-that-cast.md)
 - 2026-12-24 · [A red arrow means somebody can get to you](design/2026-12-24-red-arrows-for-who-is-coming.md)
@@ -205,7 +207,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Maps and content
 
+- 2026-12-25 · [The trip's road is one people gave up on, and the goblins live off it, each group with its job](design/2026-12-25-a-road-people-gave-up-on.md)
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
+- 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
 - 2026-12-22 · [A low wall runs round the shut drill yard, and the lawns outside it can be walked](design/2026-12-22-shut-yard-walled.md) · *proposed*
 - 2026-12-10 · [Buildings from the map editor stand in the game as solid walls, and their porch steps are walked up](design/2026-12-10-buildings-solid-walk-up-steps.md)
 - 2026-12-10 · [The camera may pull out at some lookouts](design/2026-12-10-camera-pulls-out-at-lookouts.md)
@@ -383,6 +387,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-25 · [Floors compiled ahead of the build are compiled for the lights that join later too](code/2026-12-25-floors-compiled-once.md)
+- 2026-12-25 · [The Water source's stream is melted into a small picture before the frame](code/2026-12-25-water-is-melted-small.md)
 - 2026-12-24 · [A goblin caster is read from his staff, and the brute's fists are a model of their own](code/2026-12-24-a-caster-is-read-from-his-staff.md)
 - 2026-12-24 · [The cursor finds the ground through the fader's triangle index](code/2026-12-24-aim-ray-index.md)
 - 2026-12-24 · [A door at ground level stands behind a low stone step](code/2026-12-24-ground-doors-have-a-step.md)

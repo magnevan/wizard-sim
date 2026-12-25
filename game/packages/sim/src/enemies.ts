@@ -171,7 +171,7 @@ function strike(w: World, src: number, t: number, dmg: number, knock: number, dx
   if (b.kind[src] === KIND.ally) { b.lastEl[t] = EL.earth; b.lastMix[t] = 0; b.lastKind[t] = HIT_KIND.melee; b.lastDX[t] = dx; b.lastDY[t] = dy; }
   addKnock(w, t, dx, dy, knock * past);
   if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0] * past, src, T(burn[1]));
-  w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: d + own, look: 0 });
+  w.events.push({ tick: w.clock[0], kind: 'hit', who: t, by: src, x: b.x[t], y: b.y[t], amount: d + own, look: 0 });
 }
 
 /**

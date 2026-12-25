@@ -30,7 +30,6 @@ STONE = lambda: mat('prop stone', (0.50, 0.50, 0.50))
 RUNE = lambda: mat('prop rune', (0.70, 0.30, 1.0), emit=3.0)
 STRING = lambda: mat('prop string', (0.85, 0.78, 0.55))
 GILT = lambda: mat('prop gilt', (0.76, 0.44, 0.08))
-PAPER = lambda: mat('prop paper', (0.86, 0.78, 0.60))
 INK = lambda: mat('prop ink', (0.20, 0.12, 0.08))
 
 
@@ -107,6 +106,14 @@ def knife():
     return [_meshy('knife', 0.66, CLOSED, DOWNFWD, (-1, 0, 0), 0.13)]
 
 
+def hooked_blade():
+    # the hooded raider's: the hook's mouth toward the fingers, so the slash leads with it. Its handle stands left of the blade's middle.
+    def reach(v, h):
+        v.x += 0.2 * h
+        return v
+    return [_meshy('hooked-blade', 0.66, CLOSED, DOWNFWD, (1, 0, 0), 0.27, reach)]
+
+
 def shortsword():
     # the academy guard's arming sword (the ally soldier, 2026-12-18): long enough to read beside a goblin's at play zoom
     return [_meshy('shortsword', 1.0, CLOSED, DOWNFWD, (-1, 0, 0), 0.18)]
@@ -130,12 +137,17 @@ RELEASE = {k: round(int(v) * _F12) for k, v in (a[10:].rsplit(':', 1) for a in _
 UPDATES = []
 
 
+def _tips(o, g, up, far):
+    """The middles of a bow's two ends, where its string goes: its points more than `far` from the grip `g` along `up`."""
+    vs = [o.matrix_world @ v.co for v in o.data.vertices]
+    ends = [[v for v in vs if s * up.dot(v - g) > far] for s in (1, -1)]
+    return [sum(e, Vector()) / len(e) for e in ends]
+
+
 def branch_bow():
     g = Vector((CLOSED.x, -CLOSED.y, 0))
     o = _meshy('bow', 1.2, g, (0, 0, 1), (-1, 0, 0), 0.5)    # its limbs' tips toward the archer
-    vs = [o.matrix_world @ v.co for v in o.data.vertices]
-    ends = [[v for v in vs if s * v.z > 0.55] for s in (1, -1)]
-    return [o], g, [sum(e, Vector()) / len(e) for e in ends]
+    return [o], g, _tips(o, g, Vector((0, 0, 1)), 0.55)
 
 
 def rod_bow():
@@ -302,28 +314,43 @@ def wrench():
     return [_meshy('wrench', 1.1, CLOSED, DOWNFWD, (0, 1, 0), 0.2)]
 
 
-def one_mesh(parts):
+def one_mesh(parts, painted=None):
     """Joins a prop's parts into one mesh, their flat colours in a strip of a texture: one draw call, where every part
-    left apart costs one in each pass. For props of scenery people, several of whom stand in view at once."""
+    left apart costs one in each pass. For props of scenery people, several of whom stand in view at once.
+    `painted`, a `_meshy` model, joins them with its own texture, and the strip takes the foot of that."""
     CELL = 8   # texels to a colour
     mats = list(dict.fromkeys(p.data.materials[0] for p in parts))
-    img = bpy.data.images.new(parts[0].name + ' colours', CELL * len(mats), CELL)
     srgb = lambda c: c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
-    row = [v for m in mats for v in [*map(srgb, m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]), 1.0] * CELL]
-    img.pixels[:] = row * CELL; img.pack()
-    skin = mat(parts[0].name + ' colours', (1, 1, 1)); nodes = skin.node_tree
-    tex = nodes.nodes.new('ShaderNodeTexImage'); tex.image = img
-    nodes.links.new(tex.outputs['Color'], nodes.nodes['Principled BSDF'].inputs['Base Color'])
+    flat = [[*map(srgb, m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]), 1.0] for m in mats]
+    foot = 0.5
+    if painted:
+        import numpy as np
+        skin = painted.data.materials[0]
+        img = next(n.image for n in skin.node_tree.nodes if n.type == 'TEX_IMAGE'); w, h = img.size
+        px = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+        px[CELL:] = px[np.linspace(0, h - 1, h - CELL).round().astype(int)]
+        px[:CELL] = np.array(flat, np.float32)[np.arange(w) * len(mats) // w]
+        img.pixels.foreach_set(px.ravel()); img.update(); img.pack()
+        painted.data.uv_layers.active.name = 'UVMap'
+        for l in painted.data.uv_layers.active.data: l.uv.y = (CELL + l.uv.y * (h - CELL)) / h
+        foot = CELL / 2 / h
+    else:
+        img = bpy.data.images.new(parts[0].name + ' colours', CELL * len(mats), CELL)
+        img.pixels[:] = [v for c in flat for v in c * CELL] * CELL; img.pack()
+        skin = mat(parts[0].name + ' colours', (1, 1, 1)); nodes = skin.node_tree
+        tex = nodes.nodes.new('ShaderNodeTexImage'); tex.image = img
+        nodes.links.new(tex.outputs['Color'], nodes.nodes['Principled BSDF'].inputs['Base Color'])
     for p in parts:
         uv = (p.data.uv_layers.active or p.data.uv_layers.new()).data; u = (mats.index(p.data.materials[0]) + 0.5) / len(mats)
-        for l in uv: l.uv = (u, 0.5)
+        for l in uv: l.uv = (u, foot)
         p.data.uv_layers.active.name = 'UVMap'
         p.data.materials.clear(); p.data.materials.append(skin)
+    whole = [painted, *parts] if painted else parts
     bpy.ops.object.select_all(action='DESELECT')
-    for p in parts: p.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join()
+    for p in whole: p.select_set(True)
+    bpy.context.view_layer.objects.active = whole[0]; bpy.ops.object.join()
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    return [parts[0]]
+    return [whole[0]]
 
 
 def hilt(palm=1):
@@ -343,13 +370,8 @@ def hilt(palm=1):
 
 
 def list_board():
-    # the teacher's list: a sheet on a plain wooden board that lies along her open left hand (people_moves.py 'board')
-    n = Vector((0, -1, 0))   # out of the palm
-    c = Vector((0.2, 0, 0)) + n * 0.1   # clear of the cuff
-    parts = [box('board wood', c, (0.52, 0.045, 0.40), WOOD()), box('board sheet', c + n * 0.026, (0.38, 0.008, 0.27), PAPER())]
-    for k in range(6):   # the names
-        parts.append(box(f'board line {k}', c + n * 0.031 + Vector((0.13 - k * 0.052, 0, 0.012 * (k % 3 - 1))), (0.014, 0.004, 0.16 + 0.024 * (k % 3)), INK()))
-    return one_mesh(parts)
+    # the teacher's list: a clipboard that lies along her open left hand (people_moves.py 'board')
+    return [_meshy('list-board', 0.6, (0.23, -0.158, 0), (1, 0, 0), (0, 0, -1), 0.5)]   # clear of the cuff
 
 
 def _plate(name, pts, y0, y1, material):
@@ -378,37 +400,34 @@ def _between(pts, z0, z1):
 
 
 def soldier_shield():
-    # A soldier of the academy's: a heater in its navy with a cream edge and a brass star, strapped along the forearm as
-    # shield() is, its point toward the fingers, so it hangs point down at a walker's side.
+    # A soldier of the academy's: a heater in its navy with a brass star, strapped along the forearm as shield() is, its
+    # point toward the fingers, so it hangs point down at a walker's side.
     half = [(-0.46, 0.0), (-0.44, 0.20), (-0.42, 0.36), (-0.05, 0.36), (0.18, 0.28), (0.38, 0.14), (0.52, 0.0)]
     rim = half + [(x, -z) for x, z in reversed(half[1:-1])]
     c = 0.20; at = lambda pts, k: [(c + x * k, z * k) for x, z in pts]
-    star = [((0.26 if k % 2 == 0 else 0.085) * math.cos(k * math.pi / 4) - 0.03, (0.26 if k % 2 == 0 else 0.085) * math.sin(k * math.pi / 4)) for k in range(8)]
-    # the back, which is what shows when its bearer walks ahead of you: planks, and two straps the forearm goes through
+    # the back, which is what shows when its bearer walks ahead of you (Meshy's repeats the front): planks, and two straps the forearm goes through
     plank = lambda k, z0, z1: _plate(f'soldier shield plank{k}', _between(at(rim, 0.86), z0, z1), 0.115, 0.135, mat('prop shield wood', (0.34, 0.18, 0.08)) if k % 2 else WOOD())
     planks = [plank(k, -0.33 + k * 0.165, -0.33 + (k + 1) * 0.165) for k in range(4)]
-    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.10, 0.05, 0.56), mat('prop strap', (0.09, 0.035, 0.015))) for k, x in enumerate((-0.27, 0.06))]
-    return one_mesh([_plate('soldier shield rim', at(rim, 1), 0.13, 0.19, mat('prop cream', (0.80, 0.72, 0.52))),
-            _plate('soldier shield face', at(rim, 0.84), 0.17, 0.21, mat('prop navy', (0.035, 0.07, 0.26))),
-            _plate('soldier shield star', at(star, 1), 0.20, 0.235, BRASS()), *planks, *straps])
+    straps = [box(f'soldier shield strap{k}', Vector((c + x, 0.10, 0)), (0.10, 0.05, 0.44), mat('prop strap', (0.09, 0.035, 0.015))) for k, x in enumerate((-0.27, 0.06))]
+    face = _meshy('soldier-shield', 0.98, (0.23, 0.222, 0), (-1, 0, 0), (0, 0, -1), 0.5)
+    return one_mesh([*planks, *straps], face)
 
 
 def soldier_bow():
-    # A soldier's longbow, stouter than the goblins' so it reads lying on the ground: dark limbs, a navy grip and pale tips,
+    # A soldier's longbow, stouter than the goblins' so it reads lying on the ground: a navy grip and brass tips,
     # strung tip to tip. Slung flat across the back (on Spine02: X up the spine, Z the character's forward), its top
     # over the right shoulder, on a strap round the chest, so the hands are free and it clears the ground when they sit.
-    lean = math.radians(40); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
-    g = Vector((0.08, 0, -0.27)); dark = mat('prop yew', (0.20, 0.085, 0.03)); navy = mat('prop navy', (0.035, 0.07, 0.26))
-    parts = [rod('soldier bow grip', g - up * 0.12, g + up * 0.12, 0.062, navy)]
-    ends = []
-    for s in (1, -1):
-        a, b, c = g + up * s * 0.10, g + up * s * 0.40 - out * 0.13, g + up * s * 0.68 + out * 0.04
-        parts += [rod(f'soldier bow limb a{s}', a, b, 0.052, dark), rod(f'soldier bow limb b{s}', b, c, 0.044, dark),
-                  rod(f'soldier bow tip{s}', c, c + (c - b).normalized() * 0.09, 0.05, mat('prop cream', (0.80, 0.72, 0.52)))]
-        ends.append(c)
-    loop = [g + up * (0.36 * math.cos(a) - 0.05) + Vector((0, 0, 0.285 + 0.285 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
+    lean = math.radians(32); up = Vector((math.cos(lean), math.sin(lean), 0)); out = Vector((-up.y, up.x, 0))
+    chest = Vector((0.08, 0, -0.27)); g = chest + up * 0.16   # high enough for the left hand to swing past its foot
+    def reach(v, h):
+        v.x *= 0.6   # flatter than Meshy's, to lie along the back
+        return v
+    o = _meshy('soldier-bow', 1.4, g - out * 0.06, up, out, 0.5, reach)
+    ends = _tips(o, g, up, 0.64)
+    # the strap's back half runs under the bow, which bends away from its string
+    loop = [chest + up * (0.36 * math.cos(a) - 0.05) - out * 0.075 * (1 - math.sin(a)) + Vector((0, 0, 0.285 + 0.285 * math.sin(a))) for a in (k * math.pi / 8 for k in range(16))]
     strap = [rod(f'soldier bow strap{k}', loop[k], loop[(k + 1) % 16], 0.026, LEATHER(), verts=6) for k in range(16)]
-    return one_mesh(parts + strap + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)])
+    return one_mesh(strap + [rod('soldier bow cord', ends[0], ends[1], 0.014, STRING(), verts=5)], o)
 
 
 LANTERN = 1.75   # its length with its knob on
@@ -467,4 +486,4 @@ ENEMY_ARMS = {
     'grave-lantern': lambda: in_hand('necromancer', 'grave-lantern', 0.85 / 3.6, 0.93, 0),
     'chipped-sword': lambda: in_hand('dead-knight', 'chipped-sword', 2.9 / 3.6, 0.13, UPRIGHT - 0.3, UPRIGHT),
 }
-PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff, **ENEMY_ARMS}
+PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'hooked-blade': hooked_blade, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff, **ENEMY_ARMS}

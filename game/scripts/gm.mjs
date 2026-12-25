@@ -4,6 +4,9 @@
  *
  *   npm run gm -- look                              the trip as it is now, and the news since the last look
  *   npm run gm -- wait [seconds]                    returns when something worth thinking about happens (540 s at most by default)
+ *   npm run gm -- fight [stop]                      how the fight going on, or the last try, unfolded, a few seconds at a time
+ *   npm run gm -- foes [stop]                       who waits there, or at every stop: kinds, health, damage, speed
+ *   npm run gm -- players                           what each player has now: runes, Concentration, wards, weapon
  *   npm run gm -- do <move> ... --why "<reason>"    makes a move; `do` alone lists them
  *   npm run gm -- say "<text>"                      writes to the players' panel (F10)
  *
@@ -27,10 +30,13 @@ const at = rest.indexOf('--why'), why = at < 0 ? '' : rest.slice(at + 1).join(' 
 const ways = {
   look: () => call('/look'),
   wait: () => call(`/wait/${Number(rest[0]) || 540}`),
+  fight: () => call(`/fight/${encodeURIComponent(rest[0] ?? '')}`),
+  foes: () => call(`/foes/${encodeURIComponent(rest[0] ?? '')}`),
+  players: () => call('/players'),
   do: () => call('/move', { words, why: why || (words.length ? '' : 'asking what there is') }),
   say: () => call('/say', { text: rest.join(' ') }),
 };
-if (!ways[what]) { console.error('look, wait [seconds], do <move> ... --why "<reason>", or say "<text>"'); process.exit(2); }
+if (!ways[what]) { console.error('look, wait [seconds], fight [stop], foes [stop], players, do <move> ... --why "<reason>", or say "<text>"'); process.exit(2); }
 try {
   const { code, text } = await ways[what]();
   process.stdout.write(text);

@@ -9,6 +9,8 @@
  */
 import { ARCH, EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, queuedOf, runeMax, runeRate, type SimEvent, type World } from '@wizard-sim/sim';
 
+import { DRY, FightLine, kindName } from './fight-line';
+
 export interface SpellUse { name: string; casts: number; damage: number }
 /** Shares are 0 to 1; damage and health are points. */
 export interface PlayerFight {
@@ -20,6 +22,8 @@ export interface PlayerFight {
   /** Health got back in any way but getting up. */
   regained: number;
   hurt: { enemies: number; own: number; friends: number; other: number };
+  /** `hurt.enemies` by kind of enemy. */
+  hurtBy: Record<string, number>;
   spells: SpellUse[];
 }
 
@@ -31,6 +35,9 @@ const PAID = 0.003;
 const one = (v: number): number => Math.round(v * 10) / 10;
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 
+/** What hurt a player, in words. */
+const FROM = { enemies: 'enemies', own: 'own spells', friends: 'friends', other: 'the ground or fire' };
+
 export class PlayerTally {
   private ticks = 0;
   private lowHealth = 1;
@@ -41,19 +48,24 @@ export class PlayerTally {
   private grows = new Float64Array(N_EL);
   private hp = Infinity;
   private phase = -1;
+  private fallen = false;
   private spent = new Float64Array(N_EL);
   private spells = new Map<string, SpellUse>();
   private byLook = new Map<number, SpellUse>();
   private latest: SpellUse | null = null;
   private regained = 0;
   private hurt = { enemies: 0, own: 0, friends: 0, other: 0 };
+  private hurtBy: Record<string, number> = {};
 
   constructor(readonly seat: number) {}
 
-  /** The player as they stand after a step. */
-  look(w: World): void {
+  /** The player as they stand after a step. Says what became of them in it. */
+  look(w: World): string[] {
     const b = w.bodies, s = this.seat, hp = Math.max(0, b.hp[s]);
+    const notes: string[] = [];
     this.ticks++;
+    if (this.phase >= 0 && !!b.downed[s] !== this.fallen) notes.push(b.downed[s] ? 'fell' : 'got up');
+    this.fallen = !!b.downed[s];
     this.lowHealth = Math.min(this.lowHealth, hp / b.maxHp[s]);
     if (this.hp > 0 && hp > this.hp && !b.downed[s]) this.regained += hp - this.hp;
     this.hp = b.downed[s] ? 0 : hp;
@@ -67,16 +79,18 @@ export class PlayerTally {
       now[k] = w.seats.runes[s * N_EL + k] + queuedOf(w, s, id);
       this.lowRunes[k] = Math.min(this.lowRunes[k], now[k]);
       if (this.had) {
+        if (now[k] < 1 && this.had[k] >= 1) notes.push(`${DRY}${elementName(id)}`);
         const gone = this.had[k] - now[k] + this.grows[k];
         if (gone > PAID || (turned && gone < -PAID)) this.spent[k] += gone;
       }
       this.grows[k] = Math.min(runeRate(w, s, id, full) / SIM_HZ, Math.max(0, runeMax(w, s, id) - now[k]));
     }
     this.had = now;
+    return notes;
   }
 
-  /** Something that happened. `foe`: what was hit is an enemy. */
-  take(e: SimEvent, foe: boolean): void {
+  /** Something that happened. `foe`: what was hit is an enemy. `arch`: the kind of enemy that did it, 0 if none. */
+  take(e: SimEvent, foe: boolean, arch = 0, line?: FightLine): void {
     const s = this.seat, amount = e.amount ?? 0;
     if (e.kind === 'cast' && e.who === s) {
       const name = e.text ?? '?';
@@ -86,7 +100,10 @@ export class PlayerTally {
     } else if (e.kind === 'hit' && amount > 0 && e.who === s) {
       const by = e.src === s || e.ev === EV.openPrice ? 'own' : e.src === -1 ? 'other' : e.src !== undefined && e.src < MAX_SEATS ? 'friends' : 'enemies';
       this.hurt[by] += amount;
-    } else if (e.kind === 'hit' && amount > 0 && e.src === s && foe) this.used(e.look ?? 0).damage += amount;
+      const kind = arch && by !== 'own' ? kindName(arch) : by === 'enemies' ? 'enemies' : '';
+      if (kind && by === 'enemies') this.hurtBy[kind] = (this.hurtBy[kind] ?? 0) + amount;
+      line?.took(e.tick, s, kind || FROM[by], amount);
+    } else if (e.kind === 'hit' && amount > 0 && e.src === s && foe) { this.used(e.look ?? 0).damage += amount; line?.dealt(e.tick, s, amount); }
   }
 
   private used(look: number): SpellUse {
@@ -112,6 +129,7 @@ export class PlayerTally {
       casts: spells.reduce((n, u) => n + u.casts, 0), runes: one(runes), runesBy,
       damage: Math.round(damage), dps: one(damage / Math.max(1, secs)), regained: Math.round(this.regained),
       hurt: { enemies: Math.round(this.hurt.enemies), own: Math.round(this.hurt.own), friends: Math.round(this.hurt.friends), other: Math.round(this.hurt.other) },
+      hurtBy: Object.fromEntries(Object.entries(this.hurtBy).sort((p, q) => q[1] - p[1]).map(([k, n]) => [k, Math.round(n)])),
       spells: spells.map((u) => ({ ...u, damage: Math.round(u.damage) })),
     };
   }
@@ -125,7 +143,7 @@ export function playerText(p: PlayerFight): string {
   const low = Object.entries(p.lowRunes).filter(([el]) => p.runesBy[el]), dry = low.filter(([, n]) => n < 1).map(([el]) => el), least = low.sort((a, b) => a[1] - b[1])[0];
   const runes = dry.length ? `ran out of ${dry.join(', ')}` : least ? `never ran out of runes (fewest: ${Math.floor(least[1])} ${least[0]})` : 'spent no runes';
   const by = Object.entries(p.runesBy).sort((a, b) => b[1] - a[1]).map(([el, n]) => `${el} ${Math.round(n)}`).join(', ');
-  const hurt = ([['enemies', p.hurt.enemies], ['own spells', p.hurt.own], ['friends', p.hurt.friends], ['the ground or fire', p.hurt.other]] as const).filter(([, n]) => n > 0).map(([who, n]) => `${n} from ${who}`).join(', ');
+  const kinds = Object.entries(p.hurtBy), hurt = (Object.keys(FROM) as (keyof typeof FROM)[]).filter((k) => p.hurt[k] > 0).map((k) => `${p.hurt[k]} from ${FROM[k]}${k === 'enemies' && kinds.length ? ` (${kinds.map(([kind, n]) => `${kind} ${n}`).join(', ')})` : ''}`).join(', ');
   const spells = p.spells.slice(0, NAMED).map((u) => `${u.name} x${u.casts}${u.damage ? ` ${u.damage}` : ''}`).join(', ');
   const conc = p.lowConcentration === null ? '' : p.lowConcentration > 0.995 ? ', Concentration unused' : `, lowest Concentration ${pct(p.lowConcentration)}`;
   return `Player ${p.player}: lowest health ${pct(p.lowHealth)}${conc}, ${runes}. `
@@ -136,13 +154,17 @@ export function playerText(p: PlayerFight): string {
 const LEAD = 3;
 /** Ticks an event waits before it is counted: in a match a friend's spell can come late, and rollback plays those ticks again. */
 const LATE = 60;
-interface Tick { tick: number; events: { e: SimEvent; foe: boolean }[] }
+interface Tick { tick: number; events: { e: SimEvent; foe: boolean; arch: number }[] }
 
 /** Every player's tally of the fight going on, or of the last few seconds while there is none. */
 export class FightTally {
   private now = this.fresh();
   private next = this.fresh();
   private foe = new Uint8Array(MAX_BODIES);
+  /** What each body was before the step: an archer may be gone when their arrow lands. */
+  private arch = new Uint8Array(MAX_BODIES);
+  /** How this try has unfolded, and the last one that is over. */
+  private line: FightLine | null = null;
   private waits: Tick[] = [];
   /** The last tick seen, and the last whose events are counted (or dropped with a try that is over). */
   private seen = -1;
@@ -155,7 +177,7 @@ export class FightTally {
   note(w: World): void {
     const tick = w.clock[0], enemy = (i: number): boolean => i >= 0 && i < MAX_BODIES && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp;
     // (a body that died in this step may be gone: what it was before counts)
-    const events = w.events.filter((e) => e.kind === 'cast' || e.kind === 'hit').map((e) => ({ e: { ...e }, foe: enemy(e.who) || !!this.foe[e.who] }));
+    const events = w.events.filter((e) => e.kind === 'cast' || e.kind === 'hit' || e.ev === EV.death).map((e) => { const by = e.by ?? e.src ?? -1; return { e: { ...e }, foe: enemy(e.who) || !!this.foe[e.who], arch: by >= MAX_SEATS ? this.arch[by] || w.bodies.arch[by] : 0 }; });
     if (tick <= this.counted) return;
     this.seen = Math.max(this.seen, tick);
     const at = this.waits.findIndex((x) => x.tick === tick);
@@ -164,7 +186,10 @@ export class FightTally {
 
   private count(until: number): void {
     this.counted = Math.max(this.counted, until);
-    while (this.waits.length && this.waits[0].tick <= until) for (const { e, foe } of this.waits.shift()!.events) for (let s = 0; s < MAX_SEATS; s++) { this.now[s].take(e, foe); if (!this.on) this.next[s].take(e, foe); }
+    while (this.waits.length && this.waits[0].tick <= until) for (const { e, foe, arch } of this.waits.shift()!.events) {
+      if (e.ev === EV.death) { if (foe) this.line?.died(e.tick, e.look ?? 0); continue; }
+      for (let s = 0; s < MAX_SEATS; s++) { this.now[s].take(e, foe, arch, this.line ?? undefined); if (!this.on) this.next[s].take(e, foe, arch); }
+    }
   }
 
   /** After a step. `fight`: one is on. */
@@ -172,22 +197,32 @@ export class FightTally {
     if (!fight && this.on) this.reset();
     else if (!fight && w.clock[0] % (LEAD * SIM_HZ) === 0) { this.now = this.next; this.next = this.fresh(); }
     this.on = fight;
+    if (fight) this.line ??= new FightLine(w.clock[0]);
     this.note(w);
     this.count(w.clock[0] - LATE);
-    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { this.now[s].look(w); if (!fight) this.next[s].look(w); }
-    for (let i = 0; i < MAX_BODIES; i++) this.foe[i] = w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp ? 1 : 0;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) {
+      const notes = this.now[s].look(w);
+      if (fight) this.line!.stands(w.clock[0], s, Math.max(0, w.bodies.hp[s]) / w.bodies.maxHp[s], notes); else this.next[s].look(w);
+    }
+    // (a body that is gone keeps what it was: rollback may play the tick it died in again)
+    for (let i = 0; i < MAX_BODIES; i++) if (w.bodies.kind[i] !== KIND.none) { this.arch[i] = w.bodies.arch[i]; this.foe[i] = w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp ? 1 : 0; }
   }
 
-  /** Counts from nothing. */
-  reset(): void { this.now = this.fresh(); this.next = this.fresh(); this.waits = []; this.counted = this.seen; }
+  /** Something in the fight that is no player's doing alone (fight-line.ts). */
+  mark(w: World, what: string): void { this.line?.mark(w.clock[0], what); }
 
-  /** How it has gone so far for everybody here. */
+  /** Counts from nothing. */
+  reset(): void { this.now = this.fresh(); this.next = this.fresh(); this.waits = []; this.counted = this.seen; this.line = null; }
+
+  /** How the try going on has unfolded, or null with none. `end`: it is over, so the last second counts too. */
+  unfolded(w: World, end = false): string | null { if (end) this.count(w.clock[0]); return this.line?.text() ?? null; }
+
+  /** How it has gone so far for everybody here, but for the last second (LATE). */
   report(w: World): PlayerFight[] {
-    this.count(w.clock[0]);
     const all = this.now.filter((t) => w.seats.active[t.seat]).map((t) => t.report());
     return all.some(took) ? all.filter(took) : all;
   }
 
   /** The same at the end of a try: the next one is counted from nothing. */
-  done(w: World): PlayerFight[] { const out = this.report(w); this.reset(); return out; }
+  done(w: World): PlayerFight[] { this.count(w.clock[0]); const out = this.report(w); this.reset(); return out; }
 }

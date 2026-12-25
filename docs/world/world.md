@@ -20,6 +20,7 @@ Browse from the continent to its regions and from a region to its areas. Give ea
 | Place | Follow |
 | --- | --- |
 | Academy | [Approved setting](../campaign/canon.md#approved) · [Opening space diagram](../campaign/01-opening/space.md) |
+| The old wood | [A region being tried in paintings](old-wood.md) *(proposed)* |
 | Battery | [Playable area](../current-state/rooms.md) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) |
 
 ## Map studies

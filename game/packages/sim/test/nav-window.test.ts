@@ -135,4 +135,14 @@ describe('nav window', () => {
     };
     expect(go()).toEqual(go());
   });
+
+  it('one with no field finds its way round rock: past the two trunks by the battery\'s trees', () => {
+    const w = createWorld(5, 1, { room: 'battery' }), b = w.bodies;
+    const stand = () => { b.x[0] = -4; b.y[0] = 11.5; b.hp[0] = b.maxHp[0] = 1e6; };
+    stand(); run(w, 20);
+    const g = foe(w, ARCH.swarmer, 12.75, -25.75);
+    expect(route(w, g, 0)).toBe(ROUTE.away);
+    for (let t = 0; t < 20 * 60 && b.y[g] < -15; t++) { stand(); run(w, 1); }
+    expect(b.y[g]).toBeGreaterThanOrEqual(-15);
+  });
 });

@@ -7,8 +7,9 @@
  *
  * Each wizard's field covers only a window of the grid round them (config NAV, the whole grid in rooms smaller than
  * it), so a big room costs no more than a small one: enemies spawn near the wizards. An enemy outside the window, or
- * in a pocket whose only way out leaves it, walks straight at the wizard and never batters the room's rock.
- * why: code/2026-12-10-nav-window
+ * in a pocket whose only way out leaves it, walks straight at the wizard and never batters the room's rock; where
+ * that rock is in the way, it finds its own way round it in a small patch of grid about itself (wayRound).
+ * why: code/2026-12-10-nav-window, code/2026-12-25-way-round-without-a-field
  *
  * The windows and fields live in world state (nav), so a restored snapshot steers the same way.
  * Integer costs (10 straight, 14 diagonal) and a fixed neighbour order keep it deterministic.
@@ -17,7 +18,8 @@ import { solidWall } from './compile';
 import { CELL, STRUCT, T } from './config';
 import { len } from './geom';
 import { terrainAlong, terrainNear, type Terrain } from './terrain';
-import { isEnemyGlass, isField, segLen, segT } from './walls';
+import { fieldTeam, isEnemyGlass, isField, segLen, segT } from './walls';
+import { workAdd } from './work';
 import { KIND, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
 
 /** Is wall k a force field that stops enemies: a wizard's or the place's, not one of their own? */
@@ -102,10 +104,8 @@ function rebuildBlocked(w: World, s: number): void {
 // improvement, at most 8 times), so the hot loop allocates nothing. why: code/2026-12-10-nav-field-bucket-queue
 let entC = new Int32Array(0), entNext = new Int32Array(0);
 let head = new Int32Array(64);
-function dijkstra(w: World, seat: number, goal: number): void {
-  const GW = w.nav.win[0], GH = w.nav.win[1], CELLS = GW * GH;
-  const f = w.nav.field, base = seat * CELLS, nb = w.nav.blocked;
-  const extra = barrierCost();
+function dijkstra(f: Int32Array, nb: Uint8Array, base: number, GW: number, GH: number, goal: number): void {
+  const CELLS = GW * GH, extra = barrierCost();
   let ring = 32;
   while (ring <= 14 + extra) ring *= 2;
   if (head.length < ring) head = new Int32Array(ring);
@@ -212,16 +212,16 @@ export function tickNav(w: World): void {
     placeWindow(w, s);
     rebuildBlocked(w, s);
     const goal = (gridY(w, b.y[s]) - w.nav.origin[s * 2 + 1]) * ww + gridX(w, b.x[s]) - w.nav.origin[s * 2];
-    dijkstra(w, s, goal);
+    dijkstra(w.nav.field, w.nav.blocked, s * w.nav.win[0] * w.nav.win[1], w.nav.win[0], w.nav.win[1], goal);
     markOut(w, s, goal);
   }
 }
 
-/** Is the straight line from a to b free of rock, for a body walking it? */
-export function clearWay(w: World, ax: number, ay: number, bx: number, by: number): boolean {
-  const wl = w.walls, tr = w.terrain, d = len(bx - ax, by - ay);
+/** Is the straight line from a to b free of the room's own rock, for a body `lim` from a wall's line at its nearest? */
+function clearRock(w: World, ax: number, ay: number, bx: number, by: number, lim: number): boolean {
+  const tr = w.terrain, d = len(bx - ax, by - ay);
   if (d < 1e-6) return true;
-  const steps = Math.ceil(d / 0.4), lim = STRUCT.wallThickness + 0.3;
+  const steps = Math.ceil(d / 0.4);
   // Every sample lies in the line's box, so a wall whose box, grown by lim, misses it can't come within
   // lim of any of them: skip it (a hair of slack covers rounding, so the answer is exactly the same).
   const m = lim + 1e-6, lx = Math.min(ax, bx) - m, hx = Math.max(ax, bx) + m, ly = Math.min(ay, by) - m, hy = Math.max(ay, by) + m;
@@ -233,6 +233,15 @@ export function clearWay(w: World, ax: number, ay: number, bx: number, by: numbe
       if (segLen(px, py, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]) < lim) return false;
     }
   }
+  return true;
+}
+
+/** Is the straight line from a to b free of rock, for a body walking it? */
+export function clearWay(w: World, ax: number, ay: number, bx: number, by: number): boolean {
+  const wl = w.walls, d = len(bx - ax, by - ay), lim = STRUCT.wallThickness + 0.3;
+  if (d < 1e-6) return true;
+  if (!clearRock(w, ax, ay, bx, by, lim)) return false;
+  const steps = Math.ceil(d / 0.4), m = lim + 1e-6, lx = Math.min(ax, bx) - m, hx = Math.max(ax, bx) + m, ly = Math.min(ay, by) - m, hy = Math.max(ay, by) + m;
   for (let k = 0; k < MAX_WALLS; k++) {
     if (!enemyWall(w, k)) continue;
     if (Math.max(wl.x1[k], wl.x2[k]) < lx || Math.min(wl.x1[k], wl.x2[k]) > hx || Math.max(wl.y1[k], wl.y2[k]) < ly || Math.min(wl.y1[k], wl.y2[k]) > hy) continue;
@@ -363,6 +372,83 @@ function slide(w: World, i: number, ux: number, uy: number): [number, number] {
   return v < 0.2 ? [ux, uy] : [vx / v, vy / v];
 }
 
+/** How far ahead an enemy with no field looks for the room's rock before it walks straight on, u. */
+const LOOK = 4;
+/** Cells each way from itself that it searches for a way round (a patch 24 u across). */
+const ROUND = 24;
+// Scratch for wayRound (not state: it follows from the room's rock and two positions, and is used up at once).
+const PATCH = 2 * ROUND + 1;
+const patchField = new Int32Array(PATCH * PATCH), patchRock = new Uint8Array(PATCH * PATCH), patchPath = new Int32Array(PATCH * PATCH);
+
+/** Does a cast wall or a glass that stops body `i` reach into the box x0..x1, y0..y1? */
+function walledIn(w: World, i: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  const wl = w.walls;
+  for (let k = 0; k < MAX_WALLS; k++) {
+    if (!solidWall(wl.type[k]) && !(isField(w, k) && w.bodies.team[i] !== fieldTeam(w, k))) continue;
+    if (Math.max(wl.x1[k], wl.x2[k]) >= x0 && Math.min(wl.x1[k], wl.x2[k]) <= x1 && Math.max(wl.y1[k], wl.y2[k]) >= y0 && Math.min(wl.y1[k], wl.y2[k]) <= y1) return true;
+  }
+  return false;
+}
+
+/**
+ * The way round the room's rock for enemy `i`, which has no field to (tx, ty): the spot to head for, or undefined to
+ * walk straight (nothing stands within LOOK, or the patch has no way out). It floods the patch of grid about itself
+ * and picks the cell where leaving it (or reaching the target in it) makes the shortest walk, counting the rest as a
+ * straight line. A trap wider than the patch still holds it. Beside a cast wall or a glass it walks straight, as the
+ * patch knows only the room's rock and would take it round one that is there to hold it. why: code/2026-12-25-way-round-without-a-field
+ */
+function wayRound(w: World, i: number, tx: number, ty: number): [number, number] | undefined {
+  const b = w.bodies, x = b.x[i], y = b.y[i], d = len(tx - x, ty - y), ahead = Math.min(1, LOOK / d);
+  const lim = STRUCT.wallThickness + b.r[i];
+  if (clearRock(w, x, y, x + (tx - x) * ahead, y + (ty - y) * ahead, lim)) return undefined;
+  if (walledIn(w, i, x - ROUND * CELL, y - ROUND * CELL, x + ROUND * CELL, y + ROUND * CELL)) return undefined;
+  const gw = w.dims.gw, gh = w.dims.gh, pw = Math.min(PATCH, gw), ph = Math.min(PATCH, gh), rock = terrainRock(w);
+  const cx = gridX(w, x), cy = gridY(w, y);
+  const ox = Math.max(0, Math.min(gw - pw, cx - ROUND)), oy = Math.max(0, Math.min(gh - ph, cy - ROUND));
+  for (let ly = 0; ly < ph; ly++) patchRock.set(rock.subarray((oy + ly) * gw + ox, (oy + ly) * gw + ox + pw), ly * pw);
+  const start = (cy - oy) * pw + cx - ox;
+  dijkstra(patchField, patchRock, 0, pw, ph, start);
+  workAdd('nav.round', pw * ph);
+  const gx = gridX(w, tx) - ox, gy = gridY(w, ty) - oy;
+  let best = -1, cost = INF;
+  for (let c = 0; c < pw * ph; c++) {
+    if (patchField[c] >= INF) continue;
+    const lx = c % pw, ly = (c - lx) / pw;
+    const exit = (lx === 0 && ox > 0) || (ly === 0 && oy > 0) || (lx === pw - 1 && ox + pw < gw) || (ly === ph - 1 && oy + ph < gh);
+    if (!exit && !(lx === gx && ly === gy)) continue;
+    const all = patchField[c] + 10 * len(gx - lx, gy - ly);
+    if (all < cost) { cost = all; best = c; }
+  }
+  if (best < 0 || best === start) return undefined;
+  // back down the flood to the start, then the farthest cell of that path in clear view of the enemy
+  let n = 0;
+  for (let c = best; c !== start;) {
+    patchPath[n++] = c;
+    const lx = c % pw, ly = (c - lx) / pw;
+    let next = c;
+    for (let q = 0; q < 8; q++) {
+      const nx = lx + NBX[q], ny = ly + NBY[q];
+      if (nx < 0 || ny < 0 || nx >= pw || ny >= ph) continue;
+      const k = ny * pw + nx;
+      if (patchField[k] < patchField[next]) next = k;
+    }
+    if (next === c) break;
+    c = next;
+  }
+  const atX = (c: number) => centreX(w, ox + (c % pw)), atY = (c: number) => centreY(w, (oy + Math.floor(c / pw)) * gw);
+  let k = 0;
+  while (k < n - 1 && !clearRock(w, x, y, atX(patchPath[k]), atY(patchPath[k]), lim)) k++;
+  return [atX(patchPath[k]), atY(patchPath[k])];
+}
+
+/** The unit direction from body `i` to a spot on its way round, turned along the rock it touches. */
+function towards(w: World, i: number, x: number, y: number): [number, number, boolean] | undefined {
+  const ex = x - w.bodies.x[i], ey = y - w.bodies.y[i], el = len(ex, ey);
+  if (el < 1e-6) return undefined;
+  const [ux, uy] = slide(w, i, ex / el, ey / el);
+  return [ux, uy, true];
+}
+
 /**
  * Unit direction for enemy `i` to walk toward (tx, ty), chasing wizard `seat` (its field), and
  * whether it is detouring (detours are walked at 80%).
@@ -371,7 +457,14 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
   const b = w.bodies, x = b.x[i], y = b.y[i];
   const dx = tx - x, dy = ty - y, d = len(dx, dy);
   if (d < 1e-6) return [0, 0, false];
-  if (seat < 0 || clearWay(w, x, y, tx, ty) || route(w, i, seat) !== ROUTE.way) return [dx / d, dy / d, false];
+  const straight: [number, number, boolean] = [dx / d, dy / d, false];
+  if (seat < 0 || clearWay(w, x, y, tx, ty)) return straight;
+  const way = route(w, i, seat);
+  if (way === ROUTE.cut) return straight;
+  if (way === ROUTE.away) {
+    const spot = b.kind[i] === KIND.enemy ? wayRound(w, i, tx, ty) : undefined;
+    return (spot && towards(w, i, spot[0], spot[1])) || straight;
+  }
   const GW = w.nav.win[0], GH = w.nav.win[1], f = w.nav.field, base = seat * GW * GH;
   const ox = w.nav.origin[seat * 2], oy = w.nav.origin[seat * 2 + 1], gw = w.dims.gw;
   const toGrid = (c: number) => (oy + Math.floor(c / GW)) * gw + ox + (c % GW);
@@ -392,8 +485,5 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
     if (aim < 0 || clearWay(w, x, y, centreX(w, toGrid(c)), centreY(w, toGrid(c)))) aim = c;
   }
   if (aim < 0) aim = c;
-  const ex = centreX(w, toGrid(aim)) - x, ey = centreY(w, toGrid(aim)) - y, el = len(ex, ey);
-  if (el < 1e-6) return [dx / d, dy / d, false];
-  const along = slide(w, i, ex / el, ey / el);
-  return [along[0], along[1], true];
+  return towards(w, i, centreX(w, toGrid(aim)), centreY(w, toGrid(aim))) ?? straight;
 }

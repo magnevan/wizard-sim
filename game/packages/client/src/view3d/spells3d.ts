@@ -481,7 +481,7 @@ export class Spells3D {
     prof.end();
     this.fireWaves.group.visible = fireB;
     prof.begin('fire waves'); if (fireB) this.fireWaves.update(t, this.lights); prof.end();
-    prof.begin('fluid fire'); if (fireB) this.fluid?.update(w, t, sprays(w, this.real('sigil')), o.castAt); prof.end();
+    if (fireB && this.fluid?.live) { prof.begin('fluid fire'); this.fluid.update(w, t, sprays(w, this.real('sigil')), o.castAt); prof.end(); }
     const arcWave = opt('arcnova') === 'wave';
     this.arcWaves.group.visible = this.real('arcane') && arcWave;
     if (this.arcWaves.group.visible) this.arcWaves.update(t, this.lights);
@@ -564,7 +564,7 @@ export class Spells3D {
     if (big) jolt = jolt ? jolt.clone().add(big) : big;
     if (jolt) cam.position.add(jolt);
     this.syncCam(cam);
-    prof.begin('fluid step'); prof.gpuBegin('fluid step'); this.fluid?.step(renderer); prof.gpuEnd(); prof.end();
+    if (this.fluid?.live) { prof.begin('fluid step'); prof.gpuBegin('fluid step'); this.fluid.step(renderer); prof.gpuEnd(); prof.end(); }
     this.stage.render(renderer, world, cam, box, this.fxCam);
     if (!this.rehearsed && this.stage.hold && !this.stage.busy) loadTiming.enter('rehearsal', 'the first casts');   // (named a frame before it starts)
     if (jolt) { cam.position.sub(jolt); cam.updateMatrixWorld(); this.syncCam(cam); }

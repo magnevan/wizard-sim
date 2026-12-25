@@ -70,7 +70,7 @@ export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N },
  * draws it later: see heldTicks).
  */
 // `n`: its runes, where the radius doesn't tell them (a fixture's ring grows its own way)
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec }
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec; device?: boolean }
 
 /** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
 export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));
@@ -124,7 +124,7 @@ export class RingTracker {
         // An orbital hits one target. Keep its compact ring there even if the owner walks.
         const x = e.x2 ?? e.x, y = e.y2 ?? e.y;
         if (!this.recs.some(r => r.tick === tick && r.who === e.who && r.x === x && r.y === y))
-          this.recs.push({ tick, who: e.who, x, y, r: 1.25, seed: tick * 31 + e.who, path: [], parting: impact });
+          this.recs.push({ tick, who: e.who, x, y, r: 1.25, seed: tick * 31 + e.who, path: [], parting: impact, device: true });
       }
       if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
       const cast = specOf(w, e.who), sp = burstSpec(w, e, cast);

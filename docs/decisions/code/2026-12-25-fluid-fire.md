@@ -17,4 +17,4 @@ topic: 3D view
 
 **Rejected.** One box shared by the party: wizards stand further apart than it is wide, and a bigger one means coarser fire for everybody.
 
-**Known limits.** The air knows bodies but not walls, and its floor is flat at the caster's height. Turrets, goblins, geysers and the lotus keep today's flames.
+**Known limits.** A big nova needs coarser air, so setting one off clears what that wizard’s last spray left hanging. The air knows bodies but not walls, and its floor is flat at the caster's height. Turrets, goblins, geysers and the lotus keep today's flames.

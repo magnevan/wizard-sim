@@ -597,7 +597,8 @@ export class FluidFlame {
   /** Set a nova or burst off; step() then runs it. */
   start(r: THREE.WebGLRenderer, b: Blast): void {
     const S = this.S, nova = b.half > 3, cell = nova ? Math.max(CELL, ((b.r * 1.15 + 0.8) * 2) / WIND.n.x) : CELL;
-    if (cell !== S.uCell.value || this.idle >= REST) { this.clear(r); S.uCell.value = cell; }
+    // (a box that a bigger nova has just burned in stays as coarse as it is, or that fire would vanish)
+    if (this.idle >= REST || cell > S.uCell.value || (cell < S.uCell.value && this.sinceCast > 1.5)) { this.clear(r); S.uCell.value = cell; }
     this.blast = b; this.blastAge = 0; this.idle = 0; S.uHot.value = (b.n - 1) / 4;
   }
 
@@ -627,13 +628,20 @@ export class FluidFlame {
     this.idle = spray || b || seeping ? 0 : this.idle + dt;
     this.group.visible = this.idle < REST;
     if (!this.group.visible) { this.placed = false; return; }
+    // a spray wants fine air again, once a big nova's fire has gone
+    if (spray && !b && S.uCell.value !== CELL && this.sinceCast > 1.5) { this.clear(r); this.idle = 0; S.uCell.value = CELL; }
     this.tick++; this.sinceCast = spray || b ? 0 : this.sinceCast + dt;
     S.uTime.value += dt; S.uDt.value = dt; S.uTick.value = (this.tick % 9973) * 7; S.uFloor.value = floor;
     S.uOn.value = spray ? 1 : 0; S.uBl.value.w = 0;
     const cell = S.uCell.value, size = WIND.n.clone().multiplyScalar(cell);
+    // its front runs out by itself, also while its caster already sprays
+    if (b) {
+      const q = this.blastAge / run, left = 1 - q;
+      S.uBl.value.set(b.x, b.z, 0.35 + (b.r - 0.35) * (1 - left ** 1.3), 1 - THREE.MathUtils.smoothstep(q, 0.65, 1));
+      S.uBlA.value.set(b.face, b.half, ((b.r - 0.35) * 1.3 * left ** 0.3) / run, LOOK.crest * (0.8 + 0.12 * b.n));
+    }
     if (spray) {
       S.uJet.value = 1;
-      if (cell !== CELL) { this.clear(r); this.idle = 0; S.uCell.value = CELL; }
       S.uDir.value.set(Math.cos(spray.ang), 0, Math.sin(spray.ang));
       S.uNoz.value.set(spray.x + S.uDir.value.x * 0.6, floor + 1.2, spray.z + S.uDir.value.z * 0.6);
       S.uHot.value += ((spray.n - 1) / 4 - S.uHot.value) * (this.placed ? 1 - Math.exp(-dt * 8) : 1);
@@ -641,18 +649,16 @@ export class FluidFlame {
       S.uReach.value = Math.max(1.2, Math.min(spray.reach || spray.range, spray.range)); S.uHalf.value = spray.half;
       S.uSpeed.value = LOOK.speed * spray.range;
       // the box: most of it ahead of the caster, moved by whole cells of wind so nothing blurs
-      const want = new THREE.Vector3(spray.x + S.uDir.value.x * SIZE.x * 0.24 - SIZE.x / 2, floor, spray.z + S.uDir.value.z * SIZE.z * 0.24 - SIZE.z / 2);
-      const org = new THREE.Vector3(Math.round(want.x / CELL) * CELL, floor, Math.round(want.z / CELL) * CELL);
-      if (!this.placed) { this.clear(r); this.idle = 0; S.uOrg.value.copy(org); this.box.copy(want); this.placed = true; }
+      const ahead = b ? 0 : 0.24, want = new THREE.Vector3(spray.x + S.uDir.value.x * size.x * ahead - size.x / 2, floor, spray.z + S.uDir.value.z * size.z * ahead - size.z / 2);
+      const org = new THREE.Vector3(Math.round(want.x / cell) * cell, floor, Math.round(want.z / cell) * cell);
+      if (!this.placed) { this.clear(r); this.idle = 0; this.blast = b; S.uOrg.value.copy(org); this.box.copy(want); this.placed = true; }
       // (it swings after a turn, so the fire already out there has time to burn down before the box leaves it)
-      this.box.lerp(want, 1 - Math.exp(-dt * 5)); org.set(Math.round(this.box.x / CELL) * CELL, floor, Math.round(this.box.z / CELL) * CELL);
-      S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(CELL).round();
+      this.box.lerp(want, 1 - Math.exp(-dt * 5)); org.set(Math.round(this.box.x / cell) * cell, floor, Math.round(this.box.z / cell) * cell);
+      S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round();
       S.uOrg.value.copy(org);
     } else if (b) {
-      const nova = b.half > 3, q = this.blastAge / run, left = 1 - q, dir = S.uDir.value.set(Math.cos(b.face), 0, Math.sin(b.face)), fwd = nova ? 0 : 0.24;
+      const nova = b.half > 3, dir = S.uDir.value.set(Math.cos(b.face), 0, Math.sin(b.face)), fwd = nova ? 0 : 0.24;
       S.uJet.value = 0; S.uNoz.value.set(b.x, floor + 0.6, b.z); S.uReach.value = b.r; S.uSpeed.value = 0;
-      S.uBl.value.set(b.x, b.z, 0.35 + (b.r - 0.35) * (1 - left ** 1.3), 1 - THREE.MathUtils.smoothstep(q, 0.65, 1));
-      S.uBlA.value.set(b.face, b.half, ((b.r - 0.35) * 1.3 * left ** 0.3) / run, LOOK.crest * (0.8 + 0.12 * b.n));
       const org = new THREE.Vector3(b.x + dir.x * size.x * fwd - size.x / 2, 0, b.z + dir.z * size.z * fwd - size.z / 2).divideScalar(cell).round().multiplyScalar(cell).setY(floor);
       if (!this.placed) { S.uOrg.value.copy(org); this.placed = true; }
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round(); S.uOrg.value.copy(org);
@@ -715,8 +721,9 @@ export class FluidFlame {
     const D = this.draw;
     // what is drawn: the box round where the spray has lately been, so the empty rest of the grid costs no pixels
     const lo = S.uOrg.value.clone(), hi = lo.clone().add(size);
-    if (spray || b) {
-      const n = S.uNoz.value, nova = b && b.half > 3, e = n.clone().addScaledVector(S.uDir.value, nova ? 0 : S.uReach.value * 1.15), wide = 1.2 + S.uReach.value * (nova ? 1.15 : b ? Math.sin(Math.min(b.half, 1.5)) * 0.9 : 0.3);
+    if (b) spots.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(b.x, 0, b.z), new THREE.Vector3(1, 0, 1).multiplyScalar(b.r * 2.3 + 2.4)));
+    if (spray) {
+      const n = S.uNoz.value, e = n.clone().addScaledVector(S.uDir.value, S.uReach.value * 1.15), wide = 1.2 + S.uReach.value * 0.3;
       spots.push(new THREE.Box3().setFromPoints([n, e]).expandByScalar(wide));
     }
     if (spots.length) {
@@ -730,6 +737,9 @@ export class FluidFlame {
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
     D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
+
+  /** Its place in the order the effects are drawn in. */
+  set layer(k: number) { this.group.children[0].renderOrder = k; }
 
   /** Whether anything still burns, falls or hangs in the air. */
   get busy(): boolean { return this.idle < REST || !!this.blast; }

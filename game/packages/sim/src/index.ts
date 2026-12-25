@@ -81,7 +81,7 @@ export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
 export * from './wilds';
-export { FOES, FOE_STATS, TRIP, TRIP_MODE, TUNE_STEPS, foeSteps, stopsNow, addSpots as tripSpots, CREWS as TRIP_CREWS, MOVES as TRIP_MOVES, MAX_ADDED, MAX_LAMPS, STOPS, STOP_PHASE, lampAt as townLamp, lampHeat as townLampHeat, lampLit as townLampLit, lurks, moves as tripMoves, stopPhase, type Stop, type StopNow } from './trip';
+export { FOES, FOE_STATS, TRIP, TRIP_MODE, TUNE_STEPS, foeSteps, stopsNow, addSpots as tripSpots, CREWS as TRIP_CREWS, MOVES as TRIP_MOVES, MAX_ADDED, MAX_LAMPS, STOPS, STOP_PHASE, foesAt, lampAt as townLamp, lampHeat as townLampHeat, lampLit as townLampLit, lurks, moves as tripMoves, stopPhase, type Stop, type FoesAt, type StopNow } from './trip';
 export * from './yard-fire';
 export * from './harbor';
 export * from './dock-worker';

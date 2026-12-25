@@ -10,7 +10,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import type { FromPage, GmBoard, MoveRow, TalkRow, ToPage } from '../src/gm/wire';
+import { QUESTIONS, type FromPage, type GmBoard, type MoveRow, type Question, type TalkRow, type ToPage } from '../src/gm/wire';
 
 /** A page's way back: Vite's client, or a test's. */
 export interface PageLine { send(event: string, data: unknown): void; /** On this machine. */ local: boolean }
@@ -102,7 +102,7 @@ export class GmHub {
   }
 
   private id(): string { return `${this.now().toString(36)}-${++this.asked}`; }
-  private ask(what: 'look' | 'move', words: string[] = [], why = '', id = ''): Promise<FromPage['gm:answer']> {
+  private ask(what: ToPage['gm:ask']['what'], words: string[] = [], why = '', id = ''): Promise<FromPage['gm:answer']> {
     const n = ++this.asked, to = this.main;
     if (!to) return Promise.resolve({ n, ok: false, text: 'No game is on the trip. In the game: Esc, Scenarios, A trip through the wilds.' });
     return new Promise((done) => {
@@ -122,6 +122,14 @@ export class GmHub {
     return `${news.length ? `News:\n${news.join('\n')}\n\n` : ''}${now.text}\n`;
   }
   async look(gone = (): boolean => false): Promise<string> { this.heard = this.now(); this.show(); return this.read(gone); }
+
+  /** One of the QUESTIONS, about a stop or not. Logged: what is asked for often belongs in the news. */
+  async question(what: Question, about: string): Promise<{ ok: boolean; text: string }> {
+    this.heard = this.now();
+    this.log({ kind: 'asked', what, about });
+    this.show();
+    return this.ask(what, about ? [about] : []);
+  }
 
   /** Answers when there is news worth thinking about, or after `ms`. `hangsUp` is told what to call if whoever waits hangs up. */
   async wait(ms: number, hangsUp: (stop: () => void) => void = () => {}): Promise<string> {
@@ -163,19 +171,21 @@ export class GmHub {
     // (the header is one no other site's page can send without the server's leave)
     if (req.headers['x-gm'] !== '1' || !onThisMachine(req.socket.remoteAddress)) return end(403, 'This is for scripts/gm.mjs.\n');
     if (req.method === 'GET' && url.pathname === '/look') return end(200, await this.look(() => res.destroyed));
+    const asks = /^\/(\w+)(?:\/([\w-]*))?$/.exec(url.pathname), what = QUESTIONS.find((q) => q === asks?.[1]);
+    if (req.method === 'GET' && what) { const a = await this.question(what, asks![2] ?? ''); return end(a.ok ? 200 : 409, `${a.text}\n`); }
     const waits = /^\/wait\/(\d+)$/.exec(url.pathname);
     if (req.method === 'GET' && waits) {
       const s = Number(waits[1]);
       return end(200, await this.wait(1000 * Math.min(3600, Math.max(1, s || 540)), (stop) => res.on('close', stop)));
     }
-    if (req.method !== 'POST') return end(404, 'look, wait, move or say.\n');
+    if (req.method !== 'POST') return end(404, 'look, wait, fight, foes, players, move or say.\n');
     let body = '';
     for await (const c of req) { body += c; if (body.length > 1e4) return end(413, 'Too long.\n'); }
     let d: { words?: unknown; why?: unknown; text?: unknown };
     try { d = JSON.parse(body); } catch { return end(400, 'Not JSON.\n'); }
     if (url.pathname === '/move') { const a = await this.move(Array.isArray(d.words) ? d.words.map(String) : [], String(d.why ?? '')); return end(a.ok ? 200 : 409, `${a.text}\n`); }
     if (url.pathname === '/say' && String(d.text ?? '').trim()) { this.say(String(d.text)); return end(200, 'Said.\n'); }
-    return end(404, 'look, wait, move or say.\n');
+    return end(404, 'look, wait, fight, foes, players, move or say.\n');
   }
 }
 

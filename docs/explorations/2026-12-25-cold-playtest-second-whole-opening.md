@@ -13,7 +13,7 @@
 | Pair 3 | Cold store to the road above the quarry | 183 and 179 | 5 min 28 s | 1 each (hammer giant) |
 | Pair 4 | The road's giant to the letter | 102 and 121 | 3 min 42 s | 0 |
 
-**It plays from its first line to its last both ways: 31 min 1 s alone, 24 min 53 s for two.** The first run took 27 min 40 s. Nobody came near quitting, and nobody met any of that run's ten problems again, though not all ten were put to the test. What costs time now is small and local: one key that is never said, and one well whose prompt starts a hand's breadth too close.
+**It plays from its first line to its last both ways: 31 min 1 s alone, 24 min 53 s for two.** The first run took 27 min 40 s. Nobody came near quitting, and nobody met that run's ten problems again as they were, though not all ten were put to the test and a cast on yourself can still miss while the view slides (below). What costs time now is small and local: one key that is never said, and one well whose prompt starts a hand's breadth too close.
 
 ![Twelve stills: 1 to 8 numbered as below, then four good moments](../reference/playtests/2026-12-25-second-whole-opening.jpg)
 
@@ -27,7 +27,7 @@ The players weren't told of these questions. The answers come from what they did
 
 **Is it too dark to see anywhere?** No. No player said so, asked or not. In the solo run's pictures the darkest parts are the start court and the last minutes at dusk, at about two thirds of the brightness of the day, and hardly anything in them is near black. The hard places to see are crowded or covered, not dark: the heap of bodies and flame in the last fight, orange circles on the court's orange floor, and what lies under the bottom panel.
 
-**Does freezing make any fight trivial?** No. After getting Cold, solo froze 13 goblins and giants, the pair 12. Near the wizards, goblins and giants spent 4 % of their time frozen, in both games (the pair's counted round red). In the last fight nothing froze at all. It is strongest on the harbor's quay, before Cold is even learned: Water in the store's icy wind makes statues, and both games found that by themselves (still a) and called it a discovery. A freeze now holds a goblin 6 to 10 s and a giant 3.5 to 6 s, long enough to use. The trick they repeated is **Water, then Lightning**: "It always works", "nothing stops me repeating it". From the harbor on, Lightning gave the last blow to two in five of all that fell. Solo 3 rated the harbor's fights 1 to 3 out of 5, and that is this trick more than ice.
+**Does freezing make any fight trivial?** No. After getting Cold, solo froze 13 goblins and giants, the pair 12. Near the wizards, goblins and giants spent 4 % of their time frozen, in both games. In the last fight nothing froze at all. It is strongest on the harbor's quay, before Cold is even learned: Water in the store's icy wind makes statues, and both games found that by themselves (still a) and called it a discovery. A freeze now holds a goblin 6 to 10 s and a giant 3.5 to 6 s, long enough to use. The trick they repeated is **Water, then Lightning**: "The trick that always works", "nothing stops me repeating it". Once they had Lightning, it gave the last blow to nearly half of all that fell, in both games. Solo 3 rated the harbor's fights 1 to 3 out of 5, and that is this trick more than ice.
 
 **How long is the whole run?** 31 min alone and 25 min for two, to the end of the letter. 77 s of the solo time went to one prompt (2 below).
 
@@ -41,7 +41,7 @@ Each was checked against the pictures, the code and the replays.
 4. **The ice heap by the cold store steams under Fire and never melts** (still 4; solo 3). 25 s, and the dock worker had gone on without them. "The steam says yes, the ice says no." [#853](https://github.com/magnevan/wizard-sim/issues/853)
 5. **Vines that can't be cut look like those that can** (still 5; solo 1, both of pair 1). Only the pink clumps count. All three swung at the leafy arms first or next. [#854](https://github.com/magnevan/wizard-sim/issues/854)
 6. **After the guards' yard, the first words are a leftover line** (still 6; both of pair 2). "You used to see the well's light from here", ten minutes after the well was mended, in 15 to 20 s with no direction. [#855](https://github.com/magnevan/wizard-sim/issues/855)
-7. **The giant's circle goes out before his blow arrives** (still 7; both of pair 3, solo 4). They said he hits outside it. He doesn't: all ten blows that hit landed inside. But the circle is gone when the fists land, and the blow takes up to 0.3 s more. Both falls of the run were to him. [#856](https://github.com/magnevan/wizard-sim/issues/856)
+7. **The giant's circle goes out before his blow arrives** (still 7, an instant after he strikes: no circle left; both of pair 3, solo 4). They said he hits outside it. He doesn't: all ten blows that hit landed inside. But the circle is gone when the fists land, and the blow takes up to 0.3 s more. Both falls of the run were to him. [#856](https://github.com/magnevan/wizard-sim/issues/856)
 8. **Nobody says a word when the last fight is won** (still 8; solo 4, both of pair 4). 39 to 53 s until the Teacher speaks. "I hoped for a word from the Sergeant." [#857](https://github.com/magnevan/wizard-sim/issues/857)
 
 **Smaller, not filed.**
@@ -49,7 +49,7 @@ Each was checked against the pictures, the code and the replays.
 - The view leaves you in a fight, and a cast "on yourself" then misses: two heals in the court went to goblins and to the Sergeant.
 - Water puts out the lighthouse's crystal a moment after it touches, so one of the pair had already turned away and the other thought their own fire had done it. Solo 3 got it.
 - The health bar in a Life ward: "is red the lost part or not?" Red of pair 4 read it right after 78 moves.
-- "0/1" under Sigil reads as "none left".
+- "0/1" under Sigil reads as none left.
 - The blade misses by a little and shows nothing. Its count drops when you are hit.
 - On the quay, goblins with their backs to you let a patch of fire burn beside them until you are near or hit them.
 - The lantern lights by itself, again. "For the moment the whole day leads to, that is a pity."
@@ -59,7 +59,7 @@ Each was checked against the pictures, the code and the replays.
 
 - **It works, and they liked it.** Healing each other, one on the crowd while the other beams the portal, two beams on one door ("the best thing in the whole stretch"), warning each other of circles.
 - **Friends are a real danger.** 369 of the 1,761 health the pair lost, about a fifth, came from each other: blades most, then rocks and lightning. They took it with humour, and agreed on lanes.
-- **Healing rings heal goblins.** 634 health in the pair's game and 449 in the solo one. It caught players out in both games.
+- **Healing heals goblins too.** 433 health in the pair's game and 181 in the solo one. It caught players out in both games.
 - **One does it, both have learned it.** Blue's sweep ended the lesson before red had swept. One good hop each was enough for "That'll do", though both cards asked for one more. At the lighthouse red got Lightning while running the other way: "the reward without doing or seeing it". Whether a lesson should wait for everyone is the lead's to decide, so it isn't filed.
 - **The mending bar goes empty when you let go,** though your friend is still at it.
 
@@ -92,32 +92,32 @@ Game time. Health is out of 100, or 150 in a Life ward: the lowest, then at the 
 | Start court, until the young guard comes | 23 | 100, 100 | 19 | 100, 100 | 100, 100 |
 | Garden and gate, to the sergeant | 50 | 100, 100 | 51 | 96, 96 | 100, 100 |
 | Her lesson, the drum, until you are sent off | 63 | 81, 81 | 56 | 94, 94 | 70, 70 |
-| Road to the infirmary | 48 | 79, 79 | 42 | 94, 94 | 68, 68 |
+| Road to the infirmary | 48 | 79, 79 | 42 | 94, 94 | 70, 70 |
 | The thorns and the camp's edge | 43 | 75, 75 | 36 | 92, 92 | 62, 62 |
 | The vines and the camp, until the road opens | 59 | 63, 100 | 66 | 88, 100 | 50, 100 |
 | Road up, the lawn, to the battery | 164 | 75, 100 | 148 | 70, 100 | 65, 100 |
 | The battery from a turret | 60 | 100, 100 | 90 | 100, 100 | 100, 100 |
 | The battery on foot, and the crystal | 40 | 26, 66 | 38 | 49, 100 | 77, 100 |
 | Over the bridge, the Shield well | 52 | 66, 81 | 46 | 90, 90 | 100, 100 |
-| The race and the cart | 80 | 16, 100 | 46 | 15, 100 | 20, 100 |
+| The race and the cart | 80 | 16, 100 | 46 | 15, 100 | 15, 100 |
 | Down to the dry basin | 49 | 100, 100 | 39 | 86, 86 | 85, 85 |
-| The Water well, until sent to the yard | 68 | 74, 85 | 39 | 64, 100 | 30, 74 |
+| The Water well, until sent to the yard | 68 | 74, 85 | 39 | 64, 100 | 37, 76 |
 | The guards' yard, to the main gate | 112 | 85, 100 | 76 | 84, 87 | 59, 85 |
 | Main gate to the quay | 103 | 65, 95 | 91 | 80, 80 | 85, 93 |
 | The quay, until the store's doors | 90 | 60, 80 | 45 | 80, 94 | 93, 95 |
-| The store and the swimmers | 56 | 50, 96 | 47 | 56, 81 | 65, 83 |
+| The store and the swimmers | 56 | 50, 96 | 47 | 56, 81 | 60, 83 |
 | To the lighthouse, and Lightning | 107 | 54, 78 | 57 | 41, 93 | 67, 100 |
-| The floes and the hammer giant | 119 | 59, 59 | 106 | down once, 135 | down once, 90 |
-| Haul road and quarry, until Earth | 197 | 59, 100 | 109 | 68, 150 | 71, 88 |
-| The bend, the west road, to the ring | 121 | 83, 100 | 125 | 104, 150 | 20, 100 |
-| The ring | 28 | 93, 93 | 8 | 150, 150 | 100, 100 |
-| The last fight | 58 | 53, 59 | 51 | 94, 94 | 26, 54 |
-| The way home | 53 | 59, 84 | 39 | 94, 144 | 54, 71 |
-| The lantern and the letter | 18 | 84, 84 | 24 | 144, 144 | 71, 71 |
+| The floes and the hammer giant | 119 | 59, 59 | 106 | down once, 135 | down once, 135 |
+| Haul road and quarry, until Earth | 197 | 59, 100 | 109 | 68, 150 | 97, 132 |
+| The bend, the west road, to the ring | 121 | 83, 100 | 125 | 104, 150 | 30, 150 |
+| The ring | 28 | 93, 93 | 8 | 150, 150 | 150, 150 |
+| The last fight | 58 | 53, 59 | 51 | 94, 94 | 39, 81 |
+| The way home | 53 | 59, 84 | 39 | 94, 144 | 81, 106 |
+| The lantern and the letter | 18 | 84, 84 | 24 | 144, 144 | 106, 106 |
 | **All of it** | **1861** | | **1493** | | |
 
 ## How cold they were
 
 Not fully, and it couldn't be helped. The lead asked to keep our recent notes out of the players' reach. I checked first with a throwaway agent: agents started from a project thread are given the project's notes whatever type they are, and there was no clean way round it. The brief told them to treat the notes as unread and to mark any thought that came from them. All of them reported having the notes and named what to discount, but none marked a thought while playing. Weigh these as weaker evidence: Arcane and portals, soldiers coming to help, guides matching your pace, the bottom panel, and remarks on how long freezes are. The findings above rest on pictures, code or a replay.
 
-Time stands still while an agent thinks, so fights are calmer than for a person. There was no sound, and words were handed over as text. A new pair of eyes takes over every few stops, so nothing here says how tired a person is after half an hour. In the pair's game the second player had no F1 panel and no buttons at the top.
+Quotes come from the players' notes as they played and from their closing answers. Time stands still while an agent thinks, so fights are calmer than for a person. There was no sound, and words were handed over as text. A new pair of eyes takes over every few stops, so nothing here says how tired a person is after half an hour. In the pair's game the second player had no F1 panel and no buttons at the top.

@@ -8,7 +8,7 @@ import { ARCHETYPES, MAX_SEATS, SIM_HZ } from '@wizard-sim/sim';
 const SLOT = 5 * SIM_HZ;
 const ROWS = 12;
 
-interface Slot { took: Map<string, number>[]; dealt: number[]; hp: number[]; low: number[]; died: Map<string, number>; notes: { seat: number; what: string; t: number }[] }
+interface Slot { took: Map<string, number>[]; dealt: number[]; hp: number[]; low: number[]; died: Map<string, number>; notes: { seat: number; what: string; t: number }[]; marks: string[] }
 /** How a player's note begins that says a rune is out (fight-stats.ts look). */
 export const DRY = 'ran out of ';
 const add = (m: Map<string, number>, k: string, n: number): void => { m.set(k, (m.get(k) ?? 0) + n); };
@@ -24,11 +24,13 @@ export class FightLine {
   /** (what came just before belongs to the first slot) */
   private at(tick: number): Slot {
     const n = Math.max(0, Math.floor((tick - this.from) / SLOT));
-    while (this.slots.length <= n) this.slots.push({ took: Array.from({ length: MAX_SEATS }, () => new Map()), dealt: new Array<number>(MAX_SEATS).fill(0), hp: new Array<number>(MAX_SEATS).fill(-1), low: new Array<number>(MAX_SEATS).fill(Infinity), died: new Map(), notes: [] });
+    while (this.slots.length <= n) this.slots.push({ took: Array.from({ length: MAX_SEATS }, () => new Map()), dealt: new Array<number>(MAX_SEATS).fill(0), hp: new Array<number>(MAX_SEATS).fill(-1), low: new Array<number>(MAX_SEATS).fill(Infinity), died: new Map(), notes: [], marks: [] });
     this.last = Math.max(this.last, tick);
     return this.slots[n];
   }
 
+  /** Something that is nobody's in particular. */
+  mark(tick: number, what: string): void { this.at(tick).marks.push(`${what} at ${Math.max(0, Math.round((tick - this.from) / SIM_HZ))} s`); }
   took(tick: number, seat: number, from: string, amount: number): void { add(this.at(tick).took[seat], from, amount); }
   dealt(tick: number, seat: number, amount: number): void { this.at(tick).dealt[seat] += amount; }
   died(tick: number, arch: number): void { add(this.at(tick).died, kindName(arch), 1); }
@@ -53,6 +55,7 @@ export class FightLine {
         parts.push([`Player ${p + 1} ${hurt ? `took ${hurt}` : 'took nothing'}`, `dealt ${Math.round(dealt)}`, ...(dry.length ? [`${DRY}${dry.join(', ')}`] : []),
           ...notes.filter((n) => !n.what.startsWith(DRY)).map((n) => `${n.what} at ${n.t} s`), `${low < hp - 0.05 ? `down to ${Math.round(low * 100)}%, ` : ''}ends at ${Math.round(hp * 100)}%`].join(', '));
       }
+      parts.push(...some.flatMap((s) => s.marks));
       const died = new Map<string, number>();
       for (const s of some) for (const [k, n] of s.died) add(died, k, n);
       if (died.size) parts.push(`died: ${list(died, (k, n) => `${n} ${k}`)}`);

@@ -27,8 +27,8 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 
 | Ask | What it tells |
 |---|---|
-| `fight [stop]` | how the fight going on, or the last try, unfolded a few seconds at a time: which enemy hurt whom, what died, who ran dry or fell |
-| `foes [stop]` | who waits there, or at every stop: kinds, health, damage and speed, your changes counted in |
+| `fight [stop]` | how the fight going on, or the last try, unfolded a few seconds at a time: which enemy hurt whom, what died, who ran dry or fell, whether one ran for help and got there |
+| `foes [stop]` | who waits there, or at every stop: kinds, health, damage and speed, your changes counted in, and how many only come if one of them fetches them |
 | `players` | what each has now: health, Concentration, runes, wards, weapon |
 
 `fight` is a second behind while one goes on. Look at it before you `tune`: the kind of enemy that did the harm is the one to change. Look at `players` before you make what comes next busier.
@@ -41,6 +41,7 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 |---|---|
 | `scale <stop> <-2..3>` | busier or emptier; 0 is as built, +1 what one more friend would bring |
 | `add <crew> <spot>` | a crew waits by the road, at a free spot from the list |
+| `help <stop or an added crew's spot> <crew, none or usual>` | one of them runs for help, and this crew comes besides those he always fetches, unless the players stop him; `none`: nobody runs |
 | `skip <stop>` / `reset <stop>` | nobody waits there / it is back as built |
 | `tune <enemy> <health, damage or speed> <-3..3>` | a kind of enemy, in all who come from now on |
 | `replay <stop> [size]` | they stand at its start, whole, and fight it again. **Only when a player asks** |
@@ -57,6 +58,7 @@ The game refuses to change a stop within 40 u of a player or in a fight, and say
 - Each player's numbers say what kind of hard it was. Lowest health near nothing, no runes left and spent Concentration: stretched to the end. Half the health and runes to spare: comfortable. "Never ran out of runes" with low health: caught out, not outlasted, so fewer enemies help less than a different crew. Much harm from their own or a friend's spells is no reason to weaken the enemies.
 - The spells they lean on tell you which crew would make them think again. One such surprise is fun; blocking what they like every time is not.
 - Quiet road is part of a trip. Fill it only when it has been long and nothing waits soon.
+- Help that arrives makes a flat fight change halfway, and stopping the runner is something to do about it. It is a whole crew more, so for players who win with room to spare. The report says whether he was stopped: if they never notice him, more help is only more enemies.
 - Vary what you add: not the crew they just fought.
 - Health lost, falls and time say how hard it was. They don't say whether it was fun: believe the players over the numbers.
 

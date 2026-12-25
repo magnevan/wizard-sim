@@ -1,10 +1,11 @@
 /** What the game master can ask for beyond the news and the look (watch.ts): who waits at a stop, and what each player has now. Only looks. */
 import {
-  ARCHETYPES, GUARD_NAME, KEYED_EL, MAX_SEATS, N_EL, WARD, aurasOn, concMax, elementName, freeBindings, isHaste, queuedOf, runeMax, wardsOn, STOP_PHASE, foesAt, stopsNow, type World,
+  ARCHETYPES, GUARD_NAME, HELP, KEYED_EL, MAX_SEATS, N_EL, WARD, aurasOn, concMax, elementName, freeBindings, isHaste, queuedOf, runeMax, wardsOn, STOP_PHASE, foesAt, stopsNow, type Errand, type World,
 } from '@wizard-sim/sim';
 import { stopName } from './moves';
 
 const PHASES: Record<number, string> = { [STOP_PHASE.ahead]: 'nobody has come near', [STOP_PHASE.laid]: 'there, and noticed nobody', [STOP_PHASE.fight]: 'FIGHT', [STOP_PHASE.won]: 'beaten' };
+const ERRANDS: Record<Errand, string> = { none: '. Nobody runs for help', here: '. One of them will run for the others', off: '. One of them is running for the others', there: '. The others were fetched', stopped: '. The one who runs for help was stopped' };
 const one = (v: number): string => `${Math.round(v * 10) / 10}`;
 
 /** Who is at stop `id`, or at every stop not beaten: kinds, how many, and what one of them has with its tuning in. */
@@ -12,8 +13,8 @@ export function foesText(w: World, id?: string): string {
   const all = stopsNow(w).filter((s) => (id ? s.id === id : s.phase !== STOP_PHASE.won));
   if (!all.length) return id ? `No stop or crew called ${id}. There are: ${stopsNow(w).map((s) => s.id).join(', ')}` : 'Nobody is left on the road.';
   return all.map((s) => {
-    const rows = foesAt(w, s.k).map((f) => `  ${f.n} ${ARCHETYPES[f.arch].name} (${ARCHETYPES[f.arch].id}): ${Math.round(f.health)} health, ${one(f.damage)} a blow, ${one(f.speed)} u/s`);
-    return [`${s.spot < 0 ? s.id : `${s.id} at spot ${s.spot}`} (${stopName(s.id)}), ${PHASES[s.phase]}:`, ...(rows.length ? rows : ['  nobody'])].join('\n');
+    const rows = foesAt(w, s.k).map((f) => `  ${f.n} ${ARCHETYPES[f.arch].name} (${ARCHETYPES[f.arch].id}): ${Math.round(f.health)} health, ${one(f.damage)} a blow, ${one(f.speed)} u/s${f.coming ? `. ${f.coming === f.n ? 'Only if fetched' : `${f.coming} of them only if fetched`}` : ''}`);
+    return [`${s.spot < 0 ? s.id : `${s.id} at spot ${s.spot}`} (${stopName(s.id)}), ${PHASES[s.phase]}${s.phase !== STOP_PHASE.won ? ERRANDS[s.runner] : ''}${s.help && s.help !== HELP.none ? '. You sent more to fetch' : ''}:`, ...(rows.length ? rows : ['  nobody'])].join('\n');
   }).join('\n');
 }
 

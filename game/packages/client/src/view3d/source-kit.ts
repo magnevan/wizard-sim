@@ -1,5 +1,5 @@
 /**
- * What the moving power sources share (water-stream.ts, storm-ball.ts): chance that is the same on every load,
+ * What the moving power sources share (water-stream.ts, storm-ball.ts, snow-star.ts): chance that is the same on every load,
  * noise that never repeats while anybody watches, a wind, and one picture of noise. The sim reads none of it.
  */
 import * as THREE from 'three';

@@ -23,6 +23,7 @@ export const ROOM_META = {
   opening: { w: 746, h: 466, hash: 0xdeb262b9 },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },
   practice: { w: 54, h: 40, hash: 0x44c98cef },
+  trip: { w: 706, h: 262, hash: 0x7adbeb85 },
   wilds: { w: 158, h: 142, hash: 0x4923b9d9 },
   drum: { w: 54, h: 40, hash: 0x43926a88 },
 } as const;

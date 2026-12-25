@@ -596,6 +596,8 @@ export interface CourtRing { state: Int32Array; at: Float64Array }
 export interface CourtFight { state: Int32Array; stares: Int32Array }
 /** The way back to the graduation court (homecoming.ts): HS slots; what each who walks back with the party is at (WALK); how far along it everybody is; and the tick of its clock each group of lamps, and each seat's lantern, lit at. */
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
+/** A trip (trip.ts): SS slots per stop; which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
+export interface Trip { stops: Int32Array; lamps: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
 /** The hour (day.ts): DP slots. */
 export interface Day { pos: Float64Array }
 /** The goblins' ice floes (floes.ts): FL slots; where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
@@ -896,8 +898,10 @@ export interface World {
   bout: Bout | null;
   /** Guarding a flame (flame.ts). Only a flame world has one. */
   flame: Flame | null;
-  /** Who is down at the camp in the wilds, and how deep (wilds.ts, sink.ts). Only that room has one. */
+  /** Who is down in the wilds, and how deep (wilds.ts, trip.ts, sink.ts). Only those rooms have one. */
   wilds: Sinks | null;
+  /** The trip through generated land (trip.ts). Only that room has one. */
+  trip: Trip | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
@@ -1136,7 +1140,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

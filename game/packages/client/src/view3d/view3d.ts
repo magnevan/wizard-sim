@@ -58,6 +58,7 @@ import { quayBodyFx } from './quay-goblins';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
 import { CampfireView } from './campfire';
+import { TownLamps } from './town-lamps';
 import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
@@ -192,6 +193,8 @@ export class View3D implements GameView {
   private yardFire: YardFireView | null = null;
   /** The goblin camp's fire in the wilds (view3d/campfire.ts). */
   private campfire: CampfireView | null = null;
+  /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
+  private townLamps: TownLamps | null = null;
   private harbor: HarborView | null = null;
   /** The west road's lamps and the violet light at its gate (view3d/west-lamps.ts). */
   private west: WestLamps | null = null;
@@ -927,7 +930,8 @@ export class View3D implements GameView {
       if (w.harbor && yardFireCalled(w)) loadHarborFolk();
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       prof.end();
-      if (w.mode.id === 'wilds') (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.campfire?.hide();
+      if (w.mode.id === 'wilds' || w.mode.id === 'trip') (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.campfire?.hide();
+      if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

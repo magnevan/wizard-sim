@@ -135,6 +135,7 @@ export const WILDS_MODE: Mode = withEnemyMagic({
   navRoom: true,
   setup,
   director,
+  pools: (w) => [w.wilds!],
   enemies: { holdAt: log, restAt: post },
   checkpoints: [{ id: 'start', name: 'The road past the woodcutters', apply: () => {} }, { id: 'camp', name: 'The track down to the camp', apply: toCamp }],
 });

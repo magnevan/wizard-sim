@@ -1,13 +1,28 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DEVICE, EL, N_EL, RHYTHM, STRUCT, T, createWorld } from '@wizard-sim/sim';
 import { Sigil } from '../src/view3d/fx/sigil';
+import { Spells3D } from '../src/view3d/spells3d';
 import { Batch } from '../src/view3d/fx/standins-batch';
 import type { Pal } from '../src/view3d/fx/standins';
 import { sprays } from '../src/view3d/fx/from-sim';
 import { FIRST_TURRET, turretDry, turretSpell, turretZap } from '../src/view3d/fx/turret';
 
 describe('turret effects', () => {
+  // (its spray asks the game's own effects for the floor's height: that once threw, and froze the game)
+  it('sprays fire and cold in the game\'s own effects', async () => {
+    const fx = new Spells3D(new Scene(), () => 0.5);
+    await fx.load();
+    for (const el of [EL.fire, EL.cold]) {
+      const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), v = w.devices;
+      v.type[0] = DEVICE.turret; v.els[el - 1] = 2; v.x2[0] = 5;
+      let sprayed = 0;
+      for (let t = 1; t <= 30; t++) { w.clock[0]++; v.chan[0] = T(RHYTHM.naturalChannel) - t; fx.afterStep(w); if (sprays(w, true).some((p) => p.seat === FIRST_TURRET)) sprayed++; }
+      expect(sprayed, `element ${el}`).toBeGreaterThan(0);
+    }
+    fx.dispose();
+  });
+
   it('animates the base on the terrain before transparent spell volumes', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
     const fx = new Sigil(), batch = new Batch(), camera = new PerspectiveCamera();

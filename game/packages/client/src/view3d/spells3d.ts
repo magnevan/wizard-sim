@@ -30,6 +30,7 @@ import { basinGlow } from './basin';
 import { gardenGlow } from './garden';
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
+import { Mending } from './fx/mending';
 import { FxStage } from './fx/stage';
 import { WeaponFx } from './fx/weapons';
 import { Standins } from './fx/standins';
@@ -95,6 +96,8 @@ export interface SpellFrame {
   bodyAt?: (i: number) => [number, number];
   /** Where body i's spells leave its hands as drawn (sim x, height, sim y), or null: the spray's nozzle follows it. */
   castAt?: (i: number) => [number, number, number] | null;
+  /** Where seat i's open hand is as drawn, the one without the staff, in castAt's terms. */
+  openHand?: (i: number) => [number, number, number] | null;
 }
 
 /**
@@ -190,6 +193,8 @@ export class Spells3D {
   private readonly hold = new StatusHold();
   /** A party gaining an element: the ball of its light into each wizard (fx/infusion.ts). */
   readonly infusion: Infusion;
+  /** A wizard with X held at a machine: the light from their hands into it (fx/mending.ts). */
+  readonly mending = new Mending();
   /** Every effect that remembers events, in the order they see each step (EventLog). */
   private readonly logs: EventLog[];
   private readonly releases = new DeviceEvents();
@@ -290,6 +295,7 @@ export class Spells3D {
     this.show(this.statuses.group, 'statuses');
     this.infusion = new Infusion(h);
     this.show(this.infusion.group, 'infusion');
+    this.show(this.mending.group, 'mending');
     this.fogs = new ZoneFogs(h);
     this.show(this.fogs.group);
     this.steamClouds = new ZoneFogs(h, true);
@@ -307,7 +313,7 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
   }
 
   /**
@@ -319,6 +325,13 @@ export class Spells3D {
   /** Whether family f draws its real effects (not its stand-ins: fx/standins.ts Standins.standin). */
   private real(f: Family): boolean { return !this.standins.standin[f]; }
 
+  /** Frames drawn since the stage last held the picture back to compile. */
+  private drawn = 0;
+  /** An effect that is rarely there is in the scene only while it draws, or every frame walks it (check:frame-cost); it stays until its shaders have compiled. */
+  private keep(o: THREE.Object3D, on: boolean): void {
+    this.drawn = this.stage.busy ? 0 : this.drawn + 1;
+    if (on && !o.parent) this.stage.scene.add(o); else if (!on && o.parent && this.drawn > 2) o.removeFromParent();
+  }
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */
   private show(o: THREE.Object3D, name?: string): void { if (name) o.name = name; this.stage.scene.add(o); }
   /** Add lit meshes to the world scene, under the light root. */
@@ -503,6 +516,7 @@ export class Spells3D {
     prof.begin('windups'); this.windups.update(w, alpha, bodyAt, (x, y) => this.simHeight(x, y)); prof.end();
     this.infAt = t + alpha / 60; this.infSeat = o.localSeat ?? -1;
     prof.begin('infusion'); this.infusion.update(w, this.infAt, bodyAt, this.lights, this.fxCam); prof.end();
+    prof.begin('mending'); this.keep(this.mending.group, this.mending.update(w, this.infAt, (x, y) => this.simHeight(x, y), this.lights, o.openHand)); prof.end();
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
@@ -595,7 +609,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

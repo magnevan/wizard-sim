@@ -100,20 +100,21 @@ export function waterWell(): Well {
   const metal = brass(), glass = new THREE.InstancedMesh(body, pane, RING.vessels), mounts = new THREE.InstancedMesh(caps, metal, RING.vessels), column = mesh(mergeGeometries(post)!, metal);
   column.position.y = RING.floor;
   for (const m of [glass, mounts, halos]) { m.castShadow = m.receiveShadow = m !== halos; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, RING.floor + 1, 0), RING.out + 2); }
-  const stand = (mended: boolean) => {
+  /** `up`: how many vessels have come upright, one after another, each as it lights. */
+  const stand = (up: number) => {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     for (let n = 0; n < RING.vessels; n++) {
-      const a = ((n + 0.5) / RING.vessels) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), lean = mended ? 0 : LEANS[n] ?? 0;
+      const a = ((n + 0.5) / RING.vessels) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), lean = (LEANS[n] ?? 0) * (1 - Math.max(0, Math.min(1, up - n)));
       m.compose(new THREE.Vector3(x * RING.out, RING.floor + r * Math.sin(Math.abs(lean)), z * RING.out), q.setFromAxisAngle(new THREE.Vector3(z, 0, -x), lean), one);
       glass.setMatrixAt(n, m); mounts.setMatrixAt(n, m); halos.setMatrixAt(n, m);
     }
     glass.instanceMatrix.needsUpdate = mounts.instanceMatrix.needsUpdate = halos.instanceMatrix.needsUpdate = true;
   };
-  let straight = false;
-  stand(false);
+  let stood = 0;
+  stand(0);
   halos.renderOrder = 4;
   group.add(glass, mounts, column, halos);
-  return { group, sync: (n, mended) => { lit.value = n; halos.visible = n > 0; if (mended !== straight) stand(straight = mended); } };
+  return { group, sync: (n, mended) => { lit.value = n; halos.visible = n > 0; const up = mended ? RING.vessels : n; if (up !== stood) stand(stood = up); } };
 }
 
 /**

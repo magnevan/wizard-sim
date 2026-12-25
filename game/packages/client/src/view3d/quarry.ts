@@ -45,8 +45,11 @@ export class QuarryView {
   private arm: THREE.Object3D | null = null;
   private cog: THREE.Object3D | null = null;
   private joints: THREE.MeshStandardMaterial[] = [];
+  private well: THREE.Object3D | null = null;
   private placed: KitData | null = null;
   private slab: GroundDecal;
+  /** Where the well stands. */
+  private foot = new THREE.Vector3();
   /** Grit off the head and the beam as it climbs; and what gathers over the well while hands are on it. */
   private grit = motes(34, [3.4, 5.4, 1.6], 'float t = fract(uTime * (.75 + .5 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, -uSize.y * t * t, (aSeed.z - .5) * uSize.z); s = mix(vec2(.1, .16), vec2(.75), step(.72, aSeed.z)) * (1. + t); vA = uK * min(1., t * 6.) * (1. - t) * mix(.95, .4, step(.72, aSeed.z));',
     'gl_FragColor = vec4(.55, .4, .24, vA * smoothstep(1., .2, d));');
@@ -86,7 +89,7 @@ export class QuarryView {
     });
     this.gather.mesh.position.copy(well.position);
     const slab = markerOf(w.def, 'anvil')!;
-    this.group.add(hammer, well);
+    this.group.add(hammer, well); this.well = well; this.foot.copy(well.position);
     this.slab.cover({ x0: slab.x - 3, z0: slab.y - 3, x1: slab.x + 3, z1: slab.y + 3 });
     this.placed = data;
   }
@@ -107,6 +110,9 @@ export class QuarryView {
     const hold = Math.min(1, (st[QS.hold] + (st[QS.hold] ? alpha : 0)) / T(QUARRY.hold)), mend = stopped ? (st[QS.mend] + alpha) / 60 : 0;
     const glow = stopped ? CALM + 2.2 * (1 - ease(mend / 0.9)) + 1.6 * Math.max(0, 1 - Math.abs(mend - QUARRY.earth) / 0.5) + 0.06 * Math.sin(t * 1.6) : WILD + SURGE * climbs + 0.14 * Math.sin(t * 13) + 1.1 * hold;
     for (const m of this.joints) m.emissiveIntensity = glow;
+    // running wild it rattles on its foot, harder under a grip, and settles as it gives in
+    const rattle = wild ? 0.018 + 0.09 * hold * (1 - hold) : 0;
+    this.well?.position.set(this.foot.x + rattle * Math.sin(t * 61), this.foot.y + 0.5 * rattle * Math.abs(Math.sin(t * 47)), this.foot.z + rattle * Math.sin(t * 53 + 1));
     this.gather.mesh.visible = hold > 0; this.gather.u.uK.value = 0.4 + 0.6 * hold; this.gather.u.uTime.value = t;
     // grit off the beam while it climbs
     const head = sceneAt(at.x, at.y), g = this.grit;

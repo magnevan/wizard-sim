@@ -25,10 +25,12 @@ export interface StripSpec {
   order?: number;
   /** Depth-fade distance in u (default 0.25). */
   soft?: number;
+  /** u its far end is drawn nearer the eye than it is (default 0), so a rim or a kerb there doesn't cut it; none at its start. */
+  pull?: number;
 }
 
 const STRIP_VERT = /* glsl */ `
-uniform vec3 uA, uB; uniform float uHalf, uPad;
+uniform vec3 uA, uB; uniform float uHalf, uPad, uPull;
 out float vAlong, vAcross, vViewZ;
 void main() {
   vec3 d = uB - uA; float len = max(length(d), 1e-4); vec3 dir = d / len;
@@ -37,8 +39,10 @@ void main() {
   vec3 side = cross(dir, normalize(cameraPosition - p));
   float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0);
   vec4 mv = viewMatrix * vec4(p + side * position.y * uHalf, 1.0);
-  vAlong = along; vAcross = position.y * uHalf; vViewZ = mv.z;
+  vAlong = along; vAcross = position.y * uHalf;
+  float pull = uPull * clamp(along / len, 0.0, 1.0); vViewZ = mv.z + pull;
   gl_Position = projectionMatrix * mv;
+  if (pull > 0.0) { vec4 near = projectionMatrix * (mv + vec4(0.0, 0.0, pull, 0.0)); gl_Position.z = near.z / near.w * gl_Position.w; }
 }
 `;
 
@@ -76,7 +80,7 @@ export class BeamStrip {
     }
     this.u = {
       uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3(1, 0, 0) }, uHalf: { value: 0.2 }, uPad: { value: 0.2 }, uLen: { value: 1 },
-      uSeed: { value: 0 }, uOpacity: { value: 1 }, uSoft: { value: spec.soft ?? 0.25 }, ...FX_U, ...spec.uniforms,
+      uSeed: { value: 0 }, uOpacity: { value: 1 }, uSoft: { value: spec.soft ?? 0.25 }, uPull: { value: spec.pull ?? 0 }, ...FX_U, ...spec.uniforms,
     };
     this.material = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, side: THREE.DoubleSide, vertexShader: STRIP_VERT, fragmentShader: STRIP_FRAG(spec.look) }));
     this.mesh = new THREE.Mesh(STRIP_GEO, this.material);

@@ -27,6 +27,16 @@
      | fluid, 5 runes | 24.6 | 24.6 |
 
      On the user's phone the same version ran at 29 frames a second against today's 43. Since then it is drawn smaller again (half size, 0.42 on a phone) and strides faster through empty air and smoke; not timed yet. All of this is for one flame: four wizards casting would each need a box of their own, or share one.
+   - **Four wizards at once, in the game** (`npm run profile -- four-fires --warm`, the same laptop, commit f15c0bd, 2026-12-25; the graphics card waited on each frame, so compare the columns, they are not frame rates in play). The first 270 ticks, one round of sprays and novas, ms a frame:
+
+     | | today | fluid | fluid, `fluidfine=2` |
+     |---|---|---|---|
+     | median | 32 | 36 | 31 |
+     | 95th percentile | 125 | 53 | 41 |
+     | sprays | 33 to 37 | 36 to 40 | 32 |
+     | novas | 100 to 106 | 43 to 58 | 36 to 40 |
+
+     **Open:** over 900 ticks both fluid runs fell to about half speed partway (at ticks 450 and 270), in passes the fluid doesn't touch too, and today's two runs didn't. One later run was slow before its first fire, which points at the laptop slowing down under load, but nothing has proved it.
    - One step is 20 passes over 65,000 cells of wind and 3 over 1.8 million cells of heat (0.5 million on a phone, with 12 passes of wind), and stops early where the air is empty.
 
 - The fire itself is the game's, `game/packages/client/src/view3d/fx/fluid.ts` (behind `?fluidfire=1` there): Stam's Stable Fluids (1999) with vorticity confinement, in WebGL2 passes, and the ray march that draws it. `LOOK` holds its dials; each can be set in the page's address (`?swirl=30&life=1`), and `?fluidfine=2` sets how fine the heat grid is.

@@ -121,6 +121,7 @@ function spot(w: World, i: number): [number, number] {
 /** Is body i of a crew that hasn't noticed anybody? (No arrow at the screen's edge gives it away.) */
 export function lurks(w: World, i: number): boolean {
   if (!w.trip || w.bodies.kind[i] !== KIND.enemy || !w.trip.stop[i]) return false;
+  if (isShade(w, i)) return lampOf(w, i) >= 0 && shadeTarget(w, i) < 0;
   const p = placeOf(w, i);
   return !!p && !(w.trip.stops[slot(w.trip.stop[i] - 1, SS.up)] & (1 << p[2]));
 }

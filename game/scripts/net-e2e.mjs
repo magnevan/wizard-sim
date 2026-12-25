@@ -21,7 +21,7 @@ const gpu = process.argv.includes('--gpu');
 /** --norender: the page never draws (?norender=1), so no GPU is needed and software GL holds 60 ticks a second: the CI-able netcode check. */
 const norender = process.argv.includes('--norender');
 /** The game's scenarios are the court, the infirmary and the practice ground: the match starts in the court and moves to the practice ground. */
-const moveTo = 'practice';
+const roomArg = process.argv.indexOf('--room'), moveTo = roomArg > 0 ? process.argv[roomArg + 1] : 'practice'; // --room trip: another scenario to move to
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 

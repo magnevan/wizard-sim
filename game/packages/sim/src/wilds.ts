@@ -2,26 +2,32 @@
  * A goblin camp from a generated land (tools/wilds/camp-scene.mjs, ?room=wilds), a trial. Everybody is busy with something
  * until they notice you: four cut wood by the road with an archer on watch, two walk the palisade, the rest sit by the fire.
  * A group notices together, when a wizard comes near one of them or one is hurt; the guards' shout wakes the camp a little
- * later, so beating them fast keeps it quiet. No encounter runs (enc.state[0] stays 0), so a wizard who falls gets straight up.
+ * later, so beating them fast keeps it quiet. The fallen stay down until a friend heals them (sink.ts). With everybody down the
+ * party gets up a way back, and the goblins still alive go back to what they were doing.
  */
 import { ARCH } from './archetypes';
 import { T } from './config';
 import { withEnemyMagic } from './enemy-magic';
 import type { Mode, Post } from './mode';
 import { markerOf } from './room';
+import { getUp } from './rally';
+import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { alive, KIND, MAX_SEATS, type World } from './world';
+import { alive, concMax, KIND, MAX_SEATS, newSinks, runeMax, type World } from './world';
+import { N_EL } from './elements';
 
 export const WILDS = {
   /** u at which each group notices a wizard: hands busy cutting, eyes on the way, eyes on the fire. */
-  sees: [11, 13, 9],
+  sees: [8, 11, 8],
   /** s from the guards noticing to the whole camp up. */
   shout: 3,
+  /** s with everybody down before they get up a way back. */
+  again: 2.5,
   /** Share of their own pace the guards walk their round at, how far round the fence it goes (turns, either way), and s for the whole round. */
   round: { pace: 0.4, turns: 0.09, secs: 24 },
 } as const;
-/** The groups, as bits in enc.state[1] once they are up. enc.state[2] counts the shout. */
+/** The groups, as bits in enc.state[1] once they are up. enc.state[2] counts the shout, enc.state[3] how long everybody has been down. */
 export const CREW = { cutters: 0, guards: 1, camp: 2 } as const;
 type Crew = (typeof CREW)[keyof typeof CREW];
 
@@ -42,6 +48,8 @@ function spot(w: World, i: number): [number, number] {
 }
 
 function setup(w: World): void {
+  w.wilds = newSinks();
+  w.enc.state[0] = 1; // a fight is on: the downed stay down (sink.ts)
   let friends = -1;
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) friends++;
   const fire = markerOf(w.def, 'fire')!, all = ROSTER.length + Math.max(0, friends) * MORE.length;
@@ -52,11 +60,38 @@ function setup(w: World): void {
   }
 }
 
+/** How many of a group are left. */
+const left = (w: World, c: Crew): number => { let n = 0; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && alive(w, i) && who(i)?.[2] === c) n++; return n; };
+
 /** Is body i one of the first lot, still at its place's work? */
 const busy = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && i < MAX_SEATS + ROSTER.length + (MAX_SEATS - 1) * MORE.length && w.bodies.arch[i] === who(i)?.[1] && !up(w, who(i)![2]);
 
+/** Everybody is down: the party gets up whole, on the road until the woodcutters are beaten and at the track's head after, and the goblins calm down. */
+function again(w: World): void {
+  const b = w.bodies, s = w.seats, cutters = left(w, CREW.cutters);
+  w.enc.state[1] = w.enc.state[2] = w.enc.state[3] = 0;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) { b.hp[i] = b.maxHp[i]; b.burn[i] = 0; }
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!s.active[i] || b.kind[i] !== KIND.wizard) continue;
+    getUp(w, i, 1);
+    [b.x[i], b.y[i]] = w.starts[i]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+    for (let e = 1; e <= N_EL; e++) s.runes[i * N_EL + e - 1] = runeMax(w, i, e);
+    s.conc[i] = concMax(w, i);
+  }
+  if (!cutters) toCamp(w);
+  forgetFalls(w);
+}
+
+/** Has body i of the camp not noticed anybody yet? (No arrow at the screen's edge gives it away.) */
+export const atWork = (w: World, i: number): boolean => w.mode.id === 'wilds' && busy(w, i);
+
 function director(w: World): void {
   const st = w.enc.state, b = w.bodies;
+  tickSink(w);
+  if (allDown(w)) { if (++st[3] >= T(WILDS.again)) again(w); return; }
+  st[3] = 0;
+  // whoever was up is beaten: the fallen get up, and the next fall is a first one again
+  if (st[1] && !([0, 1, 2] as const).some((c) => up(w, c) && left(w, c))) { for (let i = 0; i < MAX_SEATS; i++) if (b.downed[i]) getUp(w, i, 0.5); if (!st[2] || up(w, CREW.camp)) forgetFalls(w); }
   if (up(w, CREW.guards) && !up(w, CREW.camp) && ++st[2] >= T(WILDS.shout)) {
     // the shout only carries if one of them is still there to give it
     for (const i of [5, 6]) if (alive(w, MAX_SEATS + i)) st[1] |= 1 << CREW.camp;

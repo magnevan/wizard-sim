@@ -894,6 +894,8 @@ export interface World {
   bout: Bout | null;
   /** Guarding a flame (flame.ts). Only a flame world has one. */
   flame: Flame | null;
+  /** Who is down at the camp in the wilds, and how deep (wilds.ts, sink.ts). Only that room has one. */
+  wilds: Sinks | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
@@ -982,7 +984,7 @@ export const newSinks = (): Sinks => ({
   lain: i32(MAX_SEATS), falls: u8(MAX_SEATS), out: u8(MAX_SEATS), depth: f64(MAX_SEATS), calm: i32(MAX_SEATS), idle: i32(MAX_SEATS),
 });
 /** The state of the downed where healing gets them up (sink.ts), or null anywhere else. */
-export const sinkOf = (w: World): Sinks | null => w.battery ?? w.flame;
+export const sinkOf = (w: World): Sinks | null => w.battery ?? w.flame ?? w.wilds;
 /** Is wizard i below zero, and can still be healed back up? */
 export const sinking = (w: World, i: number): boolean => w.bodies.downed[i] === 1 && sinkOf(w)?.out[i] === 0;
 /** May healing pick wizard i: up, or sinking? */
@@ -1132,7 +1134,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

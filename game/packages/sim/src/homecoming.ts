@@ -7,6 +7,7 @@
  *   THE LAMPS    along the way back, dark until then, light one after another: the first few as those two get to the stair, or a
  *                wizard does, and the rest a little ahead of whoever is furthest along it. Once lit they stay lit. No other lamp is lit until everybody is past the garden's fork.
  *   THE EVENING  falls from the moment they have won until they are at the way's end, for everybody alike (homeDusk).
+ *   THE SOLDIERS who came to help stay behind until nobody sees them, and are among those who wait in the court.
  *   THE WALK     the sergeant and Bram go along with the party at its own pace, then to their places among those who wait there.
  *   THE LANTERN  each wizard's own on the bench, which burst that morning, lights as they walk up to it.
  *   THE LETTER   opens a moment after that, for that wizard alone (client letter.ts).
@@ -17,7 +18,7 @@ import { stride } from './battery-guard';
 import { relightWestRoad } from './bend';
 import { T } from './config';
 import { LOOSE, RING_PHASE, RS, byRing, ringPhase, ringSergeant } from './court-ring';
-import { CF, FIGHT, LAST, courtBram } from './court-fight';
+import { CF, FIGHT, LAST, courtBram, courtFriend } from './court-fight';
 import { EL } from './elements';
 import { layRift, RIFT } from './enemy-magic';
 import { beforeFreePlay } from './flame';
@@ -31,7 +32,7 @@ import { spawnAlly } from './spawn';
 import { say } from './talk';
 import { LESSON, benchAt } from './teaching';
 import { atan2Turns } from './trig';
-import { EV, KIND, MAX_SEATS, type Home, type World } from './world';
+import { EV, KIND, MAX_BODIES, MAX_SEATS, type Home, type World } from './world';
 
 type At = readonly [number, number];
 
@@ -314,6 +315,16 @@ function lightLanterns(w: World): void {
   }
 }
 
+/** The four soldiers stay where they fought until no wizard is near enough to see them, and go home by themselves: they are among those who wait in the court. */
+function sendHome(w: World): void {
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (courtFriend(w, i) < 0) continue;
+    const s = nearestSeat(w, b.x[i], b.y[i]);
+    if (s < 0 || len(b.x[s] - b.x[i], b.y[s] - b.y[i]) > HOME.unseen) b.kind[i] = KIND.none;
+  }
+}
+
 function tickHome(w: World): void {
   const st = w.home!.state;
   if (!w.ring!.state[RS.over]) return;
@@ -322,6 +333,7 @@ function tickHome(w: World): void {
   fallDusk(w);
   mayLead(w);
   for (let k = 0; k < HOME.walkers.length; k++) walkAlong(w, k);
+  sendHome(w);
   lookThere(w);
   lightLamps(w);
   if (pastFork(w)) relightWestRoad(w);   // (the road they came by, and with it the academy's other street lamps: until then every lamp that is lit is on the way)

@@ -128,6 +128,7 @@ add('status', {
   freezeOwnShort: { text: 'Freeze duration (s) of wizards and allies at the minimum chill, soaked.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeOwn status.freezeMin status.freezeOwnDry' },
   freezeOwn: { text: 'Freeze duration (s) of wizards and allies at full chill, soaked.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeOwnShort status.freezeMin status.freezeOwnDry' },
   freezeOwnDry: { text: 'Share of a wizard or ally freeze lost if barely wet.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeOwn status.freezeOwnShort status.soakPerRune' },
+  freezeByFoe: { text: "Longest an enemy's cold can freeze a wizard (s).", reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeOwnShort status.freezeOwn' },
   freezeTires: { text: 'Seconds spent frozen after which a body stops freezing. Each one shortens its next freeze. Lower = harder to keep frozen.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freeze status.freezeShort status.freezeRests' },
   freezeRests: { text: 'How fast that wears off: seconds given back per second out of the ice.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeTires' },
   freezeLeast: { text: 'A freeze that would last less than this (s) does not happen.', reach: '+cold +ice +water guard:tide guard:rime', works: 'status.freezeTires status.freezeShort' },

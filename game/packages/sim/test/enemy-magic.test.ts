@@ -72,14 +72,14 @@ describe('a shaman behind his glass', () => {
     expect(w.bodies.hp[sh]).toBeLessThan(hp);
   });
 
-  it('is drained once by a burst that reaches him too', () => {
+  it('is undone, glass and all, by a burst that reaches him too', () => {
     const { w, sh, k } = glassed(1.2);
     cast(w, [EL.arcane], BTN.weapon, w.bodies.x[sh], w.bodies.y[sh], 1, 20);
-    expect(w.walls.hp[k]).toBeLessThan(HEX.pool);
-    expect(w.walls.hp[k]).toBeGreaterThan(0);
+    expect(w.walls.type[k]).toBe(0);
+    expect(w.magic!.undone[sh]).toBeGreaterThan(0);
   });
 
-  it('is drained fast by Arcane and slowly by anything else', () => {
+  it('is burst fast by Arcane and worn down slowly by anything else', () => {
     const secs = (el: number): number => {
       const { w, sh, k } = glassed(), at = w.bodies.x[sh], y = w.bodies.y[sh];
       for (let t = 0; t < 40; t++) {
@@ -263,7 +263,7 @@ describe('the room', () => {
   it('goes on to the next stage when nobody is left, and round again', () => {
     const w = room(), next = () => { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; run(w, T(3.5)); return w.enc.state[1]; };
     expect(w.enc.state[1]).toBe(RITE.glass);
-    expect([next(), next(), next()]).toEqual([RITE.portal, RITE.wide, RITE.glass]);
+    expect([next(), next(), next(), next(), next(), next(), next()]).toEqual([RITE.portal, RITE.wide, RITE.fire, RITE.cold, RITE.life, RITE.shield, RITE.glass]);
   });
 
   it('a holder stands beside the portal, clear of its opening', () => {

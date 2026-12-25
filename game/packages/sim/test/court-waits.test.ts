@@ -177,6 +177,8 @@ describe('the last fight', () => {
       const shut = (k: number): void => { w.events.length = 0; shutRift(w, k); w.mode.late!(w); };
       shut(0); idle(w, LAST.after + LAST.hauls + 2);
       if (w.court!.state[CF.phase] !== FIGHT.pours || m.half[1] !== LAST.half || w.court!.state[CF.out] < 4 || casters(w, 1).length < 1) out.push(`${b} / ${a}: ${[...w.court!.state]} half ${m.half[1]}`);
+      kill(w, foes(w)); shut(1); idle(w, LAST.fists.breath + LAST.tears.takes + 6);
+      if (w.court!.state[CF.phase] !== FIGHT.last) out.push(`${b} / ${a}: no brute`);
       kill(w, foes(w)); shut(1); idle(w, LAST.longest + 1);
       if (m.st[1] !== RIFT.shut || !w.ring!.state[RS.over]) out.push(`${b} / ${a}: not won`);
     }

@@ -1,4 +1,4 @@
-import { turretChannels } from './turret';
+import { otherChannels } from './foe-casts';
 /**
  * What the effects read from the sim, in three's space: every effect and the stand-ins (standins.ts) read the sim through
  * here rather than deciding for themselves what a cast is. The sim's ground point (x, y) is three's (x, z), height is y
@@ -75,7 +75,7 @@ export function sprayKind(spec: SpellSpec): SprayKind {
   return spec.scald ? 'scald' : look === EL.fire ? 'fire' : look === EL.cold || look === EL.ice ? 'cold' : 'water';
 }
 
-/** Device slots follow seats and doubles, so simultaneous casts have distinct trails. */
+/** Slots of turrets and of goblins who cast follow seats and doubles, so simultaneous casts have distinct trails. */
 export function sprays(w: World, devices = true): SprayIn[] {
   const s = w.seats, b = w.bodies, out: SprayIn[] = [];
   function add(seat: number, owner: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number, ang: number) {
@@ -91,7 +91,7 @@ export function sprays(w: World, devices = true): SprayIn[] {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
     add(i, i, specOf(w, i), s.chanTicks[i] / 60, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
   }
-  if (devices) for (const { slot, owner, spec, age, x, y, ex, ey } of turretChannels(w))
+  if (devices) for (const { slot, owner, spec, age, x, y, ex, ey } of otherChannels(w))
     add(slot, owner, spec, age, x, y, ex, ey, Math.atan2(ey - y, ex - x));
   return out;
 }

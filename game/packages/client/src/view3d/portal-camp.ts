@@ -214,20 +214,22 @@ void main() {
 }`;
 
 /** The goblins behind the threshold, each in a few moments of what they do: running, shoving to get past, hauling a crate, warming their hands (vertex colours from their own picture). */
-export interface Folk { run: THREE.BufferGeometry[]; shove: THREE.BufferGeometry[]; haul: THREE.BufferGeometry[]; warm: THREE.BufferGeometry[] }
+export interface Folk { run: THREE.BufferGeometry[]; shove: THREE.BufferGeometry[]; haul: THREE.BufferGeometry[]; warm: THREE.BufferGeometry[]; brute: THREE.BufferGeometry }
+/** The brute behind the wide portal: how high and how far he ducks under its edge, u, how much of his own colour shows and at most how light it is, and his eyes, as shares of his height: from the middle, and up. */
+const BRUTE = { high: 3.5, stoops: 0.75, dark: 0.2, most: 0.045, eyes: [0.05, 0.81] } as const;
 let folk: Folk | undefined, baking: Generator<undefined, Folk> | undefined;
 export const STEPS = 6;
 /** Null until they are ready: their model has to be here, and each call after that bakes one of their moments, so that no frame has to bake them all. */
 export function goblinFolk(): Folk | null {
   if (folk) return folk;
-  const m = model('raider-hooded');
-  if (!m) return null;
-  const next = (baking ??= bakeFolk(m)).next();
+  const m = model('raider-hooded'), big = model('chieftain');
+  if (!m || !big) return null;
+  const next = (baking ??= bakeFolk(m, big)).next();
   return next.done ? (folk = next.value) : null;
 }
-function* bakeFolk(m: NonNullable<ReturnType<typeof model>>): Generator<undefined, Folk> {
+function* bakeFolk(raider: NonNullable<ReturnType<typeof model>>, chieftain: typeof raider): Generator<undefined, Folk> {
   const pictures = new Map<THREE.Texture | null, ReturnType<typeof picture>>(), seen = (t: THREE.Texture | null): ReturnType<typeof picture> => { if (!pictures.has(t)) pictures.set(t, picture(t)); return pictures.get(t)!; };
-  const one = instance('raider-hooded', m, 'original'), p = new THREE.Vector3(), c = new THREE.Color();
+  let one = instance('raider-hooded', raider, 'original'), m = raider; const p = new THREE.Vector3(), c = new THREE.Color();
   const bake = (move: 'walk' | 'run', k: number, held: Partial<LivePose> = {}, crate = false): THREE.BufferGeometry => {
     pose(one, m, { move, t: m.meta.clips[move].duration * k / STEPS, face: Math.PI / 2, flash: false, ...held }); one.root.updateMatrixWorld(true);
     const parts: THREE.BufferGeometry[] = [];
@@ -249,12 +251,25 @@ function* bakeFolk(m: NonNullable<ReturnType<typeof model>>): Generator<undefine
     }
     return mergeGeometries(parts)!;
   };
-  const made: Folk = { run: [], shove: [], haul: [], warm: [] };
+  const made: Omit<Folk, 'brute'> = { run: [], shove: [], haul: [], warm: [] };
   for (let k = 0; k < STEPS; k++) { made.run.push(bake('run', k)); yield; made.haul.push(bake('walk', k, { reach: [1, 1, 0], stoop: -0.15 }, true)); yield; }
   made.shove.push(bake('walk', 0, { reach: [1, 0.7, 0.9], stoop: 0.25 })); yield;
   made.shove.push(bake('walk', 2, { reach: [0.6, 1, 0.35], stoop: 0.5 })); yield;
-  made.warm.push(bake('walk', 0, { reach: [1, 1, -0.1], stoop: 0.2 }));
-  return made;
+  made.warm.push(bake('walk', 0, { reach: [1, 1, -0.1], stoop: 0.2 })); yield;
+  // the brute who holds the wide one: a dark shape, as high as he will be
+  one = instance('chieftain', chieftain, 'original'); m = chieftain;
+  const body = bake('walk', 0), at = body.attributes.position, col = body.attributes.color, v = new THREE.Vector3(), high = new THREE.Box3().setFromBufferAttribute(at as THREE.BufferAttribute).max.y, size = BRUTE.high / high / CAMP.goblin;
+  let front = 0;
+  for (let i = 0; i < col.count; i++) {
+    col.setXYZ(i, ...([col.getX(i), col.getY(i), col.getZ(i)].map((c) => Math.min(BRUTE.most, c * BRUTE.dark)) as [number, number, number])); v.fromBufferAttribute(at, i);
+    if (Math.abs(v.x) < high * 0.08 && Math.abs(v.y - high * BRUTE.eyes[1]) < high * 0.03) front = Math.max(front, v.z);
+  }
+  // his eyes, alight, on the front of his face
+  const eyes = [-1, 1].map((x) => {
+    const g = new THREE.SphereGeometry(high * 0.018, 8, 6).scale(1.3, 0.8, 1).translate(x * high * BRUTE.eyes[0], high * BRUTE.eyes[1], front); g.deleteAttribute('uv');
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [0.9, 0.75, 0.4, 2]).flat(), 4)); return g;
+  });
+  return { ...made, brute: mergeGeometries([body, ...eyes])!.scale(size, size, size).translate(0, -BRUTE.stoops / CAMP.goblin, 0) };
 }
 /** A texture's colour at a point of it, read off a small copy; null for none that can be read. */
 function picture(t: THREE.Texture | null): ((u: number, v: number) => THREE.Color) | null {

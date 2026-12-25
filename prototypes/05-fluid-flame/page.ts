@@ -130,14 +130,27 @@ if (FILM) {
     bench: (n: number) => { const gl = renderer.getContext(), px = new Uint8Array(4), ms: number[] = []; for (let i = 0; i < n; i++) { const t = performance.now(); tick(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(performance.now() - t); } ms.sort((x, y) => x - y); return [ms[n >> 1], ms[Math.floor(n * 0.95)]]; },
     gpu: () => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; }, grab: () => renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1], ready: true });
 } else {
-  let last = performance.now(), acc = 0, shown = 0, since = last;
+  // the average rate of each look while it sprays, over its last 10 seconds: one number to read, not one that jumps about.
+  // A change (look, runes, letting go) is given a second to settle first
+  const rate = { Today: [] as number[], Fluid: [] as number[] };
+  let last = performance.now(), acc = 0, was = '', settled = last, shown = last;
   const loop = (): void => {
-    const t = performance.now(); acc = Math.min(acc + (t - last) / 1000, 3 / 60); last = t;
+    const t = performance.now(), took = t - last, name = fluid ? 'Fluid' : 'Today', state = `${name} ${runes} ${firing}`;
+    acc = Math.min(acc + took / 1000, 3 / 60); last = t;
     let n = 0;
     while (acc >= 1 / 60) { acc -= 1 / 60; tick(); n++; }
     if (fluid && n) flow(n / 60);   // one step of air for a drawn frame, however many ticks it covers: a slow device isn't slowed further
-    draw(); shown++;
-    if (t - since > 1000) { $('fps').textContent = `${Math.round((shown * 1000) / (t - since))} frames a second${fluid && flame.ms ? `, flame ${flame.ms.toFixed(1)} ms` : ''}`; shown = 0; since = t; }
+    draw();
+    if (state !== was) { if (was && was.split(' ')[1] !== String(runes)) rate.Today = [], rate.Fluid = []; was = state; settled = t + 1000; }
+    if (firing && t > settled && took < 500) {
+      const all = rate[name]; all.push(took);
+      while (all.reduce((a, b) => a + b, 0) > 10000) all.shift();
+    }
+    if (t - shown > 500) {
+      shown = t;
+      const say = (k: 'Today' | 'Fluid'): string => { const all = rate[k], ms = all.reduce((a, b) => a + b, 0); return `${k} ${ms < 1500 ? '…' : Math.round((all.length * 1000) / ms)}`; };
+      $('fps').textContent = `${say('Today')}   ${say('Fluid')}   frames a second${fluid && flame.ms ? `, simulation ${flame.ms.toFixed(1)} ms` : ''}`;
+    }
     requestAnimationFrame(loop);
   };
   $('wait').hidden = true;

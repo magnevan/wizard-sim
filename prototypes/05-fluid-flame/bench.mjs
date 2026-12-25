@@ -2,7 +2,7 @@
 // Needs serve.mjs running. Every case is run twice, in turn, so a machine that warms up or gets busy shows.
 import { launchChrome } from '../../game/scripts/serve.mjs';
 const n = Number(process.argv[2]) || 300, soft = process.argv.includes('--soft'), url = 'http://localhost:5205';
-const CASES = [['today, 3 runes', 'look=today'], ['fluid, 3 runes', 'look=fluid&fine=3'], ['fluid, 3 runes, coarse heat', 'look=fluid&fine=2'], ['fluid, 3 runes, drawn full size', 'look=fluid&fine=3&res=1'], ['today, 5 runes', 'look=today&runes=5'], ['fluid, 5 runes', 'look=fluid&fine=3&runes=5']];
+const CASES = [['today, 3 runes', 'look=today'], ['fluid, 3 runes', 'look=fluid&fine=3'], ['fluid, 3 runes, coarse heat', 'look=fluid&fine=2'], ['fluid, 3 runes, drawn full size', 'look=fluid&fine=3&res=1'], ['fluid, 3 runes, as on a phone', 'look=fluid&fine=2&rounds=8'], ['today, 5 runes', 'look=today&runes=5'], ['fluid, 5 runes', 'look=fluid&fine=3&runes=5']];
 const b = await launchChrome({ headless: true, protocolTimeout: 600000, args: ['--hide-scrollbars', ...(soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--ignore-gpu-blocklist'])] });
 try {
   for (const round of [1, 2]) for (const [name, q] of CASES) {

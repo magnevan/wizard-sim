@@ -17,7 +17,8 @@ import type { SprayIn } from '../../game/packages/client/src/view3d/fx/from-sim'
 const SIZE = new THREE.Vector3(16, 4, 16);
 const WIND = { n: new THREE.Vector3(64, 16, 64), cols: 4, rows: 4 };
 // (a phone gets 2; ?fine= sets it)
-const FINE = Math.min(4, Math.max(0, Math.round(Number(new URLSearchParams(location.search).get('fine'))))) || (matchMedia('(pointer: coarse)').matches ? 2 : 3);
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const FINE = Math.min(4, Math.max(0, Math.round(Number(new URLSearchParams(location.search).get('fine'))))) || (COARSE ? 2 : 3);
 const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
 const CELL = SIZE.x / WIND.n.x;
 /** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
@@ -125,12 +126,14 @@ void main() {
   float in1 = (1.0 - smoothstep(0.75, 1.15, j.y)) * step(-0.1, j.x) * uOn;
   float far = j.x / uReach;
   vec3 out1 = normalize(w - uNoz + uDir * 0.05);
+  if (in1 > 0.0) {
   // gusts: the push is uneven across the jet and beats as it burns
   float gust = vnoise3(vec3(w.xz * 1.6 - uDir.xz * uTime * 9.0, w.y * 1.6 + uTime * 2.5));
   vec3 kick = vec3(vnoise3(w * 1.3 + vec3(0.0, uTime * 4.0, 3.0)), vnoise3(w * 1.3 + vec3(9.0, uTime * 4.0, 0.0)), vnoise3(w * 1.3 + vec3(5.0, uTime * 4.0, 7.0))) - 0.5;
   vec3 want = out1 * uSpeed * (0.72 + 0.56 * gust) * (1.0 - 0.7 * clamp(far, 0.0, 1.0)) + kick * uSpeed * uRough * smoothstep(0.03, 0.4, far);
   float pull = (45.0 * exp(-max(j.x, 0.0) / 0.9) + 5.0) * in1 * (1.0 - smoothstep(0.85, 1.1, far)) * (1.0 - 0.95 * lee(w));
   v = mix(want, v, exp(-pull * uDt));
+  }
   // the air stops it where the spell stops
   float past = max(j.x, length(w.xz - uNoz.xz)) / uReach;
   v.xz *= exp(-uDt * (0.7 + 7.0 * smoothstep(0.9, 1.2, past)));
@@ -184,6 +187,7 @@ uniform sampler2D tWind, tHeat;
 uniform vec3 uShift; uniform float uBack;
 void main() {
   vec3 p = vec3(here(HN, HT)) + 0.5;
+  if (uBack > 0.0) { vec4 a = texelFetch(tHeat, ivec2(gl_FragCoord.xy), 0); if (a.x + a.y < 0.004) { o = vec4(0.0); return; } }
   vec3 v = at(tWind, p / FINE, WN, WT).xyz;
   o = at(tHeat, p + (uBack < 0.0 ? uShift * FINE : vec3(0.0)) + uBack * v * uDt / CELL * FINE, HN, HT);
 }`,
@@ -195,7 +199,12 @@ void main() {
   ivec3 c = here(HN, HT); vec3 p = vec3(c) + 0.5, w = uOrg + p * CELL / FINE;
   vec3 v = at(tWind, p / FINE, WN, WT).xyz, q = p + uShift * FINE - v * uDt / CELL * FINE;
   ivec3 s = ivec3(round(uShift * FINE)), i = ivec3(floor(q - 0.5));
-  vec4 h = cellOf(tFwd, c, HN, HT) + 0.5 * (cellOf(tHeat, c + s, HN, HT) - cellOf(tBwd, c, HN, HT));
+  // most of the box is empty air: nothing came here, nothing is lit here, so nothing is worked out (this is most of the cost saved)
+  vec2 j = jet(w);
+  float src = (1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
+  vec4 fwd = cellOf(tFwd, c, HN, HT);
+  if (src <= 0.0 && fwd.x + fwd.y < 0.004) { o = vec4(0.0); return; }
+  vec4 h = fwd + 0.5 * (cellOf(tHeat, c + s, HN, HT) - cellOf(tBwd, c, HN, HT));
   // never more or less than there was where it came from
   vec4 lo = vec4(9.0), hi = vec4(-9.0);
   for (int k = 0; k < 8; k++) { vec4 a = cellOf(tHeat, i + ivec3(k & 1, (k >> 1) & 1, k >> 2), HN, HT); lo = min(lo, a); hi = max(hi, a); }
@@ -207,11 +216,9 @@ void main() {
   h.y = h.y * exp(-uDt * (0.35 + 1.6 * smoothstep(0.45, 0.95, p.y / HN.y))) + max(0.0, was - h.x) * uSmoke * (1.0 - smoothstep(0.1, 0.5, h.x));
   h.y = max(0.0, h.y - uDt * (0.05 + 0.12 * n));
   // fresh fire at the hand
-  vec2 j = jet(w);
   // (solid at the hand, then in gusts flying out with the jet, so it leaves in tongues and not as a hose)
   vec3 g = vec3(w.xz * 1.7 - uDir.xz * uTime * uSpeed * 1.5, w.y * 1.7 + uTime * 3.0);
   float puff = mix(1.0, smoothstep(0.36, 0.62, 0.65 * vnoise3(g) + 0.35 * vnoise3(g * 2.3 + 5.0)), smoothstep(0.25, 1.2, j.x));
-  float src = (1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
   float in2 = src * min(puff, 1.0) * (1.0 - lee(w));
   h.x = max(h.x, in2);
   // the grain of it (z): rich and lean threads thrown out side by side, which the wind then draws out and rolls up
@@ -333,7 +340,7 @@ void main() {
 }`;
 
 /** Dials: how the air behaves and how the flame is drawn. */
-export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, thick: 2.2, res: 0.55, step: 0.08 };
+export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, thick: 2.2, res: 0.55, step: 0.08 };
 
 type RT = THREE.WebGLRenderTarget;
 type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor?: number];

@@ -298,7 +298,8 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         // wet: soaked cloth and skin go darker and bluer
         albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
         // the ice about to break: cracks run through it and pieces of it are gone
-        vec2 crack = frozen > 0.0 && thaw > 0.0 ? iceCracks(vFx * thawCells, thaw) : vec2(0.0);
+        vec2 crack = vec2(0.0);
+        if (frozen > 0.0 && thaw > 0.0) crack = iceCracks(vFx * thawCells, thaw);   // (an if, so that whole bodies skip its loop on every graphics driver)
         float ice = frozen * (1.0 - crack.y);
         // frozen: the body in solid ice, a clear cyan (bluer than it is to look: the golden sun warms it), apart from both the snow and the blue wizard
         albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(0.35, 0.65, 0.95) + vec3(0.06, 0.30, 0.60), ice * 0.95);

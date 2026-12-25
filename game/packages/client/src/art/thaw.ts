@@ -6,7 +6,8 @@
 
 /**
  * s before the thaw that the ice starts to give. Not above 1: the bay's cold store and the quarry's hammer hold their
- * frozen at 1 s left for as long as they need them (sim ice.ts, quarry.ts), and that ice has to look whole.
+ * frozen at 1 s left for as long as they need them (sim ice.ts, quarry.ts), and that ice has to look whole:
+ * thawOf starts a tick later still, since the step that holds them also counts a tick off.
  */
 export const THAW_WARN = 1;
 /** The most of a freeze the warning takes, so that a short one (a wizard's, a tired one) still looks frozen first. */
@@ -14,7 +15,7 @@ const THAW_SHARE = 0.4;
 
 /** How far the ice has given, 0 (whole) .. 1 (about to break), with `left` ticks to go of a freeze of `length`. */
 export function thawOf(left: number, length: number): number {
-  const warn = Math.min(THAW_WARN * 60, length * THAW_SHARE);
+  const warn = Math.min(THAW_WARN * 60 - 1, length * THAW_SHARE);
   return left > 0 && warn > 0 ? Math.max(0, Math.min(1, 1 - left / warn)) : 0;
 }
 

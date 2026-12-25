@@ -337,7 +337,7 @@ export class BodyTrack {
     }
   }
 
-  /** The longest each body's freeze has had to go, ticks: how long it was. */
+  /** The longest each body's freeze has had to go, ticks: how long it was, or how much was left when this view first saw it. */
   private iceLen = new Int32Array(MAX_BODIES);
   /** The tick each body was last hurt by a blow, not by its own burning. */
   private struckAt = new Int32Array(MAX_BODIES).fill(-99);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, KIND, MAX_SEATS, NO_INPUT, STATUS, createWorld, devSpawnEnemy, step } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_SEATS, NO_INPUT, STATUS, createWorld, devSpawnEnemy, keepStatues, step } from '@wizard-sim/sim';
 import { shiverOf, thawOf, THAW_WARN } from '../src/art/thaw';
 import { BodyTrack } from '../src/view3d/bodies-track';
 
@@ -8,14 +8,14 @@ describe('the ice before it breaks', () => {
     const long = STATUS.freezeShort * 60;
     expect(thawOf(long, long)).toBe(0);
     expect(thawOf(THAW_WARN * 60, long)).toBe(0);
-    expect(thawOf(30, long)).toBeCloseTo(0.5);
+    expect(thawOf(30, long)).toBeCloseTo(0.5, 1);
     expect(thawOf(1, long)).toBeGreaterThan(0.95);
     expect(thawOf(0, long)).toBe(0);
   });
 
   it('leaves ice held at 1 s whole (the cold store, the quarry)', () => {
     expect(THAW_WARN).toBeLessThanOrEqual(1);
-    expect(shiverOf(thawOf(59, 600), 0.02)).toBe(0);
+    expect(thawOf(59, 600)).toBe(0);
   });
 
   it('gives a short freeze a short warning', () => {
@@ -42,5 +42,18 @@ describe('the ice before it breaks', () => {
     expect(thaw[60]).toBe(0);
     expect(thaw[110]).toBeGreaterThan(0.7);
     expect(thaw[121]).toBe(0);
+  });
+
+  it('never starts on a body the cold store holds', () => {
+    const w = createWorld(1, 1), track = new BodyTrack(), i = devSpawnEnemy(w, ARCH.swarmer, 5, 5);
+    w.bodies.frozen[i] = 90;
+    let most = 0;
+    for (let k = 0; k < 200; k++) {
+      keepStatues(w);
+      track.beforeStep(w); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); track.afterStep(w);
+      most = Math.max(most, track.rigState(w, i, w.clock[0] / 60, w.clock[0] / 60).thaw);
+    }
+    expect(w.bodies.frozen[i]).toBe(59);
+    expect(most).toBe(0);
   });
 });

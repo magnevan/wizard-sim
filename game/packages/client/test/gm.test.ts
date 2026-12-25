@@ -192,6 +192,9 @@ describe('what the game master reads', () => {
     put(w, 'watch'); look(60 * 20);
     expect(news.join('\n')).toMatch(/one of them ran for help[^]*help was fetched/);
     expect(watch.fightText(w)).toMatch(/one of them ran for help at \d+ s[^]*help was fetched at \d+ s/);
+    // (told once, also when they fall and come back)
+    w.bodies.hp[0] = -200; go(w, 60 * (TRIP.again + 1), () => { watch.step(w); }); put(w, 'watch'); w.bodies.hp[0] = -200; go(w, 60 * (TRIP.again + 1), () => { watch.step(w); }); put(w, 'watch'); look(60);
+    expect(news.filter((n) => /help was fetched/.test(n))).toHaveLength(1);
     kill(w); look(20);
     expect(news.at(-1)).toMatch(/^Beaten: .*; help was fetched/);
   });

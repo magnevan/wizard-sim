@@ -95,6 +95,8 @@ describe('the trip', () => {
       hold(w, 40, () => { for (const i of come(w)) { const d = Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]); if (first === Infinity) first = d; near = Math.min(near, d); } });
       if (stop) { expect(come(w).length, id).toBe(0); expect(now().runner, id).toBe('stopped'); continue; }
       expect(come(w).length, id).toBe(6); expect(first, id).toBeGreaterThan(TRIP.arrives - 3); expect(near, id).toBeLessThan(3);
+      // (walk off, and they come after you like the rest)
+      if (id === 'ambush') { const [ox, oy] = at(w, 'way-9'); put(w, [ox, oy]); near = Infinity; hold(w, 30, () => { for (const i of come(w)) near = Math.min(near, Math.hypot(w.bodies.x[i] - ox, w.bodies.y[i] - oy)); }); expect(near).toBeLessThan(3); }
       const snap = snapshot(w); still(w, 100); const h = hashWorld(w); restore(w, snap); still(w, 100); expect(hashWorld(w)).toBe(h);
       // (beaten there, they are still about the next time, and busy)
       w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1)); w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1));

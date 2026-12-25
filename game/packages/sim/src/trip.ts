@@ -157,8 +157,8 @@ function midOf(w: World, k: number): Spot | undefined {
 }
 /** What a game master made of a stop's runner (moves.help): as built, nobody runs, or 1 to CREWS.length for the crew that comes besides. */
 export const HELP = { usual: 0, none: 7 } as const;
-/** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and it goes for a wizard this `near`, u. */
-const HELPERS = { from: 200, crew: 20, sees: 11, near: 20 } as const;
+/** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and `here` the bit that says one of them has come to where the runner ran from, or this `near` a wizard, u: from then on all of them fight like anybody. */
+const HELPERS = { from: 200, crew: 20, here: 21, sees: 11, near: 20 } as const;
 const helpAt = (w: World, k: number): (typeof CREWS)[number] | undefined => CREWS[w.trip!.stops[slot(k, SS.help)] - 1];
 /** The number of the road marker nearest the middle of stop k. */
 function wayAt(w: World, k: number): number {
@@ -270,6 +270,8 @@ function helpers(w: World, k: number): { n: number; at: string; arch: number }[]
   for (let n = 0; c && n < c.who.length + friends(w) * c.more.length; n++) out.push({ n: HELPERS.from + n, at: '', arch: (n < c.who.length ? c.who[n] : c.more[(n - c.who.length) % c.more.length])[1] });
   return out;
 }
+/** Where the runner of stop k set out from. */
+const ranFrom = (w: World, k: number): Spot | undefined => { const r = runnerOf(w, k); return r && (k >= STOPS.length ? midOf(w, k) : markerOf(w.def, stopOf(w, k).who[r.n][0])); };
 /** Where the runner of a stop stands with his errand: `none` never had one, `here` hasn't set out. */
 export type Errand = 'none' | 'here' | 'off' | 'there' | 'stopped';
 function errand(w: World, k: number): Errand {
@@ -358,7 +360,11 @@ function tickStop(w: World, k: number): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip!.stop[i] !== k + 1) continue;
     if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = (lurks(w, i) ? TRIP.round.pace : 1) * tuned(w, b.arch[i])[2];
-    if (!lurks(w, i)) continue;
+    if (!lurks(w, i)) {
+      const m = w.trip!.place[i] >= HELPERS.from && alive(w, i) ? ranFrom(w, k) : undefined;
+      if (m && (wizardNear(w, b.x[i], b.y[i]) < HELPERS.near || len(b.x[i] - m.x, b.y[i] - m.y) < 3)) st[u] |= 1 << HELPERS.here;
+      continue;
+    }
     const crew = placeOf(w, i)![2];
     if (b.hp[i] < b.maxHp[i] || wizardNear(w, b.x[i], b.y[i]) < (s.crews[crew] ?? HELPERS).sees) st[u] |= 1 << crew;
   }
@@ -741,12 +747,10 @@ function runsTo(w: World, i: number, m: Spot): Post {
   const [x, y] = wayTo(w, i, m.x, m.y);
   return [x, y, TRIP.runs / (ARCHETYPES[w.bodies.arch[i]].speed * w.bodies.speedMult[i])];
 }
-/** Those a game master had fetched come from far: to where the runner ran from, until a wizard is near enough to go for. */
+/** Those a game master had fetched come from far: to where the runner ran from, until one is there or near a wizard (HELPERS). */
 function cameFor(w: World, i: number): Post | undefined {
-  const k = w.trip!.stop[i] - 1, r = runnerOf(w, k), b = w.bodies;
-  const m = r && (k >= STOPS.length ? midOf(w, k) : markerOf(w.def, stopOf(w, k).who[r.n][0]));
-  if (!m || k >= ALL || wizardNear(w, b.x[i], b.y[i]) < HELPERS.near || len(b.x[i] - m.x, b.y[i] - m.y) < 3) return undefined;
-  return runsTo(w, i, m);
+  const k = w.trip!.stop[i] - 1, m = k < ALL && !(w.trip!.stops[slot(k, SS.up)] & (1 << HELPERS.here)) ? ranFrom(w, k) : undefined;
+  return m && runsTo(w, i, m);
 }
 /** Where an enemy goes that isn't after a wizard: on its errand; or, if it hasn't noticed anybody, at its place, or somewhere on a guard's round. */
 function post(w: World, i: number): Post | undefined {

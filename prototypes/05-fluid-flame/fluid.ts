@@ -23,8 +23,8 @@ const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE }
 const CELL = SIZE.x / WIND.n.x;
 /** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
 const BODIES = 8, SPARKS = 10;
-/** Steps after letting go until the last smoke has gone. */
-const REST = 420;
+/** Seconds after letting go until the last smoke has gone. */
+const REST = 7;
 
 const v3 = (v: THREE.Vector3): string => `vec3(${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)})`;
 const GRID = /* glsl */ `
@@ -82,7 +82,8 @@ float lee(vec3 w) {
     if (b.w <= 0.0) continue;
     vec2 q = b.xy - uNoz.xz; float far = length(q); vec2 dir = q / max(far, 1e-3);
     float past = dot(p, dir) - far, side = abs(dot(p, vec2(-dir.y, dir.x)));
-    k = max(k, smoothstep(-b.z * 0.6, 0.0, past) * (1.0 - smoothstep(b.z * 0.8, b.z * 1.3, side)) * (1.0 - smoothstep(b.w - 0.1, b.w + 0.5, w.y - uFloor)) * (1.0 - smoothstep(1.5, 5.0, past)));
+    // (a body against the hand shelters nothing, or it would put the flame out)
+    k = max(k, smoothstep(b.z * 0.7, b.z * 1.3, far) * smoothstep(-b.z * 0.6, 0.0, past) * (1.0 - smoothstep(b.z * 0.8, b.z * 1.3, side)) * (1.0 - smoothstep(b.w - 0.1, b.w + 0.5, w.y - uFloor)) * (1.0 - smoothstep(1.5, 5.0, past)));
   }
   return k;
 }
@@ -143,7 +144,7 @@ void main() {
   if (into > 0.0) {
     vec3 along = v + off * into; float a = length(along.xz);
     along = a > 0.3 ? vec3(along.x, 0.0, along.z) / a : vec3(-off.z, 0.0, off.x) * (vnoise3(w * 2.0 + uTime) > 0.5 ? 1.0 : -1.0);
-    v += (off * into * 1.15 + along * into * 0.75 + vec3(0.0, into * 0.55, 0.0)) * skin;
+    v += (off * into * 1.15 + along * into * 0.75 + vec3(0.0, into * 0.55, 0.0)) * (1.0 - pow(1.0 - skin, uDt * 60.0));
   }
   vec3 away; float b = inBody(w, away);
   v = mix(v, away * 2.0, b);
@@ -458,12 +459,12 @@ export class FluidFlame {
    */
   step(r: THREE.WebGLRenderer, ...rest: Rest): void {
     // (idle air costs nothing, and would drag the figure down)
-    if (rest[1] || this.idle < REST - 1) this.timed(r, () => this.advance(r, ...rest)); else this.advance(r, ...rest);
+    if (rest[1] || this.idle < REST - 0.1) this.timed(r, () => this.advance(r, ...rest)); else this.advance(r, ...rest);
   }
 
   private advance(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor = 0): void {
     const S = this.S;
-    this.idle = spray ? 0 : this.idle + 1;
+    this.idle = spray ? 0 : this.idle + dt;
     this.group.visible = this.idle < REST;
     if (!this.group.visible) { this.placed = false; return; }
     this.tick++;

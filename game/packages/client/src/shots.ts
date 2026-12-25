@@ -243,6 +243,8 @@ const SHOTS: Record<string, Shot> = {
   ...Object.fromEntries((['arrive', 'works', 'ajar', 'shove', 'one', 'glance', 'three', 'arcane', ...FIGHT_MOMENTS] as const).map((ring) => [`ring-${ring}`, { room: 'opening', wiz: [], gob: [], ring, ticks: 0 }])),
   // the way back to the graduation court (sim homecoming.ts; &at=end), walked by stageHome; &shotTicks= or window.__advance runs it on
   ...Object.fromEntries((['road', 'passage', 'court', 'lantern', 'letter'] as const).map((home) => [`home-${home}`, { room: 'opening', wiz: [], gob: [], home, ticks: 0 }])),
+  // the dead and the sun cult (sim foes.ts): the row, or &at=cult and &at=dead; nobody does anything, &shotTicks= runs it on
+  foes: { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
   trip: { room: 'trip', wiz: [], gob: [], stand: true },   // the road through generated land as it starts (sim trip.ts)
   wilds: { room: 'wilds', wiz: [], gob: [] },   // the generated goblin camp as it starts (sim wilds.ts)

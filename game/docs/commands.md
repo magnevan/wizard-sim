@@ -7,6 +7,7 @@ cd game
 npm install
 npm run dev            # http://localhost:5187: the dev landing page (scenarios, lab links); http://localhost:5187/#practice or any ?query is the game in 3D (index.html). Hold LMB to walk, QWER ASDFG elements, RMB to Force cast, Esc to clear (empty queue: the menu); ?runes=1 gives runes in the court
 npm run dev:lan        # the same, reachable from other machines on the network (for a second player)
+npm run gm -- look      # the live game master (skill: game-master): the trip being played on the dev server as text; also wait, do <move> --why "...", say "..."
 npm run check          # typecheck all packages + every test (sim determinism, rules sync, purity)
 npm run check:browser  # build, then run the golden replay in headless Chrome; its hash must match node's
 npm run check:net      # build, then two headless pages host, join and play a co-op match, then over a

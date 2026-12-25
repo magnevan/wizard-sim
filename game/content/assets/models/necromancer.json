@@ -1,0 +1,81 @@
+{
+ "slug": "necromancer",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 1.7793
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 3.8018
+  },
+  "attack0": {
+   "source": "attack",
+   "duration": 2.2667
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0.0,
+   "hit": 0.5833333333333334,
+   "last": 2.0416666666666665,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 3.6036,
+ "props": [
+  {
+   "node": "shovel carrier",
+   "name": "shovel",
+   "bone": "RightHand",
+   "drop": true
+  },
+  {
+   "node": "grave-lantern carrier",
+   "name": "grave-lantern",
+   "bone": "LeftHand",
+   "drop": true
+  }
+ ],
+ "tris": 5000,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

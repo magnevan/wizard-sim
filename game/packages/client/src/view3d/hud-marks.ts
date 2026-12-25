@@ -25,6 +25,7 @@ export interface MarkView {
 /** The orders view's colour per group. */
 const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
+const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8 };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
@@ -34,7 +35,7 @@ export function bodyHeight(w: World, i: number): number {
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
-  return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : 1.8;
+  return a === ARCH.brute ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : FOE_H[a] ?? 1.8;
 }
 
 /** One rising number: who it's on, where it was hit, its amount (or text), whether it's a heal, when it started. */

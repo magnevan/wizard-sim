@@ -20,6 +20,7 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   crossing: () => import('./crossing.gen').then((m) => m.ROOM),
   district: () => import('./district.gen').then((m) => m.ROOM),
   flame: () => import('./flame.gen').then((m) => m.ROOM),
+  foes: () => import('./foes.gen').then((m) => m.ROOM),
   ice: () => import('./ice.gen').then((m) => m.ROOM),
   opening: () => import('./opening.gen').then((m) => m.ROOM),
   portals: () => import('./portals.gen').then((m) => m.ROOM),

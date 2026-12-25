@@ -12,7 +12,7 @@
  * With everybody down the party gets up where the stop's road begins, and the stop goes back to how it was, but for lamps lit
  * and goblins beaten. All of it lives in w.trip and runs inside step().
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
 import { withEnemyMagic } from './enemy-magic';
@@ -96,12 +96,43 @@ export const STOPS: readonly Stop[] = [
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
 /** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since a crew that shouts did, or since the last shades. */
-const SS = { phase: 0, up: 1, t: 2 } as const;
-const SLOTS = 3;
+const SS = { phase: 0, up: 1, t: 2, by: 3 } as const;
+const SLOTS = 4;
+
+/** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
+export const CREWS: readonly (Stop & { readonly name: string })[] = [
+  { id: 'scouts', name: 'Two goblins and a thrower', at: '', crews: [{ sees: 11 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.caster, 0]], more: [['', ARCH.swarmer, 0]] },
+  { id: 'pack', name: 'A pack of goblins', at: '', crews: [{ sees: 10 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]] },
+  { id: 'shields', name: 'A shield wall with throwers behind', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shieldbearer, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.caster, 0], ['', ARCH.caster, 0]], more: [['', ARCH.shieldbearer, 0]] },
+  { id: 'brute', name: 'A brute and two goblins', at: '', crews: [{ sees: 11 }], who: [['', ARCH.brute, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.caster, 0]] },
+  { id: 'grabbers', name: 'Two grabbers and two goblins', at: '', crews: [{ sees: 9 }], who: [['', ARCH.grabber, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.grabber, 0]] },
+  { id: 'shaman', name: 'A shaman with a guard', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shaman, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0]] },
+];
+/** At most so many of them on the road at once; and how the moves are held: sizes a stop can be changed by, u from a wizard and from another fight. */
+export const MAX_ADDED = 6;
+export const MOVES = { least: -2, most: 3, unseen: 40, apart: 30 } as const;
+/** The stops of the road and then the added ones: added stop `STOPS.length + j` has its marker + 1 and its crew in w.trip.added. */
+const ALL = STOPS.length + MAX_ADDED;
+/** Whose people the villagers are (w.trip.stop): no stop's. */
+const VILLAGERS = 99;
+const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? STOPS[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
+/** The middle of a stop, or undefined for an added one that isn't there. */
+function midOf(w: World, k: number): Spot | undefined {
+  if (k < STOPS.length) return markerOf(w.def, STOPS[k].at);
+  const way = w.trip!.added[(k - STOPS.length) * 2];
+  return way ? run(w, 'way')[way - 1] : undefined;
+}
+/** Rounds of `more` a stop gets, or loses: one a friend, and what a game master made of it. */
+const rounds = (w: World, k: number): number => Math.max(MOVES.least, friends(w) + w.trip!.stops[slot(k, SS.by)]);
 export const MAX_LAMPS = 8;
 
+/** The kinds of enemy that can be tuned (moves.tune), and what of them: each step is this share of the archetype's own, up to TUNE_STEPS either way. */
+export const FOES = [ARCH.swarmer, ARCH.caster, ARCH.shieldbearer, ARCH.grabber, ARCH.brute, ARCH.shaman, ARCH.shade] as const;
+export const FOE_STATS = [{ id: 'health', step: 0.2 }, { id: 'damage', step: 0.2 }, { id: 'speed', step: 0.1 }] as const;
+export const TUNE_STEPS = 3;
+
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(STOPS.length * SLOTS), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
@@ -123,12 +154,14 @@ export const stopPhase = (w: World, id: string): number => (w.trip ? w.trip.stop
 const friends = (w: World): number => { let n = -1; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(0, n); };
 /** Who body i is in its stop's list, or undefined. */
 function placeOf(w: World, i: number): Place | undefined {
-  const s = STOPS[w.trip!.stop[i] - 1], n = w.trip!.place[i];
+  const k = w.trip!.stop[i] - 1, n = w.trip!.place[i], s = k >= 0 && k < ALL ? stopOf(w, k) : undefined;
   return s && (n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]);
 }
 /** Where body i's place is: whoever comes with a friend stands a step to the side. */
 function spot(w: World, i: number): [number, number] {
-  const s = STOPS[w.trip!.stop[i] - 1], n = w.trip!.place[i], m = markerOf(w.def, placeOf(w, i)![0])!;
+  const k = w.trip!.stop[i] - 1, s = stopOf(w, k), n = w.trip!.place[i];
+  if (k >= STOPS.length) { const c = midOf(w, k)!, a = (n * 0.382) % 1, r = Math.min(2.6, 0.9 * Math.sqrt(n)); return [c.x + cosTurns(a) * r, c.y + sinTurns(a) * r]; }
+  const m = markerOf(w.def, placeOf(w, i)![0])!;
   return [m.x + (n < s.who.length ? 0 : 1.5 * (1 + Math.floor((n - s.who.length) / s.more.length))), m.y];
 }
 /** Is body i of a crew that hasn't noticed anybody? (No arrow at the screen's edge gives it away.) */
@@ -145,13 +178,28 @@ function wizardNear(w: World, x: number, y: number): number {
   return d;
 }
 
+/** How many steps stat `stat` (FOE_STATS) of enemy kind `f` (FOES) stands from its own. */
+export const foeSteps = (w: World, f: number, stat: number): number => w.trip?.foes[f * FOE_STATS.length + stat] ?? 0;
+/** What archetype `arch` is tuned to, times its own: health, damage, speed. */
+function tuned(w: World, arch: number): readonly [number, number, number] {
+  const f = (FOES as readonly number[]).indexOf(arch), times = (n: number): number => 1 + (f < 0 ? 0 : foeSteps(w, f, n) * FOE_STATS[n].step);
+  return [times(0), times(1), times(2)];
+}
+/** One of a stop's enemies comes in, tuned. Returns its slot, or -1. */
+function foe(w: World, arch: number, x: number, y: number, face = 0): number {
+  const [hpMult, dmg, speed] = tuned(w, arch);
+  return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
+}
+
 /** Lays stop k: everybody at their place, busy. */
 export function layStop(w: World, k: number): void {
-  const s = STOPS[k], t = w.trip!, mid = markerOf(w.def, s.at)!, all = s.who.length + friends(w) * s.more.length;
+  const s = stopOf(w, k), t = w.trip!, mid = midOf(w, k)!, more = rounds(w, k), all = s.who.length + Math.max(0, more) * s.more.length;
+  let spare = Math.max(0, -more) * 2; // of a smaller stop the last goblins in its list stay at home, never its leaders
   t.stops[slot(k, SS.phase)] = STOP_PHASE.laid; t.stops[slot(k, SS.up)] = t.stops[slot(k, SS.t)] = 0;
-  for (let n = 0; n < all; n++) {
-    const [at, arch] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length], m = markerOf(w.def, at);
-    const i = m ? spawnEnemy(w, arch, m.x, m.y, { face: atan2Turns(mid.y - m.y, mid.x - m.x) }) : -1;
+  for (let n = all - 1; n >= 0; n--) {
+    const [at, arch] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length], m = at ? markerOf(w.def, at) : mid;
+    if (spare && n && arch === ARCH.swarmer) { spare--; continue; }
+    const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x)) : -1;
     if (i < 0) continue;
     t.stop[i] = k + 1; t.place[i] = n;
     const [x, y] = spot(w, i);
@@ -179,10 +227,10 @@ function won(w: World, k: number): void {
 
 /** A stop of goblins: who notices, who hears of it, and whether it is over. */
 function tickStop(w: World, k: number): void {
-  const st = w.trip!.stops, b = w.bodies, s = STOPS[k], u = slot(k, SS.up);
+  const st = w.trip!.stops, b = w.bodies, s = stopOf(w, k), u = slot(k, SS.up);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip!.stop[i] !== k + 1) continue;
-    if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = lurks(w, i) ? TRIP.round.pace : 1;
+    if (s.id === 'camp' && placeOf(w, i)![2] === GUARD) b.speedMult[i] = (lurks(w, i) ? TRIP.round.pace : 1) * tuned(w, b.arch[i])[2];
     if (!lurks(w, i)) continue;
     const crew = placeOf(w, i)![2];
     if (b.hp[i] < b.maxHp[i] || wizardNear(w, b.x[i], b.y[i]) < s.crews[crew].sees) st[u] |= 1 << crew;
@@ -223,7 +271,7 @@ const ROUND = 1.9;
 const lampOf = (w: World, i: number): number => (w.trip!.place[i] && !w.trip!.lamps[w.trip!.place[i] - 1] ? w.trip!.place[i] - 1 : -1);
 /** The lamps, each a body that only Fire touches, and the townsfolk in the light of the ones that burn. */
 function layTown(w: World): void {
-  const t = w.trip!;
+  const t = w.trip!, guards = TRIP.town.round + rounds(w, TOWN);
   for (let n = 0; n < MAX_LAMPS; n++) {
     const m = lampAt(w, n);
     if (!m) continue;
@@ -233,8 +281,8 @@ function layTown(w: World): void {
   }
   for (let n = 0; n < MAX_LAMPS; n++) {
     const m = lampAt(w, n);
-    for (let k = TRIP.town.round + friends(w) - 1; m && !t.lamps[n] && k >= 0; k--) {
-      const a = k / (TRIP.town.round + friends(w)), i = spawnEnemy(w, ARCH.shade, m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, { face: (a + 0.5) % 1 });
+    for (let k = guards - 1; m && !t.lamps[n] && k >= 0; k--) {
+      const a = k / (guards), i = foe(w, ARCH.shade, m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, (a + 0.5) % 1);
       if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
     }
   }
@@ -263,14 +311,14 @@ function tickTown(w: World): void {
     won(w, TOWN);
     return;
   }
-  const more = friends(w), most = of.most + of.perFriend * more;
+  const more = rounds(w, TOWN), most = Math.max(1, of.most + of.perFriend * more);
   if (++t.stops[c] < T(of.every / (1 + of.sooner * more)) || shades >= most || near === Infinity) return;
   t.stops[c] = 0;
   // from the dark places nearest a wizard, but never on top of one
   const from: [number, number, number][] = [];
   for (const m of run(w, 'shade')) { const d = wizardNear(w, m.x, m.y); if (d > 7 && !inLight(w, m.x, m.y)) from.push([d, m.x, m.y]); }
   from.sort((q, r) => q[0] - r[0] || q[1] - r[1] || q[2] - r[2]);
-  for (let n = 0; n < Math.min(of.pack + more, most - shades, from.length); n++) { const i = spawnEnemy(w, ARCH.shade, from[n][1], from[n][2]); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; } }
+  for (let n = 0; n < Math.min(Math.max(1, of.pack + more), most - shades, from.length); n++) { const i = foe(w, ARCH.shade, from[n][1], from[n][2]); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; } }
 }
 
 /** A shade goes for the nearest wizard who isn't in the light. */
@@ -360,20 +408,24 @@ function tickJoined(w: World): void {
     here[s] = w.seats.active[s];
   }
 }
-/** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
-function again(w: World): void {
-  const t = w.trip!, b = w.bodies;
-  // the fight they fell in is the nearest one still on; one they had run past stays as it is
-  let k = -1, d = Infinity;
-  for (let n = 0; n < STOPS.length; n++) { const m = markerOf(w.def, STOPS[n].at)!, e = wizardFallen(w, m); if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
-  if (k >= 0) resetFight(w, k);
+/** Every wizard on their feet, with all their health and runes. */
+function wholeAgain(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
+    if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1);
     for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
     w.seats.conc[i] = concMax(w, i);
   }
-  if (k >= 0) standAt(w, `before-${STOPS[k].id}`); // (on quiet road they get up where they lie)
+}
+/** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
+function again(w: World): void {
+  const t = w.trip!;
+  // the fight they fell in is the nearest one still on; one they had run past stays as it is
+  let k = -1, d = Infinity;
+  for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
+  if (k >= 0) resetFight(w, k);
+  wholeAgain(w);
+  if (k >= 0) standAt(w, k < STOPS.length ? `before-${STOPS[k].id}` : `way-${Math.max(0, t.added[(k - STOPS.length) * 2] - 2)}`); // (on quiet road they get up where they lie)
   forgetFalls(w);
 }
 
@@ -386,9 +438,9 @@ function director(w: World): void {
   t.down[0] = 0;
   let fight = 0;
   // the villagers come out of their houses once the goblins are beaten
-  if (w.clock[0] % T(1) === 0 && stopPhase(w, 'village') === STOP_PHASE.won) standFolk(w, 'villager', STOPS.length + 1);
-  for (let k = 0; k < STOPS.length; k++) {
-    const p = slot(k, SS.phase), m = markerOf(w.def, STOPS[k].at);
+  if (w.clock[0] % T(1) === 0 && stopPhase(w, 'village') === STOP_PHASE.won) standFolk(w, 'villager', VILLAGERS);
+  for (let k = 0; k < ALL; k++) {
+    const p = slot(k, SS.phase), m = midOf(w, k);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
@@ -398,12 +450,99 @@ function director(w: World): void {
   w.enc.state[1] = fight;
 }
 
-/** The moves a game master has: they are made between two steps' worth of play, on stops the party hasn't reached. */
+/** Can stop k still be changed: no fight is on there, and no wizard is near enough to see it happen. */
+function unseen(w: World, k: number): boolean {
+  const m = w.trip && k >= 0 ? midOf(w, k) : undefined;
+  return !!m && w.trip!.stops[slot(k, SS.phase)] !== STOP_PHASE.fight && wizardFallen(w, m) > MOVES.unseen;
+}
+/** Stop k as if nobody had come yet, made bigger or smaller by `by`. */
+function anew(w: World, k: number, by: number): void {
+  clearStop(w, k);
+  if (STOPS[k]?.id === 'village') for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && w.trip!.stop[i] === VILLAGERS) { w.bodies.kind[i] = KIND.none; w.trip!.stop[i] = 0; } // (back behind their doors)
+  if (k === TOWN) { w.trip!.lamps.fill(0); w.trip!.heat.fill(0); }
+  w.trip!.stops.fill(0, slot(k, 0), slot(k + 1, 0));
+  w.trip!.stops[slot(k, SS.by)] = by;
+}
+/** Is added stop k's place free: never used, or beaten? */
+const gone = (w: World, k: number): boolean => k >= STOPS.length && (!midOf(w, k) || w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won);
+/** Can a crew wait at `way-<way>`: ahead of the party, out of its sight, and away from every other fight? */
+function fits(w: World, way: number): boolean {
+  const ways = run(w, 'way'), m = ways[way];
+  if (!m || way / (ways.length - 1) <= w.trip!.far[0] || wizardFallen(w, m) <= MOVES.unseen) return false;
+  for (let k = 0; k < ALL; k++) { const c = gone(w, k) ? undefined : midOf(w, k); if (c && len(c.x - m.x, c.y - m.y) < MOVES.apart) return false; }
+  return true;
+}
+/** The spots by the road a crew can wait at now: `id` is what moves.add takes, `far` how far along the road it is, 0 to 1. */
+export const addSpots = (w: World): { id: number; x: number; y: number; far: number }[] =>
+  (w.trip ? run(w, 'way').map((m, id, all) => ({ id, x: m.x, y: m.y, far: id / (all.length - 1) })).filter((p) => fits(w, p.id)) : []);
+/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be. */
+export interface StopNow { k: number; id: string; spot: number; phase: number; size: number; foes: number; x: number; y: number }
+/** Every stop of the road, and the added ones there have been, in no order of the road. */
+export function stopsNow(w: World): StopNow[] {
+  const out: StopNow[] = [];
+  for (let k = 0; w.trip && k < ALL; k++) {
+    const m = midOf(w, k);
+    if (!m) continue;
+    const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], more = rounds(w, k), spare = Math.min(Math.max(0, -more) * 2, s.who.filter((p, n) => n && p[1] === ARCH.swarmer).length);
+    const coming = k === TOWN ? (TRIP.town.round + more) * (run(w, 'lamp').length - TRIP.town.lit) : s.who.length + Math.max(0, more) * s.more.length - spare;
+    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : w.trip.added[(k - STOPS.length) * 2] - 1, phase, size: w.trip.stops[slot(k, SS.by)], foes: phase === STOP_PHASE.ahead ? coming : left(w, k), x: m.x, y: m.y });
+  }
+  return out;
+}
+/** Has the party been to stop k: is it fought, or has anybody come as far as the road to it begins? */
+function reached(w: World, k: number): boolean {
+  if (w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.fight) return true;
+  const ways = run(w, 'way'), m = markerOf(w.def, `before-${STOPS[k].id}`)!;
+  let best = 0;
+  for (let n = 1; n < ways.length; n++) if (len(ways[n].x - m.x, ways[n].y - m.y) < len(ways[best].x - m.x, ways[best].y - m.y)) best = n;
+  return w.trip!.far[0] >= best / (ways.length - 1);
+}
+const named = (id: string): number => STOPS.findIndex((s) => s.id === id);
+/**
+ * why: code/2026-12-25-moves-on-the-trip
+ * The moves a game master has, made between two steps of play. Each says whether it could be done: never in a fight, or where a wizard would see it. */
 export const moves = {
   /** A stop comes back as it was, whatever became of it. */
-  reset: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); if (k === TOWN) { w.trip.lamps.fill(0); w.trip.heat.fill(0); } w.trip.stops.fill(0, slot(k, 0), slot(k + 1, 0)); },
+  reset: (w: World, id: string): boolean => { const k = named(id); if (!unseen(w, k)) return false; anew(w, k, 0); return true; },
   /** A stop is passed by: nobody waits there. */
-  skip: (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id); if (k < 0 || !w.trip) return; clearStop(w, k); if (k === TOWN) w.trip.lamps.fill(1); w.trip.stops[slot(k, SS.phase)] = STOP_PHASE.won; },
+  skip: (w: World, id: string): boolean => { const k = named(id); if (!unseen(w, k)) return false; anew(w, k, 0); if (k === TOWN) w.trip!.lamps.fill(1); w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; return true; },
+  /** A stop nobody has beaten gets bigger or smaller: each step up is what a friend more would bring, each step down two goblins fewer (MOVES.least to most, 0 as it was). */
+  scale: (w: World, id: string, by: number): boolean => { const k = named(id); if (!unseen(w, k) || w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won) return false; anew(w, k, Math.max(MOVES.least, Math.min(MOVES.most, Math.round(by)))); return true; },
+  /** A crew (CREWS) waits at a spot by the road (addSpots). */
+  add: (w: World, crew: number, way: number): boolean => {
+    const t = w.trip;
+    if (!t || !CREWS[crew] || !fits(w, way)) return false;
+    let free = STOPS.length;
+    while (free < ALL && !gone(w, free)) free++;
+    if (free === ALL) return false;
+    anew(w, free, 0);
+    t.added[(free - STOPS.length) * 2] = way + 1; t.added[(free - STOPS.length) * 2 + 1] = crew;
+    return true;
+  },
+  /** A stop the party has come to is laid afresh, `by` as in scale, and they stand, whole, where the road to it begins. The one move that shows: for when a player asks. */
+  replay: (w: World, id: string, by: number): boolean => {
+    const k = named(id);
+    if (!w.trip || k < 0 || !reached(w, k)) return false;
+    anew(w, k, Math.max(MOVES.least, Math.min(MOVES.most, Math.round(by))));
+    wholeAgain(w); standAt(w, `before-${id}`); forgetFalls(w);
+    w.trip.down[0] = 0;
+    return true;
+  },
+  /** One stat of a kind of enemy stands `by` steps from its own: in all who come from now on, and in those laid who haven't noticed anybody. Who is being fought stays as they are. */
+  tune: (w: World, f: number, stat: number, by: number): boolean => {
+    const t = w.trip, b = w.bodies, arch = FOES[f];
+    if (!t || arch === undefined || !FOE_STATS[stat] || !Number.isInteger(by) || Math.abs(by) > TUNE_STEPS) return false;
+    // (the town's shades keep coming while it is on, so they would change under the party's hands)
+    if (arch === ARCH.shade && t.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight) return false;
+    t.foes[f * FOE_STATS.length + stat] = by;
+    const [hp, dmg, speed] = tuned(w, arch);
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+      const k = t.stop[i] - 1;
+      if (b.kind[i] !== KIND.enemy || b.arch[i] !== arch || k < 0 || k >= ALL || t.stops[slot(k, SS.phase)] !== STOP_PHASE.laid) continue;
+      b.hp[i] = b.maxHp[i] = ARCHETYPES[arch].hp * hp; b.dmgMult[i] = dmg; b.speedMult[i] = speed;
+    }
+    return true;
+  },
 };
 
 /** Where an enemy stands that hasn't noticed anybody: at its place, or somewhere on a guard's round. */

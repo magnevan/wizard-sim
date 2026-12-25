@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "name": "foes",
+  "G": 2,
+  "notes": "The test room for the dead and the sun cult (sim foes.ts, ?room=foes): one flat floor, as portals.scene.json. Sim x, y = the scene's u less (32, 22).",
+  "terraces": [
+    {"id": "t-out", "glyph": "X", "name": "outside", "h": -1.2, "mat": "rock", "edge": "open", "walk": false},
+    {"id": "t-floor", "glyph": "Q", "name": "the floor", "h": 0, "mat": "flags", "edge": "open"}
+  ],
+  "corners": [
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  ],
+  "objects": [
+    {"id": "start-0", "kind": "marker", "at": [15.5, 16]},
+    {"id": "start-1", "kind": "marker", "at": [16.5, 16]},
+    {"id": "start-2", "kind": "marker", "at": [15.5, 17]},
+    {"id": "start-3", "kind": "marker", "at": [16.5, 17]}
+  ]
+}

@@ -10,6 +10,8 @@ prototypes/*/artifact/
 .claude/settings.local.json
 game/artifact/
 game/shots/
+# what the live game master did and what players said to it (game/packages/client/gm/hub.ts)
+game/gm-log/
 docs/personal notes/
 
 

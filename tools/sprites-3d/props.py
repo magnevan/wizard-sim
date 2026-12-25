@@ -434,4 +434,37 @@ def lantern(part='lantern'):
     return [keep]
 
 
-PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff}
+FRAME, BODY, PALM = Matrix(), 1.98, Vector()   # set by render.py before each prop is made
+
+
+def in_hand(slug, name, length, grip, tilt, turn=0):
+    """A Meshy weapon (output/<slug>/<name>.glb, standing up along Z) set in the closed fist while the arms still hang.
+    `length` is the weapon's against the body's height, `grip` how far up it the palm is (0 to 1), `tilt` how far it
+    leans ahead from upright and `turn` its turn about its own length (radians). The skeleton's two-handed moves were
+    made for its pitchfork held exactly so (carry_moves.py)."""
+    had = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output', slug, name + '.glb'))
+    new = [o for o in bpy.data.objects if o not in had]
+    o = next(o for o in new if o.type == 'MESH')
+    mw = o.matrix_world.copy(); o.parent = None; o.data.transform(mw)
+    for x in new:
+        if x is not o: bpy.data.objects.remove(x)
+    o.name = name; o.data.materials[0].name = name
+    lo, hi = (Vector(f(v.co[k] for v in o.data.vertices) for k in range(3)) for f in (min, max))
+    s = length * BODY / (hi.z - lo.z)
+    foot = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z + grip * (hi.z - lo.z)))
+    o.matrix_world = FRAME.inverted() @ Matrix.Translation(PALM) @ Matrix.Rotation(tilt, 4, 'X') @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(s, 4) @ Matrix.Translation(-foot)
+    return [o]
+
+
+UPRIGHT = math.pi / 2
+# the new enemies' weapons (2026-12-25)
+ENEMY_ARMS = {
+    'pitchfork': lambda: in_hand('skeleton', 'pitchfork', 2.5 / 2.2, 0.42, UPRIGHT - 0.5),
+    'sickle': lambda: in_hand('cultist', 'sickle', 1.05 / 2.25, 0.14, UPRIGHT - 0.1, UPRIGHT),
+    'club': lambda: in_hand('cult-bruiser', 'club', 1.5 / 2.6, 0.16, UPRIGHT - 0.3),
+    'shovel': lambda: in_hand('necromancer', 'shovel', 2.1 / 3.6, 0.5, UPRIGHT - 0.1),
+    'grave-lantern': lambda: in_hand('necromancer', 'grave-lantern', 0.85 / 3.6, 0.93, 0),
+    'chipped-sword': lambda: in_hand('dead-knight', 'chipped-sword', 2.9 / 3.6, 0.13, UPRIGHT - 0.3),
+}
+PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff, **ENEMY_ARMS}

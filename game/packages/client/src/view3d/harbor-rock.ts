@@ -1,13 +1,14 @@
 /**
  * The harbor's second trouble, drawn (sim lighthouse.ts): the lighthouse on its rock throwing lightning, its crystal wild,
- * going off, dark and mended, and the ice over the haul road's foot (sim harbor.ts), which steams under Fire, drips once the
- * store is calm, and at the end cracks, comes apart and slides into the sea, slab by slab. When a bolt falls, where, and on whom is the sim's to say; only its shape is made
+ * going off, dark and mended, and the rocks that shut the haul road's foot (sim harbor.ts), which lie there under their snow,
+ * whatever is cast at them, until at the end they stir and roll into the sea, one after another. When a bolt falls, where, and on whom is the sim's to say; only its shape is made
  * up here, from the bolt's number, so every screen shows the same one and a rollback needs nothing undone. Nothing is in the
- * scene while nobody is near. why: design/2026-12-23-the-lighthouse-rock, design/2026-12-23-wet-it-throws-you
+ * scene while nobody is near. why: design/2026-12-23-the-lighthouse-rock, design/2026-12-23-wet-it-throws-you, design/2026-12-25-rocks-on-the-haul-road
  */
 import * as THREE from 'three';
-import { BAY, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, T, cellAt, floorAt, harborPhase, lampPhase, lampWild, markerOf, roadBreaks, roadIced, type World } from '@wizard-sim/sim';
+import { BAY, ICE_PHASE, LAMP, LAMP_PHASE, LS, MAX_SEATS, T, cellAt, floorAt, harborPhase, lampPhase, lampWild, markerOf, roadBreaks, roadShut, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { cloudify } from '../world/kit-ground';
 import { kitModel, yOf, type Inst, type KitData } from '../world/kit-render';
 import { BoltBatch, channel, fadeOf, segsFor, strikeStrands } from './fx/lightning';
 import { hash, type V3 } from './fx/math';
@@ -21,10 +22,14 @@ const LANTERN = 21.5, RIM = 3.1;
 const FADE = 0.85;
 /** The bolts of the great flash, as Water reaches the crystal: how many go out, how far, u, and s from the first to the last. Over the sea and the wet rock only: the dry rise is where none ever falls, and their glow turns to flat blue bands against its snow. */
 const ALL = 11, OUT = [15, 30] as const, SPREAD = 0.55;
-/** Puffs of steam at once over the ice, and drops that fall from it. */
-const PUFFS = 14, DROPS = 26;
-/** Slabs the ice over the road breaks into; u from its middle west to the sea's edge; and drops thrown up where they go in. */
-const SLABS = 16, TO_SEA = 5.6, SPLASH = 160;
+/** The rocks on the haul road: which model, u from their middle, east and south, u they lie over the ground, their size, and how each is turned. The big ones stand to the quay, where one sees them from. */
+const ROCKS: readonly (readonly ['skerry-boulder' | 'dry-boulder' | 'skerry-tooth', number, number, number, number, number])[] = [
+  ['skerry-boulder', -3.3, 2.5, -0.2, 1.45, 0.3], ['dry-boulder', 0.2, 2.9, -0.2, 1.5, 1.9], ['skerry-boulder', 3.5, 2.4, -0.2, 1.5, 3.4], ['skerry-tooth', -1.7, 0.3, 0.5, 1.5, 0.9],
+  ['skerry-boulder', 1.9, 0.2, 0.8, 1.45, 5.1], ['dry-boulder', -3.9, -1.2, 0, 1.4, 4.2], ['dry-boulder', 4.2, -1.3, 0.1, 1.5, 0.6], ['skerry-tooth', 0.4, -2.2, 0.3, 1.5, 2.6],
+  ['skerry-boulder', -2.2, -3.3, -0.2, 1.3, 1.2], ['skerry-boulder', 2.6, -3.4, -0.2, 1.35, 2.2], ['dry-boulder', 0.3, 1.3, 1.5, 0.95, 3.0], ['dry-boulder', -4.9, 0.9, -0.2, 0.8, 5.6],
+];
+/** u from their middle west to the sea's edge, puffs of snow thrown up as they go, and drops where they go in. */
+const TO_SEA = 5.6, PUFFS = 14, SPLASH = 160;
 /** The crystal's glass and its glow, far bluer than they are to look: the golden light warms both to violet. */
 const GLASS = new THREE.Color(0x4a3cff), VIOLET = new THREE.Color(0x3d1cff), DEAD = new THREE.Color(0x15121f);
 
@@ -45,78 +50,44 @@ export function motes(n: number, size: readonly [number, number, number], vertex
   return { mesh, u };
 }
 
+/** The rocks of one model, drawn as one, moved by `roll`. */
+interface Pile { mesh: THREE.InstancedMesh; own: THREE.Matrix4; rocks: (typeof ROCKS)[number][] }
+
 /**
- * A heap of ice that breaks up: `o`'s triangles by the slab each belongs to, turned and scaled into the scene (its place taken
- * off), so that the shader can move every slab by itself. uGo: s since it began to break, under 0: whole. First they all shake
- * and gaps open between them, then those nearest the sea slide off west, over the edge and under, and the rest after them.
+ * Where a rock is `go` s after they began to go (under 0: where it lies): it shakes, then those nearest the sea roll off west,
+ * over the edge and under, and the rest after them.
  */
-function breaking(o: THREE.Object3D, uGo: THREE.IUniform<number>): THREE.Group {
-  const out = new THREE.Group(), at = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), v = new THREE.Vector3(), whole = new THREE.Box3();
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (!m.isMesh) return;
-    const g = m.geometry, index = g.index, n = index ? index.count : g.attributes.position.count, to = new THREE.BufferGeometry(), turn = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
-    for (const name of ['position', 'normal', 'uv']) {
-      const a = g.attributes[name] as THREE.BufferAttribute | undefined;
-      if (!a) continue;
-      const f = new Float32Array(n * a.itemSize);
-      for (let k = 0; k < n; k++) {
-        const j = index ? index.getX(k) : k;
-        if (name === 'uv') { f[k * 2] = a.getX(j); f[k * 2 + 1] = a.getY(j); continue; }
-        v.fromBufferAttribute(a, j);
-        if (name === 'position') { v.applyMatrix4(m.matrixWorld).sub(at); whole.expandByPoint(v); } else v.applyMatrix3(turn).normalize();
-        v.toArray(f, k * 3);
-      }
-      to.setAttribute(name, new THREE.Float32BufferAttribute(f, a.itemSize));
-    }
-    out.add(new THREE.Mesh(to, m.material));
-  });
-  const { min, max } = whole, mids = Array.from({ length: SLABS }, (_, k) => new THREE.Vector3(min.x + (max.x - min.x) * hash(k * 3.1 + 1), min.y + (max.y - min.y) * 0.7 * hash(k * 5.7 + 2), min.z + (max.z - min.z) * hash(k * 7.3 + 3)));
-  for (const m of out.children as THREE.Mesh[]) {
-    const p = m.geometry.attributes.position, mid = new Float32Array(p.count * 3), rnd = new Float32Array(p.count);
-    for (let k = 0; k < p.count; k += 3) {
-      v.set(0, 0, 0); for (let j = 0; j < 3; j++) { v.x += p.getX(k + j) / 3; v.y += p.getY(k + j) / 3; v.z += p.getZ(k + j) / 3; }
-      let s = 0; mids.forEach((c, n) => { if (c.distanceToSquared(v) < mids[s].distanceToSquared(v)) s = n; });
-      for (let j = 0; j < 3; j++) { mids[s].toArray(mid, (k + j) * 3); rnd[k + j] = hash(s * 9.1 + 4); }
-    }
-    m.geometry.setAttribute('aMid', new THREE.Float32BufferAttribute(mid, 3)); m.geometry.setAttribute('aRnd', new THREE.Float32BufferAttribute(rnd, 1));
-    const own = (m.material as THREE.MeshStandardMaterial).clone();
-    own.side = THREE.DoubleSide;   // (a slab is open where it broke off)
-    own.onBeforeCompile = (s) => {
-      s.uniforms.uGo = uGo;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMid; attribute float aRnd; uniform float uGo;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (uGo > 0.) {
-          float goes = .3 + .05 * (aMid.x + ${TO_SEA.toFixed(1)}) + .35 * aRnd, t = max(0., uGo - goes), out_ = aMid.x + ${TO_SEA.toFixed(1)} - 3.4 * t * t, over = max(0., -out_);
-          vec3 q = (transformed - aMid) * (1. - .07 * smoothstep(0., .25, uGo));
-          float a = -min(1.5, .22 * t + .35 * over) * (.7 + .6 * aRnd), c = cos(a), s = sin(a); q = vec3(c * q.x + s * q.y, c * q.y - s * q.x, q.z);
-          transformed = aMid + q + vec3(-3.4 * t * t / (1. + .12 * over), -.9 * over * over - .25 * t, (aRnd - .5) * 1.6 * t) + .06 * (1. - step(.001, t)) * vec3(sin(uGo * 71. + aRnd * 40.), abs(sin(uGo * 53. + aRnd * 17.)), 0.);
-        }`);
-    };
-    own.customProgramCacheKey = () => 'road ice breaking';
-    m.material = own;
-    m.geometry.computeBoundingSphere(); m.geometry.boundingSphere!.radius += 12;
-  }
-  return out;
+function roll([, x, z, y, size, turn]: (typeof ROCKS)[number], go: number, own: THREE.Matrix4, out: THREE.Matrix4): void {
+  const n = hash(x * 3.1 + z * 7.7), edge = x + TO_SEA, t = Math.max(0, go - (0.3 + 0.06 * edge + 0.2 * n)), west = 4.2 * t * t, over = Math.max(0, west - edge), shake = go > 0 && !t ? 0.06 : 0;
+  // (a rock this size, rolling, turns once in about five times its height)
+  const a = Math.min(west, edge + 2.5) / (0.8 * size);
+  TURN.setFromAxisAngle(AXIS, a); LIE.setFromAxisAngle(UP, turn);
+  AT.set(x - west / (1 + 0.12 * over), y + (t ? 0.25 * size * Math.abs(Math.sin(a)) : 0) - 0.9 * over * over + shake * Math.abs(Math.sin(go * 53 + n * 17)), z + shake * Math.sin(go * 71 + n * 40) + (n - 0.5) * 1.2 * t);
+  // it turns about its middle, which is half its height over where it stands
+  const half = 0.8 * size;
+  MID.set(0, half, 0).applyQuaternion(TURN); AT.x -= MID.x; AT.y += half - MID.y;
+  out.compose(AT, TURN.multiply(LIE), SIZE.setScalar(size)).multiply(own);
 }
+const AT = new THREE.Vector3(), MID = new THREE.Vector3(), SIZE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(0, 0, 1), TURN = new THREE.Quaternion(), LIE = new THREE.Quaternion(), M = new THREE.Matrix4();
 
 export class HarborRockView {
   private group = tag(new THREE.Group(), 'ground');
   private bolts = new BoltBatch();
   private crystal: THREE.Object3D | null = null;
   private glass: THREE.MeshStandardMaterial[] = [];
-  private ice: THREE.Object3D | null = null;
-  private steam = motes(PUFFS, [9, 5, 8], 'float t = fract(uTime * (.35 + .2 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, aSeed.z * 1.2 + t * uSize.y, (.25 + .5 * aSeed.z) * uSize.z); s = vec2(2.2 + 3.6 * t); vA = uK * (1. - t) * min(1., t * 6.);',
-    'gl_FragColor = vec4(.93, .96, 1., .85 * vA * smoothstep(1., .1, d));');
-  private drops = motes(DROPS, [8.4, 3, 7], 'float t = fract(uTime * (.8 + .5 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, max(.1, (.35 + .65 * aSeed.x) * uSize.y * (1. - t * t)), (.5 - .35 * aSeed.z * aSeed.z) * uSize.z); s = vec2(.16, .2 + .6 * t); vA = uK * min(1., t * 5.);',
-    'gl_FragColor = vec4(.7, .88, 1., .85 * vA * smoothstep(1., .3, d));');
+  private heap: THREE.Group | null = null;
+  private piles: Pile[] = [];
+  /** The snow they shake off as they go. */
+  private powder = motes(PUFFS, [9, 5, 8], 'float t = fract(uTime * (.35 + .2 * aSeed.y) + aSeed.x); p = vec3((aSeed.y - .5) * uSize.x, aSeed.z * 1.2 + t * uSize.y, (.25 + .5 * aSeed.z) * uSize.z); s = vec2(2.2 + 3.6 * t); vA = uK * (1. - t) * min(1., t * 6.);',
+    'gl_FragColor = vec4(.62, .78, 1., .7 * vA * smoothstep(1., .1, d));');
   /** The spray of a wave from the rock's west side, over the crystal: a throw of drops that land on it, uTime 0 to 1 through it. */
   private spray = motes(60, [12, 4.2, 3], 'float t = clamp(uTime * 1.5 - .5 * aSeed.x, 0., 1.); p = vec3(-uSize.x * (1. - t) + (aSeed.y - .5) * 2.6, uSize.y * 4. * t * (1. - t) * (.5 + .5 * aSeed.z) + (1. - t) * -2. + .3, (aSeed.z - .5) * uSize.z * (1.6 - t)); s = vec2(.16 + .3 * aSeed.z * aSeed.z); vA = uK * step(.001, t) * step(t, .999);',
     'gl_FragColor = vec4(.8, .92, 1., .8 * vA * smoothstep(1., .3, d));');
-  /** The sea thrown up where the road's ice goes in: uTime is s since it began to break. */
+  /** The sea thrown up where the rocks go in: uTime is s since they began to go. */
   private splash = motes(SPLASH, [1.6, 3.4, 9], 'float t = (uTime - .75 - 2. * aSeed.x) / (.55 + .35 * aSeed.y); p = vec3(-uSize.x * (.4 + 2. * aSeed.z * t), uSize.y * 4. * t * (1. - t) * (.4 + .6 * aSeed.y) - 1.4, (fract(aSeed.z * 7.3) - .5) * uSize.z); s = vec2(.14 + .3 * aSeed.y); vA = step(0., t) * step(t, 1.);',
     'gl_FragColor = vec4(.8, .92, 1.05, .9 * vA * smoothstep(1., .3, d));');
-  private uGo = { value: -1 };
+  /** What `roll` was last asked, so that rocks which lie still cost nothing. */
+  private went = NaN;
   /** The map it was placed on, and where its lantern and its crystal are there: the effects' scene counts in sim u, so these do. */
   private placed: KitData | null = null;
   private lamp: V3 = [0, 0, 0]; private well: V3 = [0, 0, 0];
@@ -125,7 +96,7 @@ export class HarborRockView {
   constructor(private parent: THREE.Object3D, private sky: THREE.Object3D) {
     this.bolts.mesh.name = 'lighthouse.bolts';   // ?fxoff= (view3d/fx-off.ts)
     (this.bolts.mesh.material as THREE.ShaderMaterial).uniforms.uGlow.value.multiplyScalar(0.55);   // (a spell's glow is for sand; on snow it saturates)
-    this.group.add(this.steam.mesh, this.drops.mesh, this.spray.mesh, this.splash.mesh);
+    this.group.add(this.powder.mesh, this.spray.mesh, this.splash.mesh);
   }
 
   /** The two pieces the map leaves to it, once their models are there. */
@@ -141,27 +112,39 @@ export class HarborRockView {
       return g;
     };
     if (foot) this.lamp = [simX(foot.x), yOf(foot.h) + LANTERN, simY(foot.y)];
-    this.crystal ??= put(by('rock-crystal')); this.ice ??= this.heap(put(by('rock-road-ice')));
-    if (!this.crystal || !this.ice) return;   // (asked again next frame)
+    this.crystal ??= put(by('rock-crystal')); this.heap ??= this.pile(by('rock-road-fall'));
+    if (!this.crystal || !this.heap) return;   // (asked again next frame)
     this.crystal.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const own = (m.material as THREE.MeshStandardMaterial).clone();
       own.color.copy(GLASS); own.emissive.copy(VIOLET); m.material = own; this.glass.push(own);
     });
-    const c = this.crystal.position, i = this.ice.position;
+    const c = this.crystal.position, i = this.heap.position;
     this.well = [simX(c.x), c.y + 1.4, simY(c.z)];
-    this.steam.mesh.position.copy(i); this.splash.mesh.position.copy(i); this.splash.mesh.position.x -= TO_SEA; this.drops.mesh.position.copy(i); this.spray.mesh.position.copy(c);
+    this.powder.mesh.position.copy(i); this.splash.mesh.position.copy(i); this.splash.mesh.position.x -= TO_SEA; this.spray.mesh.position.copy(c);
     this.placed = data;
   }
 
-  /** The road's ice as slabs in one piece, in place of the model. */
-  private heap(o: THREE.Object3D | null): THREE.Object3D | null {
-    if (!o) return null;
-    o.updateMatrixWorld(true);
-    const g = breaking(o, this.uGo);
-    g.position.copy(o.position); g.traverse((c) => { c.castShadow = c.receiveShadow = true; });
-    o.removeFromParent(); this.group.add(g);
+  /** The rocks on the haul road, one draw a model, whitened by the snow as everything there is. */
+  private pile(it: Inst | undefined): THREE.Group | null {
+    const names = [...new Set(ROCKS.map((k) => k[0]))], from = names.map((n) => kitModel(n));
+    if (!it || from.some((o) => !o)) return null;
+    const g = new THREE.Group();
+    g.position.set(it.x, yOf(it.h), it.y);
+    names.forEach((name, k) => {
+      const rocks = ROCKS.filter((q) => q[0] === name);
+      from[k]!.updateMatrixWorld(true);
+      from[k]!.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const mesh = new THREE.InstancedMesh(m.geometry, (m.material as THREE.Material).clone(), rocks.length);
+        mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+        this.piles.push({ mesh, own: m.matrixWorld.clone(), rocks }); g.add(mesh);
+      });
+    });
+    cloudify(g);
+    this.group.add(g);
     return g;
   }
 
@@ -189,14 +172,14 @@ export class HarborRockView {
       }
       this.spray.mesh.visible = falter > 0 && falter < 0.8; this.spray.u.uK.value = 1; this.spray.u.uTime.value = falter / 0.8;
     }
-    if (!this.ice) return;
-    const st = w.ice!.state, go = roadBreaks(w, alpha), calm = p >= ICE_PHASE.store;
-    this.ice.visible = roadIced(w);
-    this.uGo.value = go;
-    for (const m of this.ice.children) m.castShadow = go <= 0;   // (the shadow doesn't come apart)
-    const puff = Math.max(this.ice.visible ? Math.min(1, ((st[IS.steam] - alpha) / T(BAY.steams)) * 1.6) : 0, go > 0 ? Math.min(1, go * 3) * (1 - ease((go - BAY.melts + 0.4) / 2)) : 0);
-    this.steam.mesh.visible = puff > 0.01; this.steam.u.uK.value = puff; this.steam.u.uTime.value = t;
-    this.drops.mesh.visible = this.ice.visible && calm; this.drops.u.uK.value = go > 0 ? 0 : 1; this.drops.u.uTime.value = t;
+    if (!this.heap) return;
+    const go = Math.max(-0.01, roadBreaks(w, alpha)), puff = go > 0 ? Math.min(1, go * 3) * (1 - ease((go - BAY.melts + 0.4) / 2)) : 0;
+    this.heap.visible = roadShut(w);
+    if (this.heap.visible && go !== this.went) {
+      this.went = go;
+      for (const { mesh, own, rocks } of this.piles) { rocks.forEach((k, n) => { roll(k, go, own, M); mesh.setMatrixAt(n, M); }); mesh.instanceMatrix.needsUpdate = true; }
+    }
+    this.powder.mesh.visible = puff > 0.01; this.powder.u.uK.value = puff; this.powder.u.uTime.value = t;
     this.splash.mesh.visible = go > 0 && go < BAY.melts + 1; this.splash.u.uTime.value = go;
   }
 

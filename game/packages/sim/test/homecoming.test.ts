@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
+  BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeSaid, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -108,6 +108,22 @@ describe('the way back', () => {
     put(w, 1, ...lanternAt(w, 1)!);
     idle(w, 1);
     expect([lanternFor(w, 0), lanternFor(w, 1) > 0]).toEqual([-1, true]);
+  });
+
+  it('has the sergeant say once how quiet it is, near a wizard, before anybody of theirs sets off or a lamp lights', () => {
+    for (const [n, x, y] of [[1, 21, -2], [4, 21, -2], [2, -4, -12]] as const) {
+      const w = won(n), b = w.bodies, two = [ringSergeant(w), courtBram(w)], said: number[] = [];
+      for (let i = 0; i < n; i++) put(w, i, ...byRing(w, [x + i, y]));
+      for (let t = 0; t < T(12); t++) {
+        step(w, inputs({}));
+        const on = saying(w, 'listen');
+        if (on && !said.length) { said.push(homeFor(w)); expect(Math.min(...Array.from({ length: n }, (_, i) => Math.hypot(b.x[i] - b.x[two[0]], b.y[i] - b.y[two[0]])))).toBeLessThan(HOME.lead.near + 1.1); }
+        if (on) said[1] = homeFor(w);
+        if (homeSaid(w) < 0) expect([w.home!.state[HS.look], lit(w), [...w.home!.walk]]).toEqual([0, 0, [WALK.waits, WALK.waits]]);
+      }
+      expect(said[0], `${n}`).toBeGreaterThan(1.9); expect(said[0], `${n}`).toBeLessThan(HOME.quiet.latest + 0.2);
+      expect(said[1] - said[0], `${n}`).toBeLessThan(3.1);
+    }
   });
 
   it('has the sergeant walk with them, no further off than the picture, and stand among the rest in the end', () => {

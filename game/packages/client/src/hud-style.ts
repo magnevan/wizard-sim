@@ -101,6 +101,18 @@ const CSS = `
 .banner .ttl i { position: relative; flex: none; width: 24px; height: 24px; }
 .banner .ttl i img { left: 0; top: 0; width: 100%; height: 100%; }
 .banner .ttl i.ghost { opacity: .45; }
+/* a cast that did nothing: the runes shake once, dull */
+.banner .ttl.no > i, .banner .ttl.no > b { animation: ph-no .55s ease-out; }
+@keyframes ph-no { 0%, 100% { transform: none; filter: none; } 8%, 40%, 72% { transform: translateX(-6px); } 24%, 56% { transform: translateX(6px); } 8%, 75% { filter: grayscale(.9) brightness(.55); } }
+/* and Space's cap beside them, where that would have worked */
+.banner .ttl em { flex: none; height: 26px; margin: 0 -1px 0 2px; }
+.banner .ttl em svg { display: block; height: 26px; width: 14px; }
+.banner .ttl .word { position: relative; flex: none; animation: ph-cap .16s ease-out; }
+.banner .ttl .word .f { position: relative; height: 38px; min-width: 40px; padding: 0 14px; font-size: 16px; line-height: 36px; font-weight: 700; letter-spacing: .6px; color: #fff3d0; text-shadow: 0 1px 2px #000; }
+.banner .ttl .word .up { position: absolute; inset: 0; width: auto; height: auto; border: 12px solid transparent; border-image: url(${hudUrl('cap-lit')}) 34 fill; }
+.banner .ttl .word .dn { display: none; }
+.banner .ttl .word span { position: relative; }
+@keyframes ph-cap { 0% { transform: scale(.7); opacity: 0; } }
 .banner .chan { position: absolute; right: 52px; top: 26px; width: 44px; height: 9px; border-radius: 5px; background: #1a0e18; border: 1px solid #5a3a2a; overflow: hidden; }
 .banner .chan s { display: block; height: 100%; background: linear-gradient(#e4b5ff, #9a4ce0); }
 .chip { position: absolute; width: 130px; height: 24px; border-radius: 9px; background: linear-gradient(#2a1a2a, #1a0d18); border: 2px solid #b87a34; box-shadow: 0 2px 4px #0008; }

@@ -5,7 +5,7 @@
  * rollback see the same. The lanterns on the bench are drawn with the morning's (teaching.ts). why: design/2026-12-24-the-way-back
  */
 import * as THREE from 'three';
-import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeLook, homeLooked, homeWalker, homeWave, homeWayLeft, lanternFor, nearestSeat, soldierFallen, wayDark, type World } from '@wizard-sim/sim';
+import { HOME, LESSON, MAX_SEATS, benchAt, byRing, goingHome, homeFor, homeLamp, homeListens, homeLook, homeLooked, homeWalker, homeWave, homeWayLeft, lanternFor, nearestSeat, soldierFallen, wayDark, type World } from '@wizard-sim/sim';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
 import { CAMP_FRIEND, FRIENDS } from './bodies-track';
@@ -154,11 +154,15 @@ const LOOKS = { at: [0, -55], has: 12, near: 95, most: 2.9, aside: 12, over: 0.5
 /** Whoever walks back with them has empty hands; how they go is the body's own (bodies.ts). */
 export function homeBodyFx(w: World, i: number): BodyFx | null {
   if (!goingHome(w) || w.bodies.down[i] > 0 || !HOME.walkers.some((_, k) => homeWalker(w, k) === i)) return null;
-  const fx: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] }, s = homeWave(w);
-  if (s === undefined || i !== homeWalker(w, 0)) return fx;
+  const fx: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] }, s = homeWave(w), hark = homeListens(w);
+  if (i !== homeWalker(w, 0)) return fx;
+  if (hark !== undefined) { const k = smooth(hark / HARKS.lifts); return { ...fx, stoop: -HARKS.back * k, glance: HARKS.turns * k * Math.sin(hark * HARKS.often) }; }
+  if (s === undefined) return fx;
   const wave = beckon(s);
   return { ...fx, reach: [wave.arm, 0, wave.up, BECKONS.wide], move: 'stand', t: s % STAND_S, walk: 'whole', turn: wave.turn };
 }
+/** The sergeant as she listens, before she says what she hears: s she takes to straighten up, rad she leans back, her head up; and rad and how fast (rad/s) she turns it from one side to the other. */
+const HARKS = { lifts: 0.6, back: 0.2, turns: 0.55, often: 1.5 } as const;
 /** s her standing clip lasts. */
 const STAND_S = 3.5;
 /** The sergeant's wave, a whole arm of it, since the camera is high over her: rad up it goes, from and to, how often a second, how far out to her side, and rad she turns with it, toward the way they are to go. */

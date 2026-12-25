@@ -64,8 +64,8 @@ export const LAST = {
    * back, and the most in all; and the share of his health that he keeps through it whatever they do.
    */
   fists: { half: 1.1, snaps: 0.15, breath: 3.3, held: 0.45, most: 2.5, keeps: 0.6 },
-  /** He tears it open: s it takes; how far out he climbs, u; how hard that throws a wizard within so many u; and s in which Arcane only bites, for him, with those right behind him on top. */
-  tears: { takes: 0.7, out: 2.4, throws: 9, near: 4, firm: 1.2 },
+  /** He tears it open: half the width he gets it back to, u, less than it had: the first Arcane counted; s it takes; how far out he climbs, u; how hard that throws a wizard within so many u; and s in which Arcane only bites, for him, with those right behind him on top. */
+  tears: { half: 2.6, takes: 0.7, out: 2.4, throws: 9, near: 4, firm: 1.2 },
   /** Behind him: how many at once and `more` for each friend, `quick` s apart, the mender `mends` s after him, and so many after that (a third as many again for each friend) before it runs thin; `over`: how many more than its cap may be about for that rush. */
   behind: { rush: 7, more: 4, quick: 0.22, mends: 0.5, thin: 14, over: 9 },
   /** Health the brute has left as the last portal shuts. */
@@ -165,6 +165,11 @@ export function wideFists(w: World, alpha = 0): { t: number; out: number; shaken
   const st = w.court?.state, p = st?.[CF.phase];
   if (!st || (p !== FIGHT.fists && p !== FIGHT.tears)) return undefined;
   return { t: (st[CF.t] + alpha) / 60, out: p === FIGHT.tears ? Math.min(1, (st[CF.t] + alpha) / T(LAST.tears.takes)) : 0, shaken: st[CF.held1] > 0 };
+}
+/** How far the wide portal is torn open by hand, 0 (hauled open, or not yet) to 1: it stays so until it is shut. */
+export function wideTorn(w: World, alpha = 0): number {
+  const p = w.court?.state[CF.phase] ?? FIGHT.near;
+  return p > FIGHT.tears ? 1 : p === FIGHT.tears ? wideFists(w, alpha)!.out : 0;
 }
 /** The brute who holds the wide portal open, or -1; `held`: only while he is in it. */
 export function courtBrute(w: World, held = false): number {
@@ -434,7 +439,7 @@ function tickFists(w: World): void {
   if (++st[CF.breath] < T(f.breath)) return;
   st[CF.phase] = FIGHT.tears; st[CF.t] = 0;
   m.firm[1] = T(LAST.tears.takes + LAST.tears.firm + rushOf(w) * LAST.behind.quick);
-  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.riftTorn, who: 1, x: m.x[1], y: m.y[1], amount: LAST.half, look: EL.arcane });
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.riftTorn, who: 1, x: m.x[1], y: m.y[1], amount: LAST.tears.half, look: EL.arcane });
 }
 
 /** The brute stands in the portal, `out` u before it, whatever pushes him. */
@@ -447,7 +452,7 @@ function inGap(w: World, i: number, out: number): void {
 /** He tears it open and climbs out. */
 function tickTears(w: World): void {
   const st = w.court!.state, b = w.bodies, m = w.magic!, r = LAST.tears, k = Math.min(1, st[CF.t] / T(r.takes)), e = k * k * (3 - 2 * k), i = bruteIn(w);
-  gapeRift(w, 1, LAST.fists.half + (LAST.half - LAST.fists.half) * e);
+  gapeRift(w, 1, LAST.fists.half + (r.half - LAST.fists.half) * e);
   if (i >= 0) { inGap(w, i, r.out * e); b.frozen[i] = b.stun[i] = b.down[i] = 0; }
   if (st[CF.t] === 1) for (let s = 0; s < MAX_SEATS; s++) {
     const dx = b.x[s] - m.x[1], dy = b.y[s] - m.y[1], d = len(dx, dy) || 1;

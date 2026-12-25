@@ -100,14 +100,14 @@ export const IS = {
   cast: 13,
   /** The harbor's storm (storm.ts): ticks since its newest wave set out, and waves before that one. */
   wave: 14, waves: 15,
-  /** The harbor only: ticks since the first wizard came down the stair (0: nobody yet), which the view's look round runs on; ticks since the haul road's ice went (0: it lies there); and ticks it still steams from Fire. */
-  look: 16, road: 17, steam: 18,
+  /** The harbor only: ticks since the first wizard came down the stair (0: nobody yet), which the view's look round runs on; and ticks since the rocks on the haul road went (0: they lie there). */
+  look: 16, road: 17,
   /** The harbor only: ticks the look round has waited for a gap; and ticks since Cold came (0: not yet). */
-  waits: 19, cold: 20,
+  waits: 18, cold: 19,
 } as const;
 
 export const newIce = (): Ice => ({
-  state: new Int32Array(21), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES), spot: new Uint8Array(MAX_BODIES),
+  state: new Int32Array(20), wetT: new Int32Array(MAX_BODIES), outT: new Int32Array(MAX_BODIES), outX: new Float64Array(MAX_BODIES), outY: new Float64Array(MAX_BODIES), dryX: new Float64Array(MAX_SEATS).fill(Infinity), dryY: new Float64Array(MAX_SEATS).fill(Infinity), thaw: new Int32Array(MAX_SEATS), blown: new Uint8Array(MAX_BODIES), ours: new Uint8Array(MAX_BODIES), spot: new Uint8Array(MAX_BODIES),
 });
 
 export type Box = readonly [number, number, number, number];
@@ -128,8 +128,6 @@ export interface IceSite {
   readonly crystal: readonly [number, number]; readonly gem: readonly [number, number, number]; readonly by: number;
   /** s a wizard's own ice lasts with nobody near it. */
   readonly lasts: number;
-  /** Something Fire only makes steam: may be asked for every cell a cast reaches. */
-  readonly steams?: (w: World, x: number, y: number) => void;
   /** Something else that Water and Fire do something to: its middle, u round it that they have to touch, and what they do. */
   readonly core?: { readonly x: number; readonly y: number; readonly r: number; readonly touch: (w: World, el: number) => void; readonly wakes: (w: World) => boolean };
   /** Land with no way off it on foot yet: whoever went into the water from there comes out elsewhere. */
@@ -177,7 +175,6 @@ export function afloat(w: World, i: number): boolean {
 export function touchBay(w: World, c: number, el: number): boolean {
   const o = iceSite(w);
   if (el === EL.fire && (c === cellAt(w, o.gem[0], o.gem[1]) || (o.gem[2] && nearGem(w, o, c)))) warmCrystal(w);
-  if (el === EL.fire && o.steams) o.steams(w, ...middle(w, c));
   if (o.core && (el === EL.water || el === EL.fire)) { const [x, y] = middle(w, c); if (len(x - o.core.x, y - o.core.y) <= o.core.r) o.core.touch(w, el); }
   if (!o.bay[c]) return false;
   const s = w.surf, open = o.bay[c] === 2 || w.ice!.state[IS.open];
@@ -221,10 +218,9 @@ export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const c = cellAt(w, x + gx, y + gy);
-    if (c < 0 || (!o.bay[c] && !(o.steams && el === EL.fire))) continue;
+    if (c < 0 || !o.bay[c]) continue;
     const [px, py] = middle(w, c);
-    if (!inside(px, py)) continue;
-    if (o.bay[c]) touchFloor(w, c, el); else o.steams!(w, px, py);
+    if (inside(px, py)) touchFloor(w, c, el);
   }
 }
 

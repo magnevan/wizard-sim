@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EL, KIND, LAMP_PHASE, MAX_SEATS, QS, QUARRY_PHASE, T, createWorld, lampPhase, markerOf, roadIced, runeMax, step, type World } from '../src';
+import { EL, KIND, LAMP_PHASE, MAX_SEATS, QS, QUARRY_PHASE, T, createWorld, lampPhase, markerOf, roadShut, runeMax, step, type World } from '../src';
 import { goTo, inputs } from './ice-play';
 
 /** The way from the harbor to the armillary, by stretch: points from the marker `earth-well`, u. */
@@ -19,7 +19,7 @@ describe('the quarry\'s ground', () => {
 
   it('starts at the haul road\'s foot with its ice gone, the lighthouse mended and Lightning in hand', () => {
     const foot = markerOf(w.def, 'cliff-road-foot')!;
-    expect(roadIced(w)).toBe(false);
+    expect(roadShut(w)).toBe(false);
     expect(lampPhase(w)).toBe(LAMP_PHASE.mended);
     expect(runeMax(w, 0, EL.lightning)).toBe(1);
     expect(Math.hypot(w.bodies.x[0] - foot.x, w.bodies.y[0] - foot.y)).toBeLessThan(12);

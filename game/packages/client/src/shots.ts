@@ -765,7 +765,6 @@ function stageHarbor(world: World, view: View3D, what: NonNullable<Shot['harbor'
       // (the waves leave these two as they are: one soaked, or both dry)
       if (struck) { lamp.waved.fill(1e6); if (k < 2) for (let i = 0; i < 2; i++) { b.wet[i] = what === 'thrown' && !i ? 1 : 0; b.soak[i] = b.wet[i] * 0.6; } }
       if (what === 'crossing') for (let i = 0; i < 2; i++) freezeRound(world, b.x[i], b.y[i], 2);
-      if (what === 'road' && k === ticks - 30) world.ice!.state[IS.steam] = T(BAY.steams);
       const [cx, cy] = lampAt(world), aims = quantize({ ...NO_INPUT, aimX: (cx - b.x[0]) / AIM_UNIT, aimY: (cy - b.y[0]) / AIM_UNIT });
       const own = el ? { ...aims, press0: k === 0 ? el : 0, buttons: k > 1 && k < 8 ? BTN.area : 0 } : what === 'lightning' && k > 50 && ls[LS.phase] === LAMP_PHASE.dark ? { ...aims, buttons: BTN.use } : ls[LS.phase] === LAMP_PHASE.wild && !struck ? NO_INPUT : aims;
       k++;

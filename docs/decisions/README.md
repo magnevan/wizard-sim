@@ -133,7 +133,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-25 · [A blow at a vine that can't be cut shakes the knots that can](design/2026-12-25-a-blow-at-the-wrong-vine.md)
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
+- 2026-12-25 · [Snowy rocks shut the haul road, and nothing steams that can't melt](design/2026-12-25-rocks-on-the-haul-road.md)
+- 2026-12-25 · [What the brute tears open is smaller, ragged and sputtering](design/2026-12-25-what-he-tears-open.md)
 - 2026-12-24 · [A day passes in the opening, from before sunrise to dusk, and there is no midday](design/2026-12-24-a-day-in-the-opening.md)
 - 2026-12-24 · [A defence's bar is drawn like the rest of the HUD](design/2026-12-24-a-defences-bar-is-painted.md)
 - 2026-12-24 · [A new power is named the moment its light sets out, and its name stays](design/2026-12-24-a-power-is-named-at-once.md)
@@ -258,6 +261,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-25 · [A cast that does nothing answers, and shows Space where Space would work](design/2026-12-25-a-cast-that-does-nothing-answers.md)
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-23 · [The HUD shows your wards, and a click ends one](design/2026-12-23-wards-on-the-hud.md)
 - 2026-12-22 · [Friends meet in a lobby, pick a scenario and start together](design/2026-12-22-lobby.md)

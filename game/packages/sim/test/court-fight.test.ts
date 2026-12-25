@@ -1,8 +1,7 @@
 // The opening's last fight (court-fight.ts): the order of its two portals, who comes out of them and when, the two at the edges, and that nobody waits for a goblin.
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  AI, ARCH, BTN, CF, EL, FIGHT, HEX, KIND, LAST, LOOSE, MAX_SEATS, RIFT, RING_PHASE, RS, T, byRing, cosTurns, courtBram, courtBrute, courtFriend, courtCalm, courtFoe, createWorld, hashWorld, loadRoom, meetRing, nextRift, onRing, paneOf, restore, riftHeldBy, riftIdle, riftWaits, ringPhase, ringSergeant, shutRift, sinTurns, snapshot, spawnEnemy, stares, step, wideOpens, type World,
-} from '../src';
+  AI, ARCH, BTN, CF, EL, FIGHT, HEX, KIND, LAST, LOOSE, MAX_SEATS, RIFT, RING_PHASE, RS, T, byRing, cosTurns, courtBram, courtBrute, courtFriend, courtCalm, courtFoe, createWorld, hashWorld, loadRoom, meetRing, nextRift, onRing, paneOf, restore, riftHeldBy, riftIdle, riftWaits, ringPhase, ringSergeant, shutRift, sinTurns, snapshot, spawnEnemy, stares, step, wideOpens, type World, wideTorn } from '../src';
 import { cast, inputs, put } from './ice-play';
 
 beforeAll(() => loadRoom('opening'));
@@ -146,7 +145,8 @@ describe('Arcane at the wide portal', () => {
     idle(w, LAST.fists.breath - 0.6);
     expect([w.court!.state[CF.phase], w.court!.state[CF.out]]).toEqual([FIGHT.fists, came]);
     idle(w, 0.4 + LAST.tears.takes);
-    expect([w.court!.state[CF.phase], m.half[1]]).toEqual([FIGHT.last, LAST.half]);
+    expect([w.court!.state[CF.phase], m.half[1]]).toEqual([FIGHT.last, LAST.tears.half]);
+    expect([LAST.tears.half < LAST.half * 0.75, wideTorn(w)]).toEqual([true, 1]);
     expect(Math.hypot(b.x[br] - m.x[1], b.y[br] - m.y[1])).toBeGreaterThan(LAST.tears.out - 0.3);
     idle(w, 3);
     expect(foes(w).filter((i) => m.el[i] === EL.life).length).toBe(1); expect(w.court!.state[CF.out]).toBeGreaterThanOrEqual(LAST.behind.rush - 1);

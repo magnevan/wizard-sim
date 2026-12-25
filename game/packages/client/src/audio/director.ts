@@ -331,7 +331,7 @@ export class SoundDirector {
         if (isLocal(e.who) && el) { const n = w.seats.queueLen[e.who]; this.ask('ui', x, y, () => composeQueue(el, n), 1, true); }
         return;
       case 'dry':
-        if (!isLocal(e.who)) return;
+        if (!isLocal(e.who) || e.text === 'none') return;   // (no spell at all: the runes shake, without a sound)
         // a Sigil cast with no free Binding, and a Shield cast under the reserve, each its own refusal
         this.ask('ui', x, y, e.look === EL.sigil ? composeSigilBlocked : e.look === EL.shield ? composeShieldBlocked : composeDry, 1, true);
         return;

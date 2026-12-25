@@ -36,7 +36,7 @@ log_road = [ward_mid, (108, -204), (108, -188), (108, -155), (118, -139), (121, 
 gorge_path = [cE1, (56, -62), gorge_gate, (74, -110), (118, -128), (196, -129), (203, -122), (203.5, -114.5), water_well]
 to_gate = [water_well, (200, -107.5), (169, -91), (134, -56), cEdge]     # across the basin and down its road
 stairs = [west_end, (-148, -27), stair_top, stair_foot, (-162, 18), icehouse]
-slide, road_top = (-184, -20), (-150, -58)        # just above the ice that shuts the haul road's foot
+slide, road_top = (-184, -20), (-150, -58)        # just above the rocks that shut the haul road's foot
 climb = [slide, (-184, -31), (-217, -31), (-236, -42), (-250, -43), (-252, -54), (-252, -86), (-170, -86), (-150, -66), road_top, west_end]     # up through the quarry
 
 gy, gy_door, gy_turn = (116, -72), (116, -56), (108, -50)      # the guards' yard beside the main gate (greybox.py GY), its steps, the turn off the road
@@ -272,7 +272,7 @@ def world(uid, view):
     lab('the causeway,|a gap of 20 u in it', -190, 56, 'middle'); lab('the lighthouse|on its rock', -239, 48, 'middle')
     # the quarry
     dn('The quarry', -214, -96, 'ground only · 12 m up from the quay')
-    lab('thick ice on|the road’s foot', -192, -12, 'end'); lab('the haul road:|loose wagons', -198, -40, 'middle'); lab('the hammer, its slab|and the Earth well', -238, -60, 'middle')
+    lab('snowy rocks on|the road’s foot', -192, -12, 'end'); lab('the haul road:|loose wagons', -198, -40, 'middle'); lab('the hammer, its slab|and the Earth well', -238, -60, 'middle')
     lab('the bend: a brute|and archers', -262, -86, 'end')
     return '\n'.join(o)
 

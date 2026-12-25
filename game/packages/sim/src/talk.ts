@@ -117,6 +117,8 @@ function waiting(w: World, key: LineKey): boolean {
 
 /** Is line `key` being said? */
 export const saying = (w: World, key: LineKey): boolean => !!w.talk && w.talk.state[PLACE_OF[lineId(key)] * SLOTS + TS.line] === lineId(key) + 1;
+/** Has line `key` been asked for, whatever came of it? */
+export const lineAsked = (w: World, key: LineKey): boolean => !!w.talk && !!w.talk.told[lineId(key)];
 /** Has line `key` begun, or been dropped for want of anyone to hear it? */
 export const lineBegun = (w: World, key: LineKey): boolean => !!w.talk && !!w.talk.told[lineId(key)] && !waiting(w, key);
 

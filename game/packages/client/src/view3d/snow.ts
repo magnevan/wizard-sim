@@ -32,7 +32,7 @@ const SETS_IN = 1.2, DRAWS = 3.7, QUAY_DONE = 20, REST = 70;
 const WARMER = 0.14;
 /** How near (u) the camera is to the road's foot for the wet planks to be in its picture. */
 const WET = 120;
-/** s in which the flakes thin out to none, from the moment the ice over the haul road breaks up and the harbor's cold is over. */
+/** s in which the flakes thin out to none, from the moment the rocks on the haul road go and the harbor's cold is over. */
 const ENDS = 2.5;
 /** Flakes, and the box (u) they fill round what the camera looks at. */
 const FLAKES = 2000, BOX = [64, 15, 44] as const;

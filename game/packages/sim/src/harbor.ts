@@ -12,10 +12,10 @@
  *   SWIM   they swim for the quay and climb out at the three places there are, soaked: Cold stops them.
  *   OVER   nobody is left. The bay is open water, and with Cold a wizard lays their own way over it to the lighthouse's rock,
  *          past the 20 u the storm has taken out of the causeway. Once that is mended, goblins come back to the quay on
- *          floes (floes.ts), and the haul road's ice goes with the last of them.
+ *          floes (floes.ts), and the rocks on the haul road go with the last of them.
  *
  * The lighthouse is the harbor's other well gone wild: as the first wizard comes down the stair the view looks round once at
- * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile; if a fight holds it up (gap.ts) and they wake first, it is let be. The haul road to the quarry (quarry.ts) starts beside the store, its foot under ice until meltRoad.
+ * both (IS.look; client view3d/harbor-look.ts), and nothing wakes meanwhile; if a fight holds it up (gap.ts) and they wake first, it is let be. The haul road to the quarry (quarry.ts) starts beside the store, its foot under ice until freeRoad.
  *
  * The bay itself, who falls in and the gusts are ice.ts, shared with the grey room this was tried in (`#ice`). Every place
  * here is counted from the store's crystal (the marker cold-well). why: code/2026-12-23-the-bay-on-the-map
@@ -57,8 +57,8 @@ export const BAY = {
   ashore: [-62, 52, -42, 58] as Box,
   /** s your own ice lasts with nobody by it: long enough for a friend 12 u behind. */
   lasts: 10,
-  /** The ice over the haul road's foot: what it fills, s after a touch of Fire that it still steams; and once it is to go, s until it cracks, s it takes to break up, and s the clock of it runs on after, for the thaw it begins (client view3d/snow.ts). */
-  road: [-27.5, -9, -17, 0] as Box, steams: 1.6, holds: 1, melts: 3, after: 22,
+  /** The rocks that came down on the haul road's foot, frozen fast under their snow: what they fill; and once they are to go, s until they stir, s they take to go, and s the clock of it runs on after, for the thaw it begins (client view3d/snow.ts). */
+  road: [-27.5, -9, -17, 0] as Box, holds: 1, melts: 3, after: 22,
   /** How far down the stair the first wizard is for the look round, so that it is over as they reach the foot; s it takes there and back; and u from the stair's foot within which a wizard's view goes. */
   looks: 27, look: 4.2, sees: 45,
   /** What all of this reaches; how far a gust runs; and the stair with the ground beside its top, out of the wind. */
@@ -131,7 +131,6 @@ function siteOf(def: RoomDef): IceSite {
     bay[cy * gw + cx] = py > thinFrom(px) ? 2 : 1;
   }
   return { land: BAY.land.map(box), near: box(BAY.near), lee: box(BAY.lee), breath: [x, y + 2], runs: BAY.runs, chill: BAY.chill, crystal: [x, y], gem: [x + BAY.gem[0], y + BAY.gem[1], BAY.gem[2]], by: BAY.by, lasts: BAY.lasts, bay,
-    steams: (w, px, py) => { if (inBox(BAY.road, px - x, py - y) && roadIced(w)) w.ice!.state[IS.steam] = T(BAY.steams); },
     core: { x: well.x, y: well.y, r: LAMP.gem, touch: touchLamp, wakes: douses },
     beyond: (w) => (harborPhase(w) <= ICE_PHASE.quay ? undefined : box(BAY.ashore)),
     cutOff: (w, px, py) => harborPhase(w) <= ICE_PHASE.quay && inBox(BAY.rock, px - x, py - y) };
@@ -177,17 +176,17 @@ function lay(w: World): void {
   for (let n = left(w), k = 0; n < most(w); n++, k++) { const i = goblin(w, BAY.spots[k], 1); if (i >= 0) { st[IS.came]++; w.ice!.spot[i] = k + 1; } }
 }
 
-/** Is the haul road's foot under the ice? */
-export const roadIced = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.holds + BAY.melts);
-/** s since that ice began to break up, at `alpha` of a tick on; under 0: not yet. */
+/** Do the rocks shut the haul road's foot? */
+export const roadShut = (w: World): boolean => isHarbor(w) && w.ice!.state[IS.road] < T(BAY.holds + BAY.melts);
+/** s since those rocks began to go, at `alpha` of a tick on; under 0: not yet. */
 export const roadBreaks = (w: World, alpha = 0): number => (isHarbor(w) && w.ice!.state[IS.road] ? (w.ice!.state[IS.road] - 1 + alpha) / T(1) - BAY.holds : -BAY.holds);
-/** The ice on the road goes: for whatever is won last at the harbor to call. */
-export function meltRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
-/** The road as it is once its ice has gone, for starting past it. */
+/** The rocks on the road go: for whatever is won last at the harbor to call. */
+export function freeRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
+/** The road as it is once its rocks have gone, for starting past it. */
 export function roadGone(w: World): void { w.ice!.state[IS.road] = T(BAY.holds + BAY.melts + BAY.after); floesGone(w); }
-/** Nobody walks through it: whoever is in it is put out on the nearer side of it, the quay's or the road's. */
+/** Nobody walks through them: whoever is in there is put out on the nearer side of it, the quay's or the road's. */
 function holdRoad(w: World): void {
-  if (!roadIced(w)) return;
+  if (!roadShut(w)) return;
   const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), [x0, y0, x1, y1] = BAY.road;
   for (let i = 0; i < b.kind.length; i++) {
     const x = b.x[i] - ox, y = b.y[i] - oy, r = b.r[i];
@@ -197,7 +196,6 @@ function holdRoad(w: World): void {
 }
 function tickRoad(w: World): void {
   const st = w.ice!.state;
-  if (st[IS.steam]) st[IS.steam]--;
   if (st[IS.road] && st[IS.road] < T(BAY.holds + BAY.melts + BAY.after)) st[IS.road]++;
 }
 
@@ -404,7 +402,7 @@ function lastFight(w: World): void {
     st[IS.down] = allDown(w) ? st[IS.down] + 1 : 0;
     if (st[IS.down] >= T(BAY.retry)) { st[IS.down] = 0; again(w); }
   }
-  if (tickFloes(w)) { raise(w); meltRoad(w); }
+  if (tickFloes(w)) { raise(w); freeRoad(w); }
 }
 /** A fight won gets the downed up. */
 function raise(w: World): void {

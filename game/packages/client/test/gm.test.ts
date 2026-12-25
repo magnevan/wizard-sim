@@ -1,9 +1,9 @@
 /** The live game master: its words made into moves, what it reads, and the dev server's hub between it and the pages. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, tripSpots, type World } from '@wizard-sim/sim';
+import { ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, RHYTHM, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, tripSpots, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import { met, readMove, refusal, type GmMove } from '../src/gm/moves';
-import { PlayerTally, playerText } from '../src/gm/fight-stats';
+import { FightTally, PlayerTally, playerText } from '../src/gm/fight-stats';
 import { TripWatch, type News } from '../src/gm/watch';
 import type { GmBoard } from '../src/gm/wire';
 
@@ -80,41 +80,79 @@ describe('what the game master reads', () => {
     expect(watch.beaten).toBe(1);
   });
 
-  it('counts what one player spends, casts and deals, and how low they get', () => {
-    const w = createWorld(3, 1, { room: 'practice', dummies: false }), tally = new PlayerTally(0), foe = new Uint8Array(MAX_BODIES);
-    const run = (ticks: number, input = NO_INPUT): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s ? NO_INPUT : input))); tally.add(w, foe); } };
+  const practice = () => {
+    const w = createWorld(3, 1, { room: 'practice', dummies: false }), tally = new PlayerTally(0);
+    const run = (ticks: number, input = NO_INPUT): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s ? NO_INPUT : input))); for (const e of w.events) tally.take(e, false); tally.look(w); } };
     const press = (el: number): void => { run(1, { ...NO_INPUT, press0: el }); run(3); };
     run(30);
-    press(EL.water); press(EL.fire); press(EL.earth); // (steam and a rock)
-    expect(tally.report(60).runes).toBe(0);
-    expect(tally.report(60).lowRunes.earth).toBeLessThan(w.seats.runes[EL.fire - 1] + 1);
-    run(20, { ...NO_INPUT, aimX: 40, buttons: BTN.force }); run(60); // (let go early: what wasn't charged comes back)
-    const p = tally.report(60);
-    expect(p.casts).toBe(1);
-    expect(Object.keys(p.runesBy).sort()).toEqual(['earth', 'fire', 'water']);
-    expect(p.runes).toBeGreaterThan(1.5); expect(p.runes).toBeLessThan(2.5);
-    foe[9] = 1;
-    w.events.length = 0;
-    const hit = (who: number, src: number | undefined, amount: number): void => { w.events.push({ tick: 0, kind: 'hit', who, src, x: 0, y: 0, amount, look: EL.arcane }); };
-    hit(9, 0, 40); hit(8, 0, 5); hit(0, 0, 7); hit(0, 1, 6); hit(0, undefined, 5); hit(0, -1, 4); w.bodies.hp[0] = 30; w.seats.conc[0] = 0;
-    tally.add(w, foe);
-    const q = tally.report(120);
-    expect(q.damage).toBe(40); expect(q.dps).toBe(20);
-    expect(q.spells[0]).toMatchObject({ casts: 1, damage: 40 });
-    expect(q.hurt).toEqual({ own: 7, friends: 6, enemies: 5, other: 4 });
-    expect(q.lowHealth).toBeCloseTo(30 / w.bodies.maxHp[0]); expect(q.lowConcentration).toBe(0);
-    expect(playerText(q)).toMatch(/^Player 1: lowest health \d+%, lowest Concentration 0%.*Dealt 40 \(20 a second\)/);
+    return { w, tally, run, press };
+  };
+  const HOLD = { ...NO_INPUT, aimX: 40, buttons: BTN.force };
+
+  it('counts a rune when it is cast, not while it is queued, and gives a cancelled one back', () => {
+    const { tally, run, press } = practice(), full = tally.report().lowRunes;
+    press(EL.water); press(EL.lightning);
+    expect(tally.report().runes).toBe(0);
+    expect(tally.report().lowRunes).toEqual(full);
+    press(EL.fire); run(20, HOLD); run(120);
+    const p = tally.report();
+    expect(p.casts).toBe(1); expect(p.runesBy).toEqual({ fire: 1 }); expect(p.lowRunes.fire).toBeCloseTo(full.fire - 1, 0);
   });
 
-  it('gives back a cancelled rune, and counts each try at a fight for itself', () => {
-    const w = trip(), watch = new TripWatch(w), ends: News[] = [];
-    const look = (ticks: number, press = 0): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s || t ? NO_INPUT : { ...NO_INPUT, press0: press }))); for (const n of watch.step(w)) if (n.players?.length) ends.push(n); } };
-    put(w, 'trap-0'); look(20); look(5, EL.fire); look(5, EL.water); look(5, EL.cold); look(5, EL.lightning);
-    w.bodies.hp[0] = -50; look(5);
-    look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(30);
-    expect(ends).toHaveLength(2);
-    expect(ends[0].players![0]).toMatchObject({ player: 1, casts: 0, lowHealth: 0 });
-    expect(ends[1].players![0].lowHealth).toBeGreaterThan(0);
+  it('counts what a held beam takes, though it grows back meanwhile', () => {
+    const { tally, run, press } = practice();
+    press(EL.fire); run(60 * 12, HOLD);
+    const over = 12 - RHYTHM.naturalChannel;
+    expect(tally.report().runesBy.fire).toBeGreaterThan(1 + RHYTHM.upkeep * over * 0.8);
+    expect(tally.report().runesBy.fire).toBeLessThan(1 + RHYTHM.upkeep * over * 1.1);
+    const before = tally.report().runes; run(60 * 5);
+    expect(tally.report().runes).toBeCloseTo(before, 1);
+  });
+
+  it('says who hurt a player, which spell did the damage, and how low they got', () => {
+    const { w, tally } = practice(), at = { tick: 0, x: 0, y: 0 };
+    const hit = (who: number, src: number | undefined, amount: number, look: number = EL.arcane, foe = true): void => tally.take({ ...at, kind: 'hit', who, src, amount, look }, foe);
+    tally.take({ ...at, kind: 'cast', who: 0, text: 'Turret', look: EL.fire }, false);
+    tally.take({ ...at, kind: 'cast', who: 0, text: 'Beam', look: EL.arcane }, false);
+    hit(9, 0, 40); hit(9, 0, 10, EL.fire); hit(8, 0, 5, EL.arcane, false); hit(0, 0, 7); hit(0, 1, 6); hit(0, undefined, 5); hit(0, -1, 4);
+    w.bodies.hp[0] = 30; w.seats.conc[0] = 0; tally.look(w); w.bodies.hp[0] = 50; tally.look(w);
+    const p = tally.report();
+    expect(p).toMatchObject({ damage: 50, regained: 20, casts: 2, hurt: { own: 7, friends: 6, enemies: 5, other: 4 }, lowConcentration: 0 });
+    expect(p.spells).toEqual([{ name: 'Beam', casts: 1, damage: 40 }, { name: 'Turret', casts: 1, damage: 10 }]);
+    expect(p.lowHealth).toBeCloseTo(30 / w.bodies.maxHp[0]);
+    expect(playerText(p)).toMatch(/^Player 1: lowest health \d+%, lowest Concentration 0%, spent no runes.*Dealt 50/);
+  });
+
+  it('counts a friend\'s spell that came late once, and nothing from before the try', () => {
+    const w = trip(2), tally = new FightTally(), cast = (who: number): void => { w.events.length = 0; w.events.push({ tick: w.clock[0], kind: 'cast', who, x: 0, y: 0, text: 'Rock', look: EL.earth }); };
+    const go1 = (fight: boolean, who = -1): void => { go(w, 1); if (who >= 0) cast(who); tally.step(w, fight); };
+    go1(true, 0); go1(true); w.clock[0]--; cast(0); w.events.push({ ...w.events[0], who: 1 }); tally.note(w); w.clock[0]++;
+    expect(tally.report(w).map((p) => p.casts)).toEqual([1, 1]);
+    tally.note(w); cast(1); tally.note(w);
+    expect(tally.done(w).map((p) => p.casts)).toEqual([1, 1]);
+    cast(0); tally.note(w); go1(true);
+    expect(tally.report(w).map((p) => p.casts)).toEqual([0, 0]);
+  });
+
+  it('counts the spell that began a fight, and drops what was long before', () => {
+    const w = trip(), tally = new FightTally();
+    const seconds = (n: number, fight: boolean, casts = false): void => go(w, 60 * n, () => { if (casts && w.clock[0] % 60 === 0) w.events.push({ tick: w.clock[0], kind: 'cast', who: 0, x: 0, y: 0, text: 'Rock', look: EL.earth }); tally.step(w, fight); });
+    seconds(1, false, true); seconds(10, false); seconds(1, false, true); seconds(2, true);
+    const [p] = tally.report(w);
+    expect(p.casts).toBe(1); expect(p.secs).toBeGreaterThan(2); expect(p.secs).toBeLessThan(10);
+  });
+
+  it('counts each try for itself, and a lone player\'s first fall as the same try', () => {
+    for (const seats of [1, 2]) {
+      const w = trip(seats), watch = new TripWatch(w), ends: News[] = [];
+      const look = (ticks: number): void => go(w, ticks, () => { for (const n of watch.step(w)) if (n.players?.length) ends.push(n); });
+      put(w, 'trap-0'); look(20);
+      for (let s = 0; s < seats; s++) w.bodies.hp[s] = -50;
+      look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(30);
+      expect(ends[0].players![0].lowHealth).toBe(0);
+      if (ends[1]) expect(ends[1].players![0].lowHealth).toBeGreaterThan(0);
+      expect(ends.map((n) => n.text.split(' ')[0]), `${seats}`).toEqual(seats === 1 ? ['Beaten:'] : ['Everybody', 'Beaten:']);
+    }
   });
 
   it('offers spots only ahead of the party', () => {

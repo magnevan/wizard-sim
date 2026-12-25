@@ -2,7 +2,7 @@
  * What the game master reads of a trip: the news as it happens (step), and the whole of it as text (text). Pure, and only
  * ever looks at the world. Healths are shares of one wizard's full health; places are u along the road.
  */
-import { FOE_STATS, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, markerOf, stopsNow, tripSpots, type StopNow, type World } from '@wizard-sim/sim';
+import { allDown, FOE_STATS, TRIP, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, markerOf, stopsNow, tripSpots, type StopNow, type World } from '@wizard-sim/sim';
 import { FightTally, playerText, type PlayerFight } from './fight-stats';
 import { foeName, stopName } from './moves';
 
@@ -58,15 +58,18 @@ export class TripWatch {
     for (const s of stopsNow(w)) if ('stop' in about ? s.spot < 0 && s.id === about.stop : s.spot === about.spot) { this.fights.delete(s.k); this.phases.set(s.k, STOP_PHASE.ahead); if (s.k === this.on) this.tally.reset(); }
   }
 
+  /** After a step that rollback made again: only what happened in it may differ. */
+  again(w: World): void { this.tally.note(w); }
+
   /** After a step of a trip's world. */
   step(w: World): News[] {
     const out: News[] = [], t = w.clock[0], b = w.bodies, say = (text: string, wake = false): void => { out.push({ tick: t, text, wake }); };
     const tell = (text: string, players: PlayerFight[]): void => { out.push({ tick: t, text: [text, ...players.map(playerText)].join('\n  '), wake: true, players }); };
     const fight = this.on === null ? undefined : this.fights.get(this.on);
-    let up = 0, here = 0;
+    let up = 0;
     for (let s = 0; s < MAX_SEATS; s++) {
       if (!w.seats.active[s]) continue;
-      here++; if (!b.downed[s]) up++;
+      if (!b.downed[s]) up++;
       const lost = Math.max(0, this.hp[s] - Math.max(0, b.hp[s])) / b.maxHp[s];
       if (fight) { fight.lost += lost; fight.low = Math.min(fight.low, Math.max(0, b.hp[s]) / b.maxHp[s]); }
       if (b.downed[s] !== this.down[s]) {
@@ -76,20 +79,21 @@ export class TripWatch {
       this.hp[s] = Math.max(0, b.hp[s]); this.down[s] = b.downed[s];
     }
     if (!this.wiped) this.tally.step(w, !!fight);
-    if (here && !up && !this.wiped) {
+    const beat = allDown(w); // (not a lone player's first fall: they get up where they lie)
+    if (beat && !this.wiped) {
       this.wiped = true;
       if (fight) fight.wipes++;
       tell(`Everybody is down${fight ? ` at ${fight.name}, ${clock(t - fight.from)} in` : ''}. They get up at its start and try again.`, fight ? this.tally.done(w) : []);
     }
-    if (up) this.wiped = false;
+    if (!beat) this.wiped = false;
     if (t % LOOK) return out;
     const stops = stopsNow(w);
-    let on: StopNow | null = null, near = Infinity;
+    let on: StopNow | null = null, stays: StopNow | null = null, near: number = TRIP.lay; // (one they ran past is not the one they are in)
     for (const s of stops) {
       const was = this.phases.get(s.k) ?? STOP_PHASE.ahead;
       this.phases.set(s.k, s.phase);
       if (s.phase === STOP_PHASE.fight) {
-        for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { const d = Math.hypot(b.x[i] - s.x, b.y[i] - s.y); if (d < near) { near = d; on = s; } }
+        for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { const d = Math.hypot(b.x[i] - s.x, b.y[i] - s.y); if (d < near) { near = d; on = s; } if (d < TRIP.lay && s.k === this.on) stays = s; }
         // (one they fell in goes on when they come back: its own count goes on too)
         if (was !== STOP_PHASE.fight && (!this.fights.has(s.k) || this.fights.get(s.k)!.secs !== null)) this.fights.set(s.k, { name: stopName(s.id), from: t, secs: null, lost: 0, low: 1, falls: 0, wipes: 0, size: s.size });
         if (was !== STOP_PHASE.fight) say(`A fight began: ${stopName(s.id)}, ${s.foes} enemies`);
@@ -101,7 +105,9 @@ export class TripWatch {
       }
     }
     if (on || this.on !== null) { this.quietFrom = t; this.saidQuiet = false; }
-    this.on = on ? on.k : null;
+    const k = (stays ?? on)?.k ?? null;
+    if (this.on !== null && k !== null && k !== this.on) this.tally.reset();
+    this.on = k;
     if (!this.saidQuiet && up && t - this.quietFrom > QUIET * SIM_HZ) { this.saidQuiet = true; say(`Quiet for ${QUIET} s, ${Math.round(this.party(w))} u along the road`, true); }
     return out;
   }

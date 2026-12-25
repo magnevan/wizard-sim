@@ -19,7 +19,9 @@ topic: Client and UI
 - The log is a file a day in `game/gm-log/`, ignored by git: the repo is public and it holds what players wrote.
 - `/__gm/` answers only this machine, and only with an `x-gm` header, which another site's page can't send to it.
 - At the end of every try at a fight each player's numbers come along: the lowest health, Concentration and runes, runes spent, casts, damage by spell and who hurt them (`src/gm/fight-stats.ts`). Falls and time alone don't tell a close fight from a careless one. The log keeps them as numbers, so trips can be compared.
-- A hit is credited to the player's last spell of that element, not simply the last spell as the F4 meters do: a turret or a burn often works on while another spell is cast.
+- A hit is credited to the player's last spell of that element, not simply the last spell as the F4 meters do: a turret or a burn often works on while a spell of another element is cast. Two spells of one element are not told apart, and a weapon's swings count for a spell.
+- Runes are what left the player, with the regrowth of each tick put back. Without that, what a held beam costs is hidden by what grows back.
+- Events are counted a second late, so that a friend's spell that rollback puts in afterwards replaces what was first seen of that tick.
 - A move is reported done when the world has counted it (`Trip.made`), since in a match it runs some ticks after it is sent.
 
 **Rejected.**

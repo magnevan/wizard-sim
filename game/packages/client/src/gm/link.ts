@@ -56,6 +56,9 @@ export class GmLink {
     this.send('gm:hello', d);
   }
 
+  /** After a step that rollback made again. */
+  stepAgain(): void { if (this.host.world.trip) this.watch?.again(this.host.world); }
+
   /** After every step the player saw. */
   step(): void {
     const w = this.host.world, t = w.clock[0];

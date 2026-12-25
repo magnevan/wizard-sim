@@ -374,7 +374,7 @@ void main() {
 }`;
 
 /** Dials: how the air behaves and how the flame is drawn. */
-export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, twist: 0.55, tint: 0, thick: 2.2, res: COARSE ? 0.42 : 0.5, step: COARSE ? 0.12 : 0.1 };
+export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, twist: 0.55, tint: 1, thick: 2.2, res: COARSE ? 0.42 : 0.5, step: COARSE ? 0.12 : 0.1 };
 
 type RT = THREE.WebGLRenderTarget;
 type Rest = [dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly { x: number; z: number; r: number; h: number }[], floor?: number];
@@ -515,10 +515,10 @@ export class FluidFlame {
     } else S.uShift.value.set(0, 0, 0);
     S.uBody.value.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.h); else v.set(0, 0, 0, 0); });
     S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; 
-    // what the runes change besides size and colour: one is a lazy, sooty lick of fire; five a fast, clean, spinning jet
+    // what the runes change besides size and colour: one is a lazy lick of fire (its smoke kept thin: a small flame is soon lost in it); five a fast, clean, spinning jet
     const hot = S.uHot.value, more = Math.max(0, hot - 0.5) * 2, less = Math.max(0, 0.5 - hot) * 2;
-    S.uRough.value = LOOK.rough * (1 + 0.5 * less - 0.45 * more); S.uSmoke.value = LOOK.smoke * (1 + 0.5 * less - 0.65 * more); S.uTwist.value = LOOK.twist * more;
-    S.uSpeed.value *= 1 - 0.3 * less + 0.2 * more; S.uLift.value *= 1 + 0.6 * less - 0.4 * more;
+    S.uRough.value = LOOK.rough * (1 + 0.5 * less - 0.45 * more); S.uSmoke.value = LOOK.smoke * (1 - 0.32 * less - 0.65 * more); S.uLife.value = LOOK.life * (1 + 0.5 * less); S.uTwist.value = LOOK.twist * more;
+    S.uSpeed.value *= 1 - 0.3 * less + 0.2 * more; S.uLift.value *= 1 + 0.2 * less - 0.4 * more;
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;
     const flip = (p: RT[]): void => { p.reverse(); };

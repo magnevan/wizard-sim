@@ -32,7 +32,7 @@ const ROCKS: readonly (readonly ['skerry-boulder' | 'dry-boulder' | 'skerry-toot
 /** u from their middle west to the sea's edge, puffs of snow thrown up as they go, and drops where they go in. */
 const TO_SEA = 5.6, PUFFS = 14, SPLASH = 160;
 /** What the coils' painted copper is multiplied by, since the storm's light turns it to brick; and u the pair stands up and out from the map's mark, on the arch's sill. */
-const COPPER = [1.15, 1.5, 1.0] as const, SET = { up: 0.45, out: 1.1 } as const;
+const COPPER = [1.05, 1.42, 0.92] as const, SET = { up: 0.45, out: 1.1 } as const;
 
 const ease = (k: number): number => { const e = Math.max(0, Math.min(1, k)); return e * e * (3 - 2 * e); };
 
@@ -123,7 +123,7 @@ export class HarborRockView {
     coil.traverse((c) => {
       const m = c as THREE.Mesh;
       m.castShadow = m.receiveShadow = true;
-      if (m.isMesh) { m.material = (m.material as THREE.MeshStandardMaterial).clone(); const own = m.material as THREE.MeshStandardMaterial; own.color.setRGB(...COPPER); own.metalness = 0.35; own.roughness = 0.45; }
+      if (m.isMesh) { m.material = (m.material as THREE.MeshStandardMaterial).clone(); const own = m.material as THREE.MeshStandardMaterial; own.color.setRGB(...COPPER); own.metalness = 0.5; own.roughness = 0.32; }
     });
     const other = coil.clone();
     coil.position.x = -COILS.out; other.position.x = COILS.out; other.rotation.y = 2.4;   // (so that no one sees they are the same)
@@ -230,7 +230,7 @@ export class HarborRockView {
           this.bolt([fx, this.floor(w, fx, fz), fz], k, 900 + j, 1.15);
         }
         const k = 1 - ease(at / LAMP.flash);
-        B.dot([lx, ly, lz], -7, 1.8 * k); B.dot(this.well, -3, 1.4 * k);
+        B.dot([lx, ly, lz], -7, 1.8 * k);
         size = 1.12 + 0.5 * ease(at / 0.25) - 1.7 * ease((at / LAMP.flash - 0.3) / 0.5); wild = 3;
       } else if (phase === LAMP_PHASE.dark && st[LS.hands]) {
         const k = Math.min(1, st[LS.hands] / T(LAMP.hands));

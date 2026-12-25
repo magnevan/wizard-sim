@@ -38,21 +38,22 @@ const cloud = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
           float n = n3(m + vec3(0.0, -uT * 0.6, 0.0)) * 0.62 + n3(m * 2.3 + vec3(uT * 0.7, 0.0, -uT * 0.5)) * 0.28 + n3(m * 5.1 - vec3(0.0, uT * 1.1, 0.0)) * 0.13;
           float thick = smoothstep(0.44, 0.64, n + 0.06 * (length(p) - 0.5)), rise = smoothstep(0.47, 0.72, n), flash = 0.0;
           for (int k = 0; k < ${FLASHES}; k++) { vec3 d = p - uF[k].xyz; flash += uF[k].w * exp(-dot(d, d) * 13.0); }
-          vec3 c = mix(vec3(0.012, 0.008, 0.06), vec3(0.12, 0.09, 0.40), rise * rise * clamp(0.55 + 0.55 * p.y - 0.25 * p.x + 0.25 * p.z, 0.12, 1.2)) + vec3(0.42, 0.34, 1.9) * flash * (0.45 + 0.95 * rise);
+          vec3 c = mix(vec3(0.010, 0.008, 0.035), vec3(0.085, 0.070, 0.23), rise * rise * clamp(0.55 + 0.55 * p.y - 0.25 * p.x + 0.25 * p.z, 0.12, 1.2)) + vec3(0.46, 0.40, 1.6) * flash * (0.45 + 0.95 * rise);
           float a = 1.0 - exp(-thick * ds * 5.0);
           lit += left * (c * a + vec3(0.5, 0.42, 1.9) * flash * ds * 0.55); left *= 1.0 - a;
           if (left < 0.02) break;
         }
-        lit += left * vec3(0.03, 0.02, 0.2);
+        lit += left * vec3(0.016, 0.012, 0.09);
       }
       // the thin bright skin, and the haze that frays off it
       float body = smoothstep(1.0, 0.93, e), skin = exp(-pow((e - 0.965) * 15.0, 2.0)) * 1.9 * pow(n2(dir * 4.0 + vec2(uT * 2.4, -uT * 1.7)), 2.4);
       float haze = exp(-max(0.0, e - 0.96) * 5.5) * step(0.96, e) * (0.30 + 0.55 * n2(dir * 4.0 + vec2(e * 3.0 - uT * 2.0, uT))) * smoothstep(1.5, 1.1, r);
-      gl_FragColor = vec4(lit * body * 0.93 + vec3(0.55, 0.46, 2.0) * skin + vec3(0.24, 0.16, 1.2) * haze * 0.55, clamp(body * 0.93 + skin * 0.3, 0.0, 1.0)) * uK;
+      gl_FragColor = vec4(lit * body * 0.93 + vec3(0.95, 0.90, 2.0) * skin + vec3(0.30, 0.25, 1.1) * haze * 0.55, clamp(body * 0.93 + skin * 0.3, 0.0, 1.0)) * uK;
     }`,
 });
 
-interface Arc { pts: V3[]; half: number; life: number; amp: number; age: number }
+/** An arc; `with`: where the ball had strayed to when it fired, if it goes with the ball. */
+interface Arc { pts: V3[]; half: number; life: number; amp: number; age: number; with: V3 | null }
 /** What runs down a coil: which (−1 or 1), u under the middle, how fast, how far round, which way, and where it gives out. */
 interface Run { side: number; y: number; pace: number; turn: number; way: number; stop: number; amp: number }
 
@@ -105,22 +106,27 @@ export class StormBall {
     const l = Math.hypot(x, y), k = l > 1.02 ? 1.02 / l : 1, z = Math.sqrt(Math.max(0, 1.04 - (l * k) ** 2)), X = x * k * R + this.stray[0], Y = y * k * R + this.stray[1], Z = z * R;
     return [X, Y * Math.cos(PITCH) + Z * Math.sin(PITCH), Z * Math.cos(PITCH) - Y * Math.sin(PITCH)];
   }
+  /** The other way about: where in that measure a point laid on it is. */
+  private back(p: V3, R: number): [number, number] { return [(p[0] - this.stray[0]) / R, (p[1] * Math.cos(PITCH) - p[2] * Math.sin(PITCH) - this.stray[1]) / R]; }
   /** u beside and above the ball's middle, as the screen shows it. */
   private flat(x: number, y: number): V3 { return [x, y * Math.cos(PITCH), -y * Math.sin(PITCH)]; }
-  private fire(pts: V3[], half: number, life: number, amp: number): void { if (this.arcs.length < 150) this.arcs.push({ pts, half, life, amp, age: 0 }); }
+  private fire(pts: V3[], half: number, life: number, amp: number, own = false): void { if (this.arcs.length < 150) this.arcs.push({ pts, half, life, amp, age: 0, with: own ? [this.stray[0], this.stray[1], 0] : null }); }
   private bolt(a: V3, b: V3, rough = 0.2): V3[] { return channel(a, b, some(0, 999), segsFor(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * 3, 4, 12), rough); }
 
   /** The arcs that crawl over it, a few long-lived ones among many quick ones, and the loops that spring off and fall back. */
   private skin(dt: number, R: number, wild: number): void {
     for (this.crawl -= dt; this.crawl < 0; this.crawl += some(0.012, 0.035) / (1 + wild)) {
-      const u = some(0, TAU), r = rnd() ** 0.38 * 0.97, d = some(0, TAU), long = some(0.45, 1.5), big = rnd() < 0.22, a = [Math.cos(u) * r, Math.sin(u) * r], n = big ? 9 : 6, pts: V3[] = [];
-      for (let i = 0, x = a[0], y = a[1], turn = d; i <= n; i++) { pts.push(this.on(x, y, R)); turn += some(-0.9, 0.9); x += (Math.cos(turn) * long) / n; y += (Math.sin(turn) * long) / n; }
-      this.fire(pts, (big ? 0.03 : 0.018) * R, big ? some(0.25, 0.5) : some(0.12, 0.3), big ? 1.1 : 0.8);
+      const u = some(0, TAU), r = rnd() ** 0.38 * 0.97, d = some(0, TAU), long = some(0.45, 1.5), big = rnd() < 0.22, a = [Math.cos(u) * r, Math.sin(u) * r], n = big ? 15 : 9, pts: V3[] = [];
+      for (let i = 0, x = a[0], y = a[1], turn = d; i <= n; i++) { pts.push(this.on(x, y, R)); turn += some(-0.6, 0.6); const kink = turn + (i % 2 ? 0.55 : -0.55) * some(0.3, 1.4); x += (Math.cos(kink) * long) / n; y += (Math.sin(kink) * long) / n; }
+      const life = big ? some(0.25, 0.5) : some(0.12, 0.3);
+      this.fire(pts, (big ? 0.017 : 0.014) * R, life, big ? 0.9 : 0.8, true);
+      // (thick where it starts, and forked)
+      if (big) { this.fire(pts.slice(0, 7), 0.027 * R, life, 0.9, true); const k = 5 + Math.floor(some(0, 5)), [px, py] = this.back(pts[k], R), l = some(0.2, 0.45), q = some(0, TAU); this.fire(Array.from({ length: 6 }, (_, i) => this.on(px + (Math.cos(q) * l * i) / 5 + (i ? some(-0.04, 0.04) : 0), py + (Math.sin(q) * l * i) / 5 + (i ? some(-0.04, 0.04) : 0), R)), 0.012 * R, life * 0.8, 0.8, true); }
     }
     if ((this.loop -= dt * (1 + wild)) < 0) {
       this.loop = some(0.05, 0.18);
       const a = some(0, TAU), w = some(0.35, 0.85) * (rnd() < 0.5 ? -1 : 1), h = some(1.18, 1.5 + 0.4 * wild), at = (q: number, k: number): V3 => { const p = this.flat(Math.cos(q) * R * k + this.stray[0], Math.sin(q) * R * k + this.stray[1]); return p; };
-      this.fire([...this.bolt(at(a, 1), at(a + w / 2, h)), ...this.bolt(at(a + w / 2, h), at(a + w, 1)).slice(1)], 0.022 * R, some(0.18, 0.4), 1);
+      this.fire([...this.bolt(at(a, 1), at(a + w / 2, h)), ...this.bolt(at(a + w / 2, h), at(a + w, 1)).slice(1)], 0.022 * R, some(0.18, 0.4), 1, true);
     }
   }
 
@@ -155,8 +161,10 @@ export class StormBall {
 
   /** Its arcs, into the batch the caller is filling. */
   draw(B: BoltBatch, c: V3): void {
-    const at = (p: V3): V3 => [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
-    for (const a of this.arcs) { const h = a.age / a.life; B.line(a.pts.map(at), a.half * 0.7, a.amp * (h < 0.22 ? 1 : 0.55 * (1 - h) ** 1.3 + 0.06)); }
+    for (const a of this.arcs) {
+      const h = a.age / a.life, dx = a.with ? this.stray[0] - a.with[0] : 0, up = a.with ? this.stray[1] - a.with[1] : 0, y = c[1] + up * Math.cos(PITCH), z = c[2] - up * Math.sin(PITCH);
+      B.line(a.pts.map((p): V3 => [p[0] + c[0] + dx, p[1] + y, p[2] + z]), a.half * 0.7, a.amp * (h < 0.22 ? 1 : 0.55 * (1 - h) ** 1.3 + 0.06));
+    }
   }
 
   hide(): void { this.card.visible = false; this.arcs = []; this.runs = []; this.last = -1; }

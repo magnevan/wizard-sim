@@ -218,6 +218,7 @@ export class WaterStream {
     swirlTo(t);
     this.lay(t);
     if ((this.swell -= dt) < 0) this.breaks();
+    const slow = Math.exp(-dt * 0.5), quick = Math.exp(-dt * 1.5);
     let live = 0, free = 0;
     for (let n = 0; n < N; n++) {
       const b = this.bits[n], j = n * 3, held = n < much * N;
@@ -236,18 +237,18 @@ export class WaterStream {
       b.along = (b.along + (speed[i] * b.pace * dt) / 0.95) % 1;
       const X = g[i * 3] + (g[m * 3] - g[i * 3]) * k + b.x * w, Y = g[i * 3 + 1] + (g[m * 3 + 1] - g[i * 3 + 1]) * k + b.y * w, Z = g[i * 3 + 2] + (g[m * 3 + 2] - g[i * 3 + 2]) * k + b.z * w;
       if (set) { at[j] = X; at[j + 1] = Y; at[j + 2] = Z; go[j] = go[j + 1] = go[j + 2] = 0; }
-      const loose = b.loose > 0, young = Math.min(1, b.age / JOINS);
+      const loose = b.loose > 0, young = Math.min(1, b.age / JOINS), firm = young * young * young;
       if (loose) { b.loose -= dt; free++; }
-      const pull = b.falls ? 0 : loose ? 7 : 5 + 57 * young ** 3, damp = b.falls ? 0.6 : loose ? 1.1 : 2.2 + 7.3 * young ** 3, stray = loose || b.falls ? 0.1 : 0.07 + 0.25 * (1 - young);
+      const pull = b.falls ? 0 : loose ? 7 : 5 + 57 * firm, damp = b.falls ? 0.6 : loose ? 1.1 : 2.2 + 7.3 * firm, stray = loose || b.falls ? 0.1 : 0.07 + 0.25 * (1 - young);
       swirlAt(at[j], at[j + 1], at[j + 2]);
       go[j] += ((X - at[j]) * pull - go[j] * damp + swirl.x * stray) * dt;
       go[j + 1] += ((Y - at[j + 1]) * pull - go[j + 1] * damp + swirl.y * stray - (b.falls ? 1.6 : loose ? 0.95 : 0)) * dt;
       go[j + 2] += ((Z - at[j + 2]) * pull - go[j + 2] * damp + swirl.z * stray) * dt;
       // the arms are never touched: what flies too far is turned back
-      const far = Math.hypot(at[j], at[j + 2]);
+      const far = Math.sqrt(at[j] * at[j] + at[j + 2] * at[j + 2]);
       if (far > OUT && young >= 1) { const q = ((far - OUT) * 60 * dt) / far; go[j] -= at[j] * q; go[j + 2] -= at[j + 2] * q; }
       for (let e = 0; e < 3; e++) { at[j + e] += go[j + e] * dt; run[j + e] = go[j + e] * (loose ? 0.12 : 1); }
-      b.foam *= Math.exp(-dt * (loose ? 0.5 : 1.5));
+      b.foam *= loose ? slow : quick;
       if (b.falls && at[j + 1] < floor) { b.age = -1; looks[j] = 0; continue; }
       looks[j] = b.r * (loose ? 0.86 : 1) * (0.35 + 0.65 * Math.min(1, b.age * 1.5));
       looks[j + 1] = b.foam + 0.1 * clamp((speed[i] - 0.36) / 0.1); looks[j + 2] = b.grain;

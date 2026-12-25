@@ -19,16 +19,18 @@ export function wander(seed: number, x: number): number {
 
 /** Three crossings of waves whose phases drift apart, so the swirl has no period. */
 const WAVES = Array.from({ length: 18 }, (_, i) => ({ at: some(0, TAU), pace: some(0.5, 1.4) * (1 + Math.floor(i / 6) * 0.7) })), PHASE = new Float64Array(18);
+/** Sines read from a table: a wind asks for eighteen a thing it blows. `x` counts in the table's steps. */
+const TURNS = 4096 / TAU, SINE = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / TURNS)), sin = (x: number): number => SINE[x & 4095], cos = (x: number): number => SINE[(x + 1024) & 4095];
 /** The wind that swirlAt() last read. */
 export const swirl = { x: 0, y: 0, z: 0 };
 /** Set the wind to time t, s: whoever reads it sets it first, once a frame. */
-export function swirlTo(t: number): void { for (let i = 0; i < 18; i++) PHASE[i] = WAVES[i].at + t * WAVES[i].pace; }
+export function swirlTo(t: number): void { for (let i = 0; i < 18; i++) PHASE[i] = ((WAVES[i].at + t * WAVES[i].pace) % TAU) * TURNS; }
 export function swirlAt(x: number, y: number, z: number): void {
-  let vx = 0, vy = 0, vz = 0, k = 22, a = 0.5;
+  let vx = 0, vy = 0, vz = 0, k = 22 * TURNS, a = 0.5;
   for (let p = 0; p < 18; p += 6) {
-    vx += a * (Math.sin(k * z + PHASE[p]) + Math.cos(k * 0.83 * y + PHASE[p + 1]));
-    vy += a * (Math.sin(k * x + PHASE[p + 2]) + Math.cos(k * 0.91 * z + PHASE[p + 3]));
-    vz += a * (Math.sin(k * 0.87 * y + PHASE[p + 4]) + Math.cos(k * 1.07 * x + PHASE[p + 5]));
+    vx += a * (sin(k * z + PHASE[p]) + cos(k * 0.83 * y + PHASE[p + 1]));
+    vy += a * (sin(k * x + PHASE[p + 2]) + cos(k * 0.91 * z + PHASE[p + 3]));
+    vz += a * (sin(k * 0.87 * y + PHASE[p + 4]) + cos(k * 1.07 * x + PHASE[p + 5]));
     k *= 1.93; a *= 0.55;
   }
   swirl.x = vx; swirl.y = vy; swirl.z = vz;

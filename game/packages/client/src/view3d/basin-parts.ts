@@ -75,6 +75,7 @@ export class WaterArms {
     return lean;
   });
   private readonly shaft: THREE.Mesh;
+  private last = 0;
 
   constructor() {
     basinModel('arm', (m) => {
@@ -92,14 +93,15 @@ export class WaterArms {
     this.group.add(way);
   }
 
-  /** `up`: how far the arms have come upright, 0 to 1; `turned`: s the shaft has been turning. */
-  sync(up: number, turned: number): void {
+  /** `up`: how far the arms have come upright, 0 to 1; `turns`: does the shaft; t: s. */
+  sync(up: number, turns: boolean, t: number): void {
     ARMS.forEach(([, inward, aside], n) => {
       const k = 1 - Math.max(0, Math.min(1, up * 1.5 - n * 0.25));   // (one after another)
       const e = k * k * (3 - 2 * k), l = this.arms[n];
       l.rotation.set(aside * e, 0, inward * e); l.position.y = -0.4 * (Math.abs(inward) + Math.abs(aside)) * e;   // (the foot's raised edge has gone into the broken paving as far as the other has come up)
     });
-    this.shaft.rotation.x = (turned * SHAFT.pace) % (Math.PI * 2);
+    if (turns) this.shaft.rotation.x = (this.shaft.rotation.x + Math.max(0, Math.min(0.1, t - this.last)) * SHAFT.pace) % (Math.PI * 2);
+    this.last = t;
   }
 }
 

@@ -1028,7 +1028,7 @@ export class View3D implements GameView {
   }
 
   /** `v`, whose small pictures the stage draws before each frame from now on. */
-  private withBefore<V extends { before: (r: THREE.WebGLRenderer) => void }>(v: V): V { this.spells.stage.before.add(v.before); return v; }
+  private withBefore<V extends { before: (r: THREE.WebGLRenderer, eye: THREE.Camera) => void }>(v: V): V { this.spells.stage.before.add(v.before); return v; }
 
   /** Render the scene now (a report's screenshot renders, then reads the canvas in the same task). */
   render(): void {

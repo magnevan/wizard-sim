@@ -3,7 +3,7 @@
  * their feet and work with both hands, harder as it comes; two threads of light in the machine's element run from their
  * hands into the part, thin at first and thick at the end; and as it is done they shove it home and rock back on their
  * heels. The store's doors are hauled to: leaning back, heave by heave, on the same light, pale and drawn taut to the leaf's edge.
- * The machine's own answer (vessels lighting, shields swinging up) is in its own view.
+ * The machine's own answer (water gathering, shields swinging up) is in its own view.
  *
  * How far it has come is the sim's. Kept here: only how far each wizard has eased into it, and the last shove, by its tick.
  * why: design/2026-12-24-mending-looks-like-work

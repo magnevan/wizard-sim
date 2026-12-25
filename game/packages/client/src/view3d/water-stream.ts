@@ -9,6 +9,7 @@
  * why: design/2026-12-25-five-sources-in-motion, code/2026-12-25-water-is-melted-small
  */
 import * as THREE from 'three';
+import { workAdd } from '@wizard-sim/sim';
 import { PITCH } from './camera3d';
 import { FX_U } from './fx/stage';
 import { rng } from '../world/foliage';
@@ -18,11 +19,13 @@ export const SIZE = 12.2;
 /** Bits of water, and points along the course. */
 const N = 1500, K = 150;
 /** The picture: how much of the course's space it covers, and its size in pixels. */
-const WIDE = 0.4, HIGH = 0.38, PW = 400, PH = 380;
+const WIDE = 0.4, HIGH = 0.45, PW = 400, PH = 450;
 /** How far out the water may fly before it is turned back: short of the arms. */
 const OUT = 0.108;
+/** What the picture's red adds to a depth, so that drops low at the back still count as there. */
+const BACK = '0.24';
 /** How far out from the middle the drops rise that hands call up, and s one takes to join the stream. */
-const RISE = 0.13, JOINS = 1.3;
+const RISE = 0.095, JOINS = 1.3;
 const TAU = Math.PI * 2;
 
 const rnd = rng(7), some = (a: number, b: number): number => a + rnd() * (b - a);
@@ -67,7 +70,7 @@ const lumps = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
       vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y; q = vec2(dot(q, vRun.xy), dot(q, vec2(-vRun.y, vRun.x)) * vRun.z);
       float r = dot(q, q); if (r > 1.0) discard;
       float w = (1.0 - r) * (1.0 - r);
-      gl_FragColor = vec4(0.16 + vZ + vLook.x * sqrt(1.0 - r) * 0.9, vLook.y * w, vLook.z * w, w);
+      gl_FragColor = vec4(${BACK} + vZ + vLook.x * sqrt(1.0 - r) * 0.9, vLook.y * w, vLook.z * w, w);
     }`,
 });
 /** One way of the melt (uD, a step in uv): the surface keeps its edges, and what is wide apart in depth doesn't run together. */
@@ -86,19 +89,20 @@ const melt = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
       gl_FragColor = vec4(w > 0.0 ? s.r / w : near, s.gba / soft);
     }`,
 });
-/** The water itself. Colours are mixed as the screen shows them, so what is behind is read through the tone map and the result is taken back through it. */
+/** The water itself. Colours are mixed as the screen shows them, so what is behind is read through about the tone map there is, and the result is taken back through it. */
 const look = (map: THREE.Texture): THREE.ShaderMaterial => new THREE.ShaderMaterial({
-  uniforms: { uMap: { value: map }, uT: { value: 0 }, uScene: FX_U.uScene, uRes: FX_U.uRes },
+  uniforms: { uMap: { value: map }, uT: { value: 0 }, uE: { value: 1 }, uScene: FX_U.uScene, uRes: FX_U.uRes },
   transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D uMap, uScene; uniform vec2 uRes; uniform float uT; varying vec2 v;
+  fragmentShader: `uniform sampler2D uMap, uScene; uniform vec2 uRes; uniform float uT, uE; varying vec2 v;
     const vec2 PX = vec2(${(1 / PW).toFixed(6)}, ${(1 / PH).toFixed(6)});
     float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-    vec3 shown(vec3 x) { return pow(clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }
-    vec3 light(vec3 c) { vec3 y = pow(clamp(c, 0.0, 0.985), vec3(2.2)), b = 0.59 * y - 0.03; return (b + sqrt(b * b + 4.0 * (2.51 - 2.43 * y) * 0.14 * y)) / (2.0 * (2.51 - 2.43 * y)); }
-    float up(vec2 q) { vec4 s = texture2D(uMap, q); return (s.r > 0.004 ? s.r : 0.16) + 0.02 * (1.0 - exp(-s.a * 0.55)) + 0.009 * (s.b - 0.4) * min(s.a, 1.0); }
+    vec3 shown(vec3 x) { x *= uE; return pow(clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); }
+    vec3 light(vec3 c) { vec3 y = pow(clamp(c, 0.0, 0.985), vec3(2.2)), b = 0.59 * y - 0.03; return (b + sqrt(b * b + 4.0 * (2.51 - 2.43 * y) * 0.14 * y)) / (2.0 * (2.51 - 2.43 * y) * uE); }
+    float up(vec2 q) { vec4 s = texture2D(uMap, q); return (s.r > 0.004 ? s.r : ${BACK}) + 0.02 * (1.0 - exp(-s.a * 0.55)) + 0.009 * (s.b - 0.4) * min(s.a, 1.0); }
     void main() {
+      vec2 pix = max(vec2(dFdx(v.x), dFdy(v.y)), 1e-6);   // (before any pixel is given up)
       vec4 s = texture2D(uMap, v); float edge = smoothstep(0.3, 0.5, s.a);
       if (edge <= 0.0) discard;
       vec2 e = PX * 1.4;
@@ -108,7 +112,7 @@ const look = (map: THREE.Texture): THREE.ShaderMaterial => new THREE.ShaderMater
       vec3 n = normalize(vec3(-clamp(rise / (e * vec2(${WIDE.toFixed(3)}, ${HIGH.toFixed(3)})), -3.5, 3.5), 1.15));
       float thick = min(s.a * 0.3, 2.6);
       // through it: the place behind, bent, and coloured by the water the light went through
-      vec2 bend = -n.xy * (0.02 + 0.03 * min(thick, 1.5)) / vec2(${WIDE.toFixed(3)}, ${HIGH.toFixed(3)}) / max(vec2(dFdx(v.x), dFdy(v.y)), 1e-6);
+      vec2 bend = -n.xy * (0.02 + 0.03 * min(thick, 1.5)) / vec2(${WIDE.toFixed(3)}, ${HIGH.toFixed(3)}) / pix;
       vec3 through = shown(min(textureLod(uScene, (gl_FragCoord.xy + bend) / uRes, 0.0).rgb, 8.0)) * exp(-thick * vec3(1.15, 0.24, 0.13));
       vec3 inner = mix(vec3(0.02, 0.36, 0.56), vec3(0.36, 0.9, 0.96), n.y * 0.5 + 0.5) * (1.0 - exp(-thick * 0.95));
       vec3 c = mix(through, inner, 0.42) + inner * 0.3;
@@ -128,6 +132,8 @@ const look = (map: THREE.Texture): THREE.ShaderMaterial => new THREE.ShaderMater
       gl_FragColor = vec4(light(c) * a, a);
     }`,
 });
+
+const SIGHT = new THREE.Frustum(), PV = new THREE.Matrix4(), BALL = new THREE.Sphere();
 
 export class WaterStream {
   /** In the effects' scene, its middle where the stream hangs. */
@@ -151,6 +157,8 @@ export class WaterStream {
   private swell = 1.2;
   private last = -1;
   private live = 0;
+  /** Was the card in the picture at the last frame: where nobody sees it, it stands still. */
+  private seen = true;
   private readonly geo = new THREE.BufferGeometry();
   private readonly lumpMat = lumps();
   private readonly meltMat = melt();
@@ -216,9 +224,10 @@ export class WaterStream {
   sync(much: number, t: number): void {
     if (much <= 0 && !this.live) { this.group.visible = false; this.last = -1; return; }
     this.group.visible = true;
+    if (!this.seen && this.last >= 0) { this.last = t; return; }
     const first = this.last < 0;
     // (found whole, as after a jump past its mending, it has been running all along)
-    if (first && much >= 1) { for (const b of this.bits) b.age = JOINS; this.lay(t); this.move(1e-4, t, much, true); for (let i = 40; i > 0; i--) this.move(1 / 30, t - i / 30, much, false); }
+    if (first && much >= 1) { for (const b of this.bits) b.age = JOINS; this.lay(t); this.move(1e-4, t, much, true); for (let i = 6; i > 0; i--) this.move(1 / 20, t - i / 20, much, false); }
     const dt = first ? 1 / 60 : clamp(t - this.last, 0, 0.05);
     this.last = t;
     if (dt > 0) this.move(dt, t, much, false);
@@ -266,12 +275,16 @@ export class WaterStream {
       looks[j + 1] = b.foam + 0.1 * clamp((speed[i] - 0.36) / 0.1); looks[j + 2] = b.grain;
     }
     this.live = live;
+    workAdd('water bits', live);
     this.stir += (clamp(free / (0.057 * N)) - this.stir) * (1 - Math.exp(-dt * 3));
   }
 
   /** Melt the bits into the card's picture: once a frame, before the world is drawn. */
-  melt(renderer: THREE.WebGLRenderer): void {
+  melt(renderer: THREE.WebGLRenderer, eye: THREE.Camera): void {
     if (!this.group.visible || !this.group.parent) return;
+    this.seen = SIGHT.setFromProjectionMatrix(PV.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)).intersectsSphere(BALL.set(this.group.position, 0.3 * SIZE));
+    if (!this.seen) return;
+    this.lookMat.uniforms.uE.value = renderer.toneMappingExposure;
     const keep = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear, [a, b] = this.targets, { uMap, uD } = this.meltMat.uniforms;
     renderer.autoClear = true; renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(a); renderer.render(this.inner, this.eye);

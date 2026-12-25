@@ -34,7 +34,7 @@ const FULL = 1.05, FIRST = 0.16;
 const SHEET = 17.7;
 /** The source's light: its colour, and how far out the web of it on the stone under the stream reaches, u. */
 const LIGHT = 0x35b4e6, GLOW = 2.65;
-/** The light the mended well throws on the steps and the grass: from the ring's middle and from in front of it (u out from the well, u up, how strong, how far it reaches). */
+/** The light the mended well throws on the steps and the grass: from between the arms and from in front of them (u out from the well, u up, how strong, how far it reaches). */
 const THROWS = [[0, 0, 2.6, 44, 6], [1.4, 2.8, 2.4, 12, 4]] as const;
 /** Clumps of sedge in the mud, u from the basin's middle, and the share of its water that hides them. */
 const SEDGE = [[-9.5, -8], [-4.5, -10.5], [4, -11.5], [-12.5, 1.5], [-6, 6.5], [1.5, 9.5], [9, 5.5], [-1, -4], [12, -3.5]] as const, DROWNED = 0.75;
@@ -130,7 +130,7 @@ export class BasinView {
   warded(): readonly Warded[] { return this.group.visible ? this.keeper.warded : []; }
 
   /** Before the world is drawn: the stream's own small picture (view3d.ts hands it to the effects' stage). */
-  readonly before = (r: THREE.WebGLRenderer): void => { if (this.group.visible) this.stream.melt(r); };
+  readonly before = (r: THREE.WebGLRenderer, eye: THREE.Camera): void => { if (this.group.visible) this.stream.melt(r, eye); };
 
   hide(): void { BARE_STEPS.value.z = 0; this.group.visible = this.stream.group.visible = false; this.scorch?.sync(0); this.burn.count = 0; }
 
@@ -154,7 +154,7 @@ export class BasinView {
     const foot = this.arms.group.position.copy(ground(...o.well));
     foot.y -= SOURCE.floor;   // (what stands there is the top of its steps)
     const steady = p > BASIN_PHASE.well, hands = Math.min(1, st[BA.hands] / T(BASIN.hands)), much = steady ? 1 : 0.85 * hands;
-    this.arms.sync(steady ? 1 : hands, p < BASIN_PHASE.lesson ? 0 : p > BASIN_PHASE.lesson ? t : basinTicks(w) / 60);
+    this.arms.sync(steady ? 1 : hands, p >= BASIN_PHASE.lesson, t);
     this.stream.group.position.set(o.well[0], foot.y + SOURCE.floor + SOURCE.hangs, o.well[1]);
     this.stream.sync(much, t);
     this.chain.group.position.copy(ground(o.well[0] + CHAIN_AT[0] - ARM_FOOT, o.well[1] + CHAIN_AT[1])).x += ARM_FOOT;

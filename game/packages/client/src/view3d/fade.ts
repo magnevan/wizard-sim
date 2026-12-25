@@ -20,8 +20,10 @@
  * tested by their walls' prisms (found once from their faces: the outline of a section through the wall, from foot to
  * top), so an eave or cornice reaching out over a wizard beside the wall doesn't count. A volume fades with the ones
  * that make its range with it (place.ts rangeLinks), all to the same ghost. Its materials are cloned the first time it's cut (kit pieces share theirs),
- * the clone's shader gets the cut, and the originals are handed back once the hole has closed.
- * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls
+ * and the originals are handed back once the hole has closed. A solid piece is drawn twice: first the depth of the pixels
+ * it keeps, in one small shader for all, then itself, with the program it always has, only where the depth is its own.
+ * Glass, and what moves its vertices, gets the cut in a copy of its shader instead.
+ * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls, code/2026-12-25-cut-by-depth
  */
 import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
@@ -131,6 +133,8 @@ const SHADOW_FRAG = `
   }`;
 
 interface Cutting {
+  /** the meshes that draw the depth of what is kept (depthMesh) */
+  marks: THREE.Mesh[];
   o: Occluder; k: { value: number }; mats: Map<THREE.Mesh, THREE.Material | THREE.Material[]>;
   /** a building's meshes' own shadow materials (mostly none), handed back with the rest */
   depth: Map<THREE.Mesh, THREE.Material | undefined>;
@@ -317,6 +321,65 @@ function cutMaterial(m: THREE.Material, k: { value: number }, vol: VolUniforms):
   };
   c.customProgramCacheKey = () => `${key()}|cut`;
   return c;
+}
+
+/**
+ * The first of a cut piece's two drawings: only the depth of the pixels it keeps. The piece itself then draws where the
+ * depth is its own (keptOnly), with the program it always has, so a cut needs no second copy of a wall's shader.
+ * why: code/2026-12-25-cut-by-depth
+ */
+function keepDepth(m: THREE.Material, k: { value: number }, vol: VolUniforms): THREE.Material {
+  const d = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, toneMapped: false, side: m.side });
+  d.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, CUT, { cutK: k }, vol);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', VOL_FRAG)}`);
+    volVertex(sh);
+  };
+  d.customProgramCacheKey = () => 'cut-depth';
+  return d;
+}
+/** A copy of a piece's material, with its program, that draws only where keepDepth has left the piece's own depth. */
+function keptOnly(m: THREE.Material): THREE.Material {
+  const c = m.clone(), key = m.customProgramCacheKey.bind(m);
+  if (m.defines) c.defines = { ...m.defines };
+  c.onBeforeCompile = (sh, r) => m.onBeforeCompile.call(m, sh, r);
+  c.customProgramCacheKey = key;
+  c.depthFunc = THREE.EqualDepth;
+  return c;
+}
+/** A shader patch that moves a vertex (what it adds: three's own steps are still `#include`s when it runs). */
+const MOVES = /\b(transformed|mvPosition|gl_Position)\b(\.\w+)?\s*[-+*/]?=[^=]/;
+const byDepth = new WeakMap<THREE.Material, boolean>();
+/** Whether `m` can be cut by depth: solid, and its vertices where a plain material would put them. The rest are cut in a copy of their shader (cutMaterial). */
+function cutsByDepth(m: THREE.Material): boolean {
+  let yes = byDepth.get(m);
+  if (yes === undefined) {
+    const s = m as THREE.MeshStandardMaterial;
+    yes = !!(s.isMeshStandardMaterial || (m as THREE.Material as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.Material as THREE.MeshBasicMaterial).isMeshBasicMaterial)
+      && !m.transparent && m.depthWrite && m.depthTest && m.depthFunc === THREE.LessEqualDepth && !m.alphaTest && !m.alphaToCoverage && !m.alphaHash && !m.polygonOffset && !s.displacementMap;
+    if (yes) {
+      const lib = THREE.ShaderLib[s.isMeshStandardMaterial ? 'standard' : (m as THREE.Material as THREE.MeshLambertMaterial).isMeshLambertMaterial ? 'lambert' : 'basic'];
+      const sh = { uniforms: { ...lib.uniforms }, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+      try { m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer); yes = !MOVES.test(sh.vertexShader) && !/\bdiscard\b/.test(sh.fragmentShader); } catch { yes = false; }
+    }
+    byDepth.set(m, yes);
+  }
+  return yes;
+}
+/** The mesh that draws keepDepth for `m`, just before it; `null` when none of its materials is cut by depth. */
+function depthMesh(m: THREE.Mesh, geo: THREE.BufferGeometry, k: { value: number }, vol: VolUniforms): THREE.Mesh | null {
+  const mats = [m.material].flat();
+  if (!mats.some(cutsByDepth)) return null;
+  const skip = new THREE.MeshBasicMaterial({ visible: false }), of = mats.map((t) => (cutsByDepth(t) ? keepDepth(t, k, vol) : skip)), mat = Array.isArray(m.material) ? of : of[0];
+  const inst = (m as THREE.InstancedMesh).isInstancedMesh ? m as THREE.InstancedMesh : null;
+  const d = inst ? new THREE.InstancedMesh(geo, mat, 0) : new THREE.Mesh(geo, mat);
+  if (inst) { (d as THREE.InstancedMesh).instanceMatrix = inst.instanceMatrix; (d as THREE.InstancedMesh).count = inst.count; }
+  d.name = 'cut-depth';
+  d.renderOrder = m.renderOrder - 0.5; d.frustumCulled = m.frustumCulled;
+  d.matrixAutoUpdate = d.matrixWorldAutoUpdate = false; d.matrixWorld = m.matrixWorld;   // (it stands where the piece does)
+  d.raycast = () => {};
+  return d;
 }
 
 /** The shadow pass's material for a cut piece: a volume's shadow thins as the volume does. */
@@ -540,18 +603,22 @@ export class Fader {
     const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, gate = { value: new Array<number>(MAX_VOLS).fill(0) };
     const volU = vol ? { cutVol: vol, cutGate: gate } : null;
     const depth = new Map<THREE.Mesh, THREE.Material | undefined>();
+    const marks: THREE.Mesh[] = [];
     o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh) return;
       const byVol = !!vol && !!m.geometry.getAttribute('fadeVol');   // a low building (hole) has no volumes, whatever its meshes carry
       mats.set(m, m.material);
-      const cut = (t: THREE.Material) => cutMaterial(t, k, byVol ? volU! : NO_VOLS);
+      const mark = depthMesh(m, m.geometry, k, byVol ? volU! : NO_VOLS);
+      if (mark) { mark.userData.of = m; marks.push(mark); }
+      const cut = (t: THREE.Material) => (cutsByDepth(t) ? keptOnly(t) : cutMaterial(t, k, byVol ? volU! : NO_VOLS));
       m.material = Array.isArray(m.material) ? m.material.map(cut) : cut(m.material);
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = cutShadow(volU!); }
     });
+    for (const d of marks) (d.userData.of as THREE.Mesh).add(d);   // (once the walk over the piece is done)
     const stub = vol ? stubOf(o.obj, vol, STUB_LOW) : null;
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
-    return { o, k, mats, depth, stub, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
+    return { marks, o, k, mats, depth, stub, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
 
   /**
@@ -581,15 +648,22 @@ export class Fader {
       const sig = `${casts}${m.receiveShadow}|${inst ? `i${!!inst.instanceColor}` : ''}|${Object.entries(m.geometry.attributes).map(([n, a]) => n + a.itemSize).sort().join()}`;
       // (its own, if it is being cut already)
       for (const mat of [cutting?.mats.get(m) ?? m.material].flat()) {
-        const key = `${mat.uuid}|${sig}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const geo = emptyTriangle(m.geometry), own = cutMaterial(mat, k, NO_VOLS);
-        const w = inst ? new THREE.InstancedMesh(geo, own, 1) : new THREE.Mesh(geo, own);
-        if (inst?.instanceColor) (w as THREE.InstancedMesh).setColorAt(0, new THREE.Color());
-        w.frustumCulled = false; w.receiveShadow = m.receiveShadow; w.castShadow = casts;
-        if (casts) w.customDepthMaterial = cutShadow(NO_VOLS);
-        group.add(w);
+        const tri = (key: string, dress: () => THREE.Material, colours: boolean, shadow: boolean) => {
+          if (seen.has(key)) return;
+          seen.add(key);
+          const geo = emptyTriangle(m.geometry), own = dress();
+          const w = inst ? new THREE.InstancedMesh(geo, own, 1) : new THREE.Mesh(geo, own);
+          if (inst?.instanceColor && colours) (w as THREE.InstancedMesh).setColorAt(0, new THREE.Color());
+          w.frustumCulled = false; w.receiveShadow = m.receiveShadow; w.castShadow = shadow;
+          if (shadow) w.customDepthMaterial = cutShadow(NO_VOLS);
+          group.add(w);
+        };
+        if (!cutsByDepth(mat)) { tri(`${mat.uuid}|${sig}`, () => cutMaterial(mat, k, NO_VOLS), true, casts); continue; }
+        // one cut by depth keeps the program it has: what is new is keepDepth's, the same for all, and its shadow's, which
+        // three also picks by the wearer's sides and pictures (WebGLShadowMap getDepthMaterial)
+        tri(`depth|${mat.side}|${!!inst}`, () => keepDepth(mat, k, NO_VOLS), false, false);
+        const { map, alphaMap } = mat as THREE.MeshStandardMaterial;
+        if (casts) tri(`shadow|${mat.side}|${mat.shadowSide}|${!!map}|${!!alphaMap}|${sig}`, () => keptOnly(mat), true, true);
       }
     });
     // and what stands in for a faded building's rooms, the same program for all
@@ -619,6 +693,7 @@ export class Fader {
   }
 
   private end(f: Cutting): void {
+    for (const d of f.marks) { d.removeFromParent(); for (const t of [d.material].flat()) t.dispose(); }
     for (const [m, orig] of f.mats) {
       for (const mt of Array.isArray(m.material) ? m.material : [m.material]) mt.dispose();
       m.material = orig;

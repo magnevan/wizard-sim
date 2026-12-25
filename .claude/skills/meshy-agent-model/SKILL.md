@@ -81,7 +81,8 @@ Look at it from all sides first. If the shape is wrong, fix the picture and go a
 - **A character:** the agent page also remeshes, rigs and adds library clips, at no cost on 2026-12-25.
   - A rig is refused above 300,000 faces, which every Meshy 7.5 character is over. Ask for a remesh to 20,000 triangles first (the card has a custom field).
   - Each rig opens a dialog: Rig Model, Next, check the joint markers, Confirm. Look at the groin marker: on three of six it sat at the waist and had to be dragged down.
-  - Remeshed and rigged files were not in the task list, so expect the page's own download and its save boxes (step 4).
+  - Library moves (get up, knock down, a hammer swing) go on the rigged character the same way. Their card says paid actions need approval, but none was charged. Idle finished without a file, six times out of six.
+  - Rigs and moves are not in the task list, but open by id (the remesh is only a step on the way; the rig carries it). To get the ids, open the model's 3D view on the page and run `performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('.glb')).map(n => n.split('?')[0])`; the id is the part after `tasks/`. A move appears there when it finishes. Then `meshy.py fetch <id> <out-dir> --rig` (the character, walk and run) or `--move` (one move; an out-dir each, since the file is always `animation.glb`). For `export.sh`, the rigged body with its moves is `output/<character>/clips.glb`, and each move added later is a file of its own there, named `attack-*`, `fall-*`, `guard-*` or `more-*.glb`.
   - Then [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
 - **A set piece:** `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
 

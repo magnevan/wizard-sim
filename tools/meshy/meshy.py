@@ -12,7 +12,7 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
   meshy.py actions [quadruped|biped]
   meshy.py list [N]          the newest N tasks (20), including ones made on Meshy's agent page
   meshy.py get <task-id>
-  meshy.py fetch <task-id> <out-dir>
+  meshy.py fetch <task-id> <out-dir> [--rig|--move]    --rig, --move: made on the agent page, which `list` leaves out
 
 Every create waits for the task (at most WAIT_S seconds), appends a line to
 <out-dir>/ledger.jsonl (task id, kind, input, credits) and then downloads its
@@ -151,7 +151,10 @@ def main(a):
     elif cmd == "get":
         print(json.dumps(call("GET", f"/v2/tasks/{a[1]}"), indent=1))
     elif cmd == "fetch":
-        print(fetch(call("GET", f"/v2/tasks/{a[1]}"), a[2]))
+        kind = "rigging" if "--rig" in a else "animations" if "--move" in a else None
+        t = call("GET", f"/v1/{kind}/{a[1]}" if kind else f"/v2/tasks/{a[1]}")
+        if kind: t["output"] = t.get("result")
+        print(fetch(t, a[2]) or f"no files; the task is {t.get('status')} {t.get('task_error') or ''}")
     elif cmd == "image":
         pic, outdir = a[1], a[2]
         if "--smart" in a:   # low poly, riggable as made: 15 credits textured

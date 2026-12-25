@@ -17,7 +17,7 @@ const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U;
 /** What lies along the road, in order: how far along (share of the road), its size, and how far off the road its middle is. */
 const STOPS = {
   camp: { at: 0.21, r: 17, off: 40 },
-  ambush: { at: 0.46, r: 20, off: 0 },
+  ambush: { at: 0.46, r: 27, off: 0 },
   town: { at: 0.69, r: 38, off: 0 },
   village: { at: 1, r: 58, off: 0 },
 };
@@ -226,12 +226,12 @@ const cuts = tracks.map((t) => t.gate).sort((a, b) => a - b);
 cuts.forEach((g, i) => { const b = g + 0.24, e = (cuts[i + 1] ?? cuts[0] + Math.PI * 2) - 0.24, k = Math.max(3, Math.round((e - b) / 0.32)); objects.push({ id: `palisade-${i}`, kind: 'fence', name: "the camp's palisade", style: 'paling', h: 1.9, pts: Array.from({ length: k + 1 }, (_, q) => at(...ring(camp, b + ((e - b) * q) / k, camp.r - 1.6))) }); });
 for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(camp, d, o), 1.4, { turn: 'E' });
 
-// the ambush: a cart stands across the road, and they wait behind what lies beside it
+// the ambush: a cart stands across the road, and they wait past the edge of the screen from the cart: some up the road, the rest up the slope behind you
 const trap = spot.ambush;
 mark('trap', ...trap.on, 0);
 put('dress.cart', ...beside(trap, 3, 0), 1.4, { turn: 'E', keep: -9, name: 'the cart left on the road' });
 for (const [d, o] of [[5, -3], [8, 4]]) put('dress.crates', ...beside(trap, d, o), 1, { keep: -9 });
-[[-8, 11], [-1, 12.5], [7, 12], [12, 10], [-6, -10], [8, -10.5]].forEach(([d, o], i) => { put(i % 2 ? 'dress.mossy-log' : 'dress.dry-boulder', ...beside(trap, d, o - Math.sign(o) * 3.4), 1.3, { turn: 'E' }); mark(`trap-${i}`, ...beside(trap, d, o), 0.8); });
+[[23, 0.5], [25, 2.5], [24, -2], [-4, 21.5], [1, 22.5], [-1.5, 21]].forEach(([d, o], i) => mark(`trap-${i}`, ...beside(trap, d, o), 0.8));
 
 /** Houses along the road through a place, their doors to it: closest together at its middle, with the square left open. */
 function houses(s, most, kinds, square, extra) {

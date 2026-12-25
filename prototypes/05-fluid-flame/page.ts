@@ -89,7 +89,7 @@ const hand = new THREE.Vector3();
 function flow(dt: number): void {
   const s = sprays(w).find((x) => x.seat === 0 && x.kind === 'fire') ?? null, b = w.bodies, p = bodies.castAt(0, hand);
   const near: { x: number; z: number; r: number; h: number }[] = [];
-  for (let i = MAX_SEATS; i < b.kind.length && near.length < 8; i++) if (b.kind[i]) near.push({ x: b.x[i], z: b.y[i], r: b.r[i] * 1.05, h: b.r[i] * 3.4 });
+  for (let i = MAX_SEATS; i < b.kind.length && near.length < 8; i++) if (b.kind[i]) near.push({ x: b.x[i], z: b.y[i], r: b.r[i] * 1.25, h: b.r[i] * 3.6 });
   flame.step(renderer, dt, s, p ? [p.x, p.y, p.z] : null, near);
 }
 const HIDE = /^spray\.(smoke|glow|puffs|core|embers)$/;
@@ -126,7 +126,9 @@ show();
 
 if (FILM) {
   // for film.mjs: the clock stands still until asked
-  Object.assign(window, { run: (n: number) => { for (let i = 0; i < n; i++) { tick(); if (i % 4 === 3) draw(); } draw(); }, setFire: (on: boolean) => { firing = on; if (on) recast(); }, setAim: (x: number, y: number) => { aim.x = x; aim.y = y; touched = true; }, LOOK, setFluid: (v: boolean) => { fluid = v; }, grab: () => renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1], ready: true });
+  Object.assign(window, { run: (n: number) => { for (let i = 0; i < n; i++) { tick(); if (i % 4 === 3) draw(); } draw(); }, setFire: (on: boolean) => { firing = on; if (on) recast(); }, setAim: (x: number, y: number) => { aim.x = x; aim.y = y; touched = true; }, LOOK, setFluid: (v: boolean) => { fluid = v; }, // milliseconds a frame, one tick each, waiting for the graphics card (a pixel read back) so that its work counts; [middle, slowest of 20]
+    bench: (n: number) => { const gl = renderer.getContext(), px = new Uint8Array(4), ms: number[] = []; for (let i = 0; i < n; i++) { const t = performance.now(); tick(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(performance.now() - t); } ms.sort((x, y) => x - y); return [ms[n >> 1], ms[Math.floor(n * 0.95)]]; },
+    gpu: () => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; }, grab: () => renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1], ready: true });
 } else {
   let last = performance.now(), acc = 0, shown = 0, since = last;
   const loop = (): void => {

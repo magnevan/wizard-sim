@@ -376,9 +376,15 @@ function slide(w: World, i: number, ux: number, uy: number): [number, number] {
 const LOOK = 4;
 /** Cells each way from itself that it searches for a way round (a patch 24 u across). */
 const ROUND = 24;
+/** Cells nearer the target that the way out of a patch must end, to be taken. */
+const GAIN = 12;
 // Scratch for wayRound (not state: it follows from the room's rock and two positions, and is used up at once).
 const PATCH = 2 * ROUND + 1;
 const patchField = new Int32Array(PATCH * PATCH), patchRock = new Uint8Array(PATCH * PATCH), patchPath = new Int32Array(PATCH * PATCH);
+// The ways out found lately, kept outside state like the rock marks: each follows from the rock grid and the two
+// cells alone, so a goblin that stays in its cell floods its patch once, and a restored world finds the same ways.
+const WAYS_OUT_KEPT = 509;
+const waysOut: { rock: Uint8Array; key: number; path: Int32Array }[] = [];
 
 /** Does a cast wall or a glass that stops body `i` reach into the box x0..x1, y0..y1? */
 function walledIn(w: World, i: number, x0: number, y0: number, x1: number, y1: number): boolean {
@@ -402,14 +408,35 @@ function wayRound(w: World, i: number, tx: number, ty: number): [number, number]
   const lim = STRUCT.wallThickness + b.r[i];
   if (clearRock(w, x, y, x + (tx - x) * ahead, y + (ty - y) * ahead, lim)) return undefined;
   if (walledIn(w, i, x - ROUND * CELL, y - ROUND * CELL, x + ROUND * CELL, y + ROUND * CELL)) return undefined;
-  const gw = w.dims.gw, gh = w.dims.gh, pw = Math.min(PATCH, gw), ph = Math.min(PATCH, gh), rock = terrainRock(w);
-  const cx = gridX(w, x), cy = gridY(w, y);
+  const path = wayOut(w, gridX(w, x), gridY(w, y), gridX(w, tx), gridY(w, ty));
+  if (!path.length) return undefined;
+  // the farthest cell of the way in clear view of the enemy
+  let k = 0;
+  while (k < path.length - 1 && !clearRock(w, x, y, centreX(w, path[k]), centreY(w, path[k]), lim)) k++;
+  return [centreX(w, path[k]), centreY(w, path[k])];
+}
+
+/**
+ * The cells of the way out of the patch about cell (cx, cy) towards cell (tx, ty), farthest first; empty when there is
+ * none worth taking.
+ */
+function wayOut(w: World, cx: number, cy: number, tx: number, ty: number): Int32Array {
+  const gw = w.dims.gw, gh = w.dims.gh, rock = terrainRock(w), key = (cy * gw + cx) * gw * gh + ty * gw + tx;
+  const slot = key % WAYS_OUT_KEPT, seen = waysOut[slot];
+  if (seen && seen.rock === rock && seen.key === key) return seen.path;
+  const path = floodPatch(w, rock, cx, cy, tx, ty);
+  waysOut[slot] = { rock, key, path };
+  return path;
+}
+
+function floodPatch(w: World, rock: Uint8Array, cx: number, cy: number, tx: number, ty: number): Int32Array {
+  const gw = w.dims.gw, gh = w.dims.gh, pw = Math.min(PATCH, gw), ph = Math.min(PATCH, gh), none = new Int32Array(0);
   const ox = Math.max(0, Math.min(gw - pw, cx - ROUND)), oy = Math.max(0, Math.min(gh - ph, cy - ROUND));
   for (let ly = 0; ly < ph; ly++) patchRock.set(rock.subarray((oy + ly) * gw + ox, (oy + ly) * gw + ox + pw), ly * pw);
   const start = (cy - oy) * pw + cx - ox;
   dijkstra(patchField, patchRock, 0, pw, ph, start);
   workAdd('nav.round', pw * ph);
-  const gx = gridX(w, tx) - ox, gy = gridY(w, ty) - oy;
+  const gx = tx - ox, gy = ty - oy;
   let best = -1, cost = INF;
   for (let c = 0; c < pw * ph; c++) {
     if (patchField[c] >= INF) continue;
@@ -419,12 +446,15 @@ function wayRound(w: World, i: number, tx: number, ty: number): [number, number]
     const all = patchField[c] + 10 * len(gx - lx, gy - ly);
     if (all < cost) { cost = all; best = c; }
   }
-  if (best < 0 || best === start) return undefined;
-  // back down the flood to the start, then the farthest cell of that path in clear view of the enemy
+  if (best < 0 || best === start) return none;
+  // A way out that ends no nearer is no way round: taking it, he turns back at the next cell and twitches on the spot
+  const blx = best % pw, bly = (best - blx) / pw;
+  if (len(gx - blx, gy - bly) > len(gx - (cx - ox), gy - (cy - oy)) - GAIN && !(blx === gx && bly === gy)) return none;
+  // back down the flood to the start
   let n = 0;
   for (let c = best; c !== start;) {
-    patchPath[n++] = c;
     const lx = c % pw, ly = (c - lx) / pw;
+    patchPath[n++] = (oy + ly) * gw + ox + lx;
     let next = c;
     for (let q = 0; q < 8; q++) {
       const nx = lx + NBX[q], ny = ly + NBY[q];
@@ -435,10 +465,7 @@ function wayRound(w: World, i: number, tx: number, ty: number): [number, number]
     if (next === c) break;
     c = next;
   }
-  const atX = (c: number) => centreX(w, ox + (c % pw)), atY = (c: number) => centreY(w, (oy + Math.floor(c / pw)) * gw);
-  let k = 0;
-  while (k < n - 1 && !clearRock(w, x, y, atX(patchPath[k]), atY(patchPath[k]), lim)) k++;
-  return [atX(patchPath[k]), atY(patchPath[k])];
+  return patchPath.slice(0, n);
 }
 
 /** The unit direction from body `i` to a spot on its way round, turned along the rock it touches. */

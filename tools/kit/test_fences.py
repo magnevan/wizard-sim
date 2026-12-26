@@ -36,12 +36,12 @@ class Gates(unittest.TestCase):
         return laid, found
 
     def test_gate_near_an_end_is_kept(self):
-        for style in ('field', 'garden', 'paling', 'railing'):
+        for style in ('field', 'garden', 'paling', 'stakes', 'railing'):
             laid, found = self.kept_or_reported(style, [[2, 3], [6, 3]], [dict(at=[5.15, 3])])
             self.assertEqual(len(laid[0]), 1, style)
 
     def test_gate_near_a_corner_or_another_gate(self):
-        for style in ('field', 'garden', 'paling', 'railing'):
+        for style in ('field', 'garden', 'paling', 'stakes', 'railing'):
             for at in ([[4.1, 3]], [[6, 3.4]], [[3.6, 3], [5.0, 3]], [[5.8, 3]]):
                 self.kept_or_reported(style, [[2, 3], [6, 3], [6, 9]], [dict(at=a) for a in at])
 

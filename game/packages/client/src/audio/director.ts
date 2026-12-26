@@ -18,7 +18,7 @@ import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
-  ARCHETYPES, JOBS, STATUS_BIT, guardUp,
+  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
@@ -26,6 +26,7 @@ import {
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
+import type { Underfoot } from '../world/kit-ground';
 import { CampSounds } from './camp-sounds';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
@@ -534,6 +535,16 @@ export class SoundDirector {
     }
   }
 
+  /** What lies under a foot at (x, y), from the view: the sim only knows water. */
+  underfoot: ((x: number, y: number) => Underfoot) | null = null;
+  /** What a wizard steps on: a puddle or low water by the sim, else the ground as it's drawn. */
+  private floorAt(w: World, x: number, y: number): Underfoot {
+    const c = cellAt(w, x, y);
+    if (c >= 0 && (w.surf.kind[c] === SURF.water || w.terrain.water[c])) return 'water';
+    const on = c >= 0 && w.surf.kind[c] === SURF.ice ? 'stone' : this.underfoot?.(x, y) ?? 'stone';
+    return on === 'water' ? 'stone' : on; // (the sea where one can walk on it is ice or a deck)
+  }
+
   /** Footfalls by distance walked: wizards and brutes (a whole wave's feet would be noise). */
   private watchFeet(w: World): void {
     const b = w.bodies, n = b.kind.length;
@@ -548,7 +559,7 @@ export class SoundDirector {
       if (this.walked[i] >= (heavy ? STRIDE * 1.6 : STRIDE)) {
         this.walked[i] = 0;
         const x = b.x[i], y = b.y[i];
-        this.ask('foot', x, y, () => composeFootstep(this.rand, heavy ? ENEMY_NAME[b.arch[i]] : null), 1, false, '', this.isMine(i) ? TIER.near : TIER.back);
+        this.ask('foot', x, y, () => composeFootstep(this.rand, heavy ? ENEMY_NAME[b.arch[i]] : null, heavy ? 'stone' : this.floorAt(w, x, y)), 1, false, '', this.isMine(i) ? TIER.near : TIER.back);
       }
     }
   }

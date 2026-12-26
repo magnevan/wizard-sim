@@ -13,6 +13,7 @@ import { clamp, pick, runeMod, seeded, type Rand } from './variation';
 import { deal, takeOf, type Family } from './vary';
 import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
 import { castLayers, clipLayer, clipPlan, heldLayers, stopLayers } from './spell-clips';
+import type { Underfoot } from '../world/kit-ground';
 import { INF, realOf } from '../infusion-beats';
 
 export interface Layer {
@@ -289,7 +290,7 @@ export function composeInteraction(kind: Interaction, rand: Rand = Math.random):
   switch (kind) {
     case 'cancel': return many('cancel', 0, ['y-cancel', 0.7], ['y-hiss', 0.22, 1.5]);
     case 'douse': return many('douse', 0.03, ['y-hiss', 0.75], [pick(['water-splash-2', 'water-splash-3'], rand), 0.5, 1.2]);
-    case 'steam': return many('steam', 0.05, ['y-hiss', 0.9, 0.8], ['water-gurgle', 0.3, 1.3]);
+    case 'steam': return said('steam', ['steam-puff', 4, 0.68], rand, 0.05);
     case 'freeze': return many('freeze', 0.04, ['y-frost-snap', 0.62, 0.78 + rand() * 0.2]);
     case 'shatter': return many('shatter', 0.06, [pick(['ice-hit-2', 'ice-hit-3', 'ice-hit-4'], rand), 1, 0.85], ['y-sub', 0.55], ['ice-hit-1', 0.6, 1.3, 0.04]);
   }
@@ -362,9 +363,15 @@ export const composeBench = (n: number): Plan => one('bench', 'lantern-light', 0
 
 export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5], ['punch-heavy-1', 0.7]);
 
-export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null): Plan => {
+/** A wizard's steps on ground that isn't stone. why: design/2026-12-26-steps-by-the-ground */
+const STEPS: Readonly<Record<Exclude<Underfoot, 'stone'>, Takes>> = {
+  grass: ['foot-grass', 8, 0.18], dirt: ['foot-dirt', 8, 0.15], leaves: ['foot-leaves', 8, 0.16], snow: ['foot-snow', 8, 0.16], water: ['foot-water', 6, 0.17],
+};
+export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null, on: Underfoot = 'stone'): Plan => {
   const step = voiceOf(by)?.step;
-  return step ? said(`foot:${by}`, step, rand) : one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
+  if (step) return said(`foot:${by}`, step, rand);
+  if (on === 'stone') return one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
+  return said(`foot:${on}`, STEPS[on], rand);
 };
 
 export type EnemyKind = keyof typeof VOICES;
@@ -546,7 +553,7 @@ export const composeConcLow = (): Plan => ({ name: 'conc:low', wet: 0, layers: [
 export const composeDispel = (): Plan => one('cast:dispel', 'd-dispel-unravel', 0.7, 1, 0.1);
 export const composeCoatSpent = (): Plan => one('field:coat-spent', 'd-coat-fizzle', 0.7);
 export const composeChargeBurst = (): Plan => many('wall:charge-burst', 0.1, ['d-charged-burst', 0.8], ['y-sub', 0.35]);
-export const composeBoil = (): Plan => one('zone:boil', 'd-steam-hiss', 1, 1, 0.05);
+export const composeBoil = (rand: Rand = Math.random): Plan => said('zone:boil', ['steam-boil', 2, 0.85], rand, 0.05);
 
 /** The director reads a text event's banner into one of these. */
 export const composeStinger = (kind: 'wave' | 'clear' | 'lose'): Plan => one(`stinger:${kind}`, `y-${kind}`, 0.5, 1, 0.1);
@@ -554,7 +561,7 @@ export const composeStinger = (kind: 'wave' | 'clear' | 'lose'): Plan => one(`st
 /** Water left falling on the ground, and its last drops. */
 export const composeRain = (): Plan => clipPlan('zone:rain', 'rain-place-loop', Math.random);
 export const composeRainStop = (): Plan => clipPlan('stop:rain', 'rain-place-stop', Math.random);
-export const composeSteamCloud = (): Plan => ({ name: 'zone:steam', wet: 0, layers: [{ clip: 'y-steam', gain: 0.36, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
+export const composeSteamCloud = (): Plan => ({ name: 'zone:steam', wet: 0, layers: [{ clip: 'steam-cloud-loop', gain: 0.3, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
 /** Each new patch gets its own starting point, even when several appear together. */
 export function composeFrostFog(rand: Rand = Math.random): Plan {
   const ground = kitOf('cold')?.ground;

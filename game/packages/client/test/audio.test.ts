@@ -213,6 +213,7 @@ function everyPlan(): Plan[] {
     out.push(composeCrystalFlash(), composeRingClang(1), composeRingClang(2), composeRingClang(3, true), composeGateOpen(), composeDoorsShut(), composeWave(r), composeLampOut(r), composeSoldiers(), composePaneHit(r), composePaneBurst(), composePaneUp(), composeFloeGrind(), composeFloeSinks(), composeRoadOpens(), composeEvening(r), composeCheer(), composeCheerAfter(), composeRainStop());
     for (const el of ['fire', 'cold', 'life', 'shield'] as const) out.push(composeCaster(el));
     for (const make of ROAD) out.push(make(r));
+    for (const on of ['grass', 'dirt', 'leaves', 'snow', 'water'] as const) out.push(composeFootstep(r, null, on));
     for (const who of ['goblin', 'brute'] as const) for (let n = 0; n < CRIES[who].gains.length; n++) out.push(composeCry(who, n, 1, 0));
   }
   return out;

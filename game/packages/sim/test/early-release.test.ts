@@ -31,8 +31,9 @@ describe('a held spell let go early gives runes back', () => {
     expect(spent('arcane', ['arcane', 'arcane'], free / 2)).toBeCloseTo(1, 1);
     expect(spent('fire', ['fire', 'fire'], free / 2)).toBeCloseTo(1, 1);
   });
-  it('a tap still spends channelLeast, and the whole free time all of it', () => {
-    expect(spent('fire', ['fire'], 0)).toBeCloseTo(RHYTHM.channelLeast, 5);
+  it('let go in the wind-up it costs nothing, a tap channelLeast, the whole free time all of it', () => {
+    expect(spent('fire', ['fire'], 0)).toBeCloseTo(0, 5);
+    expect(spent('fire', ['fire'], 1)).toBeCloseTo(RHYTHM.channelLeast, 5);
     expect(spent('fire', ['fire'], free - 1)).toBeGreaterThan(0.97);
   });
   it('an Ice stream gives back Water and Cold', () => {

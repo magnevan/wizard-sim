@@ -134,7 +134,7 @@ const SELF: Partial<Record<Element, { line: string; more?: string; hurts?: true 
   arcane: { line: 'Removes the magic on you, good and bad.', more: 'That includes your own wards, auras and Haste.' },
   steam: { line: 'You scald yourself.', more: 'It doesn\'t hide you.', hurts: true },
   earth: { line: 'You hit yourself with a rock.', hurts: true },
-  fire: { line: 'Dries you off, however soaked, or sets you alight if you weren\'t wet.', hurts: true },
+  fire: { line: 'You set yourself alight, or dry off completely if you are wet.', hurts: true },
   ice: { line: 'You stab yourself with ice.', more: 'If you are wet it freezes you solid.', hurts: true },
 };
 

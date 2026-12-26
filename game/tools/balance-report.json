@@ -4047,13 +4047,13 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 5.8,
-   "clearedMin": 5,
+   "cleared": 5,
+   "clearedMin": 3,
    "clearedMax": 7,
    "downs": 8,
    "wipes": 2.5,
-   "kills": 43.5,
-   "damageTaken": 1761.8,
+   "kills": 40.3,
+   "damageTaken": 1853,
    "clearSeconds": [
     10.4,
     10.9,
@@ -4066,89 +4066,89 @@
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 5.5,
+   "cleared": 4.5,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 5.8,
-   "wipes": 2,
-   "kills": 45.3,
-   "damageTaken": 1912.8,
+   "downs": 4,
+   "wipes": 1,
+   "kills": 38.5,
+   "damageTaken": 2066,
    "clearSeconds": [
     10.4,
     12.9,
-    8
+    8,
+    53.8
    ]
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 7.3,
-   "clearedMin": 6,
-   "clearedMax": 9,
-   "downs": 5.5,
-   "wipes": 1.5,
-   "kills": 53,
-   "damageTaken": 2048.8,
+   "cleared": 7,
+   "clearedMin": 7,
+   "clearedMax": 7,
+   "downs": 5.3,
+   "wipes": 1.8,
+   "kills": 55.5,
+   "damageTaken": 1867.8,
    "clearSeconds": [
     10.4,
     9.9,
     10.1,
-    42,
-    24.9,
-    27.9,
-    16
+    42.1,
+    13.2,
+    27.8,
+    9.4
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 4,
+   "cleared": 4.3,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 10.8,
-   "wipes": 4.8,
-   "kills": 36.8,
-   "damageTaken": 1824.5,
+   "downs": 9.8,
+   "wipes": 4,
+   "kills": 32.8,
+   "damageTaken": 1861.5,
    "clearSeconds": [
     10.4,
     12.8,
     8.7,
-    23,
-    13.5
-   ]
-  },
-  {
-   "name": "enemies 1.5x tougher",
-   "cleared": 4,
-   "clearedMin": 3,
-   "clearedMax": 5,
-   "downs": 8,
-   "wipes": 2.8,
-   "kills": 32,
-   "damageTaken": 2021.8,
-   "clearSeconds": [
-    14.7,
-    18.6,
-    14.4,
-    25.3,
+    40,
     17.5
    ]
   },
   {
+   "name": "enemies 1.5x tougher",
+   "cleared": 3.3,
+   "clearedMin": 3,
+   "clearedMax": 4,
+   "downs": 7.3,
+   "wipes": 2.8,
+   "kills": 35,
+   "damageTaken": 2149,
+   "clearSeconds": [
+    14.7,
+    18.6,
+    14.4,
+    34
+   ]
+  },
+  {
    "name": "heavier casts (windup x2)",
-   "cleared": 6,
-   "clearedMin": 5,
+   "cleared": 5.3,
+   "clearedMin": 3,
    "clearedMax": 7,
    "downs": 6,
    "wipes": 1.8,
-   "kills": 43.8,
-   "damageTaken": 1823,
+   "kills": 35.3,
+   "damageTaken": 2140.5,
    "clearSeconds": [
     14.4,
     20.5,
     10.5,
-    31.7,
-    16.1,
-    46.8,
-    68.8
+    31.8,
+    19.7,
+    43.4,
+    38.1
    ]
   }
  ],
@@ -4163,15 +4163,15 @@
   {
    "seed": 2,
    "cleared": 1,
-   "fell": true,
+   "fell": false,
    "clearSeconds": "15",
-   "minHp": 0
+   "minHp": 3
   },
   {
    "seed": 3,
-   "cleared": 1,
+   "cleared": 3,
    "fell": true,
-   "clearSeconds": "16",
+   "clearSeconds": "16 26 23.7",
    "minHp": 0
   },
   {
@@ -4190,9 +4190,9 @@
   },
   {
    "seed": 6,
-   "cleared": 1,
+   "cleared": 3,
    "fell": true,
-   "clearSeconds": "14",
+   "clearSeconds": "14 23.5 22.7",
    "minHp": 0
   },
   {
@@ -4205,9 +4205,9 @@
   {
    "seed": 8,
    "cleared": 1,
-   "fell": true,
+   "fell": false,
    "clearSeconds": "15.3",
-   "minHp": 0
+   "minHp": 3
   }
  ]
 }

@@ -625,8 +625,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const spec = specOf(w, i);
       if (!act) { toRecovery(w, i); break; } // a stun breaks it; its runes are spent
       if (!(held & BTN.force)) {
-        // Let go inside the free time: what is left of it comes back in runes (RHYTHM.channelLeast). A fixture's stream is paid in full.
-        if (!possessed(w, i)) refundUnspent(w, i, spec, Math.min(1, Math.max(RHYTHM.channelLeast, s.chanTicks[i] / T(RHYTHM.naturalChannel))));
+        // Let go inside the free time: what is left of it comes back in runes (RHYTHM.channelLeast), and all of it when nothing left your hands. A fixture's stream is paid in full.
+        if (!possessed(w, i)) refundUnspent(w, i, spec, s.chanTicks[i] ? Math.min(1, Math.max(RHYTHM.channelLeast, s.chanTicks[i] / T(RHYTHM.naturalChannel))) : 0);
         toRecovery(w, i); break;
       }
       // Past the natural duration every rune in the spell costs upkeep from its own element (in

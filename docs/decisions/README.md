@@ -34,6 +34,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
+- 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 
 ## Design
@@ -229,6 +230,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [You can make camp anywhere in the wild, once the whole party agrees](design/2026-12-26-camp-anywhere.md)
 - 2026-12-26 · [A camp is placed by hand, prepared on foot, and settled by the fire](design/2026-12-26-camp-by-hand.md)
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
+- 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
@@ -674,6 +676,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
+- 2026-12-26 · [The weather's work on a land is baked to a file, and only drawn](code/2026-12-26-land-that-settles.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
 - 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)
 - 2026-12-26 · [The roads' houses are built by the building system, in the style of whoever lives there](code/2026-12-26-own-houses-on-the-roads.md)

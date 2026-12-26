@@ -1,7 +1,7 @@
 /**
  * Deals lands nobody has walked, for the scenario `land` (packages/client/src/lands.ts): each a road through generated land from a
  * seed that was never used before. The publish runs it before the build, so every version of the game has new ones. They are
- * never in git: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
+ * not in git, but for those in kept-lands/: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
  *   npm run deal:lands -- [--count 36] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones
  *   npm run fetch:lands      # the public game's lands instead: seconds, no Python, and a copy of the game at the same commit then has the same ones
  * Of the seeds about a third give a road at all (tools/wilds/route.mjs). Of those, a land is thrown away if something on it can't be

@@ -1,7 +1,7 @@
 /**
  * Lands nobody has walked: roads dealt from fresh seeds each time the game is published (game/scripts/deal-lands.mjs), kept as
- * files beside the page (lands/<id>.json: the sim's room and the scene the game draws; lands/index.json lists them) and never in
- * git. The scenario `land` is any of them: whoever picks it rolls one here, and everybody goes to that one by its own id.
+ * files beside the page (lands/<id>.json: the sim's room and the scene the game draws; lands/index.json lists them) and not in
+ * git (but for the few whose address was given to somebody, game/kept-lands). The scenario `land` is any of them: whoever picks it rolls one here, and everybody goes to that one by its own id.
  * No sim and no Three.js here: the lobby page loads this. why: code/2026-12-26-lands-dealt-at-publish
  */
 import { ANY_LAND, SCENARIOS, isLand, type Scenario } from './scenario-list';

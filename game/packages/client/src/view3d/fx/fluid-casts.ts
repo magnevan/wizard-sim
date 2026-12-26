@@ -2,7 +2,7 @@
  * The flames, mist, steam, water and light of every Fire, Frost, Steam, Water and Life spray, and of the wizards' novas
  * and bursts, drawn by a live fluid (fluid.ts). Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts,
  * water.ts and life.ts draw, and they add the light and what is left on the floor. What goes off away from its caster (a
- * healing rock landing, a geyser, a Stone burst) is drawn here too; a glyph's small rings and the lotus's arc are theirs
+ * rock breaking, a geyser, a Stone burst) is drawn here too; a glyph's small rings and the lotus's arc are theirs
  * alone. why: code/2026-12-26-fluid-by-default, code/2026-12-26-splashes-on-the-fluid
  */
 import * as THREE from 'three';

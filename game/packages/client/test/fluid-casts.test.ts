@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { FluidCasts, type WaveIn } from '../src/view3d/fx/fluid-casts';
+import { HitWaves } from '../src/view3d/fx/missile-hit';
+import type { MissileRec } from '../src/view3d/fx/missile-look';
 import { LifeFx } from '../src/view3d/fx/life';
 import { stonePops, type Line } from '../src/view3d/fx/ring-shape';
 
@@ -19,6 +21,29 @@ describe('a healing rock', () => {
     (life as unknown as { bursts: { push(b: unknown): void } }).bursts.push({ rec: splash(0, 5).rec, face: 0, half: Math.PI });
     (life as unknown as { drawRings(t: number, l: null): void }).drawRings(0.05, null);
     expect(seen.map((v) => v.ring)).toEqual([false]);
+  });
+});
+
+describe('a rock carrying an element', () => {
+  const rock = (): MissileRec => ({ slot: 3, owner: 0, t0: 1, x0: 0, z0: 0, vx: 20, vz: 0, n: 3, r: 0.3, seed: 7, end: 2, endX: 10, endZ: 4, y: 1, key: 1, share: new Float32Array(9), splash: 2, rings: [0.5, 1.4, 2], through: [] });
+
+  it('breaks on the fluid, centred on its outer ring, and not before it lands', () => {
+    const f = make(), hit = new HitWaves(), seen: WaveIn[] = [], r = rock();
+    hit.takes = (v, age) => { seen.push(v); return f.takes('fire', v, age); };
+    expect(hit.drawn(r, -1, 2)).toBe(false);
+    expect(hit.drawn(r, 0, 2)).toBe(true);
+    expect(hit.drawn(r, 0.5, 2)).toBe(true);
+    expect(seen[0].rec).toMatchObject({ tick: 120, who: 0, y: 4, r: 2, hot: 2 });
+    expect(seen[0].rec.x).toBeCloseTo(10.6);
+    expect(lit(f)).toHaveLength(1);
+  });
+
+  it('breaks somewhere else when a rollback ends it there', () => {
+    const f = make(), hit = new HitWaves(), r = rock();
+    hit.takes = (v, age) => f.takes('fire', v, age);
+    hit.drawn(r, 0, 2); r.endX = 14; r.end = 2.2;
+    expect(hit.drawn(r, 0, 2)).toBe(true);
+    expect(lit(f)).toHaveLength(2);
   });
 });
 

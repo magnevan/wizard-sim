@@ -16,7 +16,8 @@ export const reportUrl = (): string => (window as unknown as { __reportUrl?: str
 
 /** The receiver turns away more than this. */
 const MAX_BYTES = 8 << 20;
-const SEND_MS = 45_000;
+/** Nobody waits for it (report-outbox.ts), and the inbox has been seen to take 45 s over a small report. */
+const SEND_MS = 180_000;
 
 export interface About {
   where: { name: string; id: string };
@@ -106,7 +107,9 @@ export async function sendReport(r: ReportFile, picture: string | null, url = re
   let res: Response;
   // text/plain keeps this a "simple" request: the receiver can't answer a browser's preflight
   try { res = await fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(SEND_MS) }); }
-  catch { throw new Error('no connection, or the report box is closed'); }
+  catch (err) {
+    throw new Error((err as Error).name === 'TimeoutError' ? 'no answer from the inbox in three minutes, so it may have arrived all the same' : 'no connection, or the inbox is closed');
+  }
   const ans = await res.json().catch(() => null) as { ok?: boolean; error?: string } | null;
   if (!ans?.ok) throw new Error(ans?.error ?? `the answer was ${res.status}`);
 }

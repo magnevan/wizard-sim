@@ -1,6 +1,7 @@
 // The report box in real Chrome: F8 (or F9) opens it and pauses the sim; typing (digits too) stays in the box and
 // doesn't switch rooms, from the first key after F8 on the first open (the box's chunk is held back while those
-// keys are pressed); Esc closes it without opening the menu; Enter sends what the box showed, a refusal says why, and
+// keys are pressed); Esc closes it without opening the menu; Enter closes it and play goes on while
+// what the box showed is sent; a refusal says why and Try again sends the same report; and
 // the match log that was sent replays to the same world (read-report.mjs); the GitHub button opens a pre-filled issue
 // URL and puts the frame on the clipboard; screenshots of the open box.
 // Usage (after npm run build): node scripts/report-check.mjs [--out dir]
@@ -29,10 +30,12 @@ try {
   await p.setRequestInterception(true);
   const posted = [];
   let answer = { ok: true };
+  // the inbox answers when let: it is slow in life
+  let slow = Promise.resolve();
   p.on('request', (req) => {
     if (req.url().startsWith('https://reports.test/')) {
       if (req.method() !== 'POST') fail(`the report was sent with ${req.method()} (a preflight the receiver can't answer?)`);
-      void req.fetchPostData().then((d) => { posted.push(d); return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) }); });
+      void req.fetchPostData().then(async (d) => { posted.push(d); await slow; return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) }); });
       return;
     }
     if (/\/report-[^/]*\.js$/.test(new URL(req.url()).pathname)) { held = true; void gate.then(() => req.continue()); }
@@ -90,12 +93,25 @@ try {
   await p.waitForFunction(() => document.querySelector('pre')?.textContent.includes('More detail here'), { timeout: 10000, polling: 50 });
   await p.screenshot({ path: join(out, 'report-text.png') });
   const shown = await p.evaluate(() => document.querySelector('pre').textContent);
-  answer = { ok: false, error: 'the inbox is full for today' };
+  const says = (text, ms = 20000) => p.waitForFunction((t) => [...document.querySelectorAll('.report-notice')].some((e) => e.textContent.includes(t)), { timeout: ms, polling: 50 }, text);
+  const boxShown = () => p.evaluate(() => document.querySelector('textarea').getBoundingClientRect().height > 0);
+  answer = { ok: false, error: 'the inbox is full for now' };
+  let letAnswer; slow = new Promise((ok) => { letAnswer = ok; });
   await p.keyboard.press('Enter');
-  await p.waitForFunction(() => document.body.textContent.includes('Not sent: the inbox is full for today'), { timeout: 20000, polling: 50 }).catch(() => fail('a refused report did not say so'));
+  if (await boxShown()) fail('the box stayed open while the report was sent');
+  await says('Sending your report').catch(() => fail('nothing says the report is being sent'));
+  const e = await st();
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t + 10, { timeout: 15000, polling: 50 }, e.tick).catch(() => fail('the sim did not run while the report was sent'));
+  await p.screenshot({ path: join(out, 'report-sending.png') });
+  letAnswer();
+  await says('Report not sent: the inbox is full for now').catch(() => fail('a refused report did not say so'));
+  await p.screenshot({ path: join(out, 'report-refused.png') });
   answer = { ok: true };
-  await p.keyboard.press('Enter');
-  await p.waitForFunction(() => document.body.textContent.includes('Sent, thank you'), { timeout: 20000, polling: 50 }).catch(() => fail('a sent report did not say so'));
+  const again = await p.evaluate(() => { const r = [...document.querySelectorAll('.report-notice button')].find((b) => b.textContent === 'Try again').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await p.mouse.click(...again);
+  await says('Report sent, thank you').catch(() => fail('a sent report did not say so'));
+  await p.screenshot({ path: join(out, 'report-sent.png') });
+  if (posted.length === 2 && JSON.parse(posted[0]).id !== JSON.parse(posted[1]).id) fail('Try again sent it under another id');
   if (posted.length !== 2) fail(`expected two posts (one refused), got ${posted.length}`);
   const sent = JSON.parse(posted.at(-1));
   // the time it was made is the only line that may differ from what the player read
@@ -107,7 +123,7 @@ try {
   console.log(`sent ${sent.id}: ${Math.round(posted.at(-1).length / 1024)} KB, log ${Math.round((sent.log.length * 0.75) / 1024)} KB`);
   const read = execFileSync(process.execPath, [join(import.meta.dirname, 'read-report.mjs'), report], { encoding: 'utf8' });
   if (!/Same as the player's world throughout \([1-9]/.test(read)) fail(`the sent match does not replay:\n${read.slice(-1500)}`);
-  await p.waitForFunction(() => document.querySelector('textarea').getBoundingClientRect().height === 0, { timeout: 8000, polling: 100 }).catch(() => fail('the box stayed open after sending'));
+  await p.waitForFunction(() => !document.querySelector('.report-notice'), { timeout: 15000, polling: 100 }).catch(() => fail('the notice stayed after the report was sent'));
 
   // the GitHub button: a pre-filled issue, the picture on the clipboard
   await p.keyboard.press('F8');

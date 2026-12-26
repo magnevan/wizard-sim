@@ -57,8 +57,9 @@ export function tickTired(w: World, fight: boolean): void {
   for (let i = 0; i < t.k.length; i++) {
     if (!w.seats.active[i]) continue;
     if (!t.here[i]) { t.here[i] = 1; if (before) t.k[i] = sum / before; } // (who joins is as tired as the others)
+    const was = tiredState(w, i);
     t.k[i] = Math.min(1, t.k[i] + more);
-    if (w.night && tiredState(w, i) === TIRED_STATE.exhausted) w.night.gift[i] = 0; // (what they attuned to at the last camp is lost)
+    if (w.night && tiredState(w, i) > was && was === TIRED_STATE.tired) w.night.gift[i] = 0; // (what they attuned to at the last camp is lost as they become exhausted)
   }
   t.spent[0] = 0; t.fight[0] = fight ? 1 : 0;
 }

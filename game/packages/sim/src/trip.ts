@@ -634,7 +634,7 @@ function director(w: World): void {
   if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
   if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; tickTired(w, nightPhase(w) === NIGHT_PHASE.fight); return; } // (the road's own fights wait for the morning)
-  let fight = 0;
+  let fight = 0, close = false;
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
     // (the villagers come out of their houses once it is over)
@@ -642,11 +642,11 @@ function director(w: World): void {
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
-    if (t.stops[p] === STOP_PHASE.fight) fight = 1;
+    if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close ||= wizardNear(w, m.x, m.y) < TRIP.lay; }
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   w.enc.state[1] = fight;
-  tickTired(w, !!fight);
+  tickTired(w, close); // (a fight left behind doesn't count)
 }
 
 /** Can stop k still be changed: no fight is on there, and no wizard is near enough to see it happen. */
@@ -836,10 +836,12 @@ function workFrom(w: World, k: number, x: number, y: number): number | undefined
   return to;
 }
 
+/** How tired a whole road played with its fights makes a party, for the starts part-way. */
+const WORN = 0.75;
 /** A start part-way: what lies behind it is over. (Whoever comes to the cart by the road has left the camp alone.) */
 const from = (id: string, name: string, done: number, far: number): Checkpoint => ({
   id, name,
-  apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } standAt(w, `before-${id}`); w.trip!.far[0] = far; setTired(w, far); let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
+  apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } standAt(w, `before-${id}`); w.trip!.far[0] = far; setTired(w, far * WORN); let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
 });
 
 export const TRIP_MODE: Mode = withEnemyMagic({
@@ -873,7 +875,7 @@ const farAlong = (id: string, name: string, share: number): Checkpoint => ({
   id, name,
   apply: (w) => {
     STOPS.forEach((s, k) => { const m = midOf(w, k); if (!m || nearestWay(w, m) >= share) return; w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (k === TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } });
-    const ways = run(w, 'way'); standAt(w, `way-${Math.round(share * (ways.length - 1))}`); w.trip!.far[0] = share; setTired(w, share);
+    const ways = run(w, 'way'); standAt(w, `way-${Math.round(share * (ways.length - 1))}`); w.trip!.far[0] = share; setTired(w, share * WORN);
     let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); }
   },
 });

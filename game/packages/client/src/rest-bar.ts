@@ -24,15 +24,14 @@ const CSS = `
 .rest { position: absolute; left: 50%; top: 0; width: ${W}px; height: ${H}px; transform-origin: 50% 0; z-index: 3; pointer-events: none; user-select: none; -webkit-user-select: none; }
 .rest .frame { position: absolute; inset: 0; border: solid transparent; border-width: 0 50px; border-image: url(${hudUrl('banner')}) 0 110 fill / 0 51px stretch; filter: drop-shadow(0 2px 4px #000a); }
 .rest .in { position: absolute; left: ${END}px; right: ${END}px; top: 7px; bottom: 7px; border-radius: 13px; overflow: hidden; background: #160a16; }
-.rest .s { position: absolute; top: 0; bottom: 0; opacity: .62; background-size: 160% 118%; background-position: 50% 50%; }
-.rest .ex { background-image: url(${hudUrl('fill-red')}); filter: saturate(.85) brightness(.72); }
-.rest .ti { background-image: url(${hudUrl('fill-gold')}); filter: hue-rotate(-14deg) saturate(.9) brightness(.72); }
-.rest .re { background: linear-gradient(#4a3350, #2b1a33 55%, #21122a); }
+.rest .s { position: absolute; top: 0; bottom: 0; background-size: 160% 118%; background-position: 50% 50%; }
+.rest .ex { background-image: url(${hudUrl('fill-red')}); filter: saturate(.8) brightness(.5); }
+.rest .ti { background-image: url(${hudUrl('fill-gold')}); filter: hue-rotate(-20deg) saturate(.85) brightness(.44); }
+.rest .re { background: linear-gradient(#53395c, #35203f 55%, #281733); }
 .rest .s + .s { box-shadow: inset 2px 0 0 #1a0d18; }
-.rest .s.on { opacity: 1; }
-.rest .ex.on { filter: none; } .rest .ti.on { filter: hue-rotate(-14deg); }
-.rest .re.on, .rest .re.over { background: linear-gradient(#6d4d72, #432b4d 55%, #35203d); }
-.rest .s.over { opacity: 1; filter: brightness(1.18); } .rest .ti.over { filter: hue-rotate(-14deg) brightness(1.18); }
+.rest .ex.on { filter: brightness(.92); } .rest .ti.on { filter: hue-rotate(-6deg) saturate(.88) brightness(.84); } .rest .re.on { background: linear-gradient(#7a5880, #503659 55%, #3f284a); }
+.rest .s.over { filter: brightness(1.05); }
+.rest .in::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px #160a16, inset 0 2px 4px #160a16aa; }
 .rest .mark { position: absolute; top: ${H / 2}px; width: 30px; height: 56px; margin: -28px 0 0 -15px; filter: drop-shadow(0 0 1px #1a0d18) drop-shadow(0 0 5px #ffe9b8cc) drop-shadow(0 1px 2px #000); }
 .rest .mark svg { display: block; width: 100%; height: 100%; }
 .rest .tip { position: absolute; top: ${H + 8}px; padding: 7px 16px 8px; border-radius: 10px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 18px; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); display: none; }
@@ -55,7 +54,8 @@ export class RestBar {
   private k = 1;
   private sw = 0;
   private over = -1;
-  private drawn = '';
+  /** What is shown; '-' when it has to be drawn anew. */
+  private drawn = '-';
 
   constructor(host: HTMLElement) {
     ensureHudStyle();
@@ -67,12 +67,13 @@ export class RestBar {
     const point = (e: PointerEvent): void => { this.over = this.at(e); };
     addEventListener('pointermove', point, { passive: true });
     addEventListener('pointerdown', point, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { this.over = -1; });
   }
 
   resize(sw: number, sh: number): void {
     this.sw = sw; this.k = Math.min(sh / 1080, sw / 1920);
     this.root.style.transform = `translate(-50%, ${TOP * this.k}px) scale(${this.k})`;
-    this.drawn = '';
+    this.drawn = '-';
   }
 
   /** The stretch under the pointer, or -1. */
@@ -89,11 +90,9 @@ export class RestBar {
     const key = w.tired ? `${k}|${on}|${this.over}|${Object.values(TIRED).join()}` : '';
     if (key === this.drawn) return;
     this.drawn = key;
-    if (this.root.hidden !== !key) {
-      this.root.hidden = !key;
-      // (what else shows at the top of the view keeps under it: captions.ts, wait-panel.ts)
-      document.documentElement.style.setProperty('--rest-bar', key ? `${(TOP + H) * this.k}px` : '0px');
-    }
+    this.root.hidden = !key;
+    // (what else shows at the top of the view keeps under it: captions.ts, wait-panel.ts)
+    document.documentElement.style.setProperty('--rest-bar', key ? `${(TOP + H) * this.k}px` : '0px');
     if (!key) return;
     const ends = [0, 1 - TIRED.exhausted, 1 - TIRED.from, 1], px = (share: number): number => END + share * (W - 2 * END);
     this.parts.forEach((p, i) => {

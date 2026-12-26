@@ -11,6 +11,7 @@ topic: Maps and content
 - Tired: runes come back a little slower. Exhausted: much slower, you walk a little slower, and the rune you attuned to at the last camp is gone. You can always fight.
 - The whole party tires at one pace, the average of what it does, so whoever casts most isn't worn out first. Who joins late is as tired as the others.
 - The pace is set so that a road played with its fights gets you tired somewhat past its middle, and exhausted only if you linger. The numbers are `TIRED` in `config.ts`, with knobs in the Tune panel; the Tools panel can make you rested, tired or exhausted.
+- Sleep counts from the morning on, so a fight in the night is fought as tired as you lay down. A watcher is to rest less; for now everybody rests in full.
 - The bar is only there where you can tire. Nothing else announces a change: the stretch you are in is lit.
 - The sky still goes by how far along the road you are, not by how tired you are.
 

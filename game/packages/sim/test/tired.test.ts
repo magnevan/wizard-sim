@@ -79,6 +79,16 @@ describe('what it does', () => {
     expect([tiredness(w, 0), tiredness(w, 1)]).toEqual([0, 0.4]);
   });
 
+  it('takes the attuned rune as you become exhausted, and not one attuned to after', () => {
+    const w = room(1); go(w, 2);
+    w.night!.gift[0] = EL.fire; setTired(w, TIRED.exhausted - 0.001); go(w, 2);
+    expect(w.night!.gift[0]).toBe(EL.fire);
+    carry(w, 0, 14 + 4);
+    expect([tiredState(w, 0), w.night!.gift[0]]).toEqual([TIRED_STATE.exhausted, 0]);
+    w.night!.gift[0] = EL.fire; go(w, 5);
+    expect(w.night!.gift[0]).toBe(EL.fire);
+  });
+
   it('is the same again after a rollback', () => {
     const w = room(2); go(w, 2); setTired(w, 0.3);
     const was = snapshot(w); carry(w, 0, 30); const h = hashWorld(w);

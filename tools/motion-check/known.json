@@ -3,6 +3,8 @@
   "chieftain/attack0/slow": {"worst": 0.48, "why": "a boss's blow; the long wind-up may be the warning (issue 929)"},
   "chieftain/rise/sink": {"worst": 0.27, "why": "getting up: goes under for a moment at the start"},
   "cultist/attack0/flat": {"worst": 64.59, "why": "issue 928"},
+  "goblin-boltcart/heaveleft/slide": {"worst": 0.23, "why": "he steps sideways round the barrow's wheel: the ground goes by under him"},
+  "goblin-boltcart/heaveright/slide": {"worst": 0.23, "why": "he steps sideways round the barrow's wheel: the ground goes by under him"},
   "goblin-wheeler/death/sink": {"worst": 0.28, "why": "a fall: a limb goes under for a moment"},
   "groundskeeper/weed/sink": {"worst": 0.11, "why": "kneels and reaches into the bed"},
   "guard/attack1/slide": {"worst": 0.25, "why": "the foot turns under him as he lunges; not complained about"},

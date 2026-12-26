@@ -250,8 +250,15 @@ function toFetch(w: World, k: number): { n: number; at: string; arch: number }[]
   const e = errand(w, k);
   return e === 'here' || e === 'off' ? [...usual(w, k), ...helpers(w, k)] : [];
 }
-/** Those of stop k who come by themselves once it has begun, and haven't yet. (A crew that comes again counts once.) */
-const later = (w: World, k: number): { n: number; at: string; arch: number }[] => (k === TOWN || w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won ? [] : stopOf(w, k).crews.flatMap((_, c) => (w.trip!.stops[slot(k, SS.up)] & (1 << c) ? [] : comers(w, k, 2, c))));
+/** Those of stop k who may still come by themselves once it has begun: a crew that comes again counts for each time it can, while whoever brings it lives. */
+function later(w: World, k: number): { n: number; at: string; arch: number }[] {
+  const st = w.trip!.stops;
+  if (k === TOWN || st[slot(k, SS.phase)] === STOP_PHASE.won) return [];
+  return stopOf(w, k).crews.flatMap((c, n) => {
+    const up = st[slot(k, SS.up)] & (1 << n), times = !up ? c.again?.most ?? 1 : c.again && brought(w, k, c.again) ? c.again.most - st[slot(k, SS.came)] : 0;
+    return Array.from({ length: Math.max(0, times) }, () => comers(w, k, 2, n)).flat();
+  });
+}
 /** Lays stop k: everybody at their place, busy. */
 export function layStop(w: World, k: number): void {
   const t = w.trip!, mid = midOf(w, k)!;
@@ -281,13 +288,17 @@ function bring(w: World, k: number, c: number): void {
   if (at) { fetch(w, k, at, missing); return; }
   for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; } }
 }
+/** Is there still somebody at stop k to bring the crew that comes again, or do they need nobody? */
+function brought(w: World, k: number, a: NonNullable<Crew['again']>): boolean {
+  if (!a.by.length) return true;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && a.by.includes(w.trip!.place[i])) return true;
+  return false;
+}
 /** The crew of stop k that comes again does, while there is somebody to bring it. */
 function tickAgain(w: World, k: number): void {
   const st = w.trip!.stops, s = stopOf(w, k), c = s.crews.findIndex((q) => q.again), a = s.crews[c]?.again, came = slot(k, SS.came), next = slot(k, SS.next);
   if (!a || !(st[slot(k, SS.up)] & (1 << c)) || st[came] >= a.most || ++st[next] < T(a.every)) return;
-  let by = !a.by.length;
-  for (let i = MAX_SEATS; i < MAX_BODIES && !by; i++) by = w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && a.by.includes(w.trip!.place[i]);
-  st[next] = 0; if (!by) return;
+  st[next] = 0; if (!brought(w, k, a)) return;
   st[came]++; bring(w, k, c);
 }
 /** Is body i its stop's runner, on his way? */
@@ -364,7 +375,9 @@ function tickStop(w: World, k: number): void {
   for (let c = 0; c < s.crews.length; c++) {
     const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
     if (near && wizardNear(w, m.x, m.y) < near) st[u] |= 1 << c;
-    if (f && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && ++st[slot(k, SS.heard)] >= T(f.secs) && (!f.heard || left(w, k, f.crew))) { st[u] |= 1 << c; st[slot(k, SS.heard)] = 0; if (arrival(s.crews[c]) === 2) { st[slot(k, SS.came)] = 1; bring(w, k, c); } }
+    // (one that woke by itself: whoever follows it waits their whole time from now)
+    if (f && st[u] & ~was & (1 << c)) st[slot(k, SS.heard)] = 0;
+    if (f && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && (!f.heard || left(w, k, f.crew)) && ++st[slot(k, SS.heard)] >= T(f.secs)) { st[u] |= 1 << c; st[slot(k, SS.heard)] = 0; if (arrival(s.crews[c]) === 2) { st[slot(k, SS.came)] = 1; bring(w, k, c); } }
   }
   tickRunner(w, k);
   tickAgain(w, k);
@@ -618,7 +631,7 @@ function fits(w: World, way: number): boolean {
 /** The spots by the road a crew can wait at now: `id` is what moves.add takes, `far` how far along the road it is, 0 to 1. */
 export const addSpots = (w: World): { id: number; x: number; y: number; far: number }[] =>
   (w.trip ? run(w, 'way').map((m, id, all) => ({ id, x: m.x, y: m.y, far: id / (all.length - 1) })).filter((p) => fits(w, p.id)) : []);
-/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be, with those a runner can still fetch, `coming` of them; `later` how many more come by themselves once it has begun; `help` as in moves.help. */
+/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be, with those a runner can still fetch, `coming` of them; `later` how many more may come by themselves once it has begun; `help` as in moves.help. */
 export interface StopNow { k: number; id: string; spot: number; phase: number; size: number; foes: number; coming: number; later: number; runner: Errand; help: number; x: number; y: number }
 /** Every stop of the road, and the added ones there have been, in no order of the road. */
 export function stopsNow(w: World): StopNow[] {

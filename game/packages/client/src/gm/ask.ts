@@ -13,7 +13,7 @@ export function foesText(w: World, id?: string): string {
   const all = stopsNow(w).filter((s) => (id ? s.id === id : s.phase !== STOP_PHASE.won));
   if (!all.length) return id ? `No stop or crew called ${id}. There are: ${stopsNow(w).map((s) => s.id).join(', ')}` : 'Nobody is left on the road.';
   return all.map((s) => {
-    const rows = foesAt(w, s.k).map((f) => `  ${f.n} ${ARCHETYPES[f.arch].name} (${ARCHETYPES[f.arch].id}): ${Math.round(f.health)} health, ${one(f.damage)} a blow, ${one(f.speed)} u/s${f.coming ? `. ${f.coming === f.n ? 'Only if fetched' : `${f.coming} of them only if fetched`}` : ''}${f.later ? `. ${f.later === f.n ? 'They come' : `${f.later} of them come`} once it has begun` : ''}`);
+    const rows = foesAt(w, s.k).map((f) => `  ${f.n} ${ARCHETYPES[f.arch].name} (${ARCHETYPES[f.arch].id}): ${Math.round(f.health)} health, ${one(f.damage)} a blow, ${one(f.speed)} u/s${f.coming ? `. ${f.coming === f.n ? 'Only if fetched' : `${f.coming} of them only if fetched`}` : ''}${f.later ? `. ${f.later === f.n ? 'They may come' : `up to ${f.later} of them come`} once it has begun` : ''}`);
     return [`${s.spot < 0 ? s.id : `${s.id} at spot ${s.spot}`} (${stopName(s.id)}), ${PHASES[s.phase]}${s.phase !== STOP_PHASE.won ? ERRANDS[s.runner] : ''}${s.help && s.help !== HELP.none ? '. You sent more to fetch' : ''}:`, ...(rows.length ? rows : ['  nobody'])].join('\n');
   }).join('\n');
 }

@@ -174,6 +174,16 @@ describe('the trip', () => {
     expect(foes(w).length).toBe(6);
   });
 
+  it('whoever follows a crew waits their whole time from when it woke, however long the fight before it took', () => {
+    const w = room(1, undefined, roadOf('dig')), up = (): number => stopsNow(w).find((s) => s.id === 'dig')!.later;
+    put(w, at(w, 'dig-guard-0')); still(w, 3);
+    for (const i of of(w, 'dig')) if (w.trip!.place[i] < 2) w.bodies.hp[i] = 0;
+    put(w, at(w, 'before-dig')); hold(w, 20);
+    const all = up(); expect(all).toBeGreaterThan(0);
+    put(w, at(w, 'dig-0')); hold(w, 2); expect(up()).toBe(all);
+    hold(w, 20); expect(up()).toBeLessThan(all);
+  });
+
   it('a stop ahead can be made bigger or smaller, and never one in sight, in a fight or beaten', () => {
     const count = (id: string, by: number): number => {
       const w = room(1, undefined, roadOf(id));

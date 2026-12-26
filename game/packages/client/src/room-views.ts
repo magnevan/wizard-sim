@@ -45,6 +45,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
   trip: { banner: () => { /* you see it as you walk */ } },
+  road: { banner: () => { /* as the trip */ } },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },
   ice: { banner: (k, w, t) => k.prompt(icePrompt(w, k.seat()), t) },

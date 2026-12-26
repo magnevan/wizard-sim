@@ -72,7 +72,7 @@ const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4
 // drew every borrowed Water line as a hard blue stroke with a dark rim. why: code/2026-12-14-water-kit-palette
 PALS[EL.water] = { light: lin('#e8fbff'), mid: lin('#7cc8dc'), deep: lin('#2f7f96') };
 const STEAM = fromRamp(X.EL.steam);
-const ENEMY: RGB = lin('#a83a24'), SLAM: RGB = lin('#9a4a20'), DUST: RGB = lin('#f3dcb0'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
+const ENEMY: RGB = lin('#a83a24'), SLAM: RGB = lin('#cf4f12'), DUST: RGB = lin('#f3dcb0'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
 const WHITE: RGB = [1, 1, 1];
 const ROCK_COL: RGB = lin('#8a6a48'), ROCK_TOP: RGB = lin('#b8946a'), ICE_COL: RGB = lin('#a8dcef'), ICE_TOP: RGB = lin('#e8fbff');
 /** A force field's preview: pale glass like the wall itself, so it shows on grass, stone and a warning's orange alike (Shield's gold vanished there). */
@@ -570,7 +570,7 @@ export class Standins {
         B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.12); // as wide as who comes down it, filling as he gets ready
         B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.16);
       } else if (a.attack === ATTACK.slam) {
-        B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.slamRadius ?? 2, SLAM, 0.3 + 0.7 * f);
+        B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.slamRadius ?? 2, SLAM, 0.65 + 0.35 * f);
       } else if (a.attack === ATTACK.grab) {
         B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], 0.18, GRAB, 0.25 + 0.25 * f);
       } else if (a.attack === ATTACK.melee && a.heavy) {
@@ -714,6 +714,7 @@ export class Standins {
       switch (r.kind) {
         case 'wallBreak': wallDebris(B, r.x, r.y, r.look === EL.ice, age); break;
         case 'slam': {
+          if (this.drawnElsewhere(r)) break;
           // the shockwave: dust rolling out over the floor
           const grow = Math.min(1, age / 0.22);
           B.wave(B.tintBuf, r.x, r.y, r.r * (0.3 + 0.7 * grow), 0.7, DUST, 0.5 * fade * fade);

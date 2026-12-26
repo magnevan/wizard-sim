@@ -10,11 +10,11 @@ import * as THREE from 'three';
 import { potGone, potHigh } from './fire-pots';
 import { inFlight } from './from-sim';
 import type { SpellLights } from './lights';
-import type { Batch, RGB } from './standins-batch';
+import { hourK, type Batch, type RGB } from './standins-batch';
 
 const TAU = Math.PI * 2;
 const lin = (hex: string): RGB => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const HORN: RGB = lin('#ffae1a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#a8431a'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
+const HORN: RGB = lin('#ffae1a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#cf4f12'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
 const FLAME: RGB = lin('#ffc04a'), EMBER: RGB = lin('#ff6a1a');
 /** s the ring runs out over the ground once a horn has been heard, and how far, u. */
 const HEARD = { secs: 1.1, reach: 14 };
@@ -32,10 +32,10 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
       if (up) {
         // a dial that fills as the call swells, and the call itself going out over the ground
         B.circle(B.tintBuf, x, y, 1.05, 0.2, HORN_DARK, 0.3);
-        B.circle(B.tintBuf, x, y, 1.05, 0.14, HORN, 0.7, -Math.PI / 2, -Math.PI / 2 + TAU * k);
+        B.circle(B.tintBuf, x, y, 1.05, 0.14, HORN, 0.7 * (0.4 + 0.6 * hourK()), -Math.PI / 2, -Math.PI / 2 + TAU * k);
         for (let q = 0; q < 2; q++) {
           const p = (f.t * 0.8 + q / 2) % 1;
-          B.wave(B.tintBuf, x, y, 1.2 + p * (2 + 2.6 * k), 0.7, SOUND, (1 - p) * (0.08 + 0.17 * k));
+          B.wave(B.tintBuf, x, y, 1.2 + p * (2 + 2.6 * k), 0.7, SOUND, (1 - p) * (0.06 + 0.13 * k));
         }
         f.lights?.add(x, ground(x, y) + 2, y, new THREE.Color(...HORN), 0.6 + 0.9 * k, 5);
       } else if (b.ai[i] === AI.cooldown && age < HEARD.secs && b.slamX[i] > 0) {
@@ -45,11 +45,11 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
       }
     } else if (b.arch[i] === ARCH.bees) swarm(B, x, ground(x, y), y, f.t, i, b.hp[i] / b.maxHp[i]);
     else if (b.arch[i] === ARCH.beekeeper && up) for (let q = 0; q < 10 * k; q++) bee(B, x + 0.8 * Math.cos(f.t * 5 + q * 2.4), ground(x, y) + 1 + 0.12 * q, y + 0.8 * Math.sin(f.t * 5 + q * 2.4), 0.08, -Math.sin(f.t * 5 + q * 2.4), Math.cos(f.t * 5 + q * 2.4));
-    else if (b.arch[i] === ARCH.firepot && up) B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.lob!.radius, POT, 0.6 * k);
+    else if (b.arch[i] === ARCH.firepot && up) B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.lob!.radius, POT, 0.75 * k);
     else if (b.arch[i] === ARCH.boltcart && up) {
       // where it points: a thin line while it still turns, a broad one once it is fixed
       const dx = Math.cos(b.face[i] * TAU), dy = Math.sin(b.face[i] * TAU), far = clipRay(w, b.x[i], b.y[i], dx, dy, JOBS.greatFlies)[0], set = k >= JOBS.greatTracks;
-      B.strip(B.tintBuf, x + dx * 0.5, y + dy * 0.5, x + dx * far, y + dy * far, set ? 0.5 : 0.25, BOLT, set ? 0.42 : 0.1 + 0.16 * k, BOLT, 0.04);
+      B.strip(B.tintBuf, x + dx * 0.5, y + dy * 0.5, x + dx * far, y + dy * far, set ? 0.5 : 0.25, BOLT, (set ? 0.42 : 0.1 + 0.16 * k) * hourK(0.4), BOLT, 0.04);
     } else if (b.arch[i] === ARCH.drummer && drumming(w, i)) {
       // each beat goes out over the ground, and is gone by where it stops being heard
       for (let q = 0; q < 2; q++) {

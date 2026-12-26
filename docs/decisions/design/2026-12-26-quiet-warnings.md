@@ -19,4 +19,4 @@ Drawn in `game/packages/client/src/view3d/fx/standins.ts` and `goblin-jobs.ts`; 
 
 **The trade-off.** A new player gets less help seeing where a blow lands. The crossbow, the horn and the charge keep more than the rest, since each decides a fight or takes a large part of a wizard's health.
 
-**Open.** The fire that goblin casters call up under you keeps its scorched mark: it is a spell, and Magne named only the pots and the brute.
+**Open.** Bees have no pose before they sting (4 damage), so nothing announces it. The fire that goblin casters call up under you keeps its scorched mark: it is a spell, and Magne named only the pots and the brute.

@@ -25,9 +25,10 @@ import {
   type World,
 } from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
-import { blowEls } from '../../art/infuse';
+import { addedEls, blowEls } from '../../art/infuse';
 import { WHIP_WIND, windSwing } from '../../art/live-pose';
 import { WeaponSurface, type Point } from './weapon-surface';
+import type { Strand } from './added';
 import type { SpellFrame } from '../spells3d';
 import type { SpellLights } from './lights';
 import { inFlight } from './from-sim';
@@ -93,6 +94,8 @@ export class WeaponFx {
   private readonly ropes: (WhipRope | null)[] = Array.from({ length: MAX_SEATS }, () => null);
   /** The trident's charged swell per seat (its charge and facing), carried forward into the wave once released (`at`). */
   private readonly swells: ({ q: number; face: number; at: number } | null)[] = Array.from({ length: MAX_SEATS }, () => null);
+  /** What the added elements burn along on the weapons that have no solid part to bear them: the lash, the healing hands (added.ts). */
+  readonly strands: Strand[] = [];
   readonly group = this.surface.group;
   constructor(private ground: Ground, private air = new AirPaths(ground)) {}
   dispose() {
@@ -290,6 +293,7 @@ export class WeaponFx {
       return [p[0] + (d[0] / n) * PRONGS, p[1] + (d[1] / n) * PRONGS, p[2] + (d[2] / n) * PRONGS];
     };
     b.begin(t);
+    this.strands.length = 0;
     this.frostCells.clear();
     for (const pin of this.pins.items) {
       const r = ARMS.frostRadius,
@@ -364,14 +368,16 @@ export class WeaponFx {
           const rope = (this.ropes[i] ??= new WhipRope()), face = tau * w.bodies.face[i];
           rope.step(t, start, face, this.lashDrive(w, i, t), ground);
           if (s.handT[i] <= TAP) {
-            const tint = material(el, s.weaponEls, i), fast = Math.min(1, rope.tipSpeed() / 40), flick = Math.floor(t * 20);
+            const added = addedEls(el, extrasOf(s.weaponEls, i, el)), fast = Math.min(1, rope.tipSpeed() / 40), flick = Math.floor(t * 20);
             const path = (u: number): Point => {
               const c = rope.at(u), j = 0.03 * fast * u * (noise(Math.round(u * 24) + flick * 7) - 0.5);
               return [c[0] + j, c[1] + j, c[2] - j];
             };
-            cord(b, tint, path, 30, 0.07 + 0.05 * fast, 0.4 + 0.3 * fast);
-            cord(b, tint, path, 30, 0.03, 1, 0.85 + 0.15 * fast);
-            if (fast > 0.3) light(f, tint, rope.at(1), 8 * fast);
+            cord(b, el, path, 30, 0.07 + 0.05 * fast, 0.4 + 0.3 * fast);
+            // the elements added to it run inside the lash, each its own stretch of it
+            for (let k = 0, n = Math.max(1, added.length); k < n; k++) cord(b, added[k] ?? el, (u) => path((k + u) / n), Math.ceil(30 / n), added.length ? 0.04 : 0.03, 1, 0.85 + 0.15 * fast);
+            for (let k = 0, n = 3 * added.length; k < n; k++) this.strands.push({ el: added[Math.floor(k / 3)], a: path(0.3 + 0.7 * k / n), b: path(0.3 + 0.7 * (k + 1) / n), r: 0.035, seed: i });
+            if (fast > 0.3) light(f, el, rope.at(1), 8 * fast);
           }
         }
       } else this.ropes[i] = null;
@@ -433,6 +439,14 @@ export class WeaponFx {
             mesh instanceof SkinnedMesh ? mesh.skeleton.getBoneByName(name)?.getWorldPosition(new Vector3()) : null;
           const c: Point = pos ? [simX(pos.x), pos.y, simY(pos.z)] : hand;
           palmGlow(b, f, c, t);
+          // the added ones take a hand each, one alone both
+          const added = addedEls(el, extrasOf(s.weaponEls, i, el)), right = name === 'RightHand' ? 1 : 0;
+          added.forEach((id, k) => {
+            if (added.length > 1 && k % 2 !== right) return;
+            // (stones circle the palm; everything else burns on it)
+            if (id === EL.earth) for (let j = 0; j < 4; j++) { const a = t * 1.7 + (j * tau) / 4; gem(b, id, [c[0] + 0.21 * Math.cos(a), c[1] + 0.05 * Math.sin(a * 2 + j), c[2] + 0.21 * Math.sin(a)], 0.05, 0.1, a * 2, 1); }
+            else this.strands.push({ el: id, a: [c[0], c[1] - 0.05 - 0.12 * (k >> 1), c[2]], b: [c[0], c[1] + 0.06 - 0.12 * (k >> 1), c[2]], r: 0.1, seed: i + right * 0.7 });
+          });
         }
         const l = s.linkTo[i];
         if (l >= 0 && w.bodies.kind[l]) {

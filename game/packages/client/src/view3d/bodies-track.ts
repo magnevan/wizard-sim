@@ -10,6 +10,7 @@ import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
   heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
+  JOBS,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
@@ -95,8 +96,8 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
   [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper',
 };
-/** s after his shot the bolt carrier starts to reload: his shoot clip's end. */
-const SHOT_S = 0.7;
+/** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
+const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);
 /** Where on their clips, s: the horn blower's note ends; the brute's fist is up, and lands; the rider lets go, and his whole move. */
 const HORN_HIT = 2, FIST = { up: 0.36, hit: 0.55 } as const, RIDER = { looses: 0.74, all: 1.3 } as const;
 /** The one on the brute's back draws and shoots on his own beat (sim jobs.ts), whatever the brute does. */
@@ -156,6 +157,9 @@ export class BodyTrack {
   private upAt = new Float64Array(MAX_BODIES);
   private fallFace = new Float64Array(MAX_BODIES);
   private revived = new Uint8Array(MAX_BODIES);
+  /** The bolt carrier: how far he is into heaving his barrow round (-1 left to 1 right, eased), and how far he has turned it, turns. */
+  private heaves = new Float32Array(MAX_BODIES);
+  private heaved = new Float64Array(MAX_BODIES);
   private swingN = new Uint16Array(MAX_BODIES);
   private lastHitT = new Float64Array(MAX_BODIES).fill(NaN);
   private hitAt = new Float64Array(MAX_BODIES).fill(NaN);
@@ -319,6 +323,11 @@ export class BodyTrack {
       if (d > 0.002) this.back[i] = along < -BACK.on * d ? 1 : along > -BACK.off * d ? 0 : this.back[i];
       this.dist[i] += (this.back[i] ? -d : d) * DIST_PX;
       const turned = Math.abs(mod(b.face[i] - this.prevFace[i] + 0.5, 1) - 0.5);
+      if (b.arch[i] === ARCH.boltcart) {
+        const to = b.slamY[i], fresh = this.prevKind[i] !== b.kind[i], was = fresh ? 0 : this.heaves[i];
+        this.heaves[i] = Math.abs(to - was) < 0.02 ? to : was + (to - was) * 0.2; this.heaved[i] += turned;
+        if (to) this.spd[i] = 0;   // his steps round it are the heave's own
+      }
       if (this.spd[i] >= 0.15) { this.turnPh[i] = 0; this.turnOwe[i] = 0; }
       else {
         if (turned > TURN_MIN) this.turnOwe[i] = Math.min(TURN_OWE_MAX, this.turnOwe[i] + turned * TURN_STEPS);
@@ -485,7 +494,7 @@ export class BodyTrack {
   }
 
   /**
-   * The drummer drums, standing or on the march; the bolt carrier stands aiming, and hauls the string back once he has shot; the beekeeper
+   * The drummer drums, standing or on the march; the bolt carrier aims, shoots and hauls the string back, his bow turned as the sim has it, or heaves his barrow round; the beekeeper
    * stirs his hive. A horn's note and a brute's raised fist last as long as their warning does, though their clips are shorter.
    */
   private jobMove(w: World, i: number, t: number, walks: boolean): RigState['own'] {
@@ -503,9 +512,13 @@ export class BodyTrack {
       if (b.arch[i] === ARCH.carrier) return { move: 'attack0', t: Math.max(Math.min(age, FIST.up), FIST.hit - (all - age)), loop: false };
       return null;
     }
-    const since = b.aiT[i] / 60 + (t - w.clock[0] / 60) - SHOT_S;
-    if (walks || b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && since < 0)) return null;
-    if (b.ai[i] === AI.cooldown && since < last('goblin-boltcart', 'reload')) return { move: 'reload', t: since, loop: false };
-    return { move: 'aim', t: t % last('goblin-boltcart', 'aim'), loop: true };
+    if (walks) return null;
+    // what he does with the bow, mixed with the same turned to the side as far as the bow is, under the heaving round
+    const age = b.aiT[i] / 60 + (t - w.clock[0] / 60), since = age - SHOT_S, side = b.slamX[i] < 0 ? 'left' : 'right';
+    const [move, sided, at] = b.ai[i] === AI.windup ? ['attack0', 'shoot', Math.max(0, SHOT_AT - (ARCHETYPES[ARCH.boltcart].windup - age))]
+      : b.ai[i] === AI.cooldown && since < 0 ? ['attack0', 'shoot', SHOT_AT + age]
+      : b.ai[i] === AI.cooldown && since < last('goblin-boltcart', 'reload') ? ['reload', 'reload', since] : ['aim', 'aim', t % last('goblin-boltcart', 'aim')];
+    const h = this.heaves[i], round = Math.abs(h), off = Math.min(1, Math.abs(b.slamX[i]) / JOBS.greatCone) * (1 - round);
+    return { move, t: at, loop: move === 'aim', mix: [[sided + side, off, at], [h < 0 ? 'heaveleft' : 'heaveright', round, (this.heaved[i] * HEAVE_S) % last('goblin-boltcart', 'heaveleft')]] };
   }
 }

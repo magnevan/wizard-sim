@@ -124,7 +124,7 @@ export interface Bodies {
   seenT: Int16Array; seenX: Float64Array; seenY: Float64Array;
   /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold); a horn blower's as he raised the horn. Victims: who holds them. */
   holding: Int16Array; grabHp: Float64Array; heldBy: Int16Array;
-  /** Brute: where its slam's shockwave starts (its fists). Horn blower, beekeeper: how often he has been heard (slamX). Bees: the tick they were let out and the hive (jobs.ts hiveOf). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
+  /** Brute: where its slam's shockwave starts (its fists). Horn blower, beekeeper: how often he has been heard (slamX). Bolt carrier: how far his bow is turned off the barrow, turns (slamX), and which way he heaves that round, -1, 0 or 1 (slamY). Bees: the tick they were let out and the hive (jobs.ts hiveOf). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
   slamX: Float64Array; slamY: Float64Array; slamBy: Int16Array; slamAt: Int32Array;
   /** Wave scaling. */
   dmgMult: Float64Array; speedMult: Float64Array;

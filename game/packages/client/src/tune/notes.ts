@@ -726,6 +726,11 @@ add('jobs', {
   greatFlies: { text: 'How far (u) it flies.', reach: 'enemy:boltcart', works: 'enemy.boltcart.reach' },
   greatAimed: { text: 'How near his line you must be before he starts to shoot (turns off it).', reach: 'enemy:boltcart', works: 'enemy.boltcart.turn' },
   greatTracks: { text: 'Share of his wind-up in which he still turns. After it the line is fixed.', reach: 'enemy:boltcart', works: 'enemy.boltcart.windup enemy.boltcart.turn' },
+  greatCone: { text: 'How far to either side the bow turns on its post (turns) before the whole barrow has to come round.', reach: 'enemy:boltcart', works: 'jobs.greatSwings enemy.boltcart.turn' },
+  greatSwings: { text: 'How fast the bow turns on its post (turns a second).', reach: 'enemy:boltcart', works: 'jobs.greatCone' },
+  greatPost: { text: 'How far before him (u) the post stands, where the bolt starts.', reach: 'enemy:boltcart', works: 'jobs.greatWheel' },
+  greatWheel: { text: 'How far before him (u) the wheel is that he heaves the barrow round on.', reach: 'enemy:boltcart', works: 'enemy.boltcart.turn' },
+  greatSet: { text: 'How near straight ahead (turns) you must be before he sets the barrow down.', reach: 'enemy:boltcart', works: 'jobs.greatCone' },
 });
 
 // ---- enemies ----

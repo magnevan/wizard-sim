@@ -46,7 +46,7 @@ export { steamAbout, steamVeil, veilLeft, veilReach } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
-export { coverFor, driven, drumming, guardUp, hiveOf, potFlight, riderSees, riderWaits } from './jobs';
+export { bowAt, bowFace, coverFor, driven, drumming, guardUp, hiveOf, potFlight, riderSees, riderWaits } from './jobs';
 export { beater, drumCall } from './war-drum';
 export { ARCHETYPES, ARCH, ATTACK, drillBody, standsBy, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';

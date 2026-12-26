@@ -220,16 +220,21 @@ const GREAT_ELS = new Uint8Array(N_EL);
 GREAT_ELS[EL.arcane - 1] = 1;
 const GREAT: Payload = { counts: GREAT_ELS, at: 0, heal: false, scald: false, freeze: false, shot: true, mod: null, look: EL.arcane, formN: 1 };
 
-/** Which way the great crossbow has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. */
+/** Which way the great crossbow of body i points, turns: the barrow's way, and how far it is turned off that. */
+export const bowFace = (w: World, i: number): number => w.bodies.face[i] + w.bodies.slamX[i];
+/** Where its post stands. */
+export const bowAt = (w: World, i: number): [number, number] => { const b = w.bodies; return [b.x[i] + cosTurns(b.face[i]) * JOBS.greatPost, b.y[i] + sinTurns(b.face[i]) * JOBS.greatPost]; };
+
+/** Which way it has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. Of someone inside the post, where they are from him. */
 export function aheadOf(w: World, i: number, t: number, x: number, y: number, live: boolean, wait: number): number {
-  const b = w.bodies, s = wait + len(x - b.x[i], y - b.y[i]) / JOBS.greatSpeed;
-  return atan2Turns(y + (live ? b.vy[t] * s : 0) - b.y[i], x + (live ? b.vx[t] * s : 0) - b.x[i]);
+  const b = w.bodies, near = len(x - b.x[i], y - b.y[i]) < JOBS.greatPost + 0.6, [ox, oy] = near ? [b.x[i], b.y[i]] : bowAt(w, i), s = wait + len(x - ox, y - oy) / JOBS.greatSpeed;
+  return atan2Turns(y + (live ? b.vy[t] * s : 0) - oy, x + (live ? b.vx[t] * s : 0) - ox);
 }
 
 /** The bolt goes where the bow points, whoever is there by now. */
 export function looseGreat(w: World, i: number): void {
-  const b = w.bodies, m = w.missiles, dx = cosTurns(b.face[i]), dy = sinTurns(b.face[i]), a = ARCHETYPES[b.arch[i]];
-  const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0);
+  const b = w.bodies, m = w.missiles, dx = cosTurns(bowFace(w, i)), dy = sinTurns(bowFace(w, i)), a = ARCHETYPES[b.arch[i]], [ox, oy] = bowAt(w, i), back = b.r[i] + 0.25;
+  const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0, ox - dx * back, oy - dy * back);
   if (j < 0) return;
   m.vx[j] = dx * JOBS.greatSpeed; m.vy[j] = dy * JOBS.greatSpeed; m.r[j] = 0.32; m.life[j] = T(JOBS.greatFlies / JOBS.greatSpeed);
 }

@@ -70,6 +70,7 @@ function keyOf(key: Key): HTMLElement {
     case 'shift': return word('Shift', SHIFT);
     case 'space': return word('Space');
     case 'x': return word('X');
+    case 'c': return word('C');
     case 'rmb': return pic(mouse(false));
     case 'lmb': return pic(mouse(true));
     case 'circle': return pic(CIRCLE);

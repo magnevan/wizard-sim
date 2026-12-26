@@ -58,7 +58,11 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
   get: (): RoomDef => { const def = loaded[id]; if (!def) throw new Error(`room "${id}" isn't loaded: await loadRoom('${id}') before making a world in it`); return def; },
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
-export const registerRoom = (id: Room, def: RoomDef): RoomDef => (loaded[id] ??= def);
+export const registerRoom = (id: Room, def: RoomDef): RoomDef => {
+  // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
+  if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
+  return (loaded[id] ??= def);
+};
 /** True once `id`'s layout is here (createWorld and ROOMS[id] need it). */
 export const roomLoaded = (id: Room): boolean => loaded[id] !== undefined;
 /** Each room's hash (room.ts roomHash): what peers compare before a match. Computed by content:build; a test checks it. */
@@ -600,6 +604,8 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; lamps: Uint8Array; heat: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+/** A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to and the bed they lie in, plus one; per way in, whether a bell hangs there and a snare is laid; per seat, whether last night's meal still holds and the element a night's rest gave them a rune of; how dark the screen is, 0 to 1; per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; the share of the road walked at the last morning; and per seat, whether they have stood still since they lay down. */
+export interface Night { state: Int32Array; act: Uint8Array; el: Uint8Array; bed: Uint8Array; set: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array; still: Uint8Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -905,6 +911,8 @@ export interface World {
   trip: Trip | null;
   /** What the party carries (pack.ts). Only the roads through generated land have one. */
   pack: Pack | null;
+  /** The camp the party can make for the night (night-camp.ts). Only the roads through generated land have one. */
+  night: Night | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
@@ -1143,7 +1151,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, pack: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, pack: null, night: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

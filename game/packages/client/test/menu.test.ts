@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { KIND, ROOM_DIMS, createWorld, joinSeat } from '@wizard-sim/sim';
-import { CHECKPOINT_NAMES } from '../src/scenario-list';
+import { ANY_LAND, CHECKPOINT_NAMES } from '../src/scenario-list';
 import { OFFERED, SCENARIOS, checkpointsOf, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
 import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
 import { PAD, type PadState } from '../src/gamepad';
+
 
 describe('the scenario registry', () => {
   it('has one entry per id and key, and every one names a sim room', () => {
     const ids = SCENARIOS.map((s) => s.id), keys = SCENARIOS.flatMap((s) => (s.key ? [s.key] : []));
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const s of SCENARIOS) expect(s.room in ROOM_DIMS).toBe(true);
+    for (const s of SCENARIOS) if (s.id !== ANY_LAND) expect(s.room in ROOM_DIMS).toBe(true);
     expect(SCENARIOS.every(isPlayable)).toBe(true);
   });
 
   it('has only rooms with a kit scene', () => {
-    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'foes', 'ice', 'infirmary', 'opening', 'portals', 'practice', 'survive', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
+    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'foes', 'ice', 'infirmary', 'land', 'opening', 'portals', 'practice', 'survive', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
@@ -23,7 +24,7 @@ describe('the scenario registry', () => {
     expect(scenarioById('district')?.hidden).toBe(true);
     expect(scenarioById('infirmary')?.hidden).toBe(true);
     expect(scenarioById('court')?.hidden).toBe(true);
-    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'practice', 'survive', 'drum', 'flame', 'ice', 'portals', 'foes', 'wilds', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'buildings']);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'practice', 'survive', 'drum', 'flame', 'ice', 'portals', 'foes', 'wilds', 'land', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'buildings']);
     expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });
 

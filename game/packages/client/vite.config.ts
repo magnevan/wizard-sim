@@ -201,6 +201,13 @@ function sceneArt(): Map<string, { scene: string; art: string[] }> {
   if (!out.size) throw new Error('sceneArt: no scene imports found in view3d/kit-scene.ts');
   return out;
 }
+/** The same for each land dealt for this build (public/lands, scripts/deal-lands.mjs): its file, and its art. */
+function landArt(): { id: string; art: string[] }[] {
+  const dir = join(here, 'public/lands'), gen = join(here, '../../content/generated');
+  if (!existsSync(join(dir, 'index.json'))) return [];
+  const pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
+  return (JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).lands as string[]).map((id) => ({ id, art: [...new Set(kitArtPaths(kitArtFor(JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8')).kit, pieces, (f) => existsSync(join(gen, f)))))] }));
+}
 
 /**
  * dist/game-files.json: what the game fetches to start in each room, for the lobby to download while people gather
@@ -230,11 +237,13 @@ function gameFiles(): Plugin {
         // effects, buildings' surfaces (world/building/surface.ts), laid stones and foliage, everybody's models
         ...art((p) => /^generated\/(fx\/|textures\/(relief\/(?!grain-)|decor\/))/.test(p) || /^generated\/textures\/((ashlar|limestone|sandstone|sandstone-plain|slate|deck|foliage-\w+)|src\/stones-\w+)\.png$/.test(p) || /^assets\/(models\/[^~]*|wizard-arms\.glb|garden\/lantern\.glb|yard\/drill\.glb|torchbearer\/gear\.glb|shaman\/(staff\.glb|camp\.jpg))$/.test(p)),
       ]);
-      const rooms = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths }]) => {
-        // (a texture with a .ktx2 twin is only its fallback: world/tex-ktx2.ts)
-        const own = new Set(paths.filter((p) => !(p.endsWith('.png') && paths.includes(p.replace(/png$/, 'ktx2')))).map((p) => `generated/${p}`));
+      /** (A texture with a .ktx2 twin is only its fallback: world/tex-ktx2.ts.) */
+      const owned = (paths: string[]): Set<string> => new Set(paths.filter((p) => !(p.endsWith('.png') && paths.includes(p.replace(/png$/, 'ktx2')))).map((p) => `generated/${p}`));
+      const rooms: Record<string, string[]> = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths }]) => {
+        const own = owned(paths);
         return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || p === `generated/layouts/${room}-stones.json`)])].filter((f) => !all.has(f))];
       }));
+      for (const { id, art: paths } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...art((p) => own.has(p)).filter((f) => !all.has(f))]; }
       this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });
     },
   };
@@ -251,7 +260,7 @@ function gameFiles(): Plugin {
 function kitGameArt(): Plugin {
   const RENDER_GLOB = /import\.meta\.glob<string>\('\.\.\/\.\.\/\.\.\/\.\.\/content\/generated\/(?:textures|meshy\/kit)\/[^']*',\s*\{[^}]*query: '\?url'[^}]*\}\)/g;
   const ASSET_GLOB = /'\.\.\/\.\.\/\.\.\/\.\.\/content\/generated\/(meshy\/kit|textures)\/[^']*'/g;
-  const used = (): string[] => [...new Set([...sceneArt().values()].flatMap((r) => r.art))].sort();
+  const used = (): string[] => [...new Set([...sceneArt().values(), ...landArt()].flatMap((r) => r.art))].sort();
   return {
     name: 'kit-game-art', apply: 'build', enforce: 'pre',
     transform(code, id) {

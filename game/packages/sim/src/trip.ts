@@ -41,6 +41,8 @@ export const TRIP = {
   lay: 72,
   /** s with everybody down before they get up, and the share of their health the fallen get up with once a stop is beaten. */
   again: 2.5, risen: 0.5,
+  /** With everybody down for this many times at one stop, and every time after, fewer come (a size less: moves.scale). */
+  eases: 2,
   /** Share of their own pace the guards walk their round at, how far round the fence it goes (turns, either way), and s for all of it. */
   round: { pace: 0.4, turns: 0.07, secs: 22 },
   /** Those who walk to and fro along a stretch: u/s. */
@@ -73,9 +75,9 @@ export const TRIP = {
 
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
-/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did. */
-const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9 } as const;
-const SLOTS = 10;
+/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there. */
+const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10 } as const;
+const SLOTS = 11;
 /** Where a stop's runner has got to: not off yet, on his way (his crew is up), or there. */
 export const RAN = { no: 0, off: 1, there: 2 } as const;
 
@@ -548,6 +550,7 @@ function resetFight(w: World, k: number): void {
   settle(w, k);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
+    if (t.stops[slot(k, SS.fell)] >= TRIP.eases && k !== TOWN && t.place[i] < HELPERS.from && !comers(w, k, arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {})).some((c) => c.n === t.place[i])) { b.kind[i] = KIND.none; continue; }
     if ((isShade(w, i) && lampOf(w, i) < 0) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
   }
@@ -577,6 +580,7 @@ function again(w: World): void {
   // the fight they fell in is the nearest one still on; one they had run past stays as it is
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
+  if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least - friends(w), t.stops[slot(k, SS.by)] - 1);
   if (k >= 0) resetFight(w, k);
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';

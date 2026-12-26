@@ -30,7 +30,7 @@ import { prof } from '../../profiler';
 import { WardFx, type Warded } from './ward';
 import { aimedAt } from '../patients';
 import * as THREE from 'three';
-import { slamRolling,
+import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
@@ -561,9 +561,14 @@ export class Standins {
         B.ring(B.tintBuf, b.lockX[i], b.lockY[i], 0, r, SLAM, 0.12 * k, SLAM, 0.35 * k);
         B.circle(B.tintBuf, b.lockX[i], b.lockY[i], r, 0.12, SLAM, 0.9 * k);
       }
+      if (b.ai[i] === AI.dash && ARCHETYPES[b.arch[i]].charge) B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2, SLAM, 0.3); // what is left of a charge
       if (b.ai[i] !== AI.windup) continue;
-      const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, a.windup * 60));
-      if (a.attack === ATTACK.slam) {
+      const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60));
+      if (charging(w, i)) {
+        const x = b.x[i], y = b.y[i], ex = b.lockX[i], ey = b.lockY[i];
+        B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.16); // as wide as who comes down it, filling as he gets ready
+        B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.3);
+      } else if (a.attack === ATTACK.slam) {
         const r = a.slamRadius ?? 2;
         B.ring(B.tintBuf, b.lockX[i], b.lockY[i], 0, r * f, SLAM, 0.15, SLAM, 0.35);
         B.circle(B.tintBuf, b.lockX[i], b.lockY[i], r, 0.12, SLAM, 0.4 + 0.5 * f);

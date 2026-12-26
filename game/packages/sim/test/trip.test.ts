@@ -258,6 +258,21 @@ describe('the trip', () => {
     expect(stopPhase(q, 'camp')).toBe(STOP_PHASE.won);
   });
 
+  it('brings fewer each time from the second that the whole party goes down at one stop, and never nobody', () => {
+    const w = room(2, 'part', 'trip2'), id = 'besieged', sizes: number[] = [];
+    // (somebody has a hand on the mouse: a seat nobody is at doesn't count as down)
+    const there = (ticks: number): void => { for (let t = 0; t < ticks; t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 }))); };
+    for (let n = 0; n < 5; n++) {
+      put(w, at(w, id)); there(30);
+      sizes.push(of(w, id).length + stopsNow(w).find((q) => q.id === id)!.later);
+      w.bodies.hp[0] = w.bodies.hp[1] = -200; there(60 * (TRIP.again + 1));
+    }
+    expect(sizes[1]).toBe(sizes[0]);
+    expect(sizes[2]).toBeLessThan(sizes[1]);
+    expect(sizes[3]).toBeLessThan(sizes[2]);
+    expect(sizes[4]).toBeGreaterThan(3);
+  });
+
   it('the camp can be passed by, and whoever crosses the bend has left the road round it behind', () => {
     const w = room(1), out = (): number[] => tripSpots(w).map((p) => p.id);
     for (const n of [0, 2, 4, 6, 8, 10]) { put(w, at(w, `way-${n}`)); still(w, 2); }

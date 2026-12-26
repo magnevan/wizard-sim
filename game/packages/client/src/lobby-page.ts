@@ -184,8 +184,8 @@ function people(): void {
 
 /** What the host has unfolded: the scenarios without a card, and the checkpoints inside a place. */
 let more = false, moreAt = false;
-/** The cards that come first, in order: the game itself, then its yard. */
-const FIRST = ['drum', 'opening'];
+/** The cards that come first, last first: the game itself, two roads through the wilds, its yard. */
+const FIRST = ['drum', 'trip3', 'trip4', 'opening'];
 
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;

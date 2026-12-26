@@ -1,7 +1,8 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
+import { castFor } from '../src/trip-stops';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
 import { roadFaults } from './road-check';
@@ -360,5 +361,31 @@ describe('the trip', () => {
     tripMoves.add(w, 0, spot);
     expect(GM_ARG.help(31, 7)).toBe(255); expect(applyCheat(w, { do: 'gmHelpAt', arg: GM_ARG.help(spot, 1) })).toBe(true);
     expect(stopsNow(w).at(-1)!.help).toBe(1);
+  });
+
+  it('has other people at a stop on other roads, in the same crews and jobs, and always the same ones on one road', () => {
+    for (const s of STOPS) for (const swap of s.or ?? []) for (const [n, arch] of swap) { expect(s.who[n], s.id).toBeDefined(); expect(s.who[n][1] !== arch || s.who[n][4] !== swap.find((x) => x[0] === n)![2], s.id).toBe(true); }
+    const names = Array.from({ length: 40 }, (_, k) => `land${(k * 7919 + 1e6).toString(16).padStart(8, '0')}`), seen = new Map<string, Set<string>>();
+    for (const name of names) for (const [k, s] of castFor(name).entries()) {
+      expect(s.who.map(([at, , crew, does]) => [at, crew, does])).toEqual(STOPS[k].who.map(([at, , crew, does]) => [at, crew, does]));
+      (seen.get(s.id) ?? seen.set(s.id, new Set()).get(s.id)!).add(JSON.stringify(s.who));
+    }
+    for (const s of STOPS) expect(seen.get(s.id)!.size, s.id).toBe((s.or?.length ?? 0) + 1);
+    expect(castFor('trip')).toEqual(STOPS);
+  });
+
+  it('sends those a horn blower called away again when the party is beaten, and lets them come as weak as the rest', () => {
+    const w = room(2), id = 'cutters';
+    put(w, at(w, id)); still(w, 20);
+    const own = of(w, id), by = own[0];
+    w.trip!.stops[STOPS.findIndex((s) => s.id === id) * (w.trip!.stops.length / (STOPS.length + MAX_ADDED)) + 10] = TRIP.eases;
+    for (let n = 0; n < 4; n++) w.mode.enemies!.fetch!(w, by, ARCH.swarmer, w.bodies.x[by] + n, w.bodies.y[by]);
+    const called = of(w, id).filter((i) => !own.includes(i));
+    expect(called.length).toBe(4);
+    for (const i of called) expect(w.bodies.maxHp[i]).toBeLessThan(ARCHETYPES[ARCH.swarmer].hp);
+    w.bodies.hp[0] = w.bodies.hp[1] = -200;
+    for (let t = 0; t < 60 * (TRIP.again + 1); t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 })));
+    expect(stopPhase(w, id)).toBe(STOP_PHASE.laid);
+    expect(of(w, id).filter((i) => w.trip!.place[i] >= 230)).toEqual([]);
   });
 });

@@ -33,7 +33,7 @@ import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { CREWS, ROUND_YOU, STOPS, WORKS, type Crew, type Place, type Stop } from './trip-stops';
+import { CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, type World } from './world';
 
 export { CREWS, STOPS, type Stop } from './trip-stops';
@@ -71,8 +71,17 @@ export const TRIP = {
     /** s of Fire a lamp takes to catch; it cools as fast once the Fire has been off it for `cools` s. */
     catches: 2.5, cools: 1.2,
   },
-  /** Hours (day.ts HOUR) at these shares of the road: gold, then the sunset, and dusk by the time the town is near. */
-  hours: [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]], hourTakes: 40, hourBack: 10,
+  /**
+   * Hours (day.ts HOUR) at these shares of the road. The first is every prepared road's: gold, then the sunset, and dusk by the time
+   * the town is near. A dealt land without that town has any of them: out before sunrise, a morning, a grey spell that passes, a late start.
+   */
+  hours: [
+    [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]],
+    [[0, 0.55], [0.3, HOUR.sunrise], [0.6, HOUR.gold], [1, HOUR.gold]],
+    [[0, HOUR.sunrise], [0.35, HOUR.gold], [1, HOUR.gold]],
+    [[0, HOUR.gold], [0.25, HOUR.gold], [0.45, HOUR.storm], [0.7, HOUR.storm], [0.9, HOUR.clear], [1, HOUR.clear]],
+    [[0, HOUR.clear + 0.6], [0.3, HOUR.sunset], [0.75, HOUR.dusk], [1, HOUR.dusk]],
+  ], hourTakes: 40, hourBack: 10,
 } as const;
 
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
@@ -90,7 +99,7 @@ export const MOVES = { least: -2, most: 3, unseen: 40, apart: 30 } as const;
 const ALL = STOPS.length + MAX_ADDED;
 /** Whose people are whose (w.trip.stop, past every stop's own): those who stand with the party at stop k, and those who come out once it is beaten. */
 const WITH = 100, OUT = 150;
-const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? STOPS[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
+const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? castFor(w.def.id)[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
 /** The middle of a stop, or undefined for an added one that isn't there. */
 function midOf(w: World, k: number): Spot | undefined {
   if (k < STOPS.length) return markerOf(w.def, STOPS[k].at);
@@ -348,8 +357,8 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
 }
 /** Somebody a horn blower called comes in: one of his stop's, who knows where to go. */
 function heard(w: World, by: number, arch: number, x: number, y: number): void {
-  const t = w.trip!, k = t.stop[by] - 1, i = foe(w, arch, x, y);
-  if (i < 0 || k < 0 || k >= ALL || k === TOWN) return;
+  const t = w.trip!, k = t.stop[by] - 1, own = k >= 0 && k < ALL && k !== TOWN, i = foe(w, arch, x, y, 0, own ? k : TOWN);
+  if (i < 0 || !own) return;
   t.stop[i] = k + 1; t.place[i] = HELPERS.from + HELPERS.called + (i % (256 - HELPERS.from - HELPERS.called));
   t.stops[slot(k, SS.up)] |= (1 << HELPERS.crew) | (1 << HELPERS.here);
 }
@@ -540,8 +549,10 @@ function along(w: World): number {
   for (let n = Math.ceil(track.length / 2); n < track.length; n++) if (wizardNear(w, track[n].x, track[n].y) < 14) t.far[0] = Math.max(t.far[0], end);
   return t.far[0];
 }
+/** The hours of the road `w` is on. */
+const hoursOf = (w: World): readonly (readonly [number, number])[] => TRIP.hours[/^trip\d?$/.test(w.def.id) || markerOf(w.def, 'town') ? 0 : dealt(w.def.id, 'hours') % TRIP.hours.length];
 function tickHour(w: World): void {
-  const far = daysShare(w, along(w)), h = TRIP.hours;
+  const far = daysShare(w, along(w)), h = hoursOf(w);
   if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
@@ -569,6 +580,9 @@ function resetFight(w: World, k: number): void {
   for (let i = MAX_BODIES - 1; i >= MAX_SEATS; i--) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
     if (home && t.place[i] && LIGHT.includes(b.arch[i])) { b.kind[i] = KIND.none; home--; continue; }
+    // (whom a horn blower or a beekeeper called goes again, and they can call as often as before)
+    if (k !== TOWN && t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
+    if (ARCHETYPES[b.arch[i]].calls) b.slamX[i] = 0;
     if ((isShade(w, i) && lampOf(w, i) < 0) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
     if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
@@ -829,7 +843,7 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   id: 'trip',
   shaping: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = TRIP.hours[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   director,
   /** What the opening leaves a wizard with. How they grow after it isn't settled. */

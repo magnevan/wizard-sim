@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { expand } from '../src/world/building/features';
+import { arcadeBays } from '../src/world/building/arcade';
 import { dress } from '../src/world/building/dress';
 import { inLook, lookNames, lookOf, plainFor } from '../src/world/building/looks';
 import { ridge, roofAt, wound, type Building } from '../src/world/building/model';
@@ -18,6 +19,13 @@ describe('building looks', () => {
 
   it('dresses only: footprints and wall heights stay as the file has them', () => {
     for (const s of SHAPES) { const doc = load(s), plain = plainFor(inLook(doc, 'old-wood')); expect(plain.volumes.map((v) => [v.id, v.poly, v.base, v.top, v.steps])).toEqual(doc.volumes.map((v) => [v.id, v.poly, v.base, v.top, v.steps])); }
+  });
+
+  it('opens a wall only where a wizard can walk through it, on any building there is', () => {
+    const wrong: string[] = [], bays = (d: Building) => expand(d).volumes.flatMap((v) => arcadeBays(v, d).map((b) => [v.id, b.wall, b.t0.toFixed(3), b.t1.toFixed(3)].join()));
+    for (const f of readdirSync(join(KIT, 'buildings')).filter((n) => n.endsWith('.building.json'))) { const doc = load(f.slice(0, -14)); if (bays(doc).join(' ') !== bays(plainFor(inLook(doc, 'old-wood'))).join(' ')) wrong.push(f); }
+    expect(wrong).toEqual([]);
+    expect(new Set(bays(load('village-shed')).map((b) => b.split(',')[1]))).toEqual(new Set(['1', '2', '3']));
   });
 
   it('stands every shape in every look, sound and within reach of its walls', () => {

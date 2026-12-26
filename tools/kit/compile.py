@@ -819,7 +819,7 @@ def arch_problem(v):
         if not isinstance(a, dict): return 'arcade is not an object'
         for k in ('bay', 'pier', 'thick', 'spring'):
             if not num(a.get(k)): return f'arcade.{k} is not a number'
-        if a.get('head') not in ('round', 'pointed', 'low'): return 'arcade.head is not round, pointed or low'
+        if a.get('head') not in ('round', 'pointed', 'low', 'flat'): return 'arcade.head is not round, pointed, low or flat'
         if not walls_ok(a.get('walls')): return 'arcade.walls is not a list of wall numbers'
     ps = v.get('passages')
     if ps is not None:

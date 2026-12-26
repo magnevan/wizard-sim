@@ -7,7 +7,8 @@
  * nothing of it. dress.ts lays the pieces. A building with no look wears the academy's stone (mesh.ts).
  * How to add one: tools/kit/looks/README.md. why: code/2026-12-26-building-looks
  */
-import type { Arcade, Building, Openings, Volume } from './model';
+import { arcadeBays } from './arcade';
+import type { Building, Openings, Volume } from './model';
 
 /** Colours are written as the eye should see them in plain daylight ('#rrggbb'); a list is dealt out piece by piece. */
 export type Tints = string[];
@@ -105,7 +106,8 @@ export function plainFor(doc: Building): Building {
       ...rest,
       roof: { ...v.roof, ...(sloped && r.shape === 'low' ? { kind: 'hip' as const } : {}), ...(sloped ? { pitch: v.roof.kind === 'shed' ? v.roof.pitch : point ? Math.max(r.pitch ?? 0, v.roof.pitch) : r.pitch ?? v.roof.pitch, eave: point ? Math.min(r.eave, 0.32) : r.eave, verge: r.verge, thick: r.thick } : {}), cap: 0, finial: 0, rake: 0, emblem: 0, frieze: false },
       ...(v.openings ? { openings: v.openings.map(hole) } : {}),
-      ...(v.arcade ? { arcade: { ...v.arcade, head: 'flat' as Arcade['head'], hood: false, impost: false, keystone: false } } : {}),
+      // (only the walls that were open stay open: under its own arch a wide bay can be too low to walk through, and compile.py keeps that one shut)
+      ...(v.arcade ? { arcade: { ...v.arcade, walls: [...new Set(arcadeBays(v, doc).map((b) => b.wall))], head: 'flat' as const, hood: false, impost: false, keystone: false } } : {}),
       ...(v.colonnade ? { colonnade: { ...v.colonnade, round: false, capitals: false, pedestal: 0 } } : {}),
       ...(v.passages ? { passages: v.passages.map((p) => ({ ...p, head: 'flat' as const, hood: false, impost: false, keystone: false, orders: 0, ribs: 0, lamps: false })) } : {}),
     };

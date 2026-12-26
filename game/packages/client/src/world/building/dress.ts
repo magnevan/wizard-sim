@@ -599,7 +599,6 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
     const site = siteOf(v, doc, s.walls), isRound = (h: Placed) => o.window === 'round' && h.o.kind === 'window' && h.o.width <= 1.4, round = new Set((v.openings ?? []).filter((x) => x.kind === 'window' && o.window === 'round' && x.width <= 1.4).map((x) => x.id));
     // round windows sit on the wall, so nothing is cut for them
     const holed = round.size ? { ...v, openings: v.openings!.filter((x) => !round.has(x.id)) } : v, cut = withArches(holed, doc, cutOpenings(holed, doc, s.walls)), discs = site.holes.map((hs) => hs.filter(isRound));
-    site.holes = site.holes.map((hs) => hs.filter((h) => !isRound(h)));
     // an open shed: its open walls are posts, and what shows of the others inside is bare boards
     const A = v.arcade && v.arcade.thick <= POSTS ? v.arcade : null, bays = A ? arcadeBays(v, doc) : [], open = new Set(bays.map((b) => b.wall)), corners = new Set<string>();
     const inside = (f: Face) => (A ? site.walls.findIndex((w) => dot(f.out, [w.n[0], w.n[1], 0]) < -0.999 && f.pts.every((p) => Math.abs((p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1] + A.thick) < 0.01)) : -1), front = (f: Face) => (A ? site.walls.findIndex((w) => dot(f.out, [w.n[0], w.n[1], 0]) > 0.999 && f.pts.every((p) => Math.abs((p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1]) < 0.01)) : -1);
@@ -619,6 +618,8 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
     }
     const ground = v.base <= 0.05, foot = ground && look.foot ? look.foot.height : 0, z0 = v.base + foot;
     if (ground) { const a = atFoot(site, look, proud, open, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); }
+    // (from here on a round window is no gap: the wall's dressing runs behind it)
+    site.holes = site.holes.map((hs) => hs.filter((h) => !isRound(h)));
     for (const w of site.walls) {
       if (open.has(w.i)) {
         const a = posts(site, w, bays.filter((b) => b.wall === w.i), A!.thick, look, corners, `${seed}/posts`); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough);

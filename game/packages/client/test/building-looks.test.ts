@@ -64,4 +64,20 @@ describe('building looks', () => {
   it('lays a house the same way every time', () => {
     expect(drawn(load('village-hut'), 'old-wood')).toEqual(drawn(load('village-hut'), 'old-wood'));
   });
+
+  it('leans nothing across a window', () => {
+    const across: string[] = [];
+    for (const s of SHAPES.filter((n) => n.startsWith('village-'))) for (const name of lookNames()) {
+      const full = expand(plainFor(inLook(load(s), name))), own = lookOf(name)!, lit = { ...own, openings: { ...own.openings, lit: 1 } }, bare = { ...lit, yard: undefined }, yard = { ...lit, yard: { ...own.yard!, wood: 0, stones: 0, lean: 1 } };
+      for (const v of full.volumes) {
+        const plain = dress(v, full, bare), was = new Set(plain.flatMap((p) => p.faces.map((f) => JSON.stringify(f.pts)))), panes = plain.filter((p) => p.mat === 'pane').flatMap((p) => p.faces);
+        const boards = dress(v, full, yard).flatMap((p) => p.faces).filter((f) => !was.has(JSON.stringify(f.pts)));
+        for (const g of panes) {
+          const along = (q: readonly number[]) => q[0] * -g.out[1] + q[1] * g.out[0], off = (q: readonly number[]) => q[0] * g.out[0] + q[1] * g.out[1], t = g.pts.map(along), z = g.pts.map((q) => q[2]), at = off(g.pts[0]);
+          if (boards.some((f) => { const u = f.pts.map(along), h = f.pts.map((q) => q[2]), d = off(f.pts[0]) - at; return d > 0 && d < 1 && Math.max(...u) > Math.min(...t) && Math.min(...u) < Math.max(...t) && Math.max(...h) > Math.min(...z); })) across.push(`${s} in ${name}: ${v.id}`);
+        }
+      }
+    }
+    expect([...new Set(across)]).toEqual([]);
+  });
 });

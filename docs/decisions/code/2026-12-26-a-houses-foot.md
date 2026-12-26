@@ -18,4 +18,4 @@ topic: Content pipeline
 
 **What it costs.** No more draw calls. A house gains 1,000 to 3,300 triangles, so a view of a full log village draws 6% more (850,000 to 903,000, shadows included). Faces inside a woodpile are left out.
 
-**Limits.** The door is taken to be in a four-cornered house's third wall, where every `village-*` shape has it; a house with more corners gets the worn edge but no trodden patch. Buildings without a look, the academy's among them, are as they were.
+**Limits.** The door is taken to be in a four-cornered house's third wall, where every `village-*` shape has it; a house with more corners gets the worn edge but no trodden patch. A look named only in the building file, not where the house is placed, gives no worn earth (no file does that today). Buildings without a look, the academy's among them, are as they were.

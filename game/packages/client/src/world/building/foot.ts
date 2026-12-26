@@ -68,11 +68,11 @@ export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<num
       o.wood.push(...stack(w, from, from + long, STACK.tall * (0.65 + rnd() * 0.35), out, STACK.deep, bark, ends, rnd));
       taken[w.i].push([from, from + long]); left--;
     }
-    // boards and poles leaning on the wall, clear of its windows
+    // boards and poles leaning on the wall, clear of its windows and their open shutters
     for (const w of s.walls) {
       if (rnd() > y.lean) continue;
       const t = 0.5 + rnd() * (w.len - 1), tall = Math.min(1.9, (s.v.top - base) * 0.68);
-      if (!clear(w, t, 0.35) || !s.free(w, base + 0.1, base + tall, 0.05).some(([a, b]) => a <= t - 0.4 && b >= t + 0.4)) continue;
+      if (!clear(w, t, 0.35) || !s.free(w, base + 0.1, base + tall, look.openings.shutters === 'none' ? 0.05 : 0.5).some(([a, b]) => a <= t - 0.4 && b >= t + 0.4)) continue;
       const n = 2 + Math.floor(rnd() * 2);
       for (let k = 0; k < n; k++) { const x = t + (k - (n - 1) / 2) * 0.2, up = tall * (0.75 + rnd() * 0.25), wo: V3 = unit([w.n[0], w.n[1], 0.25]); o.wood.push(...beam(w.at(x + (rnd() - 0.5) * 0.12, base - 0.03, out + 0.32 + rnd() * 0.08), w.at(x + (rnd() - 0.5) * 0.25, base + up, out + 0.05 + k * 0.03), 0.13 + rnd() * 0.05, 0.045, wo, shade(bark, 'wood', rnd, 0.2), rnd)); }
       taken[w.i].push([t - 0.4, t + 0.4]);

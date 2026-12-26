@@ -280,38 +280,38 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
   const FINDS = {
     stones(put1) {
       for (let q = 0; q < 7; q++) if (q !== 2) put1('dress.standing-stone', Math.cos((q / 7) * 2 * Math.PI) * 6.4, Math.sin((q / 7) * 2 * Math.PI) * 6.4, 1, { turn: ((q / 7) * 360 + 270) % 360, scale: [1.25, 1, 1.4, 1.1, 0.8, 1, 1.3][q], name: 'a stone of the old ring' });
-      put1('setpiece.meadow-flowers', 0, 0, 1);
     },
     boat(put1) {
       put1('dress.old-boat', 0, -1, 2, { turn: 250, name: 'a boat, far from any water' });
-      for (const [x, y] of [[-3.6, 1.6], [2.6, 2.6], [3.6, -3.4]]) put1('setpiece.meadow-flowers', x, y, 1);
-      put1('setpiece.tree-birch', -5.6, -5.4, 1.6);
+      for (const [x, y] of [[-3.6, 1.6], [3.6, -3.4]]) put1('setpiece.meadow-flowers', x, y, 1);
+      put1('setpiece.tree-birch', -6, -6, 1.6);
     },
     orchard(put1) {
-      for (const [x, y] of [[-7, -3.6], [-3, -7.4], [3, -7.4], [7, -3.6]]) put1('setpiece.tree-cherry', x, y, 1.6);
-      put1('dress.stone-bench', 0, -4.4, 1.2, { front: 'S' }); put1('setpiece.meadow-flowers', -3, 0, 1); put1('setpiece.meadow-flowers', 3.4, -1, 1);
+      for (const [x, y] of [[-8.4, 0], [-4.2, -1.6], [4.2, -1.6], [8.4, 0], [-4.4, -7.6], [0, -8.4], [4.4, -7.6]]) put1('setpiece.tree-cherry', x, y, 1.6, { scale: 0.8 });
+      put1('dress.mossy-log', 0, -3.4, 1.2, { front: 'S', scale: 0.8 });
     },
     farm(put1, g) {
-      // a farm nobody lives on: its yard's walls, its well, and the barrow where somebody dropped it
+      // a farm nobody lives on: its yard's walls, the grown-in floor of its house, its well, and the barrow where somebody dropped it
       const at1 = (list) => list.map(([x, y]) => [g.x + x, g.y + y]);
-      fence('field-wall', at1([[-7.4, 2.4], [-7.4, -6], [-2, -7.6]]), "a farmyard's wall", 0.9, 'field'); fence('field-wall', at1([[2.4, -7.6], [7.4, -5.6], [7.4, 1]]), "a farmyard's wall", 0.9, 'field');
-      put1('dress.well-head', -2.6, -3, 1.6); put1('dress.tipped-barrow', 3.6, -1.6, 2, { turn: 200 }); put1('setpiece.tree-oak', 4.6, -9.4, 2);
+      fence('field-wall', at1([[-8, 2.4], [-8, -7], [-2, -8.6]]), "a farmyard's wall", 0.9, 'field'); fence('field-wall', at1([[2.4, -8.6], [8, -6.6], [8, 1]]), "a farmyard's wall", 0.9, 'field');
+      put1('dress.well-head', -3.6, -4, 1.6); put1('dress.tipped-barrow', 3, 0.4, 2, { turn: 200 }); put1('dress.quarry-rubble', 5, -5, 1.4, { scale: 0.8, name: 'what is left of the house' }); put1('setpiece.tree-oak', 0.6, -6, 2, { scale: 0.8 });
     },
     statue(put1) {
-      put1('dress.statue-founder', 0, -4, 1.8, { front: 'S', scale: 1.5, name: 'a statue the wood has grown round' });
-      for (const [x, y, t] of [[-6.4, -5.6, 'pine'], [6.2, -5.8, 'birch'], [-8, 0.6, 'birch']]) put1(`setpiece.tree-${t}`, x, y, 1.6);
-      put1('dress.stone-bench', 4.4, -1.6, 1.2, { front: 'W' }); put1('setpiece.meadow-flowers', -2.4, -1.6, 1);
+      put1('dress.statue-founder', 0, -4, 1.8, { front: 'S', scale: 1.4, name: 'a statue the wood has grown round' });
+      for (const [x, y, t] of [[-5.4, -6.6, 'pine'], [5, -7, 'birch'], [-8.4, -2, 'birch'], [8.4, -3.4, 'pine']]) put1(`setpiece.tree-${t}`, x, y, 1.6);
+      put1('dress.mossy-log', 5, 0, 1.2, { front: 'S', scale: 0.8 });
     },
     graves(put1) {
       // a family under one tree, and somebody still brings flowers
-      put1('setpiece.tree-oak', 0, -6.4, 2);
-      ['round', 'cross', 'round', 'broken'].forEach((h, q) => put1(`dress.headstone-${h}`, -4.2 + q * 2.8, -2.4 + (q % 2) * 0.5, 0.7, { turn: 172 + q * 5, name: 'a headstone' }));
-      put1('setpiece.meadow-flowers', -4, -0.4, 0.8); put1('setpiece.meadow-flowers', 1.4, -0.4, 0.8); put1('dress.stone-bench', 5.8, 1, 1.2, { front: 'W' });
+      put1('setpiece.tree-oak', 0, -7.2, 2);
+      [['round', -4, -2.6, 170], ['cross', -1.5, -3, 183], ['broken', 1.3, -2.5, 176], ['round', 4.4, -3.2, 192]].forEach(([h, x, y, turn]) => put1(`dress.headstone-${h}`, x, y, 0.7, { turn, name: 'a headstone' }));
+      put1('setpiece.meadow-flowers', -6.6, -1.6, 0.8); put1('dress.stone-bench', 6.6, 0.6, 1.2, { front: 'W' });
     },
     fireside(put1, g) {
       // somebody sleeps here, and has only just gone
-      put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, name: 'a fire' }); mark(`fire-${fires++}`, g.x, g.y); trodden([[g.x - 0.6, g.y], [g.x + 0.6, g.y]], 4.5); put1('dress.mossy-log', -3, -1.4, 1.2, { front: 'E', scale: 0.7 }); put1('dress.blankets', 3, -1, 0.8); put1('dress.weapon-rack', 1, -4.6, 1); put1('dress.barrel', -2.6, -4.4, 0.8);
-      put1('setpiece.tree-pine', -6.4, -5.4, 1.6); put1('setpiece.tree-pine', 6.2, -5.6, 1.6);
+      put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, name: 'a fire' }); mark(`fire-${fires++}`, g.x, g.y); trodden([[g.x - 0.6, g.y], [g.x + 0.6, g.y]], 5);
+      put1('dress.mossy-log', -3.6, -1, 1.2, { front: 'E', scale: 0.8 }); put1('dress.mossy-log', 3.4, 1.6, 1.2, { front: 'W', scale: 0.8 }); put1('dress.cart', 3.6, -4.6, 1.4, { front: 'S' }); put1('dress.barrel', -3, -4.6, 0.8);
+      put1('setpiece.tree-pine', -7, -6, 1.6); put1('setpiece.tree-pine', 7.6, -5.6, 1.6);
     },
   };
   const left = Object.keys(FINDS);
@@ -320,7 +320,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     mark(`glade-${n}`, g.x, g.y + 5);
     // (the path to it, trodden by whoever else has found it)
     objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
-    FINDS[find]((piece, x, y, r = 1, { front, ...more } = {}) => put(piece, g.x + x, g.y + y, r, { keep: -99, ...(front ? { turn: front } : {}), ...more }), g);
+    FINDS[find]((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more })) throw new Error(`no room for ${piece} at the ${find}`); }, g);
     say.push(find);
   });
   theEnd();

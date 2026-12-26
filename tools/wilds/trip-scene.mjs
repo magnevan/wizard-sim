@@ -122,7 +122,7 @@ const gates = [-1, 1].map((q) => { const p = track[campAt + q * Math.round(camp.
 
 // ---- clearings in the wood beside the road, each with something to find for whoever leaves it (FINDS in places.mjs)
 /** u from the road to a clearing's middle, its size, half the width of the way in, and how many a road has at the most. */
-const GLADE = { off: 27, r: 10.5, way: 5, most: 4 };
+const GLADE = { off: 28, r: 12.5, way: 5, most: 4 };
 const glades = [], dice = Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`));
 for (let q = 0; q < 1500 && glades.length < GLADE.most; q++) {
   const i = Math.round((0.06 + dice() * 0.84) * last), [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, x = road[i][0] + uy * side * GLADE.off, y = road[i][1] - ux * side * GLADE.off;
@@ -281,7 +281,7 @@ const say = lay({ glades, dice, road, last, track, campAt, camp, spots, spot, hu
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];
-for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 30; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, p = [road[i][0] + uy * side * o, road[i][1] - ux * side * o]; if (gladeD(...p) > r + 1 && put(piece, ...p, r)) break; }
+for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 60; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, p = [road[i][0] + uy * side * o, road[i][1] - ux * side * o]; if (gladeD(...p) > r + 1 && put(piece, ...p, r)) break; }
 // the land's own trees that stand on open ground, and the wood behind them
 let trees = 0;
 for (const t of L.trees) if (t[0] > x0 + 8 && t[1] > y0 + 8 && t[0] < x0 + W * G - 8 && t[1] < y0 + H * G - 8 && kindAt(t[0], t[1]) === 'G' && !veils(id(...cell(t[0], t[1]))) && ![...spots, ...glades].some((s) => dist([s.x, s.y], t) < s.r) && put(t[5] ? 'setpiece.tree-pine' : 'setpiece.tree-oak', t[0], t[1], 2.4, { keep: 4 })) trees++;

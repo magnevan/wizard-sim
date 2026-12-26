@@ -7,7 +7,7 @@ topic: Content pipeline
 
 **Context.** `export.sh` puts a body through Blender: weapons hang from a bone and stay still in the hand. Five of the eight goblins with jobs have gear that moves by itself (a drummer's sticks, a horn that goes to the mouth, a crossbow that is wound, loaded and shot, a rider with his own bones and bow), as nodes with their own keys.
 
-**Decision.** `tools/sprites-3d/export-made.mjs` reads the finished `.glb` and writes the same two files `export.sh` does. It thins each body to 7,000 triangles over its own corners (meshoptimizer, already in the game), shrinks the pictures, keeps the moves the game plays under its names, and sets the blow's times by hand, since the moves were made to those times.
+**Decision.** `tools/sprites-3d/export-made.mjs` reads the finished `.glb` and writes the same two files `export.sh` does. It thins each body to 7,000 triangles over its own corners (meshoptimizer, already in the game), shrinks the pictures, keeps the moves their jobs in a fight need, under the game's names, and sets the blow's times by hand, since the moves were made to those times.
 
 **Why.** Blender's round trip would bake the gear's keys to the bones or drop them, and re-key the bodies. The rest of the game can't tell the difference: `model-pose.ts` plays whatever nodes a move names.
 

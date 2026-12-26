@@ -92,7 +92,7 @@ function thin(prim, read, goal) {
   return { index: used < 65536 ? Uint16Array.from(index) : index, kept, tris: index.length / 3 };
 }
 
-/** Goblin skin brought to the warband's: its yellow-green turned a little greener, stronger and lighter (as export_game.py tint_skin, `skin` in roles.py). */
+/** Goblin skin brought to the warband's: its yellow-green turned a little greener, stronger and lighter (export_game.py tint_skin's idea, over the hues these eight are painted in). */
 const SKIN = { turn: 5, sat: 1.3, val: 1.04 };
 function tintSkin(px) {
   const ease = (x) => Math.max(0, Math.min(1, x));
@@ -111,7 +111,7 @@ async function make(folder, slug) {
   let tris = 0;
   const meshes = doc.meshes.map((m, k) => ({ ...m, primitives: m.primitives.map((p) => {
     const t = thin(p, read, k ? 1400 : TRIS); tris += t.tris;
-    const attributes = Object.fromEntries(Object.entries(t.kept).map(([name, d]) => [name, pack.add(d, doc.accessors[p.attributes[name]].type, { target: 34962, bounds: name === 'POSITION' })]));
+    const attributes = Object.fromEntries(Object.entries(t.kept).map(([name, d]) => [name, pack.add(d, doc.accessors[p.attributes[name]].type, { target: 34962, bounds: name === 'POSITION', normalized: doc.accessors[p.attributes[name]].normalized })]));
     return { attributes, indices: pack.add(t.index, 'SCALAR', { target: 34963 }), material: p.material };
   }) }));
   const skins = doc.skins.map((s) => ({ ...s, inverseBindMatrices: pack.add(read(s.inverseBindMatrices), 'MAT4') }));
@@ -188,4 +188,4 @@ function fly(folder, name) {
 const list = slugs.length ? slugs : Object.keys(WHO);
 for (const slug of list) await make(folder, slug);
 for (const name of Object.keys(FLY)) if (list.includes(FLY[name][1])) fly(folder, name);
-execFileSync('python3', [join(HERE, 'strides.py'), ...list], { stdio: 'inherit' });
+execFileSync(process.platform === 'win32' ? 'python' : 'python3', [join(HERE, 'strides.py'), ...list], { stdio: 'inherit' });

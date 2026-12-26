@@ -16,3 +16,5 @@ topic: 3D view
 - `renderer.compile` alone: it builds no shadow programs, and on D3D11 ANGLE can leave work for a program's first draw.
 
 **Consequences.** One more wizard's materials and skeleton in memory, and about a dozen programs more at load. In SwiftShader the load time did not move beyond its run-to-run noise. The weapon effects' JavaScript still runs for the first time at the first conjure.
+
+**2026-12-26.** The wardrobe wasn't kept out of the haze in a place without one, while `newcomers.ts` keeps everybody out of it everywhere. Whether a material takes fog is part of three's program key, so in the court every body and weapon built its shaders again in play. The view now sweeps the haze before the warm-up everywhere (#977).

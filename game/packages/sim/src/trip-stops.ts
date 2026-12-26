@@ -253,7 +253,7 @@ export const STOPS: readonly Stop[] = [
       ['laststand-0', ARCH.shaman, 0, 0, EL.life], ['laststand-1', ARCH.shieldbearer, 0], ['laststand-2', ARCH.shieldbearer, 0], ['laststand-3', ARCH.swarmer, 0, ROUND_YOU], ['laststand-4', ARCH.caster, 0], ['laststand-5', ARCH.swarmer, 0],
       ...rising('laststand', 5, 1),
     ],
-    more: [['laststand-6', ARCH.brute, 0], ['laststand-grave-5', ARCH.skeleton, 1]],
+    more: [['laststand-6', ARCH.swarmer, 0], ['laststand-grave-5', ARCH.skeleton, 1]],
   },
   {
     // the dead at the door of a hut, with people in it

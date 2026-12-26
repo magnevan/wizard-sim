@@ -20,9 +20,11 @@
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
+import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
+import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { ringsOf } from './missile-fire';
 import { knobUniforms } from './knobs3d';
@@ -56,7 +58,8 @@ uniform vec3 uP, uDir, uSide, uLo, uHi;
 ${DEPTH}
 ${MARCH}
 // uImp: s since it ended (-1 in flight); uChg: the charge 0..1 (-1 not charging); uR1, uR2, uR3: the splash's rings
-uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uSalt, uFlown, uR1, uR2, uR3;
+// uFluid: 1 when the fluid draws the blast (missile-hit.ts): only the ball's own white-hot end is drawn here
+uniform float uClock, uR, uTail, uImp, uChg, uFloorY, uSalt, uFlown, uR1, uR2, uR3, uFluid;
 uniform vec3 uHS;
 in vec3 vWorld;
 out vec4 fxColor;
@@ -146,7 +149,7 @@ vec2 gas(vec3 l, vec3 w) {
   } else {
     // the head: a ball, blunt in front, stretched back in flight; on the hit it is thrown out over the impact ring
     k = smoothstep(0.0, 0.05, imp) * hit;
-    float Ri = mix(R, max(max(uR1, R), 0.3 * uR2), k) * (1.0 + 1.0 * min(imp, 0.3));
+    float Ri = mix(R, max(max(uR1, R), 0.3 * uR2), k * (1.0 - uFluid)) * (1.0 + 1.0 * min(imp, 0.3));
     vec3 hl = (l - headC(imp)) / vec3(Ri * mix(l.x > 0.0 ? uHS.x : uHS.y, 1.2, k), Ri * mix(uHS.z, 0.85, k), Ri * mix(uHS.z, 1.05, k));
     // (dense and little torn in flight: compressed steam, a solid-reading ball)
     float head = (1.0 - length(hl)) * mix(1.8, 1.5, k) - 2.8 * smoothstep(0.25, 0.6, imp);
@@ -156,7 +159,7 @@ vec2 gas(vec3 l, vec3 w) {
     float rt = R * (1.0 * pow(1.0 - s, 1.1) + 0.05 + 0.25 * s * (1.0 - s));
     float tail = l.x > 0.0 ? -3.0 : (1.0 - length(l.yz) / rt) - 1.3 * smoothstep(0.6, 1.0, s) - 3.0 * step(uTail, -l.x) - 3.0 * smoothstep(uFlown - 0.8 * R, uFlown + 0.1, -l.x) - 3.0 * smoothstep(0.0, 0.35, imp);
     base = max(head, tail);
-    float bl = blastB(l, w.y - uFloorY), ou = outerB(l, w.y - uFloorY);
+    float bl = blastB(l, w.y - uFloorY) - 6.0 * uFluid, ou = outerB(l, w.y - uFloorY) - 6.0 * uFluid;
     float sb = max(bl, ou) + 0.12 * exp(-abs(bl - ou) * 8.0);
     if (sb > base) { base = sb; gBlast = 1.0; }
     // the tail's noise is fixed in the world (steam shed in the air stays where it was let go); the head's rides with
@@ -206,7 +209,7 @@ void main() {
   vec3 hc = uChg >= 0.0 ? vec3(0.0) : headC(imp);
   float coreR = uChg >= 0.0 ? uR * (0.2 + 0.15 * uChg) : mix(uR * 0.5, max(uR1, uR) * 0.7, smoothstep(0.0, 0.04, imp));
   // (in flight the head is the ball piece's: no glow from the volume, which washed it out)
-  float coreK = uChg >= 0.0 ? 0.5 + 0.4 * uChg : uImp < 0.0 ? 0.0 : exp(-imp / 0.07);
+  float coreK = uChg >= 0.0 ? 0.5 + 0.4 * uChg : uImp < 0.0 ? 0.0 : exp(-imp / 0.07) * (1.0 - 0.6 * uFluid);
   // the light: high, a little left, from beyond the line (away from the camera), so rolls facing the camera shade grey
   vec3 lw = normalize(vec3(-0.35, 0.8, -0.55) * vec3(1.0, 1.0, sign(cameraPosition.z - uP.z + 1e-4)));
   vec3 L = vec3(dot(lw, uDir), lw.y, dot(lw, uSide));
@@ -255,7 +258,7 @@ void main() {
   acc = min(acc, 0.94);
   // the damp the blast leaves on the stone, laid behind its front, drying from its edge
   float da = 0.0;
-  if (uImp >= 0.0 && uR2 > 0.0 && ld.y < -1e-3) {
+  if (uImp >= 0.0 && uR2 > 0.0 && uFluid < 0.5 && ld.y < -1e-3) {
     float tF = (uFloorY - 0.02 - uP.y - lo.y) / ld.y;
     if (tF > tIn && tF < sceneT + 0.05 && tF < tOut) {
       vec3 l = lo + ld * tF;
@@ -277,7 +280,7 @@ class SteamVol {
   readonly u = {
     ...FX_U,
     ...volFrame(),
-    uClock: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uSalt: { value: 0 }, uFlown: { value: 0 },
+    uClock: { value: 0 }, uFluid: { value: 0 }, uR: { value: 0.3 }, uTail: { value: 1 }, uImp: { value: -1 }, uChg: { value: -1 }, uFloorY: { value: 0 }, uSalt: { value: 0 }, uFlown: { value: 0 },
     uR1: { value: 0.5 }, uR2: { value: 0 }, uR3: { value: 0 }, uHS: { value: new THREE.Vector3(1, 1, 1) },
   };
   constructor() { this.mesh = volMesh(this.u, VOL_FRAG, 'missile.steam.gas'); }
@@ -424,6 +427,8 @@ interface Ball {
 
 export class SteamBoulder implements MissileLook {
   readonly group = new THREE.Group();
+  /** Its hits: the fluid draws their splash where it can. */
+  readonly hit = new HitWaves();
   readonly linger = 3.2;
   private B = new Pieces();
   private vols: SteamVol[] = [];
@@ -506,6 +511,7 @@ export class SteamBoulder implements MissileLook {
     const u = v.u, { R, imp, head, dir, side, r } = b;
     const [r1, r2, r3] = b.rg;
     u.uR1.value = r1; u.uR2.value = r2; u.uR3.value = r3;
+    u.uFluid.value = this.hit.drawn(r, imp, carries(r, EL.fire, EL.water)) ? 1 : 0;
     if (imp >= 0) u.uHS.value.set(0.6, 0.9, 1.25);
     else { const k = smooth(0, 0.07, b.tau); u.uHS.value.set(0.8 + 0.15 * k, 0.8 + 1.0 * k, 1.15 - 0.27 * k); }
     u.uFlown.value = b.fl * b.sp;
@@ -520,14 +526,14 @@ export class SteamBoulder implements MissileLook {
     u.uLo.value.set(lox, b.fy - head[1], -zw);
     // (on a hit the box clears the billow's running head: it reaches past the jet by about its own size)
     u.uHi.value.set(hit ? Math.max(1.4 * Ro + R, 1.6 * r1 + R, 1.3 * r2 + 1.3 * (0.52 + 0.17 * r2)) + 0.3 : R * 2.0, R * 2.2 + (hit ? 3.0 + 0.7 * r2 + r1 : 0), zw);
-    v.mesh.visible = true;
+    v.mesh.visible = !(u.uFluid.value && imp > 0.6);
   }
 
   private volCharge(v: SteamVol, p: V3, dir: V3, R: number, c: ChargeRec, td: number): void {
     const u = v.u;
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
-    u.uR2.value = 0; u.uR3.value = 0; u.uHS.value.set(1, 1, 1); u.uFlown.value = 0;
+    u.uFluid.value = 0; u.uR2.value = 0; u.uR3.value = 0; u.uHS.value.set(1, 1, 1); u.uFlown.value = 0;
     const fy = this.heightAt(p[0], p[2]);
     u.uFloorY.value = fy + 0.02;
     u.uLo.value.set(-R * 1.4, Math.max(fy - p[1], -R * 1.4), -R * 1.4); u.uHi.value.set(R * 1.4, R * 1.6, R * 1.4);

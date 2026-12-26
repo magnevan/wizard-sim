@@ -92,11 +92,11 @@ export const bareScarps = (): boolean => LAND_U.grLand.value > 0;
 export const ringLong = (x: number, y: number): number => (LAND_U.grLand.value !== 2 ? 1 : Math.min(1, Math.max(0, (snowAt(x, y) - 0.35) * 5)));
 
 /** The cells of the ground's map (kit-ground.ts buildGround) a scarp is worn into. */
-interface Cells { nx: number; ny: number; x0: number; y0: number; cell: number; top: Float32Array; lawn: Uint8Array; patch: Float32Array; long: Float32Array; /** u to the nearest worn way */ dWear: Float32Array; noise: (x: number, y: number) => number }
+interface Cells { nx: number; ny: number; x0: number; y0: number; cell: number; top: Float32Array; lawn: Uint8Array; patch: Float32Array; long: Float32Array; /** how worn the ground is, where it has settled (settled.ts) */ worn: Float32Array | null; /** u to the nearest worn way */ dWear: Float32Array; noise: (x: number, y: number) => number }
 /** u: how far a scarp reaches down from its brim, and back over it. */
 const SCARP = { down: 3.4, back: 0.5 };
 /** On chalk the turf has slipped off every step in the land: its low side is bare along most of the brim, in long stretches with a ragged foot. Off the ways the grass grows long, in drifts that lie along the wind; on the pass it is snow that lies there. */
-export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, dWear, noise }: Cells): void {
+export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn, dWear, noise }: Cells): void {
   if (!LAND_U.grLand.value) return;
   const snowy = LAND_U.grLand.value === 2;
   const R = Math.ceil(SCARP.down / cell);
@@ -106,9 +106,9 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, dWear
     const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
     const along = x * 0.93 + y * 0.37, over = y * 0.93 - x * 0.37, drift = noise(along * 0.045 + 47, over * 0.1 + 9) * 0.45 + noise(along * 0.13 + 2, over * 0.55) * 0.35 + noise(along * 0.35, over * 1.5 + 31) * 0.2;
     // (snow comes up to the road's edge and leaves long tongues of grit bare; long grass keeps its distance)
-    long[q] = snowy ? Math.min(1, long[q] * 3) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
+    long[q] = snowy ? (worn ? Math.min(1, Math.max(0, (dWear[q] - 1.5) / 2.5)) * (1 - worn[q]) : Math.min(1, long[q] * 3)) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
-    patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
+    if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
     let up = 9, down = 9;   // (u to the nearest higher and lower ground)
     for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
       const ii = i + a, jj = j + b, t = ii < 0 || jj < 0 || ii >= nx || jj >= ny ? NaN : top[jj * nx + ii], d = Math.hypot(a, b) * cell;

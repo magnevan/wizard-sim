@@ -3,11 +3,11 @@
  * breaks. Read from the world each frame; only the breaking runs on the view's clock.
  */
 import * as THREE from 'three';
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, T, beater, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import drumUrl from '../../../../content/assets/goblins/wardrum.glb?url';
 import { modelLoader } from '../world/gltf';
-import { WAR_BEAT } from './fx/goblin-jobs';
+import { sinceBeat } from './war-beat';
 
 /** Drums drawn at once, staves each breaks into, and s they fly and then lie. */
 const MOST = 8, STAVES = 12, FLIES = 0.7, LIES = 5;
@@ -45,7 +45,7 @@ export class WarDrums {
       if (!up) { if (was) { this.whole.delete(i); if (b.hp[i] <= 0) this.wrecks.push({ ...was, at: t }); } continue; }
       this.whole.set(i, { x: b.x[i], y: b.y[i] });
       if (!this.drums || n >= MOST) continue;
-      const beat = beater(w, i) >= 0 ? ((b.grabHp[i] / T(1)) / WAR_BEAT) % 1 : 1, jump = 0.07 * Math.exp(-beat * 9) * Math.cos(beat * 40);
+      const beat = Math.min(1, sinceBeat(w, i)), jump = 0.07 * Math.exp(-beat * 9) * Math.cos(beat * 40);
       o.position.copy(ground(b.x[i], b.y[i])); o.rotation.set(0, i * 1.7, 0); o.scale.set(1 + jump / 2, 1 - jump, 1 + jump / 2); o.updateMatrix();
       this.drums.setMatrixAt(n++, o.matrix);
     }

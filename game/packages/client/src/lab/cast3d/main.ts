@@ -518,6 +518,7 @@ const stats = { glow: 0, tint: 0, solid: 0 };
 function pose(run: Run, settle: number): void {
   for (let k = settle; k > 0; k--) run.bodies.update(spells.statusView(run.w, run.w.clock[0] / 60), 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
+    bearersOf: i => run.bodies.bearersOf(i),
     weaponAt: i => run.bodies.weaponAt(i),
     weaponBase: i => run.bodies.weaponBase(i),
     guardAt: i => run.bodies.guardAt(i),

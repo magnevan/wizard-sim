@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLASS_CUT, guardGlass } from '../view3d/fx/guard-glass';
 import { COAT_ARCANE } from '../view3d/fx/coat-arcane';
+import { inlaySpec } from './inlay';
 import { guardWater } from '../view3d/fx/guard-water';
 
 // Meshy exports are centred in a unit box with 0.95 units on the long axis.
@@ -30,7 +31,9 @@ function sparkProngs() {
   const g = new THREE.Group(), rim = gold();
   for (const s of [-1, 1]) {
     const pts = [[0.2, 0.42], [0.36, 0.26], [0.42, 0], [0.36, -0.26], [0.2, -0.42]].map(([x, y]) => new THREE.Vector3(s * x, y, 0));
-    g.add(rail(pts, 0.035, rim));
+    const prong = rail(pts, 0.035, rim);
+    prong.name = 'spark_prong';
+    g.add(prong);
     const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), glass(0xe8dcff, 0.6));
     shard.position.set(s * 0.44, 0, 0.02);
     g.add(shard);
@@ -60,6 +63,7 @@ function tideNozzle() {
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.24, 14), rim);
   barrel.rotation.x = Math.PI / 2;
   barrel.position.z = -0.04;
+  barrel.name = 'tide_nozzle';
   g.add(barrel);
   const bumper = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.026, 8, 20), rim);
   bumper.position.z = 0.08;
@@ -96,8 +100,8 @@ function prismHex() {
     const v = geo.index ? geo.index.getX(n) : n;
     uv.setXY(v, (pos.getX(v) + span) / (2 * span), (pos.getY(v) + span) / (2 * span));
   }
-  const face = guardGlass([2 * span * PRISM_K, 2 * span * PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.hex, 1.8);
-  const side = guardGlass([PRISM_K, PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.edge, 1.8);
+  const face = guardGlass([2 * span * PRISM_K, 2 * span * PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.hex, 1.8, inlaySpec(['prism']));
+  const side = guardGlass([PRISM_K, PRISM_K], COAT_ARCANE.id, 99, GLASS_CUT.edge, 1.8, inlaySpec(['prism']));
   // one material a mesh (the body's dresser, model-pose.ts instance, takes one): the faces and the sides apart
   const [caps2, sides] = geo.groups,
     g = new THREE.Group();

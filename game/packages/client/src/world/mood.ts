@@ -103,6 +103,12 @@ export const MOODS: Record<string, Mood> = {
 };
 export type MoodName = keyof typeof MOODS;
 /** A scene's own mood when ?mood= names none (others: day). */
+// (?sunfrom, ?sunup: try the day's sun from somewhere else)
+{ const from = optNum('sunfrom', NaN), up = optNum('sunup', NaN);
+  if (!Number.isNaN(from) || !Number.isNaN(up)) for (const m of Object.values(MOODS)) {
+    const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
+    m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
+  } }
 export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */

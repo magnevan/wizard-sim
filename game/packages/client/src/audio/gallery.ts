@@ -75,7 +75,7 @@ const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   self: 'Drawn in toward you, rising, then held for a moment.',
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const ENEMY_TITLE: Record<typeof ENEMY_KINDS[number], string> = { swarmer: 'Goblin', brute: 'Brute', shieldbearer: 'Shieldbearer', caster: 'Archer', grabber: 'Grabber', imp: 'Imp', cultist: 'Sun cultist', cultPriest: 'Sun priest', cultBruiser: 'Sun cult bruiser', skeleton: 'Skeleton', necromancer: 'Gravedigger', deadKnight: 'Dead knight' };
+const ENEMY_TITLE: Record<typeof ENEMY_KINDS[number], string> = { swarmer: 'Goblin', wheeler: 'Wheel bearer', firepot: 'Fire pot goblin', boltcart: 'Ballista goblin', beekeeper: 'Beekeeper', brute: 'Brute', shieldbearer: 'Shieldbearer', caster: 'Archer', grabber: 'Grabber', imp: 'Imp', cultist: 'Sun cultist', cultPriest: 'Sun priest', cultBruiser: 'Sun cult bruiser', skeleton: 'Skeleton', necromancer: 'Gravedigger', deadKnight: 'Dead knight' };
 
 /** The test spell of the variation demos: the same cast every time, so only the variation changes. */
 const demo = (queue: ElementName[], cast: Cast = 'area') => (r: Rand) => mix(queue, cast, r).steps;
@@ -145,10 +145,11 @@ export const ITEMS: readonly Item[] = [
 
   { id: 'sword-draw', group: 'weapons', title: 'Plain blade conjured', blurb: 'Sigil alone: a sword drawn.', steps: demo(['sigil'], 'conjure') },
   { id: 'sword-hit', group: 'weapons', title: 'Sword hit', blurb: 'A Strike with the plain blade that lands.', steps: (r) => [once(composeMove('strike', 'sigil', r)), once(composeHit('sigil', 8, r, true, true), 0.03)] },
-  { id: 'arrow-body', group: 'enemies', title: 'Arrow hits someone', blurb: 'An archer\'s arrow landing in a body.', steps: (r) => [once(composeArrow(true, r))] },
+  { id: 'arrow-body', group: 'enemies', title: 'Arrow hits someone', blurb: 'An archer\'s arrow landing in a body.', steps: (r) => [once(composeArrow('body', r))] },
   { id: 'vine-hit', group: 'bodies', title: 'Vine chopped', blurb: 'A blow on a thorny vine.', steps: (r) => [once(composeVineHit(null, 8, true, r))] },
   { id: 'vine-break', group: 'bodies', title: 'Vine gives way', blurb: 'The last blow: the stem cracks and its twigs fall.', steps: (r) => [once(composeVineBreak(r))] },
-  { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow landing in the ground or a wall.', steps: () => [once(composeArrow(false))] },
+  { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow against stone or timber.', steps: (r) => [once(composeArrow('wall', r))] },
+  { id: 'arrow-ground', group: 'enemies', title: 'Arrow in the ground', blurb: 'An arrow coming down in earth or turf.', steps: (r) => [once(composeArrow('ground', r))] },
   { id: 'swings', group: 'weapons', title: 'Ten swings', blurb: 'How a sound heard over and over keeps from repeating.', steps: (r) => Array.from({ length: 10 }, (_, k) => once(composeMove('strike', 'sigil', r), k * 0.55)) },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },

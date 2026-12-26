@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
+import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
@@ -196,7 +197,7 @@ export class KitScene {
       const all = optOn('kitall');
       this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });
     }
-    const all = Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data)]);
+    const all = Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data), loadSettled(name)]);
     all.catch(() => undefined);   // (awaited just below, where a failure is thrown)
     await nextTask();   // (in which the art is asked for)
     on?.asked?.();

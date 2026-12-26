@@ -14,7 +14,8 @@ import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
 import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
-import { GROUND_U, setGrassPushers } from '../world/kit-ground';
+import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
+import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
@@ -259,7 +260,13 @@ export class View3D implements GameView {
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
   private shadowAsk = 4096;
-  sound: SoundDirector | null = null;
+  private heard: SoundDirector | null = null;
+  get sound(): SoundDirector | null { return this.heard; }
+  /** The sound it drives, which asks it what lies under a wizard's feet. */
+  set sound(s: SoundDirector | null) {
+    this.heard = s;
+    if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.heightAt(X, Z)); };
+  }
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
   readonly caught = { missiles: 0, channels: 0, casts: 0 };
@@ -808,6 +815,7 @@ export class View3D implements GameView {
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      bearersOf: i => this.bodies.bearersOf(i), wardrobeBearers: () => this.bodies.wardrobeBearers(),
       weaponAt: i => this.bodies.weaponAt(i),
       weaponBase: i => this.bodies.weaponBase(i),
       guardAt: i => this.bodies.guardAt(i),
@@ -997,7 +1005,7 @@ export class View3D implements GameView {
     // (after everything this frame built, the battery and the wardrobe included, and once, before the warm-up in render(): these walk the whole map)
     if (this.spells.stage.due) {
       this.ground.seeLights(this.scene);
-      if (this.scene.fog) sweepHaze(this.scene, this.kit.root);
+      sweepHaze(this.scene, this.kit.root);   // (without a haze too: newcomers.ts takes everybody out of it, and that is part of a program's key)
       this.fader.warm(this.kit.root);
     }
     // the loading screen is about to go: the wardrobe (bodies.ts) and the fader's stand-ins leave before the first frame anyone sees

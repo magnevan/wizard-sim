@@ -34,6 +34,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
+- 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 
 ## Design
@@ -229,6 +230,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [You can make camp anywhere in the wild, once the whole party agrees](design/2026-12-26-camp-anywhere.md)
 - 2026-12-26 · [A camp is placed by hand, prepared on foot, and settled by the fire](design/2026-12-26-camp-by-hand.md)
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
+- 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
@@ -261,6 +263,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-26 · [Added elements break out of weapons and held shields, and light a glyph's frame](design/2026-12-26-added-elements-glow-from-inside.md)
 - 2026-12-26 · [A spell's aim mark is made of the element that is coming](design/2026-12-26-aim-marks-are-the-element.md)
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
 - 2026-12-26 · [The Healing palm flows, the Healing spray shades its floor, and Opening has no orb](design/2026-12-26-healing-shade-and-no-orb.md)
@@ -295,8 +298,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Sounds you hear often never play the same way twice](design/2026-12-26-no-sound-twice-the-same.md)
 - 2026-12-26 · [Every element's rune key has its own small sound](design/2026-12-26-rune-keys-and-first-spells-remade.md)
 - 2026-12-26 · [Each element's spells sound like what they are, without a shared explosion](design/2026-12-26-spells-without-the-explosions.md)
+- 2026-12-26 · [A wizard's steps sound like the ground they walk on](design/2026-12-26-steps-by-the-ground.md)
 - 2026-12-26 · [The sun cult, the dead, the rope goblin and the fire imp have voices of their own](design/2026-12-26-the-cult-and-the-dead-have-voices.md)
 - 2026-12-26 · [The goblins' floes, the haul road opening and the walk home are heard](design/2026-12-26-the-harbor-and-home-are-heard.md)
+- 2026-12-26 · [The goblins with a job, the camp for the night and the merchant have sounds of their own](design/2026-12-26-the-road-has-sounds.md)
 - 2026-12-25 · [The court's portals rip and snap, the ring lands harder, and the letter rustles](design/2026-12-25-portals-rip-and-letters-rustle.md)
 - 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)
 - 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)
@@ -318,6 +323,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
+- 2026-12-26 · [A rune can be moved onto T](design/2026-12-26-runes-can-move-to-t.md)
 - 2026-12-25 · [A cast that does nothing answers, and shows Space where Space would work](design/2026-12-25-a-cast-that-does-nothing-answers.md)
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-23 · [The HUD shows your wards, and a click ends one](design/2026-12-23-wards-on-the-hud.md)
@@ -439,6 +445,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land's low steps are grassy banks, drawn only](code/2026-12-26-grassy-banks.md)
 - 2026-12-26 · [Six natural floors share one ground shader](code/2026-12-26-natural-floors-share.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
+- 2026-12-26 · [What goes off away from its caster gets its own box of air, two for each caster and element](code/2026-12-26-splashes-on-the-fluid.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-25 · [A wall cut away in front of a wizard keeps its own shader: its hole is drawn into the depth first](code/2026-12-25-cut-by-depth.md)
@@ -669,10 +676,12 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
+- 2026-12-26 · [The weather's work on a land is baked to a file, and only drawn](code/2026-12-26-land-that-settles.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
 - 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)
 - 2026-12-26 · [The roads' houses are built by the building system, in the style of whoever lives there](code/2026-12-26-own-houses-on-the-roads.md)
 - 2026-12-26 · [The village's rail fence is a style of the fence system, not a model](code/2026-12-26-rail-fence-in-the-fence-system.md)
+- 2026-12-26 · [Snow on a look's roofs is a skin that dives under the slates](code/2026-12-26-snow-on-roofs.md)
 - 2026-12-26 · [A wide land is one room, compiled like the roads](code/2026-12-26-wide-land-scenes.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)

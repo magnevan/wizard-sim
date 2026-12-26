@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { pieces } from '../../tools/wilds/region.mjs';
 import { STORIES } from '../../tools/wilds/roads.mjs';
 import { land } from '../../tools/wilds/route.mjs';
+import { pack, settle } from '../../tools/wilds/settle.mjs';
 import { sceneRoom } from '../packages/content/src/scene-room.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GAME, '..'), OUT = join(GAME, 'packages/client/public/lands');
@@ -59,7 +60,10 @@ async function deal(id, story, sim) {
     if (errors.length) return { no: errors[0] };
     const tried = sim(room);
     if (tried.no) return tried;
-    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit: JSON.parse(readFileSync(files.kit, 'utf8')) }));
+    const kit = JSON.parse(readFileSync(files.kit, 'utf8'));
+    // (years of weather on it: 15 s, a wide one 40. A land plays without)
+    try { writeFileSync(join(OUT, `${id}.bin`), pack(settle(kit, id))); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
+    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit }));
     return tried;
   } finally { for (const f of Object.values(files)) rmSync(f, { force: true }); }
 }
@@ -98,10 +102,11 @@ async function main() {
   const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (broad + asked < wide) { asked++; return { id: freshId(true) }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
   const more = () => (good < count || broad + asked < wide) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
-    let late, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
+    let late, met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
-    w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(); });
+    w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(met); });
     w.on('message', (m) => {
+      met = true;
       const big = m.id && isWide(m.id);
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
@@ -113,7 +118,7 @@ async function main() {
       w.send(then);
     });
   });
-  await Promise.all(Array.from({ length: jobs }, async () => { do await work(); while (more()); }));
+  await Promise.all(Array.from({ length: jobs }, async () => { do if (!await work()) return console.log('  a dealer could not start'); while (more()); }));
   const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort();
   writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands }));
   console.log(`${lands.length} lands, ${out} seeds thrown away`);
@@ -128,6 +133,8 @@ async function fetchPublished() {
   for (const id of lands) files.push([`${id}.json`, await get(`${id}.json`)]);
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
   for (const [name, text] of [...files, ['index.json', index]]) writeFileSync(join(OUT, name), text);
+  // (a game published before lands settled has none of these)
+  for (const id of lands) try { const r = await fetch(`${at}${id}.bin`, { signal: AbortSignal.timeout(30000) }); if (r.ok) writeFileSync(join(OUT, `${id}.bin`), Buffer.from(await r.arrayBuffer())); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
   console.log(`${lands.length} lands from ${at}`);
 }
 

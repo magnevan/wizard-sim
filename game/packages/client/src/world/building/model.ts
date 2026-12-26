@@ -101,8 +101,11 @@ export type Passage = { id: string; name: string; wall: number; shift?: number; 
  * (surface.ts paints()) for any of them; a part with none wears what it is built with.
  */
 export const PAINTABLE: [string, string][] = [['w:walls', 'Walls'], ['w:gable', 'Gables'], ['r:roof', 'Roof'], ['k:columns', 'Columns'], ['k:capitals', 'Capitals'], ['r:rake', 'Raking cornice'], ['r:cap', 'Ridge capping'], ['r:finial', 'Finials']];
-/** The height a volume is solid from: its base, or its beam's underside when it stands on columns (open below, so it hides nothing there). */
-export const solidFrom = (o: Volume) => (o.colonnade ? Math.max(o.base, o.top - o.colonnade.beam) : o.base);
+/** m: a flat-headed arcade no thicker than this is a roof on timber posts: an open shed or a porch, drawn as such in a look (dress.ts posts). */
+export const POSTS = 0.45;
+export const onPosts = (v: Volume) => !!v.arcade && v.arcade.thick <= POSTS && v.arcade.head === 'flat';
+/** The height a volume is solid from: its base, or its beam's underside when it stands on columns, or its top on posts (open below, so it hides nothing there). */
+export const solidFrom = (o: Volume) => (onPosts(o) ? o.top : o.colonnade ? Math.max(o.base, o.top - o.colonnade.beam) : o.base);
 export type Camera = { pos: V3; target: V3; fov: number };
 /** A spot on the concept picture (0..1 across, 0..1 down) matched to the same spot on the building, in the editor view's space; the camera is lined up from four or more (align.ts). */
 export type Match = { img: [number, number]; at: V3 };

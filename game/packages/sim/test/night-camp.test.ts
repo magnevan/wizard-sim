@@ -106,6 +106,21 @@ describe('asking for a camp', () => {
 });
 
 describe('a camp for the night', () => {
+  for (const road of ROADS) it(`${road}: everybody who comes can get to the party, whichever way they come`, () => {
+    for (let side = 0; side < NIGHT_SIDES; side++) {
+      const w = camp(4, side, road), b = w.bodies;
+      use(w, 0, `side-${side}`); sleep(w, 4);
+      const far = new Set(foes(w));
+      expect(far.size).toBeGreaterThan(8);
+      for (let t = 0; t < T(20) && far.size; t++) {
+        for (let s = 0; s < 4; s++) { const m = nightBed(w, s); b.x[s] = m.x; b.y[s] = m.y; b.hp[s] = b.maxHp[s]; }
+        go(w, 1);
+        for (const i of far) if (b.kind[i] !== KIND.enemy || Math.hypot(b.x[i] - at(w, 'fire').x, b.y[i] - at(w, 'fire').y) < 13) far.delete(i);
+      }
+      expect([...far].map((i) => [b.arch[i], b.x[i], b.y[i]]), `way in ${side}`).toEqual([]);
+    }
+  }, 60000);
+
   it('takes provisions, and nothing happens until everybody lies down or keeps watch', () => {
     const w = camp();
     expect(nightPhase(w)).toBe(NIGHT_PHASE.lit);

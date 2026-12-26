@@ -20,13 +20,45 @@
    "source": "aim",
    "duration": 2
   },
+  "aimleft": {
+   "source": "aim left",
+   "duration": 2
+  },
+  "aimright": {
+   "source": "aim right",
+   "duration": 2
+  },
   "reload": {
    "source": "reload",
+   "duration": 2.4
+  },
+  "reloadleft": {
+   "source": "reload left",
+   "duration": 2.4
+  },
+  "reloadright": {
+   "source": "reload right",
    "duration": 2.4
   },
   "attack0": {
    "source": "shoot",
    "duration": 0.8
+  },
+  "shootleft": {
+   "source": "shoot left",
+   "duration": 0.8
+  },
+  "shootright": {
+   "source": "shoot right",
+   "duration": 0.8
+  },
+  "heaveleft": {
+   "source": "heave left",
+   "duration": 0.7
+  },
+  "heaveright": {
+   "source": "heave right",
+   "duration": 0.7
   },
   "death": {
    "source": "fall",

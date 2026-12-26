@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -390,6 +390,16 @@ async function boot(): Promise<void> {
       keyboard.release(); pads.resync();
     }
   }, true);
+  // I: the party's pack; X beside a merchant: his wares (pack-panel.ts). Before the menu, so Esc shuts them first
+  const packs = view.hud.pack;
+  packs.onBuy = (k) => keyboard.clickHud(MERCHANT_CLICK, k);
+  if (!headless) addEventListener('keydown', (e) => {
+    const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+    if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open || pins?.open) return;
+    if (e.code === 'KeyI') packs.toggle();
+    else if (e.code === 'KeyX') packs.talk();
+    else if (e.code === 'Escape' && packs.shut()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
   let guide: import('./walk-guide').WalkGuide | null = null, guideLoading = false;
   const guideFrame = () => {
@@ -413,7 +423,7 @@ async function boot(): Promise<void> {
   });
   view.hud.paint.field = view.canvas;
   keyboard.hud = view.hud.paint.wardPress;
-  view.hud.paint.wards.onDrop = (kind, seat) => keyboard.dropWard(kind, seat);
+  view.hud.paint.wards.onDrop = (kind, seat) => keyboard.clickHud(kind, seat);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
   view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
   tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;

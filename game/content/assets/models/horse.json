@@ -1,0 +1,77 @@
+{
+ "slug": "horse",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "horse_Idle",
+   "duration": 2.0
+  },
+  "run": {
+   "source": "horse_Idle",
+   "duration": 2.0
+  },
+  "idle": {
+   "source": "horse_Idle",
+   "duration": 2.0
+  },
+  "look": {
+   "source": "horse_Idle1",
+   "duration": 4.1667
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 3.168,
+ "props": [],
+ "tris": 5000,
+ "bones": [
+  "root",
+  "hips",
+  "rearUpr.L",
+  "rearLwr.L",
+  "rearHorselink.L",
+  "rearFoot.L",
+  "rearToe.L",
+  "rearUpr.R",
+  "rearLwr.R",
+  "rearHorselink.R",
+  "rearFoot.R",
+  "rearToe.R",
+  "spine_02",
+  "spine2",
+  "spine_04",
+  "spine_05",
+  "chest",
+  "clavicle.L",
+  "frontUpr.L",
+  "frontLwr.L",
+  "frontLeg.L_04",
+  "frontHorselink.L",
+  "frontToe.L",
+  "frontLeg.R_01",
+  "clavicle.R",
+  "frontLwr.R",
+  "frontLeg.R_04",
+  "frontHorselink.R",
+  "frontToe.R",
+  "neck_01",
+  "neck_02",
+  "neck1",
+  "neck2",
+  "neck_05",
+  "head",
+  "ear.L",
+  "ear.R",
+  "tail_01",
+  "tail1",
+  "tail2",
+  "tail_04",
+  "tail3",
+  "tail4",
+  "tail_07",
+  "tail_08"
+ ]
+}

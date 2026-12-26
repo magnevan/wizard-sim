@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { newPack } from './pack';
+import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
@@ -361,9 +361,10 @@ function left(w: World, k: number, crew = -1): number {
   return n;
 }
 
-/** The stop is beaten: the fallen get up, and the next fall is a first one again. */
+/** The stop is beaten: it leaves a few coins, the fallen get up, and the next fall is a first one again. */
 function won(w: World, k: number): void {
   w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won;
+  packGive(w, 'coin', FIGHT_COINS);
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.downed[i]) getUp(w, i, TRIP.risen);
   forgetFalls(w);
 }

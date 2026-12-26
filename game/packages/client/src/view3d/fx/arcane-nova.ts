@@ -493,33 +493,24 @@ Particle emitParticle(float k, float back) {
       // a rune: fades in at its own moment, then spirals in on a quickening orbit at the waist
       float s = rnd(k, 2.0) * 0.55, q = clamp((p - s) / (1.0 - s), 0.0, 1.0);
       if (p < s) return o;
-      float rr = mix(max(1.5, uOut * (0.8 + 0.45 * rnd(k, 3.0))), 0.5, q * q * (3.0 - 2.0 * q)), th = ang + uSpin * (1.0 + 0.3 * rnd(k, 4.0));
+      float rr = mix(max(1.5, uOut * (0.8 + 0.45 * rnd(k, 3.0))), 0.5, q * q * (3.0 - 2.0 * q));
+      // each keeps its own part of the circle, so they don't pile up into a tangle
+      float th = (k + 0.6 * rnd(k, 1.0)) * 0.5236 + uSpin * (1.0 + 0.05 * rnd(k, 4.0));
       // held full: they drift out a little and ride there
       rr += 0.38 * full;
       o.alive = true;
       o.pos = uC + vec3(cos(th) * rr, 0.75 + 0.45 * rnd(k, 5.0) + 0.12 * sin(a * 5.0 + k), sin(th) * rr);
       // upright, rocking a little, so its rune reads; col.y picks which rune
       o.size = 0.24 + 0.06 * rnd(k, 6.0); o.rot = 0.25 * sin(a * 2.0 + k);
-      o.col = vec4(0.0, rnd(k, 10.0), 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL) * mix(1.0, 0.62 + 0.18 * sin(a * 1.7 + k * 2.1), full));
+      o.col = vec4(0.0, rnd(k, 10.0), 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL) * mix(1.0, 0.78 + 0.22 * sin(a * 1.7 + k * 2.1), full));
       return o;
     }
     if (k < 28.0) {
       // a streak drawn in off the floor, curving up into the staff, again and again, faster as it fills
-      float P = 0.42 - 0.18 * p, t = fract((a + rnd(k, 7.0) * P) / P);
+      // (held full, those in flight keep the speed they had)
+      float P = 0.42 - 0.18 * p, late = past * (1.0 / P + 0.18 / (P * P)), t = fract((a - past) / P + rnd(k, 7.0) + late);
       if (a < 0.05) return o;
-      if (past > t * P) {
-        // full: the last streaks have flown in, and a few motes climb slowly round the caster to the staff
-        float S = 2.4 + 1.4 * rnd(k, 11.0), u = (past + rnd(k, 12.0) * S) / S;
-        t = fract(u);
-        if (k >= 21.0 || u < 1.0) return o;
-        float th = ang + floor(u) * 2.4 + 2.6 * t, rr = mix(1.0 + 0.5 * rnd(k, 13.0), 0.1, t * t);
-        vec3 low = uC + vec3(cos(th) * rr, 0.1, sin(th) * rr), hand = uHand + vec3(cos(th) * rr, 0.0, sin(th) * rr);
-        o.alive = true;
-        o.pos = mix(low, hand, t * (2.0 - t));
-        o.size = 0.13;
-        o.col = vec4(2.0, 0.0, 0.0, 1.1 * smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t)));
-        return o;
-      }
+      if (late > t) return o;   // full: the last ones have flown in, and no new ones come
       float r0 = uOut * (0.55 + 0.4 * rnd(k, 8.0)), e = t * t;
       vec3 st = uC + vec3(cos(ang) * r0, 0.05, sin(ang) * r0);
       vec3 mid = mix(st, uHand, 0.5) + vec3(-sin(ang), 0.0, cos(ang)) * 0.4 * (rnd(k, 9.0) - 0.5);
@@ -702,13 +693,13 @@ class Slot {
   };
   private covered = '';
 
-  constructor(seed: number) {
+  constructor() {
     this.circle = new GroundDecal({ look: CIRCLE, uniforms: this.D, order: -1, step: 0.2 });
     this.glyphs = new GroundDecal({ look: GLYPHS, uniforms: this.G, order: -1, step: 0.15 });
     this.glyphs.mesh.name = 'arcnova.glyphs';
     this.shell = new NovaRing({ look: SHELL, uniforms: this.S, columns: 256, soft: 0.1, order: 2 });
     this.parts = new ParticleBatch({ motion: MOTION, look: LOOK, cap: N_PARTS, uniforms: this.P, order: 5, soft: 0.15 });
-    this.parts.u.uSeed.value = seed; this.parts.count = N_PARTS;
+    this.parts.count = N_PARTS;
     this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';   // ?fxoff= (view3d/fx-off.ts)
     this.group.add(this.circle.mesh, this.glyphs.mesh, this.shell.mesh, this.parts.mesh);
     this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';
@@ -749,6 +740,8 @@ class Slot {
    */
   draw(w: Wave, age: number, heightAt: (x: number, y: number) => number, hand: [number, number, number] | null, mine: boolean): number {
     this.tint(w.carried);
+    // by the wave, not the slot: a wave that ends hands its slot to the next one, whose runes would all jump
+    this.parts.u.uSeed.value = 97 + 13 * (w.rec.seed % 97);
     if (w.dispel) { this.glyphs.mesh.visible = false; return this.drawDispel(w.rec, w.dispel, age, heightAt); }
     this.cover(w.rec, heightAt);
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
@@ -794,7 +787,7 @@ class Slot {
 
   /** The decal covers the floor round the wave's spot once per wave (the release's full reach). */
   private cover(r: RingRec, heightAt: (x: number, y: number) => number): void {
-    const key = `${r.tick}:${r.who}:${r.x}`;
+    const key = `${r.tick}:${r.who}:${r.x}:${r.y}`;
     if (this.covered !== key) { this.covered = key; this.circle.heightAt = heightAt; const p = r.r + 1.6, box = { x0: r.x - p, z0: r.y - p, x1: r.x + p, z1: r.y + p }; this.circle.cover(box); this.glyphs.heightAt = heightAt; this.glyphs.cover(box); }
   }
 
@@ -872,7 +865,7 @@ export class ArcaneNovas {
   private carries = new Map<string, Carried>();
   private readonly bursts = new BurstList<Wave>(lifeOf);
   private readonly blasts = new GeyserWatch();
-  private readonly slots = new SlotPool(this.group, (i) => new Slot(97 + i * 13), 8);
+  private readonly slots = new SlotPool(this.group, () => new Slot(), 8);
   /** Each nova's caster's facing when it went off (by its record's tick and caster), for the hand and the gauge. */
   private faces = new Map<string, number>();
   /** How full each nova was charged when it went off (by its record's tick and caster; the sim's `castCharge`). */

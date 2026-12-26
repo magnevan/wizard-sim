@@ -45,7 +45,7 @@ export const GROUND_U = {
   /** the ground's three per-cell maps in one texture (buildGround), so its shaders spend one texture unit on them: rows
    * 0..ny the map (R worn, G long grass, B contact shade, A distance from hard ground), then the dirt map, then the flowers' spill */
   grOn: { value: 0 }, grMap: { value: null as THREE.Texture | null },
-  /** how many bands grMap has: 3, or 4 on a land that has settled (settled.ts): its slope (RG, level at 0.5), fallen leaves (B), moss (A) */
+  /** how many bands grMap has: 3, or 5 on a land that has settled (settled.ts): its slope (RG, level at 0.5), fallen leaves (B), moss (A), then how damp it is (R) */
   grBn: { value: 3 },
   /** 1 where what stands on the ground takes its colour at the foot (settled.ts SETTLED_FEET) */
   grFeet: { value: 0 },
@@ -749,9 +749,9 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
   GROUND_U.grDirt.value?.dispose(); GROUND_U.grDirt.value = dt;
-  const bands = old ? 4 : 3, all = new Uint8Array(N * 4 * bands);
+  const bands = old ? 5 : 3, all = new Uint8Array(N * 4 * bands);
   all.set(px, 0); all.set(dp, N * 4); all.set(fpx, N * 8);
-  if (old) for (let q = 0, o = N * 12; q < N; q++) { all[o++] = old.slopeX[q]; all[o++] = old.slopeY[q]; all[o++] = old.leaves[q]; all[o++] = old.moss[q]; }
+  if (old) for (let q = 0, o = N * 12; q < N; q++) { all[o++] = old.slopeX[q]; all[o++] = old.slopeY[q]; all[o++] = old.leaves[q]; all[o++] = old.moss[q]; all[N * 16 + q * 4] = old.damp[q]; }
   GROUND_U.grBn.value = bands; GROUND_U.grFeet.value = old ? 1 : 0;
   const t = new THREE.DataTexture(all, nx, ny * bands, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
@@ -1406,9 +1406,14 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);
   }
   vec4 old = grSettledAt(p);
-  float fallen = grBn > 3.5 ? max(old.z * 1.15, canopy * 0.25) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
+  float fallen = grBn > 3.5 ? max(smoothstep(0.1, 0.85, old.z + (lwN(p * 0.9 + 15.0) - 0.5) * 0.5 * old.z) * 1.3, canopy * 0.1) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
   vec4 lv = vec4(0.0);
-  if (fallen > 0.01) { lv = grLeaves(p, fallen); c = mix(c, lv.rgb, lv.a); }
+  if (fallen > 0.01) {
+    lv = grLeaves(p, fallen);
+    // (where they pile up, a second layer under the first, on dark damp earth)
+    if (old.z > 0.3) { vec4 l2 = grLeaves(p + vec2(3.13, 7.07), fallen); float pile = smoothstep(0.45, 1.0, fallen); lv = vec4(mix(mix(vec3(0.2, 0.13, 0.07), l2.rgb * 0.75, l2.a), lv.rgb, lv.a), max(lv.a, max(l2.a, 0.6 * pile))); }
+    c = mix(c, lv.rgb, lv.a);
+  }
   #endif
   // a country meadow lies in big calm patches, straw-coloured where it is dry and olive in the hollows
   if (grCountry > 0.5) {
@@ -1422,9 +1427,17 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #endif
     c = mix(c, mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry), 0.85 * (1.0 - straw));
     #ifndef GR_CARD
-    if (grBn > 3.5) {   // settled: moss where it stays wet and shaded, and the leaves over both
+    if (grBn > 3.5) {
+      // wet earth is dark, and in the worst of it water stands and holds the sky
+      float dm = grBand(p, 4.0).r + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, grBand(p, 4.0).r), mud = smoothstep(0.15, 0.75, dm) * bare;
+      c *= mix(vec3(1.0), vec3(0.44, 0.38, 0.34), mud);
+      c = mix(c, vec3(0.055, 0.062, 0.075), smoothstep(0.86, 0.92, dm + (lwN(p * 1.1 + 6.0) - 0.5) * 0.3) * bare * 0.85);
+      // settled: moss where it stays wet and shaded, and the leaves over both
       float ms = smoothstep(0.25, 0.7, old.w + (lwN(p * 1.9 + 3.0) - 0.5) * 0.45) * (1.0 - 0.75 * bare);
       c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * mix(vec3(0.34, 0.52, 0.12), vec3(0.62, 0.86, 0.2), lwN(p * 3.7 + 8.0)), 0.8 * ms);
+      // the ground's own rise and fall: damp and dark where water stands, dry and pale on the crowns (how its slope turns, over a pace)
+      float bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;
+      c *= bend > 0.0 ? mix(vec3(1.0), vec3(0.5, 0.52, 0.55), smoothstep(0.02, 0.55, bend)) : mix(vec3(1.0), vec3(1.28, 1.2, 1.05), smoothstep(0.02, 0.5, -bend));
       c = mix(c, lv.rgb * 0.8, lv.a * 0.85);
     }
     #endif

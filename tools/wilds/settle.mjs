@@ -36,7 +36,7 @@ function noise(seed) {
 }
 
 /** A scene's land after YEARS: { nx, ny, x0, y0, planes }, a byte per cell in each plane of PLANES. */
-export const PLANES = ['worn', 'long', 'slopeX', 'slopeY', 'leaves', 'moss'];
+export const PLANES = ['worn', 'long', 'slopeX', 'slopeY', 'leaves', 'moss', 'damp'];
 export function settle(kit, name = '') {
   let last = performance.now(); const lap = (what) => { if (process.env.LAPS) console.log(what, Math.round(performance.now() - last)); last = performance.now(); };
   // ---- the grid, as kit-ground.ts buildGround lays it
@@ -46,6 +46,8 @@ export function settle(kit, name = '') {
   const nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL), N = nx * ny, F = () => new Float32Array(N);
   const X = (q) => x0 + ((q % nx) + 0.5) * CELL, Y = (q) => y0 + (Math.floor(q / nx) + 0.5) * CELL, cellOf = (x, y) => clamp(Math.floor((y - y0) / CELL), 0, ny - 1) * nx + clamp(Math.floor((x - x0) / CELL), 0, nx - 1);
   const round = (x, y, r, fn) => { const i0 = Math.max(0, Math.floor((x - r - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((x + r - x0) / CELL)), j0 = Math.max(0, Math.floor((y - r - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((y + r - y0) / CELL)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * nx + i, x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL); };
+  /** The country's own weather: its land's (the scene's `land`), or the usual. */
+  const OPEN = { ...RULES.open, ...RULES.lands[kit.land] };
   let seed = 7; for (const c of name) seed = (seed * 31 + c.charCodeAt(0)) | 0;
   const R = dice(seed), roll = noise(seed), fine = noise(seed + 9);
 
@@ -87,7 +89,9 @@ export function settle(kit, name = '') {
     const k = PIECES[it.p]; if (!/^(dress|setpiece)\./.test(it.p) || !k || k.class === 'decal' || k.grow || !k.footprint) continue;
     const w = (k.footprint[0] * s) / 2, d = (k.footprint[1] * s) / 2, c = Math.cos(it.rot), n = Math.sin(it.rot), box = k.shape !== 'round', h = (k.height ?? 1) * s;
     round(it.x, it.y, Math.hypot(w, d) + 5, (q, x, y) => { const X_ = x - it.x, Y_ = y - it.y, a = Math.abs(X_ * n - Y_ * c), b = Math.abs(X_ * c + Y_ * n), e = box ? Math.hypot(Math.max(a - w, 0), Math.max(b - d, 0)) + Math.min(0, Math.max(a - w, b - d)) : Math.hypot(X_, Y_) - Math.min(w, d); if (e + 0.35 < sd[q]) sd[q] = e + 0.35; if (e < 0) top[q] = Math.max(top[q], h); });
-    const visit = VISITED[it.p]; if (visit) spots.push({ x: it.x + c * (d + 0.8), y: it.y + n * (d + 0.8), w: visit });
+    const visit = VISITED[it.p];
+    if (/goblin|cauldron|camp-gate|lookout/.test(it.p)) homes.push({ x: it.x, y: it.y, look: 'goblin-camp' });
+    if (visit) spots.push({ x: it.x + c * (d + 0.8), y: it.y + n * (d + 0.8), w: visit });
   }
 
   lap('things');
@@ -96,12 +100,12 @@ export function settle(kit, name = '') {
   for (const w of ways) for (let i = 0; i < w.pts.length; i += 1) round(...w.pts[i], REACH, (q, x, y) => { const d = Math.hypot(x - w.pts[i][0], y - w.pts[i][1]); if (d < REACH && shelf[q] >= 0) live[q] = 1; if (d < near[q]) near[q] = d; });
   for (const s of spots) round(s.x, s.y, 24, (q) => { if (shelf[q] >= 0) live[q] = 1; });
   const cells = []; for (let q = 0; q < N; q++) { const i = q % nx; if (live[q] && i > 2 && i < nx - 3 && q > 3 * nx && q < N - 3 * nx) cells.push(q); }
-  const keys = Object.keys(RULES.open), W = Object.fromEntries(keys.map((k) => [k, F().fill(RULES.open[k])])), pull = F();
-  for (const h of homes) { const r = RULES[h.look] ?? RULES.open; round(h.x, h.y, 34, (q, x, y) => { const v = 1 - smooth(14, 34, Math.hypot(x - h.x, y - h.y) + (roll(x / 9, y / 9) - 0.5) * 10); if (v <= pull[q]) return; pull[q] = v; for (const k of keys) W[k][q] = RULES.open[k] * (1 - v) + r[k] * v; }); }
+  const keys = Object.keys(OPEN), W = Object.fromEntries(keys.map((k) => [k, F().fill(OPEN[k])])), pull = F();
+  for (const h of homes) { const r = RULES[h.look] ?? OPEN; round(h.x, h.y, 34, (q, x, y) => { const v = 1 - smooth(14, 34, Math.hypot(x - h.x, y - h.y) + (roll(x / 9, y / 9) - 0.5) * 10); if (v <= pull[q]) return; pull[q] = v; for (const k of keys) W[k][q] = OPEN[k] * (1 - v) + r[k] * v; }); }
 
   lap('live');
   // ---- the ground's own rise and fall (drawn only), level under houses
-  const base = F(), dH = F(), wear = F(), leaves = F(), flow = F(), acc = F(), H = F(), shade = F(), calm = F(), moss = F(), tmp = F();
+  const base = F(), dH = F(), wear = F(), leaves = F(), flow = F(), acc = F(), H = F(), shade = F(), calm = F(), moss = F(), damp = F(), tmp = F();
   const blur = (src, out, r) => { for (const q of cells) { let s = 0; for (let k = -r; k <= r; k++) s += src[q + k]; tmp[q] = s / (2 * r + 1); } for (const q of cells) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const p = q + k * nx; if (live[p]) { s += tmp[p]; n++; } } out[q] = s / n; } };
   for (const q of cells) { const x = X(q), y = Y(q); base[q] = (roll(x / 19, y / 19) * 2.2 + roll(x / 8 + 40, y / 8) * 0.95 + roll(x / 3.6, y / 3.6 + 9) * 0.16) * W.relief[q]; }
   for (const q of cells) { let s = 0, w = 1; const x = X(q), y = Y(q);
@@ -140,7 +144,7 @@ export function settle(kit, name = '') {
         tread(P, 0.1 * a.w * to.w, 0.75);
       }
     }
-    for (const s of g) if (!s.road) tread([[s.x, s.y], [s.x + 0.4, s.y + 0.2]], 0.3 * s.w, 1.5);
+    for (const s of g) if (!s.road) tread([[s.x, s.y], [s.x + 0.4, s.y + 0.2]], 0.3 * s.w, 1.3);
   };
 
   // ---- rain
@@ -196,6 +200,9 @@ export function settle(kit, name = '') {
     moss[q] = clamp((shade[q] * 0.6 + flow[q] * 0.5 + clamp((hollow[q] - H[q]) * 2.5) * 0.45 + wall * 0.35 + (roll(x / 5 + 70, y / 5) - 0.5) * 0.7 - 0.42) * 1.7 * W.moss[q] * (0.5 + 0.5 * W.damp[q]) - wear[q] * 1.6);
   }
 
+  blur(flow, hollow, 1);
+  for (const q of cells) damp[q] = clamp((hollow[q] * 0.7 + clamp(-dH[q] * 2) * 0.3 + shade[q] * 0.3 + (sd[q] < 1.5 ? 0.12 : 0) + (roll(X(q) / 7 + 20, Y(q) / 7 + 90) - 0.5) * 0.9 - 0.12) * 0.75 * W.damp[q]);
+
   // ---- the outcome, a byte a cell; the slope is what the light reads, so it is taken from a height smoothed once
   const S = F(); blur(H, S, 1);
   const planes = PLANES.map(() => new Uint8Array(N)), put = (k, q, v) => { planes[k][q] = Math.round(clamp(v) * 255); };
@@ -204,10 +211,10 @@ export function settle(kit, name = '') {
     // (the worked ground ends softly, far from any road)
     const edge = Math.min(1, Math.max(1 - smooth(REACH - 12, REACH - 2, near[q]), pull[q])), lift = Math.max(0, wide[q] - wear[q]);
     // (inside a house it is all bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
-    put(0, q, house[q] ? 1 : (wear[q] * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
+    put(0, q, house[q] ? 1 : (Math.min(1, wear[q]) ** 0.6 * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
     put(1, q, ((sd[q] < 1.2 ? 0.75 * (1 - Math.max(0, sd[q]) / 1.2) : 0) + lift * 1.6 + flow[q] * 0.35 - wear[q] * 2) * edge);
     put(2, q, 0.5 + ((S[q + 1] - S[q - 1]) / (2 * CELL)) * 0.8 * edge); put(3, q, 0.5 + ((S[q + nx] - S[q - nx]) / (2 * CELL)) * 0.8 * edge);
-    put(4, q, leaves[q] * 0.75 * edge * (house[q] ? 0 : 1)); put(5, q, moss[q] * edge);
+    put(4, q, leaves[q] * 0.75 * edge * (house[q] ? 0 : 1)); put(5, q, moss[q] * edge); put(6, q, damp[q] * edge);
   }
   return { nx, ny, x0, y0, planes, notes: { cells: cells.length, places: groups.length, trees: trees.length } };
 }

@@ -2,14 +2,14 @@
  * A land that has settled round what stands on it (?settled=1): years of rain, feet, fallen leaves and moss, worked out
  * beforehand by tools/wilds/settle.mjs and read here as a file beside the page (settled/<scene>.bin). The ground's map
  * (kit-ground.ts buildGround) takes it in: worn earth and long grass into the maps it has, and the ground's rise and fall,
- * the leaves and the moss as a fourth band. What stands there takes the ground's colour at its foot (SETTLED_FEET).
+ * the leaves, the moss and the damp as two more bands. What stands there takes the ground's colour at its foot (SETTLED_FEET).
  * The floor anybody stands on stays level: the rise and fall is only how the light falls on it.
  * why: docs/decisions/code/2026-12-26-land-that-settles.md
  */
 import { optOn } from '../dev-options';
 
-export interface Settled { nx: number; ny: number; x0: number; y0: number; worn: Uint8Array; long: Uint8Array; slopeX: Uint8Array; slopeY: Uint8Array; leaves: Uint8Array; moss: Uint8Array }
-const PLANES = ['worn', 'long', 'slopeX', 'slopeY', 'leaves', 'moss'] as const;
+export interface Settled { nx: number; ny: number; x0: number; y0: number; worn: Uint8Array; long: Uint8Array; slopeX: Uint8Array; slopeY: Uint8Array; leaves: Uint8Array; moss: Uint8Array; damp: Uint8Array }
+const PLANES = ['worn', 'long', 'slopeX', 'slopeY', 'leaves', 'moss', 'damp'] as const;
 
 /** The file's bytes read: a line of JSON, then the planes one after another, deflated. */
 export async function readSettled(file: ArrayBuffer): Promise<Settled> {
@@ -17,7 +17,7 @@ export async function readSettled(file: ArrayBuffer): Promise<Settled> {
   const all = new Uint8Array(await new Response(new Blob([bytes.subarray(end + 1)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), n = head.nx * head.ny;
   if (head.v !== 1 || all.length !== n * PLANES.length || head.planes.join() !== PLANES.join()) throw new Error('not a settled land this version reads');
   const at = (k: number): Uint8Array => all.subarray(k * n, (k + 1) * n);
-  return { nx: head.nx, ny: head.ny, x0: head.x0, y0: head.y0, worn: at(0), long: at(1), slopeX: at(2), slopeY: at(3), leaves: at(4), moss: at(5) };
+  return { nx: head.nx, ny: head.ny, x0: head.x0, y0: head.y0, worn: at(0), long: at(1), slopeX: at(2), slopeY: at(3), leaves: at(4), moss: at(5), damp: at(6) };
 }
 
 let now: Settled | null = null;

@@ -1,6 +1,6 @@
 /** Making camp for the night (night-camp.ts), in the clearing of the roads that have one. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, CAMP_ACT, EL, hashWorld, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_SIDES, NIGHT_VISITOR, NO_INPUT, NS, nightPhase, packHas, restore, runeMax, snapshot, step, T, type PlayerInput, type Room, type World } from '../src';
+import { ARCH, BTN, CAMP_ACT, EL, hashWorld, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_SIDES, NIGHT_VISITOR, NO_INPUT, NS, nightPhase, packHas, restore, runeMax, snapshot, step, stopFights, T, type PlayerInput, type Room, type World } from '../src';
 import { wayTo } from '../src/nav';
 import { foes as everybody, room as roomOf } from './trip-walk';
 
@@ -114,6 +114,21 @@ describe('a camp for the night', () => {
     expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
     restore(w, was); go(w, T(8));
     expect(hashWorld(w)).toBe(h);
+  });
+
+  it('is not held up by a fight left behind on the road, or by somebody past healing', () => {
+    const w = camp(2);
+    w.trip!.stops[0] = 2; // the first stop, far off, is still fighting
+    expect(stopFights(w, 1)).toBe(true);
+    w.bodies.downed[1] = 1; w.bodies.hp[1] = -100; w.wilds!.out[1] = 1;
+    use(w, 0, 'night-bed-0'); go(w, T(1 + NIGHT.falls + NIGHT.black) + 2);
+    expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
+    expect(w.bodies.downed[1]).toBe(0);
+  });
+
+  it('has a cooked meal fill you up for the night', () => {
+    const w = camp(1); use(w, 0, 'night-fire'); sleep(w, 1);
+    expect(w.bodies.maxHp[0]).toBeCloseTo(100 * (1 + NIGHT.meal)); expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
   });
 
   it('sends whoever the road is about', () => {

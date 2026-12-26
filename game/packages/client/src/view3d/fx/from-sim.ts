@@ -448,8 +448,8 @@ export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] ==
 /** Missile slot j is a missile in flight: alive and not waiting to be thrown (the slots every missile effect draws from). */
 export const inFlight = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j];
 
-/** Missile slot j holds an archer's arrow (in flight, or one that has just ended: a dead slot keeps what it held). */
-export const isArrow = (w: World, j: number): boolean => w.missiles.type[j] === MISSILE.arrow;
+/** Missile slot j holds an archer's arrow or a great crossbow's bolt (in flight, or one that has just ended: a dead slot keeps what it held). */
+export const isArrow = (w: World, j: number): boolean => w.missiles.type[j] === MISSILE.arrow || w.missiles.type[j] === MISSILE.great;
 
 /** Zone slot k is a zone of type `type` with life left. */
 export const liveZone = (w: World, k: number, type: number): boolean => w.zones.type[k] === type && w.zones.life[k] > 0;

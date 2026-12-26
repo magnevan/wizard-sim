@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightStand, pressNight, tickNight } from './night-camp';
+import { newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
 import { newPack } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -98,7 +98,7 @@ function midOf(w: World, k: number): Spot | undefined {
 /** What a game master made of a stop's runner (moves.help): as built, nobody runs, or 1 to CREWS.length for the crew that comes besides. */
 export const HELP = { usual: 0, none: 7 } as const;
 /** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and `here` the bit that says one of them has come to where the runner ran from, or this `near` a wizard, u: from then on all of them fight like anybody. */
-const HELPERS = { from: 200, crew: 20, here: 21, sees: 11, near: 20 } as const;
+const HELPERS = { from: 200, called: 30, crew: 20, here: 21, sees: 11, near: 20 } as const;
 const helpAt = (w: World, k: number): (typeof CREWS)[number] | undefined => CREWS[w.trip!.stops[slot(k, SS.help)] - 1];
 /** The number of the road marker nearest the middle of stop k. */
 function wayAt(w: World, k: number): number {
@@ -118,7 +118,7 @@ function runnerOf(w: World, k: number): { n: number; to: string; wakes: number }
 const rounds = (w: World, k: number): number => Math.max(MOVES.least, friends(w) + w.trip!.stops[slot(k, SS.by)]);
 export const MAX_LAMPS = 8;
 
-/** The kinds of enemy that can be tuned (moves.tune), and what of them: each step is this share of the archetype's own, up to TUNE_STEPS either way. */
+/** The kinds of enemy that can be tuned (moves.tune), and what of them: each step is this share of the archetype's own, up to TUNE_STEPS either way. A move is one byte (cheats.ts GM_ARG.tune), which these twelve fill. */
 export const FOES = [ARCH.swarmer, ARCH.caster, ARCH.shieldbearer, ARCH.grabber, ARCH.brute, ARCH.shaman, ARCH.shade, ARCH.skeleton, ARCH.deadKnight, ARCH.cultist, ARCH.cultBruiser, ARCH.cultPriest] as const;
 export const FOE_STATS = [{ id: 'health', step: 0.2 }, { id: 'damage', step: 0.2 }, { id: 'speed', step: 0.1 }] as const;
 export const TUNE_STEPS = 3;
@@ -142,6 +142,8 @@ function run(w: World, name: string): readonly Spot[] {
 }
 
 const slot = (k: number, s: number): number => k * SLOTS + s;
+/** Is the stop that somebody's `trip.stop` tag names fighting now? */
+export function stopFights(w: World, tag: number): boolean { return tag > 0 && tag <= ALL && w.trip!.stops[slot(tag - 1, SS.phase)] === STOP_PHASE.fight; }
 const named = (id: string): number => STOPS.findIndex((s) => s.id === id);
 export const stopPhase = (w: World, id: string): number => (w.trip ? w.trip.stops[slot(STOPS.findIndex((s) => s.id === id), SS.phase)] : STOP_PHASE.ahead);
 const friends = (w: World): number => { let n = -1; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(0, n); };
@@ -339,6 +341,13 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
     const a = (q * 0.382) % 1, r = Math.min(2.6, 0.9 * Math.sqrt(q++)), i = foe(w, arch, m.x + cosTurns(a) * r, m.y + sinTurns(a) * r);
     if (i >= 0) { w.trip!.stop[i] = k + 1; w.trip!.place[i] = n; }
   }
+}
+/** Somebody a horn blower called comes in: one of his stop's, who knows where to go. */
+function heard(w: World, by: number, arch: number, x: number, y: number): void {
+  const t = w.trip!, k = t.stop[by] - 1, i = foe(w, arch, x, y);
+  if (i < 0 || k < 0 || k >= ALL || k === TOWN) return;
+  t.stop[i] = k + 1; t.place[i] = HELPERS.from + HELPERS.called + (i % (256 - HELPERS.from - HELPERS.called));
+  t.stops[slot(k, SS.up)] |= (1 << HELPERS.crew) | (1 << HELPERS.here);
 }
 /** Takes away everybody of stop k. */
 function clearStop(w: World, k: number): void {
@@ -578,6 +587,7 @@ function wholeAgain(w: World): void {
 function again(w: World): void {
   const t = w.trip!;
   if (nightLost(w)) return;
+  nightSpent(w);
   // the fight they fell in is the nearest one still on; one they had run past stays as it is
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
@@ -823,7 +833,7 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
-    holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
+    holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),

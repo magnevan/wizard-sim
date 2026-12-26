@@ -6,6 +6,7 @@
 import { ARCHETYPES, ATTACK } from './archetypes';
 import { T } from './config';
 import { len } from './geom';
+import { fromAfar } from './jobs';
 import { AI, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, type World } from './world';
 
 export const LOOKS = {
@@ -19,8 +20,9 @@ export const LOOKS = {
 function untilHit(w: World, i: number, t: number): number {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], ai = b.ai[i], d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
   if (ai === AI.dash || ai === AI.grab) return 0;
-  if (ai === AI.windup) return a.windup - b.aiT[i] / T(1);
-  const ranged = a.attack === ATTACK.bolt || a.attack === ATTACK.grab, short = ranged ? d - a.reach : d - b.r[i] - b.r[t] - a.reach;
+  if (ai === AI.windup && a.attack !== ATTACK.call) return a.windup - b.aiT[i] / T(1);
+  if (a.attack === ATTACK.none || a.attack === ATTACK.call) return Infinity;
+  const ranged = fromAfar(a.attack), short = ranged ? d - a.reach : d - b.r[i] - b.r[t] - a.reach;
   const rests = ai === AI.cooldown ? Math.max(0, a.cooldown - b.aiT[i] / T(1)) : 0, walks = short > 0 ? short / Math.max(0.1, a.speed * b.speedMult[i]) : 0;
   return Math.max(rests, walks) + a.windup;
 }

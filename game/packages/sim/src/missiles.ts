@@ -5,11 +5,13 @@
 import { ARMS, SHAPES, T, grown } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
-import { HIT_KIND, setHitKind } from './hit';
+import { ARCH, ARCHETYPES } from './archetypes';
+import { HIT_KIND, addKnock, setHitKind } from './hit';
+import { burstPot } from './jobs';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
-import { DT, KIND, MAX_MISSILES, MAX_SEATS, PF, alive, type World, hopSafe } from './world';
+import { DT, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, PF, alive, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, zap } from './effects';
 import { FLASH, kindle } from './blazes';
@@ -62,6 +64,10 @@ export function tickMissiles(w: World): void {
       if (--m.life[j] <= 0 || out) { m.alive[j] = 0; disc(w, p, m.owner[j], m.x[j], m.y[j], r, m.scale[j], -1); burstEvent(w, m.owner[j], m.x[j], m.y[j], r, m.look[j]); }
       continue;
     }
+    if (m.type[j] === MISSILE.pot) { // over everything, to where it lands
+      if (--m.life[j] <= 0 || out) { m.alive[j] = 0; burstPot(w, m.owner[j], m.x[j], m.y[j], ARCHETYPES[ARCH.firepot].lob!.radius, m.scale[j]); }
+      continue;
+    }
     let dead = out || --m.life[j] <= 0;
     // A Shard stream shard lands on its landing point (tx, ty) once it's heading for it (done floating and turning) and has
     // reached or passed it: it ends there on the ground instead of flying on through the others.
@@ -96,7 +102,8 @@ export function tickMissiles(w: World): void {
           if (g === 1) { dead = true; break; }
         }
         setHitKind(HIT_KIND.missile);
-        hit(w, i, p, hitOpts(p, m.owner[j], m.scale[j], ux, uy, 1, true));
+        const dealt = hit(w, i, p, hitOpts(p, m.owner[j], m.scale[j], ux, uy, 1, true));
+        if (m.type[j] === MISSILE.great && dealt > 0) addKnock(w, i, ux, uy, ARCHETYPES[ARCH.boltcart].knockback);
         setHitKind(HIT_KIND.other);
         m.lastHit[j] = i;
         if (splashes(w, j) && !carriedRunes(w, j)) { m.x[j] = b.x[i]; m.y[j] = b.y[i]; } // a plain rock's splash is even round whoever it struck

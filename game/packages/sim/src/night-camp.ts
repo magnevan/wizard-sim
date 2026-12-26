@@ -22,6 +22,8 @@ import { markerOf } from './room';
 import { forgetFalls } from './sink';
 import { spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
+import { settleWardLife } from './walls';
 import { alive, concMax, DEVICE, KIND, MAX_BODIES, MAX_SEATS, QUEUE_MAX, runeMax, sinkOf, type Night, type World } from './world';
 
 export const NIGHT = {
@@ -330,4 +332,6 @@ export function tickNight(w: World): boolean {
 /** Runes of element id that the last camp gave seat i on top of their own. */
 export const nightRunes = (w: World, i: number, id: number): number => (w.night && w.night.gift[i] === id && id ? NIGHT.attunes : 0);
 /** The share of their health that last night's meal adds to seat i. */
-export const nightMeal = (w: World, i: number): number => (w.night?.fed[i] ? NIGHT.meal : 0);
+export function nightMeal(w: World, i: number): number { return w.night?.fed[i] ? NIGHT.meal : 0; }
+/** Everybody is down on the road: the meal is over for all who fell. */
+export function nightSpent(w: World): void { if (w.night) for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) w.night.fed[i] = 0; }

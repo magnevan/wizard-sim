@@ -32,6 +32,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
+- 2026-12-26 · [Five goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 
@@ -124,6 +125,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-26 · [Five goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
 - 2026-12-25 · [Six new enemies, the dead and the sun cult, look like the goblins' neighbours](design/2026-12-25-the-dead-and-the-sun-cult.md)
 - 2026-12-24 · [Goblins who cast: one element each, and one touch of Arcane undoes them](design/2026-12-24-casters-that-cast.md)
@@ -305,6 +307,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-26 · [The goblins with a job keep their state in columns bodies already have](code/2026-12-26-jobs-in-the-columns-there-are.md)
 - 2026-12-26 · [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)
 - 2026-12-25 · [A whole road of generated land is one kit scene, and its places are data](code/2026-12-25-a-road-of-generated-land-as-a-room.md)
@@ -632,6 +635,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Content pipeline
 
 - 2026-12-26 · [A night camp is a stage of its own on the road, found by its markers](code/2026-12-26-a-night-camp-on-a-road.md)
+- 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)
 - 2026-12-23 · [Nothing stands inside a building](code/2026-12-23-nothing-in-a-house.md)

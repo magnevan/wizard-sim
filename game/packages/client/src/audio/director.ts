@@ -119,6 +119,7 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
+  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster',
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
@@ -143,7 +144,7 @@ const byArrow = (w: World, e: SimEvent): boolean => {
   if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   const m = w.missiles, src = e.src ?? -1;
   if (src < 0) return flameOn(w);
-  for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.arrow && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
+  for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
     && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
   return false;
 };
@@ -465,7 +466,7 @@ export class SoundDirector {
   private watchMissiles(w: World): void {
     const m = w.missiles;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      if (!m.alive[j] && this.mAlive[j] && this.mType[j] === MISSILE.arrow) {
+      if (!m.alive[j] && this.mAlive[j] && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
         if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', this.mX[j], this.mY[j], () => composeArrow(false)); // in a body, the hit is the sound
       } else if (!m.alive[j] && this.mAlive[j]) {
         const el = elOf(this.mLook[j]) ?? 'arcane', size = this.mType[j] === 1 ? 1.6 : 0.5 + Math.min(0.8, this.mR[j]), x = this.mX[j], y = this.mY[j];
@@ -628,7 +629,7 @@ export class SoundDirector {
     // missiles in flight, a thin trail of their element; a few are enough
     let flying = 0;
     for (let j = 0; j < MAX_MISSILES && flying < 3; j++) {
-      if (!m.alive[j] || m.type[j] === MISSILE.arrow) continue;
+      if (!m.alive[j] || m.type[j] === MISSILE.arrow || m.type[j] >= MISSILE.pot) continue;
       const el = elOf(m.look[j]);
       if (el) { flying++; add(`flight:${j}|${el}`, { plan: () => composeFlight(el), x: m.x[j], y: m.y[j], gain: 1 }); }
     }

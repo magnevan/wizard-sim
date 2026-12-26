@@ -133,10 +133,13 @@ describe('the lobby', () => {
     await play([a, b], 300);
     inStep([a, b]);
     expect(a.net!.session!.isOut(2)).toBe(true);
+    // Cy's wizard is in the world already, so the others are told why it stands there
+    expect([a.net!.absent(), b.net!.absent()]).toEqual([[{ name: 'Cy', lost: false }], [{ name: 'Cy', lost: false }]]);
     load(c);
     for (let i = 0; i < 200 && c.net!.state !== 'playing'; i++) { await play([a, b], 5); await realTick(); }
     expect([c.net!.state, c.net!.seat]).toEqual(['playing', 2]);
     await play([a, b, c], 300);
+    expect([a.net!.absent(), c.net!.absent()]).toEqual([[], []]);
     inStep([a, b, c]);
   });
 

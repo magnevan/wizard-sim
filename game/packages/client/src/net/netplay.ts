@@ -309,6 +309,26 @@ export class NetPlay {
     return { title: 'Waiting for everyone', people: live.map((p) => ({ name: this.who(p), ready: this.readySeats.has(p) })), canSkip: this.canSkip };
   }
 
+  /**
+   * In a match under way: the room's people who aren't playing in it yet, to tell the others about (wait-panel.ts).
+   * Their page is still loading, or had loaded and lost its link. Meanwhile their
+   * wizard stands idle. A newcomer with no empty seat to take isn't listed: they wait in the lobby.
+   */
+  absent(): { name: string; lost: boolean }[] {
+    const s = this.session, room = this.lobbyRoom;
+    if (!room || !s || this.state !== 'playing' || this.heldNow) return [];
+    const inRoom = new Set(room.members.map((m) => m.id));
+    // empty seats nobody here owns: a newcomer (or a reloaded page, under its new name) is on its way to one
+    let spare = s.goneSeats().filter((g, p) => g?.until === Infinity && !inRoom.has(this.joinedPlayers[p])).length;
+    return room.members.flatMap((m) => {
+      if (m.id === this.bus.self) return [];
+      const p = this.joinedPlayers.indexOf(m.id);
+      if (p >= 0 && !s.isOut(p)) return [];
+      if (p < 0 && spare-- <= 0) return [];
+      return [{ name: m.name || 'A wizard', lost: p >= 0 && this.readySeats.has(p) }];
+    });
+  }
+
   /** Only the room's host may start without someone, once its own page has loaded. */
   private get canSkip(): boolean { return !!this.lobbyRoom?.isHost && this.readySeats.has(this.seat); }
 

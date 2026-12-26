@@ -28,6 +28,8 @@ export const ROOM_META = {
   trip2: { w: 606, h: 460, hash: 0x925b18ec },
   trip3: { w: 672, h: 490, hash: 0xf03538be },
   trip4: { w: 630, h: 506, hash: 0x7cf8dfcc },
+  trip5: { w: 632, h: 542, hash: 0xb8f2994a },
+  trip6: { w: 624, h: 400, hash: 0xb141464a },
   wilds: { w: 158, h: 142, hash: 0x4923b9d9 },
   drum: { w: 54, h: 40, hash: 0x43926a88 },
 } as const;

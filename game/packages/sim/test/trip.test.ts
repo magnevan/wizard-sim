@@ -7,7 +7,7 @@ import { wayTo } from '../src/nav';
 import { at, foes, room as roomOf } from './trip-walk';
 
 /** Every road through the wilds: each has some of the stops. */
-const ROADS: Room[] = ['trip', 'trip2', 'trip3', 'trip4'];
+const ROADS: Room[] = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'];
 const roads = new Map(ROADS.map((id) => [id, roomOf(1, undefined, 3, id)]));
 const stopsOn = (road: Room) => STOPS.filter((s) => markerOf(roads.get(road)!.def, s.at));
 /** The first road that has this stop. */

@@ -33,6 +33,8 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'trip2', name: 'The second road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip2', kind: 'sandbox' },
   { id: 'trip3', name: 'The third road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip3', kind: 'sandbox' },
   { id: 'trip4', name: 'The fourth road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip4', kind: 'sandbox' },
+  { id: 'trip5', name: 'The fifth road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip5', kind: 'sandbox' },
+  { id: 'trip6', name: 'The sixth road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip6', kind: 'sandbox' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
   { id: 'court', name: 'The old courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'sandbox', hidden: true },
   { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'sandbox', hidden: true },
@@ -57,6 +59,8 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   trip2: ROAD_PARTS,
   trip3: ROAD_PARTS,
   trip4: ROAD_PARTS,
+  trip5: ROAD_PARTS,
+  trip6: ROAD_PARTS,
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },

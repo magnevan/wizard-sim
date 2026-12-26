@@ -15,11 +15,13 @@ What waits on each road isn't told here, because Magne wants to be surprised. It
 - **You may have friends there.** At some places soldiers fight beside you, or people come out when it is over.
 - **The road is a country road**, after the art direction's painting: brown earth worn into the meadow with a soft edge, two wheel ruts and grass holding on between them, in an open meadow that lies in straw-coloured and olive patches, without the academy lawn's flowers and leaf shade; low steps in the land are grassy banks (`grCountry` in `kit-ground.ts`; only scenes with a rut marked `lawn` have it).
 
-The menu and the checkpoints don't name what waits on the three new roads.
+The menu and the checkpoints don't name what waits on the new roads.
 
 Places and who is at them: `STOPS` in `game/packages/sim/src/trip-stops.ts`. Stories and which places belong to them: `tools/wilds/roads.mjs`. How each place is laid out: `tools/wilds/places.mjs`.
 
 **Why.** Magne, 2026-12-25: "there's very clearly a small fixed number of set pieces that can appear so there isn't much wonder to discover"; after playing the first road, "everyone is kind of doing the same thing" and "no sense of waves or re-enforcements"; and that each land should start from one thing that went wrong. Breadth comes before depth, so each place is simple and there are many.
+
+**Second round (2026-12-26).** Five more places and two more stories, on `#trip5` and `#trip6`: a road that goblins are leaving, and one where they do business with others. The new places add to the shapes of fights: some whose enemies have an enemy of their own, who comes after them; one you fight from inside a ring that is attacked from outside; and one where people are shut in behind a door. One place has a brute for a wizard alone. Test wizards who go alone don't beat it (Survive asks the same of one player), and it lies beside the road, so it can be passed by.
 
 **Open.**
 - The look. No region is settled. The goblins' and the cult's tents, the headstones and open graves, the banner, the tripod and the toll bar are the art direction's first models for these roads (2026-12-26); the user hasn't judged them. Trees, houses and fences are still what the game already has.

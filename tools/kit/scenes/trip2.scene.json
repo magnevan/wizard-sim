@@ -543,7 +543,8 @@
     {"id": "worn-1", "kind": "wear", "name": "trodden ground", "w": 3, "pts": [[275.63, 126.8], [276.83, 126.3]]},
     {"id": "worn-2", "kind": "wear", "name": "trodden ground", "w": 3, "pts": [[274.44, 123.81], [275.62, 123.25]]},
     {"id": "worn-3", "kind": "wear", "name": "trodden ground", "w": 3, "pts": [[272.95, 121.27], [274.14, 120.73]]},
-    {"id": "worn-4", "kind": "wear", "name": "trodden ground", "w": 9, "pts": [[138.49, 112.36], [135.52, 111.59]]},
-    {"id": "worn-5", "kind": "wear", "name": "the square", "w": 15, "pts": [[51.71, 46.81], [47.7, 47.13]]}
+    {"id": "worn-4", "kind": "wear", "name": "trodden ground", "w": 4.5, "pts": [[138.84, 111], [137.85, 110.7]]},
+    {"id": "worn-5", "kind": "wear", "name": "trodden ground", "w": 9, "pts": [[138.49, 112.36], [135.52, 111.59]]},
+    {"id": "worn-6", "kind": "wear", "name": "the square", "w": 15, "pts": [[51.71, 46.81], [47.7, 47.13]]}
   ]
 }

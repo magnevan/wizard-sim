@@ -430,7 +430,7 @@ function withAmbush(m: Mode): Mode {
 export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, foes: FOES_MODE, wilds: WILDS_MODE, trip: TRIP_MODE, road: ROAD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDay(withTalk(withHome(withRunners(withCourtFight(withCourtRing(withEnemyMagic(withBend(withWagons(withQuarry(withDockWorker(withHarbor(withCourtChase(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))))))))))))))))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', foes: 'foes', wilds: 'wilds', trip: 'trip', trip2: 'road', trip3: 'road', trip4: 'road', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', foes: 'foes', wilds: 'wilds', trip: 'trip', trip2: 'road', trip3: 'road', trip4: 'road', trip5: 'road', trip6: 'road', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];

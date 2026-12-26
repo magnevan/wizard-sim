@@ -27,7 +27,7 @@ const MAX_FOGS = 8, MAX = MAX_FOGS + MAX_SEATS;
 const STEPS = 18;
 /** Seconds a fog takes to roll in. */
 const ROLL_IN = 0.5;
-/** How much of what is in it steam covers at its thickest: a wizard inside stays a faint shape for whoever plays them, a little clearer in the veil, which is worn for 12 s. */
+/** How much of what is in it steam covers at its thickest: a wizard inside stays a faint shape for whoever plays them, a little clearer in the veil, which is worn for STRUCT.auraTime. */
 const COVER = { cloud: 0.88, veil: 0.8 };
 
 const head = (steam: boolean): string => /* glsl */ `

@@ -3,8 +3,8 @@
  *
  * Shield and Sigil are casting styles, not runes: they take a queue slot and cost nothing to press, and the cast pays in
  * Concentration (Shield; structures.ts) or a Binding (Sigil).
- * Runes: pressing an element reserves one rune of it (you need a whole one). A cast spends what
- * the queue reserved; clearing the queue, or an element cancelling another, gives the runes back.
+ * Runes: pressing an element reserves one rune of it, or queues it unpaid if you have none. A cast spends what
+ * the queue reserved, and goes without the unpaid ones if it has one of each element; clearing the queue, or an element cancelling another, gives the runes back.
  * Pools regenerate slowly; Opening (Sigil + Arcane on yourself) speeds that up while it lasts.
  *
  * Rhythm: idle -> windup -> (charge | channel) -> recovery -> idle. Wind-up grows with the
@@ -57,7 +57,7 @@ const rune = (w: World, i: number, id: number) => i * N_EL + id - 1;
  * Ghost runes: pressing an element you have less than a whole rune of queues it unpaid, a
  * ghost. s.owe holds, per queue slot, what it still owes: bit 1 its element (Ice: its Water), bit 2 Ice's Cold. While anything
  * is owed, all your regen goes to it (world.ts runeRate), and a part is paid the moment its pool has a whole rune. A cast
- * with parts still owed waits for them (no debt: no pool ever goes below zero), then winds up.
+ * goes with what is paid once that makes the same spell (loaded, below), and waits until then: no pool ever goes below zero.
  */
 const OWE_A = 1, OWE_B = 2;
 /** The rune ids a queue slot is made of, with the owe bit for each: a combined rune's first part (bit 1) and second (bit 2). */
@@ -174,6 +174,50 @@ function owing(w: World, i: number): boolean {
   return false;
 }
 
+/**
+ * The queue slots seat i's paid runes fill, true or false for each: first one of every element in the queue, then the
+ * rest in the order queued. A Cold paid for a second Cold goes to the Ice that has none, so counting slots isn't enough.
+ */
+export function paidSlots(w: World, i: number): boolean[] {
+  const q = queueOf(w, i), have = new Float64Array(N_EL + 1), filled = q.map(() => false);
+  q.forEach((el, k) => { for (const [id, bit] of parts(el)) if (!(oweAt(w, i, k) & bit)) have[id]++; });
+  const fill = (el: Element, k: number): void => {
+    if (filled[k] || !parts(el).every(([id]) => have[id] >= 1)) return;
+    for (const [id] of parts(el)) have[id]--;
+    filled[k] = true;
+  };
+  q.forEach((el, k) => { if (q.indexOf(el) === k) fill(el, k); });
+  q.forEach(fill);
+  return filled;
+}
+
+/** Two casts that differ only in strength: the same form, shape and look, bending the same way. */
+const sameSpell = (a: SpellSpec, b: SpellSpec): boolean =>
+  a.shape === b.shape && a.form === b.form && a.sub === b.sub && a.look === b.look && a.mod === b.mod && a.wall === b.wall;
+
+/** The cast whose spell a Sigil or Shield shape carries in its other runes: what a turret shoots, a glyph goes off as, a blink or a ring leaves. */
+const CARRIED: Partial<Record<SpellSpec['shape'], Cast>> = { turret: 'force', orbitals: 'force', glyph: 'place', lineglyph: 'place', blink: 'area', ring: 'area' };
+
+/**
+ * What seat i's queue would cast as `cast` right now: the paid runes, once there is one of every element queued and they
+ * make the same spell as the whole queue (a mix's most numerous element can bend it). Null while it must wait for more.
+ * why: design/2026-12-26-cast-with-the-runes-you-have
+ */
+function loaded(w: World, i: number, cast: Cast): Element[] | null {
+  const q = queueOf(w, i);
+  if (!owing(w, i)) return q;
+  const filled = paidSlots(w, i), out = q.filter((_, k) => filled[k]);
+  if (!q.every((el) => out.includes(el))) return null;
+  const now = compile(out, cast), all = compile(q, cast), inner = CARRIED[all.shape];
+  if (!sameSpell(now, all)) return null;
+  if (!inner) return out;
+  const bare = (els: Element[]): SpellSpec => compile(els.filter((el) => !isStyle(EL[el])), inner);
+  return sameSpell(bare(out), bare(q)) ? out : null;
+}
+
+/** The queue a cast button held now is shaping, for previews and charging: what would go off, or all of it while it must wait. */
+export const heldQueue = (w: World, i: number, cast: Cast): Element[] => loaded(w, i, cast) ?? queueOf(w, i);
+
 /** The Concentration a Shield cast spends up front: Blink's lump, or a barrier or force field's (a wall of stuff is paid in a Binding instead). */
 const lumpOf = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.blinkCost : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
 
@@ -187,7 +231,7 @@ export const concNeed = (spec: SpellSpec): number => (spec.shape === 'blink' ? C
 export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolean } | null {
   const s = w.seats;
   if (!s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle || !(s.prevButtons[i] & BTN.area)) return null;
-  const spec = compile(queueOf(w, i), CASTS[onYou(w, i, CAST_ID.place)], { drag: s.dragged[i] === DRAG.line });
+  const cast = CASTS[onYou(w, i, CAST_ID.place)], spec = compile(heldQueue(w, i, cast), cast, { drag: s.dragged[i] === DRAG.line });
   return { spec, short: spec.form === EL.shield && s.conc[i] <= concNeed(spec) };
 }
 
@@ -220,8 +264,14 @@ export function selfWorks(w: World, i: number): boolean {
   return spec.shape !== 'none' && stylePays(w, i, spec);
 }
 
-function startCast(w: World, i: number, castId: number): void {
+/** Winds up the queue's runes in `q` (loaded): what is paid beyond them goes back to its pool, and what is still owed is let go. */
+function startCast(w: World, i: number, castId: number, q: readonly Element[]): void {
   const s = w.seats;
+  if (q.length < s.queueLen[i]) {
+    for (let k = 0; k < s.queueLen[i]; k++) refund(w, i, elementName(s.queue[i * QUEUE_MAX + k]), oweAt(w, i, k));
+    for (const el of q) for (const [id] of parts(el)) if (!isStyle(id)) s.runes[rune(w, i, id)] -= 1;
+    setQueue(w, i, q);
+  }
   s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
   s.castId[i] = castId;
   s.castQueue.set(s.queue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
@@ -230,7 +280,7 @@ function startCast(w: World, i: number, castId: number): void {
   castTires(w, s.castLen[i]);
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
-  s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? s.bufCharge[i] : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
+  s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(spec);
   s.phase[i] = PHASE.windup;
@@ -268,7 +318,7 @@ const chargeFull = (w: World, i: number, spec: SpellSpec, thrown: number): void 
 /** The burst or nova the held Weapon button has armed, if it charges (the view reads `seats.chargeT` against its chargeTicks), else null. */
 export function chargingSpec(w: World, i: number): SpellSpec | null {
   if (!w.seats.weaponArm[i] || w.seats.queueLen[i] === 0) return null;
-  const spec = compile(queueOf(w, i), 'conjure');
+  const spec = compile(heldQueue(w, i, 'conjure'), 'conjure');
   return charges(w, i, spec) ? spec : null;
 }
 
@@ -278,8 +328,8 @@ export function heldShare(w: World, i: number): number {
   return spec ? chargeShare(w.seats.chargeT[i] / chargeTicks(spec)) : 1;
 }
 
-/** Gives back the runes a charged cast did not spend: the share it was not charged to, of each pool's cost. */
-function refundUncharged(w: World, i: number, spec: SpellSpec, share: number): void {
+/** Gives back the runes a cast did not spend (a charge or a channel let go early): all but `share` of each pool's cost. */
+function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): void {
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;
     const back = poolCost(spec.counts, 0, id) * (1 - share);
@@ -373,7 +423,7 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   const ex: FireExtra = { on };
   if (charges(w, i, spec)) {
     const share = chargeShare(charge);
-    refundUncharged(w, i, spec, share);
+    refundUnspent(w, i, spec, share);
     w.seats.castCharge[i] = charge;
     if (!spec.charge) ex.share = share; // the Rock's strength reads the charge itself (effects.ts)
   }
@@ -516,14 +566,14 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // so the aim at release shapes it (onYou, imbue). A guard or weapon (Shield or Sigil leading) has no shape to preview and
   // is conjured on the press, as is a hand move (Retreat) with nothing queued.
   let weaponCast = 0;
-  // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries how full.
+  // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries for how many ticks.
   let weaponCharge = 0;
   // One let go on the very tick the other goes down is a change of mind (input.ts swaps them): nothing is cast, and the new one takes over.
   if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; s.chargeT[i] = 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure; }
   else if (released & BTN.weapon && s.weaponArm[i]) {
     const spec = chargingSpec(w, i);
     s.weaponArm[i] = 0;
-    if (s.queueLen[i] > 0 && !(pressed & BTN.area)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = Math.min(1, s.chargeT[i] / chargeTicks(spec)); }
+    if (s.queueLen[i] > 0 && !(pressed & BTN.area)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = s.chargeT[i]; }
     s.chargeT[i] = 0;
   } else if (s.weaponArm[i] && held & BTN.weapon) {
     const spec = canAct(w, i) ? chargingSpec(w, i) : null;
@@ -538,7 +588,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
   if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; s.bufCharge[i] = want === weaponCast ? weaponCharge : 0; }
-  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && !owing(w, i) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on ghost runes, or on a blow still landing, stays buffered
+  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && (!owing(w, i) || loaded(w, i, CASTS[s.bufCast[i]])) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting for runes, or on a blow still landing, stays buffered
   // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat;
   // the body eases from the blow into the cast.
   if (s.phase[i] === PHASE.recover && s.cancelAt[i] > 0 && s.timer[i] <= s.cancelAt[i] && s.bufCast[i] && (s.bufHand[i] ? s.bufCast[i] === CAST_ID.conjure : s.queueLen[i] > 0)) {
@@ -599,8 +649,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     case PHASE.idle: {
       const c = s.bufCast[i];
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
-      if (owing(w, i)) break; // ghost runes not yet paid: the cast waits for them (it stays buffered)
-      const queued = compile(queueOf(w, i), CASTS[c]);
+      const runes = loaded(w, i, CASTS[c]);
+      if (!runes) break; // too few runes paid for this spell yet: the cast waits for them (it stays buffered)
+      const queued = compile(runes, CASTS[c]);
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
@@ -608,7 +659,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
         const far = tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
         w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far }); break;
       }
-      startCast(w, i, c);
+      startCast(w, i, c, runes);
       // Instant spells (Blink) go off this very tick.
       if ((s.phase[i] as number) === PHASE.windup && s.timer[i] === 0) windupTick(w, i, held, act);
       break;
@@ -627,7 +678,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     }
     case PHASE.channel: {
       const spec = specOf(w, i);
-      if (!act || !(held & BTN.force)) { toRecovery(w, i); break; }
+      if (!act) { toRecovery(w, i); break; } // a stun breaks it; its runes are spent
+      if (!(held & BTN.force)) {
+        // Let go inside the free time: what is left of it comes back in runes (RHYTHM.channelLeast), and all of it when nothing left your hands. A fixture's stream is paid in full.
+        if (!possessed(w, i)) refundUnspent(w, i, spec, s.chanTicks[i] ? Math.min(1, Math.max(RHYTHM.channelLeast, s.chanTicks[i] / T(RHYTHM.naturalChannel))) : 0);
+        toRecovery(w, i); break;
+      }
       // Past the natural duration every rune in the spell costs upkeep from its own element (in
       // proportion to the runes used); it ends when any of them runs dry.
       if (s.chanTicks[i] >= T(RHYTHM.naturalChannel) && spec.form) {

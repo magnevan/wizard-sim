@@ -23,7 +23,7 @@ import {
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
-import { MapPanel } from './map-panel';
+import { MapPanel, type MapWizard } from './map-panel';
 import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
@@ -371,10 +371,11 @@ async function boot(): Promise<void> {
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
   const mapView = headless ? null : new MapPanel({
-    room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
+    world: () => world,
+    scene: () => (view.kit.name === world.def.id && view.kit.data) || null,
     wizards: () => {
-      const out: [number, number][] = [];
-      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) out.push([world.bodies.x[s], world.bodies.y[s]]);
+      const b = world.bodies, me = net?.state === 'playing' ? net.seat : 0, out: MapWizard[] = [];
+      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && b.kind[s] === KIND.wizard) out.push({ seat: s, x: b.x[s], y: b.y[s], face: b.face[s], down: !!b.downed[s] || b.hp[s] <= 0, you: s === me });
       return out;
     },
     canGo: () => !onlinePlay(),

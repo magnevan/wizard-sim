@@ -35,7 +35,7 @@ import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
-import { conjureGuard } from './guards';
+import { conjureGuard, wardPoints } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
@@ -140,6 +140,22 @@ export function spawnFront(w: World, src: number, els: Uint8Array, face: number,
 }
 
 /**
+ * A ward going up on `i` clears them of what it guards against: Water of the wet, Fire of burning, Cold or Ice of chill and
+ * a freeze. That costs whoever casts it a lump (CASTING.wardClears), only when there was something to clear, and never so
+ * much that the ward falls. why: design/2026-12-26-wards-and-fire-clear-you
+ */
+function clearWarded(w: World, i: number, k: number, by: number): void {
+  const b = w.bodies, s = w.seats;
+  const wet = b.wet[i] > 0 && wardPoints(w, k, EL.water) > 0, burn = b.burn[i] > 0 && wardPoints(w, k, EL.fire) > 0;
+  const cold = (b.chill[i] > 0 || b.frozen[i] > 0) && wardPoints(w, k, EL.cold) > 0;
+  if (!wet && !burn && !cold) return;
+  if (wet) b.wet[i] = b.soak[i] = 0;
+  if (burn) b.burn[i] = 0;
+  if (cold) b.chill[i] = b.frozen[i] = 0;
+  s.conc[by] = Math.max(Math.min(s.conc[by], STRUCT.reserve + 1), s.conc[by] - CASTING.wardClears);
+}
+
+/**
  * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each caster keeps one ward on
  * a wizard (their new one replaces their old, never anybody else's: wards.ts); a caster may keep up as many as their
  * Concentration can carry (every ward drains it), so a support player can ward the whole team and themselves.
@@ -151,6 +167,7 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   s.ward[k] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
   s.wardEls.set(restCounts(spec), k * N_EL);
   s.wardHp[k] = s.wardMax[k] = STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
+  if (s.ward[k] === WARD.ward) clearWarded(w, i, k, by); // stone armour stops matter, not elements
   // a little healing at once, into the extra health if they had no hurt to mend; not for the downed, whom a ward never healed up
   const b = w.bodies, life = s.wardEls[k * N_EL + EL.life - 1];
   if (!life || b.downed[i] || b.hp[i] <= 0) return;

@@ -99,10 +99,20 @@ export function breakCall(w: World, i: number): void {
 
 // ---- the wheel -----------------------------------------------------------------------------------------------------------
 
-/** Is body j's guard up: on its feet, and not just after a shove that leaves it open? */
+/** Is body j's guard up: on his feet, and not just after a shove that leaves him open? */
 export function guardUp(w: World, j: number): boolean {
   const b = w.bodies, g = ARCHETYPES[b.arch[j]].guard;
-  return !!g && !b.frozen[j] && !b.stun[j] && !(g.opens && (b.down[j] || (b.ai[j] === AI.cooldown && b.aiT[j] < T(g.opens))));
+  return !!g && !b.frozen[j] && !b.stun[j] && !b.down[j] && !(g.opens && b.ai[j] === AI.cooldown && b.aiT[j] < T(g.opens));
+}
+
+/** Body j's guard has stopped `amount` of damage. Once that comes to what it holds he is thrown on his back, open, and it starts afresh. `grabHp` counts it. */
+export function wearGuard(w: World, j: number, amount: number): void {
+  const b = w.bodies, g = ARCHETYPES[b.arch[j]].guard;
+  if (!g || b.hp[j] <= 0 || amount <= 0) return;
+  b.grabHp[j] += amount;
+  if (b.grabHp[j] < g.holds) return;
+  b.grabHp[j] = 0;
+  b.down[j] = Math.max(b.down[j], T(JOBS.guardFloors));
 }
 
 /** Does something going (dirX, dirY) meet body j's guard? */
@@ -220,16 +230,24 @@ const GREAT_ELS = new Uint8Array(N_EL);
 GREAT_ELS[EL.arcane - 1] = 1;
 const GREAT: Payload = { counts: GREAT_ELS, at: 0, heal: false, scald: false, freeze: false, shot: true, mod: null, look: EL.arcane, formN: 1 };
 
-/** Which way the great crossbow has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. */
+/** Which way the great crossbow of body i points, turns: the barrow's way, and how far it is turned off that. */
+export const bowFace = (w: World, i: number): number => w.bodies.face[i] + w.bodies.slamX[i];
+/** Where its post stands. */
+export const bowAt = (w: World, i: number): [number, number] => { const b = w.bodies; return [b.x[i] + cosTurns(b.face[i]) * JOBS.greatPost, b.y[i] + sinTurns(b.face[i]) * JOBS.greatPost]; };
+
+/** Which way it has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. Of someone inside the post, where they are from him. */
 export function aheadOf(w: World, i: number, t: number, x: number, y: number, live: boolean, wait: number): number {
-  const b = w.bodies, s = wait + len(x - b.x[i], y - b.y[i]) / JOBS.greatSpeed;
-  return atan2Turns(y + (live ? b.vy[t] * s : 0) - b.y[i], x + (live ? b.vx[t] * s : 0) - b.x[i]);
+  const b = w.bodies, near = len(x - b.x[i], y - b.y[i]) < JOBS.greatPost + 0.6, [ox, oy] = near ? [b.x[i], b.y[i]] : bowAt(w, i), s = wait + len(x - ox, y - oy) / JOBS.greatSpeed;
+  return atan2Turns(y + (live ? b.vy[t] * s : 0) - oy, x + (live ? b.vx[t] * s : 0) - ox);
 }
 
 /** The bolt goes where the bow points, whoever is there by now. */
 export function looseGreat(w: World, i: number): void {
-  const b = w.bodies, m = w.missiles, dx = cosTurns(b.face[i]), dy = sinTurns(b.face[i]), a = ARCHETYPES[b.arch[i]];
-  const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0);
+  const b = w.bodies, m = w.missiles, dx = cosTurns(bowFace(w, i)), dy = sinTurns(bowFace(w, i)), a = ARCHETYPES[b.arch[i]], back = b.r[i] + 0.25;
+  // with something between him and the post, from where he stands, into it
+  let [ox, oy] = bowAt(w, i);
+  if (!clearLine(w, b.x[i], b.y[i], ox, oy, b.team[i])) { ox = b.x[i]; oy = b.y[i]; }
+  const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0, ox - dx * back, oy - dy * back);
   if (j < 0) return;
   m.vx[j] = dx * JOBS.greatSpeed; m.vy[j] = dy * JOBS.greatSpeed; m.r[j] = 0.32; m.life[j] = T(JOBS.greatFlies / JOBS.greatSpeed);
 }

@@ -4,10 +4,10 @@
  * (pillar 3). A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
-import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, PERKS, STATUS, STRUCT, T } from './config';
+import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
-import { coverFor, guardMeets } from './jobs';
+import { coverFor, guardMeets, wearGuard } from './jobs';
 import { disruptShare } from './walls';
 import { disruptSeat } from './held';
 import { meetRing } from './court-ring';
@@ -132,12 +132,17 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const arcane = c(els, at, EL.arcane), life = c(els, at, EL.life), per = o.spell ? DAMAGE : GEAR;
   const s = w.seats, src = o.source;
   const arch = b.kind[t] === KIND.enemy || b.kind[t] === KIND.ally ? ARCHETYPES[b.arch[t]] : null;
-  // A guard blocks shots, beams and sprays that come from in front of it,
-  // and a wheel bearer's covers those behind him too (jobs.ts).
+  // A guard blunts the shots, beams and sprays that come from in front of it, and wears by what it stops;
+  // a wheel bearer's stops them whole for those behind him (jobs.ts).
+  // why: design/2026-12-26-shields-give-way
   if (arch && (o.frontal || o.wave) && (o.dirX || o.dirY) && b.kind[t] === KIND.enemy && !(src >= 0 && b.team[src] === b.team[t])) {
-    if ((arch.guard && (o.frontal || b.arch[t] === ARCH.wheeler) && guardMeets(w, t, o.dirX, o.dirY)) || coverFor(w, t, src, o.dirX, o.dirY) >= 0) {
-      if (w.clock[0] % 20 === 0 || (o.statusScale ?? 1) >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
-      return 0;
+    const covered = coverFor(w, t, src, o.dirX, o.dirY) >= 0;
+    if (covered || (arch.guard && (o.frontal || b.arch[t] === ARCH.wheeler) && guardMeets(w, t, o.dirX, o.dirY))) {
+      if (tick % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
+      if (covered || o.heal) return 0;
+      const leaks = Math.max(0.01, JOBS.guardLeaks), dealt = applyHit(w, t, els, at, { ...o, scale: o.scale * leaks, statusScale: ss * leaks, frontal: false, wave: false });
+      wearGuard(w, t, dealt * (1 / leaks - 1));
+      return dealt;
     }
   }
   if (o.frontal && !o.heal && (o.dirX || o.dirY) && w.mode.blocks?.(w, t, o.dirX, o.dirY)) {

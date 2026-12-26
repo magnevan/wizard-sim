@@ -17,9 +17,9 @@ class BigModels(unittest.TestCase):
         self.assertEqual(B.problems(*B.load()), [])
 
     def test_the_village_houses_would_have_been_stopped(self):
-        # as big as the models were (built with the building system since)
-        village = {'farmhouse': [13, 8, 9.6], 'barn': [8.5, 7.5, 14.1], 'inn': [14, 9, 10.5], 'townhouse': [6.5, 9.4, 7.6], 'woodland-hut': [10.7, 6.7, 7.7], 'barge-hall': [8, 2.2, 3.6]}
-        self.assertEqual({p.split('.glb')[0] for p in B.problems(village, NONE)}, set(village))
+        sizes, _ = B.load()
+        village = {'farmhouse', 'barn', 'inn', 'townhouse', 'woodland-hut', 'barge-hall'} & set(sizes)
+        self.assertEqual({p.split('.glb')[0] for p in B.problems({n: sizes[n] for n in village}, NONE)}, village)
 
     def test_size_alone_is_enough(self):
         self.assertTrue(B.problems({'old-place': [13, 11.9, 10]}, NONE))

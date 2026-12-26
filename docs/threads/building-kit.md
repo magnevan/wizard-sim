@@ -34,6 +34,7 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [ ] Interiors other than a library, and per-window variation.
 - [x] Styles beyond the academy: a look per people, worn by any building ([how](../../tools/kit/looks/README.md)), with seven village shapes (2026-12-26; [record](../decisions/code/2026-12-26-building-looks.md)).
 - [x] The roads' houses stand in looks, in place of the Meshy ones, with six more shapes: open sheds on posts, a lean-to, a pointed tower, two roofs at a right angle (2026-12-26; [record](../decisions/code/2026-12-26-own-houses-on-the-roads.md)).
+- [ ] Take out the six Meshy village houses (models, `kit.json`, `big_models.json`, `fit_wilds.py`, the pattern in `land-map.ts`) once `land7c533666`, `landc5494e2a` and `lande571184c` are no longer kept.
 - [ ] The goblins' barge hall, the last Meshy building on the roads. Chalk hills houses on a road, once there is a chalk land. An old wood porch with firewood, arched doors, a style picker in the editor.
 - [ ] Named style slots within the academy's own stone (stone, slate, trim, glass per building or placement).
 - [ ] Evening light for scenes (building mode's light is its own).

@@ -19,7 +19,7 @@ function run(def: RoomDef, name: string): Pt[] {
   for (let n = 0; ; n++) { const m = markerOf(def, `${name}-${n}`); if (!m) return out; out.push([m.x, m.y]); }
 }
 
-const HOUSE = /^building\.|-hall$/;
+const HOUSE = /^building\.|^dress\.(farmhouse|barn|inn|townhouse|woodland-hut)$|-hall$/;
 /** A house's roof on the map, by the look it wears (tools/kit/looks). */
 const ROOF: Record<string, string> = { 'old-wood': '#8c6a45', 'road-village': '#cf9f4c', 'dark-town': '#646a72', 'chalk-hills': '#8f9a56' };
 /** Where the houses are, sim u: names are laid beside them where there is room. */

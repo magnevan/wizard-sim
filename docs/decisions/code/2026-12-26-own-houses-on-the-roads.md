@@ -5,7 +5,7 @@ topic: Content pipeline
 ---
 # The roads' houses are built by the building system, in the style of whoever lives there
 
-**Decision.** The generated roads stand `tools/kit/buildings/village-*` in a look ([how looks work](2026-12-26-building-looks.md)) where they stood Meshy houses. The dark town is always `dark-town`, huts and sheds in the wood are `old-wood`, and a village is `road-village` or `old-wood`, dealt from the land's seed (`trip-scene.mjs` `builders`; a road in `ROADS` can name its own with `look`). The farmhouse, barn, inn, town house, woodland hut and sawmill models are gone.
+**Decision.** The generated roads stand `tools/kit/buildings/village-*` in a look ([how looks work](2026-12-26-building-looks.md)) where they stood Meshy houses. The dark town is always `dark-town`, huts and sheds in the wood are `old-wood`, and a village is `road-village` or `old-wood`, dealt from the land's seed (`trip-scene.mjs` `builders`; a road in `ROADS` can name its own with `look`). The farmhouse, barn, inn, town house, woodland hut and sawmill models stay in the kit for now, only because random roads dealt before this one stand them: three of the kept ones (`game/kept-lands/`), and those already copied to somebody's machine. A test fails if a kept road stands a piece that is gone.
 
 **Why.** Building the villages in the building system is the user's rule, and one village in one way of building reads as one people's.
 

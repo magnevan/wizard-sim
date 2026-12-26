@@ -43,12 +43,17 @@ export function freeFrom(first, listen) {
   return first;
 }
 
-/** The pairs that run, by worktree; `behind` says how the friend's copy differs from the checkout, null when it doesn't. */
+/**
+ * The pairs that run, by worktree; `behind` says why the two may no longer be the same version, null when they are. The
+ * player's own server works out its version when it starts, so a build made after that counts too.
+ */
 export function pairs(rows, worktrees) {
   const paths = [...new Set(rows.filter((r) => PAIR.has(r.kind) && !r.deleted).map((r) => r.worktreePath))];
   return paths.map((path) => {
-    const mine = rows.filter((r) => r.worktreePath === path), w = worktrees.find((x) => x.path === path), behind = formatBehind(w?.build);
-    return { path, name: w?.name ?? '?', host: mine.find((r) => r.kind === 'host') ?? null, friend: mine.find((r) => r.kind === 'friend') ?? null, behind: behind === 'current' ? null : behind };
+    const mine = rows.filter((r) => r.worktreePath === path), w = worktrees.find((x) => x.path === path), state = formatBehind(w?.build);
+    const host = mine.find((r) => r.kind === 'host') ?? null, friend = mine.find((r) => r.kind === 'friend') ?? null;
+    const behind = state !== 'current' ? state : host && w.build.builtAt > Date.parse(host.created) ? 'built again since' : null;
+    return { path, name: w?.name ?? '?', host, friend, behind };
   });
 }
 
@@ -87,7 +92,8 @@ export async function playWithFriend(w, stop, say) {
   if (!address) throw new Error('this computer is not on a home network, so a friend could not reach it.');
   say('1 of 3: getting the random lands...');
   const warning = await getLands(w);
-  if (formatBehind(await readBuildState(w.path)) !== 'current') {
+  const build = await readBuildState(w.path);
+  if (formatBehind(build) !== 'current' || build.dirty) {   // (made with uncommitted edits: they may have been taken back since)
     say('2 of 3: building your friend\'s copy. This takes a minute or two...');
     const { code, log } = await new Promise((done) => { startBuild(w, (c, l) => done({ code: c, log: l })); });
     if (code !== 0) throw new Error(`the build failed: ${readLogTail(log, 1)[0] ?? 'no output'}  Log: ${log}`);
@@ -99,7 +105,11 @@ export async function playWithFriend(w, stop, say) {
   const { listen } = await readNetstat();
   const friendPort = freeFrom(FIRST_PORT.friend, listen), hostPort = freeFrom(FIRST_PORT.host, listen);
   const friendAt = `http://${address}:${friendPort}/`, home = `http://localhost:${hostPort}/`;
-  await up(friendAt, startServer(w, 'friend', friendPort));
-  await up(home, startServer(w, 'host', hostPort, { WIZARD_INVITE_AT: friendAt }));
+  const started = [];
+  const run = (...args) => { const s = startServer(w, ...args); started.push(s); return s; };
+  try {
+    await up(friendAt, run('friend', friendPort));
+    await up(home, run('host', hostPort, { WIZARD_INVITE_AT: friendAt }));
+  } catch (e) { for (const s of started) s.stop(); throw e; }   // (half a pair would only confuse)
   return { lobby: `${home}?join=new`, friendAt, warning };
 }

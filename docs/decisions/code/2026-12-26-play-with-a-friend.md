@@ -10,8 +10,8 @@ topic: Client and UI
 **Decision.**
 - One key, `f`, does it all from one checkout ([how to use it](../../../tools/servers/README.md)): lands, build if it isn't current, both servers, lobby open.
 - The dev server gets the friend's address in `WIZARD_INVITE_AT`, and `src/invite.ts` hands it out in place of its own. A build never reads it, so the public page can't be pointed elsewhere.
-- The address is the one this computer's way out uses. Listing the network cards would also offer the ones of virtual machines and VPNs, which a friend can't reach.
-- `f` always starts both again. A dev server works out its version when it starts, so one left running over a pull would refuse a friend whose copy is newer.
+- The address is the one this computer's way out uses. Listing the network cards would also offer the ones of virtual machines and VPNs, which a friend can't reach. With a VPN on that carries all traffic it would be the VPN's, so the VPN has to be off.
+- `f` always starts both again. A dev server works out its version when it starts, so one left running over a pull would refuse a friend whose copy is newer. The screen says so too when a build is newer than the running dev server.
 - A running server ends only after the build has worked, and after asking. Only this checkout's own pair and its dev server on 5187 are ended: the browser keeps a player's name and settings by address, so the pair's dev server wants that port.
 - Random lands are fetched from the public game before the build, since a built copy has only the lands it was built with ([lands](2026-12-26-lands-dealt-at-publish.md)). Lands dealt on this computer are kept: the tool remembers what it fetched itself.
 

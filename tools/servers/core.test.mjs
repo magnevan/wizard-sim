@@ -123,7 +123,7 @@ test('filter: an unrelated node listener only appears with showAll', () => {
 });
 
 test('playing with a friend: what stops, which ports, and whether the copies match', () => {
-  const row = (kind, port, worktreePath, more) => ({ kind, ports: [port], worktreePath, project: true, deleted: false, ...more });
+  const row = (kind, port, worktreePath, more) => ({ kind, ports: [port], worktreePath, created: '2026-12-26T12:00:00Z', project: true, deleted: false, ...more });
   const rows = [row('host', 5187, 'C:/toy'), row('friend', 4188, 'C:/toy'), row('dev', 5190, 'C:/toy'), row('dev', 5187, 'C:/fire'), row('preview', 4189, 'C:/toy')];
   assert.deepEqual(toStop(rows, 'C:/toy').map((r) => r.ports[0]), [5187, 4188]);
   assert.deepEqual(toStop(rows, 'C:/fire').map((r) => r.ports[0]), [5187]);
@@ -131,6 +131,7 @@ test('playing with a friend: what stops, which ports, and whether the copies mat
   const w = (build) => [{ path: 'C:/toy', name: 'main', build }];
   assert.equal(pairs(rows, w({ commits: 0, edits: 0 }))[0].behind, null);
   assert.equal(pairs(rows, w({ commits: 2, edits: 0 }))[0].behind, '2 commits');
+  assert.equal(pairs(rows, w({ commits: 0, edits: 0, builtAt: Date.parse('2026-12-26T12:30:00Z') }))[0].behind, 'built again since');
   assert.equal(pairs(rows.slice(1), w({ commits: 0, edits: 0 }))[0].host, null);
   assert.deepEqual(pairs(rows.slice(2), w(null)), []);
 });

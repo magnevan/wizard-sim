@@ -164,7 +164,7 @@ function friendLines() {
   if (state.friend) return [];
   return pairs(state.rows, state.worktrees).flatMap((p) => {
     if (!p.host || !p.friend) return [c.yellow(`Playing with a friend (${p.name}): ${p.host ? 'your friend\'s copy' : 'your own server'} is not running. Press f to start both again.`), ''];
-    if (p.behind) return [c.yellow(`Your friend's copy is older than your version (${p.name}: ${p.behind}), so the game may not let you play together. Press f to rebuild it.`), ''];
+    if (p.behind) return [c.yellow(`Your friend's copy may not be the same version as yours (${p.name}: ${p.behind}), so you may not get into the same game. Press f to update both.`), ''];
     return [
       `${c.bold(`Playing with a friend (${p.name})`)}  Open ${c.cyan(urlFor('host', p.host.ports[0]))}, press "Copy invite link" and send it.`,
       c.green('Your friend\'s copy is the same version as yours.'),
@@ -280,7 +280,7 @@ function friend(w) {
       openUrl(lobby);
       say(warning ?? 'Ready: the lobby is open in your browser. Copy the invite link there and send it to your friend.', warning ? 'yellow' : 'green');
     } catch (e) { say(`Could not get it ready: ${e.message}`, 'red'); }
-    state.friend = false; state.building.delete(w.name);
+    state.friend = false; state.building.delete(w.name); state.procsAt = 0;
     refresh({ fresh: true });
   };
   if (!stop.length) { run(); return; }
@@ -324,7 +324,8 @@ function onKey(k) {
     return;
   }
   const r = state.rows[state.sel];
-  if (k === 'q' || k === '\x1b') quit();
+  if ((k === 'q' || k === '\x1b') && state.friend) say('Still getting your game ready; q works again when it is.', 'yellow');
+  else if (k === 'q' || k === '\x1b') quit();
   else if (k === '\x1b[A' || k === 'k') move(-1);
   else if (k === '\x1b[B' || k === 'j') move(1);
   else if (k === 'n') { state.view = 'pick-worktree'; state.pick = 0; say(''); }

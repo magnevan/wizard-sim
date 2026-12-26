@@ -220,7 +220,8 @@ const DIST = 'game/packages/client/dist';
 export const LANDS = 'game/packages/client/public/lands';
 
 /**
- * How far a worktree's build is behind: commits under game/ since the commit it was built from, and files under
+ * How far a worktree's build is behind: commits under game/ between the one it was built from and HEAD (either way: a checkout
+ * can go back too), and files under
  * game/ changed since it was built, and whether the checkout has other random lands now. A build older than the build-info
  * stamp counts commits by date instead.
  */
@@ -233,7 +234,7 @@ export async function readBuildState(path) {
   const git = async (args) => (await run('git', args, { cwd: path, windowsHide: true, maxBuffer: 16 * 1024 * 1024 })).stdout;
   let commits = null, edits = 0;
   try {
-    const range = info?.commit && info.commit !== 'unknown' ? [`${info.commit}..HEAD`] : [`--since=@${Math.floor(builtAt / 1000)}`, 'HEAD'];
+    const range = info?.commit && info.commit !== 'unknown' ? [`${info.commit}...HEAD`] : [`--since=@${Math.floor(builtAt / 1000)}`, 'HEAD'];
     commits = Number((await git(['rev-list', '--count', ...range, '--', 'game'])).trim());
   } catch { /* the build's commit is not in this checkout */ }
   try {
@@ -242,7 +243,7 @@ export async function readBuildState(path) {
     }
   } catch { /* leave edits at 0 */ }
   const list = (dir) => { try { return readFileSync(join(path, dir, 'index.json'), 'utf8'); } catch { return ''; } };
-  return { builtAt, commit: info?.commit ?? null, commits, edits, lands: list(LANDS) !== list(`${DIST}/lands`) };
+  return { builtAt, commit: info?.commit ?? null, dirty: info?.dirty ?? true, commits, edits, lands: list(LANDS) !== list(`${DIST}/lands`) };
 }
 
 export function readRegistry() {
@@ -255,7 +256,8 @@ function writeRegistry(entries) {
 /** Drops entries whose process is gone, or whose pid now belongs to a process started later. */
 export function pruneRegistry(procs) {
   const all = readRegistry();
-  const kept = all.filter((r) => { const p = procs.get(r.pid); return p && Math.abs(Date.parse(p.created) - r.startedAt) < 60000; });
+  // (one just started may be missing from a list of processes read a moment earlier)
+  const kept = all.filter((r) => { const p = procs.get(r.pid); return p ? Math.abs(Date.parse(p.created) - r.startedAt) < 60000 : Date.now() - r.startedAt < 60000; });
   if (kept.length !== all.length) writeRegistry(kept);
   return kept;
 }
@@ -278,7 +280,7 @@ export function startServer(worktree, mode, port, env = {}) {
   });
   child.unref();
   writeRegistry([...readRegistry(), { pid: child.pid, path: worktree.path, mode, port, log, startedAt: Date.now() }]);
-  return { pid: child.pid, log, exited: () => child.exitCode !== null || child.signalCode !== null };
+  return { pid: child.pid, log, exited: () => child.exitCode !== null || child.signalCode !== null, stop: () => child.kill() };
 }
 
 /** One of a worktree's game scripts, run to its end: { code, log }. */

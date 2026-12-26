@@ -3,7 +3,7 @@ import {
   AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, hiveOf, quantize, spawnEnemy, startFoes, step,
   type World,
 } from '../src';
-import { DIRECTOR } from '../src/config';
+import { DIRECTOR, JOBS } from '../src/config';
 import { applyHit } from '../src/hit';
 import { compile } from '../src/compile';
 import { fireSpell } from '../src/effects';
@@ -76,13 +76,14 @@ describe('the horn blower', () => {
 });
 
 describe('the wheel bearer', () => {
-  it('stops what comes from the front for himself and for whoever is right behind him, not from the side', () => {
+  it('stops what comes from the front, most of it for himself and all of it for whoever is right behind him, not from the side', () => {
     const w = room(), i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8), far = spawnEnemy(w, ARCH.caster, 3, -1.8);
-    expect(shot(w, i, 0, -1)).toBe(0);
+    const whole = shot(w, i, 1, 0);
+    expect(shot(w, i, 0, -1)).toBeCloseTo(whole * JOBS.guardLeaks);
     expect(shot(w, a, 0, -1)).toBe(0);
     expect(shot(w, far, 0, -1)).toBeGreaterThan(0);
     expect(shot(w, a, 1, 0)).toBeGreaterThan(0);
-    expect(shot(w, i, 1, 0)).toBeGreaterThan(0);
+    expect(whole).toBeGreaterThan(0);
   });
 
   it('doesn\'t stop what sets out from behind him, and covers the archers who hide there', () => {
@@ -130,12 +131,32 @@ describe('the wheel bearer', () => {
     expect(a).toBeGreaterThan(0);
   });
 
+  it('covers one with a guard of his own whole too', () => {
+    const w = room(); spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    for (const arch of [ARCH.shieldbearer, ARCH.wheeler]) {
+      const j = spawnEnemy(w, arch, 0.3, -1.8, { face: 0.25 });
+      expect(shot(w, j, 0, -1)).toBe(0);
+      expect(w.bodies.grabHp[j]).toBe(0);
+      w.bodies.kind[j] = KIND.none;
+    }
+  });
+
+  it('is thrown on his back once his wheel has stopped as much as it holds, and covers nobody meanwhile', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8);
+    let n = 0;
+    while (!b.down[i] && n < 100) { shot(w, i, 0, -1); n++; }
+    expect(b.hp[i]).toBeGreaterThan(b.maxHp[i] / 2);
+    expect(shot(w, a, 0, -1)).toBeGreaterThan(0);
+    run(w, JOBS.guardFloors + 0.1, () => { b.face[i] = 0.25; });
+    expect(b.down[i]).toBe(0);
+  });
+
   it('is open for a moment after his shove', () => {
     const w = room(), i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
     w.bodies.ai[i] = AI.cooldown; w.bodies.aiT[i] = 1;
-    expect(shot(w, i, 0, -1)).toBeGreaterThan(0);
+    const open = shot(w, i, 0, -1);
     w.bodies.aiT[i] = T(1);
-    expect(shot(w, i, 0, -1)).toBe(0);
+    expect(shot(w, i, 0, -1)).toBeCloseTo(open * JOBS.guardLeaks);
   });
 });
 
@@ -198,11 +219,11 @@ describe('the bolt carrier', () => {
   });
 
   it('leads one who walks past far off, and is lost to one who runs round him close by', () => {
-    /** The harm done in 20 s to a wizard who keeps walking round him, `r` u off. */
+    /** The harm done in 30 s to a wizard who keeps walking round him, `r` u off. */
     const walk = (r: number): number => {
       const w = room(), i = spawnEnemy(w, ARCH.boltcart, 0, 0, { face: 0.25 }), b = w.bodies;
       b.x[0] = b.x[i]; b.y[0] = b.y[i] + r;
-      for (let k = 0; k < T(20); k++) {
+      for (let k = 0; k < T(30); k++) {
         const dx = b.x[0] - b.x[i], dy = b.y[0] - b.y[i], d = Math.hypot(dx, dy), pull = (r - d) * 0.5, mx = -dy / d + (dx / d) * pull, my = dx / d + (dy / d) * pull, n = Math.hypot(mx, my);
         step(w, [quantize({ ...NO_INPUT, moveX: (mx / n) * 127, moveY: (my / n) * 127 }), NO_INPUT, NO_INPUT, NO_INPUT]);
       }
@@ -218,6 +239,48 @@ describe('the bolt carrier', () => {
     run(w, 5, () => { most = Math.max(most, Math.abs(angleDiff(w.bodies.face[i], was))); was = w.bodies.face[i]; });
     expect(most).toBeGreaterThan(0);
     expect(most * 60).toBeLessThanOrEqual(ARCHETYPES[ARCH.boltcart].turn! + 1e-9);
+  });
+});
+
+describe("the bolt carrier's bow on its post", () => {
+  /** He stands at (0, 0) looking at 0.25 (+y); the wizard is 8 u off, `off` turns to the side of that. */
+  const at = (off: number): { w: World; i: number } => {
+    const w = room(), i = spawnEnemy(w, ARCH.boltcart, 0, 0, { face: 0.25 });
+    w.bodies.x[0] = Math.cos((0.25 + off) * 2 * Math.PI) * 8; w.bodies.y[0] = Math.sin((0.25 + off) * 2 * Math.PI) * 8;
+    return { w, i };
+  };
+
+  it('is aimed and shot to either side while the barrow stands still', () => {
+    for (const off of [-0.06, 0.06]) {
+      const { w, i } = at(off), b = w.bodies;
+      run(w, 3, () => { expect(b.face[i]).toBe(0.25); expect(Math.abs(b.slamX[i])).toBeLessThanOrEqual(JOBS.greatCone); });
+      expect(Math.sign(b.slamX[i])).toBe(Math.sign(off));
+      expect(b.hp[0]).toBeLessThan(5000);
+    }
+  });
+
+  it('is heaved round with the barrow for whoever is past that, about the wheel, and nothing is shot meanwhile', () => {
+    const { w, i } = at(0.4), b = w.bodies, wheel = [0, JOBS.greatWheel];
+    let heaved = 0, moved = 0;
+    run(w, 6, () => {
+      if (!b.slamY[i]) return;
+      heaved++; expect(b.ai[i]).not.toBe(AI.windup);
+      const a = b.face[i] * 2 * Math.PI;
+      moved = Math.max(moved, Math.hypot(b.x[i] + Math.cos(a) * JOBS.greatWheel - wheel[0], b.y[i] + Math.sin(a) * JOBS.greatWheel - wheel[1]));
+    });
+    expect(heaved / T(1)).toBeGreaterThan(2);
+    expect(moved).toBeLessThan(0.1);
+    expect(b.hp[0]).toBeLessThan(5000);
+  });
+
+  it('is let go when he can do nothing, and his reload neither runs on nor back while he heaves, chilled or not', () => {
+    const { w, i } = at(0.4), b = w.bodies;
+    b.ai[i] = AI.cooldown; b.aiT[i] = 10;
+    run(w, 1, () => { b.chill[i] = 0.5; });
+    expect(b.slamY[i]).not.toBe(0);
+    expect(Math.abs(b.aiT[i] - 10)).toBeLessThanOrEqual(1);
+    b.stun[i] = T(1); step(w, none);
+    expect(b.slamY[i]).toBe(0);
   });
 });
 

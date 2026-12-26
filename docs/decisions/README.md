@@ -51,6 +51,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Spell grammar and elements
 
 - 2026-12-26 · [A click short of runes is refused, not remembered](design/2026-12-26-a-click-short-of-runes-is-refused.md)
+- 2026-12-26 · [A charge held full settles, and stays alive](design/2026-12-26-held-full-charge.md)
 - 2026-12-26 · [Fire on yourself dries you, a ward clears its element, buffs last 15 s](design/2026-12-26-wards-and-fire-clear-you.md)
 - 2026-12-26 · [A Water ring or burst puts out burning ground too](design/2026-12-26-water-rings-and-bursts-put-out-fire.md)
 - 2026-12-25 · [Ice cracks and shakes for a second before it breaks](design/2026-12-25-ice-warns-before-it-breaks.md)
@@ -127,9 +128,11 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-26 · [The bolt carrier's bow turns on its post, and past that he heaves the barrow round](design/2026-12-26-ballista-on-a-post.md)
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Enemy warnings on the ground are quiet, and small enemies have none](design/2026-12-26-quiet-warnings.md)
+- 2026-12-26 · [A shield goblin's guard lets a little through, and gives way](design/2026-12-26-shields-give-way.md)
 - 2026-12-26 · [War drums any small goblin can play, in the horn blower's place](design/2026-12-26-war-drums.md)
 - 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
 - 2026-12-25 · [Six new enemies, the dead and the sun cult, look like the goblins' neighbours](design/2026-12-25-the-dead-and-the-sun-cult.md)

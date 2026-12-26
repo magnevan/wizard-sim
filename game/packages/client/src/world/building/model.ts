@@ -85,7 +85,7 @@ export type Volume = { /** a chimney's stack or pot (features.ts), which a look 
  * each pier where its arch springs; `keystone`: a gilt keystone at each crown. Walked through: only the piers and the
  * unopened walls stand in the way (compile.py). No windows or doors on its arcaded walls (they would stand in the arches).
  */
-export type Arcade = { walls?: number[]; bay: number; pier: number; thick: number; spring: number; head: 'round' | 'pointed' | 'low'; hood?: boolean; impost?: boolean; keystone?: boolean };
+export type Arcade = { walls?: number[]; bay: number; pier: number; thick: number; spring: number; head: 'round' | 'pointed' | 'low' | 'flat'; hood?: boolean; impost?: boolean; keystone?: boolean };
 /**
  * A gate passage (arcade.ts): an arched way straight through the volume, entering by wall `wall` (an edge of the
  * wound footprint) at its middle moved `shift` metres along it, `width` wide and `height` tall to the crown, out

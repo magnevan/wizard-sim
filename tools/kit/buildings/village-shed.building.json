@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "name": "village-shed",
+ "cell": 1.2,
+ "notes": "A cart shed: a roof on posts with its gable to the front, open there and along both sides, shut behind. A cart, hay or a market stands in it. A plain shape with no stonework of its own: it takes its walls, roof and windows from the look it stands in (tools/kit/looks).",
+ "volumes": [
+  {"id":"v1","name":"shed","poly":[[-2.0833,-1.75],[2.0833,-1.75],[2.0833,1.75],[-2.0833,1.75]],"base":0,"top":3.0,"roof":{"kind":"gable","pitch":44,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"arcade":{"walls":[1,2,3],"bay":3.4,"pier":0.3,"thick":0.3,"spring":2.3,"head":"flat"}}
+ ]
+}

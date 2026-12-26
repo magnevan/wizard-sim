@@ -131,6 +131,8 @@ export interface Mode {
   readonly navRoom?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
+  /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
+  readonly hunts?: boolean;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
   readonly campaign?: boolean;
   /**
@@ -156,6 +158,10 @@ export interface Mode {
   runeMax?(w: World, i: number, id: number): number;
   /** The share of seat i's own health that something of the mode adds to it (a camp's meal), shown as a Life ward's is. */
   extraLife?(w: World, i: number): number;
+  /** Runes of element id that seat i has been given beyond their own: on top of everything, with no most. */
+  runeGift?(w: World, i: number, id: number): number;
+  /** What reaches seat i's wizard of their player's input: a mode that has them at something else keeps it. After `press`. */
+  hands?(w: World, i: number, inp: PlayerInput): PlayerInput;
   /** Seat i's regen R in runes per second, or undefined for the config's. */
   regen?(w: World, i: number): number | undefined;
   /** Runes a second that the place itself adds to seat i's element id while that pool isn't full, on top of its share of R. */

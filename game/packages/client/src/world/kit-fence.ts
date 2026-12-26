@@ -11,6 +11,8 @@
  * - garden: the academy's garden wall: a dressed plinth, a limestone body, a saddleback coping, square piers with
  *   capped tops (a ball on gate and end piers); an iron gate;
  * - paling: a wooden paling: square posts with pointed heads, two rails, pointed pales; a paling gate with a brace;
+ * - stakes: a goblin's stockade: sharpened trunks, no two of one height, lean or thickness, tied with rope to crooked
+ *   poles, with boards nailed over a hole here and there; a gate is a paling one;
  * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate;
  *   (a run's `bent` spans are bent down over it by somebody climbing in: bentIron);
  * - ringwall: a yard's low wall, broad and coped, its bends mitred with no pier on them, piers only at its ends and gates;
@@ -41,6 +43,7 @@ export const FENCE = {
   field: { batter: 0.72, cap: 0.26, course: 0.17, pier: 0.36 },
   garden: { pier: 0.3, plinth: 0.45, coping: 0.32, bay: 1.5 },
   paling: { post: 0.075, pale: 0.085, gap: 0.045 },
+  stakes: { every: 0.27, thick: 0.1, lean: 0.17, tip: 0.3 },
   railing: { pier: 0.25, plinth: 0.5, bar: 0.12, bay: 1.8 },
   gatewall: { pier: 0.27, plinth: 0.35, coping: 0.26, bay: 1.9, panel: 0.16 },
   ringwall: { pier: 0.42, coping: 0.2, stone: 0.95, over: 0.06, bevel: 0.05, joint: 0.012 },
@@ -683,6 +686,61 @@ function palingGate(P: Parts, f: Frame, L: number, g: number, shut: boolean, run
   }
 }
 
+// ---- the stakes: what goblins put up ----
+const BARK = 0x9a7c62, CUT = 0xe6bf86, ROPE = 0xc9ab74, BRIGHT = 2.6;   // (fresh wood and rope, over a timber picture that is dark)
+/** A round trunk from a to b in six faces, `ra` thick at a and `rb` at b, both ends closed. */
+function trunk(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, col: THREE.Color, end = col) {
+  const d = new THREE.Vector3().subVectors(b, a).normalize(), u = new THREE.Vector3(0, 0, 1).cross(d);
+  if (u.lengthSq() < 1e-3) u.set(1, 0, 0).cross(d);
+  u.normalize();
+  const w = new THREE.Vector3().crossVectors(d, u), out = Array.from({ length: 6 }, (_, k) => u.clone().multiplyScalar(Math.cos((k * Math.PI) / 3)).addScaledVector(w, Math.sin((k * Math.PI) / 3)));
+  for (let k = 0; k < 6; k++) {
+    const n = (k + 1) % 6, p = (o: THREE.Vector3, q: number, r: number) => o.clone().addScaledVector(out[q], r), ns = [out[k], out[n], out[n]], ns2 = [out[k], out[n], out[k]];
+    m.tri(p(a, k, ra), p(a, n, ra), p(b, n, rb), col, ns);
+    if (rb > 0.001) { m.tri(p(a, k, ra), p(b, n, rb), p(b, k, rb), col, ns2); m.tri(b, p(b, k, rb), p(b, n, rb), end); }
+    m.tri(a, p(a, n, ra), p(a, k, ra), end);
+  }
+}
+/** A trunk driven into the ground at s, c, cut to a point: `h` high (m), leaning by `ls` along the run and `lc` across it. */
+function stake(P: Parts, f: Frame, s: number, c: number, g: number, h: number, r: number, ls: number, lc: number, rnd: () => number) {
+  const tip = FENCE.stakes.tip * (0.7 + rnd() * 0.7), up = (y: number) => at(f, s + ls * y * M, c + lc * y * M, Y(g + y));
+  const bark = tone(BARK, rnd, 0.22, 0.03), cut = tone(CUT, rnd, 0.12, 0.03).multiplyScalar(BRIGHT);
+  trunk(P.wood, up(-0.15), up(h - tip), r * M, r * 0.86 * M, bark);
+  trunk(P.wood, up(h - tip), up(h).add(new THREE.Vector3((rnd() - 0.5) * r * M, 0, (rnd() - 0.5) * r * M)), r * 0.86 * M, 0, cut);
+}
+function stakesSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
+  const S = FENCE.stakes, H = run.hm, gs = (s: number) => g0 + (g1 - g0) * (s / L), a = stop(k0, 0.16 * M), b = L - stop(k1, 0.16 * M);
+  if (b - a < 0.05) return;
+  // (past a post, but not into a gate or a house)
+  const over = (k: string, half: number): number => (k === 'gate' || !drawn(k) ? half : -0.15 - rnd() * 0.3);
+  // the poles that hold it, each tied on wherever it reached
+  for (const y of [0.42 + rnd() * 0.15, H * 0.62 + rnd() * 0.15]) {
+    const e = (s: number) => at(f, s, 0.13 * M, Y(gs(Math.min(L, Math.max(0, s))) + y + (rnd() - 0.5) * 0.3));
+    trunk(P.wood, e(over(k0, a)), e(L - over(k1, L - b)), 0.06 * M, 0.045 * M, tone(BARK, rnd, 0.16, 0.04), tone(CUT, rnd, 0.1).multiplyScalar(BRIGHT));
+  }
+  const n = Math.max(1, Math.round((b - a) / (S.every * M))), hole = n > 2 && rnd() < 0.4 ? 1 + Math.floor(rnd() * (n - 2)) : -1;
+  for (let k = 0; k < n; k++) {
+    const s = a + ((k + 0.5 + (rnd() - 0.5) * 0.4) * (b - a)) / n, r = S.thick * (0.72 + rnd() * 0.6);
+    // (one broke, or was never there)
+    stake(P, f, s, (rnd() - 0.5) * 0.06 * M, gs(s), k === hole ? 0.5 + rnd() * 0.2 : H * (0.72 + rnd() * 0.42), r, (rnd() - 0.5) * 2 * S.lean, (rnd() - 0.6) * S.lean, rnd);
+  }
+  // boards nailed over the hole, from whatever cart they came off
+  if (hole >= 0) for (let k = 0; k < 2; k++) {
+    const s = a + ((hole + 0.5) * (b - a)) / n, w = Math.min((b - a) / 2, (0.45 + rnd() * 0.2) * M), y = 0.62 + k * 0.34, q = (rnd() - 0.5) * 0.36, hh = 0.2;
+    block(P.wood, f, { s0: Math.max(a, s - w), s1: Math.min(b, s + w), c0: -0.2 * M, c1: -0.15 * M, b0: Y(gs(s) + y - q / 2), b1: Y(gs(s) + y + q / 2), t0: Y(gs(s) + y - q / 2 + hh), t1: Y(gs(s) + y + q / 2 + hh) }, tone(0xb08a5e, rnd, 0.16, 0.04));
+  }
+}
+function stakesPost(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
+  if (!drawn(p.kind)) return;
+  const f: Frame = { ox: p.x, oz: p.y, dx: Math.cos(p.ang), dz: Math.sin(p.ang) }, g = Math.min(p.gA, p.gB), r = 0.15 + rnd() * 0.03, ls = (rnd() - 0.5) * 0.12, lc = (rnd() - 0.5) * 0.1;
+  stake(P, f, 0, 0, g, Math.max(p.gA, p.gB) - g + run.hm * (1.05 + rnd() * 0.25), r, ls, lc, rnd);
+  // rope round it where the poles meet
+  for (const y of [0.5, run.hm * 0.68]) for (let k = 0; k < 2; k++) {
+    const h = y + k * 0.085, e = (q: number) => at(f, ls * q * M, lc * q * M, Y(g + q));
+    trunk(P.wood, e(h), e(h + 0.07), (r + 0.02 + rnd() * 0.012) * M, (r + 0.012) * M, tone(ROPE, rnd, 0.12, 0.02).multiplyScalar(BRIGHT));
+  }
+}
+
 // ---- the railing: a stone plinth, iron bars with spear heads, stone piers ----
 /** A square bar from a to b, half its thickness r. */
 function rod(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, r: number, col: THREE.Color, tip = 1) {
@@ -748,6 +806,7 @@ const STYLES: Record<string, Style> = {
     gate: (P, f, L, g, _k, shut, run, rnd) => { const h = FENCE.garden.pier * M, w = L - 2 * h - 0.06 * M; ironLeaf(P, leafFrame(f, h + 0.03 * M, false, shut), w, g, run.hm - 0.45, rnd); },
   },
   paling: { span: palingSpan, post: palingPost, gate: (P, f, L, g, _k, shut, run, rnd) => palingGate(P, f, L, g, shut, run, rnd) },
+  stakes: { span: stakesSpan, post: stakesPost, gate: (P, f, L, g, _k, shut, run, rnd) => palingGate(P, f, L, g, shut, run, rnd) },
   railing: {
     span: railingSpan,
     post: (P, p, run, rnd) => pier(P, p, FENCE.railing.pier * M, 0.25, rnd, run, 0.17 * M),

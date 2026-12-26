@@ -253,11 +253,11 @@ mark('watch', ...beside(cutters, -9, 5.5), 0.8);
 for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.tent-canvas', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI) });
 for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
 for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.spiked-barricade', ...ring(camp, g + q, camp.r - 0.8), 0.6, { turn: facing(g), keep: 0 });
-// what they are afraid of lies west, so that is the side they have fenced: palings, and whatever else they could drag there
+// what they are afraid of lies west, so that is the side they have fenced: sharpened trunks, and whatever else they could drag there
 const toTown = Math.atan2(spot.town.y - camp.y, spot.town.x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 {
   let run = [], n = 0;
-  const end = () => { if (run.length > 1) objects.push({ id: `palisade-${n++}`, kind: 'fence', name: "the camp's palisade", style: 'paling', h: 1.9, pts: run.map((p) => at(...p)) }); run = []; };
+  const end = () => { if (run.length > 1) objects.push({ id: `palisade-${n++}`, kind: 'fence', name: "the camp's palisade", style: 'stakes', h: 1.7, pts: run.map((p) => at(...p)) }); run = []; };
   for (let a = -1.9; a <= 1.9; a += 0.19) { const q = toTown + a, gap = Math.abs(Math.abs(a) - 0.95) < 0.12; if (offGate(q) < 0.24 || gap) end(); else run.push(ring(camp, q, camp.r - 1.6)); }
   end();
   for (const a of [-0.95, 0.95]) put('dress.cart', ...ring(camp, toTown + a, camp.r - 1.6), 1.2, { turn: facing(toTown + a + Math.PI / 2), keep: 0 });

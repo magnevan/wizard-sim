@@ -41,7 +41,7 @@ function mintId(sc: Scene, prefix: string): string {
 }
 
 /** The wall and fence styles (tools/kit/fences.py STYLES). */
-export const FENCE_STYLES = ['field', 'garden', 'paling', 'railing'];
+export const FENCE_STYLES = ['field', 'garden', 'paling', 'stakes', 'railing'];
 
 /** Every point-like field of an object, to move or shift it. */
 export function eachPoint(o: Obj, f: (p: [number, number]) => [number, number]) {

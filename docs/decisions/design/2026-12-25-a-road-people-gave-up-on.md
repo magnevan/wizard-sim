@@ -7,7 +7,7 @@ topic: Maps and content
 
 **Decision.** The road of `#trip` once served the town. When the town's lamps went out, wagons and patrols took another way, and goblins moved in to pick over what was left. What stands along it follows from that:
 - **Woodcutters by the road**, felling trees for the camp's fires. Their lookout runs for those who haul the logs.
-- **The camp deep in the woods**, inside the road's big bend. They fear the dark town, so they have fenced the side that faces it, with palings and carts.
+- **The camp deep in the woods**, inside the road's big bend. They fear the dark town, so they have fenced the side that faces it, with sharpened trunks and carts.
 - **An old cart on the road**, with goblins round it. Their runner fetches a second band from the camp. With the camp beaten, nobody comes.
 - **The dark town and the village** as they were.
 

@@ -25,7 +25,7 @@ const KEEP = 20;
 const BOXES = 2 * MAX_SEATS;
 
 /** The sprays the fluid draws, and what it calls them. */
-const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: 'steam', water: 'water' };
+const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: 'steam', water: 'water', life: 'life' };
 
 /** A nova (`ring`) or burst, as its own effect tracks it. */
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
@@ -98,16 +98,14 @@ export class FluidCasts {
   }
 
   /**
-   * Each frame, after the waves: every spray at effect time `t` (s), Life's (`healing`) apart since sprays() leaves them
-   * out, and who stands in the way. `castAt`: a wizard's hands as drawn.
+   * Each frame, after the waves: every spray at effect time `t` (s), and who stands in the way. `castAt`: a wizard's hands as drawn.
    */
-  update(w: World, t: number, all: readonly SprayIn[], healing: readonly JetIn[], castAt?: (i: number) => [number, number, number] | null): void {
+  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null): void {
     if (t < this.t - 1) this.reset();   // (another world, or this one begun again)
     this.dt += t < this.t || this.t < 0 ? 0 : t - this.t; this.t = t;
     const b = w.bodies;
     for (const c of this.casts.values()) c.spray = null;
     for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), half: thinned(p).half * LOTUS, reach: Math.min(p.reach, thinned(p).range) };
-    for (const p of healing) this.cast(p.seat, 'life').spray = p;
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
       const i = s.slot, wizard = i < MAX_SEATS;

@@ -263,7 +263,8 @@ function flight(r, n, what) {
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? top : low; wet[k] = 0;
     if (u > 0 && u <= LEN + 1) kind[k] = v <= 4.9 ? 'R' : 'B'; else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
-    walk[k] = 'RGC'.includes(kind[k]) ? 1 : 0; fields[k] = 1;
+    // (a road that turns off right behind its ramp stays open)
+    walk[k] = 'RGC'.includes(kind[k]) || (road && roadD[k] < 3 && (u <= -2 || u > LEN + 2)) ? 1 : 0; fields[k] = 1;
   }
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
   flights.push({ id: `ramp-${flights.length}`, kind: 'flight', style: 'ramp', gradient: GRADE, mat: 'meadow', bare: true, name: `${what}, ${r.to > r.from ? 'up' : 'down'} a shelf`, head: r.alongX ? [[line, mid - 2], [line, mid + 2]] : [[mid - 2, line], [mid + 2, line]] });

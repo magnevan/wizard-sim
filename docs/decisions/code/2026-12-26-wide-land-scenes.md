@@ -9,7 +9,7 @@ topic: Content pipeline
 
 **Its marks.** `way-<n>` are points spread over every road, in order of their distance from the start, for whatever the director looks up along the way. They are no line: `road-<r>-<n>` and `lane-<r>-<n>` are the roads and tracks one by one, which the map draws. Its id begins with `landb1`, so that anything can tell a wide land from a road without opening its file.
 
-**Checks.** Test wizards walk a road from end to end; here they would have to choose where to go. Instead a flood fill from the start has to reach every marker (`landFaults` in `sim/test/road-check.ts`). About one land in four has a good piece, and about half of those can be laid out. A failed one costs 5 s, a good one about 80 s.
+**Checks.** Test wizards walk a road from end to end; here they would have to choose where to go. Instead a flood fill from the start has to reach every marker (`landFaults` in `sim/test/road-check.ts`). About one land in four has a good piece, and about one in five of those can be laid out. A failed one costs 5 s, a good one about 80 s.
 
 **Its streams.** A stop's ground and a village's are dry, so a stream through one was cut in two, and its ends lay in the open grass. Stops now keep clear of water altogether, and a land where a stream still stops within sight, or where two run side by side, is thrown away while it is laid out, which costs 4 s.
 

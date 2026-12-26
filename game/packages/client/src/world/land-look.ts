@@ -3,7 +3,6 @@
  * of kit-ground.ts: the colour of its bare earth and of its grass. One uniform, read by every material that draws the lawn.
  */
 import type * as THREE from 'three';
-import { workAdd } from '@wizard-sim/sim';
 import { opt } from '../dev-options';
 
 /** The lands by the number the shader knows them by; 0 is the plain country. */
@@ -113,13 +112,11 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
       if (d < into[q] && nearer(top[q], mine)) into[q] = d;
     }
   };
-  let steps = 0;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i, t = top[q], by = [i ? top[q - 1] : NaN, i < nx - 1 ? top[q + 1] : NaN, j ? top[q - nx] : NaN, j < ny - 1 ? top[q + nx] : NaN];
-    if (by.some((o) => o < t - 0.02)) { steps++; reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3); }
+    if (by.some((o) => o < t - 0.02)) reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3);
     if (by.some((o) => o > t + 0.02)) reach(down, SCARP.back, i, j, (o, mine) => mine < o - 0.3);
   }
-  workAdd('land scarp steps', steps);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
     if (!lawn[q]) continue;

@@ -97,8 +97,8 @@ export interface RigState {
   aimed: number;
   /** Live 3D only: a seat's conjured weapon (its element id, 0 none) and guard (GUARD id, 0 none), shown as 3D props. */
   weapon: number; guard: number;
-  /** Live 3D only: the conjured weapon's infusion material (art/infuse.ts MAT), 0 none. */
-  infuse: number;
+  /** Live 3D only: the elements added to the conjured weapon and to the guard (art/inlay.ts packInlay), 0 none. */
+  weaponInlay: number; guardInlay: number;
   /** Live 3D only: ticks a seat's guard has been held up (blocking), 0 when lowered: the wizard plays its guard clip. */
   block: number;
   /** The weapon has left its hands (a dropped bow or shield), so it isn't drawn. On a wizard: a conjured weapon replaces the staff. */

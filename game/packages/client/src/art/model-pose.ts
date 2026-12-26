@@ -3,7 +3,7 @@
  * (tools/sprites-3d/export.sh: content/assets/models/<slug>.glb and .json), each clip at its time and weight, blended
  * transitions (blendPose), walking legs under a move, held weapons kept upright or aimed (softProps), strapped guards
  * placed by the body (placeGuard), props dropped in a death (dropProps), the archer's string, and the materials' shared
- * shader parts: the seat's colours, the guards' animated shells and a weapon's infusion (FX_FRAG).
+ * shader parts: the seat's colours, the guards' animated shells (FX_FRAG) and the added elements glowing inside a weapon or guard (inlay.ts).
  *
  * The 3D view's bodies (view3d/bodies.ts) pose through here. A body's materials come from a `Look` its renderer passes
  * to instance().
@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { modelLoader } from '../world/gltf';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { installArms } from './wizard-arms';
+import { INLAY_GLSL, inlayDefines, inlaySpec, inlayUniforms, type InlaySpec } from './inlay';
 import armsUrl from '../../../../content/assets/wizard-arms.glb?url';
 import type { TeamPal } from './px';
 import type { Mix } from './rig-state';
@@ -112,8 +113,8 @@ export interface LivePose {
   guardTime?: number;
   /** Heavy charge, from relaxed to full draw. */
   drawBow?: number;
-  /** A conjured weapon's infusion (art/infuse.ts MAT): the material of its element-bearing part (INFUSED). 0: the prop's own. */
-  infuse?: number;
+  /** The elements added to the conjured weapon and to the guard (art/inlay.ts packInlay), glowing from inside them. 0: none. */
+  weaponInlay?: number; guardInlay?: number;
 }
 
 const urls = import.meta.glob<string>('../../../../content/assets/models/*.glb', { eager: true, query: '?url', import: 'default' });
@@ -149,13 +150,8 @@ const TONE_GLSL = `
 // ---- models and their instances -------------------------------------------------------------------------------------------------
 /** Seconds, for the animated shells (FX_GLSL); set once a draw by whoever renders (Bodies3D.update). */
 export const fxTime = { value: 0 };
-/**
- * A conjured weapon's element-bearing parts, by Blender object name (tools/sprites-3d/wizprops.py): what an infusion
- * turns into its material (docs/archive/elemental-weapons.md). The maul's crystals are never shown, so the head
- * and shaft read apart; the sword's flame blade gives way to a burst of steam.
- */
-const INFUSED = /^(maul (boulder|lump)|focus orb|bow limb|trident (prong|foam)|whip lash)/, HIDDEN = /^maul crystal/, STEAM_HIDES = /^sword (flame|core)/;
-const MAT_STEAM = 6;   // art/infuse.ts MAT.steam
+/** The maul's crystals are never shown, so the head and shaft read apart (the .glb still has them). */
+const HIDDEN = /^maul crystal/;
 /** The object's own name, or the node's it's a primitive of (GLTFLoader puts multi-material meshes under a group). */
 const partName = (o: THREE.Object3D): string => o.name + '|' + (o.parent?.name ?? '');
 const partIs = (o: THREE.Object3D, re: RegExp) => partName(o).split('|').some((n) => re.test(n.replace(/_/g, ' ')));
@@ -178,7 +174,7 @@ export const FX_GLSL = `
   float bayer4(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;
     int b[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(b[i]) + 0.5) / 16.0; }`;
 /**
- * The shells and infusions, on `albedo` (sRGB) and `ratio` (the light against it, 1 as lit): they read vFx, the
+ * The shells, on `albedo` (sRGB) and `ratio` (the light against it, 1 as lit): they read vFx, the
  * object-space position, so a pattern sticks to the prop as it moves, and vNormal (view space).
  */
 export const FX_FRAG = `
@@ -205,28 +201,7 @@ export const FX_FRAG = `
     float foam = smoothstep(0.81, 0.99, r + wave*0.14);
     albedo = mix(mix(vec3(0.04,0.24,0.72), vec3(0.06,0.88,1.0), 0.45 + 0.32*wave + 0.22*r), vec3(0.93,1.0,1.0), foam);
   }
-  // an infused weapon's element-bearing part (infuse.ts MAT): the element as its material, alive but solid
-  if (infHead > 0.5 && infMode > 0) {
-    float n1 = 0.5 + 0.5 * sin(dot(vFx, vec3(23.0, 17.0, 19.0)) + fxTime * 6.0) * sin(dot(vFx, vec3(-11.0, 29.0, 7.0)) - fxTime * 4.3);
-    float flow = 0.5 + 0.5 * sin(dot(vFx, vec3(38.0, 27.0, 33.0)) - fxTime * 7.0);
-    if (infMode == 1) {          // fire: molten, flickering deep red to yellow, lit from within
-      albedo = mix(vec3(0.85, 0.18, 0.04), vec3(1.0, 0.84, 0.3), n1); ratio = max(ratio, 0.85) * (0.95 + 0.25 * n1);
-    } else if (infMode == 2) {   // water: deep blue with light bands flowing through it
-      albedo = mix(vec3(0.1, 0.36, 0.92), vec3(0.5, 0.84, 1.0), smoothstep(0.55, 0.95, flow)); ratio *= 0.9 + 0.25 * flow;
-    } else if (infMode == 3) {   // cold: frost, a clear cold blue speckled with white rime (white snow read as plain ice)
-      albedo = mix(vec3(0.32, 0.72, 0.95), vec3(0.95, 0.99, 1.0), step(0.62, bayer4(vFx.xy * 60.0 + vFx.z * 40.0)));
-    } else if (infMode == 4) {   // ice: clear pale crystal, its facets catching the light
-      vec3 nv = normalize(vNormal);
-      albedo = mix(vec3(0.55, 0.85, 1.0), vec3(0.93, 0.99, 1.0), smoothstep(0.55, 0.9, nv.y * 0.6 + nv.x * 0.5 + 0.3)); ratio = max(ratio, 0.8);
-    } else if (infMode == 5) {   // lightning: violet-white, flaring now and then
-      float fl = step(0.82, fract(sin(floor(fxTime * 14.0) * 12.9898) * 43758.5453));
-      albedo = mix(vec3(0.6, 0.42, 1.0), vec3(0.96, 0.93, 1.0), max(fl, smoothstep(0.7, 1.0, n1))); ratio = max(ratio, 0.85) * (1.0 + 0.3 * fl);
-    } else if (infMode == 6) {   // steam: pale grey-white swirling, thin enough to see through in places
-      float sw = 0.5 + 0.5 * sin(dot(vFx, vec3(19.0, 31.0, 23.0)) + fxTime * 3.0);
-      if (bayer4(gl_FragCoord.xy * 0.5) > 0.6 + 0.4 * sw) discard;
-      albedo = mix(vec3(0.84, 0.84, 0.85), vec3(1.0, 1.0, 1.0), sw); ratio = max(ratio, 0.95);   // neutral: a cool grey steps to blue and reads as water
-    }
-  }`;
+`;
 
 /** The seat's colours on `albedo` (sRGB): crimson cloth to the robe, gold to the trim. */
 export const SEAT_FRAG = `
@@ -240,18 +215,18 @@ export const SEAT_FRAG = `
 
 /**
  * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, its weapon's
- * infusion (LivePose.infuse), a status tint multiplied in, how wet it is (0..1, the 3D view's sheen; litLook) and
+ * the elements added to the weapon and the guard (LivePose.weaponInlay, guardInlay), a status tint multiplied in, how wet it is (0..1, the 3D view's sheen; litLook) and
  * how frozen (0..1: the body itself turned to glassy ice; litLook), how far that ice has given (0..1; thaw.ts) and its
  * pieces per model unit.
  */
-export interface BodyUniforms { flash: { value: number }; seat: Seat; infuse: { value: number }; tint: { value: THREE.Color }; wet: { value: number }; frozen: { value: number }; thaw: { value: number }; thawCells: number }
+export interface BodyUniforms { flash: { value: number }; seat: Seat; weaponInlay: { value: number }; guardInlay: { value: number }; tint: { value: THREE.Color }; wet: { value: number }; frozen: { value: number }; thaw: { value: number }; thawCells: number }
 /** A body material's source: the model's own, or a plain one made for the archer's string and arrow. */
 export type SourceMat = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 /**
  * How a renderer dresses a body: a material made from the source with the body's uniforms, the source material's guard
- * shell (fxModeOf) and whether the part bears an infusion (INFUSED); 'original' keeps the model's own materials.
+ * shell (fxModeOf) and how added elements sit in this part (inlay.ts, undefined where none do); 'original' keeps the model's own materials.
  */
-export type Look = 'original' | ((src: SourceMat, u: BodyUniforms, fxMode: number, infused: boolean) => THREE.Material);
+export type Look = 'original' | ((src: SourceMat, u: BodyUniforms, fxMode: number, inlay?: InlaySpec) => THREE.Material);
 
 /** How much brighter than the lit colour a hit's flash goes (before tone mapping, so it still reads white). */
 const FLASH_WHITE = 2.5;
@@ -277,31 +252,36 @@ vec2 iceCracks(vec3 p, float k) {
 `;
 /**
  * The 3D view's look (view3d/bodies.ts): the model's own material, lit by the scene, with the seat's colours, the guards'
- * shells and an infusion worked into its albedo, then the status tint and the hit flash on the lit result.
+ * shells and the added elements' stain worked into its albedo, then the status tint and the hit flash on the lit result.
  */
-export const litLook: Look = (src, u, fxMode, infused) => {
+export const litLook: Look = (src, u, fxMode, inlay) => {
   const m = src.clone();
-  // the Mirror's ward and a steam infusion are see-through: blended here instead of FX_FRAG's dither
-  const seeThrough = fxMode === 3 || infused;
-  if (seeThrough) { m.transparent = true; m.depthWrite = fxMode !== 3; }
+  if (inlay) m.defines = { ...m.defines, ...inlayDefines(inlay) };
+  // the Mirror's ward is see-through: blended here instead of FX_FRAG's dither
+  const seeThrough = fxMode === 3;
+  if (seeThrough) { m.transparent = true; m.depthWrite = false; }
   const fx = FX_FRAG
     .replace('if (bayer4(gl_FragCoord.xy * 0.5) > 0.38 + 0.12 * band) discard;', 'fxAlpha = 0.38 + 0.12 * band;')
-    .replace('if (bayer4(gl_FragCoord.xy * 0.5) > 0.6 + 0.4 * sw) discard;', 'fxAlpha = 0.6 + 0.4 * sw;');
+;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      fxMode: { value: fxMode }, infMode: infused ? u.infuse : { value: 0 }, infHead: { value: infused ? 1 : 0 }, fxTime,
+      fxMode: { value: fxMode }, fxTime, ...(inlay ? inlayUniforms(inlay, inlay.guard ? u.guardInlay : u.weaponInlay) : {}),
       flash: u.flash, seatOn: src.userData.fixedPalette ? { value: 0 } : u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen, thaw: u.thaw, thawCells: { value: u.thawCells },
     });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFx;')
-      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFx;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;\n#ifdef INLAY\nvFxN = normal; vFxEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - transformed;\n#endif');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen; uniform float thaw; uniform float thawCells;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; uniform int infMode; uniform float infHead;\n' + WET_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen; uniform float thaw; uniform float thawCells;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif\n' + WET_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL + INLAY_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 albedo = toSrgb(diffuseColor.rgb);
         float ratio = 1.0, fxAlpha = 1.0;
         ${SEAT_FRAG}
         ${fx}
+        #ifdef INLAY
+        inlay(vFx, normalize(vFxN), normalize(vFxEye), albedo, fxTime);
+        albedo = mix(albedo, inlStain.rgb, inlStain.a);
+        #endif
         // wet: soaked cloth and skin go darker and bluer
         albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
         // the ice about to break: cracks run through it and pieces of it are gone
@@ -316,13 +296,19 @@ export const litLook: Look = (src, u, fxMode, infused) => {
         roughnessFactor = mix(roughnessFactor, 0.45, wet * 0.7);
         roughnessFactor = mix(roughnessFactor, 0.12, ice);`)
       .replace('#include <opaque_fragment>', `
-        // a shell's or an infusion's light against the scene's; fire and lightning (and the Ember's flame) glow of themselves
-        float glow = fxMode == 2 || (infHead > 0.5 && (infMode == 1 || infMode == 5)) ? ${GLOW.toFixed(2)} : 0.0;
+        // a shell's light against the scene's; the Ember's flame glows of itself
+        float glow = fxMode == 2 ? ${GLOW.toFixed(2)} : 0.0;
         outgoingLight = outgoingLight * ratio + diffuseColor.rgb * glow;
         if (fxMode == 5) {
           float seam = smoothstep(0.14, 0.46, albedo.r - albedo.b) * smoothstep(0.52, 0.78, albedo.r);
           outgoingLight += seam * vec3(2.6, 0.43, 0.025) * (0.72 + 0.4*sin(5.0*fxTime + 9.0*vFx.y));
         }
+        #ifdef INLAY
+        #if INLAY == 1
+        outgoingLight *= inlCode == 0 ? 1.0 : 0.55;   // the glass goes deep, so that what swims in it shows
+        #endif
+        outgoingLight += inlLight * (1.0 - 0.85 * ice);
+        #endif
         if (wet > 0.0) {
           // a glossy sheen at the silhouette, and runnels of water catching the light as they slide down (model space)
           float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 4.0);
@@ -400,8 +386,8 @@ export interface Inst {
    * mixer only writes a value that changed, so a paused or standing clip would otherwise keep the last pose's offsets.
    */
   rawQ: Float32Array; rawP: Float32Array;
-  /** The infusion's material (LivePose.infuse), shared by the element-bearing parts' shaders; the parts a material replaces (STEAM_HIDES). */
-  infuse: { value: number }; hideOnSteam: THREE.Object3D[];
+  /** The elements added to the weapon and the guard (LivePose), shared by the parts that bear them. */
+  weaponInlay: { value: number }; guardInlay: { value: number };
 }
 /**
  * The hurt from the infirmary fight at the battery with the guard's sword and his slash: Meshy gives every person the
@@ -500,11 +486,11 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const original = look === 'original';
   const seat: Seat = { on: { value: 0 }, main: { value: new THREE.Vector3() }, trim: { value: new THREE.Vector3() } };
   const body = SkeletonUtils.clone(m.scene);
-  const infuse = { value: 0 }, hideOnSteam: THREE.Object3D[] = [];
+  const weaponInlay = { value: 0 }, guardInlay = { value: 0 };
   const wet = { value: 0 }, frozen = { value: 0 }, thaw = { value: 0 };
-  const u: BodyUniforms = { flash, seat, infuse, tint, wet, frozen, thaw, thawCells: THAW_PIECES / (m.meta.height ?? 1.98) };
+  const u: BodyUniforms = { flash, seat, weaponInlay, guardInlay, tint, wet, frozen, thaw, thawCells: THAW_PIECES / (m.meta.height ?? 1.98) };
   const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
-  const dress = (src: SourceMat, fx = 0, infused = false): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, infused));
+  const dress = (src: SourceMat, fx = 0, inlay?: InlaySpec): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, inlay));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -515,11 +501,11 @@ export function instance(slug: string, m: Model, look: Look): Inst {
       // clone() copies every uniform; only the per-guard ones stay copies, the rest (clock, F2 Tune's glass and coat knobs) stay shared
       const shared = (src as unknown as THREE.ShaderMaterial).uniforms, own = (src as unknown as THREE.ShaderMaterial).clone();
       for (const k of Object.keys(shared)) if (!PER_GUARD.has(k)) own.uniforms[k] = shared[k];
+      if (own.uniforms.inlCode) own.uniforms.inlCode = guardInlay;
       mesh.material = own;
-    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), partIs(o, INFUSED));
+    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), inlaySpec(partName(o).split('|').map((n) => n.replace(/_/g, ' '))));
     mesh.frustumCulled = false;
     if (!original && partIs(o, HIDDEN)) mesh.visible = false;
-    if (partIs(o, STEAM_HIDES)) hideOnSteam.push(o);
   });
   const turn = new THREE.Group(); turn.add(body);
   const shift = new THREE.Group(); shift.add(turn);
@@ -594,7 +580,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
   const core = slug === 'wizard' ? node(body, 'focus_orb') as THREE.Mesh | undefined : undefined;
   const socket = node(body, 'lash_socket');
-  return { core, socket, tint, wet, frozen, thaw, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, infuse, hideOnSteam, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  return { core, socket, tint, wet, frozen, thaw, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------
@@ -764,8 +750,8 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     inst.bow.tips[0].parent!.rotation.z = bend;
     inst.bow.tips[1].parent!.rotation.z = -bend;
   }
-  inst.infuse.value = p.infuse ?? 0;
-  for (const o of inst.hideOnSteam) o.visible = inst.infuse.value !== MAT_STEAM;
+  inst.weaponInlay.value = p.weaponInlay ?? 0;
+  inst.guardInlay.value = p.guardInlay ?? 0;
   // a held prop lets go early in the death and falls beside the body (dropProps): where it was when it let go
   // (in a knockdown only a strapped guard does: he keeps hold of the rest, and it is lifted back as he gets up)
   const shed = p.knock !== undefined && inst.drops.some((d) => d.slide && d.node.visible);

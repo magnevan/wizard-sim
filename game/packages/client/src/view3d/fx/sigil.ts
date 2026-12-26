@@ -3,11 +3,13 @@ import { socketHeight, turretDry, turretZap } from './turret';
 import { DEVICE, EL, EV, MAX_DEVICES, N_EL, STRUCT, T, glyphFull, glyphRadiusOf, workAdd, type World } from '@wizard-sim/sim';
 import { sigilKnobs as K } from './knobs3d';
 import { hash, type V3 } from './math';
+import { addedEls } from '../../art/infuse';
 import type { Batch, RGB } from './standins-batch';
 import type { Pal } from './standins';
 
 // Coordinates in hundredths of the seal radius. Stroke the entire drawing
-// in passes so crossing cuts share a single bed, without internal borders.
+// in passes so crossing cuts share a single bed, without internal borders. Its figure is the leading element's; the
+// frame round it, and a line's rails, carry the elements added to it (the canvas's blue).
 function engraving(id: number, span: number) {
   const canvas = document.createElement('canvas');
   const extent = 106 + span;
@@ -17,71 +19,71 @@ function engraving(id: number, span: number) {
   ctx.translate(canvas.width / 2, 212);
   ctx.scale(canvas.width / (2 * extent), 2);
   ctx.miterLimit = 3;
-  const paths: [Path2D, number, boolean][] = [];
-  function cut(path: string, width = 11, copies = 1) {
+  const paths: [Path2D, number, boolean, boolean][] = [];
+  function cut(path: string, width = 11, copies = 1, frame = false) {
     const p = new Path2D();
     for (let i = 0; i < copies; i++)
       p.addPath(new Path2D(path), new DOMMatrix().rotate(360 * i / copies));
-    paths.push([p, width, !width]);
+    paths.push([p, width, !width, frame]);
   }
   const diamond = 'M0 -87L87 0 0 87 -87 0Z';
   const ring = 'M10 -89A89 89 0 0 1 89 -10';
   if (span) {
     for (const side of [-1, 1]) {
       const start = Math.min(83, span);
-      cut(`M${side * start} 0H${side * span}`, 15);
+      cut(`M${side * start} 0H${side * span}`, 15, 1, true);
       for (let x = 125; x < span; x += 84)
-        cut(`M${side * (x - 23)} -29L${side * x} 0 ${side * (x - 23)} 29`, 10);
+        cut(`M${side * (x - 23)} -29L${side * x} 0 ${side * (x - 23)} 29`, 10, 1, true);
     }
   }
   switch (id) {
     case EL.fire:
-      cut(ring, 11, 4);
+      cut(ring, 11, 4, true);
       cut('M-13 6C-30 -42 8 -43 24 -91C21 -54 -7 -31 13 3L2 13Z', 0, 3);
       cut('M-46 41Q-10 45 13 27L-5 49Q9 56 30 56Q-7 68 -46 41Z', 0, 3);
       break;
     case EL.lightning:
-      cut('M-87 -13L-48 -80H-6 M11 -80H47L84 -17 M88 -3L48 80H-43L-69 36', 10);
+      cut('M-87 -13L-48 -80H-6 M11 -80H47L84 -17 M88 -3L48 80H-43L-69 36', 10, 1, true);
       cut('M24 -99L-26 -36 -1 -39 -26 -12 -55 6 -36 -24 -98 0 -55 -6 -88 52 -17 4 22 -53 0 -49Z M-13 2L53 -30 36 -3 98 -19 30 12 -19 63 26 -10Z', 0);
       break;
     case EL.cold:
-      cut(diamond, 9);
+      cut(diamond, 9, 1, true);
       cut('M0 0V-43M-16 -56L0 -43 16 -56', 9, 6);
       cut('M-10 -68L0 -60 10 -68', 7, 2);
       break;
     case EL.arcane:
-      cut(diamond, 9);
+      cut(diamond, 9, 1, true);
       cut('M-55 38L-19 -16 22 0 52 -39', 15);
       cut('M-55 38l23 -3 -25 15 -8 -26Z M-52 -1Q-63 -47 -11 -43Q-46 -36 -52 -1Z', 0, 2);
       cut('M-1 -55l10 -12 M9 -46l10 -12', 6, 2);
       break;
     case EL.water:
-      cut(ring, 10, 4);
+      cut(ring, 10, 4, true);
       cut('M-76 10C-38 -58 2 46 76 -10C24 62 -12 -26 -76 10Z', 0);
       cut('M-54 -25Q-19 -65 28 -34L13 -59', 11, 2);
       break;
     case EL.earth:
-      cut('M-86 -22L-47 -78H47L86 -22 M86 -7L47 78H-47L-86 -7', 12);
+      cut('M-86 -22L-47 -78H47L86 -22 M86 -7L47 78H-47L-86 -7', 12, 1, true);
       cut('M-69 12L-37 -24 -16 -3 12 -51 62 19 M-36 28L-5 -12 33 27Z M-21 48H21', 11);
       break;
     case EL.life:
-      cut(ring, 10, 4);
+      cut(ring, 10, 4, true);
       cut('M0 77V-26L-17 -47 0 -70 17 -47 0 -26 M-36 57L0 35 36 57', 10);
       cut('M0 26Q-51 18 -63 -34Q-12 -30 0 26 M0 26Q51 18 63 -34Q12 -30 0 26', 9);
       break;
     case EL.steam:
-      cut(ring, 10, 4);
+      cut(ring, 10, 4, true);
       cut('M-61 32Q0 94 61 32 M-36 17C-69 -21 -17 -22 -34 -50 M0 36C-26 -10 24 -18 1 -73 M36 17C5 -19 58 -25 37 -49', 12);
       break;
     case EL.ice:
-      cut(diamond, 10);
+      cut(diamond, 10, 1, true);
       cut('M0 -67L21 -13 0 59 -21 -13Z M-51 -17L-24 29 M51 -17L24 29', 10);
       break;
     default:
-      cut(diamond, 10);
+      cut(diamond, 10, 1, true);
       cut('M0 -64V64 M-43 -23L0 11 43 -23 M-29 29H29', 12);
   }
-  // Red is the aperture, green measures distance into the cut. Keep
+  // Red is the aperture, green measures distance into the cut, blue marks the frame. Keep
   // the tapered silhouettes at their native width without extra padding.
   ctx.fillRect(-extent, -106, extent * 2, 212);
   ctx.lineJoin = 'round';
@@ -99,10 +101,10 @@ function engraving(id: number, span: number) {
     ctx.restore();
   }
   for (let i = 0; i <= 10; i++) {
-    ctx.strokeStyle = 'rgb(255,' + i * 25 + ',0)';
-    for (const [path, width, solid] of paths) {
+    for (const [path, width, solid, frame] of paths) {
       const w = width + (width >= 10 ? (id === EL.earth ? 6 : 11) : 6) - i * 2;
       if (solid || w <= 0) continue;
+      ctx.strokeStyle = `rgb(255,${i * 25},${frame ? 255 : 0})`;
       ctx.lineWidth = w * .49;
       ctx.stroke(path);
     }
@@ -123,9 +125,9 @@ varying vec2 st;
 varying vec3 world;
 uniform sampler2D cuts;
 uniform vec2 axis, size;
-uniform vec3 hue;
+uniform vec3 hues[4];
+uniform ivec4 kinds; // the lead, then the elements added to it (0 none)
 uniform float seed, age, alpha, power, flare, charge;
-uniform int element;
 float rand(vec2 p) {
   vec3 a = fract(p.xyx * vec3(.1031,.1030,.0973));
   a += dot(a, a.yzx + 33.33);
@@ -139,6 +141,17 @@ float noise(vec2 p) {
 }
 void main(){
   vec2 p=(st-.5)*size;
+  // Whose cut this is: the figure's the lead's, the frame shared out between the added elements (frameShare).
+  int element=kinds.x; vec3 hue=hues[0];
+  if(kinds.y>0){
+    vec3 whose=textureLod(cuts,st,2.6).rgb;
+    if(whose.b>.5*whose.r){
+      int n=kinds.z==0 ? 1 : kinds.w==0 ? 2 : 3;
+      float share=size.x>2.13 ? st.x : fract(atan(-p.x,p.y)/6.2831853);
+      int k=1+clamp(int(share*float(n)),0,n-1);
+      element=kinds[k]; hue=hues[k];
+    }
+  }
   vec3 eye=cameraPosition-world;
   vec2 slope=vec2(dot(axis,eye.xz),dot(vec2(-axis.y,axis.x),eye.xz))/max(.01,eye.y);
   // Refract the whole cut coherently, with slower independent depth motion.
@@ -216,7 +229,7 @@ void main(){
   gl_FragColor.rgb*=mix(1.,pow(charge,1.65),max(floorMix,smoothstep(.22,.93,depth)));
 }`;
 
-const engravings = new Map<string, { cuts: THREE.CanvasTexture; samples: [number, number][] }>();
+const engravings = new Map<string, { cuts: THREE.CanvasTexture; samples: [number, number, boolean][] }>();
 
 function cachedEngraving(element: number, span: number) {
   const key = `${element}/${span}`;
@@ -226,11 +239,12 @@ function cachedEngraving(element: number, span: number) {
   // Sample the green channel inside the grooves once, including the drag rails.
   const canvas = cuts.image as HTMLCanvasElement;
   const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
-  const samples: [number, number][] = [];
+  const samples: [number, number, boolean][] = [];
   for (let j = 5; j < canvas.height; j += 11) {
     for (let i = 5; i < canvas.width; i += 11) {
-      if (pixels[4 * (j * canvas.width + i) + 1] < 118) continue;
-      samples.push([(i + .5) / canvas.width - .5, (j + .5) / canvas.height - .5]);
+      const at = 4 * (j * canvas.width + i);
+      if (pixels[at + 1] < 118) continue;
+      samples.push([(i + .5) / canvas.width - .5, (j + .5) / canvas.height - .5, pixels[at + 2] > 127]);
     }
   }
   const result = { cuts, samples };
@@ -255,6 +269,14 @@ const carvingTemplate = new THREE.ShaderMaterial({
 // Three only acquires a program on render. Keep the first rendered clone alive.
 let programOwner: THREE.ShaderMaterial | undefined;
 
+/** One element's cuts: the places it can rise from, and its share of all that rises. */
+interface Rising { id: number; pal: Pal; at: V3[]; share: number }
+/** Which of `n` added elements the frame carries at (su, sv) from its middle: halves or thirds round a glyph, along a line. carvingShader does the same. */
+const frameShare = (su: number, sv: number, line: boolean, n: number): number => {
+  const turn = Math.atan2(-su, sv) / (2 * Math.PI), share = line ? su + .5 : turn - Math.floor(turn);
+  return Math.min(n - 1, Math.floor(share * n));
+};
+
 function carve(d: Device, radius: number, B: Batch) {
   const line = d.type === DEVICE.lineglyph;
   const dx = d.x2 - d.x, dy = d.y2 - d.y;
@@ -271,18 +293,20 @@ function carve(d: Device, radius: number, B: Batch) {
     position.setXYZ(i, x, B.ground(x, y) + .003, y);
   }
   const { cuts, samples } = cachedEngraving(d.lead, length * 50 / scale);
-  const roots: V3[] = [];
-  for (const [su, sv] of samples) {
+  // What rises from a cut is the element it carries.
+  const added = addedEls(d.lead, d.elements.map((e) => e.id)).slice(0, 3);
+  const roots: Rising[] = [d.lead, ...added].map((id, k) => ({ id, pal: d.elements.find((e) => e.id === id)?.pal ?? d.palette, at: [], share: !added.length ? 1 : k ? .75 / added.length : .5 }));
+  for (const [su, sv, frame] of samples) {
     const u = su * size.x * scale + length / 2;
     const v = sv * size.y * scale;
     const x = d.x + u * axis.x - v * axis.y, y = d.y + u * axis.y + v * axis.x;
-    roots.push([x, NaN, y]);
+    roots[frame && added.length ? 1 + frameShare(su, sv, !!length, added.length) : 0].at.push([x, NaN, y]);
   }
   const material = carvingTemplate.clone();
   material.uniforms = {
     axis: { value: axis }, size: { value: size }, cuts: { value: cuts },
-    hue: { value: new THREE.Color(hues[d.lead] ?? 0xd400ff) },
-    element: { value: d.lead },
+    hues: { value: [0, 1, 2, 3].map((k) => new THREE.Color(hues[k ? added[k - 1] : d.lead] ?? 0xd400ff)) },
+    kinds: { value: new THREE.Vector4(d.lead, added[0] ?? 0, added[1] ?? 0, added[2] ?? 0) },
     age: { value: 0 }, alpha: { value: 0 }, power: { value: 0 },
     seed: { value: d.slot * 2.4 },
     charge: { value: 1 }, flare: { value: 0 },
@@ -407,7 +431,7 @@ export class Sigil {
           elements.push({ id, pal: id === EL.steam ? steam : palette(id) });
         }
       }
-      const lead = pairs ? EL.steam : v.look[k] || EL.sigil;
+      const look = v.look[k] || EL.sigil, lead = pairs && (look === EL.water || look === EL.fire) ? EL.steam : look;
       this.records.push({
         elements,
         charges: v.charges[k],
@@ -487,7 +511,7 @@ export class Sigil {
         u.charge.value = d.full <= 1 ? 1 : .78 + .22 * sat((charges - 1) / (d.full - 1));
         u.power.value = K.uKBrightness.v * (.48 + .52 * ease(age / STRUCT.glyphArm));
         u.flare.value = spring;
-        riseFromCuts(B, d, d.carving.roots, age + spent, u.alpha.value * u.power.value * u.charge.value);
+        for (const r of d.carving.roots) riseFromCuts(B, d, r, age + spent, u.alpha.value * u.power.value * u.charge.value);
       }
       if (fade && turret) {
         // Average the last 0.3 s of affordability, independent of render cadence.
@@ -509,12 +533,12 @@ export class Sigil {
   }
 }
 
-function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: number): void {
+function riseFromCuts(B: Batch, d: Device, { id, pal, at: roots, share }: Rising, time: number, power: number): void {
   if (!roots.length || !power) return;
-  const id = d.lead, seed = d.slot * 137 + d.born * 31;
+  const seed = d.slot * 137 + d.born * 31 + (id === d.lead ? 0 : id * 53);
   const arc = id === EL.lightning, fire = id === EL.fire;
   const rate = arc ? 1.85 : fire ? 1.25 : id === EL.arcane ? .46 : .68;
-  const count = (arc ? 2 : fire ? 4 : 6) + (d.type === DEVICE.lineglyph ? 3 : 0);
+  const count = Math.max(1, Math.round(((arc ? 2 : fire ? 4 : 6) + (d.type === DEVICE.lineglyph ? 3 : 0)) * share));
   const pick = (n: number) => roots[Math.floor(hash(n) * roots.length)];
   // Cache terrain height only for points that actually emit.
   const ground = (p: V3) => {
@@ -578,14 +602,14 @@ function riseFromCuts(B: Batch, d: Device, roots: V3[], time: number, power: num
       B.blob(B.glowBuf, ...tip, .065, mist, a * .48);
     } else if (id === EL.water) {
       const drop = (t: number) => at(4 * t * (1 - t), .14 * t * Math.cos(phase));
-      B.ribbon(B.glowBuf, [drop(Math.max(0, f - .12)), drop(f)], .003, d.palette.mid, 0, d.palette.light, a, .029);
-      B.blob(B.glowBuf, ...drop(f), .022, d.palette.light, a);
+      B.ribbon(B.glowBuf, [drop(Math.max(0, f - .12)), drop(f)], .003, pal.mid, 0, pal.light, a, .029);
+      B.blob(B.glowBuf, ...drop(f), .022, pal.light, a);
     } else if (id === EL.earth) {
       B.tri(B.glowBuf, tip, at(f - .12, curl(f) + .026), at(f - .16, curl(f) - .015),
-        d.palette.light, a, d.palette.mid, a, d.palette.deep, a);
+        pal.light, a, pal.mid, a, pal.deep, a);
     } else {
-      B.blob(B.glowBuf, ...tip, .084, d.palette.mid, a * .6);
-      B.blob(B.glowBuf, ...tip, .024, d.palette.light, a, .4);
+      B.blob(B.glowBuf, ...tip, .084, pal.mid, a * .6);
+      B.blob(B.glowBuf, ...tip, .024, pal.light, a, .4);
     }
   }
 }

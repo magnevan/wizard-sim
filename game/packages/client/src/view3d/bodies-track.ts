@@ -10,7 +10,7 @@ import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
   heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
-  JOBS,
+  JOBS, formOf,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
 import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
@@ -19,7 +19,7 @@ import { comboNext } from '../art/live-pose';
 import { thawOf } from '../art/thaw';
 import { attackK, hitT } from '../art/enemy-attacks';
 import { HURT_S, riseLead, riseTail } from '../art/live-pose';
-import { infusion } from '../art/infuse';
+import { packInlay } from '../art/inlay';
 import { extrasOf } from '../art/accent';
 import { HitStops } from './hitstop';
 import { beamsArriving } from './fx/arcane';
@@ -48,7 +48,7 @@ const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   fell: NaN, toUp: 0, fallFace: 0, revived: 0,
-  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, infuse: 0, block: 0,
+  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, weaponInlay: 0, guardInlay: 0, block: 0,
   bare: 0, size: 1,
 });
 
@@ -431,8 +431,10 @@ export class BodyTrack {
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;
-    s.infuse = s.weapon ? infusion(s.weapon, extrasOf(w.seats.weaponEls, i, s.weapon)).mat : 0;
+    s.weaponInlay = s.weapon ? packInlay(s.weapon, extrasOf(w.seats.weaponEls, i, s.weapon)) : 0;
     s.guard = kind === 'wizard' && seat ? w.seats.guard[i] : 0;
+    const led = s.guard ? formOf(w.seats.guardEls, i) : 0;
+    s.guardInlay = led ? packInlay(led, extrasOf(w.seats.guardEls, i, led)) : 0;
     s.block = kind === 'wizard' && seat && w.seats.guard[i] ? w.seats.guardT[i] : 0;
     if (kind === 'wizard') s.pal = i % 4;
     else if (arch === ARCH.sergeant) s.variant = 1;

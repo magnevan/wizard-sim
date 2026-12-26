@@ -6,7 +6,7 @@
 
 // element ids, as the sim's EL (rules ALL order + 1: the nine keyed elements, then Ice)
 const SIGIL = 7;
-const N = 10; // the sim's N_EL
+const N = 11; // the sim's N_EL
 
 /** The elements in an N-count block at `at`, skipping `skip` (the lead, Shield, Sigil): the extras, in id order. */
 export function extrasOf(els: Uint8Array | undefined, at: number, ...skip: number[]): number[] {

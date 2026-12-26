@@ -25,7 +25,7 @@ import {
   type World,
 } from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
-import { blowEls } from '../../art/infuse';
+import { addedEls, blowEls } from '../../art/infuse';
 import { WHIP_WIND, windSwing } from '../../art/live-pose';
 import { WeaponSurface, type Point } from './weapon-surface';
 import type { SpellFrame } from '../spells3d';
@@ -364,14 +364,15 @@ export class WeaponFx {
           const rope = (this.ropes[i] ??= new WhipRope()), face = tau * w.bodies.face[i];
           rope.step(t, start, face, this.lashDrive(w, i, t), ground);
           if (s.handT[i] <= TAP) {
-            const tint = material(el, s.weaponEls, i), fast = Math.min(1, rope.tipSpeed() / 40), flick = Math.floor(t * 20);
+            const added = addedEls(el, extrasOf(s.weaponEls, i, el)), fast = Math.min(1, rope.tipSpeed() / 40), flick = Math.floor(t * 20);
             const path = (u: number): Point => {
               const c = rope.at(u), j = 0.03 * fast * u * (noise(Math.round(u * 24) + flick * 7) - 0.5);
               return [c[0] + j, c[1] + j, c[2] - j];
             };
-            cord(b, tint, path, 30, 0.07 + 0.05 * fast, 0.4 + 0.3 * fast);
-            cord(b, tint, path, 30, 0.03, 1, 0.85 + 0.15 * fast);
-            if (fast > 0.3) light(f, tint, rope.at(1), 8 * fast);
+            cord(b, el, path, 30, 0.07 + 0.05 * fast, 0.4 + 0.3 * fast);
+            // the elements added to it run inside the lash, each its own stretch of it
+            for (let k = 0, n = Math.max(1, added.length); k < n; k++) cord(b, added[k] ?? el, (u) => path((k + u) / n), Math.ceil(30 / n), added.length ? 0.04 : 0.03, 1, 0.85 + 0.15 * fast);
+            if (fast > 0.3) light(f, el, rope.at(1), 8 * fast);
           }
         }
       } else this.ropes[i] = null;

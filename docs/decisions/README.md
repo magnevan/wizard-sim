@@ -50,6 +50,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-26 · [A click short of runes is refused, not remembered](design/2026-12-26-a-click-short-of-runes-is-refused.md)
 - 2026-12-26 · [A charge held full settles, and stays alive](design/2026-12-26-held-full-charge.md)
 - 2026-12-26 · [Fire on yourself dries you, a ward clears its element, buffs last 15 s](design/2026-12-26-wards-and-fire-clear-you.md)
 - 2026-12-26 · [A Water ring or burst puts out burning ground too](design/2026-12-26-water-rings-and-bursts-put-out-fire.md)
@@ -307,6 +308,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Balance and tuning
 
+- 2026-12-26 · [Blink costs 40 Concentration](design/2026-12-26-blink-costs-more.md)
 - 2026-12-26 · [A cast goes with the runes you have](design/2026-12-26-cast-with-the-runes-you-have.md)
 - 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)
 
@@ -666,6 +668,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
 - 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)
+- 2026-12-26 · [The roads' houses are built by the building system, in the style of whoever lives there](code/2026-12-26-own-houses-on-the-roads.md)
 - 2026-12-26 · [The village's rail fence is a style of the fence system, not a model](code/2026-12-26-rail-fence-in-the-fence-system.md)
 - 2026-12-26 · [A wide land is one room, compiled like the roads](code/2026-12-26-wide-land-scenes.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)

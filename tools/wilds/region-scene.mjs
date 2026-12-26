@@ -361,6 +361,7 @@ function plan(building, x, y, turn) { const [w, d] = halfOf(building), a = ((BEA
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1, 2.4, 4), ...more } = {}) {
   const small = piece.startsWith('dress.'), house = piece.startsWith('house.'), ground = house || HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
   if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (house ? 3.8 : 3) && trackNear(...p) > 3) : !clear(x, y, r) || !even(x, y, flat, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && trackNear(x, y) < r * 0.8 + 1.4)) return false;
+  if (kindAt(x, y) === 'D') return false; // (nothing on a bridge)
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
   const what = house ? { kind: 'building', building: `village-${piece.slice(6)}` } : { kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece };
   // (a building's turn is the bearing its front looks along, a long piece's the other way round)

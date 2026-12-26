@@ -34,4 +34,12 @@ describe('a road nobody has walked', () => {
     expect(scenarioById('landb2e2d3c4')!.name).toBe(scenarioById('land')!.name);
     expect(isPlayable(scenarioById('wide')!)).toBe(true);
   });
+  it('stands nothing that the kit no longer has, on the roads that are kept', () => {
+    const game = join(__dirname, '../../..'), kept = join(game, 'kept-lands'), kit = join(game, '../tools/kit'), pieces = JSON.parse(readFileSync(join(kit, 'kit.json'), 'utf8')).pieces, buildings = new Set(readdirSync(join(kit, 'buildings'))), models = new Set(readdirSync(join(game, 'content/generated/meshy/kit'))), gone = new Set<string>();
+    for (const f of readdirSync(kept).filter((n) => n.endsWith('.json.gz'))) for (const { p } of JSON.parse(gunzipSync(readFileSync(join(kept, f))).toString()).kit.instances as { p: string }[]) {
+      const [kind, name] = p.split('.');
+      if (kind === 'building' ? !buildings.has(`${name}.building.json`) : kind === 'dress' && (!pieces[p] || !models.has(`${name}.glb`))) gone.add(`${f}: ${p}`);
+    }
+    expect([...gone]).toEqual([]);
+  });
 });

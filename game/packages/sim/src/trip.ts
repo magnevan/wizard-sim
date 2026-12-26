@@ -25,6 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
+import { newPack } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
@@ -803,12 +804,12 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   id: 'trip',
   shaping: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = TRIP.hours[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = TRIP.hours[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   director,
   /** What the opening leaves a wizard with. How they grow after it isn't settled. */
   runeMax: (_, __, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
-  pools: (w) => [w.trip!, w.wilds!, w.day!],
+  pools: (w) => [w.trip!, w.pack!, w.wilds!, w.day!],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),

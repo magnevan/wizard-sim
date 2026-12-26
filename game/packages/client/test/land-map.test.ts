@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STOP_PHASE, createWorld, loadRooms, stopsNow, tripMoves, type World } from '@wizard-sim/sim';
-import { hasRoad, layNames, placesOn } from '../src/land-map';
+import { hasRoad, layNames, linesOf, placesOn } from '../src/land-map';
 
 const ROADS = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'] as const;
 await loadRooms([...ROADS, 'practice']);
@@ -8,6 +8,14 @@ describe('the map of a road through generated land', () => {
   it('is drawn for the roads and not for the rooms with a picture of their own', () => {
     expect(hasRoad(createWorld(1, 1, { room: 'trip3' }).def)).toBe(true);
     expect(hasRoad(createWorld(1, 1, { room: 'practice' }).def)).toBe(false);
+  });
+  it('draws the one road of a narrow land, and each road and track of a wide one apart', () => {
+    const { def } = createWorld(1, 1, { room: 'trip3' }), one = linesOf(def), at = (id: string, x: number) => ({ ...def.markers![0], id, x, y: 0 });
+    expect(one.roads.length).toBe(1);
+    expect(one.roads[0].length).toBeGreaterThan(5);
+    const wide = linesOf({ ...def, markers: [...def.markers!, at('road-0-0', 1), at('road-0-1', 2), at('road-1-0', 7), at('road-1-1', 8), at('lane-0-0', 4), at('lane-0-1', 5)] });
+    expect(wide.roads).toEqual([[[1, 0], [2, 0]], [[7, 0], [8, 0]]]);
+    expect(wide.tracks).toEqual([[[4, 0], [5, 0]]]);
   });
   it('names every stop there is on each road, with the start and the merchant', () => {
     for (const room of ROADS) {

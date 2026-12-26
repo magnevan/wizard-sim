@@ -36,9 +36,11 @@ export function linesOf(def: RoomDef): { roads: Pt[][]; tracks: Pt[][] } {
   return { roads: roads.length ? roads : [run(def, 'way')], tracks: runs(def, 'lane') };
 }
 
+/** The floors that are bridges, by their mat, with their colour here: planks, and stone (nothing else in a generated land is paved with `cobble`). */
+const BRIDGES: Record<string, string> = { deck: '#b98a55', cobble: '#b3a998' };
 /** Where names shouldn't lie, sim u: the bridges, and where a road or a track begins or ends, which is where they meet. */
 export function crossingsOf(def: RoomDef, scene: LandScene): Pt[] {
-  const { roads, tracks } = linesOf(def), decks = (scene.floors ?? []).filter((f) => f.mat === 'deck').flatMap((f) => f.polys.map(([ring]): Pt => {
+  const { roads, tracks } = linesOf(def), decks = (scene.floors ?? []).filter((f) => f.mat in BRIDGES).flatMap((f) => f.polys.map(([ring]): Pt => {
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
     return [(Math.min(...xs) + Math.max(...xs) - scene.size[0]) / 2, (Math.min(...ys) + Math.max(...ys) - scene.size[1]) / 2];
   }));
@@ -122,8 +124,10 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
   for (const t of tracks) stroke(t, 2.6 * Z, '#7a5a36', [9 * Z, 8 * Z]);
   for (const r of roads) stroke(r, 14 * Z, '#7a5a36'); // (every road's edge before any road's middle, so that they open into each other where they meet)
   for (const r of roads) stroke(r, 10.5 * Z, '#ecd6a2');
-  floor(g, 'deck'); g.lineWidth = 2 * Z; g.strokeStyle = INK; g.stroke(); g.fillStyle = '#b98a55'; g.fill('evenodd');
-  g.save(); g.clip('evenodd'); for (const t of tracks) stroke(t, 2.6 * Z, '#7a5a36', [9 * Z, 8 * Z]); g.restore(); // (a track goes on over its bridge)
+  for (const [mat, colour] of Object.entries(BRIDGES)) {
+    floor(g, mat); g.lineWidth = 2 * Z; g.strokeStyle = INK; g.stroke(); g.fillStyle = colour; g.fill('evenodd');
+    g.save(); g.clip('evenodd'); for (const t of tracks) stroke(t, 2.6 * Z, '#7a5a36', [9 * Z, 8 * Z]); g.restore(); // (a track goes on over its bridge)
+  }
 
   // fields and their walls
   for (const it of scene.instances) {

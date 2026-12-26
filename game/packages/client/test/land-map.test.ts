@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STOP_PHASE, createWorld, loadRooms, stopsNow, tripMoves, type World } from '@wizard-sim/sim';
-import { hasRoad, layNames, linesOf, placesOn } from '../src/land-map';
+import { crossingsOf, hasRoad, layNames, linesOf, placesOn } from '../src/land-map';
 
 const ROADS = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'] as const;
 await loadRooms([...ROADS, 'practice']);
@@ -31,6 +31,12 @@ describe('the map of a road through generated land', () => {
     tripMoves.skip(w, s.id);
     expect(stopsNow(w)[0].phase).toBe(STOP_PHASE.won);
     expect(placesOn(w).find((p) => p.key === `stop${s.k}`)!.is).toBe('won');
+  });
+  it('knows a bridge by its planks or its stone, and no other floor', () => {
+    const { def } = createWorld(1, 1, { room: 'trip3' }), floor = (mat: string, x: number) => ({ mat, polys: [[[[x, 10], [x + 4, 10], [x + 4, 14], [x, 14]]]] });
+    const at = crossingsOf(def, { size: [100, 100], instances: [], floors: [floor('deck', 10), floor('cobble', 60), floor('meadow', 30)] });
+    expect(at.slice(0, 2)).toEqual([[-38, -38], [12, -38]]);
+    expect(at.length).toBe(4); // (and the road's two ends)
   });
   it('keeps a name off a bridge or a fork when there is room elsewhere', () => {
     const lay = (clear: [number, number][]) => layNames([{ x: 150, y: 100, w: 90, h: 18 }], [[150, 100]], 300, 200, [], clear)[0], under = lay([]), other = lay([[150, 124]]);

@@ -1,6 +1,6 @@
-"""Fits the wilds' camp and grave models into the kit: python tools/kit/fit_wilds.py <folder of source .glb>
+"""Fits the wilds' camp, grave and village models into the kit: python tools/kit/fit_wilds.py <folder of source .glb>
 
-The sources are small models cut from Meshy sheets (2026-12-26; those that aren't in the folder are left as they are), each about a unit large and off its sheet's
+The sources are small models cut from Meshy sheets (2026-12-26; those that aren't in the folder are left as they are), each a unit or two large and off its sheet's
 middle. Each is turned, scaled to its size in the game (u; 1 u is 0.6 m), centred, and set with its foot on the ground;
 its front looks toward +z. Plain numpy, no Blender: only positions and normals change, the textures are left as they come.
 """
@@ -19,8 +19,18 @@ FIT = {
     'headstone-round': ('headstone-round', 0, 'y', 1.9), 'headstone-broken': ('headstone-broken', 0, 'y', 1.5), 'headstone-cross': ('headstone-cross', 0, 'y', 2.1),
     'open-grave': ('open-grave', 0, 'z', 4.0), 'sun-banner': ('sun-banner', 0, 'y', 5.0), 'tripod': ('tripod', 0, 'y', 4.6),
     'woodland-hut': ('woodland-hut', 0, 'x', 11.0), 'loot-cart': ('loot-cart', 0, 'x', 5.4),
+    'farmhouse': ('farmhouse', 0, 'x', 13.0), 'barn': ('barn', 0, 'z', 15.0), 'inn': ('inn', 0, 'x', 14.0), 'townhouse': ('townhouse', 0, 'y', 14.0),
+    'lamp-post': ('lamp-post', -34, 'y', 4.6), 'draw-well': ('draw-well', 0, 'y', 4.8), 'rail-fence': ('rail-fence', None, 'x', 4.2), 'cabbage-bed': ('cabbage-bed', None, 'x', 4.8),
+    'earth-heap-big': ('earth-heap-big', 0, 'x', 4.0), 'earth-heap-small': ('earth-heap-small', 0, 'x', 3.6), 'leaning-stakes': ('leaning-stakes', None, 'x', 3.6),
+    'iron-street-lamp': ('iron-street-lamp', 0, 'y', 5.6), 'great-lantern': ('great-lantern', 0, 'y', 3.2), 'dead-lanterns': ('dead-lanterns', 0, 'x', 3.0), 'lamplighter-ladder': ('lamplighter-ladder', 0, 'y', 4.6),
+    'feast-table': ('feast-table', 0, 'x', 4.6), 'planks': ('planks', 0, 'x', 4.0), 'sawmill': ('sawmill', None, 'x', 8.6), 'signpost': ('signpost', 0, 'y', 4.2),
+    'lookout': ('lookout', 0, 'y', 9.0), 'door-palisade': ('door-palisade', 0, 'x', 6.8), 'camp-gate': ('camp-gate', 0, 'x', 6.2), 'cage-cart': ('cage-cart', 0, 'y', 6.0), 'sledge': ('sledge', 0, 'x', 4.8),
+    'loot-cart-small': ('loot-cart-small', 0, 'x', 5.0), 'cauldron': ('cauldron', 0, 'y', 4.6), 'goblin-kitchen': ('goblin-kitchen', 0, 'x', 3.6), 'barricade-heap': ('barricade-heap', 0, 'x', 4.4),
+    'standing-torch': ('standing-torch', 0, 'y', 3.6), 'lean-to': ('lean-to', None, 'x', 5.0), 'barge-hall': ('barge-hall', None, 'x', 8.0), 'chair-throne': ('chair-throne', 0, 'x', 3.4), 'stump-forge': ('stump-forge', 0, 'x', 4.6),
+    'stone-doorway': ('stone-doorway', None, 'y', 5.4), 'slab-coffin': ('slab-coffin', 0, 'z', 4.6), 'green-lamp': ('green-lamp', 0, 'y', 5.0), 'skull-pole': ('skull-pole', 0, 'y', 3.8),
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
 }
+ON_FOOT = {'lamp-post', 'iron-street-lamp', 'green-lamp'}   # set with the foot of its post on the middle, not its whole width
 BAR = 9.0   # u: the toll bar's length, its plain wood drawn out, the stone at its end left as it is
 
 
@@ -77,6 +87,7 @@ def fit(name, src):
         x = np.where(x > keep, keep + (x - keep) * (BAR - keep) / (long - keep), x)
         p[:, 0] = x
     lo, hi = p.min(0), p.max(0)
+    if name in ON_FOOT: foot = p[p[:, 1] < lo[1] + 0.4]; lo, hi = np.array([*foot.min(0)[:1], lo[1], foot.min(0)[2]]), np.array([foot.max(0)[0], hi[1], foot.max(0)[2]])
     p -= [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
     pos[:] = p
     nor[:] = n / np.linalg.norm(n, axis=1, keepdims=True)

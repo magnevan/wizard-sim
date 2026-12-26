@@ -160,7 +160,11 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       }
       g = mix(g, g * mix(cool, gWarm, smoothstep(gSplit.x, gSplit.y, l)), gA.w);
       float l2 = dot(g, Y);
-      if (gTone.x != 1.0) g *= max(gTone.y + (l2 - gTone.y) * gTone.x, 0.0) / max(l2, 1e-4);
+      if (gTone.x != 1.0) {
+        // (near black the gain is held and grey makes up the rest: a shaded roof with only a trace of blue in it came out bright blue)
+        float want = max(gTone.y + (l2 - gTone.y) * gTone.x, 0.0), gain = min(want / max(l2, 1e-4), 2.5);
+        g = g * gain + max(want - l2 * gain, 0.0);
+      }
       g += lift * (1.0 - smoothstep(0.0, 0.5, dot(g, Y)));
       float k = 1.0 - gA.z; vec3 over = max(g - k, 0.0);
       g = min(g, vec3(k)) + over / (1.0 + over / max(gA.z, 1e-3));

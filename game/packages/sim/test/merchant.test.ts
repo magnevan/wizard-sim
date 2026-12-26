@@ -6,7 +6,7 @@ import { at, room } from './trip-walk';
 /** Two wizards on a road, the merchant where the first stands. */
 function shop(coin = 20): World {
   const w = room(2, undefined, 3, 'trip4'), [x, y] = at(w, 'way-0');
-  w.def = { ...w.def, markers: [...w.def.markers, { ...w.def.markers[0], id: 'merchant', x, y }] };
+  w.def = { ...w.def, markers: [...w.def.markers.filter((m) => m.id !== 'merchant'), { ...w.def.markers[0], id: 'merchant', x, y }] };
   w.bodies.x[0] = x + 1; w.bodies.y[0] = y; w.bodies.x[1] = x + 2; w.bodies.y[1] = y + 1;
   packSet(w, 'coin', coin);
   return w;

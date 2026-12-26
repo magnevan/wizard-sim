@@ -301,19 +301,19 @@ export const STOPS: readonly Stop[] = [
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
 export const dealt = (room: string, what: string): number => { const s = `${room}/${what}`; let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
-const casts = new Map<string, readonly Stop[]>();
+const casts: Record<string, readonly Stop[]> = {};
 /**
  * STOPS as they are cast on the road of `room`. Two roads with the same stop needn't have the same people there: a land dealt from a
  * seed takes any of a stop's casts by its name, the prepared roads the first other one, and the first road ever played stays as it was.
  */
 export function castFor(room: string): readonly Stop[] {
-  let all = casts.get(room);
+  let all = casts[room];
   if (!all) {
     all = STOPS.map((s) => {
       const n = !s.or || room === 'trip' ? 0 : /^trip\d$/.test(room) ? 1 : dealt(room, s.id) % (s.or.length + 1);
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
     });
-    casts.set(room, all);
+    casts[room] = all;
   }
   return all;
 }

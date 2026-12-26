@@ -14,8 +14,8 @@ topic: Visuals and deaths
 
 A friend's marks show at about half strength. A wall that can't be paid for keeps its broken red line. The line from the wizard to the cursor is gone.
 
-**Trade-off.** A ragged edge is a little less exact than a line; its outer side is kept crisper than its inner one, so the true reach can still be read. Mixed spells show only their leading element.
+**Trade-off.** A ragged edge is a little less exact than a line; its outer side is kept crisper than its inner one, so the true reach can still be read. Mixed spells show only their leading element, except a glass wall, which has what it carries along its foot.
 
 **Rejected.** Chalk line with small signs (the clearest edge, but still a line drawn on the floor); a soft shade (the quietest, lost on grass).
 
-**Built as.** One floor strip per mark in the batch's aim buffer, one shader (`view3d/fx/aim-mark.ts`): two draws however many marks show, no more scene nodes than before. The pattern is fixed to the mark, so it rides with the cursor. The [pass through what covers the floor](../code/2026-12-03-aim-preview-overlay.md) stays, fainter (0.4), since a broad edge shows more through bodies than a thin line did.
+**Built as.** One floor strip per mark in the batch's aim buffer, one shader (`view3d/fx/aim-mark.ts`): two draws however many marks show, no more scene nodes than before. The pattern is fixed to the mark, so it rides with the cursor, and it dims with the hour as warnings do. The marks are tested as if they lay 0.3 u nearer the camera, so a step or slab over them doesn't hide them; the [pass through what covers the floor](../code/2026-12-03-aim-preview-overlay.md) stays, but faint (0.14), so runes and arcs aren't painted over whoever stands there.

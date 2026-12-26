@@ -1,6 +1,6 @@
 /**
  * The fire pots goblins throw (the sim's MISSILE.pot), in flight: the pot itself, the one out of the goblin's hand. Its flame,
- * its trail and the ring where it lands are goblin-jobs.ts. Drawn from the world as it is.
+ * its trail and the shade where it lands are goblin-jobs.ts. Drawn from the world as it is.
  */
 import * as THREE from 'three';
 import { MAX_MISSILES, MISSILE, type World } from '@wizard-sim/sim';

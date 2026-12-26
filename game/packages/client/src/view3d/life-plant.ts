@@ -79,7 +79,7 @@ function plant(age: number): Plant {
     };
   });
   return {
-    age, lasts, grown, turns: lasts * some(0.66, 0.72), next: some(0.52, 0.66), high: some(0.215, 0.285), a0, twist: (rnd() < 0.5 ? -1 : 1) * some(4, 8), rad: some(0.01, 0.02), lean: some(0, TAU), leanBy: some(0.01, 0.045), strands: rnd() < 0.5 ? 3 : 2, thick: some(0.0058, 0.0078),
+    age, lasts, grown, turns: lasts * some(0.66, 0.72), next: some(0.52, 0.66), high: some(0.18, 0.235), a0, twist: (rnd() < 0.5 ? -1 : 1) * some(4, 8), rad: some(0.01, 0.02), lean: some(0, TAU), leanBy: some(0.01, 0.045), strands: rnd() < 0.5 ? 3 : 2, thick: some(0.0058, 0.0078),
     leaf: rnd() < 0.5 ? 0 : 1, green: [some(0.92, 1.18), some(0.98, 1.2), some(0.75, 1.05)], petal: pick(PETALS), petals: Math.round(some(5, 7)), inner: rnd() < 0.7 ? Math.round(some(3, 5)) : 0, petalLong: some(0.036, 0.05), open: some(0.95, 1.45),
     tint, tint2: [mix(tint[0], 1.1, 0.6), mix(tint[1], 0.95, 0.6), mix(tint[2], 0.7, 0.6)], seed: some(0, 9), branches,
     low: Array.from({ length: 9 }, (_, k) => leaf(mix(0.14, 0.9, (k + rnd()) / 9), a0 + k * 2.1 + some(-0.4, 0.4), 1, some(0.036, 0.058), some(0, 6))), tops: Array.from({ length: SHORT }, (): P3 => [0, 0, 0]), up: 0, dies: 0,

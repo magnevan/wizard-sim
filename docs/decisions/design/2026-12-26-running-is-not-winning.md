@@ -13,6 +13,7 @@ topic: Enemies
 - **Archers and priests aim ahead** of a walker. A turn beats them.
 - **Bodies stand their ground.** You go round an enemy instead of shouldering it aside, and a big one never gives way. A close ring holds you. A knock, a hop, Blink, Bulldoze or a kill opens it, and one that lies on the ground can be walked past.
 - **Bulldoze is the way to push.** Sigil + Earth on yourself (or from a friend) walks you straight through: enemies make all the room, big ones half. Magne, the same day: "Not being able to push enemies tracks. There's a self buff that lets you push."
+- **A fight left far behind gives up.** Once the party is far from the place a fight began and everybody still chasing is far from every wizard, they go home. When somebody comes near that place again, all of them are there, busy as before. In a land you can wander, everyone you ever woke otherwise kept following for good, piled up over a long walk and used the room other fights need. `TRIP.loses` in `sim/src/trip.ts`; the town of the shades keeps its own rules.
 
 The numbers are `HUNT` in `sim/src/config.ts`, the rules `sim/src/hunt.ts`, and every number is in the Tune panel under "Running from enemies". `hold: 0`, `lunge: 0`, `cut: 0` and `lead: 0` with the runs at walking pace give the old behaviour.
 

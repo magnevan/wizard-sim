@@ -1,0 +1,39 @@
+{"renderer":"ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)","timerQueries":true,"size":[1920,1200]}
+pin {
+ "counts": {},
+ "calls": 279,
+ "tris": 630673,
+ "groups": {
+  "floor.bed#1016 x1": 5.43,
+  "statuses.burn#3984 x1": 1.33,
+  "floor.gas>#1018 x1": 1,
+  "floor.gas>#1017 x1": 0.88,
+  "floor.gas>#1019 x1": 0.76
+ },
+ "cats": {},
+ "roots": 3,
+ "surfFire": 377,
+ "ms": 43.337499998509884,
+ "cpu": 26.399999976158142,
+ "all effect shaders": 6.72,
+ "drawCpu": 28.19999998807907
+}
+by the fire {
+ "counts": {},
+ "calls": 318,
+ "tris": 799773,
+ "groups": {
+  "floor.bed#1016 x1": 12.94,
+  "floor.gas>#1017 x1": 10.6,
+  "statuses.burn#3984 x1": 6.67,
+  "floor.gas>#1019 x1": 1.77,
+  "floor.gas>#1018 x1": -0.18
+ },
+ "cats": {},
+ "roots": 3,
+ "surfFire": 377,
+ "ms": 69.82500000298023,
+ "cpu": 19.69999998807907,
+ "all effect shaders": 32.2,
+ "drawCpu": 29.19999998807907
+}

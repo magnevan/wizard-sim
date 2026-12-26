@@ -506,6 +506,8 @@ export const TIRED = {
   from: 0.75, regen: 0.8,
   /** How far along you are exhausted, and the regen and walking speed from there on. */
   exhausted: 0.95, exhaustedRegen: 0.5, exhaustedWalk: 0.88,
+  /** The share of it that a night takes away from whoever kept watch; the others sleep all of it off. */
+  watch: 0.5,
 };
 
 /**

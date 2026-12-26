@@ -38,8 +38,9 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   mode.press?.(w, inputs);
 
   for (let i = 0; i < MAX_SEATS; i++) {
-    const inp = inputs[i];
-    if (!inp) continue;
+    const given = inputs[i];
+    if (!given) continue;
+    const inp = mode.hands?.(w, i, given) ?? given;
     if (!s.active[i] && inp.buttons & BTN.join) joinSeat(w, i);
     if (!s.active[i] || b.kind[i] !== KIND.wizard) continue;
     tickSeat(w, i, inp);

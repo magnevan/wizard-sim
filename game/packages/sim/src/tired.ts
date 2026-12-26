@@ -9,6 +9,7 @@
  * why: design/2026-12-26-tiredness-on-the-road
  */
 import { TIRED } from './config';
+import { N_EL } from './elements';
 import { len } from './geom';
 import type { Tired, World } from './world';
 
@@ -37,6 +38,10 @@ export function restTired(w: World, i: number, share = 1): void { if (w.tired) w
 /** Makes seat i, or everybody, this tired (a start part-way along, the Tools panel). */
 export function setTired(w: World, k: number, i?: number): void { w.tired?.k.fill(Math.max(0, Math.min(1, k)), i ?? 0, i === undefined ? undefined : i + 1); }
 
+/** How tired everybody is, for the land they walk on into: a whole number each, 0 to 65535, in seat order; and that put on a world just made. */
+export const tiredCarry = (w: World): number[] => Array.from(w.tired?.k ?? [], (k) => Math.round(k * 65535));
+export function tiredBring(w: World, from: readonly number[]): void { w.tired?.k.forEach((_, i) => setTired(w, (from[i] ?? 0) / 65535, i)); }
+
 /** A tick of the road; `fight`: whether one is on, for the casts until the next. */
 export function tickTired(w: World, fight: boolean): void {
   const t = w.tired, b = w.bodies;
@@ -59,7 +64,7 @@ export function tickTired(w: World, fight: boolean): void {
     if (!t.here[i]) { t.here[i] = 1; if (before) t.k[i] = sum / before; } // (who joins is as tired as the others)
     const was = tiredState(w, i);
     t.k[i] = Math.min(1, t.k[i] + more);
-    if (w.night && tiredState(w, i) > was && was === TIRED_STATE.tired) w.night.gift[i] = 0; // (what they attuned to at the last camp is lost as they become exhausted)
+    if (w.night && tiredState(w, i) > was && was === TIRED_STATE.tired) w.night.gift.fill(0, i * N_EL, (i + 1) * N_EL); // (the runes they attuned to are lost as they become exhausted)
   }
   t.spent[0] = 0; t.fight[0] = fight ? 1 : 0;
 }

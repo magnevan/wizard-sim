@@ -1,6 +1,6 @@
 /** Tiredness on the roads through the wilds (tired.ts): what tires a party, what it costs them, and sleeping it off. */
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, MAX_SEATS, NO_INPUT, RUNES, TIRED, TIRED_STATE, createWorld, hashWorld, regenOf, restore, restTired, setTired, snapshot, step, tiredRegen, tiredState, tiredWalk, tiredness, type PlayerInput, type World } from '../src/index';
+import { BTN, EL, MAX_SEATS, N_EL, NO_INPUT, RUNES, TIRED, TIRED_STATE, createWorld, hashWorld, regenOf, restore, restTired, setTired, snapshot, step, tiredBring, tiredCarry, tiredRegen, tiredState, tiredWalk, tiredness, type PlayerInput, type World } from '../src/index';
 import { room } from './trip-walk';
 
 type Inputs = Partial<Record<number, Partial<PlayerInput>>>;
@@ -81,12 +81,21 @@ describe('what it does', () => {
 
   it('takes the attuned rune as you become exhausted, and not one attuned to after', () => {
     const w = room(1); go(w, 2);
-    w.night!.gift[0] = EL.fire; setTired(w, TIRED.exhausted - 0.001); go(w, 2);
-    expect(w.night!.gift[0]).toBe(EL.fire);
+    const g = w.night!.gift; g[EL.fire - 1] = 2; g[EL.cold - 1] = g[N_EL] = 1; setTired(w, TIRED.exhausted - 0.001); go(w, 2);
+    expect([g[EL.fire - 1], g[EL.cold - 1]]).toEqual([2, 1]);
     carry(w, 0, 14 + 4);
-    expect([tiredState(w, 0), w.night!.gift[0]]).toEqual([TIRED_STATE.exhausted, 0]);
-    w.night!.gift[0] = EL.fire; go(w, 5);
-    expect(w.night!.gift[0]).toBe(EL.fire);
+    expect([tiredState(w, 0), g[EL.fire - 1], g[EL.cold - 1], g[N_EL]]).toEqual([TIRED_STATE.exhausted, 0, 0, 1]); // (and nobody else's)
+    g[EL.fire - 1] = 1; go(w, 5);
+    expect(g[EL.fire - 1]).toBe(1);
+  });
+
+  it('comes along into the next land', () => {
+    const w = room(2), next = room(2); setTired(w, 0.8, 0); setTired(w, 0.3, 1);
+    tiredBring(next, tiredCarry(w)); go(next, 2);
+    expect([tiredness(next, 0), tiredness(next, 1)]).toEqual([expect.closeTo(0.8, 4), expect.closeTo(0.3, 4)]);
+    tiredBring(next, []);
+    expect(tiredness(next, 0)).toBe(0);
+    expect(tiredCarry(createWorld(3, 1, { room: 'sanctum' }))).toEqual([]);
   });
 
   it('is the same again after a rollback', () => {

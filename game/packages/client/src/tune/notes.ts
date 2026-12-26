@@ -646,6 +646,7 @@ add('tired', {
   exhausted: { text: 'How worn out you are (0 to 1) when you become exhausted.', reach: 'in:tired you', works: 'tired.exhaustedRegen tired.exhaustedWalk tired.travel tired.casts' },
   exhaustedRegen: { text: 'Rune regen multiplier while exhausted.', reach: 'in:tired you', works: 'runes.regen' },
   exhaustedWalk: { text: 'Walking speed multiplier while exhausted.', reach: 'in:tired you', works: 'body.walkSpeed' },
+  watch: { text: 'How much of your tiredness a night takes away if you kept watch (0 to 1); the others sleep all of it off.', reach: 'in:tired you', works: 'tired.from tired.exhausted' },
 });
 
 add('sink', {

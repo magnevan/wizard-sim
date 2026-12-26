@@ -17,7 +17,7 @@ const SLACK = 4;
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 /** The stretches from left to right: their name and what they do, by the numbers in play. */
 const SAYS = [
-  { state: TIRED_STATE.exhausted, cls: 'ex', name: 'Exhausted', text: (): string => `Runes come back ${pct(1 - TIRED.exhaustedRegen)} slower, you walk ${pct(1 - TIRED.exhaustedWalk)} slower, and your attuned rune is gone.` },
+  { state: TIRED_STATE.exhausted, cls: 'ex', name: 'Exhausted', text: (): string => `Runes come back ${pct(1 - TIRED.exhaustedRegen)} slower, you walk ${pct(1 - TIRED.exhaustedWalk)} slower, and your attuned runes are gone.` },
   { state: TIRED_STATE.tired, cls: 'ti', name: 'Tired', text: (): string => `Runes come back ${pct(1 - TIRED.regen)} slower.` },
   { state: TIRED_STATE.rested, cls: 're', name: 'Rested', text: (): string => 'Travelling and casting in fights tire you.' },
 ] as const;

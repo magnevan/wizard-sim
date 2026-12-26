@@ -1,7 +1,7 @@
 ---
 status: prototyping  # 2026-12-26: the user's idea, one round of answers; you can camp anywhere on the generated roads (../current-state/rooms.md, "Making camp"), and get tired on the way ("Tiredness")
 pillars: [7, 1, 3]
-related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-camp-anywhere.md, ../decisions/design/2026-12-26-tiredness-on-the-road.md]
+related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-camp-anywhere.md, ../decisions/design/2026-12-26-camp-by-hand.md, ../decisions/design/2026-12-26-tiredness-on-the-road.md]
 ---
 
 # Make camp
@@ -22,12 +22,12 @@ In the rules below, points marked *(Claude)* are proposals the user hasn't answe
 - Three states: **normal**; **tired**, noticeable but not debilitating, where night fights may generally happen (*(Claude)* a little less regen); **exhausted**, slower on your feet and with much less regen, but still able to fight. A rested bonus, if any, comes from a camp action.
 
 **Choosing the spot**
-- Anywhere in the wild: one of you asks with a key, the others agree, and it is set up there ([decision](../decisions/design/2026-12-26-camp-anywhere.md)).
+- Anywhere in the wild: one of you picks the place under the cursor, the others agree, and after a moment of dark it stands there at dusk ([decision](../decisions/design/2026-12-26-camp-by-hand.md)).
 - Some spots are quietly safer than others, and the ground itself can help you. How hidden you choose to camp counts at night.
 
 **At the fire**
-- Making camp uses up some supplies. No time limit. Everybody picks a camp action and sets traps. Once all are asleep or on watch the screen fades to black, then to morning or to a fight.
-- **Attune:** one extra rune of any element but Shield and Sigil, until the next camp or until you're exhausted. **Cook:** more health for everybody until they first go down. **Watch:** a better start and a smaller chance of a visit, for less rest, which two watchers could share.
+- Making camp uses up some supplies. No time limit. First you walk about and put traps where you think they will come; then you sit down by the fire and pick a camp action from a menu that shows what the others picked. Once all are asleep or on watch the screen fades to black, then to morning or to a fight.
+- **Attune:** one extra rune of any element but Shield and Sigil, however many you have. *(Claude)* It stays for the rest of the road. **Cook:** more health for everybody until they first go down. **Watch:** a better start and a smaller chance of a visit, for less rest, which two watchers could share.
 - The exhausted can set traps but get no action. Items can add actions, small ones for free: found in the world or given for quests.
 - Sigil traps and bought traps both work, so more Sigil means buying less. Perhaps shields and turrets stand through the night only if whoever made them is on watch. *(Claude)* Glyphs stay while you sleep, as a rule of the camp: like a turret they hold a Binding, but they are carved in the ground.
 - Supplies are different things, found or bought from merchants, each with a cap. *(Claude)* To start: provisions, bells (they tell the side), snares (they hold the first one in).

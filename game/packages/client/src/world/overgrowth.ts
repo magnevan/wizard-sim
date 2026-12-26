@@ -245,12 +245,14 @@ function leaves(F: Foliage, vines: Vine[], group: number, rest: (p: THREE.Vector
     F.card([at.x, at.y, at.z], [dir.x, dir.y + 0.5, dir.z], size, r() < 0.55 ? pick(r, LEAVES.droop) : pick(r, LEAVES.broad), pick(r, pals), ao,
       { roll: (r() - 0.5) * 1.4, sway, flip: r() < 0.5, lift: 0.45 });
   for (const v of vines) {
+    // (leaves this near a vine's foot stay on it, dead; with no stump there is nothing for them to stay on)
+    const past = v.stump ? 0 : 0.6;
     const sm = sample(v), la = (v.leaf ?? 1) * leafAmount, ba = (v.bloom ?? 1) * bloomAmount;
     let nextClump = 0.3 + r() * 0.5;
     for (let s = 0.08 + r() * 0.1; s < sm.len; s += 0.24 / Math.max(0.2, la) * (0.7 + r() * 0.6)) {
       const i = Math.min(sm.n, Math.round((s / sm.len) * sm.n)), c = sm.pts[i], k = s / sm.len;
       const R = THREE.MathUtils.lerp(v.r0, v.r1, Math.pow(k, 0.7));
-      F.over = [s, sm.len, v.lag, v.group ?? group];
+      F.over = [s + past, sm.len + past, v.lag, v.group ?? group];
       const a = r() * Math.PI * 2;
       out.copy(sm.N[i]).multiplyScalar(Math.cos(a)).addScaledVector(sm.B[i], Math.sin(a));
       const size = 0.13 + 0.05 * r() + 0.03 * (1 - k);
@@ -350,11 +352,11 @@ export function sourceVines(o: OvergrowthSpec, seed: number): Vine[] {
   return vines;
 }
 
-/** The height a cut leaf falls to round the winged set piece: the bed inside the deck, a step on the dais, else the ground. */
+/** The height a cut leaf falls to round the winged set piece: the bed, its rim, a step of the dais, else the ground. */
 function sourceRest(o: OvergrowthSpec) {
   return (p: THREE.Vector3) => {
     const d = Math.hypot(p.x, p.z);
-    return d < o.deck ? Math.min(p.y, o.floor + 0.03) : d < o.foot ? Math.min(p.y, o.floor * 0.4) : Math.min(p.y, 0.03);
+    return d < o.deck * 0.7 ? Math.min(p.y, o.floor * 0.7) : d < o.deck ? Math.min(p.y, o.floor + 0.03) : d < o.foot ? Math.min(p.y, o.floor * 0.4) : Math.min(p.y, 0.03);
   };
 }
 

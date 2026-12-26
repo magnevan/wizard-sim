@@ -75,7 +75,7 @@ function plant(age: number): Plant {
     const buds = from + some(2, 3.4), opens = buds + some(1.6, 3.4), sheds = opens + some(4.5, 9.5), bare = sheds + some(1.2, 2.2);
     return {
       at, from, long: some(0.05, 0.098) * (top ? 0.6 : 1.12 - at * 0.42), a: a0 + i * 2.4 + some(-0.35, 0.35), rise: top ? 1.25 : some(0.25, 0.85), droop: some(0.1, 0.7), head: top || rnd() < 0.82, fruits: rnd() < 0.8, big: some(0.8, 1.2),
-      buds, opens, sheds, bare, splits: bare + some(3.5, 6.5), face: some(0, TAU), wob: some(0, 99), split: false, lost: 0, leaves: Array.from({ length: nl }, (_, k) => leaf(mix(0.18, 0.86, (k + some(0.2, 0.8)) / nl), 0, k % 2 ? 1 : -1, some(0.022, 0.048), some(0, 5.5))),
+      buds, opens, sheds, bare, splits: bare + some(3.5, 6.5), face: some(0, TAU), wob: some(0, 99), split: false, lost: 0, leaves: Array.from({ length: nl }, (_, k) => leaf(mix(0.12, 0.66, (k + some(0.2, 0.8)) / nl), 0, k % 2 ? 1 : -1, some(0.022, 0.048), some(0, 5.5))),
     };
   });
   return {
@@ -175,7 +175,7 @@ export class LifePlant {
   private plants: Plant[] = [];
   private loose: Loose[] = []; private motes: Mote[] = []; private bed: Bedded[] = [];
   private flowers: Open[] = []; private pods: { p: P3; k: number }[] = [];
-  private flies: Fly[] = Array.from({ length: 3 }, (_, i) => ({ p: [some(-0.1, 0.1), some(0.05, 0.12), some(-0.1, 0.1)], v: [0, 0, 0], to: null, goal: [0, 0.1, 0], wait: some(1, 4), ph: some(0, 9), size: some(0.028, 0.04), tint: ([[1.1, 1, 0.85], [1, 1.05, 1.1], [1.15, 0.92, 0.72]] as P3[])[i], dir: [1, 0, 0], sit: 0 }));
+  private flies: Fly[] = Array.from({ length: 3 }, (_, i) => ({ p: [some(-0.1, 0.1), some(0.05, 0.12), some(-0.1, 0.1)], v: [0, 0, 0], to: null, goal: [0, 0.1, 0], wait: some(1, 4), ph: some(0, 9), size: some(0.034, 0.044), tint: ([[1.2, 0.78, 0.36], [0.62, 0.92, 1.35], [1.25, 0.62, 0.42]] as P3[])[i], dir: [1, 0, 0], sit: 0 }));
   private pollen = Array.from({ length: POLLEN }, () => ({ p: [0, 0, 0] as P3, v: [0, 0, 0] as P3, age: 1, life: 0, w: 0, g: 0, seed: 0 }));
   private roots = Array.from({ length: ROOTS }, (_, i) => ({ a: (i / ROOTS) * TAU + some(0, 0.4), long: some(0.045, 0.085), w: some(0, TAU) }));
   private last = -1; private feed = 0; private stem = 0; private twig = 0; private burst: P3 | null = null; private quick = 1;

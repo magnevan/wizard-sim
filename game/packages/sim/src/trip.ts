@@ -354,8 +354,8 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
 }
 /** Somebody a horn blower called comes in: one of his stop's, who knows where to go. */
 function heard(w: World, by: number, arch: number, x: number, y: number): void {
-  const t = w.trip!, k = t.stop[by] - 1, i = foe(w, arch, x, y);
-  if (i < 0 || k < 0 || k >= ALL || k === TOWN) return;
+  const t = w.trip!, k = t.stop[by] - 1, own = k >= 0 && k < ALL && k !== TOWN, i = foe(w, arch, x, y, 0, own ? k : TOWN);
+  if (i < 0 || !own) return;
   t.stop[i] = k + 1; t.place[i] = HELPERS.from + HELPERS.called + (i % (256 - HELPERS.from - HELPERS.called));
   t.stops[slot(k, SS.up)] |= (1 << HELPERS.crew) | (1 << HELPERS.here);
 }
@@ -574,6 +574,9 @@ function resetFight(w: World, k: number): void {
   for (let i = MAX_BODIES - 1; i >= MAX_SEATS; i--) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
     if (home && t.place[i] && LIGHT.includes(b.arch[i])) { b.kind[i] = KIND.none; home--; continue; }
+    // (whom a horn blower or a beekeeper called goes again, and they can call as often as before)
+    if (k !== TOWN && t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
+    if (ARCHETYPES[b.arch[i]].calls) b.slamX[i] = 0;
     if ((isShade(w, i) && lampOf(w, i) < 0) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
     if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;

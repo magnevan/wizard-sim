@@ -342,7 +342,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
     feast(put1) {
       // tables laid in the wood, and nobody at them
       put1('dress.feast-table', -2.8, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' }); put1('dress.feast-table', 3.2, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' });
-      put1('dress.lantern-post', -6.8, -4, 0.8); put1('dress.lantern-post', 7.2, -4, 0.8); put1('dress.barrel', 0.2, -5.8, 0.8); put1('setpiece.tree-cherry', -4, -8.4, 1.6, { scale: 0.9 }); put1('setpiece.tree-cherry', 5, -8.4, 1.6, { scale: 0.9 });
+      put1('dress.lantern-post', -6.8, -4, 0.8); put1('dress.lantern-post', 7.2, -4, 0.8); put1('dress.barrel', 0.2, -5.8, 0.8); put1('setpiece.tree-cherry', -10, -6.4, 1.6, { scale: 0.9 }); put1('setpiece.tree-cherry', 10.4, -6.8, 1.6, { scale: 0.9 });
     },
     throne(put1) {
       // somebody was king here for a while
@@ -356,7 +356,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
     },
     lanterns(put1) {
       // where the lamps of some road were taken when they went out
-      put1('dress.great-lantern', 0, -4, 1.4, { name: 'a great lantern, gone out' }); put1('dress.dead-lanterns', -4.4, -2, 1.4, { front: 'S' }); put1('dress.dead-lanterns', 4.6, -2.6, 1.4, { front: 'E' }); put1('dress.lamplighter-ladder', 6.6, 1.4, 1);
+      put1('dress.great-lantern', 0, -4, 1.4, { name: 'a great lantern, gone out' }); put1('dress.dead-lanterns', -4.4, -2, 1.4, { front: 'S' }); put1('dress.dead-lanterns', 4.6, -2.6, 1.4, { front: 'E' }); put1('dress.lantern-post', 2.6, -5.4, 0.8);
       put1('setpiece.tree-birch', -7, -7, 1.6); put1('setpiece.tree-birch', 6.4, -7.4, 1.6);
     },
     outpost(put1, g) {

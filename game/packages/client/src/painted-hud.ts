@@ -331,7 +331,7 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.rim.classList.remove('new'); this.conc.reset(); } return; }
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.rim.classList.remove('new'); this.conc.reset(); for (const c of this.caps.values()) c.forget(); } return; }
     const s = w.seats, b = w.bodies;
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };

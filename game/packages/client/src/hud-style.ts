@@ -71,8 +71,8 @@ const CSS = `
 .cap.lit.sigil .c-l { filter: hue-rotate(240deg) saturate(1.25); }
 .cap.locked .face { filter: brightness(.5) saturate(.35); }
 .cap.locked .icon, .cap.locked .pips, .cap.locked .free, .cap.solo .pips { display: none; }
-.cap.none .c-n { filter: brightness(.55) saturate(.3); }
-.ph.open .cap.feed .face { filter: drop-shadow(0 0 6px #b45cff); }
+.cap.none .c-n, .cap.none .c-d { filter: brightness(.55) saturate(.3); }
+.ph.open .cap.feed:not(.dry) .face { filter: drop-shadow(0 0 6px #b45cff); }
 .ph.open .cap.feed .fill s { border-top-color: #e9b8ff; }
 .ph.open .cap.part.feed .fill s { opacity: .5; }
 .cap.dry .face { filter: drop-shadow(0 0 5px #ff3040) brightness(1.1); }
@@ -80,6 +80,7 @@ const CSS = `
 .cap.drain .icon { filter: drop-shadow(0 0 5px #ff5a50) brightness(1.2); }
 /* no rune to spend: grey until there is one */
 .cap.none .icon { filter: grayscale(1) brightness(.55); }
+.cap.none.drain .icon { filter: grayscale(1) brightness(.7) drop-shadow(0 0 5px #ff5a50); }
 .cap.fresh .face { animation: ph-fresh .5s steps(2, jump-none) 2; }
 @keyframes ph-fresh { 50% { filter: brightness(1.8) drop-shadow(0 0 8px #fff); } }
 .ph .hint, .ph .toast { position: absolute; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .6px; color: #f3e6cc; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }

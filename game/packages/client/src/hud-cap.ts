@@ -98,6 +98,9 @@ export class CapView {
     this.whole = whole;
   }
 
+  /** The HUD was hidden: what came in meanwhile doesn't pop. */
+  forget(): void { this.whole = -1; }
+
   /** The line in place of pips (Sigil's free Bindings; a big pool's count); empty clears it. */
   setFree(text: string): void {
     if (text === this.freeText) return;

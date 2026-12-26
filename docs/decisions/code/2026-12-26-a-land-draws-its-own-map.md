@@ -11,7 +11,7 @@ topic: Client and UI
 
 **Why not a picture made with the land.** It would be one more file per land, make each publish longer, and leave the lands already dealt without one. Drawing takes about a tenth of a second (a little more on a land of 850 by 740 u), and the picture is kept until the map is opened in another room.
 
-**Wide lands.** The whole land is shown at once, shrunk to the screen, with lines, trees and houses drawn up to 1.6 times larger so that they still read. No zoom: the names of 19 fights fit on the largest land so far.
+**Wide lands.** The whole land is shown at once, shrunk to the screen, with lines, trees and houses drawn up to 1.6 times larger the more it is shrunk (on a tall narrow land too) so that they still read. Names keep off the bridges and the forks, which is what you look for on it. No zoom: the names of 19 fights fit on the largest land so far.
 
 **A click.** In the other rooms a click on the map restarts the room at that point. On a road that would throw away a walk of a quarter of an hour, so there it takes Shift.
 

@@ -32,6 +32,11 @@ describe('the map of a road through generated land', () => {
     expect(stopsNow(w)[0].phase).toBe(STOP_PHASE.won);
     expect(placesOn(w).find((p) => p.key === `stop${s.k}`)!.is).toBe('won');
   });
+  it('keeps a name off a bridge or a fork when there is room elsewhere', () => {
+    const lay = (clear: [number, number][]) => layNames([{ x: 150, y: 100, w: 90, h: 18 }], [[150, 100]], 300, 200, [], clear)[0], under = lay([]), other = lay([[150, 124]]);
+    expect(under.y).toBeGreaterThan(100);
+    expect(other).not.toEqual(under);
+  });
   it('keeps names off the marks, off each other and inside the picture', () => {
     const at: [number, number][] = [[100, 100], [130, 110], [295, 195]], all = layNames(at.map(([x, y]) => ({ x, y, w: 90, h: 18 })), at, 300, 200);
     const hit = (a: typeof all[0], b: typeof all[0]) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

@@ -36,9 +36,18 @@ export function linesOf(def: RoomDef): { roads: Pt[][]; tracks: Pt[][] } {
   return { roads: roads.length ? roads : [run(def, 'way')], tracks: runs(def, 'lane') };
 }
 
+/** Where names shouldn't lie, sim u: the bridges, and where a road or a track begins or ends, which is where they meet. */
+export function crossingsOf(def: RoomDef, scene: LandScene): Pt[] {
+  const { roads, tracks } = linesOf(def), decks = (scene.floors ?? []).filter((f) => f.mat === 'deck').flatMap((f) => f.polys.map(([ring]): Pt => {
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+    return [(Math.min(...xs) + Math.max(...xs) - scene.size[0]) / 2, (Math.min(...ys) + Math.max(...ys) - scene.size[1]) / 2];
+  }));
+  return [...decks, ...[...roads, ...tracks].filter((l) => l.length).flatMap((l) => [l[0], l[l.length - 1]])];
+}
+
 /** px of the picture for each u. */
 const PX = 3;
-/** How much larger than life lines, trees and houses are drawn, so that they still read when a wide land is shrunk to a 1080p screen. */
+/** How much larger than life lines, trees and houses are drawn, so that they still read when a wide or tall land is shrunk to a 1080p screen. */
 const larger = (def: RoomDef): number => Math.max(1, Math.min(1.6, 1.9 / Math.min(1766 / def.w, 907 / def.h)));
 /** A cell's tier: its place in the room's `metres`. */
 const tierOf = (c: string | undefined): number => (c ? TIER_CHARS.indexOf(c) : -1);
@@ -46,9 +55,9 @@ const INK = '#4a3420', WATER = '#7fa3a8', PAPER = [226, 208, 164], GRASS = [186,
 /** A share of 0 to 1 that belongs to a spot: the same on every machine and each time the map is drawn. */
 const dice = (x: number, y: number): number => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-/** The ground, a pixel a cell (a pixel for every second one on a wide land, which no screen shows finer): lighter the higher, and dark where nobody can walk. */
+/** The ground, a pixel a cell (a pixel for every second one on a wide land, to open sooner: shrunk to the screen it looks the same): lighter the higher, and dark where nobody can walk. */
 function ground(def: RoomDef): HTMLCanvasElement {
-  const rows = def.terrain, S = rows[0].length > 1400 ? 2 : 1, h = Math.ceil(rows.length / S), w = Math.ceil(rows[0].length / S), c = document.createElement('canvas');
+  const rows = def.terrain, S = rows[0].length > 1600 ? 2 : 1, h = Math.ceil(rows.length / S), w = Math.ceil(rows[0].length / S), c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d')!, d = g.createImageData(w, h), tiers = def.height, lo = tiers ? Math.min(...tiers.metres) : 0, up = tiers ? Math.max(1, Math.max(...tiers.metres) - lo) : 1;
   for (let y = 0; y < h; y++) {
@@ -90,7 +99,7 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
   floor(g, 'water'); g.lineWidth = 5 * Z; g.strokeStyle = '#5d7f86'; g.stroke(); g.fillStyle = WATER; g.fill('evenodd');
   const wc = document.createElement('canvas'); wc.width = Math.ceil(def.w); wc.height = Math.ceil(def.h);
   const wg = wc.getContext('2d', { willReadFrequently: true })!; wg.scale(1 / PX, 1 / PX); floor(wg, 'water'); wg.fill('evenodd');
-  const wetPx = wg.getImageData(0, 0, wc.width, wc.height).data, wet = (px: number, py: number): boolean => wetPx[(Math.floor(py / PX) * wc.width + Math.floor(px / PX)) * 4 + 3] > 99;
+  const wetPx = wg.getImageData(0, 0, wc.width, wc.height).data, wet = (px: number, py: number): boolean => px >= 0 && px < W && wetPx[(Math.floor(py / PX) * wc.width + Math.floor(px / PX)) * 4 + 3] > 99;
 
   // the shelves' edges, with strokes down their lower side
   const cliff = firstCliff(def), tiers = def.height;
@@ -114,6 +123,7 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
   for (const r of roads) stroke(r, 14 * Z, '#7a5a36'); // (every road's edge before any road's middle, so that they open into each other where they meet)
   for (const r of roads) stroke(r, 10.5 * Z, '#ecd6a2');
   floor(g, 'deck'); g.lineWidth = 2 * Z; g.strokeStyle = INK; g.stroke(); g.fillStyle = '#b98a55'; g.fill('evenodd');
+  g.save(); g.clip('evenodd'); for (const t of tracks) stroke(t, 2.6 * Z, '#7a5a36', [9 * Z, 8 * Z]); g.restore(); // (a track goes on over its bridge)
 
   // fields and their walls
   for (const it of scene.instances) {
@@ -187,14 +197,14 @@ export function placesOn(w: World): PlaceOn[] {
 
 export interface Box { x: number; y: number; w: number; h: number }
 const over = (a: Box, b: Box): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-/** Where each name goes round its mark (all in px): under it, over it or beside it, whichever covers the least of the marks and of the names before it, and then of the houses, inside the picture. */
-export function layNames(names: readonly Box[], marks: readonly Pt[], W: number, H: number, houses: readonly Pt[] = [], r = 13): Box[] {
+/** Where each name goes round its mark (all in px): under it, over it, beside it or at a corner, whichever covers the least of the marks, of the names before it and of the bridges and forks (`clear`), and then of the houses, inside the picture. */
+export function layNames(names: readonly Box[], marks: readonly Pt[], W: number, H: number, houses: readonly Pt[] = [], clear: readonly Pt[] = [], r = 13): Box[] {
   const homes: Box[] = houses.map(([x, y]) => ({ x: x - 10, y: y - 14, w: 20, h: 15 })), sum = (t: Box, all: readonly Box[]): number => all.reduce((a, b) => a + over(t, b), 0);
-  const taken: Box[] = marks.map(([x, y]) => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 })), out: Box[] = [];
+  const taken: Box[] = marks.map(([x, y]) => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 })), out: Box[] = [], open: Box[] = clear.map(([x, y]) => ({ x: x - 11, y: y - 11, w: 22, h: 22 }));
   for (const n of names) {
-    const tries: Box[] = ([[-n.w / 2, r + 2], [-n.w / 2, -r - 2 - n.h], [r + 3, -n.h / 2], [-r - 3 - n.w, -n.h / 2]] as const).map(([dx, dy]) => ({ x: Math.max(2, Math.min(W - n.w - 2, n.x + dx)), y: Math.max(2, Math.min(H - n.h - 2, n.y + dy)), w: n.w, h: n.h }));
+    const tries: Box[] = ([[-n.w / 2, r + 2], [-n.w / 2, -r - 2 - n.h], [r + 3, -n.h / 2], [-r - 3 - n.w, -n.h / 2], [r - 2, r - 5], [r - 2, 5 - r - n.h], [2 - r - n.w, r - 5], [2 - r - n.w, 5 - r - n.h]] as const).map(([dx, dy]) => ({ x: Math.max(2, Math.min(W - n.w - 2, n.x + dx)), y: Math.max(2, Math.min(H - n.h - 2, n.y + dy)), w: n.w, h: n.h }));
     let best = tries[0], least = Infinity;
-    for (const t of tries) { const c = sum(t, taken) + sum(t, homes) * 0.3; if (c < least) { least = c; best = t; } }
+    for (const t of tries) { const c = sum(t, taken) + sum(t, open) + sum(t, homes) * 0.3; if (c < least) { least = c; best = t; } }
     taken.push(best); out.push(best);
   }
   return out;

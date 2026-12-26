@@ -270,12 +270,13 @@ describe('the night', () => {
     expect([w.tired!.k[0], w.tired!.k[1]]).toEqual([0, expect.closeTo(0.8 * (1 - TIRED.watch), 2)]);
   });
 
-  it('takes a rune attuned to only once, when its night is lost exhausted', () => {
+  it('takes a rune attuned to only once, and leaves only sleep, when its night is lost exhausted', () => {
     const w = camp(1), b = w.bodies, had = runeMax(w, 0, EL.cold);
     does(w, 0, CAMP_SAY.attune + EL.cold); sleep(w, 1);
-    w.night!.gift.fill(0); // (as becoming exhausted does)
+    w.night!.gift.fill(0); w.tired!.k[0] = 1; // (as becoming exhausted does)
     for (let t = 0; t < T(5) && nightPhase(w) === NIGHT_PHASE.fight; t++) { b.hp[0] = Math.min(0, b.hp[0]); w.wilds!.falls.fill(3); go(w, 1); }
     expect([nightPhase(w), runeMax(w, 0, EL.cold)]).toEqual([NIGHT_PHASE.lit, had]);
+    expect(w.night!.act[0]).toBe(CAMP_ACT.none);
   });
 
   it('is the same night again after a rollback', () => {

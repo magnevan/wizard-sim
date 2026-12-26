@@ -579,6 +579,7 @@ export function nightLost(w: World): boolean {
     b.heldBy[i] = -1; // (whoever held them is gone)
     const had = i * N_EL + n.el[i] - 1;
     if (n.act[i] === CAMP_ACT.attune) n.gift[had] = Math.max(0, n.gift[had] - NIGHT.attunes); // (it comes with the night they sleep through; becoming exhausted in the fight has taken it already)
+    if (tiredState(w, i) === TIRED_STATE.exhausted) takeUp(w, i, CAMP_ACT.none); // (only sleep is left to them)
   }
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);

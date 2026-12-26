@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, createWorld, driven, elementId, quantize, spawnEnemy, startFoes, step,
+  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, quantize, spawnEnemy, startFoes, step,
   type World,
 } from '../src';
 import { applyHit } from '../src/hit';
@@ -31,11 +31,20 @@ describe('the horn blower', () => {
       expect(until(w, 6, () => count(w, ARCH.swarmer) > 0)).toBe(true);
       expect(count(w, ARCH.swarmer)).toBe(n);
       for (let j = MAX_SEATS; j < w.bodies.kind.length; j++) if (w.bodies.kind[j] === KIND.enemy && w.bodies.arch[j] === ARCH.swarmer) from = Math.min(from, Math.hypot(w.bodies.x[j] - w.bodies.x[0], w.bodies.y[j] - w.bodies.y[0]));
-      expect(from).toBeGreaterThan(14);
+      expect(from).toBeGreaterThan(12);
       run(w, 40);
       expect(w.bodies.slamX[i]).toBe(2);
       expect(count(w, ARCH.swarmer)).toBe(2 * n);
     }
+  });
+
+  it('is broken off by a stun as by a hit', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.hornblower, 0, -6);
+    until(w, 4, () => w.bodies.ai[i] === AI.windup);
+    w.bodies.stun[i] = 5;
+    run(w, 3.5);
+    expect(count(w, ARCH.swarmer)).toBe(0);
+    expect(w.bodies.ai[i]).toBe(AI.cooldown);
   });
 
   it('is broken off by a hard enough hit, and tries again later', () => {
@@ -56,6 +65,17 @@ describe('the wheel bearer', () => {
     expect(shot(w, far, 0, -1)).toBeGreaterThan(0);
     expect(shot(w, a, 1, 0)).toBeGreaterThan(0);
     expect(shot(w, i, 1, 0)).toBeGreaterThan(0);
+  });
+
+  it('doesn\'t stop what sets out from behind him, and covers the archers who hide there', () => {
+    const w = room(); spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    const a = spawnEnemy(w, ARCH.caster, 0, -2.4);
+    w.bodies.y[0] = -1;
+    expect(shot(w, a, 0, -1)).toBeGreaterThan(0);
+    const v = room(), wheel = spawnEnemy(v, ARCH.wheeler, 0, 0, { face: 0.25 }), b = v.bodies, one = spawnEnemy(v, ARCH.caster, 0.5, -3.5);
+    let covered = 0;
+    run(v, 6, () => { b.x[wheel] = 0; b.y[wheel] = 0; const dx = b.x[one] - b.x[0], dy = b.y[one] - b.y[0], d = Math.hypot(dx, dy); if (coverFor(v, one, 0, dx / d, dy / d) === wheel) covered++; });
+    expect(covered).toBeGreaterThan(T(3));
   });
 
   it('is open for a moment after his shove', () => {
@@ -121,7 +141,8 @@ describe('the bolt carrier', () => {
     run(w, 12, () => { if (w.bodies.hp[0] < hp) { hits.push(hp - w.bodies.hp[0]); hp = w.bodies.hp[0]; w.bodies.x[0] = 0; w.bodies.y[0] = 6; } });
     expect(hits.length).toBeGreaterThanOrEqual(2);
     expect(hits.length).toBeLessThanOrEqual(3);
-    expect(hits[0]).toBeGreaterThan(40);
+    expect(hits[0]).toBeGreaterThan(38);
+    expect(hits[0]).toBeLessThan(50);
   });
 
   it('leads one who walks past far off, and is lost to one who runs round him close by', () => {

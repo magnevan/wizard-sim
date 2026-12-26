@@ -133,7 +133,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // A guard blocks shots, beams and sprays that come from in front of it,
   // and a wheel bearer's covers those behind him too (jobs.ts).
   if (arch && o.frontal && (o.dirX || o.dirY) && b.kind[t] === KIND.enemy && !(src >= 0 && b.team[src] === b.team[t])) {
-    if ((arch.guard && guardMeets(w, t, o.dirX, o.dirY)) || coverFor(w, t, o.dirX, o.dirY) >= 0) {
+    if ((arch.guard && guardMeets(w, t, o.dirX, o.dirY)) || coverFor(w, t, src, o.dirX, o.dirY) >= 0) {
       if (w.clock[0] % 20 === 0 || (o.statusScale ?? 1) >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       return 0;
     }

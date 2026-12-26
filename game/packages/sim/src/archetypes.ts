@@ -131,7 +131,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'wheeler', name: 'Wheel bearer', question: 'Can you get round him?', radius: 0.55, space: 0.8, hp: 140, speed: 2.1, attack: ATTACK.melee, reach: 0.5, windup: 0.65, cooldown: 1.7, damage: 10, knockback: 14, guard: { half: 0.2, turnRate: 0.22, opens: 0.85 } },
   { id: 'firepot', name: 'Fire pot goblin', question: 'Can you keep moving?', radius: 0.35, space: 0.55, hp: 40, speed: 3.0, attack: ATTACK.lob, reach: 9, windup: 0.7, cooldown: 2.8, damage: 8, knockback: 0, keeps: 6.5, lob: { radius: 1.5 } },
   { id: 'drummer', name: 'Drummer', question: 'Who do you go for first?', radius: 0.45, space: 0.65, hp: 60, speed: 2.8, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, keeps: 8 },
-  { id: 'boltcart', name: 'Bolt carrier', question: 'Can you stay off his line?', radius: 0.6, space: 0.9, hp: 90, speed: 1.4, attack: ATTACK.great, reach: 14, windup: 1.1, cooldown: 3.4, damage: 45, knockback: 14, turn: 0.11 },
+  { id: 'boltcart', name: 'Bolt carrier', question: 'Can you stay off his line?', radius: 0.6, space: 0.9, hp: 90, speed: 1.4, attack: ATTACK.great, reach: 14, windup: 1.1, cooldown: 3.4, damage: 38, knockback: 14, turn: 0.11 },
 ];
 
 export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37 } as const;

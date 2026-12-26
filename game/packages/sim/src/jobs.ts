@@ -9,7 +9,7 @@
  *   boltcart: pushes a great crossbow that turns slowly and shoots where it points.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { JOBS, T } from './config';
+import { DIRECTOR, JOBS, T } from './config';
 import { burstEvent, disc } from './effects';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
@@ -54,19 +54,26 @@ export function callHelp(w: World, i: number): void {
   }
 }
 
-/** Where help comes in: on the horn blower's side of wizard `seat`, or as near it as there is ground, as far off as there is; at the worst beside him. */
+/** Where help comes in: past the edge of what wizard `seat` sees, on the horn blower's side or as near it as there is ground, and not in another's sight; in a room too small for that, nearer; at the worst beside him. */
 function wayIn(w: World, i: number, seat: number): [number, number] {
-  const b = w.bodies, face = atan2Turns(b.y[i] - b.y[seat], b.x[i] - b.x[seat]);
-  for (const far of JOBS.comesFrom) {
+  const b = w.bodies, { viewHalfW: W, viewHalfH: H } = DIRECTOR, face = atan2Turns(b.y[i] - b.y[seat], b.x[i] - b.x[seat]);
+  for (const past of JOBS.comesPast) {
     for (let k = 0; k < 16; k++) {
-      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 16, x = b.x[seat] + cosTurns(a) * far, y = b.y[seat] + sinTurns(a) * far;
+      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 16, ux = cosTurns(a), uy = sinTurns(a), far = 1 / Math.max(Math.abs(ux) / (W + past), Math.abs(uy) / (H + past));
+      const x = b.x[seat] + ux * far, y = b.y[seat] + uy * far;
       if (!canStand(w, x, y, seat)) continue;
       let seen = false;
-      for (let s = 0; s < MAX_SEATS; s++) if (s !== seat && b.kind[s] === KIND.wizard && w.seats.active[s] && len(b.x[s] - x, b.y[s] - y) < far * 0.85) seen = true;
+      for (let s = 0; s < MAX_SEATS; s++) if (s !== seat && b.kind[s] === KIND.wizard && w.seats.active[s] && Math.abs(b.x[s] - x) < W + Math.min(0, past) && Math.abs(b.y[s] - y) < H + Math.min(0, past)) seen = true;
       if (!seen) return [x, y];
     }
   }
   return [b.x[i], b.y[i]];
+}
+
+/** Horn blower i's call is broken off: it is a while before he tries again. */
+export function breakCall(w: World, i: number): void {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
+  b.ai[i] = AI.cooldown; b.aiT[i] = Math.max(0, T(a.cooldown - a.calls!.retry));
 }
 
 // ---- the wheel -----------------------------------------------------------------------------------------------------------
@@ -81,12 +88,14 @@ export function guardUp(w: World, j: number): boolean {
 export const guardMeets = (w: World, j: number, dirX: number, dirY: number): boolean =>
   guardUp(w, j) && Math.abs(angleDiff(atan2Turns(-dirY, -dirX), w.bodies.face[j])) <= ARCHETYPES[w.bodies.arch[j]].guard!.half;
 
-/** The wheel bearer that body t stands behind, for something going (dirX, dirY), or -1. */
-export function coverFor(w: World, t: number, dirX: number, dirY: number): number {
+/** The wheel bearer that stands between body t and `src`, whose spell or shot reaches t going (dirX, dirY), or -1. */
+export function coverFor(w: World, t: number, src: number, dirX: number, dirY: number): number {
+  if (src < 0) return -1;
   const b = w.bodies, d = len(dirX, dirY) || 1, ux = dirX / d, uy = dirY / d;
   for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (j === t || b.kind[j] !== KIND.enemy || b.arch[j] !== ARCH.wheeler || b.hp[j] <= 0) continue;
     const ox = b.x[t] - b.x[j], oy = b.y[t] - b.y[j], along = ox * ux + oy * uy, side = Math.abs(ox * uy - oy * ux);
+    if ((b.x[src] - b.x[j]) * ux + (b.y[src] - b.y[j]) * uy > 0) continue; // it set out from behind the wheel
     if (along > 0 && along <= JOBS.coverBehind && side <= JOBS.coverSide && guardMeets(w, j, dirX, dirY)) return j;
   }
   return -1;

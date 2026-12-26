@@ -24,7 +24,7 @@ import { openPrice } from './auras';
 import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
-import { aheadOf, burstPot, callHelp, drivenNow, fromAfar, looseGreat, mayCall, planDrums, potFlight, throwPot } from './jobs';
+import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -208,7 +208,8 @@ export function tickEnemies(w: World): void {
     if (a.passive) continue; // straw targets, brambles, vine knots
     if (!canAct(w, i)) {
       if (b.ai[i] === AI.grab) release(w, i);
-      if (b.ai[i] !== AI.approach) setAi(w, i, AI.approach);
+      if (a.calls && b.ai[i] === AI.windup) breakCall(w, i);
+      else if (b.ai[i] !== AI.approach && !a.calls) setAi(w, i, AI.approach);
       continue;
     }
     const driven = drivenNow(w, i);
@@ -279,7 +280,7 @@ export function tickEnemies(w: World): void {
         const s = live ? potFlight(d) * JOBS.potAhead : 0;
         b.lockX[i] = sx + b.vx[t] * s; b.lockY[i] = sy + b.vy[t] * s;
       }
-      if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { setAi(w, i, AI.cooldown); b.aiT[i] = Math.max(0, T(a.cooldown - a.calls.retry)); continue; }
+      if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
       if (b.aiT[i] >= T(a.windup)) attack(w, i, t);
     } else if (b.ai[i] === AI.cooldown) {
       if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);

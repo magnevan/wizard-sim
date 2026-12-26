@@ -276,8 +276,8 @@ export function heldShare(w: World, i: number): number {
   return spec ? chargeShare(w.seats.chargeT[i] / chargeTicks(spec)) : 1;
 }
 
-/** Gives back the runes a charged cast did not spend: the share it was not charged to, of each pool's cost. */
-function refundUncharged(w: World, i: number, spec: SpellSpec, share: number): void {
+/** Gives back the runes a cast did not spend (a charge or a channel let go early): all but `share` of each pool's cost. */
+function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): void {
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;
     const back = poolCost(spec.counts, 0, id) * (1 - share);
@@ -371,7 +371,7 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   const ex: FireExtra = { on };
   if (charges(w, i, spec)) {
     const share = chargeShare(charge);
-    refundUncharged(w, i, spec, share);
+    refundUnspent(w, i, spec, share);
     w.seats.castCharge[i] = charge;
     if (!spec.charge) ex.share = share; // the Rock's strength reads the charge itself (effects.ts)
   }
@@ -623,7 +623,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     }
     case PHASE.channel: {
       const spec = specOf(w, i);
-      if (!act || !(held & BTN.force)) { toRecovery(w, i); break; }
+      if (!act) { toRecovery(w, i); break; } // a stun breaks it; its runes are spent
+      if (!(held & BTN.force)) {
+        // Let go inside the free time: what is left of it comes back in runes (RHYTHM.channelLeast). A fixture's stream is paid in full.
+        if (!possessed(w, i)) refundUnspent(w, i, spec, Math.min(1, Math.max(RHYTHM.channelLeast, s.chanTicks[i] / T(RHYTHM.naturalChannel))));
+        toRecovery(w, i); break;
+      }
       // Past the natural duration every rune in the spell costs upkeep from its own element (in
       // proportion to the runes used); it ends when any of them runs dry.
       if (s.chanTicks[i] >= T(RHYTHM.naturalChannel) && spec.form) {

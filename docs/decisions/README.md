@@ -49,6 +49,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-26 · [Fire on yourself dries you, a ward clears its element, buffs last 15 s](design/2026-12-26-wards-and-fire-clear-you.md)
 - 2026-12-26 · [A Water ring or burst puts out burning ground too](design/2026-12-26-water-rings-and-bursts-put-out-fire.md)
 - 2026-12-25 · [Ice cracks and shakes for a second before it breaks](design/2026-12-25-ice-warns-before-it-breaks.md)
 - 2026-12-24 · [One Water and one Cold hold a goblin for over 5 s, and nobody is frozen for good](design/2026-12-24-a-one-rune-freeze-pays-off.md)
@@ -290,6 +291,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Life mixes three of its versions, and Arcane sounds like plasma](design/2026-12-22-life-and-arcane-sounds.md)
 - 2026-12-22 · [Every Life and Arcane cast is made of the picked sounds](design/2026-12-22-picked-sounds-everywhere.md)
 - 2026-12-22 · [A sword sounds like a sword](design/2026-12-22-sword-sounds.md)
+
+### Balance and tuning
+
+- 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)
 
 ### Menus, UI and onboarding
 

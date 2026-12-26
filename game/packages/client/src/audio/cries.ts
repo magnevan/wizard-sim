@@ -1,9 +1,10 @@
 /**
  * Who cries out as they charge: each kind of enemy has its own voice, and calls it out as it comes through a portal. A crowd
  * doesn't all shout: the first one out always does, then only now and then, never the same cry twice running, each at its own
- * pitch, and sometimes a second voice answers. Pure, like the set pieces: it reads the sim's state against the last shown step.
+ * pitch, and sometimes a second voice answers. Those on the harbor's ice floes shout over the water while they wait their turn, softer,
+ * and cry as they jump. Pure, like the set pieces: it reads the sim's state against the last shown step.
  */
-import { KIND, MAX_SEATS, type World } from '@wizard-sim/sim';
+import { KIND, MAX_SEATS, floesComing, rides, type World } from '@wizard-sim/sim';
 import type { Rand } from './variation';
 
 export const CRY = {
@@ -19,10 +20,14 @@ export const CRY = {
   rush: 0.6, answers: 0.5, after: [0.18, 0.4], quieter: 0.55,
   /** Pitch, either way of the voice's own. */
   pitch: 0.09,
+  /** Over the water: s from one shout to the next, and that much longer once there have been `soon` of them; how loud; u from you past which nobody shouts. */
+  shouts: [1.6, 4], longer: 2.4, soon: 6, over: 0.5, hears: 40,
+  /** Off a floe: how loud the first who jumps cries, the second, and how much later (s); s until others who jump cry again. */
+  jumps: [0.5, 0.4], next: 0.35, hop: 1.2,
 } as const;
 
 /** One cry: whose voice, which of its takes, how high, how loud, how long from now (s). */
-export interface Cry { x: number; y: number; arch: number; take: number; rate: number; gain: number; wait: number }
+export interface Cry { x: number; y: number; arch: number; take: number; rate: number; gain: number; wait: number; /** Out on the water. */ far?: boolean }
 
 export class Cries {
   /** What the last shown step saw of each body: did it come through a portal? Null before the first. */
@@ -32,11 +37,16 @@ export class Cries {
   /** s since the last cry. */
   private silent = Infinity;
   private last = new Map<number, number>();
+  /** On the floes: who was in the air at the last shown step, null while no floes come; s until the next shout, how many there have been, and s until a jump is cried again. */
+  private air: Uint8Array | null = null;
+  private call = 0;
+  private called = 0;
+  private hop = 0;
 
   /** `takes`: how many cries a kind of enemy has; none, and it keeps quiet. `big`: is it one of the big ones? */
   constructor(private rand: Rand, private takes: (arch: number) => number, private big: (arch: number) => boolean) {}
 
-  reset(): void { this.was = null; this.quiet = 0; this.since = Infinity; this.silent = Infinity; this.last.clear(); }
+  reset(): void { this.was = null; this.quiet = 0; this.since = Infinity; this.silent = Infinity; this.last.clear(); this.air = null; }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Cry[] {
@@ -60,6 +70,30 @@ export class Cries {
     out.push(this.cry(b.x[came], b.y[came], arch, 1, 0));
     if (rush && this.takes(arch) > 1 && this.rand() < CRY.answers) out.push(this.cry(b.x[came], b.y[came], arch, CRY.quieter, this.between(CRY.after)));
     this.silent = 0; this.quiet = this.between(CRY.rest);
+    return out;
+  }
+
+  /** The same for the goblins on the harbor's floes, heard from (x, y). */
+  afloat(w: World, dt: number, x: number, y: number): Cry[] {
+    if (!floesComing(w)) { this.air = null; return []; }
+    const f = w.floes!, b = w.bodies, first = !this.air, air = this.air ??= new Uint8Array(b.kind.length), out: Cry[] = [], aboard: number[] = [], leaps: number[] = [];
+    if (first) { this.call = 0.5; this.called = this.hop = 0; }
+    this.call -= dt; this.hop -= dt;
+    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      const theirs = b.kind[i] === KIND.enemy && b.hp[i] > 0 && rides(w, i) && this.takes(b.arch[i]) > 0, up = theirs && f.air[i] > 0;
+      if (up && !air[i] && !first) leaps.push(i);
+      air[i] = up ? 1 : 0;
+      if (theirs && !up && f.on[i] && !b.stun[i] && !b.frozen[i] && !b.down[i] && Math.hypot(b.x[i] - x, b.y[i] - y) < CRY.hears) aboard.push(i);
+    }
+    if (leaps.length && this.hop <= 0) {
+      leaps.slice(0, 2).forEach((i, n) => out.push(this.cry(b.x[i], b.y[i], b.arch[i], CRY.jumps[n], n * CRY.next)));
+      this.hop = CRY.hop; this.call = Math.max(this.call, this.between(CRY.shouts));
+    }
+    if (this.call <= 0 && aboard.length) {
+      const i = aboard[Math.floor(this.rand() * aboard.length)];
+      out.push({ ...this.cry(b.x[i], b.y[i], b.arch[i], CRY.over, 0), far: true });
+      this.call = this.between(CRY.shouts) * (++this.called >= CRY.soon ? CRY.longer : 1);
+    }
     return out;
   }
 

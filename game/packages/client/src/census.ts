@@ -30,8 +30,8 @@ export function tag<T extends THREE.Object3D>(o: T, cat: Category): T {
 /** A kit piece's category from its piece name (tools/kit/kit.json: `edge.wall.straight`, `setpiece.tree-oak`, ...). */
 export function pieceCategory(p: string): Category {
   if (/^(vine\.|setpiece\.(tree|bush|lavender|meadow-(?!ruin)|flowerbed|topiary|grass))/.test(p)) return 'foliage';
-  if (/^(dress\.(lamp|lantern-post|cap-lantern|hook-lamp)$|vignette\.lamp)/.test(p)) return 'lamps';
-  if (/^(building\.|setpiece\.(library|workshops|great-hall|hall-half|greenhouse|stills|boiler-house|infirmary-tent|[a-z-]*tower$))/.test(p)) return 'buildings';
+  if (/^(dress\.(lamp|lantern-post|cap-lantern|hook-lamp|lamp-post)$|vignette\.lamp)/.test(p)) return 'lamps';
+  if (/^(building\.|setpiece\.(library|workshops|great-hall|hall-half|greenhouse|stills|boiler-house|infirmary-tent|[a-z-]*tower$)|dress\.(farmhouse|barn|inn|townhouse|woodland-hut)$)/.test(p)) return 'buildings';
   if (/^(edge|sweep)\.kerb|^(connector|cliff|ground)\./.test(p)) return 'ground';
   if (/^(edge|sweep|joint|arch|fence)\./.test(p)) return 'walls';
   if (p.startsWith('fall.')) return 'water';

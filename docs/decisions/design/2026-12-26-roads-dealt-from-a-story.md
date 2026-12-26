@@ -25,7 +25,9 @@ Places and who is at them: `STOPS` in `game/packages/sim/src/trip-stops.ts`. Sto
 
 **Third round (2026-12-26).** Leaving the road should be worth it (Magne: not following the road "should be valid"), and until now the wood closed in 11 u beside it. Each road has two to four clearings, 28 u up the screen from it with a trodden path in, and one quiet thing to find in each: nobody to fight, no reward and no message. Rewards wait for how wizards grow. `FINDS` in `tools/wilds/places.mjs` holds them.
 
+**Fourth round (2026-12-26).** The villages, the shadow town, the goblins' camps, the dig and the graves are built from the art director's own models (37 of them, made from paintings over the game's pictures), and none of the academy's houses, lamps and roofed wells stand on these roads any more. Village houses stand with their fronts to the road round a trodden square; south of the road they stand further off, because a roof hides as much ground behind it as it is high. The camps are walled with stolen doors on the side they are afraid of. Not in: the art director's stilt hut, bell house, skull and stone giant.
+
 **Open.**
-- The look. No region is settled. The goblins' and the cult's tents, the headstones and open graves, the banner, the tripod and the toll bar are the art direction's first models for these roads (2026-12-26); the user hasn't judged them. Trees, houses and fences are still what the game already has.
+- The look. No region is settled. The tents, graves, houses, camp walls, lamps and the rest of the roads' own pieces (`tools/kit/fit_wilds.py`) are the art direction's first models for these roads (2026-12-26); the user hasn't judged them. Trees and field walls are still what the game already has.
 - How strong the enemies should be for the wizard who comes: that waits for how wizards grow.
 - Only test wizards have walked the new roads. They say that a road can be finished, not that it is fun.

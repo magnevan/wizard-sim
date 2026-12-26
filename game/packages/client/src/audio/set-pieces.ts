@@ -1,12 +1,12 @@
 /**
  * What the big things along the opening's second half sound like: the quarry's hammer, the haul road's wagons, the lighthouse's
- * source running wild and its bolts, the court's loose ring and its portals, and each wizard's letter. Pure: it reads the sim's state against what the last shown step saw,
+ * source running wild and its bolts, the goblins' floes, the court's loose ring and its portals, and each wizard's letter. Pure: it reads the sim's state against what the last shown step saw,
  * as the director's own watchers do, so a change made inside a replay is heard at the next shown step and nothing sounds twice.
  * No wall muffles them: they stand in or against rock of their own (the source in its tower, a wagon on the cliff).
  * why: design/2026-12-24-sounds-of-the-second-half
  */
-import { BAY, BS_BEND, CF, FIGHT, ICE, ICE_PHASE, IS, LAMP_PHASE, MAIN_PHASE, MAX_WALLS, STORM_EDGES, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, harborPhase, inlandAt, isEnemyGlass, isHarbor, lampPhase, lanternAt, lanternFor, mainGateAt, mainPhase, onRing, ringPhase, wagonOf, waveCrest, waveEvery, waveReach, westLamps, WAVE, WAVE_GO, byStore, edgeOn, type World } from '@wizard-sim/sim';
-import { composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeCrystalWild, composeHammerBlow, composeHammerRise, composeLetterLift, composeLetterOpen, composePortalRip, composePortalSnap, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
+import { BAY, FL, FLOES, benchAt, HS, MAX_SEATS, floeAt, floeBroke, goingHome, homeDusk, rideIn, roadBreaks, BS_BEND, CF, FIGHT, ICE, ICE_PHASE, IS, LAMP_PHASE, MAIN_PHASE, MAX_WALLS, STORM_EDGES, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, harborPhase, inlandAt, isEnemyGlass, isHarbor, lampPhase, lanternAt, lanternFor, mainGateAt, mainPhase, onRing, ringPhase, wagonOf, waveCrest, waveEvery, waveReach, westLamps, WAVE, WAVE_GO, byStore, edgeOn, type World } from '@wizard-sim/sim';
+import { composeCheer, composeCheerAfter, composeEvening, composeFloeGrind, composeFloeSinks, composeRoadOpens, composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeCrystalWild, composeHammerBlow, composeHammerRise, composeLetterLift, composeLetterOpen, composePortalRip, composePortalSnap, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
 import { LETTER } from '../letter-beats';
 import type { Listener, Rand } from './variation';
 
@@ -26,6 +26,12 @@ const LIFTS = T(QUARRY.beat - QUARRY.rises - QUARRY.falls);
 const DOORS = T(BAY.doors.waits + BAY.doors.swings - 0.75);
 /** Ticks into the wide portal's hauling at which the soldiers' boots are heard. */
 const BOOTS = T(1.1);
+/** Ticks before a floe is at rest that its edge is heard on the stones, and after it that it is heard going under. */
+const GRINDS = T(0.2), SINKS = T(1.5);
+/** s into the breaking up of what shuts the haul road at which it is heard: its big crack is a second later. */
+const OPENS = 0.25;
+/** s after the first lantern has caught that the graduates cheer, and the older hands after them. */
+const CHEERS = [1.3, 5] as const;
 /** What one blow takes out of an enemy's pane, at the least: a beam that drains it a little each tick is no blow. */
 const KNOCK = 0.9;
 
@@ -44,14 +50,16 @@ export const hushed = (w: World): boolean => courtHush(w) && w.ring!.state[RS.t]
 
 export class SetPieces {
   /** What the last shown step saw; null before the first, when nothing has changed yet. */
-  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[]; rifts: number[]; wide: boolean; lit: number[]; lamp: number; steps: number; gate: number; doors: number; out: number; boots: number; wave: number; panes: number[] } | null = null;
+  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[]; rifts: number[]; wide: boolean; lit: number[]; lamp: number; steps: number; gate: number; doors: number; out: number; boots: number; wave: number; floes: number[]; broke: boolean[]; road: number; joy: number; panes: number[] } | null = null;
 
   /** The tick the last wave was heard: walking along the edge doesn't bring the next one early. */
   private washed = -Infinity;
+  /** The tick the first lantern caught at home; 0: none has. */
+  private first = 0;
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = null; this.washed = -Infinity; }
+  reset(): void { this.was = null; this.washed = -Infinity; this.first = 0; }
 
   /** After each shown step: what has just happened. `me`: the wizard whose ears these are, for what is all along a shore. */
   step(w: World, me = 0): Beat[] {
@@ -66,6 +74,8 @@ export class SetPieces {
       beat: q ? q[QS.beat] : 0, bolts: l ? l[LS.bolts] : 0, falter: l ? l[LS.falter] : 0, ring: ringPhase(w),
       // (it is aimed at somebody for the last moment before it falls)
       aim: l && l[LS.next] <= T(LAMP.picks) ? l[LS.aim] : 0, next: l ? l[LS.next] : 0,
+      floes: isHarbor(w) && w.floes ? FLOES.lands.map((_, k) => w.floes!.state[FL.in + k]) : [], broke: isHarbor(w) && w.floes ? FLOES.lands.map((_, k) => floeBroke(w, k)) : [], road: roadBreaks(w),
+      joy: this.joy(w),
       rifts: w.magic ? [...w.magic.st] : [], wide: !!w.court && w.court.state[CF.phase] !== FIGHT.near,
       lit: w.home ? Array.from(w.seats.active, (_, s) => lanternFor(w, s)) : [],
       wagons: w.wagons ? WAGON.at.map((_, k) => wagonOf(w, k).phase) : [],
@@ -87,6 +97,14 @@ export class SetPieces {
     if (was.doors >= 0 && was.doors < DOORS && now.doors >= DOORS) { const [x, y] = byStore(w, BAY.door); out.push({ x, y, make: composeDoorsShut }); }
     if (now.out > was.out && now.out < Infinity) { const at = westLamps(w.def)[now.out - 1]; if (at) out.push({ x: at[0], y: at[1], make: () => composeLampOut(r) }); }
     if (sea && now.wave > was.wave && w.clock[0] - this.washed > waveEvery() / 2) { this.washed = w.clock[0]; out.push({ x: sea.x, y: sea.y, make: () => composeWave(r) }); }
+    now.floes.forEach((t, k) => {
+      if (now.broke[k]) { const at = was.broke[k] === false ? floeAt(w, k) : undefined; if (at) { const [x, y] = byStore(w, at); out.push({ x, y, make: composeFloeSinks }); } return; }
+      const before = was.floes[k] ?? 0, passes = (at: number): boolean => before < at && t >= at && t - before < T(1), lies = rideIn(k) + 1, [x, y] = byStore(w, FLOES.lands[k].rests);
+      if (passes(lies - GRINDS)) out.push({ x, y, make: composeFloeGrind });
+      if (passes(lies + SINKS)) out.push({ x, y, make: composeFloeSinks });
+    });
+    if (was.road < OPENS && now.road >= OPENS && now.road < 1) { const [x0, y0, x1, y1] = BAY.road, [x, y] = byStore(w, [(x0 + x1) / 2, (y0 + y1) / 2]); out.push({ x, y, gain: 1.4, make: composeRoadOpens }); }
+    CHEERS.forEach((at, n) => { const m = was.joy >= 0 && was.joy < at && now.joy >= at ? benchAt(w) : undefined; if (m) out.push({ x: m.x - 3, y: m.y + 1, make: n ? composeCheerAfter : composeCheer }); });
     if (was.boots >= 0 && was.boots < BOOTS && now.boots >= BOOTS) { const i = c![CF.friends] - 1; if (i >= 0) out.push({ x: w.bodies.x[i], y: w.bodies.y[i], make: composeSoldiers }); }
     now.panes.forEach((hp, k) => {
       const had = was.panes[k] ?? 0, up = hp > 0 && !had;
@@ -119,12 +137,22 @@ export class SetPieces {
     return out;
   }
 
+  /** s since the first lantern caught, -1 before it: counted from that one also if its wizard has left since. */
+  private joy(w: World): number {
+    if (!goingHome(w)) { this.first = 0; return -1; }
+    const t = w.home!.state[HS.t];
+    for (let s = 0; s < MAX_SEATS; s++) if (w.home!.seat[s] && (!this.first || w.home!.seat[s] < this.first)) this.first = w.home!.seat[s];
+    return this.first ? (t - this.first) / T(1) : -1;
+  }
+
   /** What should be sounding now. */
   hums(w: World, l: Listener): Hum[] {
     const out: Hum[] = [];
     const add = (id: string, x: number, y: number, gain: number, plan: () => Plan): void => { if (Math.min(Math.hypot(x - l.cx, y - l.cy), Math.hypot(x - l.earX, y - l.earY)) <= HEARD) out.push({ id, x, y, gain, plan }); };
     if (w.quarry && beating(w) && w.quarry.state[QS.beat] >= LIFTS) add('hammer|rise', ...bySlab(w, [0, 0]), 1, composeHammerRise);
     if (w.lamp && lampWild(w) && !w.lamp.state[LS.falter]) add('crystal|wild', ...lampAt(w), 1, () => composeCrystalWild(this.rand));
+    // (all round you, as the evening is)
+    if (goingHome(w) && homeDusk(w) > 0.05) add('home|evening', l.cx, l.cy, homeDusk(w), () => composeEvening(this.rand));
     if (w.wagons) for (let k = 0; k < WAGON.at.length; k++) {
       const g = wagonOf(w, k);
       // its wheels are as loud as it is fast, and the two don't sound alike

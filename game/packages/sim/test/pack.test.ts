@@ -30,6 +30,14 @@ describe('the pack', () => {
     expect(packHas(w, 'bell')).toBe(0);
   });
 
+  it('leaves the count alone for what is no whole number', () => {
+    const w = room(1, undefined, 3, 'trip');
+    for (const n of [NaN, 0.5, 1.5, Infinity]) {
+      packSet(w, 'bell', n);
+      expect([packGive(w, 'bell', n), packTake(w, 'bell', n), packHas(w, 'bell')]).toEqual([0, false, 2]);
+    }
+  });
+
   it('is rolled back and hashed with the rest', () => {
     const w = room(1, undefined, 3, 'trip4'), was = snapshot(w), hash = hashWorld(w);
     packGive(w, 'coin', 7);

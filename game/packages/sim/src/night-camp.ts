@@ -34,7 +34,7 @@ export const NIGHT = {
   /** The chance that somebody comes. */
   comes: 1,
   /** u from the fire that they are when you wake: heard or seen; caught in a snare; come in where nothing was set; and all round a camp with nothing set at all. */
-  far: 15, caught: 9, near: 6.5, amid: 5,
+  far: 15, caught: 9, near: 8, amid: 5,
   /** u between them as they come in. */
   apart: 1.8,
   /** u from the fire's middle that is clear of its logs. */

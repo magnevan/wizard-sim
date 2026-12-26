@@ -217,6 +217,8 @@ export function settled(kit: Kit): Kit {
 export function useKit(el: ElementName, kit: Kit | null): void {
   if (kit) live[el] = kit; else delete live[el];
 }
+/** Is an element's kit the game's own, not one under trial? */
+export const isBuiltIn = (el: ElementName): boolean => !!live[el] && live[el] === (BUILT_IN_KITS as Partial<Record<ElementName, Kit>>)[el];
 export const kitOf = (el: ElementName | undefined): Kit | undefined => (el ? live[el] : undefined);
 
 /** Layers to a plan. `rate` and `gain` are the spell's own, from its rune count. */

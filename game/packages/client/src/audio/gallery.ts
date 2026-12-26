@@ -139,7 +139,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'cries', group: 'bodies', title: 'Goblins charge', blurb: 'What they call out as they come through a portal; the last is a brute.', steps: (r) => [once(composeCry('goblin', 0, 1, 0)), once(composeCry('goblin', 3, 1.05, 0), 1.2), once(composeCry('goblin', 1, 0.96, 0), 2.6), once(composeCry('brute', 0, 1, 0), 4), once(composeHit(null, 8, r, true, false, 'swarmer'), 5.6)] },
   { id: 'foot-brute', group: 'bodies', title: 'Brute footsteps', blurb: 'Slower and much heavier.', steps: (r) => [0, 0.6, 1.2].map((at) => once(composeFootstep(r, 'brute'), at)) },
   { id: 'wall-break', group: 'bodies', title: 'Rock wall breaks', blurb: 'A wall giving way.', steps: (r) => [once(composeRockBreak(r))] },
-  { id: 'blink', group: 'bodies', title: 'Blink', blurb: 'A pop and a flutter.', steps: () => [once(composeBlink())] },
+  { id: 'blink', group: 'bodies', title: 'Blink', blurb: 'A cloak snapping shut.', steps: () => [once(composeBlink())] },
 
   ...ENEMY_KINDS.map((k): Item => ({ id: `enemy-${k}`, group: 'enemies', title: ENEMY_TITLE[k], blurb: 'Its wind-up, then its blow. The wind-up is your warning.', steps: (r) => [once(composeTelegraph(k, r)), once(composeStrike(k, r), 0.62)] })),
 

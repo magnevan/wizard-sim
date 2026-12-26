@@ -4,7 +4,7 @@ import { ARCH, BTN, CAMP_ACT, EL, hashWorld, HOUR, KIND, markerOf, MAX_SEATS, NI
 import { wayTo } from '../src/nav';
 import { foes as everybody, room as roomOf } from './trip-walk';
 
-const ROADS: Room[] = ['trip3', 'trip4'];
+const ROADS: Room[] = ['trip2', 'trip3', 'trip4', 'trip5', 'trip6'];
 /** The night's visitors: the road's own are laid near the camp too. */
 const foes = (w: World): number[] => everybody(w).filter((i) => w.trip!.stop[i] === NIGHT_VISITOR);
 type Inputs = Partial<Record<number, Partial<PlayerInput>>>;

@@ -21,23 +21,26 @@ export const newPack = (): Pack => ({ n: Uint16Array.from(ITEMS, (t) => t.start)
 /** How many of an item the party has. */
 export const packHas = (w: World, item: ItemId): number => w.pack?.n[slotOf(item)] ?? 0;
 
-/** Makes it exactly `n`, or as near as the cap allows. */
+/** Makes it exactly `n` (whole), or as near as the cap allows. */
 export function packSet(w: World, item: ItemId, n: number): void {
   const k = slotOf(item);
-  if (w.pack) w.pack.n[k] = Math.max(0, Math.min(ITEMS[k].cap, Math.floor(n)));
+  if (w.pack && Number.isInteger(n)) w.pack.n[k] = Math.max(0, Math.min(ITEMS[k].cap, n));
 }
 
-/** Puts up to `n` in. Returns how many fitted. */
+/** Is this a number of things? */
+const count = (n: number): boolean => Number.isInteger(n) && n >= 0;
+
+/** Puts up to `n` (whole) in. Returns how many fitted. */
 export function packGive(w: World, item: ItemId, n: number): number {
   const had = packHas(w, item);
-  packSet(w, item, had + Math.max(0, n));
+  if (count(n)) packSet(w, item, had + n);
   return packHas(w, item) - had;
 }
 
-/** Takes `n` out, or nothing if there aren't that many. Returns whether it did. */
+/** Takes `n` (whole) out, or nothing if there aren't that many. Returns whether it did. */
 export function packTake(w: World, item: ItemId, n = 1): boolean {
   const had = packHas(w, item);
-  if (!w.pack || n < 0 || had < n) return false;
+  if (!w.pack || !count(n) || had < n) return false;
   packSet(w, item, had - n);
   return true;
 }

@@ -25,7 +25,7 @@ import { openReach, openers } from './auras';
 import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
-import { AIM_UNIT, BTN, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
+import { AIM_UNIT, BTN, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
@@ -483,7 +483,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, inp.press1 - 1, i);
   else if (inp.press0 === WARD_CLICK.worn) dismissWard(w, i, i, inp.press1 - 1);
   else if (inp.press0 === MERCHANT_CLICK) tickBuying(w, i, inp);
-  else {
+  else if (inp.press0 !== CAMP_PRESS) {
     if (!chooseElement(w, i, inp.press0)) pressElement(w, i, inp.press0);
     if (!chooseElement(w, i, inp.press1)) pressElement(w, i, inp.press1);
   }

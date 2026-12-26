@@ -154,6 +154,8 @@ export interface Mode {
   sheltered?(w: World, i: number): boolean;
   /** Seat i's most runes of element id (never Ice, which has no pool). Default: the config's. */
   runeMax?(w: World, i: number, id: number): number;
+  /** The share of seat i's own health that something of the mode adds to it (a camp's meal), shown as a Life ward's is. */
+  extraLife?(w: World, i: number): number;
   /** Seat i's regen R in runes per second, or undefined for the config's. */
   regen?(w: World, i: number): number | undefined;
   /** Runes a second that the place itself adds to seat i's element id while that pool isn't full, on top of its share of R. */

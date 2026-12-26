@@ -372,12 +372,12 @@ export function heldBindings(w: World, seat: number): number {
 }
 
 /**
- * Brings seat i's max health in line with its wards: wardLife of its normal max a Life rune while it stands up. What is added
+ * Brings seat i's max health in line with its wards, and with what its mode adds (Mode.extraLife): wardLife of its normal max a Life rune while it stands up. What is added
  * starts empty (casting the ward heals a little, structures.ts putWard), and only health above the new max is lost when it goes. why: design/2026-12-23-life-ward-raises-max-health
  */
 export function settleWardLife(w: World, i: number): void {
   const b = w.bodies, s = w.seats, normal = normalHp(w, i);
-  const extra = s.active[i] && !b.downed[i] ? normal * STRUCT.wardLife * wardLife(w, i) : 0;
+  const extra = s.active[i] && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (w.mode.extraLife?.(w, i) ?? 0)) : 0;
   if (Math.abs(extra - s.lifeHp[i]) < 1e-6) return;
   b.maxHp[i] = normal + extra; s.lifeHp[i] = extra;
   b.hp[i] = Math.min(b.hp[i], b.maxHp[i]);

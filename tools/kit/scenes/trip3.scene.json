@@ -405,7 +405,7 @@
     {"id": "great-lantern-39", "kind": "vignette", "piece": "dress.great-lantern", "at": [163.46, 125.32], "front": "S", "name": "a great lantern, gone out"},
     {"id": "dead-lanterns-40", "kind": "vignette", "piece": "dress.dead-lanterns", "at": [161.26, 126.32], "front": "S"},
     {"id": "dead-lanterns-41", "kind": "vignette", "piece": "dress.dead-lanterns", "at": [165.76, 126.02], "front": "E"},
-    {"id": "lamplighter-ladder-42", "kind": "vignette", "piece": "dress.lamplighter-ladder", "at": [166.76, 128.02], "front": "S"},
+    {"id": "lantern-post-42", "kind": "vignette", "piece": "dress.lantern-post", "at": [164.76, 124.62], "front": "S"},
     {"id": "tree-birch-43", "kind": "setpiece", "piece": "setpiece.tree-birch", "at": [159.96, 123.82], "front": "S"},
     {"id": "tree-birch-44", "kind": "setpiece", "piece": "setpiece.tree-birch", "at": [166.66, 123.62], "front": "S"},
     {"id": "glade-2", "kind": "marker", "at": [125.31, 81.83]},

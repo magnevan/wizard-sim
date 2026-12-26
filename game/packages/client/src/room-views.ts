@@ -45,7 +45,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
-  // (what waits along the road you see as you walk; only the night camp says what can be done there)
+  // (what waits along the road you see as you walk; only a camp has something to say)
   trip: { banner: (k, w, t) => k.prompt(nightPrompt(w, k.seat()), t) },
   road: { banner: (k, w, t) => k.prompt(nightPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },

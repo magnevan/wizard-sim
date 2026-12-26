@@ -4,7 +4,7 @@
  *
  * Bindings follow the skeleton and the Atlas: hold LMB to walk toward the cursor; RMB Force (hold to
  * channel or charge); Shift+LMB Place (drag to draw); Space Self; Shift+RMB Weapon (the burst on release, the ring aimed
- * at yourself); X Use. A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
+ * at yourself); X Use; C make camp. A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
  * other button before letting go changes a Place to a Weapon cast or back;
  * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
@@ -13,7 +13,7 @@
  * drawn on the floor while you hold them (a burst, a wall, a turret), always go by the ground, but for one thing: a burst with
  * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
  */
-import { AIM_UNIT, BTN, CAST_ID, EL, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
@@ -40,7 +40,7 @@ export class KeyboardMouse {
   private onHud = false;
   /** When the HUD took that press (event time, ms). */
   private hudSince = 0;
-  /** Clicks on the HUD's wards not sent yet: [WARD_CLICK kind, the other wizard's seat]. */
+  /** Clicks on the HUD's wards not sent yet: [WARD_CLICK kind, the other wizard's seat]; and the camp key, [CAMP_PRESS, -1]. */
   private wardClicks: [number, number][] = [];
   private sx = 0;
   private sy = 0;
@@ -56,6 +56,7 @@ export class KeyboardMouse {
       if (e.code === 'Escape') { this.held |= BTN.clear; this.tapClear = true; }
       if (e.code === 'Space') this.held |= BTN.self;
       if (e.code === 'KeyX') { this.held |= BTN.use; this.tapUse = true; }
+      if (e.code === 'KeyC') this.wardClicks.push([CAMP_PRESS, -1]);
     });
     addEventListener('keyup', (e) => {
       if (e.code === 'Escape') this.held &= ~BTN.clear;

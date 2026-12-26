@@ -8,11 +8,12 @@
  *   Earth: LB + RB, or D-pad down.
  *   RT Force (hold to channel or charge). LT Place. RB Self. LB + RT Weapon. The ring (the burst aimed at yourself) has no
  *   pad gesture yet: the reticle never comes closer than AIM_MIN. Planned: the burst with the right stick centred.
+ *   Pressing the left stick: Use. D-pad up: make camp.
  *   Back clears the queue. Start (Options) opens the Esc menu (menu.ts).
  *   Any button but Start, freshly pressed on an unseated pad, joins the next free seat.
  */
 import { toX, toY } from './iso-world';
-import { AIM_UNIT, BTN, elementId, quantize, type PlayerInput } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAMP_PRESS, elementId, quantize, type PlayerInput } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 
 export interface PadState { buttons: boolean[]; axes: number[] }
@@ -61,7 +62,7 @@ export function padStep(mem: PadMemory, cur: PadState): PlayerInput {
   if (tilt > 0) { const d = AIM_MIN + (AIM_MAX - AIM_MIN) * Math.min(1, tilt) ** 2; mem.aimX = (rx / tilt) * d; mem.aimY = (ry / tilt) * d; }
   const [mx, my] = screenStick(stick(cur.axes, 0, MOVE_DEADZONE));
   mem.prev = cur;
-  return quantize({ buttons, press0: presses[0] ?? 0, press1: presses[1] ?? 0, moveX: mx * 127, moveY: my * 127, aimX: mem.aimX / AIM_UNIT, aimY: mem.aimY / AIM_UNIT });
+  return quantize({ buttons, ...(pressed(PAD.UP) ? { press0: CAMP_PRESS, press1: 0 } : { press0: presses[0] ?? 0, press1: presses[1] ?? 0 }), moveX: mx * 127, moveY: my * 127, aimX: mem.aimX / AIM_UNIT, aimY: mem.aimY / AIM_UNIT });
 }
 
 /** Snapshot navigator.getGamepads()[i] (null when unplugged). */

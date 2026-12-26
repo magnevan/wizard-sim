@@ -3,7 +3,7 @@
  * are, and when each is shown pressed. The presses play in order, over and over; one to hold stays down while a bar under it
  * fills. prompt-panel.ts draws them.
  */
-export type Key = 'fire' | 'water' | 'cold' | 'lightning' | 'earth' | 'life' | 'shield' | 'sigil' | 'arcane' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'circle' | 'you';
+export type Key = 'fire' | 'water' | 'cold' | 'lightning' | 'earth' | 'life' | 'shield' | 'sigil' | 'arcane' | 'shift' | 'space' | 'rmb' | 'lmb' | 'x' | 'c' | 'circle' | 'you';
 export type Token = { key: Key; hold?: boolean } | 'then' | 'plus';
 
 /** Seconds each press is shown for: a tap, and a hold. And a rest before it starts over. */

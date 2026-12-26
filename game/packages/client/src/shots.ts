@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { NIGHT_PHASE, NIGHT_VISITOR, NS, nightPhase, ringWorks, freeBindings, HOME_LONG, homeFor, homeLamp, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, castTime, FIGHT, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
+import { CAMP_PRESS, NIGHT_PHASE, NIGHT_VISITOR, NS, nightBed, nightFire, nightLookout, nightPhase, nightSide, ringWorks, freeBindings, HOME_LONG, homeFor, homeLamp, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, castTime, FIGHT, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
 import { tugging } from './view3d/portal';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
@@ -43,8 +43,8 @@ type HomeMoment = 'road' | 'passage' | 'court' | 'lantern' | 'letter';
 const FIGHT_MOMENTS = ['glass', 'first', 'wide', 'bites', 'pours', 'friends', 'fists', 'last', 'bram', 'her'] as const;
 /** The court's ring: the party coming on to the round steps, the sergeant with her shoulder to it, the portals with their casters beaten, her first shove, struck by Earth (`one`: once, `three`: the last time), what glances off it, and Arcane as it comes; then the last fight's. */
 type RingMoment = 'arrive' | 'works' | 'ajar' | 'shove' | 'one' | 'glance' | 'three' | 'arcane' | (typeof FIGHT_MOMENTS)[number];
-/** A night camp (sim night-camp.ts): as it is found, lit, everything set, woken by the bells, by the watch, with nothing set, and the morning. */
-type NightMoment = 'found' | 'lit' | 'set' | 'bells' | 'watch' | 'open' | 'morning';
+/** A night camp (sim night-camp.ts): as one asks the other, just set up, everything set, woken by the bells, by the watch, with nothing set, and the morning. */
+type NightMoment = 'ask' | 'lit' | 'set' | 'bells' | 'watch' | 'open' | 'morning';
 interface ShotCast { spell: string; at: [number, number]; lag?: number }
 
 const SHOTS: Record<string, Shot> = {
@@ -249,9 +249,9 @@ const SHOTS: Record<string, Shot> = {
   // the dead and the sun cult (sim foes.ts): the row, or &at=cult and &at=dead; nobody does anything, &shotTicks= runs it on
   foes: { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
-  // a night camp on a generated road (stageNight): as the party finds it; lit; everything set and supper on, about to sleep; woken with
+  // a night camp on a generated road (stageNight): as one asks the other; just set up; everything set and supper on, about to sleep; woken with
   // the bells set, on watch behind a snare, and with nothing set; and the morning after
-  'night-found': { room: 'trip4', wiz: [], gob: [], night: 'found' }, 'night-lit': { room: 'trip4', wiz: [], gob: [], night: 'lit' }, 'night-set': { room: 'trip4', wiz: [], gob: [], night: 'set' },
+  'night-ask': { room: 'trip4', wiz: [], gob: [], night: 'ask' }, 'night-lit': { room: 'trip4', wiz: [], gob: [], night: 'lit' }, 'night-set': { room: 'trip4', wiz: [], gob: [], night: 'set' },
   'night-bells': { room: 'trip4', wiz: [], gob: [], night: 'bells' }, 'night-watch': { room: 'trip4', wiz: [], gob: [], night: 'watch' }, 'night-open': { room: 'trip4', wiz: [], gob: [], night: 'open' },
   'night-morning': { room: 'trip4', wiz: [], gob: [], night: 'morning' },
   trip: { room: 'trip', wiz: [], gob: [], stand: true },   // the road through generated land as it starts (sim trip.ts)
@@ -653,16 +653,21 @@ function stageRoad(world: World, view: View3D, ticks: number): () => void {
   return next;
 }
 
+/** The spot on trip4's road where the camp's shots make theirs (the marker way-<n>). */
+const CAMP_WAY = 15;
 /** A night camp, played up to one of its moments by a party that is put at each thing it uses, then `ticks` more. Returns its next tick. */
 function stageNight(world: World, view: View3D, moment: NightMoment, ticks: number): () => void {
   const b = world.bodies, n = world.night!;
-  const next = (use = -1): void => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, (_, s) => ({ ...NO_INPUT, aimX: 1, buttons: s === use ? BTN.use : 0 }))); view.afterStep(world); };
-  const at = (s: number, id: string, dx = 0, dy = 0): void => { const m = markerOf(world.def, `night-${id}`)!; b.x[s] = m.x + dx; b.y[s] = m.y + dy; next(); };
+  const next = (use = -1, camp = -1): void => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, (_, s) => ({ ...NO_INPUT, aimX: 1, buttons: s === use ? BTN.use : 0, press0: s === camp ? CAMP_PRESS : 0 }))); view.afterStep(world); };
+  const at = (s: number, id: string, dx = 0, dy = 0): void => { const k = +id.slice(-1), m = id === 'fire' ? nightFire(world)! : id === 'lookout' ? nightLookout(world) : id.startsWith('bed') ? nightBed(world, k) : nightSide(world, k); b.x[s] = m.x + dx; b.y[s] = m.y + dy; next(); };
   const use = (s: number, id: string, times = 1): void => { at(s, id); for (let k = 0; k < times; k++) { next(s); next(); } };
   const until = (phase: number): void => { for (let k = 0; k < T(30) && nightPhase(world) !== phase; k++) next(); };
-  if (moment === 'found') { at(0, 'from'); at(1, 'from', 1.6, 0.6); }
-  else {
-    at(1, 'fire', -2, 2.6); at(0, 'fire', 0.7, 2); next(0); next();
+  const way = markerOf(world.def, `way-${CAMP_WAY}`)!, press = (s: number): void => { next(-1, s); next(); };
+  for (let k = 0; k < T(0.5); k++) { for (const s of [0, 1]) { b.x[s] = way.x + s * 1.6; b.y[s] = way.y + s * 0.6; } next(); } // (until the ways round them are known)
+  press(0);
+  if (moment !== 'ask') {
+    press(1);
+    at(1, 'fire', -2, 2.6); at(0, 'fire', 0.7, 2);
     n.state[NS.side] = 1;
     if (moment !== 'lit') {
       if (moment !== 'open') use(1, 'side-0', moment === 'bells' ? 1 : 2);

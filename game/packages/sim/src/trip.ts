@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
+import { daysShare, newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
 import { newPack } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -536,8 +536,8 @@ function along(w: World): number {
   return t.far[0];
 }
 function tickHour(w: World): void {
-  const far = along(w), h = TRIP.hours;
-  if (nightHasHour(w)) return; // (night, and the morning after it: night-camp.ts)
+  const far = daysShare(w, along(w)), h = TRIP.hours;
+  if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
   w.day!.pos[0] = Math.min(Math.max(due, w.day!.pos[0]), w.day!.pos[0] + 1 / T(TRIP.hourTakes));

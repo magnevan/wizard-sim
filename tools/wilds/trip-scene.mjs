@@ -132,8 +132,6 @@ for (let q = 0; q < 1500 && glades.length < GLADE.most; q++) {
   glades.push({ id: 'glade', i, r: GLADE.r, level: levelAt[i], ux, uy, nx: uy * side, ny: -ux * side, x, y, on: road[i] });
 }
 glades.sort((a, b) => a.i - b.i);
-// where the party can camp for the night (places.mjs nightcamp): the clearing nearest to three quarters of the way, when the light is going and a stop or two is still ahead
-const nightAt = laid ? -1 : glades.reduce((best, g, n) => (best < 0 || Math.abs(g.i / last - 0.75) < Math.abs(glades[best].i / last - 0.75) ? n : best), -1);
 /** u from a point to the nearest clearing's edge or the edge of the way into it, below 0 inside. */
 const gladeD = (x, y) => Math.min(1e9, ...glades.map((g) => { const t = clamp(((x - g.on[0]) * g.nx + (y - g.on[1]) * g.ny) / GLADE.off, 0, 1); return Math.min(dist([g.x, g.y], [x, y]) - g.r, dist([g.on[0] + g.nx * t * GLADE.off, g.on[1] + g.ny * t * GLADE.off], [x, y]) - GLADE.way); }));
 const gladeOf = (x, y) => (gladeD(x, y) < 7 ? glades.reduce((a, b) => (dist([a.x, a.y], [x, y]) < dist([b.x, b.y], [x, y]) ? a : b)) : null);
@@ -279,7 +277,7 @@ const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
-const say = lay({ glades, nightAt, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ glades, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];

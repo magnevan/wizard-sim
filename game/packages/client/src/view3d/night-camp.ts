@@ -1,11 +1,13 @@
 /**
- * The camp the party makes for the night (sim night-camp.ts), beyond what the scene lays there: bedrolls, the stakes at each way in
+ * The camp the party makes for the night (sim night-camp.ts), all of it laid out here since no scene knows where it will be: the fire's log (campfire.ts lays the rest and burns it), the stone and the
+ * lookout's log, bedrolls, the stakes at each way in
  * with what has been set between them, the pot over the fire while somebody cooks, and the fire's light on everything round it. That
  * light is a number the world's lit materials read (world/mood.ts mdFire): a lamp more in the scene would build every shader again.
  */
 import * as THREE from 'three';
-import { HOUR, MAX_SEATS, NIGHT_PHASE, NIGHT_SIDES, bellAt, cameBy, cook, markerOf, nightFire, nightPhase, nightSide, snareAt, type World } from '@wizard-sim/sim';
+import { HOUR, MAX_SEATS, NIGHT_SIDES, bellAt, cameBy, cook, nightBed, nightFire, nightLookout, nightSide, nightStone, snareAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { kitModel } from '../world/kit-render';
 import { MOOD_U, moodLitAll } from '../world/mood';
 
 /** The fire's light in the evening and at night: beside the sky's, the same fire does more in the dark. */
@@ -74,16 +76,27 @@ export class NightCampView {
   private pot = pot();
   private lit = 0;
   private t = 0;
-  private laidFor: World['def'] | null = null;
+  /** Where the fire of the camp that is laid out here lies, u. */
+  private laidAt = [NaN, NaN];
 
   constructor(private parent: THREE.Object3D) { this.group.name = 'night-camp'; }
 
   hide(): void { this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
 
   private lay(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
-    this.laidFor = w.def; this.group.clear(); this.ways = [];
     const f = nightFire(w)!;
-    for (let n = 0; n < MAX_SEATS; n++) { const m = markerOf(w.def, `night-bed-${n}`); if (m) { const o = bedroll(n); o.position.copy(ground(m.x, m.y)); this.group.add(o); } }
+    this.laidAt = [f.x, f.y]; this.group.clear(); this.ways = [];
+    const model = (name: string, m: { x: number; y: number }, size: number, turn: number): void => {
+      const o = kitModel(name);
+      if (!o) return;
+      const g = new THREE.Group(); // (the model's own turn stays its own)
+      g.add(o); g.position.copy(ground(m.x, m.y)); g.rotation.y = turn; g.scale.setScalar(size); this.group.add(g);
+    };
+    const stone = nightStone(w), log = nightLookout(w);
+    model('mossy-log', f, 0.42, 0);
+    model('standing-stone', stone, 0.62, stone.x < f.x ? 0.5 : -0.5); // (its carved ring to the screen)
+    model('mossy-log', log, 0.62, Math.atan2(log.x - f.x, log.y - f.y));
+    for (let n = 0; n < MAX_SEATS; n++) { const m = nightBed(w, n), o = bedroll(n); o.position.copy(ground(m.x, m.y)); this.group.add(o); }
     for (let k = 0; k < NIGHT_SIDES; k++) {
       const m = nightSide(w, k), group = new THREE.Group(), bells = bellCord(), snare = snareLoop();
       group.position.copy(ground(m.x, m.y)); group.rotation.y = Math.atan2(m.x - f.x, m.y - f.y);
@@ -96,17 +109,18 @@ export class NightCampView {
   }
 
   sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3): void {
-    if (this.laidFor !== w.def) this.lay(w, ground);
+    const f = nightFire(w)!;
+    if (this.laidAt[0] !== f.x || this.laidAt[1] !== f.y) this.lay(w, ground);
     if (!this.group.parent) this.parent.add(this.group);
-    const p = nightPhase(w), dt = Math.min(0.1, Math.max(0, t - this.t)), rings = cameBy(w);
+    const dt = Math.min(0.1, Math.max(0, t - this.t)), rings = cameBy(w);
     this.t = t;
     this.pot.visible = cook(w) >= 0;
     this.ways.forEach((way, k) => {
       way.bells.visible = bellAt(w, k); way.snare.visible = snareAt(w, k);
       way.bells.children.forEach((o, n) => { if (o.name === 'bell') o.rotation.x = k === rings ? 0.8 * Math.sin(t * 17 + n * 1.3) * Math.max(0, 1 - w.night!.state[1] / 200) : 0; });
     });
-    this.lit = Math.max(0, Math.min(1, this.lit + (p === NIGHT_PHASE.cold ? -dt : dt)));
-    const f = nightFire(w)!, at = ground(f.x, f.y), hour = w.day?.pos[0] ?? HOUR.dusk;
+    this.lit = Math.max(0, Math.min(1, this.lit + dt));
+    const at = ground(f.x, f.y), hour = w.day?.pos[0] ?? HOUR.dusk;
     // (in the morning's light it is only a fire)
     const k = hour < HOUR.dark ? LIGHT.night : hour >= HOUR.sunset ? LIGHT.dusk : LIGHT.dusk * Math.max(0, 1 - (hour - HOUR.sunrise) / 0.5);
     MOOD_U.mdFire.value.set(at.x, at.y + 1.3, at.z, this.lit * k * (0.92 + 0.05 * Math.sin(t * 9.1) + 0.05 * Math.sin(t * 15.7 + 1.3)));

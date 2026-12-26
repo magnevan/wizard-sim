@@ -23,6 +23,18 @@ float rnd(float k, float salt) {
 }
 `;
 
+const FBM = /* glsl */ `
+float fbm3(vec3 p) { return 0.55 * vnoise3(p) + 0.3 * vnoise3(p * 2.03 + 7.1) + 0.15 * vnoise3(p * 4.1 + 3.3); }
+// fbm3 where only what is over floor0 matters: 0 as soon as the finer octaves can't lift it there
+float fbm3Over(vec3 p, float floor0) {
+  float n = 0.55 * vnoise3(p);
+  if (n + 0.45 <= floor0) return 0.0;
+  n += 0.3 * vnoise3(p * 2.03 + 7.1);
+  if (n + 0.15 <= floor0) return 0.0;
+  return n + 0.15 * vnoise3(p * 4.1 + 3.3);
+}
+`;
+
 export const NOISE = /* glsl */ `
 float fxH3(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 32768); return float(fxPcg(q.x ^ fxPcg(q.y ^ fxPcg(q.z)))) / 4294967296.0; }
 uvec4 fxPcg4(uvec4 v) { uvec4 s = v * 747796405u + 2891336453u; uvec4 w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
@@ -36,16 +48,19 @@ float vnoise3(vec3 p) {
   vec2 y = mix(x.xz, x.yw, u.y);
   return mix(y.x, y.y, u.z);
 }
-float fbm3(vec3 p) { return 0.55 * vnoise3(p) + 0.3 * vnoise3(p * 2.03 + 7.1) + 0.15 * vnoise3(p * 4.1 + 3.3); }
-// fbm3 where only what is over floor0 matters: 0 as soon as the finer octaves can't lift it there
-float fbm3Over(vec3 p, float floor0) {
-  float n = 0.55 * vnoise3(p);
-  if (n + 0.45 <= floor0) return 0.0;
-  n += 0.3 * vnoise3(p * 2.03 + 7.1);
-  if (n + 0.15 <= floor0) return 0.0;
-  return n + 0.15 * vnoise3(p * 4.1 + 3.3);
+${FBM}`;
+
+/**
+ * NOISE's vnoise3 and fbm3 read from a texture (`noise-tex.ts`: give the material its NOISE_U): one read instead of 14
+ * hashes, for a look that takes many samples a pixel. It repeats every 64 cells. why: code/2026-12-26-flame-noise-from-a-texture
+ */
+export const NOISE_TEX = /* glsl */ `
+uniform sampler3D uNoise3;
+float vnoise3(vec3 p) {
+  vec3 c = floor(p), f = p - c;
+  return textureLod(uNoise3, (c + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r;
 }
-`;
+${FBM}`;
 
 export const RAMPS = /* glsl */ `
 // heat 0 (white hot) .. 1 (dark red, going out): art/spray-jet.ts HEAT, in linear light; only the white-hot end is

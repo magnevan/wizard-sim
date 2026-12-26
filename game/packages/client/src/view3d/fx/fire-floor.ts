@@ -24,8 +24,9 @@ import { GroundDecal } from './decal';
 import { ParticleBatch, premulMaterial } from './particles';
 import { FX_U } from './stage';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
-import { BOX_VERT, DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE } from './glsl';
+import { BOX_VERT, DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE_TEX } from './glsl';
 import type { SpellLights } from './lights';
+import { NOISE_U } from './noise-tex';
 
 /** Embers rising off a burning cell at once. */
 const EMBERS_PER_CELL = 2;
@@ -69,7 +70,7 @@ vec2 wander(vec2 p) { return p + 0.22 * vec2(sin(p.y * 2.7 + 2.0 * sin(p.x * 0.9
 
 const GAS_COMMON = /* glsl */ `
 ${HASH}
-${NOISE}
+${NOISE_TEX}
 ${CELL_GLSL}
 ${WANDER}
 uniform sampler2D uChar; uniform float uClock, uGy, uH, uFlare;
@@ -484,7 +485,7 @@ export class FireFloor {
     this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uH: { value: FLAME_H }, uFlare: this.flare };
     for (let i = 0; i < PATCHES; i++) {
       const gy = { value: 0 }, lean = { value: new THREE.Vector2() }, small = { value: 0 }, c = { value: new THREE.Vector3() }, h = { value: new THREE.Vector3(1, 1, 1) };
-      const mesh = gasMesh({ ...this.G, uGy: gy, uLean: lean, uSmall: small, uBoxC: c, uBoxH: h });
+      const mesh = gasMesh({ ...this.G, ...NOISE_U, uGy: gy, uLean: lean, uSmall: small, uBoxC: c, uBoxH: h });
       mesh.visible = i === 0;
       this.patches.push({ mesh, gy, lean, small, c, h });
       this.flames.add(mesh);

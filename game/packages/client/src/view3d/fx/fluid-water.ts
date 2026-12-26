@@ -15,14 +15,14 @@ import { FX_U } from './stage';
 const MOVE = (side: number): string => /* glsl */ `
 layout(location = 0) out vec4 oA;   // place (xyz), seconds left (w; 0: none)
 layout(location = 1) out vec4 oB;   // speed (xyz), how white (w; from 2 on it lies on the floor)
-uniform sampler2D tA, tB, tWind; uniform float uTick, uJet; uniform vec3 uShift, uDirWas, uNozWas;
+uniform sampler2D tA, tB, tWind; uniform float uTick, uJet; uniform vec3 uMoved, uDirWas, uNozWas;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); float k = float(c.x + c.y * ${side});
   vec4 A = texelFetch(tA, c, 0), B = texelFetch(tB, c, 0);
   float r1 = rnd(k, uTick + 1.0), r2 = rnd(k, uTick + 2.0), r3 = rnd(k, uTick + 3.0), r4 = rnd(k, uTick + 4.0), r5 = rnd(k, uTick + 5.0);
   if (A.w <= 0.0) {
     oA = oB = vec4(0.0);
-    if (uBl.w > 0.0) {
+    if (uBl.w > 0.0 && (uOn <= 0.0 || rnd(k, 8.0) < 0.6)) {   // (while its caster also sprays, some are kept for the jet)
       // a nova or burst: thrown up and out from its front, here more, there less
       float a0 = r2 * 2.0 - 1.0, q = a0 * uBlA.y * 6.0, pl = 0.6 * vnoise3(vec3(q, uTime * 5.0, 3.0)) + 0.4 * vnoise3(vec3(q * 2.7, uTime * 11.0, 8.0));
       if (r1 > (1.0 - exp(-uDt * 40.0)) * smoothstep(0.3, 0.5, pl)) return;
@@ -44,7 +44,7 @@ void main() {
     oA = vec4(mix(uNozWas, uNoz, when) + d * go * uDt * (1.0 - when) + vec3(r3 - 0.5, r4 - 0.5, r2 - 0.5) * 0.12 - uOrg, uReach / go * (fill > 0.5 ? 0.4 + 0.35 * r3 : 0.7 + 0.75 * vnoise3(vec3(seat * 6.0, uTime * 7.0, 17.0)) + 0.12 * r3));
     return;
   }
-  vec3 p = A.xyz - uShift * CELL, v = B.xyz; float white = B.w;
+  vec3 p = A.xyz - uMoved, v = B.xyz; float white = B.w;
   A.w -= uDt;
   if (white >= 2.0) { oA = vec4(p + v * uDt, A.w); oB = vec4(v * exp(-uDt * 7.0), white); return; }
   vec3 w = p + uOrg; float far = length(w.xz - uNoz.xz) / uReach, end = smoothstep(0.8, 1.08, far);
@@ -77,7 +77,7 @@ void main() {
   ivec2 c = ivec2(int(aId) % ${side}, int(aId) / ${side}); vec4 A = texelFetch(tA, c, 0), B = texelFetch(tB, c, 0);
   vQ = position.xy; float grain = fract(aId * 0.618), wide = uWide * (0.55 + 0.9 * grain * grain) * smoothstep(0.0, 0.08, A.w);
   vTint = vec3(1.0, min(B.w, 1.0), fract(aId * 0.381)); vZ = 0.0; vLong = 1.0;
-  wide *= mix(1.0, 0.5 + 0.35 * grain, smoothstep(9.0, 4.0, length(B.xyz)) * step(0.5, B.w));   // (what is thrown up is finer than the stream)
+  wide *= mix(1.0, 0.5 + 0.35 * grain, (1.0 - smoothstep(4.0, 9.0, length(B.xyz))) * step(0.5, B.w));   // (what is thrown up is finer than the stream)
   if (A.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = A.xyz + uOrg;
   if (B.w >= 2.0) {   // a splash lying on the floor

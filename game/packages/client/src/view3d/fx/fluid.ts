@@ -339,10 +339,10 @@ void main() {
 }`,
   // sparks: where each is (xyz) and how much of it is left (w)
   spark: /* glsl */ `
-uniform sampler2D tSpark, tWind; uniform float uTick; uniform vec3 uShift;
+uniform sampler2D tSpark, tWind; uniform float uTick; uniform vec3 uMoved;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec4 s = texelFetch(tSpark, c, 0);
-  s.xyz -= uShift * CELL;   // (kept from the box's low corner: half floats are too coarse for the map's own coordinates)
+  s.xyz -= uMoved;   // (kept from the box's low corner: half floats are too coarse for the map's own coordinates)
   float k = float(c.x + c.y * ${SPARKS});
   if (s.w <= 0.0 && uBl.w > 0.0) {
     float a = uBlA.x + (rnd(k, uTick + 1.0) * 2.0 - 1.0) * uBlA.y;
@@ -541,7 +541,7 @@ export class FluidFlame {
     uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
-    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
+    uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uMoved: { value: new THREE.Vector3() }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
     uEmA: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmB: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmV: { value: Array.from({ length: EMITS }, () => new THREE.Vector3()) }, tGround: { value: null as THREE.Texture | null },
     tWind: { value: null as THREE.Texture | null }, tCurl: { value: null as THREE.Texture | null }, tHeat: { value: null as THREE.Texture | null },
     tDiv: { value: null as THREE.Texture | null }, tPress: { value: null as THREE.Texture | null }, tFwd: { value: null as THREE.Texture | null }, tBwd: { value: null as THREE.Texture | null }, tSpark: { value: null as THREE.Texture | null },
@@ -653,7 +653,7 @@ export class FluidFlame {
     this.tick++; this.sinceCast = spray || b ? 0 : this.sinceCast + dt;
     S.uTime.value += dt; S.uDt.value = dt; S.uTick.value = (this.tick % 9973) * 7; S.uFloor.value = floor;
     S.uOn.value = spray ? 1 : 0; S.uBl.value.w = 0;
-    const cell = S.uCell.value, size = WIND.n.clone().multiplyScalar(cell);
+    const cell = S.uCell.value, was = S.uOrg.value.clone(), size = WIND.n.clone().multiplyScalar(cell);
     // its front runs out by itself, also while its caster already sprays
     if (b) {
       const q = this.blastAge / run, left = 1 - q;
@@ -690,6 +690,8 @@ export class FluidFlame {
       const org = this.box.clone().divideScalar(cell).round().multiplyScalar(cell).setY(floor);
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round(); S.uOrg.value.copy(org);
     } else S.uShift.value.set(0, 0, 0);
+    // (as it really moved, for what isn't kept in cells: up and down it follows the floor, by less than a cell at a time)
+    S.uMoved.value.copy(S.uOrg.value).sub(was);
     // what lies on the floor under the box, a texel a cell of wind
     const spots: THREE.Box3[] = [];
     S.uGround.value = ground?.at ? 1 : 0;

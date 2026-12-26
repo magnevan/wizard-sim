@@ -37,7 +37,7 @@
      | sprays | 33 to 37 | 36 to 40 | 32 |
      | novas | 100 to 106 | 43 to 58 | 36 to 40 |
 
-     **Open:** over 900 ticks both fluid runs fell to about half speed partway (at ticks 450 and 270), in passes the fluid doesn't touch too, and today's two runs didn't. One later run was slow before its first fire, which points at the laptop slowing down under load, but nothing has proved it.
+     Over 900 ticks both of these fluid runs fell to about half speed partway, in passes the fluid doesn't touch too. Five longer-watched runs the next day (commit 3cef114, clocks and temperature logged) didn't do it again: the fluid runs averaged 33 to 49 ms a frame by thirds against 46 to 52 for today's, and nothing in them grew. The one slow stretch hit the world's own pass as hard, with the processor busy elsewhere. So the laptop is the likelier cause; it isn't proven.
    - One step is 20 passes over 65,000 cells of wind and 3 over 1.8 million cells of heat (0.5 million on a phone, with 12 passes of wind), and stops early where the air is empty.
 
 - The fire itself is the game's, `game/packages/client/src/view3d/fx/fluid.ts` (behind `?fluidfx=1` there): Stam's Stable Fluids (1999) with vorticity confinement, in WebGL2 passes, and the ray march that draws it. `LOOK` holds its dials; each can be set in the page's address (`?swirl=30&life=1`), and `?fluidfine=2` sets how fine the heat grid is.

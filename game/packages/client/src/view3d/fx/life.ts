@@ -642,15 +642,16 @@ export class LifeFx {
     let n = 0;
     for (const [slot, r] of this.beams) {
       if (n >= MAX_BEAMS) break;
+      const on = r.live ? Math.min(1, (t - r.t0) / 0.15) : Math.max(0, 1 - (t - r.t1) / 0.3);
       if (r.spread > 0 && slot < MAX_SEATS * 2 && this.fluidJet?.(slot / 2)) {
-        if (r.live) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * Math.min(1, (t - r.t0) / 0.15) * KB.k.uKGlow.v, 4);
+        if (on > 0) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * on * KB.k.uKGlow.v, 4);
         continue;
       }
       this.BU.uBA.value[n].set(r.a.x, r.a.y, r.a.z, r.n);
       this.BU.uBB.value[n].set(r.b.x, r.b.y, r.b.z, r.t0);
       this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, r.spread, 0);
       this.BU.uBX.value[n].set(...r.extras);
-      const gl = this.glows[n], on = r.live ? Math.min(1, (t - r.t0) / 0.15) : Math.max(0, 1 - (t - r.t1) / 0.3);
+      const gl = this.glows[n];
       // a spray's bed fans out with it: its width at the far end is the teardrop's
       const fan = r.spread > 0 ? Math.sin(r.spread) * r.len : 0;
       gl.u.uW.value = r.spread > 0 ? fan * 0.55 : (0.32 + 0.07 * r.n) * beamGirth(r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on; gl.u.uFan.value = r.spread > 0 ? 1 : 0;

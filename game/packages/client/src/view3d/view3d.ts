@@ -63,6 +63,7 @@ import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
+import { WoodLight } from './wood-light';
 import { WoodMist } from './wood-mist';
 import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
@@ -205,6 +206,8 @@ export class View3D implements GameView {
   private warDrums: WarDrums | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
   private woodMist: WoodMist | null = null;
+  /** The sun through its crowns (view3d/wood-light.ts). */
+  private woodLight: WoodLight | null = null;
   private harbor: HarborView | null = null;
   /** The west road's lamps and the violet light at its gate (view3d/west-lamps.ts). */
   private west: WestLamps | null = null;
@@ -719,6 +722,16 @@ export class View3D implements GameView {
     return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smooth.x[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smooth.y[i] + (seat?.[1] ?? 0)];
   }
 
+  /** Where each seated wizard stands in the scene. */
+  private wizardsAt(w: World, alpha: number): THREE.Vector3[] {
+    const out: THREE.Vector3[] = [];
+    for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.kind[i]) {
+      const [x, y] = this.drawnAt(w, i, alpha), sx = sceneX(x), sz = sceneZ(y);
+      out.push(new THREE.Vector3(sx, this.kit.heightAt(sx, sz) || 0, sz));
+    }
+    return out;
+  }
+
   /** The body `ray` is on, as the last frame drew it (body-pick.ts): only those in view are asked about, and only those near the ray limb by limb. */
   private pickBody(w: World, ray: THREE.Ray, groundAt: number, but: number, square: boolean): number {
     const b = w.bodies, pick = new Pick(ray, groundAt, square), t = this.camera.target, far = this.camera.span() * 1.2;
@@ -971,6 +984,7 @@ export class View3D implements GameView {
       prof.end();
       if (w.mode.id === 'wilds' || w.trip) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
       if (w.trip && optOn('woodmist') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
+      if (w.trip && optOn('woodlight') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodLight ??= new WoodLight(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood, this.wizardsAt(w, alpha)); else this.woodLight?.hide();
       if (w.night) {
         const camp = (this.nightCamp ??= new NightCampView(this.scene));
         camp.ease(w, dt); camp.preview(w, (s) => this.isLocal(s), ground);

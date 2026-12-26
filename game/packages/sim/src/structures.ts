@@ -399,12 +399,51 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     if (j !== seat && len(x - b.x[j], y - b.y[j]) < bd && dismissWard(w, seat, j, seat)) return true;
   }
   if (best < 0) return false;
-  const born = wl.born[best], look = wl.type[best] === WALL.rock ? EL.earth : wl.type[best] === WALL.ice ? EL.ice : EL.shield;
+  dropWallCast(w, seat, wl.born[best]);
+  return true;
+}
+
+/** Every segment of the wall seat raised on tick `born` comes down. */
+function dropWallCast(w: World, seat: number, born: number): void {
+  const wl = w.walls;
   for (let k = 0; k < MAX_WALLS; k++) {
     if (!wl.type[k] || wl.owner[k] !== seat || wl.born[k] !== born) continue;
+    const look = wl.type[k] === WALL.rock ? EL.earth : wl.type[k] === WALL.ice ? EL.ice : EL.shield;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.6, look, ev: EV.dismiss, text: 'dismissed' });
     wl.type[k] = WALL.none;
   }
+}
+
+/** The aura at index `k` ends, seat `seat` having asked for it. */
+function dropAura(w: World, seat: number, k: number): void {
+  const b = w.bodies, on = k % MAX_SEATS;
+  w.seats.aura[k] = 0;
+  packAuras(w, on);
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
+}
+
+/** Seat ends the `p`th thing its Bindings hold (bindingsHeld), and that alone. True if there was one. why: design/2026-12-26-buffs-and-bindings-on-the-hud */
+export function dismissBinding(w: World, seat: number, p: number): boolean {
+  const h = bindingsHeld(w, seat)[p], s = w.seats, b = w.bodies, dv = w.devices;
+  if (!h) return false;
+  if (h.kind === BIND.aura) { dropAura(w, seat, h.at); return true; }
+  if (h.kind === BIND.wall) { dropWallCast(w, seat, h.at); return true; }
+  let x = b.x[seat], y = b.y[seat], look: number = EL.sigil;
+  if (h.kind === BIND.stone) { x = b.x[h.at % MAX_SEATS]; y = b.y[h.at % MAX_SEATS]; look = EL.shield; endWard(w, h.at); }
+  else if (h.kind === BIND.turret || h.kind === BIND.glyph) { x = dv.x[h.at]; y = dv.y[h.at]; dv.type[h.at] = DEVICE.none; }
+  else if (h.kind === BIND.orbital) { for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) dv.type[k] = DEVICE.none; }
+  else if (h.kind === BIND.motes) s.motes[seat] = 0;
+  else if (h.kind === BIND.guard) { s.guard[seat] = 0; look = EL.shield; }
+  else { s.wand[seat] = 0; s.weapon[seat] = 0; }
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x, y, amount: 1, look, ev: EV.dismiss, text: 'dismissed' });
+  return true;
+}
+
+/** Seat ends the `p`th buff on itself, its own or a friend's (aurasOn, oldest first; BUFF_CLICK). True if there was one. */
+export function dismissBuff(w: World, seat: number, p: number): boolean {
+  const k = aurasOn(w, seat)[p];
+  if (k === undefined) return false;
+  dropAura(w, seat, k);
   return true;
 }
 
@@ -772,25 +811,31 @@ const coolingBindings = (w: World, seat: number): number => {
 export const freeBindings = (w: World, seat: number): number =>
   Math.max(0, bindMax(w, seat) - Math.max(heldBindings(w, seat), w.seats.bindHeld[seat]) - coolingBindings(w, seat)); // one just ended counts as held until tickBindings starts its cooldown
 
-/**
- * Each of seat's Bindings in turn (held ones first, then cooling, then free): [kind (BIND), ticks left while cooling].
- * The HUD reads it; nothing in the sim does.
- */
-export function bindingSlots(w: World, seat: number): [number, number][] {
-  const dv = w.devices, s = w.seats, out: [number, number][] = [];
+/** One thing a Binding holds: its kind (BIND) and where it is: a device, the aura's or the stone armour's index, a wall cast's birth tick; else the seat. */
+export interface Held { kind: number; at: number }
+
+/** What seat's Bindings hold, one entry a Binding, in the order the HUD draws them; a click names one by its place here (BIND_CLICK). */
+export function bindingsHeld(w: World, seat: number): Held[] {
+  const dv = w.devices, s = w.seats, out: Held[] = [];
   let ring = false;
   for (let k = 0; k < MAX_DEVICES; k++) {
     if (!dv.type[k] || dv.owner[k] !== seat || freeDevice(w, k)) continue;
-    if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push([BIND.orbital, 0]); ring = true; }
-    else out.push([dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, 0]);
+    if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push({ kind: BIND.orbital, at: k }); ring = true; }
+    else out.push({ kind: dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, at: k });
   }
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([BIND.aura, 0]);
-  if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
-  if (s.weapon[seat]) out.push([BIND.weapon, 0]);
-  else if (s.wand[seat]) out.push([BIND.wand, 0]);
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push([BIND.stone, 0]);
-  if (s.guard[seat]) out.push([BIND.guard, 0]);
-  for (let n = stoneCasts(w, seat); n > 0; n--) out.push([BIND.wall, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push({ kind: BIND.aura, at: k });
+  if (s.motes[seat] > 0) out.push({ kind: BIND.motes, at: seat });
+  if (s.weapon[seat]) out.push({ kind: BIND.weapon, at: seat });
+  else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
+  if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });
+  for (const born of stoneCasts(w, seat)) out.push({ kind: BIND.wall, at: born });
+  return out;
+}
+
+/** Each of seat's Bindings in turn (held ones first, then cooling, then free): [kind (BIND), ticks left while cooling]. */
+export function bindingSlots(w: World, seat: number): [number, number][] {
+  const s = w.seats, out = bindingsHeld(w, seat).map((h): [number, number] => [h.kind, 0]);
   const cool: number[] = [];
   for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[seat * MAX_BIND + j] > 0) cool.push(s.bindCool[seat * MAX_BIND + j]);
   cool.sort((a, b) => a - b);

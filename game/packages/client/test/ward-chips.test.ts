@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EL, MAX_SEATS, N_EL, NO_INPUT, WARD, WARD_CLICK, createWorld, step, wardsOn, type World } from '@wizard-sim/sim';
-import { wardChips, wardTip } from '../src/ward-chips';
+import { BUFF_CLICK, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, T, WARD, WARD_CLICK, aurasOn, bindingsHeld, createWorld, step, wardsOn, type World } from '@wizard-sim/sim';
+import { bindingTip } from '../src/binding-rings';
+import { buffChips, wardChips, wardTip } from '../src/ward-chips';
 
 /** Puts a ward of `els` on seat `on`, held by `by`. */
 function put(w: World, on: number, by: number, ...els: number[]): void {
@@ -10,6 +11,28 @@ function put(w: World, on: number, by: number, ...els: number[]): void {
 }
 const click = (w: World, seat: number, kind: number, other: number): void => step(w, Array.from({ length: MAX_SEATS }, (_, i) => (i === seat ? { ...NO_INPUT, press0: kind, press1: other + 1 } : NO_INPUT)));
 const sum = (w: World, i: number): [number, number, number[]][] => wardChips(w, i).map((c) => [c.click, c.seat, c.els]);
+
+/** Puts an aura of `els` on seat `on`, held by `by`, with this share of its time left. */
+function buff(w: World, on: number, by: number, left: number, ...els: number[]): void {
+  const s = w.seats, k = on + aurasOn(w, on).length * MAX_SEATS;
+  s.aura[k] = Math.round(T(STRUCT.auraTime) * left); s.auraBy[k] = by;
+  for (const e of els) s.auraEls[k * N_EL + e - 1]++;
+}
+
+describe("the HUD's buffs", () => {
+  it('lists every buff on you with its time left, whoever gave it, and none on a friend', () => {
+    const w = createWorld(1, 3, { dummies: false });
+    buff(w, 0, 0, 1, EL.life); buff(w, 0, 1, 0.5); buff(w, 0, 2, 0.25, EL.cold, EL.fire, EL.fire); buff(w, 1, 0, 1, EL.arcane);
+    expect(buffChips(w, 0).map((c) => [c.click, c.seat, c.n, c.els, c.left])).toEqual([[BUFF_CLICK, 0, 0, [EL.life], 1], [BUFF_CLICK, 1, 1, [], 0.5], [BUFF_CLICK, 2, 2, [EL.fire, EL.cold], 0.25]]);
+    expect(buffChips(w, 0).slice(0, 2).map((c) => wardTip(c, 0))).toEqual(['Regeneration on you · click to end it', 'Haste on you from Blue · click to end it']);
+  });
+
+  it("a Binding's ring says what it holds, and on whom", () => {
+    const w = createWorld(1, 3, { dummies: false });
+    buff(w, 0, 0, 1); buff(w, 1, 0, 1, EL.arcane);
+    expect(bindingsHeld(w, 0).map((h) => bindingTip(w, h, 0))).toEqual(['Your Haste · click to end it', 'Your Opening on Blue · click to end it']);
+  });
+});
 
 describe("the HUD's wards", () => {
   it('lists the ones you hold, your own first, then the ones friends keep on you', () => {

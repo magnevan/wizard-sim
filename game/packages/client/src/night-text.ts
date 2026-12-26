@@ -1,5 +1,5 @@
 /** The night camp's prompts (sim night-camp.ts): what the thing you stand at does, on X, and what became of the evening. */
-import { CAMP_ACT, MAX_SEATS, NIGHT_PHASE, NS, T, attuneTo, bellAt, cameBy, campThing, cook, elementName, nightFire, nightPhase, packHas, settled, snareAt, stillUp, type World } from '@wizard-sim/sim';
+import { CAMP_ACT, MAX_SEATS, NIGHT_PHASE, NS, T, attuneTo, bellAt, cameBy, campThing, cook, elementName, markerOf, nightFire, nightPhase, packHas, settled, snareAt, stillUp, type World } from '@wizard-sim/sim';
 import type { YardPrompt } from './yard-text';
 
 const use = (head: string): YardPrompt => ({ head, keys: [{ key: 'x' }] });
@@ -18,6 +18,8 @@ export function nightPrompt(w: World, i: number): YardPrompt | undefined {
   const p = nightPhase(w), t = n.state[NS.t];
   if (p === NIGHT_PHASE.fight) return t < T(STAYS) ? say(woke(w)) : undefined;
   if (p === NIGHT_PHASE.morning) return t < T(STAYS + 2) ? say(n.gift[i] ? `Morning. You have one more ${rune(n.gift[i])} rune` : 'Morning') : undefined;
+  const path = markerOf(w.def, 'night-from');
+  if (p === NIGHT_PHASE.cold && !w.enc.state[1] && path && Math.hypot(b.x[i] - path.x, b.y[i] - path.y) < 9) return say('The light is going. You could camp up this path');
   if (p > NIGHT_PHASE.lit || w.enc.state[1] || Math.hypot(b.x[i] - f.x, b.y[i] - f.y) > NEAR) return undefined;
   const at = campThing(w, i), food = packHas(w, 'provisions'), act = n.act[i];
   if (p === NIGHT_PHASE.cold) return !at ? undefined : food ? use(`Make camp (1 of ${food} provisions)`) : say('No provisions to make camp with');

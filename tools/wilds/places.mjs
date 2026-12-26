@@ -343,7 +343,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     [[-4.4, -1.2], [-2, -3.6], [2, -3.6], [4.4, -1.2]].forEach(([x, y], n) => spot1(`bed-${n}`, x, y));
     // the old stone somebody can attune at; and what the others left, as much of it as there is room for
     put1('dress.standing-stone', -7.4, -5.2, 1, { turn: 158, scale: 1.25, name: 'the old stone' }); spot1('stone', -6.6, -3.8);
-    for (const [piece, x, y, r, more] of [['cart', 6.8, -5.6, 1.4, { front: 'S' }], ['barrel', 4.4, -6.4, 0.8], ['crates', 9, -3.6, 1], ['blankets', 8.6, -1.2, 0.8]]) put1(`dress.${piece}`, x, y, r, { ...more, may: true });
+    for (const [piece, x, y, r, more] of [['cart', 6.8, -5.6, 1.4, { front: 'S' }], ['barrel', 4.4, -6.4, 0.8], ['crates', 9, -3.6, 1], ['blankets', 8.9, -2, 0.8]]) put1(`dress.${piece}`, x, y, r, { ...more, may: true });
     // the log to keep watch from, beside the mouth of the path and clear of it
     const [px, py] = [g.on[0] - g.x, g.on[1] - g.y].map((v, _, d) => v / Math.hypot(...d)), by = px > 0.4 ? 1 : -1, [lx, ly] = [px * 6.6 - py * 4.4 * by, py * 6.6 + px * 4.4 * by];
     put1('dress.mossy-log', lx, ly, 1.2, { front: 'S', scale: 0.8, name: "the lookout's log" }); spot1('lookout', lx - 0.2, ly - 1.4);

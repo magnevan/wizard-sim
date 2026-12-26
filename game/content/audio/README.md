@@ -65,7 +65,7 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 | File | Made by | Used for |
 |---|---|---|
-| `sources/made/rune-blop.ogg` | `rune-blops.py`, take 1: a sine gliding up, like a drop of water | A rune going into the queue, at each element's own pitch |
+| `sources/made/rune-blop.ogg` | `rune-blops.py`, take 1: a sine gliding up, like a drop of water | Steam or Ice made in the queue, each at its own pitch |
 | `sources/made/haste-hum.ogg` | `haste-hums.py`, take 3: noise shaped to the average spectrum of a reference thrum, under a 24 Hz vibration | Haste's loop. **Temporary:** it's derived from a reference recording that isn't ours. The user chose to ship it as is and to replace the whole Haste sound later (2026-11-11). |
 
 `sources/made/sword-draw.mp3` and `sword-hit-1` to `3` (2026-12-22): made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects, layered with the bank's own cloth and punch.
@@ -84,7 +84,7 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 `sources/made/sword-swing-*.ogg`, `sword-sweep-*`, `sword-hit-4` to `6`, `sleeve-*`, `thud-*`, `scuff-*`, `fire-burst-4` to `6`, and the later takes of the goblins', brute's, shield goblins' and archers' moves (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
 
-`sources/made/cultist-*.ogg`, `bruiser-*`, `priest-*`, `skeleton-*`, `necromancer-*`, `knight-*`, `grabber-*` and `imp-*` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
+`sources/made/cultist-*.ogg`, `bruiser-*`, `priest-*`, `skeleton-*`, `necromancer-*`, `knight-*`, `grabber-*`, `imp-*`, `rune-press-*`, `land-earth-*`, `spell-shield-self-*` and `spell-sigil-self-*` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
 
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
 

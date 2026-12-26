@@ -340,7 +340,7 @@ export class SoundDirector {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
     switch (e.kind) {
       case 'queue':
-        if (isLocal(e.who) && el) { const n = w.seats.queueLen[e.who]; this.ask('ui', x, y, () => composeQueue(el, n), 1, true); }
+        if (isLocal(e.who) && el) { this.ask('ui', x, y, () => composeQueue(el, r), 1, true); }
         return;
       case 'dry':
         if (!isLocal(e.who) || e.text === 'none') return;   // (no spell at all: the runes shake, without a sound)
@@ -681,7 +681,7 @@ export class SoundDirector {
         if (!g) continue;
         const plan = q.make();
         if (this.hearPlan && !this.hearPlan(plan)) continue;
-        // (the menu's clicks and the runes' notes are meant to sound the same)
+        // (the menu's clicks are meant to sound the same, and a rune's key is levelled take by take in its recipe)
         if (q.group !== 'ui') vary(plan, this.rand);
         const mine = q.tier === TIER.you, tired = q.group === 'warning' && mine ? 1 : this.weary.play(plan.name, now, mine);
         this.sink.play(plan, place, q.gain * g * tired * this.crowd.gain(q.tier, now), q.tier);

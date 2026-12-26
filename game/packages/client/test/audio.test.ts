@@ -4,7 +4,7 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeCaster, composeCry, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneBurst, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, composeHammerRise, composeHammerBlow, composeBoltWarning, composeBolt, composeCrystalWild, composeCrystalFalter, composeWagonHeave, composeWagonRoll, composeWagonCrash, composeRingGrind, composeRingLand, composePortalRip, composePortalSnap, composeLetterLift, composeLetterOpen, composeLanternHome, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeCaster, composeCry, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneBurst, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeMissileLand, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, composeHammerRise, composeHammerBlow, composeBoltWarning, composeBolt, composeCrystalWild, composeCrystalFalter, composeWagonHeave, composeWagonRoll, composeWagonCrash, composeRingGrind, composeRingLand, composePortalRip, composePortalSnap, composeLetterLift, composeLetterOpen, composeLanternHome, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { CRIES } from '../src/audio/enemy-voices';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
@@ -193,7 +193,7 @@ function everyPlan(): Plan[] {
     // Sample all footstep variants independently of how many random draws the spell recipes use.
     out.push(composeFootstep(() => round / rounds));
     for (const el of ELEMENT_NAMES) {
-      out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeHit(el, 20, r), composeHit(el, 4, r, true, true), composeQueue(el, 2), composeDeath('swarmer', el, r), composeDeath('brute', el, r));
+      out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeMissileLand(el, 1, r), composeHit(el, 20, r), composeHit(el, 4, r, true, true), composeQueue(el, r), composeDeath('swarmer', el, r), composeDeath('brute', el, r));
       for (const m of WEAPON_MOVES) out.push(composeMove(m, el, r));
       for (const sh of SHAPE_NAMES) for (const n of [1, 3, 5]) { out.push(composeSpell({ els: { [el]: n }, shape: sh }, r), composeSustain({ els: { [el]: n }, shape: sh })); }
     }
@@ -534,7 +534,7 @@ describe('recipes', () => {
   test("a kit's rune tick is pitched by the element", () => {
     useKit('sigil', { spells: { queue: [{ clips: ['fire-catch'], gain: 0.3 }] } });
     try {
-      const fire = composeQueue('fire', 1).layers[0], water = composeQueue('water', 1).layers[0];
+      const fire = composeQueue('fire').layers[0], water = composeQueue('water').layers[0];
       expect(fire.clip).toBe('fire-catch');
       expect(fire.rate).not.toBe(water.rate);
     } finally { useKit('sigil', null); }

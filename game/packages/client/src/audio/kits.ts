@@ -113,7 +113,6 @@ export const layersOf = (kit: Kit): readonly KitLayer[] => {
  */
 export const SIGIL_KIT: Kit = {
   spells: {
-    queue: [{ clips: ['rune-blop'], gain: 0.063 }],
     // Match the plinth drawing and the obelisk rising at 0.19–0.40 s (view3d/fx/sigil.ts).
     turret: [
       { clips: ['y-turret-base'], gain: 0.44 },

@@ -167,7 +167,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'zone-burn', group: 'world', title: 'Burning body', blurb: 'Someone on fire nearby.', steps: () => [once(held(composeBurning(), 1.8))] },
   { id: 'zone-floorfire', group: 'world', title: 'Burning floor', blurb: 'A Fire patch.', steps: () => [once(held(composeFloorFire(), 1.8))] },
 
-  { id: 'ui-queue', group: 'ui', title: 'Rune queue', blurb: 'Five runes going in. Each element has its note, so a queue is a small tune.', steps: () => (['earth', 'water', 'arcane', 'lightning', 'cold'] as ElementName[]).map((el, i) => once(composeQueue(el, i + 1), i * 0.16)) },
+  { id: 'ui-queue', group: 'ui', title: 'Rune queue', blurb: 'Five runes going in. Each element has its own key.', steps: () => (['earth', 'water', 'arcane', 'lightning', 'cold'] as ElementName[]).map((el, i) => once(composeQueue(el), i * 0.16)) },
   { id: 'ui-dry', group: 'ui', title: 'Out of runes', blurb: 'A dull knock.', steps: () => [once(composeDry())] },
   { id: 'ui-open', group: 'ui', title: 'Menu open', blurb: 'The Esc menu.', steps: () => [once(composeUi('open'))] },
   { id: 'ui-close', group: 'ui', title: 'Menu close', blurb: 'The Esc menu.', steps: () => [once(composeUi('close'))] },
@@ -297,7 +297,7 @@ export const SoundLab = {
     e.setEnv(env);
     start(e, mix(q, cast, Math.random).steps);
   },
-  async playQueue(el: ElementName, n: number): Promise<void> { start(await ready(), [once(composeQueue(el, n))]); },
+  async playQueue(el: ElementName): Promise<void> { start(await ready(), [once(composeQueue(el))]); },
   async playCancel(): Promise<void> { start(await ready(), [once(composeInteraction('cancel'))]); },
   async volume(v: number): Promise<void> { (await ready()).setVolumes({ master: v, effects: 1, music: 1, ambience: 1 }); },
   /** For the checks: every item rendered offline, or one mix. */

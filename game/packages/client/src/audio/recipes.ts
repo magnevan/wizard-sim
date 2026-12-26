@@ -10,7 +10,7 @@
  */
 import { COLD_KIT, LIFE_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
-import { takeOf } from './vary';
+import { deal, takeOf, type Family } from './vary';
 import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
 import { INF, realOf } from '../infusion-beats';
 
@@ -65,7 +65,7 @@ export interface ElementVoice {
   gain: number;
   /** Its attack's share of `gain`, when that clip is too long to stand as loud as the rest (default 1). */
   hitGain?: number;
-  /** The rune queue's blip, as a rate on y-blip: the elements make a scale, so a queue is a little tune. */
+  /** The pitch of a rune going into the queue, for one with no key of its own (Steam, Ice). */
   blip: number;
 }
 
@@ -172,12 +172,17 @@ function mixOf(s: SpellSound): { el: ElementName; g: number }[] {
 /** The kit of the element leading a spell, if it has one. */
 const kitFor = (s: SpellSound): Kit | undefined => kitOf(mixOf(s)[0]?.el);
 
+/** Shield or Sigil alone, cast on yourself. */
+const ON_YOURSELF: Partial<Record<ElementName, readonly [Family, number]>> = { shield: ['spell-shield-self', 0.37], sigil: ['spell-sigil-self', 0.39] };
+
 /** A spell's cast: the shape's structure with its elements poured in, or its element's kit if it has one for this shape. */
 export function composeSpell(s: SpellSound, rand: Rand = Math.random): Plan {
   const sh = SHAPES[s.shape], m = runeMod(runesOf(s.els)), mix = mixOf(s), layers: Layer[] = [], kit = kitFor(s);
   // any element in the spell can own it: a Sigil aura may look like its water, and it's still Sigil's aura
   const els = Object.keys(s.els) as ElementName[], own = s.form ? els.flatMap((k) => { const sp = kitOf(k)?.spells; return sp ? [...els.map((e) => sp[`${s.form}+${e}`]), sp[s.form!]] : []; }).find(Boolean) : null;
   if (own) return kitPlan(`kit:${s.shape}`, own, rand, m.rate, m.gain, sh.wet + m.wet); // an empty one means silence
+  const alone = s.shape === 'self' && !kit?.self && mix.length === 1 ? ON_YOURSELF[mix[0].el] : undefined;
+  if (alone) return one(`self:${mix[0].el}:${runesOf(s.els)}`, takeOf(alone[0], rand), alone[1] * m.gain, 1, sh.wet + m.wet);
   const ls = !kit ? null : s.shape === 'spray' ? kit.start : s.shape === 'beam' ? kit.beamStart ?? kit.start : s.shape === 'missile' ? kit.launch : s.shape === 'nova' ? kit.burst
     : s.shape === 'force' ? kit.force : s.shape === 'place' ? kit.place : s.shape === 'wall' ? kit.wall : s.shape === 'self' ? kit.self ?? kit.land : null;
   if (ls?.length) return kitPlan(`kit:${s.shape}`, ls, rand, m.rate, m.gain, sh.wet + m.wet);
@@ -410,7 +415,8 @@ export function composeAuraLoop(el: ElementName, rand: Rand = Math.random): Plan
 /** A thrown missile (a boulder, or with Fire leading, a fireball) landing: its kit's own if it has one, else an impact. */
 export function composeMissileLand(el: ElementName, size: number, rand: Rand = Math.random): Plan {
   const l = kitOf(el)?.spells?.['land:missile'];
-  return l?.length ? kitPlan('kit:land', l, rand) : composeImpact(el, size, rand);
+  if (l?.length) return kitPlan('kit:land', l, rand);
+  return el === 'earth' ? one('impact:earth', takeOf('land-earth', rand), 0.31 * Math.min(1, 0.45 + 0.45 * size), 1, 0.02) : composeImpact(el, size, rand);
 }
 
 /** Orbitals circling their caster, and one of them striking: Sigil's kit, where it has them. */
@@ -459,11 +465,25 @@ export function composeUi(kind: UiSound): Plan {
   }
 }
 
-/** A rune going into the queue: `n` runes in it, so the blips climb. */
-export function composeQueue(el: ElementName, n: number): Plan {
-  const tick = kitOf('sigil')?.spells?.queue;
-  if (tick?.length) return kitPlan(`queue:${el}`, tick, Math.random, ELEMENTS[el].blip);
-  return { name: `queue:${el}`, wet: 0, layers: [{ clip: 'y-blip', gain: 0.34, rate: ELEMENTS[el].blip * Math.pow(1.06, Math.max(0, n - 1)), at: 0, attack: 0.002, hold: 0, release: 0.03 }] };
+/** A rune's key pressed: how loud each of its element's takes is, `rune-press-<element>-1` and on. They sit under everything, as they're heard most. */
+const KEYS: Partial<Record<ElementName, readonly number[]>> = {
+  earth: [0.0304, 0.0248, 0.023],
+  water: [0.0373, 0.0289, 0.0308],
+  fire: [0.0262, 0.0227, 0.0267],
+  cold: [0.0321, 0.0365, 0.0404],
+  lightning: [0.035, 0.0292, 0.0332],
+  life: [0.0283, 0.0246, 0.029],
+  shield: [0.0251, 0.0212, 0.0247],
+  sigil: [0.0288, 0.0258, 0.0287],
+  arcane: [0.0307, 0.0259, 0.0296],
+};
+/** A rune going into the queue: its element's own key. One without (Steam, Ice) drops, at its own pitch. */
+export function composeQueue(el: ElementName, rand: Rand = Math.random): Plan {
+  const tick = kitOf('sigil')?.spells?.queue, own = KEYS[el];
+  if (tick?.length) return kitPlan(`queue:${el}`, tick, rand, ELEMENTS[el].blip);
+  if (!own) return one(`queue:${el}`, 'rune-blop', 0.063, ELEMENTS[el].blip);
+  const k = deal(`rune-press-${el}`, own.length, rand);
+  return one(`queue:${el}`, `rune-press-${el}-${k + 1}`, own[k]);
 }
 export const composeDry = (): Plan => one('dry', 'y-dry', 0.5);
 

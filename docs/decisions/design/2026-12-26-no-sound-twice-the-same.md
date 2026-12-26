@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-26
 topic: Sound
 ---
@@ -16,8 +16,10 @@ Astra made 49 new takes: sword swings, sweeps and hits, goblin, brute, shield go
 
 **Why.** Measured in a scripted minute of sword fighting, 670 sounds started. All 83 swings were one recording, most enemy moves had two or three takes, and one sound in five was the same take as the one before it. Now none is, and the 83 swings come in 32 combinations before pitch and level.
 
-**Trade-off.** Two casts of one spell no longer sound identical, so a sound is recognised by its character and not by its exact recording. The menu's clicks and the runes' notes stay the same on purpose.
+**Trade-off.** Two casts of one spell no longer sound identical, so a sound is recognised by its character and not by its exact recording. The menu's clicks stay the same on purpose.
 
-**Not done.** The runes' keys still play one note each. The spray of fire, arrows landing and Lightning's landing still have two or three takes.
+The user picked it over today's on one fight played both ways (2026-12-26).
+
+**Not done.** The spray of fire, arrows landing and Lightning's landing still have two or three takes.
 
 **How.** `game/packages/client/src/audio/vary.ts` has the numbers (`VARY`) and each take's level (`TAKES`).

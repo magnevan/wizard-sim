@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-26
-topic: Content pipeline
+topic: Tools, checks and tests
 ---
 # Moves are measured before anyone looks at them
 

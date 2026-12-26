@@ -32,6 +32,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
+- 2026-12-26 · [Sounds you hear often never play the same way twice](design/2026-12-26-no-sound-twice-the-same.md) · *proposed*
 
 ## Design
 
@@ -261,6 +262,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Sound
 
 - 2026-12-26 · [Goblins have voices of their own, and call out as they charge](design/2026-12-26-enemies-have-voices.md)
+- 2026-12-26 · [Sounds you hear often never play the same way twice](design/2026-12-26-no-sound-twice-the-same.md) · *proposed*
 - 2026-12-25 · [The court's portals rip and snap, the ring lands harder, and the letter rustles](design/2026-12-25-portals-rip-and-letters-rustle.md)
 - 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)
 - 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)

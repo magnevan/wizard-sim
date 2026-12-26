@@ -15,7 +15,8 @@ import {
   composeArrow, composeVineBreak, composeVineHit, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
-import { CENTRE, ENVS, Limiter, jitter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
+import { vary } from './vary';
+import { CENTRE, ENVS, Limiter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
 
 export interface Step { plan: Plan; at: number; place?: Partial<Place>; gain?: number }
 
@@ -88,9 +89,8 @@ function crowd(r: Rand): Step[] {
     l.frame();
     const g = l.admit('hit', rule, at, 0.2);
     if (!g) continue;
-    const j = jitter(r), plan = composeHit(i % 3 ? 'fire' : null, 6, r);
-    for (const y of plan.layers) y.rate *= j.rate;
-    steps.push({ plan, at, gain: g * j.gain, place: { pan: Math.sin(i * 1.7) * 0.6 } });
+    const plan = vary(composeHit(i % 3 ? 'fire' : null, 6, r), r);
+    steps.push({ plan, at, gain: g, place: { pan: Math.sin(i * 1.7) * 0.6 } });
   }
   return steps;
 }
@@ -135,7 +135,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'death-small', group: 'bodies', title: 'Goblin death', blurb: 'A small enemy, killed by Cold.', steps: (r) => [once(composeDeath('swarmer', 'cold', r))] },
   { id: 'death-big', group: 'bodies', title: 'Brute death', blurb: 'The big one going down.', steps: (r) => [once(composeDeath('brute', null, r))] },
   { id: 'downed', group: 'bodies', title: 'Wizard downed', blurb: 'One of you is out.', steps: () => [once(composeDowned())] },
-  { id: 'foot-stone', group: 'bodies', title: 'Footsteps on stone', blurb: 'A wizard walking; random clip and pitch each step.', steps: (r) => [0, 0.34, 0.68, 1.02, 1.36].map((at) => { const p = composeFootstep(r); for (const y of p.layers) y.rate *= jitter(r).rate; return once(p, at); }) },
+  { id: 'foot-stone', group: 'bodies', title: 'Footsteps on stone', blurb: 'A wizard walking; random clip and pitch each step.', steps: (r) => [0, 0.34, 0.68, 1.02, 1.36].map((at) => once(vary(composeFootstep(r), r), at)) },
   { id: 'cries', group: 'bodies', title: 'Goblins charge', blurb: 'What they call out as they come through a portal; the last is a brute.', steps: (r) => [once(composeCry('goblin', 0, 1, 0)), once(composeCry('goblin', 3, 1.05, 0), 1.2), once(composeCry('goblin', 1, 0.96, 0), 2.6), once(composeCry('brute', 0, 1, 0), 4), once(composeHit(null, 8, r, true, false, 'swarmer'), 5.6)] },
   { id: 'foot-brute', group: 'bodies', title: 'Brute footsteps', blurb: 'Slower and much heavier.', steps: (r) => [0, 0.6, 1.2].map((at) => once(composeFootstep(r, 'brute'), at)) },
   { id: 'wall-break', group: 'bodies', title: 'Rock wall breaks', blurb: 'A wall giving way.', steps: (r) => [once(composeRockBreak(r))] },
@@ -149,6 +149,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'vine-hit', group: 'bodies', title: 'Vine chopped', blurb: 'A blow on a thorny vine.', steps: (r) => [once(composeVineHit(null, 8, true, r))] },
   { id: 'vine-break', group: 'bodies', title: 'Vine gives way', blurb: 'The last blow: the stem cracks and its twigs fall.', steps: (r) => [once(composeVineBreak(r))] },
   { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow landing in the ground or a wall.', steps: () => [once(composeArrow(false))] },
+  { id: 'swings', group: 'weapons', title: 'Ten swings', blurb: 'How a sound heard over and over keeps from repeating.', steps: (r) => Array.from({ length: 10 }, (_, k) => once(vary(composeMove('strike', 'sigil', r), r), k * 0.55)) },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },

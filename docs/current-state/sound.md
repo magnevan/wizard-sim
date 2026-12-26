@@ -6,7 +6,8 @@ Part of [Current state](../current-state.md). The game code and data own exact v
 - **A full charge** clicks like a catch snapping shut: two quick rising taps, in a voice for Arcane, the Rock and the heal-stone, quieter from a partner. The charge rises before it (the nova and burst too) and goes quiet once it is full ([decision](../decisions/design/2026-12-22-full-charge-latch.md)).
 
 - **The engine** is client-only, in `game/packages/client/src/audio/`: sim events and state drive it, and the sim didn't change. One-shots come from shown steps, late remote events play after the replay, and sustained sounds follow the state and fade. Same decision.
-- **Every sound varies** by rune count, room (hall, cave or outdoor reverb), walls in the way, pan and distance from the camera, and random pitch and clip; a limiter keeps crowds pleasant. Same decision.
+- **Every sound varies** by rune count, room (hall, cave or outdoor reverb), walls in the way, pan and distance from the camera; a limiter keeps crowds pleasant. Same decision.
+- **Repeats differ:** takes are dealt like cards, parts of a sound vary by themselves, and one heard over and over gets quieter ([decision](../decisions/design/2026-12-26-no-sound-twice-the-same.md)).
 - **Swords** are drawn, swung and land as steel, with no rune bell ([decision](../decisions/design/2026-12-22-sword-sounds.md)).
 - **Thorns and vines** chop like wood when you hit them and fall apart in twigs when they break ([decision](../decisions/design/2026-12-23-vines-sound-like-vines.md)).
 - **Enemies** have voices: goblins, brutes, shield goblins and archers their own wind-ups, blows and deaths, goblin casters a sound per element, and whoever comes through a portal a charge cry now and then ([decision](../decisions/design/2026-12-26-enemies-have-voices.md)).

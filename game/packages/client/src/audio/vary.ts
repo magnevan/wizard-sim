@@ -1,0 +1,103 @@
+/**
+ * What keeps a sound you hear a hundred times from being the same sound a hundred times. Four things, all of them small:
+ *
+ * - Takes come off a shuffled deck: none comes back until the others have been heard, and never twice running.
+ * - A sound is a few parts (the blade, the sleeve, the thud), each with its own deck, so three takes of three make 27.
+ * - Each part moves a little on its own: pitch, level, brightness, and when it comes in.
+ * - The more often one sound has been heard in the last seconds, the quieter it gets. A warning meant for you never does.
+ *
+ * why: design/2026-12-26-no-sound-twice-the-same
+ */
+import type { Plan } from './recipes';
+import type { Rand } from './variation';
+
+export const VARY = {
+  /** Pitch, cents either way: of the whole sound, and of each part by itself. */
+  whole: 70, part: 45,
+  /** Level, dB either way: the same. */
+  loud: 1, partLoud: 1.4,
+  /** The latest a part after the first comes in, s: enough to change how they meet, too short to hear as two sounds. */
+  late: 0.014,
+  /** The dullest a part gets, Hz: from there to fully open, as if from another angle. */
+  dull: 7000, open: 20000,
+  /** A sound's weariness: it halves in `rest` s, starts to tell after `free` plays, and takes at most this many dB off, `yours` where the sound is about you. */
+  rest: 2.5, free: 3, each: 0.7, most: 6, yours: 3,
+} as const;
+
+/** Sounds with many takes, each take's level against the others: made at different times, they would stand out otherwise. */
+export const TAKES = {
+  'archer-draw': [1.2, 0.84, 0.93, 0.99],
+  'archer-loose': [1.06, 0.94, 0.69, 0.52],
+  'brute-slam': [1.06, 0.94, 1.28, 1.34],
+  'brute-swing': [1.02, 0.98, 1.4, 1.47],
+  'brute-windup': [1.03, 0.97, 1.03, 0.9],
+  'fire-burst': [1.09, 0.98, 0.93, 0.63, 0.73, 0.65],
+  'goblin-hit': [0.89, 1.1, 1.02, 1.12, 1.22, 1.13],
+  'goblin-swing': [0.97, 1.1, 0.94, 1.23, 1.19],
+  'goblin-windup': [1.1, 0.85, 1.12, 0.95, 1.44, 1.29],
+  'scuff': [0.83, 1.55, 0.84, 0.92],
+  'shield-bash': [1.02, 0.98, 1.42, 1.27],
+  'shield-windup': [0.98, 1.02, 0.93, 1.09],
+  'sleeve': [1.22, 0.89, 1.17, 0.75, 1.04],
+  'sword-hit': [0.97, 1.05, 0.98, 1.2, 0.86, 1.3],
+  'sword-sweep': [1.02, 0.94, 1.04],
+  'sword-swing': [1.05, 0.98, 0.97, 1.16, 0.91, 0.94],
+  'thud': [1.17, 1.1, 0.91, 0.86],
+} as const satisfies Record<string, readonly number[]>;
+export type Family = keyof typeof TAKES;
+/** One of a family's takes, off its deck. */
+export const takeOf = (f: Family, rand: Rand): string => `${f}-${deal(f, TAKES[f].length, rand) + 1}`;
+const EVEN = new Map<string, number>(Object.entries(TAKES).flatMap(([f, all]) => all.map((v, k) => [`${f}-${k + 1}`, v] as const)));
+
+/** The takes of one sound, dealt like cards. */
+interface Deck { left: number[]; last: number }
+const decks = new Map<string, Deck>();
+
+/** Deals one of `n` takes of `key`: none again until the rest have been heard, and never the same one twice running. */
+export function deal(key: string, n: number, rand: Rand): number {
+  if (n < 2) return 0;
+  let d = decks.get(key);
+  if (!d) { d = { left: [], last: -1 }; decks.set(key, d); }
+  if (!d.left.length) for (let k = 0; k < n; k++) d.left.push(k);
+  let at = Math.floor(rand() * d.left.length) % d.left.length;
+  // (a new deck may open with the card the old one closed on)
+  if (d.left[at] === d.last) at = (at + 1) % d.left.length;
+  d.last = d.left.splice(at, 1)[0];
+  return d.last;
+}
+/** Every deck shuffled anew. */
+export const reshuffle = (): void => { decks.clear(); };
+
+const db = (v: number): number => Math.pow(10, v / 20), cents = (v: number): number => Math.pow(2, v / 1200);
+
+/** Moves the plan's parts a little, each by itself, and leaves out those that are only there now and then. Changes `p`, which is fresh from its recipe. */
+export function vary(p: Plan, rand: Rand): Plan {
+  const about = (v: number): number => (rand() * 2 - 1) * v;
+  const whole = cents(about(VARY.whole)), loud = db(about(VARY.loud));
+  p.layers = p.layers.filter((l) => !l.spare || rand() >= l.spare);
+  p.layers.forEach((l, i) => {
+    l.gain *= loud * (EVEN.get(l.clip) ?? 1) * (i ? db(about(VARY.partLoud)) : 1);
+    if (l.fixedRate || l.loop) return;
+    const rate = whole * (i ? cents(about(VARY.part)) : 1);
+    l.rate *= rate;
+    if (l.rateTo) l.rateTo *= rate;
+    if (i) l.at += rand() * VARY.late;
+    l.lowpass ??= VARY.open * Math.pow(VARY.dull / VARY.open, rand());
+  });
+  return p;
+}
+
+/** How weary the ear is of each sound. */
+export class Weary {
+  private heard = new Map<string, { n: number; at: number }>();
+
+  /** The gain for `name` at `now` (s), counting this play. */
+  play(name: string, now: number, yours: boolean): number {
+    let h = this.heard.get(name);
+    if (!h) { h = { n: 0, at: now }; this.heard.set(name, h); }
+    h.n = h.n * Math.pow(0.5, Math.max(0, now - h.at) / VARY.rest) + 1; h.at = now;
+    return db(-Math.min(yours ? VARY.yours : VARY.most, Math.max(0, h.n - VARY.free) * VARY.each));
+  }
+
+  reset(): void { this.heard.clear(); }
+}

@@ -29,7 +29,8 @@ import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
-import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
+import { Weary, vary } from './vary';
+import { LoopTable, Limiter, crosses, envOfRoom, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 import { FireEar } from './fires';
 import { Cries } from './cries';
 import { CRIES } from './enemy-voices';
@@ -228,6 +229,7 @@ export class SoundDirector {
   private fires = new FireEar();
   private pieces: SetPieces;
   private cries: Cries;
+  private weary = new Weary();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
   /** Sustained sounds with an ending of their own, and where they last were. */
@@ -269,7 +271,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.cries.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -677,15 +679,12 @@ export class SoundDirector {
         if (place.gain * q.gain < INAUDIBLE) continue;
         const rule = RULES[q.group], g = this.limiter.admit(q.key, rule, now, rule.len, rule.prio >= 9 || q.tier === TIER.you);
         if (!g) continue;
-        const j = q.group === 'ui' ? { rate: 1, gain: 1 } : jitter(this.rand);
         const plan = q.make();
         if (this.hearPlan && !this.hearPlan(plan)) continue;
-        for (const layer of plan.layers) {
-          if (layer.fixedRate) continue;
-          layer.rate *= j.rate;
-          if (layer.rateTo) layer.rateTo *= j.rate;
-        }
-        this.sink.play(plan, place, q.gain * g * j.gain * this.crowd.gain(q.tier, now), q.tier);
+        // (the menu's clicks and the runes' notes are meant to sound the same)
+        if (q.group !== 'ui') vary(plan, this.rand);
+        const mine = q.tier === TIER.you, tired = q.group === 'warning' && mine ? 1 : this.weary.play(plan.name, now, mine);
+        this.sink.play(plan, place, q.gain * g * tired * this.crowd.gain(q.tier, now), q.tier);
         this.crowd.add(now);
         if (q.group === 'warning') this.sink.dip();
         this.onPlan?.(plan.name, false);

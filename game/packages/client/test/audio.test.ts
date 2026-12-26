@@ -11,7 +11,7 @@ import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { Crowd, MIX, TIER, toDrop, type Tier } from '../src/audio/mix';
-import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
+import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
 import { FireEar } from '../src/audio/fires';
 import { AI, ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devRefillRunes, devWavesFromStart, douseBlazes, floorDisc, kindle, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
@@ -114,11 +114,6 @@ describe('where a sound is', () => {
 });
 
 describe('repeats and crowds', () => {
-  test('jitter stays small and moves', () => {
-    const r = seeded(4), seen = new Set<number>();
-    for (let i = 0; i < 50; i++) { const j = jitter(r); seen.add(j.rate); expect(j.rate).toBeGreaterThan(0.94); expect(j.rate).toBeLessThan(1.06); }
-    expect(seen.size).toBeGreaterThan(40);
-  });
   test('pick never repeats the last clip', () => {
     const r = seeded(9), list = ['a', 'b', 'c'];
     let last: string | undefined;

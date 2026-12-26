@@ -331,9 +331,9 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   return { name: `hit:${el ?? 'plain'}`, layers, wet: 0 };
 }
 
-/** An archer's arrow landing: in a body, or in the ground or a wall. why: design/2026-12-22-arrows-sound-like-arrows */
-export const composeArrow = (body: boolean, rand: Rand = Math.random): Plan =>
-  body ? one('hit:arrow', pick(['arrow-body-1', 'arrow-body-2'], rand), 0.6) : one('impact:arrow', 'arrow-wall-1', 0.4);
+/** An archer's arrow landing: in a body, in soft ground, or against stone and timber. why: design/2026-12-22-arrows-sound-like-arrows */
+export const composeArrow = (on: 'body' | 'ground' | 'wall', rand: Rand = Math.random): Plan => said(on === 'body' ? 'hit:arrow' : 'impact:arrow', ARROWS[on], rand);
+const ARROWS = { body: ['arrow-body', 6, 0.56], ground: ['arrow-ground', 5, 0.22], wall: ['arrow-wall', 4, 0.37] } as const satisfies Record<string, Takes>;
 
 /** A plant struck: a chop into a woody stem from a blow, and the element's own landing if it has one. why: design/2026-12-23-vines-sound-like-vines */
 export function composeVineHit(el: ElementName | null, amount: number, chopped: boolean, rand: Rand = Math.random): Plan {

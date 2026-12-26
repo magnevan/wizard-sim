@@ -179,9 +179,10 @@ const CSS = `
 .rb .cap.target { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--z)); z-index: 2; transition: transform .18s ease-out; }
 .rb .cap.from .face { opacity: .3; }
 .cap.empty { display: none; }
-.rb .cap.empty { display: block; cursor: default; box-sizing: border-box; border: 2px dashed #a9834e; border-radius: 12px; background: rgba(20, 10, 18, .45); }
+.rb .cap.empty { display: block; cursor: default; }
+.rb .cap.empty::before { content: ''; position: absolute; inset: 2px; border: 2px dashed #a9834e; border-radius: 12px; background: rgba(20, 10, 18, .45); }
 .rb .cap.empty .face, .rb .cap.empty .pips, .rb .cap.empty .free { display: none; }
-.rb .cap.empty.onto { border-style: solid; border-color: #ffd98a; box-shadow: 0 0 14px #ffb04a; }
+.rb .cap.empty.onto::before { border-style: solid; border-color: #ffd98a; box-shadow: 0 0 14px #ffb04a; }
 .cap.fly { position: fixed; z-index: 60; pointer-events: none; transform-origin: 50% 50%; filter: drop-shadow(0 14px 12px rgba(0,0,0,.6)) drop-shadow(0 0 14px #ffb04a); transition: none; }
 .rb .msg { position: absolute; left: 0; right: 0; top: 410px; text-align: center; font-size: 24px; color: #f2dfbd; text-shadow: 0 1px 3px #000; }
 .rb .msg b { font-weight: 700; }

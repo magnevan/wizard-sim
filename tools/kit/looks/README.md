@@ -5,13 +5,13 @@ One JSON file per look. Any building in `tools/kit/buildings/` can wear any look
 | Look | Walls | Roof |
 |---|---|---|
 | `old-wood` | whole logs on a stone foot, round lit windows | mossy split shingles |
-| `chalk-hills` | white rubble | thick turf |
+| `chalk-hills` | cream rubble with flints | a nearly level slab of turf under roped stones; a mound on `village-roundhouse` |
 | `road-village` | dark timber frame, cream plaster, fieldstone foot | golden thatch |
-| `dark-town` | grey logs, shutters mostly shut, hardly a light | steep dark shingles |
+| `dark-town` | dark logs on a high stone foot, shutters closed, leaves carved in the gable | steep cold blue-grey shingles |
 
 ## Use one
 
-In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`. A building file can also carry a `look` of its own; the placement's wins.
+In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`; `village-tallhouse` for the dark town's streets and `village-roundhouse` for the chalk hills. A building file can also carry a `look` of its own; the placement's wins.
 
 ## Add one
 

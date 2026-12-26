@@ -1,6 +1,6 @@
 # Six regions in paintings
 
-2026-12-26. Exploration only: the user found the first old wood pictures (one spot at four hours of the day) "satisfying" and marked five of the rest "more of this" (below). Nothing here is approved for the game. Their marks go on the page [Night paintings](https://claude.ai/artifact/NifwjUfxtNPq5UagDafrZX), which shows every picture.
+2026-12-26. Exploration only: the user found the first old wood pictures (one spot at four hours of the day) "satisfying" and has marked 52 of the rest, 45 of them "more of this" (below). Nothing here is approved for the game. Their marks go on the page [Night paintings](https://claude.ai/artifact/NifwjUfxtNPq5UagDafrZX), which shows every picture.
 
 ## The question
 
@@ -36,7 +36,13 @@ Finds to come across on the way, some shown at two moments: a road through a par
 
 ## What the user marked
 
-On 2026-12-26 the user put "more of this" on five pictures: the old wood, its goblin camp, the dark town in the rain, the wood village and the chalk hills. No notes yet, and no picture was turned down. A second wave followed from those marks: more camps, town, village and chalk places, people and enemies for both lands, and six fights where every enemy has his own job.
+On 2026-12-26 the user put "more of this" on five pictures: the old wood, its goblin camp, the dark town in the rain, the wood village and the chalk hills. A second wave followed from those marks: more camps, town, village and chalk places, people and enemies for both lands, and six fights where every enemy has his own job. By 11:12 UTC the user had marked 47 of that wave: 40 "more of this", four "maybe", three "not for us", no notes.
+
+- **Not for us:** the chalk giant getting up, a stone face in the chalk quarry, and a fight inside a ring of fire in the dark town.
+- **Maybe:** an old battlefield, a street of tombs, a wizard's tower stopped mid explosion, and the old wood in winter.
+- **More of this:** everything else, among them all the goblin camps, the town by its church and bell, the village at its feast, its mill and abandoned, chalk villages, fairs and raids, the caravan, the mine and the viaduct.
+
+A guess at why, not the user's words: places where people live and work went down well, while a giant human body or face, or one strange object alone on empty ground, did not.
 
 The user then picked "All eight" when asked whether the goblins with jobs should become models to try in a test room: a lookout on stilts with a horn, a beekeeper, a drummer, a shaman, one behind a cart wheel, a brute with a rider, one with a fire pot, and a bolt carrier with a ballista on a barrow. They're modelled now, each with his own moves, on the page [Goblins with jobs](https://claude.ai/artifact/8uuFtdYuAuCd5qdSf1Xhko). What each does in a fight is a proposal until it's been played.
 

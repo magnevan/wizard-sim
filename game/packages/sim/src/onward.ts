@@ -18,7 +18,7 @@ export const ONWARD = {
   /** s they stand there before they are off, and s the new land takes to come out of the dark. */
   secs: 2.5, opens: 1.6,
   /** s in the dark before the land is left for good, longer than a peer's guess about the others lasts; and s until they are let go again if no new land came. */
-  sure: 0.4, gives: 25,
+  sure: 1.1, gives: 25,
 } as const;
 /** Parts of full health, and of a rune, that go along. */
 const PARTS = 1000;

@@ -375,7 +375,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
     for (const d of [-26, -14, 0]) put('dress.lamp-post', ...beside(hub, d, 4.2), 0.6, { keep: 1 });
     for (let d = -44, got = 0; d < 0 && got < 3; d += 2) if (put('dress.lamp-post', ...beside(hub, d, -5.4), 0.8, { keep: 1 })) { got++; d += 8; }
-    for (const [piece, d, o, r] of [['signpost', -30, 5, 0.7], ['feast-table', 3, 9, 2], ['feast-table', -20, 9.6, 2]]) nearby(piece, beside(hub, d, o), r);
+    for (const [piece, d, o, r] of [['signpost', -30, 5, 1.3], ['feast-table', 3, 9, 2.6], ['feast-table', -20, 9.6, 2.6]]) nearby(piece, beside(hub, d, o), r);
     // what they grow, fenced towards the road, beside the farmhouses
     for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y * Math.sign(o), 0.5, { keep: 0, turn: 'S' }); }
     // whoever comes later comes from outside, by the ways there are

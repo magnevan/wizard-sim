@@ -507,7 +507,10 @@ function stroll(w: World, i: number): Post | undefined {
   const s = stopOf(w, w.trip!.stop[i] - OUT), n = w.trip!.place[i], all = s?.out ? run(w, s.out) : [];
   if (all.length < 4) return undefined;
   const m = all[n % 3 ? (n + Math.floor(w.clock[0] / T(STROLL.stays) + n * 0.1) * 3) % all.length : n];
-  return m && wayTo(w, i, m.x + (n % 2 ? 0.9 : -0.9), m.y + 0.5);
+  // only where they can see to go: a search for the way round a house would run over the whole land
+  const b = w.bodies, at = (q: { x: number; y: number }): [number, number] => [q.x + (n % 2 ? 0.9 : -0.9), q.y + 0.5];
+  const go = [m, ...all].find((q) => clearWay(w, b.x[i], b.y[i], ...at(q)));
+  return go ? at(go) : undefined;
 }
 /** u from a dark lamp that its shades stand. */
 const ROUND = 1.9;

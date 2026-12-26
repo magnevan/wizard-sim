@@ -361,7 +361,7 @@ function plan(building, x, y, turn) { const [w, d] = halfOf(building), a = ((BEA
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1, 2.4, 4), ...more } = {}) {
   const small = piece.startsWith('dress.'), house = piece.startsWith('house.'), ground = house || HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
   if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (house ? 3.8 : 3) && trackNear(...p) > 3) : !clear(x, y, r) || !even(x, y, flat, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && trackNear(x, y) < r * 0.8 + 1.4)) return false;
-  if (kindAt(x, y) === 'D') return false; // (nothing on a bridge)
+  if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([p, q]) => kindAt(x + p, y + q) === 'D')) return false; // (nothing on a bridge, nor in its walls)
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
   const what = house ? { kind: 'building', building: `village-${piece.slice(6)}` } : { kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece };
   // (a building's turn is the bearing its front looks along, a long piece's the other way round)
@@ -425,9 +425,9 @@ const builders = ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrai
 const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // small things by the roads now and then
-const QUIET = [['dress.wayside-shrine', 1.2, 6], ['dress.standing-stone', 1.2, 7], ['dress.stone-bench', 1.2, 5], ['setpiece.meadow-ruin', 3.6, 11], ['dress.signpost', 0.8, 4.6]];
+const QUIET = [['dress.wayside-shrine', 1.2, 6], ['dress.standing-stone', 1.2, 7], ['dress.stone-bench', 1.2, 5], ['setpiece.meadow-ruin', 3.6, 11], ['dress.signpost', 1.3, 4.9]];
 edges.filter((e) => !e.track).forEach((e, q) => { for (let i = 20, k = q; i < e.pts.length - 16; i += 34, k++) { const [pc, r, o] = QUIET[k % QUIET.length], [ux, uy] = dir(i, e.pts), side = ux > 0 ? 1 : -1, p = [e.pts[i][0] + uy * side * o, e.pts[i][1] - ux * side * o]; if (!inSpot(...p, r + 2)) put(pc, ...p, r); } });
-for (const node of nodes) if (ends(node).length > 2 && !village.has(node.place)) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', node.x + Math.cos(a) * 6, node.y + Math.sin(a) * 6, 0.8, { keep: 2 })) break;
+for (const node of nodes) if (ends(node).length > 2 && !village.has(node.place)) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', node.x + Math.cos(a) * 6, node.y + Math.sin(a) * 6, 1.3, { keep: 2 })) break;
 // the land's own trees on the open ground: alone and in clumps, with the ground before a fight kept clear for the camera
 let trees = 0;
 const hides = (x, y) => spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + 5 || (y > s.y && y - s.y < s.r + VEIL + 6 && Math.abs(x - s.x) < s.r + 3)) || glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + 1);

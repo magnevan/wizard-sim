@@ -23,7 +23,7 @@ describe('the way on', () => {
     expect(onwardSays(w)).toBe('foe');
     w.bodies.kind[foe] = KIND.none; still(w, 1);
     expect([onwardSays(w), onwardDark(w) > 0, w.mode.leaveTo!(w)]).toEqual(['going', true, undefined]);
-    still(w, 2.4);
+    still(w, 3.2);
     expect(w.mode.leaveTo!(w)).toEqual({ room: 'wide' });
   });
 

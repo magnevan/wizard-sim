@@ -539,7 +539,7 @@ export class FluidFlame {
   private spark = [0, 1].map(() => new THREE.WebGLRenderTarget(SPARKS, SPARKS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
   private S = {
     uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
-    uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
+    uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uWall: { value: 99 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
     uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uMoved: { value: new THREE.Vector3() }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
     uEmA: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmB: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmV: { value: Array.from({ length: EMITS }, () => new THREE.Vector3()) }, tGround: { value: null as THREE.Texture | null },
@@ -667,6 +667,9 @@ export class FluidFlame {
       S.uHot.value += ((spray.n - 1) / 4 - S.uHot.value) * (this.placed ? 1 - Math.exp(-dt * 8) : 1);
       if (hand) S.uNoz.value.set(...hand);
       S.uReach.value = Math.max(1.2, Math.min(spray.reach || spray.range, spray.range)); S.uHalf.value = spray.half;
+      // (cut short by a wall, as from-sim.ts tells it: how far ahead of the hand it stands)
+      const walled = spray.reach > 0.5 && spray.reach < spray.range - 0.25;
+      S.uWall.value = walled ? Math.max(0.1, spray.reach - (S.uNoz.value.x - spray.x) * S.uDir.value.x - (S.uNoz.value.z - spray.z) * S.uDir.value.z) : 99;
       S.uSpeed.value = LOOK.speed * spray.range;
       // the box: most of it ahead of the caster, moved by whole cells of wind so nothing blurs
       const ahead = b ? 0 : 0.24, want = new THREE.Vector3(spray.x + S.uDir.value.x * size.x * ahead - size.x / 2, floor, spray.z + S.uDir.value.z * size.z * ahead - size.z / 2);

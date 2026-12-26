@@ -15,7 +15,7 @@ import { FX_U } from './stage';
 const MOVE = (side: number): string => /* glsl */ `
 layout(location = 0) out vec4 oA;   // place (xyz), seconds left (w; 0: none)
 layout(location = 1) out vec4 oB;   // speed (xyz), how white (w; 1.5: it has bounced once; from 2 on it lies on the floor)
-uniform sampler2D tA, tB, tWind; uniform float uTick, uJet; uniform vec3 uMoved, uDirWas, uNozWas;
+uniform sampler2D tA, tB, tWind; uniform float uTick, uJet, uWall; uniform vec3 uMoved, uDirWas, uNozWas;
 #define FALL 15.0   // (u/s2: a little more than real, as the spell is quick)
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); float k = float(c.x + c.y * ${side});
@@ -42,7 +42,7 @@ void main() {
     vec3 d = normalize(mix(uDirWas, uDir, when)); d = vec3(d.x * cos(a) - d.z * sin(a), 0.0, d.x * sin(a) + d.z * cos(a));
     float go = uSpeed * (0.78 + 0.4 * beat + 0.05 * r4) * (1.0 - 0.14 * seat * seat);
     // thrown so that it comes down where the spell ends, each strand a little nearer or further
-    float lands = uReach * (0.66 + 0.36 * vnoise3(vec3(seat * 6.0, uTime * 7.0, 17.0)) + 0.1 * r3) / go;
+    float lands = uReach * (0.66 + 0.36 * vnoise3(vec3(seat * 6.0, uTime * 7.0, 17.0)) + 0.1 * r3) * (uWall < 50.0 ? 1.6 : 1.0) / go;   // (against a wall: on into it)
     vec3 v0 = d * go; v0.y = (uFloor - uNoz.y) / lands + 0.5 * FALL * lands;
     oB = vec4(v0, fill < 0.5 ? step(0.7, vnoise3(vec3(seat * 24.0, uTime * 9.0, 30.0))) * 0.9 : 0.0);
     oA = vec4(mix(uNozWas, uNoz, when) + v0 * uDt * (1.0 - when) + vec3(r3 - 0.5, r4 - 0.5, r2 - 0.5) * 0.12 - uOrg, fill > 0.5 ? lands * (0.4 + 0.35 * r3) : 1.2);
@@ -55,6 +55,7 @@ void main() {
   // it flies by its own weight; the air only leans on it
   v.xz = mix(v.xz, at(tWind, p / CELL, WN, WT).xz, 1.0 - exp(-uDt * 0.6 * (1.0 - end)));
   v.y -= uDt * FALL;
+  if (uJet < 0.5) v.xz *= exp(-uDt * 9.0 * smoothstep(0.7, 1.1, far));   // (a nova or burst is spent where it ends)
   if (rnd(k, 3.0) < 0.1 * end) white = max(white, 0.8);
   // off a body: turned back and aside, thrown up, white
   vec3 away; float b = inBody(w - vec3(0.0, 0.4, 0.0), away), into = -dot(v, away);
@@ -62,6 +63,12 @@ void main() {
     v += away * into * (1.1 + 0.3 * r1); v *= 0.5;
     v += (vec3(r2 - 0.5, 0.15 + 0.5 * r3 * r3, r4 - 0.5) * 0.7) * min(into, 14.0);
     white = 0.55 + 0.45 * r5; A.w = r1 < 0.4 ? 0.1 : min(A.w, 0.9);
+  }
+  // off the wall that cuts the jet short: back and aside, white
+  float ahead = dot(w - uNoz, uDir), on = dot(v, uDir);
+  if (uJet > 0.5 && on > 0.0 && ahead <= uWall && ahead + on * uDt > uWall) {
+    v += -uDir * on * (1.1 + 0.25 * r1); v = v * 0.5 + vec3(r2 - 0.5, 0.1 + 0.6 * r3 * r3, r4 - 0.5) * 0.45 * min(on, 14.0);
+    v -= uDir * max(0.0, dot(v, uDir) + 0.5); white = 0.55 + 0.45 * r5; A.w = r1 < 0.3 ? 0.1 : min(A.w, 0.9);
   }
   p += v * uDt;
   if (p.y + uOrg.y < uFloor + 0.05 && v.y < 0.0) {

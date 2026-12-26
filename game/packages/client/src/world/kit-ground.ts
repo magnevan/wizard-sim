@@ -614,12 +614,15 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const turf = lawn.slice();
   for (const f of floors) if (STONE_STYLES[f.mat]?.damp) for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (top[k] === f.h) turf[k] = 1; });
   // roots: dark earth heaped along them with fallen leaves in it (the shader's litter, under a tree), shade where they go in, and grass only past that
+  const rootEarth: [cell: number, bare: number][] = [];
   for (const s of standing) {
     const f = ROOT_SOIL.on && s.k.rooted ? rootField(s.it) : null;
     if (f) each(s.it, f.r, (q, x, y) => {
       if (!turf[q]) return;
       const at = f.d(x, y), d = at + (vnoise(x * 0.8 + 31, y * 0.8 + 7) - 0.5) * 1.1, sparse = vnoise(x * 0.5 + 3, y * 0.5 + 41);
-      patch[q] = Math.max(patch[q], (1 - smooth(0.2, 1.3, d)) * 0.95);
+      const bare = (1 - smooth(0.2, 1.3, d)) * 0.95;
+      patch[q] = Math.max(patch[q], bare);
+      if (bare > 0) rootEarth.push([q, bare]);
       canopy[q] = Math.max(canopy[q], 1 - smooth(1.2, 2.6, d));
       B[q] = Math.max(B[q], (1 - smooth(-0.1, 0.8, at)) * 0.95);
       G[q] = Math.max(G[q], smooth(0.9, 1.4, d) * (1 - smooth(1.7, 2.6, d)) * smooth(0.35, 0.6, sparse));
@@ -673,8 +676,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
-  // (a settled land has its own worn ground: the painted scuffs and bare patches go, or the ground is worn twice in two hands. A cliff's own foot stays)
-  if (old) patch.fill(0);
+  // (a settled land has its own worn ground: the painted scuffs and bare patches go, or the ground is worn twice in two hands. A cliff's own foot stays, and the earth along roots)
+  if (old) { patch.fill(0); for (const [q, bare] of rootEarth) patch[q] = Math.max(patch[q], bare); }
   cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn

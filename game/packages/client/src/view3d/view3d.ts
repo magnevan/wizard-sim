@@ -22,7 +22,7 @@ import { Newcomers } from './newcomers';
 import { DAWN_SUN, SCENE_HOURS, isDawn, setHour } from '../world/hours';
 import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
-import { syncInfirmary, wellArrow } from './infirmary';
+import { LifeSource, syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
 import { HopMark } from './hop-mark';
@@ -208,6 +208,7 @@ export class View3D implements GameView {
   private leak: BendLeak | null = null;
   private harborRock: HarborRockView | null = null;
   private quarry: QuarryView | null = null;
+  private life: LifeSource | null = null;
   private courtRing: CourtRingView | null = null;
   private floes: FloesView | null = null;
   private stormSea: StormSea | null = null;
@@ -854,6 +855,7 @@ export class View3D implements GameView {
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
+      if (w.inf) (this.life ??= new LifeSource(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.life?.hide();
       if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground, !wellFree(w));
       else this.wellArrow?.hide();
       if (w.bout) (this.hopMark ??= new HopMark(this.scene)).sync(w, now, (s) => this.isLocal(s), ground);

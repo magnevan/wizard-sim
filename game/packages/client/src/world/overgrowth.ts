@@ -1,6 +1,6 @@
 /**
  * Overgrowth (the infirmary's fix: docs/campaign/01-opening/infirmary-read.md): thick thorny vines grown in
- * code round a set piece's made structure (the well's brass cage and its crystal) and along the glyph paths near it,
+ * code round a set piece's made structure (the Life source's gold wings, and the air between them) and along the glyph paths near it,
  * in the foliage system's look (world/foliage.ts: painted leaf and blossom cards), never baked into the model, so they regrow the
  * same and their recovery can be animated. Seeded, so the same scene always grows the same vines.
  *
@@ -18,13 +18,13 @@ import * as THREE from 'three';
 import { tag } from '../census';
 import { blossom, Foliage, LEAVES, OVER_MAX, OVER_SHAKE, OVER_STAND, OVER_TREMOR, TREMOR_GLSL, TREMORS, OVERGROWTH, rng, type Pal, type Rnd } from './foliage';
 
-/** kit.json's `overgrowth` on a set piece: the cage it chokes, in its model's frame (m; post angles in degrees, atan2(z, x)). */
+/** kit.json's `overgrowth` on a set piece: the two wings it chokes, in its model's frame (m; angles in degrees, atan2(z, x)). */
 export type OvergrowthSpec = {
-  /** the cage's posts: their angles, the ring they stand on (m from the centre), their radius */
-  posts: number[]; ring: number; postR?: number;
-  /** heights (m): the cage's floor, the top of its posts, the dome's crown */
-  floor: number; top: number; dome: number;
-  /** the dais under the cage: its radius at the ground and at the cage's floor (m) */
+  /** the line up the middle of each wing, foot first ([x, y, z] m), and how thick a wing is */
+  wings: V3[][]; postR?: number;
+  /** where vines come over the bed's rim: their angles, the rim's radius and its height (m) */
+  posts: number[]; ring: number; floor: number;
+  /** the dais under it: its radius at the ground and at the rim (m) */
   foot: number; deck: number;
   /** what it chokes in the middle: [bottom m, top m, widest radius m] */
   core?: [number, number, number];
@@ -245,12 +245,14 @@ function leaves(F: Foliage, vines: Vine[], group: number, rest: (p: THREE.Vector
     F.card([at.x, at.y, at.z], [dir.x, dir.y + 0.5, dir.z], size, r() < 0.55 ? pick(r, LEAVES.droop) : pick(r, LEAVES.broad), pick(r, pals), ao,
       { roll: (r() - 0.5) * 1.4, sway, flip: r() < 0.5, lift: 0.45 });
   for (const v of vines) {
+    // (leaves this near a vine's foot stay on it, dead; with no stump there is nothing for them to stay on)
+    const past = v.stump ? 0 : 0.6;
     const sm = sample(v), la = (v.leaf ?? 1) * leafAmount, ba = (v.bloom ?? 1) * bloomAmount;
     let nextClump = 0.3 + r() * 0.5;
     for (let s = 0.08 + r() * 0.1; s < sm.len; s += 0.24 / Math.max(0.2, la) * (0.7 + r() * 0.6)) {
       const i = Math.min(sm.n, Math.round((s / sm.len) * sm.n)), c = sm.pts[i], k = s / sm.len;
       const R = THREE.MathUtils.lerp(v.r0, v.r1, Math.pow(k, 0.7));
-      F.over = [s, sm.len, v.lag, v.group ?? group];
+      F.over = [s + past, sm.len + past, v.lag, v.group ?? group];
       const a = r() * Math.PI * 2;
       out.copy(sm.N[i]).multiplyScalar(Math.cos(a)).addScaledVector(sm.B[i], Math.sin(a));
       const size = 0.13 + 0.05 * r() + 0.03 * (1 - k);
@@ -289,31 +291,26 @@ const pick = <T>(r: Rnd, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math
 const at = (a: number, rad: number, y: number): V3 => [Math.cos(a) * rad, y, Math.sin(a) * rad];
 
 /**
- * The vines choking a caged set piece (the infirmary's well), in its model's frame (m): climbers from the ground over
- * the dais and up round most of the posts, over the ring and up the dome (some hanging back down outside); stranglers
- * from the cage floor wound twice round the core (the crystal) and on up to a post's head; laces through the cage from
- * post to post past the core; and runners out over the ground from the dais's foot.
+ * The vines choking a winged set piece (what holds the Life source), in its model's frame (m): climbers from the ground up each
+ * wing, wound round it; stranglers from the bed's rim twice round the core and on up to a wing; laces from wing to wing past the
+ * core; and runners out over the ground from the dais's foot.
  */
-export function cageVines(o: OvergrowthSpec, seed: number): Vine[] {
+export function sourceVines(o: OvergrowthSpec, seed: number): Vine[] {
   const r = rng(seed), D = o.density ?? 1, posts = o.posts.map((d) => THREE.MathUtils.degToRad(d)), ring = o.ring, postR = o.postR ?? 0.15;
   const vines: Vine[] = [];
-  const order = posts.map((a, i) => ({ a, k: r(), i })).sort((x, y) => x.k - y.k);
-  // climbers
-  const nClimb = Math.max(1, Math.round(posts.length * (0.45 + 0.4 * D)));
-  for (const { a } of order.slice(0, nClimb)) {
-    const a0 = a + (r() - 0.5) * 0.5, r0 = 0.085 + r() * 0.03;
-    const pts: V3[] = [at(a0, o.foot + 0.45 + r() * 0.5, r0 * 0.8), at(a0 * 0.6 + a * 0.4, o.foot + 0.12, r0 + 0.04),
-      at(a * 0.8 + a0 * 0.2, (o.foot + o.deck) / 2 + 0.05, (o.floor * 0.65)), at(a, o.deck + r0 * 0.6, o.floor + 0.02), at(a, ring + postR + r0, o.floor + r0 + 0.08)];
-    // the helix round the post: its centre at the post, its radius the post's plus the vine's
-    const hr = postR + r0 * 0.9, turns = 1.2 + r() * 1.3, dir = r() < 0.5 ? 1 : -1, y0 = o.floor + 0.2, y1 = o.top - 0.15;
-    const cx = Math.cos(a) * ring, cz = Math.sin(a) * ring, steps = Math.ceil(turns * 10);
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps, ph = a + dir * t * turns * Math.PI * 2;
-      pts.push([cx + Math.cos(ph) * hr, y0 + (y1 - y0) * t, cz + Math.sin(ph) * hr]);
+  const wings = o.wings.map((p) => new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q)), false, 'centripetal'));
+  /** A place on wing k, u of the way up it. */
+  const onWing = (k: number, u: number): V3 => wings[k % wings.length].getPointAt(u).toArray() as V3;
+  // up a wing from the ground beside its foot, wound round it all the way, each as far as it gets
+  for (let k = 0; k < Math.round(wings.length * 3 * D); k++) {
+    const wing = wings[k % wings.length], r0 = 0.08 + r() * 0.03, far = [0.97, 0.72, 0.5][Math.floor(k / wings.length) % 3], turns = far * (4 + r() * 1.5), dir = k & 1 ? 1 : -1, ph0 = r() * Math.PI * 2, p = wing.getPointAt(0), out = Math.hypot(p.x, p.z) || 1, pts: V3[] = [];
+    const side = 0.5 * (r() - 0.5), steps = Math.ceil(turns * 9), N = new THREE.Vector3(), B = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+    pts.push([p.x * (1 + 0.7 / out) - p.z * side, r0 * 0.8, p.z * (1 + 0.7 / out) + p.x * side], [p.x * (1 + 0.3 / out), r0 + 0.03, p.z + 0.25]);
+    for (let i = 0; i <= steps; i++) {
+      const u = (i / steps) * far, q = wing.getPointAt(u), T = wing.getTangentAt(u), a = ph0 + dir * (i / steps) * turns * Math.PI * 2, R = postR + r0 * 0.9;
+      B.crossVectors(T, Z).normalize(); N.crossVectors(B, T);
+      pts.push([q.x + (B.x * Math.cos(a) + N.x * Math.sin(a)) * R, Math.max(r0, q.y + (B.y * Math.cos(a) + N.y * Math.sin(a)) * R), q.z + (B.z * Math.cos(a) + N.z * Math.sin(a)) * R]);
     }
-    const b = a + dir * (0.25 + r() * 0.3);
-    if (r() < 0.35) pts.push(at(b, ring + 0.25, o.top + 0.2), at(b + dir * 0.1, ring + 0.45, o.top - 0.35 - r() * 0.5));   // over the ring and hanging back down outside
-    else pts.push(at(b, ring * 0.92, o.top + 0.3), at(b + dir * 0.15, ring * 0.62, (o.top + o.dome) / 2 + 0.25), at(b + dir * 0.3, ring * 0.3, o.dome - 0.05 + r() * 0.2));   // up the dome
     vines.push({ pts, r0, r1: 0.028, lag: 0.15 + r() * 0.3, stump: 0.35, leaf: 0.75 });
   }
   // stranglers round the core
@@ -331,19 +328,16 @@ export function cageVines(o: OvergrowthSpec, seed: number): Vine[] {
         const t = i / steps, y = y0 + (y1 - y0) * t, ph = ph0 + dir * t * turns * Math.PI * 2;
         pts.push(at(ph, prof(y) + r0 + 0.03, y));
       }
-      const end = posts[Math.floor(r() * posts.length)];
-      pts.push(at(end, ring * 0.55, c1 + 0.35), at(end, ring - 0.05, o.top - 0.1));
+      const w = onWing(k, 0.62 + 0.3 * r());
+      pts.push([w[0] * 0.6, w[1] + 0.35, w[2] * 0.6], w);
       vines.push({ pts, r0, r1: 0.025, lag: 0.05 * r(), stump: 0.25, bloom: 1.2, leaf: 0.3 });
     }
   }
-  // laces through the cage, post to post past the core
-  const nLace = Math.round(3 * D);
+  // laces from wing to wing past the core
+  const nLace = Math.round(3 * D), mid = o.core?.[2] ?? 0.4;
   for (let k = 0; k < nLace; k++) {
-    const i = Math.floor(r() * posts.length), j = (i + 3 + Math.floor(r() * 3)) % posts.length, a = posts[i], b = posts[j];
-    const h1 = o.floor + 0.4 + r() * (o.top - o.floor - 0.8), h2 = o.floor + 0.4 + r() * (o.top - o.floor - 0.8);
-    const mid = Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b)) + (r() - 0.5) * 1.2;
-    vines.push({ pts: [at(a, ring + postR * 0.5, h1), at(mid, (o.core?.[2] ?? 0.4) + 0.35, (h1 + h2) / 2 - 0.25), at(b, ring + postR * 0.5, h2), at(b + 0.12, ring + 0.3, h2 - 0.4)],
-      r0: 0.055, r1: 0.022, lag: 0.25 + r() * 0.25, stump: 0, leaf: 0.5 });
+    const p = onWing(0, 0.4 + 0.45 * r()), q = onWing(1, 0.4 + 0.45 * r()), low = Math.min(p[1], q[1]) - 0.3 - 0.4 * r();
+    vines.push({ pts: [p, [p[0] * 0.45, low, mid + 0.1 * k], [q[0] * 0.45, low + 0.1, mid - 0.15 * k], q, [q[0] * 1.06, q[1] - 0.5, q[2] + 0.15]], r0: 0.055, r1: 0.022, lag: 0.25 + r() * 0.25, stump: 0, leaf: 0.6 });
   }
   // runners over the ground from the dais's foot
   const nRun = Math.round(2 + 4 * D);
@@ -358,11 +352,11 @@ export function cageVines(o: OvergrowthSpec, seed: number): Vine[] {
   return vines;
 }
 
-/** The height a cut leaf falls to round a caged set piece: the cage's floor inside the deck, a step on the dais, else the ground. */
-function cageRest(o: OvergrowthSpec) {
+/** The height a cut leaf falls to round the winged set piece: the bed, its rim, a step of the dais, else the ground. */
+function sourceRest(o: OvergrowthSpec) {
   return (p: THREE.Vector3) => {
     const d = Math.hypot(p.x, p.z);
-    return d < o.deck ? Math.min(p.y, o.floor + 0.03) : d < o.foot ? Math.min(p.y, o.floor * 0.4) : Math.min(p.y, 0.03);
+    return d < o.deck * 0.7 ? Math.min(p.y, o.floor * 0.7) : d < o.deck ? Math.min(p.y, o.floor + 0.03) : d < o.foot ? Math.min(p.y, o.floor * 0.4) : Math.min(p.y, 0.03);
   };
 }
 
@@ -417,51 +411,15 @@ export function thicketOvergrowth(vines: Vine[], seed: number, group: number): T
   return g;
 }
 
-/** A caged set piece's overgrowth as one group (m, the model's frame), its vines in overgrowth group `group`. */
-export function cageOvergrowth(o: OvergrowthSpec, seed: number, group: number): THREE.Group {
-  const vines = cageVines(o, seed), g = new THREE.Group();
+/** A winged set piece's overgrowth as one group (m, the model's frame), its vines in overgrowth group `group`. */
+export function sourceOvergrowth(o: OvergrowthSpec, seed: number, group: number): THREE.Group {
+  const vines = sourceVines(o, seed), g = new THREE.Group();
   g.add(stems(rng(seed + 1), vines, group));
   const F = new Foliage(rng(seed + 2));
-  leaves(F, vines, group, cageRest(o), 0.6 + 0.3 * (o.density ?? 1));
+  leaves(F, vines, group, sourceRest(o), 0.6 + 0.3 * (o.density ?? 1));
   g.add(F.build());
   g.userData.overgrowth = true; g.userData.limbs = { vines, group };
   return g;
-}
-
-/**
- * The choked core's light, off while choked and lighting up as it's cleared (q-crystal): the green of the model inside the spec's `core` cylinder is dulled and darkened while its vines stand
- * and glows as they are cut back, read from the same level the vines use (group `group`). Only green texels inside the
- * core change, so the brass cage round it keeps its look. `model` is the placed model, `frame` the set piece's group
- * (the spec's frame, in u), `M` u per metre. Each of the model's meshes gets its own material (its own transform).
- */
-export function coreGlow(model: THREE.Object3D, frame: THREE.Object3D, o: OvergrowthSpec, group: number, M: number) {
-  if (!o.core) return;
-  frame.updateMatrixWorld(true);
-  const toFrame = new THREE.Matrix4().copy(frame.matrixWorld).invert().premultiply(new THREE.Matrix4().makeScale(1 / M, 1 / M, 1 / M));
-  const core = new THREE.Vector3(...o.core);
-  model.traverse((n) => {
-    const mesh = n as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const m = (mesh.material as THREE.MeshStandardMaterial).clone(), toCore = { value: new THREE.Matrix4().multiplyMatrices(toFrame, mesh.matrixWorld) };
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uOver: OVERGROWTH, uToCore: toCore, uCore: { value: core } });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uToCore; varying vec3 vCoreP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoreP = (uToCore * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uOver[${OVER_MAX}]; uniform vec3 uCore; varying vec3 vCoreP;`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 coreC = diffuseColor.rgb;
-          float coreIn = (1.0 - smoothstep(uCore.z * 0.95, uCore.z * 1.2, length(vCoreP.xz)))
-            * smoothstep(uCore.x - 0.05, uCore.x + 0.08, vCoreP.y) * (1.0 - smoothstep(uCore.y, uCore.y + 0.15, vCoreP.y));
-          float coreK = coreIn * smoothstep(0.015, 0.08, coreC.g - max(coreC.r, coreC.b));
-          float coreLit = pow(1.0 - uOver[${group}], 1.6);   // slow at first: the last cuts light it most
-          vec3 coreDull = mix(vec3(dot(coreC, vec3(0.3, 0.59, 0.11))), coreC, 0.3) * 0.42;
-          diffuseColor.rgb = mix(coreC, mix(coreDull, coreC * 1.1, coreLit), coreK);`)
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          totalEmissiveRadiance += (coreC * vec3(0.7, 1.25, 0.8) + vec3(0.02, 0.10, 0.04)) * coreK * coreLit * 1.4;`);
-    };
-    m.customProgramCacheKey = () => `core-glow-${group}`;
-    mesh.material = m;
-  });
 }
 
 /**

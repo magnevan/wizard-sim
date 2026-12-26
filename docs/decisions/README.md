@@ -215,6 +215,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Maps and content
 
 - 2026-12-26 · [A merchant by the road, and fights leave coins](design/2026-12-26-a-merchant-by-the-road.md)
+- 2026-12-26 · [Buildings are made with the building system, and a Meshy one is an exception with a reason](design/2026-12-26-buildings-from-the-building-system.md)
 - 2026-12-26 · [You can make camp anywhere in the wild, once the whole party agrees](design/2026-12-26-camp-anywhere.md)
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)

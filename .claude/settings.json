@@ -26,6 +26,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__.*([Cc]hrome|[Bb]rowser|[Mm]eshy).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/meshy/guard.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

@@ -27,7 +27,7 @@ export function askPrompt(w: World, i: number): YardPrompt | undefined {
   if (!w.night || !w.seats.active[i]) return undefined;
   const st = w.night.state, by = campAsker(w), left = yetToSay(w);
   if (by === i) return { head: `You want to camp here. Waiting for ${left > 1 ? `${left} friends` : 'your friend'} to agree`, keys: [] };
-  if (by >= 0 && asked(w, i)) return w.night.yes[i] ? say('Waiting for everybody to agree') : { head: `${w.seats.active.reduce((n, a) => n + a, 0) > 2 ? 'A' : 'Your'} friend wants to make camp. Agree?`, keys: [{ key: 'c' }] };
+  if (by >= 0 && asked(w, i)) return w.night.yes[i] ? say('Waiting for everybody to agree') : { head: `${w.seats.active.reduce((n, a) => n + a, 0) > 2 ? 'A' : 'Your'} friend wants to make camp here`, keys: [{ key: 'c' }] };
   return st[NS.says] && st[NS.told] === i + 1 ? say(NO[st[NS.no]] ?? '') : undefined;
 }
 

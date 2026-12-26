@@ -13,6 +13,7 @@ Meshes are untouched.
 """
 import glob, io, json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import big_models
 import sources
 from PIL import Image
 
@@ -85,3 +86,4 @@ if __name__ == '__main__':
         a, z = slim(f, os.path.join(KIT, n + '.glb')); tot[0] += a; tot[1] += z
         print(f'{os.path.basename(f):24} {a / 1e6:5.1f} -> {z / 1e6:5.1f} MB')
     print(f'{"total":24} {tot[0] / 1e6:5.1f} -> {tot[1] / 1e6:5.1f} MB')
+    big_models.tell(names)

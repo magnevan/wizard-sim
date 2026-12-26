@@ -16,7 +16,7 @@ const LIGHT = { dusk: 2.6, night: 6 };
 const HALF = 1.7;
 const mat = (color: number, rough = 1, metal = 0): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 const wool = (color: number): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: 1, vertexColors: true });
-const MATS = { wood: mat(0xa88454), rope: mat(0xdcc08a), bronze: mat(0xf0b64a, 0.45, 0.2), iron: mat(0x3c3a44, 0.6, 0.2), wool: [0x8a3226, 0x2c4672, 0x47602f, 0x5c3a62].map(wool), linen: wool(0xb59f74), pillow: mat(0xc2ad82) };
+const MATS = { wood: mat(0xa88454), rope: mat(0xdcc08a), bronze: mat(0xc8871c, 0.35, 0.45), rag: mat(0xc0392b), iron: mat(0x3c3a44, 0.6, 0.2), wool: [0x8a3226, 0x2c4672, 0x47602f, 0x5c3a62].map(wool), linen: wool(0xb59f74), pillow: mat(0xc2ad82) };
 
 const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.raycast = () => {}; g.add(o); return o; };
 const tube = (pts: readonly THREE.Vector3[], r: number, n = 14, closed = false): THREE.TubeGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...pts], closed), n, r, 6, closed);
@@ -47,8 +47,11 @@ function bedroll(k: number): THREE.Group {
 function bellCord(): THREE.Group {
   const g = new THREE.Group(), sag = (u: number): number => 0.95 + 0.4 * (2 * u - 1) ** 2;
   add(g, tube(Array.from({ length: 9 }, (_, n) => v(-HALF + (2 * HALF * n) / 8, sag(n / 8), 0)), 0.045, 20), MATS.rope, 0, 0, 0);
-  const cup = new THREE.LatheGeometry([[0.27, 0], [0.2, 0.06], [0.17, 0.18], [0.12, 0.32], [0, 0.35]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
-  for (let n = 1; n < 6; n++) { const o = add(g, cup, MATS.bronze, -HALF + (2 * HALF * n) / 6, sag(n / 6) - 0.37, 0); o.name = 'bell'; }
+  const cup = new THREE.LatheGeometry([[0.36, 0], [0.33, 0.05], [0.22, 0.16], [0.19, 0.34], [0.12, 0.45], [0, 0.48]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  for (let n = 1; n < 4; n++) {
+    const o = add(g, cup.clone().translate(0, -0.48, 0), MATS.bronze, -HALF + (2 * HALF * n) / 4, sag(n / 4), 0); // (it swings from the cord)
+    add(o, new THREE.SphereGeometry(0.09, 8, 6), MATS.iron, 0, -0.52, 0); o.name = 'bell';
+  }
   return g;
 }
 /** A loop of rope on the ground, its line up to a bent stick. */
@@ -101,6 +104,8 @@ export class NightCampView {
       const m = nightSide(w, k), group = new THREE.Group(), bells = bellCord(), snare = snareLoop();
       group.position.copy(ground(m.x, m.y)); group.rotation.y = Math.atan2(m.x - f.x, m.y - f.y);
       for (const x of [-HALF, HALF]) add(group, new THREE.CylinderGeometry(0.1, 0.13, 1.7, 7).translate(0, 0.7, 0), MATS.wood, x, 0, 0).rotation.z = x * -0.05;
+      // (a red cloth round the top of each says that these are a way in)
+      for (const x of [-HALF, HALF]) add(group, new THREE.CylinderGeometry(0.17, 0.2, 0.34, 9).translate(0, 1.28, 0), MATS.rag, x, 0, 0).rotation.z = x * -0.05;
       snare.position.z = 1.9; // (outside the bells)
       group.add(bells, snare); this.group.add(group); this.ways.push({ group, bells, snare });
     }

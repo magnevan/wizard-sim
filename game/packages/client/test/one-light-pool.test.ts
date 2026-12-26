@@ -11,9 +11,10 @@ describe("the game's point lights", () => {
     const made = readdirSync(src, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/'))
       .filter((f) => f.endsWith('.ts') && !f.startsWith('lab/'))
       .filter((f) => /new (THREE\.)?(Point|Spot|RectArea|Hemisphere|Directional|Ambient)Light\(/.test(readFileSync(src + f, 'utf8')));
-    // the pool; the lights the wizards carry at night, which a scene's hour puts in or takes out behind the loading screen; the sun and sky
+    // the pool; the lights the wizards carry at night, which a scene's mood puts in or takes out behind the loading screen; the sun and sky
     expect(made.sort()).toEqual(['view3d/fx/lights.ts', 'view3d/view3d.ts', 'world/stage-lights.ts']);
-    expect(readFileSync(`${src}view3d/view3d.ts`, 'utf8').match(/new THREE\.\w+Light\(/g)).toEqual(['new THREE.PointLight(']);
+    for (const f of ['view3d/fx/lights.ts', 'view3d/view3d.ts']) expect(readFileSync(src + f, 'utf8').match(/new THREE\.\w+Light\(/g)).toEqual(['new THREE.PointLight(']);
+    expect(readFileSync(`${src}world/stage-lights.ts`, 'utf8')).not.toMatch(/PointLight\(/);
   });
 
   it("give the world's things a light the frame after they ask, where they ask, and none once they stop", () => {

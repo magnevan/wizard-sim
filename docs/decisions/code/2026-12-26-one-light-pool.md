@@ -10,7 +10,7 @@ topic: 3D view
 **Decision.**
 - The spells' pool of eight lights (`view3d/fx/lights.ts`) is the only place that makes point lights for things in play. The world's own things ask it for light each frame with `glow(...)`: same place, colour, strength, reach and falloff as before. They are drawn after the spells, so theirs shows a frame later.
 - `LATE_LIGHT`, its stand-in and `LATE_FLOORS` are gone: no light joins late, so the drum room's floors compile early too.
-- `test/one-light-pool.test.ts` fails if any other file of the client makes a light. The exceptions are the sun and sky, and the lights wizards carry at night, which change only with a scene's hour, behind the loading screen.
+- `test/one-light-pool.test.ts` fails if any other file of the client makes a light. The exceptions are the sun and sky, and the lights wizards carry at night, which come and go only with a scene's mood.
 
 **Measured** on the laptop (Radeon 780M, 1920x1200, a fresh browser), walking from the ramp to the guards' yard:
 

@@ -14,11 +14,11 @@ const REGISTRY = join(HOME, 'registry.json');
 
 // Port 4187 is left free: the browser check scripts refuse to run if something else holds it.
 // The studio starts at 5199, the port fx-sheet's batch runs look for first.
-export const FIRST_PORT = { dev: 5187, lan: 5187, preview: 4188, fresh: 4188, studio: 5199 };
-const OWN_MODES = new Set(['preview', 'fresh', 'studio']);
+export const FIRST_PORT = { dev: 5187, lan: 5187, preview: 4188, fresh: 4188, studio: 5199, host: 5187, friend: 4188 };
+const OWN_MODES = new Set(['preview', 'fresh', 'studio', 'host', 'friend']);
 
-/** The page a server opens on: a studio server opens the VFX Studio, the rest open at the root. */
-export const urlFor = (kind, port) => `http://localhost:${port}/${kind === 'studio' ? 'cast3d.html?studio=1' : ''}`;
+/** The page a server opens on: a studio server opens the VFX Studio, a host's a new lobby, the rest open at the root. */
+export const urlFor = (kind, port) => `http://localhost:${port}/${kind === 'studio' ? 'cast3d.html?studio=1' : kind === 'host' ? '?join=new' : ''}`;
 
 const norm = (s) => String(s ?? '').replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase();
 const endpoint = (s) => { const i = s.lastIndexOf(':'); return { addr: s.slice(0, i).replace(/[[\]]/g, ''), port: Number(s.slice(i + 1)) }; };
@@ -167,7 +167,8 @@ export function parseStatusPaths(porcelain) {
 /** One short cell for how far a build is behind its worktree: "current", "3 commits", "2 edits", "1c+4e". */
 export function formatBehind(b) {
   if (!b) return 'no build';
-  const { commits, edits } = b;
+  const { commits, edits, lands } = b;
+  if (lands && commits === 0 && !edits) return 'new lands';
   if (commits == null) return edits ? `?+${edits}e` : '?';
   if (!commits && !edits) return 'current';
   if (commits && edits) return `${commits}c+${edits}e`;
@@ -209,10 +210,13 @@ export async function readWorktrees() {
 }
 
 const DIST = 'game/packages/client/dist';
+/** The random lands a checkout has (game/scripts/deal-lands.mjs), which a build copies. */
+export const LANDS = 'game/packages/client/public/lands';
 
 /**
  * How far a worktree's build is behind: commits under game/ since the commit it was built from, and files under
- * game/ changed since it was built. A build older than the build-info stamp counts commits by date instead.
+ * game/ changed since it was built, and whether the checkout has other random lands now. A build older than the build-info
+ * stamp counts commits by date instead.
  */
 export async function readBuildState(path) {
   const index = join(path, DIST, 'index.html');
@@ -231,7 +235,8 @@ export async function readBuildState(path) {
       try { if (statSync(join(path, p)).mtimeMs > builtAt) edits++; } catch { edits++; } // A deleted file is a change too.
     }
   } catch { /* leave edits at 0 */ }
-  return { builtAt, commit: info?.commit ?? null, commits, edits };
+  const list = (dir) => { try { return readFileSync(join(path, dir, 'index.json'), 'utf8'); } catch { return ''; } };
+  return { builtAt, commit: info?.commit ?? null, commits, edits, lands: list(LANDS) !== list(`${DIST}/lands`) };
 }
 
 export function readRegistry() {
@@ -249,25 +254,36 @@ export function pruneRegistry(procs) {
   return kept;
 }
 
-/** Starts vite in its own background process, logging to a file. It keeps running after this tool quits. */
-export function startServer(worktree, mode, port) {
+/** Starts vite in its own background process, logging to a file. It keeps running after this tool quits. `env` is added to its environment. */
+export function startServer(worktree, mode, port, env = {}) {
   let args;
   if (mode === 'fresh' || mode === 'studio') args = [join(here, `${mode}.mjs`), worktree.path, String(port)];
   else {
     args = [join(worktree.path, 'game/node_modules/vite/bin/vite.js')];
-    if (mode === 'preview') args.push('preview');
+    if (mode === 'preview' || mode === 'friend') args.push('preview');
     args.push('--port', String(port), '--strictPort');
-    if (mode === 'lan') args.push('--host');
+    if (mode === 'lan' || mode === 'friend') args.push('--host');
   }
   mkdirSync(join(HOME, 'logs'), { recursive: true });
   const log = join(HOME, 'logs', `${worktree.name}-${port}-${Date.now()}.log`);
   const fd = openSync(log, 'a');
   const child = spawn(process.execPath, args, {
-    cwd: join(worktree.path, 'game/packages/client'), detached: true, stdio: ['ignore', fd, fd], windowsHide: true,
+    cwd: join(worktree.path, 'game/packages/client'), detached: true, stdio: ['ignore', fd, fd], windowsHide: true, env: { ...process.env, ...env },
   });
   child.unref();
   writeRegistry([...readRegistry(), { pid: child.pid, path: worktree.path, mode, port, log, startedAt: Date.now() }]);
-  return { pid: child.pid, log };
+  return { pid: child.pid, log, exited: () => child.exitCode !== null || child.signalCode !== null };
+}
+
+/** One of a worktree's game scripts, run to its end: { code, log }. */
+export function runScript(worktree, name, args) {
+  mkdirSync(join(HOME, 'logs'), { recursive: true });
+  const log = join(HOME, 'logs', `${worktree.name}-${name}-${Date.now()}.log`), fd = openSync(log, 'a');
+  return new Promise((done) => {
+    const child = spawn(process.execPath, args, { cwd: join(worktree.path, 'game'), stdio: ['ignore', fd, fd], windowsHide: true });
+    child.on('error', () => done({ code: 1, log }));
+    child.on('exit', (code) => done({ code, log }));
+  });
 }
 
 /** One `vite build` in a worktree, in the background; onDone gets the exit code. A preview server on it picks the new files up. */

@@ -1,0 +1,105 @@
+// "Play with a friend" (f in the servers tool): the player's own dev server, with the game master and the F9 pins, and
+// beside it a built copy for the friend, which downloads far less. Both come from one checkout, and the dev server is told
+// the friend's address, so the invite link copied in the lobby is the one to send. why: code/2026-12-26-play-with-a-friend
+import { createHash } from 'node:crypto';
+import { createSocket } from 'node:dgram';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { join } from 'node:path';
+import { FIRST_PORT, HOME, LANDS, formatBehind, killServer, readBuildState, readLogTail, readNetstat, readProcesses, runScript, startBuild, startServer } from './core.mjs';
+
+/** The kinds that make up the pair: `host` is the player's dev server, `friend` the built copy. */
+const PAIR = new Set(['host', 'friend']);
+const isPrivate = (a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a);
+const UP_MS = 60_000;
+
+/** This machine's address on the home network: the one its way out uses (nothing is sent), else the first private one. */
+export async function homeAddress() {
+  const out = await new Promise((done) => {
+    const s = createSocket('udp4');
+    const end = (a) => { try { s.close(); } catch { /* closed */ } done(a); };
+    s.on('error', () => end(null));
+    try { s.connect(53, '192.0.2.1', () => end(s.address().address)); } catch { end(null); }
+  });
+  if (out && isPrivate(out)) return out;
+  return Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal && isPrivate(a.address))?.address ?? null;
+}
+
+/** Whether a worktree's game can point its invite link elsewhere (older ones can't). */
+export function canInvite(path) {
+  try { return readFileSync(join(path, 'game/packages/client/vite.config.ts'), 'utf8').includes('WIZARD_INVITE_AT'); } catch { return false; }
+}
+
+/**
+ * What has to stop first: this worktree's own pair, and a dev server of it on the usual port (the page's settings and the
+ * player's name are kept by address, so the pair's dev server takes that port). Servers of other worktrees are left alone.
+ */
+export const toStop = (rows, path) => rows.filter((r) => r.project && !r.deleted && r.worktreePath === path && (PAIR.has(r.kind) || (r.kind === 'dev' && r.ports.includes(FIRST_PORT.host))));
+
+/** The first port from `first` that nothing listens on. */
+export function freeFrom(first, listen) {
+  const used = new Set(listen.map((l) => l.port));
+  while (used.has(first)) first++;
+  return first;
+}
+
+/** The pairs that run, by worktree; `behind` says how the friend's copy differs from the checkout, null when it doesn't. */
+export function pairs(rows, worktrees) {
+  const paths = [...new Set(rows.filter((r) => PAIR.has(r.kind) && !r.deleted).map((r) => r.worktreePath))];
+  return paths.map((path) => {
+    const mine = rows.filter((r) => r.worktreePath === path), w = worktrees.find((x) => x.path === path), behind = formatBehind(w?.build);
+    return { path, name: w?.name ?? '?', host: mine.find((r) => r.kind === 'host') ?? null, friend: mine.find((r) => r.kind === 'friend') ?? null, behind: behind === 'current' ? null : behind };
+  });
+}
+
+const FETCHED = join(HOME, 'fetched-lands.json');
+const hash = (file) => { try { return createHash('sha1').update(readFileSync(file)).digest('hex'); } catch { return null; } };
+const fetched = () => { try { return JSON.parse(readFileSync(FETCHED, 'utf8')); } catch { return {}; } };
+/**
+ * The public game's random lands into the checkout, so both copies have the same ones: the friend's has only what it was
+ * built with. Lands the user dealt here are kept. Returns a warning, or null.
+ */
+async function getLands(w) {
+  if (!existsSync(join(w.path, 'game/scripts/deal-lands.mjs'))) return null;
+  const index = join(w.path, LANDS, 'index.json'), have = hash(index), known = fetched();
+  if (have && have !== known[w.path]) return null;
+  const { code } = await runScript(w, 'lands', ['scripts/deal-lands.mjs', '--fetch']);
+  if (code === 0) { writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: hash(index) })); return null; }
+  return have ? 'Ready, but the newest random lands could not be fetched, so the ones already here are used.' : 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
+}
+
+const answers = (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
+async function up(url, server) {
+  for (const t = Date.now(); Date.now() - t < UP_MS;) {
+    if (server.exited()) break;
+    if (await answers(url)) return;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`the server at ${url} did not come up: ${readLogTail(server.log, 1)[0] ?? 'no output'}`);
+}
+
+/**
+ * Lands, build, both servers. `stop` are the rows from toStop, ended only once the build is done, so a failed build leaves
+ * them running. `say` hears each step. Returns { lobby, friendAt, warning }; throws with a sentence for the user.
+ */
+export async function playWithFriend(w, stop, say) {
+  const address = await homeAddress();
+  if (!address) throw new Error('this computer is not on a home network, so a friend could not reach it.');
+  say('1 of 3: getting the random lands...');
+  const warning = await getLands(w);
+  if (formatBehind(await readBuildState(w.path)) !== 'current') {
+    say('2 of 3: building your friend\'s copy. This takes a minute or two...');
+    const { code, log } = await new Promise((done) => { startBuild(w, (c, l) => done({ code: c, log: l })); });
+    if (code !== 0) throw new Error(`the build failed: ${readLogTail(log, 1)[0] ?? 'no output'}  Log: ${log}`);
+  }
+  say('3 of 3: starting both servers...');
+  const procs = await readProcesses();   // (fresh, so a reused pid is never the one ended)
+  for (const r of stop) { const res = killServer(r, procs); if (!res.ok) throw new Error(`could not stop the server on ${r.ports[0]}: ${res.error}`); }
+  await new Promise((r) => setTimeout(r, 500));   // (Windows frees a port a moment after its process ends)
+  const { listen } = await readNetstat();
+  const friendPort = freeFrom(FIRST_PORT.friend, listen), hostPort = freeFrom(FIRST_PORT.host, listen);
+  const friendAt = `http://${address}:${friendPort}/`, home = `http://localhost:${hostPort}/`;
+  await up(friendAt, startServer(w, 'friend', friendPort));
+  await up(home, startServer(w, 'host', hostPort, { WIZARD_INVITE_AT: friendAt }));
+  return { lobby: `${home}?join=new`, friendAt, warning };
+}

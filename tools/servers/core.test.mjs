@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { freeFrom, pairs, toStop } from './friend.mjs';
 import { buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
 
 const worktrees = parseWorktrees([
@@ -54,6 +55,8 @@ test('how far behind a build is, in one cell', () => {
   assert.equal(formatBehind({ commits: 0, edits: 2 }), '2 edits');
   assert.equal(formatBehind({ commits: 3, edits: 4 }), '3c+4e');
   assert.equal(formatBehind({ commits: null, edits: 0 }), '?');
+  assert.equal(formatBehind({ commits: 0, edits: 0, lands: true }), 'new lands');
+  assert.equal(formatBehind({ commits: 2, edits: 0, lands: true }), '2 commits');
 });
 
 test('netstat: IPv4 and bracketed IPv6, listening and established', () => {
@@ -115,4 +118,17 @@ test('filter: an unrelated node listener only appears with showAll', () => {
   const args = { listen: [{ addr: '127.0.0.1', port: 9000, pid: 8 }], established: [], procs, worktrees };
   assert.equal(buildRows(args).length, 0);
   assert.equal(buildRows({ ...args, showAll: true }).length, 1);
+});
+
+test('playing with a friend: what stops, which ports, and whether the copies match', () => {
+  const row = (kind, port, worktreePath, more) => ({ kind, ports: [port], worktreePath, project: true, deleted: false, ...more });
+  const rows = [row('host', 5187, 'C:/toy'), row('friend', 4188, 'C:/toy'), row('dev', 5190, 'C:/toy'), row('dev', 5187, 'C:/fire'), row('preview', 4189, 'C:/toy')];
+  assert.deepEqual(toStop(rows, 'C:/toy').map((r) => r.ports[0]), [5187, 4188]);
+  assert.deepEqual(toStop(rows, 'C:/fire').map((r) => r.ports[0]), [5187]);
+  assert.equal(freeFrom(4188, [{ port: 4188 }, { port: 4189 }]), 4190);
+  const w = (build) => [{ path: 'C:/toy', name: 'main', build }];
+  assert.equal(pairs(rows, w({ commits: 0, edits: 0 }))[0].behind, null);
+  assert.equal(pairs(rows, w({ commits: 2, edits: 0 }))[0].behind, '2 commits');
+  assert.equal(pairs(rows.slice(1), w({ commits: 0, edits: 0 }))[0].host, null);
+  assert.deepEqual(pairs(rows.slice(2), w(null)), []);
 });

@@ -4,6 +4,7 @@ import {
   FIRST_PORT, buildRows, formatAge, formatBehind, killServer, openUrl, pruneRegistry, readLogTail, readNetstat,
   readProcesses, readWorktrees, startBuild, startServer, summarizeClients, urlFor,
 } from './core.mjs';
+import { canInvite, pairs, playWithFriend, toStop } from './friend.mjs';
 
 const POLL_MS = 2000, SLOW_MS = 15000, START_TIMEOUT_MS = 60000;
 const MODES = [
@@ -12,8 +13,9 @@ const MODES = [
   { id: 'fresh', label: 'preview, rebuilt on save', hint: 'a build that follows your edits; refresh the page to see them' },
   { id: 'preview', label: 'preview', hint: 'serves the last build as it is' },
   { id: 'studio', label: 'VFX Studio', hint: 'dev with HMR off, as npm run studio; reload after a code change (5199 is fx-sheet\'s)' },
+  { id: 'friend', label: 'play with a friend', hint: 'your dev server, and a built copy for a friend on your network (f does this for main)' },
 ];
-const BUILT = new Set(['preview', 'fresh']);
+const BUILT = new Set(['preview', 'fresh', 'friend']);
 const out = process.stdout, input = process.stdin;
 const c = {
   dim: (s) => `\x1b[2m${s}\x1b[22m`, bold: (s) => `\x1b[1m${s}\x1b[22m`, green: (s) => `\x1b[32m${s}\x1b[39m`,
@@ -26,7 +28,7 @@ const state = {
   rows: [], worktrees: [], procs: new Map(), net: { listen: [], established: [] }, registry: [],
   sel: 0, showAll: false, msg: '', msgTone: 'dim', view: 'list', seen: new Map(), pending: [], ready: false,
   pick: 0, pickWorktree: null, pickMode: null, portText: '', confirm: null, procsAt: 0, loading: false,
-  building: new Set(),
+  building: new Set(), friend: false,
 };
 const worktreeOf = (r) => state.worktrees.find((w) => w.name === r.worktree && !r.deleted);
 
@@ -157,12 +159,25 @@ const modeItems = () => MODES.map((m) => {
   return { ...m, label: m.label.padEnd(26), disabled: missing, hint };
 });
 
+/** The lines above the table while a pair for playing with a friend runs. */
+function friendLines() {
+  if (state.friend) return [];
+  return pairs(state.rows, state.worktrees).flatMap((p) => {
+    if (!p.host || !p.friend) return [c.yellow(`Playing with a friend (${p.name}): ${p.host ? 'your friend\'s copy' : 'your own server'} is not running. Press f to start both again.`), ''];
+    return [
+      `${c.bold(`Playing with a friend (${p.name})`)}  Open ${c.cyan(urlFor('host', p.host.ports[0]))}, press "Copy invite link" and send it.`,
+      p.behind ? c.yellow(`Your friend's copy is not the same version as yours any more (${p.behind}). Press f to rebuild it.`) : c.green('Your friend\'s copy is the same version as yours.'),
+      '',
+    ];
+  });
+}
+
 function draw() {
   const width = Math.max(40, (out.columns || 110) - 1), height = out.rows || 30;
   const tone = c[state.msgTone] ?? ((s) => s);
   const count = state.rows.filter((r) => r.project).length;
   const orphans = state.rows.filter((r) => r.orphan && r.project && !r.clients.length).length;
-  const top = [`${c.bold('Wizard Sim servers')}  ${c.dim(`${count} running${orphans ? `, ` : ''}`)}${orphans ? c.yellow(`${orphans} idle orphan${orphans > 1 ? 's' : ''}`) : ''}${state.showAll ? c.dim('  (showing every local runtime)') : ''}`, ''];
+  const top = [`${c.bold('Wizard Sim servers')}  ${c.dim(`${count} running${orphans ? `, ` : ''}`)}${orphans ? c.yellow(`${orphans} idle orphan${orphans > 1 ? 's' : ''}`) : ''}${state.showAll ? c.dim('  (showing every local runtime)') : ''}`, '', ...friendLines()];
   let body, keys;
   if (state.view === 'pick-worktree') {
     body = picker('Start a server: which worktree?', worktreeItems(), width);
@@ -177,7 +192,7 @@ function draw() {
     const below = details(width), panel = state.view === 'confirm' ? state.confirm.lines : [];
     body = [...table(width, height - top.length - below.length - panel.length - 5), '', ...below];
     if (panel.length) body.push('', ...panel);
-    keys = state.view === 'confirm' ? 'y confirm   any other key cancels' : 'up/down select   n new   b build   x kill   X kill idle orphans   o open   a all runtimes   r refresh   q quit';
+    keys = state.view === 'confirm' ? 'y confirm   any other key cancels' : 'f play with a friend   n new   b build   x kill   X kill idle orphans   o open   a all runtimes   r refresh   q quit';
   }
   const lines = [...top, ...body];
   while (lines.length < height - 2) lines.push('');
@@ -187,7 +202,7 @@ function draw() {
 }
 
 function askKill(targets, lines) {
-  state.confirm = { targets, lines };
+  state.confirm = { run: () => { say('Killing...'); performKill(targets); }, lines };
   state.view = 'confirm';
 }
 
@@ -245,6 +260,30 @@ function rebuild() {
   });
 }
 
+/** Your dev server and a built copy for a friend, from one worktree; asks first when a server has to restart for it. */
+function friend(w) {
+  state.view = 'list';
+  if (state.friend) { say('Already getting it ready.'); return; }
+  if (!w) { say('Still looking for the worktrees; try again in a moment.', 'yellow'); return; }
+  if (!w.hasVite) { say(`${w.name} needs npm install in game/ first.`, 'yellow'); return; }
+  if (!canInvite(w.path)) { say(`${w.name} is too old for this: bring it up to date with main first.`, 'yellow'); return; }
+  if (state.building.has(w.name)) { say(`${w.name} is building; try again when it's done.`, 'yellow'); return; }
+  const stop = toStop(state.rows, w.path);
+  const run = async () => {
+    state.friend = true; state.building.add(w.name);
+    try {
+      const { lobby, warning } = await playWithFriend(w, stop, (text) => { say(text, 'cyan'); draw(); });
+      openUrl(lobby);
+      say(warning ?? 'Ready: the lobby is open in your browser. Copy the invite link there and send it to your friend.', warning ? 'yellow' : 'green');
+    } catch (e) { say(`Could not get it ready: ${e.message}`, 'red'); }
+    state.friend = false; state.building.delete(w.name);
+    refresh({ fresh: true });
+  };
+  if (!stop.length) { run(); return; }
+  state.confirm = { run, lines: [c.bold(`Play with a friend from ${w.name}? These restart, and a game being played on them ends:`), ...stop.map((r) => `  ${r.ports.join(',')}  ${r.kind}${r.clients.length ? `  ${summarizeClients(r.clients)}` : ''}`)] };
+  state.view = 'confirm';
+}
+
 function move(delta, length) {
   if (state.view === 'list') state.sel = Math.max(0, Math.min(state.rows.length - 1, state.sel + delta));
   else state.pick = Math.max(0, Math.min(length - 1, state.pick + delta));
@@ -253,9 +292,9 @@ function move(delta, length) {
 function onKey(k) {
   if (k === '\x03') quit();
   if (state.view === 'confirm') {
-    const { targets } = state.confirm;
+    const { run } = state.confirm;
     state.view = 'list'; state.confirm = null;
-    if (k === 'y' || k === 'Y') { say('Killing...'); performKill(targets); } else say('Cancelled.');
+    if (k === 'y' || k === 'Y') run(); else say('Cancelled.');
     return;
   }
   if (state.view === 'port') {
@@ -275,6 +314,7 @@ function onKey(k) {
       if (!item) return;
       if (item.disabled) { say(item.hint, 'yellow'); return; }
       if (state.view === 'pick-worktree') { state.pickWorktree = item.worktree; state.view = 'pick-mode'; state.pick = 0; }
+      else if (item.id === 'friend') friend(state.pickWorktree);
       else { state.pickMode = item.id; state.portText = String(freePort(item.id)); state.view = 'port'; }
     }
     return;
@@ -284,6 +324,7 @@ function onKey(k) {
   else if (k === '\x1b[A' || k === 'k') move(-1);
   else if (k === '\x1b[B' || k === 'j') move(1);
   else if (k === 'n') { state.view = 'pick-worktree'; state.pick = 0; say(''); }
+  else if (k === 'f') friend(state.worktrees.find((w) => w.name === 'main'));
   else if (k === 'b') rebuild();
   else if (k === 'x') requestKill();
   else if (k === 'X') requestKillOrphans();

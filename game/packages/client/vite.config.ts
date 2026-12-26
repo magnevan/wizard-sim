@@ -278,7 +278,7 @@ function kitGameArt(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), gameMaster(join(here, '../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder(), gameFiles()],
-  define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
+  define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()), __INVITE_AT__: JSON.stringify(process.env.WIZARD_INVITE_AT ?? '') },
   // (the compressed textures, world/tex-ktx2.ts, are files like the PNGs)
   assetsInclude: ['**/*.ktx2'],
   server: { port: 5187 },

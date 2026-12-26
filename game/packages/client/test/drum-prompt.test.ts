@@ -54,18 +54,20 @@ describe('the lesson\'s prompts', () => {
     expect(drumPrompt(w, 0)?.head).toBe('Conjure a blade');
   });
 
-  it('say how to get Sigil back when it is in another spell, until the blade can be conjured', () => {
-    const w = drum(); run(w, 5);
-    const tap = (id: number): void => { step(w, inputs({ 0: { ...NO_INPUT, press0: id } })); run(w, 3); };
-    tap(EL.sigil);
-    for (let t = 0; t < 5; t++) step(w, inputs({ 0: { ...NO_INPUT, buttons: BTN.area, aimX: 200 } }));
-    step(w, inputs({ 0: { ...NO_INPUT, aimX: 200 } })); // a snare on the floor
-    run(w, T(0.5));
-    expect(drumPrompt(w, 0)?.head).toBe('Sigil is in use: tap twice to let it go');
-    tap(EL.sigil); tap(EL.sigil);
-    expect(drumPrompt(w, 0)?.head).toBe('Sigil is coming back');
-    run(w, T(CASTING.bindCooldown) + 2);
-    expect(drumPrompt(w, 0)?.head).toBe('Conjure a blade');
+  it('say how to get Sigil back when it is in another spell, wherever you point, until the blade can be conjured', () => {
+    for (const [what, buttons, aimX] of [['a snare', BTN.area, 200], ['motes', BTN.area, 0], ['Haste', BTN.self, 200]] as const) {
+      const w = drum(); run(w, 5);
+      const tap = (): void => { step(w, inputs({ 0: { ...NO_INPUT, press0: EL.sigil, aimX: 200, aimY: 90 } })); run(w, 3); };
+      tap();
+      for (let t = 0; t < 5; t++) step(w, inputs({ 0: { ...NO_INPUT, buttons, aimX } }));
+      step(w, inputs({ 0: { ...NO_INPUT, aimX } }));
+      run(w, T(0.5));
+      expect([what, drumPrompt(w, 0)?.head]).toEqual([what, 'Sigil is in use: tap twice to let it go']);
+      tap(); tap();
+      expect([what, drumPrompt(w, 0)?.head]).toEqual([what, 'Sigil is coming back']);
+      run(w, T(CASTING.bindCooldown) + 2);
+      expect([what, drumPrompt(w, 0)?.head]).toEqual([what, 'Conjure a blade']);
+    }
   });
 
   it('are for the seats in play', () => {

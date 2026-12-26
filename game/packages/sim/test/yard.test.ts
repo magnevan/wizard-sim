@@ -69,17 +69,16 @@ describe('the drill yard', () => {
     expect(w.mode.leaveTo).toBeUndefined();
   });
 
-  it('keeps Sigil\'s other casts closed: the queue stays and nothing is made', () => {
-    const w = createWorld(7, 1, { room: 'yard' });
-    run(w, 2);
+  it('opens Sigil\'s other casts too', () => {
     for (const buttons of [BTN.self, BTN.area]) {
-      step(w, [{ ...NO_INPUT, press0: w.seats.queueLen[0] ? 0 : EL.sigil }, NO_INPUT, NO_INPUT, NO_INPUT]);
+      const w = createWorld(7, 1, { room: 'yard' });
+      run(w, 2);
+      step(w, [{ ...NO_INPUT, press0: EL.sigil }, NO_INPUT, NO_INPUT, NO_INPUT]);
       step(w, [{ ...NO_INPUT, buttons, aimX: 128 }, NO_INPUT, NO_INPUT, NO_INPUT]);
-      step(w, NONE);
+      step(w, [{ ...NO_INPUT, aimX: 128 }, NO_INPUT, NO_INPUT, NO_INPUT]);
       run(w, 60);
-      expect(w.seats.queueLen[0]).toBe(1);
-      expect(w.seats.aura[0]).toBe(0);
-      expect(Array.from(w.devices.type).every((t) => t === 0)).toBe(true);
+      expect(w.seats.queueLen[0]).toBe(0);
+      expect([w.seats.aura[0] > 0, Array.from(w.devices.type).some((t) => t !== 0)]).toEqual(buttons === BTN.self ? [true, false] : [false, true]);
     }
   });
 

@@ -1,42 +1,45 @@
-/** The kinds of generated land (tools/wilds/lands.mjs): which one a road is dealt, what it stands there, and that each can be drawn. */
-import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+/** The lands dealt when the game is published: which one comes next, and that a land's id does all that a room's name does. */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error a script without types
-import { dressLand, landOf, LANDS } from '../../../../tools/wilds/lands.mjs';
-import { landName, setLand } from '../src/world/land-look';
+import { modeOf, type Room } from '@wizard-sim/sim';
+import { nextLand } from '../src/lands';
+import { fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioOfRoom } from '../src/scenarios';
 
-const at = (p: string) => fileURLToPath(new URL(`../../../../${p}`, import.meta.url));
-const kit = JSON.parse(readFileSync(at('tools/kit/kit.json'), 'utf8'));
-const has = (piece: string): boolean => { const [cls, name] = piece.split('.'); return !!(kit.pieces?.[piece] ?? kit[piece] ?? kit[cls]?.[name]); };
-const ids = Array.from({ length: 400 }, (_, i) => `land${(i * 7919 + 4096).toString(16).padStart(8, '0')}`);
-
-describe('kinds of land', () => {
-  it('deals every kind, the same one to an id each time, and none to a road made by hand', () => {
-    const dealt = ids.map((id) => landOf(id, '')?.name ?? 'wood');
-    for (const name of ['wood', ...Object.keys(LANDS)]) expect(dealt.filter((d) => d === name).length, name).toBeGreaterThan(ids.length * 0.2);
-    expect(ids.map((id) => landOf(id, '')?.name ?? 'wood')).toEqual(dealt);
-    expect(landOf('trip2', '')).toBeNull();
-    expect(landOf(ids[0], 'none')).toBeNull();
-    expect(() => landOf(ids[0], 'marsh')).toThrow(/no land/);
+describe('a road nobody has walked', () => {
+  it('is one you have not had while there are any, and never the same twice in a row', () => {
+    const ids = ['landaaaaaaaa', 'landbbbbbbbb', 'landcccccccc'];
+    for (const dice of [0, 0.5, 0.99]) {
+      expect(nextLand(ids, ['landaaaaaaaa', 'landcccccccc'], () => dice)).toBe('landbbbbbbbb');
+      expect(nextLand(ids, ['landcccccccc', 'landaaaaaaaa', 'landbbbbbbbb'], () => dice)).toBe('landcccccccc');
+    }
+    expect(nextLand([], [])).toBeUndefined();
+    expect(nextLand(['landaaaaaaaa'], ['landaaaaaaaa'])).toBe('landaaaaaaaa');
   });
 
-  it.each(Object.keys(LANDS))('%s stands only pieces and looks that exist, and has painted ground', (name) => {
-    const land = LANDS[name], rolls = Array.from({ length: 100 }, (_, i) => i / 100);
-    const pieces = new Set<string>([...rolls.map(land.tree), ...rolls.map(land.by), ...Object.values(land.swap), ...land.wood.pieces].filter(Boolean) as string[]);
-    for (const p of pieces) expect(has(p), p).toBe(true);
-    for (const look of [land.builders, land.others].filter(Boolean)) expect(existsSync(at(`tools/kit/looks/${look}.json`)), look).toBe(true);
-    expect(existsSync(at(`game/content/generated/textures/land-${name}.png`))).toBe(true);
-    setLand(name); expect(landName()).toBe(name); setLand();
+  it('is known by its id in the invite, on a reload and to a friend who comes late', () => {
+    const id = 'land0f1e2d3c', s = scenarioById(id)!;
+    expect(isPlayable(s)).toBe(true);
+    expect(s.room).toBe(id);
+    expect(fromLocation('', hashFor(s, false)).scenario.room).toBe(id);
+    expect(scenarioOfRoom(id).id).toBe(id);
+    expect(roomOf(id)).toBe(id);
+    expect(modeOf(id as Room).id).toBe('road');
+    expect(roomOf('land-nonsense')).toBe('opening');
   });
 
-  it('puts rock only where the ground round it is level, a smaller one or none elsewhere', () => {
-    const trees = Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, piece: 'setpiece.tree-oak', at: [i, 0] }));
-    const count = (even: (at: number[], r: number) => boolean) => { const got = dressLand({ name: 'pass', ...LANDS.pass }, trees, 'seed', even) as { piece: string }[]; return (piece: string) => got.filter((o) => o.piece === piece).length; };
-    expect(count(() => true)('dress.crag')).toBeGreaterThan(40);
-    const narrow = count((_, r) => r < 2);
-    expect(narrow('dress.crag') + narrow('dress.outcrop')).toBe(0);
-    expect(narrow('dress.lawn-stone')).toBeGreaterThan(40);
-    expect(count(() => false)('dress.lawn-stone')).toBe(0);
+  it('is a road or a wide land by its id', () => {
+    expect(scenarioById('landb1e2d3c4')!.name).toBe(scenarioById('wide')!.name);
+    expect(scenarioById('landb2e2d3c4')!.name).toBe(scenarioById('land')!.name);
+    expect(isPlayable(scenarioById('wide')!)).toBe(true);
+  });
+  it('stands nothing that the kit no longer has, on the roads that are kept', () => {
+    const game = join(__dirname, '../../..'), kept = join(game, 'kept-lands'), kit = join(game, '../tools/kit'), pieces = JSON.parse(readFileSync(join(kit, 'kit.json'), 'utf8')).pieces, buildings = new Set(readdirSync(join(kit, 'buildings'))), models = new Set(readdirSync(join(game, 'content/generated/meshy/kit'))), gone = new Set<string>();
+    for (const f of readdirSync(kept).filter((n) => n.endsWith('.json.gz'))) for (const { p } of JSON.parse(gunzipSync(readFileSync(join(kept, f))).toString()).kit.instances as { p: string }[]) {
+      const [kind, name] = p.split('.');
+      if (kind === 'building' ? !buildings.has(`${name}.building.json`) : kind === 'dress' && (!pieces[p] || !models.has(`${name}.glb`))) gone.add(`${f}: ${p}`);
+    }
+    expect([...gone]).toEqual([]);
   });
 });

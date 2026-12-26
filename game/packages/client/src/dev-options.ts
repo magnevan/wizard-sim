@@ -66,6 +66,7 @@ export const OPTIONS = [
   { key: 'menu', group: 'Panels', label: 'Open Esc menu on', kind: 'choice', choices: () => MENU_SECTIONS, help: 'Open the Esc menu at boot on that section.' },
 
   // ---- View ----
+  { key: 'settled', group: 'View', label: 'Settled land', kind: 'flag', help: 'The 3D page, on the generated road #trip: the ground as years of rain, feet, fallen leaves and moss left it (tools/wilds/settle.mjs), and what stands there taking the ground\'s colour at its foot. Off by default, to compare.' },
   { key: 'orders', group: 'View', label: 'Enemy orders', kind: 'flag', live: true, help: 'The director\'s view: each enemy or ally in a group shows its group and order over its head (G0 BODY 5: group 0, fighting body 5; PARTY, BUSY, FLEE; sim director.ts). The Tools panel\'s Director drill stages one to watch.' },
   { key: 'impact', group: 'View', label: 'Arcane beam impact', kind: 'choice', choices: () => ['a', 'b'], live: true, help: 'The 3D page: the Arcane beam\'s impact, a (restrained: a small splash, a few sparks; the default) or b (fuller: the concept\'s burst), for the user to pick from motion (view3d/fx/arcane.ts).' },
   { key: 'infusion', group: 'View', label: 'Infusion demo', kind: 'number', help: 'The 3D page, in the infirmary: play the element infusion (the ball of light from the well into each wizard, view3d/fx/infusion.ts) every N seconds, for judging it without freeing the well again. Absent or 0: only when the well is freed.' },

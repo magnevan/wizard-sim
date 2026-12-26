@@ -18,7 +18,7 @@ import { EL, MAX_SEATS, type World } from '@wizard-sim/sim';
 import { ArcaneBeams } from './fx/arcane';
 import { ColdNovas } from './fx/cold';
 import { FireWaves } from './fx/fire-wave';
-import { FluidFire } from './fx/fluid-fire';
+import { FluidCasts } from './fx/fluid-casts';
 import { AirPaths } from './fx/air-path';
 import { ArrowsFx } from './fx/arrows';
 import { Might } from './fx/might';
@@ -143,8 +143,8 @@ export class Spells3D {
   readonly sigils: ZoneSigils;
   /** The Fire ring and the Fire burst, one travelling wave (fx/fire-wave.ts), unless the stand-ins draw Fire (standins.standin.fire). */
   readonly fireWaves = new FireWaves();
-  /** ?fluidfire=1: the wizards' Fire spray, ring and burst as a live fluid (fx/fluid-fire.ts); none in the help preview. */
-  private readonly fluid: FluidFire | null;
+  /** ?fluidfx=1: the wizards' Fire, Frost and Steam sprays, rings and bursts as a live fluid (fx/fluid-casts.ts); none in the help preview. */
+  private readonly fluid: FluidCasts | null;
   /** The Arcane ring and burst: Fire's wave in Arcane's colours (fx/fire-wave.ts, element EL.arcane). */
   readonly arcWaves = new FireWaves(EL.arcane);
   /** The Arcane shockwave as a magic circle and a shell (fx/arcane-nova.ts), the default; ?arcnova=wave: the plasma wave. */
@@ -240,8 +240,10 @@ export class Spells3D {
     this.show(this.cold.group, 'cold');
     this.fireWaves.heightAt = h;
     this.show(this.fireWaves.group, 'wave');
-    this.fluid = opts.seats === undefined ? new FluidFire(this.stage.scene, h) : null;
-    this.fireWaves.fluid = this.fluid && this.fluid.takes;
+    const fluid = this.fluid = opts.seats === undefined ? new FluidCasts(this.stage.scene, h) : null;
+    if (fluid) {
+      this.fireWaves.fluid = (v, age) => fluid.takes('fire', v, age); this.cold.fluid = (v, age) => fluid.takes('frost', v, age); this.steam.fluid = (v, age) => fluid.takes('steam', v, age);
+    }
     this.arcWaves.heightAt = h;
     this.show(this.arcWaves.group, 'arcwave');
     this.arcNovas.heightAt = h;
@@ -398,7 +400,7 @@ export class Spells3D {
       const ground = this.groundUnder(w, s);
       SPRAYS.forEach((d, k) => {
         if (only && !only(k)) return;
-        this.spraysBy[k][s].fluid = d.kind === 'fire' && !!this.fluid?.sprays(w, s);
+        this.spraysBy[k][s].fluid = !!this.fluid?.sprays(w, s, d.kind);
         this.spraysBy[k][s].update(t, all.find((p) => p.seat === s && p.kind === d.kind) ?? null, ground, lights, castAt?.(s) ?? null, (w.battery?.drive[s] ?? -1) >= 0);
       });
     }
@@ -481,7 +483,6 @@ export class Spells3D {
     prof.end();
     this.fireWaves.group.visible = fireB;
     prof.begin('fire waves'); if (fireB) this.fireWaves.update(t, this.lights); prof.end();
-    if (fireB && this.fluid?.live) { prof.begin('fluid fire'); this.fluid.update(w, t, sprays(w, this.real('sigil')), o.castAt); prof.end(); }
     const arcWave = opt('arcnova') === 'wave';
     this.arcWaves.group.visible = this.real('arcane') && arcWave;
     if (this.arcWaves.group.visible) this.arcWaves.update(t, this.lights);
@@ -491,6 +492,7 @@ export class Spells3D {
     prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights); prof.end();
     this.steam.group.visible = this.real('steam');
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
+    if (this.fluid?.live) { prof.begin('fluid casts'); this.fluid.update(w, t, sprays(w, this.real('sigil')).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt); prof.end(); }
     this.lightning.group.visible = this.real('lightning');
     this.life.group.visible = this.real('life');
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt, this.real('sigil')); prof.end();

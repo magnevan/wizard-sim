@@ -557,7 +557,7 @@ export class FireWaves {
   private readonly slots: SlotPool<Slot>;
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
-  /** Shown each live wave and its age (s): true if the fluid draws its flames (fluid-fire.ts), so only its light and scorch are drawn here. */
+  /** Shown each live wave and its age (s): true if the fluid draws its flames (fluid-casts.ts), so only its light and scorch are drawn here. */
   fluid: ((w: Wave, age: number) => boolean) | null = null;
 
   /**

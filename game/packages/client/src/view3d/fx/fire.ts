@@ -675,15 +675,15 @@ const PHASE = { fall: 0.3, linger: 6.0 };
 /** Its runes' heat: shifts the colours hotter, 0.035 per rune past the first. */
 const hotOf = (n: number): number => 0.035 * (n - 1);
 
-/** The parts that are flame or smoke (FireSpray.fluid). */
-const FLAMES = /^spray\.(smoke|glow|puffs|core|embers)$/;
+/** The parts that are flame, smoke or mist (FireSpray.fluid). */
+const FLAMES = /^spray\.(smoke|glow|puffs|core|embers)$|^spray\.(cold|steam)\.(glow|puffs|core|wisps)$/;
 
 export class FireSpray {
   readonly group = new THREE.Group();
   private trail = new AimTrail();
   /** The channel as seen: its start and (once it stopped) its end, on the effect clock; null when nothing is drawn. */
   private rec: { t0: number; end: number; last: number; n: number } | null = null;
-  /** The fluid draws its flames (fluid-fire.ts): only its light, its glow on the floor and its ash are drawn here. */
+  /** The fluid draws its flames (fluid-casts.ts): only its light, its fan on the floor and its ash, flakes or drops are drawn here. */
   fluid = false;
   private U = {
     uTime: { value: 0 }, uEnd: { value: 1e9 }, uN: { value: 1 }, uHalf: { value: 0.5 }, uHot: { value: 0 }, uCore: { value: 0.35 },

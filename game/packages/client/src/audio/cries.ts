@@ -4,7 +4,7 @@
  * pitch, and sometimes a second voice answers. Those on the harbor's ice floes shout over the water while they wait their turn, softer,
  * and cry as they jump. Pure, like the set pieces: it reads the sim's state against the last shown step.
  */
-import { KIND, MAX_SEATS, floesComing, rides, type World } from '@wizard-sim/sim';
+import { AI, ARCH, KIND, MAX_SEATS, floesComing, rides, type World } from '@wizard-sim/sim';
 import type { Rand } from './variation';
 
 export const CRY = {
@@ -22,6 +22,8 @@ export const CRY = {
   pitch: 0.09,
   /** Over the water: s from one shout to the next, and that much longer once there have been `soon` of them; how loud; u from you past which nobody shouts. */
   shouts: [1.6, 4], longer: 2.4, soon: 6, over: 0.5, hears: 40,
+  /** On a road: s without anybody to go for after which seeing somebody is news again. */
+  forgets: 4,
   /** Off a floe: how loud the first who jumps cries, the second, and how much later (s); s until others who jump cry again. */
   jumps: [0.5, 0.4], next: 0.35, hop: 1.2,
 } as const;
@@ -42,11 +44,13 @@ export class Cries {
   private call = 0;
   private called = 0;
   private hop = 0;
+  /** On a road: s that each body has had nobody to go for; null before the first step. */
+  private idle: Float64Array | null = null;
 
   /** `takes`: how many cries a kind of enemy has; none, and it keeps quiet. `big`: is it one of the big ones? */
   constructor(private rand: Rand, private takes: (arch: number) => number, private big: (arch: number) => boolean) {}
 
-  reset(): void { this.was = null; this.quiet = 0; this.since = Infinity; this.silent = Infinity; this.last.clear(); this.air = null; }
+  reset(): void { this.was = null; this.quiet = 0; this.since = Infinity; this.silent = Infinity; this.last.clear(); this.air = this.idle = null; }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Cry[] {
@@ -63,7 +67,29 @@ export class Cries {
       if (here && !now[i] && !first && this.takes(b.arch[i]) && (came < 0 || (this.big(b.arch[i]) && !this.big(b.arch[came])))) came = i;
       now[i] = here;
     }
-    if (came < 0) return out;
+    return came < 0 ? out : this.charge(w, came);
+  }
+
+  /** Goblins on a road through the wilds (and in the test room for enemies) shout as they see somebody to go for, those that a drum calls in too; heard from (x, y). After `step`. */
+  onRoad(w: World, dt: number, x: number, y: number): Cry[] {
+    if (!w.trip && w.mode?.id !== 'foes') { this.idle = null; return []; }
+    const b = w.bodies, first = !this.idle, idle = this.idle ??= new Float64Array(b.kind.length).fill(CRY.forgets);
+    // (whoever beats a drum is after nobody just then, but he hasn't forgotten)
+    for (let d = MAX_SEATS; d < b.kind.length; d++) if (b.kind[d] === KIND.enemy && b.arch[d] === ARCH.wardrum && b.ai[d] === AI.windup) idle[b.slamY[d]] = 0;
+    let came = -1;
+    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) { idle[i] = CRY.forgets; continue; }
+      if (b.target[i] < 0) { idle[i] += dt; continue; }
+      const news = idle[i] >= CRY.forgets && !first;
+      idle[i] = 0;
+      if (news && this.takes(b.arch[i]) && Math.hypot(b.x[i] - x, b.y[i] - y) < CRY.hears && (came < 0 || (this.big(b.arch[i]) && !this.big(b.arch[came])))) came = i;
+    }
+    return came < 0 ? [] : this.charge(w, came);
+  }
+
+  /** Body `came` charges: does he cry out, and does somebody answer? */
+  private charge(w: World, came: number): Cry[] {
+    const b = w.bodies, out: Cry[] = [];
     const arch = b.arch[came], fresh = this.since > CRY.lull, rush = this.since < CRY.rush;
     this.since = 0;
     if (!fresh && (this.big(arch) ? this.silent < CRY.big : this.quiet > 0)) return out;

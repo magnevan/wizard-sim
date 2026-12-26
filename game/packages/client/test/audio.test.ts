@@ -4,6 +4,7 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
+import { composeDrumBeat, composeDrumBreak, composePotBurst, composeReload, composeBoltLands, composeWheelBlock, composeSting, composeBeesGone, composeBees, composeCampMade, composeFireLit, composeFireOut, composeCampFire, composeSit, composeRise, composeCook, composeBellsSet, composeBellsRing, composeSnareSet, composeSnareSnap, composeTrapTaken, composeCoins, composeBuy, composeHorse, composeWagonCreaks } from '../src/audio/recipes';
 import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeCaster, composeCry, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneBurst, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeMissileLand, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeCheer, composeCheerAfter, composeEvening, composeFloeGrind, composeFloeSinks, composeRoadOpens, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, composeHammerRise, composeHammerBlow, composeBoltWarning, composeBolt, composeCrystalWild, composeCrystalFalter, composeWagonHeave, composeWagonRoll, composeWagonCrash, composeRingGrind, composeRingLand, composePortalRip, composePortalSnap, composeLetterLift, composeLetterOpen, composeLanternHome, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { CRIES } from '../src/audio/enemy-voices';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
@@ -185,6 +186,8 @@ describe('synth', () => {
   });
 });
 
+/** The goblins with a job, the camp, the merchant and the coins. */
+const ROAD: readonly ((r: () => number) => Plan)[] = [composeDrumBeat, composeDrumBreak, composePotBurst, composeReload, composeBoltLands, composeWheelBlock, composeSting, composeBeesGone, composeBees, composeCampMade, composeFireLit, composeFireOut, composeCampFire, composeSit, composeRise, composeCook, composeBellsSet, composeBellsRing, composeSnareSet, composeSnareSnap, composeTrapTaken, composeCoins, composeBuy, composeHorse, composeWagonCreaks];
 /** Every plan any recipe can make: to hold them to the clips that exist. */
 function everyPlan(): Plan[] {
   const out: Plan[] = [], r = seeded(1);
@@ -209,6 +212,7 @@ function everyPlan(): Plan[] {
     out.push(composeHammerRise(), composeHammerBlow(r), composeBoltWarning(), composeBolt('wet', r), composeBolt('dry', r), composeBolt('sea', r), composeCrystalWild(r), composeCrystalFalter(), composeWagonHeave(r), composeWagonRoll(0, r), composeWagonCrash(r), composeRingGrind(r), composeRingLand(), composePortalRip(), composePortalSnap(r), composeLetterLift(), composeLetterOpen(), composeLanternHome());
     out.push(composeCrystalFlash(), composeRingClang(1), composeRingClang(2), composeRingClang(3, true), composeGateOpen(), composeDoorsShut(), composeWave(r), composeLampOut(r), composeSoldiers(), composePaneHit(r), composePaneBurst(), composePaneUp(), composeFloeGrind(), composeFloeSinks(), composeRoadOpens(), composeEvening(r), composeCheer(), composeCheerAfter(), composeRainStop());
     for (const el of ['fire', 'cold', 'life', 'shield'] as const) out.push(composeCaster(el));
+    for (const make of ROAD) out.push(make(r));
     for (const who of ['goblin', 'brute'] as const) for (let n = 0; n < CRIES[who].gains.length; n++) out.push(composeCry(who, n, 1, 0));
   }
   return out;

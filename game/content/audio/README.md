@@ -113,4 +113,6 @@ The three OpenGameArt files are the ones the user downloaded by hand in November
 
 `sources/made/floe-grind.ogg`, `floe-sinks`, `road-opens`, `cheer-two`, `cheer-small` and `evening-birds` (2026-12-26): made by Astra, by ear, from recordings generated for this game with ElevenLabs sound effects and recordings already here. The user heard them on films of the game before they went in.
 
+`sources/made/drum-*.ogg`, `pot-*`, `ballista-*`, `wheel-*`, `hive-stir-*`, `bees-*`, `cry-goblin-7` to `12`, `camp-*`, `trap-*`, `coins-*`, `buy-*`, `horse-*` and `wagon-creak-*` (2026-12-26): made by Astra, by ear, from recordings generated for this game with ElevenLabs sound effects and recordings already here. The user has **not** heard them yet; he reviews them after they went in. What plays when: `packages/client/src/audio/job-sounds.ts` and `camp-sounds.ts`.
+
 `sources/made/sp-*.ogg` (2026-12-26): the spells' own recordings, made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects and recordings already here. The user heard them on films of the game before they went in. What plays when, and how loud: `packages/client/src/audio/spell-clips.ts`.

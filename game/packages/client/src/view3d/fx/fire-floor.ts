@@ -72,7 +72,7 @@ ${HASH}
 ${NOISE}
 ${CELL_GLSL}
 ${WANDER}
-uniform sampler2D uChar; uniform float uClock, uGy, uH;
+uniform sampler2D uChar; uniform float uClock, uGy, uH, uFlare;
 // the ignition at a ground point, blurred over a cell round it (read raw, each 0.5 u cell flashed as a square)
 float ignAt(vec2 xz) {
   xz = wander(xz);
@@ -101,13 +101,15 @@ ${FLOOR_GAS_RAMP}
 // how hard the patch burns at ground point xz (0..1): its cells' fire, roughened so it never follows the grid
 float burnAt(vec2 xz) {
   vec2 guv = (wander(xz) - uSurfDims.xy) / (uSurfDims.z * uSurfSize);
+  float grown = textureLod(uChar, guv, 0.0).r;
+  if (grown == 0.0) return 0.0;   // (most of the box round a ring of fire: no cell burns here)
   vec4 s = texture(uSurf, guv);
   float life = s.r > 0.01 ? clamp(s.g / s.r, 0.0, 1.0) : 0.0;
   float rough = vnoise3(vec3(xz * 1.7, 5.0)) - 0.5;
   // dying unevenly, not every cell on the same tick: over the floor's last second each region
   // goes out at its own moment, a few hot pockets last
   float o = fbm3(vec3(xz * 0.9, 21.0)) * 1.3 - 0.35;
-  return smoothstep(0.3, 0.85, s.r + rough * 0.45) * texture(uChar, guv).r * smoothstep(o, o + 0.25, life);
+  return smoothstep(0.3, 0.85, s.r + rough * 0.45) * grown * smoothstep(o, o + 0.25, life);
 }
 // licks and spits, some reaching outside the patch: the ground is cut into cells LICK_CELL u across; now and then a
 // cell standing in the fire shoots up a tall thin tongue that rises, lets go of the ground and dies. Near the patch's
@@ -120,17 +122,21 @@ float lickBase(vec3 p, float y) {
   if (t > 1.0 || rnd(id + floor(uClock / period + rnd(id, 71.0)) * 17.0, 72.0) > 0.7) return -1.0;
   // kept well inside its cell (it is only ever drawn there: past the cell's edge it would be cut off straight)
   vec2 base = (cell + 0.5 + (vec2(rnd(id, 73.0), rnd(id, 74.0)) - 0.5) * 0.1) * ${LICK_CELL.toFixed(2)};
+  // the tallest a tongue gets, and how far from its foot it still counts (below -0.85 the gas's noise can't light it):
+  // past either, nothing more is worked out
+  float off = length(p.xz - base);
+  if (y > 2.4 * min(1.0, t / 0.3) + 0.2 || off > 0.73) return -1.0;
   float bb = burnAt(base);
   if (bb < 0.35) return -1.0;
+  float H = (1.4 + 1.0 * rnd(id, 75.0)) * bb, k = clamp(y / max(H, 0.05), 0.0, 1.0);
+  // up fast, then the foot lifts off and it thins away
+  float top = H * min(1.0, t / 0.3), foot = H * smoothstep(0.35, 1.0, t) * 0.9;
+  if (y < foot - 0.2 || y > top + 0.2 || off > 0.28 + 0.09 * k + 0.36 * k * k) return -1.0;
   // outward: down the slope of the burn; leaning further the nearer the edge
   vec2 g = vec2(burnAt(base + vec2(0.45, 0.0)) - burnAt(base - vec2(0.45, 0.0)), burnAt(base + vec2(0.0, 0.45)) - burnAt(base - vec2(0.0, 0.45)));
   float edge = clamp(length(g) * 1.4, 0.0, 1.0);
   vec2 out2 = length(g) > 1e-3 ? -normalize(g) : vec2(cos(id), sin(id));
-  float H = (1.4 + 1.0 * rnd(id, 75.0)) * bb, lean = 0.1 + 0.3 * edge;
-  // up fast, then the foot lifts off and it thins away
-  float top = H * min(1.0, t / 0.3), foot = H * smoothstep(0.35, 1.0, t) * 0.9;
-  if (y < foot - 0.2 || y > top + 0.2) return -1.0;
-  float k = clamp(y / max(H, 0.05), 0.0, 1.0);
+  float lean = 0.1 + 0.3 * edge;
   // a wiggle climbing up it, so it licks rather than standing as a column
   vec2 side = vec2(-out2.y, out2.x);
   vec2 c = base + out2 * lean * k * k * ${LICK_CELL.toFixed(2)} * 0.5 + side * sin(y * 4.5 - uClock * 9.0 + id) * 0.09 * k;
@@ -153,27 +159,31 @@ vec2 gas(vec3 p) {
   // ignition, a flash across the whole patch: as a cell lights, its gas
   // flares up tall and hot all at once, then settles into the patch's slow burn
   // (broken by noise, so a cell lighting later as the fire spreads doesn't flare in the grid's square)
-  float ig = ignAt(p.xz), ign = sin(3.14159 * clamp(1.0 - ig, 0.0, 1.0)) * step(0.004, ig) * smoothstep(0.25, 0.75, fbm3(vec3(p.xz * 2.2, 11.0)));
+  float ig = uFlare > 0.0 ? ignAt(p.xz) : 0.0, ign = ig < 0.004 ? 0.0 : sin(3.14159 * clamp(1.0 - ig, 0.0, 1.0)) * smoothstep(0.25, 0.75, fbm3(vec3(p.xz * 2.2, 11.0)));
   // clusters where the flames gather, drifting slowly; between them only low licks
   // (a patch no bigger than a cluster always has one: between two it would lie there without a flame)
   float cl = max(smoothstep(0.45, 0.75, vnoise3(vec3(p.xz * 0.95, uClock * 0.15 + uSeed * 0.01))), uSmall);
   float tall = max(uH * burn * mix(0.3, 1.0, cl) * (0.85 + 0.3 * heatRunes) * (1.0 + 1.3 * ign), 0.05);
   if (y > tall + 0.35 && lick < -0.5) return vec2(0.0, 1.0);
-  // tongues: noise climbing through the gas, bent by a slower noise
-  vec3 q = vec3(p.xz * 2.1, y * 1.25 - uClock * 2.3);
-  q.xy += (vec2(vnoise3(q * 0.45 + 3.1), vnoise3(q * 0.45 + 7.7)) - 0.5) * 1.0;
-  float n = fbm3(q);
   // thick in the clusters, thin between them, so the charred bed and its glowing cracks show through
   float body = burn > 0.02 ? (1.0 - y / tall) * burn * mix(0.3, 1.25, cl) - 0.82 + 0.3 * cl + 0.45 * ign : -1.0;
   if (burn > 0.02 && y < 0.45) {
     // low flame joining the clusters (Codex: "occasionally connect neighbouring clusters with low flame"): slow ridged
     // veins of short fire along the ground
-    float vein = 1.0 - abs(fbm3(vec3(p.xz * 0.6 + vec2(0.07, 0.04) * uClock, uClock * 0.05 + uSeed * 0.01)) * 2.0 - 1.0);
-    body = max(body, burn * smoothstep(0.6, 0.92, vein) * (1.0 - y / 0.32) * 0.95 - 0.45);
+    float low = burn * (1.0 - y / 0.32) * 0.95;
+    if (max(low, 0.0) - 0.45 > body) {
+      float vein = 1.0 - abs(fbm3(vec3(p.xz * 0.6 + vec2(0.07, 0.04) * uClock, uClock * 0.05 + uSeed * 0.01)) * 2.0 - 1.0);
+      body = max(body, low * smoothstep(0.6, 0.92, vein) - 0.45);
+    }
     // the ignition's flash hugging the ground, under the flare
     body = max(body, ign * (1.0 - y / 0.3) * 0.9 - 0.2);
   }
-  float d = max(body, lick) + (n - 0.5) * 1.7;
+  float most = max(body, lick);
+  if (most <= -0.85) return vec2(0.0, 1.0);
+  // tongues: noise climbing through the gas, bent by a slower noise
+  vec3 q = vec3(p.xz * 2.1, y * 1.25 - uClock * 2.3);
+  q.xy += (vec2(vnoise3(q * 0.45 + 3.1), vnoise3(q * 0.45 + 7.7)) - 0.5) * 1.0;
+  float d = most + (fbm3Over(q, 0.5 - most / 1.7) - 0.5) * 1.7;
   if (d <= 0.0) return vec2(0.0, 1.0);
   float heat = 1.0 - clamp(d * 1.5, 0.0, 1.0) + (lick > body ? 0.12 + 0.45 * clamp(y / 1.6, 0.0, 1.0) : 0.38 * clamp(y / tall, 0.0, 1.0));
   // a lick stays orange to red (its dense core would otherwise read as a pale pill)
@@ -450,6 +460,8 @@ export class FireFloor {
   private smokeList = new THREE.DataTexture(new Float32Array(SMOKE_CELLS * 4), 32, 32, THREE.RGBAFormat, THREE.FloatType);
   private smokeN = 0;
   private U: Record<string, THREE.IUniform>;
+  /** 1 while a cell is still in its ignition's flash: at 0 the shaders needn't look for one. */
+  private flare = { value: 0 };
   /** Seconds each burning cell (in the burning list's order) has been lit. */
   private ages = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
   /** Per grid cell: r how far it has flared up (0..1), g its char (1 while burning, fading after). */
@@ -469,7 +481,7 @@ export class FireFloor {
       uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize }, uOrigin: { value: grid.origin },
     };
     this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks }, uBare: BARE_STEPS } }, grid.heightAt);
-    this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uH: { value: FLAME_H } };
+    this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uH: { value: FLAME_H }, uFlare: this.flare };
     for (let i = 0; i < PATCHES; i++) {
       const gy = { value: 0 }, lean = { value: new THREE.Vector2() }, small = { value: 0 }, c = { value: new THREE.Vector3() }, h = { value: new THREE.Vector3(1, 1, 1) };
       const mesh = gasMesh({ ...this.G, uGy: gy, uLean: lean, uSmall: small, uBoxC: c, uBoxH: h });
@@ -496,6 +508,7 @@ export class FireFloor {
     const g = this.grid;
     this.U.uClock.value = t; this.U.uSurf.value = g.grid;
     const box = this.noteAges(t);
+    this.flare.value = this.youngest < GROW ? 1 : 0;
     this.bed.u.uChar.value = this.char; this.G.uChar.value = this.char;
     this.bed.cover(box);
     this.flames.visible = !!box && g.count > 0;

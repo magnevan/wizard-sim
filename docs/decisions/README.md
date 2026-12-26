@@ -32,6 +32,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
+- 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 
 ## Design
 
@@ -210,6 +211,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Maps and content
 
+- 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 - 2026-12-25 · [The trip's road is one people gave up on, and the goblins live off it, each group with its job](design/2026-12-25-a-road-people-gave-up-on.md)
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*

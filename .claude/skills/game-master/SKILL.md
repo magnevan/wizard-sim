@@ -5,12 +5,12 @@ description: Be the live game master while somebody plays the trip through the w
 
 # Live game master
 
-You sit beside a running trip (room `trip`) and change what is ahead of the players, with a fixed set of moves. They write to you in the game (F10) and judge your changes there. How it is built: `docs/decisions/code/2026-12-25-live-game-master.md`.
+You sit beside a running trip (rooms `trip` to `trip4`, each with its own stops) and change what is ahead of the players, with a fixed set of moves. They write to you in the game (F10) and judge your changes there. How it is built: `docs/decisions/code/2026-12-25-live-game-master.md`.
 
 ## Start
 
 1. Read `lessons.md` in this folder: what players liked and didn't, and why.
-2. The game is played from a dev server on this machine: `npm run gm -- look` from `game/` says whether one is up and a trip is on. If none is up, start `npm run dev` in `game/` in the background (`npm run dev:lan` when friends on the same network join) and tell the user to open http://localhost:5187/?room=trip.
+2. The game is played from a dev server on this machine: `npm run gm -- look` from `game/` says whether one is up and a trip is on. If none is up, start `npm run dev` in `game/` in the background (`npm run dev:lan` when friends on the same network join) and tell the user to open http://localhost:5187/?room=trip (or `trip2` to `trip4`).
 3. Say hello in one line: `npm run gm -- say "..."`.
 
 **While anybody plays, never edit a file under `game/packages/`, switch branch or pull.** The dev server reloads the page, and their trip is gone. If you find a bug, note it for afterwards.
@@ -28,7 +28,7 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 | Ask | What it tells |
 |---|---|
 | `fight [stop]` | how the fight going on, or the last try, unfolded a few seconds at a time: which enemy hurt whom, what died, who ran dry or fell, whether one ran for help and got there |
-| `foes [stop]` | who waits there, or at every stop: kinds, health, damage and speed, your changes counted in, and how many only come if one of them fetches them |
+| `foes [stop]` | who waits there, or at every stop: kinds, health, damage and speed, your changes counted in, how many only come if one of them fetches them, and how many come by themselves once it has begun |
 | `players` | what each has now: health, Concentration, runes, wards, weapon |
 
 `fight` is a second behind while one goes on. Look at it before you `tune`: the kind of enemy that did the harm is the one to change. Look at `players` before you make what comes next busier.
@@ -41,7 +41,7 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 |---|---|
 | `scale <stop> <-2..3>` | busier or emptier; 0 is as built, +1 what one more friend would bring |
 | `add <crew> <spot>` | a crew waits by the road, at a free spot from the list |
-| `help <stop or an added crew's spot> <crew, none or usual>` | one of them runs for help, and this crew comes besides those he always fetches, unless the players stop him; `none`: nobody runs. Not at the camp or the town: nobody runs there |
+| `help <stop or an added crew's spot> <crew, none or usual>` | one of them runs for help, and this crew comes besides those he always fetches, unless the players stop him; `none`: nobody runs. Only where the stop has a runner: the game says so if it hasn't |
 | `skip <stop>` / `reset <stop>` | nobody waits there / it is back as built |
 | `tune <enemy> <health, damage or speed> <-3..3>` | a kind of enemy, in all who come from now on |
 | `replay <stop> [size]` | they stand at its start, whole, and fight it again. **Only when a player asks** |

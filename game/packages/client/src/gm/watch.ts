@@ -156,8 +156,8 @@ export class TripWatch {
       const f = this.fights.get(s.k), name = s.spot < 0 ? `${s.id} (${stopName(s.id)})` : `added at spot ${s.spot}: ${stopName(s.id)}`, sized = s.size ? `, size ${s.size}` : '';
       const d = Math.round(s.u - me), where = d > 0 ? `${d} u ahead` : `${-d} u back`;
       if (s.phase === STOP_PHASE.won) out.push(`- ${name}, ${where}: ${f?.secs != null ? `beaten in ${this.sumText(f)}` : 'nobody there'}`);
-      else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${s.coming ? ` (${s.coming} of them not here yet)` : ''}${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}${s.k === this.on ? this.tally.report(w).map((p) => `\n  ${playerText(p)}`).join('') : ''}`);
-      else out.push(`- ${name}, ${where}: ${s.foes} enemies wait${s.coming ? `, ${s.coming} of them only if one runs for them` : ''}${sized}${f?.wipes ? `. The party has been beaten here ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`);
+      else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${s.coming ? ` (${s.coming} of them not here yet)` : ''}${s.later ? `, up to ${s.later} more to come` : ''}${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}${s.k === this.on ? this.tally.report(w).map((p) => `\n  ${playerText(p)}`).join('') : ''}`);
+      else out.push(`- ${name}, ${where}: ${s.foes} enemies wait${s.coming ? `, ${s.coming} of them only if one runs for them` : ''}${s.later ? `, and up to ${s.later} more come once it has begun` : ''}${sized}${f?.wipes ? `. The party has been beaten here ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`);
     }
     const tuned = FOES.flatMap((_, f) => FOE_STATS.flatMap((s, n) => { const by = foeSteps(w, f, n); return by ? [`${foeName(f)} ${s.id} ${by > 0 ? '+' : ''}${by}`] : []; }));
     out.push(`Tuned: ${tuned.join(', ') || 'nothing'}`);

@@ -9,6 +9,7 @@ import { len } from './geom';
 import { nightBring, nightCarry, nightLeave, nightLets } from './night-camp';
 import { ITEMS, packHas, packSet } from './pack';
 import { markerOf, type RoomDef } from './room';
+import { here } from './sink';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 export const ONWARD = {
@@ -16,6 +17,8 @@ export const ONWARD = {
   reach: 11, foes: 26,
   /** s they stand there before they are off, and s the new land takes to come out of the dark. */
   secs: 2.5, opens: 1.6,
+  /** s in the dark before the land is left for good, longer than a peer's guess about the others lasts; and s until they are let go again if no new land came. */
+  sure: 0.4, gives: 25,
 } as const;
 /** Parts of full health, and of a rune, that go along. */
 const PARTS = 1000;
@@ -30,7 +33,8 @@ function waysOn(w: World): readonly Place[] {
   if (!out) { out = []; for (let m = markerOf(w.def, 'onward-0'); m; m = markerOf(w.def, `onward-${out.length}`)) out.push(m); found.set(w.def, out); }
   return out;
 }
-const playing = (w: World): number[] => Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => w.seats.active[i] && w.bodies.kind[i] === KIND.wizard);
+/** (one whose player has left holds nobody back, and comes along) */
+const playing = (w: World): number[] => Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => here(w, i));
 
 /** Is a wizard within `u` of a way out? (So that the next land can be fetched ahead.) */
 export const nearOnward = (w: World, u: number): boolean => { const b = w.bodies; return waysOn(w).some((m) => playing(w).some((i) => len(b.x[i] - m.x, b.y[i] - m.y) < u)); };
@@ -48,12 +52,13 @@ export function onwardSays(w: World): 'going' | 'friend' | 'foe' | 'night' | und
 
 export function tickOnward(w: World): void {
   const t = w.trip!.onward, most = T(ONWARD.secs);
-  if (t[0] >= most || w.clock[0] < T(ONWARD.opens)) return; // (off already: the next land is being fetched)
+  if (w.clock[0] < T(ONWARD.opens)) return;
+  if (t[0] >= most) { if (++t[0] > T(ONWARD.gives)) t[0] = 0; return; } // (off already: the next land is being fetched)
   if (onwardSays(w) !== 'going') { t[0] = Math.max(0, t[0] - 3); return; }
   if (++t[0] === most) nightLeave(w);
 }
 /** Are they off? */
-export const leftLand = (w: World): boolean => !!w.trip && w.trip.onward[0] >= T(ONWARD.secs);
+export const leftLand = (w: World): boolean => !!w.trip && w.trip.onward[0] >= T(ONWARD.secs + ONWARD.sure);
 
 /** How dark the screen is, 0 to 1: as they leave, and as they come into the next land. */
 export function onwardDark(w: World): number {
@@ -70,6 +75,12 @@ export function onwardCarry(w: World): number[][] {
     for (let e = 0; e < N_EL; e++) own.push(w.seats.active[i] ? whole(w.seats.runes[i * N_EL + e]) : 65535);
   }
   return [own, ITEMS.map((t) => packHas(w, t.id)), nightCarry(w)];
+}
+/** Those lists for players who sit elsewhere in the next match: `from[i]` is the seat that seat i's player had, or -1 for somebody new. */
+export function onwardSeats(road: readonly (readonly number[])[], from: readonly number[]): number[][] {
+  const [own = [], pack = [], night = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
+  const nobody = [PARTS, ...Array.from({ length: N_EL }, () => 65535)], none = nobody.map(() => 0), seats = Array.from({ length: MAX_SEATS }, (_, i) => i);
+  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : []];
 }
 /** Into a world just made, its wizards standing there: the pack, what the camps gave, then health and runes, never more than they can have. */
 export function onwardBring(w: World, road: readonly (readonly number[])[]): void {

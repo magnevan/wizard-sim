@@ -9,7 +9,7 @@ export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
 export { MERCHANT_NEAR, WARES, buy, byMerchant, wareStop } from './merchant';
 export { FIGHT_COINS, ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
-export { ONWARD, ROAD_MOST, nearOnward, onwardCarry, onwardDark, onwardSays } from './onward';
+export { ONWARD, ROAD_MOST, nearOnward, onwardCarry, onwardDark, onwardSays, onwardSeats } from './onward';
 export { ATTUNES, CAMP_ACT, CAMP_NO, CAMP_SAY, HOLD, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, NS, SIT, TRAPS, asked, campAhead, campAsker, campHolder, cook, fireOut, holdAt, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, nightTrouble, setsHere, settled, stillUp, trapAt, trapBy, yetToSay } from './night-camp';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';

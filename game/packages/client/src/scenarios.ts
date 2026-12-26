@@ -69,6 +69,7 @@ export function fromLocation(search: string, hash: string): { scenario: Scenario
 export function worldFor(old: World, players: number, room: Room, checkpoint?: string, party?: PartyState): World {
   const w = createWorld(7, players, { room, checkpoint, party, cheats: cheatsOf(old) });
   for (let p = 0; p < MAX_SEATS; p++) if (old.seats.active[p]) joinSeat(w, p);
+  if (party) w.mode.bring?.(w, party); // (again, for those who joined just now)
   return w;
 }
 

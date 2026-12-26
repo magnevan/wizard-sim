@@ -294,6 +294,8 @@ async function boot(): Promise<void> {
   let switchSeq = 0;
   /** The land the party goes to next, fetched as they come near a road that leaves this one (sim onward.ts). */
   let nextLand: Promise<Scenario> | undefined;
+  /** No new land before this time (ms), after one that could not be loaded. */
+  let notBefore = 0;
   let saidOnward: string | undefined;
   const ONWARD_SAYS = { friend: 'This road leads to another land. You go on once everybody is here.', foe: 'You can go on once nobody is after you.', night: 'You can go on in the morning.', going: undefined };
   const tickOnward = () => {
@@ -309,7 +311,7 @@ async function boot(): Promise<void> {
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
     if (to.room === ANY_WIDE) {
-      if (!follows()) return;
+      if (!follows() || performance.now() < notBefore) return;
       leaving = true;
       const seq = ++switchSeq, party: PartyState = { v: 1, pools: {}, road: onwardCarry(world) };
       void (nextLand ?? rollLand(ANY_WIDE)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
@@ -327,7 +329,7 @@ async function boot(): Promise<void> {
       const seq = ++switchSeq;
       void loadRoom(s.room as Room).then(
         () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
-        () => { if (seq === switchSeq) { leaving = false; flashNote('That room could not be loaded.'); } },
+        () => { if (seq === switchSeq) { leaving = false; notBefore = performance.now() + 5000; flashNote('That room could not be loaded.'); } },
       );
       return;
     }

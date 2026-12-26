@@ -917,7 +917,8 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   shaping: true,
   navRoom: false,
   state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
-  setup: (w, opts) => { if (opts.party?.road) onwardBring(w, opts.party.road); },
+  setup: () => {},
+  bring: (w, party) => { if (party.road) onwardBring(w, party.road); },
   /** Off by a road that leaves the land, into any other wide one. */
   leaveTo: (w) => (leftLand(w) ? ANOTHER : undefined),
   director,

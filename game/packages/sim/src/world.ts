@@ -1180,6 +1180,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     w.cheats.flags.set(opts.cheats.flags); w.cheats.runes.set(opts.cheats.runes);
     for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) fillSeat(w, i);
   }
+  if (opts.party) mode.bring?.(w, opts.party);
   return w;
 }
 

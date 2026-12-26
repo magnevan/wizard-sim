@@ -142,6 +142,8 @@ export interface Mode {
   state?(w: World, opts: WorldOpts): void;
   /** Lays the room out once the seats are in: the encounter's first phase, dummies, fixtures. */
   setup(w: World, opts: WorldOpts): void;
+  /** What the party has with it, put on a world whose wizards all stand there: the last thing done to a new one. */
+  bring?(w: World, party: PartyState): void;
   /** First in a step, before the seats act: the mode's own buttons. */
   press?(w: World, inputs: readonly PlayerInput[]): void;
   /** The encounter: after the seats, before nav and the enemies. */

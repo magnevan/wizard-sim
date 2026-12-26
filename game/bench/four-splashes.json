@@ -1,0 +1,28 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "four-splashes",
+  "note": "The court's plaza: four wizards at once with only what goes off away from them (rocks carrying an element, geysers, stone bursts), at 12 goblins held round one spot. Each splash burns in a box of air of its own, two for each caster and element: the worst case for those.",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 900,
+  "setup": [
+    "place 0 88 92",
+    "place 1 92 96",
+    "place 2 98 96",
+    "place 3 102 92",
+    "hold",
+    "spawn swarmer 12 95 88 6"
+  ],
+  "each": [
+    "god",
+    "keep swarmer 12 95 88 6"
+  ],
+  "casts": [
+    "earth+fire+fire/force@95,88;earth+cold/place@93,88;earth+fire/weapon@95,88",
+    "earth+cold+cold/force@95,88;earth+water/place@97,88;earth+cold/weapon@95,88",
+    "earth+water+water/force@95,88;earth+fire/place@95,86;earth+water/weapon@95,88",
+    "earth+fire+water/force@95,88;earth+fire+water/place@95,90;earth+earth+life+life/force@95,88"
+  ]
+}

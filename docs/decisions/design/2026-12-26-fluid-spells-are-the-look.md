@@ -11,4 +11,6 @@ topic: Visuals and deaths
 
 **Why.** The flow bends with a turning caster, wraps round the goblins it hits, and leaves smoke or drops behind. The runes show in how it burns: one is a slow red lick, five a fast white jet.
 
-**Still painted:** geysers, stone bursts, splashes from patches and the lotus's close arc. The user wants to iterate more on the fluid looks later.
+The same day the user asked to go through what still had the old look, naming the healing rock's splash. The healing rock, geysers, stone bursts and the element in an Arcane blast [followed](../code/2026-12-26-splashes-on-the-fluid.md).
+
+**Still painted:** the other rocks' impacts, splashes from patches, a glyph's small rings and the lotus's close arc. The user wants to iterate more on the fluid looks later.

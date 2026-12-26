@@ -1438,8 +1438,8 @@ function homesOf(data: KitData): Home[] {
   const looks = new Set(data.instances.filter((it) => it.p.startsWith('building.') && it.look).map((it) => it.src));
   const b = (data as KitData & { buildings?: { src?: string; arcades?: { vol?: string }[]; volumes?: { id?: string; poly?: number[][]; base?: number }[] }[] }).buildings ?? [];
   return b.filter((x) => looks.has(x.src)).flatMap((x): Home[] => {
-    const on = (x.volumes ?? []).filter((v) => (v.base ?? 0) <= 0.05 && (v.poly?.length ?? 0) >= 3), polys = on.map((v) => v.poly!), p = polys[0], open = on.filter((v) => x.arcades?.some((a) => a.vol === v.id)).map((v) => v.poly!);
-    return p ? [{ polys, open, ...(p.length === 4 && !x.arcades?.some((a) => a.vol === on[0].id) ? { front: [p[2], p[3]] as const } : {}) }] : [];
+    const on = (x.volumes ?? []).filter((v) => (v.base ?? 0) <= 0.05 && (v.poly?.length ?? 0) >= 3), polys = on.map((v) => v.poly!), p = polys[0];
+    return p ? [{ polys, ...(p.length === 4 && !x.arcades?.some((a) => a.vol === on[0].id) ? { front: [p[2], p[3]] as const } : {}) }] : [];
   });
 }
 /** The cliff faces standing on the lawn (buildKit, from the ground map), which sink their rock deeper. */
@@ -3180,7 +3180,9 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const film = contactFilm(feet);
   if (film.mesh) root.add(tag(film.mesh, 'ground'));
   // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)
-  const walls = buildings.flatMap(([it, g]) => buildingTufts(g, it.h));
+  // (none where the earth at a house's foot is worn bare)
+  const map = groundFields(), worn = (x: number, y: number) => { const q = map ? Math.floor((y - map.y0) / 0.5) * map.nx + Math.floor((x - map.x0) / 0.5) : -1; return !!map && (map.patch[q] > 0.6 || map.R[q] > 0.6); };
+  const walls = buildings.flatMap(([it, g]) => { const t = buildingTufts(g, it.h); return it.look ? t.filter((f) => !worn(f.x, f.y)) : t; });
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...bankFringe(data.floors, (m) => VARY.has(m))]);
   console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
   // what set pieces bring beyond their own group: vines along the glyph paths near an overgrown one, smoke from a flue

@@ -35,7 +35,7 @@ vec4 look(vec2 p) {
   return vec4(c * a, a * 0.3);
 }`;
 
-const N_RIDE = 220;
+export const N_RIDE = 220;
 
 const RIDE_MOTION = /* glsl */ `
 ${KR.glsl}

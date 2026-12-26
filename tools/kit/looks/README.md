@@ -17,7 +17,7 @@ In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y]
 
 **On the generated roads** (`tools/wilds/places.mjs`): `put('house.<shape>', …, { look })`; the room a house needs is read from its building file. A building file can also carry a `look` of its own; the placement's wins.
 
-**At a house's foot** (`yard` in a look): how often firewood is stacked and boards lean on a wall, how many stones lie along it, and the colours of moss and mushrooms (leave either out for none). The worn earth round every house and before its door is the ground's, and the same in every look (`kit-ground.ts` `homeYards`). [Why](../../../docs/decisions/code/2026-12-26-a-houses-foot.md)
+**At a house's foot** (`yard` in a look): how often firewood is stacked and boards lean on a wall, how often stones lie at its corners and along it, and the colours of moss and mushrooms (leave either out for none). The worn earth round every house and before its door is the ground's, and the same in every look (`kit-ground.ts` `homeYards`). [Why](../../../docs/decisions/code/2026-12-26-a-houses-foot.md)
 
 ## Add one
 

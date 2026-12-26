@@ -78,18 +78,25 @@ export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<num
       taken[w.i].push([t - 0.4, t + 0.4]);
     }
   }
-  // stones half sunk along the wall, most of them near its corners, with moss on them and mushrooms beside
+  // stones half sunk in clumps, most of them at a corner round one big one, with moss on them and mushrooms beside; the wall between is left bare
+  const corner = s.walls.map(() => rnd() < y.stones * 0.6);
   for (const w of s.walls) {
     if (open.has(w.i)) continue;
-    for (let k = Math.round(w.len * y.stones); k > 0; k--) {
-      const near = rnd() < 0.55, t = near ? (rnd() < 0.5 ? 0 : w.len) + (rnd() - 0.5) * 0.7 : rnd() * w.len, size = 0.1 + rnd() * rnd() * 0.24, by = Math.min(w.len, Math.max(0, t));
-      if (!(near && !taken[w.i].some(([a, b]) => by > a - 0.4 && by < b + 0.4) ? s.free(w, base + 0.02, base + 0.5, 0.3).some(([a, b]) => by >= a - 0.01 && by <= b + 0.01) : clear(w, t, 0.2))) continue;
-      const c = w.at(t, base + size * 0.12, out + size * 0.55 + rnd() * 0.16);
-      o.rough.push(...boulder(c, size, shade((look.foot ?? look.chimney).tints, 'rough', rnd), rnd).rough);
-      if (y.moss && rnd() < 0.6) o.turf.push(...boulder(add(c, [[0, 0, 1], size * 0.16], [[w.n[0], w.n[1], 0], -size * 0.1]), size * 0.86, shade(y.moss, 'turf', rnd), rnd).rough.filter((f) => f.pts.length > 3 || f.pts.some((p) => p[2] > c[2] + size * 0.2)));
-      if (!y.mushrooms || rnd() > 0.55) continue;
-      const cap = shade(y.mushrooms, 'wood', rnd, 0.1), stem = colour('#e9dcc0', 'wood');
-      for (let j = 2 + Math.floor(rnd() * 4); j > 0; j--) { const g = w.at(t + (rnd() - 0.5) * (size + 0.45), base, out + 0.06 + rnd() * 0.42); if (Math.hypot(g[0] - c[0], g[1] - c[1]) > size * 1.15) o.wood.push(...mushroom(g, 0.05 + rnd() * 0.07, cap, stem)); }
+    const clumps = [...(corner[w.i] ? [{ t: 0.1, big: true }] : []), ...(rnd() < y.stones * w.len * 0.07 ? [{ t: w.len * (0.2 + rnd() * 0.6), big: rnd() < 0.3 }] : [])];
+    for (const { t: mid, big } of clumps) {
+      const n = 2 + Math.floor(rnd() * 3), laid: { c: V3; size: number }[] = [], first = big ? 0.3 + rnd() * 0.14 : 0.18 + rnd() * 0.08;
+      for (let k = 0; k < n; k++) {
+        const size = k ? 0.1 + rnd() * 0.1 : first, t = mid + (k ? (rnd() < 0.5 ? -1 : 1) * (first + size * (0.6 + rnd())) : 0), by = Math.min(w.len, Math.max(0, t));
+        if (taken[w.i].some(([a, b]) => t > a - size && t < b + size) || !s.free(w, base + 0.02, base + 0.5, 0.35).some(([a, b]) => by >= a - 0.01 && by <= b + 0.01)) continue;
+        const c = w.at(t, base + size * 0.08, out + size * 0.5 + (k ? rnd() * 0.25 : 0));
+        laid.push({ c, size });
+        o.rough.push(...boulder(c, size, shade((look.foot ?? look.chimney).tints, 'rough', rnd), rnd).rough);
+        if (y.moss && (k === 0 || rnd() < 0.5)) o.turf.push(...boulder(add(c, [[0, 0, 1], size * 0.16], [[w.n[0], w.n[1], 0], -size * 0.1]), size * 0.86, shade(y.moss, 'turf', rnd), rnd).rough.filter((f) => f.pts.length > 3 || f.pts.some((p) => p[2] > c[2] + size * 0.2)));
+      }
+      if (!laid.length || !y.mushrooms || rnd() > 0.75) continue;
+      // (one family of them, close together on one side of the clump)
+      const cap = shade(y.mushrooms, 'wood', rnd, 0.1), stem = colour('#e9dcc0', 'wood'), side = (rnd() < 0.5 ? -1 : 1) * (first + 0.25);
+      for (let j = 4 + Math.floor(rnd() * 4); j > 0; j--) { const t = mid + side + (rnd() - 0.5) * 0.5, g = w.at(t, base, out + 0.1 + rnd() * 0.4); if (laid.every(({ c, size }) => Math.hypot(g[0] - c[0], g[1] - c[1]) > size * 1.15) && clear(w, Math.min(w.len - 0.01, Math.max(0.01, t)), 0)) o.wood.push(...mushroom(g, 0.07 + rnd() * rnd() * 0.12, cap, stem)); }
     }
   }
   return o;

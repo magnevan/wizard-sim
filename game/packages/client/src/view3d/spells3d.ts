@@ -60,7 +60,7 @@ import { FrostBoulder } from './fx/missile-frost';
 import { IceVolley } from './fx/missile-ice';
 import { MudBall } from './fx/missile-water';
 import { SteamBoulder } from './fx/missile-steam';
-import { LifeFx, healingJets } from './fx/life';
+import { LifeFx, healingSprays } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
 import { StreamArcane } from './fx/stream-arcane';
 import { StreamCold } from './fx/stream-cold';
@@ -114,11 +114,12 @@ interface EventLog { afterStep(w: World): void; rewind(tick: number): void; rese
  * Each per-seat spray (fire.ts's FireSpray): the sprays() kind it draws, its mesh name, its element, the family whose
  * stand-in hides it, and its seed (base + seat × step).
  */
-const SPRAYS: readonly { kind: SprayKind; name: string; el: 'fire' | 'cold' | 'water' | 'steam'; family: Family; seed: [number, number] }[] = [
+const SPRAYS: readonly { kind: SprayKind; name: string; el: 'fire' | 'cold' | 'water' | 'steam' | 'life'; family: Family; seed: [number, number] }[] = [
   { kind: 'fire', name: 'spray', el: 'fire', family: 'fire', seed: [11, 17] },
   { kind: 'cold', name: 'spray.cold', el: 'cold', family: 'cold', seed: [13, 19] },
   { kind: 'water', name: 'spray.water', el: 'water', family: 'water', seed: [17, 23] },
   { kind: 'scald', name: 'spray.steam', el: 'steam', family: 'steam', seed: [19, 29] },
+  { kind: 'life', name: 'spray.life', el: 'life', family: 'life', seed: [23, 31] },
 ];
 
 /** The rehearsal draws no further frame in one of the host's once this long is gone (ms): one that compiles can take seconds. */
@@ -156,7 +157,7 @@ export class Spells3D {
   readonly might: Might;
   /** Each seat's cast windup: motes drawn in to the hand (fx/windup.ts). */
   readonly windups = new WindupTells();
-  /** One row per spray kind. Seat slots load up front, turret slots on demand. */
+  /** One row per spray kind. Seat slots load up front, turret slots and all of Life's on demand, so a row can have holes. */
   private spraysBy: FireSpray[][] = SPRAYS.map(() => []);
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();
@@ -361,6 +362,7 @@ export class Spells3D {
     const { simHeight } = this;
     for (let s = 0; s < this.seats; s++) {
       SPRAYS.forEach((d, k) => {
+        if (d.el === 'life') return;   // (made at its first cast: only a shade, in the shader the others' use)
         const f = new FireSpray(d.seed[0] + s * d.seed[1], d.el);
         f.fan.heightAt = simHeight;
         this.spraysBy[k].push(f);
@@ -380,11 +382,11 @@ export class Spells3D {
   /** How well seat s's defence is fed (view3d/battery.ts fed01): a starved one's flame thins. */
   fedAt: ((w: World, seat: number) => number) | null = null;
 
-  /** The world's sprays, each lotus's as well fed as its battery is. */
+  /** The world's sprays, Life's too, each lotus's as well fed as its battery is. */
   private fed(w: World): SprayIn[] {
     const all = sprays(w, this.real('sigil'));
     if (w.battery && this.fedAt) for (const p of all) if (p.seat < MAX_SEATS && w.battery.drive[p.seat] >= 0) p.fed = this.fedAt(w, p.seat);
-    return all;
+    return [...all, ...healingSprays(w, this.real('sigil'))];
   }
 
   /** Update every spray of every seat from this tick's sprays (lights null between frames: the aim trails keep every tick). */
@@ -396,7 +398,7 @@ export class Spells3D {
     SPRAYS.forEach((d, k) => {
       const row = this.spraysBy[k];
       for (const p of all) {
-        if (p.seat < FIRST_TURRET || p.kind !== d.kind || row[p.seat]) continue;
+        if ((p.seat < FIRST_TURRET && d.el !== 'life') || p.kind !== d.kind || row[p.seat]) continue;
         const f = new FireSpray(d.seed[0] + p.seat * d.seed[1], d.el);
         row[p.seat] = f;
         this.show(f.group, d.name);
@@ -413,7 +415,7 @@ export class Spells3D {
       const ground = this.groundUnder(w, s);
       SPRAYS.forEach((d, k) => {
         if (only && !only(k)) return;
-        this.spraysBy[k][s].update(t, all.find((p) => p.seat === s && p.kind === d.kind) ?? null, ground, lights, castAt?.(s) ?? null, (w.battery?.drive[s] ?? -1) >= 0);
+        this.spraysBy[k][s]?.update(t, all.find((p) => p.seat === s && p.kind === d.kind) ?? null, ground, lights, castAt?.(s) ?? null, (w.battery?.drive[s] ?? -1) >= 0);
       });
     }
   }
@@ -508,7 +510,7 @@ export class Spells3D {
     this.life.group.visible = this.real('life');
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt, this.real('sigil')); prof.end();
     prof.begin('fluid casts');
-    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), this.life.group.visible ? healingJets(w, this.real('sigil')) : [], o.castAt);
+    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt);
     this.keep(this.fluidShaders, false);
     prof.end();
     prof.begin('ice');

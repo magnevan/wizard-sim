@@ -29,7 +29,8 @@ export function mapEditor(repoRoot: string): Plugin {
   let nextView = 1;
   let server: ViteDevServer;
 
-  const broadcast = (event: string, data: unknown) => server.ws.send(event, data);
+  let closed = false;   // (after a restart Vite points `server` at the new one, whose pages must not hear from this one)
+  const broadcast = (event: string, data: unknown) => { if (!closed) server.ws.send(event, data); };
   const buildings = buildingFiles(repoRoot, broadcast);
   const layouts = join(repoRoot, 'game/content/generated/layouts');
   const stones = new StoneLayer(kitDir, (name, d) => broadcast('map:stones', { name, laid: d.laid, ms: d.ms }));
@@ -67,6 +68,7 @@ export function mapEditor(repoRoot: string): Plugin {
     if (!headless) {
       const { launchChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { launchChrome: (opts: LaunchOptions & { renderSlot?: boolean }) => Promise<Browser> };
       const browser = await launchChrome({ headless: true, renderSlot: false, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+      if (closed) { await browser.close(); throw new HttpError(503, 'the map server has stopped'); }
       const page = await browser.newPage();
       await page.setViewport({ width: 1600, height: 900 });
       headless = { browser, page, name: '' };
@@ -197,7 +199,7 @@ export function mapEditor(repoRoot: string): Plugin {
     name: 'map-editor', apply: 'serve',
     configureServer(s) {
       server = s;
-      buildings.watchFiles();
+      const unwatch = [buildings.watchFiles()];
       s.middlewares.use('/__map', (req, res) => {
         route(req, res).catch((e: Error) => {
           const he = e instanceof HttpError ? e : null;
@@ -217,7 +219,7 @@ export function mapEditor(repoRoot: string): Plugin {
       });
       if (existsSync(dir)) {
         const timers = new Map<string, NodeJS.Timeout>();
-        watch(dir, (_ev, file) => {
+        const w = watch(dir, (_ev, file) => {
           if (!file || !String(file).endsWith('.scene.json')) return;
           const n = String(file).replace('.scene.json', '');
           clearTimeout(timers.get(n));
@@ -228,8 +230,11 @@ export function mapEditor(repoRoot: string): Plugin {
             st.then((x) => x.external(readFileSync(join(dir, String(file)), 'utf8'))).catch(() => undefined);
           }, 150));
         });
+        unwatch.push(() => { w.close(); for (const t of timers.values()) clearTimeout(t); });
       }
-      s.httpServer?.on('close', () => { worker.stop(); stones.stop(); headless?.browser.close().catch(() => undefined); headless = null; });
+      // Vite restarts itself in this process when a file its config imports changes (a pull). The watchers must end with the
+      // rest, or the old server goes on compiling every changed scene beside the new one, with Python workers of its own.
+      s.httpServer?.on('close', () => { closed = true; for (const end of unwatch) end(); worker.stop(); stones.stop(); headless?.browser.close().catch(() => undefined); headless = null; });
     },
   };
 }

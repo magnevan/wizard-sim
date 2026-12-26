@@ -79,10 +79,11 @@ export function buildingFiles(repoRoot: string, broadcast: (event: string, data:
     }
   }
 
-  function watchFiles() {
+  /** Tell the open pages of outside edits; returns what ends the watch. */
+  function watchFiles(): () => void {
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const timers = new Map<string, NodeJS.Timeout>();
-    watch(dir, (_ev, f) => {
+    const w = watch(dir, (_ev, f) => {
       if (!f || !String(f).endsWith('.building.json')) return;
       const n = String(f).replace('.building.json', '');
       clearTimeout(timers.get(n));
@@ -94,6 +95,7 @@ export function buildingFiles(repoRoot: string, broadcast: (event: string, data:
         try { broadcast('building:update', { name: n, doc: JSON.parse(text) }); } catch { /* half-written: the next event has it whole */ }
       }, 150));
     });
+    return () => { w.close(); for (const t of timers.values()) clearTimeout(t); };
   }
   return { route, watchFiles };
 }

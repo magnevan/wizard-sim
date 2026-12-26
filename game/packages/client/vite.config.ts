@@ -165,8 +165,8 @@ function simBuild(): string {
 /** The commit being built, short, for bug reports (report.ts); "+changes" when the tree has uncommitted edits. */
 function gitCommit(): string {
   try {
-    const sha = execSync('git rev-parse --short HEAD', { cwd: here, encoding: 'utf8' }).trim();
-    const dirty = execSync('git status --porcelain --untracked-files=no', { cwd: here, encoding: 'utf8' }).trim() !== '';
+    const sha = execSync('git rev-parse --short HEAD', { cwd: here, encoding: 'utf8', windowsHide: true }).trim();
+    const dirty = execSync('git status --porcelain --untracked-files=no', { cwd: here, encoding: 'utf8', windowsHide: true }).trim() !== '';
     return dirty ? `${sha}+changes` : sha;
   } catch { return 'unknown'; }
 }
@@ -181,8 +181,8 @@ function buildInfo(): Plugin {
     generateBundle() {
       let commit = 'unknown', dirty = false;
       try {
-        commit = execSync('git rev-parse HEAD', { cwd: here, encoding: 'utf8' }).trim();
-        dirty = execSync('git status --porcelain --untracked-files=no', { cwd: here, encoding: 'utf8' }).trim() !== '';
+        commit = execSync('git rev-parse HEAD', { cwd: here, encoding: 'utf8', windowsHide: true }).trim();
+        dirty = execSync('git status --porcelain --untracked-files=no', { cwd: here, encoding: 'utf8', windowsHide: true }).trim() !== '';
       } catch { /* not a checkout */ }
       this.emitFile({ type: 'asset', fileName: 'build-info.json', source: `${JSON.stringify({ commit, dirty, builtAt: Date.now() })}\n` });
     },

@@ -47,11 +47,16 @@ vec4 cellOf(sampler2D t, ivec3 c, vec3 n, vec2 tiles) {
   int k = int(tiles.x);
   return texelFetch(t, ivec2(c.y % k, c.y / k) * ivec2(n.xz) + c.xz, 0);
 }
+// threads drawn out along the way from the hand (or a nova's middle), running outward at \`run\` u/s: 0..1
+#define STREAKS(NAME) float NAME(vec3 d, float along, float run) { float r = length(d.xz); vec2 a = d.xz / max(r, 0.05); \
+  return 0.6 * vnoise3(vec3(a * 9.0 + d.y * vec2(1.8, -1.8), r * along - run * along)) + 0.4 * vnoise3(vec3(a * 23.0 + d.y * vec2(-3.5, 3.5), r * along * 1.7 - run * along * 1.7 + 9.0)); }
 ivec3 here(vec3 n, vec2 tiles) { ivec2 p = ivec2(gl_FragCoord.xy), m = ivec2(n.xz), t = p / m; return ivec3(p.x % m.x, t.x + t.y * int(tiles.x), p.y % m.y); }
 `;
 
 /** What several passes know of the spray and the bodies round it. */
 const SCENE = /* glsl */ `
+STREAKS(streaks)
+#define WET (uKind > 2.5 && uKind < 3.5)
 uniform vec3 uOrg, uNoz, uDir;      // the box's low corner; where the flame leaves the hand; its way (level)
 uniform float uTime, uDt, uOn, uReach, uHalf, uFloor, uSpeed, uHot, uTwist;
 uniform vec4 uBody[${BODIES}];      // x, z, radius, height (0: none)
@@ -194,10 +199,11 @@ void main() {
   float gust = vnoise3(vec3(w.xz * 1.6 - uDir.xz * uTime * 9.0, w.y * 1.6 + uTime * 2.5));
   vec3 kick = vec3(vnoise3(w * 1.3 + vec3(0.0, uTime * 4.0, 3.0)), vnoise3(w * 1.3 + vec3(9.0, uTime * 4.0, 0.0)), vnoise3(w * 1.3 + vec3(5.0, uTime * 4.0, 7.0))) - 0.5;
   vec3 want = out1 * uSpeed * (0.72 + 0.56 * gust) * (1.0 - 0.7 * clamp(far, 0.0, 1.0)) + kick * uSpeed * uRough * smoothstep(0.03, 0.4, far);
+  if (WET) want = out1 * uSpeed * (0.9 + 0.2 * gust) * (1.0 - 0.2 * clamp(far, 0.0, 1.0)) + kick * uSpeed * 0.12 * far;
   // from three runes up the jet spins as it flies, tightest by five
   vec3 way; round1(w, way);
   want += way * uSpeed * uTwist * smoothstep(0.0, 0.5, j.y) * (1.0 - smoothstep(0.5, 1.0, far));
-  float pull = (45.0 * exp(-max(j.x, 0.0) / 0.9) + 5.0) * in1 * (1.0 - smoothstep(0.85, 1.1, far)) * (1.0 - 0.95 * lee(w));
+  float pull = (45.0 * exp(-max(j.x, 0.0) / 0.9) + (WET ? 22.0 : 5.0)) * in1 * (1.0 - smoothstep(0.85, 1.1, far)) * (1.0 - 0.95 * lee(w));
   v = mix(want, v, exp(-pull * uDt));
   }
   // a nova or burst: everything in its front is thrown outward, unevenly; from four runes on it turns as it goes
@@ -296,6 +302,7 @@ void main() {
   // (solid at the hand, then in gusts flying out with the jet, so it leaves in tongues and not as a hose)
   vec3 g = vec3(w.xz * 1.7 - uDir.xz * uTime * uSpeed * 1.5, w.y * 1.7 + uTime * 3.0);
   float puff = mix(1.0, smoothstep(0.36, 0.62, 0.65 * vnoise3(g) + 0.35 * vnoise3(g * 2.3 + 5.0)), smoothstep(0.25, 1.2, j.x));
+  if (WET) puff = mix(1.0, smoothstep(0.3, 0.5, streaks(w - uNoz, 0.45, uTime * uSpeed)), smoothstep(0.4, 1.6, j.x));
   float in2 = src * min(puff, 1.0) * (1.0 - lee(w));
   h.x = max(h.x, in2);
   if (sp > h.x) { h.x = sp; h.z = mix(h.z, 0.35 + 0.6 * vnoise3(vec3(w.xz * 3.0, uTime * 2.0)), 0.5); }
@@ -311,6 +318,13 @@ void main() {
     vec3 tq = vec3(bo.xz * (3.0 + uBl.z * 1.6), w.y * 1.6 + length(w.xz - uBl.xy) * 0.7 - uBl.z);
     float tongue = smoothstep(0.25, 0.7, 0.6 * vnoise3(tq) + 0.4 * vnoise3(tq * 2.2 + 7.0));
     h.x = max(h.x, bl * mix(0.55, 1.0, tongue)); h.z = mix(h.z, max(tongue, smoothstep(0.6, 1.0, uHot) * 0.6), clamp(bl * 1.5, 0.0, 1.0));
+  }
+  // life has a bright cord down its middle, winding a little
+  if (uKind > 3.5 && uOn > 0.0 && j.x > -0.1 && j.x < uReach * 0.8) {
+    vec3 side = vec3(-uDir.z, 0.0, uDir.x), d = w - uNoz; float ph = j.x * 2.2 - uTime * 11.0, sw = 0.16 * smoothstep(0.2, 1.5, j.x) * (0.7 + 0.6 * uHot);
+    vec2 q2 = vec2(dot(d, side), d.y); float c1 = length(q2 - sw * vec2(cos(ph), sin(ph))), c2 = length(q2 + sw * vec2(cos(ph), sin(ph)));
+    float cord = (1.0 - smoothstep(0.1, 0.22, min(c1, c2))) * (1.0 - lee(w));
+    h.x = max(h.x, cord); h.z = max(h.z, cord);
   }
   // four and five: a lance of the hottest fire down the middle
   float lance = step(uKind, 0.5) * smoothstep(0.55, 0.85, uHot) * uOn * smoothstep(-0.1, 0.05, j.x) * (1.0 - smoothstep(0.3, 0.5, j.x / uReach)) * (1.0 - smoothstep(0.14, 0.3, length(cross(w - uNoz, uDir)))) * (1.0 - lee(w));
@@ -335,7 +349,7 @@ void main() {
     return;
   }
   if (s.w <= 0.0) {
-    float go = step(rnd(k, uTick), 0.004 + 0.05 * uHot * uHot) * uOn;
+    float go = step(rnd(k, uTick), (uKind > 0.5 && uKind < 1.5 || uKind > 3.5 ? 0.03 : 0.004) + 0.05 * uHot * uHot) * uOn;
     vec3 r = vec3(rnd(k, uTick + 1.0), rnd(k, uTick + 2.0), rnd(k, uTick + 3.0)) - 0.5;
     o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35, 1.0) : vec4(0.0);
     return;
@@ -358,7 +372,8 @@ ${HASH}
 ${NOISE}
 ${DEPTH}
 ${MARCH}
-uniform vec3 uOrg; uniform float uTime; uniform sampler2D tHeat, tWind;
+uniform vec3 uOrg; uniform float uTime, uSpeed; uniform sampler2D tHeat, tWind;
+STREAKS(streaks)
 // hot to going out; uHot 0 (one rune: a low red fire) .. 0.5 (three) .. 1 (five: white and gold)
 vec3 flameCol(float h, float far) {
   float a = clamp(uHot * 2.0, 0.0, 1.0), b = clamp(uHot * 2.0 - 1.0, 0.0, 1.0);
@@ -412,36 +427,36 @@ void main() {
     float body = smoothstep(uCut, uCut + 0.12, h0), soot = smoothstep(0.03, 0.5, d.y + fine * 0.25 * smoothstep(0.0, 0.1, d.y)) * (1.0 - body);
     if (uKind > 3.5) {
       // life: strands of green and gold light drawn out by the air, seen through
-      float m = d.x + d.y * 0.4, strand = smoothstep(0.5, 0.95, d.z + fine * 0.25), glow = smoothstep(0.04, 0.5, m);
-      vec3 lc = mix(vec3(0.0, 0.3, 0.06), vec3(0.25, 0.95, 0.06), smoothstep(0.0, 0.45, strand)); lc = mix(lc, vec3(1.9, 1.25, 0.08), smoothstep(0.55, 1.0, strand) * smoothstep(0.25, 0.7, m));
-      float al = 1.0 - exp(-ST * glow * (0.12 + 3.2 * strand));
+      float m = d.x + d.y * 0.4, lines = streaks(w - uNoz, 0.35, uTime * mix(4.0, uSpeed * 0.7, uJet)), strand = smoothstep(0.42, 0.98, d.z * 0.4 + lines * 0.72 + fine * 0.35), glow = smoothstep(0.04, 0.5, m);
+      vec3 lc = mix(vec3(0.0, 0.2, 0.05), vec3(0.05, 0.85, 0.12), smoothstep(0.0, 0.5, strand)); lc = mix(lc, vec3(2.4, 1.75, 0.2), smoothstep(0.62, 1.0, strand) * smoothstep(0.4, 0.85, m));
+      lc = mix(lc, vec3(3.4, 3.3, 1.7), smoothstep(0.9, 1.0, d.x) * smoothstep(0.88, 1.0, d.z) * uJet);
+      float al = 1.0 - exp(-ST * glow * (0.6 + 5.0 * strand));
       acc += vec4(lc * al, al) * (1.0 - acc.a);
       t += ST * 1.3;
       continue;
     }
     if (uKind > 2.5) {
-      // water: a skin where it is thick enough, lit by how it leans; foam where it is torn or fresh off a splash
-      float m = d.x * (0.75 + 0.4 * d.z) + fine * 0.5 * smoothstep(0.02, 0.2, d.x), dens = smoothstep(0.2, 0.3, m);
+      // water: threads of it side by side, racing outward; clear blue where it runs thick, white where it is torn, thrown up or lands
+      vec3 d0 = w - uNoz; float run = uTime * mix(9.0, uSpeed, uJet), st = streaks(d0, 0.42, run), far = length(d0.xz) / uReach;
+      float m = d.x * (0.8 + 0.25 * d.z) + ((st - 0.5) * (1.1 + 1.1 * smoothstep(0.45, 1.0, far)) + fine * 0.25) * smoothstep(0.02, 0.2, d.x), dens = smoothstep(0.2, 0.34, m);
       if (dens <= 0.0) { t += ST; continue; }
-      const float E = 0.14;
-      vec3 nr = vec3(heat(w + vec3(E, 0.0, 0.0)).x - heat(w - vec3(E, 0.0, 0.0)).x, heat(w + vec3(0.0, E, 0.0)).x - heat(w - vec3(0.0, E, 0.0)).x, heat(w + vec3(0.0, 0.0, E)).x - heat(w - vec3(0.0, 0.0, E)).x);
-      nr = -nr / (length(nr) + 0.05) + fine * vec3(0.9, 0.4, -0.7); nr /= length(nr) + 1e-3;
-      float up = 0.5 + 0.5 * nr.y, gl = pow(max(dot(nr, normalize(vec3(-0.45, 0.75, 0.4) - rd)), 0.0), 24.0), rim = pow(1.0 - abs(dot(nr, rd)), 2.0);
-      float foam = smoothstep(0.62, 0.8, d.z + fine * 0.9 + (0.45 - d.x) * 0.35);
-      vec3 wc = mix(vec3(0.01, 0.1, 0.2), vec3(0.05, 0.36, 0.56), up) + vec3(0.12, 0.35, 0.42) * rim * 0.6;
-      wc = mix(wc, vec3(0.72, 0.88, 0.95) * (0.55 + 0.5 * up), foam * 0.8) + vec3(1.6) * gl;
-      float aw = 1.0 - exp(-ST * dens * 9.0);
+      float top = clamp((d.x - heat(w + vec3(-0.08, 0.2, 0.06)).x) * 1.6 + 0.45, 0.0, 1.0), thin = 1.0 - smoothstep(0.3, 0.62, m);
+      float foam = max(smoothstep(0.58, 0.68, st + fine * 0.12) * 0.85, smoothstep(0.62, 1.0, far + fine * 0.5 + (0.5 - d.x) * 0.5) * smoothstep(0.35, 0.6, st + fine * 0.5 + 0.12));
+      foam = max(foam, thin * 0.4);
+      vec3 wc = mix(vec3(0.01, 0.17, 0.36), vec3(0.08, 0.48, 0.74), clamp(st * 1.5 - 0.35 + (top - 0.5) * 0.5, 0.0, 1.0));
+      wc = mix(wc, vec3(0.8, 0.98, 1.06) * (0.7 + 0.45 * top), foam);
+      float aw = 1.0 - exp(-ST * dens * mix(6.0, 9.0, foam));
       acc += vec4(wc * aw, aw) * (1.0 - acc.a);
       t += ST;
       continue;
     }
     if (uKind > 0.5) {
       // frost and steam: one mist, thick where it is fresh, in a few steps of light; no glow of its own
-      float m = d.x * (0.7 + 0.4 * d.z) + d.y * 0.8, dens = smoothstep(0.1, 0.75, m * (0.55 + 0.75 * d.z) + fine * (uKind < 1.5 ? 0.55 : 0.9) * smoothstep(0.04, 0.3, m));
+      float m = d.x * (0.7 + 0.4 * d.z) + d.y * 0.8, dens = smoothstep(0.1, 0.75, m * (0.55 + 0.75 * d.z) + (uKind < 1.5 ? fine * 0.8 + (streaks(w - uNoz, 0.6, uTime * uSpeed * 0.6) - 0.5) * 0.7 * uJet : fine * 0.9) * smoothstep(0.04, 0.3, m));
       vec3 up = heat(w + vec3(-0.12, 0.22, 0.08)); float mu = up.x * (0.7 + 0.4 * up.z) + up.y * 0.8;
       float li = clamp((m - mu) * 2.6 + 0.1 + fine * 0.8 + (d.z - 0.5) * 0.45 + d.x * 0.3, 0.0, 1.0);
-      if (uKind < 1.5) li = mix(li, floor(li * 4.0 + 0.5) / 4.0, 0.45);
-      vec3 mc = uKind < 1.5 ? mix(mix(vec3(0.03, 0.13, 0.36), vec3(0.14, 0.42, 0.78), smoothstep(0.0, 0.45, li)), vec3(0.8, 1.05, 1.2), smoothstep(0.4, 0.95, li))
+      if (uKind < 1.5) li = clamp(li + 0.05 + fine * 0.8 + (streaks(w - uNoz, 0.6, uTime * mix(5.0, uSpeed * 0.6, uJet)) - 0.5) * 0.9, 0.0, 1.0);
+      vec3 mc = uKind < 1.5 ? mix(mix(vec3(0.06, 0.16, 0.42), vec3(0.26, 0.5, 0.86), smoothstep(0.0, 0.45, li)), vec3(1.0, 1.14, 1.28), smoothstep(0.42, 0.88, li))
         : mix(mix(vec3(0.13, 0.115, 0.14), vec3(0.36, 0.33, 0.33), smoothstep(0.0, 0.45, li)), vec3(0.95, 0.9, 0.82), smoothstep(0.4, 0.95, li));
       // steam is warm where it leaves the hand
       if (uKind > 1.5) mc += vec3(0.5, 0.2, 0.05) * smoothstep(0.75, 1.0, d.x) * 0.5;
@@ -475,20 +490,26 @@ void main() {
 }`;
 
 const SPARK_VERT = /* glsl */ `
-uniform sampler2D tSpark, tWas; uniform float uPx; in float aId; out float vLife; out vec2 vDir;
+uniform sampler2D tSpark, tWas; uniform float uPx, uKind; in float aId; out float vLife, vTurn; out vec2 vDir;
 void main() {
   ivec2 c = ivec2(int(aId) % ${SPARKS}, int(aId) / ${SPARKS}); vec4 s = texelFetch(tSpark, c, 0);
   vLife = s.w;
   vec4 mv = viewMatrix * vec4(s.xyz, 1.0);
   gl_Position = s.w > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
-  gl_PointSize = max(1.5, uPx * 0.06 * (0.5 + 0.5 * s.w) / -mv.z);
+  vTurn = aId; gl_PointSize = max(1.5, uPx * (uKind > 0.5 && uKind < 1.5 ? 0.16 + 0.16 * fract(aId * 0.37) : uKind > 3.5 ? 0.11 : 0.06) * (0.5 + 0.5 * s.w) / -mv.z);
 }`;
 const SPARK_FRAG = /* glsl */ `
-uniform float uKind; in float vLife; out vec4 fxColor;
+uniform float uKind, uTime; in float vLife, vTurn; out vec4 fxColor;
 void main() {
   float m = 1.0 - smoothstep(0.25, 1.0, length(gl_PointCoord * 2.0 - 1.0));
   vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(3.2, 1.7, 0.3), smoothstep(0.15, 0.8, vLife));
   if (uKind > 0.5) c = uKind < 1.5 ? vec3(1.3, 1.9, 2.4) : uKind > 3.5 ? vec3(2.2, 2.4, 0.7) : uKind > 2.5 ? vec3(0.8, 1.3, 1.6) : vec3(1.1);
+  // frost throws snowflakes: six arms, turning, catching the light now and then
+  if (uKind > 0.5 && uKind < 1.5) {
+    vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x) + vTurn + uTime * (fract(vTurn * 0.61) - 0.5) * 5.0, s = abs(sin(a * 3.0)) * r;
+    m = max((1.0 - smoothstep(0.1, 0.24, s)) * (1.0 - smoothstep(0.75, 1.0, r)), 1.0 - smoothstep(0.15, 0.4, r));
+    c = mix(vec3(0.85, 1.05, 1.3), vec3(2.6, 2.8, 3.0), pow(0.5 + 0.5 * sin(uTime * 9.0 + vTurn * 2.4), 6.0));
+  }
   fxColor = vec4(c, 1.0) * m * smoothstep(0.0, 0.2, vLife);
 }`;
 
@@ -700,8 +721,8 @@ export class FluidFlame {
     if (kind === 'frost') { S.uLift.value = -9; S.uLiftS.value = -5; S.uSwell.value = 0; S.uLife.value = 0.7; S.uSmoke.value = 0.9; }
     if (kind === 'steam') { S.uLift.value = 7; S.uLiftS.value = 3; S.uSwell.value = LOOK.swell * 1.2; S.uLife.value = 0.55; S.uSmoke.value = 0.6; }
     // water keeps its shape, falls, and is gone soon after it lands
-    if (kind === 'water') { S.uLift.value = -16; S.uLiftS.value = 0; S.uSwell.value = 0; S.uLife.value = 0.75; S.uSmoke.value = 0; S.uRough.value *= 0.8; }
-    if (kind === 'life') { S.uLift.value = 3; S.uLiftS.value = 1.5; S.uSwell.value = 0; S.uLife.value = 1.1; S.uSmoke.value = 0.4; S.uTwist.value = LOOK.twist; }
+    if (kind === 'water') { S.uLift.value = -16; S.uLiftS.value = 0; S.uSwell.value = 0; S.uLife.value = S.uJet.value ? 0.5 : 0.2; S.uSmoke.value = 0; S.uTwist.value = 0; S.uSpeed.value *= 1.6; S.uRough.value *= 0.5; }
+    if (kind === 'life') { S.uLift.value = 3; S.uLiftS.value = 1.5; S.uSwell.value = 0; S.uLife.value = S.uJet.value ? 1.0 : 0.45; S.uSmoke.value = 0.4; S.uTwist.value = LOOK.twist; if (spray) S.uHalf.value = Math.max(0.2, spray.half * 1.5); }
     S.uSmoke.value *= this.haze;
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;

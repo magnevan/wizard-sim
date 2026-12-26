@@ -1325,8 +1325,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float wn = max(s.r, dt.a * 0.92) + edgeN;
   // a country road: two ruts, and grass holding on between them, here and there worn through
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
-  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0));
-  if (grBn > 3.5) wn += (1.0 - rut.y) * (1.0 - rut.x) * 1.1 * smoothstep(0.26, 0.5, lwN(p * 0.75 + 91.0) * 0.6 + lwN(p * 2.6 + 12.0) * 0.4);   // (its grass between them in tufts, not a ribbon)
+  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0)) * (grBn > 3.5 ? 0.35 : 1.0);   // (settled: hardly any, its feet and wheels keep the middle bare too)
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);

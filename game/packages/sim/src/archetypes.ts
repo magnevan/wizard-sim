@@ -41,6 +41,8 @@ export interface Archetype {
   calls?: { arch: number; n: number; most: number; breakDamage: number; retry: number; /** They are his own, let out beside him, and no more than JOBS.swarms at once. */ beside?: boolean };
   /** Somebody rides on its back and shoots arrows: one every so many s at who it is after within `reach` u, as strong as an archer's `damage`. */
   rider?: { every: number; reach: number; damage: number };
+  /** Its blow is one move of the whole body: from its wind-up until this many s after it lands it neither turns nor walks, so it first faces who it strikes at. */
+  plants?: number;
   /** How fast it turns (turns/s), if not at once. */
   turn?: number;
   /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts; its bite burns for so much more, over so many s. */
@@ -136,7 +138,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'firepot', name: 'Fire pot goblin', question: 'Can you keep moving?', radius: 0.35, space: 0.55, hp: 40, speed: 3.0, attack: ATTACK.lob, reach: 9, windup: 0.7, cooldown: 2.8, damage: 8, knockback: 0, keeps: 6.5, lob: { radius: 1.5 } },
   { id: 'drummer', name: 'Drummer', question: 'Who do you go for first?', radius: 0.45, space: 0.65, hp: 60, speed: 2.8, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, keeps: 8 },
   { id: 'boltcart', name: 'Bolt carrier', question: 'Can you stay off his line?', radius: 0.6, space: 0.9, hp: 90, speed: 1.4, attack: ATTACK.great, reach: 14, windup: 1.1, cooldown: 3.4, damage: 38, knockback: 14, turn: 0.11 },
-  { id: 'carrier', name: 'Brute with a rider', question: 'Can you watch two at once?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14, rider: { every: 3, reach: 12, damage: 12 } },
+  { id: 'carrier', name: 'Brute with a rider', question: 'Can you watch two at once?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 3, attack: ATTACK.slam, reach: 2, windup: 0.6, cooldown: 1.5, plants: 0.7, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14, rider: { every: 3, reach: 12, damage: 12 } },
   { id: 'beekeeper', name: 'Beekeeper', question: 'Can you burn them out?', radius: 0.4, space: 0.6, hp: 55, speed: 2.8, attack: ATTACK.call, reach: 13, windup: 1.6, cooldown: 7, damage: 0, knockback: 0, keeps: 8, calls: { arch: 40, n: 1, most: 99, breakDamage: 14, retry: 3, beside: true } },
   { id: 'bees', name: 'Bees', question: 'Fire, or run?', radius: 0.35, space: 0.7, hp: 12, speed: 4.3, attack: ATTACK.melee, reach: 0.15, windup: 0.4, cooldown: 0.8, damage: 4, knockback: 0 },
 ];

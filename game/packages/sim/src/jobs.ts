@@ -58,27 +58,36 @@ export function callHelp(w: World, i: number): void {
   }
   b.slamX[i]++;
   if (seat < 0) return;
-  const [x, y] = c.beside ? [b.x[i], b.y[i]] : wayIn(w, i, seat), fetch = w.mode.enemies?.fetch;
+  const from: [number, number] | null = c.beside ? [b.x[i], b.y[i]] : wayIn(w, i, seat);
+  if (!from) return;
+  const [x, y] = from, fetch = w.mode.enemies?.fetch;
   for (let n = 0; n < c.n + (c.beside ? 0 : wizards - 1); n++) {
     const a = c.beside ? b.face[i] + n * 0.2 : (n * 0.382) % 1, r = c.beside ? b.r[i] + 0.5 : 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat) && (!c.beside || clearLine(w, b.x[i], b.y[i], px, py, b.team[i]));
-    if (fetch) fetch(w, i, c.arch, ok ? px : x, ok ? py : y); else spawnEnemy(w, c.arch, ok ? px : x, ok ? py : y);
+    const at: [number, number] = ok ? [px, py] : from, j = fetch ? fetch(w, i, c.arch, ...at) : spawnEnemy(w, c.arch, ...at);
+    if (c.beside && j >= 0) { b.slamX[j] = w.clock[0]; b.slamY[j] = i + MAX_BODIES * b.slamX[i]; }
   }
 }
 
-/** Where help comes in: past the edge of what wizard `seat` sees, on the horn blower's side or as near it as there is ground, and not in another's sight; in a room too small for that, nearer; at the worst beside him. */
-function wayIn(w: World, i: number, seat: number): [number, number] {
+/** The hive swarm j came out of: the beekeeper's body, which of his swarms it is, and the ticks since. Null for one that nobody let out. */
+export function hiveOf(w: World, j: number): { keeper: number; nth: number; age: number } | null {
+  const b = w.bodies, code = b.slamY[j];
+  return code < MAX_BODIES ? null : { keeper: code % MAX_BODIES, nth: Math.floor(code / MAX_BODIES), age: w.clock[0] - b.slamX[j] };
+}
+
+/** Where help comes in: past the edge of what wizard `seat` sees, on the horn blower's side or as near it as there is ground, never close to him, and not in another's sight; in a room too small for that, nearer. Null: there is no such ground. */
+function wayIn(w: World, i: number, seat: number): [number, number] | null {
   const b = w.bodies, { viewHalfW: W, viewHalfH: H } = DIRECTOR, face = atan2Turns(b.y[i] - b.y[seat], b.x[i] - b.x[seat]);
   for (const past of JOBS.comesPast) {
-    for (let k = 0; k < 16; k++) {
-      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 16, ux = cosTurns(a), uy = sinTurns(a), far = 1 / Math.max(Math.abs(ux) / (W + past), Math.abs(uy) / (H + past));
+    for (let k = 0; k < 32; k++) {
+      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 32, ux = cosTurns(a), uy = sinTurns(a), far = 1 / Math.max(Math.abs(ux) / (W + past), Math.abs(uy) / (H + past));
       const x = b.x[seat] + ux * far, y = b.y[seat] + uy * far;
-      if (!canStand(w, x, y, seat)) continue;
+      if (len(x - b.x[i], y - b.y[i]) < JOBS.comesFrom || !canStand(w, x, y, seat)) continue;
       let seen = false;
       for (let s = 0; s < MAX_SEATS; s++) if (s !== seat && b.kind[s] === KIND.wizard && w.seats.active[s] && Math.abs(b.x[s] - x) < W + Math.min(0, past) && Math.abs(b.y[s] - y) < H + Math.min(0, past)) seen = true;
       if (!seen) return [x, y];
     }
   }
-  return [b.x[i], b.y[i]];
+  return null;
 }
 
 /** Horn blower i's call is broken off: it is a while before he tries again. */

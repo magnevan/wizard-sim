@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, quantize, spawnEnemy, startFoes, step,
+  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, hiveOf, quantize, spawnEnemy, startFoes, step,
   type World,
 } from '../src';
+import { DIRECTOR } from '../src/config';
 import { applyHit } from '../src/hit';
+import { callHelp } from '../src/jobs';
 import { angleDiff } from '../src/geom';
 
 const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -35,6 +37,19 @@ describe('the horn blower', () => {
       run(w, 40);
       expect(w.bodies.slamX[i]).toBe(2);
       expect(count(w, ARCH.swarmer)).toBe(2 * n);
+    }
+  });
+
+  it('never has them come in on his own ground or in sight, wherever he stands', () => {
+    for (const [x, y] of [[0, -13], [0, -6], [22, 6], [-14, 14], [28, -18]]) {
+      const w = room(), i = spawnEnemy(w, ARCH.hornblower, x, y), b = w.bodies;
+      b.speedMult[i] = 0;
+      callHelp(w, i);
+      expect(count(w, ARCH.swarmer)).toBe(3);
+      for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.swarmer) {
+        expect(Math.hypot(b.x[j] - x, b.y[j] - y)).toBeGreaterThan(8);
+        expect(Math.abs(b.x[j] - b.x[0]) > DIRECTOR.viewHalfW || Math.abs(b.y[j] - b.y[0]) > DIRECTOR.viewHalfH).toBe(true);
+      }
     }
   });
 
@@ -186,6 +201,25 @@ describe('the brute with a rider', () => {
     expect(until(w, 8, () => w.bodies.ai[i] === AI.cooldown)).toBe(true);
   });
 
+  it('faces who he strikes at first, then neither turns nor walks till the blow is over', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, 2), b = w.bodies, a = ARCHETYPES[ARCH.carrier];
+    let blows = 0, face = NaN, x = 0, y = 0;
+    for (let k = 0; k < T(12); k++) {
+      b.x[0] = b.x[i] + 2.6 * Math.cos(k / 40); b.y[0] = b.y[i] + 2.6 * Math.sin(k / 40); // round him, close by
+      const was = b.ai[i];
+      step(w, none);
+      const planted = b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] > 0 && b.aiT[i] < T(a.plants!) - 1);
+      if (b.ai[i] === AI.windup && was !== AI.windup) {
+        blows++; face = b.face[i]; x = b.x[i]; y = b.y[i];
+        expect(Math.abs(angleDiff(Math.atan2(b.lockY[i] - y, b.lockX[i] - x) / (2 * Math.PI), face))).toBeLessThan(0.06);
+      } else if (planted) {
+        expect(b.face[i]).toBe(face);
+        expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(0.5);
+      }
+    }
+    expect(blows).toBeGreaterThan(3);
+  });
+
   it('holds his fire while the brute is stunned', () => {
     const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, -2);
     let shots = 0;
@@ -200,6 +234,10 @@ describe('the beekeeper', () => {
     let most = 0;
     run(w, 30, () => { most = Math.max(most, count(w, ARCH.bees)); });
     expect(most).toBe(2);
+    const out = [...b.kind.keys()].filter((j) => b.kind[j] === KIND.enemy && b.arch[j] === ARCH.bees).map((j) => hiveOf(w, j)!);
+    expect(out.map((h) => [h.keeper, h.nth])).toEqual([[i, 1], [i, 2]]);
+    expect(out[0].age).toBeGreaterThan(out[1].age);
+    expect(hiveOf(w, spawnEnemy(w, ARCH.bees, 5, 5))).toBeNull();
     expect(b.kind[i]).toBe(KIND.enemy);
     for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.bees) b.kind[j] = KIND.none;
     expect(until(w, 12, () => count(w, ARCH.bees) > 0)).toBe(true);

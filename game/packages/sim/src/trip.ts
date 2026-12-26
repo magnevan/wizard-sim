@@ -356,11 +356,12 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
   }
 }
 /** Somebody a horn blower called comes in: one of his stop's, who knows where to go. */
-function heard(w: World, by: number, arch: number, x: number, y: number): void {
+function heard(w: World, by: number, arch: number, x: number, y: number): number {
   const t = w.trip!, k = t.stop[by] - 1, own = k >= 0 && k < ALL && k !== TOWN, i = foe(w, arch, x, y, 0, own ? k : TOWN);
-  if (i < 0 || !own) return;
+  if (i < 0 || !own) return i;
   t.stop[i] = k + 1; t.place[i] = HELPERS.from + HELPERS.called + (i % (256 - HELPERS.from - HELPERS.called));
   t.stops[slot(k, SS.up)] |= (1 << HELPERS.crew) | (1 << HELPERS.here);
+  return i;
 }
 /** Takes away everybody of stop k. */
 function clearStop(w: World, k: number): void {

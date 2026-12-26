@@ -4,7 +4,7 @@
  * All of it follows from the world as it is, so a rewind draws it right.
  */
 import {
-  AI, ARCH, ARCHETYPES, JOBS, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, clipRay, drumming, type World,
+  AI, ARCH, ARCHETYPES, JOBS, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, clipRay, drumming, hiveOf, type World,
 } from '@wizard-sim/sim';
 import * as THREE from 'three';
 import { potGone, potHigh } from './fire-pots';
@@ -43,8 +43,12 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
         B.wave(B.tintBuf, x, y, 1 + HEARD.reach * p, 1.6, SOUND, 0.35 * (1 - p));
         B.wave(B.tintBuf, x, y, 1 + HEARD.reach * p * 0.8, 1, SOUND, 0.18 * (1 - p));
       }
-    } else if (b.arch[i] === ARCH.bees) swarm(B, x, ground(x, y), y, f.t, i, b.hp[i] / b.maxHp[i]);
-    else if (b.arch[i] === ARCH.beekeeper && up) for (let q = 0; q < 10 * k; q++) bee(B, x + 0.8 * Math.cos(f.t * 5 + q * 2.4), ground(x, y) + 1 + 0.12 * q, y + 0.8 * Math.sin(f.t * 5 + q * 2.4), 0.08, -Math.sin(f.t * 5 + q * 2.4), Math.cos(f.t * 5 + q * 2.4));
+    } else if (b.arch[i] === ARCH.bees) {
+      const hive = hiveOf(w, i), out = hive ? smooth((hive.age + f.alpha) / 60 / HIVE.out) : 1, t = b.target[i];
+      const from: Cloud = out < 1 ? mixed(aboutKeeper(at(hive!.keeper)), swarmAt([x, y]), out) : swarmAt([x, y]);
+      const [tx, ty] = t >= 0 ? at(t) : [x, y], near = t >= 0 ? 1 - smooth((Math.hypot(tx - x, ty - y) - ROUND_YOU.at) / (ROUND_YOU.from - ROUND_YOU.at)) : 0;
+      swarm(B, near > 0 ? mixed(from, { ...ROUND_YOU, x: tx, y: ty }, near) : from, ground, f.t, hive ? hiveSeed(hive.keeper, hive.nth) : i, BEES * Math.max(0.3, b.hp[i] / b.maxHp[i]));
+    } else if (b.arch[i] === ARCH.beekeeper) swarm(B, aboutKeeper([x, y]), ground, f.t, hiveSeed(i, b.slamX[i] + 1), up ? HIVE.idle + (BEES - HIVE.idle) * k : HIVE.idle);
     else if (b.arch[i] === ARCH.firepot && up) B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.lob!.radius, POT, 0.75 * k);
     else if (b.arch[i] === ARCH.boltcart && up) {
       // where it points: a thin line while it still turns, a broad one once it is fixed
@@ -72,8 +76,24 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
   }
 }
 
-/** Bees in a swarm; how wide and how high off the ground it is, u. */
-const BEES = 26, SWARM = { wide: 0.68, low: 0.55, high: 1.55 };
+/** Where some bees are: the middle, the nearest and furthest they fly from it, how low and high off the ground, u, and how dark their shadow is. */
+interface Cloud { x: number; y: number; in: number; wide: number; low: number; high: number; dark: number }
+/** Bees in a whole swarm. */
+const BEES = 26;
+const swarmAt = ([x, y]: readonly [number, number]): Cloud => ({ x, y, in: 0.24, wide: 0.68, low: 0.55, high: 1.55, dark: 0.6 });
+/** Round the beekeeper, clear of his body. */
+const aboutKeeper = ([x, y]: readonly [number, number]): Cloud => ({ x, y, in: 0.6, wide: 0.95, low: 0.8, high: 2, dark: 0 });
+/** All round whoever they are at: they begin to spread `from` u off, and are all about them `at` u off. */
+const ROUND_YOU = { from: 2.6, at: 1.3, in: 0.5, wide: 1.2, low: 0.45, high: 2.2, dark: 0.3 };
+/** The beekeeper always has `idle` bees about him; a swarm takes `out` s to leave him and draw together. */
+const HIVE = { idle: 4, out: 0.8 };
+/** Keeps a beekeeper's bees on the paths they fly round him once they are a swarm: his `nth`. */
+const hiveSeed = (keeper: number, nth: number): number => keeper + nth * 0.7;
+const smooth = (u: number): number => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c); };
+function mixed(a: Cloud, b: Cloud, k: number): Cloud {
+  const m = (p: number, q: number) => p + (q - p) * k;
+  return { x: m(a.x, b.x), y: m(a.y, b.y), in: m(a.in, b.in), wide: m(a.wide, b.wide), low: m(a.low, b.low), high: m(a.high, b.high), dark: m(a.dark, b.dark) };
+}
 const BEE: RGB = lin('#ffb81f'), BEE_DARK: RGB = lin('#2a1606'), WING: RGB = lin('#fffbe8');
 /** One bee, flying along (dx, dy): a yellow body with a dark band and tail, and a pale wing to either side. */
 function bee(B: Batch, x: number, h: number, y: number, r: number, dx: number, dy: number): void {
@@ -82,13 +102,12 @@ function bee(B: Batch, x: number, h: number, y: number, r: number, dx: number, d
   B.ball(x - dx * r * 1.25, h, y - dy * r * 1.25, r * 0.7, BEE_DARK);
   for (const side of [-1, 1]) B.blob(B.tintBuf, x - dy * r * side, h + r * 1.05, y + dx * r * side, r * 0.75, WING, 0.6, 0.1);
 }
-/** A swarm: each bee on a wandering path of its own round the middle, over its shadow; fewer as it is worn down. */
-function swarm(B: Batch, x: number, g: number, y: number, t: number, seed: number, left: number): void {
-  const mid = (SWARM.low + SWARM.high) / 2;
-  B.ring(B.tintBuf, x, y, 0, 0.95, BEE_DARK, 0.6, BEE_DARK, 0);
-  for (let k = 0; k < Math.ceil(BEES * Math.max(0.3, left)); k++) {
-    const p = k * 2.399 + seed, a = p + t * (3.2 + (k % 5) * 0.7) * (k % 2 ? 1 : -1), r = SWARM.wide * (0.35 + 0.65 * Math.abs(Math.sin(t * (1.1 + (k % 7) * 0.13) + p * 3)));
-    const way = k % 2 ? 1 : -1;
-    bee(B, x + Math.cos(a) * r, g + mid + ((SWARM.high - SWARM.low) / 2) * Math.sin(t * (2.1 + (k % 4) * 0.5) + p * 5), y + Math.sin(a) * r, 0.1, -Math.sin(a) * way, Math.cos(a) * way);
+/** `count` bees, each on a wandering path of its own in the cloud, over its shadow; the last of them is still growing as `count` does. */
+function swarm(B: Batch, c: Cloud, ground: (x: number, y: number) => number, t: number, seed: number, count: number): void {
+  const mid = ground(c.x, c.y) + (c.low + c.high) / 2, tall = (c.high - c.low) / 2;
+  if (c.dark > 0) B.ring(B.tintBuf, c.x, c.y, 0, c.wide * 1.4, BEE_DARK, c.dark, BEE_DARK, 0);
+  for (let k = 0; k < count; k++) {
+    const p = k * 2.399 + seed, way = k % 2 ? 1 : -1, a = p + t * (3.2 + (k % 5) * 0.7) * way, r = c.in + (c.wide - c.in) * Math.abs(Math.sin(t * (1.1 + (k % 7) * 0.13) + p * 3));
+    bee(B, c.x + Math.cos(a) * r, mid + tall * Math.sin(t * (2.1 + (k % 4) * 0.5) + p * 5), c.y + Math.sin(a) * r, 0.1 * Math.min(1, count - k), -Math.sin(a) * way, Math.cos(a) * way);
   }
 }

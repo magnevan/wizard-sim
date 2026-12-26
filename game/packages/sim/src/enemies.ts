@@ -262,7 +262,8 @@ export function tickEnemies(w: World): void {
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
-    turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach ? WALK_TURN : 0);
+    const planted = !!a.plants && (b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] < T(a.plants)));
+    if (!planted) turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach || a.plants ? WALK_TURN : 0);
 
     if (b.ai[i] === AI.approach) {
       const c = a.charge;
@@ -281,7 +282,7 @@ export function tickEnemies(w: World): void {
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
       const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
-      if (ready) {
+      if (ready && (!a.plants || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
         // out of reach of its target, a brute slams the wall in its way: the circle goes where the wall is, not on the target beyond
@@ -299,7 +300,7 @@ export function tickEnemies(w: World): void {
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
-      if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
       else {
         const edge = live ? fanEdge(w, i, sx, sy) : null;
         move(w, i, edge ?? [sx, sy], live ? t : -1, speed * (edge ? FAN.edge : 0.3));
@@ -427,6 +428,8 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
 
 /** How fast a body turns on its way to its target, turns a second: coming round a corner takes a few steps, not one frame. */
 const WALK_TURN = 1.8;
+/** How near to facing its target whoever plants itself for a blow has to be to begin it, turns. */
+const SQUARE = 0.04;
 /** Turns body i towards `face` for this tick from where it looked before it (`faced`). */
 function lookFrom(w: World, i: number, faced: number, face: number): void { w.bodies.face[i] = faced; turnToward(w, i, face, WALK_TURN); }
 /** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once, or at `most` turns a second. */

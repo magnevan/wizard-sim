@@ -1326,7 +1326,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // a country road: two ruts, and grass holding on between them, here and there worn through
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
   wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0));
-  if (grBn > 3.5) wn += (1.0 - rut.y) * (1.0 - rut.x) * 0.9 * smoothstep(0.4, 0.62, lwN(p * 0.75 + 91.0) * 0.6 + lwN(p * 2.6 + 12.0) * 0.4);   // (its grass between them in tufts, not a ribbon)
+  if (grBn > 3.5) wn += (1.0 - rut.y) * (1.0 - rut.x) * 1.1 * smoothstep(0.26, 0.5, lwN(p * 0.75 + 91.0) * 0.6 + lwN(p * 2.6 + 12.0) * 0.4);   // (its grass between them in tufts, not a ribbon)
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
@@ -1424,7 +1424,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     earth = mix(earth, mix(vec3(0.6, 0.58, 0.54), vec3(0.66, 0.56, 0.44), lwH(floor(p / 0.85) + 43.0)) * (0.7 + 0.3 * lwH(floor(p / 0.85) + 41.0)) * rk.z, rk.y);
   }
   // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
-  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(0.72, 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)));
+  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(grBn > 3.5 ? 0.66 : 0.72, grBn > 3.5 ? 0.36 : 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)) * (grBn > 3.5 ? smoothstep(0.24, 0.6, lwN(p * 0.17 + 53.0) * 0.7 + lwN(p * 0.6 + 19.0) * 0.3) : 1.0));   // (settled: the ruts are shallow and come and go, so they lie in the worn earth and not over it)
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));

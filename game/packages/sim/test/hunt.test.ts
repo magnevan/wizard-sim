@@ -52,4 +52,18 @@ describe('running from enemies', () => {
     go(w, 0, 60, () => { w.bodies.down[MAX_SEATS] = 30; });
     expect(w.bodies.x[0]).toBeGreaterThan(2);
   });
+
+  it('nobody runs from a wizard who walks at them', () => {
+    const w = field('foes', ARCH.swarmer, [[8, 0], [8, 1.5]]), b = w.bodies;
+    let back = 0;
+    go(w, 0, 45, () => { for (let i = MAX_SEATS; i < MAX_SEATS + 2; i++) if (b.vx[i] > 0.5 && b.x[i] - b.x[0] > 2) back++; });
+    expect(back).toBe(0);
+  });
+
+  it('standing, a wizard is not moved by one who stands there', () => {
+    const w = field('foes', ARCH.shieldbearer, [[1.05, 0]]);
+    w.bodies.vx[0] = 1e-20; w.bodies.stun[MAX_SEATS] = 60;
+    go(w, 0, 20, undefined, 0);
+    expect(w.bodies.x[0]).toBeCloseTo(0);
+  });
 });

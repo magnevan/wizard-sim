@@ -460,7 +460,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
       const k = s.spd > 0 && s.hitT > FOLLOW ? Math.min(1, (s.hitT - FOLLOW) / BLEND) : 0;
       const w2 = k * k * (3 - 2 * k);
       // one that runs after you while it winds up (sim hunt.ts) runs under its swing
-      const chases = s.atk >= 0 && s.atk <= 0.5 && s.spd > 0.5 ? under : {};
+      const chases = s.chases ? under : {};
       if (t <= a.last && w2 < 1) return { move: a.clip, t, face, flash, ...chases, ...(w2 > 0 ? { move2: legs, t2: step(legs), w2 } : {}) };
       // past its last frame (a clip cut short, like the shieldbearer's thrust): ease into the legs instead of snapping
       const out = w2 < 1 ? after(a.clip, a.last, t - a.last) : null;

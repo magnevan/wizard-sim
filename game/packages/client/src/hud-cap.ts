@@ -101,7 +101,8 @@ export class CapView {
     this.on.forEach((e, p) => { e.style.visibility = p < whole ? '' : 'hidden'; });
     if (this.whole >= 0 && whole > this.whole) {
       if (this.whole === 0) pop(this.icon, 1.5);
-      if (this.on[whole - 1]) pop(this.on[whole - 1], 1.8);
+      const pip = this.on[whole - 1]?.parentElement;   // (not the image: its own filter is its hue)
+      if (pip) pop(pip, 1.8);
     }
     this.whole = whole;
   }

@@ -457,7 +457,7 @@ export class PaintedHud {
       this.refused = info.refused;
     }
     if (on !== this.bannerOn) { this.bannerOn = on; this.banner.style.opacity = on ? '1' : '0'; }
-    if (!on) { this.ghosts = []; return; }
+    if (!on) { this.ghosts = []; this.bannerKey = ''; return; }
     const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${info.space}`;
     if (key !== this.bannerKey) {
       this.bannerKey = key;

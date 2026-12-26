@@ -79,14 +79,14 @@ const CSS = `
 /* the place feeds this element: its colour glows slowly behind the icon, and stronger edges while it fills */
 .cap .halo { position: absolute; left: 2px; top: -9px; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(closest-side, var(--fill) 25%, transparent); display: none; animation: ph-halo 2.6s ease-in-out infinite; }
 .cap.rich:not(.locked) .halo { display: block; }
-.cap.none .halo { filter: opacity(.6); }
-@keyframes ph-halo { 0%, 100% { opacity: .45; } 50% { opacity: .85; } }
+.cap.none .halo { filter: opacity(.75); }
+@keyframes ph-halo { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
 .cap.rich.feed:not(.dry) .face { filter: drop-shadow(0 0 7px var(--fill)); }
 .ph.open .cap.rich.feed:not(.dry) .face { filter: drop-shadow(0 0 5px var(--fill)) drop-shadow(0 0 7px #b45cff); }
 .cap.part.rich.feed .fill s { opacity: .5; border-top-color: var(--fill); }
 /* a queued rune is waited for: its key takes all the regen, the others stand still */
 .cap.held .fill s { filter: grayscale(1); opacity: .16; border-top-color: transparent; }
-.cap.want:not(.dry) .face, .ph.open .cap.want.feed:not(.dry) .face { filter: drop-shadow(0 0 3px var(--fill)) drop-shadow(0 0 9px var(--fill)); }
+.cap.want:not(.dry) .face, .cap.want.feed:not(.dry) .face, .ph.open .cap.want.feed:not(.dry) .face { filter: drop-shadow(0 0 3px var(--fill)) drop-shadow(0 0 9px var(--fill)); }
 .cap.want .fill { display: block; }
 .cap.want.none .fill s { opacity: .8; }
 .cap.want.none .icon { filter: grayscale(1) brightness(.8); }

@@ -29,6 +29,19 @@ try {
   });
   await p.goto(`${url || ROOT}?at=shield&timerloop=1${gpu ? '' : '&shadows=low&msaa=0'}${arg('query') ? `&${arg('query')}` : ''}#opening`);
   await p.waitForFunction(() => !!window.wizardSim?.spikes && !window.wizardSim.view.busy, { timeout: 900000, polling: 200 });
+  // --trace f: 25 s of Chrome's own timeline from the well on; what held any of its threads for over 150 ms goes to f
+  const traced = arg('trace') ? (async () => {
+    while (!(await p.evaluate(() => window.__nearWell).catch(() => false))) await new Promise((ok) => setTimeout(ok, 500));
+    const cdp = await p.createCDPSession(), ev = [];
+    cdp.on('Tracing.dataCollected', ({ value }) => { for (const e of value) if (e.ph === 'M' || (e.dur ?? 0) > 150000) ev.push(e); });
+    const over = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok));
+    await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { recordMode: 'recordUntilFull', includedCategories: ['toplevel', 'base', 'gpu', 'v8', 'v8.gc', 'disabled-by-default-v8.gc', 'devtools.timeline', 'blink.user_timing', 'cc', 'viz'] } });
+    await new Promise((ok) => setTimeout(ok, 25000));
+    await cdp.send('Tracing.end'); await over;
+    const nm = {}; for (const e of ev) if (e.ph === 'M' && e.args?.name) nm[e.name === 'process_name' ? e.pid : `${e.pid}/${e.tid}`] = e.args.name;
+    const x = ev.filter((e) => e.ph === 'X').sort((m, n) => m.ts - n.ts), z = x[0]?.ts ?? 0;
+    writeFileSync(arg('trace'), x.map((e) => `${((e.ts - z) / 1e6).toFixed(2)}s ${(e.dur / 1000).toFixed(0)}ms cpu ${e.tdur === undefined ? '?' : (e.tdur / 1000).toFixed(0)}ms ${nm[e.pid] ?? e.pid} / ${nm[`${e.pid}/${e.tid}`] ?? e.tid} : ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 220)}`).join('\n'));
+  })() : null;
   const r = await p.evaluate((step, gpu) => new Promise((done) => {
     const g = window.wizardSim, v = g.view, w = g.world, b = w.bodies, st = w.basin.state, G = window.__g, R = v.renderer, draw = v.draw.bind(v), bs = v.beforeStep.bind(v), as = v.afterStep.bind(v), rows = [], long = [], firsts = [], recent = [];
     w.flame.state[0] = 2; for (const k of Object.keys(w.flame.state)) if (Number(k) > 0) break;
@@ -42,6 +55,7 @@ try {
     v.draw = (...a) => {
       const d0 = performance.now(); draw(...a); const now = performance.now(), dt = now - last; last = now;
       const usual = [...recent].sort((m, n) => m - n)[recent.length >> 1] ?? dt; recent.push(dt); if (recent.length > 60) recent.shift();
+      if (b.x[0] > 125) window.__nearWell = true;
       why(); const f = G.first.map(name), at = `${((now - t0) / 1000).toFixed(1)}s ${b.x[0].toFixed(0)},${b.y[0].toFixed(0)} basin ${st[0]} yard ${w.yardFire?.state?.[0]}`;
       const row = { at, ms: Math.round(dt), usual: Math.round(usual), draw: Math.round(now - d0), sim: Math.round(sim), slow: G.slow.splice(0), first: f, tex: +(G.tex / 1e6).toFixed(1), buf: +(G.buf / 1e6).toFixed(1), made: G.made }; G.first.length = 0; G.tex = G.buf = G.made = 0;
       rows.push([Math.round(now - t0), Math.round(dt), row.draw, row.sim, st[0], Math.round(b.x[0]), Math.round(b.y[0])]); sim = 0;
@@ -57,6 +71,7 @@ try {
       for (let s = 0; s < 4; s++) if (w.seats.active[s]) { b.x[s] = x + s; b.y[s] = y; }
     };
   }), step, gpu);
+  await traced;
   const med = (a) => [...a].sort((m, n) => m - n)[a.length >> 1];
   const L = [r.gpu, `${r.rows.length} frames in ${r.rows.at(-1)[0] / 1000} s, heap ${(r.heap / 1e6).toFixed(0)} MB`, '', 'every 3 s: t, frames, ms p50 / p95 / worst, draw p50, sim p50, basin phase, where'];
   for (let t = 0; t < r.rows.at(-1)[0]; t += gpu ? 3000 : 20000) { const q = r.rows.filter((z) => z[0] >= t && z[0] < t + (gpu ? 3000 : 20000)); if (!q.length) continue; const m = q.map((z) => z[1]).sort((a, c) => a - c); L.push(`${t / 1000}  ${q.length}  ${med(m)} / ${m[Math.floor(m.length * 0.95)]} / ${m.at(-1)}  draw ${med(q.map((z) => z[2]))} sim ${med(q.map((z) => z[3]))}  p${q[0][4]}  ${q[0][5]},${q[0][6]}`); }

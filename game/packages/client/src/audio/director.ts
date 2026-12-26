@@ -21,7 +21,7 @@ import { aurasOn, auraRunes,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
-  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
+  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
@@ -119,6 +119,7 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
+  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster',
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
@@ -143,7 +144,7 @@ const byArrow = (w: World, e: SimEvent): boolean => {
   if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   const m = w.missiles, src = e.src ?? -1;
   if (src < 0) return flameOn(w);
-  for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.arrow && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
+  for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
     && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
   return false;
 };
@@ -432,7 +433,7 @@ export class SoundDirector {
       case 'note':
         if (e.ev === EV.chargeFull) {
           // thrown from the hand (its runes in `amount`) it is the heal-stone or the Rock, whatever that carries; else a nova or burst
-          this.ask('cast', x, y, () => composeChargeFull(!e.amount ? 'arcane' : elOf(e.el) === 'life' ? 'life' : 'earth'), isLocal(e.who) ? 1 : 0.45, false, 'full');
+          this.ask('cast', x, y, () => composeChargeFull(!e.amount ? 'arcane' : elOf(e.el) === 'life' ? 'life' : 'earth', r), isLocal(e.who) ? 1 : 0.45, false, 'full');
           for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
           return;
         }
@@ -465,7 +466,7 @@ export class SoundDirector {
   private watchMissiles(w: World): void {
     const m = w.missiles;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      if (!m.alive[j] && this.mAlive[j] && this.mType[j] === MISSILE.arrow) {
+      if (!m.alive[j] && this.mAlive[j] && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
         if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', this.mX[j], this.mY[j], () => composeArrow(false)); // in a body, the hit is the sound
       } else if (!m.alive[j] && this.mAlive[j]) {
         const el = elOf(this.mLook[j]) ?? 'arcane', size = this.mType[j] === 1 ? 1.6 : 0.5 + Math.min(0.8, this.mR[j]), x = this.mX[j], y = this.mY[j];
@@ -527,11 +528,12 @@ export class SoundDirector {
     }
   }
 
-  /** Enemies charging out of a portal call out as they come (cries.ts). */
+  /** Enemies charging out of a portal call out as they come, and those on the harbor's floes over the water (cries.ts). */
   private watchCries(w: World): void {
-    for (const { x, y, arch, take, rate, gain, wait } of this.cries.step(w, 1 / 60)) {
+    const me = this.mine.indexOf(1), b = w.bodies, dt = 1 / 60;
+    for (const { x, y, arch, take, rate, gain, wait, far } of [...this.cries.step(w, dt), ...(me < 0 ? [] : this.cries.afloat(w, dt, b.x[me], b.y[me]))]) {
       const who = cryOf(ENEMY_NAME[arch]);
-      if (who) this.ask('cry', x, y, () => composeCry(who, take, rate, wait), gain, false, wait ? 'answer' : '', TIER.near, true);
+      if (who) this.ask('cry', x, y, () => composeCry(who, take, rate, wait, far), gain, false, wait ? 'answer' : '', TIER.near, true);
     }
   }
 
@@ -622,12 +624,12 @@ export class SoundDirector {
       const t = z.type[k];
       const plan = t === ZONE.rain ? composeRain : t === ZONE.steam ? composeSteamCloud : t === ZONE.spring ? composeSpring : t === ZONE.spark ? composeSparkField
         : t === ZONE.frost ? () => composeFrostFog(this.rand) : null;
-      if (plan) add(`zone:${k}|${t}`, { plan, x: z.x[k], y: z.y[k], gain: 1 });
+      if (plan) add(`zone:${k}|${t}`, { plan, tail: t === ZONE.rain ? composeRainStop : undefined, x: z.x[k], y: z.y[k], gain: 1 });
     }
     // missiles in flight, a thin trail of their element; a few are enough
     let flying = 0;
     for (let j = 0; j < MAX_MISSILES && flying < 3; j++) {
-      if (!m.alive[j] || m.type[j] === MISSILE.arrow) continue;
+      if (!m.alive[j] || m.type[j] === MISSILE.arrow || m.type[j] >= MISSILE.pot) continue;
       const el = elOf(m.look[j]);
       if (el) { flying++; add(`flight:${j}|${el}`, { plan: () => composeFlight(el), x: m.x[j], y: m.y[j], gain: 1 }); }
     }

@@ -31,7 +31,7 @@ import { WardFx, type Warded } from './ward';
 import { aimedAt } from '../patients';
 import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
-  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
+  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
@@ -39,6 +39,7 @@ import { charging, slamRolling, windupOf,
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
 import { beamLook } from './arcane';
+import { drawJobs } from './goblin-jobs';
 import type { SpellLights } from './lights';
 import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
@@ -194,6 +195,7 @@ export class Standins {
     prof.end();
     prof.begin('telegraphs and previews');
     this.telegraphs(w, f.t);
+    drawJobs(B, w, f, this.ground, at);
     this.previews(w, f, at);
     prof.end();
     prof.begin('events'); this.events(w, f); prof.end();
@@ -461,7 +463,7 @@ export class Standins {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!inFlight(w, j)) continue;
-      if (shotKind(w, j) || isArrow(w, j)) continue;   // fx/weapons.ts, fx/arrows.ts
+      if (shotKind(w, j) || isArrow(w, j) || m.type[j] === MISSILE.pot) continue;   // fx/weapons.ts, fx/arrows.ts, fx/goblin-jobs.ts
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)

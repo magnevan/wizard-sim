@@ -118,9 +118,9 @@ export interface Bodies {
   ai: Uint8Array; aiT: Int32Array; target: Int16Array; lockX: Float64Array; lockY: Float64Array;
   /** Who an enemy last saw and where (veil.ts): steam hides a target, and it goes where it last saw them. seenT -1: nobody. */
   seenT: Int16Array; seenX: Float64Array; seenY: Float64Array;
-  /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold). Victims: who holds them. */
+  /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold); a horn blower's as he raised the horn. Victims: who holds them. */
   holding: Int16Array; grabHp: Float64Array; heldBy: Int16Array;
-  /** Brute: where its slam's shockwave starts (its fists). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
+  /** Brute: where its slam's shockwave starts (its fists). Horn blower: how often he has been heard (slamX). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
   slamX: Float64Array; slamY: Float64Array; slamBy: Int16Array; slamAt: Int32Array;
   /** Wave scaling. */
   dmgMult: Float64Array; speedMult: Float64Array;
@@ -249,8 +249,8 @@ export const WARD_SLOTS = 4;
 /** Auras a wizard can wear at once: one for every Binding there can be (auras.ts). */
 export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
 
-/** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner. */
-export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4 } as const;
+/** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner; `pot` bursts where it lands (tx, ty) and `great` is the great crossbow's (jobs.ts). */
+export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6 } as const;
 
 export interface Missiles {
   alive: Uint8Array;
@@ -600,6 +600,8 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; lamps: Uint8Array; heat: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+/** What the party carries (pack.ts): how many of each of ITEMS. */
+export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
 export interface Day { pos: Float64Array }
 /** The goblins' ice floes (floes.ts): FL slots; the share of the Fire that melts each floe that it has had, and how far it has melted (0 to 1); where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
@@ -901,6 +903,8 @@ export interface World {
   wilds: Sinks | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
   trip: Trip | null;
+  /** What the party carries (pack.ts). Only the roads through generated land have one. */
+  pack: Pack | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
@@ -1139,7 +1143,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, pack: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

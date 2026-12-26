@@ -461,6 +461,22 @@ export const BODY = {
  */
 export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8, pack: 3, lurk: 4, turns: 10, rush: 1.3 };
 
+/** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
+export const JOBS = {
+  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it: under 0 it is seen coming. */
+  crowd: 14, crowdIn: 40, comesPast: [3, 1, -3, -6] as readonly number[],
+  /** The wheel: how far behind the bearer, and to either side of the line through him, it covers another, u. */
+  coverBehind: 3.4, coverSide: 0.95,
+  /** A pot: s in the air for any throw, u/s on top of that, how much of your walk it is aimed ahead; the share of its burst that burns on, and × a fire floor's life. */
+  potAir: 0.45, potSpeed: 13, potAhead: 0.6, potBurns: 0.8, potFloor: 0.34,
+  /** The damage of one Fire rune, which a pot's burst is measured in; the burst at the feet of one killed by fire, u and × a pot's. */
+  potRune: 6, potsBurst: 2.1, potsHarm: 2,
+  /** The drum: how far it carries, u; × the pace of those who hear it; and one tick in this many they get over a blow twice as fast. */
+  drumReach: 9, drumPace: 1.3, drumRest: 2,
+  /** The great crossbow: its bolt's speed, u/s, and flight, u; how near the line he has to be to shoot, turns; the share of the wind-up he still turns in. */
+  greatSpeed: 26, greatFlies: 20, greatAimed: 0.02, greatTracks: 0.65,
+};
+
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero

@@ -32,6 +32,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
+- 2026-12-26 · [Five goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier](design/2026-12-26-goblins-with-a-job.md) · *proposed*
+- 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 
 ## Design
@@ -124,6 +126,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Enemies
 
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
+- 2026-12-26 · [Five goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
 - 2026-12-25 · [Six new enemies, the dead and the sun cult, look like the goblins' neighbours](design/2026-12-25-the-dead-and-the-sun-cult.md)
 - 2026-12-24 · [Goblins who cast: one element each, and one touch of Arcane undoes them](design/2026-12-24-casters-that-cast.md)
@@ -213,6 +216,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Maps and content
 
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
+- 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 - 2026-12-25 · [The trip's road is one people gave up on, and the goblins live off it, each group with its job](design/2026-12-25-a-road-people-gave-up-on.md)
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
@@ -271,7 +275,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Goblins have voices of their own, and call out as they charge](design/2026-12-26-enemies-have-voices.md)
 - 2026-12-26 · [Sounds you hear often never play the same way twice](design/2026-12-26-no-sound-twice-the-same.md)
 - 2026-12-26 · [Every element's rune key has its own small sound](design/2026-12-26-rune-keys-and-first-spells-remade.md)
+- 2026-12-26 · [Each element's spells sound like what they are, without a shared explosion](design/2026-12-26-spells-without-the-explosions.md)
 - 2026-12-26 · [The sun cult, the dead, the rope goblin and the fire imp have voices of their own](design/2026-12-26-the-cult-and-the-dead-have-voices.md)
+- 2026-12-26 · [The goblins' floes, the haul road opening and the walk home are heard](design/2026-12-26-the-harbor-and-home-are-heard.md)
 - 2026-12-25 · [The court's portals rip and snap, the ring lands harder, and the letter rustles](design/2026-12-25-portals-rip-and-letters-rustle.md)
 - 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)
 - 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)
@@ -302,6 +308,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-26 · [The goblins with a job keep their state in columns bodies already have](code/2026-12-26-jobs-in-the-columns-there-are.md)
 - 2026-12-26 · [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)
 - 2026-12-25 · [A whole road of generated land is one kit scene, and its places are data](code/2026-12-25-a-road-of-generated-land-as-a-room.md)
@@ -628,6 +635,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)
 - 2026-12-23 · [Nothing stands inside a building](code/2026-12-23-nothing-in-a-house.md)

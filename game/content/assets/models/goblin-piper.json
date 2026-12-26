@@ -1,0 +1,96 @@
+{
+ "slug": "goblin-piper",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1,
+   "stride": 2.3976
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.625,
+   "stride": 5.0837
+  },
+  "idle": {
+   "source": "look around",
+   "duration": 9.3333
+  },
+  "attack0": {
+   "source": "blow the horn",
+   "duration": 2.6
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0,
+   "hit": 2,
+   "last": 2.6,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.41,
+ "props": [],
+ "tris": 7900,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHandMiddle1",
+  "LeftHandMiddle2",
+  "LeftHandMiddle3",
+  "LeftHandRing1",
+  "LeftHandRing2",
+  "LeftHandRing3",
+  "LeftHandIndex1",
+  "LeftHandIndex2",
+  "LeftHandIndex3",
+  "LeftHandThumb1",
+  "LeftHandThumb2",
+  "LeftHandThumb3",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHandIndex1",
+  "RightHandIndex2",
+  "RightHandIndex3",
+  "RightHandThumb1",
+  "RightHandThumb2",
+  "RightHandThumb3",
+  "RightHandMiddle1",
+  "RightHandMiddle2",
+  "RightHandMiddle3",
+  "RightHandRing1",
+  "RightHandRing2",
+  "RightHandRing3",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

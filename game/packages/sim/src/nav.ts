@@ -324,6 +324,13 @@ export function route(w: World, i: number, seat: number): number {
   return away ? ROUTE.away : ROUTE.cut;
 }
 
+/** Is (x, y) open ground with a way on foot to that seat's wizard, as far off as the field reaches? */
+export function canStand(w: World, x: number, y: number, seat: number): boolean {
+  if (Math.abs(x) >= w.dims.w / 2 || Math.abs(y) >= w.dims.h / 2) return false;
+  const n = w.nav, lx = gridX(w, x) - n.origin[seat * 2], ly = gridY(w, y) - n.origin[seat * 2 + 1], [GW, GH] = n.win;
+  return lx >= 0 && ly >= 0 && lx < GW && ly < GH && n.field[seat * GW * GH + ly * GW + lx] < OUT;
+}
+
 /** No way round to that seat's wizard: walls close it off inside the window (enemies then break through, enemies.ts). */
 export const cutOff = (w: World, i: number, seat: number): boolean => route(w, i, seat) === ROUTE.cut;
 

@@ -7,6 +7,7 @@ export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts
 export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
+export { ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassEndAt, glassRunning, panesOf } from './battery-glass';
@@ -43,6 +44,7 @@ export { steamAbout, steamVeil, veilLeft, veilReach } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
+export { coverFor, driven, drumming, guardUp, potFlight } from './jobs';
 export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';

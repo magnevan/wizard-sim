@@ -1,0 +1,107 @@
+{
+ "slug": "goblin-wheeler",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1,
+   "stride": 0.8094
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.625,
+   "stride": 1.6981
+  },
+  "idle": {
+   "source": "look around",
+   "duration": 9.3333
+  },
+  "attack0": {
+   "source": "shove with the wheel",
+   "duration": 2
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0,
+   "hit": 0.65,
+   "last": 1.5,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 1.95,
+ "props": [],
+ "tris": 7000,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "Bone_034",
+  "Bone_033",
+  "Bone_036",
+  "Bone_035",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHandRing1",
+  "Bone_038",
+  "Bone_037",
+  "Bone_039",
+  "LeftHandMiddle1",
+  "Bone_041",
+  "Bone_040",
+  "Bone_042",
+  "LeftHandIndex1",
+  "Bone_044",
+  "Bone_043",
+  "Bone_045",
+  "LeftHandPinky1",
+  "Bone_046",
+  "Bone_047",
+  "LeftHandThumb1",
+  "Bone_048",
+  "Bone_049",
+  "Bone_027",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHandMiddle1",
+  "Bone_051",
+  "Bone_050",
+  "Bone_053",
+  "Bone_052",
+  "RightHandThumb1",
+  "Bone_055",
+  "Bone_054",
+  "Bone_056",
+  "RightHandIndex1",
+  "RightHandIndex2",
+  "RightHandIndex3",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

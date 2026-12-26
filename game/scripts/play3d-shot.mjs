@@ -91,8 +91,8 @@ const SHOTS = [
   { name: 'foes-row', q: 'shot=foes&cam=30&mood=golden&local=0' },
   { name: 'foes-row-close', q: 'shot=foes&cam=16&mood=golden&local=0' },
   { name: 'foes-cult', q: 'shot=foes&at=cult&shotTicks=170&cam=20&mood=golden&local=0' },
-  // the goblins with a job, each at his work (--only jobs-horn,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band; sim jobs.ts)
-  ...[['horn', 'horn', 120], ['heard', 'horn', 195], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100]]
+  // the goblins with a job, each at his work (--only jobs-horn,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band,jobs-fist,jobs-rider,jobs-stir,jobs-bees; sim jobs.ts)
+  ...[['horn', 'horn', 120], ['heard', 'horn', 195], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100], ['fist', 'rider', 165], ['rider', 'rider', 118], ['stir', 'bees', 95], ['bees', 'bees', 200]]
     .map(([name, at, ticks]) => ({ name: `jobs-${name}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },
   // goblins that hold magic (--only magic-glass,magic-crack,magic-burst,magic-rip,magic-open,magic-held,magic-shut,magic-left; -close zoomed in; sim portals.ts)

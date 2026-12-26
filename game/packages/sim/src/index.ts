@@ -45,7 +45,7 @@ export { steamAbout, steamVeil, veilLeft, veilReach } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
-export { coverFor, driven, drumming, guardUp, potFlight } from './jobs';
+export { coverFor, driven, drumming, guardUp, potFlight, riderSees, riderWaits } from './jobs';
 export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';

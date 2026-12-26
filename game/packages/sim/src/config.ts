@@ -465,6 +465,8 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
 export const JOBS = {
   /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it: under 0 it is seen coming. */
   crowd: 14, crowdIn: 40, comesPast: [3, 1, -3, -6] as readonly number[],
+  /** Swarms a beekeeper has out at once. */
+  swarms: 2,
   /** The wheel: how far behind the bearer, and to either side of the line through him, it covers another, u. */
   coverBehind: 3.4, coverSide: 0.95,
   /** A pot: s in the air for any throw, u/s on top of that, how much of your walk it is aimed ahead; the share of its burst that burns on, and × a fire floor's life. */

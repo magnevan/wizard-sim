@@ -55,6 +55,10 @@ export interface RigState {
    * isn't attacking.
    */
   hitT: number;
+  /** A move of its own that it is in, by its model's clip (a drummer drumming): where on the clip, s, and whether it goes round. It goes before the attack's own timing. */
+  own?: { move: string; t: number; loop: boolean } | null;
+  /** What the one on its back does meanwhile: a clip of the same model that moves only him, and where on it, s. */
+  rider?: { move: string; t: number } | null;
   /** Seconds since the body last took a full hit (a model with a `hurt` clip flinches through it: live-pose.ts HURT); NaN for none. */
   hurtT: number;
   /** The body's swing count, so each attack picks its own variant (live-pose.ts variantOf). */

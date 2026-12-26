@@ -6,11 +6,13 @@
  *   wheeler: his wheel stops what comes from in front, for himself and for whoever stands behind it. A shove leaves him open for a moment.
  *   firepot: throws a pot over everything onto a marked spot; it bursts and the ground burns. Killed by fire, his pots burst at his feet.
  *   drummer: while he drums, the goblins round him walk faster and get over their blows sooner. Their wind-ups stay as they are.
+ *   carrier: a brute with a rider, who shoots an arrow every few seconds whatever the brute is at.
+ *   beekeeper: keeps back and stirs his hive until a swarm comes out. Fire is what bees can't stand; so is anything else that reaches them.
  *   boltcart: pushes a great crossbow that turns slowly and shoots where it points.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { DIRECTOR, JOBS, T } from './config';
-import { burstEvent, disc } from './effects';
+import { burstEvent, clearLine, disc } from './effects';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
@@ -26,10 +28,19 @@ const awake = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.f
 
 // ---- the horn ------------------------------------------------------------------------------------------------------------
 
+/** How many of `arch` are about body i, itself among them. */
+function swarmsNear(w: World, i: number, arch: number): number {
+  const b = w.bodies;
+  let n = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === arch && b.hp[j] > 0 && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < JOBS.crowdIn) n++;
+  return n;
+}
+
 /** Has horn blower i another call in him, and is there room for whoever would come? How often he has been heard is in slamX (spawn.ts starts it at 0). */
 export function mayCall(w: World, i: number): boolean {
   const b = w.bodies, c = ARCHETYPES[b.arch[i]].calls!;
   if (b.slamX[i] >= c.most) return false;
+  if (c.beside) return swarmsNear(w, i, c.arch) < JOBS.swarms * swarmsNear(w, i, b.arch[i]);
   let near = 0;
   for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.hp[j] > 0 && !ARCHETYPES[b.arch[j]].passive && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < JOBS.crowdIn) near++;
   return near < JOBS.crowd;
@@ -47,9 +58,9 @@ export function callHelp(w: World, i: number): void {
   }
   b.slamX[i]++;
   if (seat < 0) return;
-  const [x, y] = wayIn(w, i, seat), fetch = w.mode.enemies?.fetch;
-  for (let n = 0; n < c.n + wizards - 1; n++) {
-    const a = (n * 0.382) % 1, r = 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat);
+  const [x, y] = c.beside ? [b.x[i], b.y[i]] : wayIn(w, i, seat), fetch = w.mode.enemies?.fetch;
+  for (let n = 0; n < c.n + (c.beside ? 0 : wizards - 1); n++) {
+    const a = c.beside ? b.face[i] + n * 0.2 : (n * 0.382) % 1, r = c.beside ? b.r[i] + 0.5 : 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat) && (!c.beside || clearLine(w, b.x[i], b.y[i], px, py, b.team[i]));
     if (fetch) fetch(w, i, c.arch, ok ? px : x, ok ? py : y); else spawnEnemy(w, c.arch, ok ? px : x, ok ? py : y);
   }
 }
@@ -151,6 +162,16 @@ export function driven(w: World, i: number): boolean {
   if (w.bodies.kind[i] !== KIND.enemy || ARCHETYPES[w.bodies.arch[i]].passive) return false;
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (drumming(w, j) && hears(w, i, j)) return true;
   return false;
+}
+
+// ---- the rider -----------------------------------------------------------------------------------------------------------
+
+/** Ticks until the rider on body i would next let go of an arrow; 0 on the tick he does. By the clock, each on his own beat. */
+export const riderWaits = (w: World, i: number): number => { const n = T(ARCHETYPES[w.bodies.arch[i]].rider!.every); return (n - ((w.clock[0] + i * 41) % n)) % n; };
+/** Has the rider on body i somebody to shoot at: who it is after, near enough and in plain sight? */
+export function riderSees(w: World, i: number): boolean {
+  const b = w.bodies, t = b.target[i], a = ARCHETYPES[b.arch[i]];
+  return t >= 0 && b.hp[i] > 0 && awake(w, i) && len(b.x[t] - b.x[i], b.y[t] - b.y[i]) <= a.rider!.reach && clearLine(w, b.x[i], b.y[i], b.x[t], b.y[t], b.team[i]);
 }
 
 // ---- the great crossbow --------------------------------------------------------------------------------------------------

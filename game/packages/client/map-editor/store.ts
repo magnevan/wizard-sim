@@ -63,7 +63,8 @@ export class SceneStore {
   private exports: Promise<unknown> = Promise.resolve();
 
   /**
-   * afterCompile: told of each good compile (the stone layer lays the scene's road and paving from it). afterSave: run
+   * afterCompile: told of each good compile of a changed scene, not of the first one, on load: reading a scene must leave
+   * the committed files alone (the stone layer lays the scene's road and paving from it). afterSave: run
    * after a save that wrote the file, outside the edit queue (edits made meanwhile go on), one at a time; its result goes in
    * the reply as `room` (room-export.ts keeps the sim's room in step).
    */
@@ -115,7 +116,7 @@ export class SceneStore {
     // edited while the server was down: one external revision
     const last = this.history[this.history.length - 1];
     if (last && changedKeys(last.after, this.scene).length) this.record(last.after, this.scene, 'external', 'edited outside the editor');
-    await this.recompile();
+    await this.recompile(false);
   }
 
   private record(before: Scene, after: Scene, author: string, label: string): Group {
@@ -182,8 +183,8 @@ export class SceneStore {
     });
   }
 
-  private async recompile(): Promise<Compiled> {
-    try { this.compiled = await this.worker.compile(this.scene); this.afterCompile?.(this.name, this.compiled); }
+  private async recompile(changed = true): Promise<Compiled> {
+    try { this.compiled = await this.worker.compile(this.scene); if (changed) this.afterCompile?.(this.name, this.compiled); }
     catch (e) {
       const msg = (e as Error).message;
       this.compiled = { G: this.scene.G, size: [0, 0], floors: [], instances: [], pieces: {}, errors: [msg], warnings: [], findings: [{ code: 'crash', severity: 'error', msg, at: null, refs: [] }] };

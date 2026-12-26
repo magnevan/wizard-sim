@@ -31,6 +31,16 @@ describe("the map editor's Python workers", () => {
     for (const [, , opts] of spawn.mock.calls) expect(opts).toMatchObject({ windowsHide: true });
   });
 
+  it('the stone layer hands over the whole compile: roundels, ribbons and pieces shape the paving too', () => {
+    const p = python(), sent: string[] = [];
+    p.stdin.write = ((line: string) => { sent.push(line); return true; }) as never;
+    spawn.mockImplementation(() => p);
+    const whole = { floors: [{}], instances: [{ p: 'setpiece.well' }], roundels: [{ src: 'r' }], ribbons: [{ src: 'b' }] };
+    new StoneLayer('kit', () => undefined).compiled('t', whole as unknown as Compiled);
+    vi.runAllTimers();
+    expect(sent.map((l) => JSON.parse(l))).toEqual([{ id: 1, name: 't', compiled: whole }]);
+  });
+
   it('stay ended once stopped: no later work starts another', async () => {
     const w = new CompileWorker('kit'), s = new StoneLayer('kit', () => undefined);
     void w.compile(scene); s.compiled('t', compiled); vi.runAllTimers();

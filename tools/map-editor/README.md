@@ -128,7 +128,7 @@ The dev server (default `http://127.0.0.1:5187`, or `$MAP_EDITOR_URL`) serves th
 | `GET /__map/history?name=N&n=20` | `{groups: [{group, author, label, rev, time}]}`, newest first |
 | `GET /__map/pins?name=N&status=open` | `{pins: [...]}`; `status` is `open`, `new` (open and not yet seen by Claude), `resolved` or `all` (default `open`) |
 | `POST /__map/pins` | Body `{name, op, ...}`: `add {note, anchor}`, `reply {id, text, author}`, `resolve {id, outcome: scene/rule/piece, text?}`, `seen {ids}`, `delete {id}` |
-| `GET /__map/stones?name=N` | The scene's road and paving laid stone by stone (`game/content/generated/layouts/<name>-stones.json`, as `tools/kit/tess_layout.py` last wrote it); 404 with none. After an edit the server lays them again and sends `map:stones {name, laid, ms}` to the pages |
+| `GET /__map/stones?name=N` | The scene's road and paving laid stone by stone (`game/content/generated/layouts/<name>-stones.json`, as `tools/kit/tess_layout.py` last wrote it); 404 with none. After an edit (never just for opening or listing a scene: the file is committed) the server lays them again and sends `map:stones {name, laid, ms}` to the pages |
 | `GET /__map/kit` | `tools/kit/kit.json` (the pieces: the editor takes set pieces' sizes and the Prop tool's list from it) |
 | `GET /__map/refs?name=N` | The concept images pinned to the map: `{refs: [{id, title, file, time, path}]}` (`path`: the file on disk, under `tools/kit/scenes/refs/<scene>/`) |
 | `POST /__map/refs` | Body `{name, op, ...}`: `add {title, data}` (`data`: a `data:image/...;base64,` URL, or base64 with `filename`), `rename {id, title}`, `remove {id}` (the file goes; its pins stay) |

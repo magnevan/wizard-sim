@@ -3,6 +3,8 @@
  * background (tools/kit/stones_worker.py, a long-lived process of its own so an edit never waits for it), and the open
  * pages are told to reload them (map:stones). Edits are gathered for a moment first, and only the newest compile of a
  * scene is laid; tess_layout re-lays only the pieces an edit touched, so this takes a second or two, not the whole court's 18.
+ * It writes the committed layout files, so only a change to a scene lays it (store.ts), never just reading one, and the
+ * worker gets the whole compile, as compile.py gives it, so the same scene lays the same file.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { join } from 'node:path';
@@ -22,7 +24,7 @@ export class StoneLayer {
 
   constructor(private kitDir: string, private onLaid: (name: string, d: Done) => void, private python = process.env.PYTHON ?? 'python', private settle = 600) {}
 
-  /** A scene compiled: lay it once edits pause. */
+  /** A changed scene compiled: lay it once edits pause. */
   compiled(name: string, c: Compiled) {
     if (this.stopped || !c.floors.length) return;
     this.pending.set(name, c);
@@ -65,7 +67,7 @@ export class StoneLayer {
     const id = this.next++;
     new Promise<Done>((ok, fail) => {
       this.busy = { id, name, ok, fail };
-      this.proc!.stdin.write(`${JSON.stringify({ id, name, compiled: { floors: c.floors } })}\n`);
+      this.proc!.stdin.write(`${JSON.stringify({ id, name, compiled: c })}\n`);
     }).then((d) => { if (d.laid || !d.path) this.onLaid(name, d); },
       (e: Error) => console.warn(`[stones] ${name}: ${e.message.split('\n').slice(-3).join(' ')}`))
       .finally(() => this.pump());

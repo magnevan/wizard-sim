@@ -51,6 +51,21 @@ describe('map editor store: draft and save', () => {
     expect(again.draft()).toMatchObject({ dirty: true, edits: [{ author: 'claude' }] });
   });
 
+  it('reading a scene lays no paving; changing it does', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    writeFileSync(join(dir, 't.scene.json'), dumpScene(base()));
+    const laid: string[] = [];
+    const s = new SceneStore('t', dir, worker, () => undefined, (n) => laid.push(n));
+    await s.load();
+    expect(laid).toEqual([]);
+    await s.apply({ ops: [paint], author: 'user' });
+    expect(laid).toEqual(['t']);
+    await s.undo();
+    expect(laid).toEqual(['t', 't']);
+    await s.external(dumpScene({ ...base(), corners: ['UUUU', 'UPPP', 'PPPP'] }));
+    expect(laid).toEqual(['t', 't', 't']);
+  });
+
   it('undoing back to the saved scene leaves nothing unsaved', async () => {
     const { s, draftFile } = await open();
     await s.apply({ ops: [paint], author: 'user' });

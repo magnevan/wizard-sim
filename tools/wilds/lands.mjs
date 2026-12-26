@@ -31,8 +31,18 @@ export const LANDS = {
   },
 };
 
-/** The land asked for (LAND), or null for the wood every road runs through without one. */
-export const landOf = (name = process.env.LAND) => { if (!name) return null; if (!LANDS[name]) throw new Error(`no land "${name}": ${Object.keys(LANDS).join(', ')}`); return { name, ...LANDS[name] }; };
+/** Lands dealt to nobody's order: how many in ten go to each; the rest run through the wood. */
+const DEALT = { chalk: 3, pass: 3 };
+/**
+ * The land a road runs through, or null for the wood: the one asked for (LAND; `none` for the wood), else, for a road or a wide land dealt
+ * under its id (`id`), what the id says, the same each time.
+ */
+export function landOf(id, name = process.env.LAND) {
+  if (!name && /^land[0-9a-f]{8}$/.test(id ?? '')) { let roll = Terrain.mulberry(Terrain.hashSeed(`${id}/land`))() * 10; name = Object.keys(DEALT).find((k) => (roll -= DEALT[k]) < 0); }
+  if (!name || name === 'none') return null;
+  if (!LANDS[name]) throw new Error(`no land "${name}": ${Object.keys(LANDS).join(', ')}`);
+  return { name, ...LANDS[name] };
+}
 
 /** The objects of a road as they are in this land: its trees and woods changed for its own. */
 export function dressLand(own, objects, seed) {

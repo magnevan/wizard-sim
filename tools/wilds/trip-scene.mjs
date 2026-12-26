@@ -27,7 +27,7 @@ const VERGE = 11, WOOD = 36, SEEN = 46;
 /** Trees nearer than this south of ground you walk on stand between it and the camera. */
 const VEIL = 16;
 
-const L = land(seed), way = route(L), dressed = landOf();
+const L = land(seed), way = route(L), dressed = landOf(name);
 if (!way) throw new Error(`land ${seed} has no road for a trip`);
 const rnd = Terrain.mulberry(Terrain.hashSeed(`${seed}/trip`)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** What lies along the road, in order: how far along (share of the road), its size, and how far off the road its middle is. */

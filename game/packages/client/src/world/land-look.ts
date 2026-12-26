@@ -134,7 +134,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
 }
 
 /** u from a country road's middle to where the grass between its ruts starts to thin out, and to where it ends: on chalk it is as wide as the cart, between two thin tracks. */
-export const turfStrip = (): [number, number] => (landName() === 'chalk' ? [0.35, 1.05] : [0.05, 0.7]);
+export const turfStrip = (): [number, number] => (landName() === 'chalk' ? [0.75, 1.3] : [0.05, 0.7]);
 /** On chalk no grass is left between the ruts (`ridge`, 0 to 1) where the ground is trodden all round, in a village or a camp. `set`: how much of it is left in cell q. */
 export function troddenOut({ nx, ny, cell, worn, ridge }: { nx: number; ny: number; cell: number; worn: Float32Array; ridge: Float32Array }, set: (q: number, left: number) => void): void {
   if (landName() !== 'chalk') return;
@@ -150,8 +150,12 @@ export function troddenOut({ nx, ny, cell, worn, ridge }: { nx: number; ny: numb
   }
 }
 
-/** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). */
-export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = false): M {
+/** A bank's earth in the land's own: the rock tile's light and dark in it, darker toward its foot. */
+const LAND_SOIL = `
+  if (landRock > 0.5) { float lsK = 0.45 + 1.9 * dot(tpC.rgb, vec3(0.3, 0.59, 0.11)) + 0.12 * sin(vTpPos.x * 2.1 + 1.6 * sin(vTpPos.z * 1.7)) * sin(vTpPos.z * 2.6 + vTpPos.y * 5.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, (landRock > 1.5 ? vec3(0.225, 0.195, 0.165) : vec3(0.47, 0.455, 0.40)) * lsK, smoothstep(0.0, 0.5, vTpSoil)); }`;
+/** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). `soil`: a floor's side, whose earth (vTpSoil) is the land's own, lumpy and streaked. */
+export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = false, soil = false): M {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
@@ -178,8 +182,8 @@ vTpPos = (modelMatrix * lrAt).xyz;`);
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float landRock;\nuniform vec2 landSnow, landTop;')
-      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.11, 0.115, 0.145), vec3(0.32, 0.315, 0.345), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }\n#include <normal_fragment_begin>`);
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.11, 0.115, 0.145), vec3(0.32, 0.315, 0.345), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
   };
-  m.customProgramCacheKey = () => `${key()}land-rock${rim}`;
+  m.customProgramCacheKey = () => `${key()}land-rock${rim}${soil}`;
   return m;
 }

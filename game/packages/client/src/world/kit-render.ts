@@ -1464,7 +1464,7 @@ const SIDE_TEX = () => {
     sideTex = cliff ? cliffBump(triplanar(cliff, TILE['cliff-rock'] ?? CLIFF_ROCK.tile, undefined, true, 0, -1, false, undefined, true))
       : triplanar(RAW.rock!, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
     if (cliff) sideTex.color.setScalar(CLIFF_ROCK.lift); else sideTex.color.setRGB(...SIDE_TONE);
-    rockContact(sideTex); inLandRock(sideTex);
+    rockContact(sideTex); inLandRock(sideTex, false, true);
     sideTex.side = THREE.DoubleSide; sideTex.polygonOffset = true; sideTex.polygonOffsetFactor = 2; sideTex.polygonOffsetUnits = 2;
   }
   return sideTex;
@@ -1529,9 +1529,10 @@ let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshS
 /** A land's bared rock along its low steps, and the blocks broken from it: no moss, and no undercut's cool shade. */
 const SCARP_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.2, mossK: 0, warm: [1, 1, 1] };
 let scarpMat: THREE.MeshStandardMaterial | null = null;
-const SCARP_MAT = () => { if (!scarpMat && (scarpMat = brokenRock(SCARP_ROCK))) { inLandRock(scarpMat, true); scarpMat.side = THREE.DoubleSide; } return scarpMat; };
+const SCARP_MAT = () => { if (!scarpMat && (scarpMat = brokenRock(SCARP_ROCK, true))) scarpMat.side = THREE.DoubleSide; return scarpMat; };
 const RAVINE_MAT = () => (ravineMat ??= brokenRock(RAVINE_ROCK)), RIVER_MAT = () => (riverMat ??= brokenRock(RIVER_ROCK));
-function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
+/** The cliff's painted rock on loose or broken stone, drawn as K says, or in the land's own stone (land-look.ts). `rim`: turf bites into its upper edge. */
+function brokenRock(K: typeof SCREE_ROCK, rim = false): THREE.MeshStandardMaterial | null {
   const cliff = RAW['cliff-rock'] ?? RAW.rock;
   if (!cliff) return null;
   const m = triplanar(cliff, K.tile, undefined, true, 0, -1, false, undefined, true);
@@ -1549,7 +1550,7 @@ function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
   diffuseColor.rgb = mix(diffuseColor.rgb, ${v(K.moss)} * (0.7 + 0.6 * tpC.g), scMoss * ${K.mossK.toFixed(2)}); }`);
   };
   m.customProgramCacheKey = () => key.call(m) + `scree${JSON.stringify(CLIFF_LEDGE)}${JSON.stringify(K)}`;
-  return m;
+  return inLandRock(m, rim);
 }
 /** A lawn's side's earth top (m): how deep it hangs, least and most, broken point by point along the edge. */
 export const SIDE_EARTH: [number, number] = [0.25, 0.6];
@@ -1800,7 +1801,7 @@ function tip(o: THREE.Object3D, deg: number): void {
 }
 /** Rock standing out of a lawn, w by d u and H tall about its middle: one big stone and a few against it, shaped by where it stands. */
 function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
-  if (!lawnRockMat && (lawnRockMat = brokenRock(LAWN_ROCK))) inLandRock(lawnRockMat);
+  lawnRockMat ??= brokenRock(LAWN_ROCK);
   const mat = lawnRockMat;
   if (!mat) return null;
   const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
@@ -1818,7 +1819,7 @@ function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
 }
 /** Great slabs breaking out of a mountain's ground within w by d u, H tall: all of them tilted one way (their right ends up), the small ones split off beside them. */
 function crag(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
-  if (!lawnRockMat && (lawnRockMat = brokenRock(LAWN_ROCK))) inLandRock(lawnRockMat);
+  lawnRockMat ??= brokenRock(LAWN_ROCK);
   if (!lawnRockMat) return null;
   // (they lean one way over the whole mountain, whichever way the piece was turned as it was set down)
   const turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
@@ -1852,7 +1853,7 @@ function brokenBlock(h: () => number, x: number, y: number, z: number, cut = 0.1
 }
 /** Parts of the mountain's own rock as one mesh, or null until its texture is here. */
 function mountainRock(name: string, parts: THREE.BufferGeometry[]): THREE.Mesh | null {
-  if (!lawnRockMat && (lawnRockMat = brokenRock(LAWN_ROCK))) inLandRock(lawnRockMat);
+  lawnRockMat ??= brokenRock(LAWN_ROCK);
   if (!lawnRockMat) return null;
   const m = new THREE.Mesh(mergeGeometries(parts)!, lawnRockMat);
   m.name = name; m.castShadow = m.receiveShadow = true;

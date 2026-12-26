@@ -1,7 +1,7 @@
 /**
  * Steam's casts in 3D (Fire + Water, the sim's `scald`), built from the
- * Scalding spray's parts (fire.ts, element 'steam'; kept on round combo-1) and the Codex sheets in
- * docs/reference/spell-concepts/steam/. The spray is fire.ts's and the Steam cloud (Place) is zone-fog.ts's; this file
+ * parts of the old painted Scalding spray (kept on round combo-1) and the Codex sheets in
+ * docs/reference/spell-concepts/steam/. The spray is fluid.ts's and the Steam cloud (Place) is zone-fog.ts's; this file
  * draws the rest:
  *
  * - **The Steam ring** (Area; ring sheet 1, the kettle burst): a low wall of steam rolling out from you on the ring's
@@ -84,7 +84,7 @@ Particle emitParticle(float k, float back) {
   return o;
 }`;
 
-/** A puff of steam: the spray's (fire.ts LOOK_PUFF_STEAM), warm white lit and grey in its rolls; the wall a little denser. */
+/** A puff of steam: warm white lit and grey in its rolls; the wall a little denser. */
 const PUFF_LOOK = /* glsl */ `
 uniform sampler2D uSheet;
 ${SHEET_GLSL}

@@ -155,10 +155,11 @@ float seeps(vec3 w) {
   }
   return k;
 }
-// the jet at w: x how far out it is (u), y 0 in the middle to 1 at the spell's edge
+// the jet at w: x how far out it is (u), y 0 in the middle to 1 at the spell's edge; from a high mouth it falls as it goes (uFall)
+uniform float uFall;
 vec2 jet(vec3 w) {
   vec3 d = w - uNoz; float s = dot(d, uDir);
-  vec2 side = vec2(d.x * -uDir.z + d.z * uDir.x, d.y + s * 0.05);
+  vec2 side = vec2(d.x * -uDir.z + d.z * uDir.x, d.y + s * (0.05 + uFall));
   float wide = 0.13 + max(s, 0.0) * tan(uHalf), tall = 0.13 + max(s, 0.0) * min(tan(uHalf), 0.34) * 0.55;
   return vec2(s, length(side / vec2(wide, tall)));
 }
@@ -321,13 +322,13 @@ void main() {
   }
   // life has a bright cord down its middle, winding a little
   if (uKind > 3.5 && uOn > 0.0 && j.x > -0.1 && j.x < uReach * 0.8) {
-    vec3 side = vec3(-uDir.z, 0.0, uDir.x), d = w - uNoz; float ph = j.x * 2.2 - uTime * 11.0, sw = 0.16 * smoothstep(0.2, 1.5, j.x) * (0.7 + 0.6 * uHot);
+    vec3 side = vec3(-uDir.z, 0.0, uDir.x), d = w - uNoz; d.y += j.x * uFall; float ph = j.x * 2.2 - uTime * 11.0, sw = 0.16 * smoothstep(0.2, 1.5, j.x) * (0.7 + 0.6 * uHot);
     vec2 q2 = vec2(dot(d, side), d.y); float c1 = length(q2 - sw * vec2(cos(ph), sin(ph))), c2 = length(q2 + sw * vec2(cos(ph), sin(ph)));
     float cord = (1.0 - smoothstep(0.1, 0.22, min(c1, c2))) * (1.0 - lee(w));
     h.x = max(h.x, cord); h.z = max(h.z, cord);
   }
   // four and five: a lance of the hottest fire down the middle
-  float lance = step(uKind, 0.5) * smoothstep(0.55, 0.85, uHot) * uOn * smoothstep(-0.1, 0.05, j.x) * (1.0 - smoothstep(0.3, 0.5, j.x / uReach)) * (1.0 - smoothstep(0.14, 0.3, length(cross(w - uNoz, uDir)))) * (1.0 - lee(w));
+  float lance = step(uKind, 0.5) * smoothstep(0.55, 0.85, uHot) * uOn * smoothstep(-0.1, 0.05, j.x) * (1.0 - smoothstep(0.3, 0.5, j.x / uReach)) * (1.0 - smoothstep(0.14, 0.3, length(cross(w - uNoz, normalize(uDir - vec3(0.0, uFall, 0.0)))))) * (1.0 - lee(w));
   h.x = max(h.x, lance); h.z = max(h.z, lance);
   // where it strikes a body it piles up and burns brighter
   vec3 off; float skin = nearBody(w, off), hit = skin * smoothstep(1.0, 6.0, -dot(v, off) + length(v) * 0.5) * smoothstep(0.1, 0.4, h.x) * (1.0 - lee(w));
@@ -352,7 +353,7 @@ void main() {
   if (s.w <= 0.0) {
     float go = step(rnd(k, uTick), (uKind > 0.5 && uKind < 1.5 || uKind > 3.5 ? 0.03 : 0.004) + 0.05 * uHot * uHot) * uOn;
     vec3 r = vec3(rnd(k, uTick + 1.0), rnd(k, uTick + 2.0), rnd(k, uTick + 3.0)) - 0.5;
-    o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35 - uOrg, 1.0) : vec4(0.0);
+    o = go > 0.0 ? vec4(uNoz + (uDir - vec3(0.0, uFall, 0.0)) * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35 - uOrg, 1.0) : vec4(0.0);
     return;
   }
   vec3 v = at(tWind, s.xyz / CELL, WN, WT).xyz, w = s.xyz + uOrg;
@@ -367,7 +368,7 @@ void main() {
 /** The flame drawn: a march through the heat, front to back, few colours, dark soot behind it. */
 const FLAME = /* glsl */ `
 #include <packing>
-uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint, uJet, uKind; uniform vec3 uNoz, uDir;
+uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint, uJet, uKind, uFall; uniform vec3 uNoz, uDir;
 in vec3 vWorld; out vec4 fxColor;
 ${HASH}
 ${NOISE}
@@ -459,7 +460,7 @@ void main() {
     // (white only in the freshest fire; the rest runs from yellow to a deep red)
     float k = pow(h, 1.4) * 0.95 - 0.1 + (lit - 0.5) * 0.75 + (d.z - 0.62) * 0.6 + fine * 1.1;
     k -= 0.14 * smoothstep(0.5, 1.0, uHot);
-    float root = dot(w - uNoz, uDir), mid = length(cross(w - uNoz, uDir));
+    float root = dot(w - uNoz, uDir), mid = length(cross(w - uNoz, normalize(uDir - vec3(0.0, uFall, 0.0))));
     vec3 c = flameCol(clamp(min(k, 0.76 + 0.26 * smoothstep(0.86, 0.98, d.x)), 0.0, 1.0), max(root, 0.0) / uReach + fine * 0.9 + (d.z - 0.5) * 0.2);
     // from four runes on its middle burns blue-white, like a forced torch
     c = mix(c, mix(vec3(0.4, 1.7, 4.2), vec3(3.4, 3.8, 4.6), 1.0 - smoothstep(0.05, 0.22, mid)) * (0.6 + 0.6 * lit),
@@ -541,7 +542,7 @@ export class FluidFlame {
   private own = { wind: target(WIND), press: target(WIND, THREE.NearestFilter), heat: target(HEAT) };
   private spark = [0, 1].map(() => new THREE.WebGLRenderTarget(SPARKS, SPARKS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
   private S = {
-    uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
+    uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uFall: { value: 0 },
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uWall: { value: 99 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
     uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uMoved: { value: new THREE.Vector3() }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
@@ -556,6 +557,8 @@ export class FluidFlame {
   private readonly lo = new THREE.Vector3();
   private readonly hi = new THREE.Vector3();
   private readonly box = new THREE.Vector3();
+  /** Where it was last sprayed from (x, z). */
+  private readonly from = new THREE.Vector2();
   private tick = 0;
   /** Steps since the spray stopped: once the last soot has gone nothing is worked out or drawn. */
   private idle = 1e9;
@@ -673,6 +676,8 @@ export class FluidFlame {
       S.uHot.value += ((spray.n - 1) / 4 - S.uHot.value) * (this.placed ? 1 - Math.exp(-dt * 8) : 1);
       if (hand) S.uNoz.value.set(...hand);
       S.uReach.value = Math.max(1.2, Math.min(spray.reach || spray.range, spray.range)); S.uHalf.value = spray.half;
+      // (a lotus or a turret blows from over their heads: down, to come among them before its end)
+      S.uFall.value = (Math.max(0, S.uNoz.value.y - floor - 1.5) * 1.3) / S.uReach.value;
       // (cut short by a wall, as from-sim.ts tells it: how far ahead of the hand it stands)
       const walled = spray.reach > 0.5 && spray.reach < spray.range - 0.25;
       S.uWall.value = walled ? Math.max(0.1, spray.reach - (S.uNoz.value.x - spray.x) * S.uDir.value.x - (S.uNoz.value.z - spray.z) * S.uDir.value.z) : 99;
@@ -681,6 +686,9 @@ export class FluidFlame {
       const ahead = b ? 0 : 0.24, want = new THREE.Vector3(spray.x + S.uDir.value.x * size.x * ahead - size.x / 2, floor, spray.z + S.uDir.value.z * size.z * ahead - size.z / 2);
       const org = new THREE.Vector3(Math.round(want.x / cell) * cell, floor, Math.round(want.z / cell) * cell);
       if (!this.placed) { this.clear(r); this.idle = 0; this.blast = b; S.uOrg.value.copy(org); this.box.copy(want); this.placed = true; }
+      // (cast again from somewhere else, or blinked: the box is there at once, and the old fire keeps its place while it is still inside)
+      if (Math.hypot(spray.x - this.from.x, spray.z - this.from.y) > 2) this.box.copy(want);
+      this.from.set(spray.x, spray.z);
       // (it swings after a turn, so the fire already out there has time to burn down before the box leaves it)
       this.box.lerp(want, 1 - Math.exp(-dt * 5)); org.set(Math.round(this.box.x / cell) * cell, floor, Math.round(this.box.z / cell) * cell);
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round();

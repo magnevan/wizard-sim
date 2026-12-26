@@ -2,7 +2,7 @@
  * Water's casts in 3D, a first pass built to Codex's sheets (docs/reference/spell-concepts/water/; the picks below are
  * their panels) and Magicka 2's Water nova (a fast ring of white foam and spray bursting out, then a translucent bluish
  * wet patch that lingers). The spray is
- * fire.ts's FireSpray with element 'water'. This file draws the rest:
+ * fluid-water.ts's, its floor fire.ts's. This file draws the rest:
  *
  * - **The Splash ring** (Area; pick 5, the spray ring): a low wall of foam thrown out under
  *   drag, its top torn into spray, fading as it slows (it never halts at an edge), white beads of water flung out with

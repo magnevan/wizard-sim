@@ -159,7 +159,7 @@ export class Spells3D {
   private spraysBy: FireSpray[][] = SPRAYS.map(() => []);
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();
-  /** Steam's ring, burst, Scald and scalded bodies (fx/steam.ts); its spray is fire.ts's, its cloud zone-fog.ts's. */
+  /** Steam's ring, burst, Scald and scalded bodies (fx/steam.ts); its spray is the fluid's, its cloud zone-fog.ts's. */
   readonly steam = new SteamFx();
   /** Lightning's casts, Stunned and the scorch (fx/lightning.ts). */
   readonly lightning = new LightningFx();
@@ -646,6 +646,9 @@ export class Spells3D {
     this.floor.update(w.clock[0] / 60, null);
     this.wetGround?.watch(w, w.clock[0] / 60);
   }
+
+  /** The air moved on to the frame just prepared, when the host doesn't draw it (the lab, on its way to a frozen moment): what hangs in it comes from every step before. */
+  watchAir(r: THREE.WebGLRenderer): void { this.fluid.step(r); }
 
   private groundUnder(w: World, s: number): number { return this.simHeight(w.bodies.x[s], w.bodies.y[s]); }
 }

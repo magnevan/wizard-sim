@@ -1,5 +1,5 @@
 /**
- * The Water spray's body as one continuous sheet of water: a translucent surface, the foam kept to sparse breakup at
+ * The old Water spray's body, now the Mud ball's and the Water guard's, as one continuous sheet of water: a translucent surface, the foam kept to sparse breakup at
  * the bulb, since puffs read as gas (docs/reference/spell-critiques/2026-11-29-codex-water-spray.md).
  *
  * A grid (along the stream, across it) placed in the vertex shader on the spray's own head (aimAt, sprayAt, fanW): each

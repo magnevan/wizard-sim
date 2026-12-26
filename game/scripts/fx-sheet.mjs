@@ -11,7 +11,7 @@
 //   --off floor.gas,wave.sparks   parts not drawn (?fxoff=, view3d/fx-off.ts)
 //   --floor lawn         the floor (?floor=): paving (default), cobble, plaza, road, lawn, dirt, sand, rock, deck, grey,
 //                        dark, light; a job's own `;floor=` replaces it
-//   --knobs 3d.spray.water.sheet.foam=1.4,3d.spray.water.beads=0.5   effect knobs over their saved values (?knobs=,
+//   --knobs 3d.spray.water.sheet.foam=1.4   effect knobs over their saved values (?knobs=,
 //                        view3d/fx/knobs3d.ts; `=` or `:` between id and value); a job's own `;knobs=` replaces it
 //   --q "hit=1&aim=2,0"  any other lab options       --name n         the output's name (default from the recipe)
 //   --clip 3             also a clip of that many s from --from (default -0.1) at --fps (30): <name>.mp4 and a sheet of

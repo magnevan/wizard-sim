@@ -162,7 +162,8 @@ export class HudCore {
     const channel = s.phase[i] === PHASE.channel, spec = s.phase[i] !== PHASE.idle && (s.phase[i] !== PHASE.recover || this.spellRecovery) ? specOf(w, i) : null;
     const upkeep = channel && spec && s.chanTicks[i] >= T(RHYTHM.naturalChannel) ? spec.form : 0;
     this.device = driven && !shutDown(w) ? this.deviceInfo(w, i, t, 'fire', 'Flame turret', upkeep) : null;
-    this.info = this.paintInfo(w, i, t, !driven && unlocked > 0 && !unasked(w, i), spec, channel, upkeep);
+    // (nobody casts by a camp's fire: its panel is all there is to do)
+    this.info = this.paintInfo(w, i, t, !driven && unlocked > 0 && !unasked(w, i) && !w.night?.sit[i], spec, channel, upkeep);
   }
 
   /** What a defence's bar shows: your runes of its one element. Rate and flow are shares of a full well's, so the bar shortens as the well fails. */

@@ -331,6 +331,24 @@ export function canStand(w: World, x: number, y: number, seat: number): boolean 
   return lx >= 0 && ly >= 0 && lx < GW && ly < GH && n.field[seat * GW * GH + ly * GW + lx] < OUT;
 }
 
+/** The way on foot from (x, y) to near that seat's wizard, half a u at a time, down the field that enemies walk by. */
+export function wayFrom(w: World, seat: number, x: number, y: number): { x: number; y: number }[] {
+  const n = w.nav, [GW, GH] = n.win, ox = n.origin[seat * 2], oy = n.origin[seat * 2 + 1], base = seat * GW * GH, out = [{ x, y }];
+  let cx = gridX(w, x) - ox, cy = gridY(w, y) - oy;
+  for (let q = 0; q < GW + GH; q++) {
+    let bx = cx, by = cy;
+    for (let k = 0; k < 8; k++) {
+      const nx = cx + NBX[k], ny = cy + NBY[k];
+      if (nx >= 0 && ny >= 0 && nx < GW && ny < GH && n.field[base + ny * GW + nx] < n.field[base + by * GW + bx]) { bx = nx; by = ny; }
+    }
+    if (bx === cx && by === cy) break;
+    cx = bx; cy = by;
+    const c = (cy + oy) * w.dims.gw + cx + ox;
+    out.push({ x: centreX(w, c), y: centreY(w, c) });
+  }
+  return out;
+}
+
 /** No way round to that seat's wizard: walls close it off inside the window (enemies then break through, enemies.ts). */
 export const cutOff = (w: World, i: number, seat: number): boolean => route(w, i, seat) === ROUTE.cut;
 

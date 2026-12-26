@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { courtBrute, wideFists, HOME, HOUR, ROOMS, nightFire, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { courtBrute, wideFists, HOME, HOUR, ROOMS, nightFire, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -58,6 +58,7 @@ import { quayBodyFx } from './quay-goblins';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
 import { CampfireView } from './campfire';
+import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
@@ -164,6 +165,7 @@ export class View3D implements GameView {
   private harborLook = new HarborLook();
   private quarryLook = new QuarryLook();
   private ringLook = new RingLook();
+  private campLook = new CampLook();
   private fightLook = new FightLook();
   private readonly courtLook = new CourtLook();
   private readonly homeLook = new HomeLook();
@@ -780,8 +782,10 @@ export class View3D implements GameView {
       const rifts = this.fightLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and up the cut to the bend above the quarry (bend-look.ts)
       const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull);
-      this.camera.follow([{ x: look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y: look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      // and close in on a camp's fire while everybody here sits by it (camp-look.ts)
+      const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
+      this.camera.follow([{ x: cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y: cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -790,7 +794,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
@@ -950,7 +954,11 @@ export class View3D implements GameView {
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       prof.end();
       if (w.mode.id === 'wilds' || w.trip) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
-      if (nightFire(w)) (this.nightCamp ??= new NightCampView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.nightCamp?.hide();
+      if (w.night) {
+        const camp = (this.nightCamp ??= new NightCampView(this.scene));
+        camp.ease(w, dt); camp.preview(w, (s) => this.isLocal(s), ground);
+        if (nightFire(w)) camp.sync(w, (w.clock[0] + alpha) / 60, ground); else camp.hide();
+      } else this.nightCamp?.hide();
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard

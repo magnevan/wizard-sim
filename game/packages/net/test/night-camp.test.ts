@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BTN, CAMP_PRESS, NIGHT_PHASE, NO_INPUT, NS, botInput, createWorld, hashWorld, loadRoom, markerOf, newBotMemory, nightBed, nightFire, nightPhase, packHas, quantize, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, CAMP_PRESS, CAMP_SAY, EL, NIGHT_PHASE, NO_INPUT, SIT, botInput, createWorld, hashWorld, loadRoom, markerOf, N_EL, newBotMemory, nightPhase, packHas, type PlayerInput, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '../src';
 
 /** A pair side by side on open road (sim night-camp.ts). */
@@ -16,10 +16,12 @@ it('a night at a camp, over a slow lossy link, is the same night for both', asyn
   const inputOf = (w: World, p: number, t: number): PlayerInput => {
     const phase = nightPhase(w), b = w.bodies, press = { ...NO_INPUT, buttons: BTN.use };
     if (phase === NIGHT_PHASE.fight) return botInput(w, p, mem[p]);
-    if (phase === NIGHT_PHASE.cold) return t === (p === 0 ? 40 : 60) ? { ...NO_INPUT, press0: CAMP_PRESS } : NO_INPUT; // one asks, the other agrees
-    if (phase !== NIGHT_PHASE.lit || w.night!.bed[p]) return NO_INPUT;
-    const supper = p === 0 && !w.night!.act[0], to = supper ? nightFire(w)! : nightBed(w, p), dx = to.x - b.x[p], dy = to.y - b.y[p], d = Math.hypot(dx, dy);
-    return d > (supper ? 1.7 : 0.8) ? quantize({ ...NO_INPUT, moveX: (dx / d) * 127, moveY: (dy / d) * 127 }) : t % 20 === 0 ? press : NO_INPUT;
+    const n = w.night!, say = (press1: number): PlayerInput => ({ ...NO_INPUT, press0: CAMP_PRESS, press1 }), near = { aimX: 0, aimY: -4 / AIM_UNIT };
+    if (phase === NIGHT_PHASE.cold) return p === 0 && t === 40 ? say(CAMP_SAY.key) : p === 1 && t === 90 ? say(CAMP_SAY.key) : { ...NO_INPUT, ...near, buttons: p === 0 && t === 60 ? BTN.force : 0 }; // one puts it down, the other agrees
+    if (phase !== NIGHT_PHASE.lit || t % 20) return NO_INPUT;
+    // one lays a snare first, then both sit down, choose, and are ready
+    if (p === 1 && !n.trap[0] && !n.sit[1]) return n.hold[1] ? { ...NO_INPUT, aimX: 0, aimY: 7 / AIM_UNIT, buttons: BTN.force } : say(CAMP_SAY.snare);
+    return !n.sit[p] ? say(CAMP_SAY.key) : n.sit[p] !== SIT.sits || n.ready[p] ? NO_INPUT : !n.act[p] ? say(p ? CAMP_SAY.attune + EL.fire : CAMP_SAY.cook) : say(CAMP_SAY.sleep);
   };
   for (let f = 0; f < END * 2 && s.some((x) => x.tick < END); f++) {
     s.forEach((x, p) => {
@@ -33,9 +35,10 @@ it('a night at a camp, over a slow lossy link, is the same night for both', asyn
   }
   for (let k = 0; k < 60; k++) { for (const x of s) { x.poll(); x.flush(); x.advance(0); } hub.tick(); }
   const [a, b] = s;
-  expect([...seen[0]].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]); // asked for, set up, slept, fought, won, morning
+  expect([...seen[0]].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); // asked for, made, prepared, slept, fought, won, morning
   expect([a.desyncs, b.desyncs]).toEqual([[], []]);
   expect(a.replayed).toBeGreaterThan(0);
   expect(hashWorld(a.world)).toBe(hashWorld(b.world));
   expect(packHas(a.world, 'provisions')).toBe(0);
+  expect(a.world.night!.gift[1 * N_EL + EL.fire - 1]).toBe(1);
 }, 60000);

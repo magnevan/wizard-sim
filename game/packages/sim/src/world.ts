@@ -604,8 +604,16 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; lamps: Uint8Array; heat: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
-/** A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to and the bed they lie in, plus one; per way in, whether a bell hangs there and a snare is laid; per seat, whether last night's meal still holds and the element a night's rest gave them a rune of; how dark the screen is, 0 to 1; per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; the share of the road walked at the last morning; and per seat, whether they have stood still since they lay down. */
-export interface Night { state: Int32Array; act: Uint8Array; el: Uint8Array; bed: Uint8Array; set: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array; still: Uint8Array }
+/**
+ * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
+ * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;
+ * per trap what it is, where, and how many it has caught, or that it has rung; per seat whether last night's meal still holds, and the runes of each element that nights have given them; how dark the screen is, 0 to 1;
+ * per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; and the share of the road walked at the last morning.
+ */
+export interface Night {
+  state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array;
+  trap: Uint8Array; trapAt: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
+}
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -1059,9 +1067,9 @@ const fullRunes = (id: number): number =>
  */
 export function runesOf(w: World, i: number, id: number, usual = false): number {
   const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
-  const cheat = w.cheats.runes[i * N_EL + id - 1];
-  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base; // a driver holds the defence's runes, not their own
-  return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat));
+  const cheat = w.cheats.runes[i * N_EL + id - 1], more = w.mode.runeGift?.(w, i, id) ?? 0;
+  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base + more; // a driver holds the defence's runes, not their own
+  return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat)) + more;
 }
 /** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */
 export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id), runesOf(w, i, id, true));

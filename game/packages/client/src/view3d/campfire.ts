@@ -4,7 +4,7 @@
  * further apart than a screen. They only burn: nothing in the sim knows of them.
  */
 import * as THREE from 'three';
-import { markerOf, nightFire, type World } from '@wizard-sim/sim';
+import { cook, fireOut, markerOf, nightFire, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
@@ -64,11 +64,16 @@ export class CampfireView {
       this.group.add(stand);
       this.laid = true;
     }
+    // (a night camp's has burnt out by morning: night-camp.ts lays its ash)
+    const out = m === camp && fireOut(w);
+    for (const o of this.group.children) o.visible = !out;
+    if (out) { this.burn.count = 0; return; }
     this.gas.uClock.value = t;
-    const fire = m;
+    // (kept low under a pot)
+    const fire = m, low = m === camp && cook(w) >= 0 ? 0.55 : 1;
     TONGUES.forEach(([dx, dy, dz, high, r], n) => {
       // (the effects are drawn in sim u; the world's scene is set off from it by `ground`)
-      this.gas.uP.value[n].set(fire.x + dx, at.y + dy, fire.y + dz, high); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
+      this.gas.uP.value[n].set(fire.x + dx, at.y + dy * low, fire.y + dz, high * low); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
     });
     const wide = 7 + 0.35 * Math.sin(t * 11);
     this.glow.scale.set(wide, 1, wide);

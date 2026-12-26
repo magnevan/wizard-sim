@@ -413,7 +413,7 @@ const VARY = new Set(['meadow']);
  * drawn from the sand's tile by its own recipe (kit-ground.ts groundArena), set up once the sand is loaded; `basin` (a dry
  * basin's floor) from the paving's tile with its stains, moss and mud (groundBasin).
  */
-const NATURAL: Record<string, 'sand' | 'earth' | 'arena' | 'basin' | 'quarry' | 'bench'> = { sand: 'sand', earth: 'earth' };
+const NATURAL: Record<string, Nature> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
@@ -455,9 +455,10 @@ async function loadTextures() {
 /**
  * GLSL, opening a cached floor's colour: from the ground cache when its tile is baked at this floor's height and nobody
  * is parting the grass here (then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
- * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand.
+ * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand (to sand only: beside a
+ * meadow, a tile's edge blends in the meadow's 1).
  */
-const cacheRead = (lawn: boolean, stone: boolean, sand: boolean) => `
+const cacheRead = (lawn: boolean, stone: boolean, natural: boolean) => `
   vec4 grBakeA = vec4(0.0), grBakeX = vec4(0.5, 0.5, 0.0, 0.0);
   vec2 grUv = tpW.y > 0.6 ? grBkUv(vTpPos.xz) : vec2(-1.0);
   ${lawn ? 'if (grUv.x >= 0.0) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
@@ -467,16 +468,16 @@ const cacheRead = (lawn: boolean, stone: boolean, sand: boolean) => `
     vec4 grX = grBkAuxAt(grUv);
     ${stone ? 'vec2 grN = grX.rg * 2.0 - 1.0; if (dot(grN, grN) < 1e-4) grN = vec2(0.0); if (grX.b > 0.5) { stLaid = 1.0; stNrm = vec3(grN.x, sqrt(max(0.0, 1.0 - dot(grN, grN))), grN.y); }' : ''}
     ${lawn ? 'diffuseColor.rgb += grSheen * vec3(0.1, 0.085, 0.025) * grX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vTpPos.xz, grTime));' : ''}
-    ${sand ? 'grWetOut = grX.a;' : ''}
+    ${natural ? 'if (tpNature == 1) grWetOut = grX.a;' : ''}
   } else {`;
 /**
  * GLSL, closing cacheRead: what the floor's own code made, for the bake to write. Aux: RG a laid stone's bevel normal
  * (xz), or on the meadow R the stamped tufts' factor / 2 and G 0; B the sheen's strength, or 1 on a laid stone (a flat one on a
  * ramp is lit facing up, not along the slope); A wet sand, or 1 on the meadow.
  */
-const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
+const cacheWrite = (lawn: boolean, stone: boolean, natural: boolean) => `
   grBakeA = diffuseColor;
-  grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : stone ? 'stLaid' : '0.0'}, ${sand ? 'grWetOut' : lawn ? '1.0' : '0.0'});
+  grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : stone ? 'stLaid' : '0.0'}, ${natural ? 'grWetOut' : lawn ? '1.0' : '0.0'});
   }`;
 /**
  * A cliff lip's band of earth (kit-lip.ts: aSoil 1 at its top under the turf to 2 at its foot): warm brown, darkest
@@ -504,12 +505,25 @@ if (vTpSoil > 0.0) {
   diffuseColor.rgb = mix(diffuseColor.rgb, tpE, smoothstep(0.0, 1.0, vTpSoil));
 }`;
 
+/** The natural floors: each one's place + 1 is the uniform tpNature, so they all share a program. */
+const NATURES = ['sand', 'earth', 'arena', 'quarry', 'bench', 'basin'] as const;
+type Nature = typeof NATURES[number];
+/** GLSL: a natural floor's own ground (kit-ground.ts), picked by tpNature. */
+const NATURE_GLSL = `if (tpW.y > 0.6) {
+          if (tpNature == 1) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);
+          else if (tpNature == 2) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);
+          else if (tpNature == 3) tpC.rgb = groundArena(tpMap, 1.0 / tpScale, vTpPos.xz);
+          else if (tpNature == 4) tpC.rgb = groundQuarry(tpMap, 1.0 / tpScale, vTpPos.xz);
+          else if (tpNature == 5) tpC.rgb = groundBench(tpC.rgb, vTpPos.xz);
+          else tpC.rgb = groundBasin(tpC.rgb, tpMap, 1.0 / tpScale, vTpPos.xz);
+        }`;
+
 /**
  * A material that samples tex by world position, blended over the three axes by the surface's facing. stone: the
  * floor's place in STONE_MATS when it is laid stone by stone once a scene's stones are loaded (kit-stones.ts), else -1.
  * bakedOnly: the short material that draws a costly floor only where the ground cache holds it (ground-cache.ts splitBaked).
  */
-function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: 'sand' | 'earth' | 'arena' | 'basin' | 'quarry' | 'bench', earthTop = false, bakedOnly = false): THREE.MeshStandardMaterial {
+function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0, 0], decal = true, macro = 0, stone = -1, vary = false, natural?: Nature, earthTop = false, bakedOnly = false): THREE.MeshStandardMaterial {
   const soil = vary || earthTop;   // (aSoil: a lip's or a side's band of earth, LIP_EARTH)
   const weath = stone >= 0 && WORN.has(STONE_MATS[stone]);   // (a fraying plain paving too: kit-stones.ts FRAYING)
   // the costly floors draw from the ground cache (ground-cache.ts) where it's baked, and bake into it
@@ -521,6 +535,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tpMap = { value: tex }; sh.uniforms.tpScale = { value: 1 / tile };
     sh.uniforms.tpFlow = { value: new THREE.Vector2(...flow) }; sh.uniforms.tpTime = TP_TIME;
+    if (natural) sh.uniforms.tpNature = { value: NATURES.indexOf(natural) + 1 };
     if (stone >= 0) { const P = STONE_PAINT[STONE_MATS[stone]]; Object.assign(sh.uniforms, STONE_U, { stPal: P.pal, stJoint: P.joint, stK: P.k, stSheet: P.sheet, stMean: P.mean, stLk: P.lk, stLk2: P.lk2, stLk3: P.lk3, stMat: P.mat, stLJ: P.light }); }
     if (vary || weath || natural) Object.assign(sh.uniforms, GROUND_U);
     if (bake) Object.assign(sh.uniforms, CACHE_U);
@@ -528,41 +543,36 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     // band of earth; 0 elsewhere, and where unset)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;${soil ? '\nattribute float aSoil;\nvarying float vTpSoil;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);${soil ? '\nvTpSoil = aSoil;' : ''}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (soil ? '\nvarying float vTpSoil;' : '') + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : '') + (bake ? CACHE_GLSL : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (soil ? '\nvarying float vTpSoil;' : '') + (natural ? '\nuniform int tpNature;' : '') + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : '') + (bake ? CACHE_GLSL : ''))
       .replace('#include <map_fragment>', `vec3 tpW = pow(abs(normalize(vTpNrm)), vec3(4.0)); tpW /= (tpW.x + tpW.y + tpW.z);
         ${vary || weath || natural ? 'grDx = dFdx(vTpPos.xz); grDy = dFdy(vTpPos.xz);' : ''}
         ${stone >= 0 ? 'stDx = dFdx(vTpPos.xz); stDy = dFdy(vTpPos.xz);' : ''}
-        ${bakedOnly ? `${cacheRead(vary, stone >= 0, natural === 'sand')} discard; }` : `
+        ${bakedOnly ? `${cacheRead(vary, stone >= 0, !!natural)} discard; }` : `
         vec4 tpC = texture2D(tpMap, vTpPos.zy * tpScale) * tpW.x + texture2D(tpMap, vTpPos.xz * tpScale + tpFlow * tpTime) * tpW.y + texture2D(tpMap, vTpPos.xy * tpScale) * tpW.z;
         ${macro ? `vec3 tpFar = texture2D(tpMap, mat2(0.8, -0.6, 0.6, 0.8) * vTpPos.xz * tpScale * 0.137, 5.0).rgb, tpMean = texture2D(tpMap, vec2(0.5), 20.0).rgb;
         tpC.rgb *= clamp(1.0 + (dot(tpFar, vec3(0.333)) / max(dot(tpMean, vec3(0.333)), 0.02) - 1.0) * ${macro.toFixed(2)}, 0.8, 1.2);` : ''}
-        ${bake ? cacheRead(vary, stone >= 0, natural === 'sand') : ''}
+        ${bake ? cacheRead(vary, stone >= 0, !!natural) : ''}
         ${vary ? 'tpC.rgb = tpW.y > 0.6 ? groundLawn(tpMap, 1.0 / tpScale, vTpPos.xz) : lawnVary(tpC.rgb, vTpPos.xz);' : ''}
-        ${natural === 'sand' ? 'if (tpW.y > 0.6) tpC.rgb = groundSand(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
-        ${natural === 'earth' ? 'if (tpW.y > 0.6) tpC.rgb = groundEarthT(tpMap, 1.0 / tpScale, vTpPos.xz, 0.0, 0.15);' : ''}
-        ${natural === 'arena' ? 'if (tpW.y > 0.6) tpC.rgb = groundArena(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
-        ${natural === 'quarry' ? 'if (tpW.y > 0.6) tpC.rgb = groundQuarry(tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
-        ${natural === 'bench' ? 'if (tpW.y > 0.6) tpC.rgb = groundBench(tpC.rgb, vTpPos.xz);' : ''}
-        ${natural === 'basin' ? 'if (tpW.y > 0.6) tpC.rgb = groundBasin(tpC.rgb, tpMap, 1.0 / tpScale, vTpPos.xz);' : ''}
+        ${natural ? NATURE_GLSL : ''}
         diffuseColor *= tpC;
         ${soil ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
-        ${bake ? cacheWrite(vary, stone >= 0, natural === 'sand') : ''}`}
+        ${bake ? cacheWrite(vary, stone >= 0, !!natural) : ''}`}
 `);
     if (bake && !bakedOnly) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (grBkMode > 0.5) gl_FragColor = grBkMode < 1.5 ? grBkEnc(grBakeA.rgb, vTpPos.y) : grBakeX;');
     if (vary) softLawnShadow(sh);   // the lawn breaks shadows' edges up (kit-ground.ts)
     // wet sand at the waterline shines
-    if (natural === 'sand') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, grWetOut);');
+    if (natural) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, grWetOut);');
     // a quarry's dust is lit as level on its ramps too, so the wagons' way shows no line where it starts to climb
-    if (natural === 'quarry') sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
+    if (natural) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (tpNature == 4 && vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     // so is open country's meadow: on a track's slope the low sun made its slab a pale oblong with hard edges
     if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
   // the key leaves out `tile` (a uniform), so floors of any size share a program; why: code/2026-12-20-floor-program-key
-  // (what changes the code only: a short material reads of its floor's nature just whether it has wet sand or a quarry's light)
-  const stones = stone >= 0 ? stoneKey(stone, bakedOnly) : '-', nature = bakedOnly ? (natural === 'sand' || natural === 'quarry' ? natural : natural ? 'bare' : '') : natural ?? '';
+  // (a natural floor's nature is a uniform too; why: code/2026-12-26-natural-floors-share)
+  const stones = stone >= 0 ? stoneKey(stone, bakedOnly) : '-', nature = natural ? 'any' : '';
   m.customProgramCacheKey = () => `tpm${bakedOnly ? 0 : macro}s${stones}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${nature}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }

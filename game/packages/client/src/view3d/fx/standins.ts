@@ -16,7 +16,7 @@ import { socketHeight, turretSpell } from './turret';
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
  *   - Sigil devices (turrets, glyphs, line glyphs,
  *     orbitals), wards, auras, motes, statuses on bodies
- *   - telegraphs: enemy wind-ups (the goblin's red cone, the grabber's line, the brute's circle), portals, the local
+ *   - telegraphs: enemy wind-ups (the grabber's line, the shade where a brute's fists land), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
  *     (lightning arcs, strikes, chain heals), blinks, freezes, shatters, Self casts
@@ -31,7 +31,7 @@ import { WardFx, type Warded } from './ward';
 import { aimedAt } from '../patients';
 import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
-  AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
+  AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
@@ -72,7 +72,7 @@ const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4
 // drew every borrowed Water line as a hard blue stroke with a dark rim. why: code/2026-12-14-water-kit-palette
 PALS[EL.water] = { light: lin('#e8fbff'), mid: lin('#7cc8dc'), deep: lin('#2f7f96') };
 const STEAM = fromRamp(X.EL.steam);
-const ENEMY: RGB = lin('#ff3a3a'), SLAM: RGB = lin('#ff8a3a'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
+const ENEMY: RGB = lin('#a83a24'), SLAM: RGB = lin('#cf4f12'), DUST: RGB = lin('#f3dcb0'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
 const WHITE: RGB = [1, 1, 1];
 const ROCK_COL: RGB = lin('#8a6a48'), ROCK_TOP: RGB = lin('#b8946a'), ICE_COL: RGB = lin('#a8dcef'), ICE_TOP: RGB = lin('#e8fbff');
 /** A force field's preview: pale glass like the wall itself, so it shows on grass, stone and a warning's orange alike (Shield's gold vanished there). */
@@ -560,26 +560,23 @@ export class Standins {
       if (rolling >= 0) {
         // the circle stays till the shockwave has crossed it, dying away behind it. why: code/2026-12-25-circle-till-the-wave-has-passed
         const r = ARCHETYPES[b.arch[i]].slamRadius ?? 2, k = 1 - 0.7 * rolling;
-        B.ring(B.tintBuf, b.lockX[i], b.lockY[i], 0, r, SLAM, 0.12 * k, SLAM, 0.35 * k);
-        B.circle(B.tintBuf, b.lockX[i], b.lockY[i], r, 0.12, SLAM, 0.9 * k);
+        B.shade(B.tintBuf, b.lockX[i], b.lockY[i], r, SLAM, k);
       }
-      if (b.ai[i] === AI.dash && ARCHETYPES[b.arch[i]].charge) B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2, SLAM, 0.3); // what is left of a charge
+      if (b.ai[i] === AI.dash && ARCHETYPES[b.arch[i]].charge) B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2, SLAM, 0.2); // what is left of a charge
       if (b.ai[i] !== AI.windup) continue;
       const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60));
       if (charging(w, i)) {
         const x = b.x[i], y = b.y[i], ex = b.lockX[i], ey = b.lockY[i];
-        B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.24); // as wide as who comes down it, filling as he gets ready
-        B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.3);
+        B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.12); // as wide as who comes down it, filling as he gets ready
+        B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.16);
       } else if (a.attack === ATTACK.slam) {
-        const r = a.slamRadius ?? 2;
-        B.ring(B.tintBuf, b.lockX[i], b.lockY[i], 0, r * f, SLAM, 0.15, SLAM, 0.35);
-        B.circle(B.tintBuf, b.lockX[i], b.lockY[i], r, 0.12, SLAM, 0.4 + 0.5 * f);
+        B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.slamRadius ?? 2, SLAM, 0.65 + 0.35 * f);
       } else if (a.attack === ATTACK.grab) {
-        B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], 0.18, GRAB, 0.4 + 0.5 * f);
-      } else if (a.attack === ATTACK.melee && b.arch[i] !== ARCH.imp) {
-        const reach = a.reach + b.r[i] + 0.5, face = b.face[i] * TAU, shy = b.arch[i] === ARCH.shieldbearer, k = shy ? 0.5 : 1;
-        B.ring(B.tintBuf, b.x[i], b.y[i], 0, reach, ENEMY, (0.2 + 0.35 * f) * k, ENEMY, (0.35 + 0.45 * f) * k, face - 0.6, face + 0.6);
-        B.circle(B.tintBuf, b.x[i], b.y[i], reach, 0.08, ENEMY, (0.5 + 0.5 * f) * k, face - 0.6, face + 0.6);
+        B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], 0.18, GRAB, 0.25 + 0.25 * f);
+      } else if (a.attack === ATTACK.melee && a.heavy) {
+        // (anyone smaller shows his blow by how he moves. why: design/2026-12-26-quiet-warnings)
+        const reach = a.reach + b.r[i] + 0.5, face = b.face[i] * TAU;
+        B.ring(B.tintBuf, b.x[i], b.y[i], 0, reach, ENEMY, 0.05, ENEMY, 0.1 + 0.25 * f, face - 0.6, face + 0.6);
       }
     }
   }
@@ -716,17 +713,24 @@ export class Standins {
       const k = age / r.life, fade = 1 - k, P = r.heal ? palOf(EL.life) : palOf(r.look);
       switch (r.kind) {
         case 'wallBreak': wallDebris(B, r.x, r.y, r.look === EL.ice, age); break;
-        case 'burst': case 'slam': {
+        case 'slam': {
+          if (this.drawnElsewhere(r)) break;
+          // the shockwave: dust rolling out over the floor
+          const grow = Math.min(1, age / 0.22);
+          B.wave(B.tintBuf, r.x, r.y, r.r * (0.3 + 0.7 * grow), 0.7, DUST, 0.5 * fade * fade);
+          break;
+        }
+        case 'burst': {
           if (this.drawnElsewhere(r)) break;
           // the sim hits the whole disc at once: its rim stands at the full radius from the first frame, a wave runs out to it
-          const Q = r.kind === 'slam' ? { light: SLAM, mid: SLAM, deep: SLAM } : P, grow = Math.min(1, age / 0.22), rr = r.r * (0.3 + 0.7 * grow);
-          B.ring(B.tintBuf, r.x, r.y, 0, r.r, Q.mid, 0.2 * fade, Q.deep, 0.4 * fade);
-          B.circle(B.tintBuf, r.x, r.y, r.r, 0.22, Q.deep, 0.95 * fade);
-          B.circle(B.glowBuf, r.x, r.y, r.r, 0.08, Q.light, fade);
-          if (grow < 1) B.circle(B.glowBuf, r.x, r.y, rr, 0.18, Q.light, 0.8);
+          const grow = Math.min(1, age / 0.22), rr = r.r * (0.3 + 0.7 * grow);
+          B.ring(B.tintBuf, r.x, r.y, 0, r.r, P.mid, 0.2 * fade, P.deep, 0.4 * fade);
+          B.circle(B.tintBuf, r.x, r.y, r.r, 0.22, P.deep, 0.95 * fade);
+          B.circle(B.glowBuf, r.x, r.y, r.r, 0.08, P.light, fade);
+          if (grow < 1) B.circle(B.glowBuf, r.x, r.y, rr, 0.18, P.light, 0.8);
           // a short wall of light rising off the rim
           const g = this.ground(r.x, r.y);
-          if (grow < 1 || k < 0.5) B.band(B.glowBuf, r.x, g, r.y, rr, g + 0.9 * (1 - k), Q.light, 0.5 * fade, 0);
+          if (grow < 1 || k < 0.5) B.band(B.glowBuf, r.x, g, r.y, rr, g + 0.9 * (1 - k), P.light, 0.5 * fade, 0);
           break;
         }
         case 'imbue': {

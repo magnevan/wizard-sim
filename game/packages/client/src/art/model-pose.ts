@@ -14,6 +14,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { installArms } from './wizard-arms';
 import armsUrl from '../../../../content/assets/wizard-arms.glb?url';
 import type { TeamPal } from './px';
+import type { Mix } from './rig-state';
 import { moodLit } from '../world/mood';
 
 export interface ModelMeta {
@@ -51,6 +52,8 @@ export interface LivePose {
   move: string; t: number; face: number; flash: boolean; move2?: string; t2?: number; w2?: number; seat?: TeamPal;
   /** A clip that moves only the one on its back, and where on it, s: over whatever the rest of it plays. */
   rider?: { move: string; t: number };
+  /** More clips laid over the move, which keeps the share they leave. He may step about in them: the body is not held over its feet. */
+  mix?: Mix;
   /** Walking while the move plays: the move drives the upper body, this clip (walk or run) at time tl the hips and legs. */
   legs?: string; tl?: number;
   /** A thrust: how far the shaft is turned to point along the facing (0..1), whatever the hand's tilt. */
@@ -744,7 +747,8 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   // the legs may be the move's own clip at another time (standing on the walk's first frame, stepping round on its legs)
   const legs = p.legs && (p.legs !== clipName || p.tl !== p.t) && m.clips.has(p.legs) ? p.legs : null;
   const alone = p.rider && m.clips.has(p.rider.move) && m.clips.has(clipName + ':alone') ? ':alone' : '';
-  const w1 = 1 - (second ? p.w2! : 0);
+  const mix = p.mix?.filter(([c, k]) => k > 0 && c !== clipName && m.clips.has(c)) ?? [];
+  const w1 = 1 - (second ? p.w2! : 0) - mix.reduce((n, [, k]) => n + k, 0);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.fromArray(inst.rawQ, j * 4); inst.blendNodes[j].position.fromArray(inst.rawP, j * 3); }
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
   const show = p.props ?? m.meta.show;
@@ -780,6 +784,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   play(inst, [
     ...(legs ? [[clipName + ':upper', w1, p.t], [legs + ':lower', w1, p.tl ?? 0]] as const : [[clipName + alone, w1, p.t]] as const),
     ...(second ? [[second + alone, p.w2!, p.t2 ?? 0]] as const : []),
+    ...mix.map(([c, k, t]) => [c + alone, k, t] as const),
     ...(alone ? [[p.rider!.move, 1, p.rider!.t]] as const : []),
   ]);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.toArray(inst.rawQ, j * 4); inst.blendNodes[j].position.toArray(inst.rawP, j * 3); }
@@ -832,7 +837,7 @@ function place(inst: Inst, m: Model, p: LivePose): void {
   inst.root.rotation.y = Math.PI / 2 - p.face;
   inst.shift.position.set(0, 0, 0);
   inst.root.updateMatrixWorld(true);
-  if (inst.hips) {   // sprites stay put (the game moves them): cancel the hips' travel over the ground, keep their rise and fall
+  if (inst.hips && !p.mix) {   // sprites stay put (the game moves them): cancel the hips' travel over the ground, keep their rise and fall
     const h = inst.root.worldToLocal(inst.hips.getWorldPosition(v1));
     const over = p.knock === undefined ? 0 : Math.max(0, h.y - inst.rest.y) * (1 - p.knock);
     inst.shift.position.set(-(h.x - inst.rest.x), -over, -(h.z - inst.rest.z));

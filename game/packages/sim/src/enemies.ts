@@ -26,7 +26,7 @@ import { DIRECTOR, FAN, HUNT, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
-import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, guardSpot, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
+import { aheadOf, bowFace, breakCall, burstPot, callHelp, drivenNow, fromAfar, guardSpot, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -218,6 +218,8 @@ export function tickEnemies(w: World): void {
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
     const rules = ally || order ? undefined : modeRules; // an order comes first: the mode's rules are for bodies without one
     b.vx[i] = 0; b.vy[i] = 0;
+    const heaves = a.attack === ATTACK.great ? b.slamY[i] : 0, waited = b.aiT[i];
+    if (a.attack === ATTACK.great) b.slamY[i] = 0; // he goes on with it only where manBow says so
     if (a.passive) continue; // straw targets, brambles, vine knots
     if (!canAct(w, i)) {
       if (b.ai[i] === AI.grab) release(w, i);
@@ -265,7 +267,7 @@ export function tickEnemies(w: World): void {
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
-    if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed); continue; }
+    if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
     const planted = !!a.plants && (b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] < T(a.plants)));
     if (!planted) turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach || a.plants ? WALK_TURN : 0);
@@ -322,25 +324,50 @@ export function tickEnemies(w: World): void {
 }
 
 /**
- * The bolt carrier: his bow turns at its own rate and no faster (Archetype.turn), and he shoots along it, so who moves round
- * him close by is ahead of it. Out of range or out of sight he pushes it on, the way it points.
+ * The bolt carrier: his bow turns on its post at its own rate, to a limit on either side (JOBS.greatCone), and he shoots along it.
+ * Whoever is past that limit he has to heave the whole barrow round to, slower, and he does nothing else meanwhile; so who moves
+ * round him close by is ahead of him. Out of range or out of sight he pushes it on, the way it points. `heaves`: which way he was heaving
+ * it the tick before, `waited`: how long he had been at what he does then.
  */
-function manBow(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, sx: number, sy: number, live: boolean, speed: number): void {
+function manBow(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, sx: number, sy: number, live: boolean, speed: number, heaves: number, waited: number): void {
   const b = w.bodies, d = len(sx - b.x[i], sy - b.y[i]), want = aheadOf(w, i, t, sx, sy, live, b.ai[i] === AI.windup ? Math.max(0, a.windup - b.aiT[i] / T(1)) : a.windup);
   if (b.ai[i] === AI.windup) {
-    if (b.aiT[i] < T(a.windup * JOBS.greatTracks)) turnToward(w, i, want);
+    if (b.aiT[i] < T(a.windup * JOBS.greatTracks)) swingBow(w, i, want);
     if (b.aiT[i] >= T(a.windup)) { looseGreat(w, i); setAi(w, i, AI.cooldown); }
   } else if (b.ai[i] === AI.cooldown) {
-    turnToward(w, i, want);
+    if (heave(w, i, a, want, heaves)) b.aiT[i] = waited; // his hands are off the crank
+    else swingBow(w, i, want);
     if (b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
   } else if (d <= a.reach && clearLine(w, b.x[i], b.y[i], sx, sy, b.team[i])) {
-    turnToward(w, i, want);
-    if (b.aiT[i] > T(0.3) && Math.abs(angleDiff(want, b.face[i])) <= JOBS.greatAimed) setAi(w, i, AI.windup);
+    if (heave(w, i, a, want, heaves)) return;
+    swingBow(w, i, want);
+    if (b.aiT[i] > T(0.3) && Math.abs(angleDiff(want, bowFace(w, i))) <= JOBS.greatAimed) setAi(w, i, AI.windup);
   } else {
     const [ux, uy] = steer(w, i, sx, sy, live && t < MAX_SEATS ? t : -1), way = atan2Turns(uy, ux);
+    if (heave(w, i, a, way, Math.abs(angleDiff(way, b.face[i])) >= 0.06 ? 1 : heaves)) return;
+    swingBow(w, i, b.face[i]);
+    if (Math.abs(b.slamX[i]) > JOBS.greatSet || b.root[i]) return; // straight ahead first
     turnToward(w, i, way);
-    if (Math.abs(angleDiff(way, b.face[i])) < 0.06) { b.vx[i] = cosTurns(b.face[i]) * speed; b.vy[i] = sinTurns(b.face[i]) * speed; }
+    b.vx[i] = cosTurns(b.face[i]) * speed; b.vy[i] = sinTurns(b.face[i]) * speed;
   }
+}
+
+/** Turns the bow on its post towards `want`, as far as it goes, `rate` turns a second. */
+function swingBow(w: World, i: number, want: number, rate = JOBS.greatSwings): void {
+  const b = w.bodies, most = rate / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
+  b.slamX[i] += Math.max(-most, Math.min(most, to - b.slamX[i]));
+}
+
+/** Heaves the barrow round towards `want` if that is past the bow's limit, until it is straight ahead, or on, if he was at it already: true while he does. The wheel stays where it is, and he goes round it. */
+function heave(w: World, i: number, a: (typeof ARCHETYPES)[number], want: number, heaves: number): boolean {
+  const b = w.bodies, off = angleDiff(want, b.face[i]);
+  if (Math.abs(off) <= (heaves ? JOBS.greatSet : JOBS.greatCone) || b.root[i]) return false;
+  b.slamY[i] = off < 0 ? -1 : 1;
+  swingBow(w, i, b.face[i], a.turn); // as fast as the barrow comes round under it, so it never swings away from whom he is after
+  const was = b.face[i], face = was + b.slamY[i] * Math.min(Math.abs(off), a.turn! / 60), far = JOBS.greatWheel * 60;
+  b.vx[i] = (cosTurns(was) - cosTurns(face)) * far; b.vy[i] = (sinTurns(was) - sinTurns(face)) * far;
+  b.face[i] = face;
+  return true;
 }
 
 /**

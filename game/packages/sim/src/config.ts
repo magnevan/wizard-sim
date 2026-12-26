@@ -483,6 +483,8 @@ export const JOBS = {
   crowd: 14, crowdIn: 40, comesPast: [5, 4, 3, -3, -6] as readonly number[], comesFrom: 12,
   /** Swarms a beekeeper has out at once. */
   swarms: 2,
+  /** Any guard an enemy carries, a shield or the wheel: the share of a hit from the front that still reaches him, and s he is on his back once it has stopped as much as it holds (archetypes.ts). */
+  guardLeaks: 0.25, guardFloors: 1.8,
   /** The wheel: how far behind the bearer it covers another, u, and how far to either side of the line through him: so much at him, u, and so much more a u behind him. */
   coverBehind: 6.5, coverSide: 0.8, coverWidens: 0.4,
   /** Who he guards: those within `guardsIn` u. He stands `guardsAhead` u in front of their middle, but between the two `guardsOff` from the wizard; one nearer to him than `guardsFrom` u he goes for. */
@@ -495,6 +497,8 @@ export const JOBS = {
   drumReach: 9, drumPace: 1.3, drumRest: 2,
   /** The great crossbow: its bolt's speed, u/s, and flight, u; how near the line he has to be to shoot, turns; the share of the wind-up he still turns in. */
   greatSpeed: 26, greatFlies: 20, greatAimed: 0.02, greatTracks: 0.65,
+  /** Its post: how far to either side of the barrow it turns, turns, how fast, turns/s, and how far before him it stands, u. The barrow comes round on its wheel, `greatWheel` u before him, until he is within `greatSet` turns of straight ahead. */
+  greatCone: 35 / 360, greatSwings: 0.16, greatPost: 1.35, greatWheel: 2.1, greatSet: 0.015,
 };
 
 /**

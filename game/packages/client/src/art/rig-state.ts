@@ -4,6 +4,9 @@
  */
 export type RigKind = 'wizard' | 'goblin' | 'archer' | 'brute' | 'dummy' | 'bramble' | 'sack' | 'soldier';
 
+/** Clips played together: each one's name, its share of the whole, and where on it, s. */
+export type Mix = readonly (readonly [string, number, number])[];
+
 /** Everything a rig needs to draw one frame. */
 export interface RigState {
   kind: RigKind;
@@ -57,8 +60,8 @@ export interface RigState {
    * isn't attacking.
    */
   hitT: number;
-  /** A move of its own that it is in, by its model's clip (a drummer drumming): where on the clip, s, and whether it goes round. It goes before the attack's own timing. */
-  own?: { move: string; t: number; loop: boolean } | null;
+  /** A move of its own that it is in, by its model's clip (a drummer drumming): where on the clip, s, and whether it goes round. It goes before the attack's own timing. mix: clips laid over it, as [clip, share of the whole, s]. */
+  own?: { move: string; t: number; loop: boolean; mix?: Mix } | null;
   /** What the one on its back does meanwhile: a clip of the same model that moves only him, and where on it, s. */
   rider?: { move: string; t: number } | null;
   /** Seconds since the body last took a full hit (a model with a `hurt` clip flinches through it: live-pose.ts HURT); NaN for none. */

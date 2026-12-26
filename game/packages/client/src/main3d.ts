@@ -326,14 +326,6 @@ async function boot(): Promise<void> {
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu.
   if (!headless) addEventListener('keydown', (e) => {
-    // F6: the Fire spray's flames, flipbook, gas or mix (?spray=, on trial), cycled at once to compare while casting
-    if (e.code === 'F6' && !e.repeat) {
-      e.preventDefault();
-      const now = opt('spray'), next = now === 'gas' ? 'mix' : now === 'mix' ? null : 'gas';
-      setOpt('spray', next);
-      flashNote(next === 'gas' ? 'Fire spray: gas' : next === 'mix' ? 'Fire spray: mix (gas jet, then flipbook)' : 'Fire spray: flipbook');
-      return;
-    }
     const s = scenarioForKey(e.code);
     if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
   });

@@ -11,7 +11,7 @@ topic: 3D view
 - `DEPTH`: the stage's depth uniforms, `sceneZ()` (the scene's view depth under the pixel) and `sceneDist(rd)` (its distance along a camera ray). It goes in fragment shaders only, after `#include <packing>`.
 - `MARCH`: `boxEntry(ro, rd, lo, hi)` and `marchJitter()`.
 - `BOX_VERT`: the axis-box vertex main.
-- `FLOOR_GAS_RAMP` (fire-floor, fire-spray-gas, body-burn), `JET_GAS_RAMP` (beam-fire, missile-fire), `COLD_RAMP` (arc-frost-vapour, beam-cold) and `FAN_K` (arcane-nova, life-ground, steam, water).
+- `FLOOR_GAS_RAMP` (fire-floor, body-burn), `JET_GAS_RAMP` (beam-fire, missile-fire), `COLD_RAMP` (arc-frost-vapour, beam-cold) and `FAN_K` (arcane-nova, life-ground, steam, water).
 
 It was applied by script, conservatively. A template got the kit only where it declared the depth uniforms after `#include <packing>`. A prologue collapsed into `sceneDist` or `boxEntry` only where its temporaries (`fwd`, `scene`, `inv`, `t0`, `t1`, `tn`) were not used again. Elsewhere `float scene = sceneZ();` stays as a line.
 

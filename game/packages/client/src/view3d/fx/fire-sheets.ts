@@ -6,7 +6,7 @@
  *   flames, after how Magicka 1 builds its own (docs/reference/magicka-fire/how-magicka-1-builds-it.md).
  * - `smokeburn`: a smoke puff thinning out over 4 frames, as one density channel: the spray's, the wave's and the floor's smoke.
  * - `cracks`: a tileable charred bed with glowing cracks, under the floor's flames.
- * - `flow`: a tileable texture of flame tongues streaming upward, scrolled through the body mesh (fire-body.ts).
+ * - `flow`: a tileable texture of flame tongues streaming upward, scrolled up the Fire coat's crest and a coated pane.
  * - `rise`: upright ground flames (prep.py parts2), the Fire coat's flames (coat-fire.ts).
  *
  * Their loads start as this module loads; the game and the cast lab wait for them (tex-ready.ts) before making the

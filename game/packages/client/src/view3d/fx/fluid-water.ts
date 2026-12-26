@@ -198,6 +198,9 @@ export class WaterDrops {
     o.uDirWas.value.copy(uDir.value); o.uNozWas.value.copy(uNoz.value);
   }
 
+  /** Its shaders (FluidFlame.shaders). */
+  get shaders(): THREE.Material[] { return [this.mat, this.drops.material as THREE.Material, this.mesh.material as THREE.Material]; }
+
   clear(r: THREE.WebGLRenderer): void {
     const col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setClearColor(0, 0);
     for (const t of this.at) { r.setRenderTarget(t); r.clear(true, false, false); }

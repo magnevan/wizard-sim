@@ -233,6 +233,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
 - 2026-12-25 · [The goblins fight with scrap and the academy's people with proper gear](design/2026-12-25-eight-new-weapons.md)
 - 2026-12-25 · [Water, Lightning, Cold, Earth and Life get new power sources, judged moving](design/2026-12-25-five-sources-in-motion.md)
 - 2026-12-25 · [The game has one art direction page, and power sources are "held, never touched"](design/2026-12-25-one-art-direction.md)
@@ -385,11 +386,12 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-25 · [A wall cut away in front of a wizard keeps its own shader: its hole is drawn into the depth first](code/2026-12-25-cut-by-depth.md)
 - 2026-12-25 · [Floors compiled ahead of the build are compiled for the lights that join later too](code/2026-12-25-floors-compiled-once.md)
-- 2026-12-25 · [The fluid spells are a second drawing of Fire, Frost, Steam, Water and Life, off until they are timed](code/2026-12-25-fluid-casts.md)
+- 2026-12-25 · [The fluid spells are a second drawing of Fire, Frost, Steam, Water and Life, off until they are timed](code/2026-12-25-fluid-casts.md) · *superseded by [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)*
 - 2026-12-25 · [Each full map has a budget for the shaders its load makes](code/2026-12-25-shader-budget.md)
 - 2026-12-25 · [The Cold source's storm and star are one draw, moved on the CPU](code/2026-12-25-snow-in-one-draw.md)
 - 2026-12-25 · [The Water source's stream is melted into a small picture before the frame](code/2026-12-25-water-is-melted-small.md)

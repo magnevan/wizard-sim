@@ -2,7 +2,7 @@
   "kind": "wizard-sim-bench",
   "v": 1,
   "name": "four-mists",
-  "note": "four-fires with Fire, Frost and Steam mixed: the fluid spells (--query fluidfx=1) keep a box of air for each element a wizard has in the air.",
+  "note": "four-fires with all five fluid elements mixed: the fluid spells keep a box of air for each element a wizard has in the air.",
   "room": "court",
   "players": 4,
   "runes": true,
@@ -21,8 +21,8 @@
   ],
   "casts": [
     "fire+fire+fire/force@95,88;cold+cold+cold/area;fire+fire+fire/weapon@95,88",
-    "cold+cold+cold/force@95,88;fire+water+fire/area;cold+cold+cold/weapon@95,88",
+    "cold+cold+cold/force@95,88;life+life+life/area;cold+cold+cold/weapon@95,88",
     "fire+water+fire/force@95,88;cold+cold+cold/area;fire+water+fire/weapon@95,88",
-    "cold+cold+cold/force@95,88;fire+fire+fire/area;cold+cold+cold/weapon@95,88"
+    "water+water+water/force@95,88;water+water+water/area;life+life+cold/force@95,88"
   ]
 }

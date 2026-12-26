@@ -526,16 +526,19 @@ type RT = THREE.WebGLRenderTarget;
 const target = (g: { n: THREE.Vector3; cols: number; rows: number }, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter): RT =>
   new THREE.WebGLRenderTarget(g.n.x * g.cols, g.n.z * g.rows, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: filter, magFilter: filter, depthBuffer: false, generateMipmaps: false });
 
+/**
+ * What the passes write on the way, one set for every box: they run one box after another, and only the wind, the push
+ * and the heat of a box last from step to step. (The heat is by far the biggest: some 14 MB a grid.)
+ */
+const work = { users: 0, made: null as { wind: RT; press: RT; curl: RT; div: RT; heat: RT; fwd: RT; bwd: RT } | null };
+const workOf = (): NonNullable<typeof work.made> => (work.made ??= {
+  wind: target(WIND), press: target(WIND, THREE.NearestFilter), curl: target(WIND, THREE.NearestFilter), div: target(WIND, THREE.NearestFilter), heat: target(HEAT), fwd: target(HEAT), bwd: target(HEAT),
+});
+
 export class FluidFlame {
   readonly group = new THREE.Group();
   private quad = new FullScreenQuad();
-  private wind = [target(WIND), target(WIND)];
-  private press = [target(WIND, THREE.NearestFilter), target(WIND, THREE.NearestFilter)];
-  private curl = target(WIND, THREE.NearestFilter);
-  private div = target(WIND, THREE.NearestFilter);
-  private heat = [target(HEAT), target(HEAT)];
-  private fwd = target(HEAT);
-  private bwd = target(HEAT);
+  private own = { wind: target(WIND), press: target(WIND, THREE.NearestFilter), heat: target(HEAT) };
   private spark = [0, 1].map(() => new THREE.WebGLRenderTarget(SPARKS, SPARKS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
   private S = {
     uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) },
@@ -558,11 +561,12 @@ export class FluidFlame {
   private idle = 1e9;
   private readonly mesh: THREE.Mesh;
   private readonly small = new THREE.Scene();
-  /** Water is drops that the air steers, and not the air's own density; made when water is first cast. */
-  private water: WaterDrops | null = null;
+  /** Water is drops that the air steers, and not the air's own density. */
+  private readonly water: WaterDrops;
   private readonly pic = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
 
   constructor() {
+    work.users++;
     for (const [k, body] of Object.entries(PASS)) this.mats[k] = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: this.S, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -599,7 +603,9 @@ export class FluidFlame {
       r.setRenderTarget(this.pic); r.setClearColor(0, 0); r.autoClear = false; r.clear(true, false, false); r.render(this.small, cam);
       res.copy(was); r.setRenderTarget(keep); r.setClearColor(col, a); r.autoClear = auto;
     };
-    this.group.add(sheet, pts);
+    this.water = new WaterDrops(this.S, `${GRID}${HASH}${NOISE}${SCENE}`, COARSE ? 52 : 72, () => LOOK.wet);
+    this.water.mesh.renderOrder = 3;
+    this.group.add(sheet, pts, this.water.mesh);
     this.group.visible = false;
   }
 
@@ -615,20 +621,20 @@ export class FluidFlame {
     this.blast = b; this.blastAge = 0; this.idle = 0; S.uHot.value = (b.n - 1) / 4;
   }
 
-  private pass(r: THREE.WebGLRenderer, name: string, to: RT): void { this.quad.material = this.mats[name]; r.setRenderTarget(to); this.quad.render(r); }
-
-  private makeWater(r: THREE.WebGLRenderer): WaterDrops {
-    const w = new WaterDrops(this.S, `${GRID}${HASH}${NOISE}${SCENE}`, COARSE ? 52 : 72, () => LOOK.wet);
-    w.mesh.renderOrder = this.group.children[0].renderOrder; this.group.add(w.mesh); w.clear(r);
-    return w;
+  /** A pass that makes this box's own grid anew: written beside the old one, which then becomes the spare. */
+  private renew(r: THREE.WebGLRenderer, name: string, grid: 'wind' | 'press' | 'heat'): void {
+    const w = workOf(), was = this.own[grid];
+    this.pass(r, name, w[grid]); this.own[grid] = w[grid]; w[grid] = was;
   }
+
+  private pass(r: THREE.WebGLRenderer, name: string, to: RT): void { this.quad.material = this.mats[name]; r.setRenderTarget(to); this.quad.render(r); }
 
   /** Empty air. */
   clear(r: THREE.WebGLRenderer): void {
     const keep = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha();
     r.setClearColor(0, 0);
-    for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark]) { r.setRenderTarget(t); r.clear(true, false, false); }
-    this.water?.clear(r);
+    for (const t of [this.own.wind, this.own.press, this.own.heat, ...this.spark]) { r.setRenderTarget(t); r.clear(true, false, false); }
+    this.water.clear(r);
     r.setClearColor(col, a); r.setRenderTarget(keep);
     this.placed = false; this.fresh = true; this.idle = 1e9; this.blast = null;
   }
@@ -730,23 +736,23 @@ export class FluidFlame {
     S.uSmoke.value *= this.haze;
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;
-    const flip = (p: RT[]): void => { p.reverse(); };
-    S.tWind.value = this.wind[0].texture; S.tHeat.value = this.heat[0].texture;
-    this.pass(r, 'curl', this.curl); S.tCurl.value = this.curl.texture;
-    this.pass(r, 'wind', this.wind[1]); flip(this.wind); S.tWind.value = this.wind[0].texture;
-    this.pass(r, 'div', this.div); S.tDiv.value = this.div.texture;
-    for (let k = 0; k < LOOK.rounds; k++) { S.tPress.value = this.press[0].texture; this.pass(r, 'press', this.press[1]); flip(this.press); }
-    S.tPress.value = this.press[0].texture;
-    this.pass(r, 'still', this.wind[1]); flip(this.wind); S.tWind.value = this.wind[0].texture;
-    if (kind === 'water') { this.water ??= this.makeWater(r); this.water.move(r, 1 + 4 * hot); }
+    const o = this.own, W = workOf();
+    S.tWind.value = o.wind.texture; S.tHeat.value = o.heat.texture;
+    this.pass(r, 'curl', W.curl); S.tCurl.value = W.curl.texture;
+    this.renew(r, 'wind', 'wind'); S.tWind.value = o.wind.texture;
+    this.pass(r, 'div', W.div); S.tDiv.value = W.div.texture;
+    for (let k = 0; k < LOOK.rounds; k++) { S.tPress.value = o.press.texture; this.renew(r, 'press', 'press'); }
+    S.tPress.value = o.press.texture;
+    this.renew(r, 'still', 'wind'); S.tWind.value = o.wind.texture;
+    if (kind === 'water') this.water.move(r, 1 + 4 * hot);
     else {
-      S.uBack.value = -1; this.pass(r, 'carry', this.fwd);
-      S.tHeat.value = this.fwd.texture; S.uBack.value = 1; this.pass(r, 'carry', this.bwd);
-      S.tHeat.value = this.heat[0].texture; S.tFwd.value = this.fwd.texture; S.tBwd.value = this.bwd.texture;
-      this.pass(r, 'burn', this.heat[1]); flip(this.heat); S.tHeat.value = this.heat[0].texture;
-      S.tSpark.value = this.spark[0].texture; this.pass(r, 'spark', this.spark[1]); flip(this.spark); S.tSpark.value = this.spark[0].texture;
+      S.uBack.value = -1; this.pass(r, 'carry', W.fwd);
+      S.tHeat.value = W.fwd.texture; S.uBack.value = 1; this.pass(r, 'carry', W.bwd);
+      S.tHeat.value = o.heat.texture; S.tFwd.value = W.fwd.texture; S.tBwd.value = W.bwd.texture;
+      this.renew(r, 'burn', 'heat'); S.tHeat.value = o.heat.texture;
+      S.tSpark.value = this.spark[0].texture; this.pass(r, 'spark', this.spark[1]); this.spark.reverse(); S.tSpark.value = this.spark[0].texture;
     }
-    for (const m of this.group.children) m.visible = (m === this.water?.mesh) === (kind === 'water');
+    for (const m of this.group.children) m.visible = (m === this.water.mesh) === (kind === 'water');
     r.setRenderTarget(keep); r.autoClear = auto;
     const D = this.draw;
     // what is drawn: the box round where the spray has lately been, so the empty rest of the grid costs no pixels
@@ -772,7 +778,7 @@ export class FluidFlame {
   haze = 1;
 
   /** Its place in the order the effects are drawn in. */
-  set layer(k: number) { this.group.children[0].renderOrder = k; if (this.water) this.water.mesh.renderOrder = k; }
+  set layer(k: number) { this.group.children[0].renderOrder = this.water.mesh.renderOrder = k; }
 
   /** Seconds after letting go until the air is empty: water has fallen long before smoke has gone. */
   private get rest(): number { return this.S.uKind.value === 3 ? 1.5 : REST; }
@@ -783,10 +789,21 @@ export class FluidFlame {
   /** Let go of everything in the air: the next cast starts in an empty box. */
   forget(): void { this.idle = 1e9; this.blast = null; this.placed = false; this.fresh = true; this.group.visible = false; this.sinceCast = 9; this.S.uCell.value = CELL; }
 
+  /** Every shader it draws and works with, on meshes nobody sees, for a loading screen to compile (Spells3D). */
+  get shaders(): THREE.Group {
+    const g = new THREE.Group(), flat = this.quadShape;
+    g.visible = false;
+    for (const m of [...Object.values(this.mats), ...this.water.shaders]) g.add(new THREE.Mesh(flat, m));
+    for (const o of [...this.group.children, this.mesh] as THREE.Mesh[]) if (o !== this.water.mesh) g.add(new THREE.Mesh(o.geometry, o.material));
+    return g;
+  }
+  private readonly quadShape = new THREE.PlaneGeometry(2, 2);
+
   dispose(): void {
-    for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark, this.curl, this.div, this.fwd, this.bwd, this.pic]) t.dispose();
+    for (const t of [this.own.wind, this.own.press, this.own.heat, ...this.spark, this.pic]) t.dispose();
+    if (!--work.users && work.made) { for (const t of Object.values(work.made)) t.dispose(); work.made = null; }
     for (const m of Object.values(this.mats)) m.dispose();
-    for (const o of [...this.group.children, this.mesh] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
-    this.mask.dispose(); this.quad.dispose(); this.water?.dispose();
+    for (const o of [...this.group.children, this.mesh] as THREE.Mesh[]) if (o !== this.water.mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+    this.mask.dispose(); this.quad.dispose(); this.quadShape.dispose(); this.water.dispose();
   }
 }

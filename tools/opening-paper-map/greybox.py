@@ -185,7 +185,7 @@ rect('5', 242, -196, 256, -188)
 # taken its middle: 20 u, wider than a wizard on either end sees across. The rock is steep and high in the north and west,
 # where the sea breaks, and slopes to a low saddle in the east, which the causeway comes in over; a few steps lead up to its
 # dry top (design/2026-12-23-the-lighthouse-rock)
-EARTH_WELL, HAMMER, ANVIL = (-243.5, -48), (-238.4, -48), (-232, -48)     # the quarry's: the middles of the well, of the post its hammer swings on and of the slab, on one line (the models' own distances: code/2026-12-24-quarry-models)
+EARTH_WELL, HAMMER, ANVIL = (-245.9, -45.5), (-238.4, -48), (-232, -48)     # the quarry's: the middles of the Earth source, clear of the hammer's tail, of the post the hammer swings on and of the slab (these two at the models' own distance: code/2026-12-24-quarry-models)
 ICEHOUSE, CRYSTAL, LAMP_TOWER = (-162, -11.3), (-162, -9), (-239, 37)     # middles
 LAMP_CRYSTAL = (LAMP_TOWER[0], LAMP_TOWER[1] + 2.6)     # under the arch: its source and the marker the game counts from
 CAUSEWAY_Y, GAP_E, GAP_W = 46, -179, -203     # its middle line, and where the road stops at the broken ends: a step of rubble 2 u wide lies past each
@@ -472,7 +472,7 @@ def harbor():
         {'kind': 'marker', 'id': 'causeway-gap-w', 'at': c((GAP_W - 1, CAUSEWAY_Y)), 'name': "the gap in the causeway, the rock's side"},
         {'kind': 'marker', 'id': 'lighthouse', 'at': c(LAMP_TOWER), 'tag': 'landmark', 'name': "the lighthouse's middle, on the dry top of its rock"},
         {'kind': 'wear', 'id': 'haul-foot', 'name': "the haul road's foot, worn by wagons (drawn by the client: view3d/haul-road.ts)", 'w': 6.4, 'pts': [c(p) for p in HAUL_FOOT]},
-        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning source's middle, under the lighthouse's arch: drawn here and counted from here"},
+        {'kind': 'marker', 'id': 'lightning-well', 'at': c(LAMP_CRYSTAL), 'tag': 'landmark', 'name': "the Lightning source's middle, under the lighthouse's arch: counted from here, drawn 1.1 u nearer the camera"},
         {'kind': 'marker', 'id': 'cliff-road-foot', 'at': c((-184, -12)), 'name': "the foot of the haul road, under the ice"},
     ]
 
@@ -483,14 +483,14 @@ RUTS = {'main': [(-190, -31), (-216, -31), (-225, -33), (-232, -41), (-245, -41.
 
 
 def quarry():
-    """The quarry's models and the markers its fight starts from (sim quarry.ts). The hammer moves, so the game draws it and its
-    well (view3d/quarry.ts); the well and the hammer's post block, and the slab is level with the floor."""
+    """The quarry's models and the markers its fight starts from (sim quarry.ts). The hammer moves, so the game draws it and
+    what hangs in the Earth source (view3d/quarry.ts); the source's stones and the hammer's post block, and the slab is level with the floor."""
     c = lambda p: [round(cx(p[0]), 3), round(cy(p[1]), 3)]
     floor = -8
     def loose(k, piece, at, bearing, name, h=0, **more):
         return {'kind': 'loose', 'id': f'quarry-{k}', 'piece': piece, 'at': c(at), 'h': floor + h, 'bearing': bearing, 'name': name, **more}
     return [
-        loose('well', 'setpiece.earth-well', EARTH_WELL, 90, 'the Earth well that drives the hammer', solid=True, live=True),
+        loose('well', 'setpiece.earth-stones', EARTH_WELL, 90, 'the five stones that hold the Earth source', solid=True),
         loose('hammer', 'setpiece.quarry-hammer', HAMMER, 90, 'the great hammer: only its post blocks', solid=True, live=True),
         loose('slab', 'setpiece.hammer-slab', ANVIL, 90, 'the slab it comes down on, level with the floor'),
         loose('trough', 'setpiece.quarry-trough-iced', (-224.6, -48.0), 90, 'the water trough, frozen as it burst', solid=True),
@@ -498,7 +498,7 @@ def quarry():
         loose('steps-drawn', 'dress.quarry-stack', (-242.6, -52.3), 90, 'cut blocks on their sledge behind the well'),
         loose('steps-pair', 'dress.quarry-block-pair', (-245.7, -51.8), 80, 'two cut blocks beside it'),
         loose('stack', 'dress.quarry-stack', (-219.7, -41), 100, 'cut blocks on their sledge', solid=True),
-        loose('wagon', 'dress.quarry-wagon', (-247.6, -38.5), 110, 'a wagon left on the floor', solid=True),
+        loose('wagon', 'dress.quarry-wagon', (-252.8, -36.4), 104, 'a wagon left on the floor', solid=True),
         loose('rubble', 'dress.quarry-rubble', (-251, -28.4), 30, 'quarry waste', solid=True),
         loose('crane', 'setpiece.quarry-crane', (-241, -28.2), 90, 'the crane by the edge, for loading boats', solid=True),
         loose('block-0', 'dress.quarry-block-long', (-234.6, -28.6), 160, 'a cut block', solid=True),
@@ -513,7 +513,7 @@ def quarry():
             ('block-pair', (-232.4, -58.4), 100, 'two cut blocks'), ('stack', (-239.4, -61), 96, 'cut blocks on their sledge'), ('block-cube', (-228.4, -60.4), 25, 'a cut block'),
             ('block-long', (-233, -70), 170, 'a cut block'), ('block-pair', (-226, -72), 88, 'two cut blocks'),
             ('block-pair', (-253.4, -44.6), 60, 'two cut blocks'), ('stack', (-255.4, -38.6), 4, 'cut blocks on their sledge')))],
-        {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth well that drives the hammer"},
+        {'kind': 'marker', 'id': 'earth-well', 'at': c(EARTH_WELL), 'tag': 'landmark', 'name': "the Earth source's middle, which drives the hammer"},
         {'kind': 'marker', 'id': 'anvil', 'at': c(ANVIL), 'tag': 'landmark', 'name': "the slab's middle, under the hammer's head"},
         *[{'kind': 'rut', 'id': f'quarry-rut-{k}', 'name': "a wagon's ruts through the quarry", 'pts': [c(p) for p in pts]} for k, pts in RUTS.items()],
         {'kind': 'marker', 'id': 'quarry-mouth', 'at': c((-219, -31)), 'name': "the top of the haul road, where you come in on the quarry floor"},

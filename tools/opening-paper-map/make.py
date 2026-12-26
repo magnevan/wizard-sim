@@ -272,7 +272,7 @@ def world(uid, view):
     lab('the causeway,|a gap of 20 u in it', -190, 56, 'middle'); lab('the lighthouse|on its rock', -239, 48, 'middle')
     # the quarry
     dn('The quarry', -214, -96, 'ground only · 12 m up from the quay')
-    lab('snowy rocks on|the road’s foot', -192, -12, 'end'); lab('the haul road:|loose wagons', -198, -40, 'middle'); lab('the hammer, its slab|and the Earth well', -238, -60, 'middle')
+    lab('snowy rocks on|the road’s foot', -192, -12, 'end'); lab('the haul road:|loose wagons', -198, -40, 'middle'); lab('the hammer, its slab|and the Earth source', -238, -60, 'middle')
     lab('the bend: a brute|and archers', -262, -86, 'end')
     return '\n'.join(o)
 

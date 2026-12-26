@@ -4,12 +4,12 @@ import { goTo, inputs } from './ice-play';
 
 /** The way from the harbor to the armillary, by stretch: points from the marker `earth-well`, u. */
 const WAY: readonly (readonly [string, readonly (readonly [number, number])[]])[] = [
-  ['the haul road', [[60, 17], [27, 17]]],
-  ['across the quarry floor', [[8, 6]]],
-  ['up the cut to the bend', [[-6, 5], [-8, -6], [-8, -38]]],
-  ['on over the plateau to the west road', [[74, -38], [94, -18], [94, -10]]],
-  ['down to the west gate', [[108, -1], [108, 20]]],
-  ['the lawn road to the armillary', [[166, 81], [230, 81]]],
+  ['the haul road', [[62.4, 14.5], [29.4, 14.5]]],
+  ['across the quarry floor', [[10.4, 3.5]]],
+  ['up the cut to the bend', [[-3.6, 2.5], [-5.6, -8.5], [-5.6, -40.5]]],
+  ['on over the plateau to the west road', [[76.4, -40.5], [96.4, -20.5], [96.4, -12.5]]],
+  ['down to the west gate', [[110.4, -3.5], [110.4, 17.5]]],
+  ['the lawn road to the armillary', [[168.4, 78.5], [232.4, 78.5]]],
 ];
 const well = (w: World): { x: number; y: number } => markerOf(w.def, 'earth-well')!;
 

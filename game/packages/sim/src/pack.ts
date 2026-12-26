@@ -7,11 +7,13 @@ import type { Pack, World } from './world';
 
 /** Every item there is, in the order of w.pack.n. Add new ones at the end. `cap` is the most a party carries, `start` what it sets out with. */
 export const ITEMS = [
-  { id: 'coin', cap: 99, start: 0 },
+  { id: 'coin', cap: 99, start: 20 },
   { id: 'provisions', cap: 4, start: 2 },
   { id: 'bell', cap: 3, start: 2 },
   { id: 'snare', cap: 3, start: 1 },
 ] as const;
+/** Coins a beaten fight leaves for the party. */
+export const FIGHT_COINS = 3;
 export type ItemId = (typeof ITEMS)[number]['id'];
 
 const slotOf = (item: ItemId): number => ITEMS.findIndex((t) => t.id === item);

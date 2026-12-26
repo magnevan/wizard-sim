@@ -458,8 +458,8 @@ export class BodyTrack {
       this.lastHitT[i] = h; s.swing = this.swingN[i];
       if (h === h) { s.hitT = h; this.hitAt[i] = h >= 0 ? ct - h : NaN; }
       else s.hitT = ct - this.hitAt[i] < 3 ? ct - this.hitAt[i] : NaN;
+      if (b.ai[i] === AI.dash) s.spd = 1;
       if (arch === ARCH.grabber) {
-        if (b.ai[i] === AI.dash) s.spd = 1;
         if (b.ai[i] === AI.grab && b.holding[i] >= 0) s.hold = Math.floor(ct * 6) % 2 ? 2 : 1;
       }
     }

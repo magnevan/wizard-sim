@@ -3,7 +3,7 @@
  * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import { atInfirmary, goingHome, machineNear, type ModeId, type World } from '@wizard-sim/sim';
+import { atInfirmary, byMerchant, goingHome, machineNear, type ModeId, type World } from '@wizard-sim/sim';
 import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
@@ -15,7 +15,7 @@ import { icePrompt } from './ice-text';
 import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
-import { nightPrompt } from './night-text';
+import { askPrompt, nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
 export interface BannerKit {
@@ -33,6 +33,12 @@ function atWork(p: YardPrompt | undefined, w: World, i: number): YardPrompt | un
   return work ? { ...p!, done: work.k } : p;
 }
 
+const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
+/** Beside a merchant (sim merchant.ts). */
+const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
+/** On the roads through the wilds: a camp somebody asks for, then the merchant, then the camp itself. */
+const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i);
+
 export interface RoomView {
   /** The banner, drawn by the mode instead of the wave count. */
   banner?(k: BannerKit, w: World, t: number): void;
@@ -45,9 +51,9 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
-  // (what waits along the road you see as you walk; only a camp has something to say)
-  trip: { banner: (k, w, t) => k.prompt(nightPrompt(w, k.seat()), t) },
-  road: { banner: (k, w, t) => k.prompt(nightPrompt(w, k.seat()), t) },
+  // you see it as you walk; only a camp and a merchant ask something of you
+  trip: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
+  road: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },
   ice: { banner: (k, w, t) => k.prompt(icePrompt(w, k.seat()), t) },

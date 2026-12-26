@@ -18,6 +18,7 @@ import { HudCore, queueIds } from '../hud-core';
 import { PaintedHud } from '../painted-hud';
 import { DevicePanel } from '../device-panel';
 import { PromptPanel } from '../prompt-panel';
+import { PackPanel } from '../pack-panel';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
 import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
@@ -45,6 +46,8 @@ export class Hud3D {
   private readonly device: DevicePanel;
   /** A lesson's prompt (DOM). */
   private readonly asks: PromptPanel;
+  /** The party's pack and the merchant's wares (DOM). */
+  readonly pack: PackPanel;
   /** The waves' banner, the power-ups and the run's last card (DOM). */
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
@@ -85,6 +88,7 @@ export class Hud3D {
     this.paint = new PaintedHud(canvas.parentElement!);
     this.device = new DevicePanel(canvas.parentElement!);
     this.asks = new PromptPanel(canvas.parentElement!);
+    this.pack = new PackPanel(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
     this.goal = new GoalArrow(canvas.parentElement!);
@@ -106,7 +110,7 @@ export class Hud3D {
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox);
-    this.spoken.resize(); this.waves.resize(screenH);
+    this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH);
   }
 
   /** What the bottom of the view is taken by, for whatever keeps clear of it (CSS px): the driven defence's bar, or the painted HUD (its place, shown or not). */
@@ -154,7 +158,7 @@ export class Hud3D {
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.update(w, t); this.device.update(this.core.device);
-    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.core.prompt, t);
+    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.core.prompt, t); this.pack.update(w, this.seat, t);
     this.letter.update(w, this.isLocal);
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {

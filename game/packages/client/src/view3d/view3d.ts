@@ -13,7 +13,7 @@ import { courtBrute, wideFists, HOME, HOUR, ROOMS, nightFire, dayHour, goingHome
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
-import { setupStage, spinKit, looseSpin } from '../world/kit-render';
+import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers } from '../world/kit-ground';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
@@ -460,8 +460,10 @@ export class View3D implements GameView {
     for (const g of [...this.wayGlow.children]) { this.wayGlow.remove(g); (g as THREE.InstancedMesh).dispose(); }
     const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
     // trees come out of their batches for a bake, so they can be left out of it
-    const trees = this.kit.canopies, batch = this.kit.batch;
-    const bake = <T>(fn: () => T): T => { for (const p of trees) batch?.cut(p, true); try { return fn(); } finally { for (const p of trees) batch?.cut(p, false); } };
+    const trees = this.kit.canopies, batch = this.kit.batch, apart = [...trees];
+    // (and so do pieces that stand clear of the ground)
+    this.kit.root.traverse((o) => { if (typeof o.userData.inst === 'number' && kitPiece(this.kit.data.instances[o.userData.inst]?.p)?.raised) apart.push(o); });
+    const bake = <T>(fn: () => T): T => { for (const p of apart) batch?.cut(p, true); try { return fn(); } finally { for (const p of apart) batch?.cut(p, false); } };
     if (m.contact) {
       // the contact shade reads the scene's heights (kit-ground.ts cloudify); the leaf shade, each crown's shadow along the sun
       const crowns = trees.map((t): Crown => {
@@ -481,7 +483,7 @@ export class View3D implements GameView {
       // (batched pieces are hidden: shown on their own for the bakes that draw only them)
       for (const o of [...built, ...lawns]) batch?.cut(o, true);
       let light: THREE.WebGLRenderTarget | null = null;
-      const contact = (to: THREE.Vector3) => bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], trees, crowns, to, built, lawns, to, light?.texture));
+      const contact = (to: THREE.Vector3) => bake(() => bakeContact(this.renderer, this.scene, this.kit.root, [0, 0, w, d], apart, crowns, to, built, lawns, to, light?.texture));
       try {
         if (MOOD.hours && lamps.length) light = this.packLamps(bake);
         this.heightMap = contact(sun);

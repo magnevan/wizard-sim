@@ -229,6 +229,9 @@ const SHOTS = [
   { name: 'say-teacher', q: 'shot=opening-court' },
   { name: 'say-sergeant-720', q: 'shot=say-sergeant', size: [1280, 720] },
   { name: 'say-nurse-off-720', q: 'shot=say-nurse-off', size: [1280, 720] },
+  // a travelling merchant's wagon, on a road that has one (--only merchant-22,merchant-12)
+  { name: 'merchant-22', q: 'shot=merchant&cam=22&local=0' },
+  { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 

@@ -23,18 +23,19 @@ const NO: Record<number, string> = {
 };
 
 /** Asking for a camp, a friend who asks for one, and why there is none here. */
-function askPrompt(w: World, i: number): YardPrompt | undefined {
-  const st = w.night!.state, by = campAsker(w), left = yetToSay(w);
+export function askPrompt(w: World, i: number): YardPrompt | undefined {
+  if (!w.night || !w.seats.active[i]) return undefined;
+  const st = w.night.state, by = campAsker(w), left = yetToSay(w);
   if (by === i) return { head: `You want to camp here. Waiting for ${left > 1 ? `${left} friends` : 'your friend'} to agree`, keys: [] };
-  if (by >= 0 && asked(w, i)) return w.night!.yes[i] ? say('Waiting for everybody to agree') : { head: `${w.seats.active.reduce((n, a) => n + a, 0) > 2 ? 'A' : 'Your'} friend wants to make camp. Agree?`, keys: [{ key: 'c' }] };
+  if (by >= 0 && asked(w, i)) return w.night.yes[i] ? say('Waiting for everybody to agree') : { head: `${w.seats.active.reduce((n, a) => n + a, 0) > 2 ? 'A' : 'Your'} friend wants to make camp. Agree?`, keys: [{ key: 'c' }] };
   return st[NS.says] && st[NS.told] === i + 1 ? say(NO[st[NS.no]] ?? '') : undefined;
 }
 
 export function nightPrompt(w: World, i: number): YardPrompt | undefined {
   const n = w.night, b = w.bodies;
   if (!n || i < 0 || i >= MAX_SEATS || !w.seats.active[i]) return undefined;
-  const ask = askPrompt(w, i), f = nightFire(w), p = nightPhase(w), t = n.state[NS.t];
-  if (ask || b.downed[i]) return ask;
+  const f = nightFire(w), p = nightPhase(w), t = n.state[NS.t];
+  if (b.downed[i]) return undefined;
   if (!f) {
     const hour = w.day?.pos[0] ?? 0, food = packHas(w, 'provisions');
     return hour >= HOUR.sunset && hour < HOUR.sunset + GOING && food && !w.enc.state[1] ? { head: `The light is going. Make camp? (1 of ${food} provisions)`, keys: [{ key: 'c' }] } : undefined;

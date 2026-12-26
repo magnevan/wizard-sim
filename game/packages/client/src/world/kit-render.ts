@@ -156,6 +156,8 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   smoke?: SmokeSpec;
   /** false: no grime is laid round its foot (standsOnFloor): it stands in the sea, or its foot is broken rock that an outline round it would miss */
   grime?: boolean;
+  /** it stands clear of the ground on wheels or legs: its cast shadow is all the shade under it (view3d.ts setMood leaves it out of the contact shade, which would lay its whole outline there) */
+  raised?: boolean;
   /** a mill's water wheel, made in code (world/kit-wheel.ts) */
   wheel?: WheelSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};

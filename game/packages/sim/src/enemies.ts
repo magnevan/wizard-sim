@@ -25,7 +25,7 @@ import { openPrice } from './auras';
 import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
-import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
+import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, guardSpot, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -273,10 +273,11 @@ export function tickEnemies(w: World): void {
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
         if (!wait.far) continue;
       }
-      const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
+      const guards = live && b.arch[i] === ARCH.wheeler ? guardSpot(w, i, sx, sy) : null;
+      const fan = live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)
-      const round = move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed * rushOf(i));
+      const round = move(w, i, guards ?? fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed * rushOf(i));
       if (round && !a.guard) lookFrom(w, i, faced, atan2Turns(b.vy[i], b.vx[i])); // going round a wall it looks where it walks, not at its target through the rock (but a shield stays towards you)
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.

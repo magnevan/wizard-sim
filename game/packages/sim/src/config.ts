@@ -467,8 +467,10 @@ export const JOBS = {
   crowd: 14, crowdIn: 40, comesPast: [5, 4, 3, -3, -6] as readonly number[], comesFrom: 10,
   /** Swarms a beekeeper has out at once. */
   swarms: 2,
-  /** The wheel: how far behind the bearer, and to either side of the line through him, it covers another, u. */
-  coverBehind: 3.4, coverSide: 0.95,
+  /** The wheel: how far behind the bearer it covers another, u, and how far to either side of the line through him: so much at him, u, and so much more a u behind him. */
+  coverBehind: 6.5, coverSide: 0.8, coverWidens: 0.4,
+  /** Who he guards: those within `guardsIn` u. He stands `guardsAhead` u in front of their middle, but between the two `guardsOff` from the wizard; one nearer to him than `guardsFrom` u he goes for. */
+  guardsIn: 16, guardsAhead: 2.8, guardsOff: [4.2, 7] as readonly [number, number], guardsFrom: 3.4,
   /** A pot: s in the air for any throw, u/s on top of that, how much of your walk it is aimed ahead; the share of its burst that burns on, and × a fire floor's life. */
   potAir: 0.45, potSpeed: 13, potAhead: 0.6, potBurns: 0.8, potFloor: 0.34,
   /** The damage of one Fire rune, which a pot's burst is measured in; the burst at the feet of one killed by fire, u and × a pot's. */

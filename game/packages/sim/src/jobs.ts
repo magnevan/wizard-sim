@@ -3,7 +3,8 @@
  * enemies.ts's.
  *
  *   hornblower: keeps back and blows; heard out, he has more goblins come in from out of sight. Enough damage, a stun or a freeze breaks it off.
- *   wheeler: his wheel stops what comes from in front, for himself and for whoever stands behind it. A shove leaves him open for a moment.
+ *   wheeler: his wheel stops what comes from in front, rings and bursts too, for himself and for whoever is in the cone behind it. The ground shaking under them it doesn't stop.
+ *     He keeps himself between a wizard and those who fight from further back, and shoves whoever comes close; that leaves him open for a moment.
  *   firepot: throws a pot over everything onto a marked spot; it bursts and the ground burns. Killed by fire, his pots burst at his feet.
  *   drummer: while he drums, the goblins round him walk faster and get over their blows sooner. Their wind-ups stay as they are.
  *   carrier: a brute with a rider, who shoots an arrow every few seconds whatever the brute is at.
@@ -116,9 +117,39 @@ export function coverFor(w: World, t: number, src: number, dirX: number, dirY: n
     if (j === t || b.kind[j] !== KIND.enemy || b.arch[j] !== ARCH.wheeler || b.hp[j] <= 0) continue;
     const ox = b.x[t] - b.x[j], oy = b.y[t] - b.y[j], along = ox * ux + oy * uy, side = Math.abs(ox * uy - oy * ux);
     if ((b.x[src] - b.x[j]) * ux + (b.y[src] - b.y[j]) * uy > 0) continue; // it set out from behind the wheel
-    if (along > 0 && along <= JOBS.coverBehind && side <= JOBS.coverSide && guardMeets(w, j, dirX, dirY)) return j;
+    if (along > 0 && along <= JOBS.coverBehind && side <= JOBS.coverSide + along * JOBS.coverWidens && guardMeets(w, j, dirX, dirY)) return j;
   }
   return -1;
+}
+
+/** Is body t a wheel bearer whose wheel faces what comes along (dirX, dirY) from `src`, or in the cover of one? */
+export const behindWheel = (w: World, t: number, src: number, dirX: number, dirY: number): boolean =>
+  w.bodies.kind[t] === KIND.enemy && ((w.bodies.arch[t] === ARCH.wheeler && guardMeets(w, t, dirX, dirY)) || coverFor(w, t, src, dirX, dirY) >= 0);
+
+/** Does an enemy of this kind fight from further back than a blow reaches? */
+const fromBehind = (arch: number): boolean => { const a = ARCHETYPES[arch]; return !!(a.bolt || a.keeps || a.lob || a.turn); };
+
+/**
+ * Where wheel bearer i stands to guard the others from the one at (sx, sy): on the line between, in front of those who fight
+ * from further back, or of all who are with him while they come on. Null: that one is close to him, or there is nobody to
+ * guard, and he goes for them himself.
+ */
+export function guardSpot(w: World, i: number, sx: number, sy: number): [number, number] | null {
+  const b = w.bodies;
+  if (len(b.x[i] - sx, b.y[i] - sy) < JOBS.guardsFrom) return null;
+  let x = 0, y = 0, n = 0, back = false;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (j === i || b.kind[j] !== KIND.enemy || b.hp[j] <= 0 || b.arch[j] === ARCH.wheeler || ARCHETYPES[b.arch[j]].passive || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > JOBS.guardsIn) continue;
+    const far = fromBehind(b.arch[j]);
+    if (back && !far) continue;
+    if (far && !back) { back = true; x = y = n = 0; }
+    x += b.x[j]; y += b.y[j]; n++;
+  }
+  if (!n) return null;
+  const dx = x / n - sx, dy = y / n - sy, d = len(dx, dy);
+  if (d < JOBS.guardsFrom + 1) return null;
+  const off = Math.min(JOBS.guardsOff[1], Math.max(d - JOBS.guardsAhead, Math.min(JOBS.guardsOff[0], d * 0.65)));
+  return [sx + (dx / d) * off, sy + (dy / d) * off];
 }
 
 // ---- the fire pots -------------------------------------------------------------------------------------------------------

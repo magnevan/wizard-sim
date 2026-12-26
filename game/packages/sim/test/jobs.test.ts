@@ -5,6 +5,9 @@ import {
 } from '../src';
 import { DIRECTOR } from '../src/config';
 import { applyHit } from '../src/hit';
+import { compile } from '../src/compile';
+import { fireSpell } from '../src/effects';
+import type { Element } from '../src/elements';
 import { callHelp } from '../src/jobs';
 import { angleDiff } from '../src/geom';
 
@@ -91,6 +94,39 @@ describe('the wheel bearer', () => {
     let covered = 0;
     run(v, 6, () => { b.x[wheel] = 0; b.y[wheel] = 0; const dx = b.x[one] - b.x[0], dy = b.y[one] - b.y[0], d = Math.hypot(dx, dy); if (coverFor(v, one, 0, dx / d, dy / d) === wheel) covered++; });
     expect(covered).toBeGreaterThan(T(3));
+  });
+
+  it('covers a cone behind him from rings and bursts too, but not from the ground shaking', () => {
+    const hurt = (runes: Element[]) => {
+      const w = room(); spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+      const b = w.bodies, near = spawnEnemy(w, ARCH.straw, 0.9, -1.6), aside = spawnEnemy(w, ARCH.straw, 3, 1.2);
+      b.y[0] = 1.8;
+      fireSpell(w, 0, compile(runes, 'area'), 0.75, 0, 0, 0);
+      return [near, aside].map((i) => b.hp[i] < b.maxHp[i]);
+    };
+    expect(hurt(['fire', 'fire', 'fire', 'fire'])).toEqual([false, true]);
+    expect(hurt(['earth', 'earth', 'earth', 'earth'])).toEqual([true, true]);
+  });
+
+  it('stands between a wizard and those who fight from further back, wherever the wizard goes', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 5, -6), archers = [spawnEnemy(w, ARCH.caster, -1, -9), spawnEnemy(w, ARCH.caster, 1, -9)];
+    let between = 0, n = 0;
+    run(w, 12, () => {
+      if (++n < T(5)) return;
+      const mx = (b.x[archers[0]] + b.x[archers[1]]) / 2 - b.x[0], my = (b.y[archers[0]] + b.y[archers[1]]) / 2 - b.y[0], d = Math.hypot(mx, my), ox = b.x[i] - b.x[0], oy = b.y[i] - b.y[0];
+      if (Math.abs(ox * my - oy * mx) / d < 1.2 && (ox * mx + oy * my) / d < d) between++;
+    });
+    expect(between / (n - T(5))).toBeGreaterThan(0.8);
+    expect(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])).toBeGreaterThan(3);
+  });
+
+  it('goes for a wizard who comes close, and for one when nobody is left to guard', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0), a = spawnEnemy(w, ARCH.caster, 0, -4);
+    b.y[0] = 2.5;
+    expect(until(w, 4, () => b.ai[i] === AI.windup)).toBe(true);
+    const v = room(), j = spawnEnemy(v, ARCH.wheeler, 0, -4);
+    expect(until(v, 8, () => v.bodies.ai[j] === AI.windup)).toBe(true);
+    expect(a).toBeGreaterThan(0);
   });
 
   it('is open for a moment after his shove', () => {

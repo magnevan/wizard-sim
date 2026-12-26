@@ -688,6 +688,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Tools, checks and tests
 
+- 2026-12-26 · [Moves are measured before anyone looks at them](code/2026-12-26-motion-check.md)
 - 2026-12-23 · [The game keeps a log of its lag spikes from boot](code/2026-12-23-spike-log.md)
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
 - 2026-12-22 · [A pull request's pictures live in a commit on its own branch that the next commit undoes](code/2026-12-22-pr-pictures-on-the-branch.md)

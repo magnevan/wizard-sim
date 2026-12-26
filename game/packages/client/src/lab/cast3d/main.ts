@@ -469,6 +469,8 @@ function stepTo(run: Run, d: Demo, end: number): void {
     spells.afterStep(w);
     // every step, not only the frame drawn: each floor cell then shows its true age (Spells3D.watchFloor)
     spells.watchFloor(w);
+    // the fluid's air too, every third: what hangs in it comes from the steps before (the last 4 s: it holds no more)
+    if ((FROZEN || SHEET) && end - run.next < 240 && run.next % 3 === 0) { pose(run, 1); spells.watchAir(renderer); }
     for (const e of w.events) if (e.kind === 'burst' && e.who >= 0) bursts.push({ x: e.x, y: e.y, r: e.amount ?? 0, tick: w.clock[0] });
   }
 }
@@ -512,6 +514,18 @@ function place(aspect: number): void {
 const stats = { glow: 0, tint: 0, solid: 0 };
 (window as unknown as { __lab: typeof stats }).__lab = stats;
 
+/** The bodies and the effects as they are now, the bodies' poses eased `settle` times. */
+function pose(run: Run, settle: number): void {
+  for (let k = settle; k > 0; k--) run.bodies.update(spells.statusView(run.w, run.w.clock[0] / 60), 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
+  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
+    weaponAt: i => run.bodies.weaponAt(i),
+    weaponBase: i => run.bodies.weaponBase(i),
+    guardAt: i => run.bodies.guardAt(i),
+    staffTip: i => run.bodies.staffTip(i),
+    wardMesh: (i) => run.bodies.wardMesh(i),
+    castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
+}
+
 function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): void {
   place(box ? box.w / box.h : W / H);
   renderer.info.reset();
@@ -520,14 +534,7 @@ function draw(run: Run, box?: { x: number; y: number; w: number; h: number }): v
   // a film's frames pose the bodies on the sim's clock, so every frame is the same however long it took to draw
   // (a frozen frame or a tile updates them until they settle: the casting pose eases a step each draw, bodies-track.ts
   // castS, so one draw would depend on how many came before)
-  for (let k = FROZEN || SHEET ? 16 : 1; k > 0; k--) run.bodies.update(spells.statusView(run.w, run.w.clock[0] / 60), 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
-  spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
-    weaponAt: i => run.bodies.weaponAt(i),
-    weaponBase: i => run.bodies.weaponBase(i),
-    guardAt: i => run.bodies.guardAt(i),
-    staffTip: i => run.bodies.staffTip(i),
-    wardMesh: (i) => run.bodies.wardMesh(i),
-    castAt: (i) => { const p = run.bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
+  pose(run, FROZEN || SHEET ? 16 : 1);
   if (HIT) drawHits(run);
   spells.render(renderer, scene, cam, box);
   // for scripts (fx-sheet --metrics): what the last draw cost, and the effects' top names (all of them off = no effect)

@@ -25,6 +25,7 @@ describe('the game master\'s moves', () => {
     const w = trip(), h = hashWorld(w);
     expect(refusal(w, read('scale cutters 1'))).toBeNull();
     expect(refusal(w, read('replay cutters'))).toMatch(/not been there/);
+    expect(refusal(w, read('scale toll 1'))).toMatch(/not on this road/);
     expect(hashWorld(w)).toBe(h);
     put(w, 'cut-0'); go(w, 5);
     expect(refusal(w, read('skip cutters'))).toMatch(/fighting/);
@@ -67,7 +68,7 @@ describe('what the game master reads', () => {
     put(w, 'way-0'); look(60 * 80);
     expect(woke.filter((n) => n.startsWith('Quiet'))).toHaveLength(1);
     const text = watch.text(w);
-    for (const s of STOPS) expect(text).toContain(`- ${s.id} (`);
+    for (const s of stopsNow(w)) expect(text).toContain(`- ${s.id} (`);
     expect(text).not.toMatch(/NaN|undefined|Infinity/);
   });
 

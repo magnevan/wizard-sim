@@ -13,7 +13,7 @@ topic: Maps and content
 
 **You choose your way.** The country inside the bend is open wood you can walk through, with a track across it. Following the road goes past the woodcutters and the cart and never shows you the camp. The track goes through the camp and comes out beyond the cart.
 
-Numbers: `STOPS` and `BACK` in `tools/wilds/trip-scene.mjs`, `STOPS` in `game/packages/sim/src/trip.ts`.
+Numbers: `ROADS.trip` in `tools/wilds/roads.mjs`, `STOPS` in `game/packages/sim/src/trip-stops.ts`.
 
 **Why.** Magne, after playing it on 2026-12-25: "who travels on this road? The goblin camp was right next to the road, and included fortifications", "let each 'thing' be more spread out", and leaving the road "should be valid". Offered this story, they said "Yeah, that sounds fine", and left open whether there will be a story reason for being on a backroad, or main roads as well.
 

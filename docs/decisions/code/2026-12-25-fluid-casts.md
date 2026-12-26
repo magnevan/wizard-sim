@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [code/2026-12-26-fluid-by-default]
 date: 2026-12-25
 topic: 3D view
 ---

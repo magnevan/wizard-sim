@@ -15,9 +15,9 @@ import { otherChannels } from './foe-casts';
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, alive, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
-import { inDropXY, sprayDrop } from '../../spray-drop';
+import { sprayDrop } from '../../spray-drop';
 
 
 // The seat still holds Shield Force. Mirror effects.ts by compiling the remaining
@@ -55,20 +55,17 @@ export interface SprayIn {
   half: number; range: number; rb: number; reach: number;
   /** The caster's middle (three's x, z) and the aim's angle (rad, from +x toward +z). */
   x: number; z: number; ang: number;
-  /**
-   * What the water hits, for its splash: SPLASH_SLOTS slots of [x, z, radius, distance from the caster] (three's x, z;
-   * distance 0: empty). A body keeps the slot of its index (so a splash doesn't jump between bodies as others come and
-   * go); the last slot is the wall that cuts the stream short, if one does.
-   */
-  hits: Float32Array;
   /** Fire's share of the Fire and Water runes (0..1): the Scalding spray's mix, hotter toward 1; 1 for Fire, 0 otherwise. */
   heat: number;
   /** How well it is fed, 0..1 (none: fully): a faltering lotus's flame thins and draws in with it (view3d/battery.ts). It is only the look. */
   fed?: number;
 }
 
-/** Slots in SprayIn.hits: bodies share all but the last by index, the last is the wall. */
-export const SPLASH_SLOTS = 8;
+/** The spray's drop as it is fed: a faltering lotus's is thinner and shorter. */
+export function thinned(p: SprayIn): { half: number; range: number; rb: number } {
+  const fed = p.fed ?? 1, thin = 0.15 + 0.85 * fed;
+  return { half: p.half * thin, range: p.range * (0.35 + 0.65 * fed), rb: p.rb * thin };
+}
 
 export function sprayKind(spec: SpellSpec): SprayKind {
   const look = spec.look || spec.form;
@@ -78,38 +75,21 @@ export function sprayKind(spec: SpellSpec): SprayKind {
 /** Slots of turrets and of goblins who cast follow seats and doubles, so simultaneous casts have distinct trails. */
 export function sprays(w: World, devices = true): SprayIn[] {
   const s = w.seats, b = w.bodies, out: SprayIn[] = [];
-  function add(seat: number, owner: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number, ang: number) {
+  function add(seat: number, spec: SpellSpec, age: number, x: number, y: number, ex: number, ey: number, ang: number) {
     if (spec.shape !== 'spray' || spec.heal) return;
     const kind = sprayKind(spec);
     const n = Math.max(1, Math.min(5, spec.sizeN || 1));
     const drop = sprayDrop(n, w, seat), reach = Math.hypot(ex - x, ey - y);
     const fi = spec.counts[EL.fire - 1], wa = spec.counts[EL.water - 1];
     const heat = kind === 'scald' ? fi / Math.max(1, fi + wa) : kind === 'fire' ? 1 : 0;
-    out.push({ seat, kind, age, n, ...drop, reach, x, z: y, ang, hits: sprayHits(w, owner, x, y, ang, drop.range, drop.rb, reach), heat });
+    out.push({ seat, kind, age, n, ...drop, reach, x, z: y, ang, heat });
   }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
-    add(i, i, specOf(w, i), s.chanTicks[i] / 60, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
+    add(i, specOf(w, i), s.chanTicks[i] / 60, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
   }
-  if (devices) for (const { slot, owner, spec, age, x, y, ex, ey } of otherChannels(w))
-    add(slot, owner, spec, age, x, y, ex, ey, Math.atan2(ey - y, ex - x));
-  return out;
-}
-
-/** SprayIn.hits for the spray of body `src` at (x, y) aimed at `ang`: the bodies inside its drop short of the wall, and the wall. */
-function sprayHits(w: World, src: number, x: number, y: number, ang: number, range: number, rb: number, reach: number): Float32Array {
-  const b = w.bodies, out = new Float32Array(SPLASH_SLOTS * 4), dx = Math.cos(ang), dy = Math.sin(ang);
-  const walled = reach > 0.5 && reach < range - 0.25, near = new Float32Array(SPLASH_SLOTS - 1).fill(Infinity);
-  for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src) continue;
-    const d = Math.hypot(b.x[i] - x, b.y[i] - y);
-    if (d - b.r[i] > (walled ? reach : range) || !inDropXY(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) continue;
-    // a body keeps the slot of its index; two in one slot: the nearer splashes
-    const k = i % (SPLASH_SLOTS - 1);
-    if (d >= near[k]) continue;
-    near[k] = d; out.set([b.x[i], b.y[i], b.r[i], Math.max(0.05, d)], k * 4);
-  }
-  if (walled) out.set([x + dx * reach, y + dy * reach, 0.15, reach], (SPLASH_SLOTS - 1) * 4);
+  if (devices) for (const { slot, spec, age, x, y, ex, ey } of otherChannels(w))
+    add(slot, spec, age, x, y, ex, ey, Math.atan2(ey - y, ex - x));
   return out;
 }
 

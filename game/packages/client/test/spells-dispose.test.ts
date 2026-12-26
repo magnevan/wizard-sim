@@ -33,7 +33,8 @@ describe('Spells3D.dispose', () => {
     const a = await resources(), b = await resources();
     const own = [...a.res].filter(([r]) => !b.res.has(r));
     const freed = new Set<Res>();
-    for (const [r] of own) r.addEventListener('dispose', () => freed.add(r));
+    // (a render target's texture goes with its target)
+    for (const [r] of own) ((r as THREE.Texture).renderTarget ?? r).addEventListener('dispose', () => freed.add(r));
     a.s.dispose();
     const left = new Map<string, number>();
     for (const [r, at] of own) if (!freed.has(r)) left.set(at, (left.get(at) ?? 0) + 1);

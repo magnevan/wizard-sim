@@ -56,7 +56,7 @@ import { SpringSlot } from './life-ground';
 const MAX_BEAMS = 8, BEAM_PER = 320;
 /** Where the beam leaves the caster (as Arcane's: arcane.ts BEAM_FROM). */
 const FROM = { forward: 0.4, height: 1.35 }, HIT_H = 1.0;
-/** Where a Healing spray's river ends: low over the ground at its reach. */
+/** Where a Healing spray's light lies: low over the ground at its reach. */
 const SPRAY_END_H = 0.35;
 /**
  * A channel's extras (uBX: share, extra 1's id, extra 2's id, extra 1's part): a share of its motes and leaves each take
@@ -75,25 +75,13 @@ vec4 beamExtra(int i, float k, float salt) {
   if (rnd(k, salt) >= x.x) return vec4(0.0);
   return vec4(exCol(rnd(k, salt + 1.0) < x.w ? x.y : x.z), 1.0);
 }`;
-/** A spray's fan (uBE.z, its half-angle; 0 for the beam): how far across at s, and the beam's own river otherwise. */
-const SPRAY_FAN = /* glsl */ `
-vec3 fanned(vec3 A, vec3 B, float s, float spread, float u, float h) {
-  vec3 d = B - A, dir = normalize(vec3(d.x, 0.0, d.z)), side = vec3(-dir.z, 0.0, dir.x);
-  float len = length(vec2(d.x, d.z)), across = sin(spread) * len * pow(s, 0.8);
-  // falling in a soft arc from the hands toward the ground at its reach
-  vec3 p = A + d * s + side * u * across;
-  p.y = mix(A.y, B.y, s * s) + h * (1.0 - s);
-  return p;
-}`;
-
 const BEAM_MOTION = /* glsl */ `
 ${KB.glsl}
 uniform vec4 uBA[${MAX_BEAMS}];   // start xyz, runes
 uniform vec4 uBB[${MAX_BEAMS}];   // end xyz, the time the channel began (s)
-uniform vec4 uBE[${MAX_BEAMS}];   // the time it ended (or now), length (u), a spray's half-angle (0: the beam)
+uniform vec4 uBE[${MAX_BEAMS}];   // the time it ended (or now), length (u)
 uniform float uTime, uNB;
 ${BEAM_EXTRAS}
-${SPRAY_FAN}
 Particle emitParticle(float slot, float back) {
   float bi = floor(slot / ${BEAM_PER}.0), j = slot - bi * ${BEAM_PER}.0;
   if (bi >= uNB) return P0();
@@ -111,13 +99,11 @@ Particle emitParticle(float slot, float back) {
   float g1 = rnd(kk, 1.0) + rnd(kk, 2.0) - 1.0, g2 = rnd(kk, 3.0) + rnd(kk, 4.0) - 1.0;
   float wave = sin(s * 8.0 - t * 2.5 + rnd(kk, 5.0) * 2.0);
   vec3 p = A + d * s + side * (g1 * w * 1.7 + wave * w * 0.5) * env + vec3(0.0, (g2 * w * 1.1 + 0.12 * sin(s * 6.0 + t * 1.7 + kk)) * env, 0.0);
-  // a spray: the motes spread evenly across its fan, a little wave in each
-  if (uBE[i].z > 0.0) p = fanned(A, B, s, uBE[i].z, clamp((rnd(kk, 1.0) * 2.0 - 1.0) * 0.95 + wave * 0.05, -1.0, 1.0), g2 * 0.35);
   Particle o = P0(); o.alive = true; o.pos = p;
   o.data = beamExtra(i, kk, 31.0);
   // sizes: many small sharp motes, a few much larger soft ones (life-2: "different sized particles")
   float big = rnd(kk, 6.0), sz = pow(big, mix(1.0, 6.0, clamp(uKSpread, 0.0, 2.0) * 0.5));
-  o.size = (0.035 + 0.2 * uKSpread * sz) * uKSize * (uBE[i].z > 0.0 ? 1.7 : 1.0);   // a spray's motes are bigger: fewer of them cover its fan
+  o.size = (0.035 + 0.2 * uKSpread * sz) * uKSize;
   big = sz;
   o.stretch = 0.025 * sz;   // the larger motes trail a short glint (critic r3)
   float tw = 0.65 + 0.35 * sin(t * 11.0 + kk * 1.7);
@@ -152,7 +138,7 @@ Particle emitParticle(float slot, float back) {
   if (bi >= uNB) return P0();
   int i = int(bi);
   float c = floor(j / 64.0), m = j - c * 64.0, n = uBA[i].w, t0 = uBB[i].w, t1 = uBE[i].x, t = uTime - back;
-  if (c >= uKCords || t < t0 || t > t1 + 0.3 || uBE[i].z > 0.0) return P0();   // a spray has no cords
+  if (c >= uKCords || t < t0 || t > t1 + 0.3) return P0();
   float s = (m + 0.5) / 64.0, ds = 1.0 / 64.0;
   vec3 p = cordAt(i, c + bi * 7.0, s, t, n), q = cordAt(i, c + bi * 7.0, s + ds, t, n);
   // the light flowing along it: brighter bands drifting toward the target; fading in and out along its length
@@ -189,7 +175,6 @@ uniform vec4 uBB[${MAX_BEAMS}];
 uniform vec4 uBE[${MAX_BEAMS}];
 uniform float uTime, uNB;
 ${BEAM_EXTRAS}
-${SPRAY_FAN}
 Particle emitParticle(float slot, float back) {
   float bi = floor(slot / ${LEAF_PER}.0), j = slot - bi * ${LEAF_PER}.0;
   if (bi >= uNB) return P0();
@@ -206,7 +191,6 @@ Particle emitParticle(float slot, float back) {
   float env = pow(sin(3.14159 * s), 0.8), R = (0.22 + 0.32 * rnd(kk, 1.0)) * (0.42 + 0.06 * n) * (1.0 + 0.16 * (n - 1.0)) * uKReach / 0.42 * 0.9;
   float th = rnd(kk, 2.0) * 6.2831853 + a * (rnd(kk, 3.0) - 0.5) * 2.0;
   vec3 p = A + d * s + (side * cos(th) + vec3(0.0, sin(th) * 0.8, 0.0)) * R * env;
-  if (uBE[i].z > 0.0) p = fanned(A, B, s, uBE[i].z, rnd(kk, 1.0) * 2.0 - 1.0, sin(th) * 0.3);
   Particle o = P0(); o.alive = true; o.pos = p;
   o.data = beamExtra(i, kk, 37.0);
   o.size = (0.1 + 0.07 * rnd(kk, 4.0)) * uKLeafSize; o.aspect = 0.55;
@@ -244,16 +228,9 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 
 const BEAM_GLOW = /* glsl */ `
 ${KB.glsl}
-uniform float uW, uOn, uFan;
+uniform float uW, uOn;
 vec4 look(float along, float across, float len) {
   float ends = smoothstep(-0.1, 0.5, along) * (1.0 - smoothstep(len - 0.4, len + 0.2, along));
-  if (uFan > 0.5) {
-    // a spray's bed: a soft green-gold mist widening with the fan, no glint
-    float s = clamp(along / max(len, 0.1), 0.0, 1.0), fw = uW * (0.12 + 0.88 * pow(s, 0.8));
-    float bed = exp(-pow(across / max(fw, 0.001), 2.0) * 2.0) * ends * uOn * uKGlow;
-    float cover = clamp(bed * 0.6, 0.0, 0.6);
-    return vec4(mix(vec3(0.18, 0.4, 0.04), vec3(0.7, 0.5, 0.06), 0.35 + 0.3 * (1.0 - s)) * cover + vec3(0.35, 0.6, 0.1) * bed * 0.25, cover);
-  }
   float m = max(0.0, (exp(-pow(across / uW, 2.0) * 2.0) - 0.0059) / 0.9941) * ends * uOn * uKGlow;
   // the core (critic r1): a covering green-to-gold bed, widest mid-way, so the gold survives the bright sand (added
   // light alone tone-maps to cream), with a restrained gold glint down the middle
@@ -280,15 +257,15 @@ function channelExtras(counts: ArrayLike<number>): [number, number, number, numb
   return [ex / all, x1[0], x2 ? x2[0] : x1[0], x2 ? x1[1] / (x1[1] + x2[1]) : 1];
 }
 
-interface BeamRec { a: THREE.Vector3; b: THREE.Vector3; n: number; t0: number; t1: number; len: number; live: boolean; spread: number; extras: [number, number, number, number] }
-interface LifeChannel { slot: number; n: number; age: number; x: number; y: number; ex: number; ey: number; hit: boolean; spread: number; extras: [number, number, number, number] }
+interface BeamRec { a: THREE.Vector3; b: THREE.Vector3; n: number; t0: number; t1: number; len: number; live: boolean; spray: boolean; extras: [number, number, number, number] }
+interface LifeChannel { slot: number; n: number; age: number; x: number; y: number; ex: number; ey: number; hit: boolean; spray: boolean; extras: [number, number, number, number] }
 
 /** A Life channel: the Life beam, or the Healing spray (Water, Fire or Cold lending Life its spray), with any extras. */
 const isLifeChannel = (s: SpellSpec | null | undefined): boolean => isLifeBeam(s) || (!!s && s.shape === 'spray' && !!s.heal && s.form === EL.life);
 
 /**
  * Every Life channel the sim is channelling, by slot (seat × 2; turrets and goblins who mend after the seats'), as arcane.ts reads its own.
- * A spray is the beam's river fanned out to the spray's teardrop (`spread`: its half-angle), ending at its reach.
+ * A spray has only its light here, at its reach: the rest of it is the fluid's (healingJets).
  */
 function lifeBeams(w: World, devices = true): LifeChannel[] {
   const s = w.seats, b = w.bodies, out: LifeChannel[] = [];
@@ -299,11 +276,11 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
     if (drop) {
       // the spray: from the hands to its reach along the aim (the sim's end mark is where it stops)
       const face = Math.atan2(ey - y, ex - x), reach = Math.min(drop.range, Math.hypot(ex - x, ey - y));
-      out.push({ slot, n, age, x, y, ex: x + Math.cos(face) * reach, ey: y + Math.sin(face) * reach, hit: true, spread: drop.half, extras });
+      out.push({ slot, n, age, x, y, ex: x + Math.cos(face) * reach, ey: y + Math.sin(face) * reach, hit: true, spray, extras });
       return;
     }
     const reach = Math.min(SHAPES.beamRange, Math.hypot(ex - x, ey - y));
-    out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05, spread: 0, extras });
+    out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05, spray, extras });
   }
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
@@ -315,16 +292,16 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
   return out;
 }
 
-/** The wizards' healing sprays as the fluid takes them (fluid-casts.ts). */
-export function healingJets(w: World): JetIn[] {
+/** The healing sprays as the fluid takes them (fluid-casts.ts), the turrets' and the goblins' too with `devices`. */
+export function healingJets(w: World, devices = true): JetIn[] {
   const s = w.seats, out: JetIn[] = [];
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i] || s.phase[i] !== PHASE.channel || !s.chanTicks[i]) continue;
-    const spec = specOf(w, i), x = w.bodies.x[i], z = w.bodies.y[i], dx = s.chanEndX[i] - x, dz = s.chanEndY[i] - z;
-    if (!isLifeChannel(spec) || spec.shape !== 'spray') continue;
+  const add = (seat: number, spec: SpellSpec, x: number, z: number, ex: number, ez: number): void => {
+    if (!isLifeChannel(spec) || spec.shape !== 'spray') return;
     const { half, range } = sprayDrop(Math.max(1, Math.min(5, spec.sizeN || 1)));
-    out.push({ seat: i, n: Math.max(1, Math.min(5, spec.power)), half, range, reach: Math.min(range, Math.hypot(dx, dz)), x, z, ang: Math.atan2(dz, dx) });
-  }
+    out.push({ seat, n: Math.max(1, Math.min(5, spec.power)), half, range, reach: Math.min(range, Math.hypot(ex - x, ez - z)), x, z, ang: Math.atan2(ez - z, ex - x) });
+  };
+  for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.channel && s.chanTicks[i]) add(i, specOf(w, i), w.bodies.x[i], w.bodies.y[i], s.chanEndX[i], s.chanEndY[i]);
+  if (devices) for (const c of otherChannels(w)) add(c.slot, c.spec, c.x, c.y, c.ex, c.ey);
   return out;
 }
 
@@ -505,14 +482,12 @@ export class LifeFx {
   private readonly springSlots = new SlotPool(this.group, (i) => new SpringSlot(601 + i * 23, (x, y) => this.heightAt(x, y)));
   private beams = new Map<number, BeamRec>();
   private beamBatch: ParticleBatch;
-  private glows: { strip: BeamStrip; u: { uW: { value: number }; uOn: { value: number }; uFan: { value: number } } }[] = [];
+  private glows: { strip: BeamStrip; u: { uW: { value: number }; uOn: { value: number } } }[] = [];
   private cordBatch: ParticleBatch;
   private leafBatch: ParticleBatch;
   private BU = { uBA: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBB: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBE: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBX: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNB: { value: 0 }, ...KB.u };
   /** Shown each live ring and its age (s): true if the fluid draws its air (fluid-casts.ts); its leaves, light and glow on the floor are drawn here either way. */
   fluid: ((w: WaveIn, age: number) => boolean) | null = null;
-  /** Whether the fluid draws this seat's healing spray: then only its light is drawn here. */
-  fluidJet: ((seat: number) => boolean) | null = null;
   /** Heal (self) casts by tick, and when each spring zone was first seen (its age, for the grass's growth). */
   private selfs: { tick: number; who: number }[] = [];
   private springBorn = new Map<string, number>();
@@ -548,7 +523,7 @@ export class LifeFx {
     // one ring and one spring made up front (hidden), for the warm-up. why: code/2026-12-14-effects-ready-before-first-cast
     this.ringSlots.at(0).hide(); this.springSlots.at(0).hide();
     for (let i = 0; i < MAX_BEAMS; i++) {
-      const u = { uW: { value: 0.3 }, uOn: { value: 0 }, uFan: { value: 0 } };
+      const u = { uW: { value: 0.3 }, uOn: { value: 0 } };
       const strip = new BeamStrip({ look: BEAM_GLOW, uniforms: { ...u, ...KB.u }, order: 4, soft: 0.2 });
       strip.mesh.name = 'life.beam.glow'; strip.mesh.visible = false;
       this.glows.push({ strip, u }); this.group.add(strip.mesh);
@@ -629,10 +604,10 @@ export class LifeFx {
       const ang = Math.atan2(bm.ey - bm.y, bm.ex - bm.x);
       const [ax, ah, ay] = bm.slot >= FIRST_TURRET ? nozzle(w, bm.slot, t, g) : [bm.x + Math.cos(ang) * FROM.forward, g(bm.x, bm.y) + FROM.height, bm.y + Math.sin(ang) * FROM.forward];
       // a spray falls from the hands toward the ground at its reach
-      const a = new THREE.Vector3(ax, ah, ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spread > 0 ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
+      const a = new THREE.Vector3(ax, ah, ay), b = new THREE.Vector3(bm.ex, g(bm.ex, bm.ey) + (bm.spray ? SPRAY_END_H : bm.hit ? HIT_H : FROM.height), bm.ey);
       const r = this.beams.get(bm.slot), t0 = t - bm.age;
-      if (r && Math.abs(r.t0 - t0) < 0.05) { r.a.copy(a); r.b.copy(b); r.n = bm.n; r.t1 = t; r.len = a.distanceTo(b); r.live = true; r.spread = bm.spread; r.extras = bm.extras; }
-      else this.beams.set(bm.slot, { a, b, n: bm.n, t0, t1: t, len: a.distanceTo(b), live: true, spread: bm.spread, extras: bm.extras });
+      if (r && Math.abs(r.t0 - t0) < 0.05) { r.a.copy(a); r.b.copy(b); r.n = bm.n; r.t1 = t; r.len = a.distanceTo(b); r.live = true; r.spray = bm.spray; r.extras = bm.extras; }
+      else this.beams.set(bm.slot, { a, b, n: bm.n, t0, t1: t, len: a.distanceTo(b), live: true, spray: bm.spray, extras: bm.extras });
     }
     // a beam that stopped keeps its motes in flight until they arrive; one from a later time (a rewind) goes
     for (const [slot, r] of this.beams) {
@@ -640,22 +615,20 @@ export class LifeFx {
       if (t < r.t0 || t > r.t1 + r.len / (4.5 * KB.k.uKSpeed.v) + 0.1) this.beams.delete(slot);
     }
     let n = 0;
-    for (const [slot, r] of this.beams) {
+    for (const r of this.beams.values()) {
       if (n >= MAX_BEAMS) break;
       const on = r.live ? Math.min(1, (t - r.t0) / 0.15) : Math.max(0, 1 - (t - r.t1) / 0.3);
-      if (r.spread > 0 && slot < MAX_SEATS * 2 && this.fluidJet?.(slot / 2)) {
+      if (r.spray) {
         if (on > 0) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * on * KB.k.uKGlow.v, 4);
         continue;
       }
       this.BU.uBA.value[n].set(r.a.x, r.a.y, r.a.z, r.n);
       this.BU.uBB.value[n].set(r.b.x, r.b.y, r.b.z, r.t0);
-      this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, r.spread, 0);
+      this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, 0, 0);
       this.BU.uBX.value[n].set(...r.extras);
       const gl = this.glows[n];
-      // a spray's bed fans out with it: its width at the far end is the teardrop's
-      const fan = r.spread > 0 ? Math.sin(r.spread) * r.len : 0;
-      gl.u.uW.value = r.spread > 0 ? fan * 0.55 : (0.32 + 0.07 * r.n) * beamGirth(r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on; gl.u.uFan.value = r.spread > 0 ? 1 : 0;
-      gl.strip.set(r.a, r.b, r.spread > 0 ? fan * 1.3 : gl.u.uW.value * Math.max(1.6, KB.k.uKCoreWidth.v * 1.5), 0.3);
+      gl.u.uW.value = (0.32 + 0.07 * r.n) * beamGirth(r.n) * KB.k.uKWidth.v; gl.u.uOn.value = on;
+      gl.strip.set(r.a, r.b, gl.u.uW.value * Math.max(1.6, KB.k.uKCoreWidth.v * 1.5), 0.3);
       gl.strip.mesh.visible = on > 0;
       // the target lit warmly
       if (on > 0) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * on * KB.k.uKGlow.v, 4);

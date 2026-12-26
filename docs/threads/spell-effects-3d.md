@@ -14,7 +14,8 @@ To set the tone, four pieces were taken from Codex concept art the user picked t
 - shapes shared across elements (the shape half of a cast; each element brings its look): `ring-shape.ts` (the ring's front, timing, caster path and tracker);
 - Fire's ring and burst: `fire-wave.ts` (one travelling wave over a full circle or the aimed fan), a ray-marched volume of burning gas (take 4);
 - primitives: `beam-strip.ts` (a camera-facing strip), `nova-ring.ts` (a ring wall on the floor), `rock-mesh.ts`, `dust-mesh.ts` (noise-eroded meshes);
-- the four pieces: `fire-body.ts` / `fire.ts` / `fire-floor.ts`, `arcane.ts`, `earth.ts` / `earth-impact.ts`, `cold.ts`;
+- the flow that draws every spray, and the wizards' novas and most bursts, of Fire, Frost, Steam, Water and Life since 2026-12-26: `fluid.ts`, `fluid-water.ts`, `fluid-casts.ts` ([record](../decisions/design/2026-12-26-fluid-spells-are-the-look.md); the flamethrower's older takes below, `fire-body.ts` and `fire-spray-gas.ts`, are gone);
+- the four pieces: `fire.ts` / `fire-floor.ts`, `arcane.ts`, `earth.ts` / `earth-impact.ts`, `cold.ts`;
 - the family's entry in `Standins.standin` (`FAMILIES`, `standins-notes.ts`) puts the stand-in back;
 - what effects ask the sim (`isWaterNova`, `carriedOf`, `selfDraws`, ...) lives in `from-sim.ts`, and shared GLSL (depth, ray-march start, ramps) in `glsl.ts`.
 

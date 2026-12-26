@@ -393,7 +393,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
+- 2026-12-26 · [The flames read their noise from a texture](code/2026-12-26-flame-noise-from-a-texture.md)
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)
+- 2026-12-26 · [The guard's barrel at the main gate stands in the world](code/2026-12-26-gate-barrel-in-the-world.md)
 - 2026-12-26 · [Generated land's low steps are grassy banks, drawn only](code/2026-12-26-grassy-banks.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)

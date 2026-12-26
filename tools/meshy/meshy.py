@@ -162,13 +162,13 @@ def main(a):
         kind = "rigging" if "--rig" in a else "animations" if "--move" in a else None
         t = call("GET", f"/v1/{kind}/{a[1]}" if kind else f"/v2/tasks/{a[1]}")
         if kind: t["output"] = t.get("result")
-        if big_models().building_word(t.get("name") or ""): print(f'STOP: "{t["name"]}" sounds like a building. ' + big_models().HOW, file=sys.stderr)
+        if big_models().refused(t.get("name") or ""): print(f'STOP: "{t["name"]}" sounds like a building. ' + big_models().HOW, file=sys.stderr)
         print(fetch(t, a[2]) or f"no files; the task is {t.get('status')} {t.get('task_error') or ''}")
     elif cmd == "image":
         pic, outdir, what = a[1], a[2], opt(a, "--of")
         if not what: sys.exit('say what the picture shows: --of "a goblin\'s drum". Buildings are not made in Meshy. ' + big_models().HOW)
-        word = big_models().building_word(what) or big_models().building_word(os.path.basename(pic))
-        if word: sys.exit(f'"{word}" is a building, so nothing was sent and nothing was spent. ' + big_models().HOW)
+        word = big_models().refused(what) or big_models().refused(os.path.basename(pic))
+        if word: sys.exit(f'"{word}" is a building, so nothing was sent and nothing was spent. {big_models().HOW} {big_models().EXCEPTION}')
         if "--smart" in a:   # low poly, riggable as made: 15 credits textured
             body = {"ai_model": "meshy-t2.5", "texture_model": "meshy-n1",
                     "target_polycount": int(opt(a, "--polycount", 15000))}

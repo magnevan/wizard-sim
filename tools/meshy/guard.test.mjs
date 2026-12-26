@@ -29,6 +29,7 @@ test('nothing goes without saying what it shows', () => {
 test('a prop goes through, and so does everything else in the browser', () => {
   assert.equal(attach('drum.jpg', "// Shows: a goblin's drum."), null);
   assert.equal(type(`${ASK} Shows: a goblin's drum, a cart and a lamp.`), null);
+  assert.equal(type(`${ASK} Shows: a lighthouse.`), null);   // an exception on the list
   assert.equal(type('Remesh all of them to 20,000 triangles'), null);
   assert.equal(chrome('computer', { action: 'left_click', coordinate: [1, 2], tabId: 1 }), null);
   assert.equal(chrome('javascript_tool', { text: 'document.title; i.files == null', tabId: 1 }), null);

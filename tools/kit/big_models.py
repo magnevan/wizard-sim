@@ -2,10 +2,10 @@
 
   python tools/kit/big_models.py                    what's wrong, if anything
   python tools/kit/big_models.py --against <ref>    also: no building was added to the list since that commit
-  python tools/kit/big_models.py --word <text> ...  a line each: the word that makes it a building, or "-" (tools/meshy/guard.mjs)
+  python tools/kit/big_models.py --word <text> ...  a line each: the building in it that isn't an exception, or "-" (tools/meshy/guard.mjs)
 
 A model in meshy/kit/ as big as a hut (AREA and HEIGHT below), or named like a building, must be in big_models.json,
-either as one of the buildings made before the rule or with what it is instead.
+as one of the buildings made before the rule, as an exception with its reason, or with what it is instead.
 why: design/2026-12-26-buildings-from-the-building-system
 """
 import glob
@@ -27,18 +27,28 @@ BUILDING = re.compile(r'(\w*(house|tower|mill|building)|hut|cottage|barn|inn|tav
 FILLER = re.compile(r'(\d+|v\d+|[a-z]|model|picture|sheet|front|facade|ruins?|final|old|new|big|small|half|png|jpe?g|webp)', re.I)   # words that follow a file's real name
 HOW = ('Buildings are made with the building system: tools/kit/buildings/<name>.building.json, made in the map editor and placed '
        'as {"kind": "building"} (tools/map-editor/README.md, "Buildings").')
-ASKED = re.compile(r'the user, \d{4}-\d\d-\d\d: ".+"')
+EXCEPTION = ('If the building system really can\'t make this one, first write why under "exceptions" in tools/kit/big_models.json, by its name '
+             '("sea-lighthouse": "<the reason, in a sentence>"); then call it by that name. The reason is read in review.')
+REASON = 8   # words: a sentence, not a tag
 
 
-def building_word(text):
+def plain(text):
+    """A phrase as its bare words: no article, number or filler, so that "a sea lighthouse" and sea-lighthouse-2.png are one name."""
+    words = re.sub(r'(?<=[a-z])\d+\b', '', re.sub(r'[-_./\\]', ' ', text)).lower().split()
+    while words and FILLER.fullmatch(words[-1]): words.pop()
+    return [w for w in words if w not in ('a', 'an', 'the', 'one')]
+
+
+def building_word(text, exceptions=()):
     """The word that says a name or a description is of a building, or None. What it is comes last in a phrase, so an inn's
-    sign, a tower shield and a cart outside a barn are not buildings, and a farmhouse of stone is."""
+    sign, a tower shield and a cart outside a barn are not buildings, and a farmhouse of stone is. A name in `exceptions` is let through."""
+    allowed = [plain(n) for n in exceptions]
     text = re.sub(r'\b(model|picture|painting|sheet|set|row|pair|group|cluster|ruin|remain|kind|type)s? of\b', ' ', text, flags=re.I)
     for part in re.split(r'[,;:()]|\band\b', re.sub(r'[-_./\\]', ' ', text)):
         part = re.split(r'\b(?:of|with|in|by|on|at|for|from|to|outside|beside|near|over|under|without|that|which)\b', part)[0]
         words = re.sub(r'(?<=[a-z])\d+\b', '', part).split()
         while words and FILLER.fullmatch(words[-1]): words.pop()
-        if words and BUILDING.fullmatch(words[-1]): return words[-1]
+        if words and BUILDING.fullmatch(words[-1]) and plain(part) not in allowed: return words[-1]
     return None
 
 
@@ -85,26 +95,32 @@ def why(name, wdh):
 
 def problems(sizes, listed):
     """What's wrong, a line each. sizes: every model's name and size; listed: big_models.json."""
-    built, other = listed['buildings'], listed['not buildings']
+    built, other, rightly = listed['buildings'], listed['not buildings'], listed.get('exceptions', {})
     out = []
     for name, wdh in sorted(sizes.items()):
         reason = why(name, wdh)
-        if reason and name not in built and name not in other:
-            out.append(f'{name}.glb {reason}. {HOW} If it isn\'t a building, say what it is under "not buildings" in tools/kit/big_models.json.')
+        if reason and not any(name in group for group in (built, other, rightly)):
+            out.append(f'{name}.glb {reason}. {HOW} {EXCEPTION} If it isn\'t a building, say what it is under "not buildings" in tools/kit/big_models.json.')
     for name, what in other.items():
         if building_word(what): out.append(f'{name} is under "not buildings" in big_models.json as "{what}", which is a building. {HOW}')
+    for name, reason in rightly.items():
+        if len(reason.split()) < REASON: out.append(f'{name} is an exception in big_models.json without a real reason. Say in a sentence why the building system won\'t do.')
     for name in [*built, *other]:
         if name not in sizes: out.append(f'{name}.glb is gone: take its line out of tools/kit/big_models.json too.')
     for name in built:
-        if name in other: out.append(f'{name} is in both lists in big_models.json.')
+        if name in other or name in rightly: out.append(f'{name} is in two lists in big_models.json.')
     return out
 
 
 def added(now, before):
-    """Buildings put on the list since `before` without the user's words."""
-    return [f'{name} was added to "buildings" in big_models.json, a list that only shrinks. {HOW} Only if the user asked for this one as a '
-            f'model: give their words as its text, the user, <date>: "<words>".'
-            for name, what in now['buildings'].items() if name not in before['buildings'] and not ASKED.search(what)]
+    """Buildings put on the old list since `before`; a new one belongs under "exceptions"."""
+    return [f'{name} was added to "buildings" in big_models.json, a list that only shrinks. {HOW} {EXCEPTION}'
+            for name in now['buildings'] if name not in before['buildings']]
+
+
+def refused(text):
+    """The building in a text that may not go to Meshy, or None."""
+    with open(LIST, encoding='utf-8') as f: return building_word(text, json.load(f)['exceptions'])
 
 
 def load():
@@ -121,7 +137,7 @@ def tell(names):
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--word']:
-        for text in sys.argv[2:]: print(building_word(text) or '-')
+        for text in sys.argv[2:]: print(refused(text) or '-')
         sys.exit()
     sizes, listed = load()
     found = problems(sizes, listed)

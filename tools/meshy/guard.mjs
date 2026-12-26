@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const WORDS = fileURLToPath(new URL('../kit/big_models.py', import.meta.url));
 const SAID = join(tmpdir(), 'meshy-shows.txt');
-export const HOW = 'Buildings are made with the building system, not Meshy: tools/map-editor/README.md, "Buildings". Nothing was sent and nothing was spent.';
+export const HOW = 'Buildings are made with the building system, not Meshy: tools/map-editor/README.md, "Buildings". Nothing was sent and nothing was spent. If the building system really can\'t make this one, first write why under "exceptions" in tools/kit/big_models.json, by its name, then call it by that name.';
 
 /** The first building among these names and descriptions, or null. */
 export function building(texts) {

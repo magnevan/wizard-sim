@@ -1,5 +1,5 @@
 {
-  "_doc": "Every model in game/content/generated/meshy/kit/ that is as big as a building or named like one, checked by big_models.py. Buildings are made with the building system, so \"buildings\" only shrinks: when one is rebuilt, its model and its line here go in the same change. A new line there needs the user's own words. \"not buildings\" says what each other big thing is.",
+  "_doc": "Every model in game/content/generated/meshy/kit/ that is as big as a building or named like one, checked by big_models.py. Buildings are made with the building system, so \"buildings\" only shrinks: when one is rebuilt, its model and its line here go in the same change. \"exceptions\" are buildings that are rightly models, by name, each with why the building system won't do. That line is written before Meshy is asked, and lets that one name through. \"not buildings\" says what each other big thing is.",
   "buildings": {
     "farmhouse": "village, being rebuilt",
     "barn": "village, being rebuilt",
@@ -14,7 +14,6 @@
     "hall-half": "older",
     "library": "older",
     "workshops": "older",
-    "lighthouse": "older",
     "keepers-hut": "older",
     "icehouse": "older",
     "stills": "older",
@@ -23,6 +22,9 @@
     "gate-tower": "older",
     "defence-tower": "older",
     "meadow-ruin": "older"
+  },
+  "exceptions": {
+    "lighthouse": "the user, 2026-12-26: \"the lighthouse in the opening is fine that it was a model\""
   },
   "not buildings": {
     "armillary": "the court's great bronze instrument",

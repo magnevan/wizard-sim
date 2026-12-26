@@ -37,7 +37,15 @@ class BigModels(unittest.TestCase):
         old = {'buildings': {'barn': 'village', 'inn': 'village'}}
         self.assertFalse(B.added({'buildings': {'barn': 'village'}}, old))
         self.assertTrue(B.added({'buildings': {'mill': 'village'}}, old))
-        self.assertFalse(B.added({'buildings': {'mill': 'the user, 2027-01-02: "make this one in Meshy"'}}, old))
+
+    def test_an_exception_needs_a_reason_and_covers_one_name(self):
+        lists = lambda why: {'buildings': {}, 'not buildings': {}, 'exceptions': {'crooked-tower': why}}
+        self.assertTrue(B.problems({'crooked-tower': [13, 11.9, 10]}, lists('looks better')))
+        good = lists('it leans and twists as it rises, which volumes with upright walls cannot do')
+        self.assertFalse(B.problems({'crooked-tower': [13, 11.9, 10]}, good))
+        self.assertFalse(B.problems({}, good))   # written before the model is made
+        for t in ('a crooked tower', 'crooked-tower-2.png', 'the crooked tower on a rock'): self.assertFalse(B.building_word(t, good['exceptions']), t)
+        for t in ('a tower', 'a crooked tower and a barn', 'crooked-house.png'): self.assertTrue(B.building_word(t, good['exceptions']), t)
 
     def test_words(self):
         for t in ('farmhouse', 'barn2', 'inn-old', 'a small sawmill', 'keepers-hut', 'two town houses', 'gate_tower.png', 'barge-hall', 'a farmhouse of stone', 'a cart and a stable', 'a village', 'a model of a barn', 'a group of huts', 'the ruins of a house', 'a house facade'):

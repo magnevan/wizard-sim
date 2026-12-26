@@ -5,7 +5,7 @@ description: Make a 3D model with Meshy's agent page (the user's agent credits) 
 
 # A model from Meshy's agent page
 
-**Stop if it's a building:** a house, barn, inn, mill, tower, hall or hut, whoever lives in it. Make it with the building system instead ([how](../../../tools/map-editor/README.md#buildings), [why](../../../docs/decisions/design/2026-12-26-buildings-from-the-building-system.md)). A painting that shows a village gives Meshy its carts, lamps and tables, never its houses. `tools/meshy/hand-over.mjs` (step 2) refuses one before anything is spent, and `tools/kit/big_models.py` keeps one out of the game.
+**Stop if it's a building:** a house, barn, inn, mill, tower, hall or hut, whoever lives in it. Make it with the building system instead ([how](../../../tools/map-editor/README.md#buildings), [why](../../../docs/decisions/design/2026-12-26-buildings-from-the-building-system.md)). A painting that shows a village gives Meshy its carts, lamps and tables, never its houses. `tools/meshy/hand-over.mjs` (step 2) refuses one before anything is spent, and `tools/kit/big_models.py` keeps one out of the game. A rare exception, such as the opening's lighthouse, needs its reason written under "exceptions" in `tools/kit/big_models.json` first; that lets its name through. "It's quicker" or "it looks like the painting" is not a reason.
 
 The user has two kinds of Meshy credits. **Agent credits** can only be spent on Meshy's agent page, in the user's own Chrome; general ones are what `tools/meshy/meshy.py image` spends. Use this skill for models while agent credits last, and `meshy.py` when they run out.
 

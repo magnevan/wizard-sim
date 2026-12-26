@@ -66,11 +66,12 @@ export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<num
       const deep = backed.has(back.i) ? out : thick, inner: Wall = { ...back, n: [-back.n[0], -back.n[1]], at: (t, z, by = 0) => back.at(t, z, -deep - by) }, wide = back.len - thick * 2;
       // (clear of the house's door, where the shed is a porch)
       let room: [number, number][] = [[thick + 0.12, thick + wide * (0.55 + rnd() * 0.4)]];
+      let door = false;
       for (const d of groundDoors(s.doc)) {
         const on = d.map(([x, y]) => [(x - back.a[0]) * back.d[0] + (y - back.a[1]) * back.d[1], (x - back.a[0]) * back.n[0] + (y - back.a[1]) * back.n[1]]);
         if (on.some(([, off]) => Math.abs(off) > 0.1)) continue;
         const x0 = Math.min(on[0][0], on[1][0]) - 0.35, x1 = Math.max(on[0][0], on[1][0]) + 0.35;
-        if (x1 > 0 && x0 < back.len) room = [[thick + 0.12, x0], [x1, back.len - thick - 0.12]];
+        if (x1 > 0 && x0 < back.len) { if (!door) room = [[thick + 0.12, back.len - thick - 0.12]]; door = true; room = room.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, x0)], [Math.max(a, x1), b]]); }
       }
       for (const [a, b] of room) if (b - a > 0.5) o.wood.push(...stack(inner, a, b, 0.95, 0.06, 0.5, bark, ends, rnd));
     }

@@ -50,6 +50,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-26 · [A charge held full settles, and stays alive](design/2026-12-26-held-full-charge.md)
 - 2026-12-26 · [Fire on yourself dries you, a ward clears its element, buffs last 15 s](design/2026-12-26-wards-and-fire-clear-you.md)
 - 2026-12-26 · [A Water ring or burst puts out burning ground too](design/2026-12-26-water-rings-and-bursts-put-out-fire.md)
 - 2026-12-25 · [Ice cracks and shakes for a second before it breaks](design/2026-12-25-ice-warns-before-it-breaks.md)
@@ -126,9 +127,11 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-26 · [The bolt carrier's bow turns on its post, and past that he heaves the barrow round](design/2026-12-26-ballista-on-a-post.md)
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Enemy warnings on the ground are quiet, and small enemies have none](design/2026-12-26-quiet-warnings.md)
+- 2026-12-26 · [A shield goblin's guard lets a little through, and gives way](design/2026-12-26-shields-give-way.md)
 - 2026-12-26 · [On the roads, some of them come up behind you](design/2026-12-26-the-way-out-is-closed.md)
 - 2026-12-26 · [War drums any small goblin can play, in the horn blower's place](design/2026-12-26-war-drums.md)
 - 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
@@ -222,6 +225,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A merchant by the road, and fights leave coins](design/2026-12-26-a-merchant-by-the-road.md)
 - 2026-12-26 · [Buildings are made with the building system, and a Meshy one is an exception with a reason](design/2026-12-26-buildings-from-the-building-system.md)
 - 2026-12-26 · [You can make camp anywhere in the wild, once the whole party agrees](design/2026-12-26-camp-anywhere.md)
+- 2026-12-26 · [A camp is placed by hand, prepared on foot, and settled by the fire](design/2026-12-26-camp-by-hand.md)
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
@@ -236,6 +240,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-26 · [You walk out of one land into the next](design/2026-12-26-one-land-into-the-next.md)
 - 2026-12-26 · [A wide land to wander in, besides the roads](design/2026-12-26-wide-lands.md)
 - 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)
 - 2026-12-24 · [The soldier on the lawn has room to be saved, and goes down instead of vanishing](design/2026-12-24-room-to-save-the-soldier.md) · *proposed*
@@ -656,7 +661,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
-- 2026-12-26 · [A camp is laid out by the sim where the party stands, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
+- 2026-12-26 · [A camp is laid out by the sim where the party puts it, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)

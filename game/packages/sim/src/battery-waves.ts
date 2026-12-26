@@ -533,7 +533,7 @@ export function tickBatteryWaves(w: World): void {
 export function footStandoff(w: World, i: number, t: number): [number, number] | undefined {
   const well = siteOf(w.def).well, b = w.bodies;
   if (!well || w.enc.state[1] !== BSTEP.hands || !inFight(w, i)) return undefined;
-  const ax = b.x[i] - b.x[t], ay = b.y[i] - b.y[t], al = len(ax, ay) || 1, off = ARCHETYPES[b.arch[i]].bolt!.keepAway;
+  const ax = b.x[i] - b.x[t], ay = b.y[i] - b.y[t], al = len(ax, ay) || 1, a = ARCHETYPES[b.arch[i]], off = a.bolt?.keepAway ?? a.keeps!;
   const x = b.x[t] + (ax / al) * off - well[0], y = b.y[t] + (ay / al) * off - well[1], d = len(x, y);
   return d > BWAVES.footStand ? [well[0] + (x / d) * BWAVES.footStand, well[1] + (y / d) * BWAVES.footStand] : undefined;
 }

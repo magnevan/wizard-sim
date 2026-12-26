@@ -43,5 +43,6 @@ function spawnFighter(w: World, kind: number, team: number, arch: number, x: num
   b.dmgMult[i] = o.dmg ?? 1;
   b.speedMult[i] = o.speed ?? 1;
   b.face[i] = o.face ?? 0;
+  if (a.calls) b.slamX[i] = 0;
   return i;
 }

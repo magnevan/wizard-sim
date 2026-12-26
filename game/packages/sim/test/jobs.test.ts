@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, quantize, spawnEnemy, startFoes, step,
+  type World,
+} from '../src';
+import { applyHit } from '../src/hit';
+import { angleDiff } from '../src/geom';
+
+const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
+/** The test room, emptied: one wizard, who has health to spare, at (0, 6), and whoever a test puts there. */
+function room(players = 1): World {
+  const w = createWorld(7, players, { room: 'foes' });
+  startFoes(w, FOE_STAGE.horn);
+  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) w.bodies.kind[i] = KIND.none;
+  for (let s = 0; s < players; s++) { w.bodies.x[s] = s; w.bodies.y[s] = 6; w.bodies.hp[s] = w.bodies.maxHp[s] = 5000; }
+  return w;
+}
+const run = (w: World, s: number, each?: () => void) => { for (let k = 0; k < T(s); k++) { step(w, none); each?.(); } };
+const count = (w: World, arch: number) => [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0).length;
+const until = (w: World, s: number, done: () => boolean): boolean => { for (let k = 0; k < T(s); k++) { step(w, none); if (done()) return true; } return false; };
+
+/** Fire's own spell, one rune, from seat 0 going (dx, dy), as a spray or a shot from the front lands. */
+const fire = new Uint8Array(N_EL); fire[elementId('fire') - 1] = 1;
+const shot = (w: World, t: number, dx: number, dy: number) => applyHit(w, t, fire, 0, { scale: 1, heal: false, scald: false, freeze: false, spell: true, source: 0, dirX: dx, dirY: dy, push: 0, frontal: true });
+
+describe('the horn blower', () => {
+  it('has three goblins come in from out of sight once he is heard, one more for a second wizard, and twice at the most', () => {
+    for (const players of [1, 2]) {
+      const w = room(players), i = spawnEnemy(w, ARCH.hornblower, 0, -6), n = ARCHETYPES[ARCH.hornblower].calls!.n + players - 1;
+      let from = Infinity;
+      expect(until(w, 6, () => count(w, ARCH.swarmer) > 0)).toBe(true);
+      expect(count(w, ARCH.swarmer)).toBe(n);
+      for (let j = MAX_SEATS; j < w.bodies.kind.length; j++) if (w.bodies.kind[j] === KIND.enemy && w.bodies.arch[j] === ARCH.swarmer) from = Math.min(from, Math.hypot(w.bodies.x[j] - w.bodies.x[0], w.bodies.y[j] - w.bodies.y[0]));
+      expect(from).toBeGreaterThan(12);
+      run(w, 40);
+      expect(w.bodies.slamX[i]).toBe(2);
+      expect(count(w, ARCH.swarmer)).toBe(2 * n);
+    }
+  });
+
+  it('is broken off by a stun as by a hit', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.hornblower, 0, -6);
+    until(w, 4, () => w.bodies.ai[i] === AI.windup);
+    w.bodies.stun[i] = 5;
+    run(w, 3.5);
+    expect(count(w, ARCH.swarmer)).toBe(0);
+    expect(w.bodies.ai[i]).toBe(AI.cooldown);
+  });
+
+  it('is broken off by a hard enough hit, and tries again later', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.hornblower, 0, -6), c = ARCHETYPES[ARCH.hornblower].calls!;
+    expect(until(w, 4, () => w.bodies.ai[i] === AI.windup)).toBe(true);
+    w.bodies.hp[i] -= c.breakDamage;
+    run(w, 2.6);
+    expect(count(w, ARCH.swarmer)).toBe(0);
+    expect(until(w, c.retry + 4, () => count(w, ARCH.swarmer) > 0)).toBe(true);
+  });
+});
+
+describe('the wheel bearer', () => {
+  it('stops what comes from the front for himself and for whoever is right behind him, not from the side', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8), far = spawnEnemy(w, ARCH.caster, 3, -1.8);
+    expect(shot(w, i, 0, -1)).toBe(0);
+    expect(shot(w, a, 0, -1)).toBe(0);
+    expect(shot(w, far, 0, -1)).toBeGreaterThan(0);
+    expect(shot(w, a, 1, 0)).toBeGreaterThan(0);
+    expect(shot(w, i, 1, 0)).toBeGreaterThan(0);
+  });
+
+  it('doesn\'t stop what sets out from behind him, and covers the archers who hide there', () => {
+    const w = room(); spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    const a = spawnEnemy(w, ARCH.caster, 0, -2.4);
+    w.bodies.y[0] = -1;
+    expect(shot(w, a, 0, -1)).toBeGreaterThan(0);
+    const v = room(), wheel = spawnEnemy(v, ARCH.wheeler, 0, 0, { face: 0.25 }), b = v.bodies, one = spawnEnemy(v, ARCH.caster, 0.5, -3.5);
+    let covered = 0;
+    run(v, 6, () => { b.x[wheel] = 0; b.y[wheel] = 0; const dx = b.x[one] - b.x[0], dy = b.y[one] - b.y[0], d = Math.hypot(dx, dy); if (coverFor(v, one, 0, dx / d, dy / d) === wheel) covered++; });
+    expect(covered).toBeGreaterThan(T(3));
+  });
+
+  it('is open for a moment after his shove', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    w.bodies.ai[i] = AI.cooldown; w.bodies.aiT[i] = 1;
+    expect(shot(w, i, 0, -1)).toBeGreaterThan(0);
+    w.bodies.aiT[i] = T(1);
+    expect(shot(w, i, 0, -1)).toBe(0);
+  });
+});
+
+describe('the fire pot goblin', () => {
+  it('throws a pot that bursts where it was marked, and the ground burns there', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.firepot, 0, -1), m = w.missiles;
+    let j = -1;
+    expect(until(w, 5, () => (j = m.alive.findIndex((on, k) => !!on && m.type[k] === MISSILE.pot)) >= 0)).toBe(true);
+    const at = [m.tx[j], m.ty[j]];
+    expect(Math.hypot(at[0], at[1] - 6)).toBeLessThan(0.3);
+    expect(until(w, 3, () => !m.alive[j])).toBe(true);
+    expect(w.bodies.hp[0]).toBeLessThan(5000);
+    expect(w.surf.kind.some((k) => k === SURF.fire)).toBe(true);
+    expect(w.bodies.kind[i]).toBe(KIND.enemy);
+    w.bodies.kind[i] = KIND.none;
+    run(w, 5);
+    expect(w.surf.kind.some((k) => k === SURF.fire)).toBe(false);
+  });
+
+  it('misses a wizard who has left the mark, and goes up himself when fire kills him', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.firepot, 0, -1), m = w.missiles;
+    until(w, 5, () => m.alive.some(Boolean));
+    w.bodies.x[0] = 6;
+    until(w, 3, () => !m.alive.some(Boolean));
+    expect(w.bodies.hp[0]).toBe(5000);
+    const by = spawnEnemy(w, ARCH.swarmer, w.bodies.x[i] + 1, w.bodies.y[i]), hp = w.bodies.hp[by];
+    w.bodies.hp[i] = 1; shot(w, i, 0, -1);
+    step(w, none);
+    expect(w.bodies.kind[i]).toBe(KIND.none);
+    expect(w.bodies.hp[by]).toBeLessThan(hp);
+  });
+});
+
+describe('the drummer', () => {
+  it('drives on the goblins who hear him, and strikes nobody', () => {
+    const time = (drum: boolean): number => {
+      const w = room(), g = spawnEnemy(w, ARCH.brute, 0, -8);
+      if (drum) spawnEnemy(w, ARCH.drummer, 1.5, -9);
+      let n = 0;
+      until(w, 20, () => { n++; if (drum && n === 5) expect(driven(w, g)).toBe(true); return w.bodies.y[g] > 1; });
+      return n;
+    };
+    expect(time(true)).toBeLessThan(time(false) * 0.85);
+    const w = room(); spawnEnemy(w, ARCH.drummer, 0, 4);
+    run(w, 6);
+    expect(w.bodies.hp[0]).toBe(5000);
+  });
+});
+
+describe('the bolt carrier', () => {
+  it('hits hard, and slowly, whoever stands there', () => {
+    const w = room(); spawnEnemy(w, ARCH.boltcart, 0, -5, { face: 0.25 });
+    const hits: number[] = [];
+    let hp = 5000;
+    run(w, 12, () => { if (w.bodies.hp[0] < hp) { hits.push(hp - w.bodies.hp[0]); hp = w.bodies.hp[0]; w.bodies.x[0] = 0; w.bodies.y[0] = 6; } });
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+    expect(hits.length).toBeLessThanOrEqual(3);
+    expect(hits[0]).toBeGreaterThan(38);
+    expect(hits[0]).toBeLessThan(50);
+  });
+
+  it('leads one who walks past far off, and is lost to one who runs round him close by', () => {
+    /** The harm done in 20 s to a wizard who keeps walking round him, `r` u off. */
+    const walk = (r: number): number => {
+      const w = room(), i = spawnEnemy(w, ARCH.boltcart, 0, 0, { face: 0.25 }), b = w.bodies;
+      b.x[0] = b.x[i]; b.y[0] = b.y[i] + r;
+      for (let k = 0; k < T(20); k++) {
+        const dx = b.x[0] - b.x[i], dy = b.y[0] - b.y[i], d = Math.hypot(dx, dy), pull = (r - d) * 0.5, mx = -dy / d + (dx / d) * pull, my = dx / d + (dy / d) * pull, n = Math.hypot(mx, my);
+        step(w, [quantize({ ...NO_INPUT, moveX: (mx / n) * 127, moveY: (my / n) * 127 }), NO_INPUT, NO_INPUT, NO_INPUT]);
+      }
+      return 5000 - b.hp[0];
+    };
+    expect(walk(2.5)).toBe(0);
+    expect(walk(11)).toBeGreaterThan(80);
+  });
+
+  it('never turns faster than his rate', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.boltcart, 0, 0, { face: 0.75 });
+    let was = w.bodies.face[i], most = 0;
+    run(w, 5, () => { most = Math.max(most, Math.abs(angleDiff(w.bodies.face[i], was))); was = w.bodies.face[i]; });
+    expect(most).toBeGreaterThan(0);
+    expect(most * 60).toBeLessThanOrEqual(ARCHETYPES[ARCH.boltcart].turn! + 1e-9);
+  });
+});

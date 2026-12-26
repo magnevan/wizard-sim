@@ -203,12 +203,12 @@ function sceneArt(): Map<string, { scene: string; art: string[] }> {
   if (!out.size) throw new Error('sceneArt: no scene imports found in view3d/kit-scene.ts');
   return out;
 }
-/** The same for each land dealt for this build (public/lands, scripts/deal-lands.mjs): its file, and its art. */
+/** The same for each land beside this build, dealt for it or kept (public/lands, scripts/deal-lands.mjs): its file, and its art. */
 function landArt(): { id: string; art: string[] }[] {
   const dir = join(here, 'public/lands'), gen = join(here, '../../content/generated');
-  if (!existsSync(join(dir, 'index.json'))) return [];
+  if (!existsSync(dir)) return [];
   const pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
-  return (JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).lands as string[]).map((id) => ({ id, art: [...new Set(kitArtPaths(kitArtFor(JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8')).kit, pieces, (f) => existsSync(join(gen, f)))))] }));
+  return readdirSync(dir).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).sort().map((f) => f.slice(0, -5)).map((id) => ({ id, art: [...new Set(kitArtPaths(kitArtFor(JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8')).kit, pieces, (f) => existsSync(join(gen, f)))))] }));
 }
 
 /**

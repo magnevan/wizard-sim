@@ -19,6 +19,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), [name, given] = proce
 const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U, RELIEF = 0.5;
 /** u from a road that is always open; from there to FIELD it is open but for woods and water; u of trees behind ground you walk on; u of ground made at all behind them. */
 const VERGE = 13, FIELD = 64, WOOD = 25, VEIL = 16;
+/** The same for a trunk taller than the camera (trip-scene.mjs). */
+const CAMERA = 34;
 /** u between the middles of two stops, at the least. */
 const APART = 78;
 /** m the water lies under its banks. */
@@ -308,7 +310,7 @@ for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 
   console.log(`${lost * G * G} sq u out of reach`);
 }
 const openD = away((k) => walk[k]);
-const veils = (k) => { for (let q = 1; q <= VEIL / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
+const veils = (k, far = VEIL) => { for (let q = 1; q <= far / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
   if (decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1)) { kind[k] = 'D'; continue; }
@@ -458,7 +460,7 @@ const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
   gladeD: (x, y) => Math.min(1e9, ...glades.map((g) => dist([g.x, g.y], [x, y]) - g.r)), shut: (x, y, r) => taken.push([x, y, r]),
   path: ([on, x, y]) => trodden([0, 0.25, 0.5, 0.75, 0.9].map((q) => [on[0] + (x - on[0]) * q + Math.sin(q * 9) * 0.9, on[1] + (y - on[1]) * q]), 1.6, 'a path into the old wood'),
   put: (what, x, y, r, more) => !inSpot(x, y, r + 2) && !glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + r) && put(what, x, y, r, more),
-  behind: (what, x, y, r, turn) => { const k = id(...cell(x, y)); if (!inner(k) || !'TF'.includes(kind[k]) || !clear(x, y, r) || roadNear(x, y) < 12) return false; for (const q of [-2, -1, 1, 2]) if (level[k + q] !== level[k] || level[k + q * (W + 1)] !== level[k]) return false; taken.push([x, y, r]); objects.push({ id: `tree-old-${n++}`, kind: 'setpiece', piece: what, at: at(x, y), turn }); return true; },
+  behind: (what, x, y, r, turn) => { const k = id(...cell(x, y)); if (!inner(k) || !'TF'.includes(kind[k]) || veils(k, CAMERA) || !clear(x, y, r) || roadNear(x, y) < 12) return false; for (const q of [-2, -1, 1, 2]) if (level[k + q] !== level[k] || level[k + q * (W + 1)] !== level[k]) return false; taken.push([x, y, r]); objects.push({ id: `tree-old-${n++}`, kind: 'setpiece', piece: what, at: at(x, y), turn }); return true; },
   loose: (what, x, y, bearing) => objects.push({ id: `${what.split('.')[1]}-${n++}`, kind: 'loose', piece: what, at: at(x, y), h: +(level[id(...cell(x, y))] * STEP).toFixed(2), bearing }),
 });
 /** Is this in the old wood, where only its own things stand? */
@@ -479,7 +481,7 @@ objects.push(...flights);
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track) { line(`track-${q}-${k}`, part, 1.9, 'the track'); continue; } 
     // (none on the old wood's paving)
     const cut = part.map((_, o) => inWood(e, i + o, -1)), runs = []; cut.forEach((c, o) => { if (c) return; if (!o || cut[o - 1]) runs.push([]); runs[runs.length - 1].push(part[o]); });
-    runs.filter((run) => run.length > 5 || runs.length === 1).forEach((run, r) => { const rid = `${q}-${k}${r ? `-${r}` : ''}`; line(`road-${rid}`, run, 7, 'the road'); objects.push({ id: `rut-${rid}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: run.filter((_, o) => o % 2 === 0).map((p) => at(...p)) }); });
+    runs.filter((run) => run.length > 5 || (runs.length === 1 && run.length > 2)).forEach((run, r) => { const rid = `${q}-${k}${r ? `-${r}` : ''}`; line(`road-${rid}`, run, 7, 'the road'); objects.push({ id: `rut-${rid}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: run.filter((_, o) => o % 2 === 0).map((p) => at(...p)) }); });
   } });
   worn.forEach(([pts, w, what], k) => objects.push({ id: `worn-${k}`, kind: 'wear', name: what, w, pts: pts.map((p) => at(...p)) }));
 }

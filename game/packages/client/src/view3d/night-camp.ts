@@ -21,7 +21,7 @@ const LOG = 0.42, SEAT_DOWN = -0.42, BEHIND = 0.35;
 const SITS = 0.7;
 const mat = (color: number, rough = 1, metal = 0): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 const wool = (color: number): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: 1, vertexColors: true });
-const MATS = { wood: mat(0xa88454), rope: mat(0xdcc08a), bronze: mat(0xc8871c, 0.35, 0.45), ash: mat(0x6b655f), coal: mat(0x1d1a1a), rock: mat(0x8d8a86), iron: mat(0x3c3a44, 0.6, 0.2), wool: [0x8a3226, 0x2c4672, 0x47602f, 0x5c3a62].map(wool), linen: wool(0xb59f74), pillow: mat(0xc2ad82) };
+const MATS = { wood: mat(0xa88454), rope: mat(0xdcc08a), cord: mat(0xf2e2b8), brass: new THREE.MeshStandardMaterial({ color: 0xf0b83a, roughness: 0.4, metalness: 0.15, emissive: 0x3a2806 }), soup: mat(0xb8642a, 0.5), ash: mat(0x6b655f), coal: mat(0x1d1a1a), rock: mat(0x8d8a86), iron: mat(0x3c3a44, 0.6, 0.2), wool: [0x8a3226, 0x2c4672, 0x47602f, 0x5c3a62].map(wool), linen: wool(0xb59f74), under: wool(0x2e241c), pillow: mat(0xc2ad82) };
 
 const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.raycast = () => {}; g.add(o); return o; };
 const tube = (pts: readonly THREE.Vector3[], r: number, n = 14, closed = false): THREE.TubeGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...pts], closed), n, r, 6, closed);
@@ -40,9 +40,10 @@ function cloth(w: number, d: number, h: number, seed: number, trim: number): THR
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
   return geo;
 }
-/** A bedroll, its head up the screen: a wool blanket over a bigger linen one, and a bundle for a pillow. */
+/** A bedroll, its head up the screen: a wool blanket over a bigger linen one on a dark hide, and a bundle for a pillow. */
 function bedroll(k: number): THREE.Group {
   const g = new THREE.Group();
+  add(g, cloth(1.85, 3.05, 0.03, k + 2, 0xffffff), MATS.under, 0, -0.01, 0);
   add(g, cloth(1.55, 2.75, 0.07, k, 0xffffff), MATS.linen, 0, 0, 0);
   add(g, cloth(1.5, 1.95, 0.24, k * 1.7 + 1, 0xd8c08a), MATS.wool[k % 4], 0, 0.02, 0.4).rotation.y = 0.05 * Math.sin(k * 2.3 + 1);
   add(g, new THREE.CapsuleGeometry(0.19, 0.6, 5, 12).rotateZ(Math.PI / 2).scale(1, 0.85, 1.25), MATS.pillow, 0, 0.2, -0.98).rotation.y = 0.12 * Math.cos(k * 1.9);
@@ -50,30 +51,33 @@ function bedroll(k: number): THREE.Group {
 }
 /** Two stakes with a sagging cord of bells between them. Turned so that the cord lies across the way in. */
 function bellCord(): THREE.Group {
-  const g = new THREE.Group(), sag = (u: number): number => 0.95 + 0.4 * (2 * u - 1) ** 2;
+  const g = new THREE.Group(), sag = (u: number): number => 1.15 + 0.3 * (2 * u - 1) ** 2;
   for (const x of [-HALF, HALF]) add(g, new THREE.CylinderGeometry(0.1, 0.13, 1.7, 7).translate(0, 0.7, 0), MATS.wood, x, 0, 0).rotation.z = x * -0.05;
   add(g, tube(Array.from({ length: 9 }, (_, n) => v(-HALF + (2 * HALF * n) / 8, sag(n / 8), 0)), 0.045, 20), MATS.rope, 0, 0, 0);
-  const cup = new THREE.LatheGeometry([[0.36, 0], [0.33, 0.05], [0.22, 0.16], [0.19, 0.34], [0.12, 0.45], [0, 0.48]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  const cup = new THREE.LatheGeometry([[0.3, 0], [0.33, 0.03], [0.22, 0.13], [0.17, 0.3], [0.12, 0.38], [0, 0.42]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
   for (let n = 1; n < 4; n++) {
-    const o = add(g, cup.clone().translate(0, -0.48, 0), MATS.bronze, -HALF + (2 * HALF * n) / 4, sag(n / 4), 0); // (it swings from the cord)
-    add(o, new THREE.SphereGeometry(0.09, 8, 6), MATS.iron, 0, -0.52, 0); o.name = 'bell';
+    const o = add(g, cup.clone().translate(0, -0.6, 0), MATS.brass, -HALF + (2 * HALF * n) / 4, sag(n / 4), 0); // (it swings from the cord)
+    add(o, new THREE.SphereGeometry(0.09, 8, 6), MATS.iron, 0, -0.62, 0); add(o, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 5), MATS.rope, 0, -0.1, 0); o.name = 'bell';
   }
   return g;
 }
 /** A loop of rope on the ground, its line up to a bent stick. */
 function snareLoop(): THREE.Group {
   const g = new THREE.Group();
-  add(g, tube(Array.from({ length: 10 }, (_, n) => { const a = (n / 10) * 2 * Math.PI; return v(Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.6); }), 0.07, 40, true), MATS.rope, 0, 0, 0);
+  add(g, tube(Array.from({ length: 10 }, (_, n) => { const a = (n / 10) * 2 * Math.PI; return v(Math.cos(a) * 0.75, 0.05, Math.sin(a) * (0.6 + 0.05 * Math.sin(n * 2.6))); }), 0.085, 40, true), MATS.cord, 0, 0, 0);
   add(g, tube([v(-HALF, 0, 0), v(-HALF + 0.02, 0.9, 0), v(-HALF + 0.35, 1.5, 0), v(-HALF + 0.95, 1.55, 0)], 0.08), MATS.wood, 0, 0, 0);
-  add(g, tube([v(-HALF + 0.95, 1.55, 0), v(-0.72, 0.8, 0), v(-0.72, 0.06, 0)], 0.035), MATS.rope, 0, 0, 0);
+  add(g, tube([v(-HALF + 0.95, 1.55, 0), v(-0.72, 0.8, 0), v(-0.72, 0.06, 0)], 0.045), MATS.cord, 0, 0, 0);
+  add(g, new THREE.SphereGeometry(0.15, 8, 6), MATS.cord, -0.73, 0.1, 0);
+  add(g, new THREE.CylinderGeometry(0.07, 0.05, 0.5, 6), MATS.wood, 0.78, 0.2, 0).rotation.z = -0.3;
   return g;
 }
 /** A pot on a tripod of sticks, over the flames. */
 function pot(): THREE.Group {
   const g = new THREE.Group(), top = v(0, 2.7, 0);
-  for (let n = 0; n < 3; n++) { const a = (n / 3) * 2 * Math.PI + 0.5; add(g, tube([v(Math.cos(a) * 1.25, 0, Math.sin(a) * 1.05), top.clone().add(v(-Math.cos(a) * 0.14, 0.24, -Math.sin(a) * 0.12))], 0.06, 2), MATS.wood, 0, 0, 0); }
+  for (let n = 0; n < 3; n++) { const a = (n / 3) * 2 * Math.PI + 0.5; add(g, tube([v(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.45), top.clone().add(v(-Math.cos(a) * 0.14, 0.24, -Math.sin(a) * 0.12))], 0.06, 2), MATS.wood, 0, 0, 0); }
   add(g, tube([top, v(0, 1.95, 0)], 0.025, 2), MATS.iron, 0, 0, 0);
   add(g, new THREE.LatheGeometry([[0, 0], [0.3, 0.04], [0.46, 0.24], [0.45, 0.46], [0.38, 0.56], [0.46, 0.62], [0.4, 0.62], [0.32, 0.55]].map(([x, y]) => new THREE.Vector2(x, y)), 18), MATS.iron, 0, 1.35, 0);
+  add(g, new THREE.CircleGeometry(0.4, 18).rotateX(-Math.PI / 2), MATS.soup, 0, 1.88, 0);
   return g;
 }
 /** Stones in a ring round the fire. */
@@ -114,12 +118,15 @@ export class NightCampView {
   private laid = '';
   /** The likeness of a camp, and of a bell and a snare, while one is held; made when first asked for. */
   private ghost: { root: THREE.Group; beds: THREE.Object3D[]; seats: THREE.Object3D[]; holds: Record<number, THREE.Object3D> } | null = null;
+  /** Where the held camp was last drawn, and how far it still trails its place: the sim finds it a new one a few times a second. */
+  private held: THREE.Vector3 | null = null;
+  private trail = new THREE.Vector3();
   /** How far each has sat down, 0 to 1. */
   private sat = new Float32Array(MAX_SEATS);
 
   constructor(private parent: THREE.Object3D) { this.group.name = 'night-camp'; }
 
-  hide(): void { this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
+  hide(): void { if (this.ghost) this.ghost.root.visible = false; this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
 
   private lay(w: World, ground: Ground): void {
     const f = nightFire(w)!, stones = hearth();
@@ -148,7 +155,7 @@ export class NightCampView {
     const ahead = campAhead(w), n = w.night, holder = campHolder(w), s = n ? n.hold.findIndex((h, i) => h > HOLD.camp && local(i)) : -1;
     // (somebody else's camp shows once they have asked for it)
     const camp = ahead && !nightFire(w) && (holder < 0 || local(holder)) ? ahead : undefined;
-    if (!camp && s < 0) { if (this.ghost) this.ghost.root.visible = false; return; }
+    if (!camp && s < 0) { if (this.ghost) this.ghost.root.visible = false; this.held = null; return; }
     if (!this.ghost) {
       const root = new THREE.Group(), beds = Array.from({ length: MAX_SEATS }, (_, k) => ghostly(bedroll(k))), seats = beds.map(() => ghostly(new THREE.Group().add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 9).rotateZ(Math.PI / 2).translate(0, 0.3, 0)))));
       const fire = ghostly(hearth()), bell = ghostly(bellCord()), snare = ghostly(snareLoop());
@@ -162,6 +169,9 @@ export class NightCampView {
     g.root.visible = true;
     const what = camp ? HOLD.camp : n!.hold[s], at = camp ?? holdAt(w, s), fits = camp ? camp.fits : setsHere(w, s);
     GHOST.color.copy(fits ? FITS : NOT);
+    const now = camp ? ground(at.x, at.y).clone() : null;
+    if (now && this.held && now.distanceTo(this.held) < 6) this.trail.add(this.held).sub(now).multiplyScalar(0.75); else this.trail.set(0, 0, 0);
+    this.held = now; g.root.position.copy(this.trail);
     for (const [k, o] of Object.entries(g.holds)) { o.visible = +k === what; if (o.visible) { if (camp) o.position.copy(ground(at.x, at.y)); else face(o, at, nightFire(w) ?? at, ground); up(o); } }
     for (let k = 0; k < MAX_SEATS; k++) {
       g.beds[k].visible = g.seats[k].visible = !!camp && fits && w.seats.active[k] === 1;

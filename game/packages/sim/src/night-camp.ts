@@ -7,6 +7,7 @@
  * why: design/2026-12-26-camp-by-hand, code/2026-12-26-a-camp-anywhere
  */
 import { ARCH, standsBy } from './archetypes';
+import { workAdd } from './work';
 import { T } from './config';
 import { HOUR } from './day';
 import { SINK } from './config';
@@ -28,6 +29,10 @@ import { alive, concMax, DEVICE, KIND, MAX_BODIES, MAX_SEATS, runeMax, sinkOf, t
 export const NIGHT = {
   /** s that a camp asked for waits for everybody's yes; that a no is shown; and that somebody has to have touched nothing for to be left out of it. */
   asks: 25, says: 3, absent: 30,
+  /** s that somebody who holds something can be gone before they let go of it, and that anybody takes at most to get to their seat. */
+  drops: 5, walks: 4,
+  /** Ticks between two looks for room under the cursor. */
+  looks: 4,
   /** u from the fire that nobody may be about, and from the middle of a village that isn't wild. */
   alone: 30, village: 45,
   /** u from a wizard that they can put the fire, and a bell or a snare. */
@@ -119,6 +124,8 @@ export const nightFire = (w: World): Spot | undefined => (nightPhase(w) >= NIGHT
 export const nightBed = (w: World, i: number): Spot => spot(w, AT.bed + i);
 /** Seat i's place by the fire. */
 export const nightSeat = (w: World, i: number): Spot => spot(w, AT.seat + i);
+/** On their feet between their seat and the fire. */
+const bySeat = (w: World, i: number): Spot => { const m = nightSeat(w, i), f = spot(w, AT.fire); return { x: m.x + (f.x - m.x) * 0.3, y: m.y + (f.y - m.y) * 0.3 }; };
 /** What lies at trap k, or undefined. */
 export const trapAt = (w: World, k: number): (Spot & { readonly bell: boolean; readonly sprung: boolean }) | undefined => {
   const n = w.night;
@@ -207,14 +214,15 @@ function levelAt(w: World, x: number, y: number): string {
 }
 /** Where the seats by the fire and the beds best lie, u from the fire: both in a half ring up the screen, so that nobody is behind the flames, the beds well outside. By how many there are, so that two lie either side. */
 const SEATS: readonly (readonly [number, number])[] = [[-2, -1.6], [2, -1.6], [-2.9, 0.4], [2.9, 0.4]], BEDS: readonly (readonly [number, number])[] = [[-3.6, -5.2], [3.4, -5.5], [-7.2, -1.6], [7.4, -1.9]];
-/** Lays a camp for the party out round a fire at (x, y), near seat i, into `at`. Returns whether there is room for one. */
-function layOut(w: World, i: number, x: number, y: number, at: Float64Array): boolean {
+/** Lays a camp for the party out round a fire at (x, y), near seat i, into `at`. Returns whether there is room for one. `seen`: only where nothing stands between seat i and it. */
+function layOut(w: World, i: number, x: number, y: number, at: Float64Array, seen = true): boolean {
   const b = w.bodies, level = levelAt(w, x, y);
-  if (!level || !canStand(w, x, y, i) || !clearWay(w, b.x[i], b.y[i], x, y)) return false;
+  if (!level || !canStand(w, x, y, i) || (seen && !clearWay(w, b.x[i], b.y[i], x, y))) return false;
   const free = (px: number, py: number): boolean => levelAt(w, px, py) === level && canStand(w, px, py, i) && clearWay(w, x, y, px, py);
   let wide = 0;
   for (let k = 0; k < TURNS; k++) if (free(x + cosTurns(k / TURNS) * NIGHT.room, y + sinTurns(k / TURNS) * NIGHT.room)) wide++;
   if (wide < NIGHT.open) return false;
+  workAdd('camp room', TURNS);
   const put = (n: number, sx: number, sy: number): void => { at[n * 2] = sx; at[n * 2 + 1] = sy; }, taken: [number, number][] = [];
   put(AT.fire, x, y);
   let order = 0;
@@ -222,6 +230,7 @@ function layOut(w: World, i: number, x: number, y: number, at: Float64Array): bo
     if (!w.seats.active[s]) continue;
     const [cx, cy] = SEATS[order], [bx, by] = BEDS[order], d = len(bx, by), k = atan2Turns(by, bx);
     order++;
+    if (!free(x + cx, y + cy)) return false;
     put(AT.seat + s, x + cx, y + cy);
     // (a tight spot brings a bed closer in, or further round)
     let lies = false;
@@ -279,12 +288,14 @@ function campKey(w: World, i: number): void {
     if (n.sit[i]) rise(w, i); else if (len(w.bodies.x[i] - f.x, w.bodies.y[i] - f.y) < NIGHT.settles) { n.sit[i] = SIT.goes; n.still[i] = 0; }
     return;
   }
+  if (n.sit[i]) return; // (night falls)
   if (by === i) { st[NS.asks] = 0; return; }
   if (by >= 0) { n.yes[i] = 1; return; }
   if (campHolder(w) >= 0) return;
   const why = campNo(w, w.bodies.x[i], w.bodies.y[i]);
   if (why) { refuse(w, i, why); return; }
   n.hold[i] = HOLD.camp; st[NS.says] = 0;
+  n.aim[i * 2] = n.aim[i * 2 + 1] = 0; st[NS.no] = tryCamp(w, i);
 }
 /** Seat i puts down what they hold. */
 function putDown(w: World, i: number): void {
@@ -313,13 +324,13 @@ function setUp(w: World): void {
   st[NS.lost] = st[NS.later] = 0;
   if (w.day!.pos[0] < HOUR.dusk) w.day!.pos[0] = HOUR.dusk;
   enter(w, NIGHT_PHASE.lit);
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) stand(w, s, nightSeat(w, s));
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) stand(w, s, bySeat(w, s));
 }
 /** Why the camp that was agreed on can't be made after all: somebody has come, or somebody new has joined and there is no room for them. */
 function campNoNow(w: World, i: number): number {
   const n = w.night!, st = n.state, phase = st[NS.phase], x = n.at[0], y = n.at[1];
   st[NS.phase] = NIGHT_PHASE.cold;
-  const no = campNo(w, x, y) || (layOut(w, i, x, y, n.at) ? CAMP_NO.yes : CAMP_NO.ground);
+  const no = campNo(w, x, y) || (layOut(w, i, x, y, n.at, false) ? CAMP_NO.yes : CAMP_NO.ground);
   st[NS.phase] = phase;
   return no;
 }
@@ -343,7 +354,7 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     const pressed = inp.buttons & ~n.was[i], held = n.hold[i];
     n.was[i] = inp.buttons;
     if (n.mute[i] && !(inp.buttons & (BTN.force | BTN.clear | BTN.use))) n.mute[i] = 0;
-    if (held && (b.downed[i] || (held !== HOLD.camp && !evening(w, i)))) n.hold[i] = HOLD.none;
+    if (held && (b.downed[i] || sinkOf(w)!.idle[i] > T(NIGHT.drops) || (held !== HOLD.camp && !evening(w, i)))) n.hold[i] = HOLD.none;
     if (n.hold[i]) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
     if (inp.press0 === CAMP_PRESS) {
       if (inp.press1 === CAMP_SAY.key) campKey(w, i);
@@ -367,7 +378,8 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
       if (!walks) n.still[i] = 1; else if (n.still[i]) rise(w, i);
     }
   }
-  if (campHolder(w) >= 0) n.state[NS.no] = tryCamp(w, campHolder(w));
+  // (looking for room is 1 to 4 ms where there is little: a click looks again)
+  if (campHolder(w) >= 0 && w.clock[0] % NIGHT.looks === 0) n.state[NS.no] = tryCamp(w, campHolder(w));
   if (campAsker(w) >= 0 && !yetToSay(w)) { n.state[NS.asks] = 0; enter(w, NIGHT_PHASE.made); }
 }
 /** What reaches seat i's wizard of their input: nothing but walking while they hold something to put down, and nothing at all while they sit, or go to. */
@@ -378,7 +390,8 @@ export function nightHands(w: World, i: number, inp: PlayerInput): PlayerInput {
     const m = nightSeat(w, i), dx = m.x - b.x[i], dy = m.y - b.y[i], d = len(dx, dy) || 1, go = Math.min(127, 40 + d * 60);
     return { ...NO_INPUT, moveX: Math.round((dx / d) * go), moveY: Math.round((dy / d) * go), aimX: inp.aimX, aimY: inp.aimY };
   }
-  if (n.sit[i]) return { ...NO_INPUT, aimX: (n.at[0] - b.x[i]) / AIM_UNIT, aimY: (n.at[1] - b.y[i]) / AIM_UNIT };
+  // (somebody whose player is gone stays gone: an aim would count as a touch)
+  if (n.sit[i]) return !inp.aimX && !inp.aimY && !inp.buttons ? NO_INPUT : { ...NO_INPUT, aimX: (n.at[0] - b.x[i]) / AIM_UNIT, aimY: (n.at[1] - b.y[i]) / AIM_UNIT };
   if (nightPhase(w) === NIGHT_PHASE.made) return { ...NO_INPUT, aimX: inp.aimX, aimY: inp.aimY };
   return n.mute[i] ? { ...inp, buttons: 0, press0: 0, press1: 0 } : inp;
 }
@@ -477,8 +490,8 @@ function wayTonight(w: World): Spot[] {
   let q = nextFloat(w.rng) * all;
   const at = from.find((m) => (q -= m.k) < 0) ?? from[0];
   if (at) return wayFrom(w, i, at.x, at.y);
-  // (walled off, or on a ledge of its own: straight in, from wherever rock leaves the most room)
-  const turn = Math.floor(q * TURNS) / TURNS, out: Spot[] = [];
+  // (walled off, or on a ledge of its own: straight in, from any side)
+  const turn = Math.floor(nextFloat(w.rng) * TURNS) / TURNS, out: Spot[] = [];
   for (let d = NIGHT.far; d > NIGHT.log; d -= 0.5) out.push({ x: f.x + cosTurns(turn) * d, y: f.y + sinTurns(turn) * d });
   return out;
 }
@@ -566,7 +579,7 @@ export function nightLost(w: World): boolean {
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);
   rested(w, 1);
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) stand(w, i, nightSeat(w, i));
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) stand(w, i, bySeat(w, i));
   w.day!.pos[0] = HOUR.dusk;
   return true;
 }
@@ -593,7 +606,7 @@ export function tickNight(w: World): boolean {
   const trouble = p === NIGHT_PHASE.lit && nightTrouble(w);
   for (let i = 0; i < MAX_SEATS; i++) {
     if (n.sit[i] && (trouble || b.downed[i] || !w.seats.active[i])) rise(w, i);
-    if (n.sit[i] === SIT.goes) { const m = nightSeat(w, i); if (len(b.x[i] - m.x, b.y[i] - m.y) < 0.4) { n.sit[i] = SIT.sits; stand(w, i, m); } }
+    if (n.sit[i] === SIT.goes) { const m = nightSeat(w, i); if (len(b.x[i] - m.x, b.y[i] - m.y) < 0.4 || ++n.still[i] >= T(NIGHT.walks)) { n.sit[i] = SIT.sits; n.still[i] = 0; stand(w, i, m); } }
     if (n.sit[i] === SIT.sits) stand(w, i, nightSeat(w, i));
     if (b.downed[i]) n.fed[i] = 0; // (a meal lasts until you first go down)
     if (f && asked(w, i)) { anybody = true; if (len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true; }

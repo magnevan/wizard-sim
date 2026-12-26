@@ -35,14 +35,15 @@ export class GateFightView {
   private group = tag(new THREE.Group(), 'bodies');
   private barrel: THREE.Object3D | null = null;
 
-  constructor(private parent: THREE.Object3D) { this.group.name = 'gate-fight'; }
+  /** `world`, the kit's root: the barrel is a kit piece, and outside it the haze sweep gives it a shader of its own. why: code/2026-12-26-gate-barrel-in-the-world */
+  constructor(private world: THREE.Object3D) { this.group.name = 'gate-fight'; }
 
   /** Out of the scene while they aren't there. */
   hide(): void { this.group.removeFromParent(); }
 
   /** `ground` turns a sim point into the scene position of the ground there. */
   sync(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
-    if (!this.group.parent) this.parent.add(this.group);
+    if (!this.group.parent) this.world.add(this.group);
     if (!this.barrel && (this.barrel = kitModel('barrel'))) {
       this.barrel.scale.multiplyScalar(BARREL);
       this.group.add(this.barrel);

@@ -7,7 +7,7 @@ topic: 3D view
 
 **Context.** The floors' programs go to the driver early in the build ([load overlap](2026-12-22-load-overlap.md)), and a lit program is compiled for the number of lights in the scene. In the opening, the lessons' burst (`teaching.ts`) adds a point light with the first frame drawn: the floors compiled for 8 point lights, and the warm-up compiled them again for 9. All 20 early programs were thrown away. The rooms for the cart fight and the ice did the same with 1 and 2 floors. That record had warned of it, but nothing checked.
 
-**Decision.**
+**Decision.** (The stand-in is gone since [one light pool](2026-12-26-one-light-pool.md): no light joins late any more. The count of floors compiled twice stays.)
 - `LATE_LIGHT` (`view3d/view3d.ts`) names the view that brings a scene's late point light. While that view isn't there yet, a dark stand-in is in the scene as `warmFirst` compiles, and is gone before anything is drawn. After a room switch the view is made or shown before the floors stand, so there is no stand-in.
 - `FxStage.madeAgain` counts the floors whose early program is not the one they ended the warm-up with. A load that has any says so in the console, and `scripts/loading-check.mjs` fails, at boot and after its room switch.
 

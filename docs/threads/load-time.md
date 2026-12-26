@@ -36,6 +36,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] The map's shaders are no longer compiled a second time in play once the shield fight's cart comes ([code/2026-12-26-one-light-pool](../decisions/code/2026-12-26-one-light-pool.md)).
 - [x] A budget for the shaders of the two full maps, in `check:frame-cost` ([code/2026-12-25-shader-budget](../decisions/code/2026-12-25-shader-budget.md)).
 - [x] Walls cut away in front of a wizard no longer need a second copy of their shader ([code/2026-12-25-cut-by-depth](../decisions/code/2026-12-25-cut-by-depth.md)). First load on the laptop 103 s twice, from 124 and 116 s; return loads 89 and 77 s, from 134 and 111 s.
 - [x] The opening's 20 floor programs were compiled twice, for 8 lights and again for 9; now once, and `check:loading` fails if any floor is ([code/2026-12-25-floors-compiled-once](../decisions/code/2026-12-25-floors-compiled-once.md)). First load on the laptop 148 and 141 s to 124 and 116 s.

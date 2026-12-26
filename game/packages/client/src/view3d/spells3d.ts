@@ -32,6 +32,7 @@ import { basinGlow } from './basin';
 import { gardenGlow } from './garden';
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
+import { AddedFx } from './fx/added';
 import { Mending } from './fx/mending';
 import { FxStage } from './fx/stage';
 import { WeaponFx } from './fx/weapons';
@@ -92,6 +93,7 @@ export interface SpellFrame {
   /** Those warded who are no bodies of the sim's. */
   warded?: readonly Warded[];
   guardAt?: Bodies3D['guardAt'];
+  bearersOf?: Bodies3D['bearersOf'];
   weaponAt?: Bodies3D['weaponAt'];
   weaponBase?: Bodies3D['weaponBase'];
   staffTip?: (i: number) => THREE.Vector3 | null;
@@ -204,6 +206,8 @@ export class Spells3D {
   readonly infusion: Infusion;
   /** A wizard with X held at a machine: the light from their hands into it (fx/mending.ts). */
   readonly mending = new Mending();
+  /** What comes off weapons and guards with added elements (fx/added.ts). */
+  readonly added = new AddedFx();
   /** Every effect that remembers events, in the order they see each step (EventLog). */
   private readonly logs: EventLog[];
   private readonly releases = new DeviceEvents();
@@ -311,6 +315,7 @@ export class Spells3D {
     this.infusion = new Infusion(h);
     this.show(this.infusion.group, 'infusion');
     this.show(this.mending.group, 'mending');
+    this.show(this.added.group, 'added');
     this.fogs = new ZoneFogs(h);
     this.show(this.fogs.group);
     this.steamClouds = new ZoneFogs(h, true);
@@ -546,6 +551,7 @@ export class Spells3D {
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
+    prof.begin('added'); this.keep(this.added.group, this.added.update(t, o.bearersOf ?? (() => []), this.weapons.strands)); prof.end();
     if (this.wetGround) {   // after the weapons: they say which ice is their frost
       const wetOn = this.real('water') || this.real('ice');
       prof.begin('wet ground');
@@ -637,7 +643,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent(); this.fluid.dispose();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

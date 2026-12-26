@@ -387,6 +387,8 @@ export interface Inst {
   rawQ: Float32Array; rawP: Float32Array;
   /** The elements added to the weapon and the guard (LivePose), shared by the parts that bear them. */
   weaponInlay: { value: number }; guardInlay: { value: number };
+  /** Those parts. */
+  bearers: { mesh: THREE.Mesh; spec: InlaySpec }[];
 }
 /**
  * The hurt from the infirmary fight at the battery with the guard's sword and his slash: Meshy gives every person the
@@ -488,12 +490,15 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const weaponInlay = { value: 0 }, guardInlay = { value: 0 };
   const wet = { value: 0 }, frozen = { value: 0 }, thaw = { value: 0 };
   const u: BodyUniforms = { flash, seat, weaponInlay, guardInlay, tint, wet, frozen, thaw, thawCells: THAW_PIECES / (m.meta.height ?? 1.98) };
+  const bearers: Inst['bearers'] = [];
   const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
   const dress = (src: SourceMat, fx = 0, inlay?: InlaySpec): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, inlay));
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const src = mesh.material as THREE.MeshStandardMaterial;
+    const spec = inlaySpec(partName(o).split('|').map((n) => n.replace(/_/g, ' ')));
+    if (spec) bearers.push({ mesh, spec });
     // the guards' own effect materials (guard-glass.ts, guard-water.ts) keep their look, and their copy keeps the shared clock
     // why: code/2026-12-15-guard-effect-materials
     if (src.userData?.guardGlass) {
@@ -502,7 +507,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
       for (const k of Object.keys(shared)) if (!PER_GUARD.has(k)) own.uniforms[k] = shared[k];
       if (own.uniforms.inlCode) own.uniforms.inlCode = guardInlay;
       mesh.material = own;
-    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), inlaySpec(partName(o).split('|').map((n) => n.replace(/_/g, ' '))));
+    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), spec);
     mesh.frustumCulled = false;
     if (!original && partIs(o, HIDDEN)) mesh.visible = false;
   });
@@ -579,7 +584,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
   const core = slug === 'wizard' ? node(body, 'focus_orb') as THREE.Mesh | undefined : undefined;
   const socket = node(body, 'lash_socket');
-  return { core, socket, tint, wet, frozen, thaw, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  return { core, socket, tint, wet, frozen, thaw, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, bearers, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------

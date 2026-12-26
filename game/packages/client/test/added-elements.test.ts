@@ -1,8 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { EL, N_EL } from '@wizard-sim/sim';
 import { extrasOf } from '../src/art/accent';
 import { ARCANE, STEAM, addedEls, blowEls } from '../src/art/infuse';
-import { packInlay } from '../src/art/inlay';
+import { inlayEls, inlaySpec, packInlay } from '../src/art/inlay';
+import { AddedFx, type Bearer } from '../src/view3d/fx/added';
 
 describe('added elements', () => {
   it('are read from the right wizard\'s block, whichever seat', () => {
@@ -24,10 +26,28 @@ describe('added elements', () => {
     expect(blowEls(EL.earth, [EL.arcane])).toEqual([EL.arcane]);
     expect(blowEls(EL.earth, [])).toEqual([]);
   });
-  it('pack into one number: four bits an element, then the rune', () => {
+  it('pack into one number: four bits an element, strongest first', () => {
     expect(packInlay(EL.earth, [])).toBe(0);
-    expect(packInlay(EL.earth, [EL.fire])).toBe(EL.fire);
     expect(packInlay(EL.life, [EL.lightning, EL.fire])).toBe(EL.lightning | (EL.fire << 4));
-    expect(packInlay(EL.earth, [EL.arcane, EL.fire])).toBe(EL.fire | (1 << 12));
+    expect(inlayEls(packInlay(EL.earth, [EL.arcane, EL.fire]))).toEqual([EL.arcane, EL.fire]);
+    expect(inlayEls(0)).toEqual([]);
+  });
+  it('burn off each part that bears them, and nothing when nobody carries any', () => {
+    const fx = new AddedFx(), mesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.3), new THREE.MeshStandardMaterial());
+    const gas = fx.group.children[0] as THREE.Mesh, boxes = () => (gas.geometry as THREE.InstancedBufferGeometry).instanceCount;
+    const bears = (...els: number[]) => (i: number): Bearer[] => (i ? [] : [{ mesh, spec: inlaySpec(['bulwark core'])!, code: packInlay(EL.earth, els) }]);
+    expect(fx.update(0, () => [])).toBe(false);
+    expect(boxes()).toBe(0);
+    expect(fx.update(1, bears(EL.fire, EL.arcane))).toBe(true);
+    expect(boxes()).toBe(2);
+    // Lightning is bolts, not gas
+    fx.update(1, (i) => (i ? [] : [{ mesh, spec: inlaySpec(['prism glass'])!, code: packInlay(EL.arcane, [EL.lightning]) }]));
+    expect(boxes()).toBe(0);
+    expect(fx.group.children[1].visible).toBe(true);
+    // the shares meet, in one and the same place for both
+    fx.update(1, bears(EL.fire, EL.arcane));
+    const kind = gas.geometry.getAttribute('aKind');
+    expect(kind.getZ(0)).toBe(1); expect(kind.getY(1)).toBe(1);
+    fx.dispose();
   });
 });

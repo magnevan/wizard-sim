@@ -98,7 +98,7 @@ function draw(): void {
   const t = w.clock[0] / 60;
   setLiveClock(() => t);
   bodies.update(spells.statusView(w, t), 0, t * 1000, (x, y) => new THREE.Vector3(x, 0, y));
-  spells.frame(w, t, { alpha: 0, localSeat: 0, cam, weaponAt: (i) => bodies.weaponAt(i), weaponBase: (i) => bodies.weaponBase(i), guardAt: (i) => bodies.guardAt(i), staffTip: (i) => bodies.staffTip(i), wardMesh: (i) => bodies.wardMesh(i), castAt: (i) => { const p = bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
+  spells.frame(w, t, { alpha: 0, localSeat: 0, cam, bearersOf: (i) => bodies.bearersOf(i), weaponAt: (i) => bodies.weaponAt(i), weaponBase: (i) => bodies.weaponBase(i), guardAt: (i) => bodies.guardAt(i), staffTip: (i) => bodies.staffTip(i), wardMesh: (i) => bodies.wardMesh(i), castAt: (i) => { const p = bodies.castAt(i); return p ? [p.x, p.y, p.z] : null; } });
   spells.render(renderer, scene, cam);
 }
 

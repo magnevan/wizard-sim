@@ -17,6 +17,7 @@ import rockUrl from '../../../../../content/generated/textures/rock.png?url';
 import reliefUrl from '../../../../../content/generated/textures/relief/rock-relief.png?url';
 import type { V3 } from './math';
 import { fxTexLoad } from './tex-ready';
+import { markMaterial } from './aim-mark';
 import { MOOD_U } from '../../world/mood';
 
 export type RGB = readonly [number, number, number];
@@ -31,7 +32,7 @@ const TINT_K = 1.35;
 /** The solid batch's light: from the south-west and above, as the kit's sun. */
 const LIGHT = new THREE.Vector3(-0.55, 0.75, 0.4).normalize();
 /** How much of the aim shows through what covers it. */
-const AIM_GHOST = 0.6;
+const AIM_GHOST = 0.14;
 
 /** How strong a mark on the floor is drawn at this hour, or it would glow at night: 1 by day, down to `least`. */
 export const hourK = (least = 0.2): number => Math.min(1, least + MOOD_U.mdPlant.value.g);
@@ -233,7 +234,7 @@ export class Batch {
   readonly solidBuf: Buf;
   /** Made with the rest, not at the first wall: the loading screen compiles what is in the group. */
   readonly stoneBuf = new Buf(stoneMaterial(), 4, true);
-  /** The local player's aim (the Place reticle and its preview): never lost under raised floor (see the constructor). */
+  /** The players' aim marks (aim-mark.ts) and wall previews: never lost under raised floor (see the constructor). */
   readonly aimBuf: Buf;
   private readonly aimGhost: THREE.Mesh;
   /** The camera's position and its screen right and up (fx space), for camera-facing pieces. */
@@ -255,9 +256,8 @@ export class Batch {
     // the aim: drawn where it can be seen, and faintly through whatever stands over it (the floor's height comes from
     // a coarse raycast, so raised floor pieces, steps and slopes may cover a point lifted only LIFT off it)
     // why: code/2026-12-03-aim-preview-overlay
-    const aim = new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    this.aimBuf = new Buf(aim, 8);
-    this.aimGhost = new THREE.Mesh(this.aimBuf.geo, new THREE.MeshBasicMaterial({ ...base, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, opacity: AIM_GHOST }));
+    this.aimBuf = new Buf(markMaterial(), 8, true);
+    this.aimGhost = new THREE.Mesh(this.aimBuf.geo, markMaterial(AIM_GHOST));
     this.aimGhost.frustumCulled = false;
     this.aimGhost.renderOrder = 7;
     this.group.add(this.solidBuf.mesh, this.stoneBuf.mesh, this.floorBuf.mesh, this.tintBuf.mesh, this.veilBuf.mesh, this.chalkBuf.mesh, this.glowBuf.mesh, this.aimGhost, this.aimBuf.mesh);

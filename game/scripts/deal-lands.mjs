@@ -134,7 +134,7 @@ async function fetchPublished() {
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
   for (const [name, text] of [...files, ['index.json', index]]) writeFileSync(join(OUT, name), text);
   // (a game published before lands settled has none of these)
-  for (const id of lands) try { const r = await fetch(`${at}${id}.bin`); if (r.ok) writeFileSync(join(OUT, `${id}.bin`), Buffer.from(await r.arrayBuffer())); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
+  for (const id of lands) try { const r = await fetch(`${at}${id}.bin`, { signal: AbortSignal.timeout(30000) }); if (r.ok) writeFileSync(join(OUT, `${id}.bin`), Buffer.from(await r.arrayBuffer())); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
   console.log(`${lands.length} lands from ${at}`);
 }
 

@@ -593,10 +593,10 @@ describe('recipes', () => {
   });
   test('each ring opens with a sound of its own, and no fireball or rock lands with a boom', () => {
     const r = seeded(2), nova = (els: SpellSound['els'], lead?: ElementName) => composeSpell({ els, shape: 'nova', lead }, r);
-    for (const el of ['fire', 'earth', 'water', 'shield', 'sigil', 'cold', 'lightning', 'arcane'] as const) for (const n of [1, 2, 5]) {
+    for (const el of ['fire', 'earth', 'water', 'shield', 'sigil', 'cold', 'lightning', 'arcane', 'ice'] as const) for (const n of [1, 2, 5]) {
       const clips = clipsOf(nova({ [el]: n }));
       expect(clips).toHaveLength(1);
-      expect(clips[0]).toMatch(el === 'fire' ? (n > 1 ? /^sp-nova-fire-big-\d$/ : /^sp-nova-fire-\d$/) : new RegExp(`^sp-nova-${el}-\\d$`));
+      expect(clips[0]).toMatch(new RegExp(`^sp-nova-${el}${n > 1 && (el === 'fire' || el === 'ice') ? '-big' : ''}-\\d$`));
     }
     for (const el of ['fire', 'earth'] as const) expect(clipsOf(composeMissileLand(el, 1.6, r))[0]).toMatch(new RegExp(`^sp-missile-lands-${el}`));
     expect(clipsOf(composeMissileLand('water', 1.6, r))).toEqual([expect.stringMatching(/^sp-missile-lands-earth/), expect.stringMatching(/^water-splash/)]);

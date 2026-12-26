@@ -38,9 +38,11 @@ uniform vec4 uZ[${MAX}];    // x, floor y, z (sim y), radius
 uniform vec4 uZ2[${MAX}];   // how much of it there is (0..1), seed, age (s), the most it covers (steam)
 uniform float uClock;
 #if STEAM
+#define DENSE 5.0
 float topOf(int i) { return 3.1 + 0.2 * uZ[i].w; }
 float sideOf(int i) { return uZ[i].w * 1.35; }
 #else
+#define DENSE 4.0
 float topOf(int i) { return 0.75 + 0.12 * uZ[i].w; }
 float sideOf(int i) { return uZ[i].w + 0.8; }
 #endif
@@ -96,6 +98,11 @@ vec3 fog(vec3 p, int i) {
   // thick low, thinning upward; lumps of it rising higher where the noise is high
   float body = edge * (1.0 - y / H) * 1.0 - 0.42;
 #endif
+#if STEAM
+  // rolls: rounded swells with creases between them, as the fluid's steam has (|noise| is sharp where it passes a half)
+  float roll = 1.0 - abs(2.0 * vnoise3(q * 1.3 + 11.0) - 1.0);
+  n = mix(n, 1.0 - roll, 0.38);
+#endif
   float d = (body + (n - 0.5) * 1.9) * Z2.x;
 #if STEAM
   d *= smoothstep(0.0, 0.15, dome);   // no stray puffs past the dome, where the box would cut them square
@@ -115,15 +122,15 @@ void main() {
   for (int s = 0; s < ${STEPS}; s++) {
     vec3 g = fog(ro + rd * t, vI);
     if (g.x > 0.0) {
-      float a = (1.0 - exp(-g.x * 4.0 * dt)) * smoothstep(0.0, 0.25, g.x);
+      float a = (1.0 - exp(-g.x * DENSE * dt)) * smoothstep(0.0, 0.25, g.x);
       // white and lit where it is thick and high, cyan in its shade and low (covering: light added over the pale stone
       // goes cream)
 #if STEAM
       // warm white lit, grey in its rolls (the spray's colours): the dome's side toward the light, and the noise's bulges.
       // (no second fog() toward the light: it would double what the compiler has to inline)
       vec3 toP = (ro + rd * t - vec3(Z.x, Z.y, Z.z)) / vec3(Z.w, topOf(vI), Z.w);
-      float lit = dot(normalize(toP + 1e-4), vec3(-0.5, 0.72, -0.42)) + (g.z - 0.5) * 2.2;
-      vec3 fc = mix(vec3(0.42, 0.43, 0.49), vec3(1.16, 1.1, 1.01), smoothstep(-0.35, 1.0, lit));
+      float lit = dot(normalize(toP + 1e-4), vec3(-0.5, 0.72, -0.42)) + (g.z - 0.5) * 4.0;
+      vec3 fc = mix(vec3(0.42, 0.43, 0.49), vec3(1.16, 1.1, 1.01), smoothstep(-0.2, 1.15, lit));
 #else
       vec3 fc = mix(vec3(0.14, 0.42, 0.95), vec3(1.35, 1.5, 1.62), smoothstep(0.15, 0.75, g.x * 1.2 + g.y * 0.35));
 #endif

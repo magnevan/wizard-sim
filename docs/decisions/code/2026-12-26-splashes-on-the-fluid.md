@@ -11,6 +11,8 @@ topic: 3D view
 - `FluidCasts.takes` accepts those waves too. Each burns in a box that stays where it went off, so the caster's own spray keeps its box. A caster has two such boxes for each element: a second splash elsewhere leaves the first its smoke, and a third takes over the older one. When both have only just gone off, the third is painted as before, so none goes missing.
 - A Stone burst, and the Healing tremor, are a line of small rings in their own effects. The fluid draws the line as one burst out of a crack (`Blast.line`): it runs along the line as fast as the spines do and throws its flames up and a little to both sides, with ragged ends.
 - A rock carrying Fire, Frost, Water or Steam breaks in such a box too (`missile-hit.ts`), as wide as its outer ring and centred with it. Its own look keeps the flight, the chunks, sparks, drops and embers, the light and the floor. The Steam ball also keeps its white-hot end; the Fireball doesn't, because its gas turns to a brown disc in the middle of the new flames.
+- Water on yourself splashes in such a box, from the moment its bubble lands.
+- The Steam cloud stays a marched fog (`zone-fog.ts`), with rolls and creases in its shading to match the fluid's steam. It lasts for seconds, and a box would cost the same every frame of it.
 - The Healing tremor keeps a quarter of its leaves: with all of them the light couldn't be seen.
 
 **Rejected.** A Stone burst as a very narrow fan: the fire was pushed along and piled up as a ball at the far end, wider than what it hits. A box for each small ring of the line: five or more boxes for one cast.

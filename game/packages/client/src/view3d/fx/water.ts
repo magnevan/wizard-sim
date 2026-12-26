@@ -290,7 +290,8 @@ export class WaterFx {
       key: `${r.rec.tick}:${r.rec.who}:${r.kind}`, a: a - t0, clock: a, R: r.rec.r, douse, cx, cy, beadX: cx, beadY: cy,
       wetX: r.rec.x, wetY: r.rec.y, face: r.face, half: r.half, lead: 0,
     }, this.heightAt, lights);
-    if (!douse && this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a)) s.foam.mesh.visible = s.drops.mesh.visible = false;
+    // (on yourself, from when the bubble lands)
+    if (a >= t0 && this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a - t0)) s.foam.mesh.visible = s.drops.mesh.visible = false;
     return bi;
   }
 

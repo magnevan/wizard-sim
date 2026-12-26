@@ -82,7 +82,7 @@ export type Look = {
     wood: number; lean: number;
     /** the wood's bark and its cut ends (the walls' own ends on a house of logs) */
     bark: Tints; ends: Tints;
-    /** about how many stones lie half sunk beside a metre of wall */
+    /** how often stones lie in a clump at a corner and along a wall: 1 is at more than half of the corners, 0 none */
     stones: number;
     /** moss on those stones, and the caps of the mushrooms between them */
     moss?: Tints; mushrooms?: Tints;

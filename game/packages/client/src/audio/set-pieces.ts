@@ -89,9 +89,10 @@ export class SetPieces {
     if (sea && now.wave > was.wave && w.clock[0] - this.washed > waveEvery() / 2) { this.washed = w.clock[0]; out.push({ x: sea.x, y: sea.y, make: () => composeWave(r) }); }
     if (was.boots >= 0 && was.boots < BOOTS && now.boots >= BOOTS) { const i = c![CF.friends] - 1; if (i >= 0) out.push({ x: w.bodies.x[i], y: w.bodies.y[i], make: composeSoldiers }); }
     now.panes.forEach((hp, k) => {
-      const had = was.panes[k] ?? 0, a = w.walls, at = { x: (a.x1[k] + a.x2[k]) / 2, y: (a.y1[k] + a.y2[k]) / 2 };
-      if (hp && !had) out.push({ ...at, make: composePaneUp });
-      else if (hp && had - hp >= KNOCK) out.push({ ...at, make: () => composePaneHit(r) });
+      const had = was.panes[k] ?? 0, up = hp > 0 && !had;
+      if (!up && (!hp || had - hp < KNOCK)) return;
+      const a = w.walls;
+      out.push({ x: (a.x1[k] + a.x2[k]) / 2, y: (a.y1[k] + a.y2[k]) / 2, make: up ? composePaneUp : () => composePaneHit(r) });
     });
     now.wagons.forEach((p, k) => {
       if (p === was.wagons[k]) return;

@@ -262,7 +262,7 @@ describe('through the director', () => {
     const w = opening('court'), d = new SoundDirector(sink, seeded(1)), i = MAX_SEATS + 3, [x, y] = [w.bodies.x[0], w.bodies.y[0]];
     go(w);
     w.bodies.kind[i] = KIND.enemy; w.bodies.hp[i] = 10; w.bodies.arch[i] = ARCH.swarmer; w.bodies.x[i] = x + 1; w.bodies.y[i] = y;
-    w.events = [{ tick: 1, kind: 'hit', who: 0, src: i, x, y, amount: 8, look: 0 }, { tick: 1, kind: 'note', ev: EV.castBegins, who: i, x: x + 1, y, look: EL.fire }];
+    w.events = [{ tick: 1, kind: 'hit', who: 0, by: i, x, y, amount: 8, look: 0 }, { tick: 1, kind: 'note', ev: EV.castBegins, who: i, x: x + 1, y, look: EL.fire }];
     d.afterStep(w, (s) => s === 0); d.frame(w, near(w), 1);
     expect(plays.some((c) => /^goblin-hit-/.test(c))).toBe(true);
     expect(plays).toContain('caster-fire');

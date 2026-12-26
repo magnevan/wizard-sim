@@ -366,7 +366,8 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot || struck === 'zapped') return;
         const amount = e.amount ?? 0;
-        const by = (e.src ?? -1) >= MAX_SEATS && w.bodies.kind[e.src!] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[e.src!]] ?? null : null;
+        // (an enemy's own blow says who struck in `by`, not `src`)
+        const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);

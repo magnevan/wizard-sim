@@ -9,7 +9,7 @@
  * way they come. A camp that everybody walks away from is packed up. All of it lives in w.night and runs inside step().
  * why: design/2026-12-26-camp-anywhere, design/2026-12-26-make-camp
  */
-import { ARCH } from './archetypes';
+import { ARCH, standsBy } from './archetypes';
 import { BTN, CAMP_PRESS, type PlayerInput } from './input';
 import { SINK, T } from './config';
 import { HOUR } from './day';
@@ -119,7 +119,7 @@ export const cameBy = (w: World): number => (nightPhase(w) === NIGHT_PHASE.fight
 export function nightTrouble(w: World): boolean {
   const f = nightFire(w), b = w.bodies, t = w.trip!;
   if (!f) return false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.arch[i] !== ARCH.lamp && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && !standsBy(b.arch[i]) && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
   return false;
 }
 
@@ -241,7 +241,7 @@ export function campNo(w: World, i: number, at?: Float64Array): number {
   const n = w.night!, b = w.bodies, t = w.trip!, far = (m: Spot | undefined): number => (m ? len(b.x[i] - m.x, b.y[i] - m.y) : Infinity);
   if (nightPhase(w) !== NIGHT_PHASE.cold) return nightPhase(w) === NIGHT_PHASE.morning ? CAMP_NO.slept : CAMP_NO.camp;
   let near: number = CAMP_NO.yes;
-  for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && b.arch[k] !== ARCH.lamp && len(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
+  for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && !standsBy(b.arch[k]) && len(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
   if (near) return near;
   if (VILLAGES.some((id) => far(markerOf(w.def, id)) < NIGHT.village)) return CAMP_NO.village;
   if (!packHas(w, 'provisions')) return CAMP_NO.food;

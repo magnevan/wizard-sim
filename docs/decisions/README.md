@@ -127,6 +127,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
+- 2026-12-26 · [Enemy warnings on the ground are quiet, and small enemies have none](design/2026-12-26-quiet-warnings.md)
 - 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
 - 2026-12-25 · [Six new enemies, the dead and the sun cult, look like the goblins' neighbours](design/2026-12-25-the-dead-and-the-sun-cult.md)
 - 2026-12-24 · [Goblins who cast: one element each, and one touch of Arcane undoes them](design/2026-12-24-casters-that-cast.md)
@@ -249,6 +250,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Visuals and deaths
 
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
+- 2026-12-26 · [The Healing palm flows, the Healing spray shades its floor, and Opening has no orb](design/2026-12-26-healing-shade-and-no-orb.md)
 - 2026-12-25 · [The goblins fight with scrap and the academy's people with proper gear](design/2026-12-25-eight-new-weapons.md)
 - 2026-12-25 · [Water, Lightning, Cold, Earth and Life get new power sources, judged moving](design/2026-12-25-five-sources-in-motion.md)
 - 2026-12-25 · [The game has one art direction page, and power sources are "held, never touched"](design/2026-12-25-one-art-direction.md)
@@ -696,6 +698,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Tools, checks and tests
 
 - 2026-12-26 · [Moves are measured before anyone looks at them](code/2026-12-26-motion-check.md)
+- 2026-12-26 · [Reading a map writes nothing to the checkout](code/2026-12-26-reading-a-map-writes-nothing.md)
 - 2026-12-23 · [The game keeps a log of its lag spikes from boot](code/2026-12-23-spike-log.md)
 - 2026-12-22 · [An agent's playtest owns the page's clock](code/2026-12-22-playtest-clock.md)
 - 2026-12-22 · [A pull request's pictures live in a commit on its own branch that the next commit undoes](code/2026-12-22-pr-pictures-on-the-branch.md)

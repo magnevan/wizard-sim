@@ -509,6 +509,12 @@ export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rou
 export interface Blast { x: number; z: number; r: number; face: number; half: number; n: number }
 /** Seconds its front takes to reach a nova of one rune's radius (4.2 u); a bigger one takes longer, so fronts all run at one speed. */
 const RUN = 0.34, RUN_R = 4.2;
+/** How long (s) a nova or burst of radius r runs out for. */
+const runOf = (r: number): number => RUN * Math.min(3, Math.max(0.7, r / RUN_R));
+/** How far out (u) the front of a nova or burst of radius r is, q of its run in: what rides it keeps to this. */
+const frontAt = (r: number, q: number): number => 0.35 + (r - 0.35) * (1 - (1 - q) ** 1.3);
+/** The same, at `age` s. */
+export const blastFront = (r: number, age: number): number => frontAt(r, Math.min(1, Math.max(0, age / runOf(r))));
 
 /** What the air carries. Frost sinks and creeps, steam swells and rises, water falls; life is light, and only drifts. */
 export type Kind = 'fire' | 'frost' | 'steam' | 'water' | 'life';
@@ -650,7 +656,7 @@ export class FluidFlame {
   step(r: THREE.WebGLRenderer, dt: number, spray: JetIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor = 0, kind: Kind = 'fire', ground: Ground | null = null): void {
     const S = this.S;
     let b = this.blast;
-    const run = b ? RUN * Math.min(3, Math.max(0.7, b.r / RUN_R)) : 1;
+    const run = b ? runOf(b.r) : 1;
     if (b && (this.blastAge += dt) > run) b = this.blast = null;
     if (KINDS[S.uKind.value] !== kind) { const keepB = b, age = this.blastAge; this.clear(r); this.blast = keepB; this.blastAge = age; S.uKind.value = KINDS.indexOf(kind); }
     const alight = kind === 'fire' && bodies.some((x) => x.burn), seeping = !!ground && (!!ground.at || alight || !!ground.emits?.length), fine = ground?.cell ?? CELL;
@@ -666,9 +672,9 @@ export class FluidFlame {
     const cell = S.uCell.value, was = S.uOrg.value.clone(), size = WIND.n.clone().multiplyScalar(cell);
     // its front runs out by itself, also while its caster already sprays
     if (b) {
-      const q = this.blastAge / run, left = 1 - q;
-      S.uBl.value.set(b.x, b.z, 0.35 + (b.r - 0.35) * (1 - left ** 1.3), 1 - THREE.MathUtils.smoothstep(q, 0.65, 1));
-      S.uBlA.value.set(b.face, b.half, ((b.r - 0.35) * 1.3 * left ** 0.3) / run, LOOK.crest * (0.8 + 0.12 * b.n));
+      const q = this.blastAge / run;
+      S.uBl.value.set(b.x, b.z, frontAt(b.r, q), 1 - THREE.MathUtils.smoothstep(q, 0.65, 1));
+      S.uBlA.value.set(b.face, b.half, ((b.r - 0.35) * 1.3 * (1 - q) ** 0.3) / run, LOOK.crest * (0.8 + 0.12 * b.n));
     }
     if (spray) {
       S.uJet.value = 1;

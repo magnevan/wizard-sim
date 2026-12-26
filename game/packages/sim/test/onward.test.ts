@@ -36,7 +36,7 @@ describe('the way on', () => {
     expect([n.seats.runes[0], n.seats.runes[N_EL], n.seats.runes[1]]).toEqual([0.5, 0, w.seats.runes[1]]);
     expect([packHas(n, 'provisions'), packHas(n, 'coin')]).toEqual([packHas(w, 'provisions'), packHas(w, 'coin')]);
     expect(n.day!.pos[0]).toBeCloseTo(w.day!.pos[0], 2);
-    expect(onwardDark(n)).toBeGreaterThan(0.9); still(n, 2); expect(onwardDark(n)).toBe(0);
+    expect(onwardDark(n)).toBeGreaterThan(0.9); for (const i of [0, 1]) n.bodies.x[i] += 30; still(n, 2); expect(onwardDark(n)).toBe(0);
     const greedy = createWorld(9, 1, { room: 'trip', party: { v: 1, pools: {}, road: [road[0].map(() => 65535), [65535, 65535, 65535, 65535], [1, 2]] } }), fresh = land(1);
     expect([...greedy.seats.runes]).toEqual([...fresh.seats.runes]); expect(greedy.bodies.hp[0]).toBe(fresh.bodies.maxHp[0]);
   });

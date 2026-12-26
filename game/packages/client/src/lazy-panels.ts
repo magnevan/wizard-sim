@@ -75,7 +75,7 @@ export class TuneSlot extends PanelSlot<TunePanel> {
     }, true);
     addEventListener('pointerdown', (e) => {
       if (!this.covering || this.above() || !(e.target instanceof Element) || this.real!.rootEl!.contains(e.target)) return;
-      if (e.target.closest('.dbg-bar')) return; // the panels' own buttons: Tune's shuts it on the click
+      if (e.target.closest('.dbg-bar, .report-notice')) return; // the panels' own buttons (Tune's shuts it on the click), and a report's notice
       e.preventDefault(); e.stopImmediatePropagation();
       this.toggle();
     }, true);

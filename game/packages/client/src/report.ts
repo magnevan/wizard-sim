@@ -1,13 +1,16 @@
 /**
  * The report box: F8, and F9 on a build with no pins (lazy-panels.ts ReportSlot), or the Esc menu's "Report a problem".
- * A box opens over the game with the frame as it was; the player writes a line and Enter sends it with the match log
- * (report-send.ts), which they can read first and leave the picture out of. "Save a copy" keeps the same file; "GitHub
+ * A box opens over the game with the frame as it was; the player writes a line and Enter closes it and sends the line
+ * with the match log (report-send.ts) while play goes on (report-outbox.ts); they can read what goes first and leave
+ * the picture out. "Save a copy" keeps the same file; "GitHub
  * issue" opens one pre-filled, with the picture on the clipboard, for whoever keeps the backlog (docs/tasks.md). With
  * nowhere to send to, Enter opens the issue.
  */
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import type { MatchLogFile } from './match-log';
-import { gzip, makeReport, newReportId, reportText, reportUrl, sendReport, type About, type ReportFile } from './report-send';
+import { Outbox } from './report-outbox';
+import { css, el, saveReport } from './report-parts';
+import { makeReport, newReportId, reportText, reportUrl, type About, type ReportFile } from './report-send';
 
 const REPO = 'https://github.com/magnevan/wizard-sim';
 
@@ -19,18 +22,6 @@ export interface ReportHost {
   shot(): HTMLCanvasElement | null;
   /** The box opened or closed (let go of held keys). */
   onToggle(open: boolean): void;
-}
-
-const css = {
-  field: 'width:100%;box-sizing:border-box;resize:vertical;background:#0f0d18;color:#fff;border:1px solid #3c3552;padding:6px;font:inherit;',
-  button: 'background:#2b2540;color:#e6e0ff;border:1px solid #4a4266;padding:4px 10px;font:inherit;cursor:pointer;',
-  main: 'background:#ffd860;color:#1a1726;border:1px solid #ffd860;padding:4px 14px;font:inherit;font-weight:600;cursor:pointer;',
-};
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  e.style.cssText = style; e.textContent = text;
-  return e;
 }
 
 /** What was on when the box opened. */
@@ -50,9 +41,7 @@ export class ReportBox {
   private issueButton = el('button', css.button, 'GitHub issue');
   private says = el('span', '');
   private taken: Taken | null = null;
-  private busy = false;
-  /** Sent: the timer that closes the box, a moment after it says so (0: none). */
-  private leaving = 0;
+  private outbox = new Outbox();
 
   constructor(private host: ReportHost) {
     this.field.rows = 3;
@@ -77,7 +66,7 @@ export class ReportBox {
     save.addEventListener('click', () => void this.save());
     this.issueButton.addEventListener('click', () => this.issue());
     cancel.addEventListener('click', () => this.hide());
-    this.field.addEventListener('input', () => { if (!this.busy && !this.leaving) this.status.textContent = ''; if (this.text.style.display !== 'none') void this.preview(); });
+    this.field.addEventListener('input', () => { this.status.textContent = ''; if (this.text.style.display !== 'none') void this.preview(); });
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
     document.body.appendChild(this.root);
   }
@@ -103,8 +92,6 @@ export class ReportBox {
   show(text = ''): void {
     if (this.open) return;
     this.open = true;
-    clearTimeout(this.leaving);
-    this.leaving = 0;
     // taken now: online the match goes on under the box
     const shot = this.host.shot();
     this.taken = {
@@ -115,7 +102,6 @@ export class ReportBox {
     this.img.style.display = this.pictureRow.style.display = this.taken.picture ? 'block' : 'none';
     this.withPicture.checked = true;
     this.text.style.display = 'none';
-    this.setBusy(false);
     this.sendButton.textContent = reportUrl() ? 'Send (Enter)' : 'Open a GitHub issue (Enter)';
     this.issueButton.style.display = reportUrl() ? '' : 'none';
     this.says.textContent = reportUrl()
@@ -132,14 +118,11 @@ export class ReportBox {
   hide(): void {
     if (!this.open) return;
     this.open = false;
-    clearTimeout(this.leaving);
     this.taken = null;
     this.root.style.display = 'none';
     this.field.blur();
     this.host.onToggle(false);
   }
-
-  private setBusy(on: boolean): void { this.busy = on; this.sendButton.disabled = on; this.sendButton.style.opacity = on ? '0.5' : '1'; }
 
   private async report(): Promise<ReportFile> {
     const t = this.taken!;
@@ -151,7 +134,7 @@ export class ReportBox {
     if (this.taken === t) this.text.textContent = reportText(r);
   }
 
-  private enter(): void { if (reportUrl()) void this.send(); else this.issue(); }
+  private enter(): void { if (reportUrl()) this.send(); else this.issue(); }
 
   private wrote(): boolean {
     if (this.field.value.trim()) return true;
@@ -159,30 +142,16 @@ export class ReportBox {
     return false;
   }
 
-  private async send(): Promise<void> {
-    if (this.busy || !this.wrote()) return;
-    const t = this.taken!;
-    this.setBusy(true);
-    this.status.textContent = 'Sending…';
-    let said: string, sent = false;
-    try {
-      await sendReport(await this.report(), this.withPicture.checked ? t.picture : null);
-      said = `Sent, thank you. It is report ${t.id}.`; sent = true;
-    } catch (err) { said = `Not sent: ${(err as Error).message}. Try again, or press Save a copy and send the file yourself.`; }
-    if (this.taken !== t) return; // closed meanwhile (and perhaps opened again)
-    this.status.textContent = said;
-    if (sent) this.leaving = window.setTimeout(() => this.hide(), 2500); else this.setBusy(false);
+  /** Closes the box; the report goes in the background, with a notice of its own. */
+  private send(): void {
+    if (!this.wrote()) return;
+    void this.outbox.send(this.report(), this.withPicture.checked ? this.taken!.picture : null);
+    this.hide();
   }
 
-  /** The whole report as a file (scripts/read-report.mjs reads it), without the picture. */
   private async save(): Promise<void> {
-    const t = this.taken!, r = await this.report();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([await gzip(JSON.stringify(r))] as BlobPart[], { type: 'application/gzip' }));
-    a.download = `wizard-sim-${r.id}.json.gz`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    if (this.taken === t) this.status.textContent = `Saved as ${a.download}.`;
+    const t = this.taken, name = await saveReport(await this.report());
+    if (this.taken === t) this.status.textContent = `Saved as ${name}.`;
   }
 
   /** A new issue on the game's repo, pre-filled; the picture goes on the clipboard, for Ctrl+V on its page. */

@@ -499,7 +499,7 @@ export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, of
 /** Tiredness on the roads through the wilds (tired.ts), counted from 0, rested, to 1. why: design/2026-12-26-tiredness-on-the-road */
 export const TIRED = {
   /** u of road, or runes cast in fights by each wizard, that alone would take a rested party all the way to 1. */
-  travel: 1550, casts: 410,
+  travel: 1700, casts: 450,
   /** u round a wizard they can walk about in without getting anywhere: about a screen. */
   ring: 14,
   /** How far along you are tired, and the regen from there on. */

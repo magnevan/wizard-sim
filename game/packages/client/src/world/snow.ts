@@ -24,6 +24,13 @@ export const SNOW_U = {
   snWayBox: { value: new THREE.Vector4(0, 0, -1, -1) },
 };
 
+/** Does snow lie at scene point (x, z)? snowField's shape in the shader below, at ground height, without its soft edges. */
+export function snowLies(x: number, z: number): boolean {
+  const k = SNOW_U.snK.value, yard = SNOW_U.snYard.value, pit = SNOW_U.snPit.value, thaw = SNOW_U.snThaw.value;
+  return k.x > 0.5 && x < k.z && z > SNOW_U.snEnds.value.z - 4 && Math.hypot(x - k.z, z - k.w) < k.y - 4 && Math.hypot(x - yard.x, z - yard.y) > yard.z + 0.6
+    && (x > pit.y || z > pit.w) && (thaw.z <= 0 || Math.hypot(x - thaw.x, z - thaw.y) > thaw.z - 7);
+}
+
 /** Needs clN (drift-shade.ts NOISE_GLSL). */
 export const SNOW_GLSL = /* glsl */ `
 uniform vec4 snK, snEnds, snThaw, snPit, snWayBox; uniform vec3 snYard, snQuay; uniform vec2 snWay[${SNOW_WAY}];

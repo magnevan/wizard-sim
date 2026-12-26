@@ -14,7 +14,8 @@ import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
 import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
-import { GROUND_U, setGrassPushers } from '../world/kit-ground';
+import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
+import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
@@ -259,7 +260,13 @@ export class View3D implements GameView {
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
   private shadowAsk = 4096;
-  sound: SoundDirector | null = null;
+  private heard: SoundDirector | null = null;
+  get sound(): SoundDirector | null { return this.heard; }
+  /** The sound it drives, which asks it what lies under a wizard's feet. */
+  set sound(s: SoundDirector | null) {
+    this.heard = s;
+    if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.heightAt(X, Z)); };
+  }
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;
   readonly caught = { missiles: 0, channels: 0, casts: 0 };

@@ -4,6 +4,7 @@ import { BANK } from '../src/audio/bank.gen';
 import { CampSounds } from '../src/audio/camp-sounds';
 import { CRY, Cries } from '../src/audio/cries';
 import { JobSounds } from '../src/audio/job-sounds';
+import { buildGround, underfootAt } from '../src/world/kit-ground';
 import * as recipes from '../src/audio/recipes';
 import { seeded, type Listener } from '../src/audio/variation';
 
@@ -110,4 +111,21 @@ it('every clip these sounds name is in the bank', () => {
   expect(made.length).toBeGreaterThan(20);
   for (const [, make] of made) for (let n = 0; n < 24; n++) for (const l of (make as () => recipes.Plan)().layers) if (!have.has(l.clip)) missing.add(l.clip);
   expect([...missing]).toEqual([]);
+});
+
+describe('steps by the ground', () => {
+  it('a wizard steps on grass, a worn path, the forest floor, paving and into water as they lie', () => {
+    const square = (x0: number, x1: number): number[][][][] => [[[[x0, 0], [x1, 0], [x1, 10], [x0, 10], [x0, 0]]]];
+    buildGround([{ t: 'A', id: 'a', h: 0, mat: 'meadow', polys: square(0, 20) }, { t: 'B', id: 'b', h: 0, mat: 'woods', polys: square(20, 30) },
+      { t: 'C', id: 'c', h: 0, mat: 'flags', polys: square(30, 40) }, { t: 'D', id: 'd', h: 0, mat: 'water', polys: square(40, 50) }] as never,
+    [{ p: 'ground.wear', x: 0, y: 0, pts: [[14, 0], [14, 10]], w: 2 }] as never, () => undefined);
+    expect([5, 14, 25, 35, 45, 90].map((x) => underfootAt(x, 5))).toEqual(['grass', 'dirt', 'leaves', 'stone', 'water', 'stone']);
+    expect(underfootAt(5, 5, 1)).toBe('stone'); // (up on a flight of steps)
+  });
+  it('fallen leaves lie under a tree in a meadow', () => {
+    const square = (x0: number, x1: number): number[][][][] => [[[[x0, 0], [x1, 0], [x1, 40], [x0, 40], [x0, 0]]]];
+    buildGround([{ h: 0, mat: 'meadow', polys: square(0, 40) }] as never,
+      [{ p: 'setpiece.tree-oak', x: 10, y: 20, rot: 0 }] as never, () => ({ footprint: [1, 1], height: 8 }));
+    expect([[12, 20], [32, 20]].map(([x, z]) => underfootAt(x, z))).toEqual(['leaves', 'grass']);
+  });
 });

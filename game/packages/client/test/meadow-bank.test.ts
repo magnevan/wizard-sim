@@ -21,8 +21,15 @@ describe('the grassy banks along a country scene\'s low steps', () => {
     expect(more).toHaveLength(0);
     expect(run.pts.some((p) => p.y > 19.9 && p.x > 7.5 && p.x < 12.5)).toBe(false);
   });
+  it('run on where one level lies in two floors', () => {
+    const half = (x0: number, x1: number) => ({ ...HIGH, polys: [[[[x0, 0], [x1, 0], [x1, 20], [x0, 20]]]] });
+    // (a floor between them may show no more than one point of edge)
+    const runs = bankRuns([half(0, 9), half(9, 10), half(10, 20)], [], over(1.5));
+    expect(runs).toHaveLength(1); expect(runs[0].pts[0]).toEqual(runs[0].pts[runs[0].pts.length - 1]);
+  });
   it('stay low within a body\'s breadth of the edge, and face up', () => {
     const [m] = bankMeshes(bankRuns([HIGH], [], over(1.5)), new THREE.MeshBasicMaterial(), () => 1);
+    expect(m.userData.noFade).toBe(true);
     m.updateMatrixWorld();
     const ray = new THREE.Raycaster(new THREE.Vector3(10, 10, 20.5), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObject(m)[0];
     expect(hit.point.y).toBeGreaterThan(0); expect(hit.point.y).toBeLessThan(0.8);

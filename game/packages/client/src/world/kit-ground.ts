@@ -1357,7 +1357,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   #endif
   // a country meadow lies in big calm patches, straw-coloured where it is dry and olive in the hollows
   if (grCountry > 0.5) {
-    float dry = smoothstep(0.44, 0.7, lwN(p * vec2(0.1, 0.2) + 87.0) * 0.65 + lwN(p * vec2(0.22, 0.44) + 5.0) * 0.35);
+    float dry = smoothstep(0.49, 0.78, lwN(p * vec2(0.1, 0.2) + 87.0) * 0.65 + lwN(p * vec2(0.22, 0.44) + 5.0) * 0.35);
     vec3 plain = vec3(dot(c, vec3(0.3, 0.59, 0.11)));
     #ifdef GR_CARD
     float straw = 0.0;   // (a tuft on trodden earth is dry grass too)

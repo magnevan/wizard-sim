@@ -30,7 +30,7 @@ const onRamp = (x: number, y: number, r: BankRamp): boolean => {
 export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[], groundAt: GroundAt): BankRun[] {
   const out: BankRun[] = [];
   for (const f of floors) {
-    if (f.mat !== 'meadow' && f.mat !== 'woods') continue;
+    if (f.mat !== 'meadow') continue;
     for (const poly of f.polys) for (const ring0 of poly) {
       const ring = ring0.length > 1 && ring0[0][0] === ring0[ring0.length - 1][0] && ring0[0][1] === ring0[ring0.length - 1][1] ? ring0.slice(0, -1) : ring0;
       const pts: { x: number; y: number; ox: number; oy: number; drop: number }[] = [];
@@ -47,7 +47,8 @@ export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[
             if (g !== null && f.h - g > BANK_LOW.drop[0] && f.h - g < BANK_LOW.drop[1]) { drop = f.h - g; s = side; }
           }
           if (ramps.some((r) => onRamp(x, y, r))) drop = 0;
-          pts.push({ x, y, ox: nx * s, oy: ny * s, drop });
+          // (each edge's own two ends too, or the bank cuts across a corner and the slab's shows through)
+          for (const v of [...(k ? [] : [0.02 / n]), u, ...(k < n - 1 ? [] : [1 - 0.02 / n])]) pts.push({ x: a[0] + (b[0] - a[0]) * v, y: a[1] + (b[1] - a[1]) * v, ox: nx * s, oy: ny * s, drop });
         }
       });
       if (!pts.some((p) => p.drop > 0)) continue;
@@ -56,14 +57,32 @@ export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[
       let run: BankRun['pts'] = [];
       for (const p of [...turned, null]) {
         if (p?.drop) { run.push(p); continue; }
-        // (each end runs on a little, into the next piece of the same level's edge)
-        if (run.length > 1) {
-          const past = (e: BankRun['pts'][0], i: BankRun['pts'][0]) => { const l = Math.hypot(e.x - i.x, e.y - i.y) || 1; return { ...e, x: e.x + ((e.x - i.x) / l) * 0.8, y: e.y + ((e.y - i.y) / l) * 0.8 }; };
-          out.push({ h: f.h, pts: gap < 0 ? run : [past(run[0], run[1]), ...run, past(run[run.length - 1], run[run.length - 2])] });
-        }
+        if (run.length) out.push({ h: f.h, pts: run });
         run = [];
       }
     }
+  }
+  return joined(out);
+}
+
+/** The runs, one where a piece of a level's edge ends and the next begins (its ground lies in several floors), and each loose end run on a little. */
+function joined(runs: BankRun[]): BankRun[] {
+  const near = (a: BankRun['pts'][0], b: BankRun['pts'][0]) => Math.hypot(a.x - b.x, a.y - b.y) < BANK_LOW.step * 1.8, out: BankRun[] = [], left = [...runs];
+  while (left.length) {
+    const r = { h: left[0].h, pts: [...left[0].pts] }; left.shift();
+    for (let again = true; again;) {
+      again = false;
+      for (let q = 0; q < left.length && !again; q++) {
+        const o = left[q]; if (o.h !== r.h) continue;
+        if (near(r.pts[r.pts.length - 1], o.pts[0])) r.pts.push(...o.pts); else if (near(o.pts[o.pts.length - 1], r.pts[0])) r.pts.unshift(...o.pts); else continue;
+        left.splice(q, 1); again = true;
+      }
+    }
+    const p = r.pts, m = p.length - 1;
+    if (!m) continue;
+    const past = (e: BankRun['pts'][0], i: BankRun['pts'][0]) => { const l = Math.hypot(e.x - i.x, e.y - i.y) || 1; return { ...e, x: e.x + ((e.x - i.x) / l) * 0.8, y: e.y + ((e.y - i.y) / l) * 0.8 }; };
+    if (m > 3 && near(p[0], p[m])) { if (p[0].x !== p[m].x || p[0].y !== p[m].y) p.push({ ...p[0] }); } else r.pts = [past(p[0], p[1]), ...p, past(p[m], p[m - 1])];
+    out.push(r);
   }
   return out;
 }
@@ -73,9 +92,10 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
   const tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[] }>(), R = CUT.length + 1;
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
+    const m = pts.length - 1, round = m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y;   // (a run closed on its first point is smoothed across it)
     const way = pts.map((_, i) => {
       let x = 0, y = 0;
-      for (let k = -3; k <= 3; k++) { const p = pts[Math.min(pts.length - 1, Math.max(0, i + k))], w = 4 - Math.abs(k); x += p.ox * w; y += p.oy * w; }
+      for (let k = -3; k <= 3; k++) { const p = pts[round ? (i + k + m) % m : Math.min(m, Math.max(0, i + k))], w = 4 - Math.abs(k); x += p.ox * w; y += p.oy * w; }
       const l = Math.hypot(x, y) || 1; return [x / l, y / l];
     });
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -105,6 +125,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     // (the floors' materials read a uv; the ground's own look goes by the place in the world)
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((t.pos.length / 3) * 2), 2));
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bank';
+    m.userData.noFade = true;   // (ground: never in the way, so never a fading copy of its material)
     return m;
   });
 }

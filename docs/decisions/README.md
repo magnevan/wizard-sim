@@ -615,6 +615,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-26 · [Playing with a friend starts two copies, and the invite link points at the friend's](code/2026-12-26-play-with-a-friend.md)
 - 2026-12-26 · [A failed load reloads the page once, then asks the player](code/2026-12-26-reload-on-failed-load.md)
 - 2026-12-25 · [A live game master through the dev server](code/2026-12-25-live-game-master.md)
 - 2026-12-24 · [A left press held on the HUD becomes a walk](code/2026-12-24-a-held-press-is-a-walk.md)

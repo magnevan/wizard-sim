@@ -32,7 +32,7 @@ const shown = (text, script) => [...text.matchAll(script ? /\bshows:[ \t]*(.+)/g
 const CALLS = /\bcurl\b|\bwget\b|requests\.|urlopen|fetch\(|Invoke-(RestMethod|WebRequest)/;
 const SENDS = /\bPOST\b|--data|--json|--form|\s-[dF]|-Body\b/;
 const ATTACHES = /DataTransfer|\.files\s*=(?!=)|insertText|\.(value|textContent|innerText)\s*=(?!=)/;
-const NO_MODEL = /\b(remesh|rig|rigs|rigged|animat\w*|stop|download|cancel)\b/i;   // asks for something that makes no new model
+const NO_MODEL = /^\s*(stop|cancel|download)\b|\b(remesh|rig|rigs|rigged|animat\w*)\b/i;   // asks for something that makes no new model
 const makes = (tool) => /meshy/i.test(tool.split('__')[1] ?? '') && /3d|generat|creat/i.test(tool.split('__')[2] ?? '') && !/anim|rig|remesh|retexture|list|get|check/i.test(tool.split('__')[2]);
 
 /** Why this tool call is refused, or null. `state.said` is what --shows was last given; `state.tabs` the browser tabs on

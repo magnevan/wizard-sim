@@ -15,7 +15,6 @@
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, settledLand } from './settled';
-import { optOn } from '../dev-options';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
@@ -45,7 +44,7 @@ export const GROUND_U = {
   /** the ground's three per-cell maps in one texture (buildGround), so its shaders spend one texture unit on them: rows
    * 0..ny the map (R worn, G long grass, B contact shade, A distance from hard ground), then the dirt map, then the flowers' spill */
   grOn: { value: 0 }, grMap: { value: null as THREE.Texture | null },
-  /** how many bands grMap has: 3, or 5 on a land that has settled (settled.ts): its slope (RG, level at 0.5), fallen leaves (B), moss (A), then how damp it is (R) */
+  /** how many bands grMap has: 3, or 5 on a land that has settled (settled.ts): its slope (RG, level at 0.5), fallen leaves (B), moss (A), then how damp it is (R). Those two lie in a second column, beside the first three: a wide land's five in one would be taller than some graphics cards take */
   grBn: { value: 3 },
   /** 1 where what stands on the ground takes its colour at the foot (settled.ts SETTLED_FEET) */
   grFeet: { value: 0 },
@@ -750,11 +749,14 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
   GROUND_U.grDirt.value?.dispose(); GROUND_U.grDirt.value = dt;
-  const bands = old ? 5 : 3, all = new Uint8Array(N * 4 * bands);
-  all.set(px, 0); all.set(dp, N * 4); all.set(fpx, N * 8);
-  if (old) for (let q = 0, o = N * 12; q < N; q++) { all[o++] = old.slopeX[q]; all[o++] = old.slopeY[q]; all[o++] = old.leaves[q]; all[o++] = old.moss[q]; all[N * 16 + q * 4] = old.damp[q]; }
+  const bands = old ? 5 : 3, cols = old ? 2 : 1, all = new Uint8Array(N * 12 * cols), W4 = nx * 4;
+  if (!old) { all.set(px, 0); all.set(dp, N * 4); all.set(fpx, N * 8); }
+  else for (let j = 0; j < ny; j++) {
+    [px, dp, fpx].forEach((b, k) => all.set(b.subarray(j * W4, (j + 1) * W4), (k * ny + j) * W4 * 2));
+    for (let i = 0, q = j * nx, o = j * W4 * 2 + W4, d = (ny + j) * W4 * 2 + W4; i < nx; i++, q++, d += 4) { all[o++] = old.slopeX[q]; all[o++] = old.slopeY[q]; all[o++] = old.leaves[q]; all[o++] = old.moss[q]; all[d] = old.damp[q]; }
+  }
   GROUND_U.grBn.value = bands; GROUND_U.grFeet.value = old ? 1 : 0;
-  const t = new THREE.DataTexture(all, nx, ny * bands, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const t = new THREE.DataTexture(all, nx * cols, ny * 3, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   GROUND_U.grMap.value?.dispose();
   GROUND_U.grMap.value = t; GROUND_U.grO.value.set(x0, y0); GROUND_U.grS.value.set(nx * CELL, ny * CELL); GROUND_U.grOn.value = 1;
@@ -840,13 +842,14 @@ vec2 grDx = vec2(0.0), grDy = vec2(0.0);
 // grMap's bands at p: 0 the map, 1 the dirt map (filtered and clamped to the band's edge, as when each had a texture of
 // its own), and the flowers' spill (nearest)
 vec4 grBand(vec2 p, float b) {
-  vec2 n = vec2(textureSize(grMap, 0)) / vec2(1.0, grBn), t = clamp((p - grO) / grS * n, vec2(0.5), n - 0.5);
-  return textureLod(grMap, vec2(t.x / n.x, (t.y + b * n.y) / (grBn * n.y)), 0.0);
+  float w = grBn > 3.5 ? 2.0 : 1.0, k = step(2.5, b);
+  vec2 n = vec2(textureSize(grMap, 0)) / vec2(w, 3.0), t = clamp((p - grO) / grS * n, vec2(0.5), n - 0.5);
+  return textureLod(grMap, vec2((t.x + k * n.x) / (w * n.x), (t.y + (b - 3.0 * k) * n.y) / (3.0 * n.y)), 0.0);
 }
 // a settled land's band (settled.ts): xy its slope along x and z, z its leaves, w its moss; nothing on any other
 vec4 grSettledAt(vec2 p) { if (grOn < 0.5 || grBn < 3.5) return vec4(0.0); vec4 v = grBand(p, 3.0); return vec4((v.xy - 0.502) * 1.25, v.zw); }
 vec4 grSpillAt(vec2 p) {
-  ivec2 n = textureSize(grMap, 0) / ivec2(1, int(grBn)), c = clamp(ivec2(floor((p - grO) / grS * vec2(n))), ivec2(0), n - 1);
+  ivec2 n = textureSize(grMap, 0) / ivec2(grBn > 3.5 ? 2 : 1, 3), c = clamp(ivec2(floor((p - grO) / grS * vec2(n))), ivec2(0), n - 1);
   return texelFetch(grMap, c + ivec2(0, 2 * n.y), 0);
 }
 float lwH(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
@@ -2080,7 +2083,7 @@ export function cloudedAs(from: THREE.Material, to: THREE.Material): void {
 }
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
 export function cloudify(root: THREE.Object3D) {
-  const feet = optOn('settled');
+  const feet = !!settledLand();
   root.traverse((o) => {
     const mats = (o as THREE.Mesh).material;
     if (!mats) return;

@@ -33,10 +33,12 @@ describe('settled land', () => {
     expect(worn(25, 19)).toBe(255);
     expect(worn(85, 66)).toBeLessThan(40);
   });
-  it('weathers a dark town wetter and less trodden than a village on a road', () => {
+  it('weathers a dark town wetter, more open and less trodden than a village on a road', () => {
     const dark = settle(village('dark-town'), 'v'), road = settle(village('road-village'), 'v');
     expect(sum(dark.planes[6])).toBeGreaterThan(sum(road.planes[6]) * 1.3);
-    expect(sum(dark.planes[0])).toBeLessThan(sum(road.planes[0]));
+    const trodden = (s: typeof dark): number => s.planes[0].filter((v) => v > 200).length, open = (s: typeof dark): number => s.planes[0].filter((v) => v > 120).length;
+    expect(trodden(dark)).toBeLessThan(trodden(road));
+    expect(open(dark)).toBeGreaterThan(open(road));
   });
   it('was made for the road as it is now', async () => {
     const file = readFileSync(at('public/settled/trip.bin')), s = await readSettled(new Uint8Array(file).buffer), kit = JSON.parse(readFileSync(at('src/world/kit-trip.json'), 'utf8')) as { floors: { polys: number[][][][] }[] };

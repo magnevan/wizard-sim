@@ -78,6 +78,9 @@ jobs:
           path: game/packages/client/public/lands
       # (roads somebody was sent a link to: their addresses keep working, and "A road nobody has walked" never rolls them)
       - run: shopt -s nullglob; mkdir -p packages/client/public/lands; for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
+      # (their weather, and that of any land dealt without it; the game has them without if this fails)
+      - run: node ../tools/wilds/settle.mjs --lands
+        continue-on-error: true
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -2,6 +2,7 @@
  * Lets a compiled land settle round what stands on it: years of rain, feet and falling leaves, worked out once here so the game
  * only reads the outcome (world/settled.ts).
  *   node tools/wilds/settle.mjs trip [trip2 ...]      # reads world/kit-<scene>.json, writes game/packages/client/public/settled/<scene>.bin
+ *   node tools/wilds/settle.mjs --lands            # every dealt land beside the page that hasn't settled yet (public/lands/<id>.json): writes <id>.bin next to it
  * Run it after compile.py. How the weather goes where, by the people who built there: weathering.json.
  *   rain   drops run downhill, cut bare soil and drop it where they slow or meet a wall; eaves drip a line along the walls
  *   feet   people take the easiest way between the doors, the well and the road, and an easy way is one already trodden
@@ -214,7 +215,7 @@ export function settle(kit, name = '') {
     // (the worked ground ends softly, far from any road)
     const edge = Math.min(1, Math.max(1 - smooth(REACH - 12, REACH - 2, near[q]), pull[q])), lift = Math.max(0, wide[q] - wear[q]);
     // (inside a house it is all bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
-    put(0, q, house[q] ? 1 : (Math.min(1, wear[q]) ** 0.6 * 0.95 + barren(q) + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
+    put(0, q, house[q] ? 1 : Math.max(barren(q), Math.min(1, wear[q]) ** 0.6 * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
     put(1, q, ((sd[q] < 1.2 ? 0.75 * (1 - Math.max(0, sd[q]) / 1.2) : 0) + lift * 2.2 + flow[q] * 0.35 - wear[q] * 2) * edge);
     put(2, q, 0.5 + ((S[q + 1] - S[q - 1]) / (2 * CELL)) * 0.8 * edge); put(3, q, 0.5 + ((S[q + nx] - S[q - nx]) / (2 * CELL)) * 0.8 * edge);
     put(4, q, leaves[q] * 0.75 * edge * (house[q] ? 0 : 1)); put(5, q, moss[q] * edge); put(6, q, damp[q] * edge);
@@ -225,8 +226,10 @@ export function settle(kit, name = '') {
 /** The file the game reads: a line of JSON, then the planes one after another, deflated. */
 export const pack = (s) => Buffer.concat([Buffer.from(`${JSON.stringify({ v: 1, cell: CELL, nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, planes: PLANES })}\n`), deflateRawSync(Buffer.concat(s.planes), { level: 9 })]);
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of process.argv.slice(2)) {
-  const t = performance.now(), s = settle(JSON.parse(fs.readFileSync(path.join(CLIENT, `src/world/kit-${name}.json`), 'utf8')), name), out = path.join(CLIENT, 'public/settled', `${name}.bin`), file = pack(s);
+const LANDS = path.join(CLIENT, 'public/lands'), unsettled = () => (fs.existsSync(LANDS) ? fs.readdirSync(LANDS).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).filter((id) => !fs.existsSync(path.join(LANDS, `${id}.bin`))) : []);
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of process.argv.slice(2).flatMap((a) => (a === '--lands' ? unsettled() : [a]))) {
+  const dealt = /^land[0-9a-f]{8}$/.test(name), read = JSON.parse(fs.readFileSync(dealt ? path.join(LANDS, `${name}.json`) : path.join(CLIENT, `src/world/kit-${name}.json`), 'utf8'));
+  const t = performance.now(), s = settle(dealt ? read.kit : read, name), out = path.join(dealt ? LANDS : path.join(CLIENT, 'public/settled'), `${name}.bin`), file = pack(s);
   fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, file);
   console.log(`${name}: ${s.nx} x ${s.ny} cells, ${s.notes.cells} worked round ${s.notes.places} places, ${s.notes.trees} trees, ${Math.round(file.length / 1024)} KB, ${((performance.now() - t) / 1000).toFixed(1)} s`);
   if (process.env.LOOK) fs.writeFileSync(process.env.LOOK, Buffer.concat(s.planes));

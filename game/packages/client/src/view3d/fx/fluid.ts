@@ -282,9 +282,12 @@ void main() {
   ivec3 s = ivec3(round(uShift * FINE)), i = ivec3(floor(q - 0.5));
   // most of the box is empty air: nothing came here, nothing is lit here, so nothing is worked out (this is most of the cost saved)
   vec2 j = jet(w);
-  float src = (1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
+  float thread = WET ? streaks(w - uNoz, 0.45, uTime * uSpeed) : 0.0, loose = smoothstep(0.3, 2.5, j.x);
+  if (WET) j.y += loose * (0.75 - 1.1 * thread);
+  float src = (WET ? 1.0 - smoothstep(0.3, 1.05, j.y) * mix(0.6, 1.0, smoothstep(0.95, 1.05, j.y)) : 1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
   vec4 fwd = cellOf(tFwd, c, HN, HT);
   vec3 bo; float bl = blast(w, bo) * uBl.w * (1.0 - lee(w));
+  if (WET && bl > 0.0) bl *= smoothstep(0.22, 0.5, streaks(w - vec3(uBl.x, uNoz.y, uBl.y), 0.5, uTime * 5.0) + 0.12);
   vec3 sv; float sp = max(seeps(w), small(w, sv));
   if (src <= 0.0 && bl <= 0.0 && sp <= 0.0 && fwd.x + fwd.y < 0.004) { o = vec4(0.0); return; }
   vec4 h = fwd + 0.5 * (cellOf(tHeat, c + s, HN, HT) - cellOf(tBwd, c, HN, HT));
@@ -302,7 +305,7 @@ void main() {
   // (solid at the hand, then in gusts flying out with the jet, so it leaves in tongues and not as a hose)
   vec3 g = vec3(w.xz * 1.7 - uDir.xz * uTime * uSpeed * 1.5, w.y * 1.7 + uTime * 3.0);
   float puff = mix(1.0, smoothstep(0.36, 0.62, 0.65 * vnoise3(g) + 0.35 * vnoise3(g * 2.3 + 5.0)), smoothstep(0.25, 1.2, j.x));
-  if (WET) puff = mix(1.0, smoothstep(0.3, 0.5, streaks(w - uNoz, 0.45, uTime * uSpeed)), smoothstep(0.4, 1.6, j.x));
+  if (WET) puff = mix(1.0, smoothstep(0.3, 0.5, thread), smoothstep(0.4, 1.6, j.x));
   float in2 = src * min(puff, 1.0) * (1.0 - lee(w));
   h.x = max(h.x, in2);
   if (sp > h.x) { h.x = sp; h.z = mix(h.z, 0.35 + 0.6 * vnoise3(vec3(w.xz * 3.0, uTime * 2.0)), 0.5); }
@@ -349,7 +352,7 @@ void main() {
     return;
   }
   if (s.w <= 0.0) {
-    float go = step(rnd(k, uTick), (uKind > 0.5 && uKind < 1.5 || uKind > 3.5 ? 0.03 : 0.004) + 0.05 * uHot * uHot) * uOn;
+    float go = step(rnd(k, uTick), (uKind > 0.5 && uKind < 1.5 || uKind > 3.5 ? 0.03 : WET ? 0.07 : 0.004) + 0.05 * uHot * uHot) * uOn;
     vec3 r = vec3(rnd(k, uTick + 1.0), rnd(k, uTick + 2.0), rnd(k, uTick + 3.0)) - 0.5;
     o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35, 1.0) : vec4(0.0);
     return;
@@ -428,9 +431,10 @@ void main() {
     if (uKind > 3.5) {
       // life: strands of green and gold light drawn out by the air, seen through
       float m = d.x + d.y * 0.4, lines = streaks(w - uNoz, 0.35, uTime * mix(4.0, uSpeed * 0.7, uJet)), strand = smoothstep(0.42, 0.98, d.z * 0.4 + lines * 0.72 + fine * 0.35), glow = smoothstep(0.04, 0.5, m);
-      vec3 lc = mix(vec3(0.0, 0.2, 0.05), vec3(0.05, 0.85, 0.12), smoothstep(0.0, 0.5, strand)); lc = mix(lc, vec3(2.4, 1.75, 0.2), smoothstep(0.62, 1.0, strand) * smoothstep(0.4, 0.85, m));
+      vec3 lc = mix(vec3(0.5, 0.2, 0.015), vec3(1.6, 0.68, 0.05), smoothstep(0.0, 0.55, strand)); lc = mix(lc, vec3(3.2, 2.2, 0.75), smoothstep(0.6, 1.0, strand) * smoothstep(0.4, 0.85, m));
       lc = mix(lc, vec3(3.4, 3.3, 1.7), smoothstep(0.9, 1.0, d.x) * smoothstep(0.88, 1.0, d.z) * uJet);
-      float al = 1.0 - exp(-ST * glow * (0.6 + 5.0 * strand));
+      lc = mix(lc, vec3(0.35, 0.7, 0.08), 0.6 * (1.0 - smoothstep(0.1, 0.5, m)));
+      float al = 1.0 - exp(-ST * glow * (mix(0.25, 0.6, uJet) + mix(3.6, 5.0, uJet) * strand));
       acc += vec4(lc * al, al) * (1.0 - acc.a);
       t += ST * 1.3;
       continue;
@@ -438,14 +442,14 @@ void main() {
     if (uKind > 2.5) {
       // water: threads of it side by side, racing outward; clear blue where it runs thick, white where it is torn, thrown up or lands
       vec3 d0 = w - uNoz; float run = uTime * mix(9.0, uSpeed, uJet), st = streaks(d0, 0.42, run), far = length(d0.xz) / uReach;
-      float m = d.x * (0.8 + 0.25 * d.z) + ((st - 0.5) * (1.1 + 1.1 * smoothstep(0.45, 1.0, far)) + fine * 0.25) * smoothstep(0.02, 0.2, d.x), dens = smoothstep(0.2, 0.34, m);
-      if (dens <= 0.0) { t += ST; continue; }
+      float m = d.x * (0.8 + 0.25 * d.z) + ((st - 0.5) * (1.1 + 1.1 * smoothstep(0.45, 1.0, far)) + fine * 0.25) * smoothstep(0.02, 0.2, d.x), dens = smoothstep(0.2, 0.62, m), haze = smoothstep(0.02, 0.3, d.x + fine * 0.1) * (1.0 - dens) * smoothstep(0.35, 0.65, fine + 0.5 + (st - 0.5) * 0.6);
+      if (dens + haze <= 0.0) { t += ST; continue; }
       float top = clamp((d.x - heat(w + vec3(-0.08, 0.2, 0.06)).x) * 1.6 + 0.45, 0.0, 1.0), thin = 1.0 - smoothstep(0.3, 0.62, m);
       float foam = max(smoothstep(0.58, 0.68, st + fine * 0.12) * 0.85, smoothstep(0.62, 1.0, far + fine * 0.5 + (0.5 - d.x) * 0.5) * smoothstep(0.35, 0.6, st + fine * 0.5 + 0.12));
-      foam = max(foam, thin * 0.4);
+      foam = max(foam, thin * 0.6);
       vec3 wc = mix(vec3(0.01, 0.17, 0.36), vec3(0.08, 0.48, 0.74), clamp(st * 1.5 - 0.35 + (top - 0.5) * 0.5, 0.0, 1.0));
       wc = mix(wc, vec3(0.8, 0.98, 1.06) * (0.7 + 0.45 * top), foam);
-      float aw = 1.0 - exp(-ST * dens * mix(6.0, 9.0, foam));
+      float aw = 1.0 - exp(-ST * (dens * mix(6.0, 9.0, foam) + haze * 0.9));
       acc += vec4(wc * aw, aw) * (1.0 - acc.a);
       t += ST;
       continue;
@@ -496,14 +500,14 @@ void main() {
   vLife = s.w;
   vec4 mv = viewMatrix * vec4(s.xyz, 1.0);
   gl_Position = s.w > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
-  vTurn = aId; gl_PointSize = max(1.5, uPx * (uKind > 0.5 && uKind < 1.5 ? 0.16 + 0.16 * fract(aId * 0.37) : uKind > 3.5 ? 0.11 : 0.06) * (0.5 + 0.5 * s.w) / -mv.z);
+  vTurn = aId; gl_PointSize = max(1.5, uPx * (uKind > 0.5 && uKind < 1.5 ? 0.16 + 0.16 * fract(aId * 0.37) : uKind > 3.5 ? 0.11 : uKind > 2.5 ? 0.05 + 0.06 * fract(aId * 0.37) : 0.06) * (0.5 + 0.5 * s.w) / -mv.z);
 }`;
 const SPARK_FRAG = /* glsl */ `
 uniform float uKind, uTime; in float vLife, vTurn; out vec4 fxColor;
 void main() {
   float m = 1.0 - smoothstep(0.25, 1.0, length(gl_PointCoord * 2.0 - 1.0));
   vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(3.2, 1.7, 0.3), smoothstep(0.15, 0.8, vLife));
-  if (uKind > 0.5) c = uKind < 1.5 ? vec3(1.3, 1.9, 2.4) : uKind > 3.5 ? vec3(2.2, 2.4, 0.7) : uKind > 2.5 ? vec3(0.8, 1.3, 1.6) : vec3(1.1);
+  if (uKind > 0.5) c = uKind < 1.5 ? vec3(1.3, 1.9, 2.4) : uKind > 3.5 ? vec3(2.8, 2.2, 0.8) : uKind > 2.5 ? vec3(1.1, 1.5, 1.75) : vec3(1.1);
   // frost throws snowflakes: six arms, turning, catching the light now and then
   if (uKind > 0.5 && uKind < 1.5) {
     vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x) + vTurn + uTime * (fract(vTurn * 0.61) - 0.5) * 5.0, s = abs(sin(a * 3.0)) * r;
@@ -757,10 +761,10 @@ export class FluidFlame {
     }
     lo.x = Math.max(lo.x, this.lo.x); lo.z = Math.max(lo.z, this.lo.z); hi.x = Math.min(hi.x, this.hi.x); hi.z = Math.min(hi.z, this.hi.z);
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
-    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
+    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1) * (kind === 'fire' ? 1 : (S.uJet.value ? 1 : 0.6) * (0.45 + 0.55 * this.haze)); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
 
-  /** How much of its smoke it makes (1: all of it). */
+  /** How much of its smoke it makes, and how thick its mist lies (1: all of it). */
   haze = 1;
 
   /** Its place in the order the effects are drawn in. */
@@ -770,7 +774,7 @@ export class FluidFlame {
   get busy(): boolean { return this.idle < REST || !!this.blast; }
 
   /** Let go of everything in the air: the next cast starts in an empty box. */
-  forget(): void { this.idle = 1e9; this.blast = null; this.placed = false; this.fresh = true; this.group.visible = false; }
+  forget(): void { this.idle = 1e9; this.blast = null; this.placed = false; this.fresh = true; this.group.visible = false; this.sinceCast = 9; this.S.uCell.value = CELL; }
 
   dispose(): void {
     for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark, this.curl, this.div, this.fwd, this.bwd, this.pic]) t.dispose();

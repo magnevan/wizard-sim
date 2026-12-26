@@ -33,7 +33,7 @@ export class FluidCasts {
   /** Boxes nothing burns in, and when each was let go (s). */
   private readonly free: { flame: FluidFlame; at: number }[] = [];
   /** The waves the fluid draws. */
-  private readonly taken = new WeakSet<RingRec>();
+  private taken = new WeakSet<RingRec>();
   private t = -1;
   private dt = 0;
 
@@ -132,5 +132,5 @@ export class FluidCasts {
 
   reset(): void { for (const s of this.casts.values()) this.release(s); this.casts.clear(); for (const f of this.free) f.at = 0; this.t = -1; this.dt = 0; }
 
-  dispose(): void { this.reset(); for (const f of this.free) f.flame.dispose(); this.free.length = 0; }
+  dispose(): void { this.reset(); for (const f of this.free) f.flame.dispose(); this.free.length = 0; this.taken = new WeakSet(); }
 }

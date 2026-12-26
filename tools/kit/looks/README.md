@@ -11,7 +11,11 @@ One JSON file per look. Any building in `tools/kit/buildings/` can wear any look
 
 ## Use one
 
-In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`; `village-tallhouse` for the dark town's streets and `village-roundhouse` for the chalk hills. A building file can also carry a `look` of its own; the placement's wins.
+In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`; `village-tallhouse` for the dark town's streets, `village-roundhouse` for the chalk hills, and, for any village, `village-croft` (a farmhouse with a lean-to), `village-corner` (two wings at a right angle), `village-tower` (small, with a pointed roof), `village-shed`, `village-smithy` and `village-woodshed` (open sides).
+
+**Open sides:** an arcade no thicker than 0.45 m is drawn in a look as timber posts with a plate and braces, and a wizard walks in between them. **Pointed roofs:** a hipped roof of 55 degrees or more keeps its own pitch in every look.
+
+**On the generated roads** (`tools/wilds/places.mjs`): `put('house.<shape>', …, { look })`; the room a house needs is read from its building file. A building file can also carry a `look` of its own; the placement's wins.
 
 ## Add one
 

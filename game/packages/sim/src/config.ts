@@ -97,8 +97,8 @@ export const CASTING = {
   concRegen: 10,
   /** One old Shield rune is this much Concentration, so the drain rates (STRUCT.idleDrain...) keep their feel. */
   concPerRune: 25,
-  /** Blink's lump of Concentration: the one Shield rune it cost before. */
-  blinkCost: 25,
+  /** Blink's lump of Concentration: two in a row from a full pool, then one every 4 s. why: design/2026-12-26-blink-costs-more */
+  blinkCost: 40,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */
@@ -465,6 +465,19 @@ export const BODY = {
  */
 export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8, pack: 3, lurk: 4, turns: 10, rush: 1.3 };
 
+/**
+ * What makes running no way to win by itself, where a mode has it (mode.ts hunts; hunt.ts): the pace each kind runs at when you get
+ * away, u/s (its own walk up close), from how far off it starts to run (u) and where it is at full pace. `cut` of them make for where you will be,
+ * at most `ahead` s of your walk on, instead of for you. A blow follows you until it lands, at `lunge` of a pace that is
+ * at least `step` u/s, big ones too. Who shoots
+ * aims `lead` of the way ahead of a walker. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
+ * why: design/2026-12-26-running-is-not-winning
+ */
+export const HUNT = {
+  run: { swarmer: 5.8, skeleton: 5.6, cultist: 5.5, shade: 6, imp: 5.8, bees: 5.6, grabber: 5, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2 },
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, lead: 0.8, hold: 1,
+};
+
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
   /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); and how far from him at the least. */
@@ -495,6 +508,20 @@ export const JOBS = {
  * within `from` u of it, if the wizard he is after is within `fight` u of it but not within `busy` u of him, and stands `gap` u off it.
  */
 export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, off: 0.6, from: 14, fight: 20, busy: 2.2, gap: 0.12 };
+
+/** Tiredness on the roads through the wilds (tired.ts), counted from 0, rested, to 1. why: design/2026-12-26-tiredness-on-the-road */
+export const TIRED = {
+  /** u of road, or runes cast in fights by each wizard, that alone would take a rested party all the way to 1. */
+  travel: 1700, casts: 450,
+  /** u round a wizard they can walk about in without getting anywhere: about a screen. */
+  ring: 14,
+  /** How far along you are tired, and the regen from there on. */
+  from: 0.75, regen: 0.8,
+  /** How far along you are exhausted, and the regen and walking speed from there on. */
+  exhausted: 0.95, exhaustedRegen: 0.5, exhaustedWalk: 0.88,
+  /** The share of it that a night takes away from whoever kept watch; the others sleep all of it off. */
+  watch: 0.5,
+};
 
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to

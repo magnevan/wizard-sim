@@ -53,6 +53,8 @@ export interface RigState {
    * The grabber's dash is 0.6. hold: the grabber has a wizard in its claws (1 / 2: the squeeze frames).
    */
   atk: number; hold: number;
+  /** It runs after somebody while it winds up (sim hunt.ts): its legs run under the swing. */
+  chases?: boolean;
   /**
    * Seconds from the enemy's hit (live-pose.ts plays the attack clip against it), negative in the wind-up; NaN when it
    * isn't attacking.

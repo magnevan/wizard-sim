@@ -480,6 +480,7 @@ export class BodyTrack {
     s.shock = b.stun[i] > 0 ? Math.floor(ct * 26) % 2 : 0;
     if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.ally) {
       s.atk = attackK(w, i);
+      s.chases = !!w.mode.hunts && b.ai[i] === AI.windup && Math.hypot(b.vx[i], b.vy[i]) > 1;
       const h = hitT(w, i), was = this.lastHitT[i];
       if (h === h && !(was === was && h >= was - 0.3)) this.swingN[i] = (this.swingN[i] + 1) & 0xffff;
       this.lastHitT[i] = h; s.swing = this.swingN[i];

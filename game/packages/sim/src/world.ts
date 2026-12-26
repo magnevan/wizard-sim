@@ -15,6 +15,7 @@ import { type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
 import { EAGER_DEFS, ROOM_META } from './rooms.gen';
 import type { Mode, WorldOpts } from './mode';
+import { tiredRegen } from './tired';
 import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
@@ -176,9 +177,9 @@ export interface Seats {
   chanEndX: Float64Array; chanEndY: Float64Array;
   /** Ticks the Arcane burst or nova has been charged (the Weapon button held with it queued); 0 when not charging. */
   chargeT: Int32Array;
-  /** How full the cast now in flight was charged when released, 0..1 (the view reads it for the release), and the buffered cast's. */
+  /** How full the cast now in flight was charged when released, 0..1 (the view reads it for the release), and the ticks the buffered cast was charged. */
   castCharge: Float64Array; bufCharge: Float64Array;
-  /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting. */
+  /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting; 0 while a held Force waits for runes. */
   bufCast: Uint8Array; bufTicks: Int32Array;
   /** The waiting press was a weapon gesture (no runes queued when pressed): it stays one even if runes are queued after. */
   bufHand: Uint8Array;
@@ -604,8 +605,18 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; lamps: Uint8Array; heat: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
-/** A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to and the bed they lie in, plus one; per way in, whether a bell hangs there and a snare is laid; per seat, whether last night's meal still holds and the element a night's rest gave them a rune of; how dark the screen is, 0 to 1; per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; the share of the road walked at the last morning; and per seat, whether they have stood still since they lay down. */
-export interface Night { state: Int32Array; act: Uint8Array; el: Uint8Array; bed: Uint8Array; set: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array; still: Uint8Array }
+/**
+ * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
+ * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;
+ * per trap what it is, where, and how many it has caught, or that it has rung; per seat whether last night's meal still holds, and the runes of each element that nights have given them; how dark the screen is, 0 to 1;
+ * per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; and whose day it is (DS).
+ */
+export interface Night {
+  state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array;
+  trap: Uint8Array; trapAt: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
+}
+/** How tired each wizard is (tired.ts), 0 to 1; where the ring each drags along is; who was here last tick; and whether a fight is on, and the runes cast in it since the last tick. */
+export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -913,6 +924,8 @@ export interface World {
   pack: Pack | null;
   /** The camp the party can make for the night (night-camp.ts). Only the roads through generated land have one. */
   night: Night | null;
+  /** How tired the wizards are (tired.ts). Only the roads through generated land tire anybody. */
+  tired: Tired | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
@@ -1059,9 +1072,9 @@ const fullRunes = (id: number): number =>
  */
 export function runesOf(w: World, i: number, id: number, usual = false): number {
   const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
-  const cheat = w.cheats.runes[i * N_EL + id - 1];
-  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base; // a driver holds the defence's runes, not their own
-  return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat));
+  const cheat = w.cheats.runes[i * N_EL + id - 1], more = w.mode.runeGift?.(w, i, id) ?? 0;
+  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base + more; // a driver holds the defence's runes, not their own
+  return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat)) + more;
 }
 /** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */
 export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id), runesOf(w, i, id, true));
@@ -1081,8 +1094,8 @@ export const freeDevice = (w: World, k: number): boolean =>
 export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1);
 /** Lingering: how many times as wide what `src` places or leaves lingering is. */
 export const lingerSize = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerSize : 1);
-/** Seat `i`'s total regen R, runes per second shared among its pools: the mode's (Survive's Wellspring, a defence's well), else the config's. */
-export const regenOf = (w: World, i: number): number => w.mode.regen?.(w, i) ?? RUNES.regen;
+/** Seat `i`'s total regen R, runes per second shared among its pools: the mode's (Survive's Wellspring, a defence's well), else the config's, less for whoever is tired. */
+export const regenOf = (w: World, i: number): number => (w.mode.regen?.(w, i) ?? RUNES.regen) * tiredRegen(w, i);
 
 /**
  * The shared regen budget: seat `i`'s runes per second into element `id`, given `full`, a bitmask (1 << id) of the pools
@@ -1156,7 +1169,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, pack: null, night: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

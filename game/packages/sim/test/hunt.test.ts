@@ -1,0 +1,88 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+
+/** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
+function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
+  const w = createWorld(3, 1, { room, dummies: false }), b = w.bodies;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
+  b.x[0] = b.y[0] = 0;
+  for (const [x, y] of spots) spawnEnemy(w, arch, x, y);
+  return w;
+}
+const go = (w: World, turns: number, ticks: number, each?: (w: World) => void, pace = 1): void => {
+  const inp = { ...NO_INPUT, moveX: Math.round(127 * pace * Math.cos(turns * 2 * Math.PI)), moveY: Math.round(127 * pace * Math.sin(turns * 2 * Math.PI)), aimX: 32 };
+  for (let k = 0; k < ticks; k++) { w.bodies.hp[0] = 100; step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p === 0 ? inp : NO_INPUT))); each?.(w); }
+};
+const ring = (n: number, r = 1.1): [number, number][] => Array.from({ length: n }, (_, k) => [r * Math.cos((k / n) * 2 * Math.PI), r * Math.sin((k / n) * 2 * Math.PI)]);
+const from0 = (w: World): number => Math.hypot(w.bodies.x[0], w.bodies.y[0]);
+
+describe('running from enemies', () => {
+  beforeAll(async () => { await loadRoom('foes'); await loadRoom('sanctum'); });
+
+  it('a goblin runs after who walks away, and only where they hunt', () => {
+    const pace = (room: 'foes' | 'sanctum'): number => {
+      const w = field(room, ARCH.swarmer, [[-5, 0]]);
+      let most = 0;
+      go(w, 0, 60, () => { most = Math.max(most, Math.hypot(w.bodies.vx[MAX_SEATS], w.bodies.vy[MAX_SEATS])); });
+      return most;
+    };
+    expect(pace('foes')).toBeGreaterThan(HUNT.run.swarmer * 0.85);
+    expect(pace('sanctum')).toBeLessThan(BODY.walkSpeed * 0.8);
+  });
+
+  it('a blow follows a wizard who walks on as they cast', () => {
+    const w = field('foes', ARCH.swarmer, [[-0.9, 0]]);
+    let hits = 0;
+    go(w, 0, 90, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; }, BODY.castWalk);
+    const still = field('sanctum', ARCH.swarmer, [[-0.9, 0]]);
+    let was = 0;
+    go(still, 0, 90, () => { was += still.events.filter((e) => e.kind === 'hit' && e.who === 0).length; }, BODY.castWalk);
+    expect([hits > 0, was]).toEqual([true, 0]);
+  });
+
+  it.each([['goblin', ARCH.swarmer, 0.9], ['shield goblin', ARCH.shieldbearer, 1.2], ['knight', ARCH.deadKnight, 2.2]])('a %s\'s blow lands on who walks on at full pace, whichever way', (_, arch, off) => {
+    const missed: number[] = [];
+    for (let k = 0; k < 8; k++) {
+      const w = field('foes', arch, [[-off, 0]]);
+      go(w, 0, 12, undefined, 0);
+      let hits = 0;
+      go(w, k / 8, 75, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+      if (!hits) missed.push(k / 8);
+    }
+    expect(missed).toEqual([]);
+  });
+
+  it('a wizard goes round a body, not through a ring of them', () => {
+    const w = field('foes', ARCH.swarmer, ring(8)), old = field('sanctum', ARCH.swarmer, ring(8));
+    go(w, 1 / 16, 90); go(old, 1 / 16, 90);
+    expect(from0(w)).toBeLessThan(2);
+    expect(from0(old)).toBeGreaterThan(3);
+  });
+
+  it('Bulldoze (Sigil + Earth on yourself) walks through the ring, shoving them aside', () => {
+    const w = field('foes', ARCH.swarmer, ring(8)), old = field('sanctum', ARCH.swarmer, ring(8));
+    for (const v of [w, old]) { v.seats.aura[0] = 900; v.seats.auraEls[EL.earth - 1] = 1; }
+    go(w, 1 / 16, 90); go(old, 1 / 16, 90);
+    expect(from0(w)).toBeGreaterThan(Math.max(3, from0(old) - 0.5));
+  });
+
+  it('gets past one who lies on the ground', () => {
+    const w = field('foes', ARCH.brute, [[2, 0]]);
+    go(w, 0, 60, () => { w.bodies.down[MAX_SEATS] = 30; });
+    expect(w.bodies.x[0]).toBeGreaterThan(2);
+  });
+
+  it('nobody runs from a wizard who walks at them', () => {
+    const w = field('foes', ARCH.swarmer, [[8, 0], [8, 1.5]]), b = w.bodies;
+    let back = 0;
+    go(w, 0, 45, () => { for (let i = MAX_SEATS; i < MAX_SEATS + 2; i++) if (b.vx[i] > 0.5 && b.x[i] - b.x[0] > 2) back++; });
+    expect(back).toBe(0);
+  });
+
+  it('standing, a wizard is not moved by one who stands there', () => {
+    const w = field('foes', ARCH.shieldbearer, [[1.05, 0]]);
+    w.bodies.vx[0] = 1e-20; w.bodies.stun[MAX_SEATS] = 60;
+    go(w, 0, 20, undefined, 0);
+    expect(w.bodies.x[0]).toBeCloseTo(0);
+  });
+});

@@ -7,6 +7,7 @@
  * nothing of it. dress.ts lays the pieces. A building with no look wears the academy's stone (mesh.ts).
  * How to add one: tools/kit/looks/README.md. why: code/2026-12-26-building-looks
  */
+import { arcadeBays } from './arcade';
 import type { Building, Openings, Volume } from './model';
 
 /** Colours are written as the eye should see them in plain daylight ('#rrggbb'); a list is dealt out piece by piece. */
@@ -86,6 +87,9 @@ export const lookNames = (): string[] => Object.keys(LOOKS).sort();
 /** The building with its look's name set (a placement's `look` over the file's own). */
 export const inLook = (doc: Building, look?: string): Building => (look && look !== doc.look ? { ...doc, look } : doc);
 
+/** A hipped roof this steep (degrees) is a tower's point: it stays as steep under a look, and its eave short, or it would hide the top floor. */
+const POINTED = 55;
+
 /**
  * The building made ready for its look, before its features are grown: the academy's cut stonework taken off (courses,
  * piers, gilt, tracery, painted panels), its openings square-headed, and its roofs in the look's own pitch and reach.
@@ -97,11 +101,13 @@ export function plainFor(doc: Building): Building {
   const r = look.roof;
   const hole = (o: Openings): Openings => ({ ...o, head: 'flat', depth: o.kind === 'window' ? 0.07 : Math.max(0.12, Math.min(o.depth, 0.2)), frame: 0.06, mullions: o.kind === 'door' ? 0 : 1, transom: o.kind === 'door' ? 0 : o.height / 2, hood: false, shafts: false, keystone: false, tracery: false, room: false, panel: 0, place: 'wall' });
   const plain = (v: Volume): Volume => {
-    const { courses: _c, piers: _p, style: _s, paint: _t, ...rest } = v, sloped = v.roof.kind !== 'flat';
+    const { courses: _c, piers: _p, style: _s, paint: _t, ...rest } = v, sloped = v.roof.kind !== 'flat', point = v.roof.kind === 'hip' && v.roof.pitch >= POINTED && r.shape !== 'low';
     return {
       ...rest,
-      roof: { ...v.roof, ...(sloped && r.shape === 'low' ? { kind: 'hip' as const } : {}), ...(sloped ? { pitch: v.roof.kind === 'shed' ? v.roof.pitch : r.pitch ?? v.roof.pitch, eave: r.eave, verge: r.verge, thick: r.thick } : {}), cap: 0, finial: 0, rake: 0, emblem: 0, frieze: false },
+      roof: { ...v.roof, ...(sloped && r.shape === 'low' ? { kind: 'hip' as const } : {}), ...(sloped ? { pitch: v.roof.kind === 'shed' ? v.roof.pitch : point ? Math.max(r.pitch ?? 0, v.roof.pitch) : r.pitch ?? v.roof.pitch, eave: point ? Math.min(r.eave, 0.32) : r.eave, verge: r.verge, thick: r.thick } : {}), cap: 0, finial: 0, rake: 0, emblem: 0, frieze: false },
       ...(v.openings ? { openings: v.openings.map(hole) } : {}),
+      // (only the walls that were open stay open: under its own arch a wide bay can be too low to walk through, and compile.py keeps that one shut)
+      ...(v.arcade ? { arcade: { ...v.arcade, walls: [...new Set(arcadeBays(v, doc).map((b) => b.wall))], head: 'flat' as const, hood: false, impost: false, keystone: false } } : {}),
       ...(v.colonnade ? { colonnade: { ...v.colonnade, round: false, capitals: false, pedestal: 0 } } : {}),
       ...(v.passages ? { passages: v.passages.map((p) => ({ ...p, head: 'flat' as const, hood: false, impost: false, keystone: false, orders: 0, ribs: 0, lamps: false })) } : {}),
     };

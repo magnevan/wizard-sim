@@ -11,6 +11,6 @@ topic: Spell grammar and elements
 
 **Rejected.** A fizzle shaped like the spell you tried (a ghost of you that snaps back for a blink): one more thing to learn for a moment the game already has an answer to.
 
-**Not the same.** An ordinary element whose rune is only missing for now queues as a blinking ghost, and the cast waits for it to refill (since 2026-12-26 only while an element has no rune at all: [record](2026-12-26-cast-with-the-runes-you-have.md)). A Shield or Sigil doesn't wait; that would be a rules change, not a look.
+**Not the same.** An ordinary element whose rune is only missing for now queues as a blinking ghost, and the cast waits for it to refill (since 2026-12-26 it goes [with one rune of each](2026-12-26-cast-with-the-runes-you-have.md), and [a click short of that is refused](2026-12-26-a-click-short-of-runes-is-refused.md)). A Shield or Sigil doesn't wait; that would be a rules change, not a look.
 
 **Record.** The refusals are the sim's `dry` events (`cast.ts`), read by the sound (`audio/director.ts`) and the HUD (`hud-core.ts` `dryAt`, `painted-hud.ts`). The other cues stay: [code/2026-12-21-cast-cues](../code/2026-12-21-cast-cues.md).

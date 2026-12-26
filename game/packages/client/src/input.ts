@@ -44,6 +44,12 @@ export class KeyboardMouse {
   private hudClicks: [number, number][] = [];
   private sx = 0;
   private sy = 0;
+  /** They hold something to put down at a camp: a click puts it down, and the other button lets it go. */
+  private placing = false;
+  /** The buttons that are down went down for that. */
+  private placed = false;
+  /** They sit by a camp's fire: the cast button is a pad's way to say they are ready, never the mouse's. */
+  private sitting = false;
   /** Use was tapped since the last tick: a tap between two ticks still counts. */
   private tapUse = false;
 
@@ -87,24 +93,29 @@ export class KeyboardMouse {
     // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first
     // one's button then does nothing when it goes up.
     if (down & 1) { this.onHud = !!this.hud?.press(e); this.hudSince = e.timeStamp; }
-    if (down & 1 && !this.onHud) {
+    if (this.placing) { this.placed ||= !!down; if (down & 1 && !this.onHud) this.held |= BTN.force; if (down & 2) this.held |= BTN.clear; }
+    else if (down & 1 && !this.onHud) {
       const swap = this.queued && (this.held & BTN.weapon) !== 0;
       if (e.shiftKey) { if (swap) this.held &= ~BTN.weapon; this.held |= BTN.area; this.placeFrom = null; } else this.walking = true;
     }
-    if (down & 2) {
+    if (down & 2 && !this.placing && !this.sitting) {
       this.onFloor = 0; this.onMe = null;   // a new press aims for itself, though the last cast is still winding up
       const swap = this.queued && (this.held & BTN.area) !== 0;
       if (swap) this.held &= ~BTN.area;
       this.held |= e.shiftKey || swap ? BTN.weapon : BTN.force;
     }
     if (up & 1 && this.onHud) { this.onHud = false; if (e.timeStamp - this.hudSince <= HUD_CLICK_MS) this.hud?.release(e); }
-    else if (up & 1) { this.walking = false; this.held &= ~BTN.area; }
-    if (up & 2) this.held &= ~(BTN.force | BTN.weapon);
+    else if (up & 1) { this.walking = false; this.held &= ~(this.placed ? BTN.area | BTN.force : BTN.area); }
+    if (up & 2) this.held &= ~(BTN.force | BTN.weapon | (this.placed ? BTN.clear : 0));
+    if (!now) this.placed = false;
   }
 
   /** The input for the next tick for the wizard in `seat`. */
   sample(w: World, seat: number): PlayerInput {
     this.queued = w.seats.queueLen[seat] > 0;
+    const hold = !!w.night?.hold[seat];
+    if (hold && !this.placing) this.walking = false;
+    this.placing = hold; this.sitting = !!w.night?.sit[seat];
     if (this.onHud && performance.now() - this.hudSince > HUD_CLICK_MS) { this.onHud = false; this.walking = true; }
     // the cursor is read at the height the wizard stands on, so aim and walking go where it points on the screen
     const p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, w.bodies.x[seat], w.bodies.y[seat]));

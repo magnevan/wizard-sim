@@ -175,6 +175,7 @@ export class Bodies3D {
         if (fx?.glance) p.glance = fx.glance;
         if (fx?.stoop) p.stoop = fx.stoop;
         if (fx?.reach) p.reach = fx.reach;
+        if (fx?.seated) p.seated = fx.seated;
         if (fx?.ears) p.ears = fx.ears;
         if (fx?.props) p.props = fx.props;
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }

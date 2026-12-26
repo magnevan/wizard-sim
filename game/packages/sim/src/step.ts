@@ -21,6 +21,7 @@ import { dropOrphans } from './enemy-magic';
 import { tickDirector } from './director';
 import { tickNav } from './nav';
 import { hasteOf, tickStructures } from './structures';
+import { tiredWalk } from './tired';
 import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
@@ -37,8 +38,9 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   mode.press?.(w, inputs);
 
   for (let i = 0; i < MAX_SEATS; i++) {
-    const inp = inputs[i];
-    if (!inp) continue;
+    const given = inputs[i];
+    if (!given) continue;
+    const inp = mode.hands?.(w, i, given) ?? given;
     if (!s.active[i] && inp.buttons & BTN.join) joinSeat(w, i);
     if (!s.active[i] || b.kind[i] !== KIND.wizard) continue;
     tickSeat(w, i, inp);
@@ -47,7 +49,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     let mx = inp.moveX / 127, my = inp.moveY / 127;
     const m = Math.sqrt(mx * mx + my * my);
     if (m > 1) { mx /= m; my /= m; }
-    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
+    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i) * tiredWalk(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
     if (sinking(w, i) && !b.stun[i] && !b.frozen[i] && !b.down[i]) speed *= SINK.crawl; // below zero: a slow crawl, to cover or a friend

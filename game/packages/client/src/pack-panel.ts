@@ -12,8 +12,8 @@ import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 const TEXT: Record<ItemId, { one: string; many: string; line: string }> = {
   coin: { one: 'Coin', many: 'Coins', line: '' },
   provisions: { one: 'Provisions', many: 'Provisions', line: 'One lights a fire for the night. One more cooks a meal.' },
-  bell: { one: 'Bell', many: 'Bells', line: 'Rings at night if something comes from its side of your camp.' },
-  snare: { one: 'Snare', many: 'Snares', line: 'Holds the first one to step in it at night.' },
+  bell: { one: 'Bell', many: 'Bells', line: 'Put it anywhere round your camp. It rings when something comes past at night.' },
+  snare: { one: 'Snare', many: 'Snares', line: 'Put it anywhere round your camp. It holds the first two to step in it.' },
 };
 const STOP = { none: 'Not for sale', full: 'Your pack is full', coin: 'Not enough coins' } as const;
 /** s the line about new coins stays. */
@@ -21,13 +21,13 @@ const GAIN_S = 4;
 /** Empty places for what you may find later. */
 const EMPTY = 3;
 
-const ICONS: Record<ItemId, string> = {
+export const ICONS: Record<ItemId, string> = {
   coin: '<ellipse cx="32" cy="34" rx="25" ry="25" fill="#6d3b0e"/><circle cx="32" cy="31" r="25" fill="url(#pk-gold)" stroke="#6d3b0e" stroke-width="2.5"/><circle cx="32" cy="31" r="18" fill="none" stroke="#a8661b" stroke-width="2.5"/><path d="M32 17l3.6 10.4L46 31l-10.4 3.6L32 45l-3.6-10.4L18 31l10.4-3.6z" fill="#fff3c4" stroke="#a8661b" stroke-width="1.5"/>',
   provisions: '<path d="M12 40c0-14 8-22 20-22s20 8 20 22c0 12-7 17-20 17S12 52 12 40z" fill="url(#pk-sack)" stroke="#442410" stroke-width="2.5"/><path d="M23 19c-4-6-3-10 1-13 4 3 12 3 16 0 4 3 5 7 1 13-5 3-13 3-18 0z" fill="#e9caa0" stroke="#442410" stroke-width="2.5"/><path d="M21 20c6 3 16 3 22 0" stroke="#c2342c" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 36c2-6 5-8 9-9" stroke="#f7dfb8" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M38 44a9 9 0 1 0 12 9 9 9 0 0 0-12-9z" fill="#d8402f" stroke="#54130d" stroke-width="2.5"/><path d="M42 44c0-4 2-6 5-7" stroke="#3c5a1f" stroke-width="3" fill="none"/>',
   bell: '<path d="M22 12c0-9 20-9 20 0" fill="none" stroke="#8d5a2c" stroke-width="4"/><path d="M32 11c11 0 14 9 15 20 .8 9 3 12 7 17H10c4-5 6.2-8 7-17 1-11 4-20 15-20z" fill="url(#pk-gold)" stroke="#5c300c" stroke-width="2.5"/><path d="M10 48h44" stroke="#5c300c" stroke-width="6" stroke-linecap="round"/><path d="M11 47h42" stroke="#f6c050" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="55" r="5.5" fill="#b06a1d" stroke="#5c300c" stroke-width="2.5"/><path d="M24 20c-3 6-3 12-4 17" stroke="#fff5cf" stroke-width="4" fill="none" stroke-linecap="round"/>',
   snare: '<g fill="none" stroke-linecap="round"><circle cx="25" cy="38" r="17" stroke="#3d2412" stroke-width="10"/><path d="M38 27L56 9" stroke="#3d2412" stroke-width="10"/><circle cx="25" cy="38" r="17" stroke="#dcae6e" stroke-width="6"/><path d="M38 27L56 9" stroke="#dcae6e" stroke-width="6"/><circle cx="25" cy="38" r="17" stroke="#8f5f2e" stroke-width="6" stroke-dasharray="1.6 5" stroke-linecap="butt"/><path d="M38 27L56 9" stroke="#8f5f2e" stroke-width="6" stroke-dasharray="1.6 5" stroke-linecap="butt"/></g><rect x="31" y="18" width="15" height="17" rx="5" transform="rotate(45 38.5 26.5)" fill="#c78a45" stroke="#3d2412" stroke-width="2.5"/><path d="M35 22l8 8M33 26l7 7" stroke="#f3d6a4" stroke-width="2.4"/>',
 };
-const DEFS = '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="pk-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#f0ab36"/><stop offset="1" stop-color="#a55d14"/></linearGradient><linearGradient id="pk-sack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0b98a"/><stop offset="1" stop-color="#7c4a26"/></linearGradient></defs></svg>';
+export const DEFS = '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="pk-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#f0ab36"/><stop offset="1" stop-color="#a55d14"/></linearGradient><linearGradient id="pk-sack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0b98a"/><stop offset="1" stop-color="#7c4a26"/></linearGradient></defs></svg>';
 
 const CSS = (): string => `
 .pk { position: absolute; right: 0; top: 0; transform-origin: 100% 0; z-index: 5; user-select: none; -webkit-user-select: none; touch-action: none; cursor: default; pointer-events: auto; border: 34px solid transparent; border-left-width: 56px; border-right-width: 56px; border-image: url(${hudUrl('frame')}) 60 100 fill / 34px 56px; padding: 4px 30px 8px; }
@@ -47,7 +47,7 @@ const CSS = (): string => `
 .pk .cnt { position: absolute; right: 14px; bottom: 10px; font-weight: 700; font-size: 21px; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 .pk .cnt small { font-size: 15px; color: #cdb893; }
 .pk .nm { font-size: 18px; font-weight: 700; margin-top: 5px; }
-.pk .tip { margin-top: 12px; padding-top: 10px; border-top: 1px solid #a8743a88; font-size: 18px; line-height: 1.35; min-height: 58px; color: #e9d9bd; }
+.pk .about { margin-top: 12px; padding-top: 10px; border-top: 1px solid #a8743a88; font-size: 18px; line-height: 1.35; min-height: 58px; color: #e9d9bd; }
 .pk .foot { min-height: 0; }
 .pk .ware { display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; align-items: center; padding: 7px 10px 7px 4px; border-radius: 12px; cursor: pointer; }
 .pk .ware:hover { background: #ffb85222; box-shadow: inset 0 0 0 1px #e09a4a88; }
@@ -157,7 +157,7 @@ export class PackPanel {
     const tell = TEXT[this.told];
     this.root.replaceChildren(this.head(w, 'Your party’s pack'), line, mk('h2', '', 'Found on the way'),
       mk('div', 'line', ...Array.from({ length: EMPTY }, () => mk('div', 'it none', mk('div', 'pic')))),
-      mk('div', 'tip', mk('b', '', `${tell.one}. `), tell.line));
+      mk('div', 'about', mk('b', '', `${tell.one}. `), tell.line));
   }
 
   private fillShop(w: World): void {

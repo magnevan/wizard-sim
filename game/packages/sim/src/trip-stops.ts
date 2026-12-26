@@ -66,7 +66,7 @@ export const STOPS: readonly Stop[] = [
       ['cut-0', ARCH.shieldbearer, 1], ['cut-1', ARCH.swarmer, 1], ['cut-2', ARCH.grabber, 1, ROUND_YOU],
     ],
     or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[5, ARCH.beekeeper]]],
-    more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 1]],
+    more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.caster, 1]],
   },
   {
     // in the woods inside the road's bend, on the track that cuts across it: who follows the road never has to come here
@@ -88,7 +88,7 @@ export const STOPS: readonly Stop[] = [
       ['trap-0', ARCH.shieldbearer, 2], ['trap-1', ARCH.swarmer, 2], ['trap-2', ARCH.swarmer, 2, ROUND_YOU], ['trap-4', ARCH.swarmer, 2, ROUND_YOU],
     ],
     or: [[[3, ARCH.wheeler], [5, ARCH.caster]], [[4, ARCH.boltcart]], [[4, ARCH.firepot], [7, ARCH.drummer]]],
-    more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
+    more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.grabber, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
   },
   { id: 'town', at: 'town', name: 'the shadow town', crews: [], who: [], more: [] },
   {
@@ -114,7 +114,7 @@ export const STOPS: readonly Stop[] = [
       ['toll-drum', ARCH.wardrum, 0],
     ],
     or: [[[3, ARCH.boltcart]], [[1, ARCH.wheeler], [2, ARCH.swarmer]], [[3, ARCH.carrier], [4, ARCH.swarmer]], [[4, ARCH.drummer], [2, ARCH.swarmer]]],
-    more: [['toll-post-3', ARCH.swarmer, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
+    more: [['toll-post-3', ARCH.caster, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
   },
   {
     // a shaman who calls the others out of the wood, a few at a time, for as long as he stands, and mends those who hold you off him
@@ -124,7 +124,7 @@ export const STOPS: readonly Stop[] = [
       ['callers-1', ARCH.swarmer, 1], ['callers-2', ARCH.swarmer, 1, ROUND_YOU], ['callers-3', ARCH.swarmer, 1],
     ],
     or: [[[4, ARCH.firepot]], [[0, ARCH.shaman, EL.cold], [1, ARCH.wheeler]], [[0, ARCH.shaman, EL.fire]]],
-    more: [['callers-2', ARCH.grabber, 0, ROUND_YOU], ['callers-2', ARCH.swarmer, 1, ROUND_YOU]],
+    more: [['callers-2', ARCH.grabber, 0, ROUND_YOU], ['callers-2', ARCH.caster, 1]],
   },
   {
     // archers where the road climbs, behind shields. Once it has begun others come up the road behind you

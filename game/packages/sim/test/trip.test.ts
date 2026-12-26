@@ -48,7 +48,7 @@ describe('the trip', () => {
 
   it('a runner fetches the others, and nobody comes if he is stopped', () => {
     for (const s of STOPS.filter((q) => q.runner)) {
-      const r = s.runner!, lies = (w: World, crew: number): number => foes(w).filter((i) => { const n = w.trip!.place[i], p = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; return w.trip!.stop[i] === STOPS.indexOf(s) + 1 && p[2] === crew && !lurks(w, i); }).length;
+      const r = s.runner!, lies = (w: World, crew: number): number => foes(w).filter((i) => { const n = w.trip!.place[i], p = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; return w.trip!.stop[i] === STOPS.indexOf(s) + 1 && n < s.who.length && p[2] === crew && !lurks(w, i); }).length; // (without those who close the way out: nobody fetches them)
       const start = (): [World, number] => {
         const w = room(1, undefined, roadOf(s.id));
         put(w, s.id === 'ambush' ? at(w, 'trap') : [at(w, s.who[r.n][0])[0] + 5, at(w, s.who[r.n][0])[1] + 4]); still(w, 2);
@@ -74,7 +74,7 @@ describe('the trip', () => {
     put(w, at(w, 'way-0')); expect(tripMoves.skip(w, 'camp')).toBe(true);
     expect(here()).toBeLessThan(all);
     put(w, at(w, 'trap')); hold(w, 20);
-    expect(of(w, 'ambush').length).toBe(6);
+    expect(of(w, 'ambush').length).toBe(9);
   });
 
   it('a game master has a runner fetch a crew more, at a stop or an added crew, or keeps everybody from running', () => {
@@ -103,8 +103,8 @@ describe('the trip', () => {
       // (beaten there, they are still about the next time, and busy)
       w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1)); w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1));
       expect(come(w).length, id).toBe(6);
-      for (const i of foes(w)) w.bodies.hp[i] = 0;
-      still(w, 5); expect(now().phase, id).toBe(STOP_PHASE.won);
+      for (let n = 0; n < 2; n++) { for (const i of foes(w)) w.bodies.hp[i] = 0; still(w, 5); } // (with all of them beaten, those who close the way out come at once)
+      expect(now().phase, id).toBe(STOP_PHASE.won);
     }
     const w = room(1, 'cutters'); put(w, at(w, 'way-0')); still(w, 1);
     expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === 'ambush'), HELP.none)).toBe(true);
@@ -115,7 +115,7 @@ describe('the trip', () => {
     expect(tripMoves.skip(v, 'camp')).toBe(true); expect(tripMoves.help(v, cart, 2)).toBe(true);
     expect(stopsNow(v).find((q) => q.k === cart)!.coming).toBe(6);
     put(v, at(v, 'trap')); hold(v, 25);
-    expect(come(v).length).toBe(6); expect(of(v, 'ambush').length).toBe(12);
+    expect(come(v).length).toBe(6); expect(of(v, 'ambush').length).toBe(15);
     expect(tripMoves.help(w, STOPS.length, 1)).toBe(false);
   });
 
@@ -137,7 +137,7 @@ describe('the trip', () => {
   it('shades keep out of a lit lamp\'s light, and are gone once Fire has lit them all', () => {
     const w = room(1, 'town'), l = townLamp(w, 0)!;
     put(w, [l.x + 1.5, l.y]); still(w, 60 * 14);
-    expect(foes(w, ARCH.shade).length).toBe(TRIP.town.most + TRIP.town.round * (5 - TRIP.town.lit));
+    expect(foes(w, ARCH.shade).length).toBe(TRIP.town.most + TRIP.town.perFriend * TRIP.base + (TRIP.town.round + TRIP.base) * (5 - TRIP.town.lit));
     for (const i of foes(w, ARCH.shade)) expect(Math.hypot(w.bodies.x[i] - l.x, w.bodies.y[i] - l.y)).toBeGreaterThan(TRIP.town.light - 1);
     expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
     const burn = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp) w.bodies.burn[i] = 1; still(w, 1); } };
@@ -156,6 +156,22 @@ describe('the trip', () => {
     put(w, at(w, 'way-0')); expect(tripMoves.reset(w, 'ambush')).toBe(true);
     put(w, at(w, 'trap')); still(w, 2);
     expect(foes(w).length).toBe(6);
+  });
+
+  it('those who close the way out come up the road behind the party and is there again the next time', () => {
+    const fight = (by: number): [World, number] => { const w = room(1, 'cutters'); put(w, at(w, 'way-0')); expect(tripMoves.scale(w, 'cutters', by)).toBe(true); put(w, at(w, 'before-cutters')); still(w, 60); put(w, [at(w, 'cut-0')[0] + 4, at(w, 'cut-0')[1]]); still(w, 2); return [w, of(w, 'cutters').length]; };
+    const [w, had] = fight(1), [, plain] = fight(0), k = STOPS.findIndex((s) => s.id === 'cutters'), first = STOPS[k].who.length;
+    expect(had).toBe(plain);
+    const late = (): number[] => of(w, 'cutters').filter((i) => w.trip!.place[i] >= first && w.trip!.place[i] < 200);
+    let off = 0;
+    hold(w, TRIP.closes.secs + 1, () => { if (!off && late().length) off = Math.min(...late().map((i) => Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]))); });
+    expect(off).toBeGreaterThan(TRIP.closes.off - 3);
+    expect(late().length).toBeGreaterThan(0);
+    for (let n = 0; n < 2; n++) { w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1)); } // (one alone gets up by themselves the first time)
+    expect(late().length).toBe(0);
+    // (and with everybody else beaten sooner, they come at once: the fight isn't won before)
+    const [v] = fight(1); for (const i of of(v, 'cutters')) v.bodies.hp[i] = 0;
+    still(v, 3); expect(stopPhase(v, 'cutters')).toBe(STOP_PHASE.fight); expect(of(v, 'cutters').length).toBeGreaterThan(0);
   });
 
   it('whoever follows a crew waits their whole time from when it woke, however long the fight before it took', () => {
@@ -200,7 +216,7 @@ describe('the trip', () => {
       expect(tripMoves.add(v, crew, p.id)).toBe(false);
       put(v, [p.x + 30, p.y]); step(v, Array.from({ length: MAX_SEATS }, () => NO_INPUT));
       const own = foes(v).filter((i) => v.trip!.stop[i] > STOPS.length);
-      expect(own.length, `${c.id} at ${p.id}`).toBe(c.who.length);
+      expect(own.length, `${c.id} at ${p.id}`).toBe(c.who.length + TRIP.base * c.more.length);
       // everybody stands on ground that joins the road
       for (const i of own) {
         const [x, y] = [v.bodies.x[i], v.bodies.y[i]];
@@ -328,11 +344,11 @@ describe('the trip', () => {
     tripMoves.reset(w, 'village');
     put(w, at(w, 'cut-0')); still(w, 5);
     expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.fight);
-    const n = of(w, 'cutters').length;
+    const all = (): number => { const s = stopsNow(w).find((q) => q.id === 'cutters')!; return s.foes + s.later; }, n = all();
     w.bodies.hp[0] = 5; w.bodies.hp[1] = -50; still(w, 2);
     expect(tripMoves.replay(w, 'cutters', -2)).toBe(true); still(w, 2);
     expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.laid);
-    expect(of(w, 'cutters').length).toBeLessThan(n);
+    expect(all()).toBeLessThan(n);
     for (const s of [0, 1]) { expect(w.bodies.downed[s]).toBe(0); expect(w.bodies.hp[s]).toBe(w.bodies.maxHp[s]); expect(Math.abs(w.bodies.x[s] - at(w, 'before-cutters')[0])).toBeLessThan(3); }
   });
 

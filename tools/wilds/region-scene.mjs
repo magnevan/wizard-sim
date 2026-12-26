@@ -354,6 +354,9 @@ for (const s of spots) {
   pts.forEach((q, k) => mark(`way-${k}`, ...q.p));
 }
 
+// (and every road and track as a line of its own, for the map: `road-<r>-<n>`, `lane-<r>-<n>`)
+for (const [what, of] of [['road', edges.filter((e) => !e.track)], ['lane', edges.filter((e) => e.track)]]) of.forEach((e, r) => { const last = e.pts.length - 1, n = Math.max(1, Math.round(last / 8)); for (let q = 0; q <= n; q++) mark(`${what}-${r}-${q}`, ...e.pts[Math.round((q / n) * last)]); });
+
 const worn = [], trodden = (pts, w, what = 'trodden ground') => worn.push([pts, w, what]);
 // ---- off the roads: a clearing's worth of something to find in every part of the open country
 const GLADE = { r: 12.5, most: 14, apart: 90 }, glades = [];

@@ -31,6 +31,7 @@ FIT = {
     'standing-torch': ('standing-torch', 0, 'y', 3.6), 'lean-to': ('lean-to', None, 'x', 5.0), 'barge-hall': ('barge-hall', None, 'x', 8.0), 'chair-throne': ('chair-throne', 0, 'x', 3.4), 'stump-forge': ('stump-forge', 0, 'x', 4.6),
     'stone-doorway': ('stone-doorway', None, 'y', 5.4), 'slab-coffin': ('slab-coffin', 0, 'z', 4.6), 'green-lamp': ('green-lamp', 0, 'y', 5.0), 'skull-pole': ('skull-pole', 0, 'y', 3.8),
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
+    'cover-wagon': ('cover-wagon', 0, 'y', 5.4),
 }
 ON_FOOT = {'lamp-post', 'iron-street-lamp', 'green-lamp'}   # set with the foot of its post on the middle, not its whole width
 THIN = {'lamp-post': 0.8}   # drawn slimmer than it came, by this much across

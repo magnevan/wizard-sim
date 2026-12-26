@@ -3,7 +3,7 @@
  * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import { atInfirmary, goingHome, machineNear, type ModeId, type World } from '@wizard-sim/sim';
+import { atInfirmary, byMerchant, goingHome, machineNear, type ModeId, type World } from '@wizard-sim/sim';
 import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
@@ -32,6 +32,10 @@ function atWork(p: YardPrompt | undefined, w: World, i: number): YardPrompt | un
   return work ? { ...p!, done: work.k } : p;
 }
 
+const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
+/** Beside a merchant (sim merchant.ts). */
+const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
+
 export interface RoomView {
   /** The banner, drawn by the mode instead of the wave count. */
   banner?(k: BannerKit, w: World, t: number): void;
@@ -44,8 +48,9 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
-  trip: { banner: () => { /* you see it as you walk */ } },
-  road: { banner: () => { /* as the trip */ } },
+  // you see it as you walk; only a merchant asks something of you
+  trip: { banner: (k, w, t) => k.prompt(tradePrompt(w, k.seat()), t) },
+  road: { banner: (k, w, t) => k.prompt(tradePrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },
   ice: { banner: (k, w, t) => k.prompt(icePrompt(w, k.seat()), t) },

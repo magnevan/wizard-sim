@@ -98,6 +98,7 @@ def stride(glb, clip, duration):
 def write(glb_path, meta):
     """Puts the strides of an exported body's cycles into its meta."""
     glb = Glb(glb_path)
+    if 'LeftFoot' not in glb.named: return   # on four legs: it only stands about
     for name in ('walk', 'run'):
         if name in meta['clips']: meta['clips'][name]['stride'] = stride(glb, name, meta['clips'][name]['duration'])
 

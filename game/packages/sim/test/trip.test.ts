@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
@@ -87,7 +87,9 @@ describe('the trip', () => {
       expect(lies(v, r.wakes), s.id).toBe(0);
       if (s.id !== 'ambush') continue;
       for (const j of foes(v)) v.bodies.hp[j] = 0;
+      const purse = packHas(v, 'coin');
       still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won);
+      still(v, 30); expect(packHas(v, 'coin') - purse).toBe(FIGHT_COINS);   // (once, however long you stand there)
     }
     // with the camp beaten there is nobody to fetch at the cart
     const w = room(1, 'ambush'), here = (): number => stopsNow(w).find((q) => q.id === 'ambush')!.foes, all = here();

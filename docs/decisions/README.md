@@ -140,6 +140,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### The opening and the battery
 
 - 2026-12-26 · [The opening gives you all of Sigil from the start, and the elements along the route](design/2026-12-26-all-of-sigil-from-the-start.md)
+- 2026-12-26 · [Fire melts the goblins' floes, and the crew goes down with them](design/2026-12-26-fire-melts-the-floes.md)
 - 2026-12-25 · [A blow at a vine that can't be cut shakes the knots that can](design/2026-12-25-a-blow-at-the-wrong-vine.md)
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Snowy rocks shut the haul road, and nothing steams that can't melt](design/2026-12-25-rocks-on-the-haul-road.md)
@@ -390,6 +391,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-25 · [A wall cut away in front of a wizard keeps its own shader: its hole is drawn into the depth first](code/2026-12-25-cut-by-depth.md)

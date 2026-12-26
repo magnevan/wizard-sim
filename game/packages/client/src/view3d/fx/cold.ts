@@ -32,12 +32,13 @@
  * kept per sim tick and cut back on a rewind, so rollback and the lab's frozen moments draw the same thing.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, type World, specOf } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
+import type { WaveIn } from './fluid-casts';
 import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
 import { stoneExtra, isColdNova, isColdBurst } from './from-sim';
 
@@ -389,7 +390,7 @@ class Slot {
   }
 
   /** Draw ring `r` at age `age` s; `heightAt` reads the floor (sim x, y). Returns the spell light's strength (0: none). */
-  draw(r: RingRec, age: number, heightAt: (x: number, y: number) => number, face = 0, half = Math.PI): number {
+  draw(r: RingRec, age: number, heightAt: (x: number, y: number) => number, face = 0, half = Math.PI, fluid = false): number {
     if (this.rec !== r) { this.rec = r; this.covered = ''; }
     this.P.uFace.value = face; this.P.uHalf.value = half;
     const n = runesOf(r.r), Tr = COLD.reach * stretchOf(r.r), q = age / Tr, hold = holdOf(n);
@@ -430,6 +431,7 @@ class Slot {
       const spread = Math.max(0, age - Tr) * 0.4;
       this.mist.place(cx, cy, Rn + 0.15 + spread, 0.45 + 0.05 * n, 0.35, heightAt);
     }
+    if (fluid) this.blast.mesh.visible = this.puffs.mesh.visible = this.mist.mesh.visible = false;
     // the rime and the band of light
     const melt0 = COLD.rimeHold, melt1 = melt0 + COLD.rimeMelt + COLD.rimePerRune * (n - 1);
     this.D.uM.value.set(r.x, r.y); this.D.uC.value.set(cx, cy); this.D.uRn.value = Rn; this.D.uRf.value = r.r; this.D.uN.value = n;
@@ -457,6 +459,9 @@ export class ColdNovas {
   /** The floor's height (u) under sim point (x, y). */
   heightAt: (x: number, y: number) => number = () => 0;
 
+  /** Shown each live wave and its age (s): true if the fluid draws its powder and mist (fluid-casts.ts); its ice, flakes and rime are drawn here either way. */
+  fluid: ((w: WaveIn, age: number) => boolean) | null = null;
+
   /** One slot is made up front (hidden), so its shaders compile in the stage's warm-up, not at the first cast. */
   constructor() { this.slots.at(0).hide(); }   // why: code/2026-12-14-effects-ready-before-first-cast
 
@@ -479,7 +484,7 @@ export class ColdNovas {
       }
       if (dup || !isColdBurst(e)) continue;
       const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+      this.bursts.push({ rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 2.5, seed: (tick * 37 + e.who * 11) % 9973, n: Math.min(5, specOf(w, e.who).power), path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
     }
     this.bursts.prune(tick);
   }
@@ -489,11 +494,11 @@ export class ColdNovas {
 
   /** Draw every live ring and burst at time t (s, the sim clock), asking `lights` for each front's cold light. */
   update(t: number, lights: SpellLights | null): void {
-    const live: { rec: RingRec; face: number; half: number }[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI }));
-    this.bursts.live(t, live);
+    const live: WaveIn[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, ring: true }));
+    for (const b of this.bursts.live(t, [])) live.push({ ...b, ring: false });
     this.slots.each(live.length, (s, i) => {
       const wv = live[i];
-      const r = wv.rec, age = t - r.tick / 60, front = s.draw(r, age, this.heightAt, wv.face, wv.half);
+      const r = wv.rec, age = t - r.tick / 60, front = s.draw(r, age, this.heightAt, wv.face, wv.half, this.fluid?.(wv, age) ?? false);
       if (lights && age < 0.12) { const [fx, fy] = centerAt(r, 0); lights.add(fx, this.heightAt(fx, fy) + 1.0, fy, 0xd8f4ff, age < 0.05 ? 6 : 3, r.r + 3); }
       if (lights && front > 0) {
         const [cx, cy] = centerAt(r, age), n = runesOf(r.r);

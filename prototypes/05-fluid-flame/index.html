@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluid flamethrower</title>
+<meta name="claude:search" content="A small playable page comparing two looks of a wizard's flamethrower spell in a 3D fantasy game, seen from above: the flame made of painted puffs, and one moved by a live fluid simulation. Also a ring of fire (nova) and a fan of fire (burst). Drag to aim, switch between Today and Fluid, let go to see it burn out, and change its strength. Also a stable fluids demo.">
+<style>
+  html, body { margin: 0; height: 100%; background: #211b2b; color: #fbf1dc; font: 16px/1.35 Georgia, "Times New Roman", serif; }
+  body { display: flex; flex-direction: column; overflow: hidden; height: 100dvh; }
+  #view { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; }
+  #view canvas { display: block; touch-action: none; cursor: crosshair; }
+  #hint, #wait { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; pointer-events: none; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+  #wait { bottom: 45%; }
+  #fps { position: absolute; right: 12px; top: 10px; font-size: 16px; white-space: pre; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; pointer-events: none; }
+  nav { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .pair { display: flex; }
+  button { font: inherit; color: inherit; background: #3a3048; border: 1px solid #6d5c80; padding: 10px 12px; min-height: 44px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .pair button:first-child { border-radius: 6px 0 0 6px; border-right: 0; } .pair button:last-child { border-radius: 0 6px 6px 0; } .pair button:not(:first-child):not(:last-child) { border-radius: 0; border-right: 0; }
+  button[aria-pressed="true"] { background: #e8a33c; color: #24150a; border-color: #e8a33c; }
+  button:focus-visible { outline: 3px solid #ffd98a; outline-offset: 2px; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="view"><div id="wait">Loading the wizard…</div><div id="hint">Drag to aim</div><div id="fps"></div></div>
+<nav>
+  <div class="pair"><button id="today" aria-pressed="false">Today</button><button id="fluid" aria-pressed="true">Fluid</button></div>
+  <div class="pair"><button id="fire">Fire</button><button id="frost">Frost</button><button id="steam">Steam</button><button id="water">Water</button><button id="life">Life</button></div>
+  <div class="pair"><button id="spray" aria-pressed="true">Spray</button><button id="nova" aria-pressed="false">Nova</button><button id="burst" aria-pressed="false">Burst</button><button id="patch" aria-pressed="false">Patch</button><button id="ball" aria-pressed="false">Ball</button><button id="camp" aria-pressed="false">Camp</button></div>
+  <button id="cast">Let go</button>
+  <button id="runes">3 runes</button>
+  <button id="tint" hidden>Hot fire: gold</button>
+</nav>
+<script type="module" src="./page.ts"></script>
+</body>
+</html>

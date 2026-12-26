@@ -4,7 +4,7 @@
  * All of it follows from the world as it is, so a rewind draws it right.
  */
 import {
-  AI, ARCH, ARCHETYPES, JOBS, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, WAR_DRUM, beater, clipRay, drumCall, drumming, hiveOf, type World,
+  AI, ARCH, ARCHETYPES, JOBS, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, WAR_DRUM, beater, clipRay, drumCall, drumming, hiveOf, type World, bowAt, bowFace,
 } from '@wizard-sim/sim';
 import * as THREE from 'three';
 import { potGone, potHigh } from './fire-pots';
@@ -54,8 +54,8 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
     else if (b.arch[i] === ARCH.firepot && up) B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.lob!.radius, POT, 0.75 * k);
     else if (b.arch[i] === ARCH.boltcart && up) {
       // where it points: a thin line while it still turns, a broad one once it is fixed
-      const dx = Math.cos(b.face[i] * TAU), dy = Math.sin(b.face[i] * TAU), far = clipRay(w, b.x[i], b.y[i], dx, dy, JOBS.greatFlies)[0], set = k >= JOBS.greatTracks;
-      B.strip(B.tintBuf, x + dx * 0.5, y + dy * 0.5, x + dx * far, y + dy * far, set ? 0.5 : 0.25, BOLT, (set ? 0.42 : 0.1 + 0.16 * k) * hourK(0.4), BOLT, 0.04);
+      const [px, py] = bowAt(w, i), ox = x + px - b.x[i], oy = y + py - b.y[i], way = bowFace(w, i) * TAU, dx = Math.cos(way), dy = Math.sin(way), far = clipRay(w, px, py, dx, dy, JOBS.greatFlies)[0], set = k >= JOBS.greatTracks;
+      B.strip(B.tintBuf, ox + dx * 0.5, oy + dy * 0.5, ox + dx * far, oy + dy * far, set ? 0.5 : 0.25, BOLT, (set ? 0.42 : 0.1 + 0.16 * k) * hourK(0.4), BOLT, 0.04);
     } else if (b.arch[i] === ARCH.wardrum) {
       // while it is beaten, a dial round it that fills up to the call, and a wave with each blow; a wide one once it has called
       const k = drumCall(w, i);

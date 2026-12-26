@@ -480,7 +480,7 @@ UPRIGHT = math.pi / 2
 # the new enemies' weapons (2026-12-25)
 ENEMY_ARMS = {
     'pitchfork': lambda: in_hand('skeleton', 'pitchfork', 2.5 / 2.2, 0.42, UPRIGHT - 0.5),
-    'sickle': lambda: in_hand('cultist', 'sickle', 1.05 / 2.25, 0.14, UPRIGHT - 0.1, UPRIGHT),
+    'sickle': lambda: in_hand('cultist', 'sickle', 1.05 / 2.25, 0.14, UPRIGHT - 0.1, UPRIGHT + 0.7),
     'club': lambda: in_hand('cult-bruiser', 'club', 1.5 / 2.6, 0.16, UPRIGHT - 0.3),
     'shovel': lambda: in_hand('necromancer', 'shovel', 2.1 / 3.6, 0.5, UPRIGHT - 0.1),
     'grave-lantern': lambda: in_hand('necromancer', 'grave-lantern', 0.85 / 3.6, 0.93, 0),

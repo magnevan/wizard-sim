@@ -12,6 +12,9 @@ const MOVES = [
   ['dead-knight', 'attack0', ['flat', 'slip', 'slow', 'snap', 'sink', 'slide']],
   ['guard', 'attack0', ['flat', 'slip', 'slow', 'snap', 'sink', 'slide']],
   ['skeleton', 'attack0', ['slip', 'snap', 'sink', 'slide']],
+  // a hook and a sickle, whose outer half is widest along the haft
+  ['raider-hooded', 'attack2', ['flat']],
+  ['cultist', 'attack0', ['flat']],
   ['dead-knight', 'walk', ['seam', 'float']],
   ['goblin-firepot', 'walk', ['seam', 'float']],
 ];

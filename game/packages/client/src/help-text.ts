@@ -134,7 +134,7 @@ const SELF: Partial<Record<Element, { line: string; more?: string; hurts?: true 
   arcane: { line: 'Removes the magic on you, good and bad.', more: 'That includes your own wards, auras and Haste.' },
   steam: { line: 'You scald yourself.', more: 'It doesn\'t hide you.', hurts: true },
   earth: { line: 'You hit yourself with a rock.', hurts: true },
-  fire: { line: 'You set yourself alight. It does dry you off.', hurts: true },
+  fire: { line: 'You set yourself alight, or dry off completely if you are wet.', hurts: true },
   ice: { line: 'You stab yourself with ice.', more: 'If you are wet it freezes you solid.', hurts: true },
 };
 
@@ -248,9 +248,10 @@ function selfText(queue: readonly Element[]): SpellText {
     if (!res.length) return { title, line: vigour.split('. ')[0] + '.', more: 'Heal to fill it. It blocks nothing by itself.', adds: [] };
     // what each rune answers (sim guards.ts wardPoints): Ice answers Cold too, a Steam is a Water and a Fire, and no ward answers Arcane, whose rune only saves the ward itself from it
     const stops = uniq(res.flatMap((e): Element[] => (e === 'arcane' ? [] : e === 'ice' ? ['ice', 'cold'] : e === 'steam' ? ['water', 'fire'] : [e])));
+    const clears = [stops.includes('water') && 'dries', stops.includes('fire') && 'douses', stops.includes('cold') && 'thaws'].filter((x) => x !== false);
     const sparing = 'Arcane hits wear the ward down much less.', extra = adds(rest, (e) => (e === 'life' ? vigour : e === 'arcane' && stops.length ? sparing : ''));
     if (!stops.length) return { title, line: 'Blocks nothing by itself. Mix in the elements you want to block.', more: sparing, adds: extra };
-    return { title, line: `Blocks at least ${share(STRUCT.wardSoftens)} of all ${list(stops.map(low))} damage, and nothing else.`, more: '', adds: extra };
+    return { title, line: `Blocks at least ${share(STRUCT.wardSoftens)} of all ${list(stops.map(low))} damage, and nothing else.`, more: clears.length ? `Also ${list(clears)} you as it goes up.` : '', adds: extra };
   }
   if (els.includes('sigil')) {
     const rest = els.filter((e) => e !== 'sigil');

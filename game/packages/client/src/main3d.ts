@@ -17,14 +17,14 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
-import { MapPanel } from './map-panel';
+import { MapPanel, type MapWizard } from './map-panel';
 import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
@@ -372,10 +372,11 @@ async function boot(): Promise<void> {
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
   const mapView = headless ? null : new MapPanel({
-    room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
+    world: () => world,
+    scene: () => (view.kit.name === world.def.id && view.kit.data) || null,
     wizards: () => {
-      const out: [number, number][] = [];
-      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) out.push([world.bodies.x[s], world.bodies.y[s]]);
+      const b = world.bodies, me = net?.state === 'playing' ? net.seat : 0, out: MapWizard[] = [];
+      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && b.kind[s] === KIND.wizard) out.push({ seat: s, x: b.x[s], y: b.y[s], face: b.face[s], down: !!b.downed[s] || b.hp[s] <= 0, you: s === me });
       return out;
     },
     canGo: () => !onlinePlay(),
@@ -431,8 +432,9 @@ async function boot(): Promise<void> {
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
   view.hud.paint.field = view.canvas;
-  keyboard.hud = view.hud.paint.wardPress;
-  view.hud.paint.wards.onDrop = (kind, seat) => keyboard.clickHud(kind, seat);
+  keyboard.hud = view.hud.paint.chipPress;
+  view.hud.paint.wards.onDrop = (kind, n) => keyboard.clickHud(kind, n);
+  view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
   view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
   tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;

@@ -6,7 +6,7 @@
 export interface PlayerInput {
   /** Held buttons, a BTN bitmask. Casts fire on the press edge (see step.ts). */
   buttons: number;
-  /** Up to two element presses this tick, in order: element ids 1–9 (rules BASE order + 1), 0 = none; or a WARD_CLICK, MERCHANT_CLICK or CAMP_PRESS. */
+  /** Up to two element presses this tick, in order: element ids 1–9 (rules BASE order + 1), 0 = none; or a WARD_CLICK, BIND_CLICK, BUFF_CLICK, MERCHANT_CLICK or CAMP_PRESS. */
   press0: number;
   press1: number;
   /** Walk direction, -127..127 per axis (length is clamped to 127 in the sim). */
@@ -35,6 +35,10 @@ export const BTN = {
  * `held`: the ward you keep up on them (or on yourself); `worn`: the one they keep up on you.
  */
 export const WARD_CLICK = { held: 14, worn: 15 } as const;
+/** A click on one of your Bindings' rings on the HUD: press0 is this and press1 its place among the things they hold + 1 (structures.ts bindingsHeld). */
+export const BIND_CLICK = 10;
+/** A click on a buff you wear, yours or a friend's: press0 is this and press1 its place on you + 1 (auras.ts aurasOn). */
+export const BUFF_CLICK = 11;
 /** The camp key, or a click on the camp's panel, in place of two runes: press0 is this and press1 what it says (night-camp.ts CAMP_SAY). */
 export const CAMP_PRESS = 12;
 /** A click on one of the merchant's wares (merchant.ts), in place of two runes: press0 is this and press1 the ware's number + 1. */

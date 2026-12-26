@@ -45,7 +45,7 @@
    "duration": 0.8333
   },
   "strike": {
-   "source": "strike",
+   "source": "slash_home",
    "duration": 1.5
   },
   "fall": {

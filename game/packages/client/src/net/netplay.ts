@@ -182,6 +182,8 @@ export class NetPlay {
   /** How long the match has been held (ms), counting only time this page was running. */
   private heldMs = 0;
   private readySeats = new Set<number>();
+  /** Seats whose page has been in this match: one of those gone is a lost link, not a load (absent()). */
+  private played = new Set<number>();
   private lastReady = 0;
   private readyUntil = Infinity;
   /** Left the match on purpose (the page goes back to the start page when it came from a lobby). */
@@ -309,6 +311,26 @@ export class NetPlay {
     return { title: 'Waiting for everyone', people: live.map((p) => ({ name: this.who(p), ready: this.readySeats.has(p) })), canSkip: this.canSkip };
   }
 
+  /**
+   * In a match under way: the room's people who aren't playing in it yet, to tell the others about (wait-panel.ts).
+   * Their page is still loading, or had loaded and lost its link. Meanwhile their
+   * wizard stands idle. A newcomer with no empty seat to take isn't listed: they wait in the lobby.
+   */
+  absent(): { name: string; lost: boolean }[] {
+    const s = this.session, room = this.lobbyRoom;
+    if (!room || !s || this.state !== 'playing' || this.heldNow) return [];
+    const inRoom = new Set(room.members.map((m) => m.id));
+    // empty seats nobody here owns: a newcomer (or a reloaded page, under its new name) is on its way to one
+    let spare = s.goneSeats().filter((g, p) => g?.until === Infinity && !inRoom.has(this.joinedPlayers[p])).length;
+    return room.members.flatMap((m) => {
+      if (m.id === this.bus.self) return [];
+      const p = this.joinedPlayers.indexOf(m.id);
+      if (p >= 0 && !s.isOut(p)) return [];
+      if (p < 0 && spare-- <= 0) return [];
+      return [{ name: m.name || 'A wizard', lost: p >= 0 && this.played.has(p) }];
+    });
+  }
+
   /** Only the room's host may start without someone, once its own page has loaded. */
   private get canSkip(): boolean { return !!this.lobbyRoom?.isHost && this.readySeats.has(this.seat); }
 
@@ -327,6 +349,7 @@ export class NetPlay {
     if (!this.heldNow || !s) return;
     for (let p = 0; p < this.players; p++) if (!this.readySeats.has(p) && !s.isOut(p)) return;
     this.heldNow = false;
+    for (let p = 0; p < this.players; p++) if (!s.isOut(p)) this.played.add(p);
     this.readyUntil = this.now + READY_MS;
     this.heard = [];
     this.lastReady = 0;
@@ -559,7 +582,7 @@ export class NetPlay {
     this.session.aimPrediction = this.aimPrediction;
     this.seatFrom = 0; this.reached = null;
     if (this.holdStarts) this.startMsg = m;
-    this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.readyUntil = Infinity;
+    this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.played.clear(); this.readyUntil = Infinity;
     this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning.'}`);
   }
 
@@ -644,6 +667,7 @@ export class NetPlay {
       this.heldDrops = this.heldDrops.filter((d) => d.seat !== m.seat);
       s.resumeSeat(m.seat, m.at, m.since);
       this.joinedPlayers[m.seat] = m.peer;
+      this.played.add(m.seat); // (a page asks for a seat once it has loaded)
       this.heard[m.seat] = this.now + 3000; // the newcomer needs a moment to load
       this.message = `${this.who(m.seat)} rejoined.`;
     } else if (m.t === 'tune') {
@@ -768,6 +792,7 @@ export class NetPlay {
     s.resumeSeat(seat, at, h.tick);
     this.heldDrops = this.heldDrops.filter((d) => d.seat !== seat);
     this.joinedPlayers[seat] = peer;
+    this.played.add(seat);
     this.heard[seat] = this.now + 3000;
     const entry: { at: number; n: number; welcome: Welcome | null; used: boolean } = { at, n, welcome: null, used: false };
     this.admitted.set(seat, entry);
@@ -809,6 +834,7 @@ export class NetPlay {
     this.session = new RollbackSession(this.world, r.transport, seats, m.delay, false, ROLLBACK_WINDOW);
     this.session.startMidway({ tick: m.tick, snap, inputs, gone: m.gone }, m.at);
     this.seatFrom = m.at; this.reached = null;
+    this.played = new Set(seats.filter((p) => !this.session!.isOut(p)));
     this.applyTuning(m.tick);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;

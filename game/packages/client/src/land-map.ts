@@ -1,0 +1,167 @@
+/**
+ * The map of a road through generated land (M, map-panel.ts), drawn from the land itself: the sim's room (levels, rock, the road's
+ * markers) and the scene's trees, houses and fields. A dealt land has no prepared picture and needs none made at the publish.
+ * What changes as you play (the stops, the merchant, the camp, the wizards) is not in the picture: placesOn says it, and the panel lays it on top.
+ * why: code/2026-12-26-a-land-draws-its-own-map
+ */
+import { STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, markerOf, nightFire, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
+
+/** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
+export interface LandScene { size: readonly number[]; instances: readonly { p: string; x: number; y: number; rot?: number; pts?: readonly (readonly number[])[] }[] }
+type Pt = readonly [number, number];
+
+/** Is this a road with a map to draw? */
+export const hasRoad = (def: RoomDef): boolean => !!markerOf(def, 'way-0');
+
+/** The markers `<name>-0`, `-1`... in order. */
+function run(def: RoomDef, name: string): Pt[] {
+  const out: Pt[] = [];
+  for (let n = 0; ; n++) { const m = markerOf(def, `${name}-${n}`); if (!m) return out; out.push([m.x, m.y]); }
+}
+
+const HOUSE = /^building\.|townhouse|farmhouse|\.inn$|\.barn$|-hut$|-hall$/;
+/** Where the houses are, sim u: names are laid beside them where there is room. */
+export const housesOf = (scene: LandScene): Pt[] => scene.instances.filter((it) => HOUSE.test(it.p)).map((it): Pt => [it.x - scene.size[0] / 2, it.y - scene.size[1] / 2]);
+
+/** px of the picture for each u. */
+const PX = 3;
+const INK = '#4a3420', PAPER = [226, 208, 164], GRASS = [186, 190, 122], WOOD = [128, 141, 92];
+/** A share of 0 to 1 that belongs to a spot: the same on every machine and each time the map is drawn. */
+const dice = (x: number, y: number): number => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+/** The ground, a pixel a cell: lighter the higher, and dark where nobody can walk. */
+function ground(def: RoomDef): HTMLCanvasElement {
+  const rows = def.terrain, h = rows.length, w = rows[0].length, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d')!, d = g.createImageData(w, h), tiers = def.height, lo = tiers ? Math.min(...tiers.metres) : 0, up = tiers ? Math.max(1, Math.max(...tiers.metres) - lo) : 1;
+  for (let y = 0; y < h; y++) {
+    let share = 0.5;
+    for (let x = 0; x < w; x++) {
+      const t = tiers?.rows[y][x];
+      if (t && t !== '/') share = (tiers.metres[Number(t)] - lo) / up;
+      const open = rows[y][x] === '.', from = open ? GRASS : WOOD, k = open ? 0.15 + share * 0.6 : share * 0.35, grain = (dice(x, y) - 0.5) * 7, o = (y * w + x) * 4;
+      for (let q = 0; q < 3; q++) d.data[o + q] = from[q] + (PAPER[q] - from[q]) * k + grain;
+      d.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+
+/** The land from above as a picture that covers the whole room. */
+export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
+  const c = document.createElement('canvas'), W = def.w * PX, H = def.h * PX;
+  c.width = Math.round(W); c.height = Math.round(H);
+  const g = c.getContext('2d')!, cell = def.terrain[0].length / def.w;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(ground(def), 0, 0, W, H);
+  g.lineCap = g.lineJoin = 'round';
+  const at = (x: number, y: number): Pt => [(x + def.w / 2) * PX, (y + def.h / 2) * PX], from = (x: number, y: number): Pt => [(x - scene.size[0] / 2 + def.w / 2) * PX, (y - scene.size[1] / 2 + def.h / 2) * PX];
+  const cellOf = (rows: readonly string[], px: number, py: number): string | undefined => rows[Math.floor((py / PX) * cell)]?.[Math.floor((px / PX) * cell)];
+  const open = (px: number, py: number): boolean => cellOf(def.terrain, px, py) === '.';
+  /** A line through points (px), bent smoothly round each. */
+  const line = (p: readonly Pt[]): void => {
+    g.beginPath(); g.moveTo(...p[0]);
+    for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+    g.lineTo(...p[p.length - 1]);
+  };
+  const stroke = (p: readonly Pt[], wide: number, colour: string, dash: number[] = []): void => { if (p.length < 2) return; line(p); g.lineWidth = wide; g.strokeStyle = colour; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
+
+  // the shelves' edges, with strokes down their lower side
+  const cliff = firstCliff(def), tiers = def.height;
+  for (let k = cliff; tiers && k < def.rock.length; k++) {
+    const [x0, y0, x1, y1] = def.rock[k], a = at(x0, y0), b = at(x1, y1), dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy);
+    if (!long) continue;
+    const nx = -dy / long, ny = dx / long, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, low = tiers.cliffs[k - cliff][1], side = Number(cellOf(tiers.rows, mx + nx * 3, my + ny * 3)) === low ? 1 : -1;
+    stroke([a, b], 2.2, '#6b4d30');
+    for (let s = 3; s < long; s += 6) { const px = a[0] + (dx * s) / long, py = a[1] + (dy * s) / long, l = side * (5 + dice(px, py) * 4); stroke([[px, py], [px + nx * l, py + ny * l]], 1.1, '#6b4d30aa'); }
+  }
+
+  // ways: the paths to the clearings, the track, the road
+  for (const it of scene.instances) if (it.p === 'ground.wear' && it.pts) stroke(it.pts.map((p) => from(p[0], p[1])), 3, '#d9c08ccc');
+  const track = run(def, 'track').map((p) => at(...p)), road = run(def, 'way').map((p) => at(...p));
+  stroke(track, 5, '#e2c994'); stroke(track, 1.6, '#7a5a36', [7, 7]);
+  stroke(road, 14, '#7a5a36'); stroke(road, 10.5, '#ecd6a2');
+
+  // fields and their walls
+  for (const it of scene.instances) {
+    if (it.p === 'fence.run' && it.pts) stroke(it.pts.map((p) => from(p[0], p[1])), 2.4, '#7b6a55');
+    if (!/field-|cabbage/.test(it.p)) continue;
+    g.save(); g.translate(...from(it.x, it.y)); g.rotate(it.rot ?? 0);
+    g.fillStyle = /wheat/.test(it.p) ? '#dcb85a' : '#9aa650'; g.strokeStyle = '#6d5a2c'; g.lineWidth = 1;
+    g.fillRect(-14, -10, 28, 20);
+    for (let y = -7; y < 10; y += 5) { g.beginPath(); g.moveTo(-14, y); g.lineTo(14, y); g.stroke(); }
+    g.restore();
+  }
+
+  // what stands up, from the back to the front: the scene's trees and houses, and a wood where nobody can go
+  const stands: { x: number; y: number; draw: () => void }[] = [];
+  const tree = (x: number, y: number, pine: boolean, far: boolean): void => {
+    const s = (pine ? 8.5 : 6.5) * (0.85 + dice(y, x) * 0.35);
+    stands.push({ x, y, draw: () => {
+      g.lineWidth = 1; g.strokeStyle = far ? '#4f5a37aa' : '#3f4a2a';
+      g.fillStyle = far ? (pine ? '#74855a' : '#7f8c5c') : pine ? '#5f7a48' : '#83964b';
+      g.beginPath();
+      if (pine) { g.moveTo(x, y - s * 1.5); g.lineTo(x + s * 0.62, y); g.lineTo(x - s * 0.62, y); g.closePath(); } else g.arc(x, y - s * 0.7, s * 0.72, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+    } });
+  };
+  const house = (x: number, y: number, s: number, roof: string): void => {
+    stands.push({ x, y, draw: () => {
+      g.lineWidth = 1.5; g.strokeStyle = INK; g.fillStyle = '#f0dfb8';
+      g.fillRect(x - s * 0.75, y - s * 0.8, s * 1.5, s * 0.8); g.strokeRect(x - s * 0.75, y - s * 0.8, s * 1.5, s * 0.8);
+      g.fillStyle = roof; g.beginPath(); g.moveTo(x - s, y - s * 0.75); g.lineTo(x - s * 0.55, y - s * 1.55); g.lineTo(x + s * 0.55, y - s * 1.55); g.lineTo(x + s, y - s * 0.75); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = INK; g.fillRect(x - s * 0.16, y - s * 0.45, s * 0.32, s * 0.45);
+    } });
+  };
+  const tent = (x: number, y: number): void => {
+    stands.push({ x, y, draw: () => { g.lineWidth = 1.4; g.strokeStyle = INK; g.fillStyle = '#c98f55'; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 9, y); g.lineTo(x - 9, y); g.closePath(); g.fill(); g.stroke(); g.fillStyle = INK; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 2.6, y); g.lineTo(x - 2.6, y); g.fill(); } });
+  };
+  for (const it of scene.instances) {
+    const [x, y] = from(it.x, it.y);
+    if (/^setpiece\.tree-/.test(it.p)) tree(x, y, /pine/.test(it.p), false);
+    else if (/tent|lean-to/.test(it.p)) tent(x, y);
+    else if (HOUSE.test(it.p)) house(x, y, /inn|barn|hall|building/.test(it.p) ? 17 : /hut/.test(it.p) ? 10 : 13, /barn|hut/.test(it.p) ? '#8c6a45' : '#a8553c');
+  }
+  const EVERY = 17;
+  for (let y = 0; y < H + EVERY; y += EVERY * 0.8) for (let x = 0; x < W + EVERY; x += EVERY) {
+    const px = x + (dice(x, y) - 0.5) * EVERY, py = y + (dice(y, x) - 0.5) * EVERY * 0.8;
+    if (dice(x + 9, y) < 0.8 && ![[0, 4], [12, 0], [-12, 0], [0, -20], [0, 14]].some(([dx, dy]) => open(px + dx, py + dy))) tree(px, py, dice(px, y) < 0.62, true);
+  }
+  for (const s of stands.sort((a, b) => a.y - b.y)) s.draw();
+
+  // the picture darkens to its edges, like old paper
+  const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+  v.addColorStop(0, '#50341000'); v.addColorStop(1, '#50341088');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  return c;
+}
+
+/** Something marked on the map, sim u. `is`: people who will fight you (ahead, at it now, beaten), or a place. */
+export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'start' | 'merchant' | 'camp' | 'find' }
+const upper = (s: string): string => s[0].toUpperCase() + s.slice(1);
+/** What there is on the road now, all of it (no fog of war yet: a testing aid). */
+export function placesOn(w: World): PlaceOn[] {
+  const out: PlaceOn[] = [], shop = markerOf(w.def, 'merchant'), fire = nightFire(w), [x, y] = run(w.def, 'way')[0] ?? w.def.starts[0];
+  out.push({ key: 'start', x, y, name: 'Start', is: 'start' });
+  for (const s of stopsNow(w)) out.push({ key: `stop${s.k}`, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  if (shop) out.push({ key: 'merchant', x: shop.x, y: shop.y, name: 'Merchant', is: 'merchant' });
+  if (fire) out.push({ key: 'camp', x: fire.x, y: fire.y, name: 'Your camp', is: 'camp' });
+  run(w.def, 'glade').forEach(([gx, gy], n) => { if (!shop || Math.hypot(shop.x - gx, shop.y - gy) > 15) out.push({ key: `glade${n}`, x: gx, y: gy, name: '', is: 'find' }); });
+  return out;
+}
+
+export interface Box { x: number; y: number; w: number; h: number }
+const over = (a: Box, b: Box): number => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+/** Where each name goes round its mark (all in px): under it, over it or beside it, whichever covers the least of the marks and of the names before it, and then of the houses, inside the picture. */
+export function layNames(names: readonly Box[], marks: readonly Pt[], W: number, H: number, houses: readonly Pt[] = [], r = 13): Box[] {
+  const homes: Box[] = houses.map(([x, y]) => ({ x: x - 10, y: y - 14, w: 20, h: 15 })), sum = (t: Box, all: readonly Box[]): number => all.reduce((a, b) => a + over(t, b), 0);
+  const taken: Box[] = marks.map(([x, y]) => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 })), out: Box[] = [];
+  for (const n of names) {
+    const tries: Box[] = ([[-n.w / 2, r + 2], [-n.w / 2, -r - 2 - n.h], [r + 3, -n.h / 2], [-r - 3 - n.w, -n.h / 2]] as const).map(([dx, dy]) => ({ x: Math.max(2, Math.min(W - n.w - 2, n.x + dx)), y: Math.max(2, Math.min(H - n.h - 2, n.y + dy)), w: n.w, h: n.h }));
+    let best = tries[0], least = Infinity;
+    for (const t of tries) { const c = sum(t, taken) + sum(t, homes) * 0.3; if (c < least) { least = c; best = t; } }
+    taken.push(best); out.push(best);
+  }
+  return out;
+}

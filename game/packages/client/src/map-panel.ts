@@ -1,18 +1,26 @@
 /**
- * M: the map. A prepared top-down picture of the room (public/maps/<room id>.webp, made by tools/kit/map_image.py)
- * laid over the game, fully open, with the party's wizards as dots. Clicking the picture sends the party there
- * (the same restart-at-a-point as the F9 pins' Go, a testing aid), offline only: online the map is to look at,
- * since one click would move everyone; the match keeps running under it, as it does under the Esc menu. M or Esc closes it. The picture covers the room exactly, centred on the sim
- * origin, so a click maps to sim u from the room's size alone. Offline the world stands still while it is open.
+ * M: the map, laid over the game, fully open, with the party's wizards on it. M or Esc closes it. Offline the world stands still
+ * while it is open. Online the match runs on under it: each player opens their own, and it only shows.
+ *
+ * Two kinds of picture, both covering the room exactly, centred on the sim's origin, so a click maps to sim u from the room's size:
+ * a prepared one (public/maps/<room id>.webp, tools/kit/map_image.py), or, on the roads through generated land, one drawn here from
+ * the land itself (land-map.ts), with the stops marked and named. Offline a click sends the party there (the same restart at a point
+ * as the F9 pins' Go, a testing aid). On a road that would undo the walk so far, so there it takes Shift.
  * Fog of war is a later step (#338).
  */
+import type { World } from '@wizard-sim/sim';
+import { TEAMS } from './art/px';
+import { drawLand, hasRoad, housesOf, layNames, placesOn, type LandScene, type PlaceOn } from './land-map';
 
+/** One wizard on the map (sim u); `face` in turns, 0 along x. */
+export interface MapWizard { seat: number; x: number; y: number; face: number; down: boolean; you: boolean }
 /** What the map needs from the game. */
 export interface MapHost {
-  /** The room: its id (names the picture) and size (u). */
-  room(): { id: string; w: number; h: number };
-  /** Every local wizard (sim u). */
-  wizards(): [number, number][];
+  world(): World;
+  /** The compiled scene of the room that is up, or null while there is none. */
+  scene(): LandScene | null;
+  /** Every wizard in the match. */
+  wizards(): MapWizard[];
   /** True when a click may move the party (offline). */
   canGo(): boolean;
   /** Start the room again with the party standing at (x, y) (sim u). */
@@ -20,83 +28,153 @@ export interface MapHost {
 }
 
 const mapUrl = (id: string): string => `${import.meta.env.BASE_URL}maps/${id}.webp`;
+const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '' };
+const CSS = `
+.mp { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8,6,14,.82); font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; user-select: none; -webkit-user-select: none; }
+.mp .frame { position: relative; line-height: 0; border: 2px solid #3c3552; box-shadow: 0 0 0 2px #0a0810; }
+.mp.land .frame { border: 3px solid #a8743a; box-shadow: 0 0 0 3px #1c0f12, 0 10px 50px #000; }
+.mp .pic { display: block; max-width: 92vw; max-height: 84vh; }
+.mp .tip { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; font: 14px system-ui, sans-serif; color: #cfc9e6; }
+.mp .wiz { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.mp .wiz i { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid #1a1020; font: 700 12px/16px system-ui, sans-serif; text-align: center; color: #1a1020; }
+.mp .wiz.you i { box-shadow: 0 0 0 2.5px #fff; }
+.mp .wiz.down i { filter: grayscale(.75) brightness(.7); }
+.mp .wiz b { position: absolute; left: 0; top: -6px; height: 12px; width: 22px; transform-origin: 0 50%; }
+.mp .wiz b::after { content: ''; position: absolute; left: 11px; top: 0; border: 6px solid transparent; border-left: 9px solid #1a1020; border-right: 0; }
+.mp .wiz.you b::after { left: 14px; }
+.mp .mark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a1a12; background: #b8392c; color: #fff1d6; font: 13px/18px system-ui, 'Segoe UI Symbol', sans-serif; text-align: center; pointer-events: none; }
+.mp .mark.fight { box-shadow: 0 0 0 4px #ff8a3c; }
+.mp .mark.won { background: #71805a; border-color: #333c22; }
+.mp .mark.start { background: #3c5f8a; border-color: #14243a; }
+.mp .mark.merchant { background: #d09a2c; border-color: #4f3408; color: #2c1a04; }
+.mp .mark.camp { background: #e07a28; border-color: #4c2004; }
+.mp .mark.find { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #f6e7bd; border-color: #6d5030; }
+.mp .nm { position: absolute; font-size: 15px; font-weight: 700; line-height: 18px; white-space: nowrap; padding: 0 4px; color: #2e1a0c; pointer-events: none; z-index: 2; text-shadow: 0 0 3px #f6e7bd, 0 0 3px #f6e7bd, 0 0 5px #f6e7bd, 0 0 8px #f6e7bd; }
+.mp .nm.won { opacity: .7; }
+`;
+const mk = (cls: string, tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; return e; };
 
 export class MapPanel {
   open = false;
-  private root: HTMLDivElement;
+  private root = mk('mp');
+  private frameEl = mk('frame');
+  private tip = mk('tip');
   private img: HTMLImageElement;
-  private dots: HTMLDivElement[] = [];
-  private tip: HTMLDivElement;
+  /** What the clicks and the marks lie on: the prepared picture, or the drawn land. */
+  private pic: HTMLElement;
+  private wiz: HTMLElement[] = [];
+  private marks: { el: HTMLElement; name: HTMLElement | null; at: PlaceOn }[] = [];
+  /** What the marks were last laid for: the places, how they stood, and the picture's size. */
+  private laid = '';
+  private drawnFor: LandScene | null = null;
   private loadedFor = '';
   private failed = false;
 
   constructor(private host: MapHost) {
-    const root = document.createElement('div');
-    root.style.cssText = 'position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(8,6,14,.82);';
-    const frame = document.createElement('div');
-    frame.style.cssText = 'position:relative;line-height:0;border:2px solid #3c3552;box-shadow:0 0 0 2px #0a0810;';
-    const img = document.createElement('img');
-    img.draggable = false;
-    img.style.cssText = 'display:block;max-width:92vw;max-height:84vh;image-rendering:auto;';
-    const tip = document.createElement('div');
-    tip.style.cssText = 'position:fixed;left:0;right:0;bottom:12px;text-align:center;font:13px system-ui,sans-serif;color:#cfc9e6;';
-    frame.append(img);
-    root.append(frame, tip);
-    document.body.append(root);
-    this.root = root; this.img = img; this.tip = tip;
+    const style = document.createElement('style'), img = document.createElement('img');
+    style.textContent = CSS;
+    img.draggable = false; img.className = 'pic';
+    this.img = this.pic = img;
+    this.frameEl.append(img);
+    this.root.append(this.frameEl, this.tip);
+    document.head.append(style);
+    document.body.append(this.root);
     img.addEventListener('error', () => { this.failed = true; this.loadedFor = ''; this.sync(); });
     img.addEventListener('load', () => { this.failed = false; this.sync(); });
-    img.addEventListener('click', (e) => {
-      if (!this.host.canGo()) return;
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.frameEl.addEventListener('click', (e) => {
+      if (!this.host.canGo() || (this.land && !e.shiftKey)) return;
       const p = this.simAt(e.clientX, e.clientY);
       if (p) { this.hide(); this.host.go(p[0], p[1]); }
     });
-    img.addEventListener('mousemove', (e) => {
+    this.frameEl.addEventListener('mousemove', (e) => {
       const p = this.simAt(e.clientX, e.clientY);
       this.sync(p ? ` (${Math.round(p[0])}, ${Math.round(p[1])})` : '');
     });
-    this.frameEl = frame;
   }
-  private frameEl: HTMLDivElement;
+  private get def() { return this.host.world().def; }
+  private get land(): boolean { return hasRoad(this.def); }
 
   /** A point on the picture (CSS px) -> sim u. */
   private simAt(cx: number, cy: number): [number, number] | null {
-    const r = this.img.getBoundingClientRect(), { w, h } = this.host.room();
+    const r = this.pic.getBoundingClientRect(), { w, h } = this.def;
     if (!r.width || !r.height) return null;
     return [((cx - r.left) / r.width - 0.5) * w, ((cy - r.top) / r.height - 0.5) * h];
   }
 
   private sync(at = ''): void {
-    const { id } = this.host.room();
-    this.tip.textContent = this.failed
-      ? `No map picture for ${id} yet. M or Esc to close.`
-      : `${this.host.canGo() ? 'Click to go there' : 'Online: look only'}${at} · M or Esc to close`;
+    const go = this.host.canGo(), land = this.land;
+    this.tip.textContent = this.failed && !land ? `No map picture for ${this.def.id} yet. M or Esc to close.`
+      : land ? `${go ? `Shift + click starts the road again from there${at} · ` : ''}M or Esc to close`
+        : `${go ? 'Click to go there' : 'Online: look only'}${at} · M or Esc to close`;
+  }
+
+  /** Put up the picture of the room that is on now. */
+  private picture(): void {
+    const { id } = this.def, land = this.land, scene = land ? this.host.scene() : null;
+    this.root.classList.toggle('land', land);
+    if (!land) {
+      this.use(this.img);
+      if (this.loadedFor !== id) { this.loadedFor = id; this.failed = false; this.img.src = mapUrl(id); }
+    } else if (scene && scene !== this.drawnFor) {
+      const c = drawLand(this.def, scene);
+      c.className = 'pic';
+      this.drawnFor = scene;
+      this.use(c);
+    } else if (this.pic === this.img || !scene) this.drawnFor = null; // (the scene isn't up yet, or another room's was between: drawn at the next frame)
+  }
+  private use(pic: HTMLElement): void {
+    if (pic === this.pic) return;
+    this.pic.replaceWith(pic);
+    this.pic = pic; this.laid = '';
   }
 
   show(): void {
-    const { id } = this.host.room();
-    if (this.loadedFor !== id) { this.loadedFor = id; this.failed = false; this.img.src = mapUrl(id); }
     this.open = true;
     this.root.style.display = 'flex';
+    this.picture();
     this.sync();
     this.frame();
   }
   hide(): void { this.open = false; this.root.style.display = 'none'; }
 
-  /** Moves the wizards' dots (the picture's frame is a positioned box, so a dot is a percentage of it). */
+  /** Keeps what moves or changes in its place, once a frame. */
   frame(): void {
     if (!this.open) return;
-    const { w, h } = this.host.room(), ws = this.host.wizards();
-    while (this.dots.length < ws.length) {
-      const d = document.createElement('div');
-      d.style.cssText = 'position:absolute;width:11px;height:11px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffd860;border:2px solid #1a1726;box-sizing:content-box;pointer-events:none;';
-      this.frameEl.append(d);
-      this.dots.push(d);
-    }
-    this.dots.forEach((d, i) => {
-      const p = ws[i];
-      d.style.display = p ? 'block' : 'none';
-      if (p) { d.style.left = `${((p[0] / w) + 0.5) * 100}%`; d.style.top = `${((p[1] / h) + 0.5) * 100}%`; }
+    const { w, h } = this.def, land = this.land;
+    if (land && this.drawnFor !== this.host.scene()) this.picture();
+    const put = (e: HTMLElement, x: number, y: number): void => { e.style.left = `${(x / w + 0.5) * 100}%`; e.style.top = `${(y / h + 0.5) * 100}%`; };
+    this.places(land ? placesOn(this.host.world()) : [], put);
+    const all = this.host.wizards();
+    while (this.wiz.length < all.length) { const e = mk('wiz'); e.append(mk('', 'b'), mk('', 'i')); this.frameEl.append(e); this.wiz.push(e); }
+    this.wiz.forEach((e, i) => {
+      const p = all[i];
+      e.style.display = p ? 'block' : 'none';
+      if (!p) return;
+      const [way, dot] = e.children as unknown as [HTMLElement, HTMLElement], name = `${p.seat + 1}`;
+      e.className = `wiz${p.you ? ' you' : ''}${p.down ? ' down' : ''}`;
+      if (dot.textContent !== name) { dot.textContent = name; dot.style.background = TEAMS[p.seat % TEAMS.length].light; }
+      way.style.transform = `rotate(${p.face}turn)`;
+      put(e, p.x, p.y);
     });
+  }
+
+  /** The marks and their names, laid again only when one changed or the picture has another size. */
+  private places(all: PlaceOn[], put: (e: HTMLElement, x: number, y: number) => void): void {
+    const W = this.pic.clientWidth, H = this.pic.clientHeight, key = `${this.def.id} ${W}x${H} ${all.map((p) => `${p.key}${p.is}${Math.round(p.x)},${Math.round(p.y)}`).join()}`;
+    if (key === this.laid) return;
+    this.laid = key;
+    for (const m of this.marks) { m.el.remove(); m.name?.remove(); }
+    this.marks = all.map((at) => {
+      const el = mk(`mark ${at.is}`), name = at.name ? mk(`nm ${at.is}`) : null;
+      el.textContent = MARK[at.is];
+      put(el, at.x, at.y);
+      this.frameEl.append(el);
+      if (name) { name.textContent = at.name; this.frameEl.append(name); }
+      return { el, name, at };
+    });
+    const { w, h } = this.def, px = (p: { x: number; y: number }): [number, number] => [(p.x / w + 0.5) * W, (p.y / h + 0.5) * H], named = this.marks.filter((m) => m.name);
+    const boxes = layNames(named.map((m) => { const [x, y] = px(m.at); return { x, y, w: m.name!.offsetWidth, h: m.name!.offsetHeight }; }), all.map(px), W, H, this.drawnFor ? housesOf(this.drawnFor).map(([x, y]) => px({ x, y })) : []);
+    named.forEach((m, i) => { m.name!.style.left = `${boxes[i].x}px`; m.name!.style.top = `${boxes[i].y}px`; });
   }
 }

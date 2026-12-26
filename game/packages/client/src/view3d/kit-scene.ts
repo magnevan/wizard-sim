@@ -24,7 +24,7 @@ import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKi
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
 import { LAMP_COLOR } from '../world/mood';
-import { opt, optOn } from '../dev-options';
+import { opt, optNum, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { INFIRMARY_LAMPS, roadHalo, roadLamp } from '../world/kit-lights';
 import type { BatteryWell } from '../world/battery-well';
@@ -207,7 +207,7 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp), says(told));
-    layOnRelief(kit, data.instances, Number(new URLSearchParams(location.search).get('relief') ?? 0), data.size);
+    layOnRelief(kit, data.instances, optNum('relief'), data.size);
     told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);
     this.ready = false;

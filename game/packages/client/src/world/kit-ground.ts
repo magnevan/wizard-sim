@@ -16,6 +16,7 @@ import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, settledLand } from './settled';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
+import { opt, optNum, optOn } from '../dev-options';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { HEIGHT_PARS, HEIGHT_U, MOOD, MOOD_U, moodLit, moodLitAs } from './mood';
@@ -168,7 +169,7 @@ const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Ma
 
 /** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
 /** TRIAL (relief.ts): this land is settled and drawn with relief. */
-const RELIEF = (): boolean => !!settledLand() && Number(new URLSearchParams(location.search).get('relief') ?? 0) > 0;
+const RELIEF = (): boolean => !!settledLand() && optNum('relief') > 0;
 /** The tussocks grown last (marginGrass): x, y and radius in u; the relief raises a hump under each. */
 export const TUSSOCKS: [number, number, number][] = [];
 export type Scree = { x: number; y: number; h: number; r: number; seed: number };
@@ -862,7 +863,7 @@ vec3 grPushAt(vec2 p) {
 }
 `;
 /** TRIAL (?grass=): 0 as it is, 1 edge grass that sinks into the lawn, 2 the lawn painted with the standing tufts, 3 standing grass all over, 4 thin layers, 5 = 1 and 2 with taller stretches. */
-export const GTRY = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('grass') ?? 0);
+export const GTRY = optNum('grass');
 export const GROUND_GLSL = `
 #define GTRY ${GTRY}
 ${PUSH_GLSL}
@@ -1604,7 +1605,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, GROUND_U, CACHE_U);
-    sh.vertexShader = (GTRY ? (new URLSearchParams(location.search).has('nogold') ? '' : '#define CL_LAWN_CARD\n') + 'varying vec2 vMgLie;\n' : '') + sh.vertexShader.replace('#include <common>', `#include <common>
+    sh.vertexShader = (GTRY ? '#define CL_LAWN_CARD\nvarying vec2 vMgLie;\n' : '') + sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; ${GTRY ? 'attribute vec2 aTilt; varying float vMgLay;' : 'uniform float grTime, grWind;'}
       ${GTRY ? GROUND_GLSL : PUSH_GLSL}
       ${CACHE_GLSL}
@@ -1830,13 +1831,13 @@ export function marginGrass(): THREE.Group | null {
     roots.push(jx, F.top[q] * UPM, jy);
     fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
   }
-  if (new URLSearchParams(location.search).has('still') && !GTRY) { const sz = GROUND_U.grS.value, near = new URLSearchParams(location.search).get('kitnear')!.split(',').map(Number), cx = (near[0] + near[2]) / 2 + sz.x / 2 + F.x0, cy = (near[1] + near[3]) / 2 + sz.y / 2 + F.y0; let n = 0, area = 0; for (let i = 0; i < roots.length; i += 3) if (Math.abs(roots[i] - cx) < 25 && roots[i + 2] > cy - 20 && roots[i + 2] < cy + 12) { n++; area += fans[i] * fans[i + 1]; } console.error(`[grass] now: about ${n} quads in view, area ${(area / (50 * 32 * 0.72)).toFixed(2)} screens`); }
+  if (optOn('still') && !GTRY) { const sz = GROUND_U.grS.value, near = (opt('kitnear') ?? '-45,-45,45,45').split(',').map(Number), cx = (near[0] + near[2]) / 2 + sz.x / 2 + F.x0, cy = (near[1] + near[3]) / 2 + sz.y / 2 + F.y0; let n = 0, area = 0; for (let i = 0; i < roots.length; i += 3) if (Math.abs(roots[i] - cx) < 25 && roots[i + 2] > cy - 20 && roots[i + 2] < cy + 12) { n++; area += fans[i] * fans[i + 1]; } console.error(`[grass] now: about ${n} quads in view, area ${(area / (50 * 32 * 0.72)).toFixed(2)} screens`); }
   if (GTRY) {
     // the shader's own noise, so what stands and what is painted are tall in the same places
     const fr = (v: number) => v - Math.floor(v), H = (x: number, y: number) => { let a = fr(x * 0.1031), b = fr(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
     const N = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v; };
     const tallAt = (x: number, y: number) => smooth(0.38, 0.72, N(x * 0.16 + 31, y * 0.16 + 31) * 0.7 + N(x * 0.43 + 11, y * 0.43 + 11) * 0.3);
-    const near = new URLSearchParams(location.search).get('kitnear')?.split(',').map(Number), sz = GROUND_U.grS.value;
+    const near = opt('kitnear')?.split(',').map(Number), sz = GROUND_U.grS.value;
     // u from bare earth (or paving), over the lawn
     const far = new Float32Array(F.nx * F.ny).fill(99);
     for (let q = 0; q < far.length; q++) if (F.R[q] > 0.55 || !F.lawn[q]) far[q] = 0;

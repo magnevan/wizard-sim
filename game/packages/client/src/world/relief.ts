@@ -5,6 +5,7 @@
  * It is level under buildings, paving and walls, and at every edge.
  */
 import * as THREE from 'three';
+import { opt } from '../dev-options';
 import { groundFields, TUSSOCKS } from './kit-ground';
 import { settledLand } from './settled';
 
@@ -61,7 +62,7 @@ function cutUp(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const names = Object.keys(g.attributes), at = names.map((n) => g.getAttribute(n) as THREE.BufferAttribute), P = at[names.indexOf('position')];
   const data = at.map((a) => Array.from(a.array as Float32Array)), size = at.map((a) => a.itemSize), pos = data[names.indexOf('position')];
   let count = P.count, tris = g.index ? Array.from(g.index.array) : Array.from({ length: count }, (_, i) => i);
-  const box = new URLSearchParams(location.search).get('kitnear')?.split(',').map(Number);   // (sim; the trial cuts only what a still shows)
+  const box = opt('kitnear')?.split(',').map(Number);   // (sim; the trial cuts only what a still shows)
   const off = box ? [groundSize[0] / 2, groundSize[1] / 2] : [0, 0];
   const seen = (a: number, b: number, c: number) => { if (!box) return true; const X = [a, b, c].map((i) => pos[i * 3] - off[0]), Y = [a, b, c].map((i) => -pos[i * 3 + 1] - off[1]); return Math.max(...X) > box[0] && Math.min(...X) < box[2] && Math.max(...Y) > box[1] && Math.min(...Y) < box[3]; };
   const mids = new Map<number, number>(), out: number[] = [];

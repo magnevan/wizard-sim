@@ -5,7 +5,7 @@ topic: Maps and content
 ---
 # The old wood stands on every road through the wilds
 
-**Decision.** Each of the six roads passes through a stretch of old wood, and so does a random one that has a gap long enough for it between its stops (lands kept from before it stay as they were): trees as wide as a cart whose crowns are out of the picture, old paving broken by their roots, mushrooms, ferns and fallen leaves, and a fallen giant you walk through. It is the first piece of [the region being tried](2026-12-25-try-regions-first.md) in the game.
+**Decision.** Each of the six roads passes through a stretch of old wood, and so does a random one that has a gap long enough for it between its stops (lands kept from before it stay as they were). A wide land keeps its longest level, dry stretch of road for one, and its smaller fights lie elsewhere; some have no such stretch. The wood is trees as wide as a cart whose crowns are out of the picture, old paving broken by their roots, mushrooms, ferns and fallen leaves, and a fallen giant you walk through. It is the first piece of [the region being tried](2026-12-25-try-regions-first.md) in the game.
 
 - **You can leave the road.** Between the trees there are open pockets on both sides, wide enough for a fight or [a camp](2026-12-26-camp-by-hand.md). No tall trunk stands close below the road, and one that comes between you and the camera thins out.
 - **Things grow where they stand.** Roots go down into the ground and close round boulders, the earth is bare and dark along them, leaves and moss gather against them, and the paving is lifted or gone where a root crosses it.

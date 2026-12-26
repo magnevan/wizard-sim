@@ -442,8 +442,9 @@ export function zap(w: World, from: number, to: number, p: Payload, scale: numbe
   setHitKind(HIT_KIND.arc);
   w.events.push({ tick: w.clock[0], kind: 'zap', who: from, x: b.x[from], y: b.y[from], x2: b.x[to], y2: b.y[to], look: p.look });
   const dx = b.x[to] - b.x[from], dy = b.y[to] - b.y[from], d = len(dx, dy) || 1;
+  const stopped = wave && behindWheel(w, to, source, dx, dy); // a wheel's bearer passes nothing on through the water he stands in
   hit(w, to, p, { ...hitOpts(p, source, scale, dx / d, dy / d), wave });
-  surge(w, b.x[to], b.y[to], p, source);
+  if (!stopped) surge(w, b.x[to], b.y[to], p, source);
 }
 
 /** Nearest body to (x, y) within r that isn't in `skip`; with `team`, only hurt bodies of that team. */

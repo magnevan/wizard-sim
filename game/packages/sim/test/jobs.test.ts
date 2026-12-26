@@ -131,6 +131,16 @@ describe('the wheel bearer', () => {
     expect(a).toBeGreaterThan(0);
   });
 
+  it('covers one with a guard of his own whole too', () => {
+    const w = room(); spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    for (const arch of [ARCH.shieldbearer, ARCH.wheeler]) {
+      const j = spawnEnemy(w, arch, 0.3, -1.8, { face: 0.25 });
+      expect(shot(w, j, 0, -1)).toBe(0);
+      expect(w.bodies.grabHp[j]).toBe(0);
+      w.bodies.kind[j] = KIND.none;
+    }
+  });
+
   it('is thrown on his back once his wheel has stopped as much as it holds, and covers nobody meanwhile', () => {
     const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8);
     let n = 0;

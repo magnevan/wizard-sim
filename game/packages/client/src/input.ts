@@ -40,8 +40,8 @@ export class KeyboardMouse {
   private onHud = false;
   /** When the HUD took that press (event time, ms). */
   private hudSince = 0;
-  /** Clicks on the HUD's wards not sent yet: [WARD_CLICK kind, the other wizard's seat]. */
-  private wardClicks: [number, number][] = [];
+  /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat] or [MERCHANT_CLICK, the ware]. */
+  private hudClicks: [number, number][] = [];
   private sx = 0;
   private sy = 0;
   /** Use was tapped since the last tick: a tap between two ticks still counts. */
@@ -73,10 +73,10 @@ export class KeyboardMouse {
   }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
-  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.wardClicks.length = 0; this.tapClear = false; this.tapUse = false; }
+  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
 
-  /** A ward on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
-  dropWard(kind: number, seat: number): void { this.wardClicks.push([kind, seat]); }
+  /** A ward or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
+  clickHud(kind: number, n: number): void { this.hudClicks.push([kind, n]); }
 
   /** Mouse buttons that went down or up since the last event. */
   private sync(e: PointerEvent): void {
@@ -110,7 +110,7 @@ export class KeyboardMouse {
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];
     const len = Math.hypot(dx, dy);
     const walk = this.walking && len > 0.3, aim = this.aimPoint(w, seat, p);
-    const click = this.wardClicks.shift();
+    const click = this.hudClicks.shift();
     const input = quantize({
       buttons: this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0),
       press0: click ? click[0] : this.presses.shift() ?? 0,

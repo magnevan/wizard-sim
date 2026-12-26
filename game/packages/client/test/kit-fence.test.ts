@@ -11,8 +11,8 @@ const byName = (n: string) => runs.find((r) => r.name === n)!;
 
 describe('fence layout (fences.py)', () => {
   it('lays out every style, with a gate each', () => {
-    expect(runs.map((r) => r.style).sort()).toEqual(['field', 'field', 'garden', 'garden', 'paling', 'railing']);
-    for (const n of ['the field wall', 'the garden wall', 'the paling', 'the railing']) expect(byName(n).gates).toHaveLength(1);
+    expect(runs.map((r) => r.style).sort()).toEqual(['field', 'field', 'garden', 'garden', 'paling', 'rail', 'railing', 'stakes']);
+    for (const n of ['the field wall', 'the garden wall', 'the paling', 'the rail fence', 'the stockade', 'the railing']) expect(byName(n).gates).toHaveLength(1);
   });
   it('steps where the ground steps: a step station at each of the two drops', () => {
     for (const r of runs.filter((x) => x.name !== 'a field wall teeing in' && !x.name.startsWith('a short'))) {

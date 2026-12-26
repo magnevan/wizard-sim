@@ -102,7 +102,7 @@ export const STOPS: readonly Stop[] = [
       ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.shieldbearer, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
       ['toll-gate-0', ARCH.swarmer, 1], ['toll-gate-1', ARCH.swarmer, 1, ROUND_YOU], ['toll-post-1', ARCH.grabber, 1, ROUND_YOU],
     ],
-    more: [['toll-post-3', ARCH.brute, 0], ['toll-gate-0', ARCH.swarmer, 1]],
+    more: [['toll-post-3', ARCH.swarmer, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
   },
   {
     // a shaman who calls the others out of the wood, a few at a time, for as long as he stands, and mends those who hold you off him
@@ -111,16 +111,16 @@ export const STOPS: readonly Stop[] = [
       ['callers-0', ARCH.shaman, 0, 0, EL.life], ['callers-1', ARCH.shieldbearer, 0], ['callers-2', ARCH.shieldbearer, 0], ['callers-3', ARCH.swarmer, 0, ROUND_YOU], ['callers-4', ARCH.swarmer, 0],
       ['callers-1', ARCH.swarmer, 1], ['callers-2', ARCH.swarmer, 1, ROUND_YOU], ['callers-3', ARCH.swarmer, 1],
     ],
-    more: [['callers-2', ARCH.brute, 0], ['callers-2', ARCH.grabber, 1, ROUND_YOU]],
+    more: [['callers-2', ARCH.grabber, 0, ROUND_YOU], ['callers-2', ARCH.swarmer, 1, ROUND_YOU]],
   },
   {
     // archers where the road climbs, behind shields. Once it has begun others come up the road behind you
-    id: 'overlook', at: 'overlook', name: 'the archers up the slope', crews: [{ sees: 13 }, { sees: 8, comes: ['overlook-from-0', 'overlook-from-1'], follows: { crew: 0, secs: 7, heard: true } }],
+    id: 'overlook', at: 'overlook', name: 'the archers up the slope', crews: [{ sees: 13 }, { sees: 8, comes: ['overlook-from-0', 'overlook-from-1'], follows: { crew: 0, secs: 11, heard: true } }],
     who: [
-      ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-2', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
+      ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
       ['overlook-3', ARCH.swarmer, 1], ['overlook-4', ARCH.swarmer, 1], ['overlook-5', ARCH.grabber, 1],
     ],
-    more: [['overlook-5', ARCH.swarmer, 0], ['overlook-4', ARCH.swarmer, 1]],
+    more: [['overlook-2', ARCH.caster, 0], ['overlook-4', ARCH.swarmer, 1]],
   },
   // ---- the dead
   {
@@ -142,8 +142,8 @@ export const STOPS: readonly Stop[] = [
     // two soldiers behind carts and barrels, holding the road against what comes up it: three times, and then their captain
     id: 'barricade', at: 'barricade', name: 'the soldiers\' barricade', with: [['barricade-held-0', ARCH.soldier], ['barricade-held-1', ARCH.soldier]],
     crews: [
-      { sees: 12, near: 24 }, { sees: 12, comes: ['barricade-from-0', 'barricade-from-1'], follows: { crew: 0, secs: 7 }, again: { every: 11, most: 3, by: [] } },
-      { sees: 12, comes: ['barricade-from-1', 'barricade-from-0'], follows: { crew: 1, secs: 20 } },
+      { sees: 12, near: 24 }, { sees: 12, comes: ['barricade-from-0', 'barricade-from-1'], follows: { crew: 0, secs: 9 }, again: { every: 15, most: 2, by: [] } },
+      { sees: 12, comes: ['barricade-from-1', 'barricade-from-0'], follows: { crew: 1, secs: 26 } },
     ],
     who: [
       ['barricade-0', ARCH.skeleton, 0], ['barricade-1', ARCH.skeleton, 0], ['barricade-2', ARCH.skeleton, 0], ['barricade-3', ARCH.skeleton, 0],

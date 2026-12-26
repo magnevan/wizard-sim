@@ -90,6 +90,8 @@ export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight',
+  // the goblins with a job wear ordinary goblins' bodies
+  [ARCH.hornblower]: 'raider-goggles', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'raider-hooded', [ARCH.drummer]: 'raider-goggles', [ARCH.boltcart]: 'archer',
 };
 const FOE_LIGHT: Readonly<Partial<Record<number, number>>> = { [ARCH.cultBruiser]: 0.6, [ARCH.necromancer]: 0.5, [ARCH.deadKnight]: 0.3 };
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
@@ -456,8 +458,8 @@ export class BodyTrack {
       this.lastHitT[i] = h; s.swing = this.swingN[i];
       if (h === h) { s.hitT = h; this.hitAt[i] = h >= 0 ? ct - h : NaN; }
       else s.hitT = ct - this.hitAt[i] < 3 ? ct - this.hitAt[i] : NaN;
+      if (b.ai[i] === AI.dash) s.spd = 1;
       if (arch === ARCH.grabber) {
-        if (b.ai[i] === AI.dash) s.spd = 1;
         if (b.ai[i] === AI.grab && b.holding[i] >= 0) s.hold = Math.floor(ct * 6) % 2 ? 2 : 1;
       }
     }

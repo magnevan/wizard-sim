@@ -68,7 +68,8 @@ def stride(glb, clip, duration):
     """The stride of a clip whose loop lasts `duration` s. The body faces +z."""
     keys = glb.tracks(clip)
     length = max(t[-1] for t, _ in keys.values())
-    joints = [glb.named[b] for b in ('LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase')]
+    # (a rig without toe bones stands on its feet alone)
+    joints = [glb.named[b if b in glb.named else b.replace('ToeBase', 'Foot')] for b in ('LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase')]
 
     def world(i, t, cache):
         if i not in cache:
@@ -98,6 +99,7 @@ def stride(glb, clip, duration):
 def write(glb_path, meta):
     """Puts the strides of an exported body's cycles into its meta."""
     glb = Glb(glb_path)
+    if 'LeftFoot' not in glb.named: return   # on four legs: it only stands about
     for name in ('walk', 'run'):
         if name in meta['clips']: meta['clips'][name]['stride'] = stride(glb, name, meta['clips'][name]['duration'])
 

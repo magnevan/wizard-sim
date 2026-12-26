@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
@@ -87,7 +87,9 @@ describe('the trip', () => {
       expect(lies(v, r.wakes), s.id).toBe(0);
       if (s.id !== 'ambush') continue;
       for (const j of foes(v)) v.bodies.hp[j] = 0;
+      const purse = packHas(v, 'coin');
       still(v, 3); expect(stopPhase(v, s.id)).toBe(STOP_PHASE.won);
+      still(v, 30); expect(packHas(v, 'coin') - purse).toBe(FIGHT_COINS);   // (once, however long you stand there)
     }
     // with the camp beaten there is nobody to fetch at the cart
     const w = room(1, 'ambush'), here = (): number => stopsNow(w).find((q) => q.id === 'ambush')!.foes, all = here();
@@ -256,6 +258,35 @@ describe('the trip', () => {
     expect(q.bodies.downed[0]).toBe(0);
     expect(Math.hypot(q.bodies.x[0] - at(q, 'way-2')[0], q.bodies.y[0] - at(q, 'way-2')[1])).toBeLessThan(3);
     expect(stopPhase(q, 'camp')).toBe(STOP_PHASE.won);
+  });
+
+  it('brings fewer each time from the second that the whole party goes down at one stop, and never nobody', () => {
+    const w = room(2, 'part', 'trip2'), id = 'besieged', sizes: number[] = [];
+    // (somebody has a hand on the mouse: a seat nobody is at doesn't count as down)
+    const there = (ticks: number): void => { for (let t = 0; t < ticks; t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 }))); };
+    for (let n = 0; n < 5; n++) {
+      put(w, at(w, id)); there(30);
+      sizes.push(of(w, id).length + stopsNow(w).find((q) => q.id === id)!.later);
+      w.bodies.hp[0] = w.bodies.hp[1] = -200; there(60 * (TRIP.again + 1));
+    }
+    expect(sizes[1]).toBe(sizes[0]);
+    expect(sizes[2]).toBeLessThan(sizes[1]);
+    expect(sizes[3]).toBeLessThan(sizes[2]);
+    expect(sizes[4]).toBeGreaterThan(3);
+  });
+
+  it('brings fewer of those still standing, when some have fallen already', () => {
+    const w = room(2, undefined, 'trip4'), id = 'callers', left: number[] = [];
+    for (let n = 0; n < 3; n++) {
+      put(w, at(w, id));
+      for (let t = 0; t < 20; t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 })));
+      if (!n) { const all = of(w, id); w.bodies.hp[all[all.length - 1]] = 0; }
+      w.bodies.hp[0] = w.bodies.hp[1] = -200;
+      for (let t = 0; t < 60 * (TRIP.again + 1); t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 })));
+      left.push(of(w, id).length);
+    }
+    expect(left[0]).toBeGreaterThan(2);
+    expect(left[1]).toBeLessThan(left[0]);
   });
 
   it('the camp can be passed by, and whoever crosses the bend has left the road round it behind', () => {

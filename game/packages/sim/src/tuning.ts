@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE } from './config';
+import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, JOBS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -55,10 +55,10 @@ function add(id: string, group: string, obj: Record<string, unknown>, key: strin
  * these four deal no damage of their own; no spell sends Shield's rolling wave or a loose volley of ice shards any more; no
  * weapon falls back on the default swing or the wand's reach; every shot that hits sets its own radius; a barrier holds as
  * long as its caster's Concentration, not by its health; the Mirror buckler never wears; the Healing hands' Strike heals;
- * the archer's arrow doesn't throw; and the two Refs only repeat their Rates.
+ * the archer's arrow doesn't throw, nor a pot; the horn blower and the drummer strike nobody; and the two Refs only repeat their Rates.
  */
 const UNUSED: readonly string[] = ['shapes.shardRange', 'shapes.swingHalfAngle', 'structures.reach.arcane', 'structures.waveRange', 'structures.waveHalf', 'structures.waveHalfPerRune', 'structures.shove', 'structures.energyHp', 'structures.energyHpPerRune', 'shapes.missileRadius',
-  'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].flatMap((e) => [`damage.${e}`, `gear.${e}`])];
+  'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['damage', 'knockback', 'calls.arch'].map((k) => `enemy.hornblower.${k}`), 'enemy.firepot.knockback', ...['windup', 'cooldown', 'damage', 'knockback', 'reach'].map((k) => `enemy.drummer.${k}`), ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].flatMap((e) => [`damage.${e}`, `gear.${e}`])];
 
 /** Adds every numeric leaf of `obj` (one level of nesting) under `prefix`, or only its `keys`. */
 function table(prefix: string, group: string, obj: Record<string, unknown>, keys = Object.keys(obj)): void {
@@ -94,11 +94,12 @@ table('sink', 'Going down', T(SINK));
 table('surface', 'Surfaces', T(SURFACE));
 table('nav', 'Enemy nav', T(NAV));
 table('fan', 'Enemy nav', T(FAN));
+table('jobs', 'Goblins with a job', T(JOBS));
 table('waves', 'Waves', T(WAVE_TIMES));
 table('perks', 'Survive power-ups', T(PERKS));
 table('storm', 'Harbor storm', T(STORM));
 /** An archetype's numbers. One that never fights or walks (a bramble, straw) has only its health; the ones a mode moves itself (hp 999) have none. */
-const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'guard', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
+const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'charge', 'guard', 'keeps', 'turn', 'lob', 'calls', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
 for (const a of ARCHETYPES) {
   if (a.id === 'none' || a.hp >= 999) continue;
   table(`enemy.${a.id}`, `Enemy: ${a.name}`, T(a), a.passive ? ['hp'] : a.id === 'patient' ? ['hp', 'speed'] : ENEMY_KEYS);

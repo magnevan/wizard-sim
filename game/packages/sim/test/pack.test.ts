@@ -43,7 +43,7 @@ describe('the pack', () => {
     packGive(w, 'coin', 7);
     expect(hashWorld(w)).not.toBe(hash);
     restore(w, was);
-    expect(packHas(w, 'coin')).toBe(0);
+    expect(packHas(w, 'coin')).toBe(ITEMS[0].start);
     expect(hashWorld(w)).toBe(hash);
   });
 

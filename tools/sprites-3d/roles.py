@@ -78,6 +78,8 @@ ROLES = {
         'well-keeper': ('idle', 'say', 'shake', 'point', 'mend')}.items()},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
                       'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe', 'point': 'point'}},
+    # the travelling merchant's horse (2026-12-26, view3d/townsfolk.ts): Meshy's four-legged rig and moves
+    'horse': {'walk': 'horse_idle', 'run': 'horse_idle', 'attack': [], 'loops': {'idle': 'horse_idle', 'look': 'horse_idle1'}},   # (it only stands about: no walk)
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)
     **{w: {'walk': 'walking', 'run': 'running', 'attack': [],
            'loops': {'sleep': 'sleep_normally', 'groan': 'groan_holding', 'toss': 'toss_and_turn', 'sitlie': 'sit_lie_bed',

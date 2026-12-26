@@ -175,6 +175,28 @@ describe('the dry basin', () => {
     expect(surfAt(w, ...drop(0))).not.toBe(SURF.fire);
   });
 
+  it('a Water ring puts out the fire it dropped, and where it reaches only half of one that half stays out', () => {
+    const w = mended(), st = w.basin!.state, b = w.bodies;
+    at(w, BASIN.way[0]);
+    st[BA.phase] = BASIN_PHASE.fill;
+    idle(w, BASIN.fill + 30);
+    const drop = (n: number): [number, number] => [w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1]];
+    const ring = (n: number, off: number): void => {
+      const [x, y] = drop(n);
+      put(w, 0, x + off, y);
+      b.vx[0] = b.vy[0] = 0;
+      for (let t = 0; t < 20; t++) step(w, inputs({ 0: { press0: t === 0 ? EL.water : 0, buttons: t === 4 ? BTN.weapon : 0 } }));
+    };
+    ring(0, 2);
+    idle(w, 2);
+    expect(surfAt(w, ...drop(0))).toBe(SURF.none);
+    const [x, y] = drop(1);
+    ring(1, 4.5);
+    idle(w, 2);
+    expect(surfAt(w, x + 0.6, y)).toBe(SURF.none);
+    expect(surfAt(w, x - 0.2, y)).toBe(SURF.fire);
+  });
+
   /** One wizard, or more, walk in to `to` and hold X there: the health the first has lost once it has all burnt down, and whether the well is steady. */
   const mending = (to: readonly [number, number], from: readonly [number, number], ward?: number, n = 1): { lost: number; steady: boolean } => {
     const w = atBasin(n), b = w.bodies;

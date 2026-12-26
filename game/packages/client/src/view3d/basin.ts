@@ -208,7 +208,10 @@ export class BasinView {
       }
     };
     if (p === BASIN_PHASE.well) BASIN.fires.forEach((f, n) => { const [x, y] = byWell(w, f); if (surfAt(w, x, y) === SURF.fire) small(x, y, n); });
-    for (let n = 0; n < st[BA.drops]; n++) if (st[BA.lit] & (1 << n)) small(w.basin!.at[BP.drops + 2 * n], w.basin!.at[BP.drops + 2 * n + 1], n + 5);
+    for (let n = 0; n < st[BA.drops]; n++) {
+      const x = w.basin!.at[BP.drops + 2 * n], y = w.basin!.at[BP.drops + 2 * n + 1];
+      if (st[BA.lit] & (1 << n) && surfAt(w, x, y) === SURF.fire) small(x, y, n + 5); // (out the moment its floor is: the sim lets go of it only at its next feeding)
+    }
     if (near && left > 0.02 && p >= BASIN_PHASE.well) ROUND.forEach(([x, y, h, r], k) => {
       if (count === MAX || (p === BASIN_PHASE.well && surfAt(w, o[0] + x, o[1] + y) !== SURF.fire)) return;
       const n = count++;

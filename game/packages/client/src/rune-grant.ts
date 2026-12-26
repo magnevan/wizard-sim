@@ -10,6 +10,6 @@ export function withAllRunes(mode: Mode): Mode {
 }
 
 export function fillRunes(world: World): void {
-  if (world.party) world.party.sigilFull[0] = 1; // and a campaign area's limited Sigil
+  if (world.party) world.party.free[0] = 1; // (a campaign area's too)
   for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) devRefillRunes(world, s);
 }

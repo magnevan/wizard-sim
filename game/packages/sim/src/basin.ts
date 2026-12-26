@@ -32,7 +32,7 @@ import { markerOf, type RoomDef } from './room';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { drench } from './hit';
-import { cellAt, floorDisc, snuffFloor, surfAt, touchFloor } from './surfaces';
+import { cellAt, feedFire, floorDisc, snuffFloor, surfAt, touchFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { callYardFire } from './yard-fire';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, STATUS_BIT, SURF, type Basin, type World } from './world';
@@ -343,7 +343,7 @@ function feed(w: World): void {
     if (!(st[BA.lit] & (1 << n))) continue;
     const x = at[BP.drops + 2 * n], y = at[BP.drops + 2 * n + 1];
     if (surfAt(w, x, y) !== SURF.fire || along(w, x, y) + BASIN.past < last) st[BA.lit] &= ~(1 << n);
-    else floorDisc(w, x, y, BASIN.ember, EL.fire);
+    else feedFire(w, x, y, BASIN.ember);
   }
 }
 

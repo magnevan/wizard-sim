@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCH, BTN, CHEATS, EL, KEYED_EL, KIND, MAX_SEATS, N_EL, NO_INPUT, RUNES, applyCheat, bindMax, cheatInput, cheatsOf, concMax, createWorld, grantRoute, hashWorld,
-  partyOf, runeCap, runeMax, runesOf, sigilWeaponsOnly, step, unlock, type Cheat, type PlayerInput, type World,
+  partyOf, runeCap, runeMax, runesOf, step, unlock, type Cheat, type PlayerInput, type World,
 } from '../src';
 
 const campaign = (players = 2): World => createWorld(3, players, { room: 'opening' });
@@ -81,11 +81,10 @@ describe('cheats', () => {
 
   it('gives everyone everything, a player who joins later too, and back to what the level gave', () => {
     const w = campaign(), usual = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((id) => (id <= KEYED_EL ? runesOf(w, 0, id) : 0));
-    expect(sigilWeaponsOnly(w, 0)).toBe(true);
     applyCheat(w, { do: 'allRunes' });
     step(w, [NO_INPUT, NO_INPUT, { ...NO_INPUT, buttons: BTN.join }]);
     for (const s of [0, 1, 2]) {
-      expect([runeMax(w, s, EL.fire), runeMax(w, s, EL.life), sigilWeaponsOnly(w, s)]).toEqual([RUNES.max.fire, RUNES.max.life, false]);
+      expect([runeMax(w, s, EL.fire), runeMax(w, s, EL.life)]).toEqual([RUNES.max.fire, RUNES.max.life]);
       expect(w.seats.runes[s * N_EL + EL.fire - 1]).toBe(RUNES.max.fire);
       expect([concMax(w, s), w.seats.conc[s]]).toEqual([100, 100]);
     }

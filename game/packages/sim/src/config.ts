@@ -75,7 +75,7 @@ export const DISPEL = {
  * why: code/2026-12-21-arcane-casts
  */
 export const OPENING = {
-  /** Rune regen multiplier while open: a sustained 1.5x over the aura's 12 s, not a 2x burst, so the price is a whole aura of exposure. */
+  /** Rune regen multiplier while open: a sustained 1.5x over a whole aura (STRUCT.auraTime), not a 2x burst, so the price is a whole aura of exposure. */
   regen: 1.5,
   /** What each hit on an opened wizard also costs whoever opened it: this share of the hit as it was before any ward, and no ward stops it. */
   share: 0.25,
@@ -105,6 +105,8 @@ export const CASTING = {
   wardSpecific: 1,
   /** What a Cold or Water rune costs a ward, as damage: a full rune's worth, though they deal less, as the ward stops their effect too. why: design/2026-12-23-wards-stop-effects-too */
   wardRune: 10,
+  /** Concentration an elemental ward costs its caster when raising it clears its wearer of what it guards against (soaked, burning, chilled or frozen); never below the reserve. why: design/2026-12-26-wards-and-fire-clear-you */
+  wardClears: 10,
   /** Raising a barrier or force field costs this lump at the cast (the cast needs Concentration above reserve + lump): walls are not free to spam. */
   barrierLump: 15,
   /** A barrier then drains a quarter of that a point of a blow it takes, on top of the idle drain. */
@@ -148,7 +150,7 @@ export const DISRUPT = {
 export const SIPHON = {
   /** How far from you a target can be, and how near the cursor (beyond its own radius): a short reach, so it is a close-quarters tool. */
   range: 7, pick: 0.9,
-  /** D a second on the target: a ward's whole 60 HP of cushion in about 5 s at DISRUPT.shield, an aura's 12 s in 6 s, a weapon's 2 uses a second. */
+  /** D a second on the target: a ward's whole 60 HP of cushion in about 5 s at DISRUPT.shield, an aura's 15 s in 7.5 s, a weapon's 2 uses a second. */
   perSec: 20,
   /** How often the D lands (s): a chunk of 2 D, so an aura's rounding to ticks still loses time. */
   every: 0.1,
@@ -168,6 +170,8 @@ export const RHYTHM = {
   dragMin: 1.0,
   /** Channels (beams, sprays, arcs) are free for this long, then cost upkeep (no pool goes below zero: a dry one ends the channel). */
   naturalChannel: 2.5,
+  /** Let go of a channel sooner and the unused share of naturalChannel comes back in runes, but at least this share of the spell is spent: its first tick already lands a carried burst or an arc's zap. why: design/2026-12-26-held-spells-give-runes-back */
+  channelLeast: 0.25,
   upkeep: 0.4, // runes per second for each rune in the spell, from that rune's element, past the natural duration
   /** A cast pressed while busy waits this long after the current one finishes (it waits through a whole recovery). */
   castBuffer: 0.3,
@@ -630,7 +634,7 @@ export const STRUCT = {
   /** All the orbs one orbital cast makes strike this many times orbPower between them, as a glyph's three do (glyphCharges x glyphPower); your ring holds at most orbitMax orbs, and holds one Binding. */
   orbPower: 1.6, // an orb's form number, a burst's or a strike's: one hit close by
   orbitPower: 1.5, orbitMax: 4, // what one full cast (Sigil + 4) makes: feeding the ring refills it, it never banks more than a cast could
-  auraTime: 12, auraRadius: 2.5,
+  auraTime: 15, auraRadius: 2.5,
   /**
    * What an aura that hurts (Fire, Ice, Steam) does each half second to everyone near it, as a form's number: Fire's all as burn.
    * Lightning's is shockAura, higher because it arcs to one body at a time. why: design/2026-12-23-orbs-and-auras-on-the-baseline

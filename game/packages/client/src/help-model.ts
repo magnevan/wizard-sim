@@ -352,7 +352,7 @@ export function spellStats(queue: readonly Element[], cast: Cast, spec: SpellSpe
   const heal = metrics.find((x) => x.key === 'heal');
   if (heal) out.push([heal.label, val(heal) + (dmg.length ? '' : said)]);
   for (const x of metrics) if (!isDmg(x) && x.key !== 'heal' && !x.hidden) out.push([x.label, x.key === 'burn' && PER_SECOND.has(spec.shape) ? `${n1(x.v)} for each second it is hit` : val(x)]);
-  if (spec.channel) out.push(['Holding it', `free for ${n1(RHYTHM.naturalChannel)} s, then ${n1(RHYTHM.upkeep * runeCount(queue))} runes a second`]);
+  if (spec.channel) out.push(['Holding it', `free for ${n1(RHYTHM.naturalChannel)} s, then ${n1(RHYTHM.upkeep * runeCount(queue))} runes a second`], ['Let go early', 'unused runes come back']);
   if (spec.charge || (spec.form === EL.arcane && (spec.shape === 'nova' || spec.shape === 'imbue'))) out.push(['Full charge', `${n1(chargeSec(spec) * Math.sqrt(spec.power))} s`]);
   return out;
 }

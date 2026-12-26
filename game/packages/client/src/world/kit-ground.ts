@@ -567,6 +567,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // worked fields: the soil painted into the ground with a ragged edge (the shader frays it), a grassy headland of
   // longer tufts round each, and narrow trodden paths along the strips of lawn between neighbouring fields (the
   // Codex target, docs/reference/dirt/d1-fields.jpg)
+  const settled = settledLand(), old = settled && settled.nx === nx && settled.ny === ny && Math.abs(settled.x0 - x0) < 0.01 && Math.abs(settled.y0 - y0) < 0.01 ? settled : null;
+  if (settled && !old) console.warn('[kit-settled] the land has changed since it settled: run tools/wilds/settle.mjs again');
   const soil = new Float32Array(N), patch = new Float32Array(N), canopy = new Float32Array(N);
   const dSoil = new Float32Array(N).fill(1e6), dSoil2 = new Float32Array(N).fill(1e6);
   for (const f of fields) {
@@ -639,7 +641,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q])), far = smooth(3, 8, Math.min(dWear[q], dHard[q]));
     patch[q] = Math.max(patch[q], smooth(0.73 + 0.05 * far, 0.85 + 0.04 * far, v) * 0.85);
   }
-  homeYards(homes, { nx, ny, x0, y0, lawn, dWear, patch, R });
+  // (on a land that has settled, feet and rain wore the ground round the houses instead)
+  if (!old) homeYards(homes, { nx, ny, x0, y0, lawn, dWear, patch, R });
   // long grass: away from hard ground and paths
   for (let q = 0; q < N; q++) {
     if (!lawn[q]) continue;
@@ -725,8 +728,6 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (!lawn[q]) { quarry[q] = 1; dRut[q] = Math.min(dRut[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b)); } }
   }
   // a land that has settled (settled.ts): worn where feet really went and rain ran, so the even rings round things give way to it
-  const settled = settledLand(), old = settled && settled.nx === nx && settled.ny === ny && Math.abs(settled.x0 - x0) < 0.01 && Math.abs(settled.y0 - y0) < 0.01 ? settled : null;
-  if (settled && !old) console.warn('[kit-settled] the land has changed since it settled: run tools/wilds/settle.mjs again');
   if (old) for (let q = 0; q < N; q++) if (lawn[q] && soil[q] < 0.05) {
     R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255)); patch[q] *= 0.45;
   }

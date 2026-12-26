@@ -66,12 +66,16 @@ export function settle(kit, name = '') {
     const it = kit.instances.find((i) => i.src === b.src && i.p.startsWith('building.')), look = it?.look ?? 'open', f = it ? [Math.cos(it.rot), Math.sin(it.rot)] : [0, 1];
     for (const v of b.volumes) {
       const open = v.role === 'open', cx = v.poly.reduce((a, p) => a + p[0], 0) / v.poly.length, cy = v.poly.reduce((a, p) => a + p[1], 0) / v.poly.length, r = Math.max(...v.poly.map((p) => Math.hypot(p[0] - cx, p[1] - cy))), h = ((v.top ?? 3) + 1.5) / 0.6;
-      round(cx, cy, r + 9, (q, x, y) => { const d = ringD(v.poly, x, y); if (d < sd[q] && !open) sd[q] = d; if (d < 0.7) top[q] = Math.max(top[q], h); if (d < 0 && !open) house[q] = 1; });
+      round(cx, cy, r + 9, (q, x, y) => { const d = ringD(v.poly, x, y); if (d < sd[q] && !open) sd[q] = d; if (d < 0.7) top[q] = Math.max(top[q], h); if (d < 0.2) house[q] = 1; });
       for (let i = 0, j = v.poly.length - 1; i < v.poly.length; j = i++) { const [ax, ay] = v.poly[j], [px, py] = v.poly[i], l = Math.hypot(px - ax, py - ay) || 1; let n = [(py - ay) / l, -(px - ax) / l]; if ((ax + px) / 2 * n[0] + (ay + py) / 2 * n[1] < cx * n[0] + cy * n[1]) n = [-n[0], -n[1]]; eaves.push([ax + n[0] * 0.8, ay + n[1] * 0.8, px + n[0] * 0.8, py + n[1] * 0.8, l]); }
     }
     const v = b.volumes[0].poly, cx = v.reduce((a, p) => a + p[0], 0) / v.length, cy = v.reduce((a, p) => a + p[1], 0) / v.length, out = Math.max(...v.map((p) => (p[0] - cx) * f[0] + (p[1] - cy) * f[1])) + 1;
     homes.push({ x: cx, y: cy, look });
-    spots.push({ x: cx + f[0] * out, y: cy + f[1] * out, w: 1, door: true });
+    // (the door: in a four-cornered house's third wall and the round house's fifth, as they are drawn; else the way the house faces)
+    const k = v.length === 4 ? 2 : v.length === 8 && /round/.test(it?.p ?? '') ? 4 : -1;
+    if (k < 0) { spots.push({ x: cx + f[0] * out, y: cy + f[1] * out, w: 1 }); continue; }
+    const [a, c] = [v[k], v[k + 1]], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2, l = Math.hypot(a[0] - c[0], a[1] - c[1]) || 1, n = [(a[1] - c[1]) / l, (c[0] - a[0]) / l], to = (mx - cx) * n[0] + (my - cy) * n[1] < 0 ? -1 : 1;
+    spots.push({ x: mx + n[0] * to, y: my + n[1] * to, w: 1 });
   }
   for (const it of kit.instances) {
     const T = TREES[it.p], s = it.scale ?? 1;
@@ -199,10 +203,11 @@ export function settle(kit, name = '') {
   for (const q of cells) {
     // (the worked ground ends softly, far from any road)
     const edge = Math.min(1, Math.max(1 - smooth(REACH - 12, REACH - 2, near[q]), pull[q])), lift = Math.max(0, wide[q] - wear[q]);
-    put(0, q, (wear[q] * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
+    // (inside a house it is all bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
+    put(0, q, house[q] ? 1 : (wear[q] * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
     put(1, q, ((sd[q] < 1.2 ? 0.75 * (1 - Math.max(0, sd[q]) / 1.2) : 0) + lift * 1.6 + flow[q] * 0.35 - wear[q] * 2) * edge);
     put(2, q, 0.5 + ((S[q + 1] - S[q - 1]) / (2 * CELL)) * 0.8 * edge); put(3, q, 0.5 + ((S[q + nx] - S[q - nx]) / (2 * CELL)) * 0.8 * edge);
-    put(4, q, leaves[q] * 0.75 * edge * (sd[q] < 0 && house[q] ? 0 : 1)); put(5, q, moss[q] * edge);
+    put(4, q, leaves[q] * 0.75 * edge * (house[q] ? 0 : 1)); put(5, q, moss[q] * edge);
   }
   return { nx, ny, x0, y0, planes, notes: { cells: cells.length, places: groups.length, trees: trees.length } };
 }

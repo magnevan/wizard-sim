@@ -14,12 +14,13 @@ import type { Look, Stones, Tints } from './looks';
 import { edgeKinds, leans, offset, onPosts, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 import { cutOpenings, placedOpenings, widthAt, type Placed } from './openings';
 import { roofLines, roofParts } from './roofs';
+import { rimSnow, snowcap } from './snowcap';
 import { roofLift, trimParts } from './trim';
 
 /** One mesh's worth: its faces, the material they wear, and the part of the building they are (model.ts PAINTABLE, or an opening set's key). */
-export type DressPart = { mat: 'wood' | 'rough' | 'turf' | 'pane'; faces: Face[]; key: string; /** openings.ts OpeningPart.stay */ stay?: boolean };
+export type DressPart = { mat: 'wood' | 'rough' | 'turf' | 'snow' | 'pane'; faces: Face[]; key: string; /** openings.ts OpeningPart.stay */ stay?: boolean };
 
-type P2 = [number, number];
+export type P2 = [number, number];
 /** A wall in its own plane: t metres along it from `a`, z up, `out` metres off its face. */
 export type Wall = { i: number; a: Pt; d: Pt; n: Pt; len: number; gable: boolean; at: (t: number, z: number, out?: number) => V3 };
 
@@ -33,14 +34,14 @@ export function dice(seed: string): Rnd {
 }
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** The mean colour (linear) of each material's own picture, which a tint is divided by, so a look's colour comes out as written. */
-const PAPER: Record<DressPart['mat'], V3> = { wood: [0.62, 0.62, 0.62], rough: [0.873, 0.59, 0.327], turf: [0.21, 0.266, 0.047], pane: [1, 1, 1] };
+const PAPER: Record<DressPart['mat'], V3> = { wood: [0.62, 0.62, 0.62], rough: [0.873, 0.59, 0.327], turf: [0.21, 0.266, 0.047], snow: [1, 1, 1], pane: [1, 1, 1] };
 export const colour = (hex: string, mat: DressPart['mat'], by = 1): V3 => [1, 3, 5].map((k, j) => (linear(parseInt(hex.slice(k, k + 2), 16) / 255) / PAPER[mat][j]) * by) as V3;
 const pick = <T>(list: T[], r: Rnd): T => list[Math.min(list.length - 1, Math.floor(r() * list.length))];
 /** One of the colours, a shade lighter or darker. */
 export const shade = (tints: Tints, mat: DressPart['mat'], r: Rnd, by = 0.16): V3 => colour(pick(tints, r), mat, 1 + (r() - 0.5) * 2 * by);
 export const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 /** Slow patches over a plane, from 0 to 1. */
-function patches(x: number, y: number, seed: number): number {
+export function patches(x: number, y: number, seed: number): number {
   const h = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + seed * 17.3) * 43758.5453; return s - Math.floor(s); };
   const i = Math.floor(x), j = Math.floor(y), u = x - i, w = y - j, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w);
   return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b;
@@ -300,7 +301,7 @@ function roundel(s: Site, w: Wall, h: Placed, look: Look, wall: number, lit: boo
 
 // ---- roofs ----
 /** The part of a polygon where f <= 0. */
-function clip(poly: P2[], f: (p: P2) => number): P2[] {
+export function clip(poly: P2[], f: (p: P2) => number): P2[] {
   const out: P2[] = [];
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
@@ -318,22 +319,22 @@ function sagOf(v: Volume, doc: Building, share: number): (p: V3) => V3 {
   return (p) => { const t = Math.max(0, Math.min(1, (on([p[0], p[1]]) - t0) / (t1 - t0))), h = Math.max(0, Math.min(1, (p[2] - v.top) / rise)); return [p[0], p[1], p[2] - drop * Math.sin(Math.PI * t) * h]; };
 }
 /** A slope in its own plane: a level axis along it, one up it, and its outline there. */
-type Slope = { o: V3; h: V3; s: V3; n: V3; poly: P2[] };
-function slopeOf(f: Face): Slope {
+export type Slope = { o: V3; h: V3; s: V3; n: V3; poly: P2[] };
+export function slopeOf(f: Face): Slope {
   let n: V3 = [0, 0, 0];
   f.pts.forEach((a, i) => { const b = f.pts[(i + 1) % f.pts.length]; n = add(n, [crs(a, b), 1]); });
   n = unit(n); if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
   const h = unit(Math.hypot(n[0], n[1]) < 1e-6 ? [1, 0, 0] : [-n[1], n[0], 0]), s = crs(n, h), o = f.pts.reduce((l, p) => (p[2] < l[2] ? p : l));
   return { o, h, s, n, poly: f.pts.map((p): P2 => [dot(sub(p, o), h), dot(sub(p, o), s)]) };
 }
-const onSlope = (l: Slope, a: number, b: number, up = 0) => add(l.o, [l.h, a], [l.s, b], [l.n, up]);
-const around = (poly: P2[]) => { const a = poly.map((p) => p[0]), b = poly.map((p) => p[1]); return { a0: Math.min(...a), a1: Math.max(...a), b0: Math.min(...b), b1: Math.max(...b) }; };
+export const onSlope = (l: Slope, a: number, b: number, up = 0) => add(l.o, [l.h, a], [l.s, b], [l.n, up]);
+export const around = (poly: P2[]) => { const a = poly.map((p) => p[0]), b = poly.map((p) => p[1]); return { a0: Math.min(...a), a1: Math.max(...a), b0: Math.min(...b), b1: Math.max(...b) }; };
 
-/** Split shingles laid in rows from the eave up, each lapping the row below it. */
-function shingles(l: Slope, r: Look['roof'], sunk: (p: V3) => V3, seed: string): { wood: Face[]; moss: Face[] } {
+/** Split shingles, or slabs of stone, laid in rows from the eave up, each lapping the row below it. */
+function shingles(l: Slope, r: Look['roof'], sunk: (p: V3) => V3, seed: string): { laid: Face[]; moss: Face[] } {
   // the lowest rows hang down over the eave
   const sag = (p: V3): V3 => { const q = sunk(p), up = dot(sub(p, l.o), l.s), k = Math.max(0, 1 - up / 1.1); return [q[0], q[1], q[2] - (r.droop ?? 0) * k * k]; };
-  const wood: Face[] = [], moss: Face[] = [], rnd = dice(seed), { a0, a1, b0, b1 } = around(l.poly), rows = Math.max(1, Math.ceil((b1 - b0) / r.row)), row = (b1 - b0) / rows;
+  const mat = r.cover === 'slabs' ? 'rough' : 'wood', laid: Face[] = [], moss: Face[] = [], rnd = dice(seed), { a0, a1, b0, b1 } = around(l.poly), rows = Math.max(1, Math.ceil((b1 - b0) / r.row)), row = (b1 - b0) / rows;
   const poly = l.poly.reduce((s, p, i) => { const q = l.poly[(i + 1) % l.poly.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) < 0 ? [...l.poly].reverse() : l.poly;
   for (let k = 0; k < rows; k++) {
     let a = a0 - rnd() * r.width[1];
@@ -346,14 +347,14 @@ function shingles(l: Slope, r: Look['roof'], sunk: (p: V3) => V3, seed: string):
       poly.forEach((p, i) => { const n = poly[(i + 1) % poly.length], e: P2 = [n[0] - p[0], n[1] - p[1]], len = Math.hypot(...e) || 1; if (Math.abs(e[1]) < 1e-6 && Math.abs(p[1] - b0) < 1e-6) return; q = clip(q, (x) => -((e[0] * (x[1] - p[1]) - e[1] * (x[0] - p[0])) / len)); });
       if (q.length < 3) continue;
       // thick at its lower edge, lying down on the row below at its upper one
-      const up = (b: number) => 0.015 + t * Math.max(0, 1 - (b - lo) / (hi - lo)) + r.deep * 0.55, tint = shade(r.tints, 'wood', rnd, 0.14);
+      const up = (b: number) => 0.015 + t * Math.max(0, 1 - (b - lo) / (hi - lo)) + r.deep * 0.55, tint = shade(r.tints, mat, rnd, 0.14);
       const top = q.map((p) => sag(onSlope(l, p[0], p[1], up(p[1])))), u0 = rnd() * 9, v0 = rnd() * 9, dark = mix(tint, [0, 0, 0], 0.4);
-      wood.push({ pts: top, out: l.n, uv: q.map((p) => [p[1] + u0, p[0] + v0]), tint });
-      q.forEach((p, i) => { const j = (i + 1) % q.length, e: P2 = [q[j][0] - p[0], q[j][1] - p[1]]; if (e[0] < 0.01 && Math.abs(e[1]) < Math.abs(e[0])) return; wood.push({ pts: [top[i], top[j], sag(onSlope(l, q[j][0], q[j][1], -0.02)), sag(onSlope(l, p[0], p[1], -0.02))], out: add([0, 0, 0], [l.h, e[1]], [l.s, -e[0]]), tint: dark }); });
+      laid.push({ pts: top, out: l.n, uv: q.map((p) => [p[1] + u0, p[0] + v0]), tint });
+      q.forEach((p, i) => { const j = (i + 1) % q.length, e: P2 = [q[j][0] - p[0], q[j][1] - p[1]]; if (e[0] < 0.01 && Math.abs(e[1]) < Math.abs(e[0])) return; laid.push({ pts: [top[i], top[j], sag(onSlope(l, q[j][0], q[j][1], -0.02)), sag(onSlope(l, p[0], p[1], -0.02))], out: add([0, 0, 0], [l.h, e[1]], [l.s, -e[0]]), tint: dark }); });
     }
   }
   if (r.moss) moss.push(...cushions(l, poly, r.moss, r.deep, sag, dice(`${seed}/moss`)));
-  return { wood, moss };
+  return { laid, moss };
 }
 /** Moss on shingles: flat cushions grown together in patches over the shingles' joints, most of them low down and on the side away from the game's sun (+x on an unturned house). */
 function cushions(l: Slope, poly: P2[], m: NonNullable<Look['roof']['moss']>, deep: number, sag: (p: V3) => V3, rnd: Rnd): Face[] {
@@ -384,7 +385,7 @@ function bent(f: Face, along: V3, sag: (p: V3) => V3, tint: V3): Face[] {
  * A deep soft roof over a four-cornered house, straw or turf: one skin over all its slopes, rounded over the ridge and
  * down over its edges. Straw lies in thick rows; turf is even, with blades hanging over its edge.
  */
-function soft(v: Volume, doc: Building, r: Look['roof'], sag: (p: V3) => V3, seed: string): Face[] | null {
+function soft(v: Volume, doc: Building, r: Look['roof'], sag: (p: V3) => V3, seed: string, snow: Face[]): Face[] | null {
   const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]);
   if (poly.length !== 4) return null;
   const es = poly.map((a, i) => { const b = poly[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { a, b, d, out: [d[1], -d[0]] as Pt }; });
@@ -458,6 +459,18 @@ function soft(v: Volume, doc: Building, r: Look['roof'], sag: (p: V3) => V3, see
     }
   }
   if (!straw) out.push(...grass(() => at(0.02 + rnd() * 0.96, 0.02 + rnd() * 0.96), skin, l0 * l1, r.tints, rnd));
+  // snow in patches on it, a skin that dives under the turf where none lies (snowcap.ts), short of the edge the grass hangs over
+  if (r.snow) {
+    const s = r.snow, n = Math.ceil(l0 / 0.22), m = Math.ceil(l1 / 0.22), tints = s.tints.map((t) => colour(t, 'snow'));
+    const lies = (p: Pt) => Math.min((s.share + 0.12 * Math.max(0, 1 - ridgeTo(p) / 0.8) - patches(p[0] * 0.75, p[1] * 0.75, own + 21) * 0.7 - patches(p[0] * 2.2, p[1] * 2.2, own + 22) * 0.3) * 1.6, ...es.map((e, i) => (reach[i] === Infinity ? 1 : inside(e, p) + reach[i] - 0.12)));
+    const deep = (d: number) => (d <= 0 ? Math.max(-0.2, d) - 0.02 : 0.05 + s.deep * Math.sqrt(1 - (1 - Math.min(1, d / 0.24)) ** 2)), top = (p: Pt): V3 => add(skin(p), [[0, 0, 1], deep(lies(p))]);
+    const lean = (p: Pt): V3 => { const h = 0.05; return unit([(top([p[0] - h, p[1]])[2] - top([p[0] + h, p[1]])[2]) / (2 * h), (top([p[0], p[1] - h])[2] - top([p[0], p[1] + h])[2]) / (2 * h), 1]); };
+    const pts = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => { const p = at(i / n, j / m); return { d: lies(p), q: top(p), n: lean(p) }; }));
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const c = [pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]], tint = tints[(i + j) % tints.length];
+      if (c.some((x) => x.d > -0.04)) for (const t of [[0, 1, 2], [0, 2, 3]]) snow.push({ pts: t.map((k) => c[k].q), out: [0, 0, 1], nor: t.map((k) => c[k].n), tint: mix(tint, tints[0], 0.8) });
+    }
+  }
   // small flowers in the turf
   if (!straw && r.flowers) for (let k = Math.round(l0 * l1 * 3); k > 0; k--) {
     const p = at(0.05 + rnd() * 0.9, 0.05 + rnd() * 0.9), g = patches(p[0] * 0.9, p[1] * 0.9, own + 11), w = 0.035 + rnd() * 0.03, tint = colour(pick(r.flowers!, rnd), 'turf'), q = add(skin(p), [[0, 0, 1], 0.04]);
@@ -489,6 +502,8 @@ export function boulder(c: V3, r: number, tint: V3, rnd: Rnd): { rough: Face[]; 
   for (const a of [0.3, 0.3 + Math.PI / 2]) { const pts = Array.from({ length: 9 }, (_, k) => { const t = -0.35 + ((Math.PI + 0.7) * k) / 8, f = Math.cos(t); return at(a, Math.sin(t) * 1.06, f * 1.1); }); for (let k = 0; k < 8; k++) wood.push(...beam(pts[k], pts[k + 1], 0.06, 0.05, nor(mix(pts[k], pts[k + 1], 0.5)), rope, rnd)); }
   return { rough, wood };
 }
+/** Moss or snow over the top of a stone (boulder) at `c`, `r` across the middle. */
+export const capOf = (c: V3, r: number, tint: V3, rnd: Rnd): Face[] => boulder(add(c, [[0, 0, 1], r * 0.16]), r * 0.86, tint, rnd).rough.filter((f) => f.pts.length > 3 || f.pts.some((p) => p[2] > c[2] + r * 0.2));
 /** A round house's roof: turf in one low mound over a footprint of six corners or more, hanging shaggy over its edge. */
 function mound(v: Volume, doc: Building, r: Look['roof'], seed: string): Face[] | null {
   const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), n = poly.length;
@@ -518,7 +533,7 @@ function mound(v: Volume, doc: Building, r: Look['roof'], seed: string): Face[] 
 
 /** The volume's roof in its look. */
 function roofing(v: Volume, doc: Building, look: Look, tops: Face[], rest: Face[], seed: string): DressPart[] {
-  const r = look.roof, rnd = dice(`${seed}/roof`), sag = sagOf(v, doc, r.sag), wood: Face[] = [], under = colour(r.under, 'wood'), skin = r.cover === 'shingles' ? null : (r.cover === 'turf' ? mound(v, doc, r, `${seed}/mound`) : null) ?? soft(v, doc, r, sag, `${seed}/soft`);
+  const r = look.roof, rnd = dice(`${seed}/roof`), sag = sagOf(v, doc, r.sag), wood: Face[] = [], under = colour(r.under, 'wood'), snow: Face[] = [], skin = r.cover === 'shingles' || r.cover === 'slabs' ? null : (r.cover === 'turf' ? mound(v, doc, r, `${seed}/mound`) : null) ?? soft(v, doc, r, sag, `${seed}/soft`, snow);
   const round = !!skin && r.cover === 'turf' && v.poly.length >= 6;
   // the timber under it: its underside, and its edges
   if (!round) for (const f of rest) { const long = f.pts.reduce((b, p, i) => { const e = sub(f.pts[(i + 1) % f.pts.length], p); return Math.hypot(e[0], e[1]) > Math.hypot(b[0], b[1]) ? e : b; }, [0, 0, 0] as V3), flat = unit([long[0], long[1], 0]); wood.push(...bent(f, flat, sag, f.out[2] < -0.5 ? mix(under, [0, 0, 0], 0.35) : under)); }
@@ -533,17 +548,18 @@ function roofing(v: Volume, doc: Building, look: Look, tops: Face[], rest: Face[
         if (others.some((o) => x > o.a0 - 0.6 && x < o.a1 + 0.6 && y > o.b0 - 0.6 && y < o.b1 + 0.6)) continue;
         const top = Math.max(...skin.flatMap((f) => f.pts).filter((p) => Math.hypot(p[0] - x, p[1] - y) < 0.35).map((p) => p[2]), v.top), st = boulder([x, y, top + size * (k === 1 ? -0.28 : 0.1)], size, shade(r.weights.tints, 'rough', rnd), rnd);
         rough.push(...st.rough); wood.push(...st.wood);
+        if (r.snow) snow.push(...capOf([x, y, top + size * (k === 1 ? -0.28 : 0.1)], size, colour(r.snow.tints[0], 'snow'), rnd));
       }
     }
-    return [{ mat: r.cover === 'thatch' ? 'wood' : 'turf', faces: skin, key: 'r:roof' }, { mat: 'wood', faces: wood, key: 'r:roof' }, { mat: 'rough', faces: rough, key: 'r:roof' }];
+    return [{ mat: r.cover === 'thatch' ? 'wood' : 'turf', faces: skin, key: 'r:roof' }, { mat: 'wood', faces: wood, key: 'r:roof' }, { mat: 'rough', faces: rough, key: 'r:roof' }, ...(snow.length ? [{ mat: 'snow' as const, faces: snow, key: 'r:roof' }] : [])];
   }
   // straw and turf that can't lie on this roof's outline: split shingles in their colours
-  const laidIn = r.cover === 'shingles' ? r : { ...r, deep: Math.min(r.deep, 0.1), row: Math.min(r.row, 0.6), width: [0.35, 0.7] as [number, number] };
-  const lean = leans(v, doc.volumes), moss: Face[] = [];
+  const laidIn = r.cover === 'shingles' || r.cover === 'slabs' ? r : { ...r, deep: Math.min(r.deep, 0.1), row: Math.min(r.row, 0.6), width: [0.35, 0.7] as [number, number] };
+  const lean = leans(v, doc.volumes), moss: Face[] = [], rough: Face[] = [], mat = r.cover === 'slabs' ? 'rough' : 'wood', pieces = mat === 'rough' ? rough : wood;
   tops.forEach((f, i) => {
-    const l = slopeOf(f), laid = shingles(l, laidIn, sag, `${seed}/slope${i}`);
+    const l = slopeOf(f), on = shingles(l, laidIn, sag, `${seed}/slope${i}`);
     wood.push(...bent(f, l.h, sag, mix(under, [0, 0, 0], 0.6)));   // the dark between them
-    wood.push(...laid.wood); moss.push(...laid.moss);
+    pieces.push(...on.laid); moss.push(...on.moss);
     // boards along the gables, under the shingles' ends
     f.pts.forEach((p, k) => {
       const q = f.pts[(k + 1) % f.pts.length], e = sub(q, p), flat = Math.hypot(e[0], e[1]);
@@ -563,10 +579,10 @@ function roofing(v: Volume, doc: Building, look: Look, tops: Face[], rest: Face[
     wood.push(...beam(add(p, [away, 0.03], [[0, 0, 1], up - 0.1]), add(q, [away, 0.03], [[0, 0, 1], up - 0.1]), 0.24 + up, 0.14, away, t, rnd));
   });
   if (r.ridge === 'log') for (const l of roofLines(v, doc)) {
-    const len = Math.hypot(...sub(l.b, l.a)), n = Math.max(1, Math.round(len / 1.1)), over = l.kind === 'ridge' && !lean.some(Boolean) ? 0.12 : 0, d = unit(sub(l.b, l.a)), t = shade(r.tints, 'wood', rnd, 0.1), end = mix(t, [0, 0, 0], 0.25), R = r.deep * 1.1 + 0.05;
-    for (let k = 0; k < n; k++) { const a = add(sag(mix(l.a, l.b, k / n)), [d, k ? -0.03 : -over], [[0, 0, 1], r.deep * 0.9]), b = add(sag(mix(l.a, l.b, (k + 1) / n)), [d, k < n - 1 ? 0.03 : over], [[0, 0, 1], r.deep * 0.9]); wood.push(...log(a, b, R * (l.kind === 'ridge' ? 1 : 0.8), t, end, rnd)); }
+    const len = Math.hypot(...sub(l.b, l.a)), n = Math.max(1, Math.round(len / 1.1)), over = l.kind === 'ridge' && !lean.some(Boolean) ? 0.12 : 0, d = unit(sub(l.b, l.a)), t = shade(r.tints, mat, rnd, 0.1), end = mix(t, [0, 0, 0], 0.25), lies = r.deep * (r.snow ? 0.2 : 0.9), R = (r.deep * 1.1 + 0.05) * (r.snow ? 0.75 : 1);   // (under snow it only closes the ridge)
+    for (let k = 0; k < n; k++) { const a = add(sag(mix(l.a, l.b, k / n)), [d, k ? -0.03 : -over], [[0, 0, 1], lies]), b = add(sag(mix(l.a, l.b, (k + 1) / n)), [d, k < n - 1 ? 0.03 : over], [[0, 0, 1], lies]); pieces.push(...log(a, b, R * (l.kind === 'ridge' ? 1 : 0.8), t, end, rnd)); }
   }
-  return [{ mat: 'wood', faces: wood, key: 'r:roof' }, { mat: 'turf', faces: moss, key: 'r:roof' }];
+  return [{ mat: 'wood', faces: wood, key: 'r:roof' }, { mat: 'rough', faces: rough, key: 'r:roof' }, { mat: 'turf', faces: moss, key: 'r:roof' }, ...snowcap(v, doc, look, tops, rest, roofLines(v, doc), sag, `${seed}/snow`)].filter((p) => p.faces.length) as DressPart[];
 }
 
 /** How far each kind of wall's dressing stands out of the wall. */
@@ -586,6 +602,7 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
     for (const w of site.walls) put('rough', 'w:walls', masonry(site, w, size, v.base, v.top - (grown ? 0.12 : 0), `${seed}/stones`, 0.03));
     put('rough', 'r:roof', tinted(s.roof, grown ? mean : colour(st.tints[st.tints.length - 1], 'rough')));
     if (grown) put('wood', 'r:roof', [{ pts: site.walls.map((w): V3 => { const m = site.walls.reduce((a, x): Pt => [a[0] + x.a[0] / site.walls.length, a[1] + x.a[1] / site.walls.length], [0, 0] as Pt); return [m[0] + (w.a[0] - m[0]) * 0.55, m[1] + (w.a[1] - m[1]) * 0.55, v.top + 0.015]; }), out: [0, 0, 1], tint: colour('#16130f', 'wood') }]);
+    if (grown && look.roof.snow) put('snow', 'r:roof', rimSnow(site.walls.map((w) => w.a), v.top, colour(look.roof.snow.tints[0], 'snow')));
     if (v.steps) put('rough', 'w:walls', trimParts(v, doc).flatMap((p) => tinted(p.faces, mean)));
     return out;
   }
@@ -616,7 +633,7 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
       } else if (p.mat === 'wall' || p.mat === 'frame') put('wood', p.key, tinted(p.faces, colour(o.tints[0], 'wood')), p.stay);
     }
     const ground = v.base <= 0.05, foot = ground && look.foot ? look.foot.height : 0, z0 = v.base + foot;
-    if (ground) { const a = atFoot(site, look, proud, open, backed, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); }
+    if (ground) { const a = atFoot(site, look, proud, open, backed, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); put('snow', 'w:walls', a.snow); }
     // (from here on a round window is no gap: the wall's dressing runs behind it)
     site.holes = site.holes.map((hs) => hs.filter((h) => !isRound(h)));
     for (const w of site.walls) {
@@ -629,7 +646,7 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
       const over = w.gable && !!look.gable, z1 = over ? v.top : Infinity;
       if (L.kind === 'logs') put('wood', 'w:walls', logs(site, w, L, z0, w.gable && !over ? Math.max(...[0.25, 0.5, 0.75].map((k) => site.top(w, w.len * k))) : v.top - 0.1, o.casing, `${seed}/logs`));
       else if (L.kind === 'frame') put('wood', 'w:walls', frame(site, w, L, z0, o.casing, `${seed}/frame`));
-      else if (L.kind === 'stones') put('rough', 'w:walls', masonry(site, w, L, z0, over ? v.top : w.gable ? Math.max(...[0.25, 0.5, 0.75].map((k) => site.top(w, w.len * k))) : v.top - 0.06, `${seed}/wall`));
+      else if (L.kind === 'stones') put('rough', 'w:walls', masonry(site, w, L, z0, over ? v.top : w.gable ? Math.max(...[0.25, 0.5, 0.75].map((k) => site.top(w, w.len * k))) : v.top - Math.max(0.06, flat ? 0 : L.proud * Math.tan((v.roof.pitch * Math.PI) / 180) + 0.05), `${seed}/wall`));
       else put('wood', 'w:walls', boards(site, w, L.size, L.tints, z0, z1, 0.05, `${seed}/boards`));
       if (over && L.kind !== 'frame') {
         put('wood', 'w:gable', boards(site, w, look.gable!.size, look.gable!.tints, v.top - 0.1, Infinity, proud * 0.55, `${seed}/gable`));

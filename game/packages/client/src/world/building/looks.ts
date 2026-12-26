@@ -34,8 +34,8 @@ export type Look = {
   /** upright boards in the gables of log, stone or boarded walls, which run on up when absent (a frame has struts there) */
   gable?: { size: number; tints: Tints; /** leaves cut from boards, fanned out over the gable's beam */ carved?: boolean };
   roof: {
-    /** split shingles, a deep coat of straw, or living turf (both on four-cornered roofs, and turf as a round mound on six corners or more; anything else gets shingles) */
-    cover: 'shingles' | 'thatch' | 'turf';
+    /** split shingles, slabs of rough stone laid like them, a deep coat of straw, or living turf (these two on four-cornered roofs, and turf as a round mound on six corners or more; anything else gets shingles) */
+    cover: 'shingles' | 'slabs' | 'thatch' | 'turf';
     /** 'low': every roof becomes a nearly level one, hipped on all sides (turf); its own shape when absent */
     shape?: 'low';
     /** the slope of its hipped and gabled roofs, in degrees; the building's own when absent */
@@ -57,6 +57,8 @@ export type Look = {
     moss?: { share: number; tints: Tints };
     /** how far the lowest rows of shingles hang down at the eave (m) */
     droop?: number;
+    /** snow lying on it (not on straw or a round mound of turf) and on the chimneys: how deep (m), the share of the roof it covers, how far it has slid up from the eaves at most (m), and the icicles' colour, none when absent (turf has neither) */
+    snow?: { deep: number; share: number; slid: number; tints: Tints; ice?: string };
     /** loose stones roped down on it, at least and at most this many */
     weights?: { count: [number, number]; tints: Tints };
     /** heads of flowers and heather in the turf */
@@ -84,8 +86,12 @@ export type Look = {
     bark: Tints; ends: Tints;
     /** how often stones lie in a clump at a corner and along a wall: 1 is at more than half of the corners, 0 none */
     stones: number;
+    /** the big one at a corner, this many times its usual size */
+    big?: number;
     /** moss on those stones, and the caps of the mushrooms between them */
     moss?: Tints; mushrooms?: Tints;
+    /** snow on those stones, in moss's place */
+    snow?: Tints;
   };
 };
 

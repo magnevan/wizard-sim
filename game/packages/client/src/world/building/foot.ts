@@ -12,7 +12,7 @@ import { onPosts, type Face, type Pt, type V3 } from './model';
 
 /** The tallest a stack of firewood stands, how far it comes out from the wall's dressing, and the shortest stretch it fills (m). */
 const STACK = { tall: 0.8, deep: 0.34, least: 1.3 };
-export type Foot = { wood: Face[]; rough: Face[]; turf: Face[] };
+export type Foot = { wood: Face[]; rough: Face[]; turf: Face[]; snow: Face[] };
 
 /** Firewood against a wall from t0 to t1, `out` metres off it, its cut ends showing: rows in each other's gaps, stepping in as they rise. */
 function stack(w: Wall, t0: number, t1: number, tall: number, out: number, deep: number, tints: string[], ends: string[], rnd: Rnd): Face[] {
@@ -55,7 +55,7 @@ function porched(s: Site, w: Wall): [number, number][] {
  * `open`: its walls with no wall in them (an open shed's), by index; `backed`: those that are the wall of the house it is built against.
  */
 export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<number>, backed: ReadonlySet<number>, seed: string): Foot {
-  const y = look.yard, o: Foot = { wood: [], rough: [], turf: [] };
+  const y = look.yard, o: Foot = { wood: [], rough: [], turf: [], snow: [] };
   if (!y) return o;
   const rnd = dice(`${seed}/yard`), base = s.v.base, out = Math.max(proud, look.foot ? look.foot.proud : 0), logsOf = look.walls.kind === 'logs' ? look.walls : null, bark = y.bark, ends = logsOf?.ends ?? y.ends;
   const taken = s.walls.map((w) => porched(s, w)), clear = (w: Wall, t: number, by: number) => t > by && t < w.len - by && taken[w.i].every(([a, b]) => t < a - by || t > b + by) && s.free(w, base + 0.02, base + 0.5, 0.25).some(([a, b]) => a <= t - by && b >= t + by);
@@ -101,14 +101,15 @@ export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<num
     if (open.has(w.i)) continue;
     const clumps = [...(corner[w.i] ? [{ t: 0.1, big: true }] : []), ...(rnd() < y.stones * w.len * 0.07 ? [{ t: w.len * (0.2 + rnd() * 0.6), big: rnd() < 0.3 }] : [])];
     for (const { t: mid, big } of clumps) {
-      const n = 2 + Math.floor(rnd() * 3), laid: { c: V3; size: number }[] = [], first = big ? 0.3 + rnd() * 0.14 : 0.18 + rnd() * 0.08;
+      const n = 2 + Math.floor(rnd() * 3), laid: { c: V3; size: number }[] = [], first = big ? (0.3 + rnd() * 0.14) * (y.big ?? 1) : 0.18 + rnd() * 0.08;
       for (let k = 0; k < n; k++) {
         const size = k ? 0.1 + rnd() * 0.1 : first, t = mid + (k ? (rnd() < 0.5 ? -1 : 1) * (first + size * (0.6 + rnd())) : 0), by = Math.min(w.len, Math.max(0, t));
         if (taken[w.i].some(([a, b]) => t > a - size && t < b + size) || !s.free(w, base + 0.02, base + 0.5, 0.35).some(([a, b]) => by >= a - 0.01 && by <= b + 0.01)) continue;
         const c = w.at(t, base + size * 0.08, out + size * 0.5 + (k ? rnd() * 0.25 : 0));
         laid.push({ c, size });
         o.rough.push(...boulder(c, size, shade((look.foot ?? look.chimney).tints, 'rough', rnd), rnd).rough);
-        if (y.moss && (k === 0 || rnd() < 0.5)) o.turf.push(...boulder(add(c, [[0, 0, 1], size * 0.16], [[w.n[0], w.n[1], 0], -size * 0.1]), size * 0.86, shade(y.moss, 'turf', rnd), rnd).rough.filter((f) => f.pts.length > 3 || f.pts.some((p) => p[2] > c[2] + size * 0.2)));
+        const over = y.snow ?? y.moss;
+        if (over && (k === 0 || rnd() < 0.5)) o[y.snow ? 'snow' : 'turf'].push(...boulder(add(c, [[0, 0, 1], size * 0.16], [[w.n[0], w.n[1], 0], -size * 0.1]), size * 0.86, shade(over, y.snow ? 'snow' : 'turf', rnd), rnd).rough.filter((f) => f.pts.length > 3 || f.pts.some((p) => p[2] > c[2] + size * 0.2)));
       }
       if (!laid.length || !y.mushrooms || rnd() > 0.75) continue;
       // (one family of them, close together on one side of the clump)

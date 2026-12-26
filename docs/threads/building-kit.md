@@ -34,6 +34,7 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [ ] Interiors other than a library, and per-window variation.
 - [x] Styles beyond the academy: a look per people, worn by any building ([how](../../tools/kit/looks/README.md)), with seven village shapes (2026-12-26; [record](../decisions/code/2026-12-26-building-looks.md)).
 - [x] The roads' houses stand in looks, in place of the Meshy ones, with six more shapes: open sheds on posts, a lean-to, a pointed tower, two roofs at a right angle (2026-12-26; [record](../decisions/code/2026-12-26-own-houses-on-the-roads.md)).
+- [x] Two looks for the mountain pass: stone slabs or turf, with snow on the roofs (2026-12-26; [record](../decisions/code/2026-12-26-snow-on-roofs.md)).
 - [ ] Take out the six Meshy village houses (models, `kit.json`, `big_models.json`, `fit_wilds.py`, the pattern in `land-map.ts`) once `land7c533666`, `landc5494e2a` and `lande571184c` are no longer kept.
 - [x] Houses that grow out of the ground: firewood, stones, moss and mushrooms at their foot, worn earth round them (2026-12-26; [record](../decisions/code/2026-12-26-a-houses-foot.md)).
 - [ ] Chalk hills houses on a road, once there is a chalk land. Deal `village-porch` on the generated roads (`trip-scene.mjs`). Arched doors, a style picker in the editor.

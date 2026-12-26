@@ -673,6 +673,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)
 - 2026-12-26 · [The roads' houses are built by the building system, in the style of whoever lives there](code/2026-12-26-own-houses-on-the-roads.md)
 - 2026-12-26 · [The village's rail fence is a style of the fence system, not a model](code/2026-12-26-rail-fence-in-the-fence-system.md)
+- 2026-12-26 · [Snow on a look's roofs is a skin that dives under the slates](code/2026-12-26-snow-on-roofs.md)
 - 2026-12-26 · [A wide land is one room, compiled like the roads](code/2026-12-26-wide-land-scenes.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)

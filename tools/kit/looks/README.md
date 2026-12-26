@@ -8,6 +8,8 @@ One JSON file per look. Any building in `tools/kit/buildings/` can wear any look
 | `chalk-hills` | cream rubble with flints | a nearly level slab of turf under roped stones; a mound on `village-roundhouse` |
 | `road-village` | dark timber frame, cream plaster, fieldstone foot | golden thatch |
 | `dark-town` | dark logs on a high stone foot, shutters closed, leaves carved in the gable | steep cold blue-grey shingles |
+| `mountain-pass` | rough grey rock, honey-brown timber, small lit windows | heavy slabs of the same stone, snow lying in patches |
+| `mountain-pass-turf` | the same | turf under roped stones, snow in patches; deal it to about one house in three, so a snowy village keeps some green |
 
 ## Use one
 
@@ -18,6 +20,8 @@ In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y]
 **On the generated roads** (`tools/wilds/places.mjs`): `put('house.<shape>', …, { look })`; the room a house needs is read from its building file. A building file can also carry a `look` of its own; the placement's wins.
 
 **At a house's foot** (`yard` in a look): how often firewood is stacked and boards lean on a wall, how often stones lie at its corners and along it, and the colours of moss and mushrooms (leave either out for none). The worn earth round every house and before its door is the ground's, and the same in every look (`kit-ground.ts` `homeYards`). [Why](../../../docs/decisions/code/2026-12-26-a-houses-foot.md)
+
+**Snow** (`snow` in a look's roof, on shingles, slabs or turf, but not on straw or a round mound of turf): how deep it lies, how much of the roof it covers, how far it has slid up from the eaves, and icicles. On shingles and slabs it always stays along the ridges, hangs over an edge or is gone from it, and thaws round a chimney. `snow` in `yard` puts it on the stones at the walls. The ground's own snow is the land's. [Why](../../../docs/decisions/code/2026-12-26-snow-on-roofs.md)
 
 ## Add one
 

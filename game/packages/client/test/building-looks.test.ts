@@ -66,6 +66,18 @@ describe('building looks', () => {
     expect(drawn(load('village-hut'), 'old-wood')).toEqual(drawn(load('village-hut'), 'old-wood'));
   });
 
+  it('lays snow on every roof of a look that has it, in part of it, and on no other look', () => {
+    const wrong: string[] = [], size = (faces: { pts: readonly (readonly number[])[] }[]) => faces.reduce((n, f) => { let a = 0; f.pts.forEach((p, i) => { const q = f.pts[(i + 1) % f.pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); return n + Math.abs(a) / 2; }, 0);
+    for (const s of SHAPES.filter((n) => n.startsWith('village-'))) for (const look of lookNames()) {
+      const doc = load(s), full = expand(plainFor(inLook(doc, look)));
+      for (const v of full.volumes.filter((x) => x.roof.kind !== 'flat')) {
+        const snow = dress(v, full, lookOf(look)!).filter((p) => p.mat === 'snow' && p.key === 'r:roof').flatMap((p) => p.faces), ground = size([{ pts: v.poly.map((p) => [p[0] * doc.cell, p[1] * doc.cell]) }]), share = size(snow) / ground;
+        if (lookOf(look)!.roof.snow && !(lookOf(look)!.roof.cover === 'turf' && v.poly.length >= 6) ? share < 0.1 || share > 1.6 : snow.length) wrong.push(`${s}/${v.id} in ${look}: ${share.toFixed(2)}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('leans nothing across a window', () => {
     const across: string[] = [];
     for (const s of SHAPES.filter((n) => n.startsWith('village-'))) for (const name of lookNames()) {

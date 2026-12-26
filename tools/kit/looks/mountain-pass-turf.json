@@ -1,0 +1,16 @@
+{
+ "name": "mountain-pass-turf",
+ "title": "The mountain pass, turf roofs",
+ "notes": "The people who keep the pass: low, thick walls of rough grey rock under turf with roped stones on it, snow lying in patches, honey-coloured timber and small windows with a warm light in nearly all of them. For about one house in three, among mountain-pass ones. Painting: passhouses.png in the project's files (biomes/painted).",
+ "walls": { "kind": "stones", "size": [0.78, 0.46], "proud": 0.15, "uneven": 1.8, "worn": 0.055, "tints": ["#8a8d93", "#787b82", "#9b9da1", "#6d7078", "#918f8c"], "behind": "#4a4b50" },
+ "gable": { "size": 0.3, "tints": ["#735740", "#664c37", "#7e6149"] },
+ "roof": {
+  "cover": "turf", "pitch": 24, "eave": 0.45, "verge": 0.42, "thick": 0.16, "row": 0.5, "width": [0.3, 0.5], "deep": 0.3,
+  "tints": ["#6c7434", "#7a7f3c", "#858745", "#5f6a30"], "under": "#70553f", "sag": 0.02, "ridge": "none",
+  "weights": { "count": [4, 6], "tints": ["#8a8d93", "#787b82", "#9b9da1"] },
+  "snow": { "deep": 0.09, "share": 0.4, "slid": 0, "tints": ["#c6dafa", "#dbe8ff", "#d0e1fc"] }
+ },
+ "openings": { "casing": 0.18, "tints": ["#75583f", "#684d37"], "window": "square", "shutters": "none", "lit": 0.9, "door": ["#6f5039", "#604530", "#7b5a41"] },
+ "chimney": { "size": [0.45, 0.32], "proud": 0.09, "uneven": 1.6, "worn": 0.045, "tints": ["#80838a", "#70737a", "#909297"] },
+ "yard": { "wood": 0.6, "lean": 0.1, "bark": ["#6e5842", "#5f4c39"], "ends": ["#cba673", "#b99463"], "stones": 1.0, "big": 1.5, "snow": ["#d3e2fb"] }
+}

@@ -619,7 +619,7 @@ async function commitLine(o: LineShape) {
 }
 
 // ---- walls and fences (the compiler's `fence`, tools/kit/fences.py): a run drawn corner by corner, with gates ----
-const FENCE_STYLES: [string, string][] = [['field', 'dry stone field wall'], ['garden', 'garden wall'], ['paling', 'wooden paling'], ['stakes', 'goblin stockade'], ['railing', 'iron railing']];
+const FENCE_STYLES: [string, string][] = [['field', 'dry stone field wall'], ['garden', 'garden wall'], ['paling', 'wooden paling'], ['stakes', 'goblin stockade'], ['rail', 'rail fence of logs'], ['railing', 'iron railing']];
 let fenceStyle = 'field', fencePts: Pt[] = [], fenceHover: Pt | null = null;
 const selFence = () => (sel?.type === 'obj' ? sc?.objects.find((o) => o.id === (sel as { id: string }).id && o.kind === 'fence') : undefined);
 const snapF = (p: Pt): Pt => [Math.round(p[0] * 2) / 2, Math.round(p[1] * 2) / 2];

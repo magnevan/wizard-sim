@@ -46,7 +46,11 @@ export interface ModelMeta {
  * clip blended in with weight w2 (an attack's recovery handing over to the walk).
  */
 export interface LivePose {
+  /** The move goes round and round: its time going back is no cut. */
+  loop?: boolean;
   move: string; t: number; face: number; flash: boolean; move2?: string; t2?: number; w2?: number; seat?: TeamPal;
+  /** A clip that moves only the one on its back, and where on it, s: over whatever the rest of it plays. */
+  rider?: { move: string; t: number };
   /** Walking while the move plays: the move drives the upper body, this clip (walk or run) at time tl the hips and legs. */
   legs?: string; tl?: number;
   /** A thrust: how far the shaft is turned to point along the facing (0..1), whatever the hand's tilt. */
@@ -349,6 +353,7 @@ export const litLook: Look = (src, u, fxMode, infused) => {
 
 export interface Model { scene: THREE.Object3D; clips: Map<string, THREE.AnimationClip>; meta: ModelMeta }
 /** The tracks a walking body's legs drive: the hips (the body's sway and travel) and both legs (Meshy's bone names). */
+const RIDER = /^Rider/;
 const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./;
 export interface Seat { on: { value: number }; main: { value: THREE.Vector3 }; trim: { value: THREE.Vector3 } }
 interface Soft { node: THREE.Object3D; axis: THREE.Object3D; k: number; rest: THREE.Quaternion; restPos: THREE.Vector3; firm: string[] }
@@ -413,9 +418,10 @@ function lend(m: Model, by: Model, clip: string, prop: string): void {
   m.meta = { ...m.meta, clips: { ...m.meta.clips, [clip]: by.meta.clips[clip] }, attacks: [attack], props: [...(m.meta.props ?? []), held] };
   META.set(m.meta.slug, m.meta); // live-pose.ts picks the moves from it
 }
-/** Adds a clip and its halves, so a move can play over walking legs (LivePose.legs): '<clip>:upper' is everything above the hips, '<clip>:lower' the hips and legs. */
+/** Adds a clip and its halves, so a move can play over walking legs (LivePose.legs): '<clip>:upper' is everything above the hips, '<clip>:lower' the hips and legs; and '<clip>:alone' the body without the one who rides on it. */
 function addClip(clips: Map<string, THREE.AnimationClip>, a: THREE.AnimationClip): void {
   clips.set(a.name, a);
+  if (a.tracks.some((t) => RIDER.test(t.name))) clips.set(a.name + ':alone', new THREE.AnimationClip(a.name + ':alone', a.duration, a.tracks.filter((t) => !RIDER.test(t.name))));
   clips.set(a.name + ':upper', new THREE.AnimationClip(a.name + ':upper', a.duration, a.tracks.filter((t) => !LOWER.test(t.name))));
   clips.set(a.name + ':lower', new THREE.AnimationClip(a.name + ':lower', a.duration, a.tracks.filter((t) => LOWER.test(t.name))));
 }
@@ -737,6 +743,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   const second = p.move2 && p.w2 && m.clips.has(p.move2) && p.move2 !== clipName ? p.move2 : null;
   // the legs may be the move's own clip at another time (standing on the walk's first frame, stepping round on its legs)
   const legs = p.legs && (p.legs !== clipName || p.tl !== p.t) && m.clips.has(p.legs) ? p.legs : null;
+  const alone = p.rider && m.clips.has(p.rider.move) && m.clips.has(clipName + ':alone') ? ':alone' : '';
   const w1 = 1 - (second ? p.w2! : 0);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.fromArray(inst.rawQ, j * 4); inst.blendNodes[j].position.fromArray(inst.rawP, j * 3); }
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
@@ -771,8 +778,9 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   // each playing clip at its own time and weight: walking under a move, the move drives the upper body and the legs
   // clip the hips and legs
   play(inst, [
-    ...(legs ? [[clipName + ':upper', w1, p.t], [legs + ':lower', w1, p.tl ?? 0]] as const : [[clipName, w1, p.t]] as const),
-    ...(second ? [[second, p.w2!, p.t2 ?? 0]] as const : []),
+    ...(legs ? [[clipName + ':upper', w1, p.t], [legs + ':lower', w1, p.tl ?? 0]] as const : [[clipName + alone, w1, p.t]] as const),
+    ...(second ? [[second + alone, p.w2!, p.t2 ?? 0]] as const : []),
+    ...(alone ? [[p.rider!.move, 1, p.rider!.t]] as const : []),
   ]);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.toArray(inst.rawQ, j * 4); inst.blendNodes[j].position.toArray(inst.rawP, j * 3); }
   const sling = p.sling ?? (p.move === 'shoot' ? 1 : 0);
@@ -787,7 +795,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
   if (p.ears) ears(inst, ...p.ears);
-  const looping = !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
+  const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);
   if (inst.soft.length) softProps(inst, p.face, p.grip ?? (inst.soft[0].firm.includes(clipName) ? 1 : 0), p.aim, p.slide, p.haft, p.arc);

@@ -11,12 +11,13 @@
  *
  * attackK() gives a body its pose (RigState.atk, art/rig-state.ts); hitT() times the model's attack clip.
  */
-import { AI, ARCH, ARCHETYPES, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, charging, windupOf, type World } from '@wizard-sim/sim';
 
 /** Per archetype, seconds: how long the strike pose is held, then how long the recovery takes. */
 const BEATS: Record<number, { hold: number; rec: number }> = {
   [ARCH.swarmer]: { hold: 0.1, rec: 0.3 },
   [ARCH.brute]: { hold: 0.3, rec: 0.6 },
+  [ARCH.carrier]: { hold: 0.3, rec: 0.6 },
   [ARCH.shieldbearer]: { hold: 0.12, rec: 0.4 },
   [ARCH.caster]: { hold: 0, rec: 0.36 },
   [ARCH.grabber]: { hold: 0.15, rec: 0.5 },
@@ -29,8 +30,8 @@ const BEATS: Record<number, { hold: number; rec: number }> = {
  * The grabber's dash is the strike pose (0.6): arms thrown forward.
  */
 export function attackK(w: World, i: number): number {
-  const b = w.bodies, arch = b.arch[i], A = ARCHETYPES[arch], ai = b.ai[i];
-  if (ai === AI.windup) return (Math.round(Math.min(1, b.aiT[i] / Math.max(1, A.windup * 60)) * 8) / 8) * 0.5;
+  const b = w.bodies, arch = b.arch[i], ai = b.ai[i];
+  if (ai === AI.windup) return (Math.round(Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60)) * 8) / 8) * 0.5;
   if (ai === AI.dash) return 0.6;
   if (ai !== AI.cooldown) return -1;
   const B = BEATS[arch] ?? { hold: 0.1, rec: 0.3 }, age = b.aiT[i] / 60;
@@ -45,8 +46,8 @@ export function attackK(w: World, i: number): number {
  * their clips at their own speed against this, so the contact frame lands on the hit (the grabber's dash holds it).
  */
 export function hitT(w: World, i: number): number {
-  const b = w.bodies, ai = b.ai[i];
-  if (ai === AI.windup) return (b.aiT[i] - Math.round(ARCHETYPES[b.arch[i]].windup * 60)) / 60; // the sim's T(): it hits on that tick
-  if (ai === AI.dash) return 0;
+  const b = w.bodies, ai = b.ai[i], c = ARCHETYPES[b.arch[i]].charge, runs = c && (ai === AI.dash || charging(w, i)) ? c.time / b.speedMult[i] : 0; // a charge ends in the blow
+  if (ai === AI.windup) return (b.aiT[i] - Math.round(windupOf(w, i) * 60)) / 60 - runs; // the sim's T(): it hits on that tick
+  if (ai === AI.dash) return Math.min(0, b.aiT[i] / 60 - runs);
   return ai === AI.cooldown ? b.aiT[i] / 60 : NaN;
 }

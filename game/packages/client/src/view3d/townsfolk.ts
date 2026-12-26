@@ -16,7 +16,7 @@ import { yOf, type KitData } from '../world/kit-render';
 import { BODY_SCALE } from './bodies';
 import { optOn } from '../dev-options';
 import { sceneX, sceneZ } from './scene-map';
-import { standAt, type Beat, type RoomDef, type SpeakerKey } from '@wizard-sim/sim';
+import { markerOf, standAt, type Beat, type RoomDef, type SpeakerKey } from '@wizard-sim/sim';
 
 /**
  * One person: by piece `at` (its src in the compiled scene), `along` u toward the piece's front and `side` u to its
@@ -78,6 +78,16 @@ FOLK.opening.push(
     over: { at: 'guards-bench-3', move: 'rest', along: 0.4, side: 0.55, up: 0.1, turn: 0, rest: 0, props: [] } },
 );
 
+/**
+ * Wherever a room has the marker `merchant-at` (the middle of a travelling merchant's covered wagon, its counter to the south; sim
+ * merchant.ts): he stands at the counter, his guard at the wagon's other end from the horse out of its shafts. `along` is south of the marker, `side` west.
+ */
+const TRAVELLERS: Person[] = [
+  { slug: 'groundskeeper', at: 'merchant-at', move: 'look', along: 2.7, side: 0.9, props: [] },
+  { slug: 'guard', at: 'merchant-at', move: 'wave', sway: [3.5, 4.9], along: 2.6, side: 5.6, turn: 0.35 },
+  { slug: 'horse', at: 'merchant-at', move: 'look', along: 1.4, side: -7, turn: 0.5 },
+];
+
 /** How far from what the camera looks at people are drawn, in heights of the view (Camera3D.viewH): past the screen's corners, and their shadows. */
 const REACH = 2;
 
@@ -117,8 +127,9 @@ export class Townsfolk {
     this.built = data;
     if (!optOn('folk')) return;
     const bySrc = new Map(data.instances.filter((i) => i.src).map((i) => [i.src!, i]));
+    const wagon = markerOf(def, 'merchant-at');
     const spot = (p: Person, beat: Beat): Spot | null => {
-      const it = bySrc.get(p.at);
+      const it = bySrc.get(p.at) ?? (wagon && p.at === wagon.id ? { x: sceneX(wagon.x), y: sceneZ(wagon.y), rot: Math.PI / 2, h: 0 } : undefined);
       if (!it) { console.warn('townsfolk: no piece', p.at, 'in', room); return null; }
       const fx = Math.cos(it.rot), fz = Math.sin(it.rot);   // the piece's front, in scene x and z
       const stand = p.who && standAt(def, p.who, beat);
@@ -126,7 +137,7 @@ export class Townsfolk {
       const g = ground(x, z);
       return { p, x, y: (Number.isNaN(g) ? yOf(it.h) : g) + (p.up ?? 0), z, face: it.rot + (p.turn ?? 0) };
     };
-    for (const p of FOLK[room] ?? []) {
+    for (const p of [...(FOLK[room] ?? []), ...(wagon ? TRAVELLERS : [])]) {
       const calm = spot(p, 'calm');
       if (calm) this.waiting.push({ calm, loose: (p.loose && spot({ ...p, ...p.loose }, 'loose')) || calm, over: (p.over && spot({ ...p, ...p.over }, 'over')) || calm });
     }

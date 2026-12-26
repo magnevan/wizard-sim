@@ -12,6 +12,7 @@
  *   lob, call, great, none: the goblins with a job (jobs.ts).
  *   grab (grabber): dashes, holds a wizard and drags them toward the edge, then throws them.
  *     A hard shove on the held wizard, enough damage, a stun or a freeze breaks the hold.
+ *   Some also charge (Archetype.charge: the cult's bruiser, the dead knight): from further off they mark a straight line, then run down it.
  *
  * Allies (KIND.ally, spawn.ts spawnAlly: the soldier) run the same machine the other way round: each goes for the
  * nearest enemy within its archetype's sight, strikes it as a goblin strikes a wizard, and otherwise stands, or walks
@@ -24,7 +25,7 @@ import { openPrice } from './auras';
 import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
-import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, mayCall, planDrums, potFlight, throwPot } from './jobs';
+import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -47,6 +48,15 @@ import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 
 const TRACK_SHARE = 0.55;
+/** Is body i winding up a charge, not a blow? (`grabHp`, which only a grabber has a use for, says so from markCharge until its next state: setAi.) */
+export const charging = (w: World, i: number): boolean => { const b = w.bodies; return !!ARCHETYPES[b.arch[i]].charge && b.ai[i] === AI.windup && b.grabHp[i] === 1; };
+/** s that the wind-up body i is in takes. */
+export const windupOf = (w: World, i: number): number => { const a = ARCHETYPES[w.bodies.arch[i]]; return charging(w, i) ? a.charge!.windup : a.windup; };
+/** Marks the line of body i's charge, through (x, y). */
+function markCharge(w: World, i: number, x: number, y: number): void {
+  const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge!, dx = x - b.x[i], dy = y - b.y[i], k = (c.speed * c.time) / (len(dx, dy) || 1);
+  b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; b.grabHp[i] = 1;
+}
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
 
@@ -137,7 +147,7 @@ function orderSpot(w: World, i: number, g: number): [number, number] {
   return len(x - b.x[i], y - b.y[i]) <= DIRECTOR.near ? [b.x[i], b.y[i]] : [x, y];
 }
 
-function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
+function setAi(w: World, i: number, state: number): void { const b = w.bodies; b.ai[i] = state; b.aiT[i] = 0; if (ARCHETYPES[b.arch[i]].charge) b.grabHp[i] = 0; }
 
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
 function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
@@ -216,7 +226,7 @@ export function tickEnemies(w: World): void {
     if (!chillHolds(w, i)) b.aiT[i]++;
     if (driven && b.ai[i] === AI.cooldown && a.attack !== ATTACK.slam && w.clock[0] % JOBS.drumRest === 0) b.aiT[i]++; // (a shockwave's age is aiT)
     if (b.ai[i] === AI.cooldown && a.attack === ATTACK.slam) slamWave(w, i);
-    if (b.ai[i] === AI.dash) { dash(w, i); continue; }
+    if (b.ai[i] === AI.dash) { (a.charge ? runDown : dash)(w, i); continue; }
     if (b.ai[i] === AI.grab) { grab(w, i); continue; }
 
     // its group's order (director.ts): keep busy at a spot, or flee to one
@@ -249,11 +259,14 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * (driven ? JOBS.drumPace : 1);
+    if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
     turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach ? WALK_TURN : 0);
 
     if (b.ai[i] === AI.approach) {
+      const c = a.charge;
+      if (c && live && !b.root[i] && d >= c.from && d <= c.to && b.aiT[i] > T(c.rest) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
@@ -281,7 +294,10 @@ export function tickEnemies(w: World): void {
         b.lockX[i] = sx + b.vx[t] * s; b.lockY[i] = sy + b.vy[t] * s;
       }
       if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
-      if (b.aiT[i] >= T(a.windup)) attack(w, i, t);
+      const runs = charging(w, i);
+      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) markCharge(w, i, sx, sy);
+      if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
+      if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
       if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
       else {
@@ -432,7 +448,7 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
 }
 
 /** Who others hide behind. */
-const inFront = (arch: number): boolean => arch === ARCH.brute || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
+const inFront = (arch: number): boolean => arch === ARCH.brute || arch === ARCH.carrier || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
 /** Where to walk. Archers hide behind the nearest such body, else keep their distance; whoever `keeps` back does only that, since the front ends up on top of you. */
 function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [number, number] {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], keep = a.bolt?.keepAway ?? a.keeps;
@@ -567,6 +583,22 @@ function slamWave(w: World, i: number): void {
     for (let s = 0; s < b.kind.length; s++) if (b.slamBy[s] === i && b.slamAt[s] === at) hit = 1;
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.slamDone, who: i, x: lx, y: ly, amount: hit });
   }
+}
+
+/** A charge: straight down its line, till it meets a wizard or an ally of theirs, or is through. */
+function runDown(w: World, i: number): void {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
+  if (b.root[i] > 0) { setAi(w, i, AI.cooldown); return; }
+  const step = Math.min(d, (c.speed * b.speedMult[i]) / 60);
+  b.x[i] += ux * step; b.y[i] += uy * step;
+  for (let s = 0; s < b.kind.length; s++) {
+    if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s] || isApart(w, s)) continue;
+    if (len(b.x[s] - b.x[i], b.y[s] - b.y[i]) > b.r[i] + keepOut(w, s) + 0.25) continue;
+    strike(w, i, s, c.damage * b.dmgMult[i], a.knockback, ux, uy);
+    setAi(w, i, AI.cooldown);
+    return;
+  }
+  if (b.aiT[i] >= T(c.time / b.speedMult[i]) || d <= 0.1) setAi(w, i, AI.cooldown);
 }
 
 function dash(w: World, i: number): void {

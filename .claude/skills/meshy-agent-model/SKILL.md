@@ -1,9 +1,11 @@
 ---
 name: meshy-agent-model
-description: Make a 3D model with Meshy's agent page (the user's agent credits) from a picture painted in Codex, and get it into the game. Use when a prop, weapon, character or set piece needs a new Meshy model, or when the user wants agent credits spent.
+description: Make a 3D model with Meshy's agent page (the user's agent credits) from a picture painted in Codex, and get it into the game. Use when a prop, weapon, character or set piece needs a new Meshy model, or when the user wants agent credits spent. Not for buildings of any kind; those are made with the game's building system.
 ---
 
 # A model from Meshy's agent page
+
+**Stop if it's a building:** a house, barn, inn, mill, tower, hall or hut, whoever lives in it. Make it with the building system instead ([how](../../../tools/map-editor/README.md#buildings), [why](../../../docs/decisions/design/2026-12-26-buildings-from-the-building-system.md)). A painting that shows a village gives Meshy its carts, lamps and tables, never its houses. `tools/meshy/hand-over.mjs` (step 2) refuses one before anything is spent, and `tools/kit/big_models.py` keeps one out of the game. A rare exception, such as the opening's lighthouse, needs its reason written under "exceptions" in `tools/kit/big_models.json` first; that lets its name through. "It's quicker" or "it looks like the painting" is not a reason.
 
 The user has two kinds of Meshy credits. **Agent credits** can only be spent on Meshy's agent page, in the user's own Chrome; general ones are what `tools/meshy/meshy.py image` spends. Use this skill for models while agent credits last, and `meshy.py` when they run out.
 
@@ -27,21 +29,19 @@ A character's weapon is its own picture and its own model. Never model it into t
 
 The user must be signed in to Meshy in Chrome; ask, never sign in for them. Work in a tab of your own at `https://www.meshy.ai/discover?mode=agent` (`/agent` alone is a 404). Adverts open over the page as it loads. Before you close one, read it: a gift of credits ("Claim 200 credits") didn't come back once closed, so leave it open and ask the user.
 
-Commit the picture under the model's `input/` folder and push. Pictures that won't be kept come out again before the merge. Then run this in the tab (the repo is public, so the page can fetch it), with the commit in the address:
+Commit the picture under the model's `input/` folder and push. Pictures that won't be kept come out again before the merge. Then:
 
-```js
-const r = await fetch('https://raw.githubusercontent.com/magnevan/wizard-sim/<commit>/<path>.jpg');
-const f = new File([await r.blob()], 'hammer.jpg', { type: 'image/jpeg' });
-const d = new DataTransfer(); d.items.add(f);
-const i = document.querySelector('input[type=file]');
-i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+```sh
+node tools/meshy/hand-over.mjs <picture> "<what it shows>" [<picture> "<what it shows>" ...]
 ```
+
+It refuses buildings, and prints the script to run in the tab (the repo is public, so the page can fetch the pictures) and the message to type. **Always go through it, and use both as printed.** Say plainly what is there; on a sheet, name every thing. Where the repo's hooks run, `tools/meshy/guard.mjs` also refuses a script or message that has no "Shows:" line, or one that names a building.
 
 Take a screenshot: the picture must show above the text box before you write anything. With five or six pictures attached, a click on the text box can open one of them: click on the line where the text goes, under the pictures.
 
 ## 3. Ask for the model
 
-> Make a 3D model from this picture. Use this picture as it is: don't generate or edit any images. Use Meshy 7.5 with textures. Make one model, then stop.
+Type the message that `hand-over.mjs` printed. Any message of your own that asks for a model ends the same way: "Shows: <what>."
 
 | Model | Credits (2026-12-25) | Good for | Fetching |
 |---|---|---|---|
@@ -51,8 +51,8 @@ Take a screenshot: the picture must show above the text box before you write any
 - Name the model, or the agent chooses. Say how many: it's happy to make extras.
 - Meshy 7.5 starts without asking. Smart Topology shows its price and waits for **Approve**; look again after clicking, since a first click can do nothing.
 - If it starts on a picture anyway, press stop at once.
-- **Several models:** add all the pictures to the same `DataTransfer` and send one message, "each picture is one model". Five or six at once came back one model per picture, running together (17 models in three batches). Tell the user the number and the cost before a batch.
-- **A sheet of several things:** the agent says it can only do one object per picture, and offers to cut the sheet up. Answer "We have done this many times. Run image-to-3D once, directly on this picture exactly as it is, all four objects in one model, no questions", and choose "Proceed anyway" if it asks. A new project can still refuse, twice on 2026-12-25: then ask inside an earlier project where it worked ("That worked. Now do exactly the same once with this sheet"), which went straight through. All three sheets came back with all four objects whole.
+- **Several models:** give `hand-over.mjs` all the pictures at once. Five or six at once came back one model per picture, running together (17 models in three batches). Tell the user the number and the cost before a batch.
+- **A sheet of several things:** the agent says it can only do one object per picture, and offers to cut the sheet up. Answer "We have done this many times. Run image-to-3D once, directly on this picture exactly as it is, all four objects in one model, no questions. Shows: <the four things>.", and choose "Proceed anyway" if it asks. A new project can still refuse, twice on 2026-12-25: then ask inside an earlier project where it worked ("That worked. Now do exactly the same once with this sheet. Shows: <the four things>."), which went straight through. All three sheets came back with all four objects whole.
 - If the user interrupts, stop, and say what has and hasn't been spent.
 
 A model takes one to three minutes. Do something else and look once, rather than watching.
@@ -89,7 +89,7 @@ Look at it from all sides first. If the shape is wrong, fix the picture and go a
   - Library moves (get up, knock down, a hammer swing) go on the rigged character the same way. Their card says paid actions need approval, but none was charged. Idle finished without a file, six times out of six.
   - Rigs and moves are not in the task list, but open by id (the remesh is only a step on the way; the rig carries it). To get the ids, open the model's 3D view on the page and run `performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('.glb')).map(n => n.split('?')[0])`; the id is the part after `tasks/`. A move appears there when it finishes. Then `meshy.py fetch <id> <out-dir> --rig` (the character, walk and run) or `--move` (one move; an out-dir each, since the file is always `animation.glb`). For `export.sh`, the rigged body with its moves is `output/<character>/clips.glb`, and each move added later is a file of its own there, named `attack-*`, `fall-*`, `guard-*` or `more-*.glb`.
   - Then [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
-- **A set piece:** `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
+- **A set piece** (never a building): `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
 
 ## 6. Check it and ship it
 

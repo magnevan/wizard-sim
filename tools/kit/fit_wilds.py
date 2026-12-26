@@ -14,6 +14,9 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import big_models  # noqa: E402
+
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'content', 'generated', 'meshy', 'kit')
 # name in the kit: (source, turn about the upright in degrees, the measure that is given ('y' height, 'x' width), u)
 FIT = {
@@ -31,6 +34,7 @@ FIT = {
     'standing-torch': ('standing-torch', 0, 'y', 3.6), 'lean-to': ('lean-to', None, 'x', 5.0), 'barge-hall': ('barge-hall', None, 'x', 8.0), 'chair-throne': ('chair-throne', 0, 'x', 3.4), 'stump-forge': ('stump-forge', 0, 'x', 4.6),
     'stone-doorway': ('stone-doorway', None, 'y', 5.4), 'slab-coffin': ('slab-coffin', 0, 'z', 4.6), 'green-lamp': ('green-lamp', 0, 'y', 5.0), 'skull-pole': ('skull-pole', 0, 'y', 3.8),
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
+    'cover-wagon': ('cover-wagon', 0, 'y', 5.4),
 }
 ON_FOOT = {'lamp-post', 'iron-street-lamp', 'green-lamp'}   # set with the foot of its post on the middle, not its whole width
 THIN = {'lamp-post': 0.8}   # drawn slimmer than it came, by this much across
@@ -127,3 +131,4 @@ if __name__ == '__main__':
     if len(sys.argv) != 2: sys.exit(__doc__)
     for name in FIT:
         if os.path.exists(os.path.join(sys.argv[1], FIT[name][0] + '.glb')): fit(name, sys.argv[1])
+    big_models.tell(FIT)

@@ -168,3 +168,50 @@ describe('the bolt carrier', () => {
     expect(most * 60).toBeLessThanOrEqual(ARCHETYPES[ARCH.boltcart].turn! + 1e-9);
   });
 });
+
+describe('the brute with a rider', () => {
+  it('has arrows come from his back every few seconds, not through a wall of distance, and slams as any brute does', () => {
+    const arrows = (y: number): number => {
+      const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, y), m = w.missiles, was = new Uint8Array(m.alive.length);
+      let n = 0;
+      run(w, 9, () => {
+        w.bodies.x[i] = 0; w.bodies.y[i] = y;
+        for (let j = 0; j < was.length; j++) { const is = m.alive[j] && m.type[j] === MISSILE.arrow && m.owner[j] === i ? 1 : 0; if (is && !was[j]) n++; was[j] = is; }
+      });
+      return n;
+    };
+    expect(arrows(-2)).toBe(3);
+    expect(arrows(-9)).toBe(0);
+    const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, 0);
+    expect(until(w, 8, () => w.bodies.ai[i] === AI.cooldown)).toBe(true);
+  });
+
+  it('holds his fire while the brute is stunned', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, -2);
+    let shots = 0;
+    run(w, 6, () => { w.bodies.stun[i] = 5; for (let j = 0; j < w.missiles.alive.length; j++) if (w.missiles.alive[j]) shots++; });
+    expect(shots).toBe(0);
+  });
+});
+
+describe('the beekeeper', () => {
+  it('lets out swarms, two at a time at the most, and more once those are gone', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.beekeeper, 0, -4), b = w.bodies;
+    let most = 0;
+    run(w, 30, () => { most = Math.max(most, count(w, ARCH.bees)); });
+    expect(most).toBe(2);
+    expect(b.kind[i]).toBe(KIND.enemy);
+    for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.bees) b.kind[j] = KIND.none;
+    expect(until(w, 12, () => count(w, ARCH.bees) > 0)).toBe(true);
+  });
+
+  it('has bees that sting, and that one shot of fire clears', () => {
+    const w = room();
+    spawnEnemy(w, ARCH.bees, 0, 0);
+    run(w, 4);
+    expect(w.bodies.hp[0]).toBeLessThan(5000);
+    const v = room(), i = spawnEnemy(v, ARCH.bees, 0, 0);
+    shot(v, i, 0, -1); run(v, 3);
+    expect(count(v, ARCH.bees)).toBe(0);
+  });
+});

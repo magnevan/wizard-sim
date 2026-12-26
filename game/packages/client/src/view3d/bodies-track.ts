@@ -8,7 +8,7 @@
  */
 import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
-  heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, heavyCharge, strikeStartup, sweepSpin,
+  heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
 } from '@wizard-sim/sim';
 import type { RigKind, RigState } from '../art/rig-state';
@@ -61,7 +61,7 @@ export function rigOf(w: World, i: number): RigKind {
   if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
-  return a === ARCH.brute ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
+  return a === ARCH.brute || a === ARCH.carrier ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
 }
 
 /**
@@ -90,10 +90,20 @@ export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight',
-  // the goblins with a job wear ordinary goblins' bodies
-  [ARCH.hornblower]: 'raider-goggles', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'raider-hooded', [ARCH.drummer]: 'raider-goggles', [ARCH.boltcart]: 'archer',
+  [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
+  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper',
 };
-const FOE_LIGHT: Readonly<Partial<Record<number, number>>> = { [ARCH.cultBruiser]: 0.6, [ARCH.necromancer]: 0.5, [ARCH.deadKnight]: 0.3 };
+/** s after his shot the bolt carrier starts to reload: his shoot clip's end. */
+const SHOT_S = 0.7;
+/** Where on their clips, s: the horn blower's note ends; the brute's fist is up, and lands; the rider lets go, and his whole move. */
+const HORN_HIT = 2, FIST = { up: 0.36, hit: 0.55 } as const, RIDER = { looses: 0.74, all: 1.3 } as const;
+/** The one on the brute's back draws and shoots on his own beat (sim jobs.ts), whatever the brute does. */
+function riderMove(w: World, i: number, t: number): RigState['rider'] {
+  const waits = riderWaits(w, i) / 60 - (t - w.clock[0] / 60), since = ARCHETYPES[w.bodies.arch[i]].rider!.every - waits;
+  const at = waits < RIDER.looses ? RIDER.looses - waits : RIDER.looses + since;
+  return at < RIDER.all && riderSees(w, i) ? { move: 'ridershoot', t: at } : null;
+}
+const FOE_LIGHT: Readonly<Partial<Record<number, number>>> = { [ARCH.cultBruiser]: 0.6, [ARCH.necromancer]: 0.5, [ARCH.deadKnight]: 0.3, [ARCH.carrier]: 0.3 };
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
 const GATE_MODEL: Readonly<Record<GateWho, string>> = { goblin: 'raider-hooded', guard: 'young-soldier~gate' };
 /** The bucket people at the dry basin (sim basin.ts). */
@@ -356,7 +366,7 @@ export class BodyTrack {
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
     // a cut vine or thorn knot draws back with its vines; the drum draws its own straw; a soaked torchbearer runs off (torchbearers.ts)
-    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || (a === ARCH.torchbearer && e.el === EL.water)) return;
+    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || (a === ARCH.torchbearer && e.el === EL.water)) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
@@ -458,11 +468,38 @@ export class BodyTrack {
       this.lastHitT[i] = h; s.swing = this.swingN[i];
       if (h === h) { s.hitT = h; this.hitAt[i] = h >= 0 ? ct - h : NaN; }
       else s.hitT = ct - this.hitAt[i] < 3 ? ct - this.hitAt[i] : NaN;
+      if (b.ai[i] === AI.dash) s.spd = 1;
       if (arch === ARCH.grabber) {
-        if (b.ai[i] === AI.dash) s.spd = 1;
         if (b.ai[i] === AI.grab && b.holding[i] >= 0) s.hold = Math.floor(ct * 6) % 2 ? 2 : 1;
       }
     }
+    s.own = arch >= ARCH.hornblower ? this.jobMove(w, i, t, s.spd > 0) : null;
+    s.rider = arch === ARCH.carrier ? riderMove(w, i, t) : null;
     return s;
+  }
+
+  /**
+   * The drummer drums, standing or on the march; the bolt carrier stands aiming, and hauls the string back once he has shot; the beekeeper
+   * stirs his hive. A horn's note and a brute's raised fist last as long as their warning does, though their clips are shorter.
+   */
+  private jobMove(w: World, i: number, t: number, walks: boolean): RigState['own'] {
+    const b = w.bodies, last = (slug: string, move: string): number => liveMeta(slug)?.clips[move]?.duration ?? 1;
+    if (b.arch[i] === ARCH.drummer) {
+      if (!drumming(w, i)) return null;
+      const move = walks ? 'drummarch' : 'drum';
+      return { move, t: t % last('goblin-drummer', move), loop: true };
+    }
+    if (b.arch[i] !== ARCH.boltcart) {
+      if (b.ai[i] !== AI.windup) return null;
+      const age = b.aiT[i] / 60 + (t - w.clock[0] / 60), all = ARCHETYPES[b.arch[i]].windup;
+      if (b.arch[i] === ARCH.beekeeper) return { move: 'stir', t: age, loop: false };
+      if (b.arch[i] === ARCH.hornblower) return { move: 'attack0', t: (age / all) * HORN_HIT, loop: false };
+      if (b.arch[i] === ARCH.carrier) return { move: 'attack0', t: Math.max(Math.min(age, FIST.up), FIST.hit - (all - age)), loop: false };
+      return null;
+    }
+    const since = b.aiT[i] / 60 + (t - w.clock[0] / 60) - SHOT_S;
+    if (walks || b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && since < 0)) return null;
+    if (b.ai[i] === AI.cooldown && since < last('goblin-boltcart', 'reload')) return { move: 'reload', t: since, loop: false };
+    return { move: 'aim', t: t % last('goblin-boltcart', 'aim'), loop: true };
   }
 }

@@ -3,7 +3,7 @@ status: proposed
 date: 2026-12-26
 topic: Enemies
 ---
-# Five goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier
+# Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper
 
 **Decision.** Each changes what the party does, and each has an answer that any wizard can see:
 
@@ -14,8 +14,10 @@ topic: Enemies
 | Fire pot goblin | Throws a pot over everything at a ring on the ground, a little ahead of a wizard who walks. It burns goblins as well, and the ground burns for about four seconds. | Leave the ring. Kill him with fire and his pots go off among his friends |
 | Drummer | Never strikes. Goblins who hear him walk a third faster and rest less between blows; they wear a violet ring that beats with the drum. | Get to him first |
 | Bolt carrier | Aims a great crossbow that turns at a fixed slow rate, leads a wizard who walks, and shows its line before it shoots. Nearly half a wizard's health a hit, then a long reload. | Change direction, keep a wall between you, or go in close and circle him |
+| Brute with a rider | Slams as any brute, while the goblin on his back shoots an arrow every three seconds, a weaker one than an archer's. | Keep moving across him, or keep a wall between you; a stun or a freeze stops both |
+| Beekeeper | Keeps back and stirs his hive until a swarm comes out, two swarms at once at the most. Bees are quicker than most goblins and sting a little, often. | Any fire clears a swarm. Break him off, or kill him |
 
-**Why.** The user (chat, 2026-12-25), on the road's fights: "The encounters feel a bit flat currently, because everyone is kind of doing the same thing, so I just kind of walk in a circle and kite them." ... "There's also no sense of waves or re-enforcements". On the bolt carrier (2026-12-26): "he should be really aiming the device to the players and we should enforce a maximum turning rate, so that he'll struggle if you're moving too closer. Slow fire rate, reload animation, but high damage". The other four jobs are Claude's proposals. The pots land ahead of a walking wizard and the bolt leads them, so walking in one big circle no longer answers everything.
+**Why.** The user (chat, 2026-12-25), on the road's fights: "The encounters feel a bit flat currently, because everyone is kind of doing the same thing, so I just kind of walk in a circle and kite them." ... "There's also no sense of waves or re-enforcements". On the bolt carrier (2026-12-26): "he should be really aiming the device to the players and we should enforce a maximum turning rate, so that he'll struggle if you're moving too closer. Slow fire rate, reload animation, but high damage". On the brute: "Should the rider do something? Maybe he fires arrows or something?" The other jobs are Claude's proposals. The pots land ahead of a walking wizard and the bolt leads them, so walking in one big circle no longer answers everything.
 
 **Rejected.**
 - A drum that shortens wind-ups: you would lose the time you have to see a blow coming.

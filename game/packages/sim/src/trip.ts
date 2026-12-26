@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { newPack } from './pack';
+import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
@@ -42,6 +42,8 @@ export const TRIP = {
   lay: 72,
   /** s with everybody down before they get up, and the share of their health the fallen get up with once a stop is beaten. */
   again: 2.5, risen: 0.5,
+  /** With everybody down for this many times at one stop, and every time after, fewer come (a size less: moves.scale), and who is left has this share of the health it had, down to the second share of its own. */
+  eases: 2, weaker: 0.8, weakest: 0.35,
   /** Share of their own pace the guards walk their round at, how far round the fence it goes (turns, either way), and s for all of it. */
   round: { pace: 0.4, turns: 0.07, secs: 22 },
   /** Those who walk to and fro along a stretch: u/s. */
@@ -74,9 +76,9 @@ export const TRIP = {
 
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
-/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did. */
-const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9 } as const;
-const SLOTS = 10;
+/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there. */
+const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10 } as const;
+const SLOTS = 11;
 /** Where a stop's runner has got to: not off yet, on his way (his crew is up), or there. */
 export const RAN = { no: 0, off: 1, there: 2 } as const;
 
@@ -196,8 +198,10 @@ function tuned(w: World, arch: number): readonly [number, number, number] {
   return [times(0), times(1), times(2)];
 }
 /** One of a stop's enemies comes in, tuned. Returns its slot, or -1. */
-function foe(w: World, arch: number, x: number, y: number, face = 0): number {
-  const [hpMult, dmg, speed] = tuned(w, arch);
+/** The share of their health that those of stop k have, once it has beaten the party for TRIP.eases times. */
+const eased = (w: World, k: number): number => { const n = k === TOWN ? 0 : w.trip!.stops[slot(k, SS.fell)] - TRIP.eases + 1; let s = 1; for (let q = 0; q < n; q++) s *= TRIP.weaker; return Math.max(TRIP.weakest, s); };
+function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): number {
+  const [own, dmg, speed] = tuned(w, arch), hpMult = own * eased(w, k);
   return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
 }
 
@@ -266,7 +270,7 @@ export function layStop(w: World, k: number): void {
   settle(w, k);
   for (const { n, at, arch } of comers(w, k)) {
     const m = at ? markerOf(w.def, at) : mid;
-    const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x)) : -1;
+    const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x), k) : -1;
     if (i < 0) continue;
     t.stop[i] = k + 1; t.place[i] = n;
     const [x, y] = spot(w, i);
@@ -287,7 +291,7 @@ function bring(w: World, k: number, c: number): void {
   const t = w.trip!, crew = stopOf(w, k).crews[c], at = crew.comes && farFrom(w, crew.comes.map((id) => markerOf(w.def, id)!));
   const missing = comers(w, k, 2, c).filter(({ n }) => !w.bodies.kind.some((kind, i) => kind === KIND.enemy && t.stop[i] === k + 1 && t.place[i] === n && alive(w, i)));
   if (at) { fetch(w, k, at, missing); return; }
-  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
+  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
 }
 /** Is there still somebody at stop k to bring the crew that comes again, or do they need nobody? */
 function brought(w: World, k: number, a: NonNullable<Crew['again']>): boolean {
@@ -335,7 +339,7 @@ const farFrom = (w: World, at: readonly Spot[]): Spot => at.find((m) => wizardNe
 function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: number }[]): void {
   let q = 0;
   for (const { n, arch } of who) {
-    const a = (q * 0.382) % 1, r = Math.min(2.6, 0.9 * Math.sqrt(q++)), i = foe(w, arch, m.x + cosTurns(a) * r, m.y + sinTurns(a) * r);
+    const a = (q * 0.382) % 1, r = Math.min(2.6, 0.9 * Math.sqrt(q++)), i = foe(w, arch, m.x + cosTurns(a) * r, m.y + sinTurns(a) * r, 0, k);
     if (i >= 0) { w.trip!.stop[i] = k + 1; w.trip!.place[i] = n; }
   }
 }
@@ -357,9 +361,10 @@ function left(w: World, k: number, crew = -1): number {
   return n;
 }
 
-/** The stop is beaten: the fallen get up, and the next fall is a first one again. */
+/** The stop is beaten: it leaves a few coins, the fallen get up, and the next fall is a first one again. */
 function won(w: World, k: number): void {
   w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won;
+  packGive(w, 'coin', FIGHT_COINS);
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.downed[i]) getUp(w, i, TRIP.risen);
   forgetFalls(w);
 }
@@ -554,9 +559,12 @@ function wizardFallen(w: World, m: Spot): number {
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
   settle(w, k);
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+  let home = t.stops[slot(k, SS.fell)] >= TRIP.eases && k !== TOWN ? 2 : 0; // of those still standing: whoever has fallen stays down anyway
+  for (let i = MAX_BODIES - 1; i >= MAX_SEATS; i--) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
+    if (home && t.place[i] && LIGHT.includes(b.arch[i])) { b.kind[i] = KIND.none; home--; continue; }
     if ((isShade(w, i) && lampOf(w, i) < 0) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
+    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
   }
 }
@@ -585,6 +593,7 @@ function again(w: World): void {
   // the fight they fell in is the nearest one still on; one they had run past stays as it is
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
+  if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least, t.stops[slot(k, SS.by)] - 1);
   if (k >= 0) resetFight(w, k);
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';

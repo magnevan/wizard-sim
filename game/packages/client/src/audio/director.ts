@@ -119,11 +119,11 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
-  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster',
+  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster', [ARCH.carrier]: 'brute', [ARCH.beekeeper]: 'swarmer',
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight]);
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.carrier]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
 const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);
@@ -416,6 +416,7 @@ export class SoundDirector {
       case 'freeze': this.ask('interaction', x, y, () => composeInteraction('freeze', r), 1, false, 'freeze'); return;
       case 'fizzle':
         if (e.ev === EV.death) {
+          if (e.look === ARCH.bees) return; // (no goblin's cry, and none of their own)
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);

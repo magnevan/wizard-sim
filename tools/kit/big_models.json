@@ -1,0 +1,52 @@
+{
+  "_doc": "Every model in game/content/generated/meshy/kit/ that is as big as a building or named like one, checked by big_models.py. Buildings are made with the building system, so \"buildings\" only shrinks: when one is rebuilt, its model and its line here go in the same change. \"exceptions\" are buildings that are rightly models, by name, each with why the building system won't do. That line is written before Meshy is asked, and lets that one name through. \"not buildings\" says what each other big thing is.",
+  "buildings": {
+    "farmhouse": "village, being rebuilt",
+    "barn": "village, being rebuilt",
+    "inn": "village, being rebuilt",
+    "townhouse": "village, being rebuilt",
+    "woodland-hut": "village, being rebuilt",
+    "sawmill": "village, being rebuilt",
+    "barge-hall": "village, being rebuilt",
+    "greenhouse": "older",
+    "boiler-house": "older",
+    "great-hall": "older",
+    "hall-half": "older",
+    "library": "older",
+    "workshops": "older",
+    "keepers-hut": "older",
+    "icehouse": "older",
+    "stills": "older",
+    "bell-tower": "older",
+    "bridge-tower": "older",
+    "gate-tower": "older",
+    "defence-tower": "older",
+    "meadow-ruin": "older"
+  },
+  "exceptions": {
+    "lighthouse": "the user, 2026-12-26: \"the lighthouse in the opening is fine that it was a model\""
+  },
+  "not buildings": {
+    "armillary": "the court's great bronze instrument",
+    "hanging-ring": "the armillary's loose outer ring",
+    "battery-stack": "a smokestack",
+    "beacon": "a tall road marker",
+    "lookout": "a goblins' basket on legs with a ladder",
+    "cage-cart": "a cart with a cage on it",
+    "infirmary-tent": "a tent",
+    "infirmary-tent-shell": "the same tent without its inside",
+    "infirmary-well": "the Life power source's frame",
+    "purifier-drum": "a settling drum for sea water",
+    "purifier-tower": "a pump for sea water",
+    "quarry-hammer": "a machine",
+    "earth-stones": "the Earth power source's blocks",
+    "fishing-boat": "a boat",
+    "cliff-run": "a rock face",
+    "quarry-face": "a rock face",
+    "quarry-steps": "cut rock",
+    "causeway-end-rock": "a broken end of the causeway",
+    "tree-oak": "a tree",
+    "tree-blossom": "a tree",
+    "tree-pine": "a tree"
+  }
+}

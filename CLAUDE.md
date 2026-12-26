@@ -44,6 +44,7 @@ Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `
 
 ## Conventions
 
+- **Buildings aren't Meshy models.** Houses, barns, towers and halls are made with the building system (`tools/kit/buildings/`, the map editor's building mode), also when they're only scenery and also as a first version. Meshy is for props, characters and set pieces that aren't buildings. For the rare building that the system really can't make, write why under "exceptions" in `tools/kit/big_models.json` before asking Meshy; the PR's reviewer judges the reason. Scripts refuse the rest before credits are spent, and CI fails. why: design/2026-12-26-buildings-from-the-building-system
 - Lead with the player experience: how it feels in the hands, and what a co-op partner sees or does. Implementation comes later.
 - Name the trade-off: every added axis of spell input costs finger complexity and readability.
 - Explore before prototyping; the user prefers the design question clear first.

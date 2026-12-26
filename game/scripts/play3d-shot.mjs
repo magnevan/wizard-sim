@@ -91,8 +91,8 @@ const SHOTS = [
   { name: 'foes-row', q: 'shot=foes&cam=30&mood=golden&local=0' },
   { name: 'foes-row-close', q: 'shot=foes&cam=16&mood=golden&local=0' },
   { name: 'foes-cult', q: 'shot=foes&at=cult&shotTicks=170&cam=20&mood=golden&local=0' },
-  // the goblins with a job, each at his work (--only jobs-horn,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band; sim jobs.ts)
-  ...[['horn', 'horn', 120], ['heard', 'horn', 195], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100]]
+  // the goblins with a job, each at his work (--only jobs-horn,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band,jobs-fist,jobs-rider,jobs-stir,jobs-bees; sim jobs.ts)
+  ...[['horn', 'horn', 120], ['heard', 'horn', 195], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100], ['fist', 'rider', 165], ['rider', 'rider', 118], ['stir', 'bees', 95], ['bees', 'bees', 200]]
     .map(([name, at, ticks]) => ({ name: `jobs-${name}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },
   // goblins that hold magic (--only magic-glass,magic-crack,magic-burst,magic-rip,magic-open,magic-held,magic-shut,magic-left; -close zoomed in; sim portals.ts)
@@ -229,6 +229,9 @@ const SHOTS = [
   { name: 'say-teacher', q: 'shot=opening-court' },
   { name: 'say-sergeant-720', q: 'shot=say-sergeant', size: [1280, 720] },
   { name: 'say-nurse-off-720', q: 'shot=say-nurse-off', size: [1280, 720] },
+  // a travelling merchant's wagon, on a road that has one (--only merchant-22,merchant-12)
+  { name: 'merchant-22', q: 'shot=merchant&cam=22&local=0' },
+  { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 

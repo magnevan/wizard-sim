@@ -12,7 +12,7 @@
  * A shaman with no element (`el` 0) keeps to his own glass and his bolts (enemy-magic.ts).
  * why: design/2026-12-24-casters-that-cast
  */
-import { ARCH, ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { compile, type SpellSpec } from './compile';
 import { SURFACE, T } from './config';
 import { channelTick, clearLine, fireSpell, placeRadius } from './effects';
@@ -21,7 +21,7 @@ import { angleDiff, len } from './geom';
 import { snuffFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { breakGlass, paneOf } from './walls';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 export const CASTER = {
   /** Fire: s of warning, how long his ground burns as a share of a wizard's, how long he stands over it with his arms out, and s till the next. */
@@ -32,6 +32,8 @@ export const CASTER = {
   life: { warns: 0.4, ends: 4, rests: 1.4, reach: 11, stands: 9.5, below: 0.8 },
   /** Shield: how far off a friend he covers, u, and the longest he holds it, s. */
   shield: { warns: 0.4, ends: 5, rests: 2.5, reach: 9, stands: 8 },
+  /** s one with nobody left to help takes to turn to Fire. */
+  turns: 1,
   /** Turns round his target he moves on between two casts. */
   steps: 0.06,
   /** A cast is broken off by so much damage; s before he tries again. */
@@ -101,6 +103,13 @@ function friendFor(w: World, i: number, reach: number): number {
   return best;
 }
 
+/** Has caster i nobody else standing on his side near him? */
+function alone(w: World, i: number): boolean {
+  const b = w.bodies;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (j !== i && standing(w, j) && !ARCHETYPES[b.arch[j]].passive && !standsBy(b.arch[j]) && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < CASTER.life.reach * 1.5) return false;
+  return true;
+}
+
 function nearestWizard(w: World, i: number): [number, number] {
   const b = w.bodies;
   let best = -1, bd = Infinity;
@@ -148,7 +157,12 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
     if (m.rest[i] > 0) { m.rest[i]--; return; }
     if (!canAct(w, i) || (el === EL.shield && m.glassT[i] > 0)) return;
     const aids = el === EL.life || el === EL.shield, t = aids ? friendFor(w, i, r.reach) : markFor(w, i, r.reach);
-    if (t < 0) { m.rest[i] = T(0.2); return; }
+    if (t < 0) {
+      // (one who mends or covers, with nobody left to do it for, turns to Fire. The shamans of the opening keep to their one trade)
+      if (w.trip && aids && alone(w, i)) { m.el[i] = EL.fire; m.rest[i] = T(CASTER.turns); return; }
+      m.rest[i] = T(0.2); return;
+    }
+    if (w.trip && b.ai[i] === AI.windup) return; // (the bolt he is at goes first)
     m.onto[i] = t; m.cast[i] = 1; m.was[i] = b.hp[i];
     m.cx[i] = b.x[t]; m.cy[i] = b.y[t];
     b.face[i] = m.face0[i] = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]);

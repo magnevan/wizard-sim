@@ -6,7 +6,7 @@
 import { dist } from './route.mjs';
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -22,11 +22,11 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
   /** Things beside the road, each [piece, d, o, room, more]. They may stand on it: whoever laid them wants it so. */
   const things = (s, list) => list.forEach(([piece, d, o, r = 1.1, more]) => put(`dress.${piece}`, ...beside(s, d, o), r, { keep: -9, ...(piece === 'leaning-stakes' ? { turn: outward(s, d) } : {}), ...more }));
   /** The turn that points a thing's +x along the road, away from the stop's middle. */
-  const outward = (s, d) => { const [ux, uy] = dir(Math.max(0, Math.min(road.length - 1, s.i + Math.round(d / 2)))), k = d < 0 ? -1 : 1; return (Math.atan2(uy * k, ux * k) * 180 / Math.PI + 360) % 360; };
+  const outward = (s, d) => { const [ux, uy] = dir(Math.max(0, Math.min(roadOf(s).length - 1, s.i + Math.round(d / 2))), roadOf(s)), k = d < 0 ? -1 : 1; return (Math.atan2(uy * k, ux * k) * 180 / Math.PI + 360) % 360; };
   /** Stands a piece at [x, y], or at the nearest place round it with room, no further than `far` u off. */
   const nearby = (piece, [x, y], r, more, far = 9) => { for (let q = 0; q <= far; q += 1.5) for (let a = 0; a < (q ? 10 : 1); a++) if (put(`dress.${piece}`, x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q, r, { keep: 2.6, turn: 'S', level: r > 3 ? r + 1 : r, ...more })) return true; return false; };
   /** Where a stop's war drum stands: free ground with room to beat it, the first of these places or near one. */
-  const drum = (s, ...spots) => { for (let q = 0; q <= 6; q += 1.5) for (const [x, y] of spots) for (let a = 0; a < (q ? 10 : 1); a++) { const p = [x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q]; if (clear(...p, 2.2) && even(...p, 2) && Math.min(...road.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1]))) > 4) return void mark(`${s.id}-drum`, ...p, 2.2); } throw new Error(`no place for a drum at the ${s.id}`); };
+  const drum = (s, ...spots) => { for (let q = 0; q <= 6; q += 1.5) for (const [x, y] of spots) for (let a = 0; a < (q ? 10 : 1); a++) { const p = [x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q]; if (clear(...p, 2.2) && even(...p, 2) && roadNear(...p) > 4) return void mark(`${s.id}-drum`, ...p, 2.2); } throw new Error(`no place for a drum at the ${s.id}`); };
   /** The bearing the road runs along at stop s, in degrees: 0 along x. */
   const along = (s) => (Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360;
   /** Things in a line along the road, going towards its low end: each [piece, the turn from its tail to its front, d, o, room]. */
@@ -39,11 +39,12 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
   /** Houses along the road through a place, their fronts to it (an inn's has its outside stairs, its door is round the corner): closest together at its middle, with the square left open. Those south of the road
    * stand further off: a roof hides as much ground behind it as it is high. */
   function houses(s, most, kinds, square, extra) {
+    const road = roadOf(s);
     let got = 0;
     for (let q = 0; q < 800 && got < most; q++) {
       const side = q % 2 ? 1 : -1, d = (q % 4 < 2 ? 1 : -1) * (square * 0.75 + ((q % 400) >> 2) * 1.5), i = s.i + Math.round(d / 2);
       if (!road[i]) continue;
-      const [ux, uy] = dir(i), [building, r] = kinds[q < 400 ? got % kinds.length : 0], o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0) + (ux * side > 0 ? (q < 400 ? 9 : 4) : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
+      const [ux, uy] = dir(i, road), [building, r] = kinds[q < 400 ? got % kinds.length : 0], o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0) + (ux * side > 0 ? (q < 400 ? 9 : 4) : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
       if (dist([x, y], [s.x, s.y]) > s.r - r) continue;
       // (a bearing: 0 is north, 90 east)
       if (put(`house.${building}`, x, y, r, { keep: 0.5, turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) got++;
@@ -53,7 +54,8 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
   const HOUSES = [['farmhouse', 5.6], ['barn', 7.4], ['farmhouse', 5.6], ['inn', 6]], TOWN = [['townhouse', 4.2], ['inn', 6], ['townhouse', 4.2], ['farmhouse', 5.6]];
 
   const LAY = {
-    camp() {
+    camp(camp) {
+      const { gates } = camp;
       put('dress.mossy-log', camp.x, camp.y, 1.4, { turn: 'E', scale: 0.42, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
       mark('fire', camp.x, camp.y);
       const inward = Math.atan2(-camp.ny, -camp.nx), away = inward + Math.PI, offGate = (a) => Math.min(...gates.map((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
@@ -68,7 +70,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
       for (const g of gates) objects.push({ id: `camp-gate-${gates.indexOf(g)}`, kind: 'loose', piece: 'dress.camp-gate', at: at(...ring(camp, g, camp.r - 1.6)), h: floor(camp.x, camp.y), bearing: Math.round(g * 180 / Math.PI) });
       for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.leaning-stakes', ...ring(camp, g + q, camp.r - 0.8), 0.9, { turn: (g * 180 / Math.PI + 360) % 360, keep: 0 });
       // what they are afraid of lies west, so that is the side they have fenced, with doors they have carried off and whatever else they could drag there
-      const toTown = Math.atan2((spot.town ?? hub).y - camp.y, (spot.town ?? hub).x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      const toTown = Math.atan2((spot.town ?? hubs[0]).y - camp.y, (spot.town ?? hubs[0]).x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       {
         const r = camp.r - 1.4, wide = 6.7 / r;   // (one length of doors, seen from the fire)
         for (let n = -3; n <= 3; n++) { const q = toTown + n * wide; if (offGate(q) > 0.42) put(Math.abs(n) === 2 ? 'dress.barricade-heap' : 'dress.door-palisade', ...ring(camp, q, r), 1.6, { turn: (q * 180 / Math.PI + 450) % 360, level: 1.4, keep: -1, name: "the camp's wall of stolen doors" }); }
@@ -308,6 +310,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
       things(s, [['cage-cart', -6.4, 14.8, 2.4, { turn: 'S', name: 'the cage they came for people with' }], ['cart', 6.6, 15, 1.4], ['blankets', 2.4, 14.4, 0.8], ['cult-tent', 12, 16.4, 2.6, { turn: 'S' }], ['sun-banner', 8.6, 18, 0.6, { turn: 'S' }], ['leaning-stakes', -10.6, 7, 0.6], ['leaning-stakes', 10.6, 7, 0.6]]);
     },
     barrow(s) {
+      const { gates } = s;
       mark('barrow', s.x, s.y);
       gates.forEach((g, q) => mark(`barrow-guard-${q}`, ...ring(s, g + 0.15, s.r - 3), 0.8));
       mark('barrow-0', ...ring(s, -Math.PI / 2, 2.6), 0.8); round(s, 'barrow', [[0, 0]].slice(1));
@@ -322,6 +325,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
       for (const [a, d] of [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2]]) put('dress.earth-heap-small', ...ring(s, (a + 0.045) * 2 * Math.PI, d + 0.6), 0.6, { scale: 0.6 });
     },
     dig(s) {
+      const { gates, track, campAt } = s;
       mark('dig', s.x, s.y);
       gates.forEach((g, q) => mark(`dig-guard-${q}`, ...ring(s, g + 0.15, s.r - 3), 0.8));
       put('setpiece.earth-stones', s.x, s.y, 2.6, { keep: -1, name: 'the power source they are digging out' });
@@ -354,12 +358,14 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
     },
   };
   // the end of the road: the land's own village, whoever has it
-  const theEnd = () => {
+  const theEnd = (hub) => {
+    // (the first keeps the names the roads have; in a land with more of them each has its own: trip-stops.ts castFor)
+    const { own } = hub, of = hub === hubs[0] ? '' : `${hub.id}-`;
     mark(hub.id, hub.x, hub.y);
     put('dress.draw-well', ...beside(hub, -8, 8), 2);
-    for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5]].entries()) mark(`villager-${q}`, ...beside(hub, d, o), 0.8);
+    for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5]].entries()) mark(`${of}villager-${q}`, ...beside(hub, d, o), 0.8);
     // the goblins who have come down on it: three at the first houses, the rest in the square
-    for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`raid-${q}`, ...beside(hub, d, o), 0.8);
+    for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`${of}raid-${q}`, ...beside(hub, d, o), 0.8);
     if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));
     let inVillage = 0;
     for (const l of own.lots) { const b = l.kind === 'inn' || l.kind === 'chapel' ? 'inn' : l.kind === 'smithy' ? 'barn' : l.kind === 'barn' ? 'barn' : 'farmhouse'; if (put(`house.${b}`, l.x, l.y, 5, { keep: 0, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
@@ -374,13 +380,13 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
     for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y * Math.sign(o), 0.5, { keep: 0, turn: 'S' }); }
     // whoever comes later comes from outside, by the ways there are
     let from = 0;
-    for (let a = 0.4; a < 40 && from < 3; a += 2.1) { const p = ring(hub, a, hub.r - 8 - (Math.floor(a / 6.3) % 6) * 5); if (clear(...p, 1.4) && even(...p, 1.4)) mark(`raid-from-${from++}`, ...p); }
+    for (let a = 0.4; a < 40 && from < 3; a += 2.1) { const p = ring(hub, a, hub.r - 8 - (Math.floor(a / 6.3) % 6) * 5); if (clear(...p, 1.4) && even(...p, 1.4)) mark(`${of}raid-from-${from++}`, ...p); }
     trodden([beside(hub, -8, 2), beside(hub, 8, 2)], 15, 'the square');
     say.push(`${inVillage} in the village`);
   };
   // (the track's stop first, and where a runner or a patrol goes before anything can stand in the way)
-  LAY[camp.id](camp);
-  for (const s of spots) if (s !== camp && s !== hub) LAY[s.id](s);
+  for (const s of spots) if (s.track) LAY[s.id](s);
+  for (const s of spots) if (!s.track && !hubs.includes(s)) LAY[s.id](s);
 
   /** What a clearing beside the road can have in it: nobody to fight, and a reason to have left the road. [u to the right of its middle, u below it] */
   const FINDS = {
@@ -475,6 +481,6 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
     (find === 'merchant' ? merchant : FINDS[find])((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more }) && !piece.startsWith('setpiece.')) throw new Error(`no room for ${piece} at the ${find}`); }, g);
     say.push(find);
   });
-  theEnd();
+  hubs.forEach(theEnd);
   return say.length ? `, ${say.join(', ')}` : '';
 }

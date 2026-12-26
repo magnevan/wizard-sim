@@ -1,6 +1,7 @@
 /** What is wrong with a generated road, for trip.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
 import { STOPS, markerOf, stopsNow, type World } from '../src';
-import { wayTo } from '../src/nav';
+import { clearWay, wayTo } from '../src/nav';
+import { castFor } from '../src/trip-stops';
 
 /** The markers its stops name that it hasn't got, and the stretches nobody can walk: end to end, up to everybody on it, and into its clearings. */
 export function roadFaults(w: World): string[] {
@@ -33,5 +34,23 @@ export function roadFaults(w: World): string[] {
   if (glades.length < 2) faults.push('fewer than two clearings');
   for (const id of glades) legs.push([ways.reduce((a, c) => (far(a, id) < far(c, id) ? a : c)), id]);
   for (const [from, to] of legs) if (markerOf(w.def, from) && !(reach(from, to) < 1)) faults.push(`no way from ${from} to ${to}`);
+  return faults;
+}
+
+/** What is wrong with a wide land, one with several ways through it: the markers its stops name that it hasn't got, and those nobody can walk to from the start. */
+export function landFaults(w: World): string[] {
+  const start = { x: w.bodies.x[0], y: w.bodies.y[0] }, STEP = 2, wide = 2048, seen = new Set<number>(), key = (i: number, j: number): number => (i + wide / 2) * wide + j + wide / 2, pt = (i: number, j: number): [number, number] => [start.x + i * STEP, start.y + j * STEP];
+  const stack: [number, number][] = [[0, 0]];
+  seen.add(key(0, 0));
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!seen.has(key(i + a, j + c)) && clearWay(w, ...pt(i, j), ...pt(i + a, j + c))) { seen.add(key(i + a, j + c)); stack.push([i + a, j + c]); }
+  }
+  const faults: string[] = [], here = new Set(stopsNow(w).map((q) => q.id)), stops = castFor(w.def.id, (id) => !!markerOf(w.def, id)).filter((s) => here.has(s.id));
+  const reached = (x: number, y: number): boolean => { const i = Math.round((x - start.x) / STEP), j = Math.round((y - start.y) / STEP); for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (seen.has(key(i + a, j + c)) && clearWay(w, ...pt(i + a, j + c), x, y)) return true; return false; };
+  const run = (name: string): string[] => { const out: string[] = []; while (markerOf(w.def, `${name}-${out.length}`)) out.push(`${name}-${out.length}`); return out; };
+  if (stops.length < 8) faults.push(`only ${stops.length} stops`);
+  const ids = [...run('way'), ...run('glade'), ...run('lamp'), ...run('shade'), ...stops.flatMap((s) => [`before-${s.id}`, s.at, ...[...s.who, ...s.more, ...(s.with ?? [])].map((p) => p[0]), ...s.crews.flatMap((c) => [...(c.comes ?? []), ...(c.walks ? run(c.walks) : [])]), ...(s.runner ? [s.runner.to] : []), ...(s.out ? run(s.out) : [])])];
+  for (const id of new Set(ids)) { const m = markerOf(w.def, id); if (!m) faults.push(`no ${id}`); else if (!reached(m.x, m.y) && !stops.some((s) => s.at === id)) faults.push(`no way to ${id}`); }
   return faults;
 }

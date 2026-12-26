@@ -39,12 +39,14 @@ import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, typ
 export { CREWS, STOPS, type Stop } from './trip-stops';
 
 export const TRIP = {
-  /** u from a stop's middle that a wizard comes and it is laid: past what any screen shows. */
-  lay: 72,
+  /** u from a stop's middle that a wizard comes and it is laid: past what any screen shows; and times that, that all of them have gone and it is taken up again, if nobody there has noticed them. */
+  lay: 72, leaves: 1.4,
   /** s with everybody down before they get up, and the share of their health the fallen get up with once a stop is beaten. */
   again: 2.5, risen: 0.5,
   /** With everybody down for this many times at one stop, and every time after, fewer come (a size less: moves.scale), and who is left has this share of the health it had, down to the second share of its own. */
   eases: 2, weaker: 0.8, weakest: 0.35,
+  /** Rounds of `more` every stop has beyond its list, for one wizard too; and the share of its health a party has left after a fight, with nobody down, that makes the fights still ahead a round bigger. A fight lost makes them a round smaller. */
+  base: 1, easy: 0.6,
   /** Share of their own pace the guards walk their round at, how far round the fence it goes (turns, either way), and s for all of it. */
   round: { pace: 0.4, turns: 0.07, secs: 22 },
   /** Those who walk to and fro along a stretch: u/s. */
@@ -99,7 +101,7 @@ export const MOVES = { least: -2, most: 3, unseen: 40, apart: 30 } as const;
 const ALL = STOPS.length + MAX_ADDED;
 /** Whose people are whose (w.trip.stop, past every stop's own): those who stand with the party at stop k, and those who come out once it is beaten. */
 const WITH = 100, OUT = 150;
-const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? castFor(w.def.id)[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
+const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? castFor(w.def.id, (id) => !!markerOf(w.def, id))[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
 /** The middle of a stop, or undefined for an added one that isn't there. */
 function midOf(w: World, k: number): Spot | undefined {
   if (k < STOPS.length) return markerOf(w.def, STOPS[k].at);
@@ -126,7 +128,7 @@ function runnerOf(w: World, k: number): { n: number; to: string; wakes: number }
   return s.runner ?? (k >= STOPS.length && helpAt(w, k) ? { n: s.who.length - 1, to: `way-${wayAt(w, k) + 1}`, wakes: -1 } : undefined);
 }
 /** Rounds of `more` a stop gets, or loses: one a friend, and what a game master made of it. */
-const rounds = (w: World, k: number): number => Math.max(MOVES.least, friends(w) + w.trip!.stops[slot(k, SS.by)]);
+const rounds = (w: World, k: number): number => Math.max(MOVES.least, TRIP.base + friends(w) + w.trip!.stops[slot(k, SS.by)]);
 export const MAX_LAMPS = 8;
 
 /** The kinds of enemy that can be tuned (moves.tune), and what of them: each step is this share of the archetype's own, up to TUNE_STEPS either way. A move is one byte (cheats.ts GM_ARG.tune), which these twelve fill. */
@@ -374,9 +376,23 @@ function left(w: World, k: number, crew = -1): number {
   return n;
 }
 
+/** Is everybody standing, with most of their health? */
+function easyWin(w: World): boolean {
+  const b = w.bodies;
+  let has = 0, of = 0;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { if (b.downed[s] || b.hp[s] <= 0) return false; has += Math.min(b.hp[s], b.maxHp[s]); of += b.maxHp[s]; }
+  return has >= of * TRIP.easy;
+}
+/** The road answers how the party fights: every stop nobody has come near yet gets `by` rounds more, or fewer. */
+function ahead(w: World, by: number): void {
+  const st = w.trip!.stops;
+  for (let k = 0; k < STOPS.length; k++) if (st[slot(k, SS.phase)] === STOP_PHASE.ahead) st[slot(k, SS.by)] = Math.max(MOVES.least, Math.min(MOVES.most, st[slot(k, SS.by)] + by));
+}
+
 /** The stop is beaten: it leaves a few coins, the fallen get up, and the next fall is a first one again. */
 function won(w: World, k: number): void {
   w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won;
+  if (easyWin(w)) ahead(w, 1);
   packGive(w, 'coin', FIGHT_COINS);
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.downed[i]) getUp(w, i, TRIP.risen);
   forgetFalls(w);
@@ -617,7 +633,7 @@ function again(w: World): void {
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
   if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least, t.stops[slot(k, SS.by)] - 1);
-  if (k >= 0) resetFight(w, k);
+  if (k >= 0) { resetFight(w, k); ahead(w, -1); }
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';
   wholeAgain(w);
@@ -637,11 +653,13 @@ function director(w: World): void {
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
     // (the villagers come out of their houses once it is over)
-    if (m && k < STOPS.length && STOPS[k].out && w.clock[0] % T(1) === 0 && t.stops[p] === STOP_PHASE.won) standFolk(w, STOPS[k].out!, OUT + k);
+    if (m && k < STOPS.length && STOPS[k].out && w.clock[0] % T(1) === 0 && t.stops[p] === STOP_PHASE.won) standFolk(w, stopOf(w, k).out!, OUT + k);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
     if (t.stops[p] === STOP_PHASE.fight) fight = 1;
+    // (one they went past unseen is laid again when they come back: a wide land has more people than there is room for at once)
+    else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   w.enc.state[1] = fight;

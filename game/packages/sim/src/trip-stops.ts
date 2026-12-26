@@ -65,7 +65,7 @@ export const STOPS: readonly Stop[] = [
       ['cut-0', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['cut-2', ARCH.swarmer, 0, WORKS], ['watch', ARCH.caster, 0],
       ['cut-0', ARCH.shieldbearer, 1], ['cut-1', ARCH.swarmer, 1], ['cut-2', ARCH.grabber, 1, ROUND_YOU],
     ],
-    or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[6, ARCH.hornblower]], [[5, ARCH.beekeeper]]],
+    or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[5, ARCH.beekeeper]]],
     more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 1]],
   },
   {
@@ -74,6 +74,7 @@ export const STOPS: readonly Stop[] = [
     who: [
       ['guard-0', ARCH.swarmer, GUARD], ['guard-1', ARCH.shieldbearer, GUARD],
       ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU], ['camp-4', ARCH.caster, CAMP], ['camp-5', ARCH.swarmer, CAMP],
+      ['camp-drum', ARCH.wardrum, CAMP],
     ],
     or: [[[2, ARCH.drummer], [6, ARCH.firepot]], [[7, ARCH.boltcart], [4, ARCH.shaman, EL.fire]], [[5, ARCH.carrier], [4, ARCH.shaman, EL.cold]], [[6, ARCH.beekeeper]]],
     more: [['camp-6', ARCH.swarmer, CAMP], ['chief', ARCH.brute, CAMP]],
@@ -97,6 +98,7 @@ export const STOPS: readonly Stop[] = [
     who: [
       ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
       ['raid-3', ARCH.swarmer, 1, ROUND_YOU], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1],
+      ['village-drum', ARCH.wardrum, 1],
     ],
     or: [[[4, ARCH.drummer], [6, ARCH.firepot]], [[5, ARCH.wheeler], [3, ARCH.caster]], [[6, ARCH.boltcart]]],
     more: [['raid-1', ARCH.swarmer, 0], ['raid-7', ARCH.grabber, 1, ROUND_YOU]],
@@ -109,6 +111,7 @@ export const STOPS: readonly Stop[] = [
     who: [
       ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.shieldbearer, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
       ['toll-gate-0', ARCH.swarmer, 1], ['toll-gate-1', ARCH.swarmer, 1, ROUND_YOU], ['toll-post-1', ARCH.grabber, 1, ROUND_YOU],
+      ['toll-drum', ARCH.wardrum, 0],
     ],
     or: [[[3, ARCH.boltcart]], [[1, ARCH.wheeler], [2, ARCH.swarmer]], [[3, ARCH.carrier], [4, ARCH.swarmer]], [[4, ARCH.drummer], [2, ARCH.swarmer]]],
     more: [['toll-post-3', ARCH.swarmer, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
@@ -130,7 +133,7 @@ export const STOPS: readonly Stop[] = [
       ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
       ['overlook-3', ARCH.swarmer, 1], ['overlook-4', ARCH.swarmer, 1], ['overlook-5', ARCH.grabber, 1],
     ],
-    or: [[[0, ARCH.boltcart], [1, ARCH.firepot]], [[2, ARCH.wheeler], [3, ARCH.wheeler]], [[4, ARCH.hornblower]]],
+    or: [[[0, ARCH.boltcart], [1, ARCH.firepot]], [[2, ARCH.wheeler], [3, ARCH.wheeler]]],
     more: [['overlook-2', ARCH.caster, 0], ['overlook-4', ARCH.swarmer, 1]],
   },
   // ---- the dead
@@ -141,7 +144,7 @@ export const STOPS: readonly Stop[] = [
       ['diggers-0', ARCH.swarmer, 0, WORKS], ['diggers-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['diggers-2', ARCH.swarmer, 0, WORKS], ['diggers-3', ARCH.grabber, 0],
       ...rising('diggers', 6, 1),
     ],
-    or: [[[3, ARCH.shieldbearer], [1, ARCH.firepot]], [[3, ARCH.hornblower]]],
+    or: [[[3, ARCH.shieldbearer], [1, ARCH.firepot]]],
     more: [['diggers-1', ARCH.swarmer, 0], ['diggers-grave-2', ARCH.skeleton, 1]],
   },
   {
@@ -395,17 +398,22 @@ export const STOPS: readonly Stop[] = [
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
 export const dealt = (room: string, what: string): number => { const s = `${room}/${what}`; let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
 const casts: Record<string, readonly Stop[]> = {};
+/** A village's stop in a land that has more than one: its people stand at markers with the stop's name before them (tools/wilds/places.mjs). */
+function ofItsOwn(s: Stop): Stop {
+  const own = (at: string): string => (/^(raid|villager)/.test(at) ? `${s.id}-${at}` : at), place = (p: Place): Place => [own(p[0]), p[1], p[2], p[3], p[4]];
+  return { ...s, out: s.out && own(s.out), who: s.who.map(place), more: s.more.map(place), crews: s.crews.map((c) => ({ ...c, comes: c.comes?.map(own) })), ...(s.runner ? { runner: { ...s.runner, to: own(s.runner.to) } } : {}) };
+}
 /**
  * STOPS as they are cast on the road of `room`. Two roads with the same stop needn't have the same people there: a land dealt from a
  * seed takes any of a stop's casts by its name, the prepared roads the first other one, and the first road ever played stays as it was.
  */
-export function castFor(room: string): readonly Stop[] {
+export function castFor(room: string, has: (marker: string) => boolean = () => false): readonly Stop[] {
   let all = casts[room];
   if (!all) {
     all = STOPS.map((s) => {
       const n = !s.or || room === 'trip' ? 0 : /^trip\d$/.test(room) ? 1 : dealt(room, s.id) % (s.or.length + 1);
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
-    });
+    }).map((s) => (has(`${s.id}-raid-0`) ? ofItsOwn(s) : s));
     casts[room] = all;
   }
   return all;

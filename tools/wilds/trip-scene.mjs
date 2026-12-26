@@ -73,7 +73,7 @@ for (const r of ramps) {
 const levelAt = road.map((_, i) => { let v = road.first; for (const r of ramps) if (i > r.i - (r.to < r.from ? 1 : -1) * (LEN / 4)) v = r.to; return v; });
 
 // ---- where the stops are
-const dir = (i) => { const a = road[Math.max(0, i - 4)], b = road[Math.min(last, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+const dir = (i, on = road) => { const a = on[Math.max(0, i - 4)], b = on[Math.min(on.length - 1, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
 const spots = Object.entries(STOPS).map(([id, s]) => {
   const i = stopAt(s), [ux, uy] = dir(i), [x, y] = road[i];
   // off the road means up the screen from it: the fight is then not behind the runes' panel, nor the road's trees in front of it
@@ -119,6 +119,7 @@ const campAt = Math.round(BACK.along * (track.length - 1)), camp = { id: BACK.st
 spots.push(camp); spot[camp.id] = camp;
 /** Where the track goes through the camp's fence, there and back: the way it lies from the camp's middle. */
 const gates = [-1, 1].map((q) => { const p = track[campAt + q * Math.round(camp.r / 2)]; return Math.atan2(p[1] - camp.y, p[0] - camp.x); });
+Object.assign(camp, { track, campAt, gates });
 
 // ---- clearings in the wood beside the road, each with something to find for whoever leaves it (FINDS in places.mjs)
 /** u from the road to a clearing's middle, its size, half the width of the way in, and how many a road has at the most. */
@@ -176,6 +177,7 @@ for (let again = true; again;) { again = false; for (let k = 0; k < N; k++) if (
 for (let pass = 0; pass < 3; pass++) { const was = level.slice(); for (let k = 0; k < N; k++) if (!walk[k] && inner(k)) { const n = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = was[k + a + b * (W + 1)]; n[v] = (n[v] || 0) + 1; } level[k] = +Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; } }
 /** The land's own big village: its houses, its fields, and the ways out of its square. */
 const own = L.sights.find((o) => o.f.id === 'village' && o.spot.place === 1).spot, lanes = own.ways.map((l) => evenly(l, 2));
+hub.own = own;
 // the road itself, trodden earth where people live, and the walls of ground beside a ramp
 for (let k = 0; k < N; k++) {
   if (!walk[k]) continue;
@@ -287,7 +289,7 @@ for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) *
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
 // (a merchant camps in one clearing of two roads in three; of the game's own, on those that say which)
 const stall = Terrain.mulberry(Terrain.hashSeed(`${seed}/merchant`)), sells = known ? known.merchant ?? -1 : stall() < 0.67 ? Math.floor(stall() * glades.length) : -1;
-const say = lay({ glades, sells, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ glades, sells, dice, spots, spot, hubs: [hub], roadOf: () => road, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];

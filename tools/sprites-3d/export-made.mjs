@@ -1,0 +1,191 @@
+// The goblins with jobs as the game's live 3D models, straight from finished .glb files: bodies whose moves were made or
+// joined outside Blender, with gear that moves by itself (a drumstick, a crossbow's string), which export.sh's round trip
+// through Blender would bake away. Thins the body, shrinks the textures, keeps the moves the game plays under its own names
+// and writes game/content/assets/models/<slug>.glb and .json as export_game.py does (then strides.py measures the steps),
+// and what they throw or shoot in game/content/assets/goblins/. why: code/2026-12-26-goblins-exported-as-made
+//
+// usage: node tools/sprites-3d/export-made.mjs <folder of the finished .glb files> [slug ...]
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url)), OUT = join(HERE, '../../game/content/assets/models'), GEAR = join(HERE, '../../game/content/assets/goblins');
+const need = createRequire(join(HERE, '../../game/package.json'));
+const sharp = need('sharp');
+const { MeshoptSimplifier } = await import(need.resolve('meshoptimizer'));
+await MeshoptSimplifier.ready;
+
+/** What they let fly, for the game to draw on its way: the file in gear/, and whose hand it leaves (his size is its size). A bolt and an arrow point along +z from their tail. */
+const FLY = { 'firepot-pot': ['pot', 'goblin-firepot'], 'cart-bolt': ['bolt', 'goblin-boltcart'], 'rider-arrow': ['arrow', 'goblin-carrier'] };
+const TRIS = 7000, COLOUR = 1024, REST = 512;
+const FALLS = { death: 'fall', rise: 'rise' };
+/** file: the finished model's name. tall: standing height, model units (a goblin 1.98, the wizard in his hat 2.53). moves: the game's name, then the file's. attack: when the wind-up starts, the blow lands and the recovery ends, in seconds. */
+const WHO = {
+  'goblin-wheeler': { file: 'wheeler', tall: 1.95, moves: { idle: 'look around', attack0: 'shove with the wheel' }, attack: [0, 0.65, 1.5] },
+  'goblin-beekeeper': { file: 'beekeeper', tall: 1.95, moves: { idle: 'look around', stir: 'stir up the bees' } },
+  'goblin-piper': { file: 'piper', tall: 2.41, moves: { idle: 'look around', attack0: 'blow the horn' }, attack: [0, 2, 2.6] },
+  'goblin-firepot': { file: 'firepot', tall: 1.9, moves: { idle: 'look around', attack0: 'throw a pot' }, attack: [0, 0.7, 1.5] },
+  'goblin-drummer': { file: 'drummer', tall: 1.9, moves: { idle: 'look around', drum: 'drum', drummarch: 'drum on the march' } },
+  'goblin-boltcart': { file: 'boltcart', tall: 1.9, moves: { idle: 'aim', aim: 'aim', reload: 'reload', attack0: 'shoot' }, attack: [0, 0.1, 0.8] },
+  'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
+  'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
+};
+
+const KIND = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array };
+const WIDE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+
+function open(path) {
+  const file = readFileSync(path), n = file.readUInt32LE(12);
+  const doc = JSON.parse(file.toString('utf8', 20, 20 + n)), bin = file.subarray(28 + n);
+  const read = (i) => {
+    const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], T = KIND[a.componentType], w = WIDE[a.type], one = w * T.BYTES_PER_ELEMENT;
+    const at = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), step = v.byteStride ?? one, bytes = new Uint8Array(a.count * one);
+    for (let k = 0; k < a.count; k++) bytes.set(bin.subarray(at + k * step, at + k * step + one), k * one);
+    return new T(bytes.buffer);
+  };
+  const image = (i) => { const v = doc.bufferViews[doc.images[i].bufferView]; return bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength); };
+  return { doc, read, image };
+}
+
+/** The new file's binary part and the tables that point into it. */
+class Pack {
+  parts = []; size = 0; bufferViews = []; accessors = [];
+  view(bytes, target) {
+    const pad = (4 - (bytes.length % 4)) % 4;
+    this.bufferViews.push({ buffer: 0, byteOffset: this.size, byteLength: bytes.length, ...(target && { target }) });
+    this.parts.push(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length), Buffer.alloc(pad)); this.size += bytes.length + pad;
+    return this.bufferViews.length - 1;
+  }
+  add(data, type, { target, bounds, normalized } = {}) {
+    const w = WIDE[type], a = { bufferView: this.view(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), target), type, count: data.length / w,
+      componentType: +Object.keys(KIND).find((k) => data instanceof KIND[k]), ...(normalized && { normalized }) };
+    if (bounds) for (const [key, pick] of [['min', Math.min], ['max', Math.max]]) a[key] = Array.from({ length: w }, (_, c) => { let m = data[c]; for (let k = c; k < data.length; k += w) m = pick(m, data[k]); return m; });
+    this.accessors.push(a); return this.accessors.length - 1;
+  }
+}
+
+/** Fewer triangles over the same corners, then only the corners still used. */
+function thin(prim, read, goal) {
+  const at = Object.fromEntries(Object.entries(prim.attributes).map(([k, i]) => [k, read(i)]));
+  const count = at.POSITION.length / 3;
+  let index = Uint32Array.from(read(prim.indices));
+  if (index.length / 3 > goal) {
+    // what must not be merged: corners that face or are painted differently, or that hang on other bones (each bone has a
+    // spot of its own to be blended between; without it a hand and the skirt beside it share a triangle that stretches)
+    const N = 8, extra = new Float32Array(count * N), spot = (b, c) => { const x = Math.sin(b * 12.9898 + c * 78.233) * 43758.5453; return x - Math.floor(x); };
+    for (let k = 0; k < count; k++) {
+      extra.set(at.NORMAL.subarray(k * 3, k * 3 + 3), k * N); extra.set(at.TEXCOORD_0.subarray(k * 2, k * 2 + 2), k * N + 3);
+      if (at.JOINTS_0) for (let c = 0; c < 3; c++) for (let j = 0; j < 4; j++) extra[k * N + 5 + c] += at.WEIGHTS_0[k * 4 + j] * spot(at.JOINTS_0[k * 4 + j], c);
+    }
+    [index] = MeshoptSimplifier.simplifyWithAttributes(index, at.POSITION, 3, extra, N, [0.4, 0.4, 0.4, 0.6, 0.6, 2, 2, 2], null, goal * 3, 0.05);
+  }
+  const place = new Map();   // each corner still used, to its place in the new file
+  index = index.map((v) => { if (!place.has(v)) place.set(v, place.size); return place.get(v); });
+  const used = place.size;
+  const kept = Object.fromEntries(Object.entries(at).map(([k, data]) => {
+    const w = data.length / count, out = new data.constructor(used * w);
+    for (const [v, to] of place) out.set(data.subarray(v * w, v * w + w), to * w);
+    return [k, out];
+  }));
+  return { index: used < 65536 ? Uint16Array.from(index) : index, kept, tris: index.length / 3 };
+}
+
+/** Goblin skin brought to the warband's: its yellow-green turned a little greener, stronger and lighter (export_game.py tint_skin's idea, over the hues these eight are painted in). */
+const SKIN = { turn: 5, sat: 1.3, val: 1.04 };
+function tintSkin(px) {
+  const ease = (x) => Math.max(0, Math.min(1, x));
+  for (let i = 0; i < px.length; i += 3) {
+    const [r, g, b] = [px[i] / 255, px[i + 1] / 255, px[i + 2] / 255], hi = Math.max(r, g, b), d = Math.max(hi - Math.min(r, g, b), 1e-6), s = d / Math.max(hi, 1e-6);
+    const hue = (hi === r ? (((g - b) / d) % 6 + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    const k = ease((hue - 52) / 10) * ease((100 - hue) / 10) * ease((s - 0.2) / 0.15);   // his skin: not the wood, the brass or the straw
+    if (!k) continue;
+    const s2 = ease(s * (1 + (SKIN.sat - 1) * k)), v2 = ease(hi * (1 + (SKIN.val - 1) * k)), h2 = (hue + SKIN.turn * k) / 60;
+    [5, 3, 1].forEach((n, c) => { const f = (n + h2) % 6; px[i + c] = Math.round(255 * v2 * (1 - s2 * ease(Math.min(f, 4 - f)))); });
+  }
+}
+
+async function make(folder, slug) {
+  const who = WHO[slug], { doc, read, image } = open(join(folder, `${who.file}.glb`)), pack = new Pack();
+  let tris = 0;
+  const meshes = doc.meshes.map((m, k) => ({ ...m, primitives: m.primitives.map((p) => {
+    const t = thin(p, read, k ? 1400 : TRIS); tris += t.tris;
+    const attributes = Object.fromEntries(Object.entries(t.kept).map(([name, d]) => [name, pack.add(d, doc.accessors[p.attributes[name]].type, { target: 34962, bounds: name === 'POSITION', normalized: doc.accessors[p.attributes[name]].normalized })]));
+    return { attributes, indices: pack.add(t.index, 'SCALAR', { target: 34963 }), material: p.material };
+  }) }));
+  const skins = doc.skins.map((s) => ({ ...s, inverseBindMatrices: pack.add(read(s.inverseBindMatrices), 'MAT4') }));
+
+  const colour = new Set(doc.materials.map((m) => doc.textures[m.pbrMetallicRoughness.baseColorTexture?.index]?.source));
+  const skin = doc.textures[doc.materials[0].pbrMetallicRoughness.baseColorTexture.index].source;   // the body's own picture, not the gear's
+  const images = [];
+  for (let i = 0; i < doc.images.length; i++) {
+    const side = colour.has(i) ? COLOUR : REST;
+    const { data, info } = await sharp(image(i)).resize(side, side, { fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (i === skin) tintSkin(data);
+    const jpg = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
+    images.push({ bufferView: pack.view(jpg), mimeType: 'image/jpeg' });
+  }
+
+  const clips = {}, times = new Map(), rest = doc.animations.find((x) => x.name === who.moves.idle);
+  const names = { walk: 'walk', run: 'run', ...who.moves, ...FALLS };
+  const animations = Object.entries(names).map(([name, from]) => {
+    const a = doc.animations.find((x) => x.name === from);
+    if (!a) throw new Error(`${slug}: no move called "${from}" in ${doc.animations.map((x) => x.name)}`);
+    const samplers = [], channels = [];
+    let length = 0;
+    // gear the move says nothing about (a fall's crossbow) stands as it does at rest
+    const said = new Set(a.channels.map((c) => c.target.node + c.target.path));
+    for (const c of rest.channels) if (!said.has(c.target.node + c.target.path)) {
+      const s = rest.samplers[c.sampler], v = read(s.output), w = v.length / read(s.input).length;
+      doc.nodes[c.target.node][c.target.path] = Array.from(v.slice(0, w));
+    }
+    for (const c of a.channels) {
+      const s = a.samplers[c.sampler], t = read(s.input), v = read(s.output), w = v.length / t.length;
+      length = Math.max(length, t[t.length - 1]);
+      let still = true;
+      for (let k = w; k < v.length && still; k++) still = Math.abs(v[k] - v[k % w]) < 1e-4;
+      const at = still ? t.slice(0, 1) : t, key = at.join();
+      if (!times.has(key)) times.set(key, pack.add(at, 'SCALAR', { bounds: true }));
+      const turn = c.target.path === 'rotation', data = still ? v.slice(0, w) : v;
+      const output = pack.add(turn ? Int16Array.from(data, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 32767)) : data, turn ? 'VEC4' : 'VEC3', { normalized: turn });
+      channels.push({ sampler: samplers.length, target: c.target });
+      samplers.push({ input: times.get(key), output, interpolation: s.interpolation ?? 'LINEAR' });
+    }
+    // a still channel holds one key, so one of them says how long the move is
+    if (length > 0 && samplers.every((s) => pack.accessors[s.input].max[0] < length)) throw new Error(`${slug}: ${name} has no moving part to its end`);
+    clips[name] = { source: from, duration: +length.toFixed(4) };
+    return { name, samplers, channels };
+  });
+
+  const body = doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION], high = body.max[1] - body.min[1], scale = who.tall / high;
+  const nodes = [...doc.nodes, { name: 'turn', children: doc.scenes[doc.scene ?? 0].nodes, scale: [scale, scale, scale] }];
+  const out = { asset: { version: '2.0', generator: 'wizard-sim export-made.mjs' }, scene: 0, scenes: [{ name: 'Scene', nodes: [nodes.length - 1] }], nodes, meshes, skins,
+    materials: doc.materials, textures: doc.textures, samplers: doc.samplers, images, animations, accessors: pack.accessors, bufferViews: pack.bufferViews, buffers: [{ byteLength: pack.size }] };
+  let text = Buffer.from(JSON.stringify(out)); text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]);
+  const head = Buffer.alloc(20), mid = Buffer.alloc(8);
+  head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + pack.size, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16);
+  mid.writeUInt32LE(pack.size, 0); mid.write('BIN\0', 4);
+  const file = Buffer.concat([head, text, mid, ...pack.parts]);
+  writeFileSync(join(OUT, `${slug}.glb`), file);
+  const meta = { slug, fps: 24, clips, attacks: who.attack ? [{ clip: 'attack0', first: who.attack[0], hit: who.attack[1], last: who.attack[2], cut: null }] : [],
+    casts: {}, yaw: {}, release: {}, soft: [], height: who.tall, props: [], tris, bones: skins[0].joints.map((j) => nodes[j].name) };
+  writeFileSync(join(OUT, `${slug}.json`), JSON.stringify(meta, null, 1));
+  console.log(slug, `${tris} triangles`, `${Math.round(file.length / 1024)} KB`, Object.entries(clips).map(([k, c]) => `${k} ${c.duration}`).join(', '));
+}
+
+const [folder, ...slugs] = process.argv.slice(2);
+if (!folder || !existsSync(folder)) { console.error('usage: node tools/sprites-3d/export-made.mjs <folder of the finished .glb files> [slug ...]'); process.exit(1); }
+/** A flying thing as it is, at the size it has in the hand: the finished bodies are all 1.7 tall. */
+function fly(folder, name) {
+  const [from, slug] = FLY[name], file = readFileSync(join(folder, 'gear', `${from}.glb`)), n = file.readUInt32LE(12), doc = JSON.parse(file.toString('utf8', 20, 20 + n)), k = +(WHO[slug].tall / 1.7).toFixed(4);
+  doc.nodes.push({ name, children: doc.scenes[0].nodes, scale: [k, k, k] }); doc.scenes[0].nodes = [doc.nodes.length - 1];
+  let text = Buffer.from(JSON.stringify(doc)); text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]);
+  const head = Buffer.from(file.subarray(0, 20)); head.writeUInt32LE(20 + text.length + file.length - 20 - n, 8); head.writeUInt32LE(text.length, 12);
+  mkdirSync(GEAR, { recursive: true }); writeFileSync(join(GEAR, `${name}.glb`), Buffer.concat([head, text, file.subarray(20 + n)]));
+}
+
+const list = slugs.length ? slugs : Object.keys(WHO);
+for (const slug of list) await make(folder, slug);
+for (const name of Object.keys(FLY)) if (list.includes(FLY[name][1])) fly(folder, name);
+execFileSync(process.platform === 'win32' ? 'python' : 'python3', [join(HERE, 'strides.py'), ...list], { stdio: 'inherit' });

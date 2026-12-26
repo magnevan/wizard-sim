@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_MISSILES, type World } from '@wizard-sim/sim';
+import { MAX_MISSILES, MISSILE, type World } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
@@ -32,7 +32,11 @@ type End = keyof typeof LASTS;
 /** An arrow's end: when, where, which way it flew, how, and what was in flight (a rewind puts it back). */
 interface EndRec { tick: number; x: number; z: number; dx: number; dz: number; how: End; slot: number; was: Born }
 /** An arrow seen leaving: where and when, its velocity (its streaks are a function of these), whose it is, its radius and when its flight runs out (s). */
-interface Born { t: number; x: number; z: number; vx: number; vz: number; owner: number; r: number; until: number }
+interface Born { t: number; x: number; z: number; vx: number; vz: number; owner: number; r: number; until: number; big: number }
+
+/** × an arrow: a great crossbow's bolt is a spear. */
+const GREAT = 1.75;
+const sizeOf = (w: World, j: number): number => (w.missiles.type[j] === MISSILE.great ? GREAT : 1);
 
 /** A geometry in one flat colour. */
 function painted(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
@@ -99,7 +103,7 @@ export class ArrowsFx {
         const sp = Math.hypot(r.vx, r.vz) || 1, how = endOf(w, x, z, r);
         if (how) this.ends.push({ tick, x, z, dx: r.vx / sp, dz: r.vz / sp, how, slot: j, was: r });
       }
-      this.born[j] = live ? { t, x: m.x[j], z: m.y[j], vx: m.vx[j], vz: m.vy[j], owner: m.owner[j], r: m.r[j], until: t + m.life[j] / 60 } : null;
+      this.born[j] = live ? { t, x: m.x[j], z: m.y[j], vx: m.vx[j], vz: m.vy[j], owner: m.owner[j], r: m.r[j], until: t + m.life[j] / 60, big: sizeOf(w, j) } : null;
     }
   }
 
@@ -126,7 +130,7 @@ export class ArrowsFx {
       const u = Math.min(1, Math.max(0, m.life[j] - alpha) / 60 / DIP), k = 1 - (1 - u) ** 2, g = this.heightAt(x, z), air = this.air.slot(w, j, alpha / 60), y = g + (air - g + FLY_H) * k;
       const climb = (this.air.slot(w, j, alpha / 60 + 0.02) - air) / 0.02;
       this.aim(dx, dz, ((2 * FLY_H * (1 - u)) / DIP - climb) / sp, td * 9 + j);
-      this.put(n++, x, y, z, 1);
+      this.put(n++, x, y, z, sizeOf(w, j));
       const r = this.born[j];
       if (r && u >= 1) flying.push({ x0: r.x - dx * LEN * 0.45, y, z0: r.z - dz * LEN * 0.45, t0: r.t, vx: r.vx, vz: r.vz, r: 0.04, end: 1e9, climb });
     }
@@ -138,14 +142,14 @@ export class ArrowsFx {
       if (r.how === 'ground') {
         // stood in the ground by its head, quivering as it stops
         this.aim(r.dx, r.dz, 0.75 + 0.12 * Math.sin(age * 70) * Math.exp(-age * 9), 0);
-        this.put(n++, r.x - this.dir.x * LEN * 0.36, g - this.dir.y * LEN * 0.36, r.z - this.dir.z * LEN * 0.36, left);
+        this.put(n++, r.x - this.dir.x * LEN * 0.36, g - this.dir.y * LEN * 0.36, r.z - this.dir.z * LEN * 0.36, left * r.was.big);
       } else {
         // thrown back off what stopped it, turning over, then lying flat
         const fall = 0.42, k = Math.min(1, age / fall), side = hash(r.tick, r.x) - 0.5, back = 1.1 * k;
         const x = r.x - r.dx * back - r.dz * side * k, z = r.z - r.dz * back + r.dx * side * k;
         this.aim(r.dx, r.dz, 0, 0);
         this.q.premultiply(this.q2.setFromAxisAngle(this.ax.set(-r.dz, 0, r.dx), Math.PI * k)).premultiply(this.q2.setFromAxisAngle(this.ax.set(0, 1, 0), side * 2.4 * k));
-        this.put(n++, x, this.heightAt(x, z) + 0.06 + (FLY_H + 1.4 * k) * (1 - k), z, left);
+        this.put(n++, x, this.heightAt(x, z) + 0.06 + (FLY_H + 1.4 * k) * (1 - k), z, left * r.was.big);
       }
     }
     this.show(this.arrows, n); this.show(this.chips, c);
@@ -159,7 +163,7 @@ export class ArrowsFx {
       const a = (hash(r.tick, k) - 0.5) * 2.6, sp = 1.6 + 2.6 * hash(r.x, k + 9), bx = -r.dx * Math.cos(a) - r.dz * Math.sin(a), bz = -r.dz * Math.cos(a) + r.dx * Math.sin(a);
       const y = g + FLY_H + (1.2 + 2.4 * hash(r.z, k + 5)) * age - 9 * age * age;
       this.q.setFromAxisAngle(this.ax.set(hash(k, 1) - 0.5, hash(k, 2) - 0.5, hash(k, 3) - 0.5).normalize(), age * 16 + k);
-      this.m.compose(this.v.set(r.x + bx * sp * age, Math.max(g + 0.03, y), r.z + bz * sp * age), this.q, this.s.setScalar(left * (0.7 + 0.6 * hash(k, 4))));
+      this.m.compose(this.v.set(r.x + bx * sp * age, Math.max(g + 0.03, y), r.z + bz * sp * age), this.q, this.s.setScalar(left * r.was.big * (0.7 + 0.6 * hash(k, 4))));
       this.chips.setMatrixAt(c++, this.m);
     }
     return c;

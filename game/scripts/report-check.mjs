@@ -109,6 +109,7 @@ try {
   answer = { ok: true };
   const again = await p.evaluate(() => { const r = [...document.querySelectorAll('.report-notice button')].find((b) => b.textContent === 'Try again').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await p.mouse.click(...again);
+  if (await p.evaluate(() => document.activeElement?.tagName === 'BUTTON')) fail('Try again kept the focus: Space and Enter would press it');
   await says('Report sent, thank you').catch(() => fail('a sent report did not say so'));
   await p.screenshot({ path: join(out, 'report-sent.png') });
   if (posted.length === 2 && JSON.parse(posted[0]).id !== JSON.parse(posted[1]).id) fail('Try again sent it under another id');

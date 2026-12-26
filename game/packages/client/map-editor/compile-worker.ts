@@ -23,11 +23,12 @@ export class CompileWorker {
   private waiting = new Map<number, { ok: (r: never) => void; fail: (e: Error) => void }>();
   private buf = '';
   private stderr = '';
+  private stopped = false;
 
   constructor(private kitDir: string, private python = process.env.PYTHON ?? 'python') {}
 
   private start() {
-    const p = spawn(this.python, ['-u', join(this.kitDir, 'worker.py')], { stdio: 'pipe' });
+    const p = spawn(this.python, ['-u', join(this.kitDir, 'worker.py')], { stdio: 'pipe', windowsHide: true });   // (hidden: the dev server has no console, so Windows would open a window for it)
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', (d: string) => {
       this.buf += d;
@@ -63,6 +64,7 @@ export class CompileWorker {
   }
 
   private request<T>(req: Record<string, unknown>): Promise<T> {
+    if (this.stopped) return Promise.reject(new Error('the map server has stopped'));
     if (!this.proc) this.start();
     const id = this.next++;
     return new Promise<T>((ok, fail) => {
@@ -76,5 +78,6 @@ export class CompileWorker {
   /** Export the saved scene file's room (tools/kit/room.py); the file is written only when its text changes. */
   room(name: string): Promise<RoomResult> { return this.request({ room: name }); }
 
-  stop() { this.proc?.kill(); this.proc = null; }
+  /** End the worker for good: a later request fails rather than starting another. */
+  stop() { this.stopped = true; this.proc?.kill(); this.proc = null; }
 }

@@ -18,19 +18,20 @@ export class StoneLayer {
   private timers = new Map<string, NodeJS.Timeout>();
   private busy: { id: number; name: string; ok: (d: Done) => void; fail: (e: Error) => void } | null = null;
   private next = 1;
+  private stopped = false;
 
   constructor(private kitDir: string, private onLaid: (name: string, d: Done) => void, private python = process.env.PYTHON ?? 'python', private settle = 600) {}
 
   /** A scene compiled: lay it once edits pause. */
   compiled(name: string, c: Compiled) {
-    if (!c.floors.length) return;
+    if (this.stopped || !c.floors.length) return;
     this.pending.set(name, c);
     clearTimeout(this.timers.get(name));
     this.timers.set(name, setTimeout(() => this.pump(), this.settle));
   }
 
   private start() {
-    const p = spawn(this.python, ['-u', join(this.kitDir, 'stones_worker.py')], { stdio: 'pipe' });
+    const p = spawn(this.python, ['-u', join(this.kitDir, 'stones_worker.py')], { stdio: 'pipe', windowsHide: true });   // (hidden, as compile-worker.ts)
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', (d: string) => {
       this.buf += d;
@@ -56,7 +57,7 @@ export class StoneLayer {
 
   /** Lay the next waiting scene, one at a time. */
   private pump() {
-    if (this.busy) return;
+    if (this.stopped || this.busy) return;
     const [name, c] = this.pending.entries().next().value ?? [];
     if (!name || !c) return;
     this.pending.delete(name);
@@ -70,5 +71,6 @@ export class StoneLayer {
       .finally(() => this.pump());
   }
 
-  stop() { this.proc?.kill(); this.proc = null; for (const t of this.timers.values()) clearTimeout(t); }
+  /** End the worker for good: nothing waiting is laid, and no other is started. */
+  stop() { this.stopped = true; this.proc?.kill(); this.proc = null; for (const t of this.timers.values()) clearTimeout(t); }
 }

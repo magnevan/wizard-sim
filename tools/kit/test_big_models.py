@@ -47,6 +47,13 @@ class BigModels(unittest.TestCase):
         for t in ('a crooked tower', 'crooked-tower-2.png', 'the crooked tower on a rock'): self.assertFalse(B.building_word(t, good['exceptions']), t)
         for t in ('a tower', 'a crooked tower and a barn', 'crooked-house.png'): self.assertTrue(B.building_word(t, good['exceptions']), t)
 
+    def test_a_careless_exception_lets_nothing_through(self):
+        why = 'it leans and twists as it rises, which volumes with upright walls cannot do'
+        for n in ('tower-2', 'house-a', 'big-inn', 'the-inn', 'hall-of-mirrors'): self.assertTrue(B.exception_fault(n, why), n)
+        self.assertTrue(B.exception_fault('crooked-tower', ''))
+        self.assertIsNone(B.exception_fault('crooked-tower', why))
+        self.assertIsNone(B.refused('a lighthouse'))
+
     def test_words(self):
         for t in ('farmhouse', 'barn2', 'inn-old', 'a small sawmill', 'keepers-hut', 'two town houses', 'gate_tower.png', 'barge-hall', 'a farmhouse of stone', 'a cart and a stable', 'a village', 'a model of a barn', 'a group of huts', 'the ruins of a house', 'a house facade'):
             self.assertTrue(B.building_word(t), t)

@@ -28,7 +28,7 @@ FILLER = re.compile(r'(\d+|v\d+|[a-z]|model|picture|sheet|front|facade|ruins?|fi
 HOW = ('Buildings are made with the building system: tools/kit/buildings/<name>.building.json, made in the map editor and placed '
        'as {"kind": "building"} (tools/map-editor/README.md, "Buildings").')
 EXCEPTION = ('If the building system really can\'t make this one, first write why under "exceptions" in tools/kit/big_models.json, by its name '
-             '("sea-lighthouse": "<the reason, in a sentence>"); then call it by that name. The reason is read in review.')
+             '("sea-lighthouse": "<the reason, in a sentence>"); then call it exactly that. The reason is read in review.')
 REASON = 8   # words: a sentence, not a tag
 
 
@@ -36,7 +36,19 @@ def plain(text):
     """A phrase as its bare words: no article, number or filler, so that "a sea lighthouse" and sea-lighthouse-2.png are one name."""
     words = re.sub(r'(?<=[a-z])\d+\b', '', re.sub(r'[-_./\\]', ' ', text)).lower().split()
     while words and FILLER.fullmatch(words[-1]): words.pop()
-    return [w for w in words if w not in ('a', 'an', 'the', 'one')]
+    return [w for w in words if w not in ('a', 'an', 'the', 'one', 'big', 'small', 'old', 'new')]
+
+
+PARTS = re.compile(r'[,;:()]|\band\b')
+AFTER = re.compile(r'\b(?:of|with|in|by|on|at|for|from|to|outside|beside|near|over|under|without|that|which)\b')   # what follows only says more about it
+
+
+def exception_fault(name, reason):
+    """What's wrong with a line under "exceptions", or None. A faulty line lets nothing through."""
+    if '-'.join(plain(name)) != name or AFTER.search(name) or PARTS.search(name):
+        return 'its name must say which one in plain words, such as sea-lighthouse: no number, article, "old", "big" or "of" in it'
+    if len(reason.split()) < REASON: return "say in a sentence why the building system won't do"
+    return None
 
 
 def building_word(text, exceptions=()):
@@ -44,8 +56,8 @@ def building_word(text, exceptions=()):
     sign, a tower shield and a cart outside a barn are not buildings, and a farmhouse of stone is. A name in `exceptions` is let through."""
     allowed = [plain(n) for n in exceptions]
     text = re.sub(r'\b(model|picture|painting|sheet|set|row|pair|group|cluster|ruin|remain|kind|type)s? of\b', ' ', text, flags=re.I)
-    for part in re.split(r'[,;:()]|\band\b', re.sub(r'[-_./\\]', ' ', text)):
-        part = re.split(r'\b(?:of|with|in|by|on|at|for|from|to|outside|beside|near|over|under|without|that|which)\b', part)[0]
+    for part in PARTS.split(re.sub(r'[-_./\\]', ' ', text)):
+        part = AFTER.split(part)[0]
         words = re.sub(r'(?<=[a-z])\d+\b', '', part).split()
         while words and FILLER.fullmatch(words[-1]): words.pop()
         if words and BUILDING.fullmatch(words[-1]) and plain(part) not in allowed: return words[-1]
@@ -104,7 +116,7 @@ def problems(sizes, listed):
     for name, what in other.items():
         if building_word(what): out.append(f'{name} is under "not buildings" in big_models.json as "{what}", which is a building. {HOW}')
     for name, reason in rightly.items():
-        if len(reason.split()) < REASON: out.append(f'{name} is an exception in big_models.json without a real reason. Say in a sentence why the building system won\'t do.')
+        if exception_fault(name, reason): out.append(f'The exception {name} in big_models.json doesn\'t count: {exception_fault(name, reason)}.')
     for name in [*built, *other]:
         if name not in sizes: out.append(f'{name}.glb is gone: take its line out of tools/kit/big_models.json too.')
     for name in built:
@@ -120,7 +132,8 @@ def added(now, before):
 
 def refused(text):
     """The building in a text that may not go to Meshy, or None."""
-    with open(LIST, encoding='utf-8') as f: return building_word(text, json.load(f)['exceptions'])
+    with open(LIST, encoding='utf-8') as f: listed = json.load(f).get('exceptions', {})
+    return building_word(text, [n for n, reason in listed.items() if not exception_fault(n, reason)])
 
 
 def load():

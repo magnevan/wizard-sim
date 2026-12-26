@@ -252,21 +252,25 @@ const clear = (x, y, r) => taken.every((t) => dist(t, [x, y]) > t[2] + r);
 /** Is all the ground within r u one level, and walked on? */
 const even = (x, y, r, same = false) => { const g = new Set(); const steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const a = (2 * p / steps - 1) * r, b = (2 * q / steps - 1) * r; const k = id(...cell(x + a, y + b)); g.add(walk[k] ? (same ? groundOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
 let n = 0;
-/** u from the middle of a house, or of another long thing, to its sides, and to its front and back, its eaves in (tools/kit/fit_wilds.py; it stands on the middle of its plan). */
-const HALF = { farmhouse: [6.4, 4.9], barn: [4.2, 7.4], inn: [6.9, 5.2], townhouse: [3.2, 3.7], sawmill: [4, 2.4], 'barge-hall': [3.8, 1.8] };
+/** u from the middle of a long thing to its sides, and to its front and back (it stands on the middle of its plan). */
+const HALF = { 'barge-hall': [3.8, 1.8] };
+/** The same of a house, from the building file it is (tools/kit/buildings/village-<name>), with a little of its eaves. A house stands in the look of whoever built it (tools/kit/looks). */
+const halfOf = (name) => (HALF[name] ??= (() => { const b = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'kit', 'buildings', `village-${name}.building.json`), 'utf8')), half = (k) => { const v = b.volumes.flatMap((q) => q.poly.map((p) => p[k])); return +((Math.max(...v) - Math.min(...v)) / 2 * b.cell * U + 0.4).toFixed(2); }; return [half(0), half(1)]; })());
+const BEARING = { N: 0, E: 90, S: 180, W: 270 };
 /** Points over the ground a house takes, `turn` the bearing its front looks along (0 north, 90 east). */
 function plan(building, x, y, turn) {
-  const [w, d] = HALF[building], a = (turn * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = [];
+  const [w, d] = halfOf(building), a = ((BEARING[turn] ?? turn) * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = [];
   for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]);
   return out;
 }
 /** Stands a piece if there is room for it: r u clear of everything else, on level ground, off the road by `keep`, and off the track. A house's room is its plan. */
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level = clamp(r + 1, 2.4, 4), ...more } = {}) {
-  const small = piece.startsWith('dress.'), ground = HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
-  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (piece.startsWith('house.') ? 3.8 : 3)) : !clear(x, y, r) || !even(x, y, level, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && Math.min(...track.map((p) => dist(p, [x, y]))) < r * 0.8 + 1.4)) return false;
+  const small = piece.startsWith('dress.'), house = piece.startsWith('house.'), ground = house || HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
+  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (house ? 3.8 : 3)) : !clear(x, y, r) || !even(x, y, level, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && Math.min(...track.map((p) => dist(p, [x, y]))) < r * 0.8 + 1.4)) return false;
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
-  const house = !!ground, big = piece.startsWith('setpiece');
-  objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: big ? 'setpiece' : 'vignette', piece: house ? `dress.${piece.slice(6)}` : piece, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
+  const what = house ? { kind: 'building', building: `village-${piece.slice(6)}` } : { kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece };
+  // (a building's turn is the bearing its front looks along, a long piece's the other way round)
+  objects.push({ id: `${piece.split('.')[1]}-${n++}`, ...what, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(ground && !house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
   return true;
 }
 for (const r of [...ramps, ...(slope ? [slope] : [])]) for (let d = -LEN / 2 - 6; d <= LEN / 2 + 10; d += 4) for (const e of [-1, 1]) taken.push(r.alongX ? [r.x + d * e, r.y, 6] : [r.x, r.y + d * e, 6]);

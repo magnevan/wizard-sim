@@ -35,8 +35,8 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
   const bare = (s, w, ...pts) => trodden(pts.map(([d, o]) => beside(s, d, o)), w);
   const say = [];
   /** A wooden hut north of the road, its door to it, at the first of these places with room for one. */
-  const hut = (s, name, ...spots) => spots.some(([d, o]) => put('dress.woodland-hut', ...beside(s, d, o), 5.6, { turn: 'S', keep: 0, name }));
-  /** Houses along the road through a place, their fronts to it (an inn's has its outside stairs, its door is round the corner): closest together at its middle, with the square left open. Those south of the road
+  const hut = (s, name, ...spots) => spots.some(([d, o]) => put('house.hut', ...beside(s, d, o), 5.6, { turn: 'S', look: 'old-wood', name }));
+  /** Houses along the road through a place, their fronts to it in the look `extra` names: closest together at its middle, with the square left open. Those south of the road
    * stand further off: a roof hides as much ground behind it as it is high. */
   function houses(s, most, kinds, square, extra) {
     const road = roadOf(s);
@@ -47,11 +47,11 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
       const [ux, uy] = dir(i, road), [building, r] = kinds[q < 400 ? got % kinds.length : 0], o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0) + (ux * side > 0 ? (q < 400 ? 9 : 4) : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
       if (dist([x, y], [s.x, s.y]) > s.r - r) continue;
       // (a bearing: 0 is north, 90 east)
-      if (put(`house.${building}`, x, y, r, { keep: 0.5, turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) got++;
+      if (put(`house.${building}`, x, y, r, { turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) got++;
     }
     return got;
   }
-  const HOUSES = [['farmhouse', 5.6], ['barn', 7.4], ['farmhouse', 5.6], ['inn', 6]], TOWN = [['townhouse', 4.2], ['inn', 6], ['townhouse', 4.2], ['farmhouse', 5.6]];
+  const HOUSES = ['farmhouse', 'barn', 'croft', 'inn', 'corner', 'shed', 'farmhouse', 'tower'], TOWN = ['tallhouse', 'townhouse', 'tallhouse', 'inn', 'tallhouse', 'tower', 'corner'];
 
   const LAY = {
     camp(camp) {
@@ -85,7 +85,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
       mark('watch', ...beside(cutters, -9, 5.5), 0.8); work(cutters, 'cutters', [[1, 7], [-5, 14], [9, 9]]);
       hut(cutters, "the woodcutters' hut", [2, 20], [8, 19], [-8, 20], [14, 18], [0, 23]);
       for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(cutters, d, o), 1.4, { turn: 'E' });
-      if (![[16, 12], [-17, 12], [26, 10], [-28, 10]].some(([d, o]) => nearby('sawmill', beside(cutters, d, o), 5, { name: "the woodcutters' saw", turn: 180 }))) say.push('no saw at the woodcutters');
+      if (![[16, 12], [-17, 12], [26, 10], [-28, 10]].some(([d, o]) => ['shed', 'woodshed'].some((b) => nearby(b, beside(cutters, d, o), 5, { name: "the woodcutters' shed", turn: 180, look: 'old-wood' }, 9, 'house')))) say.push('no shed at the woodcutters');
       for (const [piece, d, o] of [['planks', -16, 8], ['planks', 13, 5], ['sledge', 0, 18]]) nearby(piece, beside(cutters, d, o), 2.6);
     },
     ambush() {
@@ -162,7 +162,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
       // somebody still lives here, and has barred the door. It looks down the screen whichever way the road runs, so all that belongs to its
       // yard is laid from the hut: [u to the right of its middle, u below it]
       const h = beside(s, 0, 16.4), yard = (x, y) => [h[0] + x, h[1] + y], each = (name, list, r) => list.forEach((p, n) => mark(`${name}-${n}`, ...yard(...p), r));
-      put('dress.woodland-hut', ...h, 5.6, { turn: 'S', keep: -1, name: 'the hut by the road' });
+      put('house.hut', ...h, 5.6, { turn: 'S', look: 'old-wood', name: 'the hut by the road' });
       each('hut', [[-1.2, 5.6], [1.4, 5.6], [6, 5.4], [-6, 5.4], [0, 9]], 0.8); each('hut-at', [[0, 3.4]], 0);
       each('hut-grave', [[-9, 7], [9, 7], [-5, 10.4], [5, 10.4], [-11, 3], [11, 3]], 0.6);
       each('hut-folk', [[-1.6, 5.4], [1.6, 5.4]], 0.7);
@@ -348,7 +348,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
       mark('town', town.x, town.y);
       [[0, 8.5], [-15, -3.4], [15, 3.4], [-28, 3.4], [29, -3.4]].forEach(([d, o], i) => { const [x, y] = beside(town, d, o); mark(`lamp-${i}`, x, y, 1); if (!i) objects.push({ id: 'town-lamp', kind: 'loose', piece: 'dress.iron-street-lamp', at: at(x, y), h: floor(x, y), live: true }); }); // (before the houses, which keep off them: a lamp nobody can walk up to can't be lit)
       for (const [q, [d, o]] of [[-3, 9.5], [3, 10], [12, 7]].entries()) mark(`folk-${q}`, ...beside(town, d, o), 0.6);
-      const inTown = houses(town, 12, TOWN, 11, { name: 'a house of the shadow town' });
+      const inTown = houses(town, 12, TOWN, 11, { name: 'a house of the shadow town', look: 'dark-town' });
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
       for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [5, 8, 'dress.lamplighter-ladder'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
@@ -368,10 +368,10 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
     for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`${of}raid-${q}`, ...beside(hub, d, o), 0.8);
     if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));
     let inVillage = 0;
-    for (const l of own.lots) { const b = l.kind === 'inn' || l.kind === 'chapel' ? 'inn' : l.kind === 'smithy' ? 'barn' : l.kind === 'barn' ? 'barn' : 'farmhouse'; if (put(`house.${b}`, l.x, l.y, 5, { keep: 0, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
-    inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house' });
+    for (const l of own.lots) { const b = { inn: 'inn', chapel: 'corner', smithy: 'smithy', barn: 'barn' }[l.kind] ?? ['farmhouse', 'croft', 'farmhouse', 'corner'][inVillage % 4]; if (put(`house.${b}`, l.x, l.y, 5, { look: builders, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
+    inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house', look: builders });
     // two huts of wood among them, where there is room
-    for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('dress.woodland-hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', keep: 2, name: 'a hut of the village' })) { got++; a += 2.2; }
+    for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('house.hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', look: builders, name: 'a hut of the village' })) { got++; a += 2.2; }
     for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
     for (const d of [-26, -14, 0]) put('dress.lamp-post', ...beside(hub, d, 4.2), 0.6, { keep: 1 });
     for (let d = -44, got = 0; d < 0 && got < 3; d += 2) if (put('dress.lamp-post', ...beside(hub, d, -5.4), 0.8, { keep: 1 })) { got++; d += 8; }
@@ -443,7 +443,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
     },
     hermit(put1, g) {
       // somebody lives here by themselves, and is out
-      put1('dress.woodland-hut', -1, -6, 4, { front: 'S', name: 'a hut in the wood' }); put1('dress.cabbage-bed', 6, -1.4, 1.8, { front: 'S' }); put1('dress.draw-well', -7.4, -0.6, 1.4);
+      put1('house.hut', -1, -5.4, 4, { turn: 'S', look: 'old-wood', name: 'a hut in the wood' }); put1('dress.cabbage-bed', 6, -1.4, 1.8, { front: 'S' }); put1('dress.draw-well', -7.4, -0.6, 1.4);
       trodden([[g.x - 2.4, g.y - 1], [g.x + 2.4, g.y - 1]], 7);
     },
     lanterns(put1) {

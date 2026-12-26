@@ -258,11 +258,10 @@ function rupture(r: Rand, seconds: number): Float32Array {
 }
 
 /**
- * A charge just became full: two hollow taps that click up a fifth, like a catch snapping shut. The Rock is lower with a
- * short, hollow overtone; the heal-stone carries a major third. why: design/2026-12-22-full-charge-latch
+ * A charge just became full: two hollow taps that click up a fifth, like a catch snapping shut. The heal-stone carries a major third. why: design/2026-12-22-full-charge-latch
  */
-function latch(voice: 'arcane' | 'rock' | 'life'): Float32Array {
-  const rock = voice === 'rock', life = voice === 'life', f = rock ? 392 : life ? 523.25 : 587.33, out = buf(0.26);
+function latch(voice: 'arcane' | 'life'): Float32Array {
+  const life = voice === 'life', f = life ? 523.25 : 587.33, out = buf(0.26);
   const note = (at: number, ratio: number, gain: number, decay: number, rise = 0): void => {
     let phase = 0;
     const start = Math.round(at * SR);
@@ -272,8 +271,8 @@ function latch(voice: 'arcane' | 'rock' | 'life'): Float32Array {
       out[i] += gain * Math.min(1, t / 0.0015, (out.length - i) / (0.03 * SR)) * Math.exp(-decay * t) * Math.sin(phase);
     }
   };
-  note(0, rock ? 3.76 : 4.08, rock ? 0.85 : 0.42, 85);
-  note(0.005, life ? 1.25 : rock ? 0.5 : 2.012, 0.38, rock ? 24 : 12);
+  note(0, 4.08, 0.42, 85);
+  note(0.005, life ? 1.25 : 2.012, 0.38, 12);
   for (const [at, pitch, level] of [[0, 0.75, 0.86], [0.058, 1.125, 1]]) {
     note(at, pitch, level, 27, -0.09);
     note(at, pitch * 2.78, level * 0.58, 48);
@@ -285,7 +284,6 @@ function latch(voice: 'arcane' | 'rock' | 'life'): Float32Array {
 /** The recipes. Each returns samples at SYNTH_RATE, peak at most 1. */
 const MAKERS: Record<string, (r: Rand) => Float32Array> = {
   'y-full-arcane': () => latch('arcane'),
-  'y-full-rock': () => latch('rock'),
   'y-full-life': () => latch('life'),
   'y-pulse-beat': r => pulse(r, 1),
   'y-pulse-flow': r => normal(makeLoop(pulse(r, 5), 1600)),
@@ -407,11 +405,6 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
     for (let i = 0; i < x.length; i++) { const t = i / x.length; x[i] = n[i] * (0.6 + 0.4 * Math.sin(i * 0.012 + Math.sin(i * 0.0021) * 3)) * Math.min(1, t * 8) * Math.pow(1 - t, 0.5); }
     return normal(x);
   },
-  /** Blink: a pop and a flutter. */
-  'y-blink': (r) => normal(mix(
-    tone(0.22, (t) => 1400 * Math.exp(-t * 3.4), (t) => 0.8 * hit(t) * Math.exp(-t * 7)),
-    shape(sweep(noise(buf(0.22).length, r), () => 3400, 2), 0.004, 2),
-  )),
 
   // ---- element layers the recordings don't cover ----------------------------------------------
   /** A pitched buzz under generic beams. */

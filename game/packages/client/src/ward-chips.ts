@@ -6,7 +6,7 @@
  */
 import { BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
-import { el as mk, img } from './hud-style';
+import { CLICK_REST, el as mk, img } from './hud-style';
 
 /** One ward on the row: which click ends it, the other wizard (yourself for your own ward), and its elements, most runes first. */
 export interface WardChip { click: number; seat: number; stone: boolean; els: number[] }
@@ -99,6 +99,8 @@ export class WardChips {
   /** What the button went down on. */
   private pressed: Chip | null = null;
   private you = 0;
+  /** When a chip was last clicked (ms). */
+  private clicked = -Infinity;
   /** What the row is drawn at. */
   private scale = 1;
 
@@ -161,13 +163,19 @@ export class WardChips {
   }
 
   /** The button went down over chip n (-1: none). True when the press is the row's. */
-  press(n: number): boolean { this.pressed = n >= 0 && this.onDrop ? this.chips[n].c : null; return !!this.pressed; }
+  press(n: number): boolean {
+    const mine = n >= 0 && !!this.onDrop;
+    this.pressed = mine && performance.now() - this.clicked > CLICK_REST ? this.chips[n].c : null;
+    return mine;
+  }
 
   /** The button came up over chip n: what it went down on ends, if it is still the one there. */
   release(n: number): void {
     const p = this.pressed;
     this.pressed = null;
     const c = this.chips[n]?.c;
-    if (p && c && same(p) === same(c)) this.onDrop?.(c.click, isBuff(c) ? c.n : c.seat);
+    if (!p || !c || same(p) !== same(c)) return;
+    this.clicked = performance.now();
+    this.onDrop?.(c.click, isBuff(c) ? c.n : c.seat);
   }
 }

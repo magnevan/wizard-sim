@@ -17,6 +17,9 @@ export const PIP_FILTER: Record<string, string> = {
   ice: 'none', steam: 'none',
 };
 
+/** ms after a click on a chip or a ring in which another there does nothing: its neighbour has moved under the pointer, and a double click would take both. */
+export const CLICK_REST = 400;
+
 /** The element name for each rune, for its icon's file. */
 export const iconOf = (el: Element): string => el;
 

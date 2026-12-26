@@ -5,7 +5,7 @@
  */
 import { BIND, CASTING, MAX_SEATS, STRUCT, T, bindingSlots, bindingsHeld, isHaste, type Held, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
-import { el as mk, hudUrl, img } from './hud-style';
+import { CLICK_REST, el as mk, hudUrl, img } from './hud-style';
 import { orderSlots } from './slot-order';
 import { auraTitle } from './ward-chips';
 
@@ -41,6 +41,8 @@ export class BindingRings {
   private over = -1;
   private said = '';
   private pressed = '';
+  /** When a ring was last clicked (ms). */
+  private clicked = -Infinity;
 
   /** `w`, `h`: the box the rings are centred in (base px). */
   constructor(private readonly w: number, private readonly h: number) {}
@@ -108,12 +110,18 @@ export class BindingRings {
   }
 
   /** The button went down over ring p (-1: none). True when the press is the rings'. */
-  press(p: number): boolean { this.pressed = p >= 0 && this.onDrop ? same(this.world!, this.held[p], this.you) : ''; return !!this.pressed; }
+  press(p: number): boolean {
+    const mine = p >= 0 && !!this.onDrop;
+    this.pressed = mine && performance.now() - this.clicked > CLICK_REST ? same(this.world!, this.held[p], this.you) : '';
+    return mine;
+  }
 
   /** The button came up over ring p: what it went down on ends, if it is still the one there. */
   release(p: number): void {
     const was = this.pressed;
     this.pressed = '';
-    if (was && p >= 0 && same(this.world!, this.held[p], this.you) === was) this.onDrop?.(p);
+    if (!was || p < 0 || same(this.world!, this.held[p], this.you) !== was) return;
+    this.clicked = performance.now();
+    this.onDrop?.(p);
   }
 }

@@ -28,7 +28,7 @@ const WHO = {
   'goblin-piper': { file: 'piper', tall: 2.41, moves: { idle: 'look around', attack0: 'blow the horn' }, attack: [0, 2, 2.6] },
   'goblin-firepot': { file: 'firepot', tall: 1.9, moves: { idle: 'look around', attack0: 'throw a pot' }, attack: [0, 0.7, 1.5] },
   'goblin-drummer': { file: 'drummer', tall: 1.9, moves: { idle: 'look around', drum: 'drum', drummarch: 'drum on the march' } },
-  'goblin-boltcart': { file: 'boltcart', tall: 1.9, moves: { idle: 'aim', aim: 'aim', reload: 'reload', attack0: 'shoot' }, attack: [0, 0.1, 0.8] },
+  'goblin-boltcart': { file: 'boltcart', tall: 1.9, moves: { idle: 'aim', aim: 'aim', aimleft: 'aim left', aimright: 'aim right', reload: 'reload', reloadleft: 'reload left', reloadright: 'reload right', attack0: 'shoot', shootleft: 'shoot left', shootright: 'shoot right', heaveleft: 'heave left', heaveright: 'heave right' }, attack: [0, 0.1, 0.8] },
   'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
 };

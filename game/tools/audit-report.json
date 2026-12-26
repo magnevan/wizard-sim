@@ -1,16 +1,15 @@
 {
   "when": "npm run audit",
   "pairs": 1400,
-  "inert": 176,
+  "inert": 173,
   "summary": [
     {
       "addition": "arcane on self",
-      "count": 23,
+      "count": 22,
       "queues": [
         "water",
         "water+water",
         "water+arcane",
-        "water+sigil",
         "water+earth",
         "cold+cold",
         "cold+arcane",
@@ -34,10 +33,9 @@
     },
     {
       "addition": "earth on self",
-      "count": 12,
+      "count": 11,
       "queues": [
         "water+life",
-        "water+sigil",
         "life",
         "life+life",
         "life+cold",
@@ -224,17 +222,6 @@
       ]
     },
     {
-      "addition": "water on self",
-      "count": 5,
-      "queues": [
-        "water+life",
-        "water+sigil",
-        "life",
-        "life+life",
-        "life+earth"
-      ]
-    },
-    {
       "addition": "lightning on self",
       "count": 5,
       "queues": [
@@ -243,6 +230,16 @@
         "life+cold",
         "life+lightning",
         "life+fire"
+      ]
+    },
+    {
+      "addition": "water on self",
+      "count": 4,
+      "queues": [
+        "water+life",
+        "life",
+        "life+life",
+        "life+earth"
       ]
     },
     {

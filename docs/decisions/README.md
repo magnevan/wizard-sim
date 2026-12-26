@@ -297,6 +297,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Each element's spells sound like what they are, without a shared explosion](design/2026-12-26-spells-without-the-explosions.md)
 - 2026-12-26 · [The sun cult, the dead, the rope goblin and the fire imp have voices of their own](design/2026-12-26-the-cult-and-the-dead-have-voices.md)
 - 2026-12-26 · [The goblins' floes, the haul road opening and the walk home are heard](design/2026-12-26-the-harbor-and-home-are-heard.md)
+- 2026-12-26 · [The goblins with a job, the camp for the night and the merchant have sounds of their own](design/2026-12-26-the-road-has-sounds.md)
 - 2026-12-25 · [The court's portals rip and snap, the ring lands harder, and the letter rustles](design/2026-12-25-portals-rip-and-letters-rustle.md)
 - 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)
 - 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)

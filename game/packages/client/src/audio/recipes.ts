@@ -373,11 +373,44 @@ export const ENEMY_KINDS = Object.keys(VOICES) as EnemyKind[];
 /** An enemy's telegraph: heard as the wind-up begins. */
 export const composeTelegraph = (kind: EnemyKind, rand: Rand = Math.random): Plan => said(`tell:${kind}`, VOICES[kind].windup, rand);
 
+/** The party's camp for the night, the roads' fires, the merchant and the coins (camp-sounds.ts). */
+export const composeCampMade = (rand: Rand = Math.random): Plan => said('camp:made', ['camp-made', 2, 0.35], rand);
+export const composeFireLit = (): Plan => one('camp:lit', 'camp-fire-lit', 0.49);
+export const composeFireOut = (): Plan => one('camp:out', 'camp-fire-out', 0.43);
+/** Two turns of it at different speeds, so that they don't come round together. */
+export const composeCampFire = (rand: Rand = Math.random): Plan => held('camp:fire', ['camp-fire-loop', 0.22, 1, rand()], ['camp-fire-loop', 0.12, 0.87, rand()]);
+export const composeSit = (rand: Rand = Math.random): Plan => said('camp:sit', ['camp-sit', 3, 0.17], rand);
+export const composeRise = (rand: Rand = Math.random): Plan => said('camp:rise', ['camp-rise', 2, 0.16], rand);
+export const composeCook = (): Plan => one('camp:cook', 'camp-cook', 0.3);
+export const composeBellsSet = (rand: Rand = Math.random): Plan => said('trap:bells-set', ['trap-bells-set', 2, 0.23], rand);
+export const composeBellsRing = (rand: Rand = Math.random): Plan => said('trap:bells-ring', ['trap-bells-ring', 3, 0.42], rand);
+export const composeSnareSet = (rand: Rand = Math.random): Plan => said('trap:snare-set', ['trap-snare-set', 2, 0.26], rand);
+export const composeSnareSnap = (rand: Rand = Math.random): Plan => said('trap:snare-snap', ['trap-snare-snap', 2, 0.44], rand);
+export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
+export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
+export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);
+export const composeHorse = (rand: Rand = Math.random): Plan => said('merchant:horse', ['horse', 4, 0.29], rand);
+export const composeWagonCreaks = (rand: Rand = Math.random): Plan => said('merchant:wagon', ['wagon-creak', 3, 0.19], rand);
+
+/** What the goblins with a job do beside their blows. */
+export const composeDrumBeat = (rand: Rand = Math.random): Plan => said('drum:beat', ['drum-beat', 6, 0.5], rand);
+export const composeDrumBreak = (rand: Rand = Math.random): Plan => said('drum:break', ['drum-break', 2, 0.55], rand);
+export const composePotBurst = (rand: Rand = Math.random): Plan => said('pot:burst', ['pot-burst', 4, 0.64], rand, 0.03);
+export const composeReload = (rand: Rand = Math.random): Plan => said('ballista:reload', ['ballista-reload', 2, 0.31], rand);
+export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 2, 0.75], rand);
+export const composeWheelBlock = (rand: Rand = Math.random): Plan => said('wheel:block', ['wheel-block', 4, 0.44], rand);
+export const composeSting = (rand: Rand = Math.random): Plan => said('bees:sting', ['bees-sting', 3, 0.47], rand);
+export const composeBeesGone = (rand: Rand = Math.random): Plan => said('bees:gone', ['bees-die', 2, 0.2], rand);
+/** A swarm in the air: each at its own pitch, from anywhere in the recording. */
+export const composeBees = (rand: Rand = Math.random): Plan => held('bees', ['bees-loop', 0.3, 0.94 + 0.14 * rand(), rand()]);
+
 /** An enemy's blow leaving it: the strike or release. What it hits has its own sound. */
 export const composeStrike = (kind: EnemyKind, rand: Rand = Math.random): Plan => said(`strike:${kind}`, VOICES[kind].swing, rand);
 
+/** Who shouts with a small goblin's throat. */
+const SHOUTS: ReadonlySet<EnemyKind> = new Set(['swarmer', 'wheeler', 'firepot', 'boltcart', 'beekeeper']);
 /** Who charges out of a portal with a cry of his own. */
-export const cryOf = (kind: EnemyKind | undefined): keyof typeof CRIES | null => (kind === 'swarmer' || kind === 'brute' ? (kind === 'brute' ? 'brute' : 'goblin') : null);
+export const cryOf = (kind: EnemyKind | undefined): keyof typeof CRIES | null => (kind === 'brute' ? 'brute' : kind && SHOUTS.has(kind) ? 'goblin' : null);
 /** A cry (cries.ts picks the take, its pitch and when): `wait` s from now; `far`: over the water, duller. */
 export function composeCry(who: keyof typeof CRIES, n: number, rate = 1, wait = 0, far = false): Plan {
   const { clip, gains } = CRIES[who], p = one(`cry:${who}`, `${clip}-${n + 1}`, gains[n], rate, 0.03);

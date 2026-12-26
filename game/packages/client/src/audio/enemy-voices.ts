@@ -28,11 +28,16 @@ export const VOICES = {
   skeleton: { ...BONES, windup: ['skeleton-windup', 4, 0.15], swing: ['skeleton-swing', 3, 0.08] },
   necromancer: { ...BONES, windup: ['necromancer-windup', 4, 0.37], swing: ['necromancer-loose', 2, 0.2] },
   deadKnight: { windup: ['knight-windup', 3, 0.45], swing: ['knight-swing', 2, 0.32], hit: ['knight-hit', 2, 0.51], die: ['knight-die', 2, 0.55], step: ['knight-step', 4, 0.21] },
+  // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
+  wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },
+  firepot: { ...GOBLIN, windup: ['pot-windup', 3, 0.37], swing: ['pot-throw', 3, 0.18] },
+  boltcart: { ...GOBLIN, windup: ['ballista-aim', 3, 0.51], swing: ['ballista-loose', 3, 0.49], hit: ['ballista-hit', 2, 0.75] },
+  beekeeper: { ...GOBLIN, windup: ['hive-stir', 2, 0.48], swing: ['goblin-swing', 5, 0.19] },
 } as const satisfies Record<string, Voice>;
 
 /** The charge cries, each take levelled on its own by ear. */
 export const CRIES = {
-  goblin: { clip: 'cry-goblin', gains: [0.6, 0.75, 0.84, 0.53, 0.68, 0.6] },
+  goblin: { clip: 'cry-goblin', gains: [0.6, 0.75, 0.84, 0.53, 0.68, 0.6, 0.58, 0.62, 0.61, 0.58, 0.62, 0.61] },
   brute: { clip: 'cry-brute', gains: [0.95, 1.06] },
 } as const;
 

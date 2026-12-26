@@ -390,6 +390,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)

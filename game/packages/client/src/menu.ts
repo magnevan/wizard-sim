@@ -100,7 +100,10 @@ const CONTROLS: [string, string][] = [
 /** The Controls rows for the runes, from the key map: each row's keys, and the runes on them in that order. */
 function runeRows(): [string, string][] {
   const nm = (k: string): string => { const e = runeKeys.elementAt(k); const n = e ? rules.ELEMENTS[e].name : ''; return n.charAt(0).toUpperCase() + n.slice(1); };
-  return KEY_ROWS.map((row, i) => [row.join(' '), row.map(nm).join(' ') + (i === 0 ? ' (swap them: Rebind runes)' : '')]);
+  return KEY_ROWS.map((row, i) => {
+    const used = row.filter((k) => runeKeys.elementAt(k));
+    return [used.join(' '), used.map(nm).join(' ') + (i === 0 ? ' (change them: Rebind runes)' : '')];
+  });
 }
 
 interface Item extends NavItem {
@@ -353,7 +356,7 @@ export class EscMenu {
     }
     if (section === 'Multiplayer') return net ? this.lobbyBlocks(net, net.lobbyView()) : [{ text: 'Online play is not available on this page.', col: COL.sub }];
     if (section === 'Controls') {
-      return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
+      return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them, or onto T. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
     }
     // Settings
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));

@@ -296,7 +296,7 @@ for (let q = flights.length - 1; q >= ramps.length; q--) {
   const side = (from, to) => { const g = new Set(); for (let u = from; u <= to; u++) for (let v = -2; v <= 2; v++) g.add(groundOf(on(u, v))); return g.size === 1 && [...g][0][0] === 'G'; };
   if (!side(...(t < 0 ? [-3, -1] : [1, 3])) || !side(...(t < 0 ? [1, 10] : [-10, -1]))) flights.splice(q, 1);
 }
-const MAT = { G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['deck', 'a bridge', 'deck', true] };
+const MAT = { G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'cobble', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1])) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
@@ -340,6 +340,11 @@ const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d /
   const e = edges.find((q) => q.a === start);
   [0, 1, 2, 3].forEach((q) => { const i = 5 + (q >> 1), [ux, uy] = dir(i, e.pts), o = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, e.pts[i][0] - uy * o, e.pts[i][1] + ux * o, 0.5); });
 }
+// the low walls of each bridge, a step on to the bank at both ends
+decks.forEach((d, n) => {
+  let far = 0; for (let u = 0; u <= d.half * 2; u++) for (const q of [1, -1]) for (const v of [-3, 0, 3]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) far = u;
+  for (const v of [-3.7, 3.7]) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}`, kind: 'fence', name: "a bridge's wall", style: 'field', h: 0.8, pts: [-far - 2.5, far + 2.5].map((u) => at(...(d.alongX ? [d.x + u, d.y + v] : [d.x + v, d.y + u]))) });
+});
 // where the party gets up again: on either side of every stop, whichever they fell nearer to
 for (const s of spots) {
   const on = s.e.pts, off = Math.round((s.r + 26) / 2), a = clamp(s.i - off, 3, on.length - 4), b = s.i + off;

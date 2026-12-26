@@ -45,7 +45,7 @@ import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/d
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
 import { fetchLand, rollLand } from './lands';
-import { ANY_LAND } from './scenario-list';
+import { rolls } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
@@ -300,7 +300,7 @@ async function boot(): Promise<void> {
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
-    if (s.id === ANY_LAND) { const seq = ++switchSeq; void rollLand().then((l) => { if (seq === switchSeq) switchScenario(l, checkpoint, party); }); return; }
+    if (rolls(s.id)) { const seq = ++switchSeq; void rollLand(s.id).then((l) => { if (seq === switchSeq) switchScenario(l, checkpoint, party); }); return; }
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
     if (!roomLoaded(s.room as Room)) {
       const seq = ++switchSeq;

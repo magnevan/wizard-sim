@@ -32,9 +32,10 @@ import { markerOf } from './room';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
+import { surfAt } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, type Crew, type Place, type Stop } from './trip-stops';
-import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, type World } from './world';
+import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
 
 export { CREWS, STOPS, type Stop } from './trip-stops';
 
@@ -138,8 +139,26 @@ export const FOES = [ARCH.swarmer, ARCH.caster, ARCH.shieldbearer, ARCH.grabber,
 export const FOE_STATS = [{ id: 'health', step: 0.2 }, { id: 'damage', step: 0.2 }, { id: 'speed', step: 0.1 }] as const;
 export const TUNE_STEPS = 3;
 
+/** Fires people have lit on the ground of a road at most: the camp's `fire`, then `fire-0` on. */
+export const MAX_FIRES = 40;
+const FIRES = new WeakMap<object, (Spot | undefined)[]>();
+/** The room's fires by their numbers in w.trip.fires. */
+const firesOf = (w: World): (Spot | undefined)[] => {
+  let all = FIRES.get(w.def);
+  if (!all) FIRES.set(w.def, (all = [markerOf(w.def, 'fire'), ...run(w, 'fire')].slice(0, MAX_FIRES)));
+  return all;
+};
+/** Has fire n (-1 the camp's, then as its marker) been put out? */
+export const fireOut = (w: World, n: number): boolean => !!w.trip && w.trip.fires[n + 1] === 1;
+/** Water or ice on the ground where a fire burns puts it out, and Fire there lights it again. */
+function tickFires(w: World): void {
+  firesOf(w).forEach((m, n) => {
+    const on = m ? surfAt(w, m.x, m.y) : SURF.none;
+    if (on !== SURF.none) w.trip!.fires[n] = on === SURF.fire ? 0 : 1;
+  });
+}
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
@@ -674,6 +693,7 @@ function director(w: World): void {
   const t = w.trip!;
   tickJoined(w);
   tickSink(w);
+  tickFires(w);
   tickHour(w);
   if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;

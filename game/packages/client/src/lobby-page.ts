@@ -9,7 +9,7 @@ import { loadFailed } from './boot-fail';
 import { Ahead } from './lobby-ahead';
 import { SIM_BUILD } from './build-id';
 import { rollLand } from './lands';
-import { ANY_LAND, CHECKPOINT_NAMES, OFFERED, SCENARIOS, isLand, scenarioNamed } from './scenario-list';
+import { ANY_LAND, ANY_WIDE, CHECKPOINT_NAMES, OFFERED, SCENARIOS, isLand, isWide, rolls, scenarioNamed } from './scenario-list';
 import { broadcastBus } from './net/bus';
 import { Room, party } from './net/lobby';
 import { MAX_MEMBERS, NAME_MAX, cleanCode, cleanName } from './net/room-msg';
@@ -187,22 +187,22 @@ function people(): void {
 let more = false, moreAt = false;
 /** The host picked the card of a land nobody has walked: rolls which one. It counts unless they have picked something else meanwhile. */
 let rolling = false;
-const roll = (): void => {
+const roll = (of: string): void => {
   const before = room.pick;
   rolling = true; draw();
-  void rollLand().then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) room.setPick({ scenario: s.id }); draw(); });
+  void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) room.setPick({ scenario: s.id }); draw(); });
 };
-/** The cards that come first, last first: a land nobody has walked, the game's opening, two roads through the wilds, the yard. */
-const FIRST = ['drum', 'trip3', 'trip4', 'opening', ANY_LAND];
+/** The cards that come first, last first: a wide land and a road nobody has walked, the game's opening, two roads through the wilds, the yard. */
+const FIRST = ['drum', 'trip3', 'trip4', 'opening', ANY_LAND, ANY_WIDE];
 
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;
   const boss = room.nameOf(room.host) || 'The host';
   box.append(el('h2', '', 'Where to?'));
   const card = (s: (typeof OFFERED)[number]): void => {
-    const on = room.pick.scenario === s.id || (s.id === ANY_LAND && isLand(room.pick.scenario));
+    const on = room.pick.scenario === s.id || (isLand(room.pick.scenario) && s.id === (isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
     if (!mine && !on) return;
-    const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (s.id === ANY_LAND ? roll() : room.setPick({ scenario: s.id }))), words = el('span');
+    const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (rolls(s.id) ? roll(s.id) : room.setPick({ scenario: s.id }))), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;
     words.append(el('b', '', s.name), s.card ?? s.blurb);
     if (s.card) { const pic = el('img'); pic.src = art(s.id); pic.alt = ''; b.append(pic); }

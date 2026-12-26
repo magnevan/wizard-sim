@@ -25,4 +25,10 @@ describe('a road nobody has walked', () => {
     expect(modeOf(id as Room).id).toBe('road');
     expect(roomOf('land-nonsense')).toBe('opening');
   });
+
+  it('is a road or a wide land by its id', () => {
+    expect(scenarioById('landb1e2d3c4')!.name).toBe(scenarioById('wide')!.name);
+    expect(scenarioById('landb2e2d3c4')!.name).toBe(scenarioById('land')!.name);
+    expect(isPlayable(scenarioById('wide')!)).toBe(true);
+  });
 });

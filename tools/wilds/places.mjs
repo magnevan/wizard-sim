@@ -211,7 +211,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
       mark('circle', s.x, s.y);
       // old stones that were here before them, their banners between, and the fire they sing to
       bare(s, 14, [-2, 11], [2, 11]);
-      for (const [n, a] of [-2.7, -2.1, -1.57, -1.04, -0.44].entries()) { const [x, y] = beside(s, 0, 11.6); put('dress.standing-stone', x + Math.cos(a) * 8.6, y + Math.sin(a) * 8.6, 1, { keep: -9, turn: 'S', scale: 1.5 + (n % 2) * 0.3, name: 'an old stone' }); }
+      for (const [n, a] of [-2.7, -2.1, -1.57, -1.04, -0.44].entries()) put('dress.standing-stone', ...beside(s, Math.cos(a) * 8.6, 11.6 - Math.sin(a) * 8.6), 1, { keep: -9, turn: 'S', scale: 1.5 + (n % 2) * 0.3, name: 'an old stone' });
       things(s, [['sun-banner', -5.4, 17, 0.6, { turn: 'S' }], ['sun-banner', 5.4, 17, 0.6, { turn: 'S' }], ['standing-torch', -8.6, 8.4, 0.7], ['standing-torch', 8.6, 8.4, 0.7], ['supply-table', 11, 13, 1.1], ['cult-tent', -13.4, 16, 2.6, { turn: 'S' }]]);
       marks(s, 'circle', [[-3.4, 13.4], [3.4, 13.4], [0, 15], [-4.4, 9.8], [4.4, 9.8], [0, 7.4], [8.8, 11.6]]);
       fire(s, 0, 11.4);

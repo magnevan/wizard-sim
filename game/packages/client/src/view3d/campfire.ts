@@ -1,10 +1,10 @@
 /**
  * The fires people have lit in the wilds (the room's markers `fire` and `fire-0` on): two more logs laid across the one the scene
  * stands there, and the flames, smoke and glow the burning yard uses. Only the one nearest the picture's middle is drawn: they lie
- * further apart than a screen. They only burn: nothing in the sim knows of them.
+ * further apart than a screen. The sim knows only which of them Water has put out (fireOut): those smoke on.
  */
 import * as THREE from 'three';
-import { markerOf, nightFire, type World } from '@wizard-sim/sim';
+import { fireOut, markerOf, nightFire, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
@@ -44,14 +44,14 @@ export class CampfireView {
   hide(): void { this.group.visible = false; this.burn.count = 0; }
 
   sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3, mid: THREE.Vector3): void {
-    let m: { x: number; y: number } | null = null, at = mid, near = SEEN;
+    let m: { x: number; y: number } | null = null, at = mid, near = SEEN, out = false;
     const camp = nightFire(w); // (a night camp's)
     for (let n = -2; ; n++) {
       const f = n < -1 ? camp : markerOf(w.def, n < 0 ? 'fire' : `fire-${n}`);
       if (!f && n >= 0) break;
       if (!f) continue;
       const p = ground(f.x, f.y), far = p.distanceTo(mid);
-      if (far < near) { near = far; m = f; at = p.clone(); }
+      if (far < near) { near = far; m = f; at = p.clone(); out = n > -2 && fireOut(w, n); }
     }
     if (!m) { this.hide(); return; }
     this.group.visible = true;
@@ -72,6 +72,7 @@ export class CampfireView {
     });
     const wide = 7 + 0.35 * Math.sin(t * 11);
     this.glow.scale.set(wide, 1, wide);
-    this.burn.count = TONGUES.length;
+    this.glow.visible = !out;
+    this.burn.count = out ? 0 : TONGUES.length;
   }
 }

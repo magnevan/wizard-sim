@@ -18,7 +18,7 @@ import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
-  ARCHETYPES, JOBS, guardUp,
+  ARCHETYPES, JOBS, STATUS_BIT, guardUp,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
@@ -441,7 +441,7 @@ export class SoundDirector {
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);
-          if (e.look === ARCH.firepot && e.el === EL.fire) this.ask('burst', x, y, () => composePotBurst(r), 1, false, 'pot'); // (his pots go off at his feet)
+          if (e.look === ARCH.firepot && (e.el === EL.fire || ((e.status ?? 0) & STATUS_BIT.burning))) this.ask('burst', x, y, () => composePotBurst(r), 1, false, 'pot'); // (his pots go off at his feet)
           const kind = ENEMY_NAME[e.look ?? 0] ?? 'swarmer', killer = plain ? null : elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);

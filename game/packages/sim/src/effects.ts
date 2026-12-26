@@ -15,7 +15,7 @@ import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded } from './guards';
 import { ARCHETYPES } from './archetypes';
-import { behindWheel } from './jobs';
+import { behindWheel, coverFor } from './jobs';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
@@ -279,7 +279,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'discharge':
       castOnFloes(w, spec.counts, 0, (px, py) => len(px - x, py - y) <= ringRadius(w, src, spec));
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec) && !behindWheel(w, i, src, b.x[i] - x, b.y[i] - y)) zap(w, src, i, p, SHAPES.ringPower * k);
+        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec) && coverFor(w, i, src, b.x[i] - x, b.y[i] - y) < 0) zap(w, src, i, p, SHAPES.ringPower * k, src, true);
       }
       break;
     case 'patch': {
@@ -439,13 +439,14 @@ export function selfHit(w: World, i: number, spec: SpellSpec, on = i): void {
 // ---- lightning ---------------------------------------------------------------------------------
 
 /** One arc from body `from` to body `to`, carrying the payload, credited to `source`. Life arcs heal. */
-export function zap(w: World, from: number, to: number, p: Payload, scale: number, source = from): void {
+export function zap(w: World, from: number, to: number, p: Payload, scale: number, source = from, wave = false): void {
   const b = w.bodies;
   setHitKind(HIT_KIND.arc);
   w.events.push({ tick: w.clock[0], kind: 'zap', who: from, x: b.x[from], y: b.y[from], x2: b.x[to], y2: b.y[to], look: p.look });
   const dx = b.x[to] - b.x[from], dy = b.y[to] - b.y[from], d = len(dx, dy) || 1;
-  hit(w, to, p, hitOpts(p, source, scale, dx / d, dy / d));
-  surge(w, b.x[to], b.y[to], p, source);
+  const stopped = wave && behindWheel(w, to, source, dx, dy); // a wheel's bearer passes nothing on through the water he stands in
+  hit(w, to, p, { ...hitOpts(p, source, scale, dx / d, dy / d), wave });
+  if (!stopped) surge(w, b.x[to], b.y[to], p, source);
 }
 
 /** Nearest body to (x, y) within r that isn't in `skip`; with `team`, only hurt bodies of that team. */
@@ -550,15 +551,17 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
   for (let m = 0; m < n; m++) {
     let best = -1, bd = Infinity;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i]) || behindWheel(w, i, src, b.x[i] - x, b.y[i] - y)) continue;
+      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i]) || coverFor(w, i, src, b.x[i] - x, b.y[i] - y) >= 0) continue;
       const d = len(b.x[i] - x, b.y[i] - y);
       if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; best = i; }
     }
     if (best < 0) break;
     hitList.push(best); firsts.push(best);
   }
-  for (const t of firsts) zap(w, src, t, p, k * SHAPES.burstPower);
+  const stopped = firsts.filter((t) => behindWheel(w, t, src, b.x[t] - x, b.y[t] - y)); // a wheel lets nothing jump on from it
+  for (const t of firsts) zap(w, src, t, p, k * SHAPES.burstPower, src, true);
   for (const t of firsts) {
+    if (stopped.includes(t)) continue;
     const next = jumpTarget(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, b.team[src]);
     if (next < 0) continue;
     zap(w, t, next, p, k * SHAPES.forkJump);

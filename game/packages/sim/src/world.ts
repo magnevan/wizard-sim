@@ -122,9 +122,9 @@ export interface Bodies {
   ai: Uint8Array; aiT: Int32Array; target: Int16Array; lockX: Float64Array; lockY: Float64Array;
   /** Who an enemy last saw and where (veil.ts): steam hides a target, and it goes where it last saw them. seenT -1: nobody. */
   seenT: Int16Array; seenX: Float64Array; seenY: Float64Array;
-  /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold); a horn blower's as he raised the horn. Victims: who holds them. */
+  /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold); a horn blower's as he raised the horn. Whoever carries a guard: the damage it has stopped (jobs.ts wearGuard). Victims: who holds them. */
   holding: Int16Array; grabHp: Float64Array; heldBy: Int16Array;
-  /** Brute: where its slam's shockwave starts (its fists). Horn blower, beekeeper: how often he has been heard (slamX). Bees: the tick they were let out and the hive (jobs.ts hiveOf). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
+  /** Brute: where its slam's shockwave starts (its fists). Horn blower, beekeeper: how often he has been heard (slamX). Bolt carrier: how far his bow is turned off the barrow, turns (slamX), and which way he heaves that round, -1, 0 or 1 (slamY). Bees: the tick they were let out and the hive (jobs.ts hiveOf). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
   slamX: Float64Array; slamY: Float64Array; slamBy: Int16Array; slamAt: Int32Array;
   /** Wave scaling. */
   dmgMult: Float64Array; speedMult: Float64Array;
@@ -1098,25 +1098,30 @@ export function regenRate(w: World, i: number, id: number, full: number): number
   return total > 0 ? (regenOf(w, i) * wt(id)) / total : 0;
 }
 
+/** How many runes of `id` seat i's queue still waits for (ghost runes: queued, not paid). While any is owed, all of the regen goes there (runeRate). */
+export function runesOwed(w: World, i: number, id: number): number {
+  const s = w.seats;
+  let n = 0;
+  for (let k = 0; k < s.queueLen[i]; k++) {
+    const q = s.queue[i * QUEUE_MAX + k], o = s.owe[i * QUEUE_MAX + k];
+    if (o) n += slotHolds(q, o, id, false);
+  }
+  return n;
+}
+
+/** What the place seat i stands in adds to its regen of `id` (runes a second, before Opening): 0 nearly everywhere. */
+export const runeFeed = (w: World, i: number, id: number): number => (runeMax(w, i, id) <= 0 ? 0 : w.mode.feeds?.(w, i, id) ?? 0);
+
 /**
  * Seat i's regen into element `id` this tick (runes a second, before Opening): while a queued ghost rune is owed, all of R
  * goes to what's owed, shared by what each owes; otherwise the shared budget (regenRate).
  */
 export function runeRate(w: World, i: number, id: number, full: number): number {
-  const s = w.seats, need = (e: number): number => {
-    let n = 0;
-    for (let k = 0; k < s.queueLen[i]; k++) {
-      const q = s.queue[i * QUEUE_MAX + k], o = s.owe[i * QUEUE_MAX + k];
-      if (!o) continue;
-      n += slotHolds(q, o, e, false);
-    }
-    return n;
-  };
   let total = 0;
-  for (let e = 1; e <= KEYED_EL; e++) total += need(e);
-  const fed = full & (1 << id) || runeMax(w, i, id) <= 0 ? 0 : w.mode.feeds?.(w, i, id) ?? 0;
+  for (let e = 1; e <= KEYED_EL; e++) total += runesOwed(w, i, e);
+  const fed = full & (1 << id) ? 0 : runeFeed(w, i, id);
   if (!total) return regenRate(w, i, id, full) + fed;
-  return (id <= KEYED_EL ? (regenOf(w, i) * need(id)) / total : 0) + fed;
+  return (id <= KEYED_EL ? (regenOf(w, i) * runesOwed(w, i, id)) / total : 0) + fed;
 }
 
 /**

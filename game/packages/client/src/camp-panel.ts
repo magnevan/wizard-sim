@@ -76,7 +76,7 @@ export class CampPanel {
       else if (Math.hypot(b.x[seat] - f.x, b.y[seat] - f.y) < NIGHT.setTo + 4 && (packHas(w, 'bell') || packHas(w, 'snare') || n.trap.some((v) => v))) show = 'set';
     }
     const party = Array.from({ length: MAX_SEATS }, (_, s) => (w.seats.active[s] ? `${n?.act[s]}.${n?.el[s]}.${n?.ready[s]}.${n?.sit[s]}` : '')).join();
-    const key = show && `${show}|${seat}|${party}|${n!.hold[seat]}|${packHas(w, 'bell')}|${packHas(w, 'snare')}|${packHas(w, 'provisions')}`;
+    const key = show && `${show}|${seat}|${party}|${n!.hold[seat]}|${packHas(w, 'bell')}|${packHas(w, 'snare')}|${packHas(w, 'provisions')}|${tiredState(w, seat)}`;
     if (key === this.drawn) return;
     this.drawn = key;
     this.root.hidden = !show;

@@ -8,14 +8,14 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, leadPhase, normalHp, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, leadPhase, normalHp, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
+import { BindingRings } from './binding-rings';
 import { CapView, capClasses, pop, regenSigns } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
-import { orderSlots } from './slot-order';
 import { WARD_ROOM, WardChips } from './ward-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { THEN, word } from './prompt-panel';
@@ -27,6 +27,8 @@ const LEFT = { x: 0, y: 74, w: 310, h: 165 }, MAIN = { x: 270, y: 51, w: 580, h:
 const BANNER = { x: 370, y: 0 };
 /** The wards' row, over the health panel and under the line a prompt ends on (hud-core.ts promptAt). why: code/2026-12-24-a-held-press-is-a-walk */
 const WARDS = { x: LEFT.x + 22, y: LEFT.y - 20 };
+/** The Bindings' rings, in the right panel. */
+const RINGS = { x: RIGHT.x, y: RIGHT.y + 46, w: RIGHT.w, h: 70 };
 /** The guard's chip: its place alone, and beside the wards, which then have only the room before it. */
 const GUARD = { x: LEFT.x + 26, y: LEFT.y - 22, beside: { x: LEFT.x + 136, y: LEFT.y - 10 } };
 const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
@@ -45,8 +47,6 @@ const ENGAGED = 24;
 const STILL = 0.2;
 const ELEMENT_BY_ID = (id: number): Element => ELS[id - 1];
 const ELS: Element[] = ['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth', 'ice', 'steam'];
-/** What each kind of Binding holds, as its icon. */
-const BIND_ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon', [BIND.wall]: 'b-rockwall', [BIND.stone]: 'b-rockwall', [BIND.guard]: 'shield' };
 
 const place = (e: HTMLElement, x: number, y: number, w?: number, h?: number): HTMLElement => {
   e.style.left = `${x}px`; e.style.top = `${y}px`;
@@ -116,8 +116,6 @@ class Bar {
   addTick(k: number): void { if (!this.tick) { this.tick = mk('div', 'tick'); this.root.append(this.tick); } this.tick.style.left = `${4 + k * 198 - 1}px`; }
 }
 
-interface Slot { root: HTMLElement; what: HTMLImageElement; lit: HTMLImageElement; uses: HTMLElement; key: string; whatName: string }
-
 export class PaintedHud {
   readonly root = mk('div', 'ph');
   private caps = new Map<string, CapView>();
@@ -131,13 +129,13 @@ export class PaintedHud {
   private banner = mk('div', 'banner');
   private refused = -1;
   private bannerTitle = mk('div', 'ttl'); private chan = mk('div', 'chan'); private chanFill = mk('s');
-  /** The wards you hold and wear, over the left panel. */
+  /** The wards you hold and wear and the buffs on you, over the left panel. */
   readonly wards = new WardChips();
-  private slotsBox = mk('div', 'a');
-  private slots: Slot[] = [];
+  /** The Bindings' rings, on the right panel. */
+  readonly bindings = new BindingRings(RINGS.w, RINGS.h);
   private chip = mk('div', 'chip'); private chipFill = mk('s'); private chipIcon = img('shield');
   private shown = false; private bannerKey = ''; private ghosts: number[] = []; private chipQ = -1; private chipOn = false; private chipBeside = false; private bannerOn = false; private chanQ = -1;
-  private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = ''; private bindN = -1;
+  private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = '';
   /** The box on the window (CSS px), as last placed. */
   private box = { x: 0, y: 0, w: 0, h: 0 };
   /** Cap centres by layout and key map (capCentre). */
@@ -198,8 +196,8 @@ export class PaintedHud {
       });
     });
     // right: the Bindings
-    place(this.slotsBox, RIGHT.x, RIGHT.y + 46, RIGHT.w, 70); // no title: the rings say what they are
-    r.append(this.slotsBox);
+    place(this.bindings.root, RINGS.x, RINGS.y, RINGS.w, RINGS.h); // no title: the rings say what they are
+    r.append(this.bindings.root);
     // the banner over the keyboard
     const bn = this.banner;
     place(bn, BANNER.x, BANNER.y); bn.style.opacity = '0';
@@ -248,18 +246,22 @@ export class PaintedHud {
   /** Whether a click may rearrange runes now: calm, and your wizard standing still. */
   private quiet(): boolean { return this.lastT - this.at.t >= STILL && this.calm(); }
 
-  /** Left presses on a ward's chip, for the game's own mouse (KeyboardMouse.hud): the wizard doesn't walk there. */
-  readonly wardPress = { press: (e: PointerEvent): boolean => this.wards.press(this.overWard(e)), release: (e: PointerEvent): void => this.wards.release(this.overWard(e)) };
+  /** Left presses on a ward's or buff's chip or a Binding's ring, for the game's own mouse (KeyboardMouse.hud): the wizard doesn't walk there. */
+  readonly chipPress = {
+    press: (e: PointerEvent): boolean => { const [chip, ring] = this.overChips(e), a = this.wards.press(chip), b = this.bindings.press(ring); return a || b; },
+    release: (e: PointerEvent): void => { const [chip, ring] = this.overChips(e); this.wards.release(chip); this.bindings.release(ring); },
+  };
 
-  /** The ward chip under the pointer, or -1; also -1 where a panel lies over the view. */
-  private overWard(e: MouseEvent): number {
-    if (!this.shown || this.blocked?.() || e.target !== this.field) return -1;
-    const { x, y, w } = this.box, k = w / ROOT_W;
-    return this.wards.at((e.clientX - x) / k - WARDS.x, (e.clientY - y) / k - WARDS.y);
+  /** The ward or buff chip and the Binding's ring under the pointer, -1 for none; also -1 where a panel lies over the view. */
+  private overChips(e: MouseEvent): [number, number] {
+    if (!this.shown || this.blocked?.() || e.target !== this.field) return [-1, -1];
+    const { x, y, w } = this.box, k = w / ROOT_W, px = (e.clientX - x) / k, py = (e.clientY - y) / k;
+    return [this.wards.at(px - WARDS.x, py - WARDS.y), this.bindings.at(px - RINGS.x, py - RINGS.y)];
   }
 
   private hover(e: PointerEvent): void {
-    this.wards.hover(e.buttons === 0 ? this.overWard(e) : -1);
+    const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];
+    this.wards.hover(chip); this.bindings.hover(ring);
     const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
     if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
   }
@@ -397,7 +399,7 @@ export class PaintedHud {
       else if (element === 'sigil') { cap.noPool(); cap.setFree(`${freeB}/${bm}`); }
       else cap.pool(Math.round(max), have, limit);
     }
-    this.slotsOf(w, i, bm);
+    this.bindings.update(w, i, bm);
     this.wards.update(w, i, info.guard ? GUARD.beside.x - WARDS.x - 8 : WARD_ROOM);
     this.bannerOf(info, t);
     this.mode = info.mode;
@@ -412,40 +414,6 @@ export class PaintedHud {
       const q = Math.round(g.k * 100);
       if (q !== this.chipQ) { this.chipQ = q; this.chipFill.style.width = `${q}%`; this.chipFill.style.background = X.EL[g.el][2]; }
     }
-  }
-
-  /** The Bindings' rings: what each holds, or its cooldown sweeping round. */
-  private slotsOf(w: World, i: number, n: number): void {
-    if (n !== this.bindN) {
-      this.bindN = n;
-      this.slots = [];
-      this.slotsBox.replaceChildren();
-      const size = Math.min(62, Math.floor((RIGHT.w - 56 - (n - 1) * 8) / Math.max(1, n))), total = n * size + (n - 1) * 8;
-      for (let p = 0; p < n; p++) {
-        const root = mk('div', 'slot'), what = img('b-weapon', 'what'), lit = img('ring-lit', 'lit'), uses = mk('div', 'uses');
-        root.append(img('ring', 'base'), lit, what, uses);
-        place(root, Math.round((RIGHT.w - total) / 2) + p * (size + 8), Math.round((70 - size) / 2), size, size);
-        this.slotsBox.append(root);
-        this.slots.push({ root, what, lit, uses, key: '', whatName: '' });
-      }
-    }
-    const list = orderSlots(bindingSlots(w, i));
-    this.slots.forEach((sl, p) => {
-      const [kind, left] = list[p] ?? [BIND.free, 0];
-      const held = kind !== BIND.free && kind !== BIND.cooling;
-      const prog = kind === BIND.cooling ? Math.round((1 - left / T(CASTING.bindCooldown)) * 100) : 0;
-      const uses = kind === BIND.weapon ? w.seats.weaponUses[i] : 0;
-      const key = `${kind}:${prog}:${uses}`;
-      if (key === sl.key) return;
-      sl.key = key;
-      sl.root.className = `slot${held ? ' held' : kind === BIND.cooling ? ' cool' : ''}`;
-      if (kind === BIND.cooling) sl.root.style.setProperty('--p', `${prog}%`);
-      if (held) {
-        const name = BIND_ICON[kind] ?? 'b-glyph';
-        if (name !== sl.whatName) { sl.whatName = name; sl.what.src = sl.what.src.replace(/[^/]*$/, `${name}.webp`); }
-      }
-      sl.uses.textContent = uses > 0 ? String(uses) : '';
-    });
   }
 
   /** The banner over the keys: the spell being cast (name, runes, the channel's time), or the queue being built. */

@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -426,8 +426,9 @@ async function boot(): Promise<void> {
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
   view.hud.paint.field = view.canvas;
-  keyboard.hud = view.hud.paint.wardPress;
-  view.hud.paint.wards.onDrop = (kind, seat) => keyboard.clickHud(kind, seat);
+  keyboard.hud = view.hud.paint.chipPress;
+  view.hud.paint.wards.onDrop = (kind, n) => keyboard.clickHud(kind, n);
+  view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
   view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
   tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;

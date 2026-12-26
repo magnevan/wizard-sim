@@ -1,7 +1,12 @@
 import { EventEmitter } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ViteDevServer } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompileWorker, type Compiled } from '../map-editor/compile-worker';
 import type { Scene } from '../map-editor/ops';
+import { mapEditor } from '../map-editor/plugin';
 import { StoneLayer } from '../map-editor/stones';
 
 const spawn = vi.hoisted(() => vi.fn());
@@ -45,5 +50,40 @@ describe("the map editor's Python workers", () => {
     spawn.mock.results[0].value.emit('exit');
     await vi.runAllTimersAsync();
     expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a closed server no longer follows the scene files', async () => {
+    vi.useRealTimers();
+    const root = mkdtempSync(join(tmpdir(), 'map-close-')), scenes = join(root, 'tools/kit/scenes'), file = join(scenes, 't.scene.json');
+    const text = (notes: string) => JSON.stringify({ schema: 1, name: 't', G: 2, notes, terraces: [], corners: [], objects: [] });
+    mkdirSync(scenes, { recursive: true }); writeFileSync(file, text('a'));
+    // a Python that answers every compile, counting them
+    let compiles = 0;
+    spawn.mockImplementation(() => {
+      const p = python();
+      p.stdin.write = ((line: string) => {
+        compiles++;
+        const result = { G: 2, size: [0, 0], floors: [], instances: [], pieces: {}, errors: [], warnings: [], findings: [] };
+        queueMicrotask(() => p.stdout.emit('data', `${JSON.stringify({ id: JSON.parse(line).id, result })}\n`));
+        return true;
+      }) as never;
+      return p;
+    });
+    const httpServer = new EventEmitter(), ws = Object.assign(new EventEmitter(), { send: vi.fn(), clients: new Set() });
+    const configure = mapEditor(root).configureServer as unknown as (s: ViteDevServer) => void;
+    configure({ httpServer, ws, middlewares: { use: () => undefined } } as unknown as ViteDevServer);
+    try {
+      ws.emit('map:hello', { name: 't' }, {});
+      await vi.waitFor(() => expect(compiles).toBe(1));
+      writeFileSync(file, text('b'));
+      await vi.waitFor(() => expect(compiles).toBe(2), { timeout: 4000 });
+      await vi.waitFor(() => expect(ws.send).toHaveBeenCalledTimes(2));
+      httpServer.emit('close');
+      expect(spawn.mock.results[0].value.kill).toHaveBeenCalledOnce();
+      writeFileSync(file, text('c'));
+      await new Promise((r) => setTimeout(r, 600));
+      expect(spawn).toHaveBeenCalledTimes(1);
+      expect(ws.send).toHaveBeenCalledTimes(2);
+    } finally { httpServer.emit('close'); rmSync(root, { recursive: true, force: true }); }
   });
 });

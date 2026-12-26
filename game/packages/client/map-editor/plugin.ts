@@ -68,6 +68,7 @@ export function mapEditor(repoRoot: string): Plugin {
     if (!headless) {
       const { launchChrome } = (await import(/* @vite-ignore */ pathToFileURL(join(repoRoot, 'game/scripts/serve.mjs')).href)) as { launchChrome: (opts: LaunchOptions & { renderSlot?: boolean }) => Promise<Browser> };
       const browser = await launchChrome({ headless: true, renderSlot: false, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+      if (closed) { await browser.close(); throw new HttpError(503, 'the map server has stopped'); }
       const page = await browser.newPage();
       await page.setViewport({ width: 1600, height: 900 });
       headless = { browser, page, name: '' };

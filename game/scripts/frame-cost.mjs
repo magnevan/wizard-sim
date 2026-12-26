@@ -30,7 +30,8 @@
 //        counts as 0, and --write sets them to the count plus a tenth (or 10).
 // shaders the shader programs a room's load makes, the effects' included, and their source in KB: what the loading screen
 //        waits for (decisions code/2026-12-25-shader-budget). --check holds them to budget.shaders[room], and over it lists
-//        the largest with what wears them; --write sets the count plus a twentieth.
+//        the largest with what wears them; --write sets the count plus a twentieth. Only with --soft: a page with full
+//        shadows makes other programs, so without it they are printed and nothing more.
 // Raising a budget takes a reason (decisions code/2026-12-21-perf-work-gate): --write keeps a budget the count still fits,
 // lowers one with over half again what it would set, and raises one only for a count over it, and only with --why "<reason>",
 // which it logs under `raises` in the budget file with the date and what it raised (without --why it writes nothing
@@ -309,10 +310,12 @@ function shadersOf() {
 function checkShaders(room, now) {
   const was = budget.shaders?.[room], set = {};
   let over = 0;
-  console.log(`shaders: ${now.programs} programs, ${now.kb} KB of source`);
+  console.log(`shaders: ${now.programs} programs, ${now.kb} KB of source${soft ? '' : ' (their budget is for --soft)'}`);
+  if (!soft) return 0;
+  if (check && !was) console.log('  (no shader budget for this room: --write sets one)');
   for (const k of ['programs', 'kb']) {
     const fresh = Math.ceil(now[k] * 1.05), up = was?.[k] === undefined || now[k] > was[k];
-    if (check && up) { over++; console.log(`  OVER: shaders.${k} ${now[k]}, budget ${was?.[k] ?? 'none'}`); }
+    if (check && was && up) { over++; console.log(`  OVER: shaders.${k} ${now[k]}, budget ${was[k] ?? 'none'}`); }
     if (write && up) raises.push(`${room} shaders.${k}: ${was?.[k] ?? 'new'} -> ${fresh} (count ${now[k]})`);
     set[k] = up || was[k] > 1.15 * fresh ? fresh : was[k];
   }

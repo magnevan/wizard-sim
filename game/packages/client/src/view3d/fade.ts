@@ -22,7 +22,8 @@
  * that make its range with it (place.ts rangeLinks), all to the same ghost. Its materials are cloned the first time it's cut (kit pieces share theirs),
  * and the originals are handed back once the hole has closed. A solid piece is drawn twice: first the depth of the pixels
  * it keeps, in one small shader for all, then itself, with the program it always has, only where the depth is its own.
- * Glass, and what moves its vertices, gets the cut in a copy of its shader instead.
+ * Glass, cut-out leaves, what moves its vertices and anything else out of the ordinary (cutsByDepth) gets the cut in a
+ * copy of its shader instead.
  * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls, code/2026-12-25-cut-by-depth
  */
 import * as THREE from 'three';
@@ -357,7 +358,7 @@ function cutsByDepth(m: THREE.Material): boolean {
   if (yes === undefined) {
     const s = m as THREE.MeshStandardMaterial;
     yes = !!(s.isMeshStandardMaterial || (m as THREE.Material as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.Material as THREE.MeshBasicMaterial).isMeshBasicMaterial)
-      && !m.transparent && m.depthWrite && m.depthTest && m.depthFunc === THREE.LessEqualDepth && !m.alphaTest && !m.alphaToCoverage && !m.alphaHash && !m.polygonOffset && !s.displacementMap;
+      && !m.transparent && m.depthWrite && m.depthTest && m.depthFunc === THREE.LessEqualDepth && !m.alphaTest && !m.alphaToCoverage && !m.alphaHash && !m.polygonOffset && !s.displacementMap && m.visible && !m.clippingPlanes?.length;
     if (yes) {
       const lib = THREE.ShaderLib[s.isMeshStandardMaterial ? 'standard' : (m as THREE.Material as THREE.MeshLambertMaterial).isMeshLambertMaterial ? 'lambert' : 'basic'];
       const sh = { uniforms: { ...lib.uniforms }, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };

@@ -12,6 +12,7 @@ import type { GmBoard } from '../src/gm/wire';
 const trip = (seats = 1): World => createWorld(3, seats, { room: 'trip', dummies: false });
 const go = (w: World, ticks: number, each?: () => void): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); each?.(); } };
 const put = (w: World, id: string): void => { const m = markerOf(w.def, id)!; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { w.bodies.x[s] = m.x + s; w.bodies.y[s] = m.y; } };
+/** (twice, with a moment between: those who close the way out come once the others are beaten) */
 const kill = (w: World): void => { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp) w.bodies.hp[i] = 0; };
 const read = (words: string): GmMove => { const m = readMove(words.split(' ')); if (typeof m === 'string') throw new Error(m); return m; };
 
@@ -43,9 +44,9 @@ describe('the game master\'s moves', () => {
     expect(stopPhase(w, 'ambush')).toBe(STOP_PHASE.fight);
     put(w, 'trap'); go(w, 1);
     expect(told()).toEqual([false, true, false, false]);
-    kill(w); go(w, 30); fought = 1;
+    kill(w); go(w, 10); kill(w); go(w, 30); fought = 1;
     expect(told()).toEqual([true, true, false, true]);
-    w.bodies.x[0] = spot.x; w.bodies.y[0] = spot.y; go(w, 5); kill(w); go(w, 30);
+    w.bodies.x[0] = spot.x; w.bodies.y[0] = spot.y; go(w, 5); kill(w); go(w, 10); kill(w); go(w, 30);
     expect(told()[2]).toBe(true);
     expect(met(w, read('replay camp'), 0)).toBe(true);
   });
@@ -62,7 +63,7 @@ describe('what the game master reads', () => {
     expect(news.at(-1)).toMatch(/Player 2 fell at the cart/);
     w.bodies.hp[0] = -50; look(5);
     expect(woke.at(-1)).toMatch(/Everybody is down at the cart/);
-    look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(60);
+    look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(10); kill(w); look(60);
     expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in \d+ s\. .*falls: 2; all down 1 time(; [^.]*)?\. In the last try\n  Player 1: /);
     expect(news.filter((n) => n.startsWith('Beaten'))).toHaveLength(1);
     put(w, 'way-0'); look(60 * 80);
@@ -78,7 +79,7 @@ describe('what the game master reads', () => {
     put(w, 'trap-0'); look(60 * 6); w.bodies.hp[0] = 40; look(2);
     applyCheat(w, read('replay ambush').cheat); watch.forget(w, { stop: 'ambush' }); look(30);
     expect(watch.text(w)).not.toMatch(/ambush.*(beaten|FIGHT)/);
-    put(w, 'trap-0'); look(20); kill(w); look(20);
+    put(w, 'trap-0'); look(20); kill(w); look(10); kill(w); look(20);
     expect(woke.at(-1)).toMatch(/Beaten: the cart on the road in [01] s\. .*falls: 0/);
     expect(watch.beaten).toBe(1);
   });
@@ -157,7 +158,7 @@ describe('what the game master reads', () => {
       const look = (ticks: number): void => go(w, ticks, () => { for (const n of watch.step(w)) if (n.players?.length) ends.push(n); });
       put(w, 'trap-0'); look(20);
       for (let s = 0; s < seats; s++) w.bodies.hp[s] = -50;
-      look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(30);
+      look(60 * (TRIP.again + 1)); put(w, 'trap-0'); look(20); kill(w); look(10); kill(w); look(30);
       expect(ends[0].players![0].lowHealth).toBe(0);
       if (ends[1]) expect(ends[1].players![0].lowHealth).toBeGreaterThan(0);
       expect(ends.map((n) => n.text.split(' ')[0]), `${seats}`).toEqual(seats === 1 ? ['Beaten:'] : ['Everybody', 'Beaten:']);
@@ -171,7 +172,7 @@ describe('what the game master reads', () => {
     put(w, 'trap-0'); look(60 * 4);
     const now = watch.fightText(w);
     expect(now).toMatch(/^the cart on the road, going on:\n0-\d+ s: Player 1 took \d+ from (goblin|shieldbearer|grabber|archer)/);
-    kill(w); look(60);
+    kill(w); look(10); kill(w); look(60);
     const over = watch.fightText(w, 'ambush');
     expect(over).toMatch(/^the cart on the road, try 1, won:/); expect(over).toMatch(/died: \d goblin/);
     expect(watch.fightText(w, 'camp')).toMatch(/Nobody has fought at camp yet\. There are: ambush/);
@@ -202,7 +203,7 @@ describe('what the game master reads', () => {
     // (told once, also when they fall and come back)
     w.bodies.hp[0] = -200; go(w, 60 * (TRIP.again + 1), () => { watch.step(w); }); put(w, 'watch'); w.bodies.hp[0] = -200; go(w, 60 * (TRIP.again + 1), () => { watch.step(w); }); put(w, 'watch'); look(60);
     expect(news.filter((n) => /help was fetched/.test(n))).toHaveLength(1);
-    kill(w); look(20);
+    kill(w); look(10); kill(w); look(20);
     expect(news.at(-1)).toMatch(/^Beaten: .*; help was fetched/);
   });
 
@@ -216,15 +217,15 @@ describe('what the game master reads', () => {
   });
 
   it('tells who waits at a stop as they will be, changed or not, and as they are once laid', () => {
-    const w = trip(), count = (text: string): number => [...text.matchAll(/^ {2}(\d+) /gm)].reduce((n, m) => n + Number(m[1]), 0);
+    const w = trip(), count = (text: string): number => [...text.matchAll(/^ {2}(\d+) /gm)].reduce((n, m) => n + Number(m[1]), 0), all = (id: string): number => { const s = stopsNow(w).find((q) => q.id === id)!; return s.foes + s.later; };
     for (const by of [0, 2, -2]) {
       applyCheat(w, read(`scale ambush ${by}`).cheat);
-      expect(count(foesText(w, 'ambush')), `${by}`).toBe(stopsNow(w).find((s) => s.id === 'ambush')!.foes);
+      expect(count(foesText(w, 'ambush')), `${by}`).toBe(all('ambush'));
     }
     applyCheat(w, read('scale ambush 1').cheat); applyCheat(w, read('tune swarmer health 2').cheat);
     const ahead = foesText(w, 'ambush');
     expect(ahead).toContain(`(swarmer): ${Math.round(ARCHETYPES[ARCH.swarmer].hp * 1.4)} health`);
-    expect(count(foesText(w, 'town'))).toBe(stopsNow(w).find((s) => s.id === 'town')!.foes);
+    expect(count(foesText(w, 'town'))).toBe(all('town'));
     put(w, 'before-ambush'); go(w, 3);
     const laid = foesText(w, 'ambush');
     expect(laid).toContain('noticed nobody'); expect(laid.split('\n').slice(1)).toEqual(ahead.split('\n').slice(1));

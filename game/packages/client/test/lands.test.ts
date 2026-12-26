@@ -12,7 +12,7 @@ describe('a road nobody has walked', () => {
     const ids = ['landaaaaaaaa', 'landbbbbbbbb', 'landcccccccc'];
     for (const dice of [0, 0.5, 0.99]) {
       expect(nextLand(ids, ['landaaaaaaaa', 'landcccccccc'], () => dice)).toBe('landbbbbbbbb');
-      expect(nextLand(ids, ['landcccccccc', 'landaaaaaaaa', 'landbbbbbbbb'], () => dice)).not.toBe('landbbbbbbbb');
+      expect(nextLand(ids, ['landcccccccc', 'landaaaaaaaa', 'landbbbbbbbb'], () => dice)).toBe('landcccccccc');
     }
     expect(nextLand([], [])).toBeUndefined();
     expect(nextLand(['landaaaaaaaa'], ['landaaaaaaaa'])).toBe('landaaaaaaaa');
@@ -29,6 +29,11 @@ describe('a road nobody has walked', () => {
     expect(roomOf('land-nonsense')).toBe('opening');
   });
 
+  it('is a road or a wide land by its id', () => {
+    expect(scenarioById('landb1e2d3c4')!.name).toBe(scenarioById('wide')!.name);
+    expect(scenarioById('landb2e2d3c4')!.name).toBe(scenarioById('land')!.name);
+    expect(isPlayable(scenarioById('wide')!)).toBe(true);
+  });
   it('stands nothing that the kit no longer has, on the roads that are kept', () => {
     const game = join(__dirname, '../../..'), kept = join(game, 'kept-lands'), kit = join(game, '../tools/kit'), pieces = JSON.parse(readFileSync(join(kit, 'kit.json'), 'utf8')).pieces, buildings = new Set(readdirSync(join(kit, 'buildings'))), models = new Set(readdirSync(join(game, 'content/generated/meshy/kit'))), gone = new Set<string>();
     for (const f of readdirSync(kept).filter((n) => n.endsWith('.json.gz'))) for (const { p } of JSON.parse(gunzipSync(readFileSync(join(kept, f))).toString()).kit.instances as { p: string }[]) {

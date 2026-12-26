@@ -11,6 +11,8 @@
 export const PLACES = {
   cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 }, brawl: { on: 'verge', r: 16, off: 11 }, hut: { on: 'verge', r: 17, off: 12 },
   ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, procession: { on: 'road', r: 24 }, runaways: { on: 'road', r: 24 }, laststand: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
+  drill: { on: 'verge', r: 17, off: 11 }, potmakers: { on: 'verge', r: 16, off: 11 }, apiary: { on: 'verge', r: 16, off: 11 }, vigil: { on: 'verge', r: 16, off: 11 }, circle: { on: 'verge', r: 17, off: 11 }, pyre: { on: 'verge', r: 16, off: 11 },
+  crossfire: { on: 'road', r: 24 }, patrol: { on: 'road', r: 24 }, doorkeepers: { on: 'road', r: 22 },
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
   camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 19 }, dig: { on: 'track', r: 21 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 },
@@ -30,6 +32,14 @@ export const STORIES = {
   bargain: { first: ['brawl'], then: ['captives', 'ambush'], late: ['procession'], track: ['camp', 'dig'], end: ['taken'] },
   // the dead have come out of the hills, and the goblins who held this road are leaving it with whatever they can carry
   flight: { first: ['runaways'], then: ['hut', 'laststand'], late: ['laststand', 'hut', 'barricade'], track: ['barrow'], end: ['besieged'] },
+  // the goblins are getting ready for a war, and try themselves on the soldiers who still walk this road
+  war: { first: ['drill', 'potmakers'], then: ['patrol', 'crossfire', 'toll'], late: ['overlook', 'crossfire'], track: ['camp'], end: ['village'] },
+  // knights were buried along the road to keep it, and have begun to keep it again, against everybody
+  oath: { first: ['vigil', 'diggers'], then: ['doorkeepers', 'march'], late: ['hut', 'barricade'], track: ['barrow'], end: ['besieged'] },
+  // the dead walk here, and the sun cult has come to burn them. Whoever they meet on the way is asked which of the two they are
+  burning: { first: ['pyre', 'pickets'], then: ['circle', 'procession'], late: ['haulers', 'pyre'], track: ['dig', 'barrow'], end: ['taken', 'besieged'] },
+  // goblins have settled along a road that nobody claimed, keep bees and fell trees, and want no neighbours
+  settlers: { first: ['apiary', 'cutters'], then: ['brawl', 'potmakers', 'callers'], late: ['toll', 'apiary'], track: ['camp'], end: ['village'] },
 };
 
 /**

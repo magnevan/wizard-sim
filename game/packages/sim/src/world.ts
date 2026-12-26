@@ -604,7 +604,8 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 /** The way back to the graduation court (homecoming.ts): HS slots; what each who walks back with the party is at (WALK); how far along it everybody is; and the tick of its clock each group of lamps, and each seat's lantern, lit at. */
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
-export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; lamps: Uint8Array; heat: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+/** (`onward`: ticks the party has stood at a way out, and 1 if it came from another land. `fires`: 1 for each of the room's fires on the ground that Water or Cold has put out) */
+export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
 /**
  * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
  * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;
@@ -785,6 +786,8 @@ export interface PartyState {
   free?: boolean;
   /** Who was mended at the infirmary, by id (patients-roster.ts); missing, nobody. */
   saved?: string[];
+  /** From one generated land into the next (onward.ts): lists of whole numbers, 0 to 65535. */
+  road?: number[][];
 }
 
 /** The party, as data (undefined for a world that isn't a campaign area). */
@@ -1182,6 +1185,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     w.cheats.flags.set(opts.cheats.flags); w.cheats.runes.set(opts.cheats.runes);
     for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) fillSeat(w, i);
   }
+  if (opts.party) mode.bring?.(w, opts.party);
   return w;
 }
 

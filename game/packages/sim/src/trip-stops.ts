@@ -65,8 +65,8 @@ export const STOPS: readonly Stop[] = [
       ['cut-0', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['cut-2', ARCH.swarmer, 0, WORKS], ['watch', ARCH.caster, 0],
       ['cut-0', ARCH.shieldbearer, 1], ['cut-1', ARCH.swarmer, 1], ['cut-2', ARCH.grabber, 1, ROUND_YOU],
     ],
-    or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[6, ARCH.hornblower]], [[5, ARCH.beekeeper]]],
-    more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 1]],
+    or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[5, ARCH.beekeeper]]],
+    more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.caster, 1]],
   },
   {
     // in the woods inside the road's bend, on the track that cuts across it: who follows the road never has to come here
@@ -74,6 +74,7 @@ export const STOPS: readonly Stop[] = [
     who: [
       ['guard-0', ARCH.swarmer, GUARD], ['guard-1', ARCH.shieldbearer, GUARD],
       ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU], ['camp-4', ARCH.caster, CAMP], ['camp-5', ARCH.swarmer, CAMP],
+      ['camp-drum', ARCH.wardrum, CAMP],
     ],
     or: [[[2, ARCH.drummer], [6, ARCH.firepot]], [[7, ARCH.boltcart], [4, ARCH.shaman, EL.fire]], [[5, ARCH.carrier], [4, ARCH.shaman, EL.cold]], [[6, ARCH.beekeeper]]],
     more: [['camp-6', ARCH.swarmer, CAMP], ['chief', ARCH.brute, CAMP]],
@@ -87,7 +88,7 @@ export const STOPS: readonly Stop[] = [
       ['trap-0', ARCH.shieldbearer, 2], ['trap-1', ARCH.swarmer, 2], ['trap-2', ARCH.swarmer, 2, ROUND_YOU], ['trap-4', ARCH.swarmer, 2, ROUND_YOU],
     ],
     or: [[[3, ARCH.wheeler], [5, ARCH.caster]], [[4, ARCH.boltcart]], [[4, ARCH.firepot], [7, ARCH.drummer]]],
-    more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
+    more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.grabber, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
   },
   { id: 'town', at: 'town', name: 'the shadow town', crews: [], who: [], more: [] },
   {
@@ -97,6 +98,7 @@ export const STOPS: readonly Stop[] = [
     who: [
       ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
       ['raid-3', ARCH.swarmer, 1, ROUND_YOU], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1],
+      ['village-drum', ARCH.wardrum, 1],
     ],
     or: [[[4, ARCH.drummer], [6, ARCH.firepot]], [[5, ARCH.wheeler], [3, ARCH.caster]], [[6, ARCH.boltcart]]],
     more: [['raid-1', ARCH.swarmer, 0], ['raid-7', ARCH.grabber, 1, ROUND_YOU]],
@@ -109,9 +111,10 @@ export const STOPS: readonly Stop[] = [
     who: [
       ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.shieldbearer, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
       ['toll-gate-0', ARCH.swarmer, 1], ['toll-gate-1', ARCH.swarmer, 1, ROUND_YOU], ['toll-post-1', ARCH.grabber, 1, ROUND_YOU],
+      ['toll-drum', ARCH.wardrum, 0],
     ],
     or: [[[3, ARCH.boltcart]], [[1, ARCH.wheeler], [2, ARCH.swarmer]], [[3, ARCH.carrier], [4, ARCH.swarmer]], [[4, ARCH.drummer], [2, ARCH.swarmer]]],
-    more: [['toll-post-3', ARCH.swarmer, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
+    more: [['toll-post-3', ARCH.caster, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
   },
   {
     // a shaman who calls the others out of the wood, a few at a time, for as long as he stands, and mends those who hold you off him
@@ -121,7 +124,7 @@ export const STOPS: readonly Stop[] = [
       ['callers-1', ARCH.swarmer, 1], ['callers-2', ARCH.swarmer, 1, ROUND_YOU], ['callers-3', ARCH.swarmer, 1],
     ],
     or: [[[4, ARCH.firepot]], [[0, ARCH.shaman, EL.cold], [1, ARCH.wheeler]], [[0, ARCH.shaman, EL.fire]]],
-    more: [['callers-2', ARCH.grabber, 0, ROUND_YOU], ['callers-2', ARCH.swarmer, 1, ROUND_YOU]],
+    more: [['callers-2', ARCH.grabber, 0, ROUND_YOU], ['callers-2', ARCH.caster, 1]],
   },
   {
     // archers where the road climbs, behind shields. Once it has begun others come up the road behind you
@@ -130,7 +133,7 @@ export const STOPS: readonly Stop[] = [
       ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
       ['overlook-3', ARCH.swarmer, 1], ['overlook-4', ARCH.swarmer, 1], ['overlook-5', ARCH.grabber, 1],
     ],
-    or: [[[0, ARCH.boltcart], [1, ARCH.firepot]], [[2, ARCH.wheeler], [3, ARCH.wheeler]], [[4, ARCH.hornblower]]],
+    or: [[[0, ARCH.boltcart], [1, ARCH.firepot]], [[2, ARCH.wheeler], [3, ARCH.wheeler]]],
     more: [['overlook-2', ARCH.caster, 0], ['overlook-4', ARCH.swarmer, 1]],
   },
   // ---- the dead
@@ -141,7 +144,7 @@ export const STOPS: readonly Stop[] = [
       ['diggers-0', ARCH.swarmer, 0, WORKS], ['diggers-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['diggers-2', ARCH.swarmer, 0, WORKS], ['diggers-3', ARCH.grabber, 0],
       ...rising('diggers', 6, 1),
     ],
-    or: [[[3, ARCH.shieldbearer], [1, ARCH.firepot]], [[3, ARCH.hornblower]]],
+    or: [[[3, ARCH.shieldbearer], [1, ARCH.firepot]]],
     more: [['diggers-1', ARCH.swarmer, 0], ['diggers-grave-2', ARCH.skeleton, 1]],
   },
   {
@@ -297,22 +300,120 @@ export const STOPS: readonly Stop[] = [
     or: [[[4, ARCH.cultPriest, EL.shield]], [[0, ARCH.cultPriest, EL.life], [4, ARCH.cultPriest, EL.fire]]],
     more: [['procession', ARCH.cultist, 0], ['procession', ARCH.cultist, 1]],
   },
+  // ---- a war, an oath, a burning, and goblins who have settled
+  {
+    // goblins at a row of straw soldiers, and the big one who shouts at them
+    id: 'drill', at: 'drill', name: 'the goblins\' drill', crews: [{ sees: 9 }, { sees: 9, follows: { crew: 0, secs: 4 } }],
+    who: [
+      ['drill-0', ARCH.swarmer, 0, WORKS], ['drill-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['drill-2', ARCH.swarmer, 0, WORKS], ['drill-3', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['drill-4', ARCH.shieldbearer, 0],
+      ['drill-5', ARCH.brute, 1], ['drill-6', ARCH.caster, 1],
+    ],
+    or: [[[5, ARCH.carrier], [6, ARCH.swarmer]], [[4, ARCH.drummer], [6, ARCH.firepot]], [[5, ARCH.boltcart], [4, ARCH.wheeler]]],
+    more: [['drill-6', ARCH.caster, 1], ['drill-0', ARCH.swarmer, 0, WORKS], ['drill-5', ARCH.shieldbearer, 1]],
+  },
+  {
+    // they fill the pots that others throw, and throw them too
+    id: 'potmakers', at: 'potmakers', name: 'the goblins who fill the pots', crews: [{ sees: 10 }, { sees: 9, follows: { crew: 0, secs: 6 } }],
+    who: [
+      ['potmakers-0', ARCH.firepot, 0, WORKS], ['potmakers-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['potmakers-2', ARCH.firepot, 0, WORKS], ['potmakers-3', ARCH.shieldbearer, 0],
+      ['potmakers-4', ARCH.swarmer, 1], ['potmakers-5', ARCH.swarmer, 1, ROUND_YOU], ['potmakers-6', ARCH.firepot, 1],
+    ],
+    or: [[[3, ARCH.grabber], [6, ARCH.caster]], [[4, ARCH.shaman, EL.fire]], [[3, ARCH.wheeler], [5, ARCH.drummer]]],
+    more: [['potmakers-6', ARCH.firepot, 1], ['potmakers-4', ARCH.swarmer, 1, ROUND_YOU]],
+  },
+  {
+    // whoever minds the hives, and the others who have come for the honey
+    id: 'apiary', at: 'apiary', name: 'the goblins\' hives', crews: [{ sees: 10 }, { sees: 9, follows: { crew: 0, secs: 8 } }],
+    who: [
+      ['apiary-0', ARCH.beekeeper, 0], ['apiary-1', ARCH.swarmer, 0, WORKS], ['apiary-2', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['apiary-3', ARCH.shieldbearer, 0],
+      ['apiary-4', ARCH.caster, 1], ['apiary-5', ARCH.swarmer, 1],
+    ],
+    or: [[[4, ARCH.beekeeper], [3, ARCH.swarmer]], [[3, ARCH.wheeler], [5, ARCH.grabber]], [[4, ARCH.shaman, EL.life]]],
+    more: [['apiary-4', ARCH.beekeeper, 1], ['apiary-5', ARCH.swarmer, 1, ROUND_YOU]],
+  },
+  {
+    // two lookouts with the road between them. Once you are in it, others close it behind you
+    id: 'crossfire', at: 'crossfire', name: 'the archers on both sides', crews: [{ sees: 11 }, { sees: 8, comes: ['crossfire-from-0', 'crossfire-from-1'], follows: { crew: 0, secs: 9, heard: true } }],
+    who: [
+      ['crossfire-0', ARCH.caster, 0], ['crossfire-2', ARCH.caster, 0], ['crossfire-1', ARCH.caster, 0], ['crossfire-4', ARCH.shieldbearer, 0], ['crossfire-5', ARCH.shieldbearer, 0],
+      ['crossfire-4', ARCH.swarmer, 1], ['crossfire-5', ARCH.swarmer, 1, ROUND_YOU], ['crossfire-6', ARCH.grabber, 1],
+    ],
+    or: [[[0, ARCH.firepot], [1, ARCH.firepot]], [[3, ARCH.boltcart], [2, ARCH.swarmer]], [[3, ARCH.wheeler], [4, ARCH.wheeler], [7, ARCH.swarmer]]],
+    more: [['crossfire-3', ARCH.caster, 0], ['crossfire-6', ARCH.swarmer, 1]],
+  },
+  {
+    // two soldiers who walked beside a wagon, and goblins who want it: from the front, and then from behind as well
+    id: 'patrol', at: 'patrol', name: 'the soldiers with the wagon', with: [['patrol-held-0', ARCH.soldier], ['patrol-held-1', ARCH.soldier]],
+    crews: [
+      { sees: 12, near: 20 }, { sees: 12, comes: ['patrol-from-0', 'patrol-from-1'], follows: { crew: 0, secs: 9 } },
+      { sees: 12, comes: ['patrol-behind-0', 'patrol-behind-1'], follows: { crew: 1, secs: 12 } },
+    ],
+    who: [
+      ['patrol-0', ARCH.swarmer, 0], ['patrol-1', ARCH.swarmer, 0, ROUND_YOU], ['patrol-2', ARCH.shieldbearer, 0], ['patrol-3', ARCH.caster, 0],
+      ['patrol-0', ARCH.swarmer, 1], ['patrol-1', ARCH.swarmer, 1], ['patrol-2', ARCH.caster, 1], ['patrol-3', ARCH.grabber, 1, ROUND_YOU],
+      ['patrol-0', ARCH.brute, 2], ['patrol-1', ARCH.swarmer, 2],
+    ],
+    or: [[[8, ARCH.carrier], [3, ARCH.swarmer]], [[3, ARCH.firepot], [2, ARCH.wheeler]], [[6, ARCH.shaman, EL.cold], [8, ARCH.shieldbearer]]],
+    more: [['patrol-2', ARCH.swarmer, 0], ['patrol-3', ARCH.swarmer, 1], ['patrol-2', ARCH.caster, 2]],
+  },
+  {
+    // one dead knight at one grave. While he stands, those buried round it stand up with him
+    id: 'vigil', at: 'vigil', name: 'the knight who watches a grave', crews: [{ sees: 8 }, { sees: 9, rises: true, follows: { crew: 0, secs: 5 }, again: { every: 11, most: 3, by: [0] } }],
+    who: [['vigil-0', ARCH.deadKnight, 0], ...rising('vigil', 5, 1)],
+    or: [[[0, ARCH.necromancer, EL.cold]], [[0, ARCH.necromancer, EL.fire], [1, ARCH.deadKnight]]],
+    more: [['vigil-grave-5', ARCH.skeleton, 1], ['vigil-1', ARCH.skeleton, 0, ROUND_YOU]],
+  },
+  {
+    // the gate of the old road and those who kept it: one knight at first, and the other once he hears it
+    id: 'doorkeepers', at: 'doorkeepers', name: 'the keepers of the old gate', crews: [{ sees: 9 }, { sees: 9, follows: { crew: 0, secs: 11 } }, { sees: 9, rises: true, follows: { crew: 0, secs: 7 } }],
+    who: [
+      ['doorkeepers-0', ARCH.deadKnight, 0], ['doorkeepers-2', ARCH.skeleton, 0], ['doorkeepers-3', ARCH.skeleton, 0, ROUND_YOU],
+      ['doorkeepers-1', ARCH.deadKnight, 1], ...rising('doorkeepers', 4, 2),
+    ],
+    or: [[[3, ARCH.necromancer, EL.cold]]],
+    more: [['doorkeepers-4', ARCH.skeleton, 0], ['doorkeepers-grave-4', ARCH.skeleton, 2], ['doorkeepers-grave-5', ARCH.skeleton, 2, ROUND_YOU]],
+  },
+  {
+    // the cult at its song, each priest with something else in hand
+    id: 'circle', at: 'circle', name: 'the cult\'s circle', crews: [{ sees: 9 }, { sees: 9, follows: { crew: 0, secs: 4 } }],
+    who: [
+      ['circle-3', ARCH.cultist, 0], ['circle-4', ARCH.cultist, 0, ROUND_YOU], ['circle-5', ARCH.cultist, 0],
+      ['circle-0', ARCH.cultPriest, 1, 0, EL.fire], ['circle-1', ARCH.cultPriest, 1, 0, EL.shield], ['circle-6', ARCH.cultBruiser, 1],
+    ],
+    or: [[[4, ARCH.cultPriest, EL.life]], [[3, ARCH.cultPriest, EL.shield], [4, ARCH.cultPriest, EL.life], [0, ARCH.cultBruiser]]],
+    more: [['circle-2', ARCH.cultPriest, 1, 0, EL.life], ['circle-3', ARCH.cultist, 0], ['circle-4', ARCH.cultist, 1]],
+  },
+  {
+    // the cult burning the dead who walked here. Some of those weren't finished yet
+    id: 'pyre', at: 'pyre', name: 'the cult burning the dead', crews: [{ sees: 9 }, { sees: 9, rises: true, follows: { crew: 0, secs: 8 } }],
+    who: [
+      ['pyre-0', ARCH.cultist, 0, WORKS], ['pyre-1', ARCH.cultist, 0, WORKS | ROUND_YOU], ['pyre-2', ARCH.cultPriest, 0, 0, EL.fire], ['pyre-3', ARCH.cultist, 0], ['pyre-4', ARCH.cultBruiser, 0],
+      ...rising('pyre', 4, 1),
+    ],
+    or: [[[2, ARCH.cultPriest, EL.shield], [3, ARCH.cultPriest, EL.fire]], [[4, ARCH.cultist], [3, ARCH.cultPriest, EL.life]]],
+    more: [['pyre-3', ARCH.cultist, 0, ROUND_YOU], ['pyre-grave-4', ARCH.skeleton, 1]],
+  },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
 export const dealt = (room: string, what: string): number => { const s = `${room}/${what}`; let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
 const casts: Record<string, readonly Stop[]> = {};
+/** A village's stop in a land that has more than one: its people stand at markers with the stop's name before them (tools/wilds/places.mjs). */
+function ofItsOwn(s: Stop): Stop {
+  const own = (at: string): string => (/^(raid|villager)/.test(at) ? `${s.id}-${at}` : at), place = (p: Place): Place => [own(p[0]), p[1], p[2], p[3], p[4]];
+  return { ...s, out: s.out && own(s.out), who: s.who.map(place), more: s.more.map(place), crews: s.crews.map((c) => ({ ...c, comes: c.comes?.map(own) })), ...(s.runner ? { runner: { ...s.runner, to: own(s.runner.to) } } : {}) };
+}
 /**
  * STOPS as they are cast on the road of `room`. Two roads with the same stop needn't have the same people there: a land dealt from a
  * seed takes any of a stop's casts by its name, the prepared roads the first other one, and the first road ever played stays as it was.
  */
-export function castFor(room: string): readonly Stop[] {
+export function castFor(room: string, has: (marker: string) => boolean = () => false): readonly Stop[] {
   let all = casts[room];
   if (!all) {
     all = STOPS.map((s) => {
       const n = !s.or || room === 'trip' ? 0 : /^trip\d$/.test(room) ? 1 : dealt(room, s.id) % (s.or.length + 1);
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
-    });
+    }).map((s) => (has(`${s.id}-raid-0`) ? ofItsOwn(s) : s));
     casts[room] = all;
   }
   return all;

@@ -10,7 +10,7 @@ import { BANK } from './bank.gen';
 import { AudioEngine } from './engine';
 import { spellSoundOf } from './director';
 import {
-  ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
+  ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeCry, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
   composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked,
   composeArrow, composeVineBreak, composeVineHit, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
@@ -132,11 +132,12 @@ export const ITEMS: readonly Item[] = [
   { id: 'hit-heavy', group: 'bodies', title: 'Heavy hit', blurb: 'A big blow.', steps: (r) => [once(composeHit(null, 20, r))] },
   { id: 'hit-fire', group: 'bodies', title: 'Burning hit', blurb: 'A blow with Fire on it.', steps: (r) => [once(composeHit('fire', 10, r))] },
   { id: 'heal', group: 'bodies', title: 'Healed', blurb: 'A touch of Life landing.', steps: (r) => [once(composeHeal(r))] },
-  { id: 'death-small', group: 'bodies', title: 'Goblin death', blurb: 'A small enemy, killed by Cold.', steps: (r) => [once(composeDeath('small', 'cold', r))] },
-  { id: 'death-big', group: 'bodies', title: 'Brute death', blurb: 'The big one going down.', steps: (r) => [once(composeDeath('big', null, r))] },
+  { id: 'death-small', group: 'bodies', title: 'Goblin death', blurb: 'A small enemy, killed by Cold.', steps: (r) => [once(composeDeath('swarmer', 'cold', r))] },
+  { id: 'death-big', group: 'bodies', title: 'Brute death', blurb: 'The big one going down.', steps: (r) => [once(composeDeath('brute', null, r))] },
   { id: 'downed', group: 'bodies', title: 'Wizard downed', blurb: 'One of you is out.', steps: () => [once(composeDowned())] },
   { id: 'foot-stone', group: 'bodies', title: 'Footsteps on stone', blurb: 'A wizard walking; random clip and pitch each step.', steps: (r) => [0, 0.34, 0.68, 1.02, 1.36].map((at) => { const p = composeFootstep(r); for (const y of p.layers) y.rate *= jitter(r).rate; return once(p, at); }) },
-  { id: 'foot-brute', group: 'bodies', title: 'Brute footsteps', blurb: 'Slower and much heavier.', steps: (r) => [0, 0.6, 1.2].map((at) => once(composeFootstep(r, true), at)) },
+  { id: 'cries', group: 'bodies', title: 'Goblins charge', blurb: 'What they call out as they come through a portal; the last is a brute.', steps: (r) => [once(composeCry('goblin', 0, 1, 0)), once(composeCry('goblin', 3, 1.05, 0), 1.2), once(composeCry('goblin', 1, 0.96, 0), 2.6), once(composeCry('brute', 0, 1, 0), 4), once(composeHit(null, 8, r, true, false, 'swarmer'), 5.6)] },
+  { id: 'foot-brute', group: 'bodies', title: 'Brute footsteps', blurb: 'Slower and much heavier.', steps: (r) => [0, 0.6, 1.2].map((at) => once(composeFootstep(r, 'brute'), at)) },
   { id: 'wall-break', group: 'bodies', title: 'Rock wall breaks', blurb: 'A wall giving way.', steps: (r) => [once(composeRockBreak(r))] },
   { id: 'blink', group: 'bodies', title: 'Blink', blurb: 'A pop and a flutter.', steps: () => [once(composeBlink())] },
 

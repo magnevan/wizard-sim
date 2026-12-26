@@ -1,6 +1,6 @@
 /** The sounds of the opening's second half (audio/set-pieces.ts), against the real opening. */
 import { describe, expect, it } from 'vitest';
-import { CF, EV, FIGHT, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, lanternAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
+import { ARCH, BAY, BS_BEND, CF, EL, EV, ICE_PHASE, IS, KIND, LAMP_PHASE, MAIN_PHASE, MAX_SEATS, STORM_EDGES, inlandAt, mainGateAt, waveEvery, westLamps, FIGHT, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, lanternAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
 import { LETTER } from '../src/letter-beats';
 import { SetPieces, hushed } from '../src/audio/set-pieces';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
@@ -196,7 +196,77 @@ it('coming home, the lantern has its own sound in place of graduation\'s chime, 
   expect(mine.gain).toBeGreaterThan(theirs.gain * 1.5);
 });
 
+const named = (p: SetPieces, w: World, me = 0): string[] => p.step(w, me).map((b) => b.make().name);
+
+describe('what was approved on 2026-12-26', () => {
+  it('the crystal goes dark once', () => {
+    const w = opening('lighthouse'), p = new SetPieces(seeded(1)), l = w.lamp!.state;
+    named(p, w);
+    l[LS.phase] = LAMP_PHASE.flash;
+    expect(named(p, w)).toEqual(['crystal:flash']); expect(named(p, w)).toEqual([]);
+  });
+  it('each knock on the ring rings one higher in its row, takes the place of the rock\'s landing, and the last is quieter', () => {
+    const w = opening('court'), p = new SetPieces(seeded(1)), r = w.ring!.state;
+    go(w); p.step(w);
+    const knock = (): { clip: string; gain: number; over?: number } => { r[RS.steps]++; const b = p.step(w)[0], l = b.make().layers[0]; return { clip: l.clip, gain: l.gain, over: b.over }; };
+    const first = knock(), second = knock();
+    r[RS.phase] = RING_PHASE.rises; const last = knock();
+    expect([first.clip, second.clip, last.clip]).toEqual(['ring-clang-1', 'ring-clang-2', 'ring-clang-3']);
+    expect(first.over).toBeGreaterThan(0); expect(last.gain).toBeLessThan(first.gain);
+  });
+  it('the main gate groans open once', () => {
+    const w = opening('main-gate'), p = new SetPieces(seeded(1));
+    named(p, w);
+    w.mainGate!.state[0] = MAIN_PHASE.push;
+    expect(named(p, w)).toContain('gate:open'); expect(named(p, w)).toEqual([]);
+  });
+  it('the store\'s doors meet as they do in the picture', () => {
+    const w = opening('store'), p = new SetPieces(seeded(1)), st = w.ice!.state;
+    st[IS.phase] = ICE_PHASE.store; st[IS.haul] = 0;
+    let at = -1;
+    for (let t = 0; t < T(3); t++) { st[IS.since] = t; if (named(p, w).includes('doors:shut')) { expect(at).toBe(-1); at = t; } }
+    // (the clip's knock comes 0.75 s in)
+    expect(at / T(1) + 0.75).toBeCloseTo(BAY.doors.waits + BAY.doors.swings, 1);
+  });
+  it('waves are heard one by one where they come in, at their own pace, and nowhere else', () => {
+    const w = opening('lighthouse'), p = new SetPieces(seeded(1)), [x, y] = lampAt(w);
+    // the wet saddle of the rock: the nearest floor to the tower that the sea reaches
+    let spot: [number, number] | null = null;
+    for (let d = 0; d < 40 && !spot; d++) for (let a = 0; a < 32 && !spot; a++) { const q: [number, number] = [x + d * Math.cos(a / 5), y + d * Math.sin(a / 5)]; if (inlandAt(w, ...q, STORM_EDGES.saddle)) spot = q; }
+    expect(spot).not.toBeNull();
+    const at: number[] = [];
+    for (let t = 0; t < T(30); t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; put(w, ...spot!); go(w); put(w, ...spot!); if (named(p, w).includes('sea:wave')) at.push(t); }
+    expect(at.length).toBeGreaterThan(2);
+    for (let n = 1; n < at.length; n++) expect(Math.abs(at[n] - at[n - 1] - waveEvery())).toBeLessThan(T(0.5));
+    put(w, x + 300, y); const far = new SetPieces(seeded(1)); far.step(w);
+    for (let t = 0; t < T(10); t++) { go(w); put(w, x + 300, y); expect(named(far, w)).not.toContain('sea:wave'); }
+  });
+  it('the road\'s lamps go out one after another, and coming back on is no such sound', () => {
+    const w = opening('bend'), p = new SetPieces(seeded(1)), st = w.bend!.state;
+    st[BS_BEND.out] = 0; st[BS_BEND.back] = 0; p.step(w);
+    st[BS_BEND.out] = 1; const [b] = p.step(w);
+    expect([b.make().name, b.x, b.y]).toEqual(['lamp:out', ...westLamps(w.def)[0]]);
+    st[BS_BEND.back] = 1; expect(named(p, w)).toEqual([]);
+  });
+  it('the soldiers are heard coming once the wide portal is hauled open', () => {
+    const w = opening('court'), p = new SetPieces(seeded(1)), c = w.court!.state;
+    go(w); c[CF.phase] = FIGHT.widens; c[CF.t] = 0; c[CF.friends] = MAX_SEATS + 6; p.step(w);
+    c[CF.t] = T(1); expect(named(p, w)).toEqual([]);
+    c[CF.t] = T(1.2); expect(named(p, w)).toEqual(['soldiers']); expect(named(p, w)).toEqual([]);
+  });
+});
+
 describe('through the director', () => {
+  it('a goblin\'s own blow, a brute\'s feet and a caster\'s spell have their own sounds', () => {
+    const plays: string[] = [], sink: SoundSink = { ready: true, play: (p: Plan) => { plays.push(...p.layers.map((l) => l.clip)); }, loop() {}, place() {}, stop() {}, dip() {}, setEnv() {}, ambience() {}, mute() {} };
+    const w = opening('court'), d = new SoundDirector(sink, seeded(1)), i = MAX_SEATS + 3, [x, y] = [w.bodies.x[0], w.bodies.y[0]];
+    go(w);
+    w.bodies.kind[i] = KIND.enemy; w.bodies.hp[i] = 10; w.bodies.arch[i] = ARCH.swarmer; w.bodies.x[i] = x + 1; w.bodies.y[i] = y;
+    w.events = [{ tick: 1, kind: 'hit', who: 0, src: i, x, y, amount: 8, look: 0 }, { tick: 1, kind: 'note', ev: EV.castBegins, who: i, x: x + 1, y, look: EL.fire }];
+    d.afterStep(w, (s) => s === 0); d.frame(w, near(w), 1);
+    expect(plays.some((c) => /^goblin-hit-/.test(c))).toBe(true);
+    expect(plays).toContain('caster-fire');
+  });
   const listen = () => {
     const plays: { name: string; muffle: number }[] = [], loops = new Map<string, number>(), dips: true[] = [], mutes: boolean[] = [];
     const sink: SoundSink = { ready: true, play: (p: Plan, at) => { plays.push({ name: p.name, muffle: at.lowpass }); }, loop: (id, _p, at) => { loops.set(id, at.lowpass); }, place() {}, stop() {}, dip: () => { dips.push(true); }, setEnv() {}, ambience() {}, mute: (on) => { mutes.push(on); } };

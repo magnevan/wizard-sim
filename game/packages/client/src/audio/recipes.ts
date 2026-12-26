@@ -10,6 +10,7 @@
  */
 import { COLD_KIT, LIFE_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
+import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
 import { INF, realOf } from '../infusion-beats';
 
 export interface Layer {
@@ -274,15 +275,20 @@ export function composeInteraction(kind: Interaction, rand: Rand = Math.random):
   }
 }
 
-export const DEATH_KINDS = ['small', 'big', 'wizard'] as const;
+const said = (name: string, [clip, n, gain]: Takes, rand: Rand, wet = 0): Plan => one(name, take(clip, n, rand), gain, 1, wet);
 
-/** A body's blow: flesh, and the element on it if there is one. `blade`: a sword's cut, with no bell from its Sigil. */
-export function composeHit(el: ElementName | null, amount: number, rand: Rand = Math.random, punched = true, blade = false): Plan {
+/** An enemy's own voice, where it has one. */
+const voiceOf = (kind: EnemyKind | null): Voice | null => (kind && kind in VOICES ? VOICES[kind as keyof typeof VOICES] : null);
+
+/** A body's blow: flesh, and the element on it if there is one. `blade`: a sword's cut, with no bell from its Sigil. `by`: the enemy whose blow it is, club or shield. */
+export function composeHit(el: ElementName | null, amount: number, rand: Rand = Math.random, punched = true, blade = false, by: EnemyKind | null = null): Plan {
   const big = amount >= 12;
   if (blade) {
     const cut: Layer = { clip: pick(['sword-hit-1', 'sword-hit-2', 'sword-hit-3'], rand), gain: big ? 0.75 : 0.6, rate: big ? 0.88 : 1, at: 0, attack: 0.002, hold: 0, release: 0.05 };
     return { name: `hit:blade:${el ?? 'plain'}`, layers: [cut, ...(el && el !== 'sigil' ? composeHit(el, amount, rand, false).layers : [])], wet: 0 };
   }
+  const club = !el && punched ? voiceOf(by) : null;
+  if (club) return said('hit:plain', club.hit, rand);
   const punch = pick(big ? ['punch-heavy-1', 'punch-heavy-2', 'punch-heavy-3'] : ['punch-1', 'punch-2', 'punch-3'], rand);
   const layers: Layer[] = punched ? [{ clip: punch, gain: big ? 0.8 : 0.55, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05 }] : [];
   if (el) {
@@ -313,13 +319,11 @@ export function composeHeal(rand: Rand = Math.random): Plan {
   return kitPlan('kit:tick', k?.length ? k : LIFE_KIT.tick, rand);
 }
 
-/** A body dying: its voice, the fall, and the element that killed it (never Sigil's bell). */
-export function composeDeath(kind: typeof DEATH_KINDS[number], el: ElementName | null, rand: Rand = Math.random): Plan {
-  const growl = pick(kind === 'big' ? ['growl-big-1', 'growl-big-2'] : ['growl-1', 'growl-2', 'growl-3', 'growl-4'], rand);
-  const layers: Layer[] = [{ clip: growl, gain: 0.7, rate: kind === 'big' ? 0.8 : 1.35, rateTo: kind === 'big' ? 0.55 : 0.9, at: 0, attack: 0.004, hold: 0, release: 0.1 }];
-  layers.push({ clip: kind === 'big' ? 'boom-2' : 'punch-heavy-2', gain: kind === 'big' ? 0.5 : 0.5, rate: 1, at: 0.02, attack: 0.002, hold: 0, release: 0.08 });
-  if (el && el !== 'sigil') layers.push({ clip: pick(ELEMENTS[el].impact, rand), gain: 0.5, rate: ELEMENTS[el].rate, at: 0, attack: 0.002, hold: 0, release: 0.06 });
-  return { name: `death:${kind}`, layers, wet: 0.04 };
+/** A body dying: its voice and its fall, and the element that killed it (never Sigil's bell). */
+export function composeDeath(kind: EnemyKind, el: ElementName | null, rand: Rand = Math.random): Plan {
+  const p = said(`death:${kind}`, (voiceOf(kind) ?? VOICES.swarmer).die, rand, 0.04);
+  if (el && el !== 'sigil') p.layers.push({ clip: pick(ELEMENTS[el].impact, rand), gain: 0.5, rate: ELEMENTS[el].rate, at: 0, attack: 0.002, hold: 0, release: 0.06 });
+  return p;
 }
 
 /** The n-th of graduation's lanterns catching: a little lighter for each seat (sim teaching.ts). why: design/2026-12-22-lanterns-catch */
@@ -327,9 +331,9 @@ export const composeBench = (n: number): Plan => one('bench', 'lantern-light', 0
 
 export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5], ['punch-heavy-1', 0.7]);
 
-export const composeFootstep = (rand: Rand = Math.random, heavy = false): Plan => {
-  const clip = pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand);
-  return one('foot', clip, heavy ? 0.7 : 0.42, heavy ? 0.6 : 1, 0);
+export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null): Plan => {
+  const step = voiceOf(by)?.step;
+  return step ? said('foot', step, rand) : one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
 };
 
 export const ENEMY_KINDS = ['swarmer', 'brute', 'shieldbearer', 'caster', 'grabber', 'imp'] as const;
@@ -337,27 +341,26 @@ export type EnemyKind = typeof ENEMY_KINDS[number];
 
 /** An enemy's telegraph: heard as the wind-up begins. */
 export function composeTelegraph(kind: EnemyKind, rand: Rand = Math.random): Plan {
+  const v = voiceOf(kind);
+  if (v) return said(`tell:${kind}`, v.windup, rand);
   const g = pick(['growl-1', 'growl-2', 'growl-3', 'growl-4'], rand);
-  switch (kind) {
-    case 'swarmer': return one('tell:swarmer', g, 0.3, 1.5);
-    case 'brute': return many('tell:brute', 0.03, [pick(['growl-big-1', 'growl-big-2'], rand), 0.8, 0.8], ['y-rise', 0.18, 0.5]);
-    case 'shieldbearer': return many('tell:shield', 0, [g, 0.32, 0.95], ['shield-hit-3', 0.2, 0.8]);
-    case 'caster': return many('tell:archer', 0, ['y-whoosh-short', 0.1, 0.5], ['y-string', 0.14, 0.7]);
-    case 'grabber': return one('tell:grabber', g, 0.45, 1.15);
-    case 'imp': return many('tell:imp', 0, [g, 0.26, 1.9], ['fire-burst-3', 0.18, 1.5]);
-  }
+  return kind === 'imp' ? many('tell:imp', 0, [g, 0.26, 1.9], ['fire-burst-3', 0.18, 1.5]) : one('tell:grabber', g, 0.45, 1.15);
 }
 
 /** An enemy's blow leaving it: the strike or release. What it hits has its own sound. */
 export function composeStrike(kind: EnemyKind, rand: Rand = Math.random): Plan {
-  switch (kind) {
-    case 'swarmer': return many('strike:swarmer', 0, ['y-whoosh-short', 0.42, 1.25], [pick(['chop-1', 'cloth-1'], rand), 0.4, 1.1]);
-    case 'brute': return many('strike:brute', 0.05, ['y-whoosh', 0.5, 0.75], ['y-sub', 0.5]);
-    case 'shieldbearer': return many('strike:shield', 0.02, ['shield-hit-2', 0.65, 0.8], ['punch-heavy-3', 0.45]);
-    case 'caster': return many('strike:archer', 0, ['y-string', 0.65], ['y-whoosh-short', 0.3, 1.5]);
-    case 'grabber': return many('strike:grabber', 0, ['y-whoosh', 0.55, 1.1], ['cloth-2', 0.4]);
-    case 'imp': return many('strike:imp', 0, ['fire-burst-2', 0.6, 1.3], ['y-whoosh-short', 0.3, 1.4]);
-  }
+  const v = voiceOf(kind);
+  if (v) return said(`strike:${kind}`, v.swing, rand);
+  return kind === 'imp' ? many('strike:imp', 0, ['fire-burst-2', 0.6, 1.3], ['y-whoosh-short', 0.3, 1.4]) : many('strike:grabber', 0, ['y-whoosh', 0.55, 1.1], ['cloth-2', 0.4]);
+}
+
+/** Who charges out of a portal with a cry of his own. */
+export const cryOf = (kind: EnemyKind | undefined): keyof typeof CRIES | null => (kind === 'swarmer' || kind === 'brute' ? (kind === 'brute' ? 'brute' : 'goblin') : null);
+/** A charge cry (cries.ts picks the take, its pitch and when): `wait` s from now. */
+export function composeCry(who: keyof typeof CRIES, n: number, rate = 1, wait = 0): Plan {
+  const { clip, gains } = CRIES[who], p = one(`cry:${who}`, `${clip}-${n + 1}`, gains[n], rate, 0.03);
+  p.layers[0].at = wait;
+  return p;
 }
 
 export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash', 'miss', 'knock'] as const;
@@ -609,6 +612,27 @@ export const composePortalSnap = (rand: Rand = Math.random): Plan => one('portal
 export const composeLetterLift = (): Plan => one('letter:lift', 'letter-lift', 0.3);
 export const composeLetterOpen = (): Plan => one('letter:open', 'letter-open', 0.9);
 /** Your lantern catching, as you come home to it; a friend's is quieter (director.ts). */
+/** The lighthouse's source goes dark: its buzz climbs, blows and falls away as glass. */
+export const composeCrystalFlash = (): Plan => { const p = one('crystal:flash', 'crystal-flash', 1.35); p.layers[0].fixedRate = true; return p; };
+/** Earth knocks the court's ring a step further round: rock on heavy bronze, `n` from 1. The last knock is lower in the mix: the landing is the sound. */
+export const composeRingClang = (n: number, final = false): Plan => one('ring:clang', `ring-clang-${clamp(n, 1, 3)}`, final ? 0.8 : 1.6);
+/** The main gate pushed open on the snow, and the first gust through it. */
+export const composeGateOpen = (): Plan => many('gate:open', 0, ['gate-open', 1.2], ['gust', 0.6, 1, 0.5]);
+/** The store's two frozen doors swing to; they meet 0.75 s in. */
+export const composeDoorsShut = (): Plan => { const p = one('doors:shut', 'doors-shut', 1.12); p.layers[0].fixedRate = true; return p; };
+/** A wave washing in over the quay's stones, and draining. */
+export const composeWave = (rand: Rand = Math.random): Plan => one('sea:wave', take('wave', 3, rand), 0.62);
+/** One of the west road's lamps goes out. */
+export const composeLampOut = (rand: Rand = Math.random): Plan => one('lamp:out', take('lamp-out', 3, rand), 0.7);
+/** The soldiers you helped come running. */
+export const composeSoldiers = (): Plan => one('soldiers', 'soldiers-come', 1.3);
+/** An enemy's pane of glass: struck, burst, and raised. */
+export const composePaneHit = (rand: Rand = Math.random): Plan => one('pane:hit', take('glass-hit', 3, rand), 1);
+export const composePaneBurst = (): Plan => one('pane:burst', 'glass-burst', 1.17);
+export const composePaneUp = (): Plan => one('pane:up', 'glass-up', 0.8);
+/** A goblin caster begins: what he is about to cast, before it comes. */
+export const composeCaster = (el: 'fire' | 'cold' | 'life' | 'shield'): Plan => one(`tell:caster:${el}`, `caster-${el}`, { fire: 1.23, cold: 1.1, life: 0.9, shield: 0.95 }[el]);
+
 export const composeLanternHome = (): Plan => one('lantern:home', 'lantern-home', 1);
 
 /** Every clip a plan can name, so the tests can hold the bank to it. */

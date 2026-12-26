@@ -609,7 +609,7 @@ export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; m
  * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
  * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;
  * per trap what it is, where, and how many it has caught, or that it has rung; per seat whether last night's meal still holds, and the runes of each element that nights have given them; how dark the screen is, 0 to 1;
- * per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; and the share of the road walked at the last morning.
+ * per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; the share of the road walked at the last morning, and the hour they came into this land with.
  */
 export interface Night {
   state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array;

@@ -1,6 +1,6 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
-import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, NO_INPUT, NS, campAhead, campAsker, nightBed, nightFire, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, trapAt, TRAPS, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, trapAt, TRAPS, type PlayerInput, type Room, type World } from '../src';
 import { wayTo } from '../src/nav';
 import { foes as everybody, room as roomOf } from './trip-walk';
 
@@ -331,5 +331,47 @@ describe('the night', () => {
     w.bodies.x[0] = f.x + 9; w.bodies.y[0] = f.y; say(w, 0);
     for (let t = 0; t < T(NIGHT.walks) + 2; t++) { if (w.night!.sit[0] === SIT.goes) { w.bodies.x[0] = f.x + 9; w.bodies.y[0] = f.y; } go(w, 1); }
     expect([w.night!.sit[0], off(w, 0, at) < 0.1]).toEqual([SIT.sits, true]);
+  });
+});
+
+describe('on to another land', () => {
+  it('takes the hour, the meal and the attuned runes along, and leaves the camp', () => {
+    const w = camp(2), bells = packHas(w, 'bell'), food = packHas(w, 'provisions');
+    does(w, 0, CAMP_SAY.cook); does(w, 1, CAMP_SAY.attune + EL.fire);
+    sleep(w); expect(nightLets(w)).toBe(false);
+    nightLeave(w); expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
+    kill(w); go(w, DAWN);
+    expect([nightPhase(w), nightLets(w)]).toEqual([NIGHT_PHASE.morning, true]);
+    nightLeave(w);
+    const list = nightCarry(w), on = roomOf(2, undefined, 5, 'trip5'), most = runeMax(on, 1, EL.fire), hour = w.day!.pos[0];
+    expect([nightPhase(w), packHas(w, 'bell'), packHas(w, 'provisions')]).toEqual([NIGHT_PHASE.cold, bells, food - 1]);
+    expect(list.every((v) => Number.isInteger(v) && v >= 0 && v <= 65535)).toBe(true);
+    nightBring(on, JSON.parse(JSON.stringify(list)));
+    expect([runeMax(on, 1, EL.fire) - most, on.night!.gift[EL.fire - 1], on.night!.fed[0], nightPhase(on)]).toEqual([NIGHT.attunes, 0, 1, NIGHT_PHASE.cold]);
+    expect(on.day!.pos[0]).toBeCloseTo(hour, 2);
+  });
+
+  it('packs up a camp that nobody has slept at, with all that was laid and put in the pot', () => {
+    const w = camp(1), food = packHas(w, 'provisions'), bells = packHas(w, 'bell');
+    does(w, 0, CAMP_SAY.cook); lay(w, 0, HOLD.bell, { x: 0, y: 0 });
+    expect(packHas(w, 'provisions')).toBe(food - 1);
+    nightLeave(w);
+    expect([nightPhase(w), packHas(w, 'provisions'), packHas(w, 'bell')]).toEqual([NIGHT_PHASE.cold, food, bells + 1]);
+  });
+
+  it('is never earlier there than the hour they came with, until they have slept', () => {
+    const w = roomOf(1, undefined, 3, 'trip4'), on = roomOf(1, undefined, 3, 'trip4');
+    w.day!.pos[0] = HOUR.dusk; nightBring(on, nightCarry(w));
+    stand(on, 'way-1', 1); go(on, T(15));
+    expect(on.day!.pos[0]).toBe(HOUR.dusk);
+    expect(make(on, 1)).toBe(true);
+    sleep(on, 1); kill(on); go(on, DAWN + T(NIGHT.day * 3) + 5);
+    expect(on.day!.pos[0]).toBeLessThan(HOUR.sunset);
+  });
+
+  it('leaves out a list that is none', () => {
+    const w = roomOf(1, undefined, 3, 'trip4'), was = hashWorld(w), good = nightCarry(w);
+    for (const bad of [[], [1], good.slice(1), good.map(() => -1), good.map(() => 0.5), good.map(() => NaN)]) nightBring(w, bad);
+    expect([hashWorld(w), good.length]).toEqual([was, 1 + MAX_SEATS * (1 + N_EL)]);
   });
 });

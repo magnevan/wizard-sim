@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { daysShare, newNight, nightHands, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
+import { cameAt, daysShare, newNight, nightHands, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -621,6 +621,7 @@ function tickHour(w: World): void {
   if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
+  due = Math.max(due, cameAt(w));
   // (back to the road's hour where a camp was left with nobody having slept: its evening goes again)
   const p = w.day!.pos;
   p[0] = p[0] > due ? Math.max(due, p[0] - 1 / T(TRIP.hourBack)) : Math.min(due, p[0] + 1 / T(TRIP.hourTakes));

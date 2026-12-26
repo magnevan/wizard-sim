@@ -212,7 +212,7 @@ function frame(s: Site, w: Wall, l: Extract<Look['walls'], { kind: 'frame' }>, z
 function surround(s: Site, w: Wall, h: Placed, look: Look, wall: number, rnd: Rnd): { wood: Face[]; rough: Face[] } {
   const o = look.openings, wood: Face[] = [], rough: Face[] = [], [x0, z0] = h.shape[0], x1 = h.shape[1][0], z1 = Math.max(...h.shape.map((p) => p[1])), wo: V3 = [w.n[0], w.n[1], 0], c = o.casing, p = wall + 0.05, door = h.o.kind !== 'window', tint = () => shade(o.tints, 'wood', rnd, 0.12);
   // (under a low roof the head comes down over the opening's top rather than through the roof; the posts lap the opening's edge)
-  const head = Math.min(z1 + c * 0.6, s.under(w, (x0 + x1) / 2, p + 0.1) - c * 0.7), lap = 0.015, deep = p + 0.12, bar = (t0: number, a: number, t1: number, b: number, wide: number, by = 0) => wood.push(...beam(w.at(t0, a, by + p - deep / 2), w.at(t1, b, by + p - deep / 2), wide, deep, wo, tint(), rnd));
+  const head = Math.min(z1 + c * 0.6, s.under(w, (x0 + x1) / 2, p + 0.1) - c * 0.7), lap = 0.03, deep = p + h.o.depth, bar = (t0: number, a: number, t1: number, b: number, wide: number, by = 0) => wood.push(...beam(w.at(t0, a, by + p - deep / 2), w.at(t1, b, by + p - deep / 2), wide, deep, wo, tint(), rnd));
   bar(x0 - c / 2 + lap, z0 - (door ? 0 : 0.02), x0 - c / 2 + lap, head, c); bar(x1 + c / 2 - lap, z0 - (door ? 0 : 0.02), x1 + c / 2 - lap, head, c);
   bar(x0 - c * 1.5, head, x1 + c * 1.5, head + (rnd() - 0.5) * 0.03, c * 1.3, 0.03);
   if (!door) bar(x0 - c * 1.3, z0 - c * 0.4, x1 + c * 1.3, z0 - c * 0.4 + lap, c * 0.8, 0.06);

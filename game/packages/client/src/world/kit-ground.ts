@@ -1323,6 +1323,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // a country road: two ruts, and grass holding on between them, here and there worn through
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
   wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0));
+  if (grBn > 3.5) wn += (1.0 - rut.y) * (1.0 - rut.x) * 0.9 * smoothstep(0.4, 0.62, lwN(p * 0.75 + 91.0) * 0.6 + lwN(p * 2.6 + 12.0) * 0.4);   // (its grass between them in tufts, not a ribbon)
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
@@ -1428,13 +1429,13 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);
   }
   vec4 old = grSettledAt(p);
-  float fallen = grBn > 3.5 ? max(smoothstep(0.06, 0.6, old.z + (lwN(p * 0.9 + 15.0) - 0.5) * 0.6 * old.z) * 1.35, canopy * 0.1) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
+  float fallen = grBn > 3.5 ? max(smoothstep(0.12, 0.62, old.z + (lwN(p * 0.9 + 15.0) - 0.5) * 0.7 * old.z) * 1.35, canopy * 0.05) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
   vec4 lv = vec4(0.0);
   if (fallen > 0.01) {
     lv = grLeaves(p, fallen);
     // (where they pile up, a second layer under the first, on dark damp earth)
     if (old.z > 0.3) { vec4 l2 = grLeaves(p + vec2(3.13, 7.07), fallen); float pile = smoothstep(0.45, 1.0, fallen); lv = vec4(mix(mix(vec3(0.17, 0.08, 0.035), l2.rgb * 0.7, l2.a), lv.rgb, lv.a), max(lv.a, max(l2.a, 0.85 * pile))); }
-    if (grBn > 3.5) lv.rgb *= mix(vec3(0.95, 0.72, 0.5), vec3(1.15, 0.62, 0.32), lwN(p * 0.6 + 71.0));   // (fresh and rust-red, to stand out from the earth)
+    if (grBn > 3.5) lv.rgb *= mix(vec3(0.78, 0.68, 0.5), vec3(0.98, 0.62, 0.36), lwN(p * 0.6 + 71.0));   // (rust-brown, to stand out from the earth but not as fire does)
     c = mix(c, lv.rgb, lv.a);
   }
   #endif
@@ -1456,20 +1457,22 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
       // grass: deep green where it stays wet, at the foot of things and in hollows, straw only on the dry crowns
       float wet = clamp(0.42 + dm * 0.9 + st.w * 0.7 + lg * 0.35 + bend * 1.1 - dry * 0.55 + (lwN(p * 0.5 + 33.0) - 0.5) * 0.4, 0.0, 1.0);
       meadow = plain * mix(mix(vec3(0.74, 0.62, 0.2), vec3(0.4, 0.5, 0.12), smoothstep(0.0, 0.45, wet)), vec3(0.2, 0.42, 0.08), smoothstep(0.4, 1.0, wet));
+      meadow = mix(meadow, plain * vec3(0.36, 0.36, 0.17), 0.6 * smoothstep(0.35, 0.75, dm));   // (sour and dull in wet land)
       c = mix(c, meadow, 0.94 * (1.0 - straw));
       #ifndef GR_CARD
       float dn = dm + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, dm), trod = smoothstep(0.7, 0.95, s.r + (lwN(p * 1.1 + 52.0) - 0.5) * 0.16);
       // earth: a trodden line is packed hard and pale, its sides dark and crumbling, and wet earth nearly black-brown
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.16, 0.97, 0.76), 0.6 * bare * smoothstep(0.15, 0.6, dn)) * mix(1.0, 0.86 + 0.28 * lwN(p * 8.5 + 3.0), bare);   // (wet earth is brown, not rust; and earth has a grain)
       c *= mix(vec3(1.0), mix(vec3(0.6, 0.55, 0.48), vec3(1.2, 1.18, 1.08), trod) * mix(vec3(1.0), vec3(0.34, 0.32, 0.31), smoothstep(0.12, 0.55, dn) * (1.0 - 0.35 * trod)), bare);
       c *= 1.0 - 0.45 * smoothstep(0.2, 0.42, wn) * (1.0 - smoothstep(0.45, 0.66, wn));   // the lip where the turf breaks off
       // moss, over earth and stones too where nobody walks
       float ms = smoothstep(0.2, 0.55, st.w + (lwN(p * 1.9 + 3.0) - 0.5) * 0.45) * (1.0 - trod) * (1.0 - 0.4 * bare);
-      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11)) * 0.7 + 0.05) * mix(vec3(0.42, 0.78, 0.08), vec3(0.95, 1.25, 0.14), lwN(p * 3.7 + 8.0)), 0.85 * ms);
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11)) * 0.7 + 0.05) * mix(vec3(0.42, 0.78, 0.08), vec3(0.95, 1.25, 0.14), lwN(p * 3.7 + 8.0)), 0.85 * ms * (1.0 - 0.6 * bare));
       c *= bend > 0.0 ? mix(vec3(1.0), mix(vec3(0.55, 0.6, 0.55), vec3(0.38, 0.37, 0.37), bare), smoothstep(0.02, 0.5, bend)) : mix(vec3(1.0), vec3(1.4, 1.28, 1.08), smoothstep(0.02, 0.45, -bend));
       // and in the worst of it water stands and holds the sky
-      float pool = smoothstep(0.8, 0.86, dn * 0.75 + bend * 0.55 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.5) * bare;
-      c = mix(c, c * 0.45, smoothstep(0.62, 0.82, dn * 0.75 + bend * 0.55 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.5) * bare);   // (its muddy rim)
-      c = mix(c, mix(vec3(0.05, 0.05, 0.038), vec3(0.1, 0.115, 0.11), smoothstep(0.5, 0.8, lwN(p * vec2(0.45, 1.5) + 23.0))), pool);
+float lie = dn * 0.72 + bend * 0.6 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.4 + (lwN(p * 2.7 + 9.0) - 0.5) * 0.09, pool = smoothstep(0.86, 0.96, lie) * bare;
+      c = mix(c, vec3(0.085, 0.066, 0.045), 0.85 * smoothstep(0.66, 0.88, lie) * bare);   // (its muddy rim)
+      c = mix(c, mix(vec3(0.05, 0.047, 0.036), vec3(0.11, 0.125, 0.125), smoothstep(0.6, 0.78, lwN(p * vec2(0.8, 3.4) + 23.0) * 0.7 + lwN(p * vec2(2.2, 7.0)) * 0.3)), pool);
       c = mix(c, lv.rgb, lv.a * 0.95);
       #endif
     } else c = mix(c, meadow, 0.85 * (1.0 - straw));

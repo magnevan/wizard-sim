@@ -81,7 +81,7 @@ export function settle(kit, name = '') {
     spots.push({ x: mx + n[0] * to, y: my + n[1] * to, w: 1 });
   }
   for (const it of kit.instances) {
-    const T = TREES[it.p], s = it.scale ?? 1;
+    const K = PIECES[it.p], T = TREES[it.p] ?? (K?.rooted && K.crown ? [K.footprint[0] * 0.3, K.shade ?? K.crown] : undefined), s = it.scale ?? 1;   // (an old tree's roots are drawn as they lie: its trunk is what stands in the way)
     if (T) {
       trees.push({ x: it.x, y: it.y, crown: T[1] * s, pine: it.p.endsWith('pine') });
       round(it.x, it.y, T[1] * s + 2, (q, x, y) => { const d = Math.hypot(x - it.x, y - it.y); sd[q] = Math.min(sd[q], d - T[0] * s); if (d < T[1] * s) crown[q] = Math.max(crown[q], 1 - (d / (T[1] * s)) ** 2); });

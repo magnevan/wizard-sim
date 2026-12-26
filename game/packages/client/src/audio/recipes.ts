@@ -286,7 +286,7 @@ const said = (name: string, [clip, n, gain]: Takes, rand: Rand, wet = 0): Plan =
 const voiceOf = (kind: EnemyKind | null): Voice | null => (kind && kind in VOICES ? VOICES[kind as keyof typeof VOICES] : null);
 
 /** The soft weight under a blow, and the grit off a heavy foot after one: parts of their own, so that a few takes make many blows. */
-const thud = (rand: Rand): Layer => ({ clip: takeOf('thud', rand), gain: 0.22, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05, spare: 0.3 });
+const thud = (rand: Rand): Layer => ({ clip: takeOf('thud', rand), gain: 0.15, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05, spare: 0.3 });
 const scuff = (rand: Rand): Layer => ({ clip: takeOf('scuff', rand), gain: 0.13, rate: 1, at: 0.09 + 0.08 * rand(), attack: 0.002, hold: 0, release: 0.05, spare: 0.4 });
 /** The wizard's own sleeve, under whatever he swings. */
 const sleeve = (rand: Rand): Layer => ({ clip: takeOf('sleeve', rand), gain: 0.1, rate: 1, at: 0.03 * rand(), attack: 0.002, hold: 0, release: 0.05, spare: 0.25 });

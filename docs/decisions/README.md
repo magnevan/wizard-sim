@@ -250,6 +250,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-26 · [A spell's aim mark is made of the element that is coming](design/2026-12-26-aim-marks-are-the-element.md)
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
 - 2026-12-26 · [The Healing palm flows, the Healing spray shades its floor, and Opening has no orb](design/2026-12-26-healing-shade-and-no-orb.md)
 - 2026-12-25 · [The goblins fight with scrap and the academy's people with proper gear](design/2026-12-25-eight-new-weapons.md)
@@ -298,6 +299,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
+- 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
 - 2026-12-25 · [A cast that does nothing answers, and shows Space where Space would work](design/2026-12-25-a-cast-that-does-nothing-answers.md)
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-23 · [The HUD shows your wards, and a click ends one](design/2026-12-23-wards-on-the-hud.md)
@@ -648,6 +651,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
+- 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)
 - 2026-12-26 · [The village's rail fence is a style of the fence system, not a model](code/2026-12-26-rail-fence-in-the-fence-system.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)

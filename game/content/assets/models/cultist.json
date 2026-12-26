@@ -13,7 +13,7 @@
    "stride": 2.1553
   },
   "attack0": {
-   "source": "attack",
+   "source": "slash_home",
    "duration": 1.5
   },
   "death": {

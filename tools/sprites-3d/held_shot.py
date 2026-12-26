@@ -5,7 +5,7 @@
 
 A shot is <clip>:<seconds>:<bearing>:<height>:<width>[:hand], angles in degrees, the width in metres; with `:hand` the
 picture is centred on the hand. A prop is named as in props.py; a wrong name lists the model's own. Example:
-  chieftain.glb sheet.jpg maul walk:.2:-50:35:6 attack0:1.54:180:20:7 walk:.2:180:10:1.8:hand
+  chieftain.glb sheet.jpg maul walk:.2:-50:35:6 attack0:1.17:180:20:7 walk:.2:180:10:1.8:hand
 """
 import argparse, json, math, os, struct, tempfile
 import bpy
@@ -17,8 +17,8 @@ ap.add_argument("glb"); ap.add_argument("sheet"); ap.add_argument("prop")
 ap.add_argument("shots", nargs="*")
 ap.add_argument("--hand", default="RightHand")
 SIZE = 440
-DEFAULT = ["walk:.2:-50:35:6", "walk:.2:130:35:6", "attack0:1.2:-140:35:7", "attack0:1.5:180:20:7",
-           "walk:.2:-90:10:1.8:hand", "walk:.2:180:10:1.8:hand", "walk:.2:-45:50:1.8:hand", "attack0:1.5:-140:30:1.8:hand"]
+DEFAULT = ["walk:.2:-50:35:6", "walk:.2:130:35:6", "attack0:0.9:-140:35:7", "attack0:1.17:180:20:7",
+           "walk:.2:-90:10:1.8:hand", "walk:.2:180:10:1.8:hand", "walk:.2:-45:50:1.8:hand", "attack0:1.17:-140:30:1.8:hand"]
 
 
 def rest_places(glb, hand, prop):

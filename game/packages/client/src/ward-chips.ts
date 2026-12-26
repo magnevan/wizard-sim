@@ -1,14 +1,25 @@
 /**
- * The wards that concern you, as a row of chips on the HUD: first the ones you keep up (each costs you Concentration), on
- * yourself and on friends, then the ones friends keep up on you, round and filled in the giver's colour. A chip shows the ward's elements; one you
- * keep on a friend has their hat at its foot, one a friend gave you wears theirs. A click ends that ward.
+ * The wards that concern you and the buffs on you, as a row of chips on the HUD: first the wards you keep up (each costs you
+ * Concentration), on yourself and on friends, then the ones friends keep up on you, round and filled in the giver's colour, then
+ * the buffs you wear. A chip shows its elements; a ward you keep on a friend has their hat at its foot, and what a friend gave you
+ * wears theirs. Round a buff runs a ring that empties with its time. A click ends that ward or buff.
  */
-import { EL, MAX_SEATS, N_EL, WARD, WARD_CLICK, elementName, wardsOn, type World } from '@wizard-sim/sim';
+import { BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
-import { el as mk, img } from './hud-style';
+import { CLICK_REST, el as mk, img } from './hud-style';
 
 /** One ward on the row: which click ends it, the other wizard (yourself for your own ward), and its elements, most runes first. */
 export interface WardChip { click: number; seat: number; stone: boolean; els: number[] }
+
+/**
+ * One buff you wear: which of them it is (its place on you, as BUFF_CLICK counts), whose, its spell's name, its elements (none:
+ * Haste), and the share of its time left.
+ */
+export interface BuffChip { click: typeof BUFF_CLICK; seat: number; n: number; title: string; els: number[]; left: number }
+type Chip = WardChip | BuffChip;
+const isBuff = (c: Chip): c is BuffChip => c.click === BUFF_CLICK;
+/** The last seconds of a buff, when its chip pulses. */
+const LAST = 3;
 
 const SIZE = 44, GAP = 8, APART = 14;
 /** The widest the row grows (base px, up to the rune keyboard's frame): more chips than fit are drawn smaller. */
@@ -23,12 +34,32 @@ export function wardChips(w: World, i: number): WardChip[] {
     for (const k of wardsOn(w, on)) {
       const by = s.wardBy[k];
       if (by !== i && (on !== i || by < 0)) continue;
-      const runes = s.wardEls.subarray(k * N_EL, (k + 1) * N_EL);
-      const els = [...runes.keys()].filter((e) => runes[e]).sort((a, b) => runes[b] - runes[a] || a - b).map((e) => e + 1);
-      (by === i ? held : worn).push({ click: by === i ? WARD_CLICK.held : WARD_CLICK.worn, seat: by === i ? on : by, stone: s.ward[k] === WARD.stone, els });
+      (by === i ? held : worn).push({ click: by === i ? WARD_CLICK.held : WARD_CLICK.worn, seat: by === i ? on : by, stone: s.ward[k] === WARD.stone, els: elsAt(s.wardEls, k) });
     }
   }
   return [...held, ...worn];
+}
+
+const titles = new Map<string, string>();
+/** The name of the aura at index `k` (auras.ts): its spell's, looked up once for each mix of runes, since the HUD asks every frame. */
+export function auraTitle(w: World, k: number): string {
+  const els = queueFromCounts(w.seats.auraEls, k), key = els.join();
+  let t = titles.get(key);
+  if (!t) titles.set(key, t = compile(['sigil', ...els], 'self').title);
+  return t;
+}
+/** The elements of the counts at slot `k`, most runes first. */
+const elsAt = (counts: Uint8Array, k: number): number[] => {
+  const runes = counts.subarray(k * N_EL, (k + 1) * N_EL);
+  return [...runes.keys()].filter((e) => runes[e] && e + 1 !== EL.sigil).sort((a, b) => runes[b] - runes[a] || a - b).map((e) => e + 1);
+};
+
+/** The buffs seat i wears, its own and friends', oldest first. */
+export function buffChips(w: World, i: number): BuffChip[] {
+  return aurasOn(w, i).map((k, n) => ({
+    click: BUFF_CLICK, seat: auraHolder(w, k), n, title: auraTitle(w, k), els: isHaste(w, k) ? [] : elsAt(w.seats.auraEls, k),
+    left: Math.min(1, w.seats.aura[k] / T(STRUCT.auraTime)),
+  }));
 }
 
 const named = (c: WardChip): string => {
@@ -38,7 +69,8 @@ const named = (c: WardChip): string => {
 const team = (seat: number): X.TeamPal => X.TEAMS[seat % X.TEAMS.length];
 
 /** What the chip says under the pointer. */
-export function wardTip(c: WardChip, you: number): string {
+export function wardTip(c: Chip, you: number): string {
+  if (isBuff(c)) return `${c.title} on you${c.seat === you ? '' : ` from ${team(c.seat).name}`} · click to end it`;
   const n = named(c);
   if (c.click === WARD_CLICK.worn) return `${n} on you from ${team(c.seat).name} · click to end it`;
   return `Your ${c.stone ? n[0].toLowerCase() + n.slice(1) : n} on ${c.seat === you ? 'yourself' : team(c.seat).name} · click to end it`;
@@ -51,30 +83,38 @@ function hat(seat: number): HTMLElement {
   return e;
 }
 
+/** What a chip shows, but for a buff's time: two chips alike in this are the same one. */
+const same = (c: Chip): string => `${c.click}:${c.seat}:${isBuff(c) ? c.title : Number(c.stone)}:${c.els.join('+')}`;
+
 export class WardChips {
   readonly root = mk('div', 'wards');
-  /** A chip was clicked: the WARD_CLICK and the other wizard's seat. */
+  /** A chip was clicked: the WARD_CLICK and the other wizard's seat, or BUFF_CLICK and the buff's place on you. */
   onDrop: ((kind: number, seat: number) => void) | null = null;
   private readonly tip = mk('div', 'tip');
-  private chips: { c: WardChip; x: number; e: HTMLElement }[] = [];
+  private chips: { c: Chip; x: number; e: HTMLElement }[] = [];
+  /** Each chip's ring as last drawn (percent). */
+  private left: number[] = [];
   private key = '';
   private over = -1;
-  /** The ward the button went down on. */
-  private pressed: WardChip | null = null;
+  /** What the button went down on. */
+  private pressed: Chip | null = null;
   private you = 0;
+  /** When a chip was last clicked (ms). */
+  private clicked = -Infinity;
   /** What the row is drawn at. */
   private scale = 1;
 
   /** `room`: how wide the row may be just now. */
   update(w: World, i: number, room = WARD_ROOM): void {
-    const list = wardChips(w, i), key = `${i}|${room}|${list.map((c) => `${c.click}:${c.seat}:${Number(c.stone)}:${c.els.join('+')}`).join('|')}`;
-    if (key === this.key) return;
+    const list: Chip[] = [...wardChips(w, i), ...buffChips(w, i)], key = `${i}|${room}|${list.map(same).join('|')}`;
+    if (key === this.key) { this.times(list); return; }
     this.key = key; this.you = i; this.over = -1; this.tip.classList.remove('on');
     let x = 0;
     this.chips = list.map((c, n) => {
-      if (c.click === WARD_CLICK.worn && list[n - 1]?.click !== c.click) x += APART;
-      const e = mk('div', `wchip${c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, mk('div', 'face'));
-      for (const id of c.els.length ? c.els.slice(0, 2) : [EL.shield]) e.append(img(elementName(id)));
+      if (n && c.click !== WARD_CLICK.held && list[n - 1].click !== c.click) x += APART;
+      const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, mk('div', 'face'));
+      if (isBuff(c)) e.append(mk('div', 'time'));
+      for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));
       if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.style.setProperty('--fill', team(c.seat).dark); e.append(hat(c.seat)); }
       e.append(mk('div', 'x', '✕'));
       e.style.left = `${x}px`;
@@ -86,6 +126,21 @@ export class WardChips {
     this.root.style.transform = this.scale < 1 ? `scale(${this.scale})` : '';
     this.tip.style.transform = this.scale < 1 ? `scale(${1 / this.scale})` : ''; // its words stay readable
     this.root.replaceChildren(...this.chips.map((c) => c.e), this.tip);
+    this.left = [];
+    this.times(list);
+  }
+
+  /** The buffs' rings, as far round as their time goes. Writes only what changed. */
+  private times(list: readonly Chip[]): void {
+    list.forEach((c, n) => {
+      if (!isBuff(c)) return;
+      const q = Math.ceil(c.left * 100), e = this.chips[n].e;
+      this.chips[n].c = c;
+      if (q === this.left[n]) return;
+      this.left[n] = q;
+      e.style.setProperty('--p', `${q}%`);
+      e.classList.toggle('last', c.left * STRUCT.auraTime <= LAST);
+    });
   }
 
   /** Whether any chip shows. */
@@ -108,13 +163,19 @@ export class WardChips {
   }
 
   /** The button went down over chip n (-1: none). True when the press is the row's. */
-  press(n: number): boolean { this.pressed = n >= 0 && this.onDrop ? this.chips[n].c : null; return !!this.pressed; }
+  press(n: number): boolean {
+    const mine = n >= 0 && !!this.onDrop;
+    this.pressed = mine && performance.now() - this.clicked > CLICK_REST ? this.chips[n].c : null;
+    return mine;
+  }
 
-  /** The button came up over chip n: the ward it went down on ends, if it is still the one there. */
+  /** The button came up over chip n: what it went down on ends, if it is still the one there. */
   release(n: number): void {
     const p = this.pressed;
     this.pressed = null;
     const c = this.chips[n]?.c;
-    if (p && c && c.click === p.click && c.seat === p.seat) this.onDrop?.(c.click, c.seat);
+    if (!p || !c || same(p) !== same(c)) return;
+    this.clicked = performance.now();
+    this.onDrop?.(c.click, isBuff(c) ? c.n : c.seat);
   }
 }

@@ -6,9 +6,11 @@
   "goblin-shaman": {"attack0": {"kind": "act"}},
   "goblin-piper": {"attack0": {"kind": "act", "means": "blows a horn: its mouthpiece at the lips, the bell pointing away"}},
   "goblin-firepot": {"attack0": {"kind": "throw", "means": "throws a burning pot overhand: it leaves the open hand while the arm goes forward"}},
-  "goblin-boltcart": {"attack0": {"kind": "shot", "means": "shoots the crossbow on the barrow: aims along it with hands on it, and it kicks back"}, "reload": {"means": "draws the string back with the crank, then lays a new bolt in the groove"}},
+  "goblin-boltcart": {"attack0": {"kind": "shot", "means": "shoots the crossbow on the barrow: aims along it with hands on it, and it kicks back"}, "reload": {"means": "draws the string back with the crank, then lays a new bolt in the groove"},
+    "aimleft": {"means": "aims with the bow turned 35 degrees to his left on its post and the barrow still; he has gone round with its tail"}, "shootleft": {"kind": "shot", "means": "shoots with the bow turned 35 degrees to his left on its post and the barrow still; he has gone round with its tail"}, "reloadleft": {"means": "reloads with the bow turned 35 degrees to his left on its post and the barrow still; he has gone round with its tail"}, "aimright": {"means": "aims with the bow turned 35 degrees to his right on its post and the barrow still; he has gone round with its tail"}, "shootright": {"kind": "shot", "means": "shoots with the bow turned 35 degrees to his right on its post and the barrow still; he has gone round with its tail"}, "reloadright": {"means": "reloads with the bow turned 35 degrees to his right on its post and the barrow still; he has gone round with its tail"},
+    "heaveleft": {"means": "lifts the barrow by its handles and shoves it round on its wheel with short side steps, going to his right, so that the bow comes round to his left"}, "heaveright": {"means": "the same the other way"}},
   "goblin-carrier": {"ridershoot": {"means": "the one on his back lifts the bow he carries at his left side, draws, shoots, and lowers it again; the bow never leaves his left hand"}},
   "goblin-wheeler": {"attack0": {"kind": "push"}},
   "goblin-drummer": {"drum": {"means": "beats the drum on the belly with a stick in each fist, the sticks landing on the skin"}},
-  "old-soldier": {"strike": {"kind": "blow"}}
+  "old-soldier": {"strike": {"kind": "blow", "hit": 0.62}}
 }

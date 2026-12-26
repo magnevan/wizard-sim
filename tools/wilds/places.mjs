@@ -25,6 +25,8 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
   const outward = (s, d) => { const [ux, uy] = dir(Math.max(0, Math.min(road.length - 1, s.i + Math.round(d / 2)))), k = d < 0 ? -1 : 1; return (Math.atan2(uy * k, ux * k) * 180 / Math.PI + 360) % 360; };
   /** Stands a piece at [x, y], or at the nearest place round it with room, no further than `far` u off. */
   const nearby = (piece, [x, y], r, more, far = 9) => { for (let q = 0; q <= far; q += 1.5) for (let a = 0; a < (q ? 10 : 1); a++) if (put(`dress.${piece}`, x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q, r, { keep: 2.6, turn: 'S', level: r > 3 ? r + 1 : r, ...more })) return true; return false; };
+  /** Where a stop's war drum stands: free ground with room to beat it, the first of these places or near one. */
+  const drum = (s, ...spots) => { for (let q = 0; q <= 6; q += 1.5) for (const [x, y] of spots) for (let a = 0; a < (q ? 10 : 1); a++) { const p = [x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q]; if (clear(...p, 2.2) && even(...p, 2) && Math.min(...road.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1]))) > 4) return void mark(`${s.id}-drum`, ...p, 2.2); } throw new Error(`no place for a drum at the ${s.id}`); };
   /** The bearing the road runs along at stop s, in degrees: 0 along x. */
   const along = (s) => (Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360;
   /** Things in a line along the road, going towards its low end: each [piece, the turn from its tail to its front, d, o, room]. */
@@ -62,6 +64,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
       for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['loot-cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
       for (const [piece, a, d, r] of [['chair-throne', away, 0.56, 1.7], ['goblin-kitchen', away - 0.75, 0.42, 1.8], ['stump-forge', away + 0.8, 0.86, 2.2]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), r, { turn: 'S', keep: 0 });
       nearby('cauldron', ring(camp, away - 0.4, camp.r * 0.35), 1.4);
+      drum(camp, ring(camp, away + 0.35, 10), ring(camp, inward, 10), ring(camp, away + 1.6, 10));
       for (const g of gates) objects.push({ id: `camp-gate-${gates.indexOf(g)}`, kind: 'loose', piece: 'dress.camp-gate', at: at(...ring(camp, g, camp.r - 1.6)), h: floor(camp.x, camp.y), bearing: Math.round(g * 180 / Math.PI) });
       for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.leaning-stakes', ...ring(camp, g + q, camp.r - 0.8), 0.9, { turn: (g * 180 / Math.PI + 360) % 360, keep: 0 });
       // what they are afraid of lies west, so that is the side they have fenced, with doors they have carried off and whatever else they could drag there
@@ -97,6 +100,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
       for (const q of [1, -1]) fence('toll', [10.4, 11.8, 13.4].map((o) => beside(s, (o % 2) * 0.3, o * q)), 'the stockade of the toll gate');
       for (const q of [1, -1]) things(s, [['door-palisade', 0.2, 7.2 * q, 1.4, { turn: (along(s) + 90) % 360, name: 'the toll gate\'s wall of stolen doors' }]]);
       things(s, [['lookout', 4.6, 9.6, 2], ['chair-throne', 11, 10.4, 1.5], ['skull-pole', -2.6, 5.4, 0.6], ['skull-pole', -2.6, -5.4, 0.6]]);
+      drum(s, beside(s, 11, 5.4), beside(s, 6, 8.5));
       bare(s, 9, [1, 3], [10, 3]);
       things(s, [['leaning-stakes', -2.4, 3.6, 0.6], ['leaning-stakes', -2.4, -3.6, 0.6], ['loot-cart', 10, 6, 2], ['crates', 13.4, 7.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 6, 10.6, 0.6], ['goblin-tent', 13, 13, 2.6, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
       // the bar over the gap, from post to post: nobody has to stop for it, and nobody can miss it
@@ -275,6 +279,7 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
     for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5]].entries()) mark(`villager-${q}`, ...beside(hub, d, o), 0.8);
     // the goblins who have come down on it: three at the first houses, the rest in the square
     for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`raid-${q}`, ...beside(hub, d, o), 0.8);
+    if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));
     let inVillage = 0;
     for (const l of own.lots) { const b = l.kind === 'inn' || l.kind === 'chapel' ? 'inn' : l.kind === 'smithy' ? 'barn' : l.kind === 'barn' ? 'barn' : 'farmhouse'; if (put(`house.${b}`, l.x, l.y, 5, { keep: 0, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
     inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house' });

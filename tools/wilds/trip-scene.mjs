@@ -193,7 +193,9 @@ const flights = [];
     // (the shelf's edge runs on from the head, or a dead-end trench is left beside the ramp; it bends as it leaves the road, so no
     // ruler-straight step crosses the view)
     const bend = clamp((v - 9) / 7, 0, 1) * (5 * Math.sin(across * 0.24 + n * 2.1) + 2 * Math.sin(across * 0.61 + n));
-    if (v > 9 && v < 24 && roadD[k] > 6 && backD[k] > 5 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
+    // (and the ground it holds for ends in a rounded, uneven line: a square's corner reads as a cut in the lawn)
+    const mid = Math.abs(u - LEN / 2) / (LEN / 2 + 10), hem = (0.13 * Math.sin(u * 0.33 + n * 1.7) + 0.1 * Math.sin(across * 0.37 + n)) * clamp((v - 9) / 6, 0, 1);
+    if (v > 9 && mid ** 3 + (v / 25) ** 3 < 1 + hem && roadD[k] > 6 && backD[k] > 5 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)

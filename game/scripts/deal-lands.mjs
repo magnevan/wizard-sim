@@ -2,7 +2,7 @@
  * Deals lands nobody has walked, for the scenario `land` (packages/client/src/lands.ts): each a road through generated land from a
  * seed that was never used before. The publish runs it before the build, so every version of the game has new ones. They are
  * never in git: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
- *   npm run deal:lands -- [--count 36] [--minutes 12] [--jobs 4] [--keep]     # --keep adds to those already there
+ *   npm run deal:lands -- [--count 36] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones
  *   npm run fetch:lands      # the public game's lands instead: seconds, no Python, and a copy of the game at the same commit then has the same ones
  * Of the seeds about a third give a road at all (tools/wilds/route.mjs). Of those, a land is thrown away if something on it can't be
  * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
@@ -13,12 +13,15 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { STORIES } from '../../tools/wilds/roads.mjs';
 import { sceneRoom } from '../packages/content/src/scene-room.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GAME, '..'), OUT = join(GAME, 'packages/client/public/lands');
 const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : or; };
 /** s a pair of test wizards gets for a road: over twice what they take on the prepared ones. */
 const WALK = 1000;
+/** Falls of the two together that make a road too hard. */
+const FALLS = 30;
 /** ms after which a step, or a whole seed, is taken to hang. */
 const HANGS = 120_000;
 /** A program's end: its exit code and the last lines it wrote. */
@@ -31,10 +34,10 @@ const run = (cmd, args, cwd) => new Promise((done) => {
 const python = process.platform === 'win32' ? 'python' : 'python3';
 
 /** One land from its seed: what it is about, or why it was thrown away. `sim` has the game's own rules (worker). */
-async function deal(id, sim) {
+async function deal(id, story, sim) {
   const files = { scene: join(REPO, `tools/kit/scenes/${id}.scene.json`), kit: join(GAME, `packages/client/src/world/kit-${id}.json`), room: join(GAME, `content/generated/rooms/${id}.room.json`) };
   try {
-    const laid = await run(process.execPath, ['tools/wilds/trip-scene.mjs', id], REPO);
+    const laid = await run(process.execPath, ['tools/wilds/trip-scene.mjs', id, ...(story ? [id, story] : [])], REPO);
     if (!laid.ok) return { no: /Error: (.*)/.exec(laid.said)?.[1] ?? 'no scene' };
     const made = await run(python, ['tools/kit/compile.py', id, '--room'], REPO);
     if (!made.ok) return { no: `compile: ${made.said.trim().split('\n').pop()}` };
@@ -59,9 +62,10 @@ async function worker() {
     if (faults.length) return { no: faults[0] };
     const r = walk(2, undefined, WALK, 3, undefined, def.id);
     if (!r.there) return { no: `test wizards stuck at ${r.at} after ${Object.keys(r.over).join(', ')}` };
+    if (r.falls > FALLS) return { no: `test wizards fell ${r.falls} times` };
     return { stops: stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id), secs: r.secs, falls: r.falls };
   };
-  process.on('message', async (id) => { if (id === null) { await server.close(); process.exit(0); } process.send({ id, ...(await deal(id, sim).catch((e) => ({ no: String(e.message ?? e) }))) }); });
+  process.on('message', async (ask) => { if (!ask) { await server.close(); process.exit(0); } const { id, story } = ask; process.send({ id, story, ...(await deal(id, story, sim).catch((e) => ({ no: String(e.message ?? e) }))) }); });
   process.send({ ready: true });
 }
 
@@ -71,16 +75,20 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const { fork } = await import('node:child_process');
   let good = 0, out = 0;
-  const more = () => good < count && Date.now() < until;
+  const ids = arg('ids', '').split(',').filter(Boolean), named = ids.length > 0;
+  /** Good lands of each story. Some stories suit fewer seeds than others: the one with the fewest is asked for next, so that the batch has all of them, but a story that keeps failing doesn't eat the time. */
+  const had = Object.fromEntries(Object.keys(STORIES).map((s) => [s, 0])), tries = { ...had };
+  const next = () => { if (named) return { id: ids.shift() }; const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: `land${randomBytes(4).toString('hex')}`, story }; };
+  const more = () => good < count && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
     let late;
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     w.on('exit', () => { clearTimeout(late); done(); });
     w.on('message', (m) => {
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
-      if (m.id && !m.no) { good++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
+      if (m.id && !m.no) { good++; had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
       clearTimeout(late); late = setTimeout(() => { out++; console.log('  a seed hangs: left there'); w.kill(); }, 2 * HANGS);
-      w.send(more() ? `land${randomBytes(4).toString('hex')}` : null);
+      w.send(more() ? next() : null);
     });
   });
   await Promise.all(Array.from({ length: jobs }, async () => { do await work(); while (more()); }));

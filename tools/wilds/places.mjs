@@ -6,7 +6,7 @@
 import { dist } from './route.mjs';
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -333,14 +333,60 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
       put1('dress.mossy-log', -3.6, -1, 1.2, { front: 'E', scale: 0.8 }); put1('dress.mossy-log', 3.4, 1.6, 1.2, { front: 'W', scale: 0.8 }); put1('dress.cart', 3.6, -4.6, 1.4, { front: 'S' }); put1('dress.barrel', -3, -4.6, 0.8);
       put1('setpiece.tree-pine', -7, -6, 1.6); put1('setpiece.tree-pine', 7.6, -5.6, 1.6);
     },
+    doorway(put1) {
+      // a doorway with nothing on either side of it
+      put1('dress.stone-doorway', 0, -3, 1.8, { front: 'S', name: 'a doorway with no house' });
+      put1('dress.standing-stone', -5.6, -4.6, 1, { turn: 250, scale: 0.8 }); put1('dress.standing-stone', 5.6, -4.2, 1, { turn: 290, scale: 0.7 }); put1('dress.quarry-rubble', 6.4, 1.6, 1.4, { scale: 0.7, name: 'fallen stones' });
+      put1('setpiece.tree-oak', -7.4, -8, 1.8); put1('setpiece.meadow-flowers', -2.6, 0.6, 0.8);
+    },
+    feast(put1) {
+      // tables laid in the wood, and nobody at them
+      put1('dress.feast-table', -2.8, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' }); put1('dress.feast-table', 3.2, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' });
+      put1('dress.lantern-post', -6.8, -4, 0.8); put1('dress.lantern-post', 7.2, -4, 0.8); put1('dress.barrel', 0.2, -5.8, 0.8); put1('setpiece.tree-cherry', -4, -8.4, 1.6, { scale: 0.9 }); put1('setpiece.tree-cherry', 5, -8.4, 1.6, { scale: 0.9 });
+    },
+    throne(put1) {
+      // somebody was king here for a while
+      put1('dress.chair-throne', 0, -4, 1.4, { front: 'S', name: 'a throne of chairs' });
+      put1('dress.skull-pole', -3.4, -4.4, 0.7); put1('dress.skull-pole', 3.4, -4.4, 0.7); put1('dress.cauldron', -5.4, 0.4, 1.2); put1('dress.crates', 5.6, -1, 1.2); put1('setpiece.tree-pine', -7.4, -7, 1.6);
+    },
+    hermit(put1, g) {
+      // somebody lives here by themselves, and is out
+      put1('dress.woodland-hut', -1, -6, 4, { front: 'S', name: 'a hut in the wood' }); put1('dress.cabbage-bed', 6, -1.4, 1.8, { front: 'S' }); put1('dress.draw-well', -7.4, -0.6, 1.4);
+      trodden([[g.x - 2.4, g.y - 1], [g.x + 2.4, g.y - 1]], 7);
+    },
+    lanterns(put1) {
+      // where the lamps of some road were taken when they went out
+      put1('dress.great-lantern', 0, -4, 1.4, { name: 'a great lantern, gone out' }); put1('dress.dead-lanterns', -4.4, -2, 1.4, { front: 'S' }); put1('dress.dead-lanterns', 4.6, -2.6, 1.4, { front: 'E' }); put1('dress.lamplighter-ladder', 6.6, 1.4, 1);
+      put1('setpiece.tree-birch', -7, -7, 1.6); put1('setpiece.tree-birch', 6.4, -7.4, 1.6);
+    },
+    outpost(put1, g) {
+      // a goblin watch that nobody relieved
+      put1('dress.lookout', -4, -4.6, 2.2, { front: 'S', name: 'an old lookout' }); put1('dress.goblin-tent', 4, -4.4, 2.2, { front: 'S' }); put1('dress.skull-pole', 7.4, -0.4, 0.7); put1('dress.barrel', 0, -5.6, 0.8);
+      trodden([[g.x - 2, g.y - 0.6], [g.x + 2, g.y - 0.6]], 7);
+    },
+    practice(put1, g) {
+      // somebody comes here to hit things
+      put1('dress.training-dummy', -3.4, -3, 0.9, { front: 'S' }); put1('dress.training-dummy', 0.6, -4.2, 0.9, { front: 'S' }); put1('dress.weapon-rack', 5.2, -4, 1.4, { front: 'S' }); put1('dress.straw-bales', -7, -1, 1.6, { front: 'E' }); put1('dress.camp-stool', 4.6, 0.4, 0.6);
+      trodden([[g.x - 3, g.y - 1.6], [g.x + 1.6, g.y - 1.6]], 6);
+    },
+    robbed(put1, g) {
+      // a grave that was opened, and the coffin they found too heavy
+      put1('dress.open-grave', -2.4, -3, 1.8, { front: 'S' }); put1('dress.slab-coffin', 3, -2.6, 1.8, { turn: 200, name: 'a stone coffin' }); put1('dress.headstone-cross', -2.4, -5.8, 0.7, { turn: 176, name: 'a headstone' }); put1('dress.earth-heap-small', -6, -2, 1.2);
+      put1('setpiece.tree-oak', 5.6, -8, 1.8);
+    },
+  };
+  /** The merchant's camp, in one clearing of some roads: a wagon. The game draws the merchant, the guard and the horse, which stands 7 u right of it (sim merchant.ts). */
+  const merchant = (put1, g) => {
+    put1('dress.cover-wagon', 0, -3.6, 3.6, { front: 'S', name: "a merchant's wagon" }); mark('merchant-at', g.x, g.y - 3.6); mark('merchant', g.x - 0.6, g.y + 0.6);
+    trodden([[g.x - 4, g.y], [g.x + 4, g.y]], 11);
   };
   const left = Object.keys(FINDS);
   glades.forEach((g, n) => {
-    const [find] = left.splice(Math.floor(dice() * left.length), 1);
+    const find = n === sells ? 'merchant' : left.splice(Math.floor(dice() * left.length), 1)[0];
     mark(`glade-${n}`, g.x, g.y + 5);
     // (the path to it, trodden by whoever else has found it)
     objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
-    FINDS[find]((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more })) throw new Error(`no room for ${piece} at the ${find}`); }, g);
+    (find === 'merchant' ? merchant : FINDS[find])((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more }) && !piece.startsWith('setpiece.')) throw new Error(`no room for ${piece} at the ${find}`); }, g);
     say.push(find);
   });
   theEnd();

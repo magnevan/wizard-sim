@@ -35,13 +35,13 @@ export const STORIES = {
 /**
  * The game's roads by the name of their room: the land's seed, its stops with how far along the road each lies (a share of it), and the
  * track through the country inside the bend with the stop on it: `from` and `to` where it leaves the road and meets it again (shares),
- * the stop `along` of the way, and `down` the way along where its ramp lies if it needs one. With no stops, they are dealt from the story.
+ * the stop `along` of the way, and `down` the way along where its ramp lies if it needs one. With no stops, they are dealt from the story. `merchant`: which clearing a merchant camps in, if any.
  */
 export const ROADS = {
   trip: { seed: 'trip 23', story: 'lamps', stops: { cutters: 0.21, ambush: 0.46, town: 0.69, village: 1 }, back: { stop: 'camp', from: 0.12, to: 0.542, along: 0.42, down: 0.68 } },
   trip2: { seed: 'trip 28', story: 'graves' },
-  trip3: { seed: 'trip 30', story: 'cult' },
-  trip4: { seed: 'trip 24', story: 'chief' },
+  trip3: { seed: 'trip 30', story: 'cult', merchant: 0 },
+  trip4: { seed: 'trip 24', story: 'chief', merchant: 1 },
   trip5: { seed: 'trip 37', story: 'flight' },
   trip6: { seed: 'trip 2', story: 'bargain' },
 };

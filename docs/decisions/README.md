@@ -32,6 +32,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*
+- 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 
@@ -216,6 +217,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-26 · [A merchant by the road, and fights leave coins](design/2026-12-26-a-merchant-by-the-road.md)
 - 2026-12-26 · [Buildings are made with the building system, and a Meshy one is an exception with a reason](design/2026-12-26-buildings-from-the-building-system.md)
+- 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*

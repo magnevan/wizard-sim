@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCheat, ARCH, ARCHETYPES, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
+import { castFor } from '../src/trip-stops';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
 import { roadFaults } from './road-check';
@@ -360,5 +361,16 @@ describe('the trip', () => {
     tripMoves.add(w, 0, spot);
     expect(GM_ARG.help(31, 7)).toBe(255); expect(applyCheat(w, { do: 'gmHelpAt', arg: GM_ARG.help(spot, 1) })).toBe(true);
     expect(stopsNow(w).at(-1)!.help).toBe(1);
+  });
+
+  it('has other people at a stop on other roads, in the same crews and jobs, and always the same ones on one road', () => {
+    for (const s of STOPS) for (const swap of s.or ?? []) for (const [n, arch] of swap) { expect(s.who[n], s.id).toBeDefined(); expect(s.who[n][1] !== arch || s.who[n][4] !== swap.find((x) => x[0] === n)![2], s.id).toBe(true); }
+    const names = Array.from({ length: 40 }, (_, k) => `land${(k * 7919 + 1e6).toString(16).padStart(8, '0')}`), seen = new Map<string, Set<string>>();
+    for (const name of names) for (const [k, s] of castFor(name).entries()) {
+      expect(s.who.map(([at, , crew, does]) => [at, crew, does])).toEqual(STOPS[k].who.map(([at, , crew, does]) => [at, crew, does]));
+      (seen.get(s.id) ?? seen.set(s.id, new Set()).get(s.id)!).add(JSON.stringify(s.who));
+    }
+    for (const s of STOPS) expect(seen.get(s.id)!.size, s.id).toBe((s.or?.length ?? 0) + 1);
+    expect(castFor('trip')).toEqual(STOPS);
   });
 });

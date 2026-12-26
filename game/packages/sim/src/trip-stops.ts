@@ -29,6 +29,8 @@ export interface Crew {
 export const ROUND_YOU = 1, WORKS = 2;
 /** At a marker, of an archetype, in a crew; what they do (ROUND_YOU, WORKS); and the element they cast (casters.ts). */
 export type Place = readonly [at: string, arch: number, crew: number, does?: number, el?: number];
+/** Number `n` in `who` is of another archetype, and casts `el`. */
+export type Swap = readonly [n: number, arch: number, el?: number];
 export interface Stop {
   readonly id: string;
   /** What a game master calls it. */
@@ -45,6 +47,8 @@ export interface Stop {
   readonly with?: readonly (readonly [at: string, arch: number])[];
   /** People who come out once it is beaten, at the markers `<out>-<n>`. */
   readonly out?: string;
+  /** Others who can stand there instead, one list for each other cast: a number in `who`, and who that is now, or which element they cast. Places, crews and jobs stay (cast). */
+  readonly or?: readonly (readonly Swap[])[];
   /** Not on the road: a party can pass it by. */
   readonly offRoad?: boolean;
 }
@@ -61,6 +65,7 @@ export const STOPS: readonly Stop[] = [
       ['cut-0', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['cut-2', ARCH.swarmer, 0, WORKS], ['watch', ARCH.caster, 0],
       ['cut-0', ARCH.shieldbearer, 1], ['cut-1', ARCH.swarmer, 1], ['cut-2', ARCH.grabber, 1, ROUND_YOU],
     ],
+    or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[6, ARCH.hornblower]], [[5, ARCH.beekeeper]]],
     more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 1]],
   },
   {
@@ -70,6 +75,7 @@ export const STOPS: readonly Stop[] = [
       ['guard-0', ARCH.swarmer, GUARD], ['guard-1', ARCH.shieldbearer, GUARD],
       ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU], ['camp-4', ARCH.caster, CAMP], ['camp-5', ARCH.swarmer, CAMP],
     ],
+    or: [[[2, ARCH.drummer], [6, ARCH.firepot]], [[7, ARCH.boltcart], [4, ARCH.shaman, EL.fire]], [[5, ARCH.carrier], [4, ARCH.shaman, EL.cold]], [[6, ARCH.beekeeper]]],
     more: [['camp-6', ARCH.swarmer, CAMP], ['chief', ARCH.brute, CAMP]],
   },
   {
@@ -80,6 +86,7 @@ export const STOPS: readonly Stop[] = [
       ['trap-3', ARCH.swarmer, 1], ['trap-4', ARCH.swarmer, 1, ROUND_YOU], ['trap-5', ARCH.grabber, 1, ROUND_YOU], ['trap-0', ARCH.shieldbearer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.swarmer, 0],
       ['trap-0', ARCH.shieldbearer, 2], ['trap-1', ARCH.swarmer, 2], ['trap-2', ARCH.swarmer, 2, ROUND_YOU], ['trap-4', ARCH.swarmer, 2, ROUND_YOU],
     ],
+    or: [[[3, ARCH.wheeler], [5, ARCH.caster]], [[4, ARCH.boltcart]], [[4, ARCH.firepot], [7, ARCH.drummer]]],
     more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
   },
   { id: 'town', at: 'town', name: 'the shadow town', crews: [], who: [], more: [] },
@@ -91,6 +98,7 @@ export const STOPS: readonly Stop[] = [
       ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
       ['raid-3', ARCH.swarmer, 1, ROUND_YOU], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1],
     ],
+    or: [[[4, ARCH.drummer], [6, ARCH.firepot]], [[5, ARCH.wheeler], [3, ARCH.caster]], [[6, ARCH.boltcart]]],
     more: [['raid-1', ARCH.swarmer, 0], ['raid-7', ARCH.grabber, 1, ROUND_YOU]],
   },
   // ---- goblins
@@ -102,6 +110,7 @@ export const STOPS: readonly Stop[] = [
       ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.shieldbearer, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
       ['toll-gate-0', ARCH.swarmer, 1], ['toll-gate-1', ARCH.swarmer, 1, ROUND_YOU], ['toll-post-1', ARCH.grabber, 1, ROUND_YOU],
     ],
+    or: [[[3, ARCH.boltcart]], [[1, ARCH.wheeler], [2, ARCH.swarmer]], [[3, ARCH.carrier], [4, ARCH.swarmer]], [[4, ARCH.drummer], [2, ARCH.swarmer]]],
     more: [['toll-post-3', ARCH.swarmer, 0], ['toll-gate-0', ARCH.swarmer, 1, ROUND_YOU]],
   },
   {
@@ -111,6 +120,7 @@ export const STOPS: readonly Stop[] = [
       ['callers-0', ARCH.shaman, 0, 0, EL.life], ['callers-1', ARCH.shieldbearer, 0], ['callers-2', ARCH.shieldbearer, 0], ['callers-3', ARCH.swarmer, 0, ROUND_YOU], ['callers-4', ARCH.swarmer, 0],
       ['callers-1', ARCH.swarmer, 1], ['callers-2', ARCH.swarmer, 1, ROUND_YOU], ['callers-3', ARCH.swarmer, 1],
     ],
+    or: [[[4, ARCH.firepot]], [[0, ARCH.shaman, EL.cold], [1, ARCH.wheeler]], [[0, ARCH.shaman, EL.fire]]],
     more: [['callers-2', ARCH.grabber, 0, ROUND_YOU], ['callers-2', ARCH.swarmer, 1, ROUND_YOU]],
   },
   {
@@ -120,6 +130,7 @@ export const STOPS: readonly Stop[] = [
       ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
       ['overlook-3', ARCH.swarmer, 1], ['overlook-4', ARCH.swarmer, 1], ['overlook-5', ARCH.grabber, 1],
     ],
+    or: [[[0, ARCH.boltcart], [1, ARCH.firepot]], [[2, ARCH.wheeler], [3, ARCH.wheeler]], [[4, ARCH.hornblower]]],
     more: [['overlook-2', ARCH.caster, 0], ['overlook-4', ARCH.swarmer, 1]],
   },
   // ---- the dead
@@ -130,6 +141,7 @@ export const STOPS: readonly Stop[] = [
       ['diggers-0', ARCH.swarmer, 0, WORKS], ['diggers-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['diggers-2', ARCH.swarmer, 0, WORKS], ['diggers-3', ARCH.grabber, 0],
       ...rising('diggers', 6, 1),
     ],
+    or: [[[3, ARCH.shieldbearer], [1, ARCH.firepot]], [[3, ARCH.hornblower]]],
     more: [['diggers-1', ARCH.swarmer, 0], ['diggers-grave-2', ARCH.skeleton, 1]],
   },
   {
@@ -161,6 +173,7 @@ export const STOPS: readonly Stop[] = [
       ['barrow-0', ARCH.necromancer, 1, 0, EL.cold], ['barrow-1', ARCH.skeleton, 1], ['barrow-2', ARCH.skeleton, 1, ROUND_YOU], ['barrow-3', ARCH.skeleton, 1],
       ...rising('barrow', 6, 2),
     ],
+    or: [[[2, ARCH.necromancer, EL.fire]]],
     more: [['barrow-1', ARCH.skeleton, 1], ['barrow-grave-3', ARCH.skeleton, 2]],
   },
   {
@@ -172,6 +185,7 @@ export const STOPS: readonly Stop[] = [
       ['raid-6', ARCH.necromancer, 1, 0, EL.cold], ['raid-4', ARCH.deadKnight, 1], ['raid-3', ARCH.skeleton, 1], ['raid-5', ARCH.skeleton, 1, ROUND_YOU],
       ['raid-0', ARCH.skeleton, 2], ['raid-1', ARCH.skeleton, 2], ['raid-2', ARCH.skeleton, 2], ['raid-3', ARCH.skeleton, 2],
     ],
+    or: [[[4, ARCH.necromancer, EL.fire]]],
     more: [['raid-1', ARCH.skeleton, 0], ['raid-7', ARCH.skeleton, 1, ROUND_YOU], ['raid-2', ARCH.skeleton, 2]],
   },
   // ---- the sun cult
@@ -183,6 +197,7 @@ export const STOPS: readonly Stop[] = [
       ['pickets-3', ARCH.cultist, 0], ['pickets-0', ARCH.cultBruiser, 0], ['pickets-1', ARCH.cultist, 0], ['pickets-2', ARCH.cultist, 0, ROUND_YOU],
       ['pickets-0', ARCH.cultPriest, 1, 0, EL.fire], ['pickets-1', ARCH.cultist, 1], ['pickets-2', ARCH.cultist, 1, ROUND_YOU], ['pickets-3', ARCH.cultist, 1],
     ],
+    or: [[[4, ARCH.cultPriest, EL.shield], [5, ARCH.cultBruiser]], [[4, ARCH.cultPriest, EL.life]]],
     more: [['pickets-1', ARCH.cultist, 0], ['pickets-2', ARCH.cultist, 1]],
   },
   {
@@ -192,6 +207,7 @@ export const STOPS: readonly Stop[] = [
       ['haulers-0', ARCH.cultBruiser, 0], ['haulers-1', ARCH.cultBruiser, 0], ['haulers-2', ARCH.cultPriest, 0, 0, EL.fire], ['haulers-3', ARCH.cultist, 0, ROUND_YOU],
       ['haulers-4', ARCH.cultist, 1], ['haulers-5', ARCH.cultist, 1, ROUND_YOU], ['haulers-3', ARCH.cultPriest, 1, 0, EL.shield],
     ],
+    or: [[[2, ARCH.cultPriest, EL.life], [6, ARCH.cultPriest, EL.fire]]],
     more: [['haulers-4', ARCH.cultist, 0], ['haulers-5', ARCH.cultist, 1]],
   },
   {
@@ -201,6 +217,7 @@ export const STOPS: readonly Stop[] = [
       ['captives-guard-0', ARCH.cultist, 0], ['captives-guard-1', ARCH.cultist, 0],
       ['captives-0', ARCH.cultBruiser, 1], ['captives-1', ARCH.cultist, 1, ROUND_YOU], ['captives-2', ARCH.cultist, 1], ['captives-3', ARCH.cultPriest, 1, 0, EL.fire],
     ],
+    or: [[[5, ARCH.cultPriest, EL.shield], [4, ARCH.cultBruiser]]],
     more: [['captives-2', ARCH.cultist, 1], ['captives-1', ARCH.cultist, 1, ROUND_YOU]],
   },
   {
@@ -213,6 +230,7 @@ export const STOPS: readonly Stop[] = [
       ['dig-work-0', ARCH.cultist, 1, WORKS], ['dig-work-1', ARCH.cultist, 1, WORKS | ROUND_YOU], ['dig-work-2', ARCH.cultist, 1, WORKS], ['dig-2', ARCH.cultBruiser, 1],
       ['dig-0', ARCH.cultist, 2], ['dig-1', ARCH.cultist, 2, ROUND_YOU], ['dig-2', ARCH.cultist, 2],
     ],
+    or: [[[3, ARCH.cultPriest, EL.shield]]],
     more: [['dig-work-1', ARCH.cultist, 1, WORKS], ['dig-2', ARCH.cultist, 2]],
   },
   {
@@ -223,6 +241,7 @@ export const STOPS: readonly Stop[] = [
       ['raid-0', ARCH.cultBruiser, 0], ['raid-1', ARCH.cultist, 0], ['raid-2', ARCH.cultist, 0, ROUND_YOU],
       ['raid-6', ARCH.cultPriest, 1, 0, EL.fire], ['raid-3', ARCH.cultPriest, 1, 0, EL.life], ['raid-4', ARCH.cultBruiser, 1], ['raid-5', ARCH.cultist, 1, ROUND_YOU], ['raid-7', ARCH.cultist, 1], ['raid-8', ARCH.cultist, 1],
     ],
+    or: [[[4, ARCH.cultPriest, EL.shield]]],
     more: [['raid-2', ARCH.cultist, 0], ['raid-7', ARCH.cultist, 1, ROUND_YOU]],
   },
   // ---- more of the goblins, the dead and the cult (at the end: a world goes by their order)
@@ -233,6 +252,7 @@ export const STOPS: readonly Stop[] = [
       ['brawl-2', ARCH.swarmer, 0], ['brawl-5', ARCH.swarmer, 0, ROUND_YOU],
       ['brawl-0', ARCH.brute, 1, WORKS], ['brawl-1', ARCH.swarmer, 1, WORKS],
     ],
+    or: [[[1, ARCH.firepot]], [[3, ARCH.firepot], [1, ARCH.caster]]],
     more: [['brawl-1', ARCH.brute, 1, WORKS], ['brawl-4', ARCH.caster, 0], ['brawl-3', ARCH.swarmer, 0, ROUND_YOU]],
   },
   {
@@ -243,6 +263,7 @@ export const STOPS: readonly Stop[] = [
       ['runaways-0', ARCH.swarmer, 0, WORKS], ['runaways-1', ARCH.swarmer, 0, WORKS], ['runaways-2', ARCH.grabber, 0, WORKS | ROUND_YOU], ['runaways-3', ARCH.shieldbearer, 0], ['runaways-4', ARCH.caster, 0],
       ['runaways-0', ARCH.skeleton, 1], ['runaways-1', ARCH.skeleton, 1], ['runaways-5', ARCH.skeleton, 1, ROUND_YOU], ['runaways-6', ARCH.skeleton, 1],
     ],
+    or: [[[3, ARCH.wheeler]], [[4, ARCH.firepot], [1, ARCH.drummer]], [[2, ARCH.carrier]]],
     more: [['runaways-5', ARCH.swarmer, 0], ['runaways-6', ARCH.skeleton, 1, ROUND_YOU]],
   },
   {
@@ -253,6 +274,7 @@ export const STOPS: readonly Stop[] = [
       ['laststand-0', ARCH.shaman, 0, 0, EL.life], ['laststand-1', ARCH.shieldbearer, 0], ['laststand-2', ARCH.shieldbearer, 0], ['laststand-3', ARCH.swarmer, 0, ROUND_YOU], ['laststand-4', ARCH.caster, 0], ['laststand-5', ARCH.swarmer, 0],
       ...rising('laststand', 5, 1),
     ],
+    or: [[[4, ARCH.boltcart]], [[1, ARCH.wheeler], [3, ARCH.drummer]], [[4, ARCH.beekeeper]]],
     more: [['laststand-6', ARCH.swarmer, 0], ['laststand-grave-5', ARCH.skeleton, 1]],
   },
   {
@@ -272,9 +294,29 @@ export const STOPS: readonly Stop[] = [
       ['procession', ARCH.cultPriest, 0, 0, EL.fire], ['procession', ARCH.cultist, 0], ['procession', ARCH.cultist, 0, ROUND_YOU], ['procession', ARCH.cultBruiser, 0], ['procession', ARCH.cultPriest, 0, 0, EL.life], ['procession', ARCH.cultist, 0],
       ['procession', ARCH.cultBruiser, 1], ['procession', ARCH.cultist, 1], ['procession', ARCH.cultist, 1, ROUND_YOU],
     ],
+    or: [[[4, ARCH.cultPriest, EL.shield]], [[0, ARCH.cultPriest, EL.life], [4, ARCH.cultPriest, EL.fire]]],
     more: [['procession', ARCH.cultist, 0], ['procession', ARCH.cultist, 1]],
   },
 ];
+
+/** A whole number that belongs to a road's room and to `what`, the same in every world there. */
+export const dealt = (room: string, what: string): number => { const s = `${room}/${what}`; let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; };
+const casts = new Map<string, readonly Stop[]>();
+/**
+ * STOPS as they are cast on the road of `room`. Two roads with the same stop needn't have the same people there: a land dealt from a
+ * seed takes any of a stop's casts by its name, the prepared roads the first other one, and the first road ever played stays as it was.
+ */
+export function castFor(room: string): readonly Stop[] {
+  let all = casts.get(room);
+  if (!all) {
+    all = STOPS.map((s) => {
+      const n = !s.or || room === 'trip' ? 0 : /^trip\d$/.test(room) ? 1 : dealt(room, s.id) % (s.or.length + 1);
+      return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
+    });
+    casts.set(room, all);
+  }
+  return all;
+}
 
 /** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
 export const CREWS: readonly Stop[] = [

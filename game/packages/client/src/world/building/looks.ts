@@ -76,6 +76,17 @@ export type Look = {
     door: Tints;
   };
   chimney: Stones;
+  /** what gathers at the walls' foot (foot.ts); nothing when absent */
+  yard?: {
+    /** the share of houses with firewood stacked along a wall, and the share of walls with boards leaning on them */
+    wood: number; lean: number;
+    /** the wood's bark and its cut ends (the walls' own ends on a house of logs) */
+    bark: Tints; ends: Tints;
+    /** about how many stones lie half sunk beside a metre of wall */
+    stones: number;
+    /** moss on those stones, and the caps of the mushrooms between them */
+    moss?: Tints; mushrooms?: Tints;
+  };
 };
 
 const FILES = import.meta.glob<Look>('../../../../../../tools/kit/looks/*.json', { eager: true, import: 'default' });

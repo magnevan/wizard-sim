@@ -13,4 +13,4 @@ topic: Content pipeline
 
 **What it costs.** At five spots in two villages and the dark town, 5 to 45% more draw calls and up to a third more triangles than the models (330 calls and 740,000 triangles at the most, shadows included); partly because the villages have more houses. Random lands come out about as often as before: 13 of 112 seeds against 17 of about 150.
 
-**Limits.** `chalk-hills` isn't dealt, because no generated land is chalk yet. The goblins' barge hall is still a model. A house between the camera and a wizard thins to a low wall round its floor, as every building does; the models only had a hole cut in them.
+**Limits.** `chalk-hills` isn't dealt, because no generated land is chalk yet. The goblins' barge hall stays a model: it is a boat propped on tree stumps, with no wall or door to build (`big_models.json`, "not buildings"). A house between the camera and a wizard thins to a low wall round its floor, as every building does; the models only had a hole cut in them.

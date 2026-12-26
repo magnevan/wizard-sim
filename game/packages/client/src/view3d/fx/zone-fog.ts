@@ -101,7 +101,7 @@ vec3 fog(vec3 p, int i) {
 #if STEAM
   // rolls: rounded swells with creases between them, as the fluid's steam has (|noise| is sharp where it passes a half)
   float roll = 1.0 - abs(2.0 * vnoise3(q * 1.3 + 11.0) - 1.0);
-  n = mix(n, 1.0 - roll, 0.38);
+  n = mix(n, 1.22 - roll, 0.38);   // (as thick as without the rolls: it has to hide who stands in it)
 #endif
   float d = (body + (n - 0.5) * 1.9) * Z2.x;
 #if STEAM

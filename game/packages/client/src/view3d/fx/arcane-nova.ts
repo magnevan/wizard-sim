@@ -43,6 +43,8 @@ import { fxTexLoad } from './tex-ready';
 const ARC = { burst: 0.5, shellH: 0.75, shellPerRune: 0.4 };
 /** The dispel: how long the shell holds before it shatters, the ring's lift, and how long it all lasts. */
 const DISPEL = { crack: DISPEL_SHELL.hold, lift: 0.5, life: 1.3, r: 0.6 };
+/** A charge held full: its runes' drift (rad/s), and how soon they slow to it (s). */
+const DRIFT = { speed: 0.9, ease: 0.3 };
 /** Where the staff's head is when the view gives no hand: up and a little ahead of the body. */
 const HAND = { forward: 0.45, height: 1.35 };
 /** The lab's preview of D's charge (seconds held after the sim's cast, and how full). */
@@ -485,22 +487,39 @@ Particle emitParticle(float k, float back) {
   if (uMode < 1.5) {
     // the charge: a = seconds held of uHold; p how far through
     float p = clamp(a / max(uHold, 1e-3), 0.0, 1.0);
+    // past = seconds held full; full = 0..1, settled into the hold
+    float past = max(0.0, a - uHold), full = smoothstep(0.0, 0.8, past);
     if (k < 12.0) {
       // a rune: fades in at its own moment, then spirals in on a quickening orbit at the waist
       float s = rnd(k, 2.0) * 0.55, q = clamp((p - s) / (1.0 - s), 0.0, 1.0);
       if (p < s) return o;
       float rr = mix(max(1.5, uOut * (0.8 + 0.45 * rnd(k, 3.0))), 0.5, q * q * (3.0 - 2.0 * q)), th = ang + uSpin * (1.0 + 0.3 * rnd(k, 4.0));
+      // held full: they drift out a little and ride there
+      rr += 0.38 * full;
       o.alive = true;
       o.pos = uC + vec3(cos(th) * rr, 0.75 + 0.45 * rnd(k, 5.0) + 0.12 * sin(a * 5.0 + k), sin(th) * rr);
       // upright, rocking a little, so its rune reads; col.y picks which rune
       o.size = 0.24 + 0.06 * rnd(k, 6.0); o.rot = 0.25 * sin(a * 2.0 + k);
-      o.col = vec4(0.0, rnd(k, 10.0), 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL));
+      o.col = vec4(0.0, rnd(k, 10.0), 0.0, min(1.0, (p - s) * uHold / 0.12) * (0.8 + 0.4 * uL) * mix(1.0, 0.62 + 0.18 * sin(a * 1.7 + k * 2.1), full));
       return o;
     }
     if (k < 28.0) {
       // a streak drawn in off the floor, curving up into the staff, again and again, faster as it fills
       float P = 0.42 - 0.18 * p, t = fract((a + rnd(k, 7.0) * P) / P);
       if (a < 0.05) return o;
+      if (past > t * P) {
+        // full: the last streaks have flown in, and a few motes climb slowly round the caster to the staff
+        float S = 2.4 + 1.4 * rnd(k, 11.0), u = (past + rnd(k, 12.0) * S) / S;
+        t = fract(u);
+        if (k >= 21.0 || u < 1.0) return o;
+        float th = ang + floor(u) * 2.4 + 2.6 * t, rr = mix(1.0 + 0.5 * rnd(k, 13.0), 0.1, t * t);
+        vec3 low = uC + vec3(cos(th) * rr, 0.1, sin(th) * rr), hand = uHand + vec3(cos(th) * rr, 0.0, sin(th) * rr);
+        o.alive = true;
+        o.pos = mix(low, hand, t * (2.0 - t));
+        o.size = 0.13;
+        o.col = vec4(2.0, 0.0, 0.0, 1.1 * smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t)));
+        return o;
+      }
       float r0 = uOut * (0.55 + 0.4 * rnd(k, 8.0)), e = t * t;
       vec3 st = uC + vec3(cos(ang) * r0, 0.05, sin(ang) * r0);
       vec3 mid = mix(st, uHand, 0.5) + vec3(-sin(ang), 0.0, cos(ang)) * 0.4 * (rnd(k, 9.0) - 0.5);
@@ -510,7 +529,7 @@ Particle emitParticle(float k, float back) {
       o.col = vec4(1.0, 0.0, 0.0, smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.85, 1.0, t)) * (0.35 + 0.65 * p));
       return o;
     }
-    if (k < 29.0) { o.alive = true; o.pos = uHand; o.size = 0.15 + 0.45 * uL; o.col = vec4(2.0, 0.0, 0.0, 0.6 + 0.6 * uL); return o; }
+    if (k < 29.0) { o.alive = true; o.pos = uHand; o.size = (0.15 + 0.45 * uL) * (1.0 + 0.14 * full * sin(past * 2.4)); o.col = vec4(2.0, 0.0, 0.0, (0.6 + 0.6 * uL) * (1.0 - 0.2 * full * (1.0 + sin(past * 2.4)) * 0.5)); return o; }
     return o;
   }
   if (uMode < 2.5) {
@@ -636,6 +655,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
 interface Wave {
   rec: RingRec; face: number; half: number; ring: boolean;
   hold?: number; charge?: number;
+  /** The button is still down: the charge is drawn on past `hold`, held full. */
+  held?: boolean;
   /** A dispel: who cast it from where, and what it found (sim EV.dispel). `rec` is whoever it landed on, `rec.tick` when the spark gets there. */
   dispel?: { src: number; sx: number; sy: number; found: number; el: number };
   /** A nova or burst carrying an element: which (its glyph circle, its colours); the element's own ring or burst is the blast. */
@@ -731,7 +752,7 @@ class Slot {
     if (w.dispel) { this.glyphs.mesh.visible = false; return this.drawDispel(w.rec, w.dispel, age, heightAt); }
     this.cover(w.rec, heightAt);
     const hold = w.hold ?? 0, ch = w.charge ?? 1;
-    if (age < hold) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
+    if (age < hold || w.held) return this.drawCharge(w, age, hold, ch, heightAt, hand, mine);
     age -= hold;
     const rr = w.rec.r * (hold > 0 ? 0.45 + 0.55 * ch : 1), n = w.rec.n ?? runesOf(w.rec.r), L = ch;
     // An explosion of compressed magic: nothing races to an edge and halts. The shock is thrown out under
@@ -791,7 +812,7 @@ class Slot {
    * streaks drawn in to the staff, a core gathering there; the caster's own gauge at their feet.
    */
   private drawCharge(w: Wave, age: number, hold: number, ch: number, heightAt: (x: number, y: number) => number, hand: [number, number, number] | null, mine: boolean): number {
-    const r = w.rec, p = age / hold, L = p * ch, out = Math.max(1.2, r.r * (0.45 + 0.55 * ch));
+    const r = w.rec, p = Math.min(1, age / hold), L = p * ch, out = Math.max(1.2, r.r * (0.45 + 0.55 * ch));
     const [cx, cy] = w.ring ? centerAt(r, 0) : [r.x, r.y];
     this.F.uFace.value = w.face; this.F.uHalf.value = Math.PI;   // the charge is all round; the release takes the fan
     // the gauge: the caster's alone, on the floor's near half, filling as far as the charge will go
@@ -804,12 +825,14 @@ class Slot {
     const Rg = r.r * (0.45 + 0.55 * ch) * GLYPH.r;
     if (w.carried) { this.setGlyphs(w.carried, cx, cy, Rg, 0.8 + 0.2 * p, 0, 0, L, age - hold); const u = Math.min(1, age / 0.4); this.G.uIgnite.value = 1 - (1 - u) ** 3; }
     else this.glyphs.mesh.visible = false;
-    // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s
-    const spin = 2 * age + (3.5 * ch * age * age) / hold;
+    // the orbit quickens as it fills: its angle is the integral of a speed rising from 2 to 9 rad/s. Held full, it
+    // slows within half a second to a drift that goes on for as long as it's held.
+    const fill = Math.min(age, hold), past = age - fill, fast = 2 + 7 * ch;
+    const spin = 2 * fill + (3.5 * ch * fill * fill) / hold + DRIFT.speed * past + (fast - DRIFT.speed) * DRIFT.ease * (1 - Math.exp(-past / DRIFT.ease));
     this.parts.mesh.visible = true;
     this.setParts(1, age, cx, cy, heightAt, out, L, hold, spin, hand);
     this.group.visible = true;
-    return 0.2 + 0.5 * L;
+    return (0.2 + 0.5 * L) * (1 + 0.15 * Math.sin(past * 2.4));
   }
 
   /** The dispel: the shell round whoever it landed on shatters into shards, a ring lifts off them, and held magic is shed. */
@@ -855,7 +878,9 @@ export class ArcaneNovas {
   /** How full each nova was charged when it went off (by its record's tick and caster; the sim's `castCharge`). */
   private charges = new Map<string, number>();
   /** The bursts and novas being charged right now, drawn live from the sim's hold (`seats.chargeT`). */
-  private charging: { who: number; ticks: number; full: number; x: number; y: number; r: number; face: number; ring: boolean }[] = [];
+  private charging: { who: number; start: number; full: number; x: number; y: number; r: number; face: number; ring: boolean }[] = [];
+  /** The tick each seat's charge began: `chargeT` stops counting when it's full, and the hold has to go on moving. */
+  private readonly chargeStart = new Map<number, number>();
   private readonly thrown = new DispelThrow();
   heightAt: (x: number, y: number) => number = () => 0;
 
@@ -885,12 +910,15 @@ export class ArcaneNovas {
     }
     this.charging = [];
     for (let i = 0; i < MAX_SEATS; i++) {
-      if (!w.seats.active[i] || w.seats.chargeT[i] <= 0) continue;
-      const sp = chargingSpec(w, i);
-      if (!sp || sp.form !== EL.arcane) continue;
+      const sp = w.seats.active[i] && w.seats.chargeT[i] > 0 ? chargingSpec(w, i) : null;
+      if (!sp || sp.form !== EL.arcane) { this.chargeStart.delete(i); continue; }
+      const full = chargeTicks(sp), ticks = w.seats.chargeT[i];
+      // still filling, first seen, or rewound to before this press was full: the counter says when it began
+      const began = this.chargeStart.get(i);
+      if (ticks < full || began === undefined || began > tick - ticks) this.chargeStart.set(i, tick - ticks);
       const aim = Math.hypot(w.seats.aimX[i], w.seats.aimY[i]), onMe = aim <= SHAPES.selfAim, face = Math.atan2(w.seats.aimY[i], w.seats.aimX[i]);
       const r = onMe ? ringRadius(w, i, compile(queueOf(w, i), 'area')) : imbueReach(sp, imbueStretch(aim));
-      this.charging.push({ who: i, ticks: w.seats.chargeT[i], full: chargeTicks(sp), x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
+      this.charging.push({ who: i, start: this.chargeStart.get(i)!, full, x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
     }
     for (const e of w.events) {
       // the burst (Shift+RMB): cut to the aimed fan
@@ -947,10 +975,10 @@ export class ArcaneNovas {
     const hits: DispelHit[] = [];
     for (const { rec, dispel: d } of this.bursts.items) if (d) hits.push({ ...d, x: rec.x, y: rec.y, t0: rec.tick / 60, cast: (rec.cast ?? rec.tick) / 60, seed: rec.seed });
     this.thrown.draw(hits, t, cam, this.heightAt, lights, castAt);
-    // a real hold: the charge draws from the press, at the share reached so far (the sim's tick, not the clock, says how long)
+    // a real hold: the charge draws from the press, for as long as it's held
     for (const c of this.charging) {
-      const rec = { tick: Math.round(t * 60) - c.ticks, who: c.who, x: c.x, y: c.y, r: c.r, seed: c.who, path: [] }, age = t - rec.tick / 60;
-      live.push({ rec, face: c.face, half: Math.PI, ring: c.ring, hold: Math.max(c.full / 60, age + 0.02), charge: 1 });
+      const rec = { tick: c.start, who: c.who, x: c.x, y: c.y, r: c.r, seed: c.who, path: [] };
+      live.push({ rec, face: c.face, half: Math.PI, ring: c.ring, hold: c.full / 60, charge: 1, held: true });
     }
     this.slots.each(live.length, (s, i) => {
       const wv = live[i];
@@ -961,6 +989,6 @@ export class ArcaneNovas {
     });
   }
 
-  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.slots.hideFrom(0); this.thrown.hide(); }
+  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.chargeStart.clear(); this.slots.hideFrom(0); this.thrown.hide(); }
   dispose(): void { this.slots.dispose(); this.thrown.dispose(); }
 }

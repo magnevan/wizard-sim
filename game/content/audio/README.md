@@ -84,7 +84,7 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 `sources/made/sword-swing-*.ogg`, `sword-sweep-*`, `sword-hit-4` to `6`, `sleeve-*`, `thud-*`, `scuff-*`, `fire-burst-4` to `6`, and the later takes of the goblins', brute's, shield goblins' and archers' moves (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
 
-`sources/made/cultist-*.ogg`, `bruiser-*`, `priest-*`, `skeleton-*`, `necromancer-*`, `knight-*`, `grabber-*`, `imp-*`, `rune-press-*`, `land-earth-*`, `spell-shield-self-*` and `spell-sigil-self-*` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
+`sources/made/cultist-*.ogg`, `bruiser-*`, `priest-*`, `skeleton-*`, `necromancer-*`, `knight-*`, `grabber-*`, `imp-*`, `rune-press-*`, `spell-shield-self-*` and `spell-sigil-self-*` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
 
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
 
@@ -110,3 +110,7 @@ The three OpenGameArt files are the ones the user downloaded by hand in November
 - **Commons `Bubbles.wav`:** someone saying the word. `Chime (1) Sample.wav`: unclear origin. `Alien technology scanning device.ogg` and `Emptying syringe in water slow.ogg` are PD and fine, but nothing uses them yet.
 
 **Agents: don't fetch from OpenGameArt.** Its robots.txt disallows Claude's agents. The user can add its packs by hand.
+
+`sources/made/floe-grind.ogg`, `floe-sinks`, `road-opens`, `cheer-two`, `cheer-small` and `evening-birds` (2026-12-26): made by Astra, by ear, from recordings generated for this game with ElevenLabs sound effects and recordings already here. The user heard them on films of the game before they went in.
+
+`sources/made/sp-*.ogg` (2026-12-26): the spells' own recordings, made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects and recordings already here. The user heard them on films of the game before they went in. What plays when, and how loud: `packages/client/src/audio/spell-clips.ts`.

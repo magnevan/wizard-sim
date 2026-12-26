@@ -21,7 +21,7 @@ import { aurasOn, auraRunes,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
-  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
+  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
@@ -432,7 +432,7 @@ export class SoundDirector {
       case 'note':
         if (e.ev === EV.chargeFull) {
           // thrown from the hand (its runes in `amount`) it is the heal-stone or the Rock, whatever that carries; else a nova or burst
-          this.ask('cast', x, y, () => composeChargeFull(!e.amount ? 'arcane' : elOf(e.el) === 'life' ? 'life' : 'earth'), isLocal(e.who) ? 1 : 0.45, false, 'full');
+          this.ask('cast', x, y, () => composeChargeFull(!e.amount ? 'arcane' : elOf(e.el) === 'life' ? 'life' : 'earth', r), isLocal(e.who) ? 1 : 0.45, false, 'full');
           for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
           return;
         }
@@ -527,11 +527,12 @@ export class SoundDirector {
     }
   }
 
-  /** Enemies charging out of a portal call out as they come (cries.ts). */
+  /** Enemies charging out of a portal call out as they come, and those on the harbor's floes over the water (cries.ts). */
   private watchCries(w: World): void {
-    for (const { x, y, arch, take, rate, gain, wait } of this.cries.step(w, 1 / 60)) {
+    const me = this.mine.indexOf(1), b = w.bodies, dt = 1 / 60;
+    for (const { x, y, arch, take, rate, gain, wait, far } of [...this.cries.step(w, dt), ...(me < 0 ? [] : this.cries.afloat(w, dt, b.x[me], b.y[me]))]) {
       const who = cryOf(ENEMY_NAME[arch]);
-      if (who) this.ask('cry', x, y, () => composeCry(who, take, rate, wait), gain, false, wait ? 'answer' : '', TIER.near, true);
+      if (who) this.ask('cry', x, y, () => composeCry(who, take, rate, wait, far), gain, false, wait ? 'answer' : '', TIER.near, true);
     }
   }
 
@@ -622,7 +623,7 @@ export class SoundDirector {
       const t = z.type[k];
       const plan = t === ZONE.rain ? composeRain : t === ZONE.steam ? composeSteamCloud : t === ZONE.spring ? composeSpring : t === ZONE.spark ? composeSparkField
         : t === ZONE.frost ? () => composeFrostFog(this.rand) : null;
-      if (plan) add(`zone:${k}|${t}`, { plan, x: z.x[k], y: z.y[k], gain: 1 });
+      if (plan) add(`zone:${k}|${t}`, { plan, tail: t === ZONE.rain ? composeRainStop : undefined, x: z.x[k], y: z.y[k], gain: 1 });
     }
     // missiles in flight, a thin trail of their element; a few are enough
     let flying = 0;

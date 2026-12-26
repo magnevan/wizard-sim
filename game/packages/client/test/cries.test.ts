@@ -1,4 +1,4 @@
-import { ARCH, KIND, MAX_SEATS, type World } from '@wizard-sim/sim';
+import { ARCH, FL, FLOE_PHASE, KIND, MAX_SEATS, NO_INPUT, T, byStore, createWorld, floePhase, rides, step, type World } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { CRY, Cries, type Cry } from '../src/audio/cries';
 import { seeded } from '../src/audio/variation';
@@ -47,5 +47,30 @@ describe('charge cries', () => {
     expect(c.step(w, DT)).toEqual([]);
     comes(w, MAX_SEATS + 1, ARCH.caster);
     expect(c.step(w, DT)).toEqual([]);
+  });
+});
+
+describe('the goblins on the harbor\'s floes', () => {
+  it('shout over the water now and then, never the same twice, cry as they jump, and are quiet once it is over', () => {
+    const w = createWorld(5, 1, { room: 'opening', checkpoint: 'floes' }), c = cries(), b = w.bodies, all: (Cry & { t: number })[] = [], [x, y] = byStore(w, [-5.5, 38]);
+    let jumped = -1;
+    for (let t = 0; t < T(75) && jumped < 0; t++) {
+      b.hp[0] = b.maxHp[0]; b.x[0] = x; b.y[0] = y; step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); b.x[0] = x; b.y[0] = y;
+      for (const k of c.afloat(w, DT, x, y)) all.push({ ...k, t: t * DT });
+      if (all.some((k) => !k.far)) jumped = t;
+    }
+    expect(floePhase(w)).toBe(FLOE_PHASE.coming);
+    const far = all.filter((k) => k.far);
+    expect(far.length).toBeGreaterThan(2);
+    for (let n = 1; n < far.length; n++) { expect(far[n].t - far[n - 1].t).toBeGreaterThanOrEqual(CRY.shouts[0] - DT); if (far[n].arch === far[n - 1].arch) expect(far[n].take).not.toBe(far[n - 1].take); }
+    expect(jumped).toBeGreaterThan(0);
+    // nobody shouts from out of earshot, or frozen
+    const quiet = (hears: number): number => { let n = 0; for (let t = 0; t < 12; t += DT) n += c.afloat(w, DT, x + hears, y).filter((k) => k.far).length; return n; };
+    expect(quiet(0)).toBeGreaterThan(0);
+    expect(quiet(CRY.hears * 3)).toBe(0);
+    for (const i of b.kind.keys()) if (rides(w, i)) b.stun[i] = 999;
+    expect(quiet(0)).toBe(0);
+    w.floes!.state[FL.phase] = FLOE_PHASE.won;
+    expect(c.afloat(w, DT, x, y)).toEqual([]);
   });
 });

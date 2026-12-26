@@ -13,7 +13,7 @@
  * This will be redesigned closer to a beta (a campaign map, not a list); for now it is how you move
  * between the sandbox and the chapters.
  */
-import { SCENARIOS, KINDS, OFFERED, type Scenario } from './scenario-list';
+import { ANY_LAND, SCENARIOS, KINDS, OFFERED, isLand, scenarioNamed, type Scenario } from './scenario-list';
 import { MAX_SEATS, ROOM_DIMS, cheatsOf, createWorld, joinSeat, modeOf, type Checkpoint, type PartyState, type Room, type World } from '@wizard-sim/sim';
 
 export { SCENARIOS, KINDS, OFFERED, type Scenario };
@@ -22,19 +22,19 @@ export { SCENARIOS, KINDS, OFFERED, type Scenario };
 const DEFAULT_ID = 'opening';
 
 /** Where a scenario can be started from part-way: its room's mode's checkpoints (the first is its beginning). */
-export const checkpointsOf = (s: Scenario): readonly Checkpoint[] => (isPlayable(s) ? modeOf(s.room as Room).checkpoints ?? [] : []);
+export const checkpointsOf = (s: Scenario): readonly Checkpoint[] => (isPlayable(s) && s.id !== ANY_LAND ? modeOf(s.room as Room).checkpoints ?? [] : []);
 
 /** Where you start when the URL names nothing (or something that isn't playable yet). */
 const defaultScenario = (): Scenario => scenarioById(DEFAULT_ID)!;
 
 /** Does the sim have this scenario's room yet? */
-export const isPlayable = (s: Scenario): boolean => Object.prototype.hasOwnProperty.call(ROOM_DIMS, s.room);
+export const isPlayable = (s: Scenario): boolean => s.id === ANY_LAND || isLand(s.room) || Object.prototype.hasOwnProperty.call(ROOM_DIMS, s.room);
 
-export const scenarioById = (id: string | null | undefined): Scenario | undefined => SCENARIOS.find((s) => s.id === id);
+export const scenarioById = scenarioNamed;
 
 /** The playable scenario for a room name from the network or the URL (unknown -> the default). */
 export function scenarioOfRoom(room: string | null | undefined): Scenario {
-  const s = SCENARIOS.find((x) => x.room === room);
+  const s = isLand(room) ? scenarioNamed(room) : SCENARIOS.find((x) => x.room === room);
   return s && isPlayable(s) ? s : defaultScenario();
 }
 

@@ -58,7 +58,11 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
   get: (): RoomDef => { const def = loaded[id]; if (!def) throw new Error(`room "${id}" isn't loaded: await loadRoom('${id}') before making a world in it`); return def; },
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
-export const registerRoom = (id: Room, def: RoomDef): RoomDef => (loaded[id] ??= def);
+export const registerRoom = (id: Room, def: RoomDef): RoomDef => {
+  // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
+  if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
+  return (loaded[id] ??= def);
+};
 /** True once `id`'s layout is here (createWorld and ROOMS[id] need it). */
 export const roomLoaded = (id: Room): boolean => loaded[id] !== undefined;
 /** Each room's hash (room.ts roomHash): what peers compare before a match. Computed by content:build; a test checks it. */

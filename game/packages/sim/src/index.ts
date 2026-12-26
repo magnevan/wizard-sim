@@ -1,5 +1,5 @@
 export * from './world';
-export { loadRoom, loadRooms } from './rooms/load';
+export { loadRoom, loadRooms, useLands } from './rooms/load';
 export { createWorld } from './create';
 export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, hereOf, hereSpots } from './arrive';
 export { MODES, modeOf } from './modes';

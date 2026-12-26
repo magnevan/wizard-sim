@@ -1,0 +1,34 @@
+# How the models move: every clip in the game measured (tools/motion-check), and the measurements tried on planted faults.
+# Runs only when a model or the check itself changes.
+name: Motion check
+
+on:
+  pull_request:
+    paths:
+      - 'game/content/assets/models/**'
+      - 'tools/motion-check/**'
+      - 'game/package-lock.json'
+      - 'game/scripts/serve.mjs'
+      - '.github/workflows/motion-check.yml'
+  workflow_dispatch:
+
+jobs:
+  motion-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+        working-directory: game
+      - run: node tools/motion-check/check.mjs --all
+        env:
+          CHROME: /usr/bin/google-chrome
+      - run: node --test tools/motion-check/faults.test.mjs
+        if: ${{ !cancelled() }}
+        env:
+          CHROME: /usr/bin/google-chrome

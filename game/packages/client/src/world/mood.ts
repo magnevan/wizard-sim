@@ -243,7 +243,7 @@ uniform sampler2D clHt; uniform vec2 clHtK; uniform vec4 clHBox;
 export const LAMP_COLOR = 0xffb060;
 const lampCol = new THREE.Color(LAMP_COLOR);
 /** u from a campfire that its light ends. */
-const FIRE_REACH = 17;
+const FIRE_REACH = 25;
 const HOURS_PARS = `
 #define MOOD_LOCAL
 ${HEIGHT_PARS}uniform float mdLampOn, mdWayLit, mdStreet; uniform vec4 mdFire;
@@ -251,7 +251,7 @@ ${HEIGHT_PARS}uniform float mdLampOn, mdWayLit, mdStreet; uniform vec4 mdFire;
 vec3 fireLight(vec3 wp, vec3 nW) {
   vec3 d = mdFire.xyz - wp;
   float r = length(d), f = max(0.0, 1.0 - r / ${FIRE_REACH.toFixed(1)});
-  return vec3(1.0, 0.43, 0.13) * (mdFire.w * f * f * (dot(nW, nW) > 0.0 ? 0.3 + 0.7 * max(0.0, dot(nW, d) / max(r, 1e-3)) : 0.6));
+  return vec3(1.0, 0.38, 0.09) * (mdFire.w * f * f * (dot(nW, nW) > 0.0 ? 0.3 + 0.7 * max(0.0, dot(nW, d) / max(r, 1e-3)) : 0.6));
 }
 // the lamps' light at a world point, by day not even looked up; an upright face reads the ground in front of it.
 // y: the lamps', z: those of the way back, w: that times their group's place in its order

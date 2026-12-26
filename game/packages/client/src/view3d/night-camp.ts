@@ -9,7 +9,7 @@ import { tag } from '../census';
 import { MOOD_U, moodLitAll } from '../world/mood';
 
 /** The fire's light in the evening and at night: beside the sky's, the same fire does more in the dark. */
-const LIGHT = { dusk: 2.6, night: 7 };
+const LIGHT = { dusk: 2.6, night: 6 };
 /** u from the middle of a way in to its stakes. */
 const HALF = 1.7;
 const mat = (color: number, rough = 1, metal = 0): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -88,7 +88,7 @@ export class NightCampView {
       const m = nightSide(w, k), group = new THREE.Group(), bells = bellCord(), snare = snareLoop();
       group.position.copy(ground(m.x, m.y)); group.rotation.y = Math.atan2(m.x - f.x, m.y - f.y);
       for (const x of [-HALF, HALF]) add(group, new THREE.CylinderGeometry(0.1, 0.13, 1.7, 7).translate(0, 0.7, 0), MATS.wood, x, 0, 0).rotation.z = x * -0.05;
-      snare.position.z = 0.9; // (outside the bells)
+      snare.position.z = 1.9; // (outside the bells)
       group.add(bells, snare); this.group.add(group); this.ways.push({ group, bells, snare });
     }
     this.pot.position.copy(ground(f.x, f.y)); this.group.add(this.pot);

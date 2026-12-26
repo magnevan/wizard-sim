@@ -34,9 +34,11 @@ export const NIGHT = {
   /** The chance that somebody comes. */
   comes: 1,
   /** u from the fire that they are when you wake: heard or seen; caught in a snare; come in where nothing was set; and all round a camp with nothing set at all. */
-  far: 15, caught: 9, near: 8, amid: 5,
+  far: 15, caught: 10, near: 8, amid: 5,
   /** u between them as they come in. */
   apart: 1.8,
+  /** u from the fire that an enemy who is after the party keeps a camp from being made. */
+  trouble: 25,
   /** u from the fire that an archer keeps within. */
   strays: 14,
   /** u from the fire's middle that is clear of its logs. */
@@ -55,6 +57,8 @@ export const NIGHT = {
   most: 14,
   /** s that an hour of the evening takes once the fire is lit: the camp is made as the light goes. */
   evening: 14,
+  /** The share of the way from sunrise to full daylight that you wake at, so that a morning looks like one. */
+  up: 0.4,
   /** s from sunrise to full daylight. */
   day: 70,
 } as const;
@@ -83,6 +87,14 @@ export const bellAt = (w: World, k: number): boolean => !!w.night?.set[k * 2];
 export const snareAt = (w: World, k: number): boolean => !!w.night?.set[k * 2 + 1];
 /** The way they came in by tonight, once you wake to them, or -1. */
 export const cameBy = (w: World): number => (nightPhase(w) === NIGHT_PHASE.fight ? w.night!.state[NS.side] - 1 : -1);
+
+/** Has a fight on the road come along to the camp: somebody of a stop that is fighting, near the fire? A fight left behind elsewhere doesn't matter. */
+export function nightTrouble(w: World): boolean {
+  const f = nightFire(w), b = w.bodies, t = w.trip!;
+  if (!f) return false;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.arch[i] !== ARCH.lamp && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
+  return false;
+}
 
 /** Something at the camp a wizard can use: a bed by its number, a way in by its. */
 export interface CampThing { readonly what: 'fire' | 'stone' | 'lookout' | 'bed' | 'side'; readonly n: number; readonly x: number; readonly y: number }
@@ -152,7 +164,7 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     const inp = inputs[i];
     if (!inp || !w.seats.active[i] || !alive(w, i)) continue;
     if (n.bed[i]) { if (Math.abs(inp.moveX) + Math.abs(inp.moveY) > 30) { n.bed[i] = 0; w.bodies.down[i] = 0; } continue; }
-    if (!(inp.buttons & ~w.seats.prevButtons[i] & BTN.use) || w.enc.state[1]) continue;
+    if (!(inp.buttons & ~w.seats.prevButtons[i] & BTN.use) || nightTrouble(w)) continue;
     const thing = campThing(w, i);
     if (thing) use(w, i, thing);
   }
@@ -161,8 +173,8 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
 const watches = (w: World, i: number): boolean => { const m = markerOf(w.def, 'night-lookout'), b = w.bodies; return w.night!.act[i] === CAMP_ACT.watch && !!m && len(b.x[i] - m.x, b.y[i] - m.y) < NIGHT.reach + 0.6; };
 /** Is seat i ready for the night: lying down, or at the lookout? */
 export const settled = (w: World, i: number): boolean => !!w.night && (w.night.bed[i] > 0 || watches(w, i));
-/** Seats that are playing: somebody whose player has left holds nobody up. */
-const playing = (w: World, i: number): boolean => w.seats.active[i] === 1 && w.bodies.kind[i] === KIND.wizard && (w.night!.bed[i] > 0 || sinkOf(w)!.idle[i] < T(SINK.awayAfter));
+/** Seats that are playing: somebody whose player has left holds nobody up, nor does somebody past healing, whom the night gets up. */
+const playing = (w: World, i: number): boolean => w.seats.active[i] === 1 && w.bodies.kind[i] === KIND.wizard && (w.night!.bed[i] > 0 || (sinkOf(w)!.idle[i] < T(SINK.awayAfter) && !sinkOf(w)!.out[i]));
 /** Seats still up while others wait for them: for the HUD. */
 export function stillUp(w: World): number { let n = 0; for (let i = 0; i < MAX_SEATS; i++) if (playing(w, i) && !settled(w, i)) n++; return n; }
 function allSettled(w: World): boolean { let any = false; for (let i = 0; i < MAX_SEATS; i++) if (playing(w, i)) { if (!settled(w, i)) return false; any = true; } return any; }
@@ -172,6 +184,7 @@ function rested(w: World, share: number): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1);
+    settleWardLife(w, i); w.bodies.hp[i] = w.bodies.maxHp[i]; // (the meal's share is full too)
     for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e) * share;
     w.seats.conc[i] = concMax(w, i);
   }
@@ -266,7 +279,7 @@ function morning(w: World): void {
   for (let q = 0; q < NIGHT_SIDES; q++) gather(w, q);
   n.act.fill(CAMP_ACT.none); n.bed.fill(0); n.state[NS.lost] = 0;
   rested(w, 1);
-  w.day!.pos[0] = HOUR.sunrise;
+  w.day!.pos[0] = HOUR.sunrise + NIGHT.up;
   enter(w, NIGHT_PHASE.morning);
 }
 /** Everybody is down in the night: the evening again, as they had left it. Returns whether it was the night they fell in. */
@@ -297,7 +310,7 @@ export function tickNight(w: World): boolean {
     case NIGHT_PHASE.lit:
       darker(-NIGHT.falls);
       w.day!.pos[0] = Math.min(HOUR.dusk, w.day!.pos[0] + 1 / T(NIGHT.evening));
-      if (t > T(1) && !w.enc.state[1] && allSettled(w)) enter(w, NIGHT_PHASE.falls);
+      if (t > T(1) && !nightTrouble(w) && allSettled(w)) enter(w, NIGHT_PHASE.falls);
       return false;
     case NIGHT_PHASE.falls: darker(NIGHT.falls); if (t >= T(NIGHT.falls + NIGHT.black)) deepNight(w); return true;
     case NIGHT_PHASE.fight:

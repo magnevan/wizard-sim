@@ -10,7 +10,7 @@ topic: Menus, UI and onboarding
 **Decision.**
 - An element with less than one rune to spend is grey. Its colour rises behind the icon, and the icon gets its colour back, with a pop, only when the rune is ready.
 - With a rune or more but not a full pool, a faint wash rises towards the next rune.
-- Pips are lit or dark, never part-filled. A pool of one rune shows none: the whole key is its gauge.
+- Pips are lit or dark, never part-filled. A pool of one rune shows none: the whole key is its gauge. A pool of more than eight is a number (`7/12`): pips can't be counted at a glance there, and the user wants no cap on how many runes a wizard can own.
 - While you are open, the keys that are filling glow violet and their fills have a violet edge.
 - A queued rune you don't have yet takes all the regen. Its key lights up at the rim in its colour, the other fills stop and turn grey, and the banner shows the rune in grey until it pops in. (It used to blink.)
 - Where the place feeds an element, that element's colour pulses slowly behind its icon, full or not, and its fill and rim are stronger while it fills. The user found the page's first version of this a little too subtle.

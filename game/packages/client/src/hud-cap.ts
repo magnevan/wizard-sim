@@ -7,6 +7,8 @@
 import type { Element } from '@wizard-sim/rules';
 import { FILL_COLOR, PIP_FILTER, el as mk, iconOf, img } from './hud-style';
 
+/** The most runes shown as pips: more of them can't be counted at a glance (nor fit the key), so a bigger pool is a number. */
+const PIPS = 8;
 /** The least a pool may lack of its limit and still count as full (sums of a rate a tick). */
 const EPS = 1e-6;
 /** How a key with `v` runes to spend, at most `limit` now, shows them: its whole runes, and how far the next one is (0..1; 0 when none is coming). */
@@ -73,18 +75,18 @@ export class CapView {
   }
 
   /**
-   * The pool: `max` pips, one lit for each whole rune of `v` (more than 10: a number), and the next one rising behind the
+   * The pool: `max` pips, one lit for each whole rune of `v` (more than PIPS: a number, of how many), and the next one rising behind the
    * icon. `limit`: the most the pool can hold now (a queued rune's place waits for its cast). A rune that comes in pops.
    */
   pool(max: number, v: number, limit = max): void {
-    const n = max > 10 ? 0 : Math.max(0, Math.round(max));
+    const n = max > PIPS ? 0 : Math.max(0, Math.round(max));
     const { whole, next } = capFill(v, limit);
     if (n !== this.pipN) {
       this.pipN = n;
       this.whole = -1;
       this.pips.replaceChildren();
       this.on = [];
-      const w = n > 8 ? 5 : n > 5 ? 6 : 8;
+      const w = n > 5 ? 6 : 8;
       for (let p = 0; p < n; p++) {
         const on = img('pip-lit');
         const pip = mk('div', 'pip', img('pip-off'), on);
@@ -92,17 +94,18 @@ export class CapView {
         this.pips.append(pip);
         this.on.push(on);
       }
-      if (max <= 10) this.setFree('');
+      if (max <= PIPS) this.setFree('');
     }
     const q = Math.round(next * 60);
     if (q !== this.fillQ) { this.fillQ = q; this.fill.style.transform = `translateY(${100 - (q / 60) * 100}%)`; }
-    if (max > 10) this.setFree(String(whole));
+    if (max > PIPS) this.setFree(`${whole}/${Math.round(max)}`);
     if (whole === this.whole) return;
     this.on.forEach((e, p) => { e.style.visibility = p < whole ? '' : 'hidden'; });
     if (this.whole >= 0 && whole > this.whole) {
       if (this.whole === 0) pop(this.icon, 1.5);
       const pip = this.on[whole - 1]?.parentElement;   // (not the image: its own filter is its hue)
       if (pip) pop(pip, 1.8);
+      else if (max > PIPS) pop(this.free, 1.35);
     }
     this.whole = whole;
   }

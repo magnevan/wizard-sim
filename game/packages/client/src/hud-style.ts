@@ -66,6 +66,7 @@ const CSS = `
 .cap .pip img { left: 0; top: 0; width: 100%; height: 100%; }
 .cap .pip img + img { filter: var(--lit); }
 .cap .free { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 13px/14px 'Palatino Linotype', Georgia, serif; color: #e2c4ff; text-shadow: 0 1px 2px #000, 0 0 6px #7a2cff; }
+.cap:not(.sigil) .free { color: #fff0d2; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .cap.down .face { transform: translateY(2px); }
 .cap.down .c-n { opacity: 0; } .cap.down .c-d { opacity: 1; }
 .cap.lit .c-n { opacity: 0; } .cap.lit .c-l { opacity: 1; }

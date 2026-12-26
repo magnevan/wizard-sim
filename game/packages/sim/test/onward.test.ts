@@ -1,8 +1,7 @@
 /** The way on (onward.ts): out of one generated land and into the next, with what the party has. */
 import { describe, expect, it } from 'vitest';
-import { KIND, MAX_SEATS, N_EL, NO_INPUT, ONWARD, createWorld, onwardCarry, onwardDark, onwardSays, packHas, packTake, step, type World } from '../src/index';
+import { ARCH, KIND, MAX_SEATS, N_EL, NO_INPUT, ONWARD, createWorld, onwardCarry, onwardDark, onwardSays, packHas, packTake, step, type World } from '../src/index';
 import { spawnEnemy } from '../src/spawn';
-import { ARCH } from '../src/content';
 import { room } from './trip-walk';
 
 const OUT = { x: 0, y: 0 };
@@ -30,11 +29,11 @@ describe('the way on', () => {
 
   it('takes health, runes, the pack and the hour along, and gives nobody more than they can have', () => {
     const w = land(2);
-    w.bodies.hp[0] = w.bodies.maxHp[0] / 4; w.seats.runes[0] = 1.5; w.seats.runes[N_EL] = 0; packTake(w, 'provisions'); w.day!.pos[0] += 0.4;
+    w.bodies.hp[0] = w.bodies.maxHp[0] / 4; w.seats.runes[0] = 0.5; w.seats.runes[N_EL] = 0; packTake(w, 'provisions'); w.day!.pos[0] += 0.4;
     const road = onwardCarry(w), at = (): World => createWorld(9, 2, { room: 'trip', party: { v: 1, pools: {}, road } }), n = at();
     expect(n.bodies.hp[0] / n.bodies.maxHp[0]).toBeCloseTo(0.25, 2);
     expect(n.bodies.hp[1]).toBe(n.bodies.maxHp[1]);
-    expect([n.seats.runes[0], n.seats.runes[N_EL], n.seats.runes[1]]).toEqual([1.5, 0, w.seats.runes[1]]);
+    expect([n.seats.runes[0], n.seats.runes[N_EL], n.seats.runes[1]]).toEqual([0.5, 0, w.seats.runes[1]]);
     expect([packHas(n, 'provisions'), packHas(n, 'coin')]).toEqual([packHas(w, 'provisions'), packHas(w, 'coin')]);
     expect(n.day!.pos[0]).toBeCloseTo(w.day!.pos[0], 2);
     expect(onwardDark(n)).toBeGreaterThan(0.9); still(n, 2); expect(onwardDark(n)).toBe(0);

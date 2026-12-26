@@ -53,6 +53,7 @@ for (const r of piece.roads.map((i) => L.roads[i]).sort((a, b) => length(b.pts) 
   }
   if (run.length) close(ends[1]);
 }
+const wetAt = (x, y) => Math.min(L.lerpAt(L.riverD, x, y), L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6;
 const ends = (n) => edges.filter((e) => e.a === n || e.b === n);
 // where the party comes in: the end of a road, or else a quiet place, as far from the big village as there is
 const big = nodes.find((n) => n.place === 1) ?? nodes.find((n) => village.has(n.place)), start = nodes.filter((n) => n.place !== undefined && !village.has(n.place)).sort((a, b) => dist(at2(b), at2(big)) - dist(at2(a), at2(big)))[0];
@@ -64,14 +65,41 @@ function measure() {
 }
 measure();
 
+// ---- the ways out: roads that leave the piece, and off them the party goes on to another land
+/** u of such a road, u of it before the party is off, how many at the most, and u between two. */
+const OUT = { long: 116, off: 74, most: 3, apart: 260 };
+{
+  const has = (p) => piece.places.includes(p), leaving = L.roads.filter((r) => has(r.a) !== has(r.b)).flatMap((r) => evenly(r.pts, 12)), found = [];
+  const all = edges.flatMap((e) => e.pts), cx = all.reduce((v, p) => v + p[0], 0) / all.length, cy = all.reduce((v, p) => v + p[1], 0) / all.length;
+  for (const e of edges) for (let i = 0; i < e.pts.length; i += 5) {
+    const p = e.pts[i], n = i * 2 < 24 ? e.a : (e.pts.length - 1 - i) * 2 < 24 ? e.b : null;
+    if ((n && (i || n === e.b)) || n === start || dist(p, at2(start)) < 200 || nodes.some((q) => village.has(q.place) && dist(at2(q), p) < 90)) continue;
+    for (let t = 0; t < 24; t++) {
+      const a = (t / 24) * Math.PI * 2, c = Math.cos(a), d = Math.sin(a), on = (u) => [p[0] + c * u - d * 5 * Math.sin((u / OUT.long) * Math.PI * 2), p[1] + d * u + c * 5 * Math.sin((u / OUT.long) * Math.PI * 2)], end = on(OUT.long);
+      if (c * (p[0] - cx) + d * (p[1] - cy) <= 0 || end.some((v) => v < 90 || v > L.SIZE - 90) || [20, 32, 44, 56, 68, 80, 92, 104, 116].some((u) => onRoads(on(u)).d < Math.min(u * 0.72, 52)) || Array.from({ length: 30 }, (_, k) => on(k * 4)).some((q) => wetAt(...q))) continue;
+      // (a road of the land's own that goes this way is best; and the further from where they came in the better)
+      found.push({ p, end, on, score: dist(end, at2(start)) * 0.2 - Math.min(60, ...leaving.map((q) => dist(q, end))) });
+    }
+  }
+  const ends = [];
+  for (const { p, end, on } of found.sort((a, b) => b.score - a.score)) {
+    if (ends.length === OUT.most || ends.some((q) => dist(q, end) < OUT.apart)) continue;
+    const o = onRoads(p), a = crossing(o.e, o.i), b = { x: end[0], y: end[1] };
+    if (a === start) continue;
+    nodes.push(b); ends.push(end);
+    edges.push({ a, b, out: true, pts: evenly([at2(a), ...Array.from({ length: 27 }, (_, k) => on(12 + k * 4))], 2) });
+  }
+  if (!ends.length) throw new Error('no room for a road that leaves this piece');
+}
+measure();
+
 // ---- tracks through the country inside the circles, each with a camp half way
 const TRACKS = ['camp', 'dig', 'barrow'], smooth = (pts, passes) => { for (let k = 0; k < passes; k++) pts = pts.map((p, i) => (i && i < pts.length - 1 ? [(pts[i - 1][0] + 2 * p[0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4] : p)); return pts; };
-const wetAt = (x, y) => Math.min(L.lerpAt(L.riverD, x, y), L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6;
 for (const e of edges) e.pts = evenly(smooth(e.pts, 6), 2);
 /** Roads are joined at the crossings by whole points of their lines. */
 for (const camp of TRACKS) {
   let best = null;
-  const all = edges.flatMap((e) => e.pts.map((p, i) => ({ e, i, p }))).filter((q) => q.i % 9 === 4 && q.i * 2 > 34 && (q.e.pts.length - q.i) * 2 > 34 && !wetAt(...q.p)), villages = nodes.filter((n) => village.has(n.place));
+  const all = edges.filter((e) => !e.out).flatMap((e) => e.pts.map((p, i) => ({ e, i, p }))).filter((q) => q.i % 9 === 4 && q.i * 2 > 34 && (q.e.pts.length - q.i) * 2 > 34 && !wetAt(...q.p)), villages = nodes.filter((n) => village.has(n.place));
   for (let q = 0; q < 6000; q++) {
     const a = all[Math.floor(rnd() * all.length)], b = all[Math.floor(rnd() * all.length)], long = dist(a.p, b.p);
     if (long < 110 || long > 300) continue;
@@ -91,7 +119,7 @@ for (const camp of TRACKS) {
 measure();
 
 // ---- how high everything lies: the land, smoothed and cut into shelves; each road goes from shelf to shelf by its ramps
-const all = edges.flatMap((e) => e.pts), RIM = FIELD + WOOD + 16, snap = (v) => Math.round(v / G) * G;
+const all = edges.flatMap((e) => (e.out ? e.pts.slice(0, -30) : e.pts)), RIM = FIELD + WOOD + 16, snap = (v) => Math.round(v / G) * G;
 const x0 = snap(Math.max(20, Math.min(...all.map((p) => p[0])) - RIM)), y0 = snap(Math.max(20, Math.min(...all.map((p) => p[1])) - RIM)), W = Math.ceil((Math.min(L.SIZE * 1 - 20, Math.max(...all.map((p) => p[0])) + RIM) - x0) / G), H = Math.ceil((Math.min(L.SIZE - 20, Math.max(...all.map((p) => p[1])) + RIM) - y0) / G), N = (W + 1) * (H + 1);
 const COARSE = 8, cw = Math.ceil((W * G) / COARSE) + 2, ch = Math.ceil((H * G) / COARSE) + 2;
 let soft = Float32Array.from({ length: cw * ch }, (_, k) => (L.height(x0 + (k % cw) * COARSE, y0 + Math.floor(k / cw) * COARSE) / U) * RELIEF);
@@ -105,7 +133,7 @@ for (const e of edges) {
   const last = e.pts.length - 1, wet = e.pts.map((p) => wetAt(...p)), dry = (i) => { for (let k = i - 12; k <= i + 12; k++) if (wet[k]) return false; return true; };
   // (a camp's middle is level, and so is a bridge; and beside a ramp there is no room for another road)
   const others = edges.filter((o) => o !== e).flatMap((o) => o.pts), alone = (p) => !others.some((q) => Math.abs(q[0] - p[0]) < 24 && Math.abs(q[1] - p[1]) < 24);
-  e.free = e.pts.flatMap((_, i) => (i * 2 > endOf(e.a) && (last - i) * 2 > endOf(e.b) && dry(i) && alone(e.pts[i]) && !e.pts.some((q, k) => Math.abs(k - i) > 12 && dist(q, e.pts[i]) < 19) && (!e.track || Math.abs(i - last / 2) * 2 > 22 + LEN / 2 + 8) ? [i] : []));
+  e.free = e.out ? [] : e.pts.flatMap((_, i) => (i * 2 > endOf(e.a) && (last - i) * 2 > endOf(e.b) && dry(i) && alone(e.pts[i]) && !e.pts.some((q, k) => Math.abs(k - i) > 12 && dist(q, e.pts[i]) < 19) && (!e.track || Math.abs(i - last / 2) * 2 > 22 + LEN / 2 + 8) ? [i] : []));
 }
 /** How many ramps fit on a road from its point i on, the last one before that at `since`. */
 const fit = (e, i = 0, since = -99) => { let n = 0; for (const f of e.free) if (f >= i && (f - since) * 2 >= GAP) { n++; since = f; } return n; }, climbs = (e) => fit(e);
@@ -148,6 +176,9 @@ for (const e of edges) {
   e.level = e.pts.map((_, i) => { let v = e.a.level; for (const r of e.ramps) if (i > r.i - (r.to < r.from ? 1 : -1) * (LEN / 4)) v = r.to; return v; });
 }
 
+/** u from a bridge's middle to where the water ends, to either side. */
+for (const d of decks) { d.far = 0; for (let u = 0; u <= d.half * 2; u++) for (const q of [1, -1]) for (const v of [-3, 0, 3]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) d.far = u; d.far = snap(d.far + 1); }
+
 // ---- where the stops are
 const dir = (i, on) => { const a = on[Math.max(0, i - 4)], b = on[Math.min(on.length - 1, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
 const spots = [], spotOn = (id, e, i, more = {}) => {
@@ -180,7 +211,7 @@ function room(id, e, i) {
   for (let a = 0; a < 12; a++) if (wetAt(c[0] + Math.cos(a / 1.91) * (s.r + 3), c[1] + Math.sin(a / 1.91) * (s.r + 3))) return null;
   return s;
 }
-const slots = edges.filter((e) => !e.track).flatMap((e) => e.pts.map((_, i) => ({ e, i }))).filter((q) => q.i % 3 === 0);
+const slots = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((_, i) => ({ e, i }))).filter((q) => q.i % 3 === 0);
 for (let k = slots.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1)); [slots[k], slots[q]] = [slots[q], slots[k]]; }
 const tryAt = (ids) => { for (const { e, i } of slots) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
 // (the dark town first, which takes most room, then those who want a slope, then everybody else)
@@ -265,7 +296,7 @@ const openD = away((k) => walk[k]);
 const veils = (k) => { for (let q = 1; q <= VEIL / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
-  if (wet[k] || decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.half * 2 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1 && wetAt(X(k), Y(k)))) { kind[k] = 'D'; continue; }
+  if (wet[k] || decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1)) { kind[k] = 'D'; continue; }
   if (kind[k] === 'R' || kind[k] === 'C') continue;
   const p = [X(k), Y(k)]; kind[k] = 'G';
   if (spots.some((s) => (s.track && dist([s.x, s.y], p) < s.r + 1) || ((s.id === 'town' || hubs.includes(s)) && dist([s.x, s.y], p) < 13))) kind[k] = 'C';
@@ -340,10 +371,10 @@ const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d /
   const e = edges.find((q) => q.a === start);
   [0, 1, 2, 3].forEach((q) => { const i = 5 + (q >> 1), [ux, uy] = dir(i, e.pts), o = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, e.pts[i][0] - uy * o, e.pts[i][1] + ux * o, 0.5); });
 }
+edges.filter((e) => e.out).forEach((e, n) => { const i = OUT.off / 2, [ux, uy] = dir(i, e.pts), [x, y] = e.pts[i]; mark(`onward-${n}`, x, y, 5); mark(`before-onward-${n}`, ...e.pts[i - 9]); for (const o of [5, -5, 6.5, -6.5]) if (put('dress.signpost', e.pts[i - 5][0] - uy * o, e.pts[i - 5][1] + ux * o, 0.8, { keep: 1 })) break; });
 // the low walls of each bridge, a step on to the bank at both ends
 decks.forEach((d, n) => {
-  let far = 0; for (let u = 0; u <= d.half * 2; u++) for (const q of [1, -1]) for (const v of [-3, 0, 3]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) far = u;
-  for (const v of [-3.7, 3.7]) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}`, kind: 'fence', name: "a bridge's wall", style: 'field', h: 0.8, pts: [-far - 2.5, far + 2.5].map((u) => at(...(d.alongX ? [d.x + u, d.y + v] : [d.x + v, d.y + u]))) });
+  for (const v of [-3.7, 3.7]) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}`, kind: 'fence', name: "a bridge's wall", style: 'field', h: 0.8, pts: [-d.far - 1.5, d.far + 1.5].map((u) => at(...(d.alongX ? [d.x + u, d.y + v] : [d.x + v, d.y + u]))) });
 });
 // where the party gets up again: on either side of every stop, whichever they fell nearer to
 for (const s of spots) {

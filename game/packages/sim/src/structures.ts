@@ -35,7 +35,7 @@ import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
-import { conjureGuard } from './guards';
+import { conjureGuard, wardPoints } from './guards';
 import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
@@ -140,6 +140,22 @@ export function spawnFront(w: World, src: number, els: Uint8Array, face: number,
 }
 
 /**
+ * A ward going up on `i` clears them of what it guards against: Water of the wet, Fire of burning, Cold or Ice of chill and
+ * a freeze. That costs whoever casts it a lump (CASTING.wardClears), only when there was something to clear, and never so
+ * much that the ward falls. why: design/2026-12-26-wards-and-fire-clear-you
+ */
+function clearWarded(w: World, i: number, k: number, by: number): void {
+  const b = w.bodies, s = w.seats;
+  const wet = b.wet[i] > 0 && wardPoints(w, k, EL.water) > 0, burn = b.burn[i] > 0 && wardPoints(w, k, EL.fire) > 0;
+  const cold = (b.chill[i] > 0 || b.frozen[i] > 0) && wardPoints(w, k, EL.cold) > 0;
+  if (!wet && !burn && !cold) return;
+  if (wet) b.wet[i] = b.soak[i] = 0;
+  if (burn) b.burn[i] = 0;
+  if (cold) b.chill[i] = b.frozen[i] = 0;
+  s.conc[by] = Math.max(Math.min(s.conc[by], STRUCT.reserve + 1), s.conc[by] - CASTING.wardClears);
+}
+
+/**
  * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each caster keeps one ward on
  * a wizard (their new one replaces their old, never anybody else's: wards.ts); a caster may keep up as many as their
  * Concentration can carry (every ward drains it), so a support player can ward the whole team and themselves.
@@ -151,6 +167,7 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   s.ward[k] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
   s.wardEls.set(restCounts(spec), k * N_EL);
   s.wardHp[k] = s.wardMax[k] = STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1);
+  if (s.ward[k] === WARD.ward) clearWarded(w, i, k, by); // stone armour stops matter, not elements
   // a little healing at once, into the extra health if they had no hurt to mend; not for the downed, whom a ward never healed up
   const b = w.bodies, life = s.wardEls[k * N_EL + EL.life - 1];
   if (!life || b.downed[i] || b.hp[i] <= 0) return;
@@ -399,12 +416,51 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     if (j !== seat && len(x - b.x[j], y - b.y[j]) < bd && dismissWard(w, seat, j, seat)) return true;
   }
   if (best < 0) return false;
-  const born = wl.born[best], look = wl.type[best] === WALL.rock ? EL.earth : wl.type[best] === WALL.ice ? EL.ice : EL.shield;
+  dropWallCast(w, seat, wl.born[best]);
+  return true;
+}
+
+/** Every segment of the wall seat raised on tick `born` comes down. */
+function dropWallCast(w: World, seat: number, born: number): void {
+  const wl = w.walls;
   for (let k = 0; k < MAX_WALLS; k++) {
     if (!wl.type[k] || wl.owner[k] !== seat || wl.born[k] !== born) continue;
+    const look = wl.type[k] === WALL.rock ? EL.earth : wl.type[k] === WALL.ice ? EL.ice : EL.shield;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.6, look, ev: EV.dismiss, text: 'dismissed' });
     wl.type[k] = WALL.none;
   }
+}
+
+/** The aura at index `k` ends, seat `seat` having asked for it. */
+function dropAura(w: World, seat: number, k: number): void {
+  const b = w.bodies, on = k % MAX_SEATS;
+  w.seats.aura[k] = 0;
+  packAuras(w, on);
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
+}
+
+/** Seat ends the `p`th thing its Bindings hold (bindingsHeld), and that alone. True if there was one. why: design/2026-12-26-buffs-and-bindings-on-the-hud */
+export function dismissBinding(w: World, seat: number, p: number): boolean {
+  const h = bindingsHeld(w, seat)[p], s = w.seats, b = w.bodies, dv = w.devices;
+  if (!h) return false;
+  if (h.kind === BIND.aura) { dropAura(w, seat, h.at); return true; }
+  if (h.kind === BIND.wall) { dropWallCast(w, seat, h.at); return true; }
+  let x = b.x[seat], y = b.y[seat], look: number = EL.sigil;
+  if (h.kind === BIND.stone) { x = b.x[h.at % MAX_SEATS]; y = b.y[h.at % MAX_SEATS]; look = EL.shield; endWard(w, h.at); }
+  else if (h.kind === BIND.turret || h.kind === BIND.glyph) { x = dv.x[h.at]; y = dv.y[h.at]; dv.type[h.at] = DEVICE.none; }
+  else if (h.kind === BIND.orbital) { for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) dv.type[k] = DEVICE.none; }
+  else if (h.kind === BIND.motes) s.motes[seat] = 0;
+  else if (h.kind === BIND.guard) { s.guard[seat] = 0; look = EL.shield; }
+  else { s.wand[seat] = 0; s.weapon[seat] = 0; }
+  w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x, y, amount: 1, look, ev: EV.dismiss, text: 'dismissed' });
+  return true;
+}
+
+/** Seat ends the `p`th buff on itself, its own or a friend's (aurasOn, oldest first; BUFF_CLICK). True if there was one. */
+export function dismissBuff(w: World, seat: number, p: number): boolean {
+  const k = aurasOn(w, seat)[p];
+  if (k === undefined) return false;
+  dropAura(w, seat, k);
   return true;
 }
 
@@ -772,25 +828,31 @@ const coolingBindings = (w: World, seat: number): number => {
 export const freeBindings = (w: World, seat: number): number =>
   Math.max(0, bindMax(w, seat) - Math.max(heldBindings(w, seat), w.seats.bindHeld[seat]) - coolingBindings(w, seat)); // one just ended counts as held until tickBindings starts its cooldown
 
-/**
- * Each of seat's Bindings in turn (held ones first, then cooling, then free): [kind (BIND), ticks left while cooling].
- * The HUD reads it; nothing in the sim does.
- */
-export function bindingSlots(w: World, seat: number): [number, number][] {
-  const dv = w.devices, s = w.seats, out: [number, number][] = [];
+/** One thing a Binding holds: its kind (BIND) and where it is: a device, the aura's or the stone armour's index, a wall cast's birth tick; else the seat. */
+export interface Held { kind: number; at: number }
+
+/** What seat's Bindings hold, one entry a Binding, in the order the HUD draws them; a click names one by its place here (BIND_CLICK). */
+export function bindingsHeld(w: World, seat: number): Held[] {
+  const dv = w.devices, s = w.seats, out: Held[] = [];
   let ring = false;
   for (let k = 0; k < MAX_DEVICES; k++) {
     if (!dv.type[k] || dv.owner[k] !== seat || freeDevice(w, k)) continue;
-    if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push([BIND.orbital, 0]); ring = true; }
-    else out.push([dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, 0]);
+    if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push({ kind: BIND.orbital, at: k }); ring = true; }
+    else out.push({ kind: dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, at: k });
   }
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([BIND.aura, 0]);
-  if (s.motes[seat] > 0) out.push([BIND.motes, 0]);
-  if (s.weapon[seat]) out.push([BIND.weapon, 0]);
-  else if (s.wand[seat]) out.push([BIND.wand, 0]);
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push([BIND.stone, 0]);
-  if (s.guard[seat]) out.push([BIND.guard, 0]);
-  for (let n = stoneCasts(w, seat); n > 0; n--) out.push([BIND.wall, 0]);
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push({ kind: BIND.aura, at: k });
+  if (s.motes[seat] > 0) out.push({ kind: BIND.motes, at: seat });
+  if (s.weapon[seat]) out.push({ kind: BIND.weapon, at: seat });
+  else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
+  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
+  if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });
+  for (const born of stoneCasts(w, seat)) out.push({ kind: BIND.wall, at: born });
+  return out;
+}
+
+/** Each of seat's Bindings in turn (held ones first, then cooling, then free): [kind (BIND), ticks left while cooling]. */
+export function bindingSlots(w: World, seat: number): [number, number][] {
+  const s = w.seats, out = bindingsHeld(w, seat).map((h): [number, number] => [h.kind, 0]);
   const cool: number[] = [];
   for (let j = 0; j < MAX_BIND; j++) if (s.bindCool[seat * MAX_BIND + j] > 0) cool.push(s.bindCool[seat * MAX_BIND + j]);
   cool.sort((a, b) => a - b);

@@ -21,7 +21,7 @@
    "duration": 3.0
   },
   "attack2": {
-   "source": "Right_Hand_Sword_Slash",
+   "source": "slash_home",
    "duration": 1.5
   },
   "death": {

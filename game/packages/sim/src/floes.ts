@@ -7,22 +7,25 @@
  *
  * A goblin on a floe is a body like any other: it can be hit out there, and one knocked off swims. Wizards may come out to
  * them on ice of their own: once one of a floe is hit, or a wizard is close, everybody on it turns to face them, and as soon
- * as ice touches the floe they come over it, a brute first. Nothing of it runs while nobody is at the harbor. Every place is counted from the store's crystal, as in harbor.ts. why: design/2026-12-24-the-fight-comes-back-to-the-quay
+ * as ice touches the floe they come over it, a brute first. Fire that reaches a floe melts it: it shrinks, and with enough
+ * of it breaks and takes down whoever is still aboard (nothing says so: it is there to be found). Nothing of it runs while nobody is at the harbor. Every place is counted from the store's crystal, as in harbor.ts. why: design/2026-12-24-the-fight-comes-back-to-the-quay, design/2026-12-26-fire-melts-the-floes
  */
 import { ARCH } from './archetypes';
 import { canAct } from './cast';
 import { CELL, T } from './config';
 import { turnToward } from './enemies';
+import { douse, drench } from './hit';
 import { len } from './geom';
 import { BAY, byStore, harborPhase, isHarbor } from './harbor';
-import { ICE_PHASE, inBox, openWater } from './ice';
+import { ICE_PHASE, inBox, openWater, splashAt, touches } from './ice';
 import { LAMP_PHASE, LS, lampPhase } from './lighthouse';
 import { spawnEnemy } from './spawn';
 import { STORM_EDGES, WAVE, inlandAt, waveCrest, waveEvery } from './storm';
+import { EL, N_EL } from './elements';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { surfAt } from './surfaces';
 import { workAdd } from './work';
-import { KIND, MAX_BODIES, MAX_SEATS, SURF, alive, type Floes, type World } from './world';
+import { EV, KIND, MAX_BODIES, MAX_SEATS, SURF, alive, type Floes, type World } from './world';
 
 type At = readonly [number, number];
 
@@ -61,6 +64,10 @@ export const FLOES = {
   each1: 0.35, eachBig: 0.7,
   /** s an empty floe takes to go under. */
   sinks: 2.5,
+  /** Fire runes that melt a floe for one wizard, and more for each friend: a cast that reaches it counts all of its own, a flame held on it so many of its own a second. */
+  melts: [3, 1], held: 1,
+  /** s at least that a floe takes to melt, however much Fire it gets, the share of its reach it loses by then, s it then takes to go under with its crew, and the share of that after which the sea has put out whoever burns. */
+  thaws: 1.2, shrinks: 0.4, goes: 2.2, douses: 0.35,
 } as const;
 
 export const FLOE_PHASE = { none: 0, coming: 1, won: 2 } as const;
@@ -77,11 +84,13 @@ export const FL = {
   crew: 7,
   /** Ticks until the next goblin may jump off it on to a wizard's ice. */
   over: 10,
+  /** Ticks since Fire broke it, plus one (0: it hasn't). */
+  broke: 13,
 } as const;
 /** w.ice.ours of a goblin on a floe, or in the air off one. */
 export const RIDES = 4;
 
-export const newFloes = (): Floes => ({ state: new Int32Array(13), at: new Float64Array(6), on: new Uint8Array(MAX_BODIES), air: new Int32Array(MAX_BODIES), toX: new Float64Array(MAX_BODIES), toY: new Float64Array(MAX_BODIES) });
+export const newFloes = (): Floes => ({ state: new Int32Array(16), heat: new Float64Array(3), melt: new Float64Array(3), at: new Float64Array(6), on: new Uint8Array(MAX_BODIES), air: new Int32Array(MAX_BODIES), toX: new Float64Array(MAX_BODIES), toY: new Float64Array(MAX_BODIES) });
 
 export const floePhase = (w: World): number => (isHarbor(w) && w.floes ? w.floes.state[FL.phase] : FLOE_PHASE.none);
 /** Is somebody of theirs still to be beaten? */
@@ -92,7 +101,9 @@ export function floesGone(w: World): void { const st = w.floes!.state; st[FL.pha
 
 const party = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 /** How far a floe reaches from its middle, u. */
-export const floeSize = (w: World, k: number): number => Math.min(3, 1.15 * Math.sqrt(w.floes!.state[FL.crew + k]));
+export const floeSize = (w: World, k: number): number => Math.min(3, 1.15 * Math.sqrt(w.floes!.state[FL.crew + k])) * (1 - FLOES.shrinks * w.floes!.melt[k]);
+/** Has Fire broken floe k: it goes under, or is gone? */
+export const floeBroke = (w: World, k: number): boolean => w.floes!.state[FL.broke + k] > 0;
 
 /** Where floe k would be after drifting `u` along its way: it slows over the last 4 u. */
 function along(k: number, u: number): [number, number] {
@@ -121,7 +132,8 @@ export function floeAt(w: World, k: number, alpha = 0): [number, number] | undef
 }
 /** How far floe k has gone under since it came in, 0 to 1. */
 export function floeSunk(w: World, k: number, alpha = 0): number {
-  const came = w.floes!.state[FL.in + k];
+  const came = w.floes!.state[FL.in + k], broke = w.floes!.state[FL.broke + k];
+  if (broke) return Math.min(1, (broke - 1 + alpha) / T(FLOES.goes));
   return came ? Math.max(0, Math.min(1, (came - 1 + alpha - rideIn(k) - T(1.2)) / T(FLOES.sinks))) : 0;
 }
 /** How far through its jump body i is, 0 to 1; undefined if it isn't in one. */
@@ -163,8 +175,63 @@ function wave(w: World, k: number): number {
 function sinkAll(w: World): void {
   const st = w.floes!.state;
   if (FLOES.lands.every((_, k) => floeSunk(w, k) >= 1)) return;
+  thaw(w);
   st[FL.t]++;
   for (let k = 0; k < FLOES.lands.length; k++) st[FL.in + k]++;
+}
+
+/** The share of a whole cast's heat that a held flame gives in `ticks`. */
+export const heldHeat = (ticks: number): number => (ticks / T(1)) * FLOES.held;
+/** A cast that may touch the floes: its Fire heats each that `inside` reaches while its crew hasn't jumped. `share`: of a whole cast's heat. No heat in Fire that heals, or that Water goes with. */
+export function castOnFloes(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean, share = 1): void {
+  if (!share || !floesComing(w)) return;
+  const f = w.floes!, st = f.state, fire = counts[at * N_EL + EL.fire - 1], [ox, oy] = byStore(w, [0, 0]);
+  if (!fire || counts[at * N_EL + EL.water - 1] || counts[at * N_EL + EL.life - 1]) return;
+  for (let k = 0; k < FLOES.lands.length; k++) {
+    if (floeBroke(w, k) || st[FL.in + k] > rideIn(k) || !floeAt(w, k)) continue;
+    const x = ox + f.at[k * 2], y = oy + f.at[k * 2 + 1], r = floeSize(w, k);
+    if (!touches(inside, x, y, r)) continue;
+    f.heat[k] = Math.min(1, f.heat[k] + (fire * share) / (FLOES.melts[0] + FLOES.melts[1] * (party(w) - 1)));
+    // it steams
+    if (share >= 1 || w.clock[0] % T(0.5) < T(share)) for (let n = 0; n < 3; n++) { const [dx, dy] = spread(n + 0.4 * f.heat[k], 3, r * 0.8); w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: -1, x: x + dx, y: y + dy }); }
+  }
+}
+/** The floes melt as far as Fire has heated them; one that is all melted breaks, and once it has gone under its crew is gone with it. */
+function thaw(w: World): void {
+  const f = w.floes!, st = f.state, b = w.bodies, [ox, oy] = byStore(w, [0, 0]);
+  for (let k = 0; k < FLOES.lands.length; k++) {
+    const x = ox + f.at[k * 2], y = oy + f.at[k * 2 + 1], n = st[FL.broke + k];
+    if (!n) {
+      if (f.melt[k] < f.heat[k]) f.melt[k] = Math.min(f.heat[k], f.melt[k] + 1 / T(FLOES.thaws));
+      // (one whose crew has jumped goes under by itself)
+      if (f.melt[k] >= 1 && st[FL.in + k] <= rideIn(k)) { st[FL.broke + k] = 1; splashAt(w, x, y, 1.6); }
+      continue;
+    }
+    if (n > T(FLOES.goes)) continue;
+    st[FL.broke + k]++;
+    // the last is seen of them
+    if (n === Math.round(T(FLOES.goes) * 0.8)) splashAt(w, x, y, 1.6);
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+      if (!rides(w, i) || f.on[i] !== k + 1 || !alive(w, i)) continue;
+      if (n >= T(FLOES.goes * FLOES.douses)) {
+        if (b.burn[i]) w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: -1, x: b.x[i], y: b.y[i] });
+        b.scald[i] = 0; drench(w, i); douse(w, i);
+      }
+      if (n === T(FLOES.goes)) { b.kind[i] = KIND.none; w.ice!.ours[i] = f.on[i] = 0; }
+    }
+    if (n < T(FLOES.goes)) continue;
+    if (st[FL.in + k]) {
+      // (it was on its way in as the first of all: the next is that now, and waits for somebody on the quay)
+      if (!FLOES.lands.some((_, j) => st[FL.in + j] && !floeBroke(w, j))) { st[FL.gap] = T(999); st[FL.waited] = 0; }
+      st[FL.in + k] = T(600);
+      continue;
+    }
+    // it lands nowhere. If it was the next to land: before the first landing it doesn't count as one, and after it the wait for the next starts again
+    const turn = FLOES.lands.every((_, j) => j >= k || st[FL.in + j] > 0);
+    st[FL.in + k] = T(600);
+    if (!turn) continue;
+    if (st[FL.gap] >= T(999)) st[FL.waited] = 0; else st[FL.gap] = 0;
+  }
 }
 
 /** One tick of the fight; true as it is won. */
@@ -179,6 +246,7 @@ export function tickFloes(w: World): boolean {
     st[FL.phase] = FLOE_PHASE.coming; st[FL.t] = st[FL.waited] = 0; st[FL.gap] = T(999);
     for (let k = 0; k < FLOES.lands.length; k++) st[FL.crew + k] = party(w) === 1 && k === FLOES.lands.length - 1 ? FLOES.alone : FLOES.crew[0] + FLOES.crew[1] * (party(w) - 1);
   }
+  thaw(w);
   let ashore = 0, next = -1, out = 0;
   const aboard = [0, 0, 0];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.ice!.ours[i] && alive(w, i) && b.kind[i] === KIND.enemy) { if (rides(w, i) && f.on[i]) aboard[f.on[i] - 1]++; else ashore++; }
@@ -186,6 +254,7 @@ export function tickFloes(w: World): boolean {
     const u = (st[FL.t] / T(1)) * FLOES.pace - k * FLOES.apart, now = st[FL.t] === Math.ceil((k * FLOES.apart * T(1)) / FLOES.pace);
     if (now) { board(w, k); aboard[k] = 1; }
     if (u < 0) out++;
+    if (floeBroke(w, k)) continue; // (thaw has it)
     if (st[FL.in + k]) st[FL.in + k]++;
     else if (next < 0) next = k;
     if (st[FL.in + k] === rideIn(k) + 1) leap(w, k);
@@ -218,8 +287,10 @@ export function rousedBy(w: World, k: number): number {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (f.on[i] === k + 1 && rides(w, i) && b.lastHit[i] > 0 && w.clock[0] - b.lastHit[i] < T(FLOES.angry)) return who;
   return -1;
 }
-/** Does body i stand on its floe and shake its weapon at a wizard it can't reach? `roused`: rousedBy of its floe, for a caller who has it. */
-export const braces = (w: World, i: number, roused = (k: number): number => rousedBy(w, k)): boolean => rides(w, i) && !!w.floes!.on[i] && !w.floes!.air[i] && canAct(w, i) && roused(w.floes!.on[i] - 1) >= 0;
+/** Is body i going under with the floe that Fire broke under it? */
+export const goesUnder = (w: World, i: number): boolean => rides(w, i) && w.floes!.on[i] > 0 && floeBroke(w, w.floes!.on[i] - 1);
+/** Does body i stand on its floe and shake its weapon, at a wizard it can't reach or because the floe goes down under it? `roused`: rousedBy of its floe, for a caller who has it. */
+export const braces = (w: World, i: number, roused = (k: number): number => rousedBy(w, k)): boolean => rides(w, i) && !!w.floes!.on[i] && !w.floes!.air[i] && canAct(w, i) && (floeBroke(w, w.floes!.on[i] - 1) || roused(w.floes!.on[i] - 1) >= 0);
 
 /** Ice touches floe k: they come over it at wizard t, one after the other, as there is room for them to come down. */
 function boardIce(w: World, k: number, t: number): void {
@@ -292,7 +363,7 @@ export function lateFloes(w: World): void {
     if (!p) continue;
     for (const a of [0, 1]) { go[k * 2 + a] = p[a] - f.at[k * 2 + a]; f.at[k * 2 + a] = p[a]; }
   }
-  const at = [0, 1, 2].map((k) => rousedBy(w, k));
+  const at = [0, 1, 2].map((k) => rousedBy(w, k)), size = [0, 1, 2].map((k) => floeSize(w, k));
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!rides(w, i) || !alive(w, i)) continue;
     if (f.air[i]) {
@@ -305,7 +376,10 @@ export function lateFloes(w: World): void {
     const k = f.on[i] - 1, t = canAct(w, i) ? at[k] : -1;
     if (t >= 0) turnToward(w, i, atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), FLOES.turns);
     b.x[i] += go[k * 2]; b.y[i] += go[k * 2 + 1];
+    const dx = b.x[i] - ox - f.at[k * 2], dy = b.y[i] - oy - f.at[k * 2 + 1], d = len(dx, dy);
+    // as it melts they crowd together, unless a blow has them flying
+    if (f.melt[k] && d > size[k] - 0.3 && len(b.kx[i], b.ky[i]) < 1) { const in0 = Math.max(0, size[k] - 0.3) / d; b.x[i] -= dx * (1 - in0); b.y[i] -= dy * (1 - in0); }
     // knocked off it, it swims
-    if (len(b.x[i] - ox - f.at[k * 2], b.y[i] - oy - f.at[k * 2 + 1]) > floeSize(w, k) + 0.3) { f.on[i] = 0; w.ice!.ours[i] = 3; }
+    else if (d > size[k] + 0.3) { f.on[i] = 0; w.ice!.ours[i] = 3; }
   }
 }

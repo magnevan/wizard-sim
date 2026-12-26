@@ -32,6 +32,7 @@ ASKED = re.compile(r'the user, \d{4}-\d\d-\d\d: ".+"')
 def building_word(text):
     """The word that says a name or a description is of a building, or None. What it is comes last in a phrase, so an inn's
     sign, a tower shield and a cart outside a barn are not buildings, and a farmhouse of stone is."""
+    text = re.sub(r'\b(model|picture|painting|sheet|set|row|pair)s? of\b', ' ', text, flags=re.I)
     for part in re.split(r'[,;:()]|\band\b', re.sub(r'[-_./\\]', ' ', text)):
         part = re.split(r'\b(?:of|with|in|by|on|at|for|from|to|outside|beside|near|over|under|without|that|which)\b', part)[0]
         words = re.sub(r'(?<=[a-z])\d+\b', '', part).split()

@@ -40,7 +40,7 @@ class BigModels(unittest.TestCase):
         self.assertFalse(B.added({'buildings': {'mill': 'the user, 2027-01-02: "make this one in Meshy"'}}, old))
 
     def test_words(self):
-        for t in ('farmhouse', 'barn2', 'inn-old', 'a small sawmill', 'keepers-hut', 'two town houses', 'gate_tower.png', 'barge-hall', 'a farmhouse of stone', 'a cart and a stable', 'a village'):
+        for t in ('farmhouse', 'barn2', 'inn-old', 'a small sawmill', 'keepers-hut', 'two town houses', 'gate_tower.png', 'barge-hall', 'a farmhouse of stone', 'a cart and a stable', 'a village', 'a model of a barn'):
             self.assertTrue(B.building_word(t), t)
         for t in ('cart', 'a shallow bowl', 'the inner ring', 'a barnacled rock', 'a tent', 'chair-throne', 'icehouse-door', 'tower-shield.png', 'an inn sign', 'a church bell', 'a cart outside the barn'):
             self.assertFalse(B.building_word(t), t)

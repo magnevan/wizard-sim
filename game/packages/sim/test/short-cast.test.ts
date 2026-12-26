@@ -78,6 +78,26 @@ describe('a cast goes with the runes you have', () => {
       expect(casting(w)).toEqual(['life', 'cold', 'cold', 'earth']);
     });
   });
+  it('waits when a device would carry another spell', () => {
+    withRunes({ water: 1, life: 1, earth: 1 }, false, (w) => {
+      // a turret of two Water, Life and Earth heals with a spray, of one each with a stone
+      queue(w, 'water', 'water', 'life', 'earth', 'sigil');
+      act(w, { buttons: BTN.force }, 3); act(w, {}, 10);
+      expect(w.seats.phase[0]).toBe(PHASE.idle);
+      expect(w.seats.queueLen[0]).toBe(5);
+    });
+  });
+  it('a burst charged on one rune is not full for the two it goes off with', () => {
+    withRunes({ arcane: 1 }, false, (w) => {
+      queue(w, 'arcane', 'arcane');
+      w.seats.phase[0] = PHASE.recover; w.seats.timer[0] = T(3);
+      act(w, { buttons: BTN.weapon }, T(2)); act(w, {});
+      w.seats.runes[id('arcane')] = 1;
+      act(w, {}); w.seats.timer[0] = 0; act(w, {}, 2);
+      expect(casting(w)).toEqual(['arcane', 'arcane']);
+      expect(w.seats.castCharge[0]).toBeCloseTo(1 / Math.SQRT2, 1);
+    });
+  });
   it('a ward goes up with the coat you can pay for, and a held Place previews what would go off', () => {
     withRunes({ fire: 1 }, false, (w) => {
       queue(w, 'shield', 'fire', 'fire');

@@ -194,6 +194,9 @@ export function paidSlots(w: World, i: number): boolean[] {
 const sameSpell = (a: SpellSpec, b: SpellSpec): boolean =>
   a.shape === b.shape && a.form === b.form && a.sub === b.sub && a.look === b.look && a.mod === b.mod && a.wall === b.wall;
 
+/** The cast whose spell a Sigil or Shield shape carries in its other runes: what a turret shoots, a glyph goes off as, a blink or a ring leaves. */
+const CARRIED: Partial<Record<SpellSpec['shape'], Cast>> = { turret: 'force', orbitals: 'force', glyph: 'place', lineglyph: 'place', blink: 'area', ring: 'area' };
+
 /**
  * What seat i's queue would cast as `cast` right now: the paid runes, once there is one of every element queued and they
  * make the same spell as the whole queue (a mix's most numerous element can bend it). Null while it must wait for more.
@@ -204,7 +207,11 @@ function loaded(w: World, i: number, cast: Cast): Element[] | null {
   if (!owing(w, i)) return q;
   const filled = paidSlots(w, i), out = q.filter((_, k) => filled[k]);
   if (!q.every((el) => out.includes(el))) return null;
-  return sameSpell(compile(out, cast), compile(q, cast)) ? out : null;
+  const now = compile(out, cast), all = compile(q, cast), inner = CARRIED[all.shape];
+  if (!sameSpell(now, all)) return null;
+  if (!inner) return out;
+  const bare = (els: Element[]): SpellSpec => compile(els.filter((el) => !isStyle(EL[el])), inner);
+  return sameSpell(bare(out), bare(q)) ? out : null;
 }
 
 /** The queue a cast button held now is shaping, for previews and charging: what would go off, or all of it while it must wait. */
@@ -271,7 +278,7 @@ function startCast(w: World, i: number, castId: number, q: readonly Element[]): 
   setQueue(w, i, []); // the reserved runes are now spent
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
-  s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? s.bufCharge[i] : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
+  s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(spec);
   s.phase[i] = PHASE.windup;
@@ -555,14 +562,14 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // so the aim at release shapes it (onYou, imbue). A guard or weapon (Shield or Sigil leading) has no shape to preview and
   // is conjured on the press, as is a hand move (Retreat) with nothing queued.
   let weaponCast = 0;
-  // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries how full.
+  // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries for how many ticks.
   let weaponCharge = 0;
   // One let go on the very tick the other goes down is a change of mind (input.ts swaps them): nothing is cast, and the new one takes over.
   if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; s.chargeT[i] = 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure; }
   else if (released & BTN.weapon && s.weaponArm[i]) {
     const spec = chargingSpec(w, i);
     s.weaponArm[i] = 0;
-    if (s.queueLen[i] > 0 && !(pressed & BTN.area)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = Math.min(1, s.chargeT[i] / chargeTicks(spec)); }
+    if (s.queueLen[i] > 0 && !(pressed & BTN.area)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = s.chargeT[i]; }
     s.chargeT[i] = 0;
   } else if (s.weaponArm[i] && held & BTN.weapon) {
     const spec = canAct(w, i) ? chargingSpec(w, i) : null;

@@ -198,7 +198,7 @@ class Rig:
         self.lean(pose, 'LeftHand', q)
 
     def numbers(self, i):
-        a = self.j['accessors'][i]; n = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        a = self.j['accessors'][i]; n = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
         o = self.j['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)
         return np.frombuffer(bytes(self.blob[o:o + 4 * n * a['count']]), '<f4').reshape(-1, n).astype(float)
 

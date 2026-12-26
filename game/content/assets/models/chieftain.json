@@ -13,8 +13,8 @@
    "stride": 5.7378
   },
   "attack0": {
-   "source": "Heavy_Hammer_Swing",
-   "duration": 1.8333
+   "source": "hammer_down",
+   "duration": 2.1333
   },
   "death": {
    "source": "Knock_Down",
@@ -28,9 +28,9 @@
  "attacks": [
   {
    "clip": "attack0",
-   "first": 0.25,
-   "hit": 1.5416666666666667,
-   "last": 1.7916666666666667,
+   "first": 0.0,
+   "hit": 1.1666666666666667,
+   "last": 2.0833333333333335,
    "cut": null
   }
  ],

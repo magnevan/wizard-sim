@@ -475,7 +475,7 @@ export class BoltBatch {
   dot(p: V3, half: number, i: number): void { this.seg(p, p, half, i); }
   end(): void {
     const g = this.mesh.geometry;
-    for (const k of ['aA', 'aB', 'aS']) g.attributes[k].needsUpdate = true;
+    if (this.n) for (const k of ['aA', 'aB', 'aS']) { const a = g.attributes[k] as THREE.BufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4 * a.itemSize); a.needsUpdate = true; }
     g.setDrawRange(0, this.n * 6);
     this.mesh.visible = this.n > 0;
   }

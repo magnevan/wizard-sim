@@ -8,6 +8,7 @@ import { CAMP_PRESS, CAMP_SAY, setTired, NIGHT_PHASE, NIGHT_VISITOR, nightFire, 
 import { tugging } from './view3d/portal';
 import { demoInput, parseDemo } from './demo';
 import { opt, optNum, optOn } from './dev-options';
+import { isLand } from './scenario-list';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
 import type { View3D } from './view3d/view3d';
 
@@ -367,7 +368,8 @@ const SHOTS: Record<string, Shot> = {
 };
 
 /** The ?shot= scene asked for, if any (undefined for a name it doesn't know). */
-export function shotNamed(name: string): Shot | undefined { return SHOTS[name]; }
+/** A shot by its name; a dealt land's own id (lands.ts) is that land as it starts. */
+export function shotNamed(name: string): Shot | undefined { return SHOTS[name] ?? (isLand(name) ? { room: name as Shot['room'], wiz: [], gob: [], stand: true } : undefined); }
 
 /**
  * The HUD shot's state after its cast: the goblins back where they stood (scene u, in spawn order), seat 0 done casting,

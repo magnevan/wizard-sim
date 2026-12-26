@@ -419,16 +419,17 @@ export const PLINTH: NonNullable<SurfaceOpts['alt']> = { color: 0xeee4d2, relief
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
 export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.1, foot: 0.42, moss: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, alt: PLINTH, ...o });
 /**
- * What the looks are built of (looks.ts, dress.ts): wood and straw, rough stone and plaster, turf, and a lit window's
+ * What the looks are built of (looks.ts, dress.ts): wood and straw, rough stone and plaster, turf, snow, and a lit window's
  * pane. Each is a plain surface coloured piece by piece by the mesh, so one of each draws a village in any number of looks.
  */
-export function lookMats(): { wood: THREE.Material; rough: THREE.Material; turf: THREE.Material; pane: THREE.Material } {
+export function lookMats(): { wood: THREE.Material; rough: THREE.Material; turf: THREE.Material; snow: THREE.Material; pane: THREE.Material } {
   const wood = surface('looks/grain', { color: 0xffffff, roughness: 0.88, mottle: 0, round: 0.018, foot: 0.25 });
   const rough = surface('sandstone-plain', { color: 0xffffff, roughness: 0.95, mottle: 1, relief: 1, bump: 1.5, round: 0.03, foot: 0.3, moss: 0.35 });
   const turf = new THREE.MeshStandardMaterial({ color: 0x7f8a3c, roughness: 1 }), grass = tex('looks/turf', 3.2, true);
   if (grass) void surfacesReady().then(() => { turf.map = grass; turf.color.set(0xffffff); turf.needsUpdate = true; });
-  for (const m of [wood, rough, turf]) m.vertexColors = true;
-  return { wood, rough, turf, pane: new THREE.MeshBasicMaterial({ vertexColors: true }) };
+  const snow = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  for (const m of [wood, rough, turf, snow]) m.vertexColors = true;
+  return { wood, rough, turf, snow, pane: new THREE.MeshBasicMaterial({ vertexColors: true }) };
 }
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 /** The stone's numbers a face with an alt reads (vAlt 1) in place of its own: each a mix of the two uniforms. */

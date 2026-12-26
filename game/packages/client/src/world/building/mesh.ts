@@ -10,7 +10,7 @@ import { walkSolids, withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
 import { dress } from './dress';
-import { lookOf, type Look } from './looks';
+import { lookOf, type CutWall, type Look } from './looks';
 import { coursesOf, isPlinth, roofLift, trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
@@ -181,9 +181,9 @@ function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
 }
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; wood?: THREE.Material; rough?: THREE.Material; turf?: THREE.Material; pane?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; wood?: THREE.Material; rough?: THREE.Material; turf?: THREE.Material; snow?: THREE.Material; pane?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
   const look = lookOf(doc.look);
-  if (look) { const g = named(lookGroup(v, doc, mats, look), v, doc); g.userData.timber = true; return g; }
+  if (look) { const g = named(lookGroup(v, doc, mats, look), v, doc); g.userData.cut = { kind: look.walls.kind, tint: look.walls.tints[0] } satisfies CutWall; return g; }
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : withArches(v, doc, cutOpenings(v, doc, s.walls));
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf' && p.mat !== 'glow') || mats[p.mat]);

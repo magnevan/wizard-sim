@@ -1,0 +1,26 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "four-glows",
+  "note": "The court's plaza: four wizards close together, each conjuring a weapon with three added elements and then a held shield with them, nobody else there. What added elements cost on the things in their hands (fx/added.ts, art/inlay.ts).",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 900,
+  "setup": [
+    "place 0 92 90",
+    "place 1 94 92",
+    "place 2 96 92",
+    "place 3 98 90",
+    "hold"
+  ],
+  "each": [
+    "god"
+  ],
+  "casts": [
+    "sigil+earth+fire+arcane/weapon@95,86;heavy;shield+earth+fire+arcane/guard@95,86",
+    "sigil+arcane+fire/weapon@95,86;heavy;shield+arcane+fire/guard@95,86",
+    "sigil+cold+water+arcane/weapon@95,86;heavy;shield+cold+arcane+lightning/guard@95,86",
+    "sigil+earth+cold+arcane/weapon@95,86;heavy;shield+life+fire+arcane/guard@95,86"
+  ]
+}

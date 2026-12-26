@@ -32,6 +32,7 @@ import { basinGlow } from './basin';
 import { gardenGlow } from './garden';
 import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
+import { AddedFx } from './fx/added';
 import { Mending } from './fx/mending';
 import { FxStage } from './fx/stage';
 import { WeaponFx } from './fx/weapons';
@@ -92,6 +93,9 @@ export interface SpellFrame {
   /** Those warded who are no bodies of the sim's. */
   warded?: readonly Warded[];
   guardAt?: Bodies3D['guardAt'];
+  bearersOf?: Bodies3D['bearersOf'];
+  /** Every part that can bear added elements, for the rehearsal to get ready. */
+  wardrobeBearers?: Bodies3D['wardrobeBearers'];
   weaponAt?: Bodies3D['weaponAt'];
   weaponBase?: Bodies3D['weaponBase'];
   staffTip?: (i: number) => THREE.Vector3 | null;
@@ -204,6 +208,8 @@ export class Spells3D {
   readonly infusion: Infusion;
   /** A wizard with X held at a machine: the light from their hands into it (fx/mending.ts). */
   readonly mending = new Mending();
+  /** What comes off weapons and guards with added elements (fx/added.ts). */
+  readonly added = new AddedFx();
   /** Every effect that remembers events, in the order they see each step (EventLog). */
   private readonly logs: EventLog[];
   private readonly releases = new DeviceEvents();
@@ -314,6 +320,7 @@ export class Spells3D {
     this.infusion = new Infusion(h);
     this.show(this.infusion.group, 'infusion');
     this.show(this.mending.group, 'mending');
+    this.show(this.added.group, 'added');
     this.fogs = new ZoneFogs(h);
     this.show(this.fogs.group);
     this.steamClouds = new ZoneFogs(h, true);
@@ -347,7 +354,6 @@ export class Spells3D {
   private drawn = 0;
   /** An effect that is rarely there is in the scene only while it draws, or every frame walks it (check:frame-cost); it stays until its shaders have compiled. */
   private keep(o: THREE.Object3D, on: boolean): void {
-    this.drawn = this.stage.busy ? 0 : this.drawn + 1;
     if (on && !o.parent) this.stage.scene.add(o); else if (!on && o.parent && this.drawn > 2) o.removeFromParent();
   }
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */
@@ -460,10 +466,11 @@ export class Spells3D {
     // once the loading screen's shaders are compiled and settled, the rehearsal's world is drawn in place of the game's
     if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); this.rehearsalFrames = 0; }
     if (this.rehearsal && loadTiming.open?.now.stage === 'rehearsal') loadTiming.count(this.rehearsal.at, this.rehearsal.ticks, 'ticks', this.rehearsal.casting);
-    if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; o = { cam: o.cam }; }
+    if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; const ready = o.wardrobeBearers; o = { cam: o.cam, bearersOf: function* (i) { if (!i && ready) yield* ready(); } }; }
     else if (this.rehearsal) {
       loadTiming.note('rehearsal', `${this.rehearsal.ticks} ticks, ${this.rehearsalFrames} frames`);
       this.rehearsal = null; this.litDrawn.clear(); this.reset(); }
+    this.drawn = this.stage.busy ? 0 : this.drawn + 1;
     w = this.statusView(w, t);
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
     if (o.cam) this.syncCam(o.cam);
@@ -549,6 +556,7 @@ export class Spells3D {
     this.guards.batch.group.visible = this.real('guards');
     if (this.guards.batch.group.visible) this.guards.draw(w, t, this.fxCam, o.guardAt);
     this.weapons.draw(w, { t, alpha, weaponAt: o.weaponAt, weaponBase: o.weaponBase, lights: this.lights, wardMesh: o.wardMesh, castAt: o.castAt, bodyAt });
+    prof.begin('added'); this.keep(this.added.group, this.added.update(t, o.bearersOf ?? (() => []), this.weapons.strands)); prof.end();
     if (this.wetGround) {   // after the weapons: they say which ice is their frost
       const wetOn = this.real('water') || this.real('ice');
       prof.begin('wet ground');
@@ -640,7 +648,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent(); this.fluid.dispose();
-    for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

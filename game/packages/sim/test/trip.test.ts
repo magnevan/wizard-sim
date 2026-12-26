@@ -7,7 +7,7 @@ import { wayTo } from '../src/nav';
 import { at, foes, room as roomOf } from './trip-walk';
 
 /** Every road through the wilds: each has some of the stops. */
-const ROADS: Room[] = ['trip', 'trip2', 'trip3', 'trip4'];
+const ROADS: Room[] = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'];
 const roads = new Map(ROADS.map((id) => [id, roomOf(1, undefined, 3, id)]));
 const stopsOn = (road: Room) => STOPS.filter((s) => markerOf(roads.get(road)!.def, s.at));
 /** The first road that has this stop. */
@@ -47,6 +47,10 @@ describe('the trip', () => {
     }
     if (here.some((s) => s.id === 'camp') && road === 'trip') legs.push(['camp-0', 'way-13']);
     for (const name of ['lamp', 'folk', 'shade']) for (const id of run(name)) legs.push(['town', id]);
+    // (the clearings beside the road: each from the stretch of road nearest to it)
+    const glades = run('glade'), far = (a: string, c: string): number => { const [x, y] = [a, c].map((n) => markerOf(w.def, n)!); return Math.hypot(x.x - y.x, x.y - y.y); };
+    expect(glades.length).toBeGreaterThan(1);
+    for (const id of glades) legs.push([ways.reduce((a, c) => (far(a, id) < far(c, id) ? a : c)), id]);
     for (const [from, to] of legs) expect(reach(from, to), `${from} to ${to}`).toBeLessThan(1);
   });
 

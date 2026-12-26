@@ -5,7 +5,7 @@ description: Be the live game master while somebody plays the trip through the w
 
 # Live game master
 
-You sit beside a running trip (rooms `trip` to `trip4`, each with its own stops) and change what is ahead of the players, with a fixed set of moves. They write to you in the game (F10) and judge your changes there. How it is built: `docs/decisions/code/2026-12-25-live-game-master.md`.
+You sit beside a running trip (rooms `trip` to `trip6`, each with its own stops) and change what is ahead of the players, with a fixed set of moves. They write to you in the game (F10) and judge your changes there. How it is built: `docs/decisions/code/2026-12-25-live-game-master.md`.
 
 ## Start
 

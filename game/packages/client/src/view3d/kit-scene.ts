@@ -59,6 +59,8 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   trip2: () => import('../world/kit-trip2.json'),
   trip3: () => import('../world/kit-trip3.json'),
   trip4: () => import('../world/kit-trip4.json'),
+  trip5: () => import('../world/kit-trip5.json'),
+  trip6: () => import('../world/kit-trip6.json'),
   crossing: () => import('../world/kit-crossing.json'),
   infirmary: () => import('../world/kit-infirmary.json'),
   buildings: () => import('../world/kit-buildings.json'),
@@ -248,7 +250,7 @@ export class KitScene {
       if (o.userData.floor) { this.walkable.push(o); continue; }
       // a run of steps drawn whole (world/kit-steps.ts): stood on like a flight, never in the way
       if (o.userData.walk) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
-      if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
+      if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh), or the ground's own banks
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);
       if (o.userData.well) this.wells.push(o.userData.well as BatteryWell);

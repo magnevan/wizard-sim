@@ -6,18 +6,28 @@
 import { dist } from './route.mjs';
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden }) {
-  let fences = 0;
-  const fence = (id, pts, name, h = 1.7) => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style: 'stakes', h, pts: pts.map((p) => at(...p)) }); };
+export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+  let fences = 0, fires = 0;
+  const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
+  /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
+  const wall = (s, ...pts) => fence('field-wall', pts.map(([d, o]) => beside(s, d, o)), 'a field wall nobody mends', 0.9, 'field');
+  /** A fire on the ground (view3d/campfire.ts lays the rest and lights it). */
+  const fire = (s, d, o) => { put('dress.mossy-log', ...beside(s, d, o), 1.4, { turn: 'E', scale: 0.42, keep: -9, name: 'a fire' }); mark(`fire-${fires++}`, ...beside(s, d, o), 0); bare(s, 4.5, [d - 0.6, o], [d + 0.6, o]); };
   /** Markers `<name>-0` and on, d along and o off the road at stop s. */
   const marks = (s, name, list, r = 0.8) => list.forEach(([d, o], n) => mark(`${name}-${n}`, ...beside(s, d, o), r));
   /** The same round the middle of a stop, as [turns, u]. Turn 0 is east, 0.25 down the screen. */
   const round = (s, name, list, r = 0.8) => list.forEach(([a, d], n) => mark(`${name}-${n}`, ...ring(s, a * 2 * Math.PI, d), r));
+  /** What lies there that those at work go at: each of them turns to the nearest (trip.ts). Laid as `marks` does. */
+  const work = (s, name, list) => marks(s, `${name}-at`, list, 0);
   /** Things beside the road, each [piece, d, o, room, more]. They may stand on it: whoever laid them wants it so. */
   const things = (s, list) => list.forEach(([piece, d, o, r = 1.1, more]) => put(`dress.${piece}`, ...beside(s, d, o), r, { keep: -9, ...more }));
+  /** Things in a line along the road, going towards its low end: each [piece, the turn from its tail to its front, d, o, room]. */
+  const convoy = (s, list) => list.forEach(([piece, q, d, o, r]) => { const [a, b] = [beside(s, d - 4, o), beside(s, d + 4, o)]; put(`dress.${piece}`, ...beside(s, d, o), r, { keep: -9, turn: ((Math.atan2(a[1] - b[1], a[0] - b[0]) * 180) / Math.PI + 270 + q) % 360 }); });
   /** Bare earth between points of the road's own measure. */
   const bare = (s, w, ...pts) => trodden(pts.map(([d, o]) => beside(s, d, o)), w);
   const say = [];
+  /** A wooden hut north of the road, its door to it, at the first of these places with room for one. */
+  const hut = (s, name, ...spots) => spots.some(([d, o]) => put('dress.woodland-hut', ...beside(s, d, o), 5.6, { turn: 'S', keep: 0, name }));
   /** Houses along the road through a place, their doors to it: closest together at its middle, with the square left open. */
   function houses(s, most, kinds, square, extra) {
     let got = 0;
@@ -41,8 +51,8 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       mark('chief', ...ring(camp, away, 7.5), 1); mark('shaman', ...ring(camp, away + 0.8, 7), 1);
       for (let i = 0; i < 7; i++) mark(`camp-${i}`, ...ring(camp, inward + 0.6 + i * 0.8, 4.6), 0.8);
       gates.forEach((g, q) => mark(`guard-${q}`, ...ring(camp, g + 0.15, camp.r - 2.5), 1));
-      for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.tent-canvas', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI) });
-      for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
+      for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.goblin-tent', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI) });
+      for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['loot-cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
       for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.spiked-barricade', ...ring(camp, g + q, camp.r - 0.8), 0.6, { turn: facing(g), keep: 0 });
       // what they are afraid of lies west, so that is the side they have fenced: sharpened trunks, and whatever else they could drag there
       const toTown = Math.atan2((spot.town ?? hub).y - camp.y, (spot.town ?? hub).x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -59,7 +69,8 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       const cutters = spot.cutters;
       mark('cutters', cutters.x, cutters.y);
       [[-6, 8], [-1, 12], [4, 8], [7, 13]].forEach(([d, o], i) => mark(`cut-${i}`, ...beside(cutters, d, o), 0.8));
-      mark('watch', ...beside(cutters, -9, 5.5), 0.8);
+      mark('watch', ...beside(cutters, -9, 5.5), 0.8); work(cutters, 'cutters', [[1, 7], [-5, 14], [9, 9]]);
+      hut(cutters, "the woodcutters' hut", [2, 20], [8, 19], [-8, 20], [14, 18], [0, 23]);
       for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(cutters, d, o), 1.4, { turn: 'E' });
     },
     ambush() {
@@ -73,9 +84,14 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       mark('toll', ...beside(s, 0, 0));
       marks(s, 'toll-gate', [[1.6, 1.5], [1.6, -1.5]]); marks(s, 'toll-post', [[2.5, 4.5], [5.5, 6], [5.5, -4.5], [8, 0.5]]);
       marks(s, 'toll-from', [[36, 0], [46, 0]], 0);
-      for (const q of [1, -1]) fence('toll', [3.4, 5.4, 7.4, 9.4, 11.4].map((o) => beside(s, (o % 2) * 0.3, o * q)), 'the stockade of the toll gate');
+      for (const q of [1, -1]) fence('toll', [4.6, 5.8, 7.4, 9.4, 11.4].map((o) => beside(s, (o % 2) * 0.3, o * q)), 'the stockade of the toll gate');
       bare(s, 9, [1, 3], [10, 3]);
-      things(s, [['spiked-barricade', -2.4, 3.6, 0.6], ['spiked-barricade', -2.4, -3.6, 0.6], ['cart', 10, 5.4, 1.4], ['crates', 13.4, 7.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 5, 9, 0.6], ['tent-canvas', 12, 10.6, 2.4, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
+      things(s, [['spiked-barricade', -2.4, 3.6, 0.6], ['spiked-barricade', -2.4, -3.6, 0.6], ['loot-cart', 10, 6, 2], ['crates', 13.4, 7.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 6, 10.6, 0.6], ['goblin-tent', 13, 13, 2.6, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
+      // the bar over the gap, from post to post: nobody has to stop for it, and nobody can miss it
+      const [bx, by] = beside(s, 0.2, 0.6), [ax, ay] = beside(s, 1.2, 0.6);
+      objects.push({ id: 'toll-bar', kind: 'loose', piece: 'dress.toll-bar', at: at(bx, by), h: +(floor(s.x, s.y) + 2.35).toFixed(2), bearing: Math.round(Math.atan2(ay - by, ax - bx) * 180 / Math.PI) });
+      things(s, [['gate-post', 0.2, 3.5, 0.9], ['gate-post', 0.2, -3.5, 0.9]]);
+      fire(s, 6.4, 13.4);
     },
     callers(s) {
       mark('callers', s.x, s.y);
@@ -83,23 +99,79 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       // a drum of a log, and what they have hung up round it
       bare(s, 8, [-3, 12], [3, 12]);
       things(s, [['mossy-log', 0, 16.6, 1.4, { turn: 'E', scale: 0.8 }], ['standing-stone', -4.6, 15.6, 0.9], ['standing-stone', 4.8, 15.8, 0.9], ['weapon-rack', -8.6, 15, 1], ['straw-bales', 9, 15.4, 1]]);
+      fire(s, 0, 11.4);
     },
     overlook(s) {
       mark('overlook', ...beside(s, -6, 0));
       marks(s, 'overlook', [[-7, 4], [-6, -4.5], [-3.5, 0.5], [-8.4, 1.6], [-8.4, -1.6], [-1, 3]]); marks(s, 'overlook-from', [[-56, 0], [-66, 0]], 0);
       for (const q of [1, -1]) fence('overlook', [5, 7.2, 9.4].map((o) => beside(s, -7.6, (o + 0.4) * q)), 'the archers\' stockade', 1.3);
-      things(s, [['crates', -3, 6.2], ['barrel', -2, -6, 0.8], ['tent-canvas', 5, 8.4, 2.4, { turn: 'S' }], ['camp-stool', 2, 6, 0.6]]);
+      things(s, [['crates', -3, 6.2], ['barrel', -2, -6, 0.8], ['goblin-tent', 5.4, 9.4, 2.6, { turn: 'S' }], ['camp-stool', 1, 7, 0.6]]);
+      wall(s, [10, 9.6], [14, 9], [19, 9.8]); wall(s, [9, -11], [14, -10.4], [18, -11.4]);
+    },
+    brawl(s) {
+      mark('brawl', s.x, s.y);
+      // two of the biggest, taking turns at a stone that won't fall over, and those who have laid bets on it
+      marks(s, 'brawl', [[-3, 10.4], [3, 10.4], [-7, 7.6], [0, 5.6], [5, 7], [-6.6, 14], [6.8, 14]]); work(s, 'brawl', [[0, 11.6]]);
+      bare(s, 11, [-3, 10.5], [3, 10.5]);
+      things(s, [['standing-stone', 0, 11.6, 1, { scale: 1.3, turn: 158, name: 'the stone they are hitting' }], ['barrel', -10, 12.6, 0.8], ['barrel', -8.6, 14.6, 0.8], ['crates', 10.8, 13.6], ['goblin-tent', 0, 18.6, 2.6, { turn: 'S' }]]);
+      fire(s, -11.6, 15.4);
+    },
+    runaways(s) {
+      mark('runaways', ...beside(s, 0, 0));
+      // two carts in the ruts, one behind the other, on their way down the road; and what has come off them
+      marks(s, 'runaways', [[-8.6, 2.8], [2.4, 5.8], [2.4, 0.4], [-6, -2.6], [-1, -3.4], [10.6, 3], [9, -2.4]]); marks(s, 'runaways-from', [[38, 0], [48, 0]], 0);
+      work(s, 'runaways', [[-4.6, 3], [5.4, 3]]);
+      convoy(s, [['loot-cart', 90, -4.6, 3, 1.6], ['cart', -90, 5.4, 3, 1.4]]);
+      things(s, [['crates', 9, 5.6], ['barrel', 7, 6.6, 0.8], ['blankets', 11, 6.8, 0.8]]);
+    },
+    laststand(s) {
+      mark('laststand', ...beside(s, 0, 0));
+      // a ring of their carts and stakes round the road, open where it goes through
+      const c = [s.x, s.y], along = Math.atan2(s.uy, s.ux), gap = (a) => Math.min(Math.abs(Math.sin(a - along)), 1) < 0.5;
+      let run = [], n = 0;
+      const end = () => { if (run.length > 1) objects.push({ id: `laststand-${n++}`, kind: 'fence', name: "the goblins' ring of stakes", style: 'stakes', h: 1.5, pts: run.map((p) => at(...p)) }); run = []; };
+      for (let a = 0; a <= 2 * Math.PI + 0.01; a += Math.PI / 14) if (gap(a)) end(); else run.push([c[0] + Math.cos(a) * 9.6, c[1] + Math.sin(a) * 9.6]);
+      end();
+      marks(s, 'laststand', [[0, 2.6], [5.6, 1.6], [5.6, -1.8], [-5.6, 1.6], [-2.4, -3], [2.4, -3], [0, 0.4]]);
+      marks(s, 'laststand-grave', [[14, 3], [15.6, -2.6], [-14, 3], [-15, -2.4], [13, 7], [-13, 7]], 0.6);
+      bare(s, 15, [-2, 0], [2, 0]);
+      things(s, [['cart', -3.4, 5.6, 1.6, { turn: 'S' }], ['barrel', 3.4, 6.8, 0.8], ['weapon-rack', 0.2, 7, 1], ['spiked-barricade', 9.8, 4, 0.6], ['spiked-barricade', -9.8, 4, 0.6], ['spiked-barricade', 9.8, -4, 0.6], ['spiked-barricade', -9.8, -4, 0.6]]);
+      fire(s, 2.6, 4.2);
+    },
+    hut(s) {
+      mark('hut', s.x, s.y);
+      // somebody still lives here, and has barred the door. It looks down the screen whichever way the road runs, so all that belongs to its
+      // yard is laid from the hut: [u to the right of its middle, u below it]
+      const h = beside(s, 0, 16.4), yard = (x, y) => [h[0] + x, h[1] + y], each = (name, list, r) => list.forEach((p, n) => mark(`${name}-${n}`, ...yard(...p), r));
+      put('dress.woodland-hut', ...h, 5.6, { turn: 'S', keep: -1, name: 'the hut by the road' });
+      each('hut', [[-1.2, 5.6], [1.4, 5.6], [6, 5.4], [-6, 5.4], [0, 9]], 0.8); each('hut-at', [[0, 3.4]], 0);
+      each('hut-grave', [[-9, 7], [9, 7], [-5, 10.4], [5, 10.4], [-11, 3], [11, 3]], 0.6);
+      each('hut-folk', [[-1.6, 5.4], [1.6, 5.4]], 0.7);
+      trodden([yard(0, 4), yard(0, 8), beside(s, 0, 3)], 5);
+      for (const [piece, x, y, r] of [['barrel', -5.4, 3, 0.8], ['straw-bales', 6.8, 2.2, 1.1], ['cart', 7.4, -1.4, 1.4]]) put(`dress.${piece}`, ...yard(x, y), r, { keep: -9 });
+      wall(s, [-15, 5], [-10, 4.8], [-4.6, 5]); wall(s, [4.6, 5], [9, 4.8], [15, 5.2]);
+    },
+    procession(s) {
+      mark('procession', ...beside(s, 0, 0)); marks(s, 'procession-walk', [-20, -12, -4, 4, 12, 20].map((d) => [d, 0]), 0);
+      marks(s, 'procession-from', [[36, 0], [46, 0]], 0);
+      // where they stop to pray: a stone of the old road with their sun beside it
+      bare(s, 7, [-2, 7.4], [2, 7.4]);
+      things(s, [['standing-stone', 0, 8.6, 1, { scale: 1.3 }], ['sun-banner', 2.6, 10, 0.6, { turn: 'S' }]]);
+      fire(s, 0, 5.6);
     },
     diggers(s) {
       mark('diggers', s.x, s.y);
       // three graves open, their earth beside them, among those still shut
       const pits = [[-6, 10], [0, 10.4], [6, 10]];
-      for (const [d, o] of pits) { trodden([beside(s, d, o - 1), beside(s, d, o + 1)], 1.9, 'an open grave'); put('dress.quarry-rubble', ...beside(s, d + 2.2, o + 0.6), 0.9, { scale: 0.62 }); }
-      marks(s, 'diggers', [[-6, 8], [0, 8.4], [6, 8], [10.4, 6.4]]);
+      for (const [d, o] of pits) { trodden([beside(s, d, o - 1.6), beside(s, d, o + 1)], 3, 'trodden ground'); put('dress.open-grave', ...beside(s, d, o + 0.8), 1.9, { keep: -9, turn: 'N', name: 'an open grave' }); }
+      work(s, 'diggers', pits.map(([d, o]) => [d, o + 0.8]));
+      marks(s, 'diggers', [[-6, 7], [0, 7.2], [6, 7], [10.4, 6.4]]);
       marks(s, 'diggers-grave', [[-9.4, 12], [-3, 13], [3, 13], [9.6, 12.4], [-9, 8.4], [3, 6.4]], 0.6);
-      const heads = [[-12, 16.4], [-7.6, 17], [-3.4, 16.4], [0.8, 17.2], [5.2, 16.6], [9.6, 17], [-12.6, 11.6], [13, 13], [-6, 12.6], [6, 12.8]];
-      heads.forEach(([d, o], n) => put('dress.standing-stone', ...beside(s, d, o), 0.7, { scale: 0.5 + (n % 3) * 0.08, turn: 'S', name: 'a headstone' }));
+      const heads = [[-12, 16.4], [-7.6, 17], [-3.4, 16.4], [0.8, 17.2], [5.2, 16.6], [9.6, 17], [-12.6, 11.6], [13, 13], [-10.4, 20.6], [-5.4, 21], [-0.6, 20.4], [4, 21], [8.6, 20.6]];
+      heads.forEach(([d, o], n) => put(`dress.headstone-${['round', 'cross', 'broken', 'round'][(n * 7) % 4]}`, ...beside(s, d, o), 0.7, { turn: 166 + ((n * 11) % 29), name: 'a headstone' }));
       things(s, [['cart', 11.6, 3.6, 1.4], ['crates', 13.6, 6.2], ['hook-lamp', -3, 5.4, 0.8]]);
+      // the graveyard's wall along the road, fallen where they came in
+      wall(s, [-15, 4.8], [-11, 4.6], [-6, 4.8]); wall(s, [15.4, 4.8], [19, 4.8]);
     },
     march(s) {
       mark('march', ...beside(s, 0, 0)); marks(s, 'march-walk', [-22, -14, -6, 2, 10, 18, 26].map((d) => [d, 0]), 0);
@@ -110,17 +182,20 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
     barricade(s) {
       mark('barricade', ...beside(s, 0, 0));
       // one line of whatever there was, right across the road, with a way through at its middle
-      things(s, [['cart', 0, 3.4, 1.3, { turn: 'S' }], ['barrel', 0.6, 5.6, 0.7], ['crates', 0, 7.2], ['bench', 0.4, 9.2, 1, { turn: 'E' }], ['straw-bales', 0, 11.4, 1.1], ['crates', 0, -3.2], ['cart', 0.4, -5.6, 1.3, { turn: 'S' }], ['barrel', 0, -8, 0.7], ['straw-bales', 0.4, -10, 1.1]]);
-      things(s, [[3, 4.6], [3, 8.4], [3, -4.6], [3, -8.6]].map(([d, o]) => ['spiked-barricade', d, o, 0.6]));
+      things(s, [['cart', -1.2, 3.8, 1.3, { turn: 'S' }], ['barrel', -1, 6, 0.7], ['crates', -1.2, 7.6], ['straw-bales', 0, 12.2, 1.1], ['crates', -1.2, -3], ['cart', -1.2, -5.4, 1.3, { turn: 'S' }], ['barrel', -1, -7.6, 0.7], ['straw-bales', 0, -11.4, 1.1]]);
+      for (const q of [1, -1]) fence('barricade', [1.9, 4.2, 6.6, 9, 11].map((o, n) => beside(s, 0.4 + (n % 2) * 0.4, o * q)), 'the barricade right across the road', 1.5);
+      things(s, [[2.8, 5], [2.4, 10], [2.8, -5], [2.4, -9.6]].map(([d, o]) => ['spiked-barricade', d, o, 0.6]));
+      fire(s, -7, 4.8);
       bare(s, 9, [-9, 2], [-2, 2]);
-      things(s, [['hook-lamp', -4, 5.6, 0.8], ['blankets', -7.4, 7.4, 0.9], ['camp-stool', -6.4, 4, 0.6], ['supply-table', -10.4, 5.4, 1.1]]);
+      things(s, [['hook-lamp', -4, 5.6, 0.8], ['blankets', -7.4, 8.4, 0.9], ['camp-stool', -9, 3.6, 0.6], ['supply-table', -10.4, 5.4, 1.1]]);
       marks(s, 'barricade-held', [[-1.8, 0.9], [-1.8, -1.2]]); marks(s, 'barricade', [[15, 1.5], [17, -1.5], [19, 3], [20, 0]]); marks(s, 'barricade-from', [[36, 0], [46, 0]], 0);
     },
     pickets(s) {
       mark('pickets', ...beside(s, 0, 0));
       marks(s, 'pickets', [[1, 0.8], [1.4, -2.4], [2, 3.6], [5, 0]]); marks(s, 'pickets-from', [[36, 0], [46, 0]], 0);
       bare(s, 8, [2, 5], [9, 5]);
-      things(s, [['quarry-block-long', -1, 4.6, 1.2], ['quarry-block-long', -1, -4.6, 1.2], ['quarry-block-cube', -1.4, 7, 0.9], ['standing-stone', -1, 9, 0.9], ['standing-stone', -1, -8.6, 0.9], ['tent-canvas', 9, 9.4, 2.4, { turn: 'S' }], ['tent-canvas', 14.6, 8, 2.4, { turn: 'S' }], ['supply-table', 5, 8, 1.1], ['hook-lamp', 11.6, 5, 0.8]]);
+      things(s, [['quarry-block-long', -1, 4.6, 1.2], ['quarry-block-long', -1, -4.6, 1.2], ['quarry-block-cube', -1.4, 7, 0.9], ['standing-stone', -1, 9, 0.9], ['standing-stone', -1, -8.6, 0.9], ['cult-tent', 9.4, 10.4, 2.6, { turn: 'S' }], ['cult-tent', 16, 9.4, 2.6, { turn: 'S' }], ['sun-banner', 2.6, 7, 0.6, { turn: 'S' }], ['supply-table', 5, 8, 1.1], ['hook-lamp', 11.6, 5, 0.8]]);
+      wall(s, [-1, 10.4], [-1.6, 14], [-0.8, 18]); wall(s, [-1, -9.8], [-1.6, -13], [-0.8, -17]);
     },
     haulers(s) {
       mark('haulers', ...beside(s, -6, 0));
@@ -131,7 +206,7 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       mark('captives', s.x, s.y);
       bare(s, 11, [-4, 11], [4, 11]);
       marks(s, 'captives-guard', [[-9, 11], [9, 11]]); marks(s, 'captives', [[0, 6.6], [-5, 8.6], [5, 8.4], [0, 14.6]]); marks(s, 'captives-free', [[-3, 11.4], [0, 10.6], [3, 11.6]], 0.7);
-      things(s, [['quarry-wagon', -6.4, 14.6, 1.7, { turn: 'S' }], ['cart', 6.6, 15, 1.4], ['blankets', -1.6, 13.6, 0.8], ['tent-canvas', 11, 15.4, 2.4, { turn: 'S' }], ['spiked-barricade', -10.6, 7, 0.6], ['spiked-barricade', 10.6, 7, 0.6]]);
+      things(s, [['quarry-wagon', -6.4, 14.6, 1.7, { turn: 'S' }], ['cart', 6.6, 15, 1.4], ['blankets', -1.6, 13.6, 0.8], ['cult-tent', 12, 16.4, 2.6, { turn: 'S' }], ['sun-banner', 8.6, 18, 0.6, { turn: 'S' }], ['spiked-barricade', -10.6, 7, 0.6], ['spiked-barricade', 10.6, 7, 0.6]]);
     },
     barrow(s) {
       mark('barrow', s.x, s.y);
@@ -149,13 +224,17 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       mark('dig', s.x, s.y);
       gates.forEach((g, q) => mark(`dig-guard-${q}`, ...ring(s, g + 0.15, s.r - 3), 0.8));
       put('setpiece.earth-stones', s.x, s.y, 2.6, { keep: -1, name: 'the power source they are digging out' });
+      mark('dig-at-0', s.x, s.y);
       round(s, 'dig', [[0.7, 8.6], [0.85, 8.4], [0.25, 8.4]]); round(s, 'dig-work', [[0.05, 4.4], [0.45, 4.4], [0.25, 4.4]]);
       // (they come from their tents, up the track from either end)
       const come = (q) => track[Math.max(2, Math.min(track.length - 3, campAt + Math.round((q * 36) / 2)))];
       mark('dig-from-0', ...come(1)); mark('dig-from-1', ...come(-1));
       trodden([ring(s, 0, 2.4), ring(s, Math.PI, 2.4)], 14);
+      // (two tripods over the work first: the heaps lie where there is room left)
+      for (const a of [-2.55, -0.6]) put('dress.tripod', ...ring(s, a, 6.6), 1.3, { keep: -1, turn: 'S' });
       for (let n = 0; n < 9; n++) { const a = (n / 9) * 2 * Math.PI + 0.35; put(n % 3 ? 'dress.quarry-rubble' : 'dress.quarry-block-cube', ...ring(s, a, 7), n % 3 ? 1.7 : 1, { scale: n % 3 ? 0.8 : 1, keep: -1, turn: facing(a) }); }
-      for (const a of [-2.3, -1.6, -0.9]) put('dress.tent-canvas', ...ring(s, a, 14), 2.6, { turn: 'S' });
+      for (const a of [-2.3, -1.6, -0.9]) put('dress.cult-tent', ...ring(s, a, 14.4), 2.6, { turn: 'S' });
+      put('dress.sun-banner', ...ring(s, -0.62, 13), 0.6, { turn: 'S' });
       for (const [piece, a, d, r] of [['quarry-wagon', 2.5, 12, 1.8], ['quarry-stack', 0.7, 12.5, 1.6], ['supply-table', -2.9, 11.6, 1.1], ['hook-lamp', -0.4, 11.4, 0.8], ['rope-coil', 0.3, 9, 0.6]]) put(`dress.${piece}`, ...ring(s, a, d), r, { turn: 'S' });
     },
     town() {
@@ -181,6 +260,8 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
     let inVillage = 0;
     for (const l of own.lots) { const big = l.kind === 'inn' || l.kind === 'chapel', [b, r] = big ? ['academy-lodge', 11] : l.kind === 'smithy' ? ['river-mill', 7] : l.kind === 'barn' ? ['river-cottage-wing', 7.6] : ['river-cottage', 6.6]; if (put(`house.${b}`, l.x, l.y, r * 0.8, { keep: 0, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
     inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house' });
+    // two huts of wood among them, where there is room
+    for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('dress.woodland-hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', keep: 2, name: 'a hut of the village' })) { got++; a += 2.2; }
     for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
     for (const d of [-26, -14, 0]) put('dress.lamp', ...beside(hub, d, 4.2), 0.6, { keep: 1 });
     // (one lantern of the shadow town's kind: a scene ships only the models it stands somewhere, and view3d/town-lamps.ts hangs that town's own)
@@ -194,6 +275,54 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
   // (the track's stop first, and where a runner or a patrol goes before anything can stand in the way)
   LAY[camp.id](camp);
   for (const s of spots) if (s !== camp && s !== hub) LAY[s.id](s);
+
+  /** What a clearing beside the road can have in it: nobody to fight, and a reason to have left the road. [u to the right of its middle, u below it] */
+  const FINDS = {
+    stones(put1) {
+      for (let q = 0; q < 7; q++) if (q !== 2) put1('dress.standing-stone', Math.cos((q / 7) * 2 * Math.PI) * 6.4, Math.sin((q / 7) * 2 * Math.PI) * 6.4, 1, { turn: ((q / 7) * 360 + 270) % 360, scale: [1.25, 1, 1.4, 1.1, 0.8, 1, 1.3][q], name: 'a stone of the old ring' });
+    },
+    boat(put1) {
+      put1('dress.old-boat', 0, -1, 2, { turn: 250, name: 'a boat, far from any water' });
+      for (const [x, y] of [[-3.6, 1.6], [3.6, -3.4]]) put1('setpiece.meadow-flowers', x, y, 1);
+      put1('setpiece.tree-birch', -6, -6, 1.6);
+    },
+    orchard(put1) {
+      for (const [x, y] of [[-8.4, 0], [-4.2, -1.6], [4.2, -1.6], [8.4, 0], [-4.4, -7.6], [0, -8.4], [4.4, -7.6]]) put1('setpiece.tree-cherry', x, y, 1.6, { scale: 0.8 });
+      put1('dress.mossy-log', 0, -3.4, 1.2, { front: 'S', scale: 0.8 });
+    },
+    farm(put1, g) {
+      // a farm nobody lives on: its yard's walls, the grown-in floor of its house, its well, and the barrow where somebody dropped it
+      const at1 = (list) => list.map(([x, y]) => [g.x + x, g.y + y]);
+      fence('field-wall', at1([[-8, 2.4], [-8, -7], [-2, -8.6]]), "a farmyard's wall", 0.9, 'field'); fence('field-wall', at1([[2.4, -8.6], [8, -6.6], [8, 1]]), "a farmyard's wall", 0.9, 'field');
+      put1('dress.well-head', -3.6, -4, 1.6); put1('dress.tipped-barrow', 3, 0.4, 2, { turn: 200 }); put1('dress.quarry-rubble', 5, -5, 1.4, { scale: 0.8, name: 'what is left of the house' }); put1('setpiece.tree-oak', 0.6, -6, 2, { scale: 0.8 });
+    },
+    statue(put1) {
+      put1('dress.statue-founder', 0, -4, 1.8, { front: 'S', scale: 1.4, name: 'a statue the wood has grown round' });
+      for (const [x, y, t] of [[-5.4, -6.6, 'pine'], [5, -7, 'birch'], [-8.4, -2, 'birch'], [8.4, -3.4, 'pine']]) put1(`setpiece.tree-${t}`, x, y, 1.6);
+      put1('dress.mossy-log', 5, 0, 1.2, { front: 'S', scale: 0.8 });
+    },
+    graves(put1) {
+      // a family under one tree, and somebody still brings flowers
+      put1('setpiece.tree-oak', 0, -7.2, 2);
+      [['round', -4, -2.6, 170], ['cross', -1.5, -3, 183], ['broken', 1.3, -2.5, 176], ['round', 4.4, -3.2, 192]].forEach(([h, x, y, turn]) => put1(`dress.headstone-${h}`, x, y, 0.7, { turn, name: 'a headstone' }));
+      put1('setpiece.meadow-flowers', -6.6, -1.6, 0.8); put1('dress.stone-bench', 6.6, 0.6, 1.2, { front: 'W' });
+    },
+    fireside(put1, g) {
+      // somebody sleeps here, and has only just gone
+      put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, name: 'a fire' }); mark(`fire-${fires++}`, g.x, g.y); trodden([[g.x - 0.6, g.y], [g.x + 0.6, g.y]], 5);
+      put1('dress.mossy-log', -3.6, -1, 1.2, { front: 'E', scale: 0.8 }); put1('dress.mossy-log', 3.4, 1.6, 1.2, { front: 'W', scale: 0.8 }); put1('dress.cart', 3.6, -4.6, 1.4, { front: 'S' }); put1('dress.barrel', -3, -4.6, 0.8);
+      put1('setpiece.tree-pine', -7, -6, 1.6); put1('setpiece.tree-pine', 7.6, -5.6, 1.6);
+    },
+  };
+  const left = Object.keys(FINDS);
+  glades.forEach((g, n) => {
+    const [find] = left.splice(Math.floor(dice() * left.length), 1);
+    mark(`glade-${n}`, g.x, g.y + 5);
+    // (the path to it, trodden by whoever else has found it)
+    objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
+    FINDS[find]((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more })) throw new Error(`no room for ${piece} at the ${find}`); }, g);
+    say.push(find);
+  });
   theEnd();
   return say.length ? `, ${say.join(', ')}` : '';
 }

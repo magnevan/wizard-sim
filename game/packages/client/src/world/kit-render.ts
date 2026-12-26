@@ -34,6 +34,7 @@ import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
+import { bankMeshes, bankRuns, type BankRamp } from './kit-meadow-bank';
 import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
@@ -45,7 +46,7 @@ import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
-import { buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -554,6 +555,8 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     if (natural === 'sand') sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, grWetOut);');
     // a quarry's dust is lit as level on its ramps too, so the wagons' way shows no line where it starts to climb
     if (natural === 'quarry') sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
+    // so is open country's meadow: on a track's slope the low sun made its slab a pale oblong with hard edges
+    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
@@ -2886,6 +2889,20 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
   });
 }
 
+/** The grassy banks along a country scene's low steps (kit-meadow-bank.ts). */
+function lowBanks(data: KitData): THREE.Mesh[] {
+  const F = groundFields();
+  if (!F) return [];
+  const at = (x: number, y: number): number | null => {
+    const i = Math.floor((x - F.x0) / 0.5), j = Math.floor((y - F.y0) / 0.5);
+    if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) return null;
+    const q = j * F.nx + i;
+    return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
+  };
+  const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as BankRamp[];
+  return bankMeshes(bankRuns(data.floors, ramps, at), floorMat('meadow'), softNoise);
+}
+
 /**
  * What each masonry run wears by what lies in front of it (kit-masonry RunDress), read from the ground's fields and the
  * floors: doorways where its foot is walked ground (its lower floor there, and no water), climbers where that ground is
@@ -3162,6 +3179,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
   console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
+  if (GROUND_U.grCountry.value) for (const m of lowBanks(data)) root.add(tag(m, 'ground'));
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
   yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)

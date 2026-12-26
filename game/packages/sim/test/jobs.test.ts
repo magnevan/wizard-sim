@@ -251,6 +251,16 @@ describe("the bolt carrier's bow on its post", () => {
     expect(moved).toBeLessThan(0.1);
     expect(b.hp[0]).toBeLessThan(5000);
   });
+
+  it('is let go when he can do nothing, and his reload neither runs on nor back while he heaves, chilled or not', () => {
+    const { w, i } = at(0.4), b = w.bodies;
+    b.ai[i] = AI.cooldown; b.aiT[i] = 10;
+    run(w, 1, () => { b.chill[i] = 0.5; });
+    expect(b.slamY[i]).not.toBe(0);
+    expect(Math.abs(b.aiT[i] - 10)).toBeLessThanOrEqual(1);
+    b.stun[i] = T(1); step(w, none);
+    expect(b.slamY[i]).toBe(0);
+  });
 });
 
 describe('the brute with a rider', () => {

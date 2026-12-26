@@ -233,7 +233,10 @@ export function aheadOf(w: World, i: number, t: number, x: number, y: number, li
 
 /** The bolt goes where the bow points, whoever is there by now. */
 export function looseGreat(w: World, i: number): void {
-  const b = w.bodies, m = w.missiles, dx = cosTurns(bowFace(w, i)), dy = sinTurns(bowFace(w, i)), a = ARCHETYPES[b.arch[i]], [ox, oy] = bowAt(w, i), back = b.r[i] + 0.25;
+  const b = w.bodies, m = w.missiles, dx = cosTurns(bowFace(w, i)), dy = sinTurns(bowFace(w, i)), a = ARCHETYPES[b.arch[i]], back = b.r[i] + 0.25;
+  // with something between him and the post, from where he stands, into it
+  let [ox, oy] = bowAt(w, i);
+  if (!clearLine(w, b.x[i], b.y[i], ox, oy, b.team[i])) { ox = b.x[i]; oy = b.y[i]; }
   const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0, ox - dx * back, oy - dy * back);
   if (j < 0) return;
   m.vx[j] = dx * JOBS.greatSpeed; m.vy[j] = dy * JOBS.greatSpeed; m.r[j] = 0.32; m.life[j] = T(JOBS.greatFlies / JOBS.greatSpeed);

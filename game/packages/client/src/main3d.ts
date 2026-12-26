@@ -302,7 +302,7 @@ async function boot(): Promise<void> {
     if (!world.trip || headless) return;
     const says = onwardSays(world);
     if (says !== saidOnward) { saidOnward = says; const text = says && ONWARD_SAYS[says]; if (text) flashNote(text); }
-    if (!nextLand && follows() && world.clock[0] % 30 === 0 && nearOnward(world, 90)) nextLand = rollLand(ANY_WIDE);
+    if (!nextLand && follows() && world.clock[0] % 30 === 0 && nearOnward(world, 90)) nextLand = rollLand(ANY_WIDE, world.def.id);
   };
   /** Online the host takes everybody along. */
   const follows = (): boolean => net?.state !== 'playing' || net.isHost;
@@ -314,7 +314,7 @@ async function boot(): Promise<void> {
       if (!follows() || performance.now() < notBefore) return;
       leaving = true;
       const seq = ++switchSeq, party: PartyState = { v: 1, pools: {}, road: onwardCarry(world) };
-      void (nextLand ?? rollLand(ANY_WIDE)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
+      void (nextLand ?? rollLand(ANY_WIDE, world.def.id)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
       return;
     }
     leaving = true;

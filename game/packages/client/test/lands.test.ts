@@ -12,7 +12,7 @@ describe('a road nobody has walked', () => {
     const ids = ['landaaaaaaaa', 'landbbbbbbbb', 'landcccccccc'];
     for (const dice of [0, 0.5, 0.99]) {
       expect(nextLand(ids, ['landaaaaaaaa', 'landcccccccc'], () => dice)).toBe('landbbbbbbbb');
-      expect(nextLand(ids, ['landcccccccc', 'landaaaaaaaa', 'landbbbbbbbb'], () => dice)).not.toBe('landbbbbbbbb');
+      expect(nextLand(ids, ['landcccccccc', 'landaaaaaaaa', 'landbbbbbbbb'], () => dice)).toBe('landcccccccc');
     }
     expect(nextLand([], [])).toBeUndefined();
     expect(nextLand(['landaaaaaaaa'], ['landaaaaaaaa'])).toBe('landaaaaaaaa');

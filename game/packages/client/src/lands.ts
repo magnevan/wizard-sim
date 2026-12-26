@@ -42,17 +42,20 @@ export function fetchLand(id: string): Promise<Land> {
 }
 
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]; } catch { return []; } };
-/** Which of `ids` comes next: one not rolled before, and with all of them rolled, never the last one again. */
+/** Which of `ids` comes next: one not rolled before, and with all of them rolled, the one seen longest ago (`been` ends with the newest). */
 export function nextLand(ids: readonly string[], been: readonly string[], dice: () => number = Math.random): string | undefined {
-  const fresh = ids.filter((id) => !been.includes(id)), from = fresh.length ? fresh : ids.filter((id) => id !== been[been.length - 1]);
-  return from[Math.floor(dice() * from.length)] ?? ids[0];
+  const fresh = ids.filter((id) => !been.includes(id));
+  return fresh.length ? fresh[Math.floor(dice() * fresh.length)] : been.find((id) => ids.includes(id));
 }
-/** The scenario of a land this browser hasn't rolled before (`of` says whether a road or a wide land), its files here already; with none to be had, one of the prepared roads. */
-export async function rollLand(of: string = ANY_LAND): Promise<Scenario> {
+/** Note that a land was seen: the newest last. */
+function saw(id: string): void { try { localStorage.setItem(SEEN, JSON.stringify([...seen().filter((x) => x !== id), id].slice(-400))); } catch { /* private window */ } }
+/** The scenario of a land this browser hasn't rolled before (`of` says whether a road or a wide land; `from` is the one they stand in, however they came there), its files here already; with none to be had, one of the prepared roads. */
+export async function rollLand(of: string = ANY_LAND, from?: string): Promise<Scenario> {
+  if (from && isLand(from)) saw(from);
   // (the list is asked for anew each time: an older one names lands that the last publish took away)
   const ids = await get<{ lands: string[] }>('index.json', 'no-cache').then((x) => x.lands.filter((l) => isLand(l) && isWide(l) === (of === ANY_WIDE)), () => []), id = nextLand(ids, seen());
   if (!id || !await fetchLand(id).catch(() => null)) return SCENARIOS.find((s) => s.id === PREPARED[Math.floor(Math.random() * PREPARED.length)])!;
-  try { localStorage.setItem(SEEN, JSON.stringify([...seen().filter((x) => x !== id), id].slice(-400))); } catch { /* private window */ }
+  saw(id);
   return scenarioNamed(id)!;
 }
 /** The land an address means: the one it names, or a new one if it names none or that one is gone. */

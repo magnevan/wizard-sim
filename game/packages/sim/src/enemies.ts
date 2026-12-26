@@ -34,6 +34,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
+import { cutSpot, huntPace, leadOf, lungeOf } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -264,7 +265,7 @@ export function tickEnemies(w: World): void {
     }
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * (driven ? JOBS.drumPace : 1);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
@@ -280,7 +281,8 @@ export function tickEnemies(w: World): void {
         if (!wait.far) continue;
       }
       const guards = live && b.arch[i] === ARCH.wheeler ? guardSpot(w, i, sx, sy) : null;
-      const fan = live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
+      const cut = live && !guards ? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
+      const fan = cut ?? (live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null), look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)
       const round = move(w, i, guards ?? fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed * rushOf(i));
@@ -296,7 +298,10 @@ export function tickEnemies(w: World): void {
         if (a.attack === ATTACK.slam && gap > a.reach && wallInReach(w, i, a.reach + 0.45) >= 0) { b.lockX[i] = wallSpot[0]; b.lockY[i] = wallSpot[1]; }
       }
     } else if (b.ai[i] === AI.windup) {
-      if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) { b.lockX[i] = sx; b.lockY[i] = sy; }
+      if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
+        const [ax, ay] = live && a.bolt ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), a.bolt.speed) : [0, 0];
+        b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
+      }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
         const s = live ? potFlight(d) * JOBS.potAhead : 0;
         b.lockX[i] = sx + b.vx[t] * s; b.lockY[i] = sy + b.vy[t] * s;
@@ -305,6 +310,7 @@ export function tickEnemies(w: World): void {
       const runs = charging(w, i);
       if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) markCharge(w, i, sx, sy);
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
+      if (a.attack === ATTACK.melee && !runs && live && gap > a.reach) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); } // its blow goes after who runs on
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);

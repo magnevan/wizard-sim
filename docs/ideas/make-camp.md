@@ -1,7 +1,7 @@
 ---
-status: prototyping  # 2026-12-26: the user's idea, one round of answers; you can camp anywhere on the generated roads (../current-state/rooms.md, "Making camp"), without tiredness
+status: prototyping  # 2026-12-26: the user's idea, one round of answers; you can camp anywhere on the generated roads (../current-state/rooms.md, "Making camp"), and get tired on the way ("Tiredness")
 pillars: [7, 1, 3]
-related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-camp-anywhere.md, ../decisions/design/2026-12-26-camp-by-hand.md]
+related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-camp-anywhere.md, ../decisions/design/2026-12-26-camp-by-hand.md, ../decisions/design/2026-12-26-tiredness-on-the-road.md]
 ---
 
 # Make camp
@@ -59,7 +59,7 @@ The user asked for a list of items like these that the game might get.
 
 ## Open questions
 - How is the watch paid for? The user: less rest, spread over two if two watch. *(Claude)* It also takes your camp action, and less rest means starting the next day a little tired.
-- Does everybody tire at the party's pace, or each at their own?
+- Does everybody tire at the party's pace (as built), or each at their own?
 - What a rested bonus would be, and whether there is one.
 
 ## Later, or dropped

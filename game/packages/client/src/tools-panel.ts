@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, N_PU, PU, type Cheat, type World,
+  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, N_PU, PU, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -204,7 +204,15 @@ export class ToolsPanel extends DebugPanel {
     });
     const once = h('div', 'tune-line');
     once.append(forWho('Refill runes', 'refill'), forWho('Heal', 'heal', 'Full health, on their feet, no burn, chill or stun'), forWho('Clear enemies', 'clear', 'Every enemy, ally and spawned dummy, whoever is picked'));
-    body.append(pick, toggles, once);
+    // (only where wizards tire: the roads through the wilds)
+    const tired = h('div', 'tune-line');
+    tired.append(h('span', 'tune-k', 'Tiredness'), ...(['Rested', 'Tired', 'Exhausted'] as const).map((label, k) => {
+      const b = h('button', '', label); b.dataset.cheat = `tire-${label.toLowerCase()}`;
+      b.addEventListener('click', () => this.cheat({ do: 'tire', who: this.who, arg: [0, Math.ceil(TIRED.from * 100), Math.ceil(TIRED.exhausted * 100)][k] }));
+      return b;
+    }));
+    body.append(pick, toggles, once, tired);
+    this.syncs.push(() => { tired.style.display = this.world.tired ? '' : 'none'; });
     this.syncs.push(() => {
       const w = this.world;
       if (this.who !== undefined && !w.seats.active[this.who]) this.who = undefined;

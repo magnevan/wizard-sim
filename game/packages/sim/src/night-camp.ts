@@ -10,7 +10,7 @@ import { ARCH, standsBy } from './archetypes';
 import { workAdd } from './work';
 import { T } from './config';
 import { HOUR } from './day';
-import { SINK } from './config';
+import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
@@ -21,6 +21,7 @@ import { nextFloat } from './rng';
 import { markerOf } from './room';
 import { forgetFalls } from './sink';
 import { spawnEnemy } from './spawn';
+import { restTired, TIRED_STATE, tiredState } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
 import { settleWardLife } from './walls';
@@ -99,6 +100,8 @@ export const SIT = { up: 0, goes: 1, sits: 2 } as const;
 export const CAMP_SAY = { key: 0, bell: 1, snare: 2, cook: 3, watch: 4, sleep: 5, attune: 6 } as const;
 /** w.night.state slots: the phase; ticks in it; nights lost; those still to come; ticks left for everybody to say yes to a camp, and the seat that asks, plus one; why the camp can't be where it is held, or somebody was told no (CAMP_NO), their seat, plus one, and ticks left to show it. */
 export const NS = { phase: 0, t: 1, lost: 2, later: 3, asks: 4, asker: 5, no: 6, told: 7, says: 8 } as const;
+/** w.night.since slots: the share of the road walked at the last morning; the hour they came into this land with, until they have slept; the hour before the camp turned it to dusk; and 1 once the day is the party's own, and not the one this road begins with. */
+const DS = { far: 0, came: 1, camp: 2, own: 3 } as const;
 /** Why there is no camp to be made here. */
 export const CAMP_NO = { yes: 0, fight: 1, near: 2, village: 3, ground: 4, food: 5, camp: 6, slept: 7 } as const;
 /** Bells and snares that can lie round a camp. */
@@ -113,7 +116,7 @@ export const newNight = (): Night => ({
   hold: new Uint8Array(MAX_SEATS), aim: new Float64Array(MAX_SEATS * 2), was: new Uint16Array(MAX_SEATS), mute: new Uint8Array(MAX_SEATS),
   trap: new Uint8Array(TRAPS), trapAt: new Float64Array(TRAPS * 2), sprung: new Uint8Array(TRAPS),
   fed: new Uint8Array(MAX_SEATS), gift: new Uint8Array(MAX_SEATS * N_EL), dark: new Float64Array(1),
-  yes: new Uint8Array(MAX_SEATS), at: new Float64Array((AT.seat + MAX_SEATS) * 2), since: new Float64Array(1),
+  yes: new Uint8Array(MAX_SEATS), at: new Float64Array((AT.seat + MAX_SEATS) * 2), since: new Float64Array(4),
 });
 
 export interface Spot { readonly x: number; readonly y: number }
@@ -159,6 +162,7 @@ function takeUp(w: World, i: number, act: number, el = 0): void {
 function choose(w: World, i: number, say: number): void {
   const n = w.night!, act = n.act[i];
   if (say === CAMP_SAY.sleep) { n.ready[i] ^= 1; return; }
+  if (tiredState(w, i) === TIRED_STATE.exhausted) return;
   if (say === CAMP_SAY.cook) {
     if (act === CAMP_ACT.cook) takeUp(w, i, CAMP_ACT.none);
     else if (cook(w) < 0 && packTake(w, 'provisions')) takeUp(w, i, CAMP_ACT.cook);
@@ -205,6 +209,8 @@ export function setsHere(w: World, i: number): boolean {
 }
 
 const TURNS = 24;
+/** Parts of an hour that nightCarry tells apart. */
+const HOUR_PARTS = 1000;
 /** The floor's level under a point, as its room tells it; '' where a slope runs or there is none. */
 function levelAt(w: World, x: number, y: number): string {
   const rows = w.def.height?.rows;
@@ -322,6 +328,7 @@ function setUp(w: World): void {
   if (why || !packTake(w, 'provisions')) { enter(w, NIGHT_PHASE.cold); refuse(w, i, why || CAMP_NO.food); return; }
   n.act.fill(0); n.el.fill(0); n.sit.fill(0); n.ready.fill(0); n.hold.fill(0); n.trap.fill(0); n.sprung.fill(0);
   st[NS.lost] = st[NS.later] = 0;
+  n.since[DS.camp] = w.day!.pos[0];
   if (w.day!.pos[0] < HOUR.dusk) w.day!.pos[0] = HOUR.dusk;
   enter(w, NIGHT_PHASE.lit);
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) stand(w, s, bySeat(w, s));
@@ -561,10 +568,11 @@ function snares(w: World): void {
 function morning(w: World): void {
   const n = w.night!;
   for (let k = 0; k < TRAPS; k++) gather(w, k);
+  for (let i = 0; i < MAX_SEATS; i++) restTired(w, i, n.act[i] === CAMP_ACT.watch ? TIRED.watch : 1);
   n.act.fill(CAMP_ACT.none); n.el.fill(0); n.sit.fill(0); n.ready.fill(0); n.state[NS.lost] = 0;
   rested(w, 1);
   w.day!.pos[0] = HOUR.sunrise + NIGHT.up;
-  n.since[0] = w.trip!.far[0];
+  n.since[DS.far] = w.trip!.far[0]; n.since[DS.came] = 0; n.since[DS.own] = 1;
   enter(w, NIGHT_PHASE.morning);
 }
 /** Everybody is down in the night: the evening again, as they had left it. Returns whether it was the night they fell in. */
@@ -574,7 +582,9 @@ export function nightLost(w: World): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isVisitor(w, i)) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
   for (let i = 0; i < MAX_SEATS; i++) {
     b.heldBy[i] = -1; // (whoever held them is gone)
-    if (n.act[i] === CAMP_ACT.attune) n.gift[i * N_EL + n.el[i] - 1] -= NIGHT.attunes; // (it comes with the night they sleep through)
+    const had = i * N_EL + n.el[i] - 1;
+    if (n.act[i] === CAMP_ACT.attune) n.gift[had] = Math.max(0, n.gift[had] - NIGHT.attunes); // (it comes with the night they sleep through; becoming exhausted in the fight has taken it already)
+    if (tiredState(w, i) === TIRED_STATE.exhausted) takeUp(w, i, CAMP_ACT.none); // (only sleep is left to them)
   }
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);
@@ -583,10 +593,14 @@ export function nightLost(w: World): boolean {
   w.day!.pos[0] = HOUR.dusk;
   return true;
 }
+/** Is this day the party's own, as they woke to it at a camp or came with it from another land, and not the one this road begins with? */
+export const ownDay = (w: World): boolean => !!w.night?.since[DS.own];
 /** Does the night have the hour now, so that the road doesn't move it on? From the fire's lighting until it is full day again. */
-export const nightHasHour = (w: World): boolean => { const p = nightPhase(w); return (p >= NIGHT_PHASE.lit && p <= NIGHT_PHASE.turns) || w.day!.pos[0] < HOUR.clear; };
+export const nightHasHour = (w: World): boolean => { const p = nightPhase(w); return (p >= NIGHT_PHASE.lit && p <= NIGHT_PHASE.turns) || (ownDay(w) && w.day!.pos[0] < HOUR.clear); };
 /** The share of the road since the last morning, from the share of all of it: each day has its own hours. */
-export const daysShare = (w: World, far: number): number => { const s = w.night?.since[0] ?? 0; return s < 1 ? Math.max(0, far - s) / (1 - s) : 1; };
+export const daysShare = (w: World, far: number): number => { const s = w.night?.since[DS.far] ?? 0; return s < 1 ? Math.max(0, far - s) / (1 - s) : 1; };
+/** The hour of day that the party came into this land with, until they have slept: the light is never earlier than that. */
+export const cameAt = (w: World): number => w.night?.since[DS.came] ?? 0;
 /** The hour moves on toward `to`, at so many s an hour. From the morning's gold it goes straight to the clear afternoon, which looks the same: the storm between them is the opening's. */
 function hourOn(w: World, to: number, s: number): void {
   const p = w.day!.pos;
@@ -618,7 +632,7 @@ export function tickNight(w: World): boolean {
     if ((b.kind[i] === KIND.wizard || b.kind[i] === KIND.enemy) && d < NIGHT.hot) { b.x[i] = f.x + (d ? dx / d : 0) * NIGHT.hot; b.y[i] = f.y + (d ? dy / d : 1) * NIGHT.hot; }
   }
   switch (p) {
-    case NIGHT_PHASE.cold: darker(-NIGHT.fades); hourOn(w, HOUR.clear, NIGHT.day); return false;
+    case NIGHT_PHASE.cold: darker(-NIGHT.fades); if (ownDay(w)) hourOn(w, HOUR.clear, NIGHT.day); return false;
     case NIGHT_PHASE.made: darker(NIGHT.fades); if (t >= T(NIGHT.fades)) setUp(w); return false;
     case NIGHT_PHASE.lit:
       if (t > T(NIGHT.made)) darker(-NIGHT.fades);
@@ -644,5 +658,36 @@ export function tickNight(w: World): boolean {
 export const nightRunes = (w: World, i: number, id: number): number => w.night?.gift[i * N_EL + id - 1] ?? 0;
 /** The share of their health that last night's meal adds to seat i. */
 export function nightMeal(w: World, i: number): number { return w.night?.fed[i] ? NIGHT.meal : 0; }
+/** Can the party go on to another land? Not while it gets dark for a camp, nor in the night. */
+export const nightLets = (w: World): boolean => { const p = nightPhase(w); return p === NIGHT_PHASE.cold || p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning; };
+/** The party goes on to another land: a camp that stands is packed up, into the pack that they take along, and one that nobody has slept at takes its dusk with it. Inside step(), and only where nightLets. */
+export function nightLeave(w: World): void {
+  if (!w.night || !nightLets(w)) return;
+  w.night.state[NS.asks] = 0;
+  if (nightPhase(w) === NIGHT_PHASE.lit) w.day!.pos[0] = w.night.since[DS.camp];
+  packUp(w);
+}
+/** What of the camps outlives a land, as whole numbers up to 65535: the hour, then for each seat last night's meal and the runes of each element that attuning gave. */
+export function nightCarry(w: World): number[] {
+  const n = w.night;
+  if (!n) return [];
+  const out = [Math.round((Math.max(HOUR.dark, w.day!.pos[0]) - HOUR.dark) * HOUR_PARTS)];
+  for (let i = 0; i < MAX_SEATS; i++) out.push(n.fed[i], ...n.gift.subarray(i * N_EL, (i + 1) * N_EL));
+  return out;
+}
+/** Puts what nightCarry gave into a new land's world, and fills everybody up to what they can have with it. It can come from another player: anything that isn't such a list is left out. */
+export function nightBring(w: World, from: unknown): void {
+  const n = w.night;
+  if (!n || !Array.isArray(from) || from.length !== 1 + MAX_SEATS * (1 + N_EL)) return;
+  for (let k = 0; k < from.length; k++) if (!Number.isInteger(from[k]) || from[k] < 0 || from[k] > 65535) return; // (`every` would pass over holes)
+  n.since[DS.own] = 1;
+  w.day!.pos[0] = n.since[DS.came] = Math.min(HOUR.dusk, HOUR.dark + from[0] / HOUR_PARTS);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    const at = 1 + i * (1 + N_EL);
+    n.fed[i] = from[at] ? 1 : 0;
+    for (let e = 0; e < N_EL; e++) n.gift[i * N_EL + e] = Math.min(255, from[at + 1 + e]);
+  }
+  rested(w, 1);
+}
 /** Everybody is down on the road: the meal is over for all who fell. */
 export function nightSpent(w: World): void { if (w.night) for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) w.night.fed[i] = 0; }

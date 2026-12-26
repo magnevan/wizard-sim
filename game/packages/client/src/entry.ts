@@ -4,12 +4,14 @@
  * (main3d.ts) as before, so scripts and links keep working and the game's weight is paid only when you go in.
  * why: code/2026-12-20-bare-url-landing-page
  */
+import { loadFailed } from './boot-fail';
+
 // every script's entry is kept for the load's timing (load-timing.ts); the default 250 overflows on the dev server
 performance.setResourceTimingBufferSize(3000);
-if (location.search === '' && location.hash === '') void import('./landing');
-else if (/[?&]join=/.test(location.search)) void import('./lobby-page'); // it loads the game itself, on Start
+if (location.search === '' && location.hash === '') void import('./landing').catch(loadFailed);
+else if (/[?&]join=/.test(location.search)) void import('./lobby-page').catch(loadFailed); // it loads the game itself, on Start
 else {
   // the loading screen is up while the game's code comes down (not on a shot's, the bench's or the self-test's page, which have none)
-  if (!/[?&](shot|bench|selftest)=/.test(location.search)) void import('./loading-screen').then((m) => m.openAtBoot());
-  void import('./main3d');
+  if (!/[?&](shot|bench|selftest)=/.test(location.search)) void import('./loading-screen').then((m) => m.openAtBoot(), () => undefined);   // (the game loads without it)
+  void import('./main3d').catch(loadFailed);
 }

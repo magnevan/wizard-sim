@@ -5,6 +5,7 @@
  * (the connections stay up) and the match begins once all of them have (NetPlay.enterFrom, wait-panel.ts).
  * why: code/2026-12-22-lobby-before-the-game
  */
+import { loadFailed } from './boot-fail';
 import { Ahead } from './lobby-ahead';
 import { SIM_BUILD } from './build-id';
 import { CHECKPOINT_NAMES, OFFERED, SCENARIOS } from './scenario-list';
@@ -88,8 +89,8 @@ function launch(scenario: string): void {
   party.room = room;
   try { history.replaceState(null, '', `${location.pathname}${location.search}#${scenario}`); } catch { /* sandboxed */ }
   party3d?.dispose(); page.remove(); css.remove(); removeEventListener('resize', place);
-  void import('./loading-screen').then((m) => m.openAtBoot());
-  void import('./main3d');
+  void import('./loading-screen').then((m) => m.openAtBoot(), () => undefined);
+  void import('./main3d').catch(loadFailed);
 }
 
 /** The pictures: the court (scripts/lobby-art.mjs), and each card's place. */

@@ -42,6 +42,7 @@ STYLES = {
     'garden':  dict(h=2.4,  thick=0.75, every=7.0,  post=0.5,  gate=2.6, gate_kind='iron',    rack=False),   # the academy's garden wall, coped
     'paling':  dict(h=1.25, thick=0.2,  every=2.6,  post=0.13, gate=2.2, gate_kind='paling',  rack=True),    # wooden paling
     'stakes':  dict(h=1.7,  thick=0.5,  every=2.4,  post=0.2,  gate=2.2, gate_kind='paling',  rack=True),    # what goblins put up: sharpened trunks, no two alike, tied to crooked poles
+    'rail':    dict(h=1.05, thick=0.35, every=3.6,  post=0.2,  gate=3.2, gate_kind='bars',    rack=True),    # a village's rail fence: two whole logs let through thick round posts
     'railing': dict(h=1.7,  thick=0.55, every=6.0,  post=0.42, gate=3.0, gate_kind='iron2',   rack=False),   # iron railing on a stone plinth, stone piers
     'gatewall': dict(h=1.5, thick=0.6,  every=3.2,  post=0.45, gate=2.6, gate_kind='iron',    rack=False),   # a gate lodge's low wall: the garden wall, lower, a pier and a sunk panel each bay
     'ringwall': dict(h=0.9, thick=1.1,  every=None, post=0.7,  gate=2.6, gate_kind='iron',    rack=False),   # a yard's low coped wall: its bends mitred, piers only at its ends and gates

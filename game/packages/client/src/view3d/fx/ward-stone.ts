@@ -1,5 +1,5 @@
 /** Orbiting stone tablets track incoming blows and share the sim's slab count. */
-import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, windupOf, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 import { hash, type V3 } from './math';
@@ -33,7 +33,7 @@ function threats(w: World, i: number): Threat[] {
     if (b.kind[j] !== KIND.enemy || b.hp[j] <= 0 || b.ai[j] !== AI.windup || b.target[j] !== i) continue;
     const arch = ARCHETYPES[b.arch[j]];
     if (arch.attack === ATTACK.melee || arch.attack === ATTACK.slam || arch.attack === ATTACK.grab) list.push({
-      attacker: j, angle: Math.atan2(b.y[j] - z, b.x[j] - x), ticks: Math.max(0, Math.round(60 * arch.windup) - b.aiT[j]),
+      attacker: j, angle: Math.atan2(b.y[j] - z, b.x[j] - x), ticks: Math.max(0, Math.round(60 * windupOf(w, j)) - b.aiT[j]),
     });
   }
   for (let j = 0; j < m.alive.length; j++) {

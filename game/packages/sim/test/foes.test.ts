@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, createWorld, startFoes, step, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, charging, createWorld, quantize, startFoes, step, type World } from '../src';
 
 const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, s: number) => { for (let k = 0; k < T(s); k++) step(w, none); };
@@ -32,6 +32,31 @@ describe('the room of the dead and the sun cult', () => {
     const w = createWorld(7, 1, { room: 'foes' }), seen = [w.enc.state[1]];
     for (let n = 0; n < 3; n++) { for (const i of foes(w)) w.bodies.hp[i] = 0; run(w, FOE_ROOM.rest + 0.5); seen.push(w.enc.state[1]); expect(foes(w).length).toBeGreaterThan(5); }
     expect(seen).toEqual([FOE_STAGE.row, FOE_STAGE.cult, FOE_STAGE.dead, FOE_STAGE.row]);
+  });
+
+  it('has the knight and the bruiser run down a line at whoever keeps away, and past whoever steps out of it', () => {
+    for (const arch of [ARCH.deadKnight, ARCH.cultBruiser]) for (const steps of [false, true]) {
+      const w = createWorld(7, 1, { room: 'foes' }), b = w.bodies, i = find(w, arch);
+      for (const j of foes(w)) if (j !== i) b.kind[j] = KIND.none;
+      b.x[0] = b.x[i]; b.y[0] = b.y[i] + 6; b.hp[i] -= 1; b.aiT[i] = T(ARCHETYPES[arch].charge!.rest);
+      let ran = false, side = 0;
+      for (let k = 0; k < T(3) && !(ran && b.ai[i] !== AI.dash); k++) {
+        const c = charging(w, i);
+        // (he stops following you after a little over half of his wind-up: the rest is yours to walk out of the line in)
+        side = steps && (ran || (c && b.aiT[i] > T(ARCHETYPES[arch].charge!.windup * 0.6))) ? 127 : 0;
+        step(w, none.map((n, s) => (s ? n : quantize({ ...n, moveX: side }))));
+        ran ||= b.ai[i] === AI.dash;
+      }
+      expect(ran).toBe(true);
+      expect(b.hp[0] < b.maxHp[0]).toBe(!steps);
+    }
+  });
+
+  it('held where it stands, a knight does not charge', () => {
+    const w = createWorld(7, 1, { room: 'foes' }), b = w.bodies, i = find(w, ARCH.deadKnight);
+    for (const j of foes(w)) if (j !== i) b.kind[j] = KIND.none;
+    b.x[0] = b.x[i]; b.y[0] = b.y[i] + 6; b.hp[i] -= 1; b.aiT[i] = T(3);
+    for (let k = 0; k < T(2); k++) { b.root[i] = 5; step(w, none); expect(charging(w, i) || b.ai[i] === AI.dash).toBe(false); }
   });
 
   it('has priests and necromancers cast at whoever walks up, backing off as they do', () => {

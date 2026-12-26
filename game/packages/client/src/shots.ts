@@ -248,6 +248,7 @@ const SHOTS: Record<string, Shot> = {
   foes: { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
   trip: { room: 'trip', wiz: [], gob: [], stand: true },   // the road through generated land as it starts (sim trip.ts)
+  trip3: { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [], stand: true }, trip4: { room: 'trip4', wiz: [[480.0, 63.9], [482.0, 65.0]], gob: [], stand: true },   // two more roads near their starts, for their cards in the lobby
   wilds: { room: 'wilds', wiz: [], gob: [] },   // the generated goblin camp as it starts (sim wilds.ts)
   'magic-glass': { room: 'portals', wiz: [], gob: [], magic: 'glass' },
   'magic-crack': { room: 'portals', wiz: [], gob: [], magic: 'crack' },

@@ -29,6 +29,8 @@ export interface Archetype {
   slamSpeed?: number;
   bolt?: { speed: number; keepAway: number; /** Slower than an arrow, and magic to look at (enemies.ts looseBolt). */ magic?: boolean };
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
+  /** Runs at whoever is between `from` and `to` u away, straight, `speed` u/s for at most `time` s, and hits the first it meets for `damage`: the way out is to the side. `rest`: s on its feet between two. */
+  charge?: { from: number; to: number; windup: number; speed: number; time: number; damage: number; rest: number };
   /** A frontal guard (half angle in turns) that turns slowly (turns per second). `opens`: s after its blow that it is out of the way. */
   guard?: { half: number; turnRate: number; opens?: number };
   /** How far it likes to be from who it is after, u, for one that keeps back without a bolt's `keepAway`. */
@@ -124,10 +126,10 @@ export const ARCHETYPES: readonly Archetype[] = [
   // The dead and the sun cult (foes.ts, their test room). They fight as goblins, brutes and shamans do for now: what each of them asks of you is still to be designed.
   { id: 'skeleton', name: 'Skeleton', question: 'Can you hit many at once?', radius: 0.3, space: 0.6, fans: true, hp: 24, speed: 3.2, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
   { id: 'cultist', name: 'Cultist', question: 'Can you hit many at once?', radius: 0.35, space: 0.6, fans: true, hp: 45, speed: 3.0, attack: ATTACK.melee, reach: 0.35, windup: 0.6, cooldown: 1.0, damage: 7, knockback: 3 },
-  { id: 'cult-bruiser', name: 'Cult bruiser', question: 'Can you keep away?', radius: 0.5, space: 0.8, hp: 130, speed: 2.4, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 1.4, damage: 16, knockback: 9 },
+  { id: 'cult-bruiser', name: 'Cult bruiser', question: 'Can you keep away?', radius: 0.5, space: 0.8, hp: 130, speed: 2.4, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 1.4, damage: 16, knockback: 9, charge: { from: 3.5, to: 7, windup: 0.75, speed: 11, time: 0.7, damage: 14, rest: 3 } },
   { id: 'cult-priest', name: 'Masked priest', question: 'Can you reach past the front?', radius: 0.4, space: 0.7, hp: 80, speed: 2.3, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8, magic: true } },
   { id: 'necromancer', name: 'Necromancer', question: 'Can you reach past the front?', radius: 0.55, space: 0.8, hp: 220, speed: 2.0, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 2.6, damage: 18, knockback: 4, bolt: { speed: 9, keepAway: 7, magic: true } },
-  { id: 'dead-knight', name: 'Dead knight', question: 'Can you keep away?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 2.0, attack: ATTACK.melee, reach: 1.2, windup: 0.7, cooldown: 1.6, damage: 30, knockback: 14 },
+  { id: 'dead-knight', name: 'Dead knight', question: 'Can you step aside?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 2.0, attack: ATTACK.melee, reach: 1.2, windup: 0.7, cooldown: 1.6, damage: 30, knockback: 14, charge: { from: 4, to: 9, windup: 0.95, speed: 13, time: 0.8, damage: 26, rest: 2 } },
   // The goblins with a job (jobs.ts).
   { id: 'hornblower', name: 'Horn blower', question: 'Can you reach him in time?', radius: 0.4, space: 0.6, hp: 45, speed: 2.8, attack: ATTACK.call, reach: 18, windup: 2.4, cooldown: 9, damage: 0, knockback: 0, keeps: 9, calls: { arch: 1, n: 3, most: 2, breakDamage: 12, retry: 4 } },
   { id: 'wheeler', name: 'Wheel bearer', question: 'Can you get round him?', radius: 0.55, space: 0.8, hp: 140, speed: 2.1, attack: ATTACK.melee, reach: 0.5, windup: 0.65, cooldown: 1.7, damage: 10, knockback: 14, guard: { half: 0.2, turnRate: 0.22, opens: 0.85 } },

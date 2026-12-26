@@ -50,6 +50,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-26 · [A click short of runes is refused, not remembered](design/2026-12-26-a-click-short-of-runes-is-refused.md)
 - 2026-12-26 · [A charge held full settles, and stays alive](design/2026-12-26-held-full-charge.md)
 - 2026-12-26 · [Fire on yourself dries you, a ward clears its element, buffs last 15 s](design/2026-12-26-wards-and-fire-clear-you.md)
 - 2026-12-26 · [A Water ring or burst puts out burning ground too](design/2026-12-26-water-rings-and-bursts-put-out-fire.md)
@@ -304,6 +305,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Balance and tuning
 
+- 2026-12-26 · [Blink costs 40 Concentration](design/2026-12-26-blink-costs-more.md)
 - 2026-12-26 · [A cast goes with the runes you have](design/2026-12-26-cast-with-the-runes-you-have.md)
 - 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)
 

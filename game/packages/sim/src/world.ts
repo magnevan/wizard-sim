@@ -176,9 +176,9 @@ export interface Seats {
   chanEndX: Float64Array; chanEndY: Float64Array;
   /** Ticks the Arcane burst or nova has been charged (the Weapon button held with it queued); 0 when not charging. */
   chargeT: Int32Array;
-  /** How full the cast now in flight was charged when released, 0..1 (the view reads it for the release), and the buffered cast's. */
+  /** How full the cast now in flight was charged when released, 0..1 (the view reads it for the release), and the ticks the buffered cast was charged. */
   castCharge: Float64Array; bufCharge: Float64Array;
-  /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting. */
+  /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting; 0 while a held Force waits for runes. */
   bufCast: Uint8Array; bufTicks: Int32Array;
   /** The waiting press was a weapon gesture (no runes queued when pressed): it stays one even if runes are queued after. */
   bufHand: Uint8Array;

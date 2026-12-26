@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { workAdd } from '@wizard-sim/sim';
 import { PITCH } from './camera3d';
 import { FX_U } from './fx/stage';
+import { TAU, clamp, swirl, swirlAt, swirlTo, wander } from './source-kit';
 import { rng } from '../world/foliage';
 
 /** u to one of the course's own measure. */
@@ -26,33 +27,10 @@ const OUT = 0.108;
 const BACK = '0.24';
 /** How far out from the middle the drops rise that hands call up, and s one takes to join the stream. */
 const RISE = 0.095, JOINS = 1.3;
-const TAU = Math.PI * 2;
 
 const rnd = rng(7), some = (a: number, b: number): number => a + rnd() * (b - a);
-const clamp = (x: number, a = 0, b = 1): number => Math.min(b, Math.max(a, x));
 /** About normal, spread 1. */
 const gauss = (): number => { let u = 0; for (let i = 0; i < 5; i++) u += rnd(); return (u - 2.5) * 1.55; };
-/** Smooth noise along x, -1 to 1, another for each seed. */
-const TABLE = Float32Array.from({ length: 4096 }, () => some(-1, 1));
-function wander(seed: number, x: number): number {
-  const i = Math.floor(x), f = x - i, u = f * f * f * (f * (f * 6 - 15) + 10), a = (i * 31 + seed * 977) & 4095, b = ((i + 1) * 31 + seed * 977) & 4095;
-  return TABLE[a] + (TABLE[b] - TABLE[a]) * u;
-}
-
-/** Three crossings of waves whose phases drift apart, so the swirl has no period. */
-const WAVES = Array.from({ length: 18 }, (_, i) => ({ at: some(0, TAU), pace: some(0.5, 1.4) * (1 + Math.floor(i / 6) * 0.7) })), PHASE = new Float64Array(18);
-const swirl = { x: 0, y: 0, z: 0 };
-function swirlAt(x: number, y: number, z: number): void {
-  let vx = 0, vy = 0, vz = 0, k = 22, a = 0.5;
-  for (let p = 0; p < 18; p += 6) {
-    vx += a * (Math.sin(k * z + PHASE[p]) + Math.cos(k * 0.83 * y + PHASE[p + 1]));
-    vy += a * (Math.sin(k * x + PHASE[p + 2]) + Math.cos(k * 0.91 * z + PHASE[p + 3]));
-    vz += a * (Math.sin(k * 0.87 * y + PHASE[p + 4]) + Math.cos(k * 1.07 * x + PHASE[p + 5]));
-    k *= 1.93; a *= 0.55;
-  }
-  swirl.x = vx; swirl.y = vy; swirl.z = vz;
-}
-
 const VIEW = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** Each bit as a round lump, drawn out along its way. Red: the nearest surface; green: foam; blue: a grain that travels with it; alpha: how much water there is, summed. */
 const lumps = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
@@ -237,9 +215,10 @@ export class WaterStream {
 
   private move(dt: number, t: number, much: number, set: boolean): void {
     const { at, go, run, looks, strands, speed, fat } = this, floor = -this.low / SIZE;
-    for (let i = 0; i < 18; i++) PHASE[i] = WAVES[i].at + t * WAVES[i].pace;
+    swirlTo(t);
     this.lay(t);
     if ((this.swell -= dt) < 0) this.breaks();
+    const slow = Math.exp(-dt * 0.5), quick = Math.exp(-dt * 1.5);
     let live = 0, free = 0;
     for (let n = 0; n < N; n++) {
       const b = this.bits[n], j = n * 3, held = n < much * N;
@@ -258,18 +237,18 @@ export class WaterStream {
       b.along = (b.along + (speed[i] * b.pace * dt) / 0.95) % 1;
       const X = g[i * 3] + (g[m * 3] - g[i * 3]) * k + b.x * w, Y = g[i * 3 + 1] + (g[m * 3 + 1] - g[i * 3 + 1]) * k + b.y * w, Z = g[i * 3 + 2] + (g[m * 3 + 2] - g[i * 3 + 2]) * k + b.z * w;
       if (set) { at[j] = X; at[j + 1] = Y; at[j + 2] = Z; go[j] = go[j + 1] = go[j + 2] = 0; }
-      const loose = b.loose > 0, young = Math.min(1, b.age / JOINS);
+      const loose = b.loose > 0, young = Math.min(1, b.age / JOINS), firm = young * young * young;
       if (loose) { b.loose -= dt; free++; }
-      const pull = b.falls ? 0 : loose ? 7 : 5 + 57 * young ** 3, damp = b.falls ? 0.6 : loose ? 1.1 : 2.2 + 7.3 * young ** 3, stray = loose || b.falls ? 0.1 : 0.07 + 0.25 * (1 - young);
+      const pull = b.falls ? 0 : loose ? 7 : 5 + 57 * firm, damp = b.falls ? 0.6 : loose ? 1.1 : 2.2 + 7.3 * firm, stray = loose || b.falls ? 0.1 : 0.07 + 0.25 * (1 - young);
       swirlAt(at[j], at[j + 1], at[j + 2]);
       go[j] += ((X - at[j]) * pull - go[j] * damp + swirl.x * stray) * dt;
       go[j + 1] += ((Y - at[j + 1]) * pull - go[j + 1] * damp + swirl.y * stray - (b.falls ? 1.6 : loose ? 0.95 : 0)) * dt;
       go[j + 2] += ((Z - at[j + 2]) * pull - go[j + 2] * damp + swirl.z * stray) * dt;
       // the arms are never touched: what flies too far is turned back
-      const far = Math.hypot(at[j], at[j + 2]);
+      const far = Math.sqrt(at[j] * at[j] + at[j + 2] * at[j + 2]);
       if (far > OUT && young >= 1) { const q = ((far - OUT) * 60 * dt) / far; go[j] -= at[j] * q; go[j + 2] -= at[j + 2] * q; }
       for (let e = 0; e < 3; e++) { at[j + e] += go[j + e] * dt; run[j + e] = go[j + e] * (loose ? 0.12 : 1); }
-      b.foam *= Math.exp(-dt * (loose ? 0.5 : 1.5));
+      b.foam *= loose ? slow : quick;
       if (b.falls && at[j + 1] < floor) { b.age = -1; looks[j] = 0; continue; }
       looks[j] = b.r * (loose ? 0.86 : 1) * (0.35 + 0.65 * Math.min(1, b.age * 1.5));
       looks[j + 1] = b.foam + 0.1 * clamp((speed[i] - 0.36) / 0.1); looks[j + 2] = b.grain;

@@ -94,14 +94,14 @@ describe('the west road', () => {
         for (let k = 0; k < all; k++) if (lampOut(w, k) >= 0 && !went.includes(k)) { went.push(k); const [lx, ly] = westLamps(w.def)[k]; ahead.push(Math.hypot(lx - b.x[0], ly - b.y[0])); }
       }
     };
-    b.x[0] = o.x - 8; b.y[0] = o.y - 34;
+    b.x[0] = o.x - 5.6; b.y[0] = o.y - 36.5;
     step(w, inputs({}));
     for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.bend!.tag[i]) b.kind[i] = KIND.none;
     step(w, inputs({})); step(w, inputs({}));
     expect(bendPhase(w)).toBe(BEND_PHASE.won);
     expect(went).toEqual([]);
-    walk(74, -38); walk(94, -18); walk(94, -10); walk(108, -1);
-    walk(108, 20);
+    walk(76.4, -40.5); walk(96.4, -20.5); walk(96.4, -12.5); walk(110.4, -3.5);
+    walk(110.4, 17.5);
     expect(went).toEqual([0, 1, 2, 3, 4]);
     for (const d of ahead) expect(d).toBeGreaterThan(9);
     // and back on from the court outward, when the opening's end asks for it

@@ -30,6 +30,6 @@ Nobody fell in. Before Cold, a teleport as far as a 16:9 screen lets you aim fal
 
 The [fight on the quay](2026-12-23-the-frozen-bay.md) costs the same on the way up as before the ice's edge moved (one to four wizards, health each run of the same script on both maps: 5, 12, 14 and 34 freezing, 50, 65, 95 and 100 running). The fight in the water is as hard for one, two and four (within about a tenth) and came out harder for three in the one run made (232 against 130).
 
-**Trade-offs.** The rocks on the road, the crystal and the bolts are drawn by the game, not the map, so that they can go and flash. The view of both troubles takes 4.2 s of a wide picture in which wizards are small.
+**Trade-offs.** The rocks on the road, the source (a crystal, since 2026-12-25 [a ball of storm between two coils](2026-12-25-five-sources-in-motion.md)) and the bolts are drawn by the game, not the map, so that they can go and flash. The view of both troubles takes 4.2 s of a wide picture in which wizards are small.
 
 **Still open.** Sounds for any of it. The opening ends on the dry rise for now.

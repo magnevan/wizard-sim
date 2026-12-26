@@ -82,7 +82,7 @@ BLOCKING_CLASSES = ('setpiece', 'vignette', 'dress')
 # A building's open archways: ranges of its width (u, from its centre, +x to the right when it faces south) left out of
 # its footprint. The great hall's gatehouse carries the north road (cells 46 to 49 of the court, 6 u wide) through it
 # (kit.json: "whose archway carries the north road through it", pin p5). Belongs in kit.json once the editor reads it.
-# The icehouse's arch is 5.5 u wide, and its crystal's foot, 3.8 u across, stands in it: open only as wide as the foot, so nobody squeezes past.
+# The icehouse's arch is 5.5 u wide, and the ground its source hangs over, 3.8 u across, isn't walked on: open only as wide as that, so nobody squeezes past.
 # The bridge tower's arch is 3.4 u clear at the ground in its model (bridge-tower.glb, issue #326).
 PASSAGES = {'setpiece.great-hall': [(-3.5, 2.5)], 'setpiece.bridge-tower': [(-1.7, 1.7)], 'setpiece.icehouse': [(-2.1, 2.1)]}
 

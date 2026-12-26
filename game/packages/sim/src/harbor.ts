@@ -67,7 +67,7 @@ export const BAY = {
   door: [0, 10] as At, foot: [14, 48] as At,
   /** Where the ice ends in the south, from west to east (thinFrom): it covers the bay in front of the store, and leaves 25 u of open water round the lighthouse's rock. */
   thin: [[-144, 11], [-118, 11], [-100, 8], [-82, 12], [-64, 13], [-50, 20], [-37, 22], [-26, 26], [-18, 29], [-9, 35], [30, 36]] as readonly At[],
-  /** The crystal as it stands in its arch, u from its place: its middle, and u round that which Fire has to touch (its stone foot is 1.9, where flames stop). u from its place that X reaches to haul its doors to, and that a wizard whose Fire counts may stand. */
+  /** The crystal as it stands in its arch, u from its place: its middle, and u round that which Fire has to touch. u from its place that X reaches to haul its doors to, and that a wizard whose Fire counts may stand. */
   gem: [0, -1.2, 2.2], haul: 5.4, by: 10.5,
   /**
    * Once it is calm its doors swing to by themselves from wherever they have been hauled: s until they start, and s they take. Whoever stands

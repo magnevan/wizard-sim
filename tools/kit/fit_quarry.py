@@ -5,9 +5,8 @@
 Each piece is one file; what moves in it is a node of its own, its origin on the axle it turns about, so the game only
 turns that node (glTF axes, the front at +z, u):
   quarry-hammer   `post`, `arm` (turn about z: 0 is the blow, the head flat on the slab; HAMMER.raise lifts it) and `cog`
-                  (turn about z; clockwise as seen from the front pushes the arm's tail down). Its origin is the post's
-                  foot; the Earth well stands HAMMER.well u to its left, the slab's middle HAMMER.slab u to its right
-  earth-well      its amber joints also in an emissive picture, so that the game can brighten and dim them
+                  (turn about z; clockwise as seen from the front pushes the arm's tail down; the game leaves it out). Its origin is the post's
+                  foot; the slab's middle HAMMER.slab u to its right
   hammer-slab     level with the floor: all that shows of it, hollows too, lies in the last SLAB u over it
   quarry-wagon    `body`, `wheel-0` to `wheel-3` (turn about x) and `load`, two cut blocks in it; it is pushed toward +z
   quarry-crane    `crane` and `load`, the hanging block, its origin at the jib's end so that it can swing
@@ -28,7 +27,7 @@ T, S, R = Matrix.Translation, Matrix.Diagonal, Matrix.Rotation
 
 
 # the greys' paint, times this: the golden hour's violet shade turns a neutral grey navy; and the pale stone's, which it bleaches
-PAINT = {'hammer-head': (1.06, 1.0, 0.90), 'earth-well': (1.18, 1.0, 0.78), 'wagon': (1.16, 1.0, 0.80), 'slab': (1.05, 1.0, 0.91),
+PAINT = {'hammer-head': (1.06, 1.0, 0.90), 'wagon': (1.16, 1.0, 0.80), 'slab': (1.05, 1.0, 0.91),
          'blocks': (1.0, 0.92, 0.78), 'crane-load': (1.0, 0.92, 0.78)}
 
 
@@ -142,25 +141,6 @@ def hammer():
     print(f'  beam slopes {math.degrees(slope):.1f} deg struck; socket at {sz:.2f}, head {box(arm)[0].round(2)} {box(arm)[1].round(2)} about the axle')
 
 
-EMBER = (1.0, 0.55, 0.12)      # the joints' light
-
-
-def well():
-    ob = load('earth-well', 14000); lo, hi = box(ob); s = 5.7 / (hi[0] - lo[0])
-    ob.data.transform(S((s, s, s, 1)) @ T((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
-    im = picture(ob).image; w, h = im.size; hot = None
-    def dim(px):      # the joints are dark in the paint, and bright only by their own light
-        nonlocal hot
-        hot = np.clip((px[:, 0] - px[:, 2] - 0.42) / 0.25, 0, 1) * np.clip((px[:, 0] - 0.6) / 0.2, 0, 1)
-        return px * (1 - 0.7 * hot[:, None])
-    repaint(ob, dim); lit = np.ones((w * h, 4), 'f'); lit[:, :3] = hot[:, None] * EMBER
-    glow = bpy.data.images.new('earth-well-glow', w, h); glow.pixels.foreach_set(lit.ravel()); glow.scale(1024, 1024); glow.pack()
-    nt = ob.data.materials[0].node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = glow
-    bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); nt.links.new(t.outputs['Color'], bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = 1
-    print('  glowing share of the picture', round(float((hot > 0.5).mean()), 3))
-
-
-
 def slab():
     ob = load('slab', 7000); lo, hi = box(ob); s = 5.0 / (hi[0] - lo[0])
     ob.data.transform(S((s, s, s, 1)) @ T((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -hi[2])))
@@ -269,7 +249,7 @@ def face():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-MAKE = {'quarry-hammer': hammer, 'earth-well': well, 'hammer-slab': slab, 'quarry-wagon': wagon, 'quarry-crane': crane, 'quarry-face': face, **{n: (lambda n=n: block(n)) for n in BLOCKS}}
+MAKE = {'quarry-hammer': hammer, 'hammer-slab': slab, 'quarry-wagon': wagon, 'quarry-crane': crane, 'quarry-face': face, **{n: (lambda n=n: block(n)) for n in BLOCKS}}
 for name in ONLY or MAKE:
     bpy.ops.wm.read_factory_settings(use_empty=True); print(name); MAKE[name]()
     print('  triangles', sum(len(p.vertices) - 2 for o in bpy.data.objects for p in o.data.polygons))

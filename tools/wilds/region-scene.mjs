@@ -53,17 +53,19 @@ for (const r of piece.roads.map((i) => L.roads[i]).sort((a, b) => length(b.pts) 
   }
   if (run.length) close(ends[1]);
 }
-/** u round a village's middle that stay dry, and u from there within which a stream is bent to pass outside them: people build beside water, not on it. */
-const HUB = Math.max(...['village', 'taken', 'besieged'].map((p) => PLACES[p].r)) + 10, BENT = HUB * 2.4, squeeze = BENT / (BENT - HUB);
-const bending = (x, y) => nodes.find((n) => village.has(n.place) && dist(at2(n), [x, y]) < BENT);
-/** Is there water here? Near a village that is what lay further in before its streams were bent, and as wide as it was. */
+/** u round a village's middle that stay dry, and u from there within which a stream is bent to pass outside them: people build beside water, not on it. Two villages' bends never reach into each other. */
+const HUB = Math.max(...['village', 'taken', 'besieged'].map((p) => PLACES[p].r)) + 10, bends = nodes.filter((n) => village.has(n.place)).map((n, _, all) => ({ x: n.x, y: n.y, r: Math.min(HUB * 2.4, ...all.filter((o) => o !== n).map((o) => dist(at2(o), at2(n)) / 2)) })).filter((b) => b.r > HUB + 20);
+const bending = (x, y) => bends.find((b) => dist(at2(b), [x, y]) < b.r);
+/** Where a point of a stream lies once it is bent: the village's circle is pushed into the land there. */
+const bent = ([x, y]) => { const b = bending(x, y); if (!b) return [x, y]; const r = dist(at2(b), [x, y]) || 0.01, k = (HUB + (r * (b.r - HUB)) / b.r) / r; return [b.x + (x - b.x) * k, b.y + (y - b.y) * k]; };
+/** The bent streams near each village, as points 1 u apart with half their width there. */
+for (const b of bends) b.water = L.streams.flatMap((s) => [...s.pts.slice(1).flatMap((p, i) => { const q = s.pts[i], n = Math.max(1, Math.ceil(dist(p, q))); return Array.from({ length: n }, (_, k) => [...bent([q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n]), s.wide[i] + ((s.wide[i + 1] - s.wide[i]) * k) / n]); }), ...(s.spring ? [[...bent([s.spring.x, s.spring.y]), s.spring.r]] : [])]).filter((p) => dist(at2(b), p) < b.r + 20);
+/** Is there water here? (Lakes and the sea stay where they are.) */
 const wetAt = (x, y) => {
-  const n = bending(x, y), r = n ? dist(at2(n), [x, y]) : 0, k = n ? Math.max(0, r - HUB) * squeeze / (r || 1) : 1, p = n ? [n.x + (x - n.x) * k, n.y + (y - n.y) * k] : [x, y];
-  if (n && r < HUB) return false;
-  return Math.min(L.lerpAt(L.riverD, ...p) - (n ? L.lerpAt(L.riverW, ...p) * (squeeze - 1) : 0), L.lerpAt(L.lakeD, ...p), L.lerpAt(L.seaD, ...p)) < 0.6 * (n ? squeeze : 1);
+  const b = bending(x, y);
+  if (!b) return Math.min(L.lerpAt(L.riverD, x, y), L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6;
+  return dist(at2(b), [x, y]) >= HUB && (Math.min(L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6 || b.water.some((p) => Math.hypot(p[0] - x, p[1] - y) - p[2] < 0.6));
 };
-/** Where a point of a stream lies once it is bent. */
-const bent = ([x, y]) => { const n = bending(x, y); if (!n) return [x, y]; const r = dist(at2(n), [x, y]) || 0.01, k = (HUB + r / squeeze) / r; return [n.x + (x - n.x) * k, n.y + (y - n.y) * k]; };
 const ends = (n) => edges.filter((e) => e.a === n || e.b === n);
 // where the party comes in: the end of a road, or else a quiet place, as far from the big village as there is
 const big = nodes.find((n) => n.place === 1) ?? nodes.find((n) => village.has(n.place)), start = nodes.filter((n) => n.place !== undefined && !village.has(n.place) && ends(n).length).sort((a, b) => dist(at2(b), at2(big)) - dist(at2(a), at2(big)))[0];

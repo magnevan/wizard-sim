@@ -9,10 +9,13 @@ import { colonnade } from './columns';
 import { walkSolids, withArches } from './arcade';
 import { cutOpenings, inset } from './openings';
 import { roofParts } from './roofs';
+import { dress } from './dress';
+import { lookOf, type Look } from './looks';
 import { coursesOf, isPlinth, roofLift, trimParts } from './trim';
 
 /** Units per metre: the same as kit-render's M (not imported, to keep this module light). */
 export const M = 1 / 0.6;
+const WHITE: V3 = [1, 1, 1];
 
 /**
  * The faces as one geometry. Besides position, normal and uv, every corner carries 'edge': its distance in metres
@@ -23,12 +26,13 @@ export const M = 1 / 0.6;
  * stone lays its joints evenly along each face. And 'foot': its height in metres above the faces' ground, and 1 (the
  * stone's foot shade reads it, since a merged mesh's positions are no longer its own: view3d/kit-batch.ts), or 2 with
  * `alt`: the faces wear their material's second stone (surface.ts SurfaceOpts.alt: a plinth in the trim mesh).
+ * With `tinted`, every corner also carries 'color' (Face.tint, white where a face has none), for a material with vertexColors.
  */
-export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
+export function geometry(faces: Face[], alt = false, tinted = false): THREE.BufferGeometry {
   // (each corner's numbers go straight into arrays sized for a triangle fan to each face; one that needs more grows them)
   let cap = 3, n = 0;
   for (const f of faces) cap += Math.max(1, f.pts.length - 2) * 3;
-  let pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), uv = new Float32Array(cap * 2), edge = new Float32Array(cap * 4), lay = new Float32Array(cap * 4), foot = new Float32Array(cap * 2);
+  let pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), uv = new Float32Array(cap * 2), edge = new Float32Array(cap * 4), lay = new Float32Array(cap * 4), foot = new Float32Array(cap * 2), col = new Float32Array(tinted ? cap * 3 : 0);
   const grown = (a: Float32Array, size: number) => { const b = new Float32Array(size); b.set(a); return b; };
   // (`ek`: the key of each of its edges, which two faces share where their ends lie within 1/500 of a unit; `c`: its middle)
   type Made = { f: Face; p: number[][]; n: [number, number, number]; ek: number[]; c: [number, number, number] };
@@ -46,7 +50,7 @@ export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
   };
   for (const f of faces) {
     // a face may carry its own texture coordinates, one for each point (a picture fitted to it), and its own normals (a round bar)
-    const p = f.pts.map((v, i) => { const u = f.uv?.[i] ?? [0, 0], w = f.nor?.[i] ?? [0, 0, 0]; return [v[0] * M, v[2] * M, v[1] * M, u[0], u[1], w[0], w[2], w[1]]; });
+    const p = f.pts.map((v, i) => { const u = f.uv?.[i] ?? [0, 0], w = f.nor?.[i] ?? [0, 0, 0], c = (tinted && f.tint ? (typeof f.tint[0] === 'number' ? f.tint : f.tint[i]) : WHITE) as V3; return [v[0] * M, v[2] * M, v[1] * M, u[0], u[1], w[0], w[2], w[1], c[0], c[1], c[2]]; });
     // Newell's normal: sound with points in a line along an edge
     let nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < p.length; i++) {
@@ -94,7 +98,7 @@ export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
       // each triangle wound to face the same way as the polygon, whichever way the cutter turned it
       const [a, b, c] = t.map((k) => p[k]), ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       const facing = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-      if (n + 3 > cap) { cap *= 2; pos = grown(pos, cap * 3); nor = grown(nor, cap * 3); uv = grown(uv, cap * 2); edge = grown(edge, cap * 4); lay = grown(lay, cap * 4); foot = grown(foot, cap * 2); }
+      if (n + 3 > cap) { cap *= 2; pos = grown(pos, cap * 3); nor = grown(nor, cap * 3); uv = grown(uv, cap * 2); edge = grown(edge, cap * 4); lay = grown(lay, cap * 4); foot = grown(foot, cap * 2); if (tinted) col = grown(col, cap * 3); }
       for (let j = 0; j < 3; j++, n++) {
         const k = facing < 0 ? t[j === 0 ? 0 : 3 - j] : t[j], q = p[k];
         pos[n * 3] = q[0]; pos[n * 3 + 1] = q[1]; pos[n * 3 + 2] = q[2];
@@ -102,6 +106,7 @@ export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
         uv[n * 2] = uvs[k][0]; uv[n * 2 + 1] = uvs[k][1]; far(q, n * 4);
         lay[n * 4] = span[0]; lay[n * 4 + 1] = span[1]; lay[n * 4 + 2] = span[2]; lay[n * 4 + 3] = span[3];
         foot[n * 2] = q[1] / M; foot[n * 2 + 1] = alt || f.alt ? 2 : 1;
+        if (tinted) { col[n * 3] = q[8]; col[n * 3 + 1] = q[9]; col[n * 3 + 2] = q[10]; }
       }
     }
   }
@@ -112,6 +117,7 @@ export function geometry(faces: Face[], alt = false): THREE.BufferGeometry {
   g.setAttribute('edge', new THREE.BufferAttribute(edge.slice(0, n * 4), 4));
   g.setAttribute('lay', new THREE.BufferAttribute(lay.slice(0, n * 4), 4));
   g.setAttribute('foot', new THREE.BufferAttribute(foot.slice(0, n * 2), 2));
+  if (tinted) g.setAttribute('color', new THREE.BufferAttribute(col.slice(0, n * 3), 3));
   return g;
 }
 
@@ -175,7 +181,9 @@ function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
 }
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; wood?: THREE.Material; rough?: THREE.Material; turf?: THREE.Material; pane?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+  const look = lookOf(doc.look);
+  if (look) { const g = named(lookGroup(v, doc, mats, look), v, doc); g.userData.timber = true; return g; }
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : withArches(v, doc, cutOpenings(v, doc, s.walls));
   // a flat top is the block's own lid (a landing, a tower's deck), not roofing
   const low = v.roof.kind === 'flat' && v.top - v.base <= 0.75, drawn = cut.parts.filter((p) => (p.mat !== 'room' && p.mat !== 'shelf' && p.mat !== 'glow') || mats[p.mat]);
@@ -208,12 +216,32 @@ export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Materi
     if (stays.has(faces)) m.userData.fadeStay = true;
     g.add(m);
   }
+  return named(g, v, doc);
+}
+/** What the game and the editor read off a volume's group. */
+function named(g: THREE.Group, v: Volume, doc: Building): THREE.Group {
   g.userData.vol = v.id;
   if (v.of) g.userData.of = v.of;   // a grown volume (a cross gable, a turret) fades with the one it grew from
   // the ground its walls stand on (metres), which a faded building keeps short walls round: an arcade's or gate's only
   // where nobody walks, and none under a volume on columns (view3d/fade-stub.ts)
   if (!v.colonnade) g.userData.floor = walkSolids(v, doc) ?? [v.poly.map((p) => [p[0] * doc.cell, p[1] * doc.cell])];
   g.userData.plan = v.poly; g.userData.base = v.base; g.userData.top = v.top;   // for the game's fade: which volumes make one range (place.ts mergeBuilding)
+  return g;
+}
+/** One volume laid in its building's look (dress.ts): a mesh for each part and material. */
+function lookGroup(v: Volume, doc: Building, mats: Parameters<typeof volumeGroup>[2], look: Look): THREE.Group {
+  const g = new THREE.Group(), sets = new Map<string, { mat: THREE.Material; key: string; stay?: boolean; faces: Face[] }>();
+  for (const p of dress(v, doc, look)) {
+    const mat = mats[p.mat] ?? mats.wall, k = `${p.mat}:${p.key}:${p.stay ?? ''}`, s = sets.get(k);
+    if (s) s.faces.push(...p.faces); else sets.set(k, { mat, key: p.key, stay: p.stay, faces: [...p.faces] });
+  }
+  for (const { mat, key, stay, faces } of sets.values()) {
+    const m = new THREE.Mesh(geometry(faces, false, mat.vertexColors), mat);
+    m.userData[key.startsWith('o:') ? 'stone' : 'paint'] = key;
+    if (stay) m.userData.fadeStay = true;
+    m.castShadow = m.receiveShadow = !mat.userData.noShadow;
+    g.add(m);
+  }
   return g;
 }
 export function disposeGroup(g: THREE.Object3D) {

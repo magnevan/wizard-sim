@@ -1,0 +1,24 @@
+# Looks: how a people builds
+
+One JSON file per look. Any building in `tools/kit/buildings/` can wear any look, and a look never changes where walls stand. The fields are described in `game/packages/client/src/world/building/looks.ts`; `dress.ts` beside it lays the pieces. [Why](../../../docs/decisions/code/2026-12-26-building-looks.md)
+
+| Look | Walls | Roof |
+|---|---|---|
+| `old-wood` | whole logs on a stone foot, round lit windows | mossy split shingles |
+| `chalk-hills` | cream rubble with flints | a nearly level slab of turf under roped stones; a mound on `village-roundhouse` |
+| `road-village` | dark timber frame, cream plaster, fieldstone foot | golden thatch |
+| `dark-town` | dark logs on a high stone foot, shutters closed, leaves carved in the gable | steep cold blue-grey shingles |
+
+## Use one
+
+In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`; `village-tallhouse` for the dark town's streets and `village-roundhouse` for the chalk hills. A building file can also carry a `look` of its own; the placement's wins.
+
+## Add one
+
+1. Start from the region's painting. From the game's camera the roof is most of what shows, so settle its shape and colour first.
+2. Copy the nearest look, rename it (file name and `name` alike) and change the numbers. Colours are written as they should be seen in daylight.
+3. Look at it on at least a hut and a town house, from the game's camera, with a dev server on port 5187 (from `game/packages/client`: `npx vite --port 5187 --strictPort`):
+   `node scripts/building-shot.mjs out.png --building village-hut --look <name> --clay 0 --tex 1 --cam game`
+   In the editor: `editor.html?building=village-hut&look=<name>`.
+4. Only a wall or roof laid in a way no look has yet (stilts, hides, reeds) needs code: a new `kind` in `looks.ts` and a function in `dress.ts`.
+5. Show pictures beside a wizard before using it widely.

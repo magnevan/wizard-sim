@@ -75,7 +75,7 @@ export type Colonnade = { walls?: number[]; spacing: number; width: number; roun
  * (and then has no openings). `features`: towers, chimneys, cross gables, a raised ridge, a porch (features.ts), grown into
  * volumes of their own when drawn; such a grown volume names the one it grew from in `of`, and is never saved.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string>; features?: Feature[]; of?: string };
+export type Volume = { /** a chimney's stack or pot (features.ts), which a look lays in its chimney stone */ stack?: boolean; id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string>; features?: Feature[]; of?: string };
 /**
  * An open arcade (arcade.ts): the volume is hollow, its walls `thick` metres thick, and the walls named in `walls`
  * (every wall when absent) open in arches down to the base, a pier between each two: about one arch every `bay`
@@ -118,11 +118,11 @@ export type Match = { img: [number, number]; at: V3 };
  * the volumes that take a placement's roof (the main ones when absent).
  */
 export type RangeSpec = { stretch?: [number, number]; storey: number; storeys: number; main?: string[]; roofs?: string[] };
-/** `plinth: false`: the building's walls stand on the ground with no plinth course unless a volume draws its own (trim.ts coursesOf). */
-export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; range?: RangeSpec; plinth?: false; volumes: Volume[] };
+/** `look`: the look it wears (looks.ts, tools/kit/looks/<name>.json) in place of the academy's stone; a placement may name another. `plinth: false`: the building's walls stand on the ground with no plinth course unless a volume draws its own (trim.ts coursesOf). */
+export type Building = { schema: 1; name: string; cell: number; notes: string; concept?: { cam?: Camera; pairs?: Match[] }; profiles?: Record<string, Profile>; styles?: Record<string, Stone>; range?: RangeSpec; plinth?: false; look?: string; volumes: Volume[] };
 /** A flat polygon and the way its outside faces; convex unless marked (a moulding's cut end). */
-/** A flat face (metres); `alt`: it wears its material's second stone (surface.ts SurfaceOpts.alt, mesh.ts geometry). */
-export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[]; alt?: boolean };
+/** A flat face (metres); `tint`: its colour, or one for each point (linear, multiplies a material that takes them: dress.ts); `alt`: it wears its material's second stone (surface.ts SurfaceOpts.alt, mesh.ts geometry). */
+export type Face = { pts: V3[]; out: V3; concave?: boolean; uv?: [number, number][]; nor?: V3[]; alt?: boolean; tint?: V3 | V3[] };
 export type Shell = { walls: Face[]; roof: Face[] };
 
 const EPS = 1e-7;

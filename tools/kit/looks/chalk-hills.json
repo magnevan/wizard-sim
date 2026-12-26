@@ -1,0 +1,13 @@
+{
+ "name": "chalk-hills",
+ "title": "The chalk hills",
+ "notes": "The quarrymen and herders of the chalk hills: low houses of cream rubble and flint under a thick, almost level slab of turf, roped stones holding it down; a round house carries it as a mound.",
+ "walls": { "kind": "stones", "size": [0.62, 0.42], "proud": 0.13, "uneven": 2, "worn": 0.06, "tints": ["#e2d8c0", "#d3c7ab", "#ebe2cd", "#c6baa0", "#dccfb2", "#8f8a80"], "behind": "#a0957e" },
+ "roof": {
+  "cover": "turf", "shape": "low", "pitch": 9, "eave": 0.4, "verge": 0.4, "thick": 0.14, "row": 0.5, "width": [0.3, 0.5], "deep": 0.5,
+  "tints": ["#646b30", "#737738", "#7f8041", "#59622c"], "under": "#5b432b", "sag": 0, "ridge": "none",
+  "weights": { "count": [4, 6], "tints": ["#cfc4aa", "#bdb299", "#d9cfb8"] }, "flowers": ["#8d6f96", "#a585a8", "#efe8d2", "#7a5f86"]
+ },
+ "openings": { "casing": 0.16, "tints": ["#6f5236", "#7d5e3e"], "window": "square", "shutters": "none", "lit": 0.75, "door": ["#6a4c30", "#5c4129", "#755536"] },
+ "chimney": { "size": [0.45, 0.32], "proud": 0.09, "uneven": 1.6, "worn": 0.05, "tints": ["#ded3ba", "#cdc1a6", "#e6dcc6"] }
+}

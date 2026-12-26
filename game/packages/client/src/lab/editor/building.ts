@@ -18,12 +18,13 @@ import { contactShade } from '../../world/building/contact';
 import { disposeGroup, M, volumeGroup } from '../../world/building/mesh';
 import { newColonnade } from '../../world/building/columns';
 import { arcadeBays, newArcade, newPassage, passageCuts } from '../../world/building/arcade';
-import { emblems, gilt, paints, picture, plaque, glazing, paving, surface, surfacesReady, trimStone, wallStone, EMBLEMS, PAINTS } from '../../world/building/surface';
+import { emblems, gilt, paints, picture, plaque, glazing, lookMats, paving, surface, surfacesReady, trimStone, wallStone, EMBLEMS, PAINTS } from '../../world/building/surface';
 import { newOpenings, placedOpenings, type Lost } from '../../world/building/openings';
 import { alignCamera, facing, poseOf } from '../../world/building/align';
 import type { V3 } from '../../world/building/model';
 import { newDormers } from '../../world/building/roofs';
 import { expand, newFeature, newTurret, ownerOf, valid, type Feature, type FeatureKind } from '../../world/building/features';
+import { inLook, plainFor } from '../../world/building/looks';
 import { wingRects } from '../../world/building/wings';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../../world/building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Passage, type Pt, type RoofKind, type Volume, PAINTABLE } from '../../world/building/model';
@@ -85,6 +86,8 @@ const undo: string[] = [], redo: string[] = [];
 /** the selected volumes' ids: one shows its handles, several move together */
 let sel: string[] = [];
 let selVertex: number | null = null, tool: Tool = 'select';
+/** another look to see the building in, for this visit only (?look=) */
+const tryLook = q.get('look') ?? undefined;
 let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 // matching spots on the concept picture to spots on the building, to line the camera up; `spot` is a picture spot waiting for its place on the building
@@ -97,7 +100,7 @@ const MATS = { wall: std(0xdcc9a4), roof: std(0x5a6080, 0.7), clay: std(0xb4aea5
 const CLAY = { wall: MATS.clay, roof: MATS.clay, iron: MATS.clay, lit: std(0x5d5952, 0.6), glass: std(0x5d5952, 0.6), frame: MATS.clay, door: std(0x8d8780, 0.9), room: std(0x5d5952, 0.6), shelf: std(0x5d5952, 0.6) };
 // textured: the kit's painted stone, slate and timber with their relief (surface.ts); in clay the relief alone
 let textured = q.get('tex') != null ? q.get('tex') !== '0' : localStorage.getItem('building.tex') !== 'off';
-const TEX0 = { ...MATS, room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
+const TEX0 = { ...MATS, ...lookMats(), room: undefined, shelf: undefined, glass: glazing(), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), wall: wallStone(), trim: trimStone(), roof: surface('slate', { color: 0xdcdcf2, roughness: 0.7, mottle: 0.5 }), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }) };
 const TEX = { ...TEX0, named: paints(TEX0) };
 // the painted ornament with its relief (a normal map from a painted height) and without, to compare (the Ornament button in the top bar)
 const TRIALS: { label: string; tip: string; mats: typeof TEX }[] = [{ label: 'relief', tip: 'lit by a normal map made from a painted height, so the light models it', mats: TEX }, { label: 'flat', tip: 'the painting alone', mats: { ...TEX, plaque: plaque('plaque-book', true), art: emblems(true), capital: picture('capital-band', { wrap: 'band', flat: true }) } }];
@@ -177,7 +180,7 @@ function rebuild() {
   disposeGroup(built); built.clear();
   const set = aligning ? GHOST : MATS, mats = clay ? (aligning ? { wall: set.clay, roof: set.clay } : textured ? TEXCLAY : CLAY) : !aligning && textured ? (paintedStone ? { ...TRIALS[trial].mats, ...PAINTED } : TRIALS[trial].mats) : set;
   // a volume's features are drawn as volumes of their own, picked as the volume they grew from
-  const full = expand(doc);
+  const full = expand(plainFor(inLook(doc, tryLook)));
   for (const v of full.volumes) if (v.poly.length >= 3) { const g = volumeGroup(v, full, mats); g.userData.vol = ownerOf(v); built.add(g); }
   const shade = aligning ? null : contactShade(full);
   if (shade) built.add(shade);

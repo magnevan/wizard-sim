@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { pieces } from '../../tools/wilds/region.mjs';
 import { STORIES } from '../../tools/wilds/roads.mjs';
 import { land } from '../../tools/wilds/route.mjs';
+import { pack, settle } from '../../tools/wilds/settle.mjs';
 import { sceneRoom } from '../packages/content/src/scene-room.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GAME, '..'), OUT = join(GAME, 'packages/client/public/lands');
@@ -60,7 +61,10 @@ async function deal(id, story, sim) {
     const tried = sim(room);
     if (tried.no) return tried;
     const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
-    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit: JSON.parse(readFileSync(files.kit, 'utf8')), ...(laidStones ? { stones: { mats: laidStones.mats, stones: laidStones.stones } } : {}) }));
+    const kit = JSON.parse(readFileSync(files.kit, 'utf8'));
+    // (years of weather on it: 15 s, a wide one 40. A land plays without)
+    try { writeFileSync(join(OUT, `${id}.bin`), pack(settle(kit, id))); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
+    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit, ...(laidStones ? { stones: { mats: laidStones.mats, stones: laidStones.stones } } : {}) }));
     return tried;
   } finally { for (const f of Object.values(files)) rmSync(f, { force: true }); }
 }
@@ -130,6 +134,8 @@ async function fetchPublished() {
   for (const id of lands) files.push([`${id}.json`, await get(`${id}.json`)]);
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
   for (const [name, text] of [...files, ['index.json', index]]) writeFileSync(join(OUT, name), text);
+  // (a game published before lands settled has none of these)
+  for (const id of lands) try { const r = await fetch(`${at}${id}.bin`, { signal: AbortSignal.timeout(30000) }); if (r.ok) writeFileSync(join(OUT, `${id}.bin`), Buffer.from(await r.arrayBuffer())); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
   console.log(`${lands.length} lands from ${at}`);
 }
 

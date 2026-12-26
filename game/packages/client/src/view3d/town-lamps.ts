@@ -35,7 +35,7 @@ export class TownLamps {
     if (!model) return null;
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.6], [0.75, 0.3], [0.92, 0.16], [1, 0]]) }));
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.55], [0.62, 0.32], [0.82, 0.13], [0.93, 0.04], [1, 0]]) }));
     pool.position.y = 0.07; pool.scale.setScalar(TRIP.town.light * 2);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
     halo.position.set(...LANTERN['dress.iron-street-lamp']); halo.scale.setScalar(3.4);

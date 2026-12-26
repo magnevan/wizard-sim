@@ -40,13 +40,13 @@ describe('running from enemies', () => {
     expect([hits > 0, was]).toEqual([true, 0]);
   });
 
-  it('a goblin\'s blow lands on who walks on at full pace, whichever way', () => {
+  it.each([['goblin', ARCH.swarmer, 0.9], ['shield goblin', ARCH.shieldbearer, 1.2], ['knight', ARCH.deadKnight, 2.2]])('a %s\'s blow lands on who walks on at full pace, whichever way', (_, arch, off) => {
     const missed: number[] = [];
     for (let k = 0; k < 8; k++) {
-      const w = field('foes', ARCH.swarmer, [[-0.9, 0]]);
+      const w = field('foes', arch, [[-off, 0]]);
       go(w, 0, 12, undefined, 0);
       let hits = 0;
-      go(w, k / 8, 60, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+      go(w, k / 8, 75, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
       if (!hits) missed.push(k / 8);
     }
     expect(missed).toEqual([]);

@@ -22,7 +22,7 @@
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { openPrice } from './auras';
-import { DIRECTOR, FAN, HUNT, JOBS, STRUCT, T } from './config';
+import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
@@ -34,7 +34,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, leadOf, runOf } from './hunt';
+import { cutSpot, huntPace, leadOf, lungeOf } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -310,7 +310,7 @@ export function tickEnemies(w: World): void {
       const runs = charging(w, i);
       if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) markCharge(w, i, sx, sy);
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
-      if (a.attack === ATTACK.melee && !runs && !a.heavy && live && gap > a.reach && runOf(w, i)) move(w, i, [sx, sy], t, speed * HUNT.lunge); // its blow goes after who runs on
+      if (a.attack === ATTACK.melee && !runs && live && gap > a.reach) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); } // its blow goes after who runs on
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);

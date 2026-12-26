@@ -48,6 +48,13 @@ export function leadOf(w: World, i: number, t: number, waits: number, v: number)
   return [b.vx[t] * s, b.vy[t] * s];
 }
 
+/** How fast enemy i goes after body t while it winds up a blow, u/s: at least HUNT.step, or as fast as it runs; `speed` is its pace now. 0: it stands to swing. */
+export function lungeOf(w: World, i: number, t: number, gap: number, speed: number): number {
+  const walk = ARCHETYPES[w.bodies.arch[i]].speed;
+  if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy || !walk) return 0;
+  return speed * Math.max(1, HUNT.step / (walk * huntPace(w, i, t, gap))) * HUNT.lunge;
+}
+
 /** Slower than this, u/s, nobody is walking: what friction leaves of a walk never quite ends. */
 const STANDS = 0.1;
 /** How fast wizard s walks into enemy e, u/s, and it into them. */

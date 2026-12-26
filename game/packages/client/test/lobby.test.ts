@@ -140,7 +140,11 @@ describe('the lobby', () => {
     expect([c.net!.state, c.net!.seat]).toEqual(['playing', 2]);
     await play([a, b, c], 300);
     expect([a.net!.absent(), c.net!.absent()]).toEqual([[], []]);
-    inStep([a, b, c]);
+    // Cy came in late; a link lost now is a lost link, not a load (to the others, and Cy's page knows who had been in)
+    bus.make('ear').emit('nc', { t: 'bye', m: (a.net as unknown as { match: string }).match, f: 2 });
+    await play([a, b], 200);
+    expect(a.net!.absent()).toEqual([{ name: 'Cy', lost: true }]);
+    inStep([a, b]);
   });
 
   it('a friend who comes mid-match comes in when the host next picks a scenario', async () => {

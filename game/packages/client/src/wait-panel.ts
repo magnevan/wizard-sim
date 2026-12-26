@@ -7,7 +7,7 @@ import type { NetPlay } from './net/netplay';
 const CSS = `
 .wp { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 35; min-width: 260px; padding: 16px 22px; border-radius: 10px;
   background: #1a1726ee; border: 1px solid #c98b3c; color: #f3e6cc; font: 16px/1.5 'Palatino Linotype', Palatino, Georgia, serif; display: none; }
-.wp-late { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 34; pointer-events: none; text-align: center; white-space: nowrap;
+.wp-late { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 29; pointer-events: none; text-align: center; width: max-content; max-width: 90vw;
   padding: 6px 16px; border-radius: 8px; background: #1a1726dd; border: 1px solid #c98b3c; color: #ffe2a0; font: 15px/1.5 'Palatino Linotype', Palatino, Georgia, serif; display: none; }
 .wp b { display: block; font-size: 19px; color: #ffe2a0; margin-bottom: 6px; } .wp div { display: flex; justify-content: space-between; gap: 30px; }
 .wp div span { color: #cdb9a0; } .wp button { margin-top: 12px; font: inherit; color: #ffe2a0; background: #351a3a; border: 1px solid #c98b3c; border-radius: 7px; padding: 5px 14px; cursor: pointer; }

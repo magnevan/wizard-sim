@@ -73,10 +73,15 @@ def vnoise(x, y, scale, seed):
     return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
 
 
-def weather(m, st, edge, seed, keep=None, poly=None):
+# Paving a tree has grown up through (kit.json `rooted`, root-feet.json): its stones wear and sink within ROOT_WEAR u of a root, and are pushed out
+# beside it with a chance that falls off over ROOT_OUT u.
+ROOT_WEAR, ROOT_OUT = 1.3, 0.7
+
+
+def weather(m, st, edge, seed, keep=None, poly=None, roots=None):
     """Weathered stones: each gets its wear w, and some are left out (see WEAR). keep (a fraying plain paving's, from
     paving_edges.kept): where its edge stays clean; the wear fades out over KEEP_FADE u toward it. poly: the floor laid,
-    for `dirt_in`."""
+    for `dirt_in`. roots: what has grown up through it (roots())."""
     W = WEAR[m]; rr = np.random.default_rng(seed + 1)
     c = np.array([s['c'] for s in st]).reshape(-1, 2)
     if not len(c): return st
@@ -91,16 +96,27 @@ def weather(m, st, edge, seed, keep=None, poly=None):
         dm = shapely.distance(poly.boundary, shapely.points(c))
         dirt = dirt * np.clip((W['dirt_in'] + DIRT_FADE - dm) / DIRT_FADE, 0, 1)
     w = np.maximum(w, dirt * 0.55)
+    if W.get('grown') and edge is not None:   # grass over its edges, so far in and no further (u): never a straight line of bare earth
+        g = np.clip(1.5 - (d + 1.2 * (n1 - 0.5)) / W['grown'], 0, 1); w = np.maximum(w, g)
     drop = np.maximum(w ** 2.2 * W.get('gone', 0.85) * (e > 0), dirt) + W['loose']
+    if roots is not None and not roots.is_empty:
+        dr = shapely.distance(roots, shapely.points(c)) + 0.5 * (n1 - 0.5)
+        w = np.maximum(w, np.clip(1 - dr / ROOT_WEAR, 0, 1)); drop = np.maximum(drop, np.clip(1 - dr / ROOT_OUT, 0, 1) * 0.8)
     out = []
     for s, wi, p in zip(st, w, drop):
         if rr.uniform() < p:   # a missing stone: kept as a hole (no outline), so the shader's wear field knows the ground there
             out.append(dict(m=s['m'], h=s['h'], q=[], r=0, c=s['c'], t=s['t'], a=s['a'], b=s['b'], w=round(float(wi), 2), x=1))
         else: out.append(s | {'w': round(float(wi), 2)})
+    if W.get('grown') and edge is not None:   # and grass right along them, where the outline runs between its stones: the ground there goes over to the lawn's
+        for ln in getattr(edge, 'geoms', [edge]):
+            for at in np.arange(0.4, ln.length, 0.8):
+                q = ln.interpolate(at); x, y = q.x + rr.uniform(-0.25, 0.25), q.y + rr.uniform(-0.25, 0.25)
+                out.append(dict(m=m, h=st[0]['h'], q=[], r=0, c=[round(x, 2), round(y, 2)], t=0, a=0.4, b=0.4, w=1.0, x=1))
     return out
 
 
-KIT =os.path.join(HERE, 'kit.json')
+KIT = os.path.join(HERE, 'kit.json')
+ROOT_FEET = os.path.join(ROOT, 'game', 'packages', 'client', 'src', 'world', 'root-feet.json')
 INSET = 0.12    # u: a building's outline drawn in by this, so the stones run on a little under its walls (no seam of tile)
 ON = 0.4        # m: a building stands on the laid floors within this of its own height
 
@@ -116,6 +132,16 @@ def buildings(scene_data):
         if g is not None: g = g.buffer(-INSET, join_style=2)
         if g is not None and not g.is_empty: out.append((it['h'] + it.get('up', 0), g))
     return out
+
+
+def roots(scene_data, h):
+    """The outlines of every root in the ground at height h, on the map (u); None where nothing has grown through."""
+    kit = json.load(open(KIT, encoding='utf-8'))['pieces']; feet = json.load(open(ROOT_FEET, encoding='utf-8')); out = []
+    for it in scene_data.get('instances', []):
+        if not kit.get(str(it.get('p')), {}).get('rooted') or abs(it['h'] - h) > 0.01: continue
+        c, s, k = np.cos(it['rot']), np.sin(it['rot']), it.get('scale', 1) or 1
+        out += [Polygon([(it['x'] + k * (x * s + z * c), it['y'] + k * (-x * c + z * s)) for x, z in q]).buffer(0) for q in feet.get(it['p'].split('.', 1)[1], [])]
+    return unary_union(out) if out else None
 
 
 def pieces(scene_data):
@@ -389,7 +415,9 @@ def lay_scene(name, data, force=False, log=print):
         return dict(path=None, laid=0, kept=0)
     edges = [bare_edge(data, h, lawn_edge(data, h, poly)) if m in FRAYING else
              lawn_edge(data, h, poly, stone_styles.STYLES.get(m, {}).get('fray', LAWNS)) if m in WEAR else None for m, h, poly in ps]
-    keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e in zip(ps, edges)]
+    grown = {h: roots(data, h) for h in {h for _, h, _ in ps}}
+    through = [grown[h].intersection(poly.buffer(ROOT_WEAR)) if m in WEAR and grown[h] is not None else None for m, h, poly in ps]
+    keys = [hashlib.md5(f'{CODE}|{m}|{h}|{poly.wkt}|{e.wkt if e is not None else ""}{g.wkt if g is not None and not g.is_empty else ""}'.encode()).hexdigest()[:16] for (m, h, poly), e, g in zip(ps, edges, through)]
     ikeys = [hashlib.md5(f'inlay|{m}|{h}|{json.dumps(st, sort_keys=True)}'.encode()).hexdigest()[:16] for m, h, st in inlaid]   # (by their stones: an inlay-only change lays again)
     fp = hashlib.md5(''.join(keys + ikeys).encode()).hexdigest()
     old = {}
@@ -399,13 +427,13 @@ def lay_scene(name, data, force=False, log=print):
         prev = json.loads(text); at = 0
         for k, n in prev.get('parts', []): old[k] = prev['stones'][at:at + n]; at += n
     t0, allst, parts, laid = time.time(), [], [], 0
-    for key, (m, h, poly), edge in zip(keys, ps, edges):
+    for key, (m, h, poly), edge, g in zip(keys, ps, edges, through):
         if key in old: st = old[key]
         else:
             seed = int(hashlib.md5(f'{m}{h}{poly.wkt[:200]}'.encode()).hexdigest()[:8], 16)   # the same piece lays the same
             try:
                 st = stones(m, h, poly, seed)
-                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly.union(circles) if poly.intersects(circles) else poly)   # (a roundel's ring or a ribbon's band is no edge to wear from)
+                if m in WEAR and (m not in FRAYING or edge is not None): st = weather(m, st, edge, seed, kept(data, h) if m in FRAYING else None, poly.union(circles) if poly.intersects(circles) else poly, g)   # (a roundel's ring or a ribbon's band is no edge to wear from)
             except Exception as e:   # (one piece the pattern can't lay keeps its tile; the rest are laid)
                 log(f'{name}: {m} at h={h} ({poly.area:.0f} u2) could not be laid: {type(e).__name__}: {e}'); st = []
             laid += 1

@@ -13,7 +13,7 @@ import { courtBrute, wideFists, HOME, HOUR, ROOMS, nightFire, dayHour, goingHome
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
-import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
+import { TRUNK_U, kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
 import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';
@@ -63,6 +63,7 @@ import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
+import { WoodMist } from './wood-mist';
 import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
@@ -202,6 +203,8 @@ export class View3D implements GameView {
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
   private warDrums: WarDrums | null = null;
+  /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
+  private woodMist: WoodMist | null = null;
   private harbor: HarborView | null = null;
   /** The west road's lamps and the violet light at its gate (view3d/west-lamps.ts). */
   private west: WestLamps | null = null;
@@ -478,8 +481,12 @@ export class View3D implements GameView {
     const bake = <T>(fn: () => T): T => { for (const p of apart) batch?.cut(p, true); try { return fn(); } finally { for (const p of apart) batch?.cut(p, false); } };
     if (m.contact) {
       // the contact shade reads the scene's heights (kit-ground.ts cloudify); the leaf shade, each crown's shadow along the sun
-      const crowns = trees.map((t): Crown => {
-        const b = new THREE.Box3().setFromObject(t);
+      const over = (t: THREE.Object3D) => kitPiece(this.kit.data.instances[t.userData.inst]?.p)?.crown;
+      // (the bake has room for so many: those over a trunk that goes out of the picture first, the rest as they come)
+      const crowns = [...trees.filter(over), ...trees.filter((t) => !over(t))].map((t): Crown => {
+        const b = new THREE.Box3().setFromObject(t), wide = over(t);
+        // (a crown nobody sees)
+        if (wide) return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: wide, top: b.max.y + 4, foot: b.min.y, under: b.max.y - 6 };
         return { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.max.y, foot: b.min.y, under: b.min.y + 0.4 * (b.max.y - b.min.y) };
       }).filter((c) => Number.isFinite(c.r) && c.r > 0);
       // toward the sun, from the mood's own direction: draw() only moves the light there later, so the light's position is still the previous scene's
@@ -848,6 +855,7 @@ export class View3D implements GameView {
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view
     const t = this.camera.target;
+    TRUNK_U.tkFar.value = this.camera.cam.position.distanceTo(t);
     // the shadow box moves in whole shadow-map texels (in the light's own right/up), or every edge swims as the view glides. why: code/2026-12-19-shadow-texel-snap
     const sc = this.sun.shadow.camera, texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x, sm = this.mood.sunAt;
     const snz = SNAP_Z.set(sm[0], sm[1], sm[2]).normalize(), snx = SNAP_X.set(snz.z, 0, -snz.x).normalize(), sny = SNAP_Y.crossVectors(snz, snx);
@@ -961,6 +969,7 @@ export class View3D implements GameView {
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       prof.end();
       if (w.mode.id === 'wilds' || w.trip) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
+      if (w.trip && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
       if (w.night) {
         const camp = (this.nightCamp ??= new NightCampView(this.scene));
         camp.ease(w, dt); camp.preview(w, (s) => this.isLocal(s), ground);

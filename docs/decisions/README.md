@@ -35,6 +35,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
+- 2026-12-26 · [The old wood stands on every road through the wilds](design/2026-12-26-the-old-wood.md) · *proposed*
 
 ## Design
 
@@ -232,6 +233,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
+- 2026-12-26 · [The old wood stands on every road through the wilds](design/2026-12-26-the-old-wood.md) · *proposed*
 - 2026-12-26 · [On the generated roads you get tired, and a bar at the bottom shows how rested you are](design/2026-12-26-tiredness-on-the-road.md)
 - 2026-12-25 · [The trip's road is one people gave up on, and the goblins live off it, each group with its job](design/2026-12-25-a-road-people-gave-up-on.md)
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
@@ -295,10 +297,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Sounds you hear often never play the same way twice](design/2026-12-26-no-sound-twice-the-same.md)
 - 2026-12-26 · [Every element's rune key has its own small sound](design/2026-12-26-rune-keys-and-first-spells-remade.md)
 - 2026-12-26 · [Each element's spells sound like what they are, without a shared explosion](design/2026-12-26-spells-without-the-explosions.md)
-- 2026-12-26 · [A wizard's steps sound like the ground they walk on](design/2026-12-26-steps-by-the-ground.md)
 - 2026-12-26 · [The sun cult, the dead, the rope goblin and the fire imp have voices of their own](design/2026-12-26-the-cult-and-the-dead-have-voices.md)
 - 2026-12-26 · [The goblins' floes, the haul road opening and the walk home are heard](design/2026-12-26-the-harbor-and-home-are-heard.md)
-- 2026-12-26 · [The goblins with a job, the camp for the night and the merchant have sounds of their own](design/2026-12-26-the-road-has-sounds.md)
 - 2026-12-25 · [The court's portals rip and snap, the ring lands harder, and the letter rustles](design/2026-12-25-portals-rip-and-letters-rustle.md)
 - 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)
 - 2026-12-23 · [A cast is one sound, a plain kill has no bell, and taking things back is quiet](design/2026-12-23-playtest-sounds.md)
@@ -320,7 +320,6 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
-- 2026-12-26 · [A rune can be moved onto T](design/2026-12-26-runes-can-move-to-t.md)
 - 2026-12-25 · [A cast that does nothing answers, and shows Space where Space would work](design/2026-12-25-a-cast-that-does-nothing-answers.md)
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
 - 2026-12-23 · [The HUD shows your wards, and a click ends one](design/2026-12-23-wards-on-the-hud.md)
@@ -440,9 +439,9 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)
 - 2026-12-26 · [The guard's barrel at the main gate stands in the world](code/2026-12-26-gate-barrel-in-the-world.md)
 - 2026-12-26 · [Generated land's low steps are grassy banks, drawn only](code/2026-12-26-grassy-banks.md)
+- 2026-12-26 · [The ground answers a rooted model by its own outline](code/2026-12-26-ground-answers-the-roots.md)
 - 2026-12-26 · [Six natural floors share one ground shader](code/2026-12-26-natural-floors-share.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
-- 2026-12-26 · [What goes off away from its caster gets its own box of air, two for each caster and element](code/2026-12-26-splashes-on-the-fluid.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-25 · [A wall cut away in front of a wizard keeps its own shader: its hole is drawn into the depth first](code/2026-12-25-cut-by-depth.md)

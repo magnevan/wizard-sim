@@ -82,6 +82,13 @@ STYLES = {
                  jointc=(90, 96, 70), tone=0.1, sheet='weathered', grain=1.0),
         wear=dict(edge=2.2, patch=2.6, dirt=0.8, loose=0.025, gone=0.7),
         look=[1.9, 0.6, 1.3, 1.7, 1.8, 0.0, 1.0, 0.05, 1.6, 1.4, 1.2, 1.4]),
+    # the old wood's road: great slabs older than the trees, sunk and tipped by their roots, whole stretches gone back to earth
+    'oldroad': dict(
+        lay=dict(a=0.95, b=0.72, vary=0.4, sizes=[0.6, 0.9, 1.0, 1.25, 1.5], joint=0.09, bevel=0.07, relax=4,
+                 pal=[(164, 148, 118), (152, 137, 110), (174, 157, 124), (140, 127, 102), (166, 148, 114), (155, 142, 114)],
+                 jointc=(78, 84, 58), tone=0.1, sheet='weathered', grain=0.8, round=0.16),
+        wear=dict(edge=2.4, patch=7.0, dirt=0.62, loose=0.04, gone=0.75, grown=1.5),
+        look=[1.5, 0.4, 0.9, 1.5, 1.6, 0.0, 0.8, 0.04, 1.3, 1.2, 1.5, 1.6]),
     # village cobbles: small rounded river stones in warm mixed colours, packed in earth
     'cobbles': dict(
         lay=dict(a=0.19, b=0.16, vary=0.3, sizes=[0.75, 1.0, 1.0, 1.25], joint=0.04, bevel=0.06, relax=5,

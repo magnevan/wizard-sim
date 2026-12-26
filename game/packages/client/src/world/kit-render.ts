@@ -31,6 +31,7 @@ import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-contact';
+import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
@@ -150,10 +151,14 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   grow?: Recipe & { box?: [number, number, number]; soil?: [number, number] };
   /** a made tree's shade: a soft dark patch this many m across on the ground under it (darker grass under trees) */
   shade?: number;
+  /** u: how far the crown reaches, of a tree whose crown stands above the picture and isn't drawn: its shade falls all the same. */
+  crown?: number;
   /** vines grown in code round its made structure (world/overgrowth.ts: the infirmary's well), cut back at run time by setOvergrowth */
   overgrowth?: OvergrowthSpec;
   /** smoke from its flue (world/kit-smoke.ts: the battery's stack) */
   smoke?: SmokeSpec;
+  /** its roots go down into the ground: earth, leaves and moss lie along them (world/root-feet.json), and paving breaks up round them */
+  rooted?: boolean;
   /** false: no grime is laid round its foot (standsOnFloor): it stands in the sea, or its foot is broken rock that an outline round it would miss */
   grime?: boolean;
   /** it stands clear of the ground on wheels or legs: its cast shadow is all the shade under it (view3d.ts setMood leaves it out of the contact shade, which would lay its whole outline there) */
@@ -316,6 +321,36 @@ function inGully(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.M
   gullyMats.set(k, gullyShade(c, y1, y0));
   return c;
 }
+/** u from the camera to what it looks at (view3d.ts sets it each frame), for the trunks that go up past it. */
+export const TRUNK_U = { tkFar: { value: 1e-3 } };
+/** Share of that way at which an old tree's trunk is gone, and at which it is whole. */
+const TRUNK_NEAR = [0.68, 0.84];
+/** u from its middle: a trunk to here, a root from there. */
+const TRUNK_WIDE = [2.8, 4.8];
+/**
+ * An old tree's trunk goes up past the camera: standing nearer to it than what the camera looks at, it would be a post across the picture. So
+ * it thins out toward the camera, and its roots and foot stay.
+ */
+function tallTrunk(m: THREE.Material): THREE.Material {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    Object.assign(sh.uniforms, TRUNK_U);
+    // (how far off by the trunk's middle at its height, not by its bark: its sides and grooves lie farther off than its front, and would stay as lines. A root counts by itself)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTrunk;').replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 tkMid = vec4(position.xz * smoothstep(${TRUNK_WIDE[0].toFixed(1)}, ${TRUNK_WIDE[1].toFixed(1)}, length(position.xz)) * (1.0 - smoothstep(1.5, 4.0, position.y)), position.y, 1.0).xzyw;
+  #ifdef USE_BATCHING
+  tkMid = batchingMatrix * tkMid;
+  #endif
+  vTrunk = -(modelViewMatrix * tkMid).z;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float tkFar;\nvarying float vTrunk;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  float tkIn = smoothstep(${TRUNK_NEAR[0].toFixed(2)}, ${TRUNK_NEAR[1].toFixed(2)}, vTrunk / tkFar);
+  if (!gl_FrontFacing || tkIn < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.998 + 0.001) discard;   // (never its hollow inside)`);
+  };
+  m.customProgramCacheKey = () => `${key()}|trunk`; m.userData.trunk = true;
+  return m;
+}
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
   // (side by side, not the textures after the models; the greys last: one with no file of its own is made from its original)
@@ -367,6 +402,7 @@ async function loadModels(): Promise<void> {
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
   // made models in the academy's dressed stone, wherever they stand (TRIM_STONE)
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
+  for (const n of ['tree-old', 'tree-old-split', 'tree-tall']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = tallTrunk((m.material as THREE.Material).clone()); });
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = cliffLedges((m.material as THREE.MeshStandardMaterial).clone()); });
   // (without it every face is laid from the full rock: slower to draw, but the room still loads)
@@ -562,6 +598,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${bake ? cacheWrite(vary, stone >= 0, !!natural) : ''}`}
 `);
     if (bake && !bakedOnly) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (grBkMode > 0.5) gl_FragColor = grBkMode < 1.5 ? grBkEnc(grBakeA.rgb, vTpPos.y) : grBakeX;');
+    if (stone >= 0 && STONE_STYLES[STONE_MATS[stone]]?.damp) sh.fragmentShader = `#define CL_OVERGROWN\n${sh.fragmentShader}`;
     if (vary) softLawnShadow(sh);   // the lawn breaks shadows' edges up (kit-ground.ts)
     // wet sand at the waterline shines
     if (natural) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, grWetOut);');
@@ -2336,7 +2373,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
     const tintOne = (src: THREE.Material) => {
       const key = `${src.uuid}|${tint}`;
       let t = tinted.get(key);
-      if (!t) { t = src.clone(); const tc = (t as THREE.MeshStandardMaterial).color; if (tc) tc.multiply(c); tinted.set(key, t); }
+      if (!t) { t = src.clone(); const tc = (t as THREE.MeshStandardMaterial).color; if (tc) tc.multiply(c); if (src.userData.trunk) { t.onBeforeCompile = src.onBeforeCompile; t.customProgramCacheKey = src.customProgramCacheKey; } tinted.set(key, t); }   // (a clone drops the hooks a trunk thins out by)
       return t;
     };
     m.material = Array.isArray(m.material) ? m.material.map(tintOne) : tintOne(m.material);
@@ -3176,7 +3213,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // where things stand on the floor: a soft film round their foot, and the lawn lapping it (kit-contact.ts)
   yield { text: 'where things stand on the floor' };
   const tFeet = performance.now();
-  const feet = [...standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`)), ...WALL_FEET];
+  const feet = [...standing.flatMap(([it, g]) => feetOf(g, it.h, `${it.p}|${it.scale ?? 1}`)), ...data.instances.flatMap((it) => (KIT_PIECES[it.p]?.rooted ? rootOutlines(it).map((pts) => ({ pts: pts.map(([x, y]): [number, number] => [x / M, y / M]), h: it.h, lap: false, reach: 0.4 })) : [])), ...WALL_FEET];
   const film = contactFilm(feet);
   if (film.mesh) root.add(tag(film.mesh, 'ground'));
   // and the lawn lapping the buildings' walls (their shade is their own: building/contact.ts)
@@ -3220,6 +3257,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
  * pier's cap, a wall), or a piece that wants none (`grime` false in kit.json).
  */
 export function standsOnFloor(it: Inst): boolean {
+  if (KIT_PIECES[it.p]?.rooted) return false;   // (its roots have their own: rootOutlines)
   if (!/^(setpiece|dress|vignette)\./.test(it.p) || /\.tree-/.test(it.p) || ((it as { up?: number }).up ?? 0) > 0.1) return false;
   const k = KIT_PIECES[it.p] as (KitPiece & { grow?: { box?: unknown } }) | undefined;
   return (!k?.grow || !!k.grow.box) && k?.grime !== false && k?.class !== 'decal' && k?.class !== 'inlay';

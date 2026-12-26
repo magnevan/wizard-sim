@@ -97,8 +97,8 @@ export const CASTING = {
   concRegen: 10,
   /** One old Shield rune is this much Concentration, so the drain rates (STRUCT.idleDrain...) keep their feel. */
   concPerRune: 25,
-  /** Blink's lump of Concentration: the one Shield rune it cost before. */
-  blinkCost: 25,
+  /** Blink's lump of Concentration: two in a row from a full pool, then one every 4 s. why: design/2026-12-26-blink-costs-more */
+  blinkCost: 40,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */

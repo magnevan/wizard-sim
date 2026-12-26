@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, EL, N_EL, NO_INPUT, PHASE, RUNES, T, createWorld, elementId, heldPlace, paidSlots, quantize, queueOf, step, wardsOn, type World } from '../src';
+import { BTN, EL, N_EL, NO_INPUT, PHASE, RUNES, T, chargingSpec, createWorld, elementId, heldPlace, paidSlots, quantize, queueOf, step, wardsOn, type World } from '../src';
 
 /** Seat 0 acts with the cursor (aimX, 0) u from itself. */
 function act(w: World, over: object, n = 1, aimX = 6): void {
@@ -76,6 +76,82 @@ describe('a cast goes with the runes you have', () => {
       w.seats.runes[id('cold')] = 1;
       act(w, { buttons: BTN.force }, 2);
       expect(casting(w)).toEqual(['life', 'cold', 'cold', 'earth']);
+    });
+  });
+  /** Queues, clicks `btn` once and lets go, then gives the missing runes: did anything go off? And the refusals it gave. */
+  function click(w: World, btn: number, give: Element): { cast: boolean; dry: number[] } {
+    const dry: number[] = [];
+    const run = (over: object, n: number, aim = 6): void => { for (let k = 0; k < n; k++) { act(w, over, 1, aim); for (const e of w.events) if (e.kind === 'dry') dry.push(e.look!); } };
+    run({ buttons: btn }, 3); run({}, 5);
+    w.seats.runes[id(give)] = 1;
+    let cast = false;
+    for (let k = 0; k < T(1); k++) { run({}, 1, -6); cast ||= w.seats.phase[0] !== PHASE.idle; }
+    return { cast, dry };
+  }
+  it('a click short of a rune is refused once, and never goes off later', () => {
+    for (const btn of [BTN.force, BTN.area, BTN.weapon, BTN.self]) {
+      withRunes({ fire: 1 }, false, (w) => {
+        queue(w, 'fire', 'arcane');
+        expect(click(w, btn, 'arcane')).toEqual({ cast: false, dry: [EL.arcane] });
+        expect(w.seats.queueLen[0]).toBe(2); // the queue stays, now paid
+        act(w, { buttons: btn }, 2); act(w, {});
+        expect(w.seats.phase[0]).not.toBe(PHASE.idle);
+      });
+    }
+  });
+  it('names the half an Ice lacks', () => {
+    withRunes({ water: 1 }, false, (w) => { queue(w, 'water', 'cold'); expect(click(w, BTN.area, 'earth').dry).toEqual([EL.cold]); });
+  });
+  it('a click made while busy is refused when its turn comes', () => {
+    withRunes({ fire: 1 }, false, (w) => {
+      queue(w, 'arcane');
+      w.seats.phase[0] = PHASE.recover; w.seats.timer[0] = 5;
+      expect(click(w, BTN.self, 'fire').cast).toBe(false);
+      w.seats.runes[id('arcane')] = 1;
+      act(w, {}, T(1));
+      expect(w.seats.phase[0]).toBe(PHASE.idle);
+      expect(w.seats.queueLen[0]).toBe(1);
+    });
+  });
+  it('an Arcane burst charges only once it has the runes', () => {
+    withRunes({ fire: 1 }, false, (w) => {
+      queue(w, 'arcane', 'fire');
+      act(w, { buttons: BTN.weapon }, T(1));
+      expect(w.seats.chargeT[0]).toBe(0);
+      expect(chargingSpec(w, 0)).toBeNull();
+      w.seats.runes[id('arcane')] = 1;
+      act(w, { buttons: BTN.weapon }, 6);
+      expect(w.seats.chargeT[0]).toBeGreaterThan(4);
+      act(w, {}, 2);
+      expect(casting(w)).toEqual(['arcane', 'fire']);
+      expect(w.seats.castCharge[0]).toBeLessThan(0.3);
+    });
+  });
+  it('a charge holds where it is while a new rune is missing', () => {
+    withRunes({ arcane: 1 }, false, (w) => {
+      queue(w, 'arcane');
+      act(w, { buttons: BTN.weapon }, 20);
+      const was = w.seats.chargeT[0];
+      act(w, { buttons: BTN.weapon, press0: elementId('fire') }); act(w, { buttons: BTN.weapon }, 10);
+      expect(w.seats.chargeT[0]).toBe(was);
+      w.seats.runes[id('fire')] = 1;
+      act(w, { buttons: BTN.weapon }, 5);
+      expect(w.seats.chargeT[0]).toBeGreaterThan(was);
+    });
+  });
+  it('a held spray waits with one refusal, and clearing the queue forgets it', () => {
+    withRunes({}, false, (w) => {
+      queue(w, 'fire');
+      let dry = 0;
+      for (let k = 0; k < 40; k++) { act(w, { buttons: BTN.force }); dry += w.events.filter((e) => e.kind === 'dry').length; }
+      expect(dry).toBe(1);
+      act(w, { buttons: BTN.force | BTN.clear }); act(w, { buttons: BTN.force }, 30);
+      expect(w.seats.handT[0]).toBe(0); // the held button doesn't turn into a weapon's Heavy
+      queue(w, 'fire');
+      act(w, { buttons: BTN.force }, 5);
+      w.seats.runes[id('fire')] = 1;
+      act(w, { buttons: BTN.force }, 2);
+      expect(casting(w)).toEqual(['fire']);
     });
   });
   it('waits when a device would carry another spell', () => {

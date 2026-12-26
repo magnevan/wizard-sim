@@ -17,6 +17,8 @@ const MOST = 0.05;
 const NEAR = 13;
 /** The thinnest a mist is made where several casts lie over each other, 0..1: a goblin's frost has to be seen coming. */
 const THINNEST = 0.55;
+/** The lotus's fire is drawn this much wider than a hand's, or from so high up it reads as a pillar beside the group it burns. */
+const LOTUS = 1.45;
 /** Seconds a box is kept once its air is still, past the few that always wait (`spare`). It is some 20 MB of the graphics card's memory. */
 const KEEP = 20;
 /** Boxes at once: past that a new cast takes over the air that has been fading longest; and if none is, a wizard's takes a turret's or a goblin's, which then has only its light. */
@@ -104,7 +106,7 @@ export class FluidCasts {
     this.dt += t < this.t || this.t < 0 ? 0 : t - this.t; this.t = t;
     const b = w.bodies;
     for (const c of this.casts.values()) c.spray = null;
-    for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), reach: Math.min(p.reach, thinned(p).range) };
+    for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), half: thinned(p).half * LOTUS, reach: Math.min(p.reach, thinned(p).range) };
     for (const p of healing) this.cast(p.seat, 'life').spray = p;
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
@@ -149,6 +151,7 @@ export class FluidCasts {
     const thick = lit.filter((s) => s.spray || s.wave || s.flame!.busy).map((s) => [s.x, s.z]);
     for (const s of lit) {
       const f = s.flame!, g = f.group;
+      f.plain = s.slot >= MAX_SEATS;
       f.haze = Math.max(s.kind === 'fire' ? 0 : THINNEST, 1 / Math.max(1, thick.filter(([x, z]) => Math.hypot(x - s.x, z - s.z) < NEAR / 2).length)); s.wave = null;
       // (nothing moves while the game stands still)
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air']-- <= 0) { f.forget(); g.removeFromParent(); continue; }

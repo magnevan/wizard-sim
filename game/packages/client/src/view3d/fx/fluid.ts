@@ -368,7 +368,7 @@ void main() {
 /** The flame drawn: a march through the heat, front to back, few colours, dark soot behind it. */
 const FLAME = /* glsl */ `
 #include <packing>
-uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint, uJet, uKind, uFall; uniform vec3 uNoz, uDir;
+uniform vec3 uHiC, uLoC; uniform float uCut, uInk, uDetail, uThick, uHot, uStep, uReach, uTint, uJet, uKind, uFall, uPlain; uniform vec3 uNoz, uDir;
 in vec3 vWorld; out vec4 fxColor;
 ${HASH}
 ${NOISE}
@@ -444,6 +444,7 @@ void main() {
       vec3 up = heat(w + vec3(-0.12, 0.22, 0.08)); float mu = up.x * (0.7 + 0.4 * up.z) + up.y * 0.8;
       float li = clamp((m - mu) * 2.6 + 0.1 + fine * 0.8 + (d.z - 0.5) * 0.45 + d.x * 0.3, 0.0, 1.0);
       if (uKind < 1.5) li = clamp(li + 0.05 + fine * 0.8 + (streaks(w - uNoz, 0.6, uTime * mix(5.0, uSpeed * 0.6, uJet)) - 0.5) * 0.9, 0.0, 1.0);
+      li -= uPlain * 0.22;   // (bluer, to show on pale stone)
       vec3 mc = uKind < 1.5 ? mix(mix(vec3(0.06, 0.16, 0.42), vec3(0.26, 0.5, 0.86), smoothstep(0.0, 0.45, li)), vec3(1.0, 1.14, 1.28), smoothstep(0.42, 0.88, li))
         : mix(mix(vec3(0.13, 0.115, 0.14), vec3(0.36, 0.33, 0.33), smoothstep(0.0, 0.45, li)), vec3(0.95, 0.9, 0.82), smoothstep(0.4, 0.95, li));
       // steam is warm where it leaves the hand
@@ -551,7 +552,7 @@ export class FluidFlame {
     tDiv: { value: null as THREE.Texture | null }, tPress: { value: null as THREE.Texture | null }, tFwd: { value: null as THREE.Texture | null }, tBwd: { value: null as THREE.Texture | null }, tSpark: { value: null as THREE.Texture | null },
   };
   private mats: Record<string, THREE.RawShaderMaterial> = {};
-  private draw = { uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: SIZE.clone().multiplyScalar(0.5) }, uLoC: { value: new THREE.Vector3() }, uHiC: { value: new THREE.Vector3() }, uCut: { value: 0 }, uInk: { value: 0 }, uDetail: { value: 0 }, uThick: { value: 1 }, uStep: { value: 0.08 }, uTint: { value: 0 }, uPx: { value: 1000 } };
+  private draw = { uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: SIZE.clone().multiplyScalar(0.5) }, uLoC: { value: new THREE.Vector3() }, uHiC: { value: new THREE.Vector3() }, uCut: { value: 0 }, uInk: { value: 0 }, uDetail: { value: 0 }, uThick: { value: 1 }, uStep: { value: 0.08 }, uTint: { value: 0 }, uPlain: { value: 0 }, uPx: { value: 1000 } };
   private placed = false;
   private fresh = true;
   private readonly lo = new THREE.Vector3();
@@ -677,7 +678,7 @@ export class FluidFlame {
       if (hand) S.uNoz.value.set(...hand);
       S.uReach.value = Math.max(1.2, Math.min(spray.reach || spray.range, spray.range)); S.uHalf.value = spray.half;
       // (a lotus or a turret blows from over their heads: down, to come among them before its end)
-      S.uFall.value = (Math.max(0, S.uNoz.value.y - floor - 1.5) * 1.3) / S.uReach.value;
+      S.uFall.value = (Math.max(0, S.uNoz.value.y - floor - 1.5) * 1.6) / S.uReach.value;
       // (cut short by a wall, as from-sim.ts tells it: how far ahead of the hand it stands)
       const walled = spray.reach > 0.5 && spray.reach < spray.range - 0.25;
       S.uWall.value = walled ? Math.max(0.1, spray.reach - (S.uNoz.value.x - spray.x) * S.uDir.value.x - (S.uNoz.value.z - spray.z) * S.uDir.value.z) : 99;
@@ -779,11 +780,14 @@ export class FluidFlame {
     }
     lo.x = Math.max(lo.x, this.lo.x); lo.z = Math.max(lo.z, this.lo.z); hi.x = Math.min(hi.x, this.hi.x); hi.z = Math.min(hi.z, this.hi.z);
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
-    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1) * (kind === 'fire' ? 1 : (S.uJet.value ? 1 : 0.6) * (0.45 + 0.55 * this.haze)); D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
+    D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1) * (kind === 'fire' ? 1 : (S.uJet.value ? 1 : 0.6) * (0.45 + 0.55 * this.haze)) * (this.plain && kind !== 'fire' ? 2.6 : 1); D.uPlain.value = this.plain && kind === 'frost' ? 1 : 0; D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
 
   /** How much of its smoke it makes, and how thick its mist lies (1: all of it). */
   haze = 1;
+
+  /** A turret's or a goblin's: its mist is thicker, and its frost bluer, so one rune of it can be seen coming from afar. */
+  plain = false;
 
   /** Its place in the order the effects are drawn in. */
   set layer(k: number) { this.group.children[0].renderOrder = this.water.mesh.renderOrder = k; }

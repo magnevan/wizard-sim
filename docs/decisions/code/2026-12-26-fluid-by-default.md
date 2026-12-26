@@ -15,6 +15,8 @@ topic: 3D view
 - One box is made with the effects and never thrown away. Its shaders stand in the scene while the loading screen compiles, then leave it. Kept, because three.js forgets a shader with the last material that uses it.
 - The rehearsal behind the loading screen steps each kind only a few times: enough to warm it, where the whole of it took minutes in a software renderer.
 - Mist from several casters is thinned only where they stand close together, and never below about half, so a goblin's frost can always be seen coming.
+- A turret or the lotus blows from well over a goblin's head, so its jet falls as it goes, and the lotus's fire is drawn wider than a hand's: level and narrow, it passed over the group it burned. A turret's or goblin's mist is thicker, and its frost bluer, or one rune of it is lost on pale stone.
+- The effects lab draws only the moments asked for, so it moves the air on every third step on the way there (`Spells3D.watchAir`).
 - It follows the effects it stands in for, not the sim's events, so rollback, held casts and the rehearsal work as they did. It is look only: a frame that skips or repeats costs a glitch in the look, never a desync.
 
 **Rejected.** One box shared by the party: they stand further apart than it is wide, and a bigger one means coarser fire for everybody. Keeping the painted sprays as a setting for weak machines: two looks to keep up, and the fluid ran no slower with four Fire casters on the user's laptop (35 to 43 ms a frame against 48 to 49, every pass waited on).

@@ -1784,6 +1784,16 @@
         "opening/guards yard byCategory.props.tris: 205130 -> 298170 (count 248471)",
         "opening/guards yard byCategory.lamps.walked: 240 -> 310 (count 255)"
       ]
+    },
+    {
+      "date": "2026-12-25",
+      "why": "Shader budgets added (code/2026-12-25-shader-budget): the programs a load makes and their source, set at the count plus a twentieth, once walls are cut by depth.",
+      "raised": [
+        "district shaders.programs: new -> 261 (count 248)",
+        "district shaders.kb: new -> 8301 (count 7905)",
+        "opening shaders.programs: new -> 313 (count 298)",
+        "opening shaders.kb: new -> 12877 (count 12263)"
+      ]
     }
   ],
   "crop": {
@@ -1794,6 +1804,16 @@
     "opening": {
       "walked": 2480,
       "tris": 2000
+    }
+  },
+  "shaders": {
+    "district": {
+      "programs": 261,
+      "kb": 8301
+    },
+    "opening": {
+      "programs": 313,
+      "kb": 12877
     }
   }
 }

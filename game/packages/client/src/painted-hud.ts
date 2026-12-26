@@ -8,11 +8,11 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, leadPhase, normalHp, opened, poolCap, runeRate, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, leadPhase, normalHp, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
-import { CapView, capClasses } from './hud-cap';
+import { CapView, capClasses, pop, regenSigns } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 import { orderSlots } from './slot-order';
@@ -136,7 +136,7 @@ export class PaintedHud {
   private slotsBox = mk('div', 'a');
   private slots: Slot[] = [];
   private chip = mk('div', 'chip'); private chipFill = mk('s'); private chipIcon = img('shield');
-  private shown = false; private bannerKey = ''; private chipQ = -1; private chipOn = false; private chipBeside = false; private bannerOn = false; private chanQ = -1;
+  private shown = false; private bannerKey = ''; private ghosts: number[] = []; private chipQ = -1; private chipOn = false; private chipBeside = false; private bannerOn = false; private chanQ = -1;
   private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = ''; private bindN = -1;
   /** The box on the window (CSS px), as last placed. */
   private box = { x: 0, y: 0, w: 0, h: 0 };
@@ -366,7 +366,8 @@ export class PaintedHud {
     const freeB = freeBindings(w, i), bm = bindMax(w, i);
     const full = fullMask(w, i), open = opened(w, i);
     if (open !== this.openOn) { this.openOn = open; this.root.classList.toggle('open', open); }
-    let runes = 0;
+    let runes = 0, waits = false;
+    for (let e = 1; e <= KEYED_EL && !waits; e++) waits = runesOwed(w, i, e) > 0;
     for (const [letter, cap] of this.caps) {
       const element = runeKeys.elementAt(letter) as Element, id = elementId(element);
       cap.set(element, letter);
@@ -383,7 +384,10 @@ export class PaintedHud {
         if (info.upkeep === id) cls += ' drain';
         const fresh = core.unlockAge(w, id, t);
         if (fresh >= 0 && fresh < 1.2) cls += ' fresh';
-        if (pool) cls += capClasses(have, limit, Math.round(max), runeRate(w, i, id, full));
+        if (pool) {
+          const rate = runeRate(w, i, id, full);
+          cls += capClasses(have, limit, Math.round(max), rate) + regenSigns(waits, runesOwed(w, i, id) > 0, rate, runeFeed(w, i, id));
+        }
       }
       cap.state(cls.trim());
       if (locked) this.lacks.add(element); else this.lacks.delete(element);
@@ -453,13 +457,19 @@ export class PaintedHud {
       this.refused = info.refused;
     }
     if (on !== this.bannerOn) { this.bannerOn = on; this.banner.style.opacity = on ? '1' : '0'; }
-    if (!on) return;
-    const blink = info.ghosts.some(Boolean) && Math.floor(t * 4) % 2 ? 1 : 0;
-    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${blink}|${info.space}`;
+    if (!on) { this.ghosts = []; return; }
+    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${info.space}`;
     if (key !== this.bannerKey) {
       this.bannerKey = key;
       if (!refused) this.bannerTitle.classList.remove('no'); // (what is new in it would start the shake again)
-      const kids: Node[] = info.els.map((id, k) => { const e = mk('i', info.ghosts[k] && blink ? 'ghost' : ''); e.append(img(ELEMENT_BY_ID(id))); return e; });
+      const was = this.ghosts;
+      this.ghosts = info.mode === 'queue' ? info.els.map((id, k) => (info.ghosts[k] ? id : 0)) : [];
+      const kids: Node[] = info.els.map((id, k) => {
+        const e = mk('i', info.ghosts[k] ? 'ghost' : ''), pic = img(ELEMENT_BY_ID(id));
+        e.append(pic);
+        if (was[k] === id && !info.ghosts[k]) pop(pic, 1.5); // (the rune it waited for has come)
+        return e;
+      });
       const ttl = mk('b', '', info.mode === 'queue' ? '' : info.title); // a queue shows its runes alone; a cast names its spell
       ttl.style.fontSize = info.title.length > 26 ? '14px' : info.title.length > 20 ? '17px' : '20px';
       ttl.style.opacity = info.mode === 'fade' ? '.7' : '1';

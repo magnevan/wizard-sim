@@ -20,8 +20,16 @@ export function capClasses(v: number, limit: number, max: number, rate: number):
   return `${whole < 1 ? ' none' : full ? '' : ' part'}${max === 1 ? ' solo' : ''}${rate > 0 && !full ? ' feed' : ''}`;
 }
 
+/**
+ * The classes for where the regen goes, at `rate` into this key: `want` (a queued rune waits for this element, which takes
+ * all of it), `held` (it waits for another one, so this key stands still), `rich` (the place feeds this element).
+ */
+export function regenSigns(waits: boolean, wanted: boolean, rate: number, fed: number): string {
+  return `${wanted ? ' want' : waits && !(rate > 0) ? ' held' : ''}${fed > 0 ? ' rich' : ''}`;
+}
+
 /** A rune is ready: a flash that settles back from `k` times its size. */
-const pop = (e: HTMLElement, k: number): void => { e.animate([{ transform: `scale(${k})`, filter: 'brightness(2.2)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 380, easing: 'ease-out' }); };
+export const pop = (e: HTMLElement, k: number): void => { e.animate([{ transform: `scale(${k})`, filter: 'brightness(2.2)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 380, easing: 'ease-out' }); };
 
 export class CapView {
   readonly root = mk('div', 'cap');
@@ -40,7 +48,7 @@ export class CapView {
   private pipN = -1;
 
   constructor() {
-    const face = mk('div', 'face', img('cap', 'c-n'), img('cap-down', 'c-d'), img('cap-lit', 'c-l'), mk('div', 'fill', this.fill), this.icon);
+    const face = mk('div', 'face', img('cap', 'c-n'), img('cap-down', 'c-d'), img('cap-lit', 'c-l'), mk('div', 'fill', this.fill), mk('div', 'halo'), this.icon);
     this.root.append(face, this.key, this.pips, this.free);
   }
 
@@ -49,9 +57,9 @@ export class CapView {
     if (element !== this.element) {
       this.element = element;
       this.icon.src = this.icon.src.replace(/[^/]*$/, `${iconOf(element)}.webp`);
-      this.fill.style.setProperty('--fill', FILL_COLOR[element] ?? 'transparent');
+      this.root.style.setProperty('--fill', FILL_COLOR[element] ?? 'transparent');
       this.whole = -1;
-      this.pips.style.filter = PIP_FILTER[element] ?? 'none';
+      this.pips.style.setProperty('--lit', PIP_FILTER[element] ?? 'none');
       this.root.classList.toggle('sigil', element === 'sigil');
     }
     if (letter !== this.letter) { this.letter = letter; this.key.textContent = letter; }

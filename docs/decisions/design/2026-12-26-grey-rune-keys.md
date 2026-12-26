@@ -12,9 +12,9 @@ topic: Menus, UI and onboarding
 - With a rune or more but not a full pool, a faint wash rises towards the next rune.
 - Pips are lit or dark, never part-filled. A pool of one rune shows none: the whole key is its gauge.
 - While you are open, the keys that are filling glow violet and their fills have a violet edge.
+- A queued rune you don't have yet takes all the regen. Its key lights up at the rim in its colour, the other fills stop and turn grey, and the banner shows the rune in grey until it pops in. (It used to blink.)
+- Where the place feeds an element, that element's colour pulses slowly behind its icon, full or not, and its fill and rim are stronger while it fills. The user found the page's first version of this a little too subtle.
 
-**Rejected.** For the fill above one rune: a thin line climbing the key, and a thin bar under the pips.
+**Rejected.** For the fill above one rune: a thin line climbing the key, and a thin bar under the pips. For the rune waited for: the same sign with sparks drawn in from the other keys; the user picked the quiet one.
 
-**Open.** A sign for a queued rune that takes all the regen, and one for a place that feeds an element.
-
-**State.** `client/src/hud-cap.ts` (`capFill`, `capClasses`), `hud-style.ts`, `painted-hud.ts`. A key whose last rune sits in the queue is grey too: there is none left to spend.
+**State.** `client/src/hud-cap.ts` (`capFill`, `capClasses`, `regenSigns`), `hud-style.ts`, `painted-hud.ts`. A key whose last rune sits in the queue is grey too: there is none left to spend. The sim answers which element is waited for and what a place adds (`runesOwed`, `runeFeed` in `world.ts`); only the harbor by its cold store and the ice room feed one today (Cold). Stills: `shot=hud`, with `hudRunes=wait` or `hudRunes=rich`.

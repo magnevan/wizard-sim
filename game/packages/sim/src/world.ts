@@ -602,8 +602,8 @@ export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; 
 export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; lamps: Uint8Array; heat: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
 /** The hour (day.ts): DP slots. */
 export interface Day { pos: Float64Array }
-/** The goblins' ice floes (floes.ts): FL slots; where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
-export interface Floes { state: Int32Array; at: Float64Array; on: Uint8Array; air: Int32Array; toX: Float64Array; toY: Float64Array }
+/** The goblins' ice floes (floes.ts): FL slots; the share of the Fire that melts each floe that it has had, and how far it has melted (0 to 1); where each floe was, from the crystal; and per body the floe it is on plus one, ticks left of its jump ashore, and where that ends. */
+export interface Floes { state: Int32Array; heat: Float64Array; melt: Float64Array; at: Float64Array; on: Uint8Array; air: Int32Array; toX: Float64Array; toY: Float64Array }
 
 /** The haul road's wagons (wagons.ts): WS and WA slots; per body the wagon it pushes, + 1; and per body a bit for each wagon that has run it over. */
 export interface Wagons { state: Int32Array; at: Float64Array; tag: Uint8Array; hit: Uint8Array }

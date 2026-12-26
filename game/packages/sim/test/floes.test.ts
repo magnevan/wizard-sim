@@ -1,7 +1,7 @@
 // The harbor's last fight (floes.ts): goblins drift past the lighthouse on floes, land soaked on a wave, and the road is clear when the last one falls; with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, FL, FLOES, FLOE_PHASE, IS, KIND, LS, MAX_SEATS, T, braces, byStore, cellAt, createWorld, floeAt, floePhase, floeSize, freezeRound, harborFought, hashWorld, iceSite, idles, isWet, lampAt, openWater, restore, rides, roadShut, rousedBy, snapshot, step, thinFrom, waveReach, type World } from '../src';
-import { hands, inputs, put } from './ice-play';
+import { ARCH, BTN, EL, FL, FLOES, FLOE_PHASE, IS, KIND, LS, MAX_SEATS, N_EL, T, braces, castOnFloes, byStore, cellAt, createWorld, floeAt, floeBroke, floePhase, floeSize, floeSunk, freezeRound, harborFought, hashWorld, iceSite, idles, isWet, lampAt, openWater, restore, rides, roadShut, rousedBy, snapshot, step, thinFrom, waveReach, type World } from '../src';
+import { aimAt, begin, casting, hands, inputs, put, rune } from './ice-play';
 import { backOver, floes, from, lastFight, lastInput } from './harbor-play';
 
 /** At the mended lighthouse, nobody having cast Lightning yet. */
@@ -260,5 +260,88 @@ describe('a wizard who comes out to the floes', () => {
     expect(st[FL.in + 1]).toBe(0);
     put(w, 0, ...byStore(w, [-3, 40]));
     expect(run(w, 12, () => st[FL.in + 1] > 0)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('Fire on a floe', () => {
+  const crew = (w: World, k: number): number[] => theirs(w).filter((i) => w.floes!.on[i] === k + 1);
+  /** Floe k waiting off the quay, seat 0 (and friends) on the quay 13 u from it; `hold` keeps them unhurt and it waiting. */
+  const waiting = (k: number, n = 1): { w: World; hold: () => void } => {
+    const w = floes(n), st = w.floes!.state, spot = byStore(w, [-15, [41, 23, 15][k]]);
+    const hold = (): void => { whole(w); for (let s = 0; s < n; s++) put(w, s, spot[0], spot[1] + s * 1.5); st[FL.waited] = 0; for (let j = 0; j < 3; j++) if (!floeBroke(w, j)) st[FL.in + j] = 0; };
+    while (st[FL.t] < T(k === 2 ? 34 : 28)) { hold(); step(w, inputs({})); }
+    return { w, hold };
+  };
+  /** Seat 0 places one Fire after another on floe k: casts until it broke, or -1. */
+  const burn = (w: World, k: number, hold: () => void, el: number = EL.fire): number => {
+    const h = hands(); let casts = 0;
+    for (let t = 0; t < T(12) && !floeBroke(w, k); t++) {
+      hold();
+      const c = casting(h);
+      if (!c && rune(w, 0, el) >= 1) { begin(h, el, BTN.area, 6); casts++; }
+      step(w, inputs({ 0: { ...aimAt(w, 0, ...byStore(w, floeAt(w, k)!)), ...c } }));
+    }
+    return floeBroke(w, k) ? casts : -1;
+  };
+  const spell = (by: Partial<Record<number, number>>): Uint8Array => { const c = new Uint8Array(N_EL); for (const [e, n] of Object.entries(by)) c[+e - 1] = n!; return c; };
+
+  it.each([0, 2])('melts it in three casts from the quay, and it takes down whoever is on it (%i)', (k) => {
+    const { w, hold } = waiting(k), size = floeSize(w, k), on = crew(w, k);
+    expect(burn(w, k, hold)).toBe(3);
+    expect(floeSize(w, k)).toBeCloseTo(size * (1 - FLOES.shrinks));
+    // nobody has been squeezed off it
+    expect(crew(w, k)).toEqual(on); expect(on.every((i) => braces(w, i))).toBe(true);
+    run(w, FLOES.goes + 0.1, hold);
+    expect(crew(w, k)).toEqual([]); expect(on.every((i) => w.bodies.kind[i] === KIND.none)).toBe(true); expect(floeAt(w, k)).toBeUndefined();
+  });
+
+  it('is only Fire: Water, Cold, steam and healing Fire leave it whole, and a flame held on it melts it by and by', () => {
+    const { w } = waiting(0), all = (): boolean => true, heat = w.floes!.heat;
+    for (const c of [spell({ [EL.water]: 3 }), spell({ [EL.cold]: 3 }), spell({ [EL.fire]: 2, [EL.water]: 1 }), spell({ [EL.fire]: 2, [EL.life]: 1 })]) castOnFloes(w, c, 0, all);
+    expect([...heat]).toEqual([0, 0, 0]);
+    castOnFloes(w, spell({ [EL.fire]: 1 }), 0, all, 0.1);
+    expect(heat[0]).toBeCloseTo(0.1 / 3);
+  });
+
+  it('takes more of it for a party', () => { const { w } = waiting(0, 4); castOnFloes(w, spell({ [EL.fire]: 1 }), 0, () => true); expect(w.floes!.heat[0]).toBeCloseTo(1 / 6); });
+
+  it('keeps even a full crew aboard while it shrinks', () => {
+    const { w, hold } = waiting(2, 4), on = crew(w, 2);
+    expect(on.length).toBe(10); w.floes!.heat[2] = 1; run(w, FLOES.thaws + 0.1, hold);
+    expect(floeBroke(w, 2)).toBe(true); expect(crew(w, 2)).toEqual(on);
+  });
+
+  it('does nothing for goblins who have jumped', () => {
+    const w = floes(1); put(w, 0, ...byStore(w, [-3, 40]));
+    run(w, 60, () => { whole(w); return theirs(w, 3).length === 4; });
+    castOnFloes(w, spell({ [EL.fire]: 5 }), 0, () => true); run(w, 0.5, () => whole(w));
+    expect(w.floes!.heat[0]).toBe(0); expect(theirs(w, 3)).toHaveLength(4);
+  });
+
+  it.each([[1, 'as they wait'], [4, 'as they wait'], [1, 'as they drift by'], [1, 'as they come in']] as const)('wins the fight and opens the road with all three melted (%i, %s)', (n, when) => {
+    const w = floes(n), st = w.floes!.state;
+    for (let s = 0; s < n; s++) put(w, s, ...byStore(w, [-3, 40 - s]));
+    let ashore = 0;
+    run(w, 90, () => {
+      whole(w); ashore = Math.max(ashore, theirs(w, 3).length);
+      for (let k = 0; k < 3; k++) if (floeAt(w, k) && (when === 'as they drift by' || (when === 'as they wait' ? st[FL.t] > T(34) : st[FL.in + k] > 0))) w.floes!.heat[k] = 1;
+      if (when === 'as they wait' && st[FL.t] <= T(34)) { st[FL.waited] = 0; st[FL.in] = 0; }
+      return floePhase(w) === FLOE_PHASE.won;
+    });
+    expect(floePhase(w)).toBe(FLOE_PHASE.won); expect(ashore).toBe(0);
+    run(w, 6, () => whole(w)); expect(roadShut(w)).toBe(false); expect([0, 1, 2].map((k) => floeSunk(w, k))).toEqual([1, 1, 1]);
+  });
+
+  it('that melts the last before its turn leaves the others to come as ever', () => {
+    const { w, hold } = waiting(2), st = w.floes!.state; w.floes!.heat[2] = 1; run(w, FLOES.thaws + FLOES.goes + 0.2, hold);
+    expect(floeAt(w, 2)).toBeUndefined(); expect(st[FL.gap]).toBeGreaterThanOrEqual(T(999));
+    put(w, 0, ...byStore(w, [-3, 40]));
+    expect(run(w, 90, () => { whole(w); for (const i of theirs(w, 3)) w.bodies.hp[i] = 0; return floePhase(w) === FLOE_PHASE.won; })).toBeGreaterThan(5);
+  });
+
+  it('plays on the same from a snapshot as it melts and goes under', () => {
+    const { w, hold } = waiting(0); w.floes!.heat[0] = 1; run(w, FLOES.thaws / 2, hold);
+    const s = snapshot(w); run(w, 3, hold); const then = hashWorld(w);
+    restore(w, s); run(w, 3, hold); expect(hashWorld(w)).toBe(then);
   });
 });

@@ -1,0 +1,35 @@
+diff --git a/game/scripts/walk-spikes.mjs b/game/scripts/walk-spikes.mjs
+index a7c16d7c8..81d24b095 100644
+--- a/game/scripts/walk-spikes.mjs
++++ b/game/scripts/walk-spikes.mjs
+@@ -17,7 +17,7 @@ const once = arg('walks', 'S,A,B,C,D,E').split(',').flatMap((k) => { if (!paths[
+ const route = Array.from({ length: Number(arg('times', '1')) }, () => once).flat();
+ if (!process.argv.includes('--nobuild') && spawnSync('npm', ['run', 'build'], { cwd: new URL('..', import.meta.url), shell: true, stdio: 'ignore' }).status) throw new Error('the build failed');
+ 
+-const stop = await startPreview();
++const stop = process.env.WALK_URL ? async () => {} : await startPreview();
+ const browser = await launchChrome({
+   headless: true, protocolTimeout: 1800000,
+   args: [...(gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), `--window-size=${width},${height}`],
+@@ -26,7 +26,7 @@ try {
+   const p = await browser.newPage();
+   p.on('pageerror', (e) => { console.log('page error:', e.message); process.exitCode = 1; });
+   await p.setViewport({ width, height });
+-  await p.goto(`${ROOT}?timerloop=1${gpu ? '' : '&shadows=low&msaa=0'}${arg('query') ? `&${arg('query')}` : ''}#${arg('room', 'opening')}`);
++  await p.goto(`${process.env.WALK_URL || ROOT}?timerloop=1${gpu ? '' : '&shadows=low&msaa=0'}${arg('query') ? `&${arg('query')}` : ''}#${arg('room', 'opening')}`);
+   await p.waitForFunction(() => !!window.wizardSim?.spikes && !window.wizardSim.view.busy, { timeout: 900000, polling: 200 });
+   const r = await p.evaluate((route, speed, step) => new Promise((done) => {
+     const g = window.wizardSim, draw = g.view.draw.bind(g.view), t0 = performance.now(), walls = [];
+@@ -45,10 +45,10 @@ try {
+       g.view.draw = draw;
+       walls.sort((m, n) => m - n);
+       // (the browser's own account of the last long frames comes a moment later)
+-      setTimeout(() => done({ frames, secs: (now - t0) / 1000, p50: walls[walls.length >> 1], p99: walls[Math.floor(walls.length * 0.99)], text: g.spikes.text(), gpu: window.__bench.gpu().renderer }), 1500);
++      setTimeout(() => done({ opened: performance.timeOrigin, frames, secs: (now - t0) / 1000, p50: walls[walls.length >> 1], p99: walls[Math.floor(walls.length * 0.99)], text: g.spikes.text(), gpu: window.__bench.gpu().renderer }), 1500);
+     };
+   }), route, Number(arg('speed', '11')), gpu ? 0 : Number(arg('step', '2')));
+-  const out = `${r.gpu}\n${r.frames} frames in ${r.secs.toFixed(0)} s, usually ${r.p50.toFixed(0)} ms, one in a hundred over ${r.p99.toFixed(0)} ms\n${r.text}`;
++  const out = `${r.gpu}\npage opened ${new Date(r.opened).toISOString()} (epoch ms ${Math.round(r.opened)})\n${r.frames} frames in ${r.secs.toFixed(0)} s, usually ${r.p50.toFixed(0)} ms, one in a hundred over ${r.p99.toFixed(0)} ms\n${r.text}`;
+   console.log(out);
+   if (arg('out')) writeFileSync(arg('out'), out);
+ } finally { await browser.close(); await stop(); }

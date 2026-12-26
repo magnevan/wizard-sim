@@ -1,0 +1,29 @@
+file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/common/CallbackRegistry.js:88
+            this._reject(callback, new TargetCloseError('Target closed'));
+                                   ^
+
+TargetCloseError: Protocol error (Runtime.callFunctionOn): Target closed
+    at CallbackRegistry.clear (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/common/CallbackRegistry.js:88:36)
+    at CdpCDPSession.onClosed (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/CdpSession.js:121:25)
+    at #onClose (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/Connection.js:217:21)
+    at WebSocket.<anonymous> (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/node/NodeWebSocketTransport.js:61:30)
+    at callListener (C:\Users\mvikj\Code\magicka-toy\.claude\worktrees\basin-lag\game\node_modules\ws\lib\event-target.js:290:14)
+    at WebSocket.onClose (C:\Users\mvikj\Code\magicka-toy\.claude\worktrees\basin-lag\game\node_modules\ws\lib\event-target.js:220:9)
+    at WebSocket.emit (node:events:518:28)
+    at WebSocket.emitClose (C:\Users\mvikj\Code\magicka-toy\.claude\worktrees\basin-lag\game\node_modules\ws\lib\websocket.js:292:10)
+    at Receiver.receiverOnFinish (C:\Users\mvikj\Code\magicka-toy\.claude\worktrees\basin-lag\game\node_modules\ws\lib\websocket.js:1247:20)
+    at Receiver.emit (node:events:518:28) {
+  cause: ProtocolError
+      at <instance_members_initializer> (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/common/CallbackRegistry.js:108:14)
+      at new Callback (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/common/CallbackRegistry.js:112:16)
+      at CallbackRegistry.create (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/common/CallbackRegistry.js:27:26)
+      at Connection._rawSend (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/Connection.js:125:26)
+      at CdpCDPSession.send (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/CdpSession.js:72:14)
+      at #evaluate (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/ExecutionContext.js:374:50)
+      at ExecutionContext.evaluate (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/ExecutionContext.js:288:36)
+      at IsolatedWorld.evaluate (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/cdp/IsolatedWorld.js:104:30)
+      at CdpFrame.evaluate (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:364:43)
+      at CdpFrame.<anonymous> (file:///C:/Users/mvikj/Code/magicka-toy/.claude/worktrees/basin-lag/game/node_modules/puppeteer-core/lib/puppeteer/util/decorators.js:101:27)
+}
+
+Node.js v22.14.0

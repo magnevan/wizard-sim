@@ -1,0 +1,75 @@
+{"renderer":"ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)","timerQueries":true,"size":[1920,1200]}
+pin {
+ "counts": {},
+ "calls": 279,
+ "tris": 630673,
+ "groups": {
+  "statuses.burn#3984 x1": 14.93,
+  "floor.gas>#1017 x1": 7.11,
+  "floor.gas>#1018 x1": 6.47,
+  "floor.bed#1016 x1": 6.31,
+  "floor.gas>#1019 x1": 5.32,
+  "?#1551 x1": 0.54,
+  "?#3053 x1": 0.36,
+  "battery>#4103 x1": 0.36,
+  "torchbearers.flame#3996 x1": 0.19,
+  "battery>#4095 x1": 0.17,
+  "floor.embers#1027 x1": 0.11,
+  "missile.frost.chunks#682 x1": 0.1,
+  "?#3994 x1": 0.04,
+  "torchbearers.trail#3998 x1": -0.01
+ },
+ "cats": {
+  "foliage": -1.05,
+  "water": -1.01,
+  "ground": 14.11,
+  "bodies": -2.16,
+  "props": -0.91,
+  "effects": 36.99,
+  "buildings": -0.75,
+  "shadows": -0.57
+ },
+ "roots": 3,
+ "surfFire": 377,
+ "ms": 72.79999999701977,
+ "cpu": 18.69999998807907,
+ "all effect shaders": 37.81,
+ "drawCpu": 33.89999997615814
+}
+by the fire {
+ "counts": {},
+ "calls": 318,
+ "tris": 799773,
+ "groups": {
+  "floor.gas>#1017 x1": 87.32,
+  "statuses.burn#3984 x1": 71.08,
+  "floor.bed#1016 x1": 12.83,
+  "floor.gas>#1018 x1": 5.36,
+  "floor.gas>#1019 x1": 2.76,
+  "?#3994 x1": 1.81,
+  "missile.water.ball#702 x1": 0.96,
+  "missile.ice.arrow#746 x1": 0.81,
+  "battery>#4111 x1": 0.69,
+  "torchbearers.trail#3998 x1": 0.63,
+  "missile.frost.chunks#682 x1": 0.44,
+  "torchbearers.steam#3997 x1": 0.43,
+  "ward.mirror#4247 x1": 0.35,
+  "battery>#4119 x1": -0.04
+ },
+ "cats": {
+  "foliage": -2.61,
+  "water": -3.53,
+  "ground": 5.56,
+  "bodies": -6.01,
+  "props": -2.08,
+  "effects": 182.16,
+  "buildings": -4.8,
+  "shadows": -2.02
+ },
+ "roots": 3,
+ "surfFire": 377,
+ "ms": 220.14999999850988,
+ "cpu": 18.400000035762787,
+ "all effect shaders": 180.51,
+ "drawCpu": 27.899999976158142
+}

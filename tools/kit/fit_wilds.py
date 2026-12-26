@@ -14,6 +14,9 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import big_models  # noqa: E402
+
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'content', 'generated', 'meshy', 'kit')
 # name in the kit: (source, turn about the upright in degrees, the measure that is given ('y' height, 'x' width), u)
 FIT = {
@@ -128,3 +131,4 @@ if __name__ == '__main__':
     if len(sys.argv) != 2: sys.exit(__doc__)
     for name in FIT:
         if os.path.exists(os.path.join(sys.argv[1], FIT[name][0] + '.glb')): fit(name, sys.argv[1])
+    big_models.tell(FIT)

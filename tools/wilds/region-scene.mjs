@@ -53,10 +53,20 @@ for (const r of piece.roads.map((i) => L.roads[i]).sort((a, b) => length(b.pts) 
   }
   if (run.length) close(ends[1]);
 }
-const wetAt = (x, y) => Math.min(L.lerpAt(L.riverD, x, y), L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6;
+/** u round a village's middle that stay dry, and u from there within which a stream is bent to pass outside them: people build beside water, not on it. */
+const HUB = Math.max(...['village', 'taken', 'besieged'].map((p) => PLACES[p].r)) + 10, BENT = HUB * 2.4, squeeze = BENT / (BENT - HUB);
+const bending = (x, y) => nodes.find((n) => village.has(n.place) && dist(at2(n), [x, y]) < BENT);
+/** Is there water here? Near a village that is what lay further in before its streams were bent, and as wide as it was. */
+const wetAt = (x, y) => {
+  const n = bending(x, y), r = n ? dist(at2(n), [x, y]) : 0, k = n ? Math.max(0, r - HUB) * squeeze / (r || 1) : 1, p = n ? [n.x + (x - n.x) * k, n.y + (y - n.y) * k] : [x, y];
+  if (n && r < HUB) return false;
+  return Math.min(L.lerpAt(L.riverD, ...p) - (n ? L.lerpAt(L.riverW, ...p) * (squeeze - 1) : 0), L.lerpAt(L.lakeD, ...p), L.lerpAt(L.seaD, ...p)) < 0.6 * (n ? squeeze : 1);
+};
+/** Where a point of a stream lies once it is bent. */
+const bent = ([x, y]) => { const n = bending(x, y); if (!n) return [x, y]; const r = dist(at2(n), [x, y]) || 0.01, k = (HUB + r / squeeze) / r; return [n.x + (x - n.x) * k, n.y + (y - n.y) * k]; };
 const ends = (n) => edges.filter((e) => e.a === n || e.b === n);
 // where the party comes in: the end of a road, or else a quiet place, as far from the big village as there is
-const big = nodes.find((n) => n.place === 1) ?? nodes.find((n) => village.has(n.place)), start = nodes.filter((n) => n.place !== undefined && !village.has(n.place)).sort((a, b) => dist(at2(b), at2(big)) - dist(at2(a), at2(big)))[0];
+const big = nodes.find((n) => n.place === 1) ?? nodes.find((n) => village.has(n.place)), start = nodes.filter((n) => n.place !== undefined && !village.has(n.place) && ends(n).length).sort((a, b) => dist(at2(b), at2(big)) - dist(at2(a), at2(big)))[0];
 /** u by road from the start to every crossing; and every road runs away from it, so a stop's low side is the one the party is likely to come from. */
 function measure() {
   for (const n of nodes) n.far = n === start ? 0 : Infinity;
@@ -105,7 +115,7 @@ for (const camp of TRACKS) {
     if (long < 110 || long > 300) continue;
     const line = Array.from({ length: 21 }, (_, k) => [a.p[0] + ((b.p[0] - a.p[0]) * k) / 20, a.p[1] + ((b.p[1] - a.p[1]) * k) / 20]), mid = line[10];
     const near = (p) => { let d = Infinity; for (const e of edges) for (let i = 0; i < e.pts.length; i += 3) d = Math.min(d, dist(e.pts[i], p)); return d; };
-    if (wetAt(...mid) || line.filter((p) => wetAt(...p)).length > 1 || villages.some((n) => line.some((p) => dist(at2(n), p) < 74))) continue;
+    if (Array.from({ length: 16 }, (_, k) => [PLACES[camp].r + 8, (PLACES[camp].r + 8) / 2].map((r) => [mid[0] + r * Math.cos(k * Math.PI / 8), mid[1] + r * Math.sin(k * Math.PI / 8)])).flat().concat([mid]).some((p) => wetAt(...p)) || line.filter((p) => wetAt(...p)).length > 1 || villages.some((n) => line.some((p) => dist(at2(n), p) < 74))) continue;
     const off = near(mid);
     if (off < 46 || [4, 7, 13, 16].some((k) => near(line[k]) < 17)) continue;
     const score = Math.min(off, 80) - long * 0.12;
@@ -130,7 +140,7 @@ ground = (([...all.map((p) => zAt(...p))].sort((a, b) => a - b)[Math.floor(all.l
 /** Shelves a road of so many points can climb between its ends, and u between two ramps. */
 const GAP = LEN + 34, endOf = (n) => LEN / 2 + (village.has(n.place) ? PLACES.village.r + 12 : 26);
 for (const e of edges) {
-  const last = e.pts.length - 1, wet = e.pts.map((p) => wetAt(...p)), dry = (i) => { for (let k = i - 12; k <= i + 12; k++) if (wet[k]) return false; return true; };
+  const last = e.pts.length - 1, wet = e.pts.map((p) => wetAt(...p)), dry = (i) => { for (let k = i - 17; k <= i + 17; k++) if (wet[k]) return false; return true; };
   // (a camp's middle is level, and so is a bridge; and beside a ramp there is no room for another road)
   const others = edges.filter((o) => o !== e).flatMap((o) => o.pts), alone = (p) => !others.some((q) => Math.abs(q[0] - p[0]) < 24 && Math.abs(q[1] - p[1]) < 24);
   e.free = e.out ? [] : e.pts.flatMap((_, i) => (i * 2 > endOf(e.a) && (last - i) * 2 > endOf(e.b) && dry(i) && alone(e.pts[i]) && !e.pts.some((q, k) => Math.abs(k - i) > 12 && dist(q, e.pts[i]) < 19) && (!e.track || Math.abs(i - last / 2) * 2 > 22 + LEN / 2 + 8) ? [i] : []));
@@ -186,7 +196,7 @@ const spots = [], spotOn = (id, e, i, more = {}) => {
   return { id, ...s, i, e, far: e.a.far + i * 2, level: e.level[i], ux, uy, nx: uy * side, ny: -ux * side, x: x + uy * side * s.off, y: y - ux * side * s.off, on: [x, y] };
 };
 // the villages, each at the end of the way there from the start
-const HUBS = ['village', 'taken', 'besieged'], hubs = nodes.filter((n) => village.has(n.place)).sort((a, b) => (b === big) - (a === big) || a.far - b.far).slice(0, 3).map((n, k) => {
+const HUBS = ['village', 'taken', 'besieged'], hubs = nodes.filter((n) => village.has(n.place) && ends(n).some((q) => !q.track)).sort((a, b) => (b === big) - (a === big) || a.far - b.far).slice(0, 3).map((n, k) => {
   const e = ends(n).filter((q) => !q.track).sort((a, b) => (b.b === n) - (a.b === n) || b.pts.length - a.pts.length)[0];
   if (e.b !== n) { [e.a, e.b] = [e.b, e.a]; e.pts.reverse(); e.level.reverse(); for (const r of e.ramps) { r.i = e.pts.length - 1 - r.i; [r.from, r.to] = [r.to, r.from]; r.s = -r.s; } for (const d of decks) if (d.e === e) { d.i = e.pts.length - 1 - d.i; d.s = -d.s; } }
   return { ...spotOn(HUBS[k], e, e.pts.length - 1), node: n, own: village.get(n.place) };
@@ -285,7 +295,7 @@ for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 
 }
 // what the party can't get to is not open ground: from the start, over level ground and the ramps
 {
-  const seen = new Uint8Array(N), at0 = id(...cell(...edges.find((e) => e.a === start).pts[4])), stack = [at0], ramp = new Uint8Array(N);
+  const seen = new Uint8Array(N), first = edges.find((e) => e.a === start) ?? edges.find((e) => e.b === start), at0 = id(...cell(...first.pts.at(first.a === start ? 4 : -5))), stack = [at0], ramp = new Uint8Array(N);
   for (const f of flights) { const [[a, b], [c, d]] = f.head; for (let j = Math.floor(Math.min(b, d)) - 9; j <= Math.max(b, d) + 9; j++) for (let i = Math.floor(Math.min(a, c)) - 9; i <= Math.max(a, c) + 9; i++) if (i >= 0 && j >= 0 && i <= W && j <= H && kind[id(i, j)] === 'R') ramp[id(i, j)] = 1; }
   for (const d of decks) d.on = true;
   seen[at0] = 1;
@@ -332,7 +342,7 @@ for (let q = flights.length - 1; q >= ramps.length; q--) {
 /** u from open ground within which that shows; u of a stream that may be missing (a ramp's foot, a ford); u of a stream by its spring, or beside the one it runs into, that are left alone. */
 const SHOWS = 18, DRY = 8, ENDS = 40;
 {
-  const lines = L.streams.map((s) => evenly(s.pts, 2).map(([x, y]) => { const [i, j] = cell(x, y), k = id(i, j); return { x, y, shows: inner(k) && x > x0 && y > y0 && x < x0 + W * G && y < y0 + H * G && openD[k] < SHOWS, water: [k, k - 1, k + 1, k - W - 1, k + W + 1].some((q) => kind[q] === 'W' || kind[q] === 'D') }; }));
+  const lines = L.streams.map((s) => evenly(evenly(s.pts, 2).map(bent), 2).map(([x, y]) => { const [i, j] = cell(x, y), k = id(i, j); return { x, y, shows: inner(k) && x > x0 && y > y0 && x < x0 + W * G && y < y0 + H * G && openD[k] < SHOWS, water: [k, k - 1, k + 1, k - W - 1, k + W + 1].some((q) => kind[q] === 'W' || kind[q] === 'D') }; }));
   for (const [n, line] of lines.entries()) {
     const born = L.streams[n].spring && line[line.length - 1].water ? ENDS / 2 : 0;
     for (let i = 0, dry = 0; i < line.length - born; i++) { dry = line[i].shows && !line[i].water ? dry + 1 : 0; if (dry * 2 > DRY) throw new Error(`a stream stops in the open at ${Math.round(line[i].x)}, ${Math.round(line[i].y)}`); }

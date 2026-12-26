@@ -9,5 +9,6 @@
   "weights": { "count": [4, 6], "tints": ["#cfc4aa", "#bdb299", "#d9cfb8"] }, "flowers": ["#8d6f96", "#a585a8", "#efe8d2", "#7a5f86"]
  },
  "openings": { "casing": 0.16, "tints": ["#6f5236", "#7d5e3e"], "window": "square", "shutters": "none", "lit": 0.75, "door": ["#6a4c30", "#5c4129", "#755536"] },
- "chimney": { "size": [0.45, 0.32], "proud": 0.09, "uneven": 1.6, "worn": 0.05, "tints": ["#ded3ba", "#cdc1a6", "#e6dcc6"] }
+ "chimney": { "size": [0.45, 0.32], "proud": 0.09, "uneven": 1.6, "worn": 0.05, "tints": ["#ded3ba", "#cdc1a6", "#e6dcc6"] },
+ "yard": { "wood": 0.25, "lean": 0.1, "bark": ["#7d6a50", "#6c5a43"], "ends": ["#cbb084"], "stones": 1.0, "moss": ["#7f8a3c", "#6f7a33"] }
 }

@@ -1,0 +1,96 @@
+/**
+ * What gathers at a house's foot in its look (looks.ts `yard`): firewood stacked along a blind stretch of wall or in an
+ * open shed, boards leaning on it, stones half sunk in the ground beside it, moss on them and mushrooms between. So a
+ * house looks lived in and stood there a while, not set down on the grass. Drawn only, like everything a look adds: a
+ * wizard walks up to the wall as before, so nothing here reaches far from it.
+ * why: code/2026-12-26-a-houses-foot
+ */
+import { add, boulder, colour, dice, dot, log, beam, mix, shade, unit, type Rnd, type Site, type Wall } from './dress';
+import type { Look } from './looks';
+import type { Face, V3 } from './model';
+
+/** The tallest a stack of firewood stands, how far it comes out from the wall's dressing, and the shortest stretch it fills (m). */
+const STACK = { tall: 0.8, deep: 0.34, least: 1.3 };
+export type Foot = { wood: Face[]; rough: Face[]; turf: Face[] };
+
+/** Firewood against a wall from t0 to t1, `out` metres off it, its cut ends showing: rows in each other's gaps, stepping in as they rise. */
+function stack(w: Wall, t0: number, t1: number, tall: number, out: number, deep: number, tints: string[], ends: string[], rnd: Rnd): Face[] {
+  const faces: Face[] = [], r = 0.085, rows = Math.max(2, Math.round(tall / (r * 1.75)));
+  for (let k = 0; k < rows; k++) {
+    // (each end falls away in its own steps, so no two stacks have one outline)
+    const n = Math.floor((t1 - t0) / (r * 2)) - k * 0.5, lo = t0 + r * (1 + k), miss = k > rows - 3 ? 0.18 : 0.03;
+    for (let j = 0; j < n - k * 0.5; j++) {
+      if (rnd() < miss && k) continue;
+      const t = lo + j * r * 2, z = r + k * r * 1.75, q = r * (0.82 + rnd() * 0.3), reach = deep * (0.85 + rnd() * 0.3), tint = shade(tints, 'wood', rnd, 0.2);
+      // (its far end stands against the wall, and inside the stack only its cut end shows, so the rest is left out)
+      const inside = k < rows - 3 && j > 0 && j + 1 < n - k * 0.5;
+      const all = log(w.at(t, z, out - 0.05), w.at(t + (rnd() - 0.5) * 0.03, z + (rnd() - 0.5) * 0.02, out + reach), q, tint, shade(ends, 'wood', rnd, 0.14), rnd);
+      faces.push(...all.filter((f) => f.pts.length > 4 ? dot(f.out, [w.n[0], w.n[1], 0]) > 0 : !inside && f.out[2] > -0.5));
+    }
+  }
+  return faces;
+}
+/** One mushroom on the ground at `c`, its cap `r` across the middle. */
+function mushroom(c: V3, r: number, cap: V3, stem: V3): Face[] {
+  const N = 7, out: Face[] = [], tall = r * 1.5, ring = (f: number, z: number, k: number): V3 => { const a = (2 * Math.PI * k) / N; return add(c, [[Math.cos(a), Math.sin(a), 0], r * f], [[0, 0, 1], z]); };
+  for (let k = 0; k < N; k++) {
+    const a = (2 * Math.PI * (k + 0.5)) / N, o: V3 = [Math.cos(a), Math.sin(a), 0];
+    out.push({ pts: [ring(0.36, -0.03, k), ring(0.36, -0.03, k + 1), ring(0.28, tall, k + 1), ring(0.28, tall, k)], out: o, tint: stem });
+    out.push({ pts: [ring(1, tall, k), ring(1, tall, k + 1), ring(0.62, tall + r * 0.55, k + 1), ring(0.62, tall + r * 0.55, k)], out: unit([o[0], o[1], 0.7]), tint: cap });
+    out.push({ pts: [ring(0.62, tall + r * 0.55, k), ring(0.62, tall + r * 0.55, k + 1), add(c, [[0, 0, 1], tall + r * 0.75])], out: unit([o[0] * 0.3, o[1] * 0.3, 1]), tint: mix(cap, [1, 1, 1], 0.08) });
+  }
+  return out;
+}
+
+/**
+ * Everything at the foot of one volume that stands on the ground. `proud`: how far its walls' dressing stands out;
+ * `open`: its walls with no wall in them (an open shed's), by index.
+ */
+export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<number>, seed: string): Foot {
+  const y = look.yard, o: Foot = { wood: [], rough: [], turf: [] };
+  if (!y) return o;
+  const rnd = dice(`${seed}/yard`), base = s.v.base, out = Math.max(proud, look.foot ? look.foot.proud : 0), logsOf = look.walls.kind === 'logs' ? look.walls : null, bark = y.bark, ends = logsOf?.ends ?? y.ends;
+  const taken = s.walls.map((): [number, number][] => []), clear = (w: Wall, t: number, by: number) => t > by && t < w.len - by && taken[w.i].every(([a, b]) => t < a - by || t > b + by) && s.free(w, base + 0.02, base + 0.5, 0.25).some(([a, b]) => a <= t - by && b >= t + by);
+  if (open.size) {
+    // an open shed keeps its wood dry inside, along the wall it has at its back
+    const back = s.walls.filter((w) => !open.has(w.i)).sort((a, b) => b.len - a.len)[0], thick = s.v.arcade?.thick ?? 0;
+    if (back) {
+      const inner: Wall = { ...back, n: [-back.n[0], -back.n[1]], at: (t, z, by = 0) => back.at(t, z, -thick - by) }, wide = back.len - thick * 2;
+      o.wood.push(...stack(inner, thick + 0.12, thick + wide * (0.55 + rnd() * 0.4), 0.95, 0.06, 0.5, bark, ends, rnd));
+    }
+  } else {
+    // firewood under the eaves, on the longest blind stretches, the house's front before its back; under a window it stops at the sill
+    let left = rnd() < y.wood ? (rnd() < 0.35 ? 2 : 1) : 0;
+    const runs = s.walls.flatMap((w) => s.free(w, base + 0.02, base + STACK.tall + 0.05, 0.3).map(([a, b]) => ({ w, a: Math.max(a, 0.3), b: Math.min(b, w.len - 0.3) }))).filter((x) => x.b - x.a > STACK.least).sort((p, q) => q.b - q.a - (p.b - p.a) + (q.w.n[1] - p.w.n[1]) * 0.8 + (rnd() - 0.5) * 1.5);
+    for (const { w, a, b } of runs) {
+      if (!left) break;
+      const long = Math.min(b - a, 1.3 + rnd() * 1.4), from = rnd() < 0.5 ? a : b - long;
+      o.wood.push(...stack(w, from, from + long, STACK.tall * (0.65 + rnd() * 0.35), out, STACK.deep, bark, ends, rnd));
+      taken[w.i].push([from, from + long]); left--;
+    }
+    // boards and poles leaning on the wall, clear of its windows and their open shutters
+    for (const w of s.walls) {
+      if (rnd() > y.lean) continue;
+      const t = 0.5 + rnd() * (w.len - 1), tall = Math.min(1.9, (s.v.top - base) * 0.68);
+      if (!clear(w, t, 0.35) || !s.free(w, base + 0.1, base + tall, look.openings.shutters === 'none' ? 0.05 : 0.5).some(([a, b]) => a <= t - 0.4 && b >= t + 0.4)) continue;
+      const n = 2 + Math.floor(rnd() * 2);
+      for (let k = 0; k < n; k++) { const x = t + (k - (n - 1) / 2) * 0.2, up = tall * (0.75 + rnd() * 0.25), wo: V3 = unit([w.n[0], w.n[1], 0.25]); o.wood.push(...beam(w.at(x + (rnd() - 0.5) * 0.12, base - 0.03, out + 0.32 + rnd() * 0.08), w.at(x + (rnd() - 0.5) * 0.25, base + up, out + 0.05 + k * 0.03), 0.13 + rnd() * 0.05, 0.045, wo, shade(bark, 'wood', rnd, 0.2), rnd)); }
+      taken[w.i].push([t - 0.4, t + 0.4]);
+    }
+  }
+  // stones half sunk along the wall, most of them near its corners, with moss on them and mushrooms beside
+  for (const w of s.walls) {
+    if (open.has(w.i)) continue;
+    for (let k = Math.round(w.len * y.stones); k > 0; k--) {
+      const near = rnd() < 0.55, t = near ? (rnd() < 0.5 ? 0 : w.len) + (rnd() - 0.5) * 0.7 : rnd() * w.len, size = 0.1 + rnd() * rnd() * 0.24, by = Math.min(w.len, Math.max(0, t));
+      if (!(near && !taken[w.i].some(([a, b]) => by > a - 0.4 && by < b + 0.4) ? s.free(w, base + 0.02, base + 0.5, 0.3).some(([a, b]) => by >= a - 0.01 && by <= b + 0.01) : clear(w, t, 0.2))) continue;
+      const c = w.at(t, base + size * 0.12, out + size * 0.55 + rnd() * 0.16);
+      o.rough.push(...boulder(c, size, shade((look.foot ?? look.chimney).tints, 'rough', rnd), rnd).rough);
+      if (y.moss && rnd() < 0.6) o.turf.push(...boulder(add(c, [[0, 0, 1], size * 0.16], [[w.n[0], w.n[1], 0], -size * 0.1]), size * 0.86, shade(y.moss, 'turf', rnd), rnd).rough.filter((f) => f.pts.length > 3 || f.pts.some((p) => p[2] > c[2] + size * 0.2)));
+      if (!y.mushrooms || rnd() > 0.55) continue;
+      const cap = shade(y.mushrooms, 'wood', rnd, 0.1), stem = colour('#e9dcc0', 'wood');
+      for (let j = 2 + Math.floor(rnd() * 4); j > 0; j--) { const g = w.at(t + (rnd() - 0.5) * (size + 0.45), base, out + 0.06 + rnd() * 0.42); if (Math.hypot(g[0] - c[0], g[1] - c[1]) > size * 1.15) o.wood.push(...mushroom(g, 0.05 + rnd() * 0.07, cap, stem)); }
+    }
+  }
+  return o;
+}

@@ -10,5 +10,6 @@
   "moss": { "share": 0.4, "tints": ["#6f7a35"] }, "ridge": "none"
  },
  "openings": { "casing": 0.13, "tints": ["#4d3423", "#412b1d"], "window": "square", "shutters": "open", "shutterTints": ["#6b4a30", "#5d3f29"], "lit": 0.7, "door": ["#5d3d26", "#50341f", "#68462c"] },
- "chimney": { "size": [0.42, 0.28], "proud": 0.08, "tints": ["#857f73", "#756f66", "#968f80"] }
+ "chimney": { "size": [0.42, 0.28], "proud": 0.08, "tints": ["#857f73", "#756f66", "#968f80"] },
+ "yard": { "wood": 0.7, "lean": 0.25, "bark": ["#7a5a3c", "#694c32", "#8a6845"], "ends": ["#d0a36a", "#bf9159"], "stones": 0.6 }
 }

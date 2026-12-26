@@ -1,6 +1,7 @@
 /**
- * The fire in the middle of a goblin camp in the wilds (the room's marker `fire`): two more logs laid across the one the scene
- * stands there, and the flames, smoke and glow the burning yard uses. It only burns: nothing in the sim knows of it.
+ * The fires people have lit in the wilds (the room's markers `fire` and `fire-0` on): two more logs laid across the one the scene
+ * stands there, and the flames, smoke and glow the burning yard uses. Only the one nearest the picture's middle is drawn: they lie
+ * further apart than a screen. They only burn: nothing in the sim knows of them.
  */
 import * as THREE from 'three';
 import { markerOf, type World } from '@wizard-sim/sim';
@@ -14,6 +15,8 @@ import { MAX } from './fx/statuses';
 const TONGUES = [[0, 0.55, 0, 2, 0.6], [-0.55, 0.45, 0.1, 1.3, 0.42], [0.5, 0.45, -0.1, 1.45, 0.45]] as const;
 /** The logs across the scene's own: turned (rad), and their size beside the kit's. */
 const LOGS = [0.9, 2.2], SIZE = 0.36;
+/** How far from the picture's middle a fire is still drawn (u). */
+const SEEN = 60;
 const vec4s = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.Vector4());
 
 export class CampfireView {
@@ -40,10 +43,16 @@ export class CampfireView {
 
   hide(): void { this.group.visible = false; this.burn.count = 0; }
 
-  sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3): void {
-    const m = markerOf(w.def, 'fire');
+  sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3, mid: THREE.Vector3): void {
+    let m: { x: number; y: number } | null = null, at = mid, near = SEEN;
+    for (let n = -1; ; n++) {
+      const f = markerOf(w.def, n < 0 ? 'fire' : `fire-${n}`);
+      if (!f && n >= 0) break;
+      if (!f) continue;
+      const p = ground(f.x, f.y), far = p.distanceTo(mid);
+      if (far < near) { near = far; m = f; at = p.clone(); }
+    }
     if (!m) { this.hide(); return; }
-    const at = ground(m.x, m.y);
     this.group.visible = true;
     this.group.position.copy(at);
     if (!this.laid) for (const turn of LOGS) {
@@ -55,9 +64,10 @@ export class CampfireView {
       this.laid = true;
     }
     this.gas.uClock.value = t;
+    const fire = m;
     TONGUES.forEach(([dx, dy, dz, high, r], n) => {
       // (the effects are drawn in sim u; the world's scene is set off from it by `ground`)
-      this.gas.uP.value[n].set(m.x + dx, at.y + dy, m.y + dz, high); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
+      this.gas.uP.value[n].set(fire.x + dx, at.y + dy, fire.y + dz, high); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
     });
     const wide = 7 + 0.35 * Math.sin(t * 11);
     this.glow.scale.set(wide, 1, wide);

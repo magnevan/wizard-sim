@@ -259,7 +259,7 @@ const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
-const say = lay({ road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden });
+const say = lay({ road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];
@@ -285,7 +285,7 @@ for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push(
 objects.push(...flights);
 {
   const line = (id, pts, w, name) => objects.push({ id, kind: 'wear', name, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
-  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 5.2, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.3, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
+  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 7, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
   for (let i = 0, n = 0; i < track.length - 1; i += 60) line(`track-${n++}`, track.slice(i, i + 62), 1.9, 'the track');
   worn.forEach(([pts, w, name], n) => objects.push({ id: `worn-${n}`, kind: 'wear', name, w, pts: pts.map((p) => at(...p)) }));
 }

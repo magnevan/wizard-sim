@@ -13,3 +13,5 @@ topic: 3D view
 - The preview is quieter: the centre ring is 0.28 u (was 0.35), with thinner lines, the area fill grows from the centre (0.04) to the rim (0.14), and the aim line fades in from the wizard. Its alphas skip the tint batch's `TINT_K` boost.
 
 **Rejected.** Drawing the aim with no depth test: it then sits over the wizard's own body and the props at full strength. A finer height grid or a bigger lift: neither helps when the height comes from the wrong piece, and a bigger lift makes a floating ring on flat ground.
+
+**Since.** The rings, fills and team colour gave way to marks made of the element, in the same buffer; the second pass is at 0.14, and the first is pulled 0.3 u toward the camera, so thin covers don't hide it and bodies do: [aim marks](../design/2026-12-26-aim-marks-are-the-element.md) (2026-12-26).

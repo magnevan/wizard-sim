@@ -8,11 +8,11 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, leadPhase, normalHp, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BIND, CASTING, FLAME_PHASE, FS, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, bindingSlots, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, leadPhase, normalHp, opened, poolCap, runeRate, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
-import { CapView } from './hud-cap';
+import { CapView, capClasses } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 import { orderSlots } from './slot-order';
@@ -125,7 +125,7 @@ export class PaintedHud {
   /** Health below zero (sim sink.ts), over the health bar's trough. */
   private debt = new Bar('fill-red', true); private out = false;
   /** The health a Life ward adds: a thick gold rim round the health bar while the ward is worn, and gold laid over the red as it fills. */
-  private more = new Bar('fill-life', false, true); private rim = img('rim-life', 'rim-life'); private moreOn = false;
+  private more = new Bar('fill-life', false, true); private rim = img('rim-life', 'rim-life'); private moreOn = false; private openOn = false;
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
@@ -331,7 +331,7 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.rim.classList.remove('new'); this.conc.reset(); } return; }
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.health.reset(); this.debt.reset(); this.more.reset(); this.rim.classList.remove('new'); this.conc.reset(); for (const c of this.caps.values()) c.forget(); } return; }
     const s = w.seats, b = w.bodies;
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
@@ -364,11 +364,14 @@ export class PaintedHud {
     // the caps
     if (runeKeys.version !== this.keysVer) this.keysVer = runeKeys.version;
     const freeB = freeBindings(w, i), bm = bindMax(w, i);
+    const full = fullMask(w, i), open = opened(w, i);
+    if (open !== this.openOn) { this.openOn = open; this.root.classList.toggle('open', open); }
     let runes = 0;
     for (const [letter, cap] of this.caps) {
       const element = runeKeys.elementAt(letter) as Element, id = elementId(element);
       cap.set(element, letter);
-      const max = styleCap(w, i, id), locked = max <= 0;
+      const max = styleCap(w, i, id), locked = max <= 0, pool = element !== 'shield' && element !== 'sigil';
+      const have = pool ? s.runes[i * N_EL + id - 1] : 0, limit = pool ? poolCap(w, i, id) : 0;
       let cls = '';
       if (locked) cls = 'locked';
       else {
@@ -380,6 +383,7 @@ export class PaintedHud {
         if (info.upkeep === id) cls += ' drain';
         const fresh = core.unlockAge(w, id, t);
         if (fresh >= 0 && fresh < 1.2) cls += ' fresh';
+        if (pool) cls += capClasses(have, limit, Math.round(max), runeRate(w, i, id, full));
       }
       cap.state(cls.trim());
       if (locked) this.lacks.add(element); else this.lacks.delete(element);
@@ -387,7 +391,7 @@ export class PaintedHud {
       runes++;
       if (element === 'shield') { cap.noPool(); cap.setFree(''); }
       else if (element === 'sigil') { cap.noPool(); cap.setFree(`${freeB}/${bm}`); }
-      else cap.pool(Math.round(max), s.runes[i * N_EL + id - 1]);
+      else cap.pool(Math.round(max), have, limit);
     }
     this.slotsOf(w, i, bm);
     this.wards.update(w, i, info.guard ? GUARD.beside.x - WARDS.x - 8 : WARD_ROOM);

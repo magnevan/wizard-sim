@@ -29,6 +29,7 @@ import { shotKind } from './weapons';
 import { prof } from '../../profiler';
 import { WardFx, type Warded } from './ward';
 import { aimedAt } from '../patients';
+import { markDisc, markFan, markLane, markSpot, markTime } from './aim-mark';
 import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
@@ -43,7 +44,7 @@ import { drawJobs } from './goblin-jobs';
 import type { SpellLights } from './lights';
 import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
-import { Batch, type RGB } from './standins-batch';
+import { Batch, hourK, type RGB } from './standins-batch';
 import { Blink } from './blink';
 import { Hedges, isHedge } from './hedge';
 import { Sigil, glyphProgress } from './sigil';
@@ -92,6 +93,10 @@ function leadOf(els: Uint8Array, at: number, ...skip: number[]): number {
 const has = (els: Uint8Array, at: number, id: number): boolean => els[at * N_EL + id - 1] > 0;
 /** A spell's colours: its look (a heal is Life's), steam for a scald. */
 const specPal = (s: SpellSpec): Pal => (s.scald ? STEAM : s.heal ? palOf(EL.life) : palOf(s.look || s.form));
+/** The element a spell's aim mark is made of: the same choice. */
+const specEl = (s: SpellSpec): number => (s.scald ? EL.steam : s.heal ? EL.life : s.look || s.form);
+/** How strong a friend's marks are beside your own. */
+const FRIEND_MARK = 0.55;
 /** Cheap deterministic noise in 0..1. */
 const hash = (a: number, b = 0, c = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -594,21 +599,19 @@ export class Standins {
 
   /**
    * Where a rock held charging would splash: its true size, on whoever or whatever it would strike. The part the hit reaches is
-   * drawn full, and past it a thin line round what only gets the status. Everyone sees it, since a splash hurts friends too.
+   * marked in full, and past it a fainter edge round what only gets the status. Everyone sees it, since a splash hurts friends too.
    */
-  private splashMark(w: World, i: number, t: number, own: boolean): void {
+  private splashMark(w: World, i: number, own: boolean): void {
     const spec = specOf(w, i), m = heldSplash(w, i, spec, Math.min(1, w.seats.chanTicks[i] / chargeTicks(spec)));
     if (!m) return;
-    const B = this.batch, P = specPal(spec), a = own ? 1 : 0.55, [r1, r2, r3] = m.rings, beat = 0.9 + 0.1 * Math.sin(t * 7);
-    B.ring(B.aimBuf, m.x, m.y, 0, r1, P.mid, 0.12 * a, P.mid, 0.42 * a);
-    // a dark line with a bright one inside it, to show on pale stone and on grass alike
-    B.circle(B.aimBuf, m.x, m.y, r1, 0.12, P.deep, 0.9 * a * beat);
-    B.circle(B.aimBuf, m.x, m.y, r1 - 0.13, 0.1, P.light, 0.9 * a * beat);
-    for (const r of [r2, r3]) if (r > r1 + 0.01) B.circle(B.aimBuf, m.x + m.dx * r * SHAPES.splashAhead, m.y + m.dy * r * SHAPES.splashAhead, r, 0.06, P.mid, 0.45 * a);
+    const B = this.batch, el = specEl(spec), a = own ? 1 : FRIEND_MARK, [r1, r2, r3] = m.rings;
+    markDisc(B, m.x, m.y, r1, el, a);
+    for (const r of [r2, r3]) if (r > r1 + 0.01) markDisc(B, m.x + m.dx * r * SHAPES.splashAhead, m.y + m.dy * r * SHAPES.splashAhead, r, el, 0.4 * a);
   }
 
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
-    const s = w.seats, B = this.batch, t = f.t;
+    const s = w.seats, B = this.batch;
+    markTime(f.t, hourK(0.4));
     // every seat's held imbued burst (Shift+RMB held): its ring on yourself, else its cone or line toward the aim
     for (let i = 0; i < MAX_SEATS; i++) {
       if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
@@ -618,26 +621,22 @@ export class Standins {
       let spec: SpellSpec;
       try { const cast = onMe ? 'area' : 'conjure'; spec = compile(heldQueue(w, i, cast), cast); } catch { continue; }
       if (spec.shape === 'todo') continue;
-      const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 0.8 : 0.5;
+      const el = specEl(spec), [x, y] = at(i), a = i === f.localSeat ? 1 : FRIEND_MARK;
       const share = heldShare(w, i);
       if (onMe) {
-        const r = ringRadius(w, i, spec, share), to = walled ? 0 : Math.PI;
-        B.circle(B.tintBuf, x, y, r, 0.1, P.deep, a, -Math.PI, to); B.ring(B.tintBuf, x, y, 0, r, P.mid, 0.12 * a, P.mid, 0.12 * a, -Math.PI, to);
+        const r = ringRadius(w, i, spec, share);
+        if (walled) markFan(B, x, y, r, -Math.PI / 2, Math.PI / 2, el, a); else markDisc(B, x, y, r, el, a);
         continue;
       }
       const st = imbueStretch(d), palm = spec.shape === 'palm', fan = burstShape(w, i, spec, share), reach = palm ? palmReach(spec, st) : fan.reach, face = Math.atan2(s.aimY[i], s.aimX[i]);
       if (imbueLine(spec)) {
-        const wide = imbueLineHalf(spec.power), ex = x + Math.cos(face) * reach, ey = y + Math.sin(face) * reach, nx = -Math.sin(face) * wide, ny = Math.cos(face) * wide;
-        B.strip(B.tintBuf, x, y, ex, ey, wide * 2, P.mid, 0.2 * a);
-        B.strip(B.tintBuf, x + nx, y + ny, ex + nx, ey + ny, 0.1, P.deep, a);
-        B.strip(B.tintBuf, x - nx, y - ny, ex - nx, ey - ny, 0.1, P.deep, a);
+        markLane(B, [[x, y], [x + Math.cos(face) * reach, y + Math.sin(face) * reach]], imbueLineHalf(spec.power), el, a, true);
         continue;
       }
       const half = (palm ? palmHalf(st, spec.power) : fan.half) * TAU;
-      B.ring(B.tintBuf, x, y, 0.3, reach, P.mid, 0.12 * a, P.mid, 0.3 * a, face - half, face + half);
-      B.circle(B.tintBuf, x, y, reach, 0.08, P.deep, a, face - half, face + half);
+      markFan(B, x, y, reach, face, half, el, a);
     }
-    for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.charge) this.splashMark(w, i, t, i === f.localSeat);
+    for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.charge) this.splashMark(w, i, i === f.localSeat);
     aimedAt.clear();
     // the local seat's Place (Area held) or turret (Force held) preview
     const i = f.localSeat;
@@ -646,37 +645,40 @@ export class Standins {
     if (!held && !aiming) return;
     const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]);
     const [cx, cy] = possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i], w.bodies.y[i] + s.aimY[i]];
-    const team = lin(X.TEAMS[i % 4].main);
-    const reticle = () => { B.circle(B.aimBuf, cx, cy, 0.28, 0.06, team, 0.75); B.ring(B.aimBuf, cx, cy, 0, 0.07, team, 0.7); };
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }
       if (spec.shape !== 'turret') return;
-      B.circle(B.aimBuf, cx, cy, 0.65, 0.06, palOf(EL.sigil).deep, 0.4);
-      reticle();
+      markDisc(B, cx, cy, 0.75, EL.sigil); markSpot(B, cx, cy, specEl(spec));
       return;
     }
     let placing: ReturnType<typeof heldPlace>;
     try { placing = heldPlace(w, i); } catch { return; }
     if (!placing || placing.spec.shape === 'todo') return;
     const { spec, short } = placing;
-    const P = specPal(spec), mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? GLASS_COL : P.mid;
+    const mat = spec.wall === WALL.rock ? ROCK_COL : spec.wall === WALL.ice ? ICE_COL : spec.wall === WALL.barrier ? GLASS_COL : specPal(spec).mid;
+    const el = spec.wall === WALL.rock ? EL.earth : spec.wall === WALL.ice ? EL.ice : spec.wall === WALL.barrier ? EL.shield : specEl(spec);
     // A wall you couldn't pay for is drawn faint and broken, in the HUD's colour for a refused cast, until enough is back.
     const ghostWall = (pts: [number, number][]) => {
+      if (!short) {
+        // (an element carried by a glass wall lies along its foot)
+        const carried = el === EL.shield ? spec.counts.findIndex((n, q) => n > 0 && q + 1 !== EL.shield && q + 1 !== EL.sigil) + 1 : 0;
+        if (carried) markLane(B, pts, 0.42, carried, 0.7);
+        markLane(B, pts, el === EL.shield ? 0.2 : 0.35, el);
+      }
       for (let k = 0; k + 1 < pts.length; k++) {
-        if (short) { this.brokenLine(pts[k], pts[k + 1]); continue; }
-        B.strip(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 0.4, mat, 0.95);
-        B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.6 * (0.9 + 0.1 * Math.sin(t * 6)), mat, 0.5, mat, 0.3);
+        if (short) this.brokenLine(pts[k], pts[k + 1]);
+        else B.sheet(B.aimBuf, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 1.5, mat, 0.16, mat, 0);   // (a hint of its height)
       }
     };
     if (spec.shape === 'orbitals' || spec.shape === 'motes') {
-      B.ring(B.aimBuf, bx, by, 0, 0.85, mat, 0.48, mat, 0);
+      markDisc(B, bx, by, 0.85, el);
       return;
     }
     if (spec.shape === 'ring') {
       const r = STRUCT.ringRadius;
       if (short) { ghostWall(Array.from({ length: STRUCT.ringSegs + 1 }, (_, q): [number, number] => [bx + Math.cos((q * TAU) / STRUCT.ringSegs) * r, by + Math.sin((q * TAU) / STRUCT.ringSegs) * r])); return; }
-      B.circle(B.aimBuf, bx, by, r, 0.12, mat, 0.8); B.circle(B.aimBuf, bx, by, r * 1.12, 0.06, mat, 0.35);
+      markDisc(B, bx, by, r, el);
       return;
     }
     if (spec.shape === 'arcwall') {
@@ -685,20 +687,17 @@ export class Standins {
       ghostWall(pts);
       return;
     }
-    if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); reticle(); return; }
-    if (spec.shape === 'lineglyph') { B.strip(B.aimBuf, s.holdX[i], s.holdY[i], cx, cy, 0.5, palOf(EL.sigil).mid, 0.5); reticle(); return; }
-    if (spec.shape === 'glyph') { const r = glyphRadiusOf(w, i); B.circle(B.aimBuf, cx, cy, r, 0.07, palOf(EL.sigil).deep, 0.6); B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14); reticle(); return; }
+    if (spec.shape === 'drawnwall') { ghostWall([[s.holdX[i], s.holdY[i]], [cx, cy]]); markSpot(B, cx, cy, el); return; }
+    if (spec.shape === 'lineglyph') { markLane(B, [[s.holdX[i], s.holdY[i]], [cx, cy]], 0.4, EL.sigil); markSpot(B, cx, cy, el); return; }
+    if (spec.shape === 'glyph') { markDisc(B, cx, cy, glyphRadiusOf(w, i), EL.sigil); markSpot(B, cx, cy, el); return; }
     const r = placeRadius(w, i, spec);
     // whoever a healing spring here would reach, at the infirmary: a ring round each, and they light up
     if (spec.shape === 'spring' && w.inf) for (const j of springFinds(w, cx, cy, r)) {
       const [hx, hy] = at(j);
       aimedAt.add(j);
-      B.circle(B.aimBuf, hx, hy, 0.95, 0.12, P.mid, 0.6 + 0.25 * Math.sin(t * 6));
+      markDisc(B, hx, hy, 0.95, el);
     }
-    B.circle(B.aimBuf, cx, cy, r, 0.08, P.deep, 0.6);
-    B.ring(B.aimBuf, cx, cy, 0, r, P.mid, 0.04, P.mid, 0.14);
-    reticle();
-    B.strip(B.aimBuf, bx, by, cx, cy, 0.04, team, 0, team, 0.3);
+    markDisc(B, cx, cy, r, el); markSpot(B, cx, cy, el);
   }
 
   /** Whether a record's real effect draws it (one of its families isn't a stand-in). */

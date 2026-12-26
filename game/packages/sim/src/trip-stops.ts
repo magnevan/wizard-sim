@@ -1,0 +1,238 @@
+/**
+ * Who waits along the roads through generated land (trip.ts runs them). Each stop is data: who stands at which marker, in which
+ * crew, what wakes a crew and what each of them does. A road has the stops whose markers its room has, so what a road is about is
+ * the generator's to pick (tools/wilds/roads.mjs), and a new encounter is an entry here and a layout there (tools/wilds/places.mjs).
+ */
+import { ARCH } from './archetypes';
+import { EL } from './elements';
+
+/** What wakes a crew: a wizard this near one of them, or one of them hurt. */
+export interface Crew {
+  readonly sees: number;
+  /** Or a wizard this near the stop's middle. */
+  readonly near?: number;
+  /** Or another crew that has been up for so many s; `heard`: only if one of that crew still stands. */
+  readonly follows?: { readonly crew: number; readonly secs: number; readonly heard?: boolean };
+  /** They aren't there at first. They come when something wakes them (`follows`), or else when the runner fetches them: at the first of these markers that no wizard is near (TRIP.arrives). */
+  readonly comes?: readonly string[];
+  /** They aren't there at first, and come up out of the ground at their own places when something wakes them. */
+  readonly rises?: boolean;
+  /** Those of them who have fallen come again every so many s, `most` times in all, while one of `by` (numbers in `who`) stands; with nobody in `by`, whatever happens. */
+  readonly again?: { readonly every: number; readonly most: number; readonly by: readonly number[] };
+  /** The stop they come from: with that one beaten there is nobody to fetch. */
+  readonly from?: string;
+  /** Until they notice, they walk their round about the stop's middle (TRIP.round), or to and fro along the markers `<walks>-<n>`. */
+  readonly rounds?: boolean;
+  readonly walks?: string;
+}
+/** What somebody does besides coming at you: goes round to your other side in the fight; until then, keeps hitting at what lies at their marker. */
+export const ROUND_YOU = 1, WORKS = 2;
+/** At a marker, of an archetype, in a crew; what they do (ROUND_YOU, WORKS); and the element they cast (casters.ts). */
+export type Place = readonly [at: string, arch: number, crew: number, does?: number, el?: number];
+export interface Stop {
+  readonly id: string;
+  /** What a game master calls it. */
+  readonly name: string;
+  /** Its middle. The marker `before-<id>` is where the party gets up again. */
+  readonly at: string;
+  readonly crews: readonly Crew[];
+  readonly who: readonly Place[];
+  /** For each friend past the first wizard, beside the marker. */
+  readonly more: readonly Place[];
+  /** The runner: his number in `who`, where he runs, and the crew he wakes there. (Never one a smaller stop leaves at home: comers.) */
+  readonly runner?: { readonly n: number; readonly to: string; readonly wakes: number };
+  /** Those who stand with the party there. They can't be killed. */
+  readonly with?: readonly (readonly [at: string, arch: number])[];
+  /** People who come out once it is beaten, at the markers `<out>-<n>`. */
+  readonly out?: string;
+  /** Not on the road: a party can pass it by. */
+  readonly offRoad?: boolean;
+}
+/** `n` of the dead who lie at the markers `<id>-grave-<n>`, in a crew. */
+const rising = (id: string, n: number, crew: number): Place[] => Array.from({ length: n }, (_, k) => [`${id}-grave-${k}`, ARCH.skeleton, crew, k % 3 === 2 ? ROUND_YOU : 0]);
+const GUARD = 0, CAMP = 1;
+/** Every stop there is. (A world's state goes by their order: add at the end of a kind's list, and keep who is where in `who`.) */
+export const STOPS: readonly Stop[] = [
+  {
+    // by the road, felling trees for the camp's fires. Their lookout runs for those who haul the logs
+    id: 'cutters', at: 'cutters', name: 'the woodcutters', crews: [{ sees: 8 }, { sees: 8, comes: ['way-6', 'way-7'] }],
+    runner: { n: 3, to: 'way-6', wakes: 1 },
+    who: [
+      ['cut-0', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['cut-2', ARCH.swarmer, 0, WORKS], ['watch', ARCH.caster, 0],
+      ['cut-0', ARCH.shieldbearer, 1], ['cut-1', ARCH.swarmer, 1], ['cut-2', ARCH.grabber, 1, ROUND_YOU],
+    ],
+    more: [['cut-3', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 1]],
+  },
+  {
+    // in the woods inside the road's bend, on the track that cuts across it: who follows the road never has to come here
+    id: 'camp', at: 'fire', name: 'the camp in the woods', offRoad: true, crews: [{ sees: 11, rounds: true }, { sees: 8, follows: { crew: GUARD, secs: 3, heard: true } }],
+    who: [
+      ['guard-0', ARCH.swarmer, GUARD], ['guard-1', ARCH.shieldbearer, GUARD],
+      ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU], ['camp-4', ARCH.caster, CAMP], ['camp-5', ARCH.swarmer, CAMP],
+    ],
+    more: [['camp-6', ARCH.swarmer, CAMP], ['chief', ARCH.brute, CAMP]],
+  },
+  {
+    // out of sight until you are at the cart: some come down the road at you, then the others from the side. One of those runs up the road for the rest
+    id: 'ambush', at: 'trap', name: 'the cart on the road', crews: [{ sees: 5, near: 6 }, { sees: 5, follows: { crew: 0, secs: 1 } }, { sees: 8, comes: ['way-13', 'way-14'], from: 'camp' }],
+    runner: { n: 0, to: 'way-12', wakes: 2 },
+    who: [
+      ['trap-3', ARCH.swarmer, 1], ['trap-4', ARCH.swarmer, 1, ROUND_YOU], ['trap-5', ARCH.grabber, 1, ROUND_YOU], ['trap-0', ARCH.shieldbearer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.swarmer, 0],
+      ['trap-0', ARCH.shieldbearer, 2], ['trap-1', ARCH.swarmer, 2], ['trap-2', ARCH.swarmer, 2, ROUND_YOU], ['trap-4', ARCH.swarmer, 2, ROUND_YOU],
+    ],
+    more: [['trap-2', ARCH.swarmer, 0], ['trap-3', ARCH.swarmer, 1, ROUND_YOU], ['trap-1', ARCH.caster, 2]],
+  },
+  { id: 'town', at: 'town', name: 'the shadow town', crews: [], who: [], more: [] },
+  {
+    // those who weren't in the camp: they have come down on the village while it got dark, and its people have shut their doors
+    id: 'village', at: 'village', name: 'the village', out: 'villager', crews: [{ sees: 10 }, { sees: 13 }],
+    runner: { n: 0, to: 'raid-5', wakes: 1 },
+    who: [
+      ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
+      ['raid-3', ARCH.swarmer, 1, ROUND_YOU], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1],
+    ],
+    more: [['raid-1', ARCH.swarmer, 0], ['raid-7', ARCH.grabber, 1, ROUND_YOU]],
+  },
+  // ---- goblins
+  {
+    // a gate of their own across the road: who passes, pays. Their runner goes for those who sleep up the road
+    id: 'toll', at: 'toll', name: 'the goblins\' toll gate', crews: [{ sees: 10 }, { sees: 8, comes: ['toll-from-0', 'toll-from-1'] }],
+    runner: { n: 0, to: 'toll-from-0', wakes: 1 },
+    who: [
+      ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.shieldbearer, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
+      ['toll-gate-0', ARCH.swarmer, 1], ['toll-gate-1', ARCH.swarmer, 1, ROUND_YOU], ['toll-post-1', ARCH.grabber, 1, ROUND_YOU],
+    ],
+    more: [['toll-post-3', ARCH.brute, 0], ['toll-gate-0', ARCH.swarmer, 1]],
+  },
+  {
+    // a shaman who calls the others out of the wood, a few at a time, for as long as he stands, and mends those who hold you off him
+    id: 'callers', at: 'callers', name: 'the shaman who calls', crews: [{ sees: 10 }, { sees: 8, comes: ['callers-from-0', 'callers-from-1'], follows: { crew: 0, secs: 6 }, again: { every: 13, most: 4, by: [0] } }],
+    who: [
+      ['callers-0', ARCH.shaman, 0, 0, EL.life], ['callers-1', ARCH.shieldbearer, 0], ['callers-2', ARCH.shieldbearer, 0], ['callers-3', ARCH.swarmer, 0, ROUND_YOU], ['callers-4', ARCH.swarmer, 0],
+      ['callers-1', ARCH.swarmer, 1], ['callers-2', ARCH.swarmer, 1, ROUND_YOU], ['callers-3', ARCH.swarmer, 1],
+    ],
+    more: [['callers-2', ARCH.brute, 0], ['callers-2', ARCH.grabber, 1, ROUND_YOU]],
+  },
+  {
+    // archers where the road climbs, behind shields. Once it has begun others come up the road behind you
+    id: 'overlook', at: 'overlook', name: 'the archers up the slope', crews: [{ sees: 13 }, { sees: 8, comes: ['overlook-from-0', 'overlook-from-1'], follows: { crew: 0, secs: 7, heard: true } }],
+    who: [
+      ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-2', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
+      ['overlook-3', ARCH.swarmer, 1], ['overlook-4', ARCH.swarmer, 1], ['overlook-5', ARCH.grabber, 1],
+    ],
+    more: [['overlook-5', ARCH.swarmer, 0], ['overlook-4', ARCH.swarmer, 1]],
+  },
+  // ---- the dead
+  {
+    // goblins who open graves for what was buried with people. It wakes those who lie there
+    id: 'diggers', at: 'diggers', name: 'the grave robbers', crews: [{ sees: 8 }, { sees: 8, rises: true, follows: { crew: 0, secs: 5 } }],
+    who: [
+      ['diggers-0', ARCH.swarmer, 0, WORKS], ['diggers-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['diggers-2', ARCH.swarmer, 0, WORKS], ['diggers-3', ARCH.grabber, 0],
+      ...rising('diggers', 6, 1),
+    ],
+    more: [['diggers-1', ARCH.swarmer, 0], ['diggers-grave-2', ARCH.skeleton, 1]],
+  },
+  {
+    // a dead knight and his men, still on the round they walked when they lived
+    id: 'march', at: 'march', name: 'the dead knight on his round', crews: [{ sees: 9, walks: 'march-walk' }],
+    who: [['march', ARCH.deadKnight, 0], ['march', ARCH.skeleton, 0], ['march', ARCH.skeleton, 0], ['march', ARCH.skeleton, 0, ROUND_YOU], ['march', ARCH.skeleton, 0, ROUND_YOU], ['march', ARCH.skeleton, 0], ['march', ARCH.skeleton, 0]],
+    more: [['march', ARCH.skeleton, 0], ['march', ARCH.skeleton, 0, ROUND_YOU], ['march', ARCH.skeleton, 0]],
+  },
+  {
+    // two soldiers behind carts and barrels, holding the road against what comes up it: three times, and then their captain
+    id: 'barricade', at: 'barricade', name: 'the soldiers\' barricade', with: [['barricade-held-0', ARCH.soldier], ['barricade-held-1', ARCH.soldier]],
+    crews: [
+      { sees: 12, near: 24 }, { sees: 12, comes: ['barricade-from-0', 'barricade-from-1'], follows: { crew: 0, secs: 7 }, again: { every: 11, most: 3, by: [] } },
+      { sees: 12, comes: ['barricade-from-1', 'barricade-from-0'], follows: { crew: 1, secs: 20 } },
+    ],
+    who: [
+      ['barricade-0', ARCH.skeleton, 0], ['barricade-1', ARCH.skeleton, 0], ['barricade-2', ARCH.skeleton, 0], ['barricade-3', ARCH.skeleton, 0],
+      ['barricade-0', ARCH.skeleton, 1], ['barricade-1', ARCH.skeleton, 1], ['barricade-2', ARCH.skeleton, 1], ['barricade-3', ARCH.skeleton, 1, ROUND_YOU], ['barricade-0', ARCH.skeleton, 1, ROUND_YOU],
+      ['barricade-1', ARCH.deadKnight, 2],
+    ],
+    more: [['barricade-2', ARCH.skeleton, 0], ['barricade-3', ARCH.skeleton, 1], ['barricade-0', ARCH.skeleton, 1]],
+  },
+  {
+    // in the woods, among old stones: the one who woke them. While he stands they get up again
+    id: 'barrow', at: 'barrow', name: 'the necromancer at the stones', offRoad: true,
+    crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 }, again: { every: 9, most: 7, by: [2] } }],
+    who: [
+      ['barrow-guard-0', ARCH.skeleton, 0], ['barrow-guard-1', ARCH.skeleton, 0],
+      ['barrow-0', ARCH.necromancer, 1, 0, EL.cold], ['barrow-1', ARCH.skeleton, 1], ['barrow-2', ARCH.skeleton, 1, ROUND_YOU], ['barrow-3', ARCH.skeleton, 1],
+      ...rising('barrow', 6, 2),
+    ],
+    more: [['barrow-1', ARCH.skeleton, 1], ['barrow-grave-3', ARCH.skeleton, 2]],
+  },
+  {
+    // the end of that road: the dead have come to the village, and somebody stands in its square who tells them to
+    id: 'besieged', at: 'besieged', name: 'the village and the dead', out: 'villager',
+    crews: [{ sees: 10 }, { sees: 12, follows: { crew: 0, secs: 14 } }, { sees: 9, comes: ['raid-from-0', 'raid-from-1', 'raid-from-2'], follows: { crew: 1, secs: 5 }, again: { every: 10, most: 5, by: [4] } }],
+    who: [
+      ['raid-0', ARCH.skeleton, 0], ['raid-1', ARCH.skeleton, 0], ['raid-2', ARCH.skeleton, 0, ROUND_YOU], ['raid-0', ARCH.skeleton, 0],
+      ['raid-6', ARCH.necromancer, 1, 0, EL.cold], ['raid-4', ARCH.deadKnight, 1], ['raid-3', ARCH.skeleton, 1], ['raid-5', ARCH.skeleton, 1, ROUND_YOU],
+      ['raid-0', ARCH.skeleton, 2], ['raid-1', ARCH.skeleton, 2], ['raid-2', ARCH.skeleton, 2], ['raid-3', ARCH.skeleton, 2],
+    ],
+    more: [['raid-1', ARCH.skeleton, 0], ['raid-7', ARCH.skeleton, 1, ROUND_YOU], ['raid-2', ARCH.skeleton, 2]],
+  },
+  // ---- the sun cult
+  {
+    // they stop whoever comes up the road, and send one of them for a priest
+    id: 'pickets', at: 'pickets', name: 'the cult\'s pickets', crews: [{ sees: 9 }, { sees: 8, comes: ['pickets-from-0', 'pickets-from-1'] }],
+    runner: { n: 0, to: 'pickets-from-0', wakes: 1 },
+    who: [
+      ['pickets-3', ARCH.cultist, 0], ['pickets-0', ARCH.cultBruiser, 0], ['pickets-1', ARCH.cultist, 0], ['pickets-2', ARCH.cultist, 0, ROUND_YOU],
+      ['pickets-0', ARCH.cultPriest, 1, 0, EL.fire], ['pickets-1', ARCH.cultist, 1], ['pickets-2', ARCH.cultist, 1, ROUND_YOU], ['pickets-3', ARCH.cultist, 1],
+    ],
+    more: [['pickets-1', ARCH.cultist, 0], ['pickets-2', ARCH.cultist, 1]],
+  },
+  {
+    // stone for what they build, on its way up the slope: they are above you
+    id: 'haulers', at: 'haulers', name: 'the cult hauling stone uphill', crews: [{ sees: 12 }, { sees: 12, follows: { crew: 0, secs: 6 } }],
+    who: [
+      ['haulers-0', ARCH.cultBruiser, 0], ['haulers-1', ARCH.cultBruiser, 0], ['haulers-2', ARCH.cultPriest, 0, 0, EL.fire], ['haulers-3', ARCH.cultist, 0, ROUND_YOU],
+      ['haulers-4', ARCH.cultist, 1], ['haulers-5', ARCH.cultist, 1, ROUND_YOU], ['haulers-3', ARCH.cultPriest, 1, 0, EL.shield],
+    ],
+    more: [['haulers-4', ARCH.cultist, 0], ['haulers-5', ARCH.cultist, 1]],
+  },
+  {
+    // people taken on the road, waiting under guard to be put to work
+    id: 'captives', at: 'captives', name: 'the cult\'s captives', out: 'captives-free', crews: [{ sees: 10, rounds: true }, { sees: 8, follows: { crew: 0, secs: 3, heard: true } }],
+    who: [
+      ['captives-guard-0', ARCH.cultist, 0], ['captives-guard-1', ARCH.cultist, 0],
+      ['captives-0', ARCH.cultBruiser, 1], ['captives-1', ARCH.cultist, 1, ROUND_YOU], ['captives-2', ARCH.cultist, 1], ['captives-3', ARCH.cultPriest, 1, 0, EL.fire],
+    ],
+    more: [['captives-2', ARCH.cultist, 1], ['captives-1', ARCH.cultist, 1, ROUND_YOU]],
+  },
+  {
+    // in the woods: they are digging a power source out of the ground. While a priest stands, more come from the tents
+    id: 'dig', at: 'dig', name: 'the cult digging', offRoad: true,
+    crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 3, heard: true } }, { sees: 8, comes: ['dig-from-0', 'dig-from-1'], follows: { crew: 1, secs: 7 }, again: { every: 13, most: 4, by: [2, 3] } }],
+    who: [
+      ['dig-guard-0', ARCH.cultist, 0], ['dig-guard-1', ARCH.cultist, 0],
+      ['dig-0', ARCH.cultPriest, 1, 0, EL.fire], ['dig-1', ARCH.cultPriest, 1, 0, EL.life],
+      ['dig-work-0', ARCH.cultist, 1, WORKS], ['dig-work-1', ARCH.cultist, 1, WORKS | ROUND_YOU], ['dig-work-2', ARCH.cultist, 1, WORKS], ['dig-2', ARCH.cultBruiser, 1],
+      ['dig-0', ARCH.cultist, 2], ['dig-1', ARCH.cultist, 2, ROUND_YOU], ['dig-2', ARCH.cultist, 2],
+    ],
+    more: [['dig-work-1', ARCH.cultist, 1, WORKS], ['dig-2', ARCH.cultist, 2]],
+  },
+  {
+    // the end of that road: the cult has the village, and its people are shut in
+    id: 'taken', at: 'taken', name: 'the village and the cult', out: 'villager', crews: [{ sees: 10 }, { sees: 12 }],
+    runner: { n: 1, to: 'raid-5', wakes: 1 },
+    who: [
+      ['raid-0', ARCH.cultBruiser, 0], ['raid-1', ARCH.cultist, 0], ['raid-2', ARCH.cultist, 0, ROUND_YOU],
+      ['raid-6', ARCH.cultPriest, 1, 0, EL.fire], ['raid-3', ARCH.cultPriest, 1, 0, EL.life], ['raid-4', ARCH.cultBruiser, 1], ['raid-5', ARCH.cultist, 1, ROUND_YOU], ['raid-7', ARCH.cultist, 1], ['raid-8', ARCH.cultist, 1],
+    ],
+    more: [['raid-2', ARCH.cultist, 0], ['raid-7', ARCH.cultist, 1, ROUND_YOU]],
+  },
+];
+
+/** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
+export const CREWS: readonly Stop[] = [
+  { id: 'scouts', name: 'Two goblins and a thrower', at: '', crews: [{ sees: 11 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.caster, 0]], more: [['', ARCH.swarmer, 0]] },
+  { id: 'pack', name: 'A pack of goblins', at: '', crews: [{ sees: 10 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]] },
+  { id: 'shields', name: 'A shield wall with throwers behind', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shieldbearer, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.caster, 0], ['', ARCH.caster, 0]], more: [['', ARCH.shieldbearer, 0]] },
+  { id: 'brute', name: 'A brute and two goblins', at: '', crews: [{ sees: 11 }], who: [['', ARCH.brute, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.caster, 0]] },
+  { id: 'grabbers', name: 'Two grabbers and two goblins', at: '', crews: [{ sees: 9 }], who: [['', ARCH.grabber, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.grabber, 0]] },
+  { id: 'shaman', name: 'A shaman with a guard', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shaman, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0]] },
+];

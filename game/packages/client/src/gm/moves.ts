@@ -7,8 +7,7 @@ import {
   type Cheat, type Room, type World,
 } from '@wizard-sim/sim';
 
-export const STOP_NAMES: Record<string, string> = { cutters: 'the woodcutters', camp: 'the camp in the woods', ambush: 'the cart on the road', town: 'the shadow town', village: 'the village' };
-export const stopName = (id: string): string => STOP_NAMES[id] ?? TRIP_CREWS.find((c) => c.id === id)?.name ?? id;
+export const stopName = (id: string): string => STOPS.find((s) => s.id === id)?.name ?? TRIP_CREWS.find((c) => c.id === id)?.name ?? id;
 const foeId = (f: number): string => ARCHETYPES[FOES[f]].id;
 export const foeName = (f: number): string => ARCHETYPES[FOES[f]].name;
 
@@ -24,7 +23,7 @@ const HOW = `Moves:
   add <crew> <spot>          a crew waits by the road
   help <stop or spot> <crew> one of them runs, and this crew comes too if he gets away; none: nobody runs; usual: as built
   tune <enemy> <stat> <step> -${TUNE_STEPS} to ${TUNE_STEPS}, 0 its own; one step is ${FOE_STATS.map((s) => `${s.id} ${s.step * 100}%`).join(', ')}
-Stops: ${STOPS.map((s) => s.id).join(', ')}
+Stops (each road has some of them; the trip as it is now lists which): ${STOPS.map((s) => s.id).join(', ')}
 Crews: ${TRIP_CREWS.map((c) => `${c.id} (${c.name})`).join(', ')}
 Enemies: ${FOES.map((_, f) => `${foeId(f)} (${foeName(f)})`).join(', ')}`;
 
@@ -67,11 +66,12 @@ export function refusal(w: World, m: GmMove): string | null {
   restore(scratch, snapshot(w));
   if (applyCheat(scratch, m.cheat)) return null;
   const stop = typeof m.about === 'object' && 'stop' in m.about ? m.about.stop : null, phase = stop ? stopPhase(w, stop) : -1;
+  if (stop && !stopsNow(w).some((x) => x.id === stop)) return `${stopName(stop)} is not on this road. Stops here: ${stopsNow(w).filter((x) => x.spot < 0).map((x) => x.id).join(', ')}.`;
   if (m.cheat.do === 'gmReplay') return 'They have not been there yet.';
   if (m.cheat.do === 'gmTune') return 'Shades are being fought right now. Try again when the town is over.';
   if (m.cheat.do === 'gmAdd') return `Nothing can wait there now. Free spots: ${tripSpots(w).map((s) => s.id).join(', ') || 'none'}.`;
   if (m.cheat.do === 'gmHelp' && stop === 'town') return 'Shades fetch nobody.';
-  if (m.cheat.do === 'gmHelp' && !STOPS.find((x) => x.id === stop)?.runner) return 'Nobody runs for help there: its guards wake the rest. Make it bigger with scale.';
+  if (m.cheat.do === 'gmHelp' && !STOPS.find((x) => x.id === stop)?.runner) return 'Nobody runs for help there: the others there wake by themselves. Make it bigger with scale.';
   if (m.cheat.do === 'gmHelpAt') {
     const spot = (m.about as { spot: number }).spot, s = stopsNow(w).find((x) => x.spot === spot && x.phase !== STOP_PHASE.won);
     if (!s) return 'No added crew waits at that spot.';

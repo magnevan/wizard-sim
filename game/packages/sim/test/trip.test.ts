@@ -1,25 +1,31 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
-import { at, foes, room } from './trip-walk';
+import { at, foes, room as roomOf } from './trip-walk';
 
+/** Every road through the wilds: each has some of the stops. */
+const ROADS: Room[] = ['trip', 'trip2', 'trip3', 'trip4'];
+const roads = new Map(ROADS.map((id) => [id, roomOf(1, undefined, 3, id)]));
+const stopsOn = (road: Room) => STOPS.filter((s) => markerOf(roads.get(road)!.def, s.at));
+/** The first road that has this stop. */
+const roadOf = (id: string): Room => ROADS.find((road) => stopsOn(road).some((s) => s.id === id))!;
+const room = (seats = 1, checkpoint?: string, road: Room = 'trip'): World => roomOf(seats, checkpoint, 3, road);
 const still = (w: World, ticks: number): void => { for (let t = 0; t < ticks; t++) step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); };
 /** Those of one stop. */
 const of = (w: World, id: string, arch = -1): number[] => foes(w, arch).filter((i) => w.trip!.stop[i] === STOPS.findIndex((s) => s.id === id) + 1);
 const put = (w: World, [x, y]: readonly [number, number]): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { w.bodies.x[s] = x + s; w.bodies.y[s] = y; } };
 
 describe('the trip', () => {
-  it('has every marker its stops name', () => {
-    const w = room();
-    for (const s of STOPS) for (const id of [s.at, `before-${s.id}`, ...s.who.map((p) => p[0]), ...s.more.map((p) => p[0])]) expect(markerOf(w.def, id), id).toBeTruthy();
+  it('has every stop on some road', () => {
+    expect(STOPS.filter((s) => !roadOf(s.id)).map((s) => s.id)).toEqual([]);
   });
 
   // (a house that the scene script stood on the road, or a lamp it shut in, can't be seen in its own numbers)
-  it('can be walked from end to end, and every lamp and everybody walked up to', () => {
-    const w = room(1, 'town'), b = w.bodies;
+  for (const road of ROADS) it(`${road} has every marker its stops name, and can be walked from end to end and up to everybody on it`, () => {
+    const w = room(1, undefined, road), b = w.bodies, run = (name: string): string[] => { const out: string[] = []; while (markerOf(w.def, `${name}-${out.length}`)) out.push(`${name}-${out.length}`); return out; };
     /** Follows the way from one marker to another in half-u steps: how far from it that ends. */
     const reach = (from: string, to: string): number => {
       const [gx, gy] = at(w, to);
@@ -32,11 +38,15 @@ describe('the trip', () => {
       }
       return Math.hypot(b.x[0] - gx, b.y[0] - gy);
     };
-    let ways = 0;
-    while (markerOf(w.def, `way-${ways}`)) ways++;
-    const legs = Array.from({ length: ways - 1 }, (_, n) => [`way-${n}`, `way-${n + 1}`]);
-    legs.push([`way-${ways - 1}`, 'village'], ['camp-0', 'way-13'], ...STOPS.flatMap((s) => s.who.map((p) => [`before-${s.id}`, p[0]])));
-    for (const [from, name] of [['town', 'lamp'], ['town', 'folk'], ['town', 'shade'], ['village', 'villager']]) for (let n = 0; markerOf(w.def, `${name}-${n}`); n++) legs.push([from, `${name}-${n}`]);
+    const legs: string[][] = [], here = stopsOn(road), end = here.find((s) => s.out === 'villager')!, ways = run('way');
+    for (const line of [ways, run('track')]) for (let n = 1; n < line.length; n++) legs.push([line[n - 1], line[n]]);
+    legs.push([ways.at(-1)!, end.at]);
+    for (const s of here) {
+      const ids = [`before-${s.id}`, s.at, ...[...s.who, ...s.more, ...(s.with ?? [])].map((p) => p[0]), ...s.crews.flatMap((c) => [...(c.comes ?? []), ...(c.walks ? run(c.walks) : [])]), ...(s.runner ? [s.runner.to] : []), ...(s.out ? run(s.out) : [])];
+      for (const id of new Set(ids)) { expect(markerOf(w.def, id), id).toBeTruthy(); if (id !== s.at) legs.push([`before-${s.id}`, id]); }
+    }
+    if (here.some((s) => s.id === 'camp') && road === 'trip') legs.push(['camp-0', 'way-13']);
+    for (const name of ['lamp', 'folk', 'shade']) for (const id of run(name)) legs.push(['town', id]);
     for (const [from, to] of legs) expect(reach(from, to), `${from} to ${to}`).toBeLessThan(1);
   });
 
@@ -58,7 +68,7 @@ describe('the trip', () => {
     for (const s of STOPS.filter((q) => q.runner)) {
       const r = s.runner!, lies = (w: World, crew: number): number => foes(w).filter((i) => { const n = w.trip!.place[i], p = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; return w.trip!.stop[i] === STOPS.indexOf(s) + 1 && p[2] === crew && !lurks(w, i); }).length;
       const start = (): [World, number] => {
-        const w = room(1, s.id);
+        const w = room(1, undefined, roadOf(s.id));
         put(w, s.id === 'ambush' ? at(w, 'trap') : [at(w, s.who[r.n][0])[0] + 5, at(w, s.who[r.n][0])[1] + 4]); still(w, 2);
         expect(stopPhase(w, s.id), s.id).toBe(STOP_PHASE.fight);
         return [w, foes(w).find((i) => w.trip!.place[i] === r.n && w.trip!.stop[i] === STOPS.indexOf(s) + 1)!];
@@ -119,7 +129,7 @@ describe('the trip', () => {
     // (the camp skipped, so only those the game master sends come to the cart)
     const v = room(1, 'cutters'), cart = STOPS.findIndex((s) => s.id === 'ambush'); put(v, at(v, 'way-0')); still(v, 1);
     expect(tripMoves.skip(v, 'camp')).toBe(true); expect(tripMoves.help(v, cart, 2)).toBe(true);
-    expect(stopsNow(v)[cart].coming).toBe(6);
+    expect(stopsNow(v).find((q) => q.k === cart)!.coming).toBe(6);
     put(v, at(v, 'trap')); hold(v, 25);
     expect(come(v).length).toBe(6); expect(of(v, 'ambush').length).toBe(12);
     expect(tripMoves.help(w, STOPS.length, 1)).toBe(false);
@@ -166,11 +176,11 @@ describe('the trip', () => {
 
   it('a stop ahead can be made bigger or smaller, and never one in sight, in a fight or beaten', () => {
     const count = (id: string, by: number): number => {
-      const w = room();
+      const w = room(1, undefined, roadOf(id));
       put(w, at(w, 'way-0')); expect(tripMoves.scale(w, id, by)).toBe(true);
       const m = at(w, STOPS.find((s) => s.id === id)!.at);
       put(w, [m[0] + 60, m[1]]); w.bodies.hp[0] = 1e6; still(w, 1);
-      return of(w, id).length;
+      const now = stopsNow(w).find((s) => s.id === id)!; return now.foes + now.later;
     };
     for (const id of STOPS.map((s) => s.id)) {
       const n = [-2, 0, 3].map((by) => count(id, by));
@@ -207,10 +217,10 @@ describe('the trip', () => {
     });
     const back = snapshot(w), p = spots[2];
     tripMoves.add(w, 3, p.id); put(w, [p.x + 5, p.y]); still(w, 60);
-    expect(stopsNow(w)[STOPS.length].phase).toBe(STOP_PHASE.fight);
+    expect(stopsNow(w).find((q) => q.k === STOPS.length)!.phase).toBe(STOP_PHASE.fight);
     for (const i of foes(w)) w.bodies.hp[i] = 0;
     still(w, 5);
-    expect(stopsNow(w)[STOPS.length].phase).toBe(STOP_PHASE.won);
+    expect(stopsNow(w).find((q) => q.k === STOPS.length)!.phase).toBe(STOP_PHASE.won);
     restore(w, back);
     expect(tripSpots(w)).toEqual(spots);
   });

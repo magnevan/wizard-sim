@@ -53,7 +53,7 @@ import { runAll, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
 export { setupStage } from './stage-lights';
 
-export type Inst = { p: string; /** a ramp with no balustrade down its sides (a track in the wilds) */ bare?: true; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
+export type Inst = { p: string; /** a ramp of the open ground, with grassy banks for sides and nothing built on them (a track in the wilds) */ bare?: true; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
   /** a fall's lip (fall.curtain): its line in u, the lower water on the right */
   pts?: number[][];
   /** a cliff.face over a ravine's water: its rock leans out (kit-ravine.ts) */ ravine?: number;
@@ -2783,6 +2783,8 @@ export function sideDress(P: (c: number, t: number, z: number) => V3, top: (t: n
   }
   return { wall, piers, climb };
 }
+/** How far a bare ramp's banks lean out for each metre they are high. */
+const BANK_LEAN = 0.8;
 /**
  * A ramp's sides against a wall: the strip between filled, from the ramp's paving down to the strip's floor, in the
  * walls' stone (kit-masonry.ts). Where the wall falls away beyond, the fill's face stands flush on the wall below, with
@@ -2809,7 +2811,9 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     const ts = Array.from({ length: N + 1 }, (_, k) => tStart + ((tEnd - tStart) * k) / N);
     const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
     // the outer face (or, against a rising wall, nothing: it lies on the wall's face) and the head's end
-    if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut, ts[k], z0), P(cOut, ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
+    // (a bare ramp's side is a grassy bank, leaning out to its foot)
+    const lean = (t: number): number => cOut + (it.bare ? sg * (BANK_LEAN * Math.max(0, top(t) - h.floor)) / m : 0);
+    if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(lean(ts[k]), ts[k], z0), P(lean(ts[k + 1]), ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
     if (h.kind !== 'bank') wall.push({ pts: [P(c0, tStart, z0), P(c1, tStart, z0), P(c1, tStart, top(0)), P(c0, tStart, top(0))], out: up3 });
     // against a rising wall: the strip's top, flush under the paving, so no gap shows down into it where the wall's end
     // stops short of the ramp's head (masonry runs cut on the head's line: HEAD_ENDS)
@@ -2825,7 +2829,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     if (h.kind !== 'bank' && tEnd < L - 0.05) wall.push({ pts: [P(c0, tEnd, z0), P(c1, tEnd, z0), P(c1, tEnd, h.floor), P(c0, tEnd, h.floor)], out: down });
     // an open side's own wall stands on a plinth course at its foot, as a building does (wallPlinth)
-    if (h.kind === 'drop' || h.kind === 'bank') {
+    if (!it.bare && (h.kind === 'drop' || h.kind === 'bank')) {
       // the coping: a sloped slab of dressed stone along the outer edge, a little proud of the face
       // (from the paving's edge out, never over the paving itself, which the sim lets wizards walk to its edge)
       // (under a rail on a wall's rail line: from just inside that line)
@@ -2854,7 +2858,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
         { pts: [q(cin, t0, -0.02), q(cpo, t0, -0.02), q(cpo, t0, th), q(cin, t0, th)], out: up3 },
         { pts: [q(cin, t1, -0.02), q(cpo, t1, -0.02), q(cpo, t1, th), q(cin, t1, th)], out: down });
       // the balustrade on it, following the slope, with piers between (as on a flight's cheeks)
-      if (h.kind === 'drop' && !it.bare) {
+      if (h.kind === 'drop') {
         // the balustrade on it down the slope, a post at each joint about RAIL_EVERY apart: on a wall it rides, on the
         // wall's rail line, from the wall's post at the head (or its own) to the wall's at the foot (or its own), those
         // drawn by their joints (rampRail, RAIL_POSTS)
@@ -2868,10 +2872,12 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
     const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(h.floor), 0));
-    for (const [faces, mat] of [[wall, mats.wall], [cope, plainStone('dressed')], [piers, plainStone('dressed')]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[wall, it.bare ? floorMat('meadow') : mats.wall], [cope, plainStone('dressed')], [piers, plainStone('dressed')]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);
+      // (a bank is lit nearly as the open ground it runs out into, or its grass comes out another colour)
+      if (it.bare && faces === wall) { const n = mesh.geometry.getAttribute('normal'); for (let q = 0; q < n.count; q++) { const v = new THREE.Vector3(n.getX(q) * 0.25, 1, n.getZ(q) * 0.25).normalize(); n.setXYZ(q, v.x, v.y, v.z); } }
       mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = mesh.receiveShadow = true;
       g.add(mesh);
     }

@@ -30,6 +30,9 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'foes', name: 'The dead and the sun cult', blurb: 'Six new enemies: in a row, where each fights only once you come near or strike it, then the sun cult, then the dead.', room: 'foes', kind: 'sandbox' },
   { id: 'wilds', name: 'A camp in the wilds', blurb: 'A trial: a goblin camp cut out of a generated land. Woodcutters by the road, a palisade with two ways in, and everybody busy until they notice you.', room: 'wilds', kind: 'sandbox' },
   { id: 'trip', name: 'A trip through the wilds', blurb: 'A trial: a long road through generated land, alone or with friends. Woodcutters, a cart left on the road, a camp in the woods you may pass by, a town that wakes at dusk, and a village at the end.', room: 'trip', kind: 'sandbox' },
+  { id: 'trip2', name: 'The second road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip2', kind: 'sandbox' },
+  { id: 'trip3', name: 'The third road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip3', kind: 'sandbox' },
+  { id: 'trip4', name: 'The fourth road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip4', kind: 'sandbox' },
   { id: 'buildings', name: 'The buildings yard', blurb: 'A building made in the map editor, standing in the game: walk round it and up its porch steps.', room: 'buildings', kind: 'sandbox' },
   { id: 'court', name: 'The old courtyard', blurb: 'The academy\'s central court and its great armillary: the hub every road leaves from.', room: 'court', kind: 'sandbox', hidden: true },
   { id: 'infirmary', name: 'The opening: the infirmary', blurb: 'Outside the main gate on the battery road: the wounded under tents round a failing well (grey-box).', room: 'infirmary', kind: 'sandbox', hidden: true },
@@ -39,6 +42,8 @@ export const SCENARIOS: readonly Scenario[] = [
 /** The scenarios the menu and the landing page offer. */
 export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);
 
+/** The starts part-way of a road whose stops aren't told (sim trip.ts ROAD_MODE). */
+const ROAD_PARTS = [{ id: 'part', name: 'Part of the way along' }, { id: 'far', name: 'Most of the way along' }, { id: 'end', name: 'The last of the road' }] as const;
 /**
  * Where a scenario can be started part-way, for the landing page (which can't load the sim): the checkpoints after its
  * first, as ?at= ids. test/menu.test.ts holds these to the sim's own (scenarios.ts checkpointsOf).
@@ -49,6 +54,9 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   foes: [{ id: 'cult', name: 'The sun cult' }, { id: 'dead', name: 'The dead' }],
   wilds: [{ id: 'camp', name: 'The track down to the camp' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
+  trip2: ROAD_PARTS,
+  trip3: ROAD_PARTS,
+  trip4: ROAD_PARTS,
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },
     { id: 'infirmary-free', name: 'The infirmary: the well cut free' }, { id: 'infirmary-lit', name: 'The infirmary: every line relit' },

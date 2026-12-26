@@ -837,7 +837,7 @@ function workFrom(w: World, k: number, x: number, y: number): number | undefined
 }
 
 /** How tired a whole road played with its fights makes a party, for the starts part-way. */
-const WORN = 0.75;
+const WORN = 0.95;
 /** A start part-way: what lies behind it is over. (Whoever comes to the cart by the road has left the camp alone.) */
 const from = (id: string, name: string, done: number, far: number): Checkpoint => ({
   id, name,

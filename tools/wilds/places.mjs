@@ -6,7 +6,7 @@
 import { dist } from './route.mjs';
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor, nightAt: camp1 = -1 }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -314,13 +314,30 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
       put1('setpiece.tree-pine', -7, -6, 1.6); put1('setpiece.tree-pine', 7.6, -5.6, 1.6);
     },
   };
+  /** The clearing where the party can camp (the game's night-camp.ts): a cold fire that others have left, and what is used there, each with its marker. */
+  function nightcamp(put1, g) {
+    const spot1 = (id, x, y) => mark(`night-${id}`, g.x + x, g.y + y, 0);
+    put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, name: 'a cold fire' }); spot1('fire', 0, 0);
+    trodden([[g.x - 1.6, g.y - 0.4], [g.x + 1.6, g.y + 0.2]], 9);
+    // the bedrolls, in a half ring up the screen from the fire, so that nobody lies behind its flames
+    [[-4.4, -1.2], [-2, -3.6], [2, -3.6], [4.4, -1.2]].forEach(([x, y], n) => spot1(`bed-${n}`, x, y));
+    // the old stone somebody can attune at, and the log at the mouth of the path to keep watch from
+    put1('dress.standing-stone', -7.4, -5.2, 1, { turn: 158, scale: 1.25, name: 'the old stone' }); spot1('stone', -6.6, -3.8);
+    put1('dress.mossy-log', 4.6, 6.6, 1.2, { front: 'S', scale: 0.8, name: "the lookout's log" }); spot1('lookout', 4.4, 5.2);
+    for (const [piece, x, y, r, more] of [['cart', 6.8, -5.6, 1.4, { front: 'S' }], ['barrel', 4.4, -6.4, 0.8], ['crates', 9, -3.6, 1], ['blankets', 8.6, -1.2, 0.8]]) put1(`dress.${piece}`, x, y, r, more);
+    // the ways in: the path, and the wood's edge to the left and to the right
+    const at1 = (dx, dy) => { const l = Math.hypot(dx, dy); return [dx / l * 9.4, dy / l * 9.4]; };
+    [[g.on[0] - g.x, g.on[1] - g.y], [-1, 0.12], [1, 0.12]].forEach((d, n) => spot1(`side-${n}`, ...at1(...d)));
+    mark('night-from', g.on[0] + g.nx * 3, g.on[1] + g.ny * 3, 0);
+  }
   const left = Object.keys(FINDS);
   glades.forEach((g, n) => {
-    const [find] = left.splice(Math.floor(dice() * left.length), 1);
+    let [find] = left.splice(Math.floor(dice() * left.length), 1);
+    if (n === camp1) find = 'nightcamp';
     mark(`glade-${n}`, g.x, g.y + 5);
     // (the path to it, trodden by whoever else has found it)
     objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
-    FINDS[find]((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more })) throw new Error(`no room for ${piece} at the ${find}`); }, g);
+    (find === 'nightcamp' ? nightcamp : FINDS[find])((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more })) throw new Error(`no room for ${piece} at the ${find}`); }, g);
     say.push(find);
   });
   theEnd();

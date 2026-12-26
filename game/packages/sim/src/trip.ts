@@ -25,6 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
+import { newNight, nightHasHour, nightLost, nightMeal, nightRunes, pressNight, tickNight } from './night-camp';
 import { newPack } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -527,6 +528,7 @@ function along(w: World): number {
 }
 function tickHour(w: World): void {
   const far = along(w), h = TRIP.hours;
+  if (nightHasHour(w)) return; // (night, and the morning after it: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
   w.day!.pos[0] = Math.min(Math.max(due, w.day!.pos[0]), w.day!.pos[0] + 1 / T(TRIP.hourTakes));
@@ -575,6 +577,7 @@ function wholeAgain(w: World): void {
 /** Everybody is down: up again, whole, where the road to the stop begins; whoever is left there goes back to what they did. */
 function again(w: World): void {
   const t = w.trip!;
+  if (nightLost(w)) return;
   // the fight they fell in is the nearest one still on; one they had run past stays as it is
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
@@ -593,6 +596,7 @@ function director(w: World): void {
   tickHour(w);
   if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
+  if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; return; } // (the road's own fights wait for the morning)
   let fight = 0;
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
@@ -804,12 +808,14 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   id: 'trip',
   shaping: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = TRIP.hours[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = TRIP.hours[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   director,
   /** What the opening leaves a wizard with. How they grow after it isn't settled. */
-  runeMax: (_, __, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
-  pools: (w) => [w.trip!, w.pack!, w.wilds!, w.day!],
+  runeMax: (w, i, id) => ROUTE[elementName(id) as keyof typeof ROUTE] + nightRunes(w, i, id),
+  extraLife: nightMeal,
+  press: pressNight,
+  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),

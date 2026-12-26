@@ -277,7 +277,7 @@ const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
-const say = lay({ glades, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ glades, nightAt: known?.night, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];

@@ -8,6 +8,7 @@ export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
 export { ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
+export { CAMP_ACT, NIGHT, NIGHT_PHASE, NIGHT_SIDES, NIGHT_VISITOR, NS, attuneTo, bellAt, cameBy, campThing, cook, nightFire, nightPhase, nightSide, settled, snareAt, stillUp, type CampThing } from './night-camp';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassEndAt, glassRunning, panesOf } from './battery-glass';

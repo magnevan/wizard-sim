@@ -1,15 +1,15 @@
 {
  "name": "dark-town",
  "title": "The dark town",
- "notes": "The town whose lamps went out: tall narrow log houses gone grey, shutters shut, steep dark shingles, hardly a light. Pictures: docs/world/old-wood.md.",
- "foot": { "height": 0.7, "size": [0.6, 0.36], "proud": 0.2, "tints": ["#66635c", "#575550", "#74716a"] },
- "walls": { "kind": "logs", "size": 0.34, "cross": 0.28, "tints": ["#4f3d31", "#45352b", "#594536"], "ends": ["#8a6a4a", "#7b5d40"], "behind": "#1b1512" },
- "gable": { "size": 0.32, "tints": ["#4c3a2e", "#413127", "#574334"] },
+ "notes": "The town whose lamps went out: tall narrow log houses, gable to the street with leaves carved in it, on a high stone foot; heavy shutters closed, steep cold shingles, hardly a light. Pictures: docs/world/old-wood.md.",
+ "foot": { "height": 0.85, "size": [0.62, 0.42], "proud": 0.24, "worn": 0.05, "tints": ["#6a6c70", "#5a5c60", "#777980"] },
+ "walls": { "kind": "logs", "size": 0.34, "cross": 0.3, "tints": ["#5a4130", "#4e3829", "#664a36"], "ends": ["#96704a", "#86633f"], "behind": "#1b1512" },
+ "gable": { "size": 0.32, "tints": ["#4c3727", "#412f22", "#573f2d"], "carved": true },
  "roof": {
-  "cover": "shingles", "pitch": 54, "eave": 0.55, "verge": 0.5, "thick": 0.16, "row": 0.66, "width": [0.36, 0.72], "deep": 0.11,
-  "tints": ["#534e47", "#474239", "#5d574e", "#4d4842"], "under": "#33271f", "sag": 0.035,
-  "moss": { "share": 0.3, "tints": ["#4d5c33", "#57643a"] }, "ridge": "log"
+  "cover": "shingles", "pitch": 56, "eave": 0.6, "verge": 0.7, "thick": 0.18, "row": 0.74, "width": [0.4, 0.85], "deep": 0.14, "droop": 0.14,
+  "tints": ["#4c555e", "#424a53", "#586169", "#4a4e54"], "under": "#3a2a1e", "sag": 0.035,
+  "moss": { "share": 0.33, "tints": ["#4d5c33", "#57643a"] }, "ridge": "log"
  },
- "openings": { "casing": 0.18, "tints": ["#5b4636", "#4e3b2d"], "window": "square", "shutters": "mixed", "shutterTints": ["#4b392d", "#413126"], "lit": 0.15, "door": ["#463429", "#3b2b22", "#503c2f"] },
- "chimney": { "size": [0.4, 0.26], "proud": 0.07, "tints": ["#625f59", "#53514c"] }
+ "openings": { "casing": 0.2, "tints": ["#6a4c34", "#5b412c"], "window": "square", "shutters": "shut", "shutterTints": ["#513a29", "#463223"], "lit": 0.15, "door": ["#4a3323", "#3f2b1d", "#553b29"] },
+ "chimney": { "size": [0.45, 0.3], "proud": 0.08, "tints": ["#64666a", "#54565a"] }
 }

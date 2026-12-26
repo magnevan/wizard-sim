@@ -612,7 +612,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
   // the key leaves out `tile` (a uniform), so floors of any size share a program; why: code/2026-12-20-floor-program-key
   // (a natural floor's nature is a uniform too; why: code/2026-12-26-natural-floors-share)
   const stones = stone >= 0 ? stoneKey(stone, bakedOnly) : '-', nature = natural ? 'any' : '';
-  m.customProgramCacheKey = () => `tpm${bakedOnly ? 0 : macro}s${stones}v${vary ? 4 : 0}e${earthTop ? 1 : 0}n${nature}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `tpm${bakedOnly ? 0 : macro}s${stones}v${vary ? 4 : 0}e${earthTop ? 1 : 0}o${stone >= 0 && STONE_STYLES[STONE_MATS[stone]]?.damp ? 1 : 0}n${nature}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */
@@ -2373,7 +2373,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
     const tintOne = (src: THREE.Material) => {
       const key = `${src.uuid}|${tint}`;
       let t = tinted.get(key);
-      if (!t) { t = src.clone(); const tc = (t as THREE.MeshStandardMaterial).color; if (tc) tc.multiply(c); if (src.userData.trunk) { t.onBeforeCompile = src.onBeforeCompile; t.customProgramCacheKey = src.customProgramCacheKey; } tinted.set(key, t); }   // (a clone drops the hooks a trunk thins out by)
+      if (!t) { t = src.clone(); const tc = (t as THREE.MeshStandardMaterial).color; if (tc) tc.multiply(c); if (src.userData.trunk) { t.onBeforeCompile = src.onBeforeCompile; t.customProgramCacheKey = src.customProgramCacheKey; cloudedAs(src, t); } tinted.set(key, t); }   // (a clone drops the hooks a trunk thins out by)
       return t;
     };
     m.material = Array.isArray(m.material) ? m.material.map(tintOne) : tintOne(m.material);

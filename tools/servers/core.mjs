@@ -164,6 +164,12 @@ export function parseStatusPaths(porcelain) {
   });
 }
 
+/**
+ * Whether a changed file makes a build old. Paving layouts don't: a dev server writes them again by itself when F9 or the map
+ * editor opens (issue 913), and they are only drawn, so they can't keep two players apart.
+ */
+export const agesBuild = (path) => !path.startsWith('game/content/generated/layouts/');
+
 /** One short cell for how far a build is behind its worktree: "current", "3 commits", "2 edits", "1c+4e". */
 export function formatBehind(b) {
   if (!b) return 'no build';
@@ -231,7 +237,7 @@ export async function readBuildState(path) {
     commits = Number((await git(['rev-list', '--count', ...range, '--', 'game'])).trim());
   } catch { /* the build's commit is not in this checkout */ }
   try {
-    for (const p of parseStatusPaths(await git(['status', '--porcelain', '--', 'game']))) {
+    for (const p of parseStatusPaths(await git(['status', '--porcelain', '--', 'game'])).filter(agesBuild)) {
       try { if (statSync(join(path, p)).mtimeMs > builtAt) edits++; } catch { edits++; } // A deleted file is a change too.
     }
   } catch { /* leave edits at 0 */ }

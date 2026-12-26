@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { freeFrom, pairs, toStop } from './friend.mjs';
-import { buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
+import { agesBuild, buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
 
 const worktrees = parseWorktrees([
   'worktree C:/Code/toy', 'HEAD a', 'branch refs/heads/main', '',
@@ -48,6 +48,8 @@ test('status paths: plain, renamed, quoted, untracked', () => {
 });
 
 test('how far behind a build is, in one cell', () => {
+  assert.equal(agesBuild('game/content/generated/layouts/court-stones.json'), false);
+  assert.equal(agesBuild('game/packages/sim/src/config.ts'), true);
   assert.equal(formatBehind(null), 'no build');
   assert.equal(formatBehind({ commits: 0, edits: 0 }), 'current');
   assert.equal(formatBehind({ commits: 1, edits: 0 }), '1 commit');

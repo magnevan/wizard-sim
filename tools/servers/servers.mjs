@@ -103,7 +103,7 @@ function table(width, height) {
     const age = formatAge(Date.now() - Date.parse(r.created));
     const build = buildCell(r);
     const cells = [
-      fit(r.ports.join(','), widths.port), fit(name, widths.worktree), fit(r.kind + (r.lan ? '+lan' : ''), widths.kind),
+      fit(r.ports.join(','), widths.port), fit(name, widths.worktree), fit(r.kind + (r.lan && r.kind !== 'friend' ? '+lan' : ''), widths.kind),
       fit(build, widths.build), fit(clientCell(r), widths.clients), fit(r.owner, widths.owner), fit(age, widths.age), String(r.pid),
     ];
     if (on) { lines.push(c.invert(fit(`> ${cells.join('')}`, width))); return; }
@@ -164,9 +164,10 @@ function friendLines() {
   if (state.friend) return [];
   return pairs(state.rows, state.worktrees).flatMap((p) => {
     if (!p.host || !p.friend) return [c.yellow(`Playing with a friend (${p.name}): ${p.host ? 'your friend\'s copy' : 'your own server'} is not running. Press f to start both again.`), ''];
+    if (p.behind) return [c.yellow(`Your friend's copy is older than your version (${p.name}: ${p.behind}), so the game may not let you play together. Press f to rebuild it.`), ''];
     return [
       `${c.bold(`Playing with a friend (${p.name})`)}  Open ${c.cyan(urlFor('host', p.host.ports[0]))}, press "Copy invite link" and send it.`,
-      p.behind ? c.yellow(`Your friend's copy is not the same version as yours any more (${p.behind}). Press f to rebuild it.`) : c.green('Your friend\'s copy is the same version as yours.'),
+      c.green('Your friend\'s copy is the same version as yours.'),
       '',
     ];
   });
@@ -192,7 +193,7 @@ function draw() {
     const below = details(width), panel = state.view === 'confirm' ? state.confirm.lines : [];
     body = [...table(width, height - top.length - below.length - panel.length - 5), '', ...below];
     if (panel.length) body.push('', ...panel);
-    keys = state.view === 'confirm' ? 'y confirm   any other key cancels' : 'f play with a friend   n new   b build   x kill   X kill idle orphans   o open   a all runtimes   r refresh   q quit';
+    keys = state.view === 'confirm' ? 'y confirm   any other key cancels' : 'f play with a friend   n new   b build   x kill   X kill idle orphans   o open   a all   r refresh   q quit';
   }
   const lines = [...top, ...body];
   while (lines.length < height - 2) lines.push('');
@@ -260,6 +261,9 @@ function rebuild() {
   });
 }
 
+/** Where f plays from: the worktree whose pair runs already, else main. */
+const friendWorktree = () => { const on = pairs(state.rows, state.worktrees)[0]?.path; return state.worktrees.find((w) => (on ? w.path === on : w.name === 'main')); };
+
 /** Your dev server and a built copy for a friend, from one worktree; asks first when a server has to restart for it. */
 function friend(w) {
   state.view = 'list';
@@ -324,7 +328,7 @@ function onKey(k) {
   else if (k === '\x1b[A' || k === 'k') move(-1);
   else if (k === '\x1b[B' || k === 'j') move(1);
   else if (k === 'n') { state.view = 'pick-worktree'; state.pick = 0; say(''); }
-  else if (k === 'f') friend(state.worktrees.find((w) => w.name === 'main'));
+  else if (k === 'f') friend(friendWorktree());
   else if (k === 'b') rebuild();
   else if (k === 'x') requestKill();
   else if (k === 'X') requestKillOrphans();

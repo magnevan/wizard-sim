@@ -34,8 +34,8 @@ const CSS = `
 .rest .in::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px #160a16, inset 0 2px 4px #160a16aa; }
 .rest .mark { position: absolute; top: ${H / 2}px; width: 30px; height: 56px; margin: -28px 0 0 -15px; filter: drop-shadow(0 0 1px #1a0d18) drop-shadow(0 0 5px #ffe9b8cc) drop-shadow(0 1px 2px #000); }
 .rest .mark svg { display: block; width: 100%; height: 100%; }
-.rest .tip { position: absolute; top: ${H + 8}px; padding: 7px 16px 8px; border-radius: 10px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 18px; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); display: none; }
-.rest .tip.on { display: block; } .rest .tip b { color: #ffdf9a; margin-right: .6em; }
+.rest .rest-tip { position: absolute; top: ${H + 8}px; padding: 7px 16px 8px; border-radius: 10px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 18px; line-height: 1.35; white-space: nowrap; transform: translateX(-50%); display: none; }
+.rest .rest-tip.on { display: block; } .rest .rest-tip b { color: #ffdf9a; margin-right: .6em; }
 `;
 /** The marker: the frame's own cut gem, stood on end. */
 const GEM = `<svg viewBox="0 0 24 44"><path d="M12 1 22.5 22 12 43 1.5 22Z" fill="#5c2410"/><path d="M12 4 4 22 12 20Z" fill="#fffbe6"/><path d="M12 4 20 22 12 20Z" fill="#ffd98a"/><path d="M4 22 12 40V20Z" fill="#e08a30"/><path d="M20 22 12 40V20Z" fill="#a94f1c"/></svg>`;
@@ -50,7 +50,7 @@ export class RestBar {
   private readonly root = mk('ph rest');
   private readonly parts = SAYS.map((s) => mk(`s ${s.cls}`));
   private readonly mark = mk('mark');
-  private readonly tip = mk('tip');
+  private readonly tip = mk('rest-tip');
   private k = 1;
   private sw = 0;
   private over = -1;

@@ -47,7 +47,7 @@ const CSS = (): string => `
 .pk .cnt { position: absolute; right: 14px; bottom: 10px; font-weight: 700; font-size: 21px; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 .pk .cnt small { font-size: 15px; color: #cdb893; }
 .pk .nm { font-size: 18px; font-weight: 700; margin-top: 5px; }
-.pk .tip { margin-top: 12px; padding-top: 10px; border-top: 1px solid #a8743a88; font-size: 18px; line-height: 1.35; min-height: 58px; color: #e9d9bd; }
+.pk .about { margin-top: 12px; padding-top: 10px; border-top: 1px solid #a8743a88; font-size: 18px; line-height: 1.35; min-height: 58px; color: #e9d9bd; }
 .pk .foot { min-height: 0; }
 .pk .ware { display: grid; grid-template-columns: 84px 1fr auto; gap: 14px; align-items: center; padding: 7px 10px 7px 4px; border-radius: 12px; cursor: pointer; }
 .pk .ware:hover { background: #ffb85222; box-shadow: inset 0 0 0 1px #e09a4a88; }
@@ -157,7 +157,7 @@ export class PackPanel {
     const tell = TEXT[this.told];
     this.root.replaceChildren(this.head(w, 'Your party’s pack'), line, mk('h2', '', 'Found on the way'),
       mk('div', 'line', ...Array.from({ length: EMPTY }, () => mk('div', 'it none', mk('div', 'pic')))),
-      mk('div', 'tip', mk('b', '', `${tell.one}. `), tell.line));
+      mk('div', 'about', mk('b', '', `${tell.one}. `), tell.line));
   }
 
   private fillShop(w: World): void {

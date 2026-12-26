@@ -2,7 +2,7 @@
  * Deals lands nobody has walked, for the scenario `land` (packages/client/src/lands.ts): each a road through generated land from a
  * seed that was never used before. The publish runs it before the build, so every version of the game has new ones. They are
  * not in git, but for those in kept-lands/: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
- *   npm run deal:lands -- [--count 36] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones
+ *   npm run deal:lands -- [--count 36] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones (`<id>:<story>` for one that was dealt a story)
  *   npm run fetch:lands      # the public game's lands instead: seconds, no Python, and a copy of the game at the same commit then has the same ones
  * Of the seeds about a third give a road at all (tools/wilds/route.mjs). Of those, a land is thrown away if something on it can't be
  * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
@@ -78,7 +78,7 @@ async function main() {
   const ids = arg('ids', '').split(',').filter(Boolean), named = ids.length > 0;
   /** Good lands of each story. Some stories suit fewer seeds than others: the one with the fewest is asked for next, so that the batch has all of them, but a story that keeps failing doesn't eat the time. */
   const had = Object.fromEntries(Object.keys(STORIES).map((s) => [s, 0])), tries = { ...had };
-  const next = () => { if (named) return { id: ids.shift() }; const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: `land${randomBytes(4).toString('hex')}`, story }; };
+  const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: `land${randomBytes(4).toString('hex')}`, story }; };
   const more = () => good < count && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
     let late;
@@ -86,7 +86,7 @@ async function main() {
     w.on('exit', () => { clearTimeout(late); done(); });
     w.on('message', (m) => {
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
-      if (m.id && !m.no) { good++; had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
+      if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
       clearTimeout(late); late = setTimeout(() => { out++; console.log('  a seed hangs: left there'); w.kill(); }, 2 * HANGS);
       w.send(more() ? next() : null);
     });

@@ -1,4 +1,7 @@
 /** The lands dealt when the game is published: which one comes next, and that a land's id does all that a room's name does. */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { modeOf, type Room } from '@wizard-sim/sim';
 import { nextLand } from '../src/lands';
@@ -24,5 +27,14 @@ describe('a road nobody has walked', () => {
     expect(roomOf(id)).toBe(id);
     expect(modeOf(id as Room).id).toBe('road');
     expect(roomOf('land-nonsense')).toBe('opening');
+  });
+
+  it('stands nothing that the kit no longer has, on the roads that are kept', () => {
+    const game = join(__dirname, '../../..'), kept = join(game, 'kept-lands'), kit = join(game, '../tools/kit'), pieces = JSON.parse(readFileSync(join(kit, 'kit.json'), 'utf8')).pieces, buildings = new Set(readdirSync(join(kit, 'buildings'))), models = new Set(readdirSync(join(game, 'content/generated/meshy/kit'))), gone = new Set<string>();
+    for (const f of readdirSync(kept).filter((n) => n.endsWith('.json.gz'))) for (const { p } of JSON.parse(gunzipSync(readFileSync(join(kept, f))).toString()).kit.instances as { p: string }[]) {
+      const [kind, name] = p.split('.');
+      if (kind === 'building' ? !buildings.has(`${name}.building.json`) : kind === 'dress' && (!pieces[p] || !models.has(`${name}.glb`))) gone.add(`${f}: ${p}`);
+    }
+    expect([...gone]).toEqual([]);
   });
 });

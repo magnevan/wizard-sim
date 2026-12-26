@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "name": "village-smithy",
+ "cell": 1.2,
+ "notes": "A smithy: a roof on posts, open to the front and one side, with a great stone hearth and its chimney at the other end. A plain shape with no stonework of its own: it takes its walls, roof and windows from the look it stands in (tools/kit/looks).",
+ "volumes": [
+  {"id":"v1","name":"smithy","poly":[[-2.25,-1.75],[2.0833,-1.75],[2.0833,1.75],[-2.25,1.75]],"base":0,"top":3.0,"roof":{"kind":"gable","pitch":44,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"arcade":{"walls":[2,3],"bay":2.4,"pier":0.3,"thick":0.3,"spring":2.3,"head":"flat"}},
+  {"id":"v2","name":"hearth","poly":[[2.0833,-0.9167],[3.25,-0.9167],[3.25,0.9167],[2.0833,0.9167]],"base":0,"top":5.2,"roof":{"kind":"flat","pitch":44,"axis":"x","edge":0,"eave":0,"verge":0,"thick":0.1},"stack":true}
+ ]
+}

@@ -9,6 +9,7 @@
  */
 import { arcadeBays, archPlaced, withArches, type Bay } from './arcade';
 import { colonnade } from './columns';
+import { atFoot } from './foot';
 import type { Look, Stones, Tints } from './looks';
 import { edgeKinds, leans, offset, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 import { cutOpenings, placedOpenings, widthAt, type Placed } from './openings';
@@ -20,10 +21,10 @@ export type DressPart = { mat: 'wood' | 'rough' | 'turf' | 'pane'; faces: Face[]
 
 type P2 = [number, number];
 /** A wall in its own plane: t metres along it from `a`, z up, `out` metres off its face. */
-type Wall = { i: number; a: Pt; d: Pt; n: Pt; len: number; gable: boolean; at: (t: number, z: number, out?: number) => V3 };
+export type Wall = { i: number; a: Pt; d: Pt; n: Pt; len: number; gable: boolean; at: (t: number, z: number, out?: number) => V3 };
 
 // ---- chance and colour ----
-type Rnd = () => number;
+export type Rnd = () => number;
 /** Numbers from 0 to 1, the same ones for the same words. */
 export function dice(seed: string): Rnd {
   let h = 2166136261;
@@ -33,11 +34,11 @@ export function dice(seed: string): Rnd {
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** The mean colour (linear) of each material's own picture, which a tint is divided by, so a look's colour comes out as written. */
 const PAPER: Record<DressPart['mat'], V3> = { wood: [0.62, 0.62, 0.62], rough: [0.873, 0.59, 0.327], turf: [0.21, 0.266, 0.047], pane: [1, 1, 1] };
-const colour = (hex: string, mat: DressPart['mat'], by = 1): V3 => [1, 3, 5].map((k, j) => (linear(parseInt(hex.slice(k, k + 2), 16) / 255) / PAPER[mat][j]) * by) as V3;
+export const colour = (hex: string, mat: DressPart['mat'], by = 1): V3 => [1, 3, 5].map((k, j) => (linear(parseInt(hex.slice(k, k + 2), 16) / 255) / PAPER[mat][j]) * by) as V3;
 const pick = <T>(list: T[], r: Rnd): T => list[Math.min(list.length - 1, Math.floor(r() * list.length))];
 /** One of the colours, a shade lighter or darker. */
-const shade = (tints: Tints, mat: DressPart['mat'], r: Rnd, by = 0.16): V3 => colour(pick(tints, r), mat, 1 + (r() - 0.5) * 2 * by);
-const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const shade = (tints: Tints, mat: DressPart['mat'], r: Rnd, by = 0.16): V3 => colour(pick(tints, r), mat, 1 + (r() - 0.5) * 2 * by);
+export const mix = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 /** Slow patches over a plane, from 0 to 1. */
 function patches(x: number, y: number, seed: number): number {
   const h = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + seed * 17.3) * 43758.5453; return s - Math.floor(s); };
@@ -47,13 +48,13 @@ function patches(x: number, y: number, seed: number): number {
 
 // ---- pieces ----
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crs = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const add = (p: V3, ...by: [V3, number][]): V3 => { const o: V3 = [...p]; for (const [d, s] of by) { o[0] += d[0] * s; o[1] += d[1] * s; o[2] += d[2] * s; } return o; };
+export const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+export const add = (p: V3, ...by: [V3, number][]): V3 => { const o: V3 = [...p]; for (const [d, s] of by) { o[0] += d[0] * s; o[1] += d[1] * s; o[2] += d[2] * s; } return o; };
 
 /** A round log from p to q, `r` thick, with its cut ends in `end`. */
-function log(p: V3, q: V3, r: number, tint: V3, end: V3, rnd: Rnd): Face[] {
+export function log(p: V3, q: V3, r: number, tint: V3, end: V3, rnd: Rnd): Face[] {
   const d = unit(sub(q, p)), up: V3 = Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], s = unit(crs(d, up)), w = crs(s, d), len = Math.hypot(...sub(q, p)), N = 8, u0 = rnd() * 9, v0 = rnd() * 9, out: Face[] = [];
   const dir = (k: number): V3 => { const a = (2 * Math.PI * k) / N; return [0, 1, 2].map((j) => s[j] * Math.cos(a) + w[j] * Math.sin(a)) as V3; };
   for (let k = 0; k < N; k++) {
@@ -64,7 +65,7 @@ function log(p: V3, q: V3, r: number, tint: V3, end: V3, rnd: Rnd): Face[] {
   return out;
 }
 /** A squared piece of timber from p to q (the middles of its ends), `w` wide across and `h` deep along `face`, its grain running with it. */
-function beam(p: V3, q: V3, w: number, h: number, face: V3, tint: V3, rnd: Rnd): Face[] {
+export function beam(p: V3, q: V3, w: number, h: number, face: V3, tint: V3, rnd: Rnd): Face[] {
   const d = unit(sub(q, p)), s = unit(crs(d, face)), f = unit(crs(s, d)), len = Math.hypot(...sub(q, p)), u0 = rnd() * 9, v0 = rnd() * 9, out: Face[] = [];
   const c = (e: V3, a: number, b: number) => add(e, [s, (a * w) / 2], [f, (b * h) / 2]);
   for (const [o, by, a0, b0, a1, b1, wide] of [[f, 1, -1, 1, 1, 1, w], [f, -1, -1, -1, 1, -1, w], [s, 1, 1, -1, 1, 1, h], [s, -1, -1, -1, -1, 1, h]] as [V3, number, number, number, number, number, number][])
@@ -92,7 +93,7 @@ function stone(w: Wall, box: P2[], proud: number, bevel: number, tint: V3, rnd: 
 const inPoly = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 
 /** What a volume's walls leave to be dressed: where its openings and its neighbours are. */
-type Site = { v: Volume; doc: Building; walls: Wall[]; holes: Placed[][]; top: (w: Wall, t: number) => number; /** the roof's underside over a point `out` metres off a wall */ under: (w: Wall, t: number, out: number) => number; free: (w: Wall, za: number, zb: number, pad?: number) => P2[] };
+export type Site = { v: Volume; doc: Building; walls: Wall[]; holes: Placed[][]; top: (w: Wall, t: number) => number; /** the roof's underside over a point `out` metres off a wall */ under: (w: Wall, t: number, out: number) => number; free: (w: Wall, za: number, zb: number, pad?: number) => P2[] };
 
 function siteOf(v: Volume, doc: Building, faces: Face[]): Site {
   const poly = wound(v.poly).map((p): Pt => [p[0] * doc.cell, p[1] * doc.cell]), kinds = edgeKinds(v.poly, v.roof, leans(v, doc.volumes)), sloped = v.roof.kind !== 'flat';
@@ -480,7 +481,7 @@ function grass(where: () => Pt, skin: (p: Pt) => V3, area: number, tints: Tints,
   return out;
 }
 /** A loose round stone lying on a roof at `c`, about `r` across the middle, with a rope tied over it both ways. */
-function boulder(c: V3, r: number, tint: V3, rnd: Rnd): { rough: Face[]; wood: Face[] } {
+export function boulder(c: V3, r: number, tint: V3, rnd: Rnd): { rough: Face[]; wood: Face[] } {
   const N = 9, rings = [-0.5, 0, 0.45, 0.8], turn = rnd() * 6, wide = 1.05 + rnd() * 0.3, tall = 0.6 + rnd() * 0.15, lump = Array.from({ length: N * rings.length }, () => 0.9 + rnd() * 0.2), rough: Face[] = [], wood: Face[] = [];
   const at = (a: number, up: number, f: number): V3 => { const x = Math.cos(a) * r * wide * f, y = Math.sin(a) * r * f; return [c[0] + x * Math.cos(turn) - y * Math.sin(turn), c[1] + x * Math.sin(turn) + y * Math.cos(turn), c[2] + up * r * tall]; };
   const P = rings.map((z, i) => Array.from({ length: N }, (_, k) => at((2 * Math.PI * k) / N + i * 0.2, z, Math.sqrt(1 - z * z) * lump[i * N + k]))), nor = (p: V3): V3 => unit([p[0] - c[0], p[1] - c[1], (p[2] - c[2]) / (tall * tall)]);
@@ -598,7 +599,6 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
     const site = siteOf(v, doc, s.walls), isRound = (h: Placed) => o.window === 'round' && h.o.kind === 'window' && h.o.width <= 1.4, round = new Set((v.openings ?? []).filter((x) => x.kind === 'window' && o.window === 'round' && x.width <= 1.4).map((x) => x.id));
     // round windows sit on the wall, so nothing is cut for them
     const holed = round.size ? { ...v, openings: v.openings!.filter((x) => !round.has(x.id)) } : v, cut = withArches(holed, doc, cutOpenings(holed, doc, s.walls)), discs = site.holes.map((hs) => hs.filter(isRound));
-    site.holes = site.holes.map((hs) => hs.filter((h) => !isRound(h)));
     // an open shed: its open walls are posts, and what shows of the others inside is bare boards
     const A = v.arcade && v.arcade.thick <= POSTS ? v.arcade : null, bays = A ? arcadeBays(v, doc) : [], open = new Set(bays.map((b) => b.wall)), corners = new Set<string>();
     const inside = (f: Face) => (A ? site.walls.findIndex((w) => dot(f.out, [w.n[0], w.n[1], 0]) < -0.999 && f.pts.every((p) => Math.abs((p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1] + A.thick) < 0.01)) : -1), front = (f: Face) => (A ? site.walls.findIndex((w) => dot(f.out, [w.n[0], w.n[1], 0]) > 0.999 && f.pts.every((p) => Math.abs((p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1]) < 0.01)) : -1);
@@ -617,6 +617,9 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
       } else if (p.mat === 'wall' || p.mat === 'frame') put('wood', p.key, tinted(p.faces, colour(o.tints[0], 'wood')), p.stay);
     }
     const ground = v.base <= 0.05, foot = ground && look.foot ? look.foot.height : 0, z0 = v.base + foot;
+    if (ground) { const a = atFoot(site, look, proud, open, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); }
+    // (from here on a round window is no gap: the wall's dressing runs behind it)
+    site.holes = site.holes.map((hs) => hs.filter((h) => !isRound(h)));
     for (const w of site.walls) {
       if (open.has(w.i)) {
         const a = posts(site, w, bays.filter((b) => b.wall === w.i), A!.thick, look, corners, `${seed}/posts`); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough);

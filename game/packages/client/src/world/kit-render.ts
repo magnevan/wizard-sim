@@ -46,7 +46,7 @@ import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
-import { buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { type Home, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -1432,6 +1432,15 @@ const SIDE_TEX = () => {
 function buildingBlocks(data: KitData): number[][][] {
   const b = (data as KitData & { buildings?: { volumes?: { poly?: number[][] }[] }[] }).buildings ?? [];
   return b.flatMap((x) => (x.volumes ?? []).map((v) => v.poly ?? [])).filter((p) => p.length >= 3);
+}
+/** The houses in a look that stand on this scene's ground (kit-ground.ts homeYards). A four-cornered house's door is in its third wall, as every village shape is drawn; an open shed has none. */
+function homesOf(data: KitData): Home[] {
+  const looks = new Set(data.instances.filter((it) => it.p.startsWith('building.') && it.look).map((it) => it.src));
+  const b = (data as KitData & { buildings?: { src?: string; arcades?: { vol?: string }[]; volumes?: { id?: string; poly?: number[][]; base?: number }[] }[] }).buildings ?? [];
+  return b.filter((x) => looks.has(x.src)).flatMap((x): Home[] => {
+    const on = (x.volumes ?? []).filter((v) => (v.base ?? 0) <= 0.05 && (v.poly?.length ?? 0) >= 3), polys = on.map((v) => v.poly!), p = polys[0], open = on.filter((v) => x.arcades?.some((a) => a.vol === v.id)).map((v) => v.poly!);
+    return p ? [{ polys, open, ...(p.length === 4 && !x.arcades?.some((a) => a.vol === on[0].id) ? { front: [p[2], p[3]] as const } : {}) }] : [];
+  });
 }
 /** The cliff faces standing on the lawn (buildKit, from the ground map), which sink their rock deeper. */
 const DRY_CLIFFS = new Set<Inst>();
@@ -2995,7 +3004,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
-  buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
+  buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   yield { text: 'cliffs' };
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)
   DRY_CLIFFS.clear();

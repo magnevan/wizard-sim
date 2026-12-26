@@ -1,0 +1,440 @@
+ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)
+1960 frames in 339.605 s, heap 1782 MB
+
+every 3 s: t, frames, ms p50 / p95 / worst, draw p50, sim p50, basin phase, where
+51  1  51171 / 51171 / 51171  draw 51129 sim 17  p0  135,-148
+57  5  80 / 5834 / 5834  draw 50 sim 4  p0  45,-118
+66  41  48 / 102 / 7238  draw 28 sim 2  p0  45,-118
+69  33  38 / 52 / 54  draw 19 sim 2  p0  45,-118
+72  1  2871 / 2871 / 2871  draw 2853 sim 1  p0  45,-113
+75  2  2444 / 2444 / 2444  draw 2413 sim 3  p0  45,-113
+78  83  34 / 51 / 90  draw 15 sim 1  p0  45,-112
+81  14  39 / 93 / 93  draw 20 sim 2  p0  45,-95
+87  50  36 / 73 / 6291  draw 17 sim 1  p0  45,-92
+90  52  53 / 72 / 235  draw 32 sim 2  p0  48,-82
+93  40  56 / 163 / 481  draw 36 sim 2  p0  56,-69
+96  51  54 / 89 / 138  draw 34 sim 2  p0  66,-63
+99  14  57 / 68 / 68  draw 34 sim 4  p1  82,-63
+102  1  4956 / 4956 / 4956  draw 4934 sim 3  p1  87,-63
+108  7  37 / 4556 / 4556  draw 18 sim 1  p1  87,-63
+111  14  39 / 2371 / 2371  draw 19 sim 1  p1  89,-63
+117  37  38 / 64 / 6201  draw 19 sim 1  p1  93,-63
+120  12  37 / 2596 / 2596  draw 18 sim 1  p1  101,-63
+123  44  34 / 52 / 56  draw 16 sim 1  p1  104,-63
+126  23  32 / 292 / 3136  draw 15 sim 1  p1  112,-63
+129  8  55 / 2521 / 2521  draw 33 sim 3  p1  117,-62
+132  8  48 / 2831 / 2831  draw 25 sim 1  p1  120,-62
+135  18  31 / 394 / 394  draw 13 sim 1  p1  122,-62
+138  21  42 / 905 / 2567  draw 17 sim 1  p1  126,-61
+141  14  72 / 854 / 854  draw 46 sim 2  p1  131,-61
+144  14  53 / 1194 / 1194  draw 32 sim 2  p1  137,-59
+147  15  49 / 1235 / 1235  draw 27 sim 2  p1  135,-60
+150  20  48 / 801 / 801  draw 28 sim 1  p1  131,-61
+153  13  61 / 1060 / 1060  draw 34 sim 3  p1  137,-59
+156  1  1489 / 1489 / 1489  draw 33 sim 4  p1  140,-56
+159  4  69 / 3393 / 3393  draw 39 sim 2  p1  140,-56
+165  12  84 / 6031 / 6031  draw 51 sim 2  p1  141,-54
+168  14  61 / 1905 / 1905  draw 37 sim 2  p1  144,-50
+171  11  53 / 1208 / 1208  draw 33 sim 2  p1  146,-46
+174  19  51 / 1033 / 1033  draw 30 sim 2  p1  148,-43
+177  11  52 / 897 / 897  draw 32 sim 2  p1  145,-48
+180  10  55 / 1197 / 1197  draw 34 sim 2  p1  143,-51
+183  3  73 / 4054 / 4054  draw 41 sim 1  p1  141,-55
+186  10  49 / 1248 / 1248  draw 29 sim 1  p1  141,-56
+189  16  60 / 1529 / 1529  draw 33 sim 2  p1  139,-58
+192  12  56 / 1395 / 1395  draw 31 sim 2  p2  139,-59
+195  20  71 / 952 / 952  draw 40 sim 3  p2  139,-59
+198  18  59 / 844 / 844  draw 33 sim 2  p2  139,-59
+201  2  1136 / 1136 / 1136  draw 33 sim 2  p2  139,-59
+204  11  47 / 3969 / 3969  draw 28 sim 1  p3  139,-59
+207  16  47 / 733 / 733  draw 27 sim 1  p3  139,-59
+210  24  48 / 882 / 998  draw 27 sim 1  p3  139,-59
+213  16  55 / 1041 / 1041  draw 32 sim 2  p3  139,-59
+216  44  65 / 97 / 122  draw 43 sim 3  p3  139,-59
+219  39  67 / 186 / 201  draw 46 sim 3  p4  139,-59
+222  50  61 / 69 / 76  draw 41 sim 2  p4  139,-59
+225  46  59 / 83 / 245  draw 38 sim 2  p4  135,-41
+228  29  63 / 163 / 228  draw 40 sim 3  p5  121,-32
+234  40  62 / 109 / 4302  draw 40 sim 3  p5  113,-26
+240  17  60 / 3057 / 3057  draw 32 sim 3  p5  101,-18
+243  19  66 / 3064 / 3064  draw 45 sim 3  p5  97,-14
+246  15  68 / 85 / 85  draw 45 sim 3  p5  91,-9
+252  12  48 / 5179 / 5179  draw 29 sim 2  p5  87,-5
+255  17  40 / 521 / 521  draw 19 sim 1  p5  85,-3
+258  19  40 / 2419 / 2419  draw 21 sim 1  p5  82,0
+261  24  38 / 1685 / 1780  draw 19 sim 1  p5  78,3
+264  9  63 / 2578 / 2578  draw 43 sim 2  p5  73,6
+267  34  53 / 75 / 173  draw 30 sim 2  p5  70,8
+270  10  46 / 3703 / 3703  draw 26 sim 2  p5  62,13
+273  26  60 / 104 / 124  draw 40 sim 2  p5  59,14
+276  29  40 / 212 / 2729  draw 22 sim 1  p5  51,18
+294  54  42 / 77 / 15517  draw 24 sim 1  p5  45,20
+297  16  51 / 126 / 126  draw 32 sim 2  p6  31,20
+300  42  45 / 87 / 2680  draw 26 sim 1  p6  26,20
+303  38  74 / 100 / 135  draw 54 sim 2  p6  14,20
+306  18  89 / 208 / 208  draw 61 sim 4  p6  -2,20
+309  22  51 / 445 / 2798  draw 23 sim 2  p6  -10,20
+312  33  75 / 184 / 217  draw 54 sim 2  p6  -17,21
+315  35  76 / 177 / 230  draw 53 sim 3  p6  -32,22
+318  43  68 / 80 / 91  draw 48 sim 3  p6  -46,28
+321  47  63 / 72 / 80  draw 43 sim 3  p6  -58,34
+324  45  66 / 78 / 84  draw 44 sim 3  p6  -58,34
+327  47  64 / 72 / 77  draw 42 sim 2  p6  -58,34
+330  48  62 / 70 / 70  draw 41 sim 3  p6  -58,34
+333  48  62 / 69 / 70  draw 43 sim 3  p6  -58,34
+336  49  60 / 70 / 75  draw 40 sim 2  p6  -58,34
+339  10  63 / 72 / 72  draw 43 sim 3  p6  -58,34
+
+long frames, or much sent:
+51.2s 135,-148 basin 0 yard 0: 51171 ms (usual 51171; draw 51129, sim 17) sent 296 MB pictures 941.9 MB shapes, 417 programs made; blocked: getProgramInfoLog 66, getProgramInfoLog 58, getProgramInfoLog 23, getProgramInfoLog 35, getProgramInfoLog 292, getProgramInfoLog 34, getProgramInfoLog 24, getProgramInfoLog 9, getProgramInfoLog 12, getProgramInfoLog 124, getProgramInfoLog 11, getProgramInfoLog 171, getProgramInfoLog 58, getProgramInfoLog 9, getProgramInfoLog 86, texSubImage2D 35, texSubImage2D 22, texSubImage2D 59, texSubImage2D 20, texSubImage2D 42, texSubImage2D 47, texSubImage2D 956, texSubImage2D 39, texSubImage2D 43, texSubImage2D 60, texSubImage2D 65, bufferData 35, bufferData 19, bufferData 101, bufferData 29, bufferData 57, bufferData 44, bufferData 14, bufferData 8, bufferData 53, bufferData 39, bufferData 30, bufferData 36, bufferData 37, bufferData 23, bufferData 21, bufferData 21, bufferData 9, bufferData 86, bufferData 91, bufferData 53, bufferData 39, bufferData 12, bufferData 10, bufferData 11, bufferData 9, bufferData 10, getProgramInfoLog 88, bufferData 17, bufferData 204, bufferData 224, bufferData 10, bufferData 20, bufferData 11, bufferData 11, bufferData 10, bufferData 12, bufferData 12, bufferData 11, bufferData 9, bufferData 14, bufferData 17, bufferData 13, bufferData 30, bufferData 13, bufferData 24, bufferData 44, bufferData 27, bufferData 204, bufferData 14, bufferData 9, bufferData 24, bufferData 10, bufferData 9, bufferData 13, bufferData 12, bufferData 11, bufferData 23, bufferData 9, bufferData 8, bufferData 9, bufferData 24, bufferData 10, bufferData 15, bufferData 64, bufferData 34, bufferData 33, bufferData 115, drawElements 142, getProgramParameter 127, linkProgram 17, texSubImage2D 44, texSubImage2D 59, texSubImage2D 156, texSubImage2D 39, texSubImage2D 11, getProgramInfoLog 26, texSubImage2D 15, texSubImage2D 30, texSubImage2D 16, getProgramInfoLog 23, getProgramInfoLog 10, texSubImage2D 23, getProgramInfoLog 8, getProgramInfoLog 142, getProgramInfoLog 88, texSubImage2D 48, getProgramInfoLog 147, getProgramInfoLog 15, getProgramInfoLog 36, texSubImage2D 14, texSubImage2D 12, getProgramInfoLog 40, getProgramInfoLog 10, getProgramInfoLog 22, getProgramInfoLog 40, getProgramInfoLog 27, getProgramInfoLog 12, getProgramInfoLog 9, getProgramInfoLog 72, getProgramInfoLog 9, getProgramInfoLog 9, texSubImage2D 13, texSubImage2D 9, getProgramInfoLog 81, texSubImage2D 10, getProgramInfoLog 21, getProgramInfoLog 12, getProgramInfoLog 27, texSubImage2D 39, texSubImage2D 47, getProgramInfoLog 33, getProgramInfoLog 63, texSubImage2D 8, getProgramInfoLog 26, getProgramInfoLog 11, texSubImage2D 32, texSubImage2D 9, texSubImage2D 10, getProgramInfoLog 70, getProgramInfoLog 10, getProgramInfoLog 30, getProgramInfoLog 27, getProgramInfoLog 17, getProgramInfoLog 10, getProgramInfoLog 18, texSubImage2D 20, getProgramInfoLog 504, getProgramInfoLog 56, getProgramParameter 50, getProgramInfoLog 13, getProgramInfoLog 8, getProgramInfoLog 338, getProgramInfoLog 117, getProgramInfoLog 134, getProgramInfoLog 3485, getProgramInfoLog 3228, getProgramInfoLog 8454, getProgramInfoLog 2696, getProgramInfoLog 10568, getProgramInfoLog 1997, getProgramInfoLog 2298, getProgramInfoLog 2491, getProgramInfoLog 3174, getProgramInfoLog 3760, getProgramInfoLog 1306, getProgramInfoLog 1293, getProgramInfoLog 259, getProgramInfoLog 753, getProgramInfoLog 813, getProgramInfoLog 1855, getProgramInfoLog 296, getProgramInfoLog 31, getProgramInfoLog 29; first drawn: not three's | not three's | not three's | not three's | not three's | not three's | pass 2KB | pass 2KB | pass 5KB | pass 2KB | pass 5KB | pass 4KB | pass 2KB | OutputShader 5KB | pass 10KB | pass 2KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 117KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 168KB | MeshStandardMaterial on ground-unbaked 164KB | MeshStandardMaterial on ground-unbaked 165KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshDepthMaterial on Mesh 12KB | pass 12KB | pass 13KB | pass 13KB | pass 12KB | pass 12KB | pass 12KB | MeshLambertMaterial on Mesh 40KB | pass 14KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on battery 84KB | MeshBasicMaterial on battery 13KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on Mesh 108KB | Material_0 on char1 < Armature < turn < Scene 95KB | bow on grip < icebow_carrier < LeftHand < LeftForeArm 95KB | arm meshy bulwark on bulwark_core < bulwark_carrier < LeftForeArm < LeftArm 95KB | arm gold on spark_carrier < LeftForeArm < LeftArm < LeftShoulder 95KB | prop wood on staff_claw_a0 < staff_carrier < RightHand < RightForeArm 95KB | pass 60KB | BakedMaterial 95KB | Material_0 on bench < Scene 108KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on Mesh 151KB | MeshStandardMaterial on Mesh 113KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on Mesh 154KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on Mesh 111KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on masonry 115KB | MeshStandardMaterial on masonry 116KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 115KB | MeshStandardMaterial on Mesh 116KB | MeshStandardMaterial on Mesh 110KB | MeshStandardMaterial on trample 108KB | MeshStandardMaterial on fence-iron 108KB | MeshLambertMaterial on margin-grass tile (26) < margin-grass (80672) 82KB | MeshLambertMaterial on foot-grass 82KB | MeshStandardMaterial on Mesh 84KB | pass 14KB | pass 112KB | pass 109KB | pass 41KB | pass 14KB | pass 75KB | pass 41KB | pass 14KB | Material_0 on Mesh_0 < Scene 108KB | MeshBasicMaterial on Mesh 13KB | pass 14KB | pass 14KB | pass 14KB | bow on bow_limb_1 < icebow_carrier < LeftHand < LeftForeArm 95KB | guard glass on prism_glass < prism_carrier < LeftForeArm < LeftArm 12KB | arm glass on spark_carrier < LeftForeArm < LeftArm < LeftShoulder 95KB | arm glass on spark_carrier < LeftForeArm < LeftArm < LeftShoulder 95KB | guard glass on mirror_glass < mirror_carrier < LeftForeArm < LeftArm 10KB | water on Mesh 126KB | MeshBasicMaterial on steps-contact 13KB | MeshBasicMaterial on steps-contact 13KB | ShaderMaterial on Mesh 9KB | MeshBasicMaterial on battery 13KB | MeshBasicMaterial on Mesh 13KB | guard water on tide_fog < tide_carrier < LeftForeArm < LeftArm 6KB | ShaderMaterial on Mesh 14KB | MeshBasicMaterial on burn < shield-line.fires 13KB | MeshBasicMaterial on shield-line.fires 13KB | MeshBasicMaterial on standins 13KB | MeshBasicMaterial on standins 13KB | pass 12KB | MeshToonMaterial on earth.rocks 46KB | ShaderMaterial on wave.ground < wave 7KB | ShaderMaterial on wave.smoke < wave 9KB | ShaderMaterial on statuses 8KB | ShaderMaterial on earth 8KB | ShaderMaterial on statuses.burn < statuses 11KB | ShaderMaterial on statuses.frost < statuses 10KB | ShaderMaterial on wave.gas < wave 15KB | ShaderMaterial on statuses 8KB | ShaderMaterial on statuses 8KB | ShaderMaterial on wave.flash < wave 8KB | ShaderMaterial on wave.sparks < wave 8KB | ShaderMaterial on wave.embers < wave 8KB | ShaderMaterial on statuses 8KB | ShaderMaterial on statuses 8KB | pass 8KB | ShaderMaterial on earth 9KB | ShaderMaterial on cold 7KB | ShaderMaterial on cold 10KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 9KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 8KB | ShaderMaterial on windup 8KB | ShaderMaterial on water.wet < water 18KB | ShaderMaterial on water.foam < water 9KB | ShaderMaterial on water.drops < water 8KB | ShaderMaterial on steam.damp < steam 5KB | ShaderMaterial on steam.puffs < steam 9KB | ShaderMaterial on spray.fan < spray 7KB | ShaderMaterial on spray.cold.glow < spray.cold 8KB | ShaderMaterial on spray.cold.puffs < spray.cold 9KB | ShaderMaterial on spray.cold.core < spray.cold 8KB | ShaderMaterial on spray.cold.embers < spray.cold 8KB | ShaderMaterial on spray.cold.drift < spray.cold 8KB | ShaderMaterial on spray.smoke < spray 9KB | ShaderMaterial on spray.glow < spray 8KB | ShaderMaterial on spray.puffs < spray 9KB | ShaderMaterial on spray.core < spray 8KB | ShaderMaterial on spray.embers < spray 8KB | ShaderMaterial on spray.drift < spray 8KB | ShaderMaterial on spray.water.puffs < spray.water 8KB | ShaderMaterial on spray.water.sheet < spray.water 9KB | ShaderMaterial on spray.water.beads < spray.water 8KB | ShaderMaterial on spray.water.splashFoam < spray.water 8KB | ShaderMaterial on spray.water.splash < spray.water 8KB | ShaderMaterial on spray.steam.glow < spray.steam 8KB | ShaderMaterial on spray.steam.puffs < spray.steam 9KB | ShaderMaterial on spray.steam.core < spray.steam 8KB | ShaderMaterial on spray.steam.beads < spray.steam 8KB | ShaderMaterial on spray.steam.wisps < spray.steam 9KB | ShaderMaterial on arcane 8KB | ShaderMaterial on arcane 8KB | ShaderMaterial on arcane 10KB | ShaderMaterial on arcane 5KB | ShaderMaterial on arcane 13KB | pass 8KB | pass 2KB | ShaderMaterial on lightning.bolts < lightning 9KB | ShaderMaterial on life.healed < life 8KB | ShaderMaterial on life.beam.glow < life 9KB | ShaderMaterial on life.beam < life 9KB | ShaderMaterial on life.beam.cords < life 8KB | ShaderMaterial on life.beam.leaves < life 8KB | ShaderMaterial on life.ring.ground < life 5KB | ShaderMaterial on life.ring < life 9KB | ShaderMaterial on life.ring.leaves < life 9KB | ShaderMaterial on missile.fire.gas < earth 16KB | ShaderMaterial on missile.fire < earth 12KB | ShaderMaterial on cues < cues 3KB | ShaderMaterial on missile.frost.snow < earth 19KB | ShaderMaterial on missile.frost.ball < earth 4KB | pass 12KB | MeshToonMaterial on earth.rocks 46KB | MeshLambertMaterial on ice.heave < ice.spikes 50KB | MeshStandardMaterial on ice.spikes < ice.spikes 86KB | ShaderMaterial on ice.frost < ice.ring 8KB | ShaderMaterial on missile.frost.mist < earth 7KB | ShaderMaterial on ice.chips < ice.ring 8KB | ShaderMaterial on ice.rime < ice.ring 8KB | pass 6KB | ShaderMaterial on earth 8KB | ShaderMaterial on earth 6KB | ShaderMaterial on earth 8KB | ShaderMaterial on earth 8KB | ShaderMaterial on life.spring.ground < life 5KB | ShaderMaterial on life.spring < life 9KB | ShaderMaterial on life.spring.motes < life 8KB | ShaderMaterial on field.seam < field 5KB | ShaderMaterial on field.shards < field 3KB | ShaderMaterial on field.pane < field 14KB | ShaderMaterial on fog.rime < fog 5KB | ShaderMaterial on fog.mist < fog 11KB | ShaderMaterial on steamcloud.damp < steamcloud 5KB | ShaderMaterial on steamcloud.mist < steamcloud 11KB | ShaderMaterial on water 2KB | ShaderMaterial on life.self < life 9KB | ShaderMaterial on sigil.blast < sigil 5KB | ShaderMaterial on arcnova.circle < arcnova 7KB | ShaderMaterial on arcnova.shell < arcnova 9KB | ShaderMaterial on ice.mist < ice 9KB | ShaderMaterial on arcnova.parts < arcnova 10KB | ShaderMaterial on ice.stream < ice 10KB | ShaderMaterial on wet ground 18KB | ShaderMaterial on missile.water.ball < earth 6KB | ShaderMaterial on missile.water.drops < earth 11KB | ShaderMaterial on blink.echo < standins 3KB | MeshBasicMaterial on standins 15KB | MeshStandardMaterial on Mesh 108KB | pass 12KB | pass 12KB | pass 12KB | MeshStandardMaterial on battery 85KB | MeshStandardMaterial on Mesh 110KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on Mesh 155KB | MeshStandardMaterial on ground-unbaked 165KB | MeshStandardMaterial on cliff-scree 112KB | MeshStandardMaterial on Mesh 112KB | MeshStandardMaterial on Mesh 110KB | MeshStandardMaterial on masonry 116KB | MeshStandardMaterial on Mesh 116KB | MeshLambertMaterial on margin-grass tile (26) < margin-grass (80672) 82KB | MeshLambertMaterial on foot-grass 82KB | MeshStandardMaterial on Mesh 85KB | Material_0 on char1 < Armature < turn < Scene 96KB | prop wood on staff_claw_a0 < staff_carrier < RightHand < RightForeArm 96KB | Material_0 on Mesh_0 < Scene 109KB | MeshBasicMaterial on foot-contact 13KB | MeshBasicMaterial on foot-contact 13KB
+59.8s 45,-118 basin 0 yard 0: 74 ms (usual 2553; draw 50, sim 1) sent 4.2 MB pictures 2.9 MB shapes, 0 programs made; blocked: texSubImage2D 12
+67.0s 45,-118 basin 0 yard 0: 7238 ms (usual 2553; draw 6784, sim 4) sent 1.1 MB pictures 3.6 MB shapes, 3 programs made; blocked: getProgramInfoLog 3398, getProgramInfoLog 3314; first drawn: MeshStandardMaterial on Mesh 116KB | MeshStandardMaterial on Mesh 116KB
+67.5s 45,-118 basin 0 yard 0: 53 ms (usual 80; draw 32, sim 4) sent 4.2 MB pictures 3.9 MB shapes, 2 programs made
+73.1s 45,-113 basin 0 yard 0: 2871 ms (usual 40; draw 2853, sim 1) sent 0 MB pictures 3.8 MB shapes, 1 programs made; blocked: getProgramInfoLog 2830; first drawn: MeshStandardMaterial on Mesh 109KB
+75.5s 45,-113 basin 0 yard 0: 2389 ms (usual 40; draw 2358, sim 3) sent 0 MB pictures 2.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2332; first drawn: MeshStandardMaterial on Mesh 109KB
+78.0s 45,-112 basin 0 yard 0: 2444 ms (usual 40; draw 2413, sim 3) sent 0 MB pictures 2.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2392; first drawn: MeshStandardMaterial on Mesh 111KB
+80.0s 45,-101 basin 0 yard 0: 74 ms (usual 33; draw 56, sim 1) sent 12.6 MB pictures 2.9 MB shapes, 0 programs made; blocked: texSubImage2D 12, texSubImage2D 20, texSubImage2D 11
+81.0s 45,-96 basin 0 yard 0: 90 ms (usual 34; draw 18, sim 3) sent 0.1 MB pictures 0.8 MB shapes, 0 programs made
+81.6s 45,-93 basin 0 yard 0: 93 ms (usual 37; draw 74, sim 2) sent 1.3 MB pictures 1.1 MB shapes, 0 programs made; blocked: getProgramInfoLog 32; first drawn: pass 12KB | Material_0 on geometry_0 < Armature < turn < Scene 96KB
+87.9s 45,-92 basin 0 yard 0: 6291 ms (usual 37; draw 6236, sim 4) sent 1.2 MB pictures 0.8 MB shapes, 2 programs made; blocked: getProgramInfoLog 3150, getProgramInfoLog 3062; first drawn: MeshStandardMaterial on Mesh 113KB | MeshStandardMaterial on ground-unbaked 118KB
+88.3s 45,-91 basin 0 yard 0: 348 ms (usual 37; draw 18, sim 7) sent 0.1 MB pictures 0.8 MB shapes, 0 programs made
+91.1s 51,-78 basin 0 yard 0: 235 ms (usual 38; draw 28, sim 3) sent 0.1 MB pictures 0.8 MB shapes, 0 programs made
+92.6s 55,-71 basin 0 yard 0: 64 ms (usual 50; draw 44, sim 2) sent 4.3 MB pictures 0.8 MB shapes, 0 programs made
+92.9s 56,-69 basin 0 yard 0: 61 ms (usual 51; draw 39, sim 4) sent 4.3 MB pictures 0.8 MB shapes, 0 programs made
+93.8s 57,-67 basin 0 yard 0: 481 ms (usual 53; draw 462, sim 1) sent 0.2 MB pictures 1.3 MB shapes, 2 programs made; blocked: getProgramInfoLog 197; first drawn: pass 12KB | pass 12KB | ShaderMaterial on Mesh 6KB
+94.0s 57,-66 basin 0 yard 0: 158 ms (usual 53; draw 42, sim 7) sent 0.2 MB pictures 0.8 MB shapes, 1 programs made
+94.3s 58,-65 basin 0 yard 0: 163 ms (usual 53; draw 142, sim 4) sent 0.1 MB pictures 1.4 MB shapes, 0 programs made; blocked: getProgramInfoLog 87; first drawn: sling on geometry_0_2 < geometry_0 < Armature < turn 96KB | ShaderMaterial on ward.kept < standins 9KB
+94.4s 58,-65 basin 0 yard 0: 127 ms (usual 54; draw 46, sim 5) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+94.6s 59,-64 basin 0 yard 0: 74 ms (usual 55; draw 55, sim 1) sent 4.3 MB pictures 0.9 MB shapes, 0 programs made
+98.3s 78,-63 basin 1 yard 0: 119 ms (usual 54; draw 84, sim 17) sent 4.4 MB pictures 1.3 MB shapes, 0 programs made; blocked: texSubImage2D 9, getProgramInfoLog 24; first drawn: pass 12KB | Material_0 on Mesh 85KB | ShaderMaterial on torchbearers.flame 8KB
+98.4s 79,-63 basin 1 yard 0: 138 ms (usual 54; draw 55, sim 5) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+104.7s 87,-63 basin 1 yard 0: 4956 ms (usual 55; draw 4934, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 4900; first drawn: MeshStandardMaterial on steps 117KB
+109.3s 87,-63 basin 1 yard 0: 4556 ms (usual 55; draw 4529, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 4511; first drawn: MeshStandardMaterial on steps 117KB
+111.9s 89,-63 basin 1 yard 0: 2371 ms (usual 54; draw 2353, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2327; first drawn: MeshStandardMaterial on ravine-rock 112KB
+118.6s 93,-63 basin 1 yard 0: 6201 ms (usual 53; draw 6183, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 2028, getProgramInfoLog 4082; first drawn: MeshStandardMaterial on Mesh 153KB | MeshStandardMaterial on ground-unbaked 154KB
+122.8s 102,-63 basin 1 yard 0: 2596 ms (usual 37; draw 2579, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2556; first drawn: MeshStandardMaterial on ravine-boulders 112KB
+127.7s 112,-63 basin 1 yard 0: 3136 ms (usual 35; draw 3115, sim 3) sent 0.2 MB pictures 1 MB shapes, 1 programs made; blocked: getProgramInfoLog 3076; first drawn: water on Mesh 126KB
+128.1s 113,-63 basin 1 yard 0: 292 ms (usual 35; draw 20, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+129.1s 117,-62 basin 1 yard 0: 351 ms (usual 33; draw 36, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+131.8s 119,-62 basin 1 yard 0: 2521 ms (usual 34; draw 2503, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2469; first drawn: MeshStandardMaterial on Mesh 110KB
+134.7s 120,-62 basin 1 yard 0: 2831 ms (usual 33; draw 2813, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2690; first drawn: MeshStandardMaterial on Mesh 110KB
+135.8s 124,-62 basin 1 yard 0: 394 ms (usual 33; draw 31, sim 3) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+138.5s 126,-61 basin 1 yard 0: 2567 ms (usual 34; draw 2547, sim 1) sent 6.4 MB pictures 1.6 MB shapes, 1 programs made; blocked: getProgramInfoLog 2491; first drawn: Material_0 on Mesh_0 < Scene 109KB
+139.5s 126,-61 basin 1 yard 0: 905 ms (usual 34; draw 888, sim 0) sent 6.4 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 857; first drawn: Material_0 on Mesh_0 < Scene 85KB
+140.4s 129,-61 basin 1 yard 0: 511 ms (usual 34; draw 17, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+140.7s 130,-61 basin 1 yard 0: 225 ms (usual 35; draw 207, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 185; first drawn: MeshBasicMaterial on Mesh 13KB
+140.7s 131,-61 basin 1 yard 0: 87 ms (usual 35; draw 44, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+141.3s 131,-61 basin 1 yard 0: 419 ms (usual 39; draw 400, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made; blocked: getProgramInfoLog 376; first drawn: MeshStandardMaterial on Mesh 85KB
+142.3s 133,-61 basin 1 yard 0: 854 ms (usual 42; draw 835, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 495, getProgramInfoLog 307; first drawn: MeshStandardMaterial on Mesh 85KB | MeshStandardMaterial on Mesh 85KB
+142.7s 133,-60 basin 1 yard 0: 467 ms (usual 42; draw 409, sim 1) sent 0.2 MB pictures 1.1 MB shapes, 0 programs made; blocked: getProgramInfoLog 371; first drawn: MeshStandardMaterial on Mesh 85KB
+142.8s 134,-60 basin 1 yard 0: 104 ms (usual 42; draw 46, sim 4) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+144.5s 137,-59 basin 1 yard 0: 1153 ms (usual 44; draw 31, sim 2) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+146.1s 137,-59 basin 1 yard 0: 1194 ms (usual 48; draw 40, sim 5) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+147.5s 135,-60 basin 1 yard 0: 1125 ms (usual 52; draw 26, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+149.0s 133,-61 basin 1 yard 0: 1235 ms (usual 53; draw 40, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+150.1s 131,-61 basin 1 yard 0: 801 ms (usual 53; draw 23, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+151.1s 133,-60 basin 1 yard 0: 722 ms (usual 53; draw 24, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+152.1s 135,-60 basin 1 yard 0: 727 ms (usual 53; draw 27, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+153.4s 137,-59 basin 1 yard 0: 1060 ms (usual 52; draw 28, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+154.6s 138,-58 basin 1 yard 0: 872 ms (usual 51; draw 851, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made; blocked: getProgramInfoLog 816; first drawn: MeshBasicMaterial on Mesh 13KB
+156.4s 140,-56 basin 1 yard 0: 1489 ms (usual 51; draw 33, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+159.8s 140,-56 basin 1 yard 0: 3393 ms (usual 51; draw 3373, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 3324; first drawn: MeshStandardMaterial on Mesh 113KB
+166.0s 141,-54 basin 1 yard 0: 6031 ms (usual 51; draw 6012, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 5976; first drawn: MeshStandardMaterial on Mesh 113KB
+166.3s 141,-54 basin 1 yard 0: 101 ms (usual 51; draw 80, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+166.7s 143,-52 basin 1 yard 0: 213 ms (usual 53; draw 194, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+167.0s 143,-51 basin 1 yard 0: 248 ms (usual 53; draw 226, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+169.0s 144,-50 basin 1 yard 0: 1905 ms (usual 54; draw 37, sim 2) sent 0.2 MB pictures 1.5 MB shapes, 0 programs made
+170.3s 145,-48 basin 1 yard 0: 1069 ms (usual 56; draw 57, sim 4) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+171.9s 146,-46 basin 1 yard 0: 1208 ms (usual 59; draw 32, sim 6) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+173.0s 147,-45 basin 1 yard 0: 804 ms (usual 59; draw 35, sim 3) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+174.1s 148,-43 basin 1 yard 0: 870 ms (usual 60; draw 30, sim 8) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+175.2s 147,-45 basin 1 yard 0: 840 ms (usual 60; draw 28, sim 2) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+176.5s 146,-47 basin 1 yard 0: 1033 ms (usual 58; draw 28, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+177.7s 145,-48 basin 1 yard 0: 897 ms (usual 55; draw 33, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+178.7s 144,-50 basin 1 yard 0: 849 ms (usual 54; draw 29, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+180.2s 143,-51 basin 1 yard 0: 1197 ms (usual 53; draw 30, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+181.7s 142,-52 basin 1 yard 0: 1191 ms (usual 53; draw 47, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+185.9s 141,-55 basin 1 yard 0: 4054 ms (usual 54; draw 4036, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 4003; first drawn: MeshStandardMaterial on Mesh 113KB
+187.4s 140,-57 basin 1 yard 0: 1248 ms (usual 52; draw 27, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+189.0s 139,-58 basin 1 yard 0: 1349 ms (usual 53; draw 27, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+189.7s 139,-59 basin 2 yard 0: 597 ms (usual 52; draw 577, sim 2) sent 0.2 MB pictures 1 MB shapes, 1 programs made; blocked: getProgramInfoLog 271, getProgramInfoLog 147, getProgramInfoLog 82; first drawn: ShaderMaterial on Points 2KB | ShaderMaterial on Mesh 3KB | ShaderMaterial on Mesh 3KB | ShaderMaterial on Mesh 5KB
+189.9s 139,-59 basin 2 yard 0: 155 ms (usual 52; draw 34, sim 4) sent 0.2 MB pictures 1 MB shapes, 0 programs made; first drawn: ShaderMaterial on torchbearers.trail 8KB
+191.8s 139,-59 basin 2 yard 0: 1529 ms (usual 54; draw 30, sim 3) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+193.5s 139,-59 basin 2 yard 0: 1395 ms (usual 53; draw 72, sim 2) sent 0.2 MB pictures 1 MB shapes, 1 programs made; blocked: getProgramInfoLog 35; first drawn: ShaderMaterial on Mesh 6KB
+194.9s 139,-59 basin 2 yard 0: 1024 ms (usual 54; draw 27, sim 2) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+196.0s 139,-59 basin 2 yard 0: 865 ms (usual 54; draw 30, sim 2) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+197.3s 139,-59 basin 2 yard 0: 952 ms (usual 54; draw 53, sim 6) sent 0.2 MB pictures 1 MB shapes, 0 programs made
+198.9s 139,-59 basin 2 yard 0: 844 ms (usual 56; draw 41, sim 6) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+200.0s 139,-59 basin 2 yard 0: 812 ms (usual 60; draw 29, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+201.6s 139,-59 basin 2 yard 0: 1136 ms (usual 56; draw 33, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+205.6s 139,-59 basin 3 yard 0: 3969 ms (usual 56; draw 3951, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 235, getProgramInfoLog 3674; first drawn: ShaderMaterial on Mesh 3KB | water on Mesh 107KB
+205.7s 139,-59 basin 3 yard 0: 99 ms (usual 56; draw 28, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+206.7s 139,-59 basin 3 yard 0: 842 ms (usual 56; draw 33, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+207.6s 139,-59 basin 3 yard 0: 718 ms (usual 56; draw 36, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+208.6s 139,-59 basin 3 yard 0: 733 ms (usual 56; draw 25, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+210.0s 139,-59 basin 3 yard 0: 998 ms (usual 52; draw 25, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+211.2s 139,-59 basin 3 yard 0: 882 ms (usual 51; draw 38, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+212.3s 139,-59 basin 3 yard 0: 811 ms (usual 47; draw 38, sim 3) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+212.4s 139,-59 basin 3 yard 0: 127 ms (usual 47; draw 106, sim 2) sent 0.2 MB pictures 1 MB shapes, 1 programs made; blocked: getProgramInfoLog 69; first drawn: ShaderMaterial on Mesh 3KB
+213.8s 139,-59 basin 3 yard 0: 1041 ms (usual 47; draw 36, sim 4) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+214.9s 139,-59 basin 3 yard 0: 773 ms (usual 47; draw 25, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+216.0s 139,-59 basin 3 yard 0: 711 ms (usual 48; draw 74, sim 13) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+216.1s 139,-59 basin 3 yard 0: 97 ms (usual 48; draw 70, sim 7) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+218.8s 139,-59 basin 4 yard 1: 122 ms (usual 62; draw 43, sim 7) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made; first drawn: ShaderMaterial on torchbearers.steam 8KB
+218.9s 139,-59 basin 4 yard 1: 103 ms (usual 62; draw 47, sim 4) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+220.8s 139,-59 basin 4 yard 1: 186 ms (usual 64; draw 112, sim 29) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+220.9s 139,-59 basin 4 yard 1: 139 ms (usual 64; draw 85, sim 29) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+221.2s 139,-59 basin 4 yard 1: 201 ms (usual 65; draw 75, sim 10) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+226.0s 131,-38 basin 4 yard 1: 245 ms (usual 60; draw 32, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+227.7s 123,-33 basin 5 yard 1: 101 ms (usual 60; draw 80, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+229.1s 117,-29 basin 5 yard 1: 139 ms (usual 59; draw 117, sim 4) sent 0.1 MB pictures 1.2 MB shapes, 1 programs made; blocked: getProgramInfoLog 71; first drawn: MeshDepthMaterial on Mesh 12KB
+229.6s 115,-28 basin 5 yard 1: 228 ms (usual 59; draw 206, sim 4) sent 4.3 MB pictures 0.8 MB shapes, 4 programs made; blocked: getProgramInfoLog 18, getProgramInfoLog 16, texSubImage2D 34, getProgramInfoLog 44, getProgramInfoLog 41; first drawn: MeshDepthMaterial on Mesh 13KB | MeshDepthMaterial on Mesh 13KB | MeshBasicMaterial on cut-depth 14KB | MeshBasicMaterial on Mesh 14KB
+229.7s 115,-28 basin 5 yard 1: 163 ms (usual 59; draw 51, sim 4) sent 0.1 MB pictures 0.8 MB shapes, 0 programs made
+234.4s 113,-26 basin 5 yard 1: 4302 ms (usual 63; draw 4282, sim 1) sent 0.1 MB pictures 0.8 MB shapes, 1 programs made; blocked: getProgramInfoLog 4235; first drawn: MeshStandardMaterial on Mesh 113KB
+236.8s 102,-19 basin 5 yard 1: 109 ms (usual 62; draw 90, sim 2) sent 8.6 MB pictures 0.8 MB shapes, 0 programs made; blocked: texSubImage2D 34, texSubImage2D 19
+240.0s 101,-18 basin 5 yard 1: 3057 ms (usual 62; draw 3035, sim 5) sent 0.1 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2997; first drawn: MeshStandardMaterial on Mesh 109KB
+241.0s 100,-17 basin 5 yard 1: 756 ms (usual 63; draw 44, sim 2) sent 0.1 MB pictures 0.9 MB shapes, 0 programs made
+244.7s 97,-14 basin 5 yard 1: 3064 ms (usual 62; draw 3030, sim 15) sent 4.4 MB pictures 1.1 MB shapes, 3 programs made; blocked: texSubImage2D 15, getProgramInfoLog 2894, getProgramInfoLog 42; first drawn: Material_0 on geometry_0 < Scene 109KB | MeshBasicMaterial on Mesh 13KB
+244.8s 96,-14 basin 5 yard 1: 99 ms (usual 62; draw 31, sim 6) sent 4.3 MB pictures 1 MB shapes, 2 programs made
+244.9s 96,-13 basin 5 yard 1: 68 ms (usual 62; draw 46, sim 2) sent 4.4 MB pictures 1.1 MB shapes, 0 programs made; blocked: texSubImage2D 11
+244.9s 96,-13 basin 5 yard 1: 66 ms (usual 62; draw 47, sim 2) sent 4.4 MB pictures 1.1 MB shapes, 0 programs made
+252.1s 87,-5 basin 5 yard 1: 5179 ms (usual 65; draw 5159, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 5084; first drawn: MeshStandardMaterial on ground-unbaked 154KB
+252.3s 87,-4 basin 5 yard 1: 48 ms (usual 65; draw 30, sim 1) sent 4.4 MB pictures 0.9 MB shapes, 0 programs made
+254.9s 85,-3 basin 5 yard 1: 2371 ms (usual 64; draw 2352, sim 2) sent 4.4 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2319; first drawn: Material_0 on geometry_0 < Scene 109KB
+255.6s 84,-2 basin 5 yard 2: 521 ms (usual 64; draw 19, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+255.6s 84,-2 basin 5 yard 2: 61 ms (usual 64; draw 43, sim 1) sent 6.4 MB pictures 0.9 MB shapes, 0 programs made
+258.6s 82,0 basin 5 yard 2: 2419 ms (usual 61; draw 2400, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2378; first drawn: MeshStandardMaterial on Mesh 109KB
+258.9s 81,0 basin 5 yard 2: 301 ms (usual 61; draw 274, sim 3) sent 0.2 MB pictures 1 MB shapes, 0 programs made; blocked: getProgramInfoLog 256; first drawn: Material_0 on barrel < Scene 109KB
+261.2s 78,3 basin 5 yard 2: 1685 ms (usual 42; draw 1667, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 1639; first drawn: MeshLambertMaterial on Mesh 40KB
+263.0s 77,3 basin 5 yard 2: 1780 ms (usual 42; draw 1748, sim 5) sent 0.2 MB pictures 1 MB shapes, 1 programs made; blocked: getProgramInfoLog 1725; first drawn: MeshLambertMaterial on Mesh 75KB
+263.9s 73,6 basin 5 yard 2: 82 ms (usual 39; draw 61, sim 4) sent 6.4 MB pictures 0.9 MB shapes, 0 programs made; blocked: texSubImage2D 11
+264.0s 73,6 basin 5 yard 2: 99 ms (usual 39; draw 73, sim 6) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+266.9s 71,7 basin 5 yard 2: 2578 ms (usual 40; draw 2557, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2513; first drawn: MeshStandardMaterial on Mesh 109KB
+267.1s 70,8 basin 5 yard 2: 173 ms (usual 40; draw 20, sim 2) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+272.6s 62,13 basin 5 yard 2: 3703 ms (usual 44; draw 3683, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 3295; first drawn: MeshStandardMaterial on fence-iron 109KB
+273.2s 59,14 basin 5 yard 2: 124 ms (usual 51; draw 103, sim 1) sent 0.2 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 49, getProgramInfoLog 26; first drawn: MeshBasicMaterial on cut-depth < lamp-post-iron < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+274.3s 54,17 basin 5 yard 2: 104 ms (usual 53; draw 82, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+277.3s 51,18 basin 5 yard 2: 2729 ms (usual 60; draw 2708, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2650; first drawn: Material_0 on geometry_0 < Scene 109KB
+277.7s 50,19 basin 5 yard 2: 212 ms (usual 60; draw 30, sim 3) sent 0.2 MB pictures 0.9 MB shapes, 0 programs made
+294.2s 45,20 basin 5 yard 2: 15517 ms (usual 45; draw 15495, sim 3) sent 0.2 MB pictures 1 MB shapes, 1 programs made; blocked: getProgramInfoLog 15430; first drawn: MeshStandardMaterial on ground-unbaked 168KB
+294.9s 44,20 basin 6 yard 2: 542 ms (usual 44; draw 30, sim 2) sent 6.4 MB pictures 0.9 MB shapes, 0 programs made
+297.5s 29,20 basin 6 yard 2: 101 ms (usual 42; draw 79, sim 3) sent 6.3 MB pictures 0.9 MB shapes, 0 programs made; blocked: texSubImage2D 13
+297.9s 27,20 basin 6 yard 2: 126 ms (usual 43; draw 104, sim 3) sent 0 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 28, getProgramInfoLog 28; first drawn: MeshBasicMaterial on cut-depth < lamp-post-iron < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+300.6s 26,20 basin 6 yard 2: 2680 ms (usual 44; draw 2625, sim 4) sent 0 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2582; first drawn: MeshStandardMaterial on trample 109KB
+301.1s 25,20 basin 6 yard 2: 310 ms (usual 44; draw 35, sim 4) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+302.3s 18,20 basin 6 yard 2: 87 ms (usual 42; draw 65, sim 4) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+303.3s 13,20 basin 6 yard 2: 135 ms (usual 47; draw 115, sim 2) sent 0 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 31, getProgramInfoLog 27; first drawn: MeshBasicMaterial on cut-depth < lamp-post-stone < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+303.4s 12,20 basin 6 yard 2: 100 ms (usual 47; draw 48, sim 2) sent 0 MB pictures 0.8 MB shapes, 0 programs made
+306.0s -2,20 basin 6 yard 2: 208 ms (usual 71; draw 185, sim 5) sent 0 MB pictures 0.9 MB shapes, 2 programs made; blocked: getProgramInfoLog 54, getProgramInfoLog 52; first drawn: MeshBasicMaterial on cut-depth < lamp-post-stone < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+306.2s -2,20 basin 6 yard 2: 152 ms (usual 72; draw 75, sim 6) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+306.4s -3,20 basin 6 yard 2: 110 ms (usual 72; draw 88, sim 4) sent 9.5 MB pictures 0.8 MB shapes, 0 programs made; blocked: texSubImage2D 12
+307.4s -9,20 basin 6 yard 2: 130 ms (usual 75; draw 109, sim 3) sent 0 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 46; first drawn: MeshBasicMaterial on Mesh 13KB
+310.4s -10,20 basin 6 yard 2: 2798 ms (usual 75; draw 2779, sim 2) sent 3 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 2697, texSubImage2D 19; first drawn: MeshStandardMaterial on masonry 109KB
+311.1s -12,20 basin 6 yard 2: 445 ms (usual 75; draw 23, sim 3) sent 3.2 MB pictures 0.8 MB shapes, 0 programs made
+312.3s -18,21 basin 6 yard 2: 217 ms (usual 75; draw 197, sim 4) sent 0 MB pictures 0.9 MB shapes, 5 programs made; blocked: getProgramInfoLog 14, getProgramInfoLog 13, getProgramInfoLog 31, getProgramInfoLog 20, getProgramInfoLog 48; first drawn: MeshDepthMaterial on Mesh 13KB | MeshDepthMaterial on Mesh 13KB | MeshBasicMaterial on cut-depth 14KB | MeshBasicMaterial on fade-stub 14KB | MeshBasicMaterial on Mesh 14KB
+312.4s -18,21 basin 6 yard 2: 163 ms (usual 77; draw 54, sim 3) sent 0 MB pictures 0.8 MB shapes, 0 programs made
+314.1s -28,20 basin 6 yard 2: 184 ms (usual 75; draw 96, sim 4) sent 0 MB pictures 1.1 MB shapes, 1 programs made; blocked: getProgramInfoLog 30; first drawn: MeshBasicMaterial on cut-depth < Mesh_0 < Scene 14KB
+314.8s -31,21 basin 6 yard 2: 116 ms (usual 74; draw 97, sim 2) sent 0 MB pictures 0.9 MB shapes, 1 programs made; blocked: getProgramInfoLog 33; first drawn: MeshBasicMaterial on Mesh 14KB
+314.9s -31,22 basin 6 yard 2: 131 ms (usual 74; draw 89, sim 3) sent 0 MB pictures 0.9 MB shapes, 0 programs made
+315.8s -35,23 basin 6 yard 2: 152 ms (usual 75; draw 130, sim 3) sent 6.3 MB pictures 0.9 MB shapes, 1 programs made; blocked: texSubImage2D 12, getProgramInfoLog 45; first drawn: MeshBasicMaterial on Mesh 14KB
+317.1s -41,26 basin 6 yard 2: 230 ms (usual 76; draw 210, sim 3) sent 0 MB pictures 1 MB shapes, 6 programs made; blocked: getProgramInfoLog 15, getProgramInfoLog 13, getProgramInfoLog 29, getProgramInfoLog 16, getProgramInfoLog 33, getProgramInfoLog 33; first drawn: MeshDepthMaterial on Mesh 13KB | MeshDepthMaterial on Mesh 13KB | MeshBasicMaterial on cut-depth 14KB | MeshBasicMaterial on fade-stub 14KB | MeshBasicMaterial on Mesh 14KB | MeshBasicMaterial on Mesh 14KB
+317.3s -42,26 basin 6 yard 2: 177 ms (usual 76; draw 60, sim 3) sent 0 MB pictures 0.8 MB shapes, 0 programs made
+
+programs first drawn:
+51.2s 135,-148 basin 0 yard 0 | not three's | not three's | not three's | not three's | not three's | not three's | pass 2KB | pass 2KB | pass 5KB | pass 2KB | pass 5KB | pass 4KB | pass 2KB | OutputShader 5KB | pass 10KB | pass 2KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 117KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 168KB | MeshStandardMaterial on ground-unbaked 164KB | MeshStandardMaterial on ground-unbaked 165KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on ground-unbaked 153KB | MeshDepthMaterial on Mesh 12KB | pass 12KB | pass 13KB | pass 13KB | pass 12KB | pass 12KB | pass 12KB | MeshLambertMaterial on Mesh 40KB | pass 14KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on battery 84KB | MeshBasicMaterial on battery 13KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on Mesh 108KB | Material_0 on char1 < Armature < turn < Scene 95KB | bow on grip < icebow_carrier < LeftHand < LeftForeArm 95KB | arm meshy bulwark on bulwark_core < bulwark_carrier < LeftForeArm < LeftArm 95KB | arm gold on spark_carrier < LeftForeArm < LeftArm < LeftShoulder 95KB | prop wood on staff_claw_a0 < staff_carrier < RightHand < RightForeArm 95KB | pass 60KB | BakedMaterial 95KB | Material_0 on bench < Scene 108KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on Mesh 151KB | MeshStandardMaterial on Mesh 113KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on Mesh 154KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on Mesh 111KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on masonry 115KB | MeshStandardMaterial on masonry 116KB | MeshStandardMaterial on Mesh 109KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 108KB | MeshStandardMaterial on Mesh 115KB | MeshStandardMaterial on Mesh 116KB | MeshStandardMaterial on Mesh 110KB | MeshStandardMaterial on trample 108KB | MeshStandardMaterial on fence-iron 108KB | MeshLambertMaterial on margin-grass tile (26) < margin-grass (80672) 82KB | MeshLambertMaterial on foot-grass 82KB | MeshStandardMaterial on Mesh 84KB | pass 14KB | pass 112KB | pass 109KB | pass 41KB | pass 14KB | pass 75KB | pass 41KB | pass 14KB | Material_0 on Mesh_0 < Scene 108KB | MeshBasicMaterial on Mesh 13KB | pass 14KB | pass 14KB | pass 14KB | bow on bow_limb_1 < icebow_carrier < LeftHand < LeftForeArm 95KB | guard glass on prism_glass < prism_carrier < LeftForeArm < LeftArm 12KB | arm glass on spark_carrier < LeftForeArm < LeftArm < LeftShoulder 95KB | arm glass on spark_carrier < LeftForeArm < LeftArm < LeftShoulder 95KB | guard glass on mirror_glass < mirror_carrier < LeftForeArm < LeftArm 10KB | water on Mesh 126KB | MeshBasicMaterial on steps-contact 13KB | MeshBasicMaterial on steps-contact 13KB | ShaderMaterial on Mesh 9KB | MeshBasicMaterial on battery 13KB | MeshBasicMaterial on Mesh 13KB | guard water on tide_fog < tide_carrier < LeftForeArm < LeftArm 6KB | ShaderMaterial on Mesh 14KB | MeshBasicMaterial on burn < shield-line.fires 13KB | MeshBasicMaterial on shield-line.fires 13KB | MeshBasicMaterial on standins 13KB | MeshBasicMaterial on standins 13KB | pass 12KB | MeshToonMaterial on earth.rocks 46KB | ShaderMaterial on wave.ground < wave 7KB | ShaderMaterial on wave.smoke < wave 9KB | ShaderMaterial on statuses 8KB | ShaderMaterial on earth 8KB | ShaderMaterial on statuses.burn < statuses 11KB | ShaderMaterial on statuses.frost < statuses 10KB | ShaderMaterial on wave.gas < wave 15KB | ShaderMaterial on statuses 8KB | ShaderMaterial on statuses 8KB | ShaderMaterial on wave.flash < wave 8KB | ShaderMaterial on wave.sparks < wave 8KB | ShaderMaterial on wave.embers < wave 8KB | ShaderMaterial on statuses 8KB | ShaderMaterial on statuses 8KB | pass 8KB | ShaderMaterial on earth 9KB | ShaderMaterial on cold 7KB | ShaderMaterial on cold 10KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 9KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 8KB | ShaderMaterial on cold 8KB | ShaderMaterial on windup 8KB | ShaderMaterial on water.wet < water 18KB | ShaderMaterial on water.foam < water 9KB | ShaderMaterial on water.drops < water 8KB | ShaderMaterial on steam.damp < steam 5KB | ShaderMaterial on steam.puffs < steam 9KB | ShaderMaterial on spray.fan < spray 7KB | ShaderMaterial on spray.cold.glow < spray.cold 8KB | ShaderMaterial on spray.cold.puffs < spray.cold 9KB | ShaderMaterial on spray.cold.core < spray.cold 8KB | ShaderMaterial on spray.cold.embers < spray.cold 8KB | ShaderMaterial on spray.cold.drift < spray.cold 8KB | ShaderMaterial on spray.smoke < spray 9KB | ShaderMaterial on spray.glow < spray 8KB | ShaderMaterial on spray.puffs < spray 9KB | ShaderMaterial on spray.core < spray 8KB | ShaderMaterial on spray.embers < spray 8KB | ShaderMaterial on spray.drift < spray 8KB | ShaderMaterial on spray.water.puffs < spray.water 8KB | ShaderMaterial on spray.water.sheet < spray.water 9KB | ShaderMaterial on spray.water.beads < spray.water 8KB | ShaderMaterial on spray.water.splashFoam < spray.water 8KB | ShaderMaterial on spray.water.splash < spray.water 8KB | ShaderMaterial on spray.steam.glow < spray.steam 8KB | ShaderMaterial on spray.steam.puffs < spray.steam 9KB | ShaderMaterial on spray.steam.core < spray.steam 8KB | ShaderMaterial on spray.steam.beads < spray.steam 8KB | ShaderMaterial on spray.steam.wisps < spray.steam 9KB | ShaderMaterial on arcane 8KB | ShaderMaterial on arcane 8KB | ShaderMaterial on arcane 10KB | ShaderMaterial on arcane 5KB | ShaderMaterial on arcane 13KB | pass 8KB | pass 2KB | ShaderMaterial on lightning.bolts < lightning 9KB | ShaderMaterial on life.healed < life 8KB | ShaderMaterial on life.beam.glow < life 9KB | ShaderMaterial on life.beam < life 9KB | ShaderMaterial on life.beam.cords < life 8KB | ShaderMaterial on life.beam.leaves < life 8KB | ShaderMaterial on life.ring.ground < life 5KB | ShaderMaterial on life.ring < life 9KB | ShaderMaterial on life.ring.leaves < life 9KB | ShaderMaterial on missile.fire.gas < earth 16KB | ShaderMaterial on missile.fire < earth 12KB | ShaderMaterial on cues < cues 3KB | ShaderMaterial on missile.frost.snow < earth 19KB | ShaderMaterial on missile.frost.ball < earth 4KB | pass 12KB | MeshToonMaterial on earth.rocks 46KB | MeshLambertMaterial on ice.heave < ice.spikes 50KB | MeshStandardMaterial on ice.spikes < ice.spikes 86KB | ShaderMaterial on ice.frost < ice.ring 8KB | ShaderMaterial on missile.frost.mist < earth 7KB | ShaderMaterial on ice.chips < ice.ring 8KB | ShaderMaterial on ice.rime < ice.ring 8KB | pass 6KB | ShaderMaterial on earth 8KB | ShaderMaterial on earth 6KB | ShaderMaterial on earth 8KB | ShaderMaterial on earth 8KB | ShaderMaterial on life.spring.ground < life 5KB | ShaderMaterial on life.spring < life 9KB | ShaderMaterial on life.spring.motes < life 8KB | ShaderMaterial on field.seam < field 5KB | ShaderMaterial on field.shards < field 3KB | ShaderMaterial on field.pane < field 14KB | ShaderMaterial on fog.rime < fog 5KB | ShaderMaterial on fog.mist < fog 11KB | ShaderMaterial on steamcloud.damp < steamcloud 5KB | ShaderMaterial on steamcloud.mist < steamcloud 11KB | ShaderMaterial on water 2KB | ShaderMaterial on life.self < life 9KB | ShaderMaterial on sigil.blast < sigil 5KB | ShaderMaterial on arcnova.circle < arcnova 7KB | ShaderMaterial on arcnova.shell < arcnova 9KB | ShaderMaterial on ice.mist < ice 9KB | ShaderMaterial on arcnova.parts < arcnova 10KB | ShaderMaterial on ice.stream < ice 10KB | ShaderMaterial on wet ground 18KB | ShaderMaterial on missile.water.ball < earth 6KB | ShaderMaterial on missile.water.drops < earth 11KB | ShaderMaterial on blink.echo < standins 3KB | MeshBasicMaterial on standins 15KB | MeshStandardMaterial on Mesh 108KB | pass 12KB | pass 12KB | pass 12KB | MeshStandardMaterial on battery 85KB | MeshStandardMaterial on Mesh 110KB | MeshStandardMaterial on Mesh 152KB | MeshStandardMaterial on ground-unbaked 153KB | MeshStandardMaterial on Mesh 155KB | MeshStandardMaterial on ground-unbaked 165KB | MeshStandardMaterial on cliff-scree 112KB | MeshStandardMaterial on Mesh 112KB | MeshStandardMaterial on Mesh 110KB | MeshStandardMaterial on masonry 116KB | MeshStandardMaterial on Mesh 116KB | MeshLambertMaterial on margin-grass tile (26) < margin-grass (80672) 82KB | MeshLambertMaterial on foot-grass 82KB | MeshStandardMaterial on Mesh 85KB | Material_0 on char1 < Armature < turn < Scene 96KB | prop wood on staff_claw_a0 < staff_carrier < RightHand < RightForeArm 96KB | Material_0 on Mesh_0 < Scene 109KB | MeshBasicMaterial on foot-contact 13KB | MeshBasicMaterial on foot-contact 13KB
+57.0s 45,-118 basin 0 yard 0 | pass 12KB | MeshLambertMaterial on Mesh 40KB | MeshStandardMaterial on Mesh 109KB | shortsword on shortsword < shortsword_carrier < RightHand < RightForeArm 96KB | BakedMaterial on char1 < Armature < turn < Scene 96KB
+59.6s 45,-118 basin 0 yard 0 | Material_0 on Mesh_0 < Scene 109KB
+67.0s 45,-118 basin 0 yard 0 | MeshStandardMaterial on Mesh 116KB | MeshStandardMaterial on Mesh 116KB
+73.1s 45,-113 basin 0 yard 0 | MeshStandardMaterial on Mesh 109KB
+75.5s 45,-113 basin 0 yard 0 | MeshStandardMaterial on Mesh 109KB
+78.0s 45,-112 basin 0 yard 0 | MeshStandardMaterial on Mesh 111KB
+80.9s 45,-96 basin 0 yard 0 | ShaderMaterial on floor.bed < floor 11KB | ShaderMaterial on floor.gas < floor 15KB | ShaderMaterial on floor.embers < floor 8KB
+81.6s 45,-93 basin 0 yard 0 | pass 12KB | Material_0 on geometry_0 < Armature < turn < Scene 96KB
+87.9s 45,-92 basin 0 yard 0 | MeshStandardMaterial on Mesh 113KB | MeshStandardMaterial on ground-unbaked 118KB
+88.6s 45,-89 basin 0 yard 0 | pass 12KB
+93.8s 57,-67 basin 0 yard 0 | pass 12KB | pass 12KB | ShaderMaterial on Mesh 6KB
+94.3s 58,-65 basin 0 yard 0 | sling on geometry_0_2 < geometry_0 < Armature < turn 96KB | ShaderMaterial on ward.kept < standins 9KB
+97.5s 75,-63 basin 0 yard 0 | ShaderMaterial on floor.smoke < floor 9KB
+98.3s 78,-63 basin 1 yard 0 | pass 12KB | Material_0 on Mesh 85KB | ShaderMaterial on torchbearers.flame 8KB
+98.8s 81,-63 basin 1 yard 0 | pass 12KB
+104.7s 87,-63 basin 1 yard 0 | MeshStandardMaterial on steps 117KB
+109.3s 87,-63 basin 1 yard 0 | MeshStandardMaterial on steps 117KB
+111.9s 89,-63 basin 1 yard 0 | MeshStandardMaterial on ravine-rock 112KB
+118.6s 93,-63 basin 1 yard 0 | MeshStandardMaterial on Mesh 153KB | MeshStandardMaterial on ground-unbaked 154KB
+122.8s 102,-63 basin 1 yard 0 | MeshStandardMaterial on ravine-boulders 112KB
+127.7s 112,-63 basin 1 yard 0 | water on Mesh 126KB
+131.8s 119,-62 basin 1 yard 0 | MeshStandardMaterial on Mesh 110KB
+134.7s 120,-62 basin 1 yard 0 | MeshStandardMaterial on Mesh 110KB
+134.7s 120,-62 basin 1 yard 0 | MeshStandardMaterial on boat 85KB
+138.5s 126,-61 basin 1 yard 0 | Material_0 on Mesh_0 < Scene 109KB
+139.5s 126,-61 basin 1 yard 0 | Material_0 on Mesh_0 < Scene 85KB
+139.6s 127,-61 basin 1 yard 0 | Material_0 own on Mesh_0 < Scene 85KB
+140.7s 130,-61 basin 1 yard 0 | MeshBasicMaterial on Mesh 13KB
+141.3s 131,-61 basin 1 yard 0 | MeshStandardMaterial on Mesh 85KB
+142.3s 133,-61 basin 1 yard 0 | MeshStandardMaterial on Mesh 85KB | MeshStandardMaterial on Mesh 85KB
+142.7s 133,-60 basin 1 yard 0 | MeshStandardMaterial on Mesh 85KB
+154.6s 138,-58 basin 1 yard 0 | MeshBasicMaterial on Mesh 13KB
+159.8s 140,-56 basin 1 yard 0 | MeshStandardMaterial on Mesh 113KB
+166.0s 141,-54 basin 1 yard 0 | MeshStandardMaterial on Mesh 113KB
+185.9s 141,-55 basin 1 yard 0 | MeshStandardMaterial on Mesh 113KB
+189.7s 139,-59 basin 2 yard 0 | ShaderMaterial on Points 2KB | ShaderMaterial on Mesh 3KB | ShaderMaterial on Mesh 3KB | ShaderMaterial on Mesh 5KB
+189.9s 139,-59 basin 2 yard 0 | ShaderMaterial on torchbearers.trail 8KB
+193.5s 139,-59 basin 2 yard 0 | ShaderMaterial on Mesh 6KB
+205.6s 139,-59 basin 3 yard 0 | ShaderMaterial on Mesh 3KB | water on Mesh 107KB
+212.4s 139,-59 basin 3 yard 0 | ShaderMaterial on Mesh 3KB
+218.8s 139,-59 basin 4 yard 1 | ShaderMaterial on torchbearers.steam 8KB
+229.1s 117,-29 basin 5 yard 1 | MeshDepthMaterial on Mesh 12KB
+229.6s 115,-28 basin 5 yard 1 | MeshDepthMaterial on Mesh 13KB | MeshDepthMaterial on Mesh 13KB | MeshBasicMaterial on cut-depth 14KB | MeshBasicMaterial on Mesh 14KB
+234.4s 113,-26 basin 5 yard 1 | MeshStandardMaterial on Mesh 113KB
+234.6s 111,-26 basin 5 yard 1 | MeshBasicMaterial on fade-stub 14KB
+240.0s 101,-18 basin 5 yard 1 | MeshStandardMaterial on Mesh 109KB
+244.7s 97,-14 basin 5 yard 1 | Material_0 on geometry_0 < Scene 109KB | MeshBasicMaterial on Mesh 13KB
+245.3s 94,-12 basin 5 yard 1 | straw on Mesh 85KB
+252.1s 87,-5 basin 5 yard 1 | MeshStandardMaterial on ground-unbaked 154KB
+254.9s 85,-3 basin 5 yard 1 | Material_0 on geometry_0 < Scene 109KB
+258.6s 82,0 basin 5 yard 2 | MeshStandardMaterial on Mesh 109KB
+258.9s 81,0 basin 5 yard 2 | Material_0 on barrel < Scene 109KB
+261.2s 78,3 basin 5 yard 2 | MeshLambertMaterial on Mesh 40KB
+263.0s 77,3 basin 5 yard 2 | MeshLambertMaterial on Mesh 75KB
+263.6s 74,5 basin 5 yard 2 | drum on Mesh 87KB
+266.9s 71,7 basin 5 yard 2 | MeshStandardMaterial on Mesh 109KB
+272.6s 62,13 basin 5 yard 2 | MeshStandardMaterial on fence-iron 109KB
+273.2s 59,14 basin 5 yard 2 | MeshBasicMaterial on cut-depth < lamp-post-iron < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+277.3s 51,18 basin 5 yard 2 | Material_0 on geometry_0 < Scene 109KB
+294.2s 45,20 basin 5 yard 2 | MeshStandardMaterial on ground-unbaked 168KB
+295.0s 42,20 basin 6 yard 2 | MeshBasicMaterial on cut-depth < fence-iron < spin-leaf 14KB
+295.9s 37,20 basin 6 yard 2 | lantern on cap < garden 85KB
+297.9s 27,20 basin 6 yard 2 | MeshBasicMaterial on cut-depth < lamp-post-iron < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+300.6s 26,20 basin 6 yard 2 | MeshStandardMaterial on trample 109KB
+303.3s 13,20 basin 6 yard 2 | MeshBasicMaterial on cut-depth < lamp-post-stone < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+306.0s -2,20 basin 6 yard 2 | MeshBasicMaterial on cut-depth < lamp-post-stone < Scene 14KB | MeshBasicMaterial on cut-depth 14KB
+307.4s -9,20 basin 6 yard 2 | MeshBasicMaterial on Mesh 13KB
+310.4s -10,20 basin 6 yard 2 | MeshStandardMaterial on masonry 109KB
+312.3s -18,21 basin 6 yard 2 | MeshDepthMaterial on Mesh 13KB | MeshDepthMaterial on Mesh 13KB | MeshBasicMaterial on cut-depth 14KB | MeshBasicMaterial on fade-stub 14KB | MeshBasicMaterial on Mesh 14KB
+313.5s -24,21 basin 6 yard 2 | MeshBasicMaterial on cut-depth < Mesh_0 < Scene 14KB
+314.1s -28,20 basin 6 yard 2 | MeshBasicMaterial on cut-depth < Mesh_0 < Scene 14KB
+314.8s -31,21 basin 6 yard 2 | MeshBasicMaterial on Mesh 14KB
+315.8s -35,23 basin 6 yard 2 | MeshBasicMaterial on Mesh 14KB
+317.1s -41,26 basin 6 yard 2 | MeshDepthMaterial on Mesh 13KB | MeshDepthMaterial on Mesh 13KB | MeshBasicMaterial on cut-depth 14KB | MeshBasicMaterial on fade-stub 14KB | MeshBasicMaterial on Mesh 14KB | MeshBasicMaterial on Mesh 14KB
+
+124 lag spikes since the page opened, the last 60 below
+332.7 s: 1023 ms (usually 53) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2446, 3 steps, own work 28 ms
+334.0 s: 873 ms (usually 53) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2470, 3 steps, own work 41 ms
+335.2 s: 924 ms (usually 53) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2495, 3 steps, own work 33 ms
+336.9 s: 841 ms (usually 56) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2545, 4 steps, own work 45 ms
+338.1 s: 814 ms (usually 59) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2575, 3 steps, own work 35 ms
+339.3 s: 1127 ms (usually 57) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2610, 3 steps, own work 27 ms
+340.6 s: 4020 ms (usually 57) at opening 139, -59: 2 shaders compiled
+    tick 2624, 3 steps, own work 4003 ms; draw/kit/render/world/colour pass +3919; draw/kit +50; 1 new textures; 2 new shapes; shaders: unnamed, water
+344.7 s: 836 ms (usually 57) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2640, 3 steps, own work 30 ms
+345.8 s: 702 ms (usually 57) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2662, 2 steps, own work 23 ms
+346.8 s: 731 ms (usually 56) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2686, 2 steps, own work 26 ms
+347.9 s: 1009 ms (usually 52) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2716, 2 steps, own work 39 ms
+349.2 s: 870 ms (usually 52) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2740, 2 steps, own work 29 ms
+350.3 s: 800 ms (usually 49) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2764, 3 steps, own work 31 ms
+351.2 s: 157 ms (usually 49) at opening 139, -59: 1 shader compiled
+    tick 2775, 3 steps, own work 139 ms; draw/kit/render/world/colour pass +71; draw/kit +30; 1 new textures; 5 new shapes; shaders: unnamed
+351.7 s: 1025 ms (usually 47) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2802, 3 steps, own work 24 ms
+353.0 s: 772 ms (usually 49) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2827, 2 steps, own work 26 ms
+354.1 s: 666 ms (usually 49) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 2855, 4 steps, own work 44 ms; draw/kit/render/world/colour pass +5
+354.8 s: 106 ms (usually 49) at opening 139, -59: draw/kit/render/world/colour pass
+    tick 2859, 8 steps, own work 89 ms; draw/kit/render/world/colour pass +17; sim/step +8; draw/kit/render/world/shadow map +7; draw/fader +5
+359.5 s: 166 ms (usually 64) at opening 139, -59: draw/kit/quarry/basin
+    tick 3145, 7 steps, own work 142 ms; draw/kit/quarry/basin +21; sim/step +14; draw/kit/render/world/colour pass +12; draw/kit/render/world/shadow map +8
+359.7 s: 132 ms (usually 64) at opening 139, -59: the game catching up after a slow frame
+    tick 3152, 8 steps, own work 116 ms; sim/step +13; draw/kit/render/world/shadow map +8; draw/kit/render/world/colour pass +7; sim/view/spells +6
+359.8 s: 184 ms (usually 64) at opening 139, -59: the graphics card or the browser, not the game's own work
+    tick 3160, 7 steps, own work 71 ms
+364.6 s: 245 ms (usually 61) at opening 131, -38: the graphics card or the browser, not the game's own work
+    tick 3445, 3 steps, own work 34 ms; 1 new shapes
+367.9 s: 161 ms (usually 58) at opening 116, -29: 1 shader compiled
+    tick 3635, 3 steps, own work 144 ms; draw/kit/render/world/shadow map +75; draw/kit +22; draw/kit/ground bake +6; 1 new shapes; shaders: unnamed
+368.3 s: 318 ms (usually 59) at opening 115, -28: 4 shaders compiled
+    tick 3654, 5 steps, own work 302 ms; draw/kit/render/world/colour pass +93; draw/kit +90; draw/kit/render/world/shadow map +77; 1 new textures; shaders: unnamed
+369.1 s: 4313 ms (usually 63) at opening 112, -26: 1 shader compiled
+    tick 3691, 4 steps, own work 4297 ms; draw/kit/render/world/colour pass +4242; draw/kit +14; shaders: unnamed
+375.9 s: 3076 ms (usually 62) at opening 101, -18: 1 shader compiled
+    tick 3849, 4 steps, own work 3059 ms; draw/kit/render/world/colour pass +2997; draw/kit +19; 1 new shapes; shaders: unnamed
+379.1 s: 742 ms (usually 63) at opening 100, -17: the graphics card or the browser, not the game's own work
+    tick 3866, 2 steps, own work 33 ms; draw/kit/ground bake +8
+380.6 s: 3109 ms (usually 62) at opening 96, -14: 3 shaders compiled
+    tick 3915, 5 steps, own work 3079 ms; draw/kit/render/world/colour pass +2946; draw/kit +31; draw/kit/render/world/shadow map +18; draw/kit/quarry/guards yard +13; 2 new textures; 5 new shapes; shaders: drum, Material_0, unnamed; 1 still compiling; just arrived: old-soldier.glb
+385.9 s: 5188 ms (usually 65) at opening 87, -5: 1 shader compiled
+    tick 4056, 4 steps, own work 5171 ms; draw/kit/render/world/colour pass +5106; draw/kit/ground bake +12; draw/kit +8; shaders: unnamed; 1 still compiling
+391.5 s: 2377 ms (usually 63) at opening 85, -3: 1 shader compiled
+    tick 4089, 3 steps, own work 2361 ms; draw/kit/render/world/colour pass +2324; draw/kit +6; 1 new textures; shaders: Material_0
+393.9 s: 514 ms (usually 64) at opening 84, -2: the graphics card or the browser, not the game's own work
+    tick 4102, 3 steps, own work 15 ms
+395.1 s: 2425 ms (usually 61) at opening 81, 0: 1 shader compiled
+    tick 4147, 2 steps, own work 2408 ms; draw/kit/render/world/colour pass +2379; draw/kit +7; shaders: unnamed
+397.5 s: 300 ms (usually 61) at opening 81, 1: draw/kit/render/world/colour pass
+    tick 4149, 8 steps, own work 284 ms; draw/kit/render/world/colour pass +253; draw/kit +7
+398.5 s: 1695 ms (usually 42) at opening 77, 3: 1 shader compiled
+    tick 4203, 3 steps, own work 1679 ms; draw/kit/render/world/colour pass +1643; draw/kit +10; 1 new shapes; shaders: unnamed
+400.2 s: 1778 ms (usually 42) at opening 77, 4: 1 shader compiled
+    tick 4206, 8 steps, own work 1761 ms; draw/kit/render/world/colour pass +1725; draw/kit +7; shaders: unnamed
+402.7 s: 82 ms (usually 39) at opening 73, 6: draw/kit/render/world/colour pass
+    tick 4266, 2 steps, own work 66 ms; draw/kit/render/world/colour pass +33; 3 new textures
+402.9 s: 97 ms (usually 39) at opening 72, 7: draw/kit/ground bake
+    tick 4273, 3 steps, own work 81 ms; draw/kit/ground bake +24; draw/kit/render/world/colour pass +8; draw/bodies +7
+403.2 s: 2583 ms (usually 40) at opening 71, 8: 1 shader compiled
+    tick 4294, 4 steps, own work 2567 ms; draw/kit/render/world/colour pass +2518; draw/kit +7; draw/kit/render/world/shadow map +6; 1 new textures; shaders: unnamed
+405.9 s: 165 ms (usually 40) at opening 70, 8: the graphics card or the browser, not the game's own work
+    tick 4307, 2 steps, own work 14 ms
+407.8 s: 3712 ms (usually 44) at opening 61, 13: 1 shader compiled
+    tick 4418, 3 steps, own work 3695 ms; draw/kit/render/world/colour pass +3646; draw/kit +8; shaders: unnamed
+412.0 s: 136 ms (usually 48) at opening 58, 15: 2 shaders compiled
+    tick 4455, 3 steps, own work 120 ms; draw/kit/render/world/colour pass +79; draw/kit +15; shaders: unnamed; just arrived: lantern.glb
+413.1 s: 103 ms (usually 49) at opening 53, 17: draw/kit/hud
+    tick 4519, 4 steps, own work 86 ms; draw/kit/hud +37; draw/kit/render/world/colour pass +6; draw/fader +5
+413.5 s: 2740 ms (usually 56) at opening 51, 18: 1 shader compiled
+    tick 4547, 3 steps, own work 2724 ms; draw/kit/render/world/colour pass +2658; draw/kit +11; draw/kit/render/world/shadow map +6; draw/bodies +5; 1 new shapes; shaders: Material_0
+416.4 s: 198 ms (usually 59) at opening 50, 19: the graphics card or the browser, not the game's own work
+    tick 4562, 2 steps, own work 20 ms
+417.6 s: 15521 ms (usually 44) at opening 44, 20: 1 shader compiled
+    tick 4629, 4 steps, own work 15504 ms; draw/kit/render/world/colour pass +15450; draw/kit/ground bake +9; draw/bodies +7; draw/kit +5; shaders: unnamed
+433.2 s: 524 ms (usually 44) at opening 43, 20: the graphics card or the browser, not the game's own work
+    tick 4645, 2 steps, own work 15 ms
+436.3 s: 100 ms (usually 42) at opening 28, 20: draw/kit/render/world/colour pass
+    tick 4805, 2 steps, own work 84 ms; draw/kit/render/world/colour pass +29; draw/kit/ground bake +14; 3 new textures
+436.7 s: 158 ms (usually 43) at opening 26, 20: 2 shaders compiled
+    tick 4830, 4 steps, own work 141 ms; draw/kit/render/world/colour pass +65; draw/kit +33; draw/bodies +6; shaders: unnamed
+436.9 s: 2656 ms (usually 43) at opening 25, 20: 1 shader compiled
+    tick 4834, 8 steps, own work 2639 ms; draw/kit/render/world/colour pass +2590; draw/kit +8; shaders: unnamed
+439.6 s: 292 ms (usually 44) at opening 25, 20: the graphics card or the browser, not the game's own work
+    tick 4852, 2 steps, own work 21 ms; draw/kit/ground bake +4; 1 new shapes
+441.1 s: 87 ms (usually 42) at opening 17, 20: draw/bodies
+    tick 4931, 4 steps, own work 71 ms; draw/bodies +14; draw/kit/render/world/colour pass +14; draw/kit/render/world/shadow map +7; 3 new textures
+442.1 s: 166 ms (usually 46) at opening 12, 20: 2 shaders compiled
+    tick 4988, 5 steps, own work 150 ms; draw/kit/render/world/colour pass +64; draw/kit +33; draw/kit/ground bake +6; draw/fader +4; shaders: unnamed
+444.7 s: 260 ms (usually 71) at opening -2, 20: 2 shaders compiled
+    tick 5145, 5 steps, own work 244 ms; draw/kit/render/world/colour pass +127; draw/kit +53; draw/kit/render/world/shadow map +7; shaders: unnamed
+446.2 s: 157 ms (usually 75) at opening -9, 20: 1 shader compiled
+    tick 5223, 5 steps, own work 140 ms; draw/kit/render/world/colour pass +47; draw/kit +27; 1 new shapes; shaders: unnamed; just arrived: sea-bake.worker.js
+446.6 s: 2806 ms (usually 75) at opening -11, 20: 1 shader compiled
+    tick 5245, 4 steps, own work 2790 ms; draw/kit/render/world/colour pass +2731; draw/kit +9; 1 new textures; shaders: unnamed; just arrived: sea-bake.worker.js
+449.5 s: 440 ms (usually 75) at opening -12, 20: the graphics card or the browser, not the game's own work
+    tick 5261, 3 steps, own work 21 ms; 1 new textures
+450.9 s: 306 ms (usually 75) at opening -18, 21: 5 shaders compiled
+    tick 5328, 5 steps, own work 289 ms; draw/kit/render/world/colour pass +111; draw/kit +89; draw/kit/render/world/shadow map +32; draw/fader +8; 1 new shapes; shaders: unnamed
+452.7 s: 158 ms (usually 74) at opening -27, 21: the graphics card or the browser, not the game's own work
+    tick 5423, 6 steps, own work 74 ms; draw/bodies +10; draw/kit/render/world/shadow map +5
+454.6 s: 171 ms (usually 74) at opening -36, 24: 1 shader compiled
+    tick 5533, 4 steps, own work 154 ms; draw/kit/render/world/colour pass +66; draw/kit +18; draw/kit/ground bake +6; 3 new textures; 1 new shapes; shaders: unnamed
+455.8 s: 327 ms (usually 74) at opening -42, 26: 6 shaders compiled
+    tick 5602, 5 steps, own work 310 ms; draw/kit/render/world/colour pass +120; draw/kit +97; draw/kit/render/world/shadow map +34; 2 new shapes; shaders: unnamed

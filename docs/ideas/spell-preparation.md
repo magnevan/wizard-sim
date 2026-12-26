@@ -37,3 +37,4 @@ Preparing your environment while waiting for enemies becomes a skill. It suits t
 - **2026-11-27 (spell pass):** the stored spell is to be cut for now (it may return through another mechanism, maybe something found in the campaign); the Lens takes pure Sigil Force, and glyphs get charges by payload runes. [Spell pass](../decisions/log.md#2026-11-27-spell-pass-the-shift-casts-swap-haste-replaces-the-double-world-spells-on-shiftspace-glyphs-get-charges).
 - **2026-12-13:** the cut is built: the stored spell is gone from the game, and the Lens is on pure Sigil Force ([record](../decisions/design/2026-12-13-sigil-part-of-d.md)).
 - **2026-12-14:** the Lens is cut too; pure Sigil Force is no spell ([record](../decisions/design/2026-12-14-lens-cut.md)).
+- **2026-12-26:** a way back for the stored spell: an amulet that prepares one at camp for the next day (the user's idea, not built; [make camp](make-camp.md)).

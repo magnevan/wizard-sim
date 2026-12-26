@@ -6,6 +6,7 @@ One file per mechanic, copied from `_template.md`. The table mirrors each note's
 |---|---|---|
 | [burn-by-damage](burn-by-damage.md) | adopted (burn is a pool that follows the damage dealt; Consume and Panic rejected) | 2, 4 |
 | [chill-meter](chill-meter.md) | adopted (a frost pool filled by Cold runes since the spell audit; only Water freezes) | 2, 3, 4 |
+| [make-camp](make-camp.md) | developing (tiredness, a fire, three camp actions and a night shaped by your setup; the user's answers: `explorations/2026-12-26-make-camp.md`) | 7, 1, 3 |
 | [spell-wishlist](spell-wishlist.md) | developing | 2, 3 |
 | [art-direction](art-direction.md) | parked (the retired pixel look; now [Art direction](../presentation/art-direction.md)) | 5 |
 | [spell-preparation](spell-preparation.md) | prototyping (glyphs, turrets, orbitals built as Sigil devices; the stored spell was built, then cut on 2026-12-13) | 4, 6 |

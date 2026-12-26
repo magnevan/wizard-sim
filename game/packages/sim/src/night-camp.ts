@@ -10,7 +10,7 @@ import { ARCH, standsBy } from './archetypes';
 import { workAdd } from './work';
 import { T } from './config';
 import { HOUR } from './day';
-import { SINK } from './config';
+import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
@@ -21,6 +21,7 @@ import { nextFloat } from './rng';
 import { markerOf } from './room';
 import { forgetFalls } from './sink';
 import { spawnEnemy } from './spawn';
+import { restTired, TIRED_STATE, tiredState } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
 import { settleWardLife } from './walls';
@@ -161,6 +162,7 @@ function takeUp(w: World, i: number, act: number, el = 0): void {
 function choose(w: World, i: number, say: number): void {
   const n = w.night!, act = n.act[i];
   if (say === CAMP_SAY.sleep) { n.ready[i] ^= 1; return; }
+  if (tiredState(w, i) === TIRED_STATE.exhausted) return;
   if (say === CAMP_SAY.cook) {
     if (act === CAMP_ACT.cook) takeUp(w, i, CAMP_ACT.none);
     else if (cook(w) < 0 && packTake(w, 'provisions')) takeUp(w, i, CAMP_ACT.cook);
@@ -566,6 +568,7 @@ function snares(w: World): void {
 function morning(w: World): void {
   const n = w.night!;
   for (let k = 0; k < TRAPS; k++) gather(w, k);
+  for (let i = 0; i < MAX_SEATS; i++) restTired(w, i, n.act[i] === CAMP_ACT.watch ? TIRED.watch : 1);
   n.act.fill(CAMP_ACT.none); n.el.fill(0); n.sit.fill(0); n.ready.fill(0); n.state[NS.lost] = 0;
   rested(w, 1);
   w.day!.pos[0] = HOUR.sunrise + NIGHT.up;
@@ -579,7 +582,9 @@ export function nightLost(w: World): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isVisitor(w, i)) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
   for (let i = 0; i < MAX_SEATS; i++) {
     b.heldBy[i] = -1; // (whoever held them is gone)
-    if (n.act[i] === CAMP_ACT.attune) n.gift[i * N_EL + n.el[i] - 1] -= NIGHT.attunes; // (it comes with the night they sleep through)
+    const had = i * N_EL + n.el[i] - 1;
+    if (n.act[i] === CAMP_ACT.attune) n.gift[had] = Math.max(0, n.gift[had] - NIGHT.attunes); // (it comes with the night they sleep through; becoming exhausted in the fight has taken it already)
+    if (tiredState(w, i) === TIRED_STATE.exhausted) takeUp(w, i, CAMP_ACT.none); // (only sleep is left to them)
   }
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);

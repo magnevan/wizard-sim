@@ -10,6 +10,7 @@ import { nightBring, nightCarry, nightLeave, nightLets } from './night-camp';
 import { ITEMS, packHas, packSet } from './pack';
 import { markerOf, type RoomDef } from './room';
 import { here } from './sink';
+import { tiredBring, tiredCarry } from './tired';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 export const ONWARD = {
@@ -27,11 +28,13 @@ const PARTS = 1000;
 export const ROAD_MOST = { lists: 8, numbers: 128 } as const;
 
 type Place = { readonly x: number; readonly y: number };
-const found = new WeakMap<RoomDef, Place[]>();
+let last: { def: RoomDef; ways: Place[] } | undefined;
 function waysOn(w: World): readonly Place[] {
-  let out = found.get(w.def);
-  if (!out) { out = []; for (let m = markerOf(w.def, 'onward-0'); m; m = markerOf(w.def, `onward-${out.length}`)) out.push(m); found.set(w.def, out); }
-  return out;
+  if (last?.def !== w.def) {
+    last = { def: w.def, ways: [] };
+    for (let m = markerOf(w.def, 'onward-0'); m; m = markerOf(w.def, `onward-${last.ways.length}`)) last.ways.push(m);
+  }
+  return last.ways;
 }
 /** (one whose player has left holds nobody back, and comes along) */
 const playing = (w: World): number[] => Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => here(w, i));
@@ -67,26 +70,27 @@ export function onwardDark(w: World): number {
   return Math.max(0, Math.min(1, Math.max(out * out, come)));
 }
 
-/** What goes along, as lists of whole numbers up to 65535: each seat's health and runes, the pack, and the camps' (night-camp.ts). */
+/** What goes along, as lists of whole numbers up to 65535: each seat's health and runes, the pack, the camps' (night-camp.ts), and how tired each seat is (tired.ts). */
 export function onwardCarry(w: World): number[][] {
   const b = w.bodies, own: number[] = [], whole = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * PARTS)));
   for (let i = 0; i < MAX_SEATS; i++) {
     own.push(w.seats.active[i] ? whole(Math.min(1, b.hp[i] / b.maxHp[i])) : PARTS);
     for (let e = 0; e < N_EL; e++) own.push(w.seats.active[i] ? whole(w.seats.runes[i * N_EL + e]) : 65535);
   }
-  return [own, ITEMS.map((t) => packHas(w, t.id)), nightCarry(w)];
+  return [own, ITEMS.map((t) => packHas(w, t.id)), nightCarry(w), tiredCarry(w)];
 }
 /** Those lists for players who sit elsewhere in the next match: `from[i]` is the seat that seat i's player had, or -1 for somebody new. */
 export function onwardSeats(road: readonly (readonly number[])[], from: readonly number[]): number[][] {
-  const [own = [], pack = [], night = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
+  const [own = [], pack = [], night = [], tired = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
   const nobody = [PARTS, ...Array.from({ length: N_EL }, () => 65535)], none = nobody.map(() => 0), seats = Array.from({ length: MAX_SEATS }, (_, i) => i);
-  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : []];
+  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : [], tired.length ? seats.map((i) => tired[from[i]] ?? 0) : []];
 }
 /** Into a world just made, its wizards standing there: the pack, what the camps gave, then health and runes, never more than they can have. */
 export function onwardBring(w: World, road: readonly (readonly number[])[]): void {
   w.trip!.onward[1] = 1;
   ITEMS.forEach((t, k) => { if (road[1]?.[k] !== undefined) packSet(w, t.id, road[1][k]); });
   nightBring(w, road[2] ?? []); // (fills everybody's health and runes)
+  tiredBring(w, road[3] ?? []);
   const own = road[0] ?? [], b = w.bodies;
   if (own.length !== MAX_SEATS * (1 + N_EL)) return;
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) {

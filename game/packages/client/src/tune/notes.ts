@@ -654,11 +654,24 @@ add('hunt', {
   cut: { text: 'Share of runners who head for where you are going instead of where you are. 0 = all chase.', reach: 'in:hunts enemy', works: 'hunt.ahead' },
   ahead: { text: 'How far ahead (s of your walk) they cut you off at most.', reach: 'in:hunts enemy', works: 'hunt.cut' },
   lunge: { text: 'How fast an enemy follows you while it winds up a blow, as a share of its run. 0 = it stands still to swing. 1 = a goblin lands it even on somebody who runs straight away, 0.75 = only on who runs across.', reach: 'in:hunts enemy', works: 'body.walkSpeed' },
+  step: { text: 'The least pace (u/s) of an enemy who follows you while it winds up a blow, whatever it runs at. You walk 5.5, so above that the knight and the shield goblin land theirs too.', reach: 'in:hunts enemy', works: 'hunt.lunge body.walkSpeed' },
   lead: { text: 'How far ahead of a walking wizard archers and priests aim. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
   hold: { text: 'How well enemies block your way. 0 = you shoulder them aside, 1 = you have to go round.', reach: 'in:hunts enemy' },
 });
 
 // ---- Going down ----
+add('tired', {
+  travel: { text: 'How far (u) a party walks on before that alone wears it out completely. Higher = you tire more slowly.', reach: 'in:tired you', works: 'tired.ring tired.casts tired.from tired.exhausted' },
+  casts: { text: 'Runes each wizard casts in fights before that alone wears the party out completely. Higher = you tire more slowly.', reach: 'in:tired you', works: 'tired.travel tired.from' },
+  ring: { text: 'How far (u) round one spot you can wander without it counting as travel.', reach: 'in:tired you', works: 'tired.travel' },
+  from: { text: 'How worn out you are (0 to 1) when you become tired.', reach: 'in:tired you', works: 'tired.regen tired.travel tired.casts' },
+  regen: { text: 'Rune regen multiplier while tired.', reach: 'in:tired you', works: 'runes.regen tired.from' },
+  exhausted: { text: 'How worn out you are (0 to 1) when you become exhausted.', reach: 'in:tired you', works: 'tired.exhaustedRegen tired.exhaustedWalk tired.travel tired.casts' },
+  exhaustedRegen: { text: 'Rune regen multiplier while exhausted.', reach: 'in:tired you', works: 'runes.regen' },
+  exhaustedWalk: { text: 'Walking speed multiplier while exhausted.', reach: 'in:tired you', works: 'body.walkSpeed' },
+  watch: { text: 'How much of your tiredness a night takes away if you kept watch (0 to 1); the others sleep all of it off.', reach: 'in:tired you', works: 'tired.from tired.exhausted' },
+});
+
 add('sink', {
   start: { text: 'How far below zero the first fall takes you (share of max HP).', reach: 'in:sink you', works: 'sink.deeper sink.floor body.wizardHp' },
   deeper: { text: 'Extra depth for each later fall in the same part of the fight (share of max HP).', reach: 'in:sink you', works: 'sink.start' },

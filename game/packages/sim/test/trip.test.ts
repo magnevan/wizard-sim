@@ -77,9 +77,9 @@ describe('the trip', () => {
     expect(of(w, 'ambush').length).toBe(9);
   });
 
-  it('a game master has a runner fetch a crew more, at a stop or an added crew, or keeps everybody from running', () => {
+  it.each(['cutters', 'ambush', 'village', 'added'])('a game master has a runner fetch a crew more, or keeps everybody from running: %s', (id) => {
     const come = (w: World): number[] => foes(w).filter((i) => w.trip!.place[i] >= 200);
-    for (const id of ['cutters', 'ambush', 'village', 'added']) for (const stop of [false, true]) {
+    for (const stop of [false, true]) {
       const w = room(1, id === 'added' ? 'cutters' : id), named = STOPS.findIndex((s) => s.id === id);
       put(w, at(w, id === 'village' ? 'way-15' : 'way-0')); still(w, 1);
       const spot = tripSpots(w)[1]?.id;
@@ -106,6 +106,10 @@ describe('the trip', () => {
       for (let n = 0; n < 2; n++) { for (const i of foes(w)) w.bodies.hp[i] = 0; still(w, 5); } // (with all of them beaten, those who close the way out come at once)
       expect(now().phase, id).toBe(STOP_PHASE.won);
     }
+  });
+
+  it('a game master sends help only where somebody can fetch it', () => {
+    const come = (w: World): number[] => foes(w).filter((i) => w.trip!.place[i] >= 200);
     const w = room(1, 'cutters'); put(w, at(w, 'way-0')); still(w, 1);
     expect(tripMoves.help(w, STOPS.findIndex((s) => s.id === 'ambush'), HELP.none)).toBe(true);
     expect(stopsNow(w).find((s) => s.id === 'ambush')).toMatchObject({ runner: 'none', coming: 0 });

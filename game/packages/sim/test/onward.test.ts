@@ -1,6 +1,6 @@
 /** The way on (onward.ts): out of one generated land and into the next, with what the party has. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, KIND, MAX_SEATS, N_EL, NO_INPUT, ONWARD, createWorld, onwardCarry, onwardDark, onwardSays, onwardSeats, packHas, packTake, step, type World } from '../src/index';
+import { ARCH, KIND, MAX_SEATS, N_EL, NO_INPUT, ONWARD, createWorld, onwardCarry, onwardDark, onwardSays, onwardSeats, packHas, packTake, setTired, step, tiredness, type World } from '../src/index';
 import { spawnEnemy } from '../src/spawn';
 import { room } from './trip-walk';
 
@@ -29,12 +29,13 @@ describe('the way on', () => {
 
   it('takes health, runes, the pack and the hour along, and gives nobody more than they can have', () => {
     const w = land(2);
-    w.bodies.hp[0] = w.bodies.maxHp[0] / 4; w.seats.runes[0] = 0.5; w.seats.runes[N_EL] = 0; packTake(w, 'provisions'); w.day!.pos[0] += 0.4;
+    w.bodies.hp[0] = w.bodies.maxHp[0] / 4; w.seats.runes[0] = 0.5; w.seats.runes[N_EL] = 0; packTake(w, 'provisions'); w.day!.pos[0] += 0.4; setTired(w, 0.5, 1);
     const road = onwardCarry(w), at = (): World => createWorld(9, 2, { room: 'trip', party: { v: 1, pools: {}, road } }), n = at();
     expect(n.bodies.hp[0] / n.bodies.maxHp[0]).toBeCloseTo(0.25, 2);
     expect(n.bodies.hp[1]).toBe(n.bodies.maxHp[1]);
     expect([n.seats.runes[0], n.seats.runes[N_EL], n.seats.runes[1]]).toEqual([0.5, 0, w.seats.runes[1]]);
     expect([packHas(n, 'provisions'), packHas(n, 'coin')]).toEqual([packHas(w, 'provisions'), packHas(w, 'coin')]);
+    expect([tiredness(n, 0), tiredness(n, 1)].map((v) => Math.round(v * 100))).toEqual([0, 50]);
     expect(n.day!.pos[0]).toBeCloseTo(w.day!.pos[0], 2);
     expect(onwardDark(n)).toBeGreaterThan(0.9); for (const i of [0, 1]) n.bodies.x[i] += 30; still(n, 2); expect(onwardDark(n)).toBe(0);
     const greedy = createWorld(9, 1, { room: 'trip', party: { v: 1, pools: {}, road: [road[0].map(() => 65535), [65535, 65535, 65535, 65535], [1, 2]] } }), fresh = land(1);
@@ -43,8 +44,9 @@ describe('the way on', () => {
 
   it('each player keeps their own where seats close up, and somebody new comes whole', () => {
     const w = land(3);
-    w.bodies.hp[2] = w.bodies.maxHp[2] / 2; w.bodies.hp[1] = 1; w.seats.runes[2 * N_EL] = 0;
+    w.bodies.hp[2] = w.bodies.maxHp[2] / 2; w.bodies.hp[1] = 1; w.seats.runes[2 * N_EL] = 0; setTired(w, 0.6, 1); setTired(w, 0.3, 2);
     const n = createWorld(9, 3, { room: 'trip', party: { v: 1, pools: {}, road: onwardSeats(onwardCarry(w), [0, 2, -1, -1]) } }), share = (i: number): number => Math.round((n.bodies.hp[i] / n.bodies.maxHp[i]) * 100);
+    expect([0, 1, 2].map((i) => Math.round(tiredness(n, i) * 100))).toEqual([0, 30, 0]);
     expect([share(0), share(1), share(2), n.seats.runes[N_EL], n.seats.runes[2 * N_EL]]).toEqual([100, 50, 100, 0, 1]);
   });
 });

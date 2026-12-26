@@ -8,6 +8,7 @@ export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
 export { MERCHANT_NEAR, WARES, buy, byMerchant, wareStop } from './merchant';
+export { TIRED_STATE, castTires, newTired, restTired, setTired, tiredBring, tiredCarry, tiredRegen, tiredState, tiredWalk, tiredness } from './tired';
 export { FIGHT_COINS, ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
 export { ONWARD, ROAD_MOST, nearOnward, onwardCarry, onwardDark, onwardSays, onwardSeats } from './onward';
 export { ATTUNES, CAMP_ACT, CAMP_NO, CAMP_SAY, HOLD, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, NS, SIT, TRAPS, asked, campAhead, campAsker, campHolder, cook, fireOut, holdAt, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, nightTrouble, setsHere, settled, stillUp, trapAt, trapBy, yetToSay } from './night-camp';

@@ -7,7 +7,7 @@
 import { CAMP_PRESS, NIGHT_PHASE, NIGHT_VISITOR, NS, nightBed, nightFire, nightLookout, nightPhase, nightSide, ringWorks, freeBindings, HOME_LONG, homeFor, homeLamp, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, castTime, FIGHT, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, DEVICE, STRUCT, WARD, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
 import { tugging } from './view3d/portal';
 import { demoInput, parseDemo } from './demo';
-import { optNum, optOn } from './dev-options';
+import { opt, optNum, optOn } from './dev-options';
 import { setSceneOrigin, simX, simY } from './view3d/scene-map';
 import type { View3D } from './view3d/view3d';
 
@@ -381,6 +381,10 @@ function hudShot(w: World, gob: [number, number][]): void {
   // the rune keys: none, a part of the first, some with the next on its way, full
   for (const [el, v] of [['water', 2.4], ['life', 0.6], ['cold', 4], ['lightning', 1.7], ['arcane', 0.25], ['fire', 3.5]] as const) s.runes[elementId(el) - 1] = v;
   s.phase[0] = PHASE.idle; s.queue[0] = elementId('water'); s.queue[1] = elementId('cold'); s.queueLen[0] = 2;
+  // `hudRunes=wait`: a queued Fire waits for its rune, so Fire takes all the regen; `hudRunes=rich`: the place feeds Cold and Life
+  const runes = opt('hudRunes');
+  if (runes === 'wait') { s.runes[elementId('fire') - 1] = 0.6; s.queue[1] = elementId('fire'); s.owe[1] = 1; }
+  if (runes === 'rich') { s.runes[elementId('cold') - 1] = 2.5; w.mode = { ...w.mode, feeds: (_w, _i, id) => (id === elementId('cold') || id === elementId('life') ? 0.5 : 0) }; }
   let k = 0;
   for (let i = MAX_SEATS; i < b.kind.length && k < gob.length; i++) {
     if (b.kind[i] !== KIND.enemy) continue;

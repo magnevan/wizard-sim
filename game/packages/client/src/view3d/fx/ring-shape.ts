@@ -64,6 +64,9 @@ vec2 centerAt(float a) {
 float frontR(float a) { float q = clamp(a / uTr, 0.0, 1.0); return mix(uR0, uR, 1.0 - pow(1.0 - q, ${RING.ease.toFixed(2)})); }
 `;
 
+/** The most runes of any of `els` in what seat `who` cast, 1..5 (RingRec.hot). */
+export const heatOf = (w: World, who: number, ...els: number[]): number => Math.min(5, Math.max(1, ...els.map((e) => specOf(w, who)?.counts[e - 1] ?? 0)));
+
 /** A fresh `uPath` uniform's value. */
 export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N }, () => new THREE.Vector2());
 
@@ -72,8 +75,9 @@ export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N },
  * `tick` is when the ring is drawn going off; `cast`, if set, the sim tick it was cast on (the lab's held Arcane charge
  * draws it later: see heldTicks).
  */
-// `n`: its runes, where the radius doesn't tell them (a fixture's ring grows its own way); `line`: it's one of a line of them
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec; device?: boolean; line?: Line }
+// `n`: its runes, where the radius doesn't tell them (a fixture's ring grows its own way); `line`: it's one of a line of them;
+// `hot`: the runes of its element (1..5), for the fluid alone
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec; device?: boolean; line?: Line; hot?: number }
 
 /** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
 export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));

@@ -28,7 +28,7 @@ import { BOX_VERT, DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial } from './particles';
 import { GeyserWatch } from './geyser';
 import { FX_U } from './stage';
-import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
+import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heatOf, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
 import { selfDraws, stoneExtra, isFireNova, isFireBurst, isZoneBlast, isArcaneNova, isArcaneBurst } from './from-sim';
 
 const TAU = Math.PI * 2;
@@ -578,14 +578,14 @@ export class FireWaves {
     const gone = this.geysers.afterStep(w);
     for (const g of gone) {
       if (g.extra !== EL.fire || this.element !== EL.fire || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
-      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, n: g.en, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, hot: g.en, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
     }
     for (const e of w.events) {
       if (e.kind !== 'move' || e.who < 0 || e.who >= MAX_SEATS) continue;
       const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
       // a Stone burst carrying this element: small whole rings of it bursting out of the line as the spines reach them
       if (this.element === EL.fire && stoneExtra(e) === EL.fire) {   // Arcane's are arcane-nova.ts's
-        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.fire), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
         continue;
       }
       if (dup || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e))) continue;

@@ -26,7 +26,7 @@ import type { WaveIn } from './fluid-casts';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
-import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
+import { BurstList, RING, RingTracker, SlotPool, centerAt, heatOf, heldTicks, stonePops, type RingRec } from './ring-shape';
 import { placeWetLook, WET_LOOK, WET_LOOK_U } from './wet-look';
 import { isDouse, liveZone, stoneExtra, isWaterNova, isWaterBurst } from './from-sim';
 
@@ -241,12 +241,12 @@ export class WaterFx {
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     // a Water geyser going off: a whole ring standing where it was placed (geyser.ts)
     for (const g of this.geysers.afterStep(w)) {
-      if (g.extra === EL.water && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, n: g.en, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+      if (g.extra === EL.water && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, hot: g.en, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
       // a Stone burst carrying Water: small Water rings bursting out of the line as the spines reach them
       if (e.kind === 'move' && stoneExtra(e) === EL.water && e.who >= 0 && e.who < MAX_SEATS && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
-        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, line: p.line, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.water), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
       }
       if (e.kind === 'move' && isWaterBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);

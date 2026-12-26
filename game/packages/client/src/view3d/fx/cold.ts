@@ -39,7 +39,7 @@ import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
 import type { WaveIn } from './fluid-casts';
-import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
+import { BurstList, PATH_GLSL, RING, RingTracker, SlotPool, centerAt, fillPath, frontR, heatOf, heldTicks, pathUniform, runesOf, stonePops, stretchOf, type RingRec } from './ring-shape';
 import { stoneExtra, isColdNova, isColdBurst } from './from-sim';
 
 /** How the front moves, in seconds and u. */
@@ -472,14 +472,14 @@ export class ColdNovas {
     // a Frost geyser going off: a whole ring standing where it was placed (geyser.ts)
     for (const g of this.geysers.afterStep(w)) {
       if (g.extra !== EL.cold || this.bursts.some((b) => b.rec.tick === tick && b.rec.x === g.x && b.rec.y === g.y)) continue;
-      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, n: g.en, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI });
+      this.bursts.push({ rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, hot: g.en, seed: (tick * 41 + Math.round(g.x * 13)) % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
       if (e.kind !== 'move' || e.who < 0 || e.who >= MAX_SEATS) continue;
       const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
       // a Stone burst carrying Cold: small Frost rings bursting out of the line as the spines reach them
       if (stoneExtra(e) === EL.cold) {
-        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.cold), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
         continue;
       }
       if (dup || !isColdBurst(e)) continue;

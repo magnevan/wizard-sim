@@ -117,10 +117,11 @@ float blast(vec3 w, out vec3 away) {
   vec2 d = w.xz - uBl.xy; float r = length(d); away = vec3(d.x, 0.0, d.y) / max(r, 1e-3);
   if (uBl.w <= 0.0) return 0.0;
   if (uLine > 0.0) {   // out of a crack in the floor: up, and a little to both sides, in gouts side by side
-    vec2 f = vec2(cos(uBlA.x), sin(uBlA.x)); float s = dot(d, vec2(-f.y, f.x)), b = uBl.z - dot(d, f);
-    float gout = vnoise3(vec3(w.xz * 1.8, uTime * 4.0));
+    vec2 f = vec2(cos(uBlA.x), sin(uBlA.x)); float s = dot(d, vec2(-f.y, f.x)), gout = vnoise3(vec3(w.xz * 1.8, uTime * 4.0));
+    // (its two ends are ragged and lean in, or the fire would stand there like a cut wall)
+    float in0 = dot(d, f) - 1.1 * vnoise3(vec3(s * 2.5, w.y * 2.0, uTime * 3.0)) - 0.5 * (w.y - uFloor), b = uBl.z - 0.9 * vnoise3(vec3(s * 2.5, w.y * 2.0, uTime * 3.0 + 7.0)) - dot(d, f);
     away = normalize(vec3(-f.y * s, 0.55, f.x * s) + vec3(f.x, 0.0, f.y) * 0.12);
-    return smoothstep(-0.15, 0.2, b) * (1.0 - smoothstep(0.7, 1.6, b)) * smoothstep(-0.1, 0.3, dot(d, f)) * (1.0 - smoothstep(0.35, 1.0, abs(s) / (uLine * (0.5 + 0.8 * gout) * (0.35 + 0.65 * smoothstep(0.0, 1.4, dot(d, f))))))
+    return smoothstep(-0.15, 0.2, b) * (1.0 - smoothstep(0.7, 1.6, b)) * smoothstep(-0.4, 0.3, in0) * (1.0 - smoothstep(0.35, 1.0, abs(s) / (uLine * (0.5 + 0.8 * gout) * (0.35 + 0.65 * smoothstep(0.0, 1.4, dot(d, f))))))
       * (1.0 - smoothstep(0.5, 1.0, (w.y - uFloor) / (uBlA.w * (0.35 + 0.9 * gout))));
   }
   float a = abs(atan(sin(atan(d.y, d.x) - uBlA.x), cos(atan(d.y, d.x) - uBlA.x))), edge = uBlA.y > 3.0 ? 1.0 : 1.0 - smoothstep(0.75, 1.1, a / uBlA.y);

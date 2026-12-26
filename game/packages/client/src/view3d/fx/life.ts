@@ -32,7 +32,7 @@ import { type HeightAt } from './decal';
 import { AirPaths } from './air-path';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
-import { BurstList, RING, RingTracker, SlotPool, centerAt, type RingRec } from './ring-shape';
+import { BurstList, RING, heatOf, RingTracker, SlotPool, centerAt, type RingRec } from './ring-shape';
 import { sprayDrop } from '../../spray-drop';
 import { bodyHeight } from '../hud-marks';
 import { isLifeBeam, isLifeNova, isLifePalm, isLifeStrike, isLifeBurst, isLifeSelf, isLifeSpring, isLifeSeed, zoneKey, isLifeThrown, isLifeCharge } from './from-sim';
@@ -547,21 +547,21 @@ export class LifeFx {
         const runes = Array.from(specOf(w, e.who)?.counts ?? []), k = Math.max(2, Math.round(L / TREMOR.step));
         for (let q = 0; q < k; q++) {
           const s = (q + 0.5) / k * L, x = e.x + dx / d * s, y = e.y + dy / d * s;
-          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, line, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [] }, face: 0, half: Math.PI, runes });
+          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, line, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes });
         }
       }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {
         // a healing missile or shard landing: the Healing ring at its burst's radius, where it landed
-        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: Math.max(1, e.amount ?? 1.5), seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: Math.max(1, e.amount ?? 1.5), seed: tick % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the palm: the sim's cone (effects.ts 'palm'), from the caster toward the event's mark, which is half its reach away
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
-        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.08) * Math.PI * 2, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face, half: (e.half ?? 0.08) * Math.PI * 2, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'zap' && e.x2 === e.x && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeStrike(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the healing bolt's foot: a small Healing ring where it lands (the bolt itself is lightning.ts's, in Life's arc look)
-        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y2 ?? e.y, r: placeReach(specOf(w, e.who)), seed: tick % 9973, path: [] }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+        this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y2 ?? e.y, r: placeReach(specOf(w, e.who)), seed: tick % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);
@@ -673,12 +673,13 @@ export class LifeFx {
 
   private drawRings(t: number, lights: SpellLights | null): void {
     const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, runes: this.ringRunes.get(`${rec.cast ?? rec.tick}:${rec.who}`) }));
+    const novas = live.length;   // (the rest are palms, and the rings where a heal lands)
     this.bursts.live(t, live);
     live.forEach((b, i) => {
       const s = this.ringSlots.at(i), a = t - b.rec.tick / 60, Rr = b.rec.r, ring = b.half > 3.1;
       const [cx, cy] = ring ? centerAt(b.rec, a) : [b.rec.x, b.rec.y], gy = this.heightAt(cx, cy);
       const L = R.life * KR.k.uKLife.v, T = R.throw * Math.max(0.8, Math.sqrt(Rr / 3));
-      const flows = this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring }, a) ?? false;
+      const flows = this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring: i < novas }, a) ?? false;
       // (a palm's leaves ride the flow, which is slower off the hands than the painted wave)
       const front = flows && !ring ? blastFront(Rr, a) : RING.r0 + (Rr * 1.05 - RING.r0) * easeDrag(Math.min(a, T * 3), T, R.drag);
       const fade = Math.pow(Math.max(0, 1 - a / L), 1.2) * Math.min(1, a / 0.06);
@@ -692,9 +693,9 @@ export class LifeFx {
       s.ride.mesh.visible = a < L;
       s.ride.count = flows && b.rec.line ? N_RIDE / 4 : N_RIDE;   // (a line of rings has as many leaves for each, which hid the light they ride on)
       setExtras(s.P, (e) => b.runes?.[e - 1] ?? 0);
-      if (lights && fade > 0.2) lights.add(cx, gy + 0.6, cy, 0xb8f090, 1.5 * fade * KR.k.uKGlow.v, Rr + 1);
+      if (lights && fade > 0.2) lights.add(cx, gy + 0.6, cy, flows && i >= novas ? 0xffe090 : 0xb8f090, 1.5 * fade * KR.k.uKGlow.v, Rr + 1);
       // a brief green glow on the ground under the front
-      s.G.uGC.value.set(cx, cy); s.G.uGR.value = front; s.G.uGF.value = fade * Math.min(1, a / 0.05); s.G.uGFace.value = b.face; s.G.uGHalf.value = b.half;
+      s.G.uGC.value.set(cx, cy); s.G.uGR.value = front; s.G.uGF.value = fade * Math.min(1, a / 0.05) * (flows && b.rec.line ? 0.35 : 1); s.G.uGFace.value = b.face; s.G.uGHalf.value = b.half;
       s.cover(`${b.rec.tick}:${b.rec.who}:${b.half}`, cx, cy, Rr * 1.1);
       s.ground.mesh.visible = fade > 0;
     });

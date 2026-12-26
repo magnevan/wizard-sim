@@ -155,7 +155,6 @@ describe('the well', () => {
   it.each(FORMS)('hears Water from all along the front of its arch, %s', (how, els, button, hold, near, off, wide = 3) => {
     const deaf: string[] = [], w = atWell(), [cx, cy] = lampAt(w);
     for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, 4);
-    w.party!.sigilFull[0] = 1; // (glyphs come later in the route)
     const fresh = snapshot(w);
     for (const dx of ROW) for (const dy of [near, off]) {
       if (Math.abs(dx) > wide) continue; // (a ring from further aside doesn't reach the opening)

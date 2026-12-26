@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: design/2026-12-26-all-of-sigil-from-the-start
 date: 2026-12-21
 topic: The opening and the battery
 ---

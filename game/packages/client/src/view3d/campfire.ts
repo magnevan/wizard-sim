@@ -4,7 +4,7 @@
  * further apart than a screen. They only burn: nothing in the sim knows of them.
  */
 import * as THREE from 'three';
-import { markerOf, type World } from '@wizard-sim/sim';
+import { markerOf, nightFire, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
@@ -45,8 +45,9 @@ export class CampfireView {
 
   sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3, mid: THREE.Vector3): void {
     let m: { x: number; y: number } | null = null, at = mid, near = SEEN;
-    for (let n = -1; ; n++) {
-      const f = markerOf(w.def, n < 0 ? 'fire' : `fire-${n}`);
+    const camp = nightFire(w); // (a night camp's)
+    for (let n = -2; ; n++) {
+      const f = n < -1 ? camp : markerOf(w.def, n < 0 ? 'fire' : `fire-${n}`);
       if (!f && n >= 0) break;
       if (!f) continue;
       const p = ground(f.x, f.y), far = p.distanceTo(mid);

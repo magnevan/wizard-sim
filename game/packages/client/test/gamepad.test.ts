@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, elementId } from '@wizard-sim/sim';
+import { BTN, CAMP_PRESS, elementId } from '@wizard-sim/sim';
 import { PAD, PadSeats, padStep, type PadState } from '../src/gamepad';
 
 const pad = (pressed: number[] = [], axes: number[] = [0, 0, 0, 0]): PadState => {
@@ -16,6 +16,12 @@ describe('padStep', () => {
     expect(padStep(mem, pad([PAD.LB, PAD.X])).press0).toBe(elementId('sigil'));
     padStep(mem, pad());
     expect(padStep(mem, pad([PAD.LB, PAD.RB])).press0).toBe(elementId('earth'));
+  });
+
+  it('asks for a camp with the right stick pressed, once a press', () => {
+    const mem = { prev: pad(), aimX: 3, aimY: 0 };
+    expect(padStep(mem, pad([11])).press0).toBe(CAMP_PRESS);
+    expect(padStep(mem, pad([11])).press0).toBe(0);
   });
 
   it('holds RT as Force, LB + RT as Weapon, LT as Area', () => {

@@ -21,6 +21,7 @@ const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: numb
   [ARCH.thorns]: [0.2, 1.1, 0.55],
   [ARCH.hung]: [0.3, 1.5, 0.35],
   [ARCH.drum]: [0.8, 1.9, 0.95],
+  [ARCH.wardrum]: [0.5, 0.95, 0.75],
   [ARCH.heap]: [0.5, 0.8, 1],
   [ARCH.bale]: [0.3, 1, 1],
   [ARCH.crystal]: [0.5, 5, 1.1],

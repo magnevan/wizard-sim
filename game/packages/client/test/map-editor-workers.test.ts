@@ -31,6 +31,16 @@ describe("the map editor's Python workers", () => {
     for (const [, , opts] of spawn.mock.calls) expect(opts).toMatchObject({ windowsHide: true });
   });
 
+  it('the stone layer hands over the whole compile: roundels, ribbons and pieces shape the paving too', () => {
+    const p = python(), sent: string[] = [];
+    p.stdin.write = ((line: string) => { sent.push(line); return true; }) as never;
+    spawn.mockImplementation(() => p);
+    const whole = { floors: [{}], instances: [{ p: 'setpiece.well' }], roundels: [{ src: 'r' }], ribbons: [{ src: 'b' }] };
+    new StoneLayer('kit', () => undefined).compiled('t', whole as unknown as Compiled);
+    vi.runAllTimers();
+    expect(sent.map((l) => JSON.parse(l))).toEqual([{ id: 1, name: 't', compiled: whole }]);
+  });
+
   it('stay ended once stopped: no later work starts another', async () => {
     const w = new CompileWorker('kit'), s = new StoneLayer('kit', () => undefined);
     void w.compile(scene); s.compiled('t', compiled); vi.runAllTimers();
@@ -50,6 +60,38 @@ describe("the map editor's Python workers", () => {
     spawn.mock.results[0].value.emit('exit');
     await vi.runAllTimersAsync();
     expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new scene is laid once, listing scenes lays nothing', async () => {
+    vi.useRealTimers();
+    const root = mkdtempSync(join(tmpdir(), 'map-new-')), scenes = join(root, 'tools/kit/scenes'), laid: string[] = [];
+    mkdirSync(scenes, { recursive: true });
+    writeFileSync(join(scenes, 'old.scene.json'), JSON.stringify({ schema: 1, name: 'old', G: 2, terraces: [], corners: [], objects: [] }));
+    spawn.mockImplementation((_py: string, args: string[]) => {
+      const p = python();
+      p.stdin.write = ((line: string) => {
+        const { id, name } = JSON.parse(line) as { id: number; name?: string };
+        if (args[1].includes('stones_worker')) laid.push(name!);
+        const result = { G: 2, size: [0, 0], floors: [{}], instances: [], pieces: {}, errors: [], warnings: [], findings: [] };
+        queueMicrotask(() => p.stdout.emit('data', `${JSON.stringify({ id, result, path: 'x', laid: 1, kept: 0, ms: 1 })}\n`));
+        return true;
+      }) as never;
+      return p;
+    });
+    let handle!: (req: unknown, res: unknown) => void;
+    const httpServer = new EventEmitter(), ws = Object.assign(new EventEmitter(), { send: vi.fn(), clients: new Set() });
+    const configure = mapEditor(root).configureServer as unknown as (s: ViteDevServer) => void;
+    configure({ httpServer, ws, middlewares: { use: (_p: string, h: typeof handle) => { handle = h; } } } as unknown as ViteDevServer);
+    const call = (method: string, url: string, body?: unknown) => new Promise<number>((ok) => {
+      const req = Object.assign(new EventEmitter(), { method, url }), res = { statusCode: 0, setHeader: () => undefined, end: () => ok(res.statusCode) };
+      handle(req, res);
+      if (body) { req.emit('data', JSON.stringify(body)); req.emit('end'); }
+    });
+    try {
+      expect(await call('GET', '/scenes')).toBe(200);
+      expect(await call('POST', '/new', { name: 'fresh' })).toBe(200);
+      await vi.waitFor(() => expect(laid).toEqual(['fresh']), { timeout: 3000 });
+    } finally { httpServer.emit('close'); rmSync(root, { recursive: true, force: true }); }
   });
 
   it('a closed server no longer follows the scene files', async () => {

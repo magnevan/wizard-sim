@@ -15,6 +15,7 @@ import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded } from './guards';
 import { ARCHETYPES } from './archetypes';
+import { behindWheel } from './jobs';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
@@ -74,8 +75,8 @@ function surge(w: World, x: number, y: number, p: Payload, src: number): void {
 /**
  * Every body within `r` of (x, y), except `skip`, gets the payload, pushed away from the centre.
  * `push` multiplies its push, which doesn't go by the scale.
- * `struck`, when given, collects the bodies hit, in body order. */
-export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, push = 1, struck?: number[]): void {
+ * `struck`, when given, collects the bodies hit, in body order. `wave`: it runs out from its caster (HitOpts). */
+export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, push = 1, struck?: number[], wave = false): void {
   const b = w.bodies, arc = disruptOf(p.counts, p.at, scale, p.spell);
   if (arc > 0 && w.magic) struck ??= [];
   setHitKind(HIT_KIND.burst);
@@ -84,7 +85,7 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
     const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy);
     if (d > r + b.r[i]) continue;
     const o = hitOpts(p, src, scale, d > 1e-6 ? dx / d : 1, d > 1e-6 ? dy / d : 0);
-    o.push *= push;
+    o.push *= push; o.wave = wave;
     hit(w, i, p, o);
     struck?.push(i);
   }
@@ -164,7 +165,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || i === src || !reaches(b.x[i], b.y[i], b.r[i])) continue;
       const power = spec.heal ? 1 : closePower(spec, true, share), ho = hitOpts(p, src, k * power, dx, dy);
-      ho.push *= power;
+      ho.push *= power; ho.wave = spec.form !== EL.earth; // (a Stone burst comes up out of the ground)
       hit(w, i, p, ho);
       struck.push(i);
     }
@@ -267,7 +268,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // Lays nothing on the floor: a floor laid round you soaks or burns you, the caster (Place is for floors). Water's puts
       // out what burns there. why: design/2026-12-26-water-rings-and-bursts-put-out-fire
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, power = spec.heal ? SHAPES.healRingPower : closePower(spec, false, ex.share), scale = k * power;
-      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).open ? y : undefined, spec.heal ? 1 : power, struck); // the Healing ring heals you too; a wall fixture covers only the field
+      disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).open ? y : undefined, spec.heal ? 1 : power, struck, spec.shape === 'nova'); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
       castOnBay(w, spec.counts, 0, x, y, r, (px, py) => len(px - x, py - y) <= r);
       if (quenches(spec)) quenchRing(w, src, x, y, r, fixed && !possession(w).open ? (_, py) => py <= y : undefined);
@@ -278,7 +279,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'discharge':
       castOnFloes(w, spec.counts, 0, (px, py) => len(px - x, py - y) <= ringRadius(w, src, spec));
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec)) zap(w, src, i, p, SHAPES.ringPower * k);
+        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec) && !behindWheel(w, i, src, b.x[i] - x, b.y[i] - y)) zap(w, src, i, p, SHAPES.ringPower * k);
       }
       break;
     case 'patch': {
@@ -348,7 +349,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // aimed further out it stretches, as the other bursts do. The event marks its middle: `amount` half its reach, `half` its half-angle
       const st = stretchOf(w, src), reach = palmReach(spec, st), half = palmHalf(st, spec.power);
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) hit(w, i, p, hitOpts(p, src, SHAPES.palmPower * k, dx, dy));
+        if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) hit(w, i, p, { ...hitOpts(p, src, SHAPES.palmPower * k, dx, dy), wave: true });
       }
       w.events.push({ tick: w.clock[0], kind: 'burst', who: src, x: x + dx * reach / 2, y: y + dy * reach / 2, amount: reach / 2, half, look: EL.life });
       break;
@@ -549,7 +550,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
   for (let m = 0; m < n; m++) {
     let best = -1, bd = Infinity;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
+      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i]) || behindWheel(w, i, src, b.x[i] - x, b.y[i] - y)) continue;
       const d = len(b.x[i] - x, b.y[i] - y);
       if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; best = i; }
     }

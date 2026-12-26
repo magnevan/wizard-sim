@@ -9,7 +9,7 @@ import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
 import { expand, footings } from './features';
-import { plainFor } from './looks';
+import { plainFor, type CutWall } from './looks';
 import { lanternGlass, lanternGlow, lanternIron } from '../kit-lights';
 import { emblems, gilt, paints, picture, plaque, glazing, leafless, lookMats, surface, trimStone, wallStone } from './surface';
 
@@ -58,7 +58,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
     index++;
     if (foot[index] && vol.userData.floor && !apart.has(id)) {   // (a landing walked on gets no walls round it)
       const at = inner.position, polys = (vol.userData.floor as [number, number][][]).map((pl) => pl.map(([x, y]): [number, number] => [x * M + at.x, y * M + at.z]));
-      floors.push({ vol: index, y: plans[index].base * M + at.y, polys, ...(vol.userData.timber ? { timber: true } : {}) });
+      floors.push({ vol: index, y: plans[index].base * M + at.y, polys, ...(vol.userData.cut ? { cut: vol.userData.cut } : {}) });
     }
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
@@ -98,8 +98,8 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
 }
 
 interface Plan { id?: string; of?: string; poly: readonly (readonly [number, number])[]; base?: number; top: number }
-/** The floor inside a ground-standing volume's walls (view3d/fade.ts): its index, height and outlines, in u in the building's space (x, z); `timber`: a building in a look, so its cut-off walls are wood. */
-export interface FadeFloor { vol: number; y: number; timber?: boolean; polys: [number, number][][] }
+/** The floor inside a ground-standing volume's walls (view3d/fade.ts): its index, height and outlines, in u in the building's space (x, z); `cut`: a building in a look, whose cut-off walls are laid as its own are. */
+export interface FadeFloor { vol: number; y: number; cut?: CutWall; polys: [number, number][][] }
 
 /** The volume index (fadeVol) of a part that never fades with a volume, past any the fade holds (view3d/fade.ts MAX_VOLS). */
 export const FADE_NEVER = 1000;

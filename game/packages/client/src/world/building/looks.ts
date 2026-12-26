@@ -95,6 +95,9 @@ export type Look = {
   };
 };
 
+/** How a building in a look shows its walls where they are cut off low (view3d/fade-stub.ts): what they are laid of, and their colour. */
+export type CutWall = { kind: Look['walls']['kind']; tint: string };
+
 const FILES = import.meta.glob<Look>('../../../../../../tools/kit/looks/*.json', { eager: true, import: 'default' });
 const LOOKS: Record<string, Look> = Object.fromEntries(Object.values(FILES).map((l) => [l.name, l]));
 /** The look of that name, or null: the academy's own stone. */

@@ -9,6 +9,7 @@
  * why: design/2026-12-21-faded-building-walls
  */
 import * as THREE from 'three';
+import type { CutWall } from '../world/building/looks';
 import type { FadeFloor } from '../world/building/place';
 
 /** How thick the wall is (u); a pier too narrow for two such walls is a solid block. */
@@ -19,19 +20,27 @@ const JOIN = 0.8;
 const IN = 0.04, FLOOR = 0.2;
 /** How far (u) the wall runs into the ground. */
 const FOOT = 0.5;
-/** Each part's colour (linear; the colour grade lifts and warms it) and its slabs' depth and length (u; 0: plain). */
-const PARTS = {
-  floor: { tone: [0.026, 0.021, 0.019], slab: [1.5, 2.3] },
-  top: { tone: [0.118, 0.092, 0.074], slab: [0, 0] },
-  outer: { tone: [0.08, 0.062, 0.051], slab: [0.55, 2.6] },
-  inner: { tone: [0.057, 0.044, 0.036], slab: [0.55, 2.6] },
-} as const;
-/** The same for a building in a look (tools/kit/looks): long timbers and a boarded floor. */
-const TIMBER: { [k in keyof typeof PARTS]: { tone: readonly number[]; slab: readonly number[] } } = {
-  floor: { tone: [0.028, 0.019, 0.012], slab: [0.5, 5] },
-  top: { tone: [0.1, 0.066, 0.041], slab: [0, 0] },
-  outer: { tone: [0.07, 0.045, 0.028], slab: [0.6, 9] },
-  inner: { tone: [0.05, 0.033, 0.021], slab: [0.6, 9] },
+/** Each part's colour (linear; the colour grade lifts and warms it) and its slabs' depth and length (u; 0: plain), and how wide (u) the shade along their long edges is. */
+type Parts = { [k in 'floor' | 'top' | 'outer' | 'inner']: { tone: readonly number[]; slab: readonly number[] } };
+const PARTS: Parts = {
+  floor: { tone: [0.026, 0.021, 0.019], slab: [1.5, 2.3, 0.08] },
+  top: { tone: [0.118, 0.092, 0.074], slab: [0, 0, 0.08] },
+  outer: { tone: [0.08, 0.062, 0.051], slab: [0.55, 2.6, 0.08] },
+  inner: { tone: [0.057, 0.044, 0.036], slab: [0.55, 2.6, 0.08] },
+};
+/** The slabs of a building in a look (tools/kit/looks), by what its walls are laid of: round logs, squared timbers, rubble. */
+const LAID: { [k in CutWall['kind']]: { top: number[]; side: number[] } } = {
+  logs: { top: [THICK, 7, 0.02], side: [0.55, 7, 0.24] },
+  frame: { top: [THICK, 4, 0.08], side: [0.6, 4, 0.08] },
+  boards: { top: [THICK, 0.6, 0.08], side: [1.4, 0.6, 0.02] },
+  stones: { top: [THICK / 2, 1.15, 0.12], side: [0.5, 1.15, 0.12] },
+};
+/** How far (u) a cut log rises over its edges, and runs on past a corner. */
+const ROUND = 0.16, CROSS = 0.42;
+/** The parts of a building in a look: its walls' own colour, warmed as the sun would (they are unlit), but no lighter than the academy's cut walls, over a boarded floor. */
+const partsOf = (cut: CutWall): Parts => {
+  const c = new THREE.Color(cut.tint), wood = [0.1, 0.066, 0.041], l0 = c.r * 0.3 + c.g * 0.6 + c.b * 0.1, warm = cut.kind === 'stones' ? 0.25 : 0.5, own = [c.r, c.g, c.b].map((x, i) => (x / l0) * (1 - warm) + (wood[i] / 0.0737) * warm), light = own[0] * 0.3 + own[1] * 0.6 + own[2] * 0.1, at = (l: number) => own.map((x) => (x / light) * l), { top, side } = LAID[cut.kind];
+  return { floor: { tone: [0.028, 0.019, 0.012], slab: [0.5, 5, 0.08] }, top: { tone: at(0.082), slab: top }, outer: { tone: at(0.055), slab: side }, inner: { tone: at(0.038), slab: side } };
 };
 
 type P = [number, number];
@@ -124,8 +133,8 @@ export function wallsOf(all: readonly Outline[]): Wall[] {
 function geometryOf(floors: readonly FadeFloor[]): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], tone: number[] = [], slab: number[] = [], rise: number[] = [], vol: number[] = [];
   let against = -1;
-  const timber = new Set(floors.filter((f) => f.timber).map((f) => f.vol));
-  const corner = (v: number, part: keyof typeof PARTS, p: V, u: P, up: number) => { pos.push(...p); uv.push(...u); const look = (timber.has(v) ? TIMBER : PARTS)[part]; tone.push(...look.tone); slab.push(...look.slab); rise.push(up); vol.push(v, against); };
+  const cut = new Map(floors.filter((f) => f.cut).map((f) => [f.vol, f.cut!])), parts = new Map([...cut].map(([v, c]) => [v, partsOf(c)]));
+  const corner = (v: number, part: keyof Parts, p: V, u: P, up: number, by = 1) => { pos.push(...p); uv.push(...u); const look = (parts.get(v) ?? PARTS)[part]; tone.push(...look.tone.map((x) => x * by)); slab.push(...look.slab); rise.push(up); vol.push(v, against); };
   const all = outlinesOf(floors);
   for (const { vol: v, y, p, solid } of all) {
     for (const t of THREE.ShapeUtils.triangulateShape(p.map(([x, z]) => new THREE.Vector2(x, z)), [])) for (const i of t) corner(v, solid ? 'top' : 'floor', [p[i][0], solid ? y : y + FLOOR, p[i][1]], [p[i][0], p[i][1]], solid ? 1 : 0);
@@ -135,8 +144,8 @@ function geometryOf(floors: readonly FadeFloor[]): THREE.BufferGeometry {
     against = own;
     // a face by two corners in plan (along the edge, inward), foot to top
     const at = (u: number, s: number, h: number): V => [a[0] + d[0] * u + n[0] * s, h, a[1] + d[1] * u + n[1] * s];
-    const quad = (part: keyof typeof PARTS, q: [V, P, number][]) => { for (const i of [0, 1, 2, 0, 2, 3]) corner(v, part, ...q[i]); };
-    const face = (part: keyof typeof PARTS, u0: number, s0: number, u1: number, s1: number) => quad(part, [
+    const quad = (part: keyof Parts, q: [V, P, number, number?][]) => { for (const i of [0, 1, 2, 0, 2, 3]) corner(v, part, ...q[i]); };
+    const face = (part: keyof Parts, u0: number, s0: number, u1: number, s1: number) => quad(part, [
       [at(u0, s0, y - FOOT), [u0 + s0, -FOOT], 0], [at(u1, s1, y - FOOT), [u1 + s1, -FOOT], 0], [at(u1, s1, y), [u1 + s1, 0], 1], [at(u0, s0, y), [u0 + s0, 0], 1]]);
     face('outer', from, IN, to, IN);
     if (beside >= 0 && gap > 0) {   // the floor runs on across the gap, once both volumes have faded
@@ -149,10 +158,19 @@ function geometryOf(floors: readonly FadeFloor[]): THREE.BufferGeometry {
     face('inner', from2, thick, to2, thick);
     face('outer', from, IN, from2, thick);
     face('outer', to, IN, to2, thick);
-    quad('top', [[at(from, IN, y), [0, 0], 1], [at(to, IN, y), [0, 0], 1], [at(to2, thick, y), [0, 0], 1], [at(from2, thick, y), [0, 0], 1]]);
+    // its top: flat, or a round log's back, light along the middle
+    const logs = cut.get(v)?.kind === 'logs', across = logs ? [0, 0.2, 0.5, 0.8, 1] : [0, 1], up = (k: number) => (logs ? ROUND * (1 - (2 * k - 1) ** 2) : 0), by = (k: number) => (logs ? 0.72 + 0.4 * (1 - (2 * k - 1) ** 2) : 1);
+    const lid = (a0: number, a1: number, b0: number, b1: number) => { for (let k = 0; k + 1 < across.length; k++) quad('top', ([[a0, a1, k], [b0, b1, k], [b0, b1, k + 1], [a0, a1, k + 1]] as const).map(([u0, u1, j]) => { const t = across[j], s = IN + (thick - IN) * t, u = u0 + (u1 - u0) * t; return [at(u, s, y + up(t)), [u, t === 1 ? s - 0.001 : s], 1, by(t)]; })); };
+    lid(from, from2, to, to2);
+    // logs cross at the corners and run on a little past them
+    if (logs) for (const [u, u2, out] of [[from, from2, -CROSS], [to, to2, CROSS]]) {
+      if ((u2 - u) * out >= 0 || Math.abs(u2 - u) < THICK * 0.7) continue;   // (an inward corner, a joint with another volume, or a blunt one)
+      const end = u + out; face('outer', u, IN, end, IN); face('outer', u, thick, end, thick); face('outer', end, IN, end, thick); lid(u, u, end, end);
+      quad('top', [0, 0.5, 1, 0.5].map((t, i) => [at(end, IN + (thick - IN) * t, y + (i === 1 ? ROUND : 0)), [0, 0.3], 1, 1.25]));
+    }
   }
   const g = new THREE.BufferGeometry(), set = (name: string, a: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, size));
-  set('position', pos, 3); set('stubUv', uv, 2); set('color', tone, 3); set('stubSlab', slab, 2); set('rise', rise, 1); set('stubVol', vol, 2);
+  set('position', pos, 3); set('stubUv', uv, 2); set('color', tone, 3); set('stubSlab', slab, 3); set('rise', rise, 1); set('stubVol', vol, 2);
   return g;
 }
 
@@ -170,18 +188,19 @@ export function stubOf(obj: THREE.Object3D, cutVol: { value: number[] }, low: { 
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { cutVol, stubLow: low });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute float rise; attribute vec2 stubVol, stubUv, stubSlab; uniform float stubLow; varying vec2 vStubVol, vStubUv, vStubSlab;`)
+attribute float rise; attribute vec2 stubVol, stubUv; attribute vec3 stubSlab; uniform float stubLow; varying vec2 vStubVol, vStubUv; varying vec3 vStubSlab;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += rise * stubLow; vStubVol = stubVol; vStubUv = stubUv + vec2(0.0, rise * stubLow); vStubSlab = stubSlab;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform float cutVol[${max}]; varying vec2 vStubVol, vStubUv, vStubSlab;
+uniform float cutVol[${max}]; varying vec2 vStubVol, vStubUv; varying vec3 vStubSlab;
 float stubRnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (cutVol[int(floor(vStubVol.x + 0.5))] <= 0.0 || (vStubVol.y > -0.5 && cutVol[int(floor(vStubVol.y + 0.5))] > 0.0)\n  || (vStubVol.y < -1.5 && cutVol[int(floor(-vStubVol.y - 1.5))] <= 0.0)) discard;')
       .replace('#include <color_fragment>', `#include <color_fragment>
   if (vStubSlab.x > 0.0) {   // rows of slabs, each row shifted and each slab its own shade, a dark joint between
     float row = floor(vStubUv.y / vStubSlab.x), x = vStubUv.x + stubRnd(vec2(row, 3.0)) * vStubSlab.y;
     vec2 f = vec2(mod(x, vStubSlab.y), mod(vStubUv.y, vStubSlab.x));
-    float joint = min(min(f.x, vStubSlab.y - f.x), min(f.y, vStubSlab.x - f.y));
-    diffuseColor.rgb *= (0.88 + 0.24 * stubRnd(vec2(row, floor(x / vStubSlab.y)))) * mix(0.6, 1.0, smoothstep(0.0, 0.08, joint));
+    float joint = min(min(f.x, vStubSlab.y - f.x) / 0.08, min(f.y, vStubSlab.x - f.y) / vStubSlab.z);
+    diffuseColor.rgb *= (0.88 + 0.24 * stubRnd(vec2(row, floor(x / vStubSlab.y)))) * mix(0.6, 1.0, smoothstep(0.0, 1.0, joint));
+    if (vStubSlab.y > 6.5) diffuseColor.rgb *= 0.9 + 0.2 * stubRnd(vec2(floor(vStubUv.y * 11.0), floor(x / vStubSlab.y)));   // (a log's grain)
   }`);
   };
   mat.customProgramCacheKey = () => 'fade-stub';

@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { daysShare, newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
+import { daysShare, newNight, nightHands, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -149,7 +149,7 @@ const firesOf = (w: World): (Spot | undefined)[] => {
   return all;
 };
 /** Has fire n (-1 the camp's, then as its marker) been put out? */
-export const fireOut = (w: World, n: number): boolean => !!w.trip && w.trip.fires[n + 1] === 1;
+export const doused = (w: World, n: number): boolean => !!w.trip && w.trip.fires[n + 1] === 1;
 /** Water or ice on the ground where a fire burns puts it out, and Fire there lights it again. */
 function tickFires(w: World): void {
   firesOf(w).forEach((m, n) => {
@@ -916,7 +916,9 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   setup: () => {},
   director,
   /** What the opening leaves a wizard with. How they grow after it isn't settled. */
-  runeMax: (w, i, id) => ROUTE[elementName(id) as keyof typeof ROUTE] + nightRunes(w, i, id),
+  runeMax: (w, i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
+  runeGift: nightRunes,
+  hands: nightHands,
   extraLife: nightMeal,
   press: pressNight,
   pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!],

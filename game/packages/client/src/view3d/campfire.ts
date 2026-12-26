@@ -1,10 +1,10 @@
 /**
  * The fires people have lit in the wilds (the room's markers `fire` and `fire-0` on): two more logs laid across the one the scene
  * stands there, and the flames, smoke and glow the burning yard uses. Only the one nearest the picture's middle is drawn: they lie
- * further apart than a screen. The sim knows only which of them Water has put out (fireOut): those smoke on.
+ * further apart than a screen. The sim knows only which of them Water has put out (doused): those smoke on.
  */
 import * as THREE from 'three';
-import { fireOut, markerOf, nightFire, type World } from '@wizard-sim/sim';
+import { cook, doused, fireOut, markerOf, nightFire, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
@@ -51,7 +51,7 @@ export class CampfireView {
       if (!f && n >= 0) break;
       if (!f) continue;
       const p = ground(f.x, f.y), far = p.distanceTo(mid);
-      if (far < near) { near = far; m = f; at = p.clone(); out = n > -2 && fireOut(w, n); }
+      if (far < near) { near = far; m = f; at = p.clone(); out = n > -2 && doused(w, n); }
     }
     if (!m) { this.hide(); return; }
     this.group.visible = true;
@@ -64,11 +64,16 @@ export class CampfireView {
       this.group.add(stand);
       this.laid = true;
     }
+    // (a night camp's has burnt out by morning: night-camp.ts lays its ash)
+    const ash = m === camp && fireOut(w);
+    for (const o of this.group.children) o.visible = !ash;
+    if (ash) { this.burn.count = 0; return; }
     this.gas.uClock.value = t;
-    const fire = m;
+    // (kept low under a pot)
+    const fire = m, low = m === camp && cook(w) >= 0 ? 0.55 : 1;
     TONGUES.forEach(([dx, dy, dz, high, r], n) => {
       // (the effects are drawn in sim u; the world's scene is set off from it by `ground`)
-      this.gas.uP.value[n].set(fire.x + dx, at.y + dy, fire.y + dz, high); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
+      this.gas.uP.value[n].set(fire.x + dx, at.y + dy * low, fire.y + dz, high * low); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
     });
     const wide = 7 + 0.35 * Math.sin(t * 11);
     this.glow.scale.set(wide, 1, wide);

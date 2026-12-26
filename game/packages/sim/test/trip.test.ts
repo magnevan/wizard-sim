@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, EL, fireOut, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { castFor } from '../src/trip-stops';
 import { joinSeat } from '../src/world';
@@ -150,10 +150,10 @@ describe('the trip', () => {
 
   it('Water puts a fire on the ground out, and Fire lights it again', () => {
     const w = room(1, 'camp'), [x, y] = at(w, 'fire');
-    still(w, 1); expect(fireOut(w, -1)).toBe(false);
-    floorDisc(w, x, y, 1, EL.water); still(w, 1); expect(fireOut(w, -1)).toBe(true);
-    still(w, 60 * 20); expect(fireOut(w, -1)).toBe(true);
-    floorDisc(w, x, y, 1, EL.fire); still(w, 1); expect(fireOut(w, -1)).toBe(false);
+    still(w, 1); expect(doused(w, -1)).toBe(false);
+    floorDisc(w, x, y, 1, EL.water); still(w, 1); expect(doused(w, -1)).toBe(true);
+    still(w, 60 * 20); expect(doused(w, -1)).toBe(true);
+    floorDisc(w, x, y, 1, EL.fire); still(w, 1); expect(doused(w, -1)).toBe(false);
   });
 
   it('a stop can be passed by or laid again before the party gets there', () => {

@@ -14,6 +14,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { installArms } from './wizard-arms';
 import armsUrl from '../../../../content/assets/wizard-arms.glb?url';
 import type { TeamPal } from './px';
+import type { Mix } from './rig-state';
 import { moodLit } from '../world/mood';
 
 export interface ModelMeta {
@@ -51,6 +52,8 @@ export interface LivePose {
   move: string; t: number; face: number; flash: boolean; move2?: string; t2?: number; w2?: number; seat?: TeamPal;
   /** A clip that moves only the one on its back, and where on it, s: over whatever the rest of it plays. */
   rider?: { move: string; t: number };
+  /** More clips laid over the move, which keeps the share they leave. He may step about in them: the body is not held over its feet. */
+  mix?: Mix;
   /** Walking while the move plays: the move drives the upper body, this clip (walk or run) at time tl the hips and legs. */
   legs?: string; tl?: number;
   /** A thrust: how far the shaft is turned to point along the facing (0..1), whatever the hand's tilt. */
@@ -97,6 +100,8 @@ export interface LivePose {
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
   reach?: readonly [left: number, right: number, up: number, wide?: number];
+  /** Sitting (0..1): the thighs swung up level ahead and the shins hanging, the feet a little apart. How low the body sits is its caller's. */
+  seated?: number;
   /** Ears with bones of their own (tools/sprites-3d/ears.py): how far they hang, and how far they are swept back (radians). */
   ears?: readonly [hang: number, back: number];
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
@@ -715,6 +720,21 @@ function reach(inst: Inst, left: number, right: number, up: number, wide = 0.6):
     }
   }
 }
+/** Sits it down (LivePose.seated): each thigh forward, each shin back down. */
+function seat(inst: Inst, k: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3());
+  for (const [side, out] of [['Left', 0.22], ['Right', -0.22]] as const) {
+    const joints = ['UpLeg', 'Leg', 'Foot'].map((n) => inst.root.getObjectByName(side + n));
+    if (!joints[0] || !joints[1] || !joints[2]) continue;
+    for (const n of [0, 1]) {
+      const to = new THREE.Vector3(n ? 0 : out, n ? -1 : -0.12, n ? 0.25 : 1).normalize().transformDirection(inst.body.matrixWorld);
+      joints[n]!.updateWorldMatrix(true, true);
+      const q = new THREE.Quaternion().setFromUnitVectors(at(joints[n + 1]!).sub(at(joints[n]!)).normalize(), to);
+      turnBone(joints[n]!, new THREE.Quaternion().slerp(q, k));
+    }
+  }
+}
 /** Turns the ears down and back (LivePose.ears). */
 function ears(inst: Inst, hang: number, back: number): void {
   inst.body.updateWorldMatrix(true, true);
@@ -744,7 +764,8 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   // the legs may be the move's own clip at another time (standing on the walk's first frame, stepping round on its legs)
   const legs = p.legs && (p.legs !== clipName || p.tl !== p.t) && m.clips.has(p.legs) ? p.legs : null;
   const alone = p.rider && m.clips.has(p.rider.move) && m.clips.has(clipName + ':alone') ? ':alone' : '';
-  const w1 = 1 - (second ? p.w2! : 0);
+  const mix = p.mix?.filter(([c, k]) => k > 0 && c !== clipName && m.clips.has(c)) ?? [];
+  const w1 = 1 - (second ? p.w2! : 0) - mix.reduce((n, [, k]) => n + k, 0);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.fromArray(inst.rawQ, j * 4); inst.blendNodes[j].position.fromArray(inst.rawP, j * 3); }
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
   const show = p.props ?? m.meta.show;
@@ -780,6 +801,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   play(inst, [
     ...(legs ? [[clipName + ':upper', w1, p.t], [legs + ':lower', w1, p.tl ?? 0]] as const : [[clipName + alone, w1, p.t]] as const),
     ...(second ? [[second + alone, p.w2!, p.t2 ?? 0]] as const : []),
+    ...mix.map(([c, k, t]) => [c + alone, k, t] as const),
     ...(alone ? [[p.rider!.move, 1, p.rider!.t]] as const : []),
   ]);
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.toArray(inst.rawQ, j * 4); inst.blendNodes[j].position.toArray(inst.rawP, j * 3); }
@@ -794,6 +816,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.glance) glance(inst, p.glance);
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
+  if (p.seated) seat(inst, p.seated);
   if (p.ears) ears(inst, ...p.ears);
   const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
@@ -832,7 +855,7 @@ function place(inst: Inst, m: Model, p: LivePose): void {
   inst.root.rotation.y = Math.PI / 2 - p.face;
   inst.shift.position.set(0, 0, 0);
   inst.root.updateMatrixWorld(true);
-  if (inst.hips) {   // sprites stay put (the game moves them): cancel the hips' travel over the ground, keep their rise and fall
+  if (inst.hips && !p.mix) {   // sprites stay put (the game moves them): cancel the hips' travel over the ground, keep their rise and fall
     const h = inst.root.worldToLocal(inst.hips.getWorldPosition(v1));
     const over = p.knock === undefined ? 0 : Math.max(0, h.y - inst.rest.y) * (1 - p.knock);
     inst.shift.position.set(-(h.x - inst.rest.x), -over, -(h.z - inst.rest.z));

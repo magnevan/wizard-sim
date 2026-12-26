@@ -56,7 +56,7 @@ const rune = (w: World, i: number, id: number) => i * N_EL + id - 1;
  * Ghost runes: pressing an element you have less than a whole rune of queues it unpaid, a
  * ghost. s.owe holds, per queue slot, what it still owes: bit 1 its element (Ice: its Water), bit 2 Ice's Cold. While anything
  * is owed, all your regen goes to it (world.ts runeRate), and a part is paid the moment its pool has a whole rune. A cast
- * goes with what is paid once that makes the same spell (loaded, below), and waits until then: no pool ever goes below zero.
+ * goes with what is paid once that makes the same spell (loaded, below), and is refused until then, or waits while Force is held: no pool ever goes below zero.
  */
 const OWE_A = 1, OWE_B = 2;
 /** The rune ids a queue slot is made of, with the owe bit for each: a combined rune's first part (bit 1) and second (bit 2). */
@@ -199,7 +199,7 @@ const CARRIED: Partial<Record<SpellSpec['shape'], Cast>> = { turret: 'force', or
 
 /**
  * What seat i's queue would cast as `cast` right now: the paid runes, once there is one of every element queued and they
- * make the same spell as the whole queue (a mix's most numerous element can bend it). Null while it must wait for more.
+ * make the same spell as the whole queue (a mix's most numerous element can bend it). Null while it takes more.
  * why: design/2026-12-26-cast-with-the-runes-you-have
  */
 function loaded(w: World, i: number, cast: Cast): Element[] | null {
@@ -213,6 +213,16 @@ function loaded(w: World, i: number, cast: Cast): Element[] | null {
   const bare = (els: Element[]): SpellSpec => compile(els.filter((el) => !isStyle(EL[el])), inner);
   return sameSpell(bare(out), bare(q)) ? out : null;
 }
+
+/** The rune seat i's cast is short of: a pool whose element has none paid, else the first one owed. */
+function lacking(w: World, i: number): number {
+  const q = queueOf(w, i), filled = paidSlots(w, i), slots = q.map((_, k) => k).filter((k) => oweAt(w, i, k));
+  const k = slots.find((j) => !q.some((el, n) => filled[n] && el === q[j])) ?? slots[0];
+  return parts(q[k]).find(([, bit]) => oweAt(w, i, k) & bit)![0];
+}
+
+/** The refusal of a cast short of runes: the dull sound and the flash on the missing element's cap. */
+const short = (w: World, i: number): void => { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: w.bodies.x[i], y: w.bodies.y[i], look: lacking(w, i) }); };
 
 /** The queue a cast button held now is shaping, for previews and charging: what would go off, or all of it while it must wait. */
 export const heldQueue = (w: World, i: number, cast: Cast): Element[] => loaded(w, i, cast) ?? queueOf(w, i);
@@ -313,8 +323,14 @@ const chargeFull = (w: World, i: number, spec: SpellSpec, thrown: number): void 
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.chargeFull, who: i, x: w.bodies.x[i], y: w.bodies.y[i], el: spec.heal ? EL.life : spec.look || spec.form, amount: thrown });
 };
 
-/** The burst or nova the held Weapon button has armed, if it charges (the view reads `seats.chargeT` against its chargeTicks), else null. */
-export function chargingSpec(w: World, i: number): SpellSpec | null {
+/** Does the held Weapon button's burst or nova have the runes to go off, and so to charge? */
+const burstPaid = (w: World, i: number): boolean => !!loaded(w, i, 'conjure');
+
+/** The burst or nova the held Weapon button is charging (the view reads `seats.chargeT` against its chargeTicks), else null: one short of runes doesn't. */
+export const chargingSpec = (w: World, i: number): SpellSpec | null => (burstPaid(w, i) ? armedCharge(w, i) : null);
+
+/** The burst or nova the held Weapon button has armed, if it is one that charges. */
+function armedCharge(w: World, i: number): SpellSpec | null {
   if (!w.seats.weaponArm[i] || w.seats.queueLen[i] === 0) return null;
   const spec = compile(heldQueue(w, i, 'conjure'), 'conjure');
   return charges(w, i, spec) ? spec : null;
@@ -322,7 +338,7 @@ export function chargingSpec(w: World, i: number): SpellSpec | null {
 
 /** The share of itself seat i's held burst or nova would go off at now (its reach and strength): 1 for one that doesn't charge. */
 export function heldShare(w: World, i: number): number {
-  const spec = chargingSpec(w, i);
+  const spec = armedCharge(w, i);
   return spec ? chargeShare(w.seats.chargeT[i] / chargeTicks(spec)) : 1;
 }
 
@@ -567,11 +583,13 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // An Arcane burst or nova charges while the button is held (the one charge rule, CHARGE); the release carries for how many ticks.
   let weaponCharge = 0;
   // One let go on the very tick the other goes down is a change of mind (input.ts swaps them): nothing is cast, and the new one takes over.
-  if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; s.chargeT[i] = 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure; }
+  if (pressed & BTN.weapon) { s.weaponArm[i] = burstArms(w, i) ? 1 : 0; s.chargeT[i] = 0; if (!s.weaponArm[i]) weaponCast = CAST_ID.conjure;
+    else if (!burstPaid(w, i)) short(w, i); // said now, as nothing charges; it may still be held until the rune comes
+  }
   else if (released & BTN.weapon && s.weaponArm[i]) {
     const spec = chargingSpec(w, i);
     s.weaponArm[i] = 0;
-    if (s.queueLen[i] > 0 && !(pressed & BTN.area)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = s.chargeT[i]; }
+    if (s.queueLen[i] > 0 && !(pressed & BTN.area) && burstPaid(w, i)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = s.chargeT[i]; }
     s.chargeT[i] = 0;
   } else if (s.weaponArm[i] && held & BTN.weapon) {
     const spec = canAct(w, i) ? chargingSpec(w, i) : null;
@@ -586,7 +604,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
   if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; s.bufCharge[i] = want === weaponCast ? weaponCharge : 0; }
-  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && (!owing(w, i) || loaded(w, i, CASTS[s.bufCast[i]])) && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting for runes, or on a blow still landing, stays buffered
+  else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on a blow still landing stays buffered
+  // Only a held Force waits for runes (the idle phase below): let go, or with the queue cleared, it is forgotten.
+  else if (s.bufCast[i] && !s.bufTicks[i] && (!(held & BTN.force) || !s.queueLen[i])) s.bufCast[i] = 0;
   // A weapon's follow-through is cut short, once its committed share has passed, by a waiting spell or Retreat;
   // the body eases from the blow into the cast.
   if (s.phase[i] === PHASE.recover && s.cancelAt[i] > 0 && s.timer[i] <= s.cancelAt[i] && s.bufCast[i] && (s.bufHand[i] ? s.bufCast[i] === CAST_ID.conjure : s.queueLen[i] > 0)) {
@@ -648,7 +668,15 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const c = s.bufCast[i];
       if (!act || !c || (s.queueLen[i] === 0 && c !== CAST_ID.conjure)) break;
       const runes = loaded(w, i, CASTS[c]);
-      if (!runes) break; // too few runes paid for this spell yet: the cast waits for them (it stays buffered)
+      if (!runes) {
+        // Too few runes for this spell. A click is refused, so it never goes off later wherever the cursor is by then; a
+        // held spell or charge waits as long as Force stays down. why: design/2026-12-26-a-click-short-of-runes-is-refused
+        const all = compile(queueOf(w, i), CASTS[c]);
+        if (s.bufTicks[i] > 0) short(w, i);
+        s.bufTicks[i] = 0;
+        if (c !== CAST_ID.force || !(held & BTN.force) || !(all.channel || all.charge)) s.bufCast[i] = 0;
+        break;
+      }
       const queued = compile(runes, CASTS[c]);
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;

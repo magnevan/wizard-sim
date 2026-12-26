@@ -18,7 +18,7 @@ FIT = {
     'goblin-tent': ('goblin-tent', 0, 'y', 5.4), 'cult-tent': ('cult-tent', 0, 'y', 5.0),
     'headstone-round': ('headstone-round', 0, 'y', 1.9), 'headstone-broken': ('headstone-broken', 0, 'y', 1.5), 'headstone-cross': ('headstone-cross', 0, 'y', 2.1),
     'open-grave': ('open-grave', 0, 'z', 4.0), 'sun-banner': ('sun-banner', 0, 'y', 5.0), 'tripod': ('tripod', 0, 'y', 4.6),
-    'woodland-hut': ('woodland-hut', 0, 'x', 8.0), 'loot-cart': ('loot-cart', 0, 'x', 5.4),
+    'woodland-hut': ('woodland-hut', 0, 'x', 11.0), 'loot-cart': ('loot-cart', 0, 'x', 5.4),
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
 }
 BAR = 9.0   # u: the toll bar's length, its plain wood drawn out, the stone at its end left as it is

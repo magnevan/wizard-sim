@@ -7,7 +7,7 @@ topic: Maps and content
 
 What waits on each road isn't told here, because Magne wants to be surprised. It is in the files named below.
 
-**Decision.** `#trip` was one road with five fixed places. Now a road is made from a seed and a *story*, one thing that went wrong in that land, and the story says who is there and what they want. There are 18 kinds of place and four stories; three more rooms, `#trip2` to `#trip4`, each have a land and a story of their own.
+**Decision.** `#trip` was one road with five fixed places. Now a road is made from a seed and a *story*, one thing that went wrong in that land, and the story says who is there and what they want. There are 23 kinds of place and six stories; five more rooms, `#trip2` to `#trip6`, each have a land and a story of their own.
 - **Everybody has a reason to be where they are** and something they are doing until they notice you.
 - **A fight changes while it goes on.** Besides the runner who fetches others ([goblins with jobs](2026-12-25-goblins-with-jobs.md)), some come once it has begun, some come again and again while somebody lives who calls them, and some set out only when they hear it. Which of these a place has is part of what makes it that place.
 - **Some fights are on a slope**, with those above you shooting down.

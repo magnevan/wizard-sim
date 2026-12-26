@@ -77,7 +77,7 @@ jobs:
           name: lands
           path: game/packages/client/public/lands
       # (roads somebody was sent a link to: their addresses keep working, and "A road nobody has walked" never rolls them)
-      - run: mkdir -p packages/client/public/lands && for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
+      - run: shopt -s nullglob; mkdir -p packages/client/public/lands; for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

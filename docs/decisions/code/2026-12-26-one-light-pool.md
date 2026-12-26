@@ -14,11 +14,11 @@ topic: 3D view
 
 **Measured** on the laptop (Radeon 780M, 1920x1200, a fresh browser), walking from the ramp to the guards' yard:
 
-| | Before | After, two walks |
+| | Before, first and last | After, the two between |
 |---|---|---|
-| Waiting for shaders | 130 s | 6.0 s, 3.8 s |
-| Longest freeze | 19.8 s | 2.5 s, 2.5 s |
-| Frames over 250 ms | 74 | 39, 46 |
+| Waiting for shaders | 130 s, 120 s | 6.0 s, 3.8 s |
+| Longest freeze | 19.8 s, 15.5 s | 2.5 s, 2.5 s |
+| Frames over 250 ms | 74, 88 | 39, 46 |
 
 Through a dev server it was as bad as in a build. What is left is mostly another problem: a freeze of about a second every second or two while the ring of fire burns round the well ([#817](https://github.com/magnevan/wizard-sim/issues/817)).
 

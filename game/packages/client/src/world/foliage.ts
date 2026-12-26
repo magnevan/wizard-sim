@@ -89,8 +89,9 @@ export const PALETTES = {
   lavender: ['#3c2670', '#50348a', '#6844a2', '#8058b6', '#976cc6', '#ad84d4', '#c29ee0', '#d8bcec'],
   straw:    ['#5a4218', '#74581e', '#8e6e26', '#a88630', '#bea03e', '#d0b44e', '#e0c868', '#eedc8e'],
   sage:     ['#1c3020', '#2a4428', '#3a5830', '#4c6c38', '#608040', '#76944c', '#8ea85c', '#a8bc72'],
-  // hawthorn on chalk: grey-green, dusty in the sun
+  // spruce under snow
   snowpine: ['#141f24', '#1c2c2e', '#27403a', '#3b5a4e', '#7d97a0', '#b7c8d8', '#d8e3ee', '#f0f5fa'],
+  // hawthorn on chalk: grey-green, dusty in the sun
   thorn:    ['#1b2a1c', '#283b22', '#384e28', '#4c632e', '#647a36', '#7f9244', '#9cab5a', '#bcc47c'],
   // the meadow lawn's own olive and gold, for flower patches that grow out of it, not on it
   lawn:     ['#1e2a12', '#2c3c16', '#3e521c', '#546a22', '#6c822a', '#869834', '#a2ae44', '#bec45e'],

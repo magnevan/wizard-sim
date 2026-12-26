@@ -47,11 +47,11 @@ export function landOf(id, name = process.env.LAND) {
 /** u of even ground a land's own rocks need round their middle: compile.py turns a scene away whose rock hangs over an edge. */
 const ROOM = { 'dress.crag': 4.2, 'dress.outcrop': 2.6, 'dress.lawn-stone': 1.6 };
 /**
- * The objects of a road as they are in this land: its trees and woods changed for its own. `even(at, r)`: is the ground one level
- * within r u of a place on the scene's grid? Rocks go only where they lie on it; a smaller one takes the place of one that doesn't fit.
+ * The objects of a road as they are in this land: its trees and woods changed for its own. `room(at, r)`: is the ground one level
+ * within r u of a place on the scene's grid, and off the roads and tracks? Rocks go only where there is; a smaller one takes the place of one that doesn't fit.
  */
-export function dressLand(own, objects, seed, even) {
-  const fit = (o, piece) => { const p = !ROOM[piece] || even(o.at, ROOM[piece]) ? piece : even(o.at, ROOM['dress.lawn-stone']) ? 'dress.lawn-stone' : null; return p ? [{ ...o, piece: p }] : []; };
+export function dressLand(own, objects, seed, room) {
+  const fit = (o, piece) => { const p = !ROOM[piece] || room(o.at, ROOM[piece]) ? piece : room(o.at, ROOM['dress.lawn-stone']) ? 'dress.lawn-stone' : null; return p ? [{ ...o, piece: p }] : []; };
   const rnd = Terrain.mulberry(Terrain.hashSeed(`${seed}/${own.name}`));
   return objects.flatMap((o) => {
     if (o.kind === 'scatter') return [{ ...o, name: 'the open hill', ...own.wood }];

@@ -12,7 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
-import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landScarps, ringLong } from './land-look';
+import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, settledLand } from './settled';
@@ -727,6 +727,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6);
   GROUND_U.grCountry.value = country.length ? 1 : 0; MOOD.drift = country.length ? 0.15 : 1;
   const ends = country.map((it) => [it.pts![0], it.pts![it.pts!.length - 1]]), apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const strip = turfStrip();
   for (const [n, it] of country.entries()) {
     // (a road is laid in several lines: where one meets the next, the pair runs on)
     const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !ends.some((o, m) => m !== n && o.some((e) => apart(e, ends[n][k]) < 6)));
@@ -740,7 +741,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
         if (d >= dMid[q]) continue;
         // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
         const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, on = Math.min(1, ...stops.map((e) => smooth(g, g + 5, apart([x, y], e))));
-        dMid[q] = d; rutIn[q] = on * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2))); ridge[q] = on * (1 - smooth(0.05, 0.7, d));
+        dMid[q] = d; rutIn[q] = on * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2))); ridge[q] = on * (1 - smooth(...strip, d));
       }
     }
   }
@@ -765,6 +766,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255));
   }
   landScarps({ nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, worn: old ? R : null, dWear, noise: vnoise });
+  if (country.length) troddenOut({ nx, ny, cell: CELL, worn: R, ridge }, (q, left) => { fpx[q * 4 + 3] = Math.round((1 - left) * 255); });
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
     px[q * 4] = Math.round(R[q] * 255); px[q * 4 + 1] = Math.round(Math.min(1, G[q]) * 255);
@@ -1359,7 +1361,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float wn = max(s.r, dt.a * 0.92) + edgeN;
   // a country road: two ruts, and grass holding on between them, here and there worn through
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
-  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (grBn > 3.5 && grLand > 0.5 && grLand < 1.5 ? 1.7 * smoothstep(0.30, 0.66, lwN(p * 0.19 + 61.0)) * (0.5 + lwN(p * 1.3 + 7.0)) : (0.45 + 0.8 * lwN(p * 0.35 + 61.0)) * (grBn > 3.5 ? 0.35 : 1.0));   // (settled: hardly any, its feet and wheels keep the middle bare too; on chalk a strip of turf in stretches)
+  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (grBn > 3.5 && grLand > 0.5 && grLand < 1.5 ? (0.55 + 0.75 * lwN(p * 0.19 + 61.0)) * (0.62 + 0.45 * lwN(p * 1.3 + 7.0) + 0.45 * lwN(p * 4.3 + 3.0)) : (0.45 + 0.8 * lwN(p * 0.35 + 61.0)) * (grBn > 3.5 ? 0.35 : 1.0));   // (settled: hardly any, its feet and wheels keep the middle bare too; on chalk turf holds a wide strip, frayed: land-look.ts turfStrip)
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
@@ -1524,7 +1526,7 @@ float lie = dn * 0.72 + bend * 0.6 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.4 + (lwN(p 
     // (a land of its own has no mud, moss or fallen leaves to speak of: of how it settled it shows the rise and fall, and the lip where the turf breaks off)
     float bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;
     c *= bend > 0.0 ? mix(vec3(1.0), vec3(0.62, 0.65, 0.72), smoothstep(0.02, 0.5, bend)) : mix(vec3(1.0), vec3(1.16, 1.14, 1.10), smoothstep(0.02, 0.45, -bend));
-    c *= 1.0 - 0.3 * smoothstep(0.2, 0.42, wn) * (1.0 - smoothstep(0.45, 0.66, wn));
+    c *= 1.0 - 0.3 * smoothstep(0.2, 0.42, wn) * (1.0 - smoothstep(0.45, 0.66, wn)) * rut.y;
   }
   #endif
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the

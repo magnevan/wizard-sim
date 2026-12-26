@@ -3,6 +3,7 @@
  * of kit-ground.ts: the colour of its bare earth and of its grass. One uniform, read by every material that draws the lawn.
  */
 import type * as THREE from 'three';
+import { workAdd } from '@wizard-sim/sim';
 import { opt } from '../dev-options';
 
 /** The lands by the number the shader knows them by; 0 is the plain country. */
@@ -12,9 +13,11 @@ export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow co
 const CLIMB = [45, 190];
 /** How much snow lies at (x, y). */
 const snowAt = (x: number, y: number): number => { const [low, high] = LAND_U.grSnow.value, [a, b] = LAND_U.grTop.value, t = Math.min(1, Math.max(0, (CLIMB[1] - Math.hypot(x - a, y - b)) / (CLIMB[1] - CLIMB[0]))); return low + (high - low) * t * t * (3 - 2 * t); };
-/** Draw this land's ground from now on (none: the plain country). ?land= tries one on any road; `pass-high` is the pass near its top, deep in snow. */
+/** The land a scene is drawn as: its own, or the one ?land= asks for. */
+export const landOf = (own?: string): string | undefined => opt('land') ?? own;
+/** Draw this land's ground from now on (none: the plain country). `pass-high` is the pass near its top, deep in snow. */
 export function setLand(land?: string, top?: [number, number]): void {
-  const [name, where] = (opt('land') ?? land ?? '').split('-');
+  const [name, where] = (land ?? '').split('-');
   LAND_U.grLand.value = Math.max(0, (LANDS as readonly string[]).indexOf(name)); LAND_U.grTop.value = top ?? [0, 0];
   LAND_U.grSnow.value = name === 'pass' ? [where ? 0.75 : 0.3, where || top ? 0.75 : 0.3] : [0, 0];
 }
@@ -101,7 +104,22 @@ const SCARP = { down: 3.4, back: 0.5 };
 export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn, dWear, noise }: Cells): void {
   if (!LAND_U.grLand.value) return;
   const snowy = LAND_U.grLand.value === 2;
-  const R = Math.ceil(SCARP.down / cell);
+  // u from each cell to the nearest higher ground, and to the nearest lower: measured from the steps outward, so that open country costs nothing
+  const up = new Float32Array(nx * ny).fill(9), down = new Float32Array(nx * ny).fill(9);
+  const reach = (into: Float32Array, u: number, i: number, j: number, nearer: (t: number, mine: number) => boolean): void => {
+    const R = Math.ceil(u / cell), mine = top[j * nx + i];
+    for (let jj = Math.max(0, j - R); jj <= Math.min(ny - 1, j + R); jj++) for (let ii = Math.max(0, i - R); ii <= Math.min(nx - 1, i + R); ii++) {
+      const q = jj * nx + ii, d = Math.hypot(ii - i, jj - j) * cell;
+      if (d < into[q] && nearer(top[q], mine)) into[q] = d;
+    }
+  };
+  let steps = 0;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const q = j * nx + i, t = top[q], by = [i ? top[q - 1] : NaN, i < nx - 1 ? top[q + 1] : NaN, j ? top[q - nx] : NaN, j < ny - 1 ? top[q + nx] : NaN];
+    if (by.some((o) => o < t - 0.02)) { steps++; reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3); }
+    if (by.some((o) => o > t + 0.02)) reach(down, SCARP.back, i, j, (o, mine) => mine < o - 0.3);
+  }
+  workAdd('land scarp steps', steps);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
     if (!lawn[q]) continue;
@@ -111,15 +129,27 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     long[q] = snowy ? (worn ? Math.min(1, Math.max(0, (dWear[q] - 1.5) / 2.5)) * (1 - worn[q]) : Math.min(1, long[q] * 3)) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
-    let up = 9, down = 9;   // (u to the nearest higher and lower ground)
-    for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
-      const ii = i + a, jj = j + b, t = ii < 0 || jj < 0 || ii >= nx || jj >= ny ? NaN : top[jj * nx + ii], d = Math.hypot(a, b) * cell;
-      if (t > top[q] + 0.3) up = Math.min(up, d); else if (t < top[q] - 0.3) down = Math.min(down, d);
-    }
-    const near = Math.min(up / SCARP.down, down / SCARP.back);
+    const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;
     const open = Math.min(1, Math.max(0, (noise(x * 0.09 + 17, y * 0.09) - 0.3) * 6)), rag = (noise(x * 1.3 + 3, y * 1.3) - 0.5) * 0.5;
     patch[q] = Math.max(patch[q], Math.min(1, Math.max(0, (1 - near + rag) * 2.6)) * open);
+  }
+}
+
+/** u from a country road's middle to where the grass between its ruts starts to thin out, and to where it ends: on chalk it is as wide as the cart, between two thin tracks. */
+export const turfStrip = (): [number, number] => (landName() === 'chalk' ? [0.35, 1.05] : [0.05, 0.7]);
+/** On chalk no grass is left between the ruts (`ridge`, 0 to 1) where the ground is trodden all round, in a village or a camp. `set`: how much of it is left in cell q. */
+export function troddenOut({ nx, ny, cell, worn, ridge }: { nx: number; ny: number; cell: number; worn: Float32Array; ridge: Float32Array }, set: (q: number, left: number) => void): void {
+  if (landName() !== 'chalk') return;
+  // (a road by itself covers about half of a ring this far out)
+  const ring = Array.from({ length: 16 }, (_, k) => [Math.round((Math.cos((k / 8) * Math.PI) * 3.6) / cell), Math.round((Math.sin((k / 8) * Math.PI) * 3.6) / cell)]);
+  for (let q = 0; q < ridge.length; q++) {
+    if (!ridge[q]) continue;
+    const i = q % nx, j = Math.floor(q / nx);
+    let trodden = 0;
+    for (const [a, b] of ring) if (i + a >= 0 && j + b >= 0 && i + a < nx && j + b < ny) trodden += Math.min(1, worn[(j + b) * nx + i + a] * 2) / ring.length;
+    const alone = Math.min(1, Math.max(0, (0.78 - trodden) / 0.16));
+    set(q, ridge[q] * alone * alone * (3 - 2 * alone));
   }
 }
 
@@ -128,6 +158,21 @@ export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = fal
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
+    // (a model's own material has no triplanar() to say where a point lies and which way it faces)
+    if (!sh.vertexShader.includes('varying vec3 vTpNrm;')) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;')
+        .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvTpNrm = inverseTransformDirection(transformedNormal, viewMatrix);')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec4 lrAt = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+lrAt = batchingMatrix * lrAt;
+#endif
+#ifdef USE_INSTANCING
+lrAt = instanceMatrix * lrAt;
+#endif
+vTpPos = (modelMatrix * lrAt).xyz;`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;');
+    }
     sh.uniforms.landRock = LAND_U.grLand; sh.uniforms.landSnow = LAND_U.grSnow; sh.uniforms.landTop = LAND_U.grTop;
     if (rim) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRim;\nvarying float vRim;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRim = aRim;');

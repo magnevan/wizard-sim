@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error a script without types
 import { dressLand, landOf, LANDS } from '../../../../tools/wilds/lands.mjs';
-import { landName, setLand } from '../src/world/land-look';
+import * as THREE from 'three';
+import { inLandRock, landName, landScarps, setLand } from '../src/world/land-look';
 
 const at = (p: string) => fileURLToPath(new URL(`../../../../${p}`, import.meta.url));
 const kit = JSON.parse(readFileSync(at('tools/kit/kit.json'), 'utf8'));
@@ -39,4 +40,29 @@ describe('kinds of land', () => {
     expect(narrow('dress.lawn-stone')).toBeGreaterThan(40);
     expect(count(() => false)('dress.lawn-stone')).toBe(0);
   });
+});
+
+describe("a land's rock", () => {
+  /** A shader's text as three gives it to a material, its includes still in it. */
+  const assembled = (m: THREE.MeshStandardMaterial) => {
+    const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    m.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+    return sh;
+  };
+  it.each([['plain', false], ['with a rim', true]] as const)('declares and fills in all that it reads, on a material of its own (%s)', (_, rim) => {
+    const { vertexShader: v, fragmentShader: f } = assembled(inLandRock(new THREE.MeshStandardMaterial(), rim));
+    const read = new Set(f.match(/\bv(?:Tp|Rim)\w*/g));
+    expect(read.size).toBeGreaterThan(1);
+    for (const n of read) { for (const s of [v, f]) expect(s.match(new RegExp(`varying \\w+ ${n};`, 'g')), n).toHaveLength(1); expect(v, n).toMatch(new RegExp(`\\b${n} = `)); }
+  });
+});
+
+it('bares the low side of a step, and nothing out on level ground', () => {
+  const nx = 60, ny = 40, N = nx * ny, top = Float32Array.from({ length: N }, (_, q) => (q % nx < 20 ? 2 : 0)), patch = new Float32Array(N);
+  setLand('chalk');
+  landScarps({ nx, ny, x0: 0, y0: 0, cell: 0.5, top, lawn: new Uint8Array(N).fill(1), patch, long: new Float32Array(N), worn: new Float32Array(N), dWear: new Float32Array(N).fill(9), noise: () => 0.5 });
+  setLand();
+  const row = Array.from(patch.slice(20 * nx, 21 * nx));
+  expect(row[20]).toBe(1); expect(row[22]).toBeGreaterThan(0.5);
+  expect(row.slice(28).every((v) => v === 0)).toBe(true); expect(row.slice(0, 18).every((v) => v === 0)).toBe(true);
 });

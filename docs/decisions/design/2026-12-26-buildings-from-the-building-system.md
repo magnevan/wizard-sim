@@ -13,8 +13,8 @@ topic: Maps and content
 
 **Why.** The user, 2026-12-26, on the generated roads' village: "I see the visual style thread fucked up and made buildings with Meshy models instead of the games building system. Can we build in safeguards against this?" A modelled house is the same every time and can't be reshaped in the map editor. It happened because nothing written said no: the older record only *allowed* the building system, and the Meshy skill offered itself for any set piece.
 
-**The buildings already there** stay until each is rebuilt. They are listed in `big_models.json`: seven from the wilds' village, being rebuilt now, and fifteen older ones that nobody has asked to rebuild. The list only shrinks: CI compares it with the base branch and lets a new line in only with the user's words in it.
+**The buildings already there** stay until each is rebuilt. They are listed in `big_models.json`: seven from the wilds' village, being rebuilt now, and fifteen older ones that nobody has asked to rebuild. The list only shrinks: CI compares it with main and lets a new line in only with the user's words in it.
 
-**What it can't catch.** Meshy's own web page and the hosted Meshy tools on the laptop take any picture, so there the guides are the only stop before credits are spent. CI still stops the model from reaching the game. It checks size and names, so a building smaller than about 9 m² with an odd name, or one described as something else, is left to the reviewer.
+**What it can't catch.** Meshy's own web page and the hosted Meshy tools on the laptop take any picture, so there the guides are the only stop before credits are spent. CI still stops the model from reaching the game. It checks size and names, so a building smaller than about 9 m² with an odd name, or one described as something else, is left to the reviewer. So is a small model scaled up in a scene, and a new model saved over an old one's name.
 
 **Rejected.** Blocking all big models: trees, rock faces and machines are rightly made that way. Failing on the present houses: the roads need them until the new ones are ready.

@@ -22,6 +22,8 @@ jobs:
         working-directory: game
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a PR's run is a merge commit; its first parent is main as it was merged
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,9 +38,7 @@ jobs:
       - run: python -m unittest discover -s ../tools/kit -p "test_*.py"
       # no new building as a single model: the list of old ones may only shrink (tools/kit/big_models.py)
       - if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.base_ref }}
-        run: git fetch -q --depth=1 origin "$BASE" && python ../tools/kit/big_models.py --against FETCH_HEAD
+        run: python ../tools/kit/big_models.py --against HEAD^1
       # the decisions index is merged by keeping one side (tools/merge-generated.mjs), so check it is rebuilt
       - run: node ../tools/docs-check/decisions.mjs .. --check
       - run: npm ci

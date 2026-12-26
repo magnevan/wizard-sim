@@ -142,7 +142,7 @@ def finish(kind, t, outdir, given):
 
 
 def opt(args, name, default=None):
-    return args[args.index(name) + 1] if name in args else default
+    return args[args.index(name) + 1] if name in args[:-1] else default
 
 
 def main(a):

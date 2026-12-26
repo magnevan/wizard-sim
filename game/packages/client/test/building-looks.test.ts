@@ -3,13 +3,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { expand } from '../src/world/building/features';
 import { arcadeBays } from '../src/world/building/arcade';
+import { groundDoors } from '../src/world/building/contact';
 import { dress } from '../src/world/building/dress';
 import { inLook, lookNames, lookOf, plainFor } from '../src/world/building/looks';
 import { ridge, roofAt, wound, type Building } from '../src/world/building/model';
 import { roofLift } from '../src/world/building/trim';
 
 const KIT = join(__dirname, '../../../../tools/kit'), load = (n: string) => JSON.parse(readFileSync(join(KIT, 'buildings', `${n}.building.json`), 'utf8')) as Building;
-const SHAPES = ['village-hut', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'village-tallhouse', 'village-roundhouse', 'village-shed', 'village-smithy', 'village-woodshed', 'village-croft', 'village-tower', 'village-corner', 'river-cottage', 'academy-lodge'];
+const SHAPES = ['village-hut', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'village-tallhouse', 'village-roundhouse', 'village-shed', 'village-smithy', 'village-woodshed', 'village-croft', 'village-porch', 'village-tower', 'village-corner', 'river-cottage', 'academy-lodge'];
 const drawn = (doc: Building, look: string) => { const full = expand(plainFor(inLook(doc, look))); return full.volumes.flatMap((v) => dress(v, full, lookOf(look)!).map((p) => ({ v, p }))); };
 
 describe('building looks', () => {
@@ -79,5 +80,18 @@ describe('building looks', () => {
       }
     }
     expect([...new Set(across)]).toEqual([]);
+  });
+
+  it('keeps the door under a porch, with nothing stacked before it', () => {
+    for (const name of lookNames()) {
+      const full = expand(plainFor(inLook(load('village-porch'), name))), doors = groundDoors(full), own = lookOf(name)!, bare = { ...own, yard: undefined };
+      expect(doors.length, name).toBe(1);
+      const [[ax, ay], [bx]] = doors[0], x0 = Math.min(ax, bx), x1 = Math.max(ax, bx);
+      for (const v of full.volumes) {
+        const was = new Set(dress(v, full, bare).flatMap((p) => p.faces.map((f) => JSON.stringify(f.pts))));
+        const before = dress(v, full, own).flatMap((p) => p.faces).filter((f) => !was.has(JSON.stringify(f.pts)) && f.pts.some((q) => q[0] > x0 && q[0] < x1 && q[1] > ay && q[1] < ay + 1.2));
+        expect(before.length, `${v.id} in ${name}`).toBe(0);
+      }
+    }
   });
 });

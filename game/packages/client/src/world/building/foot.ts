@@ -5,9 +5,10 @@
  * wizard walks up to the wall as before, so nothing here reaches far from it.
  * why: code/2026-12-26-a-houses-foot
  */
-import { add, boulder, colour, dice, dot, log, beam, mix, shade, unit, type Rnd, type Site, type Wall } from './dress';
+import { add, boulder, inPoly, colour, dice, dot, log, beam, mix, shade, unit, type Rnd, type Site, type Wall } from './dress';
+import { groundDoors } from './contact';
 import type { Look } from './looks';
-import type { Face, V3 } from './model';
+import { onPosts, type Face, type Pt, type V3 } from './model';
 
 /** The tallest a stack of firewood stands, how far it comes out from the wall's dressing, and the shortest stretch it fills (m). */
 const STACK = { tall: 0.8, deep: 0.34, least: 1.3 };
@@ -42,26 +43,41 @@ function mushroom(c: V3, r: number, cap: V3, stem: V3): Face[] {
   return out;
 }
 
+/** The stretches of a wall with an open shed or a porch built against them (m along it): what stands there is the shed's own. */
+function porched(s: Site, w: Wall): [number, number][] {
+  const sheds = s.doc.volumes.filter((o) => o !== s.v && onPosts(o) && o.poly.length >= 3).map((o) => o.poly.map((q): Pt => [q[0] * s.doc.cell, q[1] * s.doc.cell])), out: [number, number][] = [];
+  for (const pl of sheds) { const on = Array.from({ length: Math.ceil(w.len / 0.1) }, (_, k) => k * 0.1 + 0.05).filter((t) => { const p = w.at(t, 0, 0.2); return inPoly(pl, [p[0], p[1]]); }); if (on.length) out.push([on[0] - 0.3, on[on.length - 1] + 0.3]); }
+  return out;
+}
+
 /**
  * Everything at the foot of one volume that stands on the ground. `proud`: how far its walls' dressing stands out;
- * `open`: its walls with no wall in them (an open shed's), by index.
+ * `open`: its walls with no wall in them (an open shed's), by index; `backed`: those that are the wall of the house it is built against.
  */
-export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<number>, seed: string): Foot {
+export function atFoot(s: Site, look: Look, proud: number, open: ReadonlySet<number>, backed: ReadonlySet<number>, seed: string): Foot {
   const y = look.yard, o: Foot = { wood: [], rough: [], turf: [] };
   if (!y) return o;
   const rnd = dice(`${seed}/yard`), base = s.v.base, out = Math.max(proud, look.foot ? look.foot.proud : 0), logsOf = look.walls.kind === 'logs' ? look.walls : null, bark = y.bark, ends = logsOf?.ends ?? y.ends;
-  const taken = s.walls.map((): [number, number][] => []), clear = (w: Wall, t: number, by: number) => t > by && t < w.len - by && taken[w.i].every(([a, b]) => t < a - by || t > b + by) && s.free(w, base + 0.02, base + 0.5, 0.25).some(([a, b]) => a <= t - by && b >= t + by);
+  const taken = s.walls.map((w) => porched(s, w)), clear = (w: Wall, t: number, by: number) => t > by && t < w.len - by && taken[w.i].every(([a, b]) => t < a - by || t > b + by) && s.free(w, base + 0.02, base + 0.5, 0.25).some(([a, b]) => a <= t - by && b >= t + by);
   if (open.size) {
     // an open shed keeps its wood dry inside, along the wall it has at its back
     const back = s.walls.filter((w) => !open.has(w.i)).sort((a, b) => b.len - a.len)[0], thick = s.v.arcade?.thick ?? 0;
     if (back) {
-      const inner: Wall = { ...back, n: [-back.n[0], -back.n[1]], at: (t, z, by = 0) => back.at(t, z, -thick - by) }, wide = back.len - thick * 2;
-      o.wood.push(...stack(inner, thick + 0.12, thick + wide * (0.55 + rnd() * 0.4), 0.95, 0.06, 0.5, bark, ends, rnd));
+      const deep = backed.has(back.i) ? out : thick, inner: Wall = { ...back, n: [-back.n[0], -back.n[1]], at: (t, z, by = 0) => back.at(t, z, -deep - by) }, wide = back.len - thick * 2;
+      // (clear of the house's door, where the shed is a porch)
+      let room: [number, number][] = [[thick + 0.12, thick + wide * (0.55 + rnd() * 0.4)]];
+      for (const d of groundDoors(s.doc)) {
+        const on = d.map(([x, y]) => [(x - back.a[0]) * back.d[0] + (y - back.a[1]) * back.d[1], (x - back.a[0]) * back.n[0] + (y - back.a[1]) * back.n[1]]);
+        if (on.some(([, off]) => Math.abs(off) > 0.1)) continue;
+        const x0 = Math.min(on[0][0], on[1][0]) - 0.35, x1 = Math.max(on[0][0], on[1][0]) + 0.35;
+        if (x1 > 0 && x0 < back.len) room = [[thick + 0.12, x0], [x1, back.len - thick - 0.12]];
+      }
+      for (const [a, b] of room) if (b - a > 0.5) o.wood.push(...stack(inner, a, b, 0.95, 0.06, 0.5, bark, ends, rnd));
     }
   } else {
     // firewood under the eaves, on the longest blind stretches, the house's front before its back; under a window it stops at the sill
     let left = rnd() < y.wood ? (rnd() < 0.35 ? 2 : 1) : 0;
-    const runs = s.walls.flatMap((w) => s.free(w, base + 0.02, base + STACK.tall + 0.05, 0.3).map(([a, b]) => ({ w, a: Math.max(a, 0.3), b: Math.min(b, w.len - 0.3) }))).filter((x) => x.b - x.a > STACK.least).sort((p, q) => q.b - q.a - (p.b - p.a) + (q.w.n[1] - p.w.n[1]) * 0.8 + (rnd() - 0.5) * 1.5);
+    const runs = s.walls.flatMap((w) => s.free(w, base + 0.02, base + STACK.tall + 0.05, 0.3).flatMap((x) => taken[w.i].reduce((left, [p, q]) => left.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, p)], [Math.max(a, q), b]]).filter(([a, b]) => b > a), [x] as [number, number][])).map(([a, b]) => ({ w, a: Math.max(a, 0.3), b: Math.min(b, w.len - 0.3) }))).filter((x) => x.b - x.a > STACK.least).sort((p, q) => q.b - q.a - (p.b - p.a) + (q.w.n[1] - p.w.n[1]) * 0.8 + (rnd() - 0.5) * 1.5);
     for (const { w, a, b } of runs) {
       if (!left) break;
       const long = Math.min(b - a, 1.3 + rnd() * 1.4), from = rnd() < 0.5 ? a : b - long;

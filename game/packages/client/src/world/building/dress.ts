@@ -11,7 +11,7 @@ import { arcadeBays, archPlaced, withArches, type Bay } from './arcade';
 import { colonnade } from './columns';
 import { atFoot } from './foot';
 import type { Look, Stones, Tints } from './looks';
-import { edgeKinds, leans, offset, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
+import { edgeKinds, leans, offset, onPosts, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
 import { cutOpenings, placedOpenings, widthAt, type Placed } from './openings';
 import { roofLines, roofParts } from './roofs';
 import { roofLift, trimParts } from './trim';
@@ -90,7 +90,7 @@ function stone(w: Wall, box: P2[], proud: number, bevel: number, tint: V3, rnd: 
 }
 
 // ---- walls ----
-const inPoly = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+export const inPoly = (pl: Pt[], p: Pt) => { let c = false; for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 
 /** What a volume's walls leave to be dressed: where its openings and its neighbours are. */
 export type Site = { v: Volume; doc: Building; walls: Wall[]; holes: Placed[][]; top: (w: Wall, t: number) => number; /** the roof's underside over a point `out` metres off a wall */ under: (w: Wall, t: number, out: number) => number; free: (w: Wall, za: number, zb: number, pad?: number) => P2[] };
@@ -224,8 +224,6 @@ function frame(s: Site, w: Wall, l: Extract<Look['walls'], { kind: 'frame' }>, z
 }
 
 // ---- a roof on posts ----
-/** An arcade this thin (m) or thinner is timber in a look: posts under a plate, not piers and arches. */
-const POSTS = 0.45;
 /** The open front of a shed: posts on pad stones where the arcade has its piers, a plate along their heads, and braces between. `taken`: the corners other walls have stood a post at. */
 function posts(s: Site, w: Wall, bays: Bay[], thick: number, look: Look, taken: Set<string>, seed: string): { wood: Face[]; rough: Face[] } {
   const wood: Face[] = [], rough: Face[] = [], rnd = dice(`${seed}/${w.i}`), v = s.v, round = look.walls.kind === 'logs', L = look.walls, tints = L.kind === 'stones' ? look.openings.tints : L.tints, wo: V3 = [w.n[0], w.n[1], 0], tint = () => shade(tints, 'wood', rnd, 0.14), size = Math.min(0.32, thick + 0.04), into = -thick / 2, z1 = v.top - 0.05, pads = look.foot ?? look.chimney;
@@ -600,11 +598,12 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
     // round windows sit on the wall, so nothing is cut for them
     const holed = round.size ? { ...v, openings: v.openings!.filter((x) => !round.has(x.id)) } : v, cut = withArches(holed, doc, cutOpenings(holed, doc, s.walls)), discs = site.holes.map((hs) => hs.filter(isRound));
     // an open shed: its open walls are posts, and what shows of the others inside is bare boards
-    const A = v.arcade && v.arcade.thick <= POSTS ? v.arcade : null, bays = A ? arcadeBays(v, doc) : [], open = new Set(bays.map((b) => b.wall)), corners = new Set<string>();
+    const A = onPosts(v) ? v.arcade! : null, bays = A ? arcadeBays(v, doc) : [], open = new Set(bays.map((b) => b.wall)), backed = new Set(A ? site.walls.filter((w) => !open.has(w.i) && !site.free(w, v.base + 0.1, v.base + 1).length).map((w) => w.i) : []), corners = new Set<string>();
     const inside = (f: Face) => (A ? site.walls.findIndex((w) => dot(f.out, [w.n[0], w.n[1], 0]) < -0.999 && f.pts.every((p) => Math.abs((p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1] + A.thick) < 0.01)) : -1), front = (f: Face) => (A ? site.walls.findIndex((w) => dot(f.out, [w.n[0], w.n[1], 0]) > 0.999 && f.pts.every((p) => Math.abs((p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1]) < 0.01)) : -1);
     const above = (f: Face): Face[] => { const pts: V3[] = []; f.pts.forEach((p, i) => { const q = f.pts[(i + 1) % f.pts.length], a = p[2] - v.top, b = q[2] - v.top; if (a >= 0) pts.push(p); if (a * b < 0) pts.push(mix(p, q, a / (a - b))); }); return pts.length >= 3 && Math.max(...pts.map((p) => p[2])) > v.top + 0.05 ? [{ ...f, pts }] : []; };
     for (const f of cut.walls) {
       const i = inside(f), j = front(f);
+      if (i >= 0 && backed.has(i)) continue;   // (built against a house: the house's own wall is its back)
       if (i >= 0) put('wood', 'w:walls', tinted(open.has(i) ? above(f) : [f], mix(colour((L.kind === 'stones' ? o.tints : L.tints)[0], 'wood'), [0, 0, 0], 0.25)));
       else if (j >= 0 && open.has(j)) put('wood', 'w:gable', tinted(above(f), colour('#17120e', 'wood')));
       else put(backing, 'w:walls', tinted([f], colour(behind, backing)));
@@ -617,7 +616,7 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
       } else if (p.mat === 'wall' || p.mat === 'frame') put('wood', p.key, tinted(p.faces, colour(o.tints[0], 'wood')), p.stay);
     }
     const ground = v.base <= 0.05, foot = ground && look.foot ? look.foot.height : 0, z0 = v.base + foot;
-    if (ground) { const a = atFoot(site, look, proud, open, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); }
+    if (ground) { const a = atFoot(site, look, proud, open, backed, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); }
     // (from here on a round window is no gap: the wall's dressing runs behind it)
     site.holes = site.holes.map((hs) => hs.filter((h) => !isRound(h)));
     for (const w of site.walls) {

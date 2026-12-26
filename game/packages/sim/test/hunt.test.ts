@@ -40,6 +40,18 @@ describe('running from enemies', () => {
     expect([hits > 0, was]).toEqual([true, 0]);
   });
 
+  it('a goblin\'s blow lands on who walks on at full pace, whichever way', () => {
+    const missed: number[] = [];
+    for (let k = 0; k < 8; k++) {
+      const w = field('foes', ARCH.swarmer, [[-0.9, 0]]);
+      go(w, 0, 12, undefined, 0);
+      let hits = 0;
+      go(w, k / 8, 60, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+      if (!hits) missed.push(k / 8);
+    }
+    expect(missed).toEqual([]);
+  });
+
   it('a wizard goes round a body, not through a ring of them', () => {
     const w = field('foes', ARCH.swarmer, ring(8)), old = field('sanctum', ARCH.swarmer, ring(8));
     go(w, 1 / 16, 90); go(old, 1 / 16, 90);

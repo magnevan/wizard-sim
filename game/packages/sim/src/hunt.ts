@@ -57,8 +57,8 @@ function closing(w: World, s: number, e: number): [mine: number, its: number] {
   return [mine > STANDS ? mine : 0, its > STANDS ? its : 0];
 }
 
-/** Does wizard s wear Bulldoze (an aura with Earth in it)? Nobody holds them up: walking into enemies shoves them aside. */
-const bulldozes = (w: World, s: number): boolean => aurasOn(w, s).some((k) => auraRunes(w, k, EL.earth) > 0);
+/** Does wizard s wear Bulldoze, their own or a friend's (an aura with Earth in it)? Nobody holds them up: walking into enemies shoves them aside. */
+const bulldozes = (w: World, s: number): boolean => w.seats.aura[s] > 0 && aurasOn(w, s).some((k) => auraRunes(w, k, EL.earth) > 0);
 
 /**
  * How wide enemy e is in the way of wizard s who walks into it, u from its middle: as wide as it is drawn (Archetype.space), but never

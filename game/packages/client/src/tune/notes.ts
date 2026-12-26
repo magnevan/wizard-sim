@@ -653,7 +653,7 @@ add('hunt', {
   full: { text: 'How far off (u) they are at top speed.', reach: 'in:hunts enemy', works: 'hunt.from' },
   cut: { text: 'Share of runners who head for where you are going instead of where you are. 0 = all chase.', reach: 'in:hunts enemy', works: 'hunt.ahead' },
   ahead: { text: 'How far ahead (s of your walk) they cut you off at most.', reach: 'in:hunts enemy', works: 'hunt.cut' },
-  lunge: { text: 'How fast an enemy follows you while it winds up a blow, as a share of its run. 0 = it stands still to swing. 1 = even running straight away gets you hit.', reach: 'in:hunts enemy', works: 'body.walkSpeed' },
+  lunge: { text: 'How fast an enemy follows you while it winds up a blow, as a share of its run. 0 = it stands still to swing. 1 = a goblin lands it even on somebody who runs straight away, 0.75 = only on who runs across.', reach: 'in:hunts enemy', works: 'body.walkSpeed' },
   lead: { text: 'How far ahead of a walking wizard archers and priests aim. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
   hold: { text: 'How well enemies block your way. 0 = you shoulder them aside, 1 = you have to go round.', reach: 'in:hunts enemy' },
 });

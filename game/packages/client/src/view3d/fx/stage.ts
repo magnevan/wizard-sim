@@ -438,7 +438,7 @@ export class FxStage {
         if (this.warming !== job) return;
         this.madeAgain = [...this.first].filter(([m, p]) => wornProgram(renderer, m) !== p).length;
         this.first.clear();
-        if (this.madeAgain) console.warn(`[load] ${this.madeAgain} floor shaders were compiled twice: a light or a haze joined the scene after them (view3d.ts LATE_LIGHT)`);
+        if (this.madeAgain) console.warn(`[load] ${this.madeAgain} floor shaders were compiled twice: a light or a haze joined the scene after them (fx/lights.ts)`);
         told.enter('ground', 'the ground in view');
         await painted();
       }).finally(() => {

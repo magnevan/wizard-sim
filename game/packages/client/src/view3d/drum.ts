@@ -14,6 +14,7 @@
  * here. Built the first time a drum world is drawn; the goblins and the chains' links are one instanced mesh each.
  */
 import * as THREE from 'three';
+import type { Glow } from './fx/lights';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, drumLoose, drumStopped, flungBy, lineBegun, practiceDrum, type Flung, safeRadius, type World, SILENCE, T } from '@wizard-sim/sim';
 import { smokeMesh } from '../world/kit-smoke';
@@ -118,7 +119,7 @@ export class DrumView {
   private readonly bent = bentArm(armGeometry());
   /** Its light on the ground round it. */
   private pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
-  private glow = new THREE.PointLight(0x9a5cff, 0, 14, 1.5);
+  private lightAt = new THREE.Vector3();
   /** Eased per arm (0 up, 1 folded) and per goblin (0 up, 1 knocked flat). */
   private fold = [0, 0, 0, 0];
   private flat = new Float64Array(N_STRAW);
@@ -134,11 +135,10 @@ export class DrumView {
   private dips = [0, 0, 0, 0];
   private turns = [0, 0, 0, 0];
 
-  constructor(parent: THREE.Object3D) {
+  constructor(parent: THREE.Object3D, private readonly glow: Glow) {
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
-    this.glow.position.y = TOP + 0.6;
     this.machine.add(this.drum, this.hub);
-    this.group.add(this.machine, this.glow);
+    this.group.add(this.machine);
     // the collar the arms turn on, down over the cap's boss
     this.hub.add(shadowed(new THREE.Mesh(collarGeometry(), metal)));
     for (let a = 0; a < 4; a++) {
@@ -231,7 +231,6 @@ export class DrumView {
     this.group.visible = !!d;
     if (!d) return;
     this.dress();
-    this.glow.visible = practiceDrum(w); // no extra light in a world of several places: it would cost the whole map
     const st = d.state, phase = st[DS.phase], [cx, cy] = drumAt(w), t = now / 1000;
     const dt = Math.min(0.1, Math.max(0, t - this.last)), ease = 1 - Math.exp(-dt * 14);
     this.last = t;
@@ -315,7 +314,7 @@ export class DrumView {
     dead.value = done && (practiceDrum(w) || after >= GUTTER_S) ? 1 : 0;
     const violet = dying ? (after < 0 ? 0.55 : after < GUTTER_S ? gutter(after / GUTTER_S) : 0) : done ? Math.max(0, 1 - st[DS.split] / 90) : loose ? 0.12 + 0.75 * cracked : 0;
     if (this.windows) this.windows.emissiveIntensity = (done ? 0 : CALM_GLOW) + 1.8 * violet + (shudder ? 0.5 + 0.5 * Math.sin(t * 50) : 0);
-    this.glow.intensity = 6 * violet + (shudder ? 8 : 0);
+    if (practiceDrum(w)) this.glow(this.lightAt.copy(this.group.position).setY(this.group.position.y + TOP + 0.6), 0x9a5cff, 6 * violet + (shudder ? 8 : 0), 14, 1.5);
     const shake = shudder ? 0.09 : 0.05 * going;
     this.drum.position.set(Math.sin(t * 90) * shake, 0, Math.cos(t * 77) * shake);
     this.drum.scale.setScalar(shudder ? 1 + 0.05 * Math.sin(t * 50) : 1);

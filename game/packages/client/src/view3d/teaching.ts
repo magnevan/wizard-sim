@@ -4,6 +4,7 @@
  * nothing). All of it is read from w.teach, so a rollback or a late joiner sees the same.
  */
 import * as THREE from 'three';
+import type { Glow } from './fx/lights';
 import { HOME, LESSON, LESSON_PHASE, LESSON_SEAT, T, TS, benchAt, byRing, called, goingHome, homeLamp, lanternFor, markerOf, nearestSeat, speakingFor, standAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { TEAMS } from '../art/px';
@@ -180,7 +181,8 @@ export class TeachView {
   private readonly sparks: THREE.InstancedMesh;
   private readonly smoke = smokeMesh({ z: 0, r: 0.12, puffs: 12, life: 5, rise: 2.6, drift: 0.9, grow: 1, lit: '#b9b0aa', shade: '#4b4650' }, 1 / 0.6);
   private readonly birds: THREE.InstancedMesh;
-  private readonly light = new THREE.PointLight(VIOLET, 0, 18, 1.5);
+  private readonly lightAt = new THREE.Vector3();
+  private readonly lightColor = new THREE.Color();
   private readonly extras: (Extra | null)[] = PEOPLE.map(() => null);
   private peopleAt = 0;
   private readonly at = new THREE.Object3D();
@@ -188,7 +190,7 @@ export class TeachView {
   private readonly turn = new THREE.Matrix4();
   private readonly fold = new THREE.Matrix4();
 
-  constructor(private readonly parent: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D, private readonly shine: Glow) {
     const map = halo();
     const glow = (color: number): THREE.Sprite => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -226,14 +228,11 @@ export class TeachView {
     this.birds = new THREE.InstancedMesh(wing, new THREE.MeshBasicMaterial({ color: 0xf6f1e6, side: THREE.DoubleSide }), BIRDS * 2);
     this.birds.frustumCulled = false;
     this.group.add(this.wave, this.sparks, this.smoke, this.birds);
-    // in the scene for good and only ever dimmed: a change in the light count recompiles every lit material
-    parent.add(tag(this.light, 'effects'));
   }
 
   /** `covers` too: false while the party is only away, true when the world has no teaching court. */
   hide(covers = true): void {
     this.group.removeFromParent();
-    this.light.intensity = 0;
     if (covers) this.covers.removeFromParent();
   }
 
@@ -300,10 +299,10 @@ export class TeachView {
     });
     const mid = this.mid.set(bench.x, bench.y + GLASS_Y, bench.z);
     if (this.spots.length) { mid.set(0, 0, 0); for (const p of this.spots) mid.add(p); mid.divideScalar(this.spots.length); }
-    this.light.position.copy(mid); this.light.position.z += 1.2;
-    this.light.color.set(since < 0 ? WARM : VIOLET).lerp(HOT, k);
-    if (home) { this.light.color.set(EMBER); this.light.intensity = OWN * Math.min(1.6, burns); this.light.position.y += 0.6; this.light.position.z += 0.5; }
-    else this.light.intensity = since < 0 ? (this.spots.length ? 14 + 50 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160;
+    const lamp = this.lightAt.copy(mid), color = this.lightColor;
+    lamp.z += 1.2;
+    if (home) { lamp.y += 0.6; lamp.z += 0.5; color.set(EMBER); } else color.set(since < 0 ? WARM : VIOLET).lerp(HOT, k);
+    this.shine(lamp, color, home ? OWN * Math.min(1.6, burns) : since < 0 ? (this.spots.length ? 14 + 50 * k : 0) : Math.max(0, 1 - since / FLASH_S) * 160, 18, 1.5);
 
     this.burst(mid, bench.y, since);
     this.smoke.visible = since > 0.3 && !over;

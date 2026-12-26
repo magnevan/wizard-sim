@@ -140,14 +140,6 @@ const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new T
 /** The yard's young one, while he is the guard who fetches you (guide.ts). */
 const YOUNG_SOLDIER = 'young-soldier', SLING_SOLDIER = 'sling-soldier';
 
-/**
- * Scenes with a point light of their own that a view brings, made with the first frame that needs it: the lessons'
- * burst, the cart fight's fire, the ice. A floor's program is compiled for the number of lights, so until that view is
- * there a stand-in holds its light's place while the floors compile early. why: code/2026-12-25-floors-compiled-once
- */
-const LATE_LIGHT: Readonly<Record<string, 'teaching' | 'flame' | 'ice'>> = { opening: 'teaching', flame: 'flame', ice: 'ice' };
-/** Scenes whose lights come and go more freely (drum.ts, orderly.ts): their floors aren't compiled early. */
-const LATE_FLOORS = new Set(['drum']);
 /** u: a body whose middle is further than this from the cursor's ray can't be under it, a brute with its arms up included. */
 const PICK_REACH = 3.2;
 /** u that a wizard's hat and robe stand out past the limbs under them. */
@@ -602,12 +594,9 @@ export class View3D implements GameView {
       };
       const floorsUp = (floors: THREE.Mesh[]) => {
         this.setLight(scene);
-        // (after a room switch the view is there already, light and all)
-        const late = LATE_LIGHT[scene], standIn = late && !this[late] ? new THREE.PointLight(0xffffff, 0) : null;
-        if (standIn) this.scene.add(standIn);
-        try { stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); } finally { standIn?.removeFromParent(); }
+        stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors);
       };
-      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_FLOORS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
+      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp } : undefined), this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
@@ -873,6 +862,7 @@ export class View3D implements GameView {
     prof.end();
     prof.begin('kit');
     if (this.kit.ready) {   // (not mid-build: kit-scene.ts load)
+      const { glow } = this.spells.lights;
       syncInfirmary(w);   // the infirmary's vines and glyph lines follow the fix (view3d/infirmary.ts)
       if (w.inf) (this.life ??= new LifeSource(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.life?.hide();
       if (w.inf) (this.wellArrow ??= new GroundArrow(this.scene)).sync(now, (s) => (this.isLocal(s) ? wellArrow(w, s) : undefined), (s) => this.drawnAt(w, s, alpha), ground, !wellFree(w));
@@ -886,7 +876,7 @@ export class View3D implements GameView {
       if (w.inf) (this.arms ??= new VineArms(this.scene, this.cuttings!)).sync(w, this.kit.root, now / 1000, ground);
       else this.arms?.hide();
       this.cuttings?.sync(now);
-      if (w.teach) (this.teaching ??= new TeachView(this.scene)).sync(w, now, ground);
+      if (w.teach) (this.teaching ??= new TeachView(this.scene, glow)).sync(w, now, ground);
       else this.teaching?.hide();
       this.batteryView.way(w, now, (s) => this.isLocal(s), (s) => this.drawnAt(w, s, alpha), ground);
       syncRoadOut(w);
@@ -914,10 +904,10 @@ export class View3D implements GameView {
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
       if (this.flame && fight && this.flame.site !== fight) { this.flame.dispose(); this.flame = null; }
       prof.begin('burning cart');
-      if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight)).sync(w, now, ground); else this.flame?.hide();
+      if (fight) (this.flame ??= new FlameView(this.scene, this.spells.stage.scene, fight, glow)).sync(w, now, ground); else this.flame?.hide();
       prof.end();
       prof.begin('harbor');
-      if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w)).sync(w, alpha); else this.ice?.hide();
+      if (w.ice && !isHarbor(w)) (this.ice ??= new IceView(this.scene, w, glow)).sync(w, alpha); else this.ice?.hide();
       if (isHarbor(w)) (this.harbor ??= new HarborView(this.scene, this.spells.stage.scene, w)).sync(w, alpha, ground, this.kit.root, this.kit.loadedAt, this.kit.data); else this.harbor?.hide();
       if (isHarbor(w)) (this.harborRock ??= new HarborRockView(this.scene, this.spells.stage.scene)).sync(w, alpha, this.kit.data); else this.harborRock?.hide();
       if (isHarbor(w)) (this.floes ??= new FloesView(this.scene)).sync(w, alpha, ground); else this.floes?.hide();
@@ -960,11 +950,11 @@ export class View3D implements GameView {
       this.gateShield?.sync(w, (i) => this.drawnAt(w, i, alpha), ground, now / 1000);
       prof.begin('guards yard');
       if (w.drum && yardNear(w)) {
-        (this.drum ??= new DrumView(this.scene)).sync(w, alpha, now, ground);
+        (this.drum ??= new DrumView(this.scene, glow)).sync(w, alpha, now, ground);
         (this.bout ??= new BoutView(this.scene)).sync(w, alpha, ground);
         if (yardLaid(w) && !oldSoldierHere(w) && !yardFireCalled(w)) (this.bram ??= new OldSoldierView(this.scene)).sync(w, alpha, ground); else this.bram?.hide();
         // once she sets off to lead you she is a body (guide.ts), not the one standing by the floor
-        if (!yardFireCalled(w) && (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off)) (this.orderly ??= new OrderlyView(this.scene)).sync(w, now, ground);
+        if (!yardFireCalled(w) && (leadPhase(w, ORDERLY_LEAD) <= LEAD_PHASE.wait || leadPhase(w, ORDERLY_LEAD) === LEAD_PHASE.off)) (this.orderly ??= new OrderlyView(this.scene, glow)).sync(w, now, ground);
         else this.orderly?.hide();
       } else { this.drum?.hide(); this.bout?.hide(); this.bram?.hide(); this.orderly?.hide(); }
       prof.end();

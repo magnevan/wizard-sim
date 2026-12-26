@@ -7,11 +7,16 @@ import { opt } from '../dev-options';
 
 /** The lands by the number the shader knows them by; 0 is the plain country. */
 const LANDS = ['', 'chalk', 'pass'] as const;
-export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1 (the pass) */ grSnow: { value: 0 } };
+export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1, low down and at the land's top (the pass) */ grSnow: { value: [0, 0] }, /** the land's top (u): the snow lies deepest there */ grTop: { value: [0, 0] } };
+/** u from the land's top to where the snow starts to thin out, and to where there is little of it. */
+const CLIMB = [45, 190];
+/** How much snow lies at (x, y). */
+const snowAt = (x: number, y: number): number => { const [low, high] = LAND_U.grSnow.value, [a, b] = LAND_U.grTop.value, t = Math.min(1, Math.max(0, (CLIMB[1] - Math.hypot(x - a, y - b)) / (CLIMB[1] - CLIMB[0]))); return low + (high - low) * t * t * (3 - 2 * t); };
 /** Draw this land's ground from now on (none: the plain country). ?land= tries one on any road; `pass-high` is the pass near its top, deep in snow. */
-export function setLand(land?: string): void {
+export function setLand(land?: string, top?: [number, number]): void {
   const [name, where] = (opt('land') ?? land ?? '').split('-');
-  LAND_U.grLand.value = Math.max(0, (LANDS as readonly string[]).indexOf(name)); LAND_U.grSnow.value = name === 'pass' ? (where ? 0.75 : 0.15) : 0;
+  LAND_U.grLand.value = Math.max(0, (LANDS as readonly string[]).indexOf(name)); LAND_U.grTop.value = top ?? [0, 0];
+  LAND_U.grSnow.value = name === 'pass' ? [where ? 0.75 : 0.15, where || top ? 0.75 : 0.15] : [0, 0];
 }
 
 /** The land being drawn, without its part (`pass-high` is the pass). */
@@ -84,7 +89,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
 /** Do this land's low steps show its rock, not a grassy bank? */
 export const bareScarps = (): boolean => LAND_U.grLand.value > 0;
 /** How much the long grass round what stands on the ground shows, 0 to 1: on the pass it is snow, banked there only where the snow lies deep. */
-export const ringLong = (): number => (LAND_U.grLand.value !== 2 || LAND_U.grSnow.value > 0.5 ? 1 : 0);
+export const ringLong = (x: number, y: number): number => (LAND_U.grLand.value !== 2 ? 1 : Math.min(1, Math.max(0, (snowAt(x, y) - 0.35) * 5)));
 
 /** The cells of the ground's map (kit-ground.ts buildGround) a scarp is worn into. */
 interface Cells { nx: number; ny: number; x0: number; y0: number; cell: number; top: Float32Array; lawn: Uint8Array; patch: Float32Array; long: Float32Array; /** u to the nearest worn way */ dWear: Float32Array; noise: (x: number, y: number) => number }
@@ -93,7 +98,7 @@ const SCARP = { down: 3.4, back: 0.5 };
 /** On chalk the turf has slipped off every step in the land: its low side is bare along most of the brim, in long stretches with a ragged foot. Off the ways the grass grows long, in drifts that lie along the wind; on the pass it is snow that lies there. */
 export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, dWear, noise }: Cells): void {
   if (!LAND_U.grLand.value) return;
-  const snow = LAND_U.grSnow.value;
+  const snowy = LAND_U.grLand.value === 2;
   const R = Math.ceil(SCARP.down / cell);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
@@ -101,7 +106,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, dWear
     const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
     const along = x * 0.93 + y * 0.37, over = y * 0.93 - x * 0.37, drift = noise(along * 0.045 + 47, over * 0.1 + 9) * 0.45 + noise(along * 0.13 + 2, over * 0.55) * 0.35 + noise(along * 0.35, over * 1.5 + 31) * 0.2;
     // (snow comes up to the road's edge and leaves long tongues of grit bare; long grass keeps its distance)
-    long[q] = snow ? Math.min(1, long[q] * 3) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snow) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
+    long[q] = snowy ? Math.min(1, long[q] * 3) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
     let up = 9, down = 9;   // (u to the nearest higher and lower ground)
@@ -121,15 +126,15 @@ export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = fal
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
-    sh.uniforms.landRock = LAND_U.grLand; sh.uniforms.landSnow = LAND_U.grSnow;
+    sh.uniforms.landRock = LAND_U.grLand; sh.uniforms.landSnow = LAND_U.grSnow; sh.uniforms.landTop = LAND_U.grTop;
     if (rim) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRim;\nvarying float vRim;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRim = aRim;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRim;').replace('#include <clipping_planes_fragment>', `if (vRim > 0.0) { vec2 rq = vTpPos.xz;
         float rn = 0.5 + 0.22 * sin(rq.x * 2.9 + 1.9 * sin(rq.y * 2.3)) + 0.16 * sin(rq.y * 6.1 + 2.1 * sin(rq.x * 5.3)) + 0.12 * sin(rq.x * 17.0 + 3.0 * sin(rq.y * 13.0));
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float landRock, landSnow;')
-      .replace('#include <normal_fragment_begin>', 'if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.075, 0.085, 0.12), vec3(0.31, 0.31, 0.36), smoothstep(0.04, 0.42, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.74, 0.80), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, landSnow)); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }\n#include <normal_fragment_begin>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float landRock;\nuniform vec2 landSnow, landTop;')
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.15, 0.155, 0.185), vec3(0.37, 0.36, 0.385), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }\n#include <normal_fragment_begin>`);
   };
   m.customProgramCacheKey = () => `${key()}land-rock${rim}`;
   return m;

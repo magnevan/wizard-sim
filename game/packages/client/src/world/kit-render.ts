@@ -69,7 +69,7 @@ export type Inst = { p: string; /** a ramp of the open ground, with grassy banks
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
-export type KitData = { G: number; /** the kind of land (land-look.ts) */ land?: string; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
+export type KitData = { G: number; /** the kind of land (land-look.ts) */ land?: string; /** where its ground is highest (u) */ landTop?: [number, number]; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -1804,6 +1804,60 @@ function crag(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   m.name = 'crag'; m.castShadow = m.receiveShadow = true;
   return m;
 }
+/** A block with its corners broken off, each its own way: half as long as x, y and z say, its middle on the origin. */
+function brokenBlock(h: () => number, x: number, y: number, z: number, cut = 0.12): THREE.BufferGeometry {
+  const pts: THREE.Vector3[] = [], c = () => Math.min(x, y, z) * cut * (0.4 + 1.2 * h());
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) pts.push(new THREE.Vector3(a * (x - c()), b * y, d * (z - c())), new THREE.Vector3(a * x, b * (y - c()), d * (z - c())), new THREE.Vector3(a * (x - c()), b * (y - c()), d * z));
+  const g = new ConvexGeometry(pts); g.deleteAttribute('uv');
+  return g;
+}
+/** Parts of the mountain's own rock as one mesh, or null until its texture is here. */
+function mountainRock(name: string, parts: THREE.BufferGeometry[]): THREE.Mesh | null {
+  if (!lawnRockMat && (lawnRockMat = brokenRock(LAWN_ROCK))) inLandRock(lawnRockMat);
+  if (!lawnRockMat) return null;
+  const m = new THREE.Mesh(mergeGeometries(parts)!, lawnRockMat);
+  m.name = name; m.castShadow = m.receiveShadow = true;
+  return m;
+}
+const passDark = new THREE.MeshBasicMaterial({ color: 0x05060c, transparent: true, opacity: 0.5, depthWrite: false });
+/** The mountain round its gate, w by d u and H tall: slabs on end in rows, each row behind taller, leaning as every slab of the land does. `side`: where it falls away (-1 west, 1 east, 0 it stands level). */
+function passCliff(it: Inst, w: number, d: number, H: number, side: number): THREE.Mesh | null {
+  let k = 0;
+  const h = () => hash2(it.x + ++k * 3.7, it.y - k * 1.9), parts: THREE.BufferGeometry[] = [];
+  const rows = 4, m4 = new THREE.Matrix4(), e = new THREE.Euler();
+  for (let r = 0; r < rows; r++) for (let x = -w / 2 + 1; x < w / 2; x += 2.6 + h() * 1.5) {
+    const out = side ? (side * x) / w + 0.5 : 0, z = d / 2 - 1.2 - (r / (rows - 1)) * (d - 2.4) + (h() - 0.5) * 1.2;   // (out: 0 at the gate, 1 where it runs down into the ground)
+    const top = H * (side ? 0.42 + 0.2 * r : 0.8 + 0.08 * r) * (1 - 0.8 * out ** 1.5) * (0.78 + 0.4 * h()), g = brokenBlock(h, 1.7 + h() * 1.3, top * 0.62, 1.1 + h() * 0.7, 0.3);
+    g.applyMatrix4(m4.makeRotationFromEuler(e.set((h() - 0.5) * 0.16 - 0.12, (h() - 0.5) * 0.5 + 0.25, -0.42 + (h() - 0.5) * 0.14)));
+    g.computeBoundingBox(); g.translate(x, top - g.boundingBox!.max.y, z); parts.push(g);
+  }
+  // (what has come down lies at its foot)
+  if (side) for (let i = 0; i < 16; i++) { const s = 0.25 + 0.85 * h() ** 2, g = brokenBlock(h, s * 1.3, s * 0.7, s, 0.4); g.rotateY(h() * 6).translate((h() - 0.5) * w, s * 0.25, d / 2 + h() * 1.6 - 0.4); parts.push(g); }
+  // (over the gate: great flat stones on its lintel, and the rock that closes the passage behind it)
+  if (!side) for (const [x, y, z, hx, hy, hz] of [[-5.2, 9.7, 12.2, 3.3, 0.62, 2.5], [0.4, 9.85, 12.4, 2.7, 0.8, 2.7], [5.4, 9.65, 12.1, 3.0, 0.55, 2.4], [-3, 8.4, 7.8, 4.2, 1.3, 3.4], [3.6, 8.7, 7.4, 3.8, 1.6, 3.2], [0, 10.6, 6.4, 3.4, 2, 2.2]]) { const g = brokenBlock(h, hx, hy, hz, 0.6); g.rotateZ((h() - 0.5) * 0.1).rotateY((h() - 0.5) * 0.12).translate(x, y, z); parts.push(g); }
+  const m = mountainRock('pass-cliff', parts);
+  // (the passage under it goes dark within a few steps: veils across it, each hiding a little more; u, from pass-gate.building.json)
+  if (m && !side) for (const z of [9.8, 8.6, 7.4, 6.6]) { const v = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 6.2), passDark); v.position.set(0, 4.2, z); v.renderOrder = 3; m.add(v); }
+  return m;
+}
+/** One of the two who sit by the mountain's gate, in squared blocks, w u wide and H tall, looking down its +z. */
+function stoneSitter(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
+  let k = 0;
+  const h = () => hash2(it.x + ++k * 3.7, it.y - k * 1.9), parts: THREE.BufferGeometry[] = [], a = w / 4.4, b = H / 8.7, c = d / 5;
+  const block = (x: number, y0: number, y1: number, z: number, hx: number, hz: number, cut = 0.16) => { const g = brokenBlock(h, hx * a, ((y1 - y0) / 2) * b, hz * c, cut); g.translate(x * a, ((y0 + y1) / 2) * b, z * c); parts.push(g); };
+  block(0, 0, 0.7, 0, 2.2, 2.5, 0.35);                                                      // its plinth
+  block(0, 0.7, 3.0, -0.9, 1.75, 1.2);                                                      // the seat
+  for (const s of [-1, 1]) {
+    block(s * 0.95, 0.7, 3.1, 1.35, 0.62, 0.6); block(s * 0.95, 0.7, 1.15, 1.85, 0.6, 0.55);   // legs and feet
+    block(s * 0.95, 2.75, 3.75, 0.45, 0.68, 1.45);                                          // thighs
+    block(s * 1.62, 3.9, 6.3, -0.75, 0.42, 0.62); block(s * 1.4, 3.7, 4.4, 0.45, 0.4, 1.1);    // arms
+    block(s * 1.2, 3.65, 4.1, 1.5, 0.46, 0.42, 0.3);                                        // hands
+  }
+  block(0, 3.0, 6.5, -0.85, 1.4, 0.85, 0.12);                                               // the body
+  block(0, 6.4, 8.7, -0.65, 0.92, 0.85, 0.2);                                               // the head
+  block(0, 7.75, 8.05, 0.2, 0.8, 0.22); block(0, 7.0, 7.85, 0.3, 0.17, 0.2); block(0, 6.45, 6.85, 0.15, 0.5, 0.16);   // brow, nose and chin
+  return mountainRock('stone-sitter', parts);
+}
 /**
  * A heap of fallen rock over a road, w by d u and H tall: great stones over its whole ground, no gap a body could try,
  * smaller ones piled on them up to a ridge that falls from one end (+x) to the other, and rubble at its foot.
@@ -1836,6 +1890,8 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
+  if (kind.startsWith('pass-cliff-')) { const o = passCliff(it, w, d, H, kind.endsWith('w') ? -1 : kind.endsWith('e') ? 1 : 0); if (o) g.add(o); return g; }
+  if (kind === 'stone-sitter') { const o = stoneSitter(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'crag') { const o = crag(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'outcrop' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'rockslide') { const o = rockslide(it, w, d, H); if (o) g.add(o); return g; }
@@ -3043,7 +3099,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
-  setLand(data.land);
+  setLand(data.land, data.landTop);
   const painted = RAW[`land-${landName()}`];
   if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)

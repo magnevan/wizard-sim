@@ -655,7 +655,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       const d = s.sd(x, y);
       B[q] = Math.max(B[q], (1 - smooth(-0.1, 0.5 + 0.9 * tall, d)) * (0.55 + 0.45 * tall));
       const g = smooth(-0.3, 0.15, d) * (1 - smooth(ring * 0.6, ring + 0.4, d)) * smooth(0.5, 1.8, dWear[q]);
-      G[q] = Math.max(G[q], g * ringLong());
+      G[q] = Math.max(G[q], g * ringLong(x, y));
     });
   }
   // flowering plants spill their blossoms into the grass round them, thinning out over a couple of metres, so a clump

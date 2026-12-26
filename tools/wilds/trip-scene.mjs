@@ -138,8 +138,14 @@ glades.sort((a, b) => a.i - b.i);
 const gladeD = (x, y) => Math.min(1e9, ...glades.map((g) => { const t = clamp(((x - g.on[0]) * g.nx + (y - g.on[1]) * g.ny) / GLADE.off, 0, 1); return Math.min(dist([g.x, g.y], [x, y]) - g.r, dist([g.on[0] + g.nx * t * GLADE.off, g.on[1] + g.ny * t * GLADE.off], [x, y]) - GLADE.way); }));
 const gladeOf = (x, y) => (gladeD(x, y) < 7 ? glades.reduce((a, b) => (dist([a.x, a.y], [x, y]) < dist([b.x, b.y], [x, y]) ? a : b)) : null);
 
+// ---- the gate the party has come out of, in a land that has one (lands.mjs `gate`): up the screen from the road's start
+/** u from the road to the gate's wall, and how much ground is made level round it. */
+const GATE = { off: 12.5, r: 11, round: 34 };
+const door = (() => { const i = 12, [ux] = dir(i), y = road[i][1] - GATE.off; return dressed?.gate && Math.abs(ux) > 0.75 && !ramps.some((r) => (r.i - i) * 2 < LEN / 2 + GATE.round) ? { x: road[i][0], y, i, level: levelAt[i] } : null; })();
+const byDoor = (x, y) => door && Math.abs(x - door.x) < GATE.round && y < door.y + GATE.off && y > door.y - 24;
+
 // ---- the ground: which level and what kind each corner is
-const every = [...road, ...track, ...[...spots, ...glades].flatMap((s) => [[s.x - s.r, s.y - s.r], [s.x + s.r, s.y + s.r]])], xs = every.map((p) => p[0]), ys = every.map((p) => p[1]), RIM = 38, snap = (v) => Math.round(v / G) * G;
+const every = [...road, ...track, ...[...spots, ...glades].flatMap((s) => [[s.x - s.r, s.y - s.r], [s.x + s.r, s.y + s.r]]), ...(door ? [[door.x - GATE.round, door.y - 12], [door.x + GATE.round, door.y]] : [])], xs = every.map((p) => p[0]), ys = every.map((p) => p[1]), RIM = 38, snap = (v) => Math.round(v / G) * G;
 const x0 = snap(Math.min(...xs) - RIM), y0 = snap(Math.min(...ys) - RIM), W = Math.ceil((Math.max(...xs) + RIM - x0) / G), H = Math.ceil((Math.max(...ys) + RIM - y0) / G), N = (W + 1) * (H + 1);
 const id = (i, j) => j * (W + 1) + i, X = (k) => x0 + (k % (W + 1)) * G, Y = (k) => y0 + Math.floor(k / (W + 1)) * G, cell = (x, y) => [Math.round((x - x0) / G), Math.round((y - y0) / G)];
 const level = new Int8Array(N), kind = new Array(N).fill('F'), roadD = new Float32Array(N).fill(1e9), roadI = new Int32Array(N);
@@ -155,22 +161,24 @@ const wide = (i) => VERGE + 2.5 * Math.sin(i * 0.11) + 1.5 * Math.sin(i * 0.043 
 const open = (k) => {
   const x = X(k), y = Y(k);
   if (roadD[k] < (ramps.some((r) => Math.abs(roadI[k] - r.i) <= rampHalf + 2) ? 8 : wide(roadI[k]))) return true;
-  if (spots.some((s) => dist([s.x, s.y], [x, y]) < s.r)) return true;
+  if (spots.some((s) => dist([s.x, s.y], [x, y]) < s.r) || (door && dist([door.x, door.y + 3], [x, y]) < GATE.r)) return true;
   return backD[k] < reachOf(backI[k]) || gladeD(x, y) < 0;
 };
+/** Under the mountain round the gate, or behind it where nobody would be seen: all but the passage. */
+const inRock = (k) => { const x = X(k) - (door?.x ?? 0), y = Y(k) - (door?.y ?? 0); return !!door && Math.abs(x) < 32 && y < 0 && y > -34 && backD[k] > 3.5 && !(Math.abs(x) < 5 && y > -8); };
 const walk = new Uint8Array(N), inner = (k) => { const i = k % (W + 1), j = Math.floor(k / (W + 1)); return i > 2 && j > 2 && i < W - 2 && j < H - 2; };
-for (let k = 0; k < N; k++) walk[k] = inner(k) && open(k) ? 1 : 0;
+for (let k = 0; k < N; k++) walk[k] = inner(k) && open(k) && !inRock(k) ? 1 : 0;
 /** Is there ground you walk on up to VEIL u north of this corner? */
 const veils = (k) => { for (let q = 1; q <= VEIL / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
-  const x = X(k), y = Y(k), near = spots.find((s) => dist([s.x, s.y], [x, y]) < s.r + 7) ?? gladeOf(x, y) ?? (inBack(k) ? { level: slope && ((slope.alongX ? x - slope.x : y - slope.y) * slope.s > 0) ? slope.to : levelAt[joins[0]] } : null);
+  const x = X(k), y = Y(k), near = spots.find((s) => dist([s.x, s.y], [x, y]) < s.r + 7) ?? (byDoor(x, y) ? door : null) ?? gladeOf(x, y) ?? (inBack(k) ? { level: slope && ((slope.alongX ? x - slope.x : y - slope.y) * slope.s > 0) ? slope.to : levelAt[joins[0]] } : null);
   const far = near ? 0 : Math.max(0, roadD[k] - VERGE - 6), base = near ? near.level : levelAt[roadI[k]];
   if (roadD[k] > 1e8 && !near) { level[k] = -9; continue; }
   // beside the road the land rises and falls as it does in the land itself, a shelf or two at most
   const [px, py] = road[roadI[k]], own = ((L.height(x, y) - L.height(px, py)) / U) * RELIEF / STEP;
   level[k] = base + (far ? clamp(Math.round(own * (dressed?.swell ?? 1) * Math.min(1, far / 14)), -1, 2) : 0);
   const reach = near ? 0 : roadD[k];
-  kind[k] = walk[k] ? 'G' : reach > WOOD ? 'F' : veils(k) ? 'B' : 'T';
+  kind[k] = walk[k] ? 'G' : byDoor(x, y) && y < door.y ? 'T' : reach > WOOD ? 'F' : veils(k) ? 'B' : 'T';
 }
 // what nobody sees is one flat floor, at the level of the ground it meets
 for (let again = true; again;) { again = false; for (let k = 0; k < N; k++) if (level[k] === -9) for (const q of [k - 1, k + 1, k - W - 1, k + W + 1]) if (q >= 0 && q < N && level[q] !== -9 && kind[q] !== undefined) { level[k] = level[q]; again = true; break; } }
@@ -280,6 +288,14 @@ const facing = (a) => 'ESWN'[((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4], rin
 /** A point beside the road: d u further along than stop s, o u to its up-screen side. */
 const beside = (s, d, o) => { const i = clamp(s.i + Math.round(d / 2), 0, last), [ux, uy] = dir(i), k = Math.sign(ux * s.ux + uy * s.uy) || 1, m = s.nx * uy - s.ny * ux > 0 ? 1 : -1; return [road[i][0] + uy * m * o * k * k, road[i][1] - ux * m * o]; };
 
+if (door) {
+  const { x, y } = door, set = (what, dx, dy, more = {}) => objects.push({ id: `gate-${n++}`, ...what, at: at(x + dx, y + dy), front: 'S', ...more }), piece = (name) => ({ kind: 'vignette', piece: `dress.${name}` });
+  set({ kind: 'building', building: 'pass-gate' }, 0, -1.83, { name: 'the mountain gate' });
+  set(piece('pass-cliff-w'), -16.6, -5.8); set(piece('pass-cliff-e'), 16.6, -5.8); set(piece('pass-cliff-n'), 0, -12.6);
+  for (const e of [-1, 1]) set(piece('stone-sitter'), e * 10, 3.8);
+  for (let dx = -30; dx <= 30; dx += 6) for (const dy of [-13, -5]) taken.push([x + dx, y + dy, 5]);
+  for (const dx of [-10, -4, 0, 4, 10]) taken.push([x + dx, y + 3, 5]);
+}
 // the party comes in at the road's start
 [0, 1, 2, 3].forEach((q) => { const i = 9 + (q >> 1), [ux, uy] = dir(i), e = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, road[i][0] - uy * e, road[i][1] + ux * e, 0.5); });
 
@@ -292,6 +308,7 @@ const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
+if (door) trodden([[door.x, door.y + 7], [door.x, door.y + GATE.off]], 7);
 // (a merchant camps in one clearing of two roads in three; of the game's own, on those that say which)
 const stall = Terrain.mulberry(Terrain.hashSeed(`${seed}/merchant`)), sells = known ? known.merchant ?? -1 : stall() < 0.67 ? Math.floor(stall() * glades.length) : -1;
 // (whose way of building the village has: a road's own, or dealt from the ones that suit this land)
@@ -330,7 +347,7 @@ objects.push(...flights);
 }
 
 if (dressed) objects.splice(0, objects.length, ...dressLand(dressed, objects, seed));
-const scene = { schema: 1, name, G, ...(dressed ? { land: dressed.name } : {}), notes: `Generated by tools/wilds/trip-scene.mjs from land "${seed}" (the ${about.story} road). Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
+const scene = { schema: 1, name, G, ...(dressed ? { land: dressed.name } : {}), ...(door ? { landTop: at(door.x, door.y) } : {}), notes: `Generated by tools/wilds/trip-scene.mjs from land "${seed}" (the ${about.story} road). Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
 // The one layout every scene file has (tools/kit/scene.py dump()): one terrace, corner row or object to a line.
 const line = (v) => (Array.isArray(v) ? `[${v.map(line).join(', ')}]` : v && typeof v === 'object' ? `{${Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => `${JSON.stringify(k)}: ${line(x)}`).join(', ')}}` : JSON.stringify(v));
 const lists = Object.entries({ terraces, corners, objects }), settings = Object.entries(scene).filter(([k]) => !['terraces', 'corners', 'objects'].includes(k));

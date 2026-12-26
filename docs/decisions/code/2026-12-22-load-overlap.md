@@ -36,6 +36,6 @@ On a return visit (shaders cached) the gain is about 3 s: playable in 26.4 and 2
 - The other world programs during the build: their shaders are final only once the build ends (batches, building stone, cloud shadows), so they would compile twice.
 - Asking after every program: each question may hold the page behind the queue.
 
-**Consequences.** A light or a haze added to the scene after `setHour` gives the floors a second set of programs: the count at the end of a load must be the same with `?earlyshaders=0`. The drum room is left out for that reason (`LATE_LIGHTS`): its lights come with its first frame. A new bake drawn during a load belongs in `primeBakes`. So would anything that changes a floor's shader after `floorsUp`.
+**Consequences.** A light or a haze added to the scene after `setHour` gives the floors a second set of programs: the count at the end of a load must be the same with `?earlyshaders=0`. (No light does since [one light pool](2026-12-26-one-light-pool.md).) A new bake drawn during a load belongs in `primeBakes`. So would anything that changes a floor's shader after `floorsUp`.
 
 **Record.** [Load-time thread](../../threads/load-time.md), [shader wait](2026-12-22-shader-wait.md), [ground programs](2026-12-22-ground-programs.md).

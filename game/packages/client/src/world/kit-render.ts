@@ -34,7 +34,7 @@ import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
-import { cageOvergrowth, clearOvergrowth, coreGlow, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
+import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
@@ -1265,7 +1265,7 @@ function piece(it: Inst): THREE.Group | null {
     if (k.wheel) { const w = millWheel(k.wheel, M, WHEEL_WOOD()); g.add(w); findSpinners(w); return g; }
     // vines grown round its structure (world/overgrowth.ts), their level settable by its scene id (setOvergrowth)
     const slot = k.overgrowth && it.src ? overgrowthSlot(it.src, k.overgrowth.level ?? 1) : undefined;
-    if (slot !== undefined) { const v = cageOvergrowth(k.overgrowth!, seedOf(it), slot); v.scale.setScalar(M); v.position.y = y; g.add(v); }
+    if (slot !== undefined) { const v = sourceOvergrowth(k.overgrowth!, seedOf(it), slot); v.scale.setScalar(M); v.position.y = y; g.add(v); }
     if (kind === 'battery-well') {   // built in code, whole; the battery's state moves it (view3d/battery.ts)
       const well = new BatteryWell();
       g.add(well.group); g.userData.well = well;
@@ -1273,7 +1273,6 @@ function piece(it: Inst): THREE.Group | null {
     }
     if (kind === 'battery-tower') { g.add(...batteryTower(towerMats()).children); return g; }   // built in code, in the walls' stone
     if (art(g, kind, 0, y)) {
-      if (slot !== undefined) coreGlow(g.children[g.children.length - 1], g, k.overgrowth!, slot, M);   // its core dark till cleared
       if (k.shade) { const r = SHADE_R.get(it) ?? (k.shade / 2) * M; if (r > 0) { const sh = groundShade(r / (it.scale ?? 1)); sh.position.y += y; g.add(sh); } } return g; }
     const [w, d] = k.footprint ?? [2, 2], H = yOf(k.height ?? 4), P = yOf(0.35);
     const solid = (sx: number, sz: number, y0: number, y1: number, m: THREE.Material) => {

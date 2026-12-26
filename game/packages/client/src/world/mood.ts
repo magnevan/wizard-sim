@@ -95,7 +95,7 @@ export const MOODS: Record<string, Mood> = {
 };
 export type MoodName = keyof typeof MOODS;
 /** A scene's own mood when ?mood= names none (others: day). */
-export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', trip2: 'golden', trip3: 'golden', trip4: 'golden' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {

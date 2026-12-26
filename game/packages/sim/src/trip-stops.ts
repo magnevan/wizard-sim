@@ -225,6 +225,55 @@ export const STOPS: readonly Stop[] = [
     ],
     more: [['raid-2', ARCH.cultist, 0], ['raid-7', ARCH.cultist, 1, ROUND_YOU]],
   },
+  // ---- more of the goblins, the dead and the cult (at the end: a world goes by their order)
+  {
+    // the biggest at a stone (two of them, for a party), and the others who have laid bets
+    id: 'brawl', at: 'brawl', name: 'the goblins\' contest', crews: [{ sees: 9 }, { sees: 9, follows: { crew: 0, secs: 2 } }],
+    who: [
+      ['brawl-2', ARCH.swarmer, 0], ['brawl-5', ARCH.swarmer, 0, ROUND_YOU],
+      ['brawl-0', ARCH.brute, 1, WORKS], ['brawl-1', ARCH.swarmer, 1, WORKS],
+    ],
+    more: [['brawl-1', ARCH.brute, 1, WORKS], ['brawl-4', ARCH.caster, 0], ['brawl-3', ARCH.swarmer, 0, ROUND_YOU]],
+  },
+  {
+    // goblins on their way out with all they own, held up by a cart. What they run from comes down the road after them
+    id: 'runaways', at: 'runaways', name: 'the goblins who are leaving',
+    crews: [{ sees: 9 }, { sees: 12, comes: ['runaways-from-0', 'runaways-from-1'], follows: { crew: 0, secs: 9 }, again: { every: 12, most: 2, by: [] } }],
+    who: [
+      ['runaways-0', ARCH.swarmer, 0, WORKS], ['runaways-1', ARCH.swarmer, 0, WORKS], ['runaways-2', ARCH.grabber, 0, WORKS | ROUND_YOU], ['runaways-3', ARCH.shieldbearer, 0], ['runaways-4', ARCH.caster, 0],
+      ['runaways-0', ARCH.skeleton, 1], ['runaways-1', ARCH.skeleton, 1], ['runaways-5', ARCH.skeleton, 1, ROUND_YOU], ['runaways-6', ARCH.skeleton, 1],
+    ],
+    more: [['runaways-5', ARCH.swarmer, 0], ['runaways-6', ARCH.skeleton, 1, ROUND_YOU]],
+  },
+  {
+    // the ones who stayed, in a ring of carts and stakes across the road. The dead they expect come up all round it, and you are in it too
+    id: 'laststand', at: 'laststand', name: 'the goblins\' last stand',
+    crews: [{ sees: 11 }, { sees: 12, rises: true, follows: { crew: 0, secs: 8 }, again: { every: 12, most: 3, by: [] } }],
+    who: [
+      ['laststand-0', ARCH.shaman, 0, 0, EL.life], ['laststand-1', ARCH.shieldbearer, 0], ['laststand-2', ARCH.shieldbearer, 0], ['laststand-3', ARCH.swarmer, 0, ROUND_YOU], ['laststand-4', ARCH.caster, 0], ['laststand-5', ARCH.swarmer, 0],
+      ...rising('laststand', 5, 1),
+    ],
+    more: [['laststand-6', ARCH.swarmer, 0], ['laststand-grave-5', ARCH.skeleton, 1]],
+  },
+  {
+    // the dead at the door of a hut, with people in it
+    id: 'hut', at: 'hut', name: 'the hut and the dead', out: 'hut-folk',
+    crews: [{ sees: 9 }, { sees: 10, rises: true, follows: { crew: 0, secs: 6 }, again: { every: 11, most: 2, by: [] } }],
+    who: [
+      ['hut-0', ARCH.skeleton, 0, WORKS], ['hut-1', ARCH.skeleton, 0, WORKS], ['hut-2', ARCH.skeleton, 0, ROUND_YOU], ['hut-3', ARCH.skeleton, 0], ['hut-4', ARCH.skeleton, 0],
+      ...rising('hut', 4, 1),
+    ],
+    more: [['hut-3', ARCH.skeleton, 0], ['hut-grave-4', ARCH.skeleton, 1]],
+  },
+  {
+    // the cult on its way to pray, its priests in the middle. Those who walk last catch up once it has begun
+    id: 'procession', at: 'procession', name: 'the cult\'s procession', crews: [{ sees: 9, walks: 'procession-walk' }, { sees: 9, comes: ['procession-from-0', 'procession-from-1'], follows: { crew: 0, secs: 8 } }],
+    who: [
+      ['procession', ARCH.cultPriest, 0, 0, EL.fire], ['procession', ARCH.cultist, 0], ['procession', ARCH.cultist, 0, ROUND_YOU], ['procession', ARCH.cultBruiser, 0], ['procession', ARCH.cultPriest, 0, 0, EL.life], ['procession', ARCH.cultist, 0],
+      ['procession', ARCH.cultBruiser, 1], ['procession', ARCH.cultist, 1], ['procession', ARCH.cultist, 1, ROUND_YOU],
+    ],
+    more: [['procession', ARCH.cultist, 0], ['procession', ARCH.cultist, 1]],
+  },
 ];
 
 /** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */

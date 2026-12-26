@@ -286,7 +286,7 @@ function bring(w: World, k: number, c: number): void {
   const t = w.trip!, crew = stopOf(w, k).crews[c], at = crew.comes && farFrom(w, crew.comes.map((id) => markerOf(w.def, id)!));
   const missing = comers(w, k, 2, c).filter(({ n }) => !w.bodies.kind.some((kind, i) => kind === KIND.enemy && t.stop[i] === k + 1 && t.place[i] === n && alive(w, i)));
   if (at) { fetch(w, k, at, missing); return; }
-  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; } }
+  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
 }
 /** Is there still somebody at stop k to bring the crew that comes again, or do they need nobody? */
 function brought(w: World, k: number, a: NonNullable<Crew['again']>): boolean {
@@ -786,6 +786,13 @@ function post(w: World, i: number): Post | undefined {
 /** Where one who works keeps hitting what lies there. */
 const log = (w: World, i: number): [number, number] | undefined => (!isShade(w, i) && lurks(w, i) && does(w, i, WORKS) ? spot(w, i) : undefined);
 
+/** Which way what they are at lies, from (x, y): the nearest of the room's markers `<stop>-at-<n>`, or undefined where a stop has none. */
+function workFrom(w: World, k: number, x: number, y: number): number | undefined {
+  let best = Infinity, to: number | undefined;
+  for (const m of k >= 0 && k < STOPS.length ? run(w, `${STOPS[k].id}-at`) : []) { const d = len(m.x - x, m.y - y); if (d < best) { best = d; to = atan2Turns(m.y - y, m.x - x); } }
+  return to;
+}
+
 /** A start part-way: what lies behind it is over. (Whoever comes to the cart by the road has left the camp alone.) */
 const from = (id: string, name: string, done: number, far: number): Checkpoint => ({
   id, name,
@@ -809,7 +816,7 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
-    holdAt: log, restAt: post, standoff: ownGround, target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
+    holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, standoff: ownGround, target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),

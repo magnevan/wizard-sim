@@ -9,8 +9,8 @@
 
 /** `on`: the road itself, the verge up the screen from it (`off` u), the head of a slope on it, the track through the country inside its bend, or its end. `r`: u of ground it takes. */
 export const PLACES = {
-  cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 },
-  ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
+  cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 }, brawl: { on: 'verge', r: 16, off: 11 }, hut: { on: 'verge', r: 17, off: 12 },
+  ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, procession: { on: 'road', r: 24 }, runaways: { on: 'road', r: 24 }, laststand: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
   camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 19 }, dig: { on: 'track', r: 21 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 },
@@ -21,11 +21,15 @@ export const STORIES = {
   // the town's lamps went out, the wagons go another way, and goblins pick over what is left
   lamps: { first: ['cutters', 'callers'], then: ['toll', 'ambush', 'overlook'], late: ['town'], track: ['camp'], end: ['village'] },
   // a goblin chief has taken the road over the rise for his own, and whoever uses it pays
-  chief: { first: ['callers', 'cutters'], then: ['toll'], late: ['overlook'], track: ['camp'], end: ['village'] },
+  chief: { first: ['callers', 'cutters'], then: ['toll', 'brawl'], late: ['overlook'], track: ['camp'], end: ['village'] },
   // somebody has opened the old burying ground, and the dead walk out of it down to the village
   graves: { first: ['diggers'], then: ['march', 'overlook'], late: ['barricade'], track: ['barrow'], end: ['besieged'] },
   // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
-  cult: { first: ['pickets', 'captives'], then: ['captives', 'callers', 'pickets'], late: ['haulers'], track: ['dig'], end: ['taken'] },
+  cult: { first: ['pickets', 'captives'], then: ['captives', 'procession', 'pickets'], late: ['haulers'], track: ['dig'], end: ['taken'] },
+  // goblins catch people on the road and sell them to the sun cult, who need hands
+  bargain: { first: ['brawl'], then: ['captives', 'ambush'], late: ['procession'], track: ['camp', 'dig'], end: ['taken'] },
+  // the dead have come out of the hills, and the goblins who held this road are leaving it with whatever they can carry
+  flight: { first: ['runaways'], then: ['hut', 'laststand'], late: ['laststand', 'hut', 'barricade'], track: ['barrow'], end: ['besieged'] },
 };
 
 /**
@@ -38,6 +42,8 @@ export const ROADS = {
   trip2: { seed: 'trip 28', story: 'graves' },
   trip3: { seed: 'trip 30', story: 'cult' },
   trip4: { seed: 'trip 24', story: 'chief' },
+  trip5: { seed: 'trip 37', story: 'flight' },
+  trip6: { seed: 'trip 2', story: 'bargain' },
 };
 
 /** What a seed's road is about: a story, and one of each it has. `rnd` is the land's own dice. */

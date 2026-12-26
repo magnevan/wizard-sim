@@ -23,11 +23,11 @@ export const LANDS = {
   // high ground: grit and snow, slabs of grey rock all tilted one way, spruces standing in twos and threes
   pass: {
     builders: 'chalk-hills',
-    tree: (r) => (r < 0.42 ? 'setpiece.tree-snowpine' : r < 0.6 ? 'dress.crag' : r < 0.7 ? 'dress.outcrop' : r < 0.8 ? 'dress.lawn-stone' : null),
-    by: (r) => (r < 0.4 ? 'setpiece.tree-snowpine' : r < 0.62 ? 'dress.crag' : r < 0.72 ? 'dress.outcrop' : r < 0.85 ? 'dress.lawn-stone' : null),
+    tree: (r) => (r < 0.24 ? 'setpiece.tree-snowpine' : r < 0.62 ? 'dress.crag' : r < 0.7 ? 'dress.outcrop' : r < 0.8 ? 'dress.lawn-stone' : null),
+    by: (r) => (r < 0.2 ? 'setpiece.tree-snowpine' : r < 0.6 ? 'dress.crag' : r < 0.72 ? 'dress.outcrop' : r < 0.85 ? 'dress.lawn-stone' : null),
     swap: { 'dress.stone-bench': 'dress.bench', 'setpiece.bush-gold': 'dress.lawn-stone', 'setpiece.meadow-flowers': 'dress.lawn-stone' },
     swell: 2.2, road: 5,
-    wood: { pieces: ['setpiece.tree-snowpine', 'dress.crag', 'setpiece.tree-snowpine', 'dress.outcrop', 'dress.lawn-stone'], spacing: 8 },
+    wood: { pieces: ['setpiece.tree-snowpine', 'dress.crag', 'dress.crag', 'dress.outcrop', 'dress.lawn-stone'], spacing: 8 },
   },
 };
 

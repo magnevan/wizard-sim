@@ -90,6 +90,10 @@ export const MOODS: Record<string, Mood> = {
     clouds: 0.35, sheen: 1.3, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0x86cccc, top: 2, depth: 22, max: 0.15 }, glitter: 4.5, dapple: { k: 1, size: 0.8, core: 1, streak: 1.3, width: 1.0, cover: 0.1, pools: 2.4, pave: 0.8, canopy: true, drift: 1 }, contact: 0.8, grade: 3,
     water: { shallow: 0x18d8b0, deep: 0x006f80, sky: 0x3cb8a8 }, lush: 0.8, shadowLift: 0.06, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
+  // open downs at high day: a white sun, a blue sky's fill, so turf in shade goes blue-green and only the tips of the grass are pale
+  downs: { sun: 5.6, sunCol: 0xffe4b8, sunAt: [-42, 33, 15], sky: 0x86aef2, ground: 0x56645a, hemi: 1.15, env: 0.22, bg: 0x2a3340, exposure: 1.02,
+    clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
+    haze: { col: 0xa8cce0, top: 2, depth: 22, max: 0.15 }, glitter: 3, contact: 0.8, shadowLift: 0.08, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
   // a high pass in clear cold: a paler, whiter sun and a strong blue sky, so snow in shade is blue and grit stays grey; no leaf shade to speak of
   mountain: { sun: 5.2, sunCol: 0xffe2bc, sunAt: [-44, 30, 14], sky: 0x8fb2f0, ground: 0x59607a, hemi: 1.25, env: 0.22, bg: 0x2a3146, exposure: 1.05,
     clouds: 0.6, sheen: 0.6, shadow: 4096, lamps: 0.2, carry: 0, carryRange: 0,

@@ -88,9 +88,9 @@ function joined(runs: BankRun[]): BankRun[] {
   return out;
 }
 
-/** The banks' meshes, in `mat` (the meadow's), a tile of the map each. `noise` is smooth, 0 to 1. `rock`: a scarp of bare rock, lit by its true slope. */
+/** The banks' meshes, in `mat` (the meadow's), a tile of the map each. `noise` is smooth, 0 to 1. `rock`: a scarp of bare rock, lit by its true slope, its aRim 1 along its upper edge and its foot for the turf to break (land-look.ts inLandRock). */
 export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, rock = false): THREE.Mesh[] {
-  const tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[] }>(), R = CUT.length + 1;
+  const tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[]; rim: number[] }>(), R = CUT.length + 1;
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
     const m = pts.length - 1, round = m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y;   // (a run closed on its first point is smoothed across it)
@@ -101,14 +101,15 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     });
     for (let i = 0; i + 1 < pts.length; i++) {
       const key = `${Math.floor(pts[i].x / BANK_LOW.tile)},${Math.floor(pts[i].y / BANK_LOW.tile)}`;
-      const t = tiles.get(key) ?? { pos: [], nor: [], idx: [] }; tiles.set(key, t);
+      const t = tiles.get(key) ?? { pos: [], nor: [], idx: [], rim: [] }; tiles.set(key, t);
       const base = t.pos.length / 3;
       for (const q of [i, i + 1]) {
         const p = pts[q], [ox, oy] = way[q], gully = rock ? noise(p.x * 0.8 + 7, p.y * 0.8) - 0.5 : 0, bite = rock ? 1.1 * (noise(p.x * 0.45 + 19, p.y * 0.45) - 0.45) + 0.8 * gully : 0;
         const reach = p.drop * BANK_LOW.reach * (0.75 + 0.75 * noise(p.x * 0.21, p.y * 0.21) + 1.1 * gully);
         // (its brim laps over the slab, whose edge would show as a crack)
         // (and rock is bared back into the turf, by bites)
-        const lap = BANK_LOW.lap + Math.max(0, bite);
+        const lap = BANK_LOW.lap + (rock ? 0.55 : 0) + Math.max(0, bite);
+        t.rim.push(1, 0, ...CUT.slice(1).map((_, k) => (k === CUT.length - 2 ? 1 : 0)));
         t.pos.push(p.x - ox * lap, h * UPM + 0.004, p.y - oy * lap); t.nor.push(0, 1, 0);
         CUT.forEach(([o, z]) => {
           t.pos.push(p.x + ox * reach * o, (h - p.drop + p.drop * z) * UPM + (z === 1 ? 0.004 : 0), p.y + oy * reach * o);
@@ -129,6 +130,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.nor, 3)); g.setIndex(t.idx);
     // (the floors' materials read a uv; the ground's own look goes by the place in the world)
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((t.pos.length / 3) * 2), 2));
+    if (rock) g.setAttribute('aRim', new THREE.Float32BufferAttribute(t.rim, 1));
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bank';
     m.userData.noFade = true;   // (ground: never in the way, so never a fading copy of its material)
     return m;

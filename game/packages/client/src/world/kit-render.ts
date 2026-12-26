@@ -12,6 +12,7 @@ import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, c
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
 import { fallMesh } from './kit-fall';
@@ -46,7 +47,7 @@ import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
-import { bareScarps, inLandRock, rockLean, setLand } from './land-look';
+import { bareScarps, inLandRock, landName, setLand } from './land-look';
 import { type Home, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
@@ -382,7 +383,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|land-.*)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1489,7 +1490,7 @@ let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshS
 /** A land's bared rock along its low steps, and the blocks broken from it: no moss, and no undercut's cool shade. */
 const SCARP_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.2, mossK: 0, warm: [1, 1, 1] };
 let scarpMat: THREE.MeshStandardMaterial | null = null;
-const SCARP_MAT = () => { if (!scarpMat && (scarpMat = brokenRock(SCARP_ROCK))) { inLandRock(scarpMat); scarpMat.side = THREE.DoubleSide; } return scarpMat; };
+const SCARP_MAT = () => { if (!scarpMat && (scarpMat = brokenRock(SCARP_ROCK))) { inLandRock(scarpMat, true); scarpMat.side = THREE.DoubleSide; } return scarpMat; };
 const RAVINE_MAT = () => (ravineMat ??= brokenRock(RAVINE_ROCK)), RIVER_MAT = () => (riverMat ??= brokenRock(RIVER_ROCK));
 function brokenRock(K: typeof SCREE_ROCK): THREE.MeshStandardMaterial | null {
   const cliff = RAW['cliff-rock'] ?? RAW.rock;
@@ -1771,10 +1772,36 @@ function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   }
   const g = screeGeometry(stones, yOf), top = stones[0].r;
   g.scale(1.15, (H / top) * (low ? 1.1 : 1), 1);
-  if (rockLean() && !low) g.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, rockLean(), 0, 0, 0));
   g.computeVertexNormals(); g.computeBoundingSphere();
   const m = new THREE.Mesh(g, mat);
   m.name = 'outcrop'; m.castShadow = m.receiveShadow = true;
+  return m;
+}
+/** Great slabs breaking out of a mountain's ground within w by d u, H tall: all of them tilted one way (their right ends up), the small ones split off beside them. */
+function crag(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
+  if (!lawnRockMat && (lawnRockMat = brokenRock(LAWN_ROCK))) inLandRock(lawnRockMat);
+  if (!lawnRockMat) return null;
+  // (they lean one way over the whole mountain, whichever way the piece was turned as it was set down)
+  const turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
+  if (Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];
+  let k = 0;
+  const h = () => hash2(it.x + ++k * 3.7, it.y - k * 1.9), parts: THREE.BufferGeometry[] = [], n = 3 + Math.floor(h() * 2);
+  const slab = (x: number, z: number, long: number, wide: number, thick: number, tilt: number) => {
+    const pts: THREE.Vector3[] = [];
+    // (a block with its corners broken off, each its own way)
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) for (const cut of [0, 1]) {
+      const c = 0.12 + 0.3 * h();
+      pts.push(new THREE.Vector3(sx * (long / 2) * (cut ? 1 - c : 1), sy * (thick / 2) * (0.85 + 0.3 * h()), sz * (wide / 2) * (cut ? 1 : 1 - c)));
+    }
+    const g = new ConvexGeometry(pts); g.deleteAttribute('uv');
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((h() - 0.5) * 0.2 + 0.15, (h() - 0.5) * 0.35 + 0.3, tilt)));
+    g.computeBoundingBox(); g.translate(x, -g.boundingBox!.min.y - (g.boundingBox!.max.y - g.boundingBox!.min.y) * 0.3, z); parts.push(g);
+  };
+  for (let i = 0; i < n; i++) { const s = i ? 0.45 + 0.35 * h() : 1; slab(((i + 0.5) / n - 0.5) * w * 0.62 + (h() - 0.5) * 0.4, (i ? h() - 0.35 : -0.1) * d * 0.5, H * 1.9 * s, d * 0.55 * s, H * 0.62 * s, 0.5 + (h() - 0.5) * 0.16); }
+  for (let i = 0; i < 9; i++) { const s = 0.16 + 0.3 * h() ** 2; slab((h() - 0.6) * w * 1.25, (h() * 0.8 - 0.1) * d, H * 1.2 * s, H * 0.8 * s, H * 0.45 * s, 0.3 + (h() - 0.5) * 0.4); }
+  const all = mergeGeometries(parts)!; all.rotateY(-turn);
+  const m = new THREE.Mesh(all, lawnRockMat);
+  m.name = 'crag'; m.castShadow = m.receiveShadow = true;
   return m;
 }
 /**
@@ -1809,7 +1836,8 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
-  if (kind === 'outcrop' || kind === 'crag' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
+  if (kind === 'crag') { const o = crag(it, w, d, H); if (o) g.add(o); return g; }
+  if (kind === 'outcrop' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'rockslide') { const o = rockslide(it, w, d, H); if (o) g.add(o); return g; }
   const parts = it.parts ?? {}, stack = k.stack ?? Object.keys(parts);
   if (kind === 'banner') {
@@ -3016,6 +3044,8 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   FALL_LIPS.push(...fallLipsOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(data.land);
+  const painted = RAW[`land-${landName()}`];
+  if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   yield { text: 'cliffs' };
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)

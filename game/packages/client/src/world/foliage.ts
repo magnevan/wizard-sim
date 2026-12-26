@@ -906,7 +906,7 @@ function thornTree(F: Foliage, [x, y, z]: V3, H: number, R: number) {
   for (const [out, h, side, w] of [[0.35, 0.9, 0, 0.52], [0.95, 0.94, 0.38, 0.5], [0.9, 0.86, -0.45, 0.5], [1.5, 0.84, 0.05, 0.52], [1.95, 0.74, -0.2, 0.34], [0.1, 0.76, 0.42, 0.34], [1.35, 0.72, 0.6, 0.32]]) {
     const p = at(R * (out + (r() - 0.5) * 0.14), H * (h + (r() - 0.5) * 0.05), R * (side + (r() - 0.5) * 0.14)), q = R * w * (0.9 + r() * 0.25);
     branch(fork, p, thick * 0.42, 0.3);
-    lobes.push({ c: p, r: [q, q * 0.36, q] });
+    lobes.push({ c: p, r: [q, q * 0.24, q] });
   }
   fill(F, lobes, { pal: 'thorn', sprites: [...CROWN, ...LEAF_ROUND], size: R * 0.15, core: 0.16, density: 0.9, upright: true, aoLo: 0.24, floor: y });
   const [sx, , sz] = at(R * 0.9, 0); F.contact(sx, sz, R * 1.2, R * 0.9, y + 0.012);

@@ -12,7 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
-import { LAND_GLSL, LAND_U, landScarps } from './land-look';
+import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landScarps, ringLong } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
@@ -641,7 +641,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
-  landScarps({ nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, noise: vnoise });
+  landScarps({ nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, dWear, noise: vnoise });
   cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
@@ -655,7 +655,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       const d = s.sd(x, y);
       B[q] = Math.max(B[q], (1 - smooth(-0.1, 0.5 + 0.9 * tall, d)) * (0.55 + 0.45 * tall));
       const g = smooth(-0.3, 0.15, d) * (1 - smooth(ring * 0.6, ring + 0.4, d)) * smooth(0.5, 1.8, dWear[q]);
-      G[q] = Math.max(G[q], g);
+      G[q] = Math.max(G[q], g * ringLong());
     });
   }
   // flowering plants spill their blossoms into the grass round them, thinning out over a couple of metres, so a clump
@@ -947,11 +947,12 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
   }
   return acc;
 }
-// Bare earth at p from its tile t (tile u across): soil 0 for packed, trodden earth, 1 for a field's turned soil;
+${LAND_TILES_GLSL}
+// Bare earth at p from its tile t (tile u across; a land's own bare ground where it has one): soil 0 for packed, trodden earth, 1 for a field's turned soil;
 // damp 0 to 1 darkens and enriches it. Broad swells of value over a few metres, pebbles and grit (clods on soil) at
 // boot scale, the tile's fine grain under them: three scales, as the Codex targets paint it.
 vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
-  vec3 e = grHex(t, p / tile, grDx / tile, grDy / tile);
+  vec3 e = grLand > 0.5 ? landT(grLand < 1.5 ? 2.0 : 0.0, p, 4.5) : grHex(t, p / tile, grDx / tile, grDy / tile);
   e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
@@ -1548,6 +1549,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
           g = grBkColAt(mgUv).rgb / max(mgX.r * 2.0, 0.3) * 0.97;
           g += grSheen * vec3(0.1, 0.085, 0.025) * mgX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vMgRoot, grTime));
         } else g = groundLawn(grLawn, grLawnS, vMgRoot);
+        if (grLand > 1.5 && lwN(vMgRoot * 0.55 + 7.0) < 0.52) discard;   // (and only in tufts here and there)
+        if (grLand > 1.5) g = vec3(0.27, 0.20, 0.085);   // (on the pass what grass there is stands dry over grit and snow)
         // the ground's colour at its root, lifted toward the tips as the painted blades catch the light
         diffuseColor.rgb = g * mix(0.82, 1.5, tx.r) * mix(0.95, 1.08, vMgUv.y);
         diffuseColor.rgb = mix(g * 0.95, diffuseColor.rgb, vMgFade * vMgFade);   // a foot tuft growing in starts as the ground's own colour

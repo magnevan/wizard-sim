@@ -1,6 +1,6 @@
 /** The live game master: its words made into moves, what it reads, and the dev server's hub between it and the pages. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, RHYTHM, STOPS, STOP_PHASE, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, stopsNow, tripSpots, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, RHYTHM, STOPS, STOP_PHASE, T, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, stopsNow, tripSpots, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import { met, readMove, refusal, type GmMove } from '../src/gm/moves';
 import { foesText, playersText } from '../src/gm/ask';
@@ -97,9 +97,15 @@ describe('what the game master reads', () => {
     press(EL.water); press(EL.lightning);
     expect(tally.report().runes).toBe(0);
     expect(tally.report().lowRunes).toEqual(full);
-    press(EL.fire); run(20, HOLD); run(120);
+    press(EL.fire); run(T(RHYTHM.naturalChannel), HOLD); run(120); // (held through its free time: sooner, some of it comes back)
     const p = tally.report();
     expect(p.casts).toBe(1); expect(p.runesBy).toEqual({ fire: 1 }); expect(p.lowRunes.fire).toBeCloseTo(full.fire - 1, 0);
+  });
+
+  it('takes off what a beam let go early gives back', () => {
+    const { tally, run, press } = practice();
+    press(EL.fire); press(EL.fire); run(60, HOLD); run(5);
+    expect(tally.report().runes).toBeGreaterThan(0.4); expect(tally.report().runes).toBeLessThan(1);
   });
 
   it('counts what a held beam takes, though it grows back meanwhile', () => {

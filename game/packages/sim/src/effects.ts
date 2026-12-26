@@ -432,6 +432,8 @@ export function selfHit(w: World, i: number, spec: SpellSpec, on = i): void {
   let any = false;
   for (let k = 0; k < N_EL; k++) if (SELF_TMP[k]) any = true;
   if (any) hitEvent(w, i, applyHit(w, i, SELF_TMP, 0, { scale: 0.6, heal: false, scald: spec.scald, freeze: spec.freeze, source: i, dirX: 0, dirY: 0, push: 0, down: false }), spec.look);
+  // Fire on yourself dries you through, however soaked (after the hit, so it dries you instead of lighting you). Steam's is vapour.
+  if (SELF_TMP[EL.fire - 1] && !SELF_TMP[EL.water - 1]) w.bodies.wet[i] = w.bodies.soak[i] = 0;
 }
 
 // ---- lightning ---------------------------------------------------------------------------------

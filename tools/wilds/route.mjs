@@ -37,6 +37,16 @@ export function evenly(pts, step) {
   return out;
 }
 
+/** A line of points 2 u apart without its dead ends: two of a land's roads can share their last stretch, and joined there they would lead a party in and back out the same way. */
+export function noDeadEnds(pts) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    out.push(pts[i]);
+    for (let j = pts.length - 1; j > i + 6; j--) if (dist(pts[i], pts[j]) < 5) { i = j - 1; break; }
+  }
+  return out;
+}
+
 /** The best road to the big village in this land, as points 2 u apart, or null. */
 export function route(L) {
   const all = [];
@@ -52,7 +62,7 @@ export function route(L) {
   let best = null;
   for (const raw of all) {
     // (the lines are walked from the village out; the trip comes the other way)
-    const even = evenly(raw.filter((p, i) => !i || dist(p, raw[i - 1]) > 0.01), 2);
+    const whole = evenly(raw.filter((p, i) => !i || dist(p, raw[i - 1]) > 0.01), 2), cut = noDeadEnds(whole), even = cut.length < whole.length ? evenly(cut, 2) : whole;
     for (let long = ROUTE.long[0]; long <= ROUTE.long[1]; long += 60) {
       const pts = even.slice(0, long / 2);
       if (pts.length < long / 2) break;

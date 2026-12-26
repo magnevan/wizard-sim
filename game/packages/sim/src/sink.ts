@@ -14,7 +14,7 @@ import { EV, KIND, MAX_SEATS, alive, sinkOf, type World } from './world';
 /** Nothing has come from seat s for a while: no button, no aim, as a seat whose player left plays (net rollback.ts). */
 const away = (w: World, s: number): boolean => sinkOf(w)!.idle[s] >= T(SINK.awayAfter);
 /** Seats with somebody at them. */
-const here = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !away(w, s);
+export const here = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !away(w, s);
 
 /** Will seat d get up by itself: playing alone, on its first fall, and not out yet? */
 export function risesAlone(w: World, d: number): boolean {

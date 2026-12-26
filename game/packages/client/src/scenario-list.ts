@@ -29,6 +29,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: a shaman behind his glass, one hauling a portal open, then two holding a wide one. One Arcane hit undoes it.', room: 'portals', kind: 'sandbox' },
   { id: 'foes', name: 'New enemies', blurb: 'The dead and the sun cult: six in a row, where each fights only once you come near or strike it, then the cult, then the dead. Or start at the goblins with a job: a war drum, a wheel bearer, fire pots, a drummer and a bolt carrier, one at a time and then together.', room: 'foes', kind: 'sandbox' },
   { id: 'wilds', name: 'A camp in the wilds', blurb: 'A trial: a goblin camp cut out of a generated land. Woodcutters by the road, a palisade with two ways in, and everybody busy until they notice you.', room: 'wilds', kind: 'sandbox' },
+  { id: 'wide', name: 'A wide land nobody has walked', blurb: 'A whole land made from a seed: several roads, villages, rivers and camps, and open country between them. A new one each time, and no telling where the trouble is.', card: 'Villages, rivers, camps and open country, new each time. Go where you like.', room: 'land', kind: 'sandbox' },
   { id: 'land', name: 'A road nobody has walked', blurb: 'A land made from a seed: a new one each time. Nobody knows what is on the road, not even whoever built the game.', card: 'A new land each time. Nobody knows what is on the road.', room: 'land', kind: 'sandbox' },
   { id: 'trip', name: 'A trip through the wilds', blurb: 'A trial: a long road through generated land, alone or with friends. Woodcutters, a cart left on the road, a camp in the woods you may pass by, a town that wakes at dusk, and a village at the end.', room: 'trip', kind: 'sandbox' },
   { id: 'trip2', name: 'The second road through the wilds', blurb: 'A trial: another generated land with its own trouble. What waits along the road is yours to find out.', room: 'trip2', kind: 'sandbox' },
@@ -42,11 +43,13 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'sandbox', hidden: true },
 ];
 
-/** The scenario that is a land nobody has walked (lands.ts rolls which), and the ids of the lands themselves. */
-export const ANY_LAND = 'land';
+/** The scenarios that are a land nobody has walked, a road or a wide one (lands.ts rolls which), and the ids of the lands themselves: those of the wide ones begin with `landb1`, which the dealer gives no road. */
+export const ANY_LAND = 'land', ANY_WIDE = 'wide';
+export const rolls = (id: string | null | undefined): boolean => id === ANY_LAND || id === ANY_WIDE;
 export const isLand = (id: string | null | undefined): boolean => /^land[0-9a-f]{8}$/.test(id ?? '');
+export const isWide = (id: string | null | undefined): boolean => isLand(id) && id!.startsWith('landb1');
 /** The scenario with this id, or that plays in this room: one of the list, or a dealt land. */
-export const scenarioNamed = (id: string | null | undefined): Scenario | undefined => (isLand(id) ? { ...SCENARIOS.find((s) => s.id === ANY_LAND)!, id: id!, room: id! } : SCENARIOS.find((s) => s.id === id));
+export const scenarioNamed = (id: string | null | undefined): Scenario | undefined => (isLand(id) ? { ...SCENARIOS.find((s) => s.id === (isWide(id) ? ANY_WIDE : ANY_LAND))!, id: id!, room: id! } : SCENARIOS.find((s) => s.id === id));
 
 /** The scenarios the menu and the landing page offer. */
 export const OFFERED: readonly Scenario[] = SCENARIOS.filter((s) => !s.hidden);

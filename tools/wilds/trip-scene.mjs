@@ -73,7 +73,7 @@ for (const r of ramps) {
 const levelAt = road.map((_, i) => { let v = road.first; for (const r of ramps) if (i > r.i - (r.to < r.from ? 1 : -1) * (LEN / 4)) v = r.to; return v; });
 
 // ---- where the stops are
-const dir = (i) => { const a = road[Math.max(0, i - 4)], b = road[Math.min(last, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+const dir = (i, on = road) => { const a = on[Math.max(0, i - 4)], b = on[Math.min(on.length - 1, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
 const spots = Object.entries(STOPS).map(([id, s]) => {
   const i = stopAt(s), [ux, uy] = dir(i), [x, y] = road[i];
   // off the road means up the screen from it: the fight is then not behind the runes' panel, nor the road's trees in front of it
@@ -119,6 +119,7 @@ const campAt = Math.round(BACK.along * (track.length - 1)), camp = { id: BACK.st
 spots.push(camp); spot[camp.id] = camp;
 /** Where the track goes through the camp's fence, there and back: the way it lies from the camp's middle. */
 const gates = [-1, 1].map((q) => { const p = track[campAt + q * Math.round(camp.r / 2)]; return Math.atan2(p[1] - camp.y, p[0] - camp.x); });
+Object.assign(camp, { track, campAt, gates });
 
 // ---- clearings in the wood beside the road, each with something to find for whoever leaves it (FINDS in places.mjs)
 /** u from the road to a clearing's middle, its size, half the width of the way in, and how many a road has at the most. */
@@ -176,6 +177,7 @@ for (let again = true; again;) { again = false; for (let k = 0; k < N; k++) if (
 for (let pass = 0; pass < 3; pass++) { const was = level.slice(); for (let k = 0; k < N; k++) if (!walk[k] && inner(k)) { const n = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = was[k + a + b * (W + 1)]; n[v] = (n[v] || 0) + 1; } level[k] = +Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; } }
 /** The land's own big village: its houses, its fields, and the ways out of its square. */
 const own = L.sights.find((o) => o.f.id === 'village' && o.spot.place === 1).spot, lanes = own.ways.map((l) => evenly(l, 2));
+hub.own = own;
 // the road itself, trodden earth where people live, and the walls of ground beside a ramp
 for (let k = 0; k < N; k++) {
   if (!walk[k]) continue;
@@ -193,7 +195,9 @@ const flights = [];
     // (the shelf's edge runs on from the head, or a dead-end trench is left beside the ramp; it bends as it leaves the road, so no
     // ruler-straight step crosses the view)
     const bend = clamp((v - 9) / 7, 0, 1) * (5 * Math.sin(across * 0.24 + n * 2.1) + 2 * Math.sin(across * 0.61 + n));
-    if (v > 9 && v < 24 && roadD[k] > 6 && backD[k] > 5 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
+    // (and the ground it holds for ends in a rounded, uneven line: a square's corner reads as a cut in the lawn)
+    const mid = Math.abs(u - LEN / 2) / (LEN / 2 + 10), hem = (0.13 * Math.sin(u * 0.33 + n * 1.7) + 0.1 * Math.sin(across * 0.37 + n)) * clamp((v - 9) / 6, 0, 1);
+    if (v > 9 && mid ** 3 + (v / 25) ** 3 < 1 + hem && roadD[k] > 6 && backD[k] > 5 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)
@@ -291,7 +295,7 @@ const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, 
 const stall = Terrain.mulberry(Terrain.hashSeed(`${seed}/merchant`)), sells = known ? known.merchant ?? -1 : stall() < 0.67 ? Math.floor(stall() * glades.length) : -1;
 // (whose way of building the village has: a road's own, or dealt from the ones that suit this land)
 const builders = known?.look ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
-const say = lay({ builders, halfOf, glades, sells, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs: [hub], roadOf: () => road, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];

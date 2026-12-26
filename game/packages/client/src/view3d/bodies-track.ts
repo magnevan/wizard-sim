@@ -497,7 +497,7 @@ export class BodyTrack {
       if (b.arch[i] === ARCH.carrier) return { move: 'attack0', t: Math.max(Math.min(age, FIST.up), FIST.hit - (all - age)), loop: false };
       return null;
     }
-    const since = b.aiT[i] / 60 - SHOT_S;
+    const since = b.aiT[i] / 60 + (t - w.clock[0] / 60) - SHOT_S;
     if (walks || b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && since < 0)) return null;
     if (b.ai[i] === AI.cooldown && since < last('goblin-boltcart', 'reload')) return { move: 'reload', t: since, loop: false };
     return { move: 'aim', t: t % last('goblin-boltcart', 'aim'), loop: true };

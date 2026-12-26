@@ -416,6 +416,7 @@ export class SoundDirector {
       case 'freeze': this.ask('interaction', x, y, () => composeInteraction('freeze', r), 1, false, 'freeze'); return;
       case 'fizzle':
         if (e.ev === EV.death) {
+          if (e.look === ARCH.bees) return; // (no goblin's cry, and none of their own)
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);

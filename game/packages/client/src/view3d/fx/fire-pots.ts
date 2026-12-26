@@ -24,13 +24,16 @@ export class FirePots {
   readonly group = new THREE.Group();
   private pots: THREE.InstancedMesh | null = null;
   private gone = false;
+  private scene: THREE.Object3D | null = null;
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly v = new THREE.Vector3(); private readonly s = new THREE.Vector3(); private readonly ax = new THREE.Vector3();
 
   constructor(private heightAt: HeightAt) {
     void modelLoader().loadAsync(potUrl).then(({ scene }) => {
+      this.scene = scene;
+      if (this.gone) { this.free(); return; }
       scene.updateMatrixWorld(true);
       scene.traverse((o) => {
-        if (this.gone || this.pots || !(o instanceof THREE.Mesh)) return;
+        if (this.pots || !(o instanceof THREE.Mesh)) return;
         this.pots = new THREE.InstancedMesh((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), o.material as THREE.Material, CAP);
         this.pots.frustumCulled = false; this.pots.castShadow = true; this.pots.count = 0; this.pots.visible = false;
         this.group.add(this.pots);
@@ -53,5 +56,16 @@ export class FirePots {
     if (n) this.pots.instanceMatrix.needsUpdate = true;
   }
 
-  dispose(): void { this.gone = true; this.pots?.geometry.dispose(); this.pots?.dispose(); }
+  /** Lets go of what the file brought: its geometry, material and textures. */
+  private free(): void {
+    this.scene?.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      const mat = o.material as THREE.MeshStandardMaterial;
+      for (const t of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.emissiveMap, mat.aoMap]) t?.dispose();
+      mat.dispose();
+    });
+  }
+
+  dispose(): void { this.gone = true; this.pots?.geometry.dispose(); this.pots?.dispose(); this.free(); }
 }

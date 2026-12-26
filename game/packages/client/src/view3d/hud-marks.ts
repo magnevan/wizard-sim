@@ -105,7 +105,7 @@ export class HudMarks {
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
       if (Number.isNaN(p.x)) continue;
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
-      const wd = b.arch[i] === ARCH.brute && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
+      const wd = (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
       // a Life ward: a thick gold rim round the bar for as long as it is worn, filled or not
       if (more > 0) {

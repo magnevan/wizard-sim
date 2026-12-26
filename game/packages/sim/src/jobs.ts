@@ -58,9 +58,9 @@ export function callHelp(w: World, i: number): void {
   }
   b.slamX[i]++;
   if (seat < 0) return;
-  const out = b.r[i] + 0.5, [x, y] = c.beside ? [b.x[i] + cosTurns(b.face[i]) * out, b.y[i] + sinTurns(b.face[i]) * out] : wayIn(w, i, seat), fetch = w.mode.enemies?.fetch;
+  const [x, y] = c.beside ? [b.x[i], b.y[i]] : wayIn(w, i, seat), fetch = w.mode.enemies?.fetch;
   for (let n = 0; n < c.n + (c.beside ? 0 : wizards - 1); n++) {
-    const a = (n * 0.382) % 1, r = 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat);
+    const a = c.beside ? b.face[i] + n * 0.2 : (n * 0.382) % 1, r = c.beside ? b.r[i] + 0.5 : 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat) && (!c.beside || clearLine(w, b.x[i], b.y[i], px, py, b.team[i]));
     if (fetch) fetch(w, i, c.arch, ok ? px : x, ok ? py : y); else spawnEnemy(w, c.arch, ok ? px : x, ok ? py : y);
   }
 }

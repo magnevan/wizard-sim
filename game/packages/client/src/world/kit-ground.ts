@@ -318,7 +318,7 @@ function homeYards(homes: readonly Home[], f: { nx: number; ny: number; x0: numb
       let d = Infinity;
       for (const pl of h.polys) for (let k = 0; k < pl.length; k++) d = Math.min(d, segDist(x, y, pl[k], pl[(k + 1) % pl.length]));
       // (inside it all is bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
-      if (h.polys.some((pl) => pointIn(x, y, pl))) d = 0;
+      if (h.polys.some((pl) => pointIn(x, y, pl))) d = -1;
       const reach = YARD.wall * (0.15 + 1.35 * smooth(0.38, 0.72, vnoise(x * 0.2 + 21, y * 0.2 + 9)));
       f.patch[q] = Math.max(f.patch[q], (1 - smooth(reach * 0.35, reach, d + (vnoise(x * 1.7, y * 1.7) - 0.5) * 0.5)) * 0.95);
       if (!h.front) continue;

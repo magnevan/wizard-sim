@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
+import { freeFrom, pairs, toStop } from './friend.mjs';
+import { agesBuild, buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
 
 const worktrees = parseWorktrees([
   'worktree C:/Code/toy', 'HEAD a', 'branch refs/heads/main', '',
@@ -47,6 +48,8 @@ test('status paths: plain, renamed, quoted, untracked', () => {
 });
 
 test('how far behind a build is, in one cell', () => {
+  assert.equal(agesBuild('game/content/generated/layouts/court-stones.json'), false);
+  assert.equal(agesBuild('game/packages/sim/src/config.ts'), true);
   assert.equal(formatBehind(null), 'no build');
   assert.equal(formatBehind({ commits: 0, edits: 0 }), 'current');
   assert.equal(formatBehind({ commits: 1, edits: 0 }), '1 commit');
@@ -54,6 +57,8 @@ test('how far behind a build is, in one cell', () => {
   assert.equal(formatBehind({ commits: 0, edits: 2 }), '2 edits');
   assert.equal(formatBehind({ commits: 3, edits: 4 }), '3c+4e');
   assert.equal(formatBehind({ commits: null, edits: 0 }), '?');
+  assert.equal(formatBehind({ commits: 0, edits: 0, lands: true }), 'new lands');
+  assert.equal(formatBehind({ commits: 2, edits: 0, lands: true }), '2 commits');
 });
 
 test('netstat: IPv4 and bracketed IPv6, listening and established', () => {
@@ -115,4 +120,18 @@ test('filter: an unrelated node listener only appears with showAll', () => {
   const args = { listen: [{ addr: '127.0.0.1', port: 9000, pid: 8 }], established: [], procs, worktrees };
   assert.equal(buildRows(args).length, 0);
   assert.equal(buildRows({ ...args, showAll: true }).length, 1);
+});
+
+test('playing with a friend: what stops, which ports, and whether the copies match', () => {
+  const row = (kind, port, worktreePath, more) => ({ kind, ports: [port], worktreePath, created: '2026-12-26T12:00:00Z', project: true, deleted: false, ...more });
+  const rows = [row('host', 5187, 'C:/toy'), row('friend', 4188, 'C:/toy'), row('dev', 5190, 'C:/toy'), row('dev', 5187, 'C:/fire'), row('preview', 4189, 'C:/toy')];
+  assert.deepEqual(toStop(rows, 'C:/toy').map((r) => r.ports[0]), [5187, 4188]);
+  assert.deepEqual(toStop(rows, 'C:/fire').map((r) => r.ports[0]), [5187]);
+  assert.equal(freeFrom(4188, [{ port: 4188 }, { port: 4189 }]), 4190);
+  const w = (build) => [{ path: 'C:/toy', name: 'main', build }];
+  assert.equal(pairs(rows, w({ commits: 0, edits: 0 }))[0].behind, null);
+  assert.equal(pairs(rows, w({ commits: 2, edits: 0 }))[0].behind, '2 commits');
+  assert.equal(pairs(rows, w({ commits: 0, edits: 0, builtAt: Date.parse('2026-12-26T12:30:00Z') }))[0].behind, 'built again since');
+  assert.equal(pairs(rows.slice(1), w({ commits: 0, edits: 0 }))[0].host, null);
+  assert.deepEqual(pairs(rows.slice(2), w(null)), []);
 });

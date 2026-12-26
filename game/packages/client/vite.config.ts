@@ -176,15 +176,17 @@ function gitCommit(): string {
  * far a preview server's build is behind. Worked out on every build, so a watch rebuild stamps its own commit.
  */
 function buildInfo(): Plugin {
+  let builtAt = 0;   // (when it began: a file saved while it runs may have missed it)
   return {
     name: 'build-info', apply: 'build',
+    buildStart() { builtAt = Date.now(); },
     generateBundle() {
       let commit = 'unknown', dirty = false;
       try {
         commit = execSync('git rev-parse HEAD', { cwd: here, encoding: 'utf8', windowsHide: true }).trim();
         dirty = execSync('git status --porcelain --untracked-files=no', { cwd: here, encoding: 'utf8', windowsHide: true }).trim() !== '';
       } catch { /* not a checkout */ }
-      this.emitFile({ type: 'asset', fileName: 'build-info.json', source: `${JSON.stringify({ commit, dirty, builtAt: Date.now() })}\n` });
+      this.emitFile({ type: 'asset', fileName: 'build-info.json', source: `${JSON.stringify({ commit, dirty, builtAt })}\n` });
     },
   };
 }
@@ -287,7 +289,7 @@ function kitGameArt(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), gameMaster(join(here, '../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder(), gameFiles()],
-  define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()) },
+  define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()), __INVITE_AT__: JSON.stringify(process.env.WIZARD_INVITE_AT ?? '') },
   // (the compressed textures, world/tex-ktx2.ts, are files like the PNGs)
   assetsInclude: ['**/*.ktx2'],
   server: { port: 5187 },

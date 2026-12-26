@@ -1,0 +1,85 @@
+/**
+ * Enemies who keep up with somebody who runs (config HUNT), in the modes that have it (mode.ts hunts): they run when you get
+ * away and walk up close, some make for where you will be, a blow follows you until it lands, and who shoots aims ahead of a walker.
+ * Everything follows from where the bodies stand and how they move, so it adds nothing to a world's state.
+ * why: design/2026-12-26-running-is-not-winning
+ */
+import { ARCHETYPES } from './archetypes';
+import { auraRunes, aurasOn } from './auras';
+import { BODY, HUNT } from './config';
+import { EL } from './elements';
+import { len } from './geom';
+import { clearWay } from './nav';
+import { KIND, MAX_SEATS, type World } from './world';
+
+const share = (v: number): number => Math.max(0, Math.min(1, v));
+
+/** The pace enemy i runs at when its target gets away, u/s; 0 for whoever never runs (its run is no faster than its walk). */
+export function runOf(w: World, i: number): number {
+  if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return 0;
+  const a = ARCHETYPES[w.bodies.arch[i]], run = (HUNT.run as Record<string, number>)[a.id] ?? 0;
+  return a.speed > 0 && run > a.speed ? run : 0;
+}
+
+/** Enemy i's pace after body t, `gap` u off, as a multiple of its walk: up to a run when t is far off or walking away from it. */
+export function huntPace(w: World, i: number, t: number, gap: number): number {
+  const run = runOf(w, i), walk = ARCHETYPES[w.bodies.arch[i]].speed;
+  if (!run) return 1;
+  const b = w.bodies, dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy) || 1;
+  const off = (b.vx[t] * dx + b.vy[t] * dy) / d / BODY.walkSpeed;
+  const k = Math.max(share((gap - HUNT.from) / Math.max(0.1, HUNT.full - HUNT.from)), share(off));
+  return 1 + (run / walk - 1) * k;
+}
+
+/** Where enemy i heads off wizard t, who walks past it or away: ahead of them, as far as it takes it to get there. null: it goes straight for them, as for one who comes at it. */
+export function cutSpot(w: World, i: number, t: number, gap: number, speed: number): [number, number] | null {
+  if (t >= MAX_SEATS || gap < HUNT.from || !runOf(w, i) || (i * 0.7548776662) % 1 >= HUNT.cut) return null;
+  const b = w.bodies, s = Math.min(HUNT.ahead, gap / Math.max(1, speed));
+  const v = len(b.vx[t], b.vy[t]), dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i];
+  if (v < BODY.walkSpeed * 0.4 || b.vx[t] * dx + b.vy[t] * dy < -0.3 * v * len(dx, dy)) return null;
+  const x = b.x[t] + b.vx[t] * s, y = b.y[t] + b.vy[t] * s;
+  return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
+}
+
+/** How far ahead of wizard t a shot that leaves in `waits` s and flies at `v` u/s is aimed, u: over as much of their walk as it takes to get there. */
+export function leadOf(w: World, i: number, t: number, waits: number, v: number): [number, number] {
+  if (!w.mode.hunts || t >= MAX_SEATS || w.bodies.kind[i] !== KIND.enemy) return [0, 0];
+  const b = w.bodies, s = HUNT.lead * (waits + len(b.x[t] - b.x[i], b.y[t] - b.y[i]) / v);
+  return [b.vx[t] * s, b.vy[t] * s];
+}
+
+/** Slower than this, u/s, nobody is walking: what friction leaves of a walk never quite ends. */
+const STANDS = 0.1;
+/** How fast wizard s walks into enemy e, u/s, and it into them. */
+function closing(w: World, s: number, e: number): [mine: number, its: number] {
+  const b = w.bodies, dx = b.x[e] - b.x[s], dy = b.y[e] - b.y[s], d = len(dx, dy) || 1;
+  const mine = (b.vx[s] * dx + b.vy[s] * dy) / d, its = -(b.vx[e] * dx + b.vy[e] * dy) / d;
+  return [mine > STANDS ? mine : 0, its > STANDS ? its : 0];
+}
+
+/** Does wizard s wear Bulldoze, their own or a friend's (an aura with Earth in it)? Nobody holds them up: walking into enemies shoves them aside. */
+const bulldozes = (w: World, s: number): boolean => w.seats.aura[s] > 0 && aurasOn(w, s).some((k) => auraRunes(w, k, EL.earth) > 0);
+
+/**
+ * How wide enemy e is in the way of wizard s who walks into it, u from its middle: as wide as it is drawn (Archetype.space), but never
+ * so wide that its own blow falls short. Its radius for anybody else and for a Bulldoze, and once it lies on the ground.
+ */
+export function barsAt(w: World, s: number, e: number): number {
+  const b = w.bodies, a = ARCHETYPES[b.arch[e]], r = b.r[e];
+  if (!w.mode.hunts || !a.space || b.kind[s] !== KIND.wizard || b.down[e] > 0 || closing(w, s, e)[0] <= 0 || bulldozes(w, s)) return r;
+  return r + Math.max(0, Math.min(a.space, r + a.reach - 0.1) - r) * HUNT.hold;
+}
+
+/**
+ * How much of an overlap wizard s gives when they and enemy e meet, 0..1: all of it if they walked into it, none if it walked into
+ * them, half when neither did. Past its radius (barsAt) only they give. A heavy one never gives way; one that lies on the ground does.
+ * Under Bulldoze it is the enemy who gives all of it, and a heavy one half.
+ */
+export function wizardGives(w: World, s: number, e: number): number {
+  const b = w.bodies;
+  if (!w.mode.hunts || b.down[e] > 0) return 0.5;
+  if (bulldozes(w, s)) return ARCHETYPES[b.arch[e]].heavy ? 0.5 : 0;
+  if (len(b.x[e] - b.x[s], b.y[e] - b.y[s]) >= b.r[s] + b.r[e]) return 1;
+  const [mine, its] = closing(w, s, e), all = ARCHETYPES[b.arch[e]].heavy ? 1 : mine + its > 0 ? mine / (mine + its) : 0.5;
+  return 0.5 + (all - 0.5) * HUNT.hold;
+}

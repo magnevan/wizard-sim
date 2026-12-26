@@ -636,6 +636,28 @@ add('fan', {
   edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
 });
 
+// ---- Running from enemies ----
+add('hunt', {
+  'run.swarmer': { text: 'Top speed (u/s) of goblins when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:swarmer', works: 'hunt.from hunt.full enemy.swarmer.speed body.walkSpeed' },
+  'run.skeleton': { text: 'Top speed (u/s) of skeletons when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:skeleton', works: 'hunt.from hunt.full enemy.skeleton.speed body.walkSpeed' },
+  'run.cultist': { text: 'Top speed (u/s) of cultists when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:cultist', works: 'hunt.from hunt.full enemy.cultist.speed body.walkSpeed' },
+  'run.shade': { text: 'Top speed (u/s) of shades when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:shade', works: 'hunt.from hunt.full enemy.shade.speed body.walkSpeed' },
+  'run.imp': { text: 'Top speed (u/s) of fire imps when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:imp', works: 'hunt.from hunt.full enemy.imp.speed body.walkSpeed' },
+  'run.bees': { text: 'Top speed (u/s) of bees when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:bees', works: 'hunt.from hunt.full enemy.bees.speed body.walkSpeed' },
+  'run.grabber': { text: 'Top speed (u/s) of grabbers when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:grabber', works: 'hunt.from hunt.full enemy.grabber.speed body.walkSpeed' },
+  'run.cult-bruiser': { text: 'Top speed (u/s) of cult bruisers when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:cult-bruiser', works: 'hunt.from hunt.full enemy.cult-bruiser.speed body.walkSpeed' },
+  'run.brute': { text: 'Top speed (u/s) of brutes when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:brute', works: 'hunt.from hunt.full enemy.brute.speed body.walkSpeed' },
+  'run.dead-knight': { text: 'Top speed (u/s) of dead knights when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:dead-knight', works: 'hunt.from hunt.full enemy.dead-knight.speed body.walkSpeed' },
+  'run.carrier': { text: 'Top speed (u/s) of brutes with a rider when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:carrier', works: 'hunt.from hunt.full enemy.carrier.speed body.walkSpeed' },
+  from: { text: 'How far off (u) enemies break into a run. If you walk away they run sooner.', reach: 'in:hunts enemy', works: 'hunt.full' },
+  full: { text: 'How far off (u) they are at top speed.', reach: 'in:hunts enemy', works: 'hunt.from' },
+  cut: { text: 'Share of runners who head for where you are going instead of where you are. 0 = all chase.', reach: 'in:hunts enemy', works: 'hunt.ahead' },
+  ahead: { text: 'How far ahead (s of your walk) they cut you off at most.', reach: 'in:hunts enemy', works: 'hunt.cut' },
+  lunge: { text: 'How fast an enemy follows you while it winds up a blow, as a share of its run. 0 = it stands still to swing. 1 = a goblin lands it even on somebody who runs straight away, 0.75 = only on who runs across.', reach: 'in:hunts enemy', works: 'body.walkSpeed' },
+  lead: { text: 'How far ahead of a walking wizard archers and priests aim. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
+  hold: { text: 'How well enemies block your way. 0 = you shoulder them aside, 1 = you have to go round.', reach: 'in:hunts enemy' },
+});
+
 // ---- Going down ----
 add('tired', {
   travel: { text: 'How far (u) a party walks on before that alone wears it out completely. Higher = you tire more slowly.', reach: 'in:tired you', works: 'tired.ring tired.casts tired.from tired.exhausted' },

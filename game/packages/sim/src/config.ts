@@ -465,6 +465,18 @@ export const BODY = {
  */
 export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look: 2.5, eyes: 2.5, uneven: 0.12, weave: 11, settle: 25, edge: 0.45, fit: 6, keep: 1.5, ring: 3.4, detour: 8, pack: 3, lurk: 4, turns: 10, rush: 1.3 };
 
+/**
+ * What makes running no way to win by itself, where a mode has it (mode.ts hunts; hunt.ts): the pace each kind runs at when you get
+ * away, u/s (its own walk up close), from how far off it starts to run (u) and where it is at full pace. `cut` of them make for where you will be,
+ * at most `ahead` s of your walk on, instead of for you. A blow follows you at `lunge` of the runner's pace until it lands. Who shoots
+ * aims `lead` of the way ahead of a walker. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
+ * why: design/2026-12-26-running-is-not-winning
+ */
+export const HUNT = {
+  run: { swarmer: 5.8, skeleton: 5.6, cultist: 5.5, shade: 6, imp: 5.8, bees: 5.6, grabber: 5, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2 },
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, lead: 0.8, hold: 1,
+};
+
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
   /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); and how far from him at the least. */

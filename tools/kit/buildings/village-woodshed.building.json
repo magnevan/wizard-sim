@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "name": "village-woodshed",
+ "cell": 1.2,
+ "notes": "A small lean-to open along its front, for firewood or beside a wall. Its roof falls toward the back. A plain shape with no stonework of its own: it takes its walls, roof and windows from the look it stands in (tools/kit/looks).",
+ "volumes": [
+  {"id":"v1","name":"lean-to","poly":[[-1.75,-0.9167],[1.75,-0.9167],[1.75,0.9167],[-1.75,0.9167]],"base":0,"top":2.1,"roof":{"kind":"shed","pitch":24,"axis":"x","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"arcade":{"walls":[2],"bay":2.0,"pier":0.3,"thick":0.3,"spring":2.3,"head":"flat"}}
+ ]
+}

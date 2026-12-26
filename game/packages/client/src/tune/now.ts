@@ -25,7 +25,7 @@ export const ago = (steps: number): string => {
 export function usesOf(w: World, seat: number): Uses {
   const own = w.mode.regen?.(w, seat), survive = w.run !== null, campregen = !survive && own === CAMPAIGN.regen;
   return {
-    survive, campregen, ownregen: !campregen, hardy: w.mode.wizardHp !== undefined, storm: isHarbor(w), tired: w.tired !== null,
+    survive, campregen, ownregen: !campregen, hardy: w.mode.wizardHp !== undefined, storm: isHarbor(w), hunts: !!w.mode.hunts, tired: w.tired !== null,
     waves: w.enc.state[0] !== PHASE_ENC.off && w.battery === null && !survive,
     // a possessed defence draws on the Fire pool too
     firepool: (w.mode.runeMax === undefined && w.party === null) || w.battery !== null, ownstyle: !survive, rally: rallyOf(w) !== null, sink: sinkOf(w) !== null,

@@ -9,7 +9,7 @@ cssclasses:
 
 | Enemy | Role in a fight |
 | --- | --- |
-| Goblin | Melee swarmer that rewards hitting several enemies at once. A pack fans out round you ([why](../decisions/design/2026-12-23-goblins-fan-out.md)). |
+| Goblin | Melee swarmer that rewards hitting several enemies at once. A pack fans out round you ([why](../decisions/design/2026-12-23-goblins-fan-out.md)). On the roads through the wilds every melee enemy also runs after you, some cut you off, and none can be shouldered aside ([why](../decisions/design/2026-12-26-running-is-not-winning.md)). |
 | Brute | Durable enemy that marks a spot and sends a ground shockwave through it. |
 | Shieldbearer | Frontal guard that rewards flanking. |
 | Archer | Keeps its distance and fires a bolt from behind the front line when it can find cover. |

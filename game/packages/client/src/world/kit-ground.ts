@@ -167,6 +167,10 @@ const segDist = (px: number, py: number, a: readonly number[], b: readonly numbe
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
+/** TRIAL (relief.ts): this land is settled and drawn with relief. */
+const RELIEF = (): boolean => !!settledLand() && Number(new URLSearchParams(location.search).get('relief') ?? 0) > 0;
+/** The tussocks grown last (marginGrass): x, y and radius in u; the relief raises a hump under each. */
+export const TUSSOCKS: [number, number, number][] = [];
 export type Scree = { x: number; y: number; h: number; r: number; seed: number };
 let SCREE: Scree[] = [];
 /** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
@@ -245,9 +249,9 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
   // the fallen stones: at each spot along a face's foot, now and then a boulder with smaller stones round it, set where
   // it lands on clear lawn
   const cellAt = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
-  const clear = (x: number, y: number, r: number, low: number) => {
+  const clear = (x: number, y: number, r: number, low: number, off = 0.8) => {
     const q = cellAt(x, y);
-    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + 0.8 && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
+    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + off && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
   };
   const lerp = (r: number[], t: number) => r[0] + (r[1] - r[0]) * t;
   for (const f of faces) {
@@ -270,6 +274,15 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
         if ((sx - px) * sp.out[0] + (sy - py) * sp.out[1] < front - 0.1 || !clear(sx, sy, r, low)) continue;
         SCREE.push({ x: sx, y: sy, h: f.low, r, seed: hs(18 + k) });
       }
+    }
+  }
+  // stones half sunk in the turf of a settled land: thicker along its roads, where they were thrown clear, a few out in the meadow
+  if (RELIEF()) for (let y = y0 + 2; y < y0 + ny * CELL - 2; y += 4.5) for (let x = x0 + 2; x < x0 + nx * CELL - 2; x += 4.5) {
+    const hs = (k: number) => hash(x * 1.37 + k * 7.1, y * 2.11 - k * 3.3), bx = x + (hs(1) - 0.5) * 4, by = y + (hs(2) - 0.5) * 4, q = cellAt(bx, by); if (q < 0) continue;
+    const near = smooth(4.5, 1.5, dWear[q]) , low = top[q]; if (hs(0) > 0.05 + 1.1 * near * vnoise(bx * 0.07 + 5, by * 0.07)) continue;
+    for (let k = 0, n = 1 + Math.floor(hs(3) * 3); k < n; k++) {
+      const r = k ? 0.18 + 0.2 * hs(5 + k) : 0.36 + 0.6 * hs(4) ** 2, a = hs(9 + k) * 6.283, sx = bx + (k ? Math.cos(a) * (0.7 + 0.5 * hs(13 + k)) : 0), sy = by + (k ? Math.sin(a) * (0.7 + 0.5 * hs(13 + k)) : 0);
+      if (clear(sx, sy, r, low, 0.15)) SCREE.push({ x: sx, y: sy, h: low - 0.12 * r, r, seed: hs(17 + k) });
     }
   }
   // each stone sits in the ground: shade and damp earth tight round its foot, a little long grass grown up round it
@@ -848,7 +861,10 @@ vec3 grPushAt(vec2 p) {
   return o;
 }
 `;
+/** TRIAL (?grass=): 0 as it is, 1 edge grass that sinks into the lawn, 2 the lawn painted with the standing tufts, 3 standing grass all over, 4 thin layers, 5 = 1 and 2 with taller stretches. */
+export const GTRY = typeof location === 'undefined' ? 0 : Number(new URLSearchParams(location.search).get('grass') ?? 0);
 export const GROUND_GLSL = `
+#define GTRY ${GTRY}
 ${PUSH_GLSL}
 uniform float grLush, grCountry, grBn, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
@@ -951,6 +967,30 @@ vec2 grBomb(vec2 p, float cell, float row0, float rows, float size, float dens, 
     vec2 cuv = (vec2(col, 3.0 - row) + clamp(uv, 0.01, 0.99)) / 4.0;
     vec4 tx = textureGrad(grTuft, cuv, gx * fl / sc / 4.0, gy / sc / 4.0 * 0.72);
     acc = vec2(mix(acc.x, tx.r, tx.a), acc.y + tx.a * (1.0 - acc.y));
+  }
+  return acc;
+}
+// TRIAL: how a tuft is shaded, standing or painted, one rule for both: v 0 at its foot to 1 at its tips, g the sheet's grey
+float tfK(float g, float v) { return mix(0.82, 1.42, g) * mix(0.62, 1.12, smoothstep(0.0, 0.75, v)); }
+// how tall the grass stands at p, 0 cropped to 1 rank (the CPU's tallAt is the same)
+// (a hash without sin, so the processor's copy agrees)
+float tfH(vec2 q) { vec3 a = fract(vec3(q.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+float tfN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(tfH(i), tfH(i + vec2(1.0, 0.0)), f.x), mix(tfH(i + vec2(0.0, 1.0)), tfH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float tfTall(vec2 p) { return smoothstep(0.38, 0.72, tfN(p * 0.16 + 31.0) * 0.7 + tfN(p * 0.43 + 11.0) * 0.3); }
+// the standing tufts as the camera sees them, laid flat: far to near, nearer over farther. x: the shade, y: covered
+vec2 grFans(vec2 p, float dens, vec3 pu) {
+  const float C = 0.44; vec2 i = floor(p / C), acc = vec2(0.55, 0.0);
+  for (int dy = -1; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) {
+    vec2 c = i + vec2(float(dx), float(dy)); if (lwH(c + 9.1) > dens) continue;
+    vec2 foot = (c + 0.1 + 0.8 * lwH2(c + 1.0)) * C; float tl = tfTall(foot);
+    float w = mix(0.5, 0.85, tl) * (0.8 + 0.4 * lwH(c + 4.4)), h = w * (0.7 + 0.3 * lwH(c + 5.9));
+    vec2 d = p - foot; float v = -d.y * 0.72 / h; if (v < 0.0 || v > 1.0) continue;   // (a card leans back with the camera, so on the ground it reaches its height over sin 46 degrees)
+    d.x -= pu.x * 0.45 * v * v * h;
+    float u = d.x / w + 0.5; if (u < 0.0 || u > 1.0) continue; if (lwH(c + 2.2) > 0.5) u = 1.0 - u;
+    float row = lwH(c + 2.7) < 0.35 + 0.4 * tl ? 2.0 : floor(lwH(c + 7.7) * 2.0), col = floor(lwH(c + 6.3) * 4.0);
+    vec4 tx = textureGrad(grTuft, (vec2(col, 3.0 - row) + clamp(vec2(u, 0.1 + v * 0.85), 0.01, 0.99)) / 4.0, vec2(grDx.x / w, -grDx.y * 0.6 / h) / 4.0, vec2(grDy.x / w, -grDy.y * 0.6 / h) / 4.0);
+    float a = smoothstep(0.35, 0.6, tx.a);
+    acc = vec2(mix(acc.x, tfK(tx.r, v) * mix(0.93, 1.07, lwH(c + 3.6)), a), max(acc.y, a));
   }
   return acc;
 }
@@ -1359,6 +1399,11 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     b = vec2(mix(b.x, b3.x, b3.y), b.y + b3.y * (1.0 - b.y));
     // between tufts the ground is the darker underside of the lawn; a tuft takes the lawn's colour at its own value
     grTuftK = mix(0.82, mix(0.7, 1.4, b.x), b.y);
+    #if GTRY == 2 || GTRY == 5
+    { vec2 fb = grFans(p, 0.92 * (1.0 - smoothstep(0.1, 0.7, bare)), pu); grTuftK = mix(mix(0.6, grTuftK, smoothstep(0.1, 0.7, bare)), fb.x, fb.y); }
+    #elif GTRY == 4
+    grTuftK = 0.5;
+    #endif
     c *= grTuftK;
   }
   #endif
@@ -1559,9 +1604,9 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, GROUND_U, CACHE_U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; uniform float grTime, grWind;
-      ${PUSH_GLSL}
+    sh.vertexShader = (GTRY ? (new URLSearchParams(location.search).has('nogold') ? '' : '#define CL_LAWN_CARD\n') + 'varying vec2 vMgLie;\n' : '') + sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; ${GTRY ? 'attribute vec2 aTilt; varying float vMgLay;' : 'uniform float grTime, grWind;'}
+      ${GTRY ? GROUND_GLSL : PUSH_GLSL}
       ${CACHE_GLSL}
       // the lawn's colour at a root, near enough to tell how dark it is (the ground cache's where it holds the meadow, as for the colour below; else a lawn's middle green)
       vec3 mgGround(vec2 p) { vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0); return uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9 ? grBkColAt(uv).rgb : vec3(0.09, 0.14, 0.02); }
@@ -1572,7 +1617,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         float e = 0.42 + 0.3 * sin(al * 0.21 - t * 0.83 + 1.4 * sin(ac * 0.13 + t * 0.11)) + 0.26 * sin(al * 0.078 - t * 0.31 + ac * 0.05 + 1.7)
                 + 0.14 * sin(al * 0.47 - t * 1.57 + ac * 0.29);
         e = clamp(e, 0.0, 1.0); return e * e; }`)
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <beginnormal_vertex>', GTRY ? 'vec2 mgSt = 3.6 * grSettledAt(aRoot.xz).xy; mgSt /= 1.0 + 2.0 * length(mgSt); mgSt -= aTilt; vec3 objectNormal = normalize(vec3(-mgSt.x, 1.0, -mgSt.y));' : 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `
         // aFan: width u, height u, sprite (row * 4 + column; negative: mirrored)
         vec3 mgR = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
@@ -1588,17 +1633,49 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         float mgS = 1.0;
         ${feet ? 'vMgFade = aFade; mgS = aFade; mgH *= mgS; mgB *= mgS;' : 'mgH *= 1.0 - 0.55 * mgP.z; vMgFade = 1.0;'}
         vec3 transformed = aRoot + mgR * (aCorner.x * aFan.x * mgS + mgB) + mgU * mgH + vec3(mgP.x, 0.0, mgP.y) * aCorner.y * aCorner.y * aFan.y * 0.6;
+        ${GTRY ? 'vMgLay = 0.0; if (aFan.z > 90.0) { vMgLay = aFan.z - 100.0; transformed = aRoot + vec3(aCorner.x * aFan.x, vMgLay * aFan.y, (0.5 - aCorner.y) * aFan.x); }' : ''}
+        ${GTRY ? 'vMgLie = aRoot.xz + vec2(transformed.x - aRoot.x, -aCorner.y * aFan.y / 0.72);' : ''}
         float sp = abs(aFan.z); vMgCol = sp;
         vMgUv = vec2(aFan.z < 0.0 ? 0.5 - aCorner.x : 0.5 + aCorner.x, aCorner.y);
-        vMgRoot = aRoot.xz;`);
+        vMgRoot = ${GTRY ? 'aFan.z > 90.0 ? transformed.xz : ' : ''}aRoot.xz;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       #define GR_NO_FLOWERS
       #define GR_CARD
       ${GROUND_GLSL}
       ${CACHE_GLSL}
       uniform sampler2D grLawn; uniform float grLawnS;
-      varying vec3 vMgL; varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;`)
-      .replace('#include <map_fragment>', `{
+      varying vec3 vMgL; varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade; ${GTRY ? 'varying float vMgLay; varying vec2 vMgLie;' : ''}
+      vec3 tfSheen(vec2 p, float b) { return grSheen * vec3(0.1, 0.085, 0.025) * b * (0.45 + 0.55 * min(1.0, grWind) * grGust(p, grTime)); }
+      vec3 tfGround(vec2 r) {
+        // the lawn's colour a pace in from the worn earth: the grass there is the meadow's own, not a shade of its own
+        vec2 p = r;
+        for (int k = 0; k < 2; k++) { vec2 g = vec2(grBand(p + vec2(0.7, 0.0), 0.0).r - grBand(p - vec2(0.7, 0.0), 0.0).r, grBand(p + vec2(0.0, 0.7), 0.0).r - grBand(p - vec2(0.0, 0.7), 0.0).r);
+          p -= g / max(length(g), 0.05) * 0.9 * smoothstep(0.4, 0.55, grBand(p, 0.0).r); }
+        vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0);
+        if (uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9) return grBkColAt(uv).rgb / max(x.r * 2.0, 0.3) + tfSheen(p, x.b);
+        return groundLawn(grLawn, grLawnS, p);
+      }`)
+      .replace('#include <map_fragment>', GTRY ? `{
+        grDx = dFdx(vMgRoot); grDy = dFdy(vMgRoot);
+        if (vMgCol > 90.0) {
+          float tl = tfTall(vMgRoot), top = mix(0.45, 1.0, tl) * (1.0 - smoothstep(0.3, 0.45, grBand(vMgRoot, 0.0).r)) * (1.0 - smoothstep(0.35, 0.5, max(abs(vMgUv.x - 0.5), 0.0) * 0.0));
+          vec2 q = (vMgRoot - vec2(0.22, -0.1) * vMgLay * vMgLay) / 0.13, ic = floor(q), best = vec2(9.0, 0.0);
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = ic + vec2(float(x), float(y)), r = c + 0.15 + 0.7 * lwH2(c) - q; float hh = top * (0.45 + 0.55 * lwH(c + 3.3)), d = length(r) - 0.62 * (1.0 - vMgLay / max(hh, 0.01)); if (d < best.x) best = vec2(d, lwH(c + 8.1)); }
+          if (best.x > 0.0) discard;
+          diffuseColor.rgb = tfGround(vMgRoot) * mix(0.5, 1.5, vMgLay) * mix(0.85, 1.15, best.y);
+        } else {
+        float sp = floor(vMgCol + 0.5), col = mod(sp, 4.0), row = floor(sp / 4.0);
+        vec4 tx = texture2D(grTuft, (vec2(col, 3.0 - row) + clamp(vec2(vMgUv.x, 0.1 + vMgUv.y * 0.85), 0.01, 0.99)) / 4.0);
+        diffuseColor.a = clamp((tx.a - 0.45) / max(fwidth(tx.a), 0.0001) + 0.5, 0.0, 1.0);
+        if (diffuseColor.a < 0.02) discard;
+        diffuseColor.rgb = tfGround(vMgRoot) * tfK(tx.r, vMgUv.y) * mix(0.93, 1.07, lwH(vMgRoot));
+        // its foot is the painted lawn it stands before, so it rises out of it with no line of its own
+        #if GTRY == 5
+        { vec2 uv = grBkUv(vMgLie); if (uv.x >= 0.0) { vec4 x = grBkAuxAt(uv); if (x.g < 0.1 && x.a > 0.9 && grBand(vMgLie, 0.0).r < 0.5) diffuseColor.rgb = mix(grBkColAt(uv).rgb + tfSheen(vMgLie, x.b), diffuseColor.rgb, smoothstep(0.05, 0.6, vMgUv.y)); } }
+        #endif
+        diffuseColor.rgb = mix(tfGround(vMgRoot) * 0.8, diffuseColor.rgb, vMgFade * vMgFade);
+        }
+      }` : `{
         float sp = floor(vMgCol + 0.5), col = mod(sp, 4.0), row = floor(sp / 4.0);
         // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot
         vec2 suv = vec2(vMgUv.x, 0.1 + vMgUv.y * 0.85);
@@ -1625,7 +1702,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-5' : 'margin-grass-9'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-5' : 'margin-grass-9'}-bk-${GROUND_VER}-${GTRY}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
@@ -1679,6 +1756,7 @@ export function marginGrass(): THREE.Group | null {
   if (!F || !GROUND_U.grTuftOn.value) return null;
   const roots: number[] = [], fans: number[] = [];
   const step = 0.4;   // u: candidate spacing
+  const trial = RELIEF(); TUSSOCKS.length = 0;
   // a lawn cell beside q at about q's height (so grass can step over onto flat paving, not up a terrace's face)
   const lawnBeside = (i: number, j: number, q: number) => {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1729,6 +1807,15 @@ export function marginGrass(): THREE.Group | null {
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
     const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)
     const headland = F.dSoil[q] > 0.05 && F.dSoil[q] < 0.9;          // uncut tufts round a field's soil
+    // a settled path's edge: nobody treads there, so the grass stands tall and leans in over the bare earth
+    const beside = trial && F.lawn[q] === 1 && F.R[q] < 0.35 && [-2, 2, -2 * F.nx, 2 * F.nx, -1, 1, -F.nx, F.nx].some((k) => F.R[q + k] > 0.42);
+    const lush = vnoise(jx * 0.23 + 31, jy * 0.23);   // (rank in one stretch, cropped or gone in the next: never a hedge)
+    if (beside && hash(jx * 1.9, jy * 2.7) < smooth(0.3, 0.75, lush) * 0.9) {
+      const w = (0.42 + 0.75 * smooth(0.35, 0.85, lush) * (0.5 + 0.5 * hash(jx, jy + 9.0))), back = 1.1 * hash(jx + 6.1, jy) ** 2, sp = (hash(jx + 5.5, jy) < 0.6 ? 2 : 0) * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
+      const gx = F.R[q + 2] - F.R[q - 2], gy = F.R[q + 2 * F.nx] - F.R[q - 2 * F.nx], gl = Math.hypot(gx, gy) || 1;
+      roots.push(jx - (gx / gl) * back, F.top[q] * UPM, jy - (gy / gl) * back); fans.push(w, w * (0.75 + 0.6 * hash(jx + 4.0, jy)), hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+      continue;
+    }
     if (!verge && !shoulder && !foot && !headland) continue;
     // broken into irregular runs with gaps (thinner over the edge)
     if (vnoise(jx * 0.55, jy * 0.55) < (over ? 0.55 : foot ? 0.32 : 0.4)) continue;
@@ -1742,6 +1829,55 @@ export function marginGrass(): THREE.Group | null {
     const sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
     roots.push(jx, F.top[q] * UPM, jy);
     fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+  }
+  if (new URLSearchParams(location.search).has('still') && !GTRY) { const sz = GROUND_U.grS.value, near = new URLSearchParams(location.search).get('kitnear')!.split(',').map(Number), cx = (near[0] + near[2]) / 2 + sz.x / 2 + F.x0, cy = (near[1] + near[3]) / 2 + sz.y / 2 + F.y0; let n = 0, area = 0; for (let i = 0; i < roots.length; i += 3) if (Math.abs(roots[i] - cx) < 25 && roots[i + 2] > cy - 20 && roots[i + 2] < cy + 12) { n++; area += fans[i] * fans[i + 1]; } console.error(`[grass] now: about ${n} quads in view, area ${(area / (50 * 32 * 0.72)).toFixed(2)} screens`); }
+  if (GTRY) {
+    // the shader's own noise, so what stands and what is painted are tall in the same places
+    const fr = (v: number) => v - Math.floor(v), H = (x: number, y: number) => { let a = fr(x * 0.1031), b = fr(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return fr((a + b) * c); };
+    const N = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v; };
+    const tallAt = (x: number, y: number) => smooth(0.38, 0.72, N(x * 0.16 + 31, y * 0.16 + 31) * 0.7 + N(x * 0.43 + 11, y * 0.43 + 11) * 0.3);
+    const near = new URLSearchParams(location.search).get('kitnear')?.split(',').map(Number), sz = GROUND_U.grS.value;
+    // u from bare earth (or paving), over the lawn
+    const far = new Float32Array(F.nx * F.ny).fill(99);
+    for (let q = 0; q < far.length; q++) if (F.R[q] > 0.55 || !F.lawn[q]) far[q] = 0;
+    for (let q = F.nx + 1; q < far.length; q++) far[q] = Math.min(far[q], far[q - 1] + CELL, far[q - F.nx] + CELL, far[q - F.nx - 1] + CELL * 1.41, far[q - F.nx + 1] + CELL * 1.41);
+    for (let q = far.length - F.nx - 2; q >= 0; q--) far[q] = Math.min(far[q], far[q + 1] + CELL, far[q + F.nx] + CELL, far[q + F.nx + 1] + CELL * 1.41, far[q + F.nx - 1] + CELL * 1.41);
+    if (GTRY !== 2) { roots.length = 0; fans.length = 0; }
+    const st = GTRY === 4 ? 0.8 : 0.44, LAY = 8; let seen = 0;
+    for (let y = F.y0 + 1; y < F.y0 + F.ny * CELL - 1; y += st) for (let x = F.x0 + 1; x < F.x0 + F.nx * CELL - 1; x += st) {
+      if (near && (x - F.x0 - sz.x / 2 < near[0] || x - F.x0 - sz.x / 2 > near[2] || y - F.y0 - sz.y / 2 < near[1] || y - F.y0 - sz.y / 2 > near[3])) continue;
+      if (GTRY === 2) break;
+      const jx = GTRY === 4 ? x : x + (hash(x, y) - 0.5) * st, jy = GTRY === 4 ? y : y + (hash(y + 3.1, x) - 0.5) * st;
+      const q = Math.floor((jy - F.y0) / CELL) * F.nx + Math.floor((jx - F.x0) / CELL);
+      if (!F.lawn[q] || F.R[q] > 0.45 || F.walled[q] || SCREE_CELLS[q] || F.soil[q] > 0.4 || F.coped?.[q]) continue;
+      if (GTRY === 4) { for (let k = 1; k <= LAY; k++) { roots.push(jx, F.top[q] * UPM, jy); fans.push(st, 0.5, 100 + k / LAY); } seen++; continue; }
+      const tall = tallAt(jx, jy), d = far[q], lush = vnoise(jx * 0.23 + 31, jy * 0.23), B = F.B[q];
+      let w = (0.5 + 0.35 * tall) * (0.8 + 0.4 * hash(jx, jy + 9)), keep = 1;
+      if (GTRY !== 3) {
+        // how much of the edge's standing grass is left this far in: all at the edge, thinner and shorter over `reach` u
+        const reach = 2.5 + 5 * lush, e = Math.max(1 - d / reach, 0, B > 0.05 ? 0.8 : 0), mid = GTRY === 5 ? smooth(0.55, 0.95, tall) * 0.6 : 0;
+        keep = Math.max(e * (0.45 + 0.5 * lush), mid);
+        w *= 1 + 0.35 * e * lush;
+      }
+      if (hash(jx * 1.7, jy * 2.3) > keep) continue;
+      const row = hash(jx + 5.5, jy) < 0.35 + 0.4 * tall ? 2 : Math.floor(hash(jx + 7, jy) * 2), sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
+      roots.push(jx, F.top[q] * UPM, jy); fans.push(w, w * (0.7 + 0.3 * hash(jx + 4, jy)), hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001); seen++;
+    }
+    if (near) { const cx = (near[0] + near[2]) / 2 + sz.x / 2 + F.x0, cy = (near[1] + near[3]) / 2 + sz.y / 2 + F.y0; let n = 0, area = 0;
+      for (let i = 0; i < roots.length; i += 3) if (Math.abs(roots[i] - cx) < 25 && roots[i + 2] > cy - 20 && roots[i + 2] < cy + 12) { n++; area += fans[i] * (fans[i + 2] > 90 ? fans[i] * 0.72 : fans[i + 1]); }
+      console.error(`[grass] trial ${GTRY}: about ${n} quads in view, their area ${(area / (50 * 32 * 0.72)).toFixed(2)} screens`); }
+    console.info(`[grass] trial ${GTRY}: ${seen} standing, ${roots.length / 3} quads`);
+  }
+  // tussocks out in the meadow: humps of old grass, in loose companies
+  if (trial && !GTRY) for (let y = F.y0 + 2; y < F.y0 + F.ny * CELL - 2; y += 2.6) for (let x = F.x0 + 2; x < F.x0 + F.nx * CELL - 2; x += 2.6) {
+    const tx = x + (hash(x, y + 2.2) - 0.5) * 2.4, ty = y + (hash(y, x + 5.7) - 0.5) * 2.4, q = Math.floor((ty - F.y0) / CELL) * F.nx + Math.floor((tx - F.x0) / CELL);
+    if (hash(x * 1.3, y * 0.7) > 0.75 * smooth(0.5, 0.8, vnoise(tx * 0.09 + 3, ty * 0.09 + 44))) continue;
+    if (!F.lawn[q] || F.R[q] > 0.15 || F.dHard[q] < 1.5 || F.dWear[q] < 1.2 || F.walled[q] || SCREE_CELLS[q] || F.soil[q] > 0.1) continue;
+    const size = 0.35 + 0.4 * hash(tx, ty); TUSSOCKS.push([tx, ty, size]);
+    for (let k = 0, n = 5 + Math.floor(size * 7); k < n; k++) {
+      const a = k * 2.4 + hash(tx + k, ty), d = size * 0.75 * Math.sqrt((k + 0.3) / n), w = 0.5 + 0.45 * size + 0.2 * hash(tx, ty + k), sp = 2 * 4 + Math.floor(hash(tx + k * 1.3, ty) * 4);
+      roots.push(tx + Math.cos(a) * d, F.top[q] * UPM, ty + Math.sin(a) * d * 0.8); fans.push(w, w * (0.75 + 0.35 * hash(tx + k, ty + 3)), hash(tx, ty + k * 2.2) > 0.5 ? sp : -sp - 0.0001);
+    }
   }
   // the hems: grass walked round each plant's outline, rooted just outside it, so its blades rise over the plant's foot
   for (const hm of F.hems) {
@@ -1820,6 +1956,7 @@ export function tuftCards(roots: readonly number[], fans: readonly number[]): TH
     const quad = new THREE.InstancedBufferGeometry();
     quad.setAttribute('position', pos); quad.setAttribute('aCorner', corner); quad.setIndex([0, 1, 2, 0, 2, 3]);
     quad.setAttribute('aRoot', three(roots, of)); quad.setAttribute('aFan', three(fans, of)); quad.instanceCount = of.length;
+    if (GTRY) quad.setAttribute('aTilt', new THREE.InstancedBufferAttribute(new Float32Array(of.length * 2), 2));
     // round the roots, and out past the tallest or widest tuft bent over by a walker and the strongest wind (the Wind knob's 6)
     const box = new THREE.Box3(), p = new THREE.Vector3(); let reach = 0;
     for (const i of of) { box.expandByPoint(p.fromArray(roots, i * 3)); reach = Math.max(reach, fans[i * 3], fans[i * 3 + 1]); }
@@ -1845,6 +1982,7 @@ export function footGrass(): THREE.Mesh {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3));
   geo.setAttribute('aCorner', new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1], 2));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
+  if (GTRY) geo.setAttribute('aTilt', new THREE.InstancedBufferAttribute(new Float32Array(FOOT_MAX * 2), 2));
   const root = new Float32Array(FOOT_MAX * 3), fan = new Float32Array(FOOT_MAX * 3), fade = new Float32Array(FOOT_MAX);
   geo.setAttribute('aRoot', new THREE.InstancedBufferAttribute(root, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aFan', new THREE.InstancedBufferAttribute(fan, 3).setUsage(THREE.DynamicDrawUsage));
@@ -2075,7 +2213,7 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
     float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
     // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
     reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-    #ifdef CL_LAWN
+    #if defined(CL_LAWN) || defined(CL_LAWN_CARD)
     reflectedLight.directDiffuse *= mix(vec3(1.14, 1.0, 0.64), vec3(1.0), lf);   // the lawn in sun: bright golden yellow-green, not lime (its shade stays blue-green)
     #endif
     reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive

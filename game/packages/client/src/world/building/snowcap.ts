@@ -98,13 +98,17 @@ export function snowcap(v: Volume, doc: Building, look: Look, tops: Face[], rest
   return [{ mat: 'snow', faces: snow, key: 'r:roof' }];
 }
 
-/** Snow on a chimney's rim, thawed back from its pot. `at`: the chimney's corners (m), in order. */
-export function rimSnow(at: Pt[], top: number, tint: V3): Face[] {
-  const m = at.reduce((s, p): Pt => [s[0] + p[0] / at.length, s[1] + p[1] / at.length], [0, 0] as Pt), rings: P2[] = [[1.05, -0.05], [1.03, 0.07], [0.9, 0.13], [0.7, 0.11], [0.62, 0.01]], out: Face[] = [];
-  const on = (i: number, [f, up]: P2): V3 => { const p = at[i % at.length]; return [m[0] + (p[0] - m[0]) * f, m[1] + (p[1] - m[1]) * f, top + up]; };
-  for (let i = 0; i < at.length; i++) for (let k = 0; k + 1 < rings.length; k++) {
-    const a = on(i, rings[k]), b = on(i + 1, rings[k]), c = on(i + 1, rings[k + 1]), d = on(i, rings[k + 1]), e: V3 = [(a[0] + b[0]) / 2 - m[0], (a[1] + b[1]) / 2 - m[1], 0], rise = rings[k + 1][1] - rings[k][1], run = Math.hypot(e[0], e[1]) * (rings[k][0] - rings[k + 1][0]);
-    out.push({ pts: [a, b, c, d], out: unit(add([0, 0, run], [unit(e), rise])), tint });
+/** Snow on a chimney's rim, thawed back from its pot and heaped to one side. `corners`: the chimney's (m), in order. */
+export function rimSnow(corners: Pt[], top: number, tint: V3, seed: string): Face[] {
+  const rnd = dice(seed), own = Math.floor(rnd() * 99), turn = rnd() * Math.PI * 2, m = corners.reduce((s, p): Pt => [s[0] + p[0] / corners.length, s[1] + p[1] / corners.length], [0, 0] as Pt), out: Face[] = [];
+  // (each side in four, its corners cut off)
+  const at = corners.flatMap((p, i) => { const q = corners[(i + 1) % corners.length]; return [0.1, 0.37, 0.63, 0.9].map((t): Pt => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); });
+  const heap = at.map((p, i) => Math.max(0.12, 0.62 + 0.55 * Math.cos(Math.atan2(p[1] - m[1], p[0] - m[0]) - turn) + (patches(i * 0.7, own, own) - 0.5) * 0.7));
+  const rings = heap.map((h): P2[] => [[1.02 + 0.05 * h, -0.03 - 0.1 * h], [1.03 + 0.04 * h, 0.05 * h], [0.92, 0.17 * h], [0.76, 0.14 * h], [0.7 - 0.08 * h, -0.02]]);
+  const on = (i: number, k: number): V3 => { const p = at[i % at.length], [f, up] = rings[i % at.length][k]; return [m[0] + (p[0] - m[0]) * f, m[1] + (p[1] - m[1]) * f, top + up]; };
+  for (let i = 0; i < at.length; i++) {
+    const e = unit([(at[i][0] + at[(i + 1) % at.length][0]) / 2 - m[0], (at[i][1] + at[(i + 1) % at.length][1]) / 2 - m[1], 0]), away = [1, 0.75, 0.1, -0.5].map((k) => unit(add([0, 0, 1 - Math.abs(k) * 0.9], [e, k])));
+    for (let k = 0; k < 4; k++) out.push({ pts: [on(i, k), on(i + 1, k), on(i + 1, k + 1), on(i, k + 1)], out: away[k], tint });
   }
   return out;
 }

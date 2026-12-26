@@ -602,7 +602,7 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
     for (const w of site.walls) put('rough', 'w:walls', masonry(site, w, size, v.base, v.top - (grown ? 0.12 : 0), `${seed}/stones`, 0.03));
     put('rough', 'r:roof', tinted(s.roof, grown ? mean : colour(st.tints[st.tints.length - 1], 'rough')));
     if (grown) put('wood', 'r:roof', [{ pts: site.walls.map((w): V3 => { const m = site.walls.reduce((a, x): Pt => [a[0] + x.a[0] / site.walls.length, a[1] + x.a[1] / site.walls.length], [0, 0] as Pt); return [m[0] + (w.a[0] - m[0]) * 0.55, m[1] + (w.a[1] - m[1]) * 0.55, v.top + 0.015]; }), out: [0, 0, 1], tint: colour('#16130f', 'wood') }]);
-    if (grown && look.roof.snow) put('snow', 'r:roof', rimSnow(site.walls.map((w) => w.a), v.top, colour(look.roof.snow.tints[0], 'snow')));
+    if (grown && look.roof.snow) put('snow', 'r:roof', rimSnow(site.walls.map((w) => w.a), v.top, colour(look.roof.snow.tints[0], 'snow'), `${seed}/rim`));
     if (v.steps) put('rough', 'w:walls', trimParts(v, doc).flatMap((p) => tinted(p.faces, mean)));
     return out;
   }

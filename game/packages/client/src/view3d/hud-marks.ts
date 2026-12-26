@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
 import { arcOf, growthOf } from './fx/ward-arc';
@@ -48,6 +48,7 @@ const barred = (w: World, i: number): boolean => {
   if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
+  if (goesUnder(w, i)) return false; // it would hang in the air where they stood
   if (i < MAX_SEATS && w.seats.lifeHp[i] > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };

@@ -20,6 +20,7 @@ import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
+import { castOnFloes, heldHeat } from './floes';
 import { cellAt, floorDisc, surfAt, touchFloor, quenchDrop, quenchRing } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, rockSplash, spawnMissile, withCoat } from './missiles';
@@ -275,6 +276,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       break;
     }
     case 'discharge':
+      castOnFloes(w, spec.counts, 0, (px, py) => len(px - x, py - y) <= ringRadius(w, src, spec));
       for (let i = 0; i < b.kind.length; i++) {
         if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec)) zap(w, src, i, p, SHAPES.ringPower * k);
       }
@@ -317,7 +319,10 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
           if (c >= 0 && w.surf.kind[c] === SURF.water) touchFloor(w, c, EL.cold, lasts);
         }
       }
-      else for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, el === EL.water ? longer : lasts, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
+      else {
+        for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, el === EL.water ? longer : lasts, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
+        if (w.floes) castOnFloes(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= r);
+      }
       if (fog) castOnBay(w, spec.counts, 0, tx, ty, r, (px, py) => len(px - tx, py - ty) <= r);
       if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * lasts, { floor: true });
       // Rain: Water Place keeps falling for a while.
@@ -333,6 +338,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
       disc(w, p, src, tx, ty, placeRadius(w, src, spec), SHAPES.strikePower * k, -1);
+      castOnFloes(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec));
       surge(w, tx, ty, p, src);
       break;
     case 'swing': // an empty Weapon cast: the bare staff's shove (your hands' moves go through heldBlow)
@@ -518,6 +524,14 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
     visited.push(next);
     cur = next;
   }
+  boltsOnFloes(w, spec, visited, heldHeat(T(SHAPES.arcInterval)));
+}
+
+/** Fire that rides on bolts reaches the harbor's floes where they strike. */
+function boltsOnFloes(w: World, spec: SpellSpec, struck: readonly number[], share = 1): void {
+  if (!w.floes || !spec.counts[EL.fire - 1]) return;
+  const b = w.bodies, hit = struck.filter((i) => i >= MAX_SEATS);
+  castOnFloes(w, spec.counts, 0, (px, py) => hit.some((i) => len(px - b.x[i], py - b.y[i]) <= 0.6), share);
 }
 
 /**
@@ -547,6 +561,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
     zap(w, t, next, p, k * SHAPES.forkJump);
     hitList.push(next);
   }
+  boltsOnFloes(w, spec, hitList);
   // bolts into the air where there was no one to take them
   for (let m = firsts.length; m < Math.min(n, 3); m++) {
     const a = face + (m - 1) * half * 0.6, d = clipRay(w, x, y, cosTurns(a), sinTurns(a), reach * 0.7, w.bodies.team[src])[0];
@@ -586,7 +601,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     setEnd(x + dx * reach, y + dy * reach);
     if (flames(spec)) kindle(w, x + dx * reach, y + dy * reach, 0.8, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, reach);
-    if (t % SPRAY_BAY === 0) castOnCore(w, spec.counts, 0, (px, py) => len(px - x - dx * reach, py - y - dy * reach) <= SPRAY_WIDE);
+    if (t % SPRAY_BAY === 0) castOnCore(w, spec.counts, 0, (px, py) => len(px - x - dx * reach, py - y - dy * reach) <= SPRAY_WIDE, undefined, heldHeat(SPRAY_BAY));
     const pc = spec.heal ? p : withCoat(w, p, fieldAlong(w, x, y, dx, dy, reach, b.team[src])[1]); // your coated field lends the beam its elements
     if (target >= 0) {
       const dealt = hit(w, target, pc, hitOpts(pc, src, rate * (spec.heal ? SHAPES.lifeBeamPower : 1), dx, dy, COMBAT.channelStatus * DT, true), false);
@@ -610,7 +625,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     if (cools) coolSteamAlong(w, x, y, dx, dy, wallD);
     if (t % SPRAY_BAY === 0) {
       const wets = (wide: number) => (px: number, py: number): boolean => inDrop(x, y, dx, dy, range, rb, px, py, wide) && (px - x) * dx + (py - y) * dy <= wallD;
-      castOnBay(w, spec.counts, 0, x, y, range, wets(SPRAY_WIDE), wets(0)); // (the cold store's crystal, close by, is touched only by the flame itself, not from behind its nozzle)
+      castOnBay(w, spec.counts, 0, x, y, range, wets(SPRAY_WIDE), wets(0), heldHeat(SPRAY_BAY)); // (the cold store's crystal, close by, is touched only by the flame itself, not from behind its nozzle)
     }
     const [fd, fk] = spec.heal ? [0, -1] : fieldAlong(w, x, y, dx, dy, wallD, b.team[src]), pc = withCoat(w, p, fk); // beyond your coated field, the spray carries its elements
     // Falloff (combat.sprayFalloff): the nearest body takes it all, each one behind takes a share less.

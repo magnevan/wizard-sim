@@ -19,7 +19,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { CELL, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
-import { rides } from './floes';
+import { castOnFloes, rides } from './floes';
 import { warm } from './guards';
 import { addChill, douse, drench, tryFreeze } from './hit';
 import { BTN, type PlayerInput } from './input';
@@ -188,12 +188,13 @@ export function touchBay(w: World, c: number, el: number): boolean {
 const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = middle(w, c); return len(x - o.gem[0], y - o.gem[1]) <= o.gem[2]; };
 
 /** Does a cast touch a round thing, r u about (x, y)? */
-const touches = (inside: (px: number, py: number) => boolean, x: number, y: number, r: number): boolean =>
+export const touches = (inside: (px: number, py: number) => boolean, x: number, y: number, r: number): boolean =>
   inside(x, y) || RINGS.some((k) => RIM.some(([rx, ry]) => inside(x + rx * r * k, y + ry * r * k)));
 
-/** A cast that may touch the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. `flame`: what it reaches of the crystal, if that is less than `inside`. */
-export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean, flame = inside): void {
+/** A cast that may touch the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. `flame`: what it reaches of the crystal, if that is less than `inside`. `share`: of a whole cast's heat, for one that is held (floes.ts). */
+export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean, flame = inside, share = 1): void {
   if (!w.ice) return;
+  castOnFloes(w, counts, at, inside, share);
   const { core, gem } = iceSite(w), water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
   if (water === fire || (fire && counts[at * N_EL + EL.life - 1])) return;
   if (fire && touches(flame, ...gem)) warmCrystal(w);
@@ -207,12 +208,12 @@ export function coreWakes(w: World, els: Uint8Array, k: number, off: (x: number,
 }
 
 /** A cast that touches the bay without laying a floor (a ring, a spray, a burst): what it carries reaches the cells round (x, y) that `inside` holds. */
-export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean, flame = inside): void {
+export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean, flame = inside, share = 1): void {
   if (!w.ice) return;
   const o = iceSite(w), [x0, y0, x1, y1] = o.near;
   if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;
   const has = (e: number): boolean => counts[at * N_EL + e - 1] > 0, el = has(EL.fire) ? (has(EL.water) ? 0 : EL.fire) : has(EL.cold) || has(EL.ice) ? EL.cold : 0;
-  castOnCore(w, counts, at, inside, flame);
+  castOnCore(w, counts, at, inside, flame, share);
   // healing fire warms your friends, not the ice they stand on
   if (!el || (el === EL.fire && has(EL.life))) return;
   workAdd('bay cast cells', Math.ceil((2 * r) / CELL) * Math.ceil((2 * r) / CELL));
@@ -272,7 +273,8 @@ const RIM: readonly (readonly [number, number])[] = [[1, 0], [0.92, 0.38], [0.71
 
 const seats = (w: World): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(1, n); };
 const foes = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0) n++; return n; };
-const note = (w: World, x: number, y: number, amount?: number): void => { w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: amount ?? 1, look: EL.water }); };
+/** Something falls into the water at (x, y), or steam bursts there. */
+export const splashAt = (w: World, x: number, y: number, amount?: number): void => { w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x, y, amount: amount ?? 1, look: EL.water }); };
 
 /** The front of the gust under way, u from where it comes from: [behind, ahead] this tick, or undefined. */
 export function gustFront(w: World): [number, number] | undefined {
@@ -345,7 +347,7 @@ function warmCrystal(w: World): void {
   if (st[IS.phase] !== ICE_PHASE.quay || st[IS.warmT]) return;
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && !b.downed[i] && len(b.x[i] - x, b.y[i] - y) <= by) {
     st[IS.heat]++; st[IS.warmT] = T(ICE.between);
-    note(w, x, y, 1);
+    splashAt(w, x, y, 1);
     return;
   }
 }
@@ -407,7 +409,7 @@ function tickWater(w: World): void {
     // (one on a floe, or in the air off it, isn't in the water: floes.ts)
     if (rides(w, i) || !afloat(w, i)) { ice.wetT[i] = 0; if (i < MAX_SEATS && !openWater(w, b.x[i], b.y[i])) { ice.dryX[i] = b.x[i]; ice.dryY[i] = b.y[i]; } continue; }
     if (!ice.wetT[i]) {
-      note(w, b.x[i], b.y[i], 1.2);
+      splashAt(w, b.x[i], b.y[i], 1.2);
       if (i < MAX_SEATS) {
         [ice.outX[i], ice.outY[i]] = wayOut(w, i);
         ice.outT[i] = Math.max(T(ICE.dunk), Math.ceil(len(ice.outX[i] - b.x[i], ice.outY[i] - b.y[i]) / (ICE.carry * DT)));

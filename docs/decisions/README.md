@@ -631,6 +631,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-26 · [A night camp is a stage of its own on the road, found by its markers](code/2026-12-26-a-night-camp-on-a-road.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)
 - 2026-12-23 · [Pieces that stand where no floor is: `loose`](code/2026-12-23-loose-pieces.md)
 - 2026-12-23 · [Nothing stands inside a building](code/2026-12-23-nothing-in-a-house.md)

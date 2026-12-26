@@ -1,5 +1,5 @@
 ---
-status: developing   # 2026-12-26: the user's idea, one round of answers; nothing built
+status: prototyping  # 2026-12-26: the user's idea, one round of answers; a first camp is on the generated roads (../current-state/rooms.md, "A night camp"), without tiredness or finding supplies
 pillars: [7, 1, 3]
 related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md]
 ---

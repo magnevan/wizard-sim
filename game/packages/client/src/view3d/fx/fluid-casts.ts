@@ -1,8 +1,9 @@
 /**
  * The flames, mist, steam, water and light of every Fire, Frost, Steam, Water and Life spray, and of the wizards' novas
  * and bursts, drawn by a live fluid (fluid.ts). Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts,
- * water.ts and life.ts draw, and they add the light and what is left on the floor. Geysers, Stone bursts and the
- * lotus's arc are theirs alone. why: code/2026-12-26-fluid-by-default
+ * water.ts and life.ts draw, and they add the light and what is left on the floor. What goes off away from its caster (a
+ * rock breaking, a geyser, a Stone burst) is drawn here too; a glyph's small rings and the lotus's arc are theirs
+ * alone. why: code/2026-12-26-fluid-by-default, code/2026-12-26-splashes-on-the-fluid
  */
 import * as THREE from 'three';
 import { ARCH, MAX_SEATS, alive, guardUp, workAdd, type World } from '@wizard-sim/sim';
@@ -24,6 +25,13 @@ const KEEP = 20;
 /** Boxes at once: past that a new cast takes over the air that has been fading longest; and if none is, a wizard's takes a turret's or a goblin's, which then has only its light. */
 const BOXES = 2 * MAX_SEATS;
 
+/** Boxes one caster's splashes of an element share: a second one landing elsewhere leaves the first its smoke. */
+const APART = 2;
+/** Ticks a splash burns before another may take its box over. */
+const MOMENT = 20;
+/** A line of small rings (a Stone burst's) is one burst along it, this far to either side (u). */
+const LINE = 0.7;
+
 /** The sprays the fluid draws, and what it calls them. */
 const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: 'steam', water: 'water', life: 'life' };
 
@@ -31,7 +39,7 @@ const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: '
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
 /** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts). */
-interface Cast { slot: number; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
+interface Cast { slot: number; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
 
 export class FluidCasts {
   private readonly casts = new Map<string, Cast>();
@@ -39,6 +47,8 @@ export class FluidCasts {
   private readonly free: { flame: FluidFlame; at: number }[] = [];
   /** The waves the fluid draws. */
   private taken = new WeakSet<RingRec>();
+  /** The splashes left to their own effect, so none changes its look halfway. */
+  private left = new WeakSet<RingRec>();
   private t = -1;
   private dt = 0;
   /** Boxes kept for good: one for every wizard, and one more. */
@@ -59,11 +69,12 @@ export class FluidCasts {
 
   private make(): FluidFlame { const f = new FluidFlame(); f.group.name = 'fluid'; return f; }
 
-  /** For the waves' own effects: takes over a wizard's own nova or burst. A replay after a rollback makes the same wave anew: it isn't set off twice. */
+  /** For the waves' own effects: takes over a wizard's nova, burst or splash. A replay after a rollback makes the same wave anew: it isn't set off twice. */
   takes(kind: Kind, v: WaveIn, age: number): boolean {
     const who = v.rec.who;
-    if (who < 0 || who >= MAX_SEATS || v.wall || v.splash || v.rec.device || !(v.ring || v.half < 3.1)) return false;
+    if (who < 0 || who >= MAX_SEATS || v.wall || v.splash || v.rec.device || this.left.has(v.rec)) return false;
     if (this.taken.has(v.rec)) return true;
+    if (!v.ring && v.half > 3.1) return this.apart(v, kind, age);
     const s = this.cast(who, kind);
     if (Math.abs(s.lit - v.rec.tick) >= 10) {
       if (v.rec.tick < s.lit || age > 0.3) return false;   // (first seen in the middle of it)
@@ -73,10 +84,28 @@ export class FluidCasts {
     return true;
   }
 
-  private cast(slot: number, kind: Kind): Cast {
-    const key = slot + kind;
+  /**
+   * The same for a wave that went off away from its caster (a rock landing, a geyser, a Stone burst): it burns where one
+   * burned before it, or in a box that is free, or in the older one if that has had its moment. If none has, its own
+   * effect draws it, and keeps to that.
+   */
+  private apart(v: WaveIn, kind: Kind, age: number): boolean {
+    const all = Array.from({ length: APART }, (_, k) => this.cast(v.rec.who, kind, `apart${k}`));
+    const { x, y: z } = v.rec.line ?? v.rec, tick = v.rec.line ? v.rec.cast! : v.rec.tick;
+    const here = all.find((s) => (s.flame || s.wave) && Math.hypot(s.x - x, s.z - z) < 1);
+    if (here && Math.abs(here.lit - tick) < 10) { this.taken.add(v.rec); return true; }   // (made again by a rollback, or the line it is part of burns already)
+    const s = here ?? all.find((c) => !c.flame && !c.wave) ?? all.filter((c) => !c.wave && tick - c.lit >= MOMENT).sort((a, b) => a.lit - b.lit)[0];
+    if (!s || age > 0.3) { this.left.add(v.rec); return false; }
+    if (!here) s.flame?.forget();
+    s.apart = true; s.x = x; s.z = z; s.wave = v; s.lit = tick;
+    this.taken.add(v.rec);
+    return true;
+  }
+
+  private cast(slot: number, kind: Kind, part = ''): Cast {
+    const key = slot + kind + part;
     let s = this.casts.get(key);
-    if (!s) this.casts.set(key, s = { slot, kind, flame: null, spray: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
+    if (!s) this.casts.set(key, s = { slot, kind, apart: false, flame: null, spray: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
     return s;
   }
 
@@ -109,12 +138,12 @@ export class FluidCasts {
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
       const i = s.slot, wizard = i < MAX_SEATS;
-      if (wizard) { s.x = b.x[i]; s.z = b.y[i]; } else if (s.spray) { s.x = s.spray.x; s.z = s.spray.z; }
+      if (s.apart) { /* it stays where it went off */ } else if (wizard) { s.x = b.x[i]; s.z = b.y[i]; } else if (s.spray) { s.x = s.spray.x; s.z = s.spray.z; }
       const { x, z } = s;
-      s.hand = wizard ? castAt?.(i) ?? null : s.spray ? nozzle(w, i, t, this.heightAt) : null; s.floor = this.heightAt(x, z); s.bodies.length = 0;
+      s.hand = s.apart ? null : wizard ? castAt?.(i) ?? null : s.spray ? nozzle(w, i, t, this.heightAt) : null; s.floor = this.heightAt(x, z); s.bodies.length = 0;
       workAdd('fluid cast bodies', b.kind.length);
       for (let j = 0; j < b.kind.length; j++) {
-        if (j === i || !alive(w, j) || Math.abs(b.x[j] - x) >= NEAR || Math.abs(b.y[j] - z) >= NEAR) continue;
+        if ((j === i && !s.apart) || !alive(w, j) || Math.abs(b.x[j] - x) >= NEAR || Math.abs(b.y[j] - z) >= NEAR) continue;
         if (!wizard && Math.hypot(b.x[j] - x, b.y[j] - z) < 0.1) continue;   // (the goblin who casts it)
         s.bodies.push({ x: b.x[j], z: b.y[j], r: b.r[j] * (b.arch[j] === ARCH.wheeler && guardUp(w, j) ? 2 : 1.25), h: b.r[j] * 3.6 });
       }
@@ -139,8 +168,9 @@ export class FluidCasts {
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air'] <= 0) { s.wave = null; continue; }
       if (!s.flame && (s.wave || s.spray)) s.flame = this.box(s);
       if (!s.wave || !s.flame) continue;
-      const { rec: { r: reach, x, y, n }, face, half, ring } = s.wave;
-      s.flame.start(r, { x, z: y, r: reach, face, half: ring ? Math.PI : half, n: n ?? runesOf(reach) });
+      const { rec: { r: reach, x, y, hot, line }, rec, face, half, ring } = s.wave;
+      if (line) { s.flame.start(r, { x: line.x, z: line.y, r: line.len, face: line.face, half: 0.05, n: hot ?? 1, line: { wide: LINE, time: line.time } }); continue; }
+      s.flame.start(r, { x, z: y, r: reach, face, half: ring ? Math.PI : half, n: hot ?? rec.n ?? runesOf(reach) });
     }
     const lit = [...this.casts.values()].filter((s) => s.flame);
     // each is laid over the frame whole, so the ones further from the camera (north) go first
@@ -161,5 +191,5 @@ export class FluidCasts {
 
   reset(): void { for (const s of this.casts.values()) this.release(s); this.casts.clear(); for (const f of this.free) f.at = 0; this.t = -1; this.dt = 0; }
 
-  dispose(): void { this.reset(); for (const f of this.free) f.flame.dispose(); this.free.length = 0; this.taken = new WeakSet(); }
+  dispose(): void { this.reset(); for (const f of this.free) f.flame.dispose(); this.free.length = 0; this.taken = new WeakSet(); this.left = new WeakSet(); }
 }

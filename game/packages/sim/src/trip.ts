@@ -355,7 +355,7 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
     if (i >= 0) { w.trip!.stop[i] = k + 1; w.trip!.place[i] = n; }
   }
 }
-/** Somebody a horn blower called comes in: one of his stop's, who knows where to go. */
+/** Somebody a horn or a war drum called comes in: one of its stop's, who knows where to go. */
 function heard(w: World, by: number, arch: number, x: number, y: number): number {
   const t = w.trip!, k = t.stop[by] - 1, own = k >= 0 && k < ALL && k !== TOWN, i = foe(w, arch, x, y, 0, own ? k : TOWN);
   if (i < 0 || !own) return i;

@@ -323,8 +323,8 @@ const chargeFull = (w: World, i: number, spec: SpellSpec, thrown: number): void 
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.chargeFull, who: i, x: w.bodies.x[i], y: w.bodies.y[i], el: spec.heal ? EL.life : spec.look || spec.form, amount: thrown });
 };
 
-/** Does the held Weapon button's burst or nova have the runes to go off, and so to charge? */
-const burstPaid = (w: World, i: number): boolean => !!loaded(w, i, 'conjure');
+/** Does the held Weapon button's burst (on yourself, its ring) have the runes to go off, and so to charge? */
+const burstPaid = (w: World, i: number): boolean => !!loaded(w, i, CASTS[onYou(w, i, CAST_ID.conjure)]);
 
 /** The burst or nova the held Weapon button is charging (the view reads `seats.chargeT` against its chargeTicks), else null: one short of runes doesn't. */
 export const chargingSpec = (w: World, i: number): SpellSpec | null => (burstPaid(w, i) ? armedCharge(w, i) : null);
@@ -591,12 +591,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     s.weaponArm[i] = 0;
     if (s.queueLen[i] > 0 && !(pressed & BTN.area) && burstPaid(w, i)) { weaponCast = onYou(w, i, CAST_ID.conjure); if (spec) weaponCharge = s.chargeT[i]; }
     s.chargeT[i] = 0;
-  } else if (s.weaponArm[i] && held & BTN.weapon) {
+  } else if (s.weaponArm[i] && held & BTN.weapon && (!canAct(w, i) || burstPaid(w, i))) { // short of a rune, the charge stays where it is
     const spec = canAct(w, i) ? chargingSpec(w, i) : null;
     const was = s.chargeT[i], full = spec ? chargeTicks(spec) : 0;
     s.chargeT[i] = Math.min(full, was + 1);
     if (spec && was < full && s.chargeT[i] === full) chargeFull(w, i, spec, 0);
-  } else s.chargeT[i] = 0;
+  } else if (!s.weaponArm[i] || !(held & BTN.weapon)) s.chargeT[i] = 0;
 
   // A cast pressed while busy is buffered, so no press is lost to recovery: it waits through the whole recovery, then
   // castBuffer more (so a jab then W+Space keeps the Space). It keeps the meaning it had when pressed:

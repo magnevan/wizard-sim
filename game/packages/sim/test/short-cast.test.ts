@@ -127,6 +127,18 @@ describe('a cast goes with the runes you have', () => {
       expect(w.seats.castCharge[0]).toBeLessThan(0.3);
     });
   });
+  it('a charge holds where it is while a new rune is missing', () => {
+    withRunes({ arcane: 1 }, false, (w) => {
+      queue(w, 'arcane');
+      act(w, { buttons: BTN.weapon }, 20);
+      const was = w.seats.chargeT[0];
+      act(w, { buttons: BTN.weapon, press0: elementId('fire') }); act(w, { buttons: BTN.weapon }, 10);
+      expect(w.seats.chargeT[0]).toBe(was);
+      w.seats.runes[id('fire')] = 1;
+      act(w, { buttons: BTN.weapon }, 5);
+      expect(w.seats.chargeT[0]).toBeGreaterThan(was);
+    });
+  });
   it('a held spray waits with one refusal, and clearing the queue forgets it', () => {
     withRunes({}, false, (w) => {
       queue(w, 'fire');

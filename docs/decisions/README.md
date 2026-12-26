@@ -263,6 +263,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-26 · [Added elements break out of weapons and held shields, and light a glyph's frame](design/2026-12-26-added-elements-glow-from-inside.md)
 - 2026-12-26 · [A spell's aim mark is made of the element that is coming](design/2026-12-26-aim-marks-are-the-element.md)
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
 - 2026-12-26 · [The Healing palm flows, the Healing spray shades its floor, and Opening has no orb](design/2026-12-26-healing-shade-and-no-orb.md)

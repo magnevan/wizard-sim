@@ -108,6 +108,18 @@ describe('the trip', () => {
     }
   });
 
+  it('those in a fight give up once the party has left them far behind, and are all there again when it comes back', () => {
+    const w = room(1, 'cutters'), of = (): number => foes(w).filter((i) => w.trip!.stop[i] === STOPS.findIndex((s) => s.id === 'cutters') + 1).length;
+    put(w, at(w, 'cut-0')); still(w, 60);
+    const all = of(); expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.fight); expect(all).toBeGreaterThan(3);
+    w.bodies.hp[foes(w)[0]] = 0; still(w, 30);
+    const far = [...Array(60).keys()].map((n) => `way-${n}`).find((id) => markerOf(w.def, id) && Math.hypot(at(w, id)[0] - at(w, 'cut-0')[0], at(w, id)[1] - at(w, 'cut-0')[1]) > TRIP.lay * TRIP.leaves + 30)!;
+    put(w, at(w, far)); hold(w, 2);
+    expect([stopPhase(w, 'cutters'), of()]).toEqual([STOP_PHASE.ahead, 0]);
+    put(w, at(w, 'before-cutters')); still(w, 5);
+    expect(of()).toBe(all);
+  });
+
   it('a game master sends help only where somebody can fetch it', () => {
     const come = (w: World): number[] => foes(w).filter((i) => w.trip!.place[i] >= 200);
     const w = room(1, 'cutters'); put(w, at(w, 'way-0')); still(w, 1);

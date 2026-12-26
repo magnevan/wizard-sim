@@ -9,7 +9,7 @@
  * way they come. A camp that everybody walks away from is packed up. All of it lives in w.night and runs inside step().
  * why: design/2026-12-26-camp-anywhere, design/2026-12-26-make-camp
  */
-import { ARCH } from './archetypes';
+import { ARCH, standsBy } from './archetypes';
 import { BTN, CAMP_PRESS, type PlayerInput } from './input';
 import { SINK, T } from './config';
 import { HOUR } from './day';
@@ -52,8 +52,8 @@ export const NIGHT = {
   comes: 1,
   /** u from the fire that they are when you wake: heard or seen; caught in a snare; come in where nothing was set; and all round a camp with nothing set at all. */
   far: 15, caught: 10, near: 8, amid: 5,
-  /** u between them as they come in. */
-  apart: 1.8,
+  /** u between them as they come in, and that each has to have free on every side. */
+  apart: 1.8, berth: 1,
   /** u from the fire that an enemy who is after the party keeps everybody from their evening. */
   trouble: 25,
   /** u from the fire that an archer keeps within. */
@@ -119,7 +119,7 @@ export const cameBy = (w: World): number => (nightPhase(w) === NIGHT_PHASE.fight
 export function nightTrouble(w: World): boolean {
   const f = nightFire(w), b = w.bodies, t = w.trip!;
   if (!f) return false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.arch[i] !== ARCH.lamp && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && !standsBy(b.arch[i]) && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
   return false;
 }
 
@@ -241,7 +241,7 @@ export function campNo(w: World, i: number, at?: Float64Array): number {
   const n = w.night!, b = w.bodies, t = w.trip!, far = (m: Spot | undefined): number => (m ? len(b.x[i] - m.x, b.y[i] - m.y) : Infinity);
   if (nightPhase(w) !== NIGHT_PHASE.cold) return nightPhase(w) === NIGHT_PHASE.morning ? CAMP_NO.slept : CAMP_NO.camp;
   let near: number = CAMP_NO.yes;
-  for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && b.arch[k] !== ARCH.lamp && len(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
+  for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && !standsBy(b.arch[k]) && len(b.x[k] - b.x[i], b.y[k] - b.y[i]) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
   if (near) return near;
   if (VILLAGES.some((id) => far(markerOf(w.def, id)) < NIGHT.village)) return CAMP_NO.village;
   if (!packHas(w, 'provisions')) return CAMP_NO.food;
@@ -339,19 +339,25 @@ function visitors(w: World): number[] {
   for (let f = 0; f < friends; f++) all.push(...of.more);
   return all.slice(0, Math.max(NIGHT.least, Math.min(NIGHT.most, all.length) - NIGHT.fewer * w.night!.state[NS.lost]));
 }
+/** Can somebody at (x, y) get to the party on foot, with room round them for the widest? Open ground alone isn't enough: a ledge may lie between. */
+function reaches(w: World, x: number, y: number, berth: number): boolean {
+  for (let i = 0; i < MAX_SEATS; i++) if (playing(w, i)) return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([u, v]) => canStand(w, x + u * berth, y + v * berth, i));
+  return false;
+}
 /** One of them all round a camp with nothing set: `out` u from the fire at angle a, or as near to that as the ground is open. */
 function round(w: World, arch: number, a: number, out: number): number {
   const f = nightFire(w)!, c = cosTurns(a), s = sinTurns(a);
   let r = out;
-  while (r > NIGHT.log + 1 && !clearWay(w, f.x + c * NIGHT.log, f.y + s * NIGHT.log, f.x + c * r, f.y + s * r)) r -= 0.5;
+  while (r > NIGHT.log + 1 && !(clearWay(w, f.x + c * NIGHT.log, f.y + s * NIGHT.log, f.x + c * r, f.y + s * r) && reaches(w, f.x + c * r, f.y + s * r, NIGHT.berth))) r -= 0.5;
   return visitorAt(w, arch, f.x + c * r, f.y + s * r);
 }
 /** One of them on way in k: `out` u from the fire and `aside` u off its middle, or as near to that as there is open ground from the stakes there. */
 function onWay(w: World, arch: number, k: number, out: number, aside: number): number {
   const f = nightFire(w)!, m = nightSide(w, k), d = len(m.x - f.x, m.y - f.y) || 1, ux = (m.x - f.x) / d, uy = (m.y - f.y) / d;
-  for (let on = out - d; on > -1; on -= 0.5) for (const by of [aside, aside / 2, 0]) {
+  // (a narrow way in has no room to spare; and nobody has a way in to a camp walled off, or with the party gone far from it)
+  for (const berth of [NIGHT.berth, 0, -1]) for (let on = out - d; on > (berth < 0 ? -1 : (out - d) / 2); on -= 0.5) for (const by of [aside, aside / 2, 0]) {
     const x = m.x + ux * on - uy * by, y = m.y + uy * on + ux * by;
-    if (clearWay(w, m.x, m.y, x, y)) return visitorAt(w, arch, x, y);
+    if (clearWay(w, m.x, m.y, x, y) && (berth < 0 || reaches(w, x, y, berth))) return visitorAt(w, arch, x, y);
   }
   return visitorAt(w, arch, m.x, m.y);
 }

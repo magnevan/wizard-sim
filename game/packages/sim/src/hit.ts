@@ -6,7 +6,7 @@
 import { possessed } from './possess';
 import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, PERKS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
-import { ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { coverFor, guardMeets } from './jobs';
 import { disruptShare } from './walls';
 import { disruptSeat } from './held';
@@ -44,6 +44,8 @@ export interface HitOpts {
   pastWards?: boolean;
   /** A shot, beam or spray arriving along (dirX, dirY): a shieldbearer's guard can block it from the front. */
   frontal?: boolean;
+  /** A ring or a burst running out over the ground from its caster along (dirX, dirY): a wheel stops it, for whoever is behind it too (jobs.ts); no other guard does. */
+  wave?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
   down?: boolean;
   /** false: Ice in it doesn't shatter the frozen (an aura's or a wall's steady stab would undo a friend's freeze). */
@@ -132,8 +134,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const arch = b.kind[t] === KIND.enemy || b.kind[t] === KIND.ally ? ARCHETYPES[b.arch[t]] : null;
   // A guard blocks shots, beams and sprays that come from in front of it,
   // and a wheel bearer's covers those behind him too (jobs.ts).
-  if (arch && o.frontal && (o.dirX || o.dirY) && b.kind[t] === KIND.enemy && !(src >= 0 && b.team[src] === b.team[t])) {
-    if ((arch.guard && guardMeets(w, t, o.dirX, o.dirY)) || coverFor(w, t, src, o.dirX, o.dirY) >= 0) {
+  if (arch && (o.frontal || o.wave) && (o.dirX || o.dirY) && b.kind[t] === KIND.enemy && !(src >= 0 && b.team[src] === b.team[t])) {
+    if ((arch.guard && (o.frontal || b.arch[t] === ARCH.wheeler) && guardMeets(w, t, o.dirX, o.dirY)) || coverFor(w, t, src, o.dirX, o.dirY) >= 0) {
       if (w.clock[0] % 20 === 0 || (o.statusScale ?? 1) >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       return 0;
     }

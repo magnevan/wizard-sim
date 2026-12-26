@@ -5,7 +5,7 @@
  * lotus's arc are theirs alone. why: code/2026-12-26-fluid-by-default
  */
 import * as THREE from 'three';
-import { MAX_SEATS, alive, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, alive, guardUp, workAdd, type World } from '@wizard-sim/sim';
 import { FluidFlame, type Body, type JetIn, type Kind } from './fluid';
 import { nozzle } from './foe-casts';
 import { thinned, type SprayIn, type SprayKind } from './from-sim';
@@ -116,7 +116,7 @@ export class FluidCasts {
       for (let j = 0; j < b.kind.length; j++) {
         if (j === i || !alive(w, j) || Math.abs(b.x[j] - x) >= NEAR || Math.abs(b.y[j] - z) >= NEAR) continue;
         if (!wizard && Math.hypot(b.x[j] - x, b.y[j] - z) < 0.1) continue;   // (the goblin who casts it)
-        s.bodies.push({ x: b.x[j], z: b.y[j], r: b.r[j] * 1.25, h: b.r[j] * 3.6 });
+        s.bodies.push({ x: b.x[j], z: b.y[j], r: b.r[j] * (b.arch[j] === ARCH.wheeler && guardUp(w, j) ? 2 : 1.25), h: b.r[j] * 3.6 });
       }
       s.bodies.sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z));
     }

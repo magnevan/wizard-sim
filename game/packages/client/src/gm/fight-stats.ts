@@ -7,7 +7,7 @@
  * its element, or else to the last spell; a weapon's swings are no casts, so they too count for a spell. Damage counts past death.
  * why: code/2026-12-25-live-game-master
  */
-import { ARCH, EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, queuedOf, runeMax, runeRate, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, queuedOf, runeMax, runeRate, standsBy, type SimEvent, type World } from '@wizard-sim/sim';
 
 import { DRY, FightLine, kindName } from './fight-line';
 
@@ -175,7 +175,7 @@ export class FightTally {
 
   /** What happened in the step just made, in place of what was seen of that tick before. */
   note(w: World): void {
-    const tick = w.clock[0], enemy = (i: number): boolean => i >= 0 && i < MAX_BODIES && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp;
+    const tick = w.clock[0], enemy = (i: number): boolean => i >= 0 && i < MAX_BODIES && w.bodies.kind[i] === KIND.enemy && !standsBy(w.bodies.arch[i]);
     // (a body that died in this step may be gone: what it was before counts)
     const events = w.events.filter((e) => e.kind === 'cast' || e.kind === 'hit' || e.ev === EV.death).map((e) => { const by = e.by ?? e.src ?? -1; return { e: { ...e }, foe: enemy(e.who) || !!this.foe[e.who], arch: by >= MAX_SEATS ? this.arch[by] || w.bodies.arch[by] : 0 }; });
     if (tick <= this.counted) return;
@@ -205,7 +205,7 @@ export class FightTally {
       if (fight) this.line!.stands(w.clock[0], s, Math.max(0, w.bodies.hp[s]) / w.bodies.maxHp[s], notes); else this.next[s].look(w);
     }
     // (a body that is gone keeps what it was: rollback may play the tick it died in again)
-    for (let i = 0; i < MAX_BODIES; i++) if (w.bodies.kind[i] !== KIND.none) { this.arch[i] = w.bodies.arch[i]; this.foe[i] = w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] !== ARCH.lamp ? 1 : 0; }
+    for (let i = 0; i < MAX_BODIES; i++) if (w.bodies.kind[i] !== KIND.none) { this.arch[i] = w.bodies.arch[i]; this.foe[i] = w.bodies.kind[i] === KIND.enemy && !standsBy(w.bodies.arch[i]) ? 1 : 0; }
   }
 
   /** Something in the fight that is no player's doing alone (fight-line.ts). */

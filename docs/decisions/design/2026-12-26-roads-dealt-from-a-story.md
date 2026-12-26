@@ -23,6 +23,8 @@ Places and who is at them: `STOPS` in `game/packages/sim/src/trip-stops.ts`. Sto
 
 **Second round (2026-12-26).** Five more places and two more stories, on `#trip5` and `#trip6`: a road that goblins are leaving, and one where they do business with others. The new places add to the shapes of fights: some whose enemies have an enemy of their own, who comes after them; one you fight from inside a ring that is attacked from outside; and one where people are shut in behind a door. One place has a brute for a wizard alone. Test wizards who go alone don't beat it (Survive asks the same of one player), and it lies beside the road, so it can be passed by.
 
+**Third round (2026-12-26).** Leaving the road should be worth it (Magne: not following the road "should be valid"), and until now the wood closed in 11 u beside it. Each road has two to four clearings, 27 u up the screen from it with a trodden path in, and one quiet thing to find in each: nobody to fight, no reward and no message. Rewards wait for how wizards grow. `FINDS` in `tools/wilds/places.mjs` holds them.
+
 **Open.**
 - The look. No region is settled. The goblins' and the cult's tents, the headstones and open graves, the banner, the tripod and the toll bar are the art direction's first models for these roads (2026-12-26); the user hasn't judged them. Trees, houses and fences are still what the game already has.
 - How strong the enemies should be for the wizard who comes: that waits for how wizards grow.

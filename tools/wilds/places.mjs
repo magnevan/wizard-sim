@@ -6,7 +6,7 @@
 import { dist } from './route.mjs';
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, track, campAt, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -275,6 +275,54 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
   // (the track's stop first, and where a runner or a patrol goes before anything can stand in the way)
   LAY[camp.id](camp);
   for (const s of spots) if (s !== camp && s !== hub) LAY[s.id](s);
+
+  /** What a clearing beside the road can have in it: nobody to fight, and a reason to have left the road. [u to the right of its middle, u below it] */
+  const FINDS = {
+    stones(put1) {
+      for (let q = 0; q < 7; q++) if (q !== 2) put1('dress.standing-stone', Math.cos((q / 7) * 2 * Math.PI) * 6.4, Math.sin((q / 7) * 2 * Math.PI) * 6.4, 1, { turn: ((q / 7) * 360 + 270) % 360, scale: [1.25, 1, 1.4, 1.1, 0.8, 1, 1.3][q], name: 'a stone of the old ring' });
+      put1('setpiece.meadow-flowers', 0, 0, 1);
+    },
+    boat(put1) {
+      put1('dress.old-boat', 0, -1, 2, { turn: 250, name: 'a boat, far from any water' });
+      for (const [x, y] of [[-3.6, 1.6], [2.6, 2.6], [3.6, -3.4]]) put1('setpiece.meadow-flowers', x, y, 1);
+      put1('setpiece.tree-birch', -5.6, -5.4, 1.6);
+    },
+    orchard(put1) {
+      for (const [x, y] of [[-7, -3.6], [-3, -7.4], [3, -7.4], [7, -3.6]]) put1('setpiece.tree-cherry', x, y, 1.6);
+      put1('dress.stone-bench', 0, -4.4, 1.2, { front: 'S' }); put1('setpiece.meadow-flowers', -3, 0, 1); put1('setpiece.meadow-flowers', 3.4, -1, 1);
+    },
+    farm(put1, g) {
+      // a farm nobody lives on: its yard's walls, its well, and the barrow where somebody dropped it
+      const at1 = (list) => list.map(([x, y]) => [g.x + x, g.y + y]);
+      fence('field-wall', at1([[-7.4, 2.4], [-7.4, -6], [-2, -7.6]]), "a farmyard's wall", 0.9, 'field'); fence('field-wall', at1([[2.4, -7.6], [7.4, -5.6], [7.4, 1]]), "a farmyard's wall", 0.9, 'field');
+      put1('dress.well-head', -2.6, -3, 1.6); put1('dress.tipped-barrow', 3.6, -1.6, 2, { turn: 200 }); put1('setpiece.tree-oak', 4.6, -9.4, 2);
+    },
+    statue(put1) {
+      put1('dress.statue-founder', 0, -4, 1.8, { front: 'S', scale: 1.5, name: 'a statue the wood has grown round' });
+      for (const [x, y, t] of [[-6.4, -5.6, 'pine'], [6.2, -5.8, 'birch'], [-8, 0.6, 'birch']]) put1(`setpiece.tree-${t}`, x, y, 1.6);
+      put1('dress.stone-bench', 4.4, -1.6, 1.2, { front: 'W' }); put1('setpiece.meadow-flowers', -2.4, -1.6, 1);
+    },
+    graves(put1) {
+      // a family under one tree, and somebody still brings flowers
+      put1('setpiece.tree-oak', 0, -6.4, 2);
+      ['round', 'cross', 'round', 'broken'].forEach((h, q) => put1(`dress.headstone-${h}`, -4.2 + q * 2.8, -2.4 + (q % 2) * 0.5, 0.7, { turn: 172 + q * 5, name: 'a headstone' }));
+      put1('setpiece.meadow-flowers', -4, -0.4, 0.8); put1('setpiece.meadow-flowers', 1.4, -0.4, 0.8); put1('dress.stone-bench', 5.8, 1, 1.2, { front: 'W' });
+    },
+    fireside(put1, g) {
+      // somebody sleeps here, and has only just gone
+      put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, name: 'a fire' }); mark(`fire-${fires++}`, g.x, g.y); trodden([[g.x - 0.6, g.y], [g.x + 0.6, g.y]], 4.5); put1('dress.mossy-log', -3, -1.4, 1.2, { front: 'E', scale: 0.7 }); put1('dress.blankets', 3, -1, 0.8); put1('dress.weapon-rack', 1, -4.6, 1); put1('dress.barrel', -2.6, -4.4, 0.8);
+      put1('setpiece.tree-pine', -6.4, -5.4, 1.6); put1('setpiece.tree-pine', 6.2, -5.6, 1.6);
+    },
+  };
+  const left = Object.keys(FINDS);
+  glades.forEach((g, n) => {
+    const [find] = left.splice(Math.floor(dice() * left.length), 1);
+    mark(`glade-${n}`, g.x, g.y + 5);
+    // (the path to it, trodden by whoever else has found it)
+    objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
+    FINDS[find]((piece, x, y, r = 1, { front, ...more } = {}) => put(piece, g.x + x, g.y + y, r, { keep: -99, ...(front ? { turn: front } : {}), ...more }), g);
+    say.push(find);
+  });
   theEnd();
   return say.length ? `, ${say.join(', ')}` : '';
 }

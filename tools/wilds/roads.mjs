@@ -1,0 +1,50 @@
+/**
+ * What a road through generated land is about: one thing that went wrong there, and who is on the road because of it.
+ *
+ * PLACES says what ground each stop needs; places.mjs lays it there, and the game's trip-stops.ts says who stands in it and what they
+ * do. ROADS are the ones the game has. Any other seed is dealt one (`deal`), so a new road is a seed and nothing else.
+ *
+ * The stories are the generator's own, to make sense of who stands where. None of them is the game's canon (docs/campaign/canon.md).
+ */
+
+/** `on`: the road itself, the verge up the screen from it (`off` u), the head of a slope on it, the track through the country inside its bend, or its end. `r`: u of ground it takes. */
+export const PLACES = {
+  cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 },
+  ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
+  overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
+  camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 19 }, dig: { on: 'track', r: 21 },
+  village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 },
+};
+
+/** Each story: what went wrong, and who can be there for it, by where along the road they wait. One of each is dealt. */
+export const STORIES = {
+  // the town's lamps went out, the wagons go another way, and goblins pick over what is left
+  lamps: { first: ['cutters', 'callers'], then: ['toll', 'ambush', 'overlook'], late: ['town'], track: ['camp'], end: ['village'] },
+  // a goblin chief has taken the road over the rise for his own, and whoever uses it pays
+  chief: { first: ['callers', 'cutters'], then: ['toll'], late: ['overlook'], track: ['camp'], end: ['village'] },
+  // somebody has opened the old burying ground, and the dead walk out of it down to the village
+  graves: { first: ['diggers'], then: ['march', 'overlook'], late: ['barricade'], track: ['barrow'], end: ['besieged'] },
+  // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
+  cult: { first: ['pickets', 'captives'], then: ['captives', 'callers', 'pickets'], late: ['haulers'], track: ['dig'], end: ['taken'] },
+};
+
+/**
+ * The game's roads by the name of their room: the land's seed, its stops with how far along the road each lies (a share of it), and the
+ * track through the country inside the bend with the stop on it: `from` and `to` where it leaves the road and meets it again (shares),
+ * the stop `along` of the way, and `down` the way along where its ramp lies if it needs one. With no stops, they are dealt from the story.
+ */
+export const ROADS = {
+  trip: { seed: 'trip 23', story: 'lamps', stops: { cutters: 0.21, ambush: 0.46, town: 0.69, village: 1 }, back: { stop: 'camp', from: 0.12, to: 0.542, along: 0.42, down: 0.68 } },
+  trip2: { seed: 'trip 28', story: 'graves' },
+  trip3: { seed: 'trip 30', story: 'cult' },
+  trip4: { seed: 'trip 24', story: 'chief' },
+};
+
+/** What a seed's road is about: a story, and one of each it has. `rnd` is the land's own dice. */
+export function deal(rnd, story) {
+  const pick = (of) => of[Math.floor(rnd() * of.length)], name = story ?? pick(Object.keys(STORIES)), s = STORIES[name], stops = {};
+  // (never the same one twice)
+  for (const [part, share] of [['first', 0.2], ['then', 0.45], ['late', 0.7]]) stops[pick(s[part].filter((id) => !(id in stops)))] = share + (rnd() - 0.5) * 0.05;
+  stops[pick(s.end)] = 1;
+  return { story: name, stops, back: { stop: pick(s.track) } };
+}

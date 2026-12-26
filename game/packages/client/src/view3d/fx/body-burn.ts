@@ -65,15 +65,17 @@ vec2 gas(vec3 p, int i) {
   float sheath = 1.0 - smoothstep(rad * 0.7, rad * 1.75, r);
   // tongues: each way round the body its own flame height, flickering (cos/sin of the angle: no seam), so the outline
   // is a crown of licks rather than a haze
-  float ang = atan(o.y, o.x);
-  float lt = top * (0.45 + 0.85 * vnoise3(vec3(cos(ang) * 1.6 + seed, sin(ang) * 1.6, uClock * 2.2)));
-  float rise = 1.0 - y / max(lt, 0.1);
+  float body = -0.42 + 0.12 * fl;
+  if (sheath > 0.0) {
+    vec2 way = r > 0.0 ? o / r : vec2(1.0, 0.0);
+    float lt = top * (0.45 + 0.85 * vnoise3(vec3(way.x * 1.6 + seed, way.y * 1.6, uClock * 2.2)));
+    float rise = 1.0 - y / max(lt, 0.1);
+    body = sheath * (0.45 + 0.6 * rise) * smoothstep(-0.1, 0.25, rise) * mix(0.75, 1.1, k) - 0.42 + 0.12 * fl;
+  }
   // noise climbing fast through the gas (a body's flames are small and quick), stretched upward, bent by a slower noise
   vec3 q = vec3(o * 2.8, y * 1.1 - uClock * 4.0) + vec3(seed * 1.7, seed * 2.3, 0.0);
   q.xy += (vec2(vnoise3(q * 0.5 + 3.1), vnoise3(q * 0.5 + 7.7)) - 0.5) * 1.3;
-  float n = fbm3(q);
-  float body = sheath * (0.45 + 0.6 * rise) * smoothstep(-0.1, 0.25, rise) * mix(0.75, 1.1, k) - 0.42 + 0.12 * fl;
-  float d = body + (n - 0.5) * 2.0;
+  float d = body + (fbm3Over(q, 0.5 - body / 2.0) - 0.5) * 2.0;
   if (d <= 0.0) return vec2(0.0, 1.0);
   // orange to red: only the thickest low core goes yellow (a body's fire white-hot read as a cream pill)
   float heat = 1.0 - clamp(d * 1.3, 0.0, 1.0) + 0.28 * clamp(y / top, 0.0, 1.0) + 0.12;

@@ -37,6 +37,14 @@ float vnoise3(vec3 p) {
   return mix(y.x, y.y, u.z);
 }
 float fbm3(vec3 p) { return 0.55 * vnoise3(p) + 0.3 * vnoise3(p * 2.03 + 7.1) + 0.15 * vnoise3(p * 4.1 + 3.3); }
+// fbm3 where only what is over floor0 matters: 0 as soon as the finer octaves can't lift it there
+float fbm3Over(vec3 p, float floor0) {
+  float n = 0.55 * vnoise3(p);
+  if (n + 0.45 <= floor0) return 0.0;
+  n += 0.3 * vnoise3(p * 2.03 + 7.1);
+  if (n + 0.15 <= floor0) return 0.0;
+  return n + 0.15 * vnoise3(p * 4.1 + 3.3);
+}
 `;
 
 export const RAMPS = /* glsl */ `

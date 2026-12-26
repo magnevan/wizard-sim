@@ -191,24 +191,30 @@ function buildInfo(): Plugin {
   };
 }
 
+/** Whether a scene has a building in a look (tools/kit/looks), so its room draws the looks' own pictures too (surface.ts lookMats). */
+const wearsLook = (kit: { instances: { look?: string }[] }): boolean => kit.instances.some((i) => i.look);
+const LOOK_ART = /^generated\/textures\/(looks\/|relief\/grain-)/;
 /** Every room the game has a scene for: the scene's data file, and the paths under content/generated/ its art comes from. */
-function sceneArt(): Map<string, { scene: string; art: string[] }> {
+function sceneArt(): Map<string, { scene: string; art: string[]; looks: boolean }> {
   const gen = join(here, '../../content/generated'), pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
-  const out = new Map<string, { scene: string; art: string[] }>();
+  const out = new Map<string, { scene: string; art: string[]; looks: boolean }>();
   // the scenes the game imports (kit-scene.ts SCENES)
   for (const [, room, scene] of readFileSync(join(here, 'src/view3d/kit-scene.ts'), 'utf8').matchAll(/(\w+): \(\) => import\('\.\.\/world\/kit-([\w-]+)\.json'\)/g)) {
     const data = JSON.parse(readFileSync(join(here, `src/world/kit-${scene}.json`), 'utf8'));
-    out.set(room, { scene, art: [...new Set(kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f)))))] });
+    out.set(room, { scene, looks: wearsLook(data), art: [...new Set(kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f)))))] });
   }
   if (!out.size) throw new Error('sceneArt: no scene imports found in view3d/kit-scene.ts');
   return out;
 }
 /** The same for each land dealt for this build (public/lands, scripts/deal-lands.mjs): its file, and its art. */
-function landArt(): { id: string; art: string[] }[] {
+function landArt(): { id: string; art: string[]; looks: boolean }[] {
   const dir = join(here, 'public/lands'), gen = join(here, '../../content/generated');
   if (!existsSync(join(dir, 'index.json'))) return [];
   const pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
-  return (JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).lands as string[]).map((id) => ({ id, art: [...new Set(kitArtPaths(kitArtFor(JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8')).kit, pieces, (f) => existsSync(join(gen, f)))))] }));
+  return (JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).lands as string[]).map((id) => {
+    const { kit } = JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'));
+    return { id, looks: wearsLook(kit), art: [...new Set(kitArtPaths(kitArtFor(kit, pieces, (f) => existsSync(join(gen, f)))))] };
+  });
 }
 
 /**
@@ -241,11 +247,11 @@ function gameFiles(): Plugin {
       ]);
       /** (A texture with a .ktx2 twin is only its fallback: world/tex-ktx2.ts.) */
       const owned = (paths: string[]): Set<string> => new Set(paths.filter((p) => !(p.endsWith('.png') && paths.includes(p.replace(/png$/, 'ktx2')))).map((p) => `generated/${p}`));
-      const rooms: Record<string, string[]> = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths }]) => {
+      const rooms: Record<string, string[]> = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths, looks }]) => {
         const own = owned(paths);
-        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || p === `generated/layouts/${room}-stones.json`)])].filter((f) => !all.has(f))];
+        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json`)])].filter((f) => !all.has(f))];
       }));
-      for (const { id, art: paths } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...art((p) => own.has(p)).filter((f) => !all.has(f))]; }
+      for (const { id, art: paths, looks } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...art((p) => own.has(p) || (looks && LOOK_ART.test(p))).filter((f) => !all.has(f))]; }
       this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });
     },
   };

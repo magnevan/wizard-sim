@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { daysShare, newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
+import { daysShare, newNight, nightHands, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -848,7 +848,9 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   setup: () => {},
   director,
   /** What the opening leaves a wizard with. How they grow after it isn't settled. */
-  runeMax: (w, i, id) => ROUTE[elementName(id) as keyof typeof ROUTE] + nightRunes(w, i, id),
+  runeMax: (w, i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
+  runeGift: nightRunes,
+  hands: nightHands,
   extraLife: nightMeal,
   press: pressNight,
   pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!],

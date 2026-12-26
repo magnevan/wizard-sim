@@ -37,7 +37,7 @@ const i = document.querySelector('input[type=file]');
 i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true }));
 ```
 
-Take a screenshot: the picture must show above the text box before you write anything.
+Take a screenshot: the picture must show above the text box before you write anything. With five or six pictures attached, a click on the text box can open one of them: click on the line where the text goes, under the pictures.
 
 ## 3. Ask for the model
 
@@ -81,10 +81,11 @@ Look at it from all sides first. If the shape is wrong, fix the picture and go a
   - The size: painted heads look small in the game. The hammer's was made 1.28 times bigger.
   - The way it faces: the part that hits should lead the blow.
   - `/tmp/bvenv/bin/python tools/sprites-3d/held_shot.py <model.glb> <sheet.jpg> <prop>` draws eight views of the grip in ten seconds, from the exported character. Repeat until it's right, before any game still.
-- **A sheet of several things:** cut it apart with `tools/kit/split_sheet.py` (its header says how), then `slim.py` each part with `--repack --tris 800`, which gives it a texture of its own. `_meshy()` in `props.py` places one in a hand.
+- **A sheet of several things:** cut it apart with `tools/kit/split_sheet.py` (its header says how; two of eight sheets came out with the names in reverse, so look at each part), then `slim.py` each part with `--repack --tris 800`, which gives it a texture of its own. `_meshy()` in `props.py` places one in a hand.
 - **A character:** the agent page also remeshes, rigs and adds library clips, at no cost on 2026-12-25.
-  - A rig is refused above 300,000 faces, which every Meshy 7.5 character is over. Ask for a remesh to 20,000 triangles first (the card has a custom field).
-  - Each rig opens a dialog: Rig Model, Next, check the joint markers, Confirm. Look at the groin marker: on three of six it sat at the waist and had to be dragged down.
+  - A rig is refused above 300,000 faces, which every Meshy 7.5 character is over. Ask for a remesh to 20,000 triangles first (the card has a custom field). One written request can remesh all the characters in the chat, and a second one rig them.
+  - Each rig opens a dialog: Rig Model, Next, check the joint markers, Confirm. Look at the groin marker: on three of six it sat at the waist and had to be dragged down. A body that stands off centre, such as one with a big shield, needs Symmetry off and every marker placed by hand.
+  - Moves needn't be bought again: every rig has the same main bones, so a clip from `tools/sprites-3d/output/` can be carried over by turning each bone as the old one turned from its rest pose, with the limbs lined up first. Eight goblins got attacks, falls and getting up that way; the script isn't in the repo yet (`new-places/2026-12-26-goblins-with-jobs/moving/tools/goblin.py` in the project folder).
   - Library moves (get up, knock down, a hammer swing) go on the rigged character the same way. Their card says paid actions need approval, but none was charged. Idle finished without a file, six times out of six.
   - Rigs and moves are not in the task list, but open by id (the remesh is only a step on the way; the rig carries it). To get the ids, open the model's 3D view on the page and run `performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('.glb')).map(n => n.split('?')[0])`; the id is the part after `tasks/`. A move appears there when it finishes. Then `meshy.py fetch <id> <out-dir> --rig` (the character, walk and run) or `--move` (one move; an out-dir each, since the file is always `animation.glb`). For `export.sh`, the rigged body with its moves is `output/<character>/clips.glb`, and each move added later is a file of its own there, named `attack-*`, `fall-*`, `guard-*` or `more-*.glb`.
   - Then [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).

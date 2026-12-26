@@ -15,7 +15,8 @@ Record: [art direction](../presentation/art-direction.md) · [decision](../decis
 - [ ] Then the power sources' name. "Cradle" is one to try aloud: "The Fire cradle is failing."
 - [ ] Paint each new source one steady, failing, running wild and dead before it's built.
 - [ ] [The old wood](../world/old-wood.md), a direction being tried: paint its trees and floor, a village house, the goblin camp and the dark town, and refine them with the user over as many rounds as it takes. Only if they like it: a few pieces on a short stretch of road, then the rest, then a dozen generated versions side by side.
-- [ ] The user's marks on [Night paintings](https://claude.ai/artifact/NifwjUfxtNPq5UagDafrZX): which regions stay, which three finds and which enemy group come first ([the record](../explorations/2026-12-26-regions-in-paintings.md)).
+- [ ] The user's marks on [Night paintings](https://claude.ai/artifact/NifwjUfxtNPq5UagDafrZX): which regions stay and which three finds come first ([the record](../explorations/2026-12-26-regions-in-paintings.md)).
+- [ ] The eight goblins with jobs: the user's word on [how they move](https://claude.ai/artifact/8uuFtdYuAuCd5qdSf1Xhko), then a test room to fight them in.
 - [ ] One sheet for each people who build things: materials, colours, three shapes. Goblins and villagers first, in the old wood.
 - [x] Redraw the new enemies (cultists, necromancer, the dead) in the game's proportions. The user, 2026-12-25: "new enemies look good."
 - [ ] Later, less urgent than the new maps (the user, 2026-12-25): the quarry with more than a hammer to power: a new layout for that stop.

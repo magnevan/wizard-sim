@@ -12,6 +12,7 @@ import { COLD_KIT, LIFE_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
 import { deal, takeOf, type Family } from './vary';
 import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
+import { castLayers, clipLayer, clipPlan, heldLayers, stopLayers } from './spell-clips';
 import { INF, realOf } from '../infusion-beats';
 
 export interface Layer {
@@ -183,6 +184,9 @@ export function composeSpell(s: SpellSound, rand: Rand = Math.random): Plan {
   if (own) return kitPlan(`kit:${s.shape}`, own, rand, m.rate, m.gain, sh.wet + m.wet); // an empty one means silence
   const alone = s.shape === 'self' && !kit?.self && mix.length === 1 ? ON_YOURSELF[mix[0].el] : undefined;
   if (alone) return one(`self:${mix[0].el}:${runesOf(s.els)}`, takeOf(alone[0], rand), alone[1] * m.gain, 1, sh.wet + m.wet);
+  // (a weapon's burst of Ice is a shove too, but it isn't the stream that the recording is)
+  const recorded = s.shape === 'force' && s.form !== 'stream' ? null : castLayers(s.shape, mix, runesOf(s.els), rand, (el, g) => { const v = ELEMENTS[el]; return { clip: pick(v.hit, rand), gain: sh.hit * g * m.gain * v.gain * (v.hitGain ?? 1), rate: m.rate * v.rate, at: 0.012, attack: 0.002, hold: 0, release: 0.08 }; });
+  if (recorded) return { name: `${s.shape}:${mix.map((x) => x.el).join('+')}:${runesOf(s.els)}`, layers: recorded, wet: m.wet };
   const ls = !kit ? null : s.shape === 'spray' ? kit.start : s.shape === 'beam' ? kit.beamStart ?? kit.start : s.shape === 'missile' ? kit.launch : s.shape === 'nova' ? kit.burst
     : s.shape === 'force' ? kit.force : s.shape === 'place' ? kit.place : s.shape === 'wall' ? kit.wall : s.shape === 'self' ? kit.self ?? kit.land : null;
   if (ls?.length) return kitPlan(`kit:${s.shape}`, ls, rand, m.rate, m.gain, sh.wet + m.wet);
@@ -207,35 +211,38 @@ export function composeSpell(s: SpellSound, rand: Rand = Math.random): Plan {
 /** What a beam or spray sounds like while it's held: looping layers, played until stopped. */
 export function composeSustain(s: SpellSound, rand: Rand = Math.random): Plan {
   const m = runeMod(runesOf(s.els)), mix = mixOf(s), layers: Layer[] = [], kit = kitFor(s);
+  const body = (el: ElementName, g: number): Layer[] => { const v = ELEMENTS[el]; return v.body.map(([clip, cg]) => ({ clip, gain: 0.72 * g * cg * m.gain * v.gain, rate: m.rate * v.rate, at: 0, attack: 0.06, hold: 0, release: 0.1, loop: true })); };
+  const recorded = heldLayers(s.shape, mix, runesOf(s.els), rand, body);
+  if (recorded) return { name: `hold:${s.shape}:${mix.map((x) => x.el).join('+')}`, layers: recorded, wet: m.wet };
   const held = s.shape === 'beam' ? kit?.beam ?? kit?.hold : kit?.hold ?? (kit?.start && kit.beam); // a spray whose cast isn't the kit's own doesn't hold the kit's beam either
   if (held) return kitPlan(`kit:hold:${s.shape}`, held, rand, m.rate, m.gain, m.wet);
-  for (const { el, g } of mix) {
-    const v = ELEMENTS[el];
-    for (const [clip, cg] of v.body) layers.push({ clip, gain: 0.72 * g * cg * m.gain * v.gain, rate: m.rate * v.rate, at: 0, attack: 0.06, hold: 0, release: 0.1, loop: true });
-  }
+  for (const { el, g } of mix) layers.push(...body(el, g));
   layers.push(s.shape === 'beam'
     ? { clip: 'y-buzz', gain: 0.1, rate: 0.5 * m.rate, at: 0, attack: 0.06, hold: 0, release: 0.1, loop: true } // a beam has a thin line of tone in it
     : { clip: 'y-flow', gain: 0.32 * m.gain, rate: m.rate, at: 0, attack: 0.06, hold: 0, release: 0.1, loop: true });
   return { name: `hold:${s.shape}:${mix.map((x) => x.el).join('+')}`, layers, wet: m.wet };
 }
 
-/** A held spell's last breath as it's let go. Only a kit has one: without it, the sound just fades. */
+/** A held spell's last breath as it's let go: its own recording's, or its kit's. Without either, the sound just fades. */
 export function composeStop(s: SpellSound, rand: Rand = Math.random): Plan | null {
-  const kit = kitFor(s), m = runeMod(runesOf(s.els));
+  const kit = kitFor(s), m = runeMod(runesOf(s.els)), recorded = stopLayers(s.shape, mixOf(s), runesOf(s.els), rand);
+  if (recorded) return { name: `stop:${s.shape}`, layers: recorded, wet: m.wet };
   return kit?.stop?.length ? kitPlan('kit:stop', kit.stop, rand, m.rate, m.gain, m.wet) : null;
 }
 
-/** Charging a held spell: a rising tone in its element, `k` from 0 to 1. */
+/** Charging a held spell: Fire and Earth gather as themselves, the rest as a rising tone in their element. */
 export function composeCharge(lead: ElementName): Plan {
   const kit = kitOf(lead);
   if (kit?.charge) return kitPlan('kit:charge', kit.charge, Math.random);
+  if (lead === 'fire' || lead === 'earth') return clipPlan(`charge:${lead}`, `charge-${lead}-loop`, Math.random);
   const [clip, g] = ELEMENTS[lead].body[0];
   return { name: `charge:${lead}`, layers: [{ clip, gain: 0.55 * g, rate: 0.8, rateTo: 1.5, at: 0, attack: 0.15, hold: 0, release: 0.1, loop: true }], wet: 0 };
 }
 
 /** A held charge is full now: `lead` picks its voice (the heal-stone's, the Rock's, else Arcane's). */
-export function composeChargeFull(lead: 'arcane' | 'earth' | 'life'): Plan {
-  const clip = lead === 'life' ? 'y-full-life' : lead === 'earth' ? 'y-full-rock' : 'y-full-arcane';
+export function composeChargeFull(lead: 'arcane' | 'earth' | 'life', rand: Rand = Math.random): Plan {
+  if (lead === 'earth') return clipPlan('full:rock', 'charge-full', rand);
+  const clip = lead === 'life' ? 'y-full-life' : 'y-full-arcane';
   return { name: `full:${clip}`, layers: [{ clip, gain: 0.8, rate: 1, at: 0, attack: 0.003, hold: 0, release: 0.12 }], wet: 0 };
 }
 
@@ -259,6 +266,9 @@ export function composeImpact(el: ElementName, size = 1, rand: Rand = Math.rando
   const v = ELEMENTS[el], k = clamp(size, 0.2, 2.2), rate = v.rate * (1.2 - 0.25 * Math.min(k, 1.6)), kit = own ? kitOf(el) : undefined;
   const landing = k >= 1.4 ? kit?.burst ?? kit?.land : kit?.land;
   if (landing) return kitPlan('kit:land', landing, rand, 1, Math.min(1, 0.45 + 0.45 * k), 0.02 * k);
+  // a big one of Fire or Earth is the fireball's or the rock's landing; Ice breaks in small ones
+  if (el === 'ice' && k < 1.4) return clipPlan('impact:ice', 'lands-ice', rand);
+  if ((el === 'fire' || el === 'earth') && k >= 1.4) return clipPlan(`impact:${el}`, `missile-lands-${el}`, rand);
   const layers: Layer[] = [{ clip: pick(v.impact, rand), gain: v.gain * Math.min(1, 0.45 + 0.45 * k), rate, at: 0, attack: 0.002, hold: 0, release: 0.08 }];
   if (k >= 0.9) layers.push({ clip: 'y-sub', gain: 0.5 * Math.min(1, k - 0.3), rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.08 });
   if (k >= 1.4) layers.push({ clip: pick(['boom-1', 'boom-2', 'boom-3'], rand), gain: 0.5, rate, at: 0, attack: 0.002, hold: 0, release: 0.1 });
@@ -309,6 +319,7 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
     p.layers.push(thud(rand), ...(club.step ? [scuff(rand)] : []));
     return p;
   }
+  if (punched && (el === 'fire' || el === 'earth') && !kitOf(el)) return clipPlan(`hit:${el}`, `hit-${el}`, rand, big ? 1 : 0.7);
   const punch = pick(big ? ['punch-heavy-1', 'punch-heavy-2', 'punch-heavy-3'] : ['punch-1', 'punch-2', 'punch-3'], rand);
   const layers: Layer[] = punched ? [{ clip: punch, gain: big ? 0.8 : 0.55, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05 }] : [];
   if (el) {
@@ -367,10 +378,11 @@ export const composeStrike = (kind: EnemyKind, rand: Rand = Math.random): Plan =
 
 /** Who charges out of a portal with a cry of his own. */
 export const cryOf = (kind: EnemyKind | undefined): keyof typeof CRIES | null => (kind === 'swarmer' || kind === 'brute' ? (kind === 'brute' ? 'brute' : 'goblin') : null);
-/** A charge cry (cries.ts picks the take, its pitch and when): `wait` s from now. */
-export function composeCry(who: keyof typeof CRIES, n: number, rate = 1, wait = 0): Plan {
+/** A cry (cries.ts picks the take, its pitch and when): `wait` s from now; `far`: over the water, duller. */
+export function composeCry(who: keyof typeof CRIES, n: number, rate = 1, wait = 0, far = false): Plan {
   const { clip, gains } = CRIES[who], p = one(`cry:${who}`, `${clip}-${n + 1}`, gains[n], rate, 0.03);
   p.layers[0].at = wait;
+  if (far) p.layers[0].lowpass = 3200;
   return p;
 }
 
@@ -416,7 +428,9 @@ export function composeAuraLoop(el: ElementName, rand: Rand = Math.random): Plan
 export function composeMissileLand(el: ElementName, size: number, rand: Rand = Math.random): Plan {
   const l = kitOf(el)?.spells?.['land:missile'];
   if (l?.length) return kitPlan('kit:land', l, rand);
-  return el === 'earth' ? one('impact:earth', takeOf('land-earth', rand), 0.31 * Math.min(1, 0.45 + 0.45 * size), 1, 0.02) : composeImpact(el, size, rand);
+  return (el === 'earth' || el === 'fire') && !kitOf(el)?.land ? clipPlan(`impact:${el}`, `missile-lands-${el}`, rand, Math.min(1, 0.45 + 0.45 * size))
+    // a rock with something else leading it lands as that element's kit has it, or as the rock with a splash of the element
+    : kitOf(el) ? composeImpact(el, size, rand) : { name: `impact:${el}`, wet: 0, layers: [clipLayer('missile-lands-earth', rand), ...composeImpact(el, 0.8, rand).layers] };
 }
 
 /** Orbitals circling their caster, and one of them striking: Sigil's kit, where it has them. */
@@ -438,7 +452,7 @@ export function composeDismiss(el: ElementName, rand: Rand = Math.random): Plan 
 /** A Blink: Shield's kit's `force`, where it has one. */
 export function composeBlink(rand: Rand = Math.random): Plan {
   const k = kitOf('shield')?.force;
-  return k?.length ? kitPlan('kit:blink', k, rand) : one('blink', 'y-blink', 0.7, 1, 0.05);
+  return k?.length ? kitPlan('kit:blink', k, rand) : clipPlan('blink', 'blink', rand);
 }
 export const composeRockBreak = (rand: Rand = Math.random): Plan => many('wall:break', 0.04, [pick(['earth-hit-3', 'earth-hit-4'], rand), 0.8, 0.8], ['debris', 0.7], ['y-sub', 0.4]);
 /** A blow turned aside by a barrier or ward: Shield's kit's `land`, where it has one. Heard often, so it's soft. */
@@ -504,10 +518,9 @@ export const composeBoil = (): Plan => one('zone:boil', 'd-steam-hiss', 1, 1, 0.
 /** The director reads a text event's banner into one of these. */
 export const composeStinger = (kind: 'wave' | 'clear' | 'lose'): Plan => one(`stinger:${kind}`, `y-${kind}`, 0.5, 1, 0.1);
 
-export const composeRain = (): Plan => ({ name: 'zone:rain', wet: 0, layers: [
-  { clip: 'water-rush', gain: 0.5, rate: 1.4, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true },
-  { clip: 'y-flow', gain: 0.2, rate: 2, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true },
-] });
+/** Water left falling on the ground, and its last drops. */
+export const composeRain = (): Plan => clipPlan('zone:rain', 'rain-place-loop', Math.random);
+export const composeRainStop = (): Plan => clipPlan('stop:rain', 'rain-place-stop', Math.random);
 export const composeSteamCloud = (): Plan => ({ name: 'zone:steam', wet: 0, layers: [{ clip: 'y-steam', gain: 0.36, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
 /** Each new patch gets its own starting point, even when several appear together. */
 export function composeFrostFog(rand: Rand = Math.random): Plan {
@@ -596,13 +609,14 @@ export const lastInfusionTakes = (): string => lastInfusion;
 
 /** The well bursting as it gives out: a deep boom, a thunder crack and arcs snapping off. */
 export const composeWellBurst = (): Plan => many('well:burst', 0.25, ['boom-2', 1, 0.8], ['y-sub', 0.9], ['thunder-crack', 0.7, 1, 0.02], ['y-zap-1', 0.6, 0.8, 0.05], ['y-zap-3', 0.5, 0.7, 0.14]);
-export const composeBurning = (): Plan => { const k = kitOf('fire')?.status; return k ? kitPlan('kit:burn', k, Math.random) : burningPlan(); };
-const burningPlan = (): Plan => ({ name: 'burn', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.5, rate: 1.1, at: 0, attack: 0.15, hold: 0, release: 0.25, loop: true, offset: Math.random() }] });
-export const composeFloorFire = (): Plan => { const k = kitOf('fire')?.ground; return k ? kitPlan('kit:ground', k, Math.random) : floorFirePlan(); };
-const floorFirePlan = (): Plan => ({ name: 'floorfire', wet: 0, layers: [{ clip: 'fire-crackle', gain: 0.42, rate: 0.9, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true, offset: Math.random() }, { clip: 'fire-roar', gain: 0.2, rate: 0.7, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true, offset: Math.random() }] });
+export const composeBurning = (): Plan => { const k = kitOf('fire')?.status; return k ? kitPlan('kit:burn', k, Math.random) : flames('burn', 'burning-body-loop'); };
+/** Flames that start anywhere in their recording. */
+const flames = (name: string, c: 'burning-body-loop' | 'burning-ground-loop'): Plan => { const p = clipPlan(name, c, Math.random); p.layers[0].offset = Math.random(); p.layers[0].attack = 0.15; p.layers[0].release = 0.3; return p; };
+export const composeFloorFire = (): Plan => { const k = kitOf('fire')?.ground; return k ? kitPlan('kit:ground', k, Math.random) : flames('floorfire', 'burning-ground-loop'); };
 export function composeFlight(el: ElementName): Plan {
   const kit = kitOf(el);
   if (kit?.flight) return kitPlan('kit:flight', kit.flight, Math.random);
+  if (el === 'fire' || el === 'earth') return clipPlan(`flight:${el}`, `flight-${el}-loop`, Math.random);
   const v = ELEMENTS[el], [clip, g] = v.body[0];
   return { name: `flight:${el}`, wet: 0, layers: [{ clip, gain: 0.3 * g * v.gain, rate: 1.2 * v.rate, at: 0, attack: 0.05, hold: 0, release: 0.1, loop: true }] };
 }
@@ -651,6 +665,15 @@ export const composeGateOpen = (): Plan => many('gate:open', 0, ['gate-open', 1.
 export const composeDoorsShut = (): Plan => { const p = one('doors:shut', 'doors-shut', 1.12); p.layers[0].fixedRate = true; return p; };
 /** A wave washing in over the quay's stones, and draining. */
 export const composeWave = (rand: Rand = Math.random): Plan => one('sea:wave', take('wave', 3, rand), 0.62);
+/** A goblins' ice floe: its edge along the quay's stones, and going under once they have left it. */
+export const composeFloeGrind = (): Plan => one('floe:grind', 'floe-grind', 0.5);
+export const composeFloeSinks = (): Plan => one('floe:sinks', 'floe-sinks', 0.5);
+/** The rocks and ice that shut the haul road give way. */
+export const composeRoadOpens = (): Plan => { const p = one('road:opens', 'road-opens', 0.55); p.layers[0].fixedRate = true; return p; };
+/** Home again: the evening's few birds, the graduates' cheer for the first lantern, and the older hands' tired one after it. */
+export const composeEvening = (rand: Rand = Math.random): Plan => held('home:evening', ['evening-birds', 0.72, 1, rand()]);
+export const composeCheer = (): Plan => one('home:cheer', 'cheer-two', 0.42);
+export const composeCheerAfter = (): Plan => one('home:cheer-after', 'cheer-small', 0.22);
 /** One of the west road's lamps goes out. */
 export const composeLampOut = (rand: Rand = Math.random): Plan => one('lamp:out', take('lamp-out', 3, rand), 0.7);
 /** The soldiers you helped come running. */

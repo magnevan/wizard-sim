@@ -242,8 +242,8 @@ const clear = (x, y, r) => taken.every((t) => dist(t, [x, y]) > t[2] + r);
 /** Is all the ground within r u one level, and walked on? */
 const even = (x, y, r, same = false) => { const g = new Set(); const steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const a = (2 * p / steps - 1) * r, b = (2 * q / steps - 1) * r; const k = id(...cell(x + a, y + b)); g.add(walk[k] ? (same ? groundOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
 let n = 0;
-/** u from a house's middle to its sides, and to its front and back, its eaves in (tools/kit/buildings; it stands on the middle of its plan). */
-const HALF = { 'river-cottage': [5.9, 4.4], 'river-cottage-wing': [6.6, 6.5], 'river-mill': [6.4, 5.5], 'academy-lodge': [9.8, 9.8] };
+/** u from the middle of a house, or of another long thing, to its sides, and to its front and back, its eaves in (tools/kit/fit_wilds.py; it stands on the middle of its plan). */
+const HALF = { farmhouse: [6.4, 4.9], barn: [4.2, 7.4], inn: [6.9, 5.2], townhouse: [3.2, 3.7], sawmill: [4, 2.4], 'barge-hall': [3.8, 1.8] };
 /** Points over the ground a house takes, `turn` the bearing its front looks along (0 north, 90 east). */
 function plan(building, x, y, turn) {
   const [w, d] = HALF[building], a = (turn * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = [];
@@ -252,11 +252,11 @@ function plan(building, x, y, turn) {
 }
 /** Stands a piece if there is room for it: r u clear of everything else, on level ground, off the road by `keep`, and off the track. A house's room is its plan. */
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level = clamp(r + 1, 2.4, 4), ...more } = {}) {
-  const small = piece.startsWith('dress.'), ground = piece.startsWith('house.') ? plan(piece.slice(6), x, y, turn) : null;
-  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > 3.8) : !clear(x, y, r) || !even(x, y, level, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && Math.min(...track.map((p) => dist(p, [x, y]))) < r * 0.8 + 1.4)) return false;
+  const small = piece.startsWith('dress.'), ground = HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
+  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (piece.startsWith('house.') ? 3.8 : 3)) : !clear(x, y, r) || !even(x, y, level, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && Math.min(...track.map((p) => dist(p, [x, y]))) < r * 0.8 + 1.4)) return false;
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
-  const house = piece.startsWith('house.'), big = piece.startsWith('setpiece');
-  objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: house ? 'building' : big ? 'setpiece' : 'vignette', ...(house ? { building: piece.slice(6) } : { piece }), at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(turn) } : { front: turn }), ...more });
+  const house = !!ground, big = piece.startsWith('setpiece');
+  objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: big ? 'setpiece' : 'vignette', piece: house ? `dress.${piece.slice(6)}` : piece, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
   return true;
 }
 for (const r of [...ramps, ...(slope ? [slope] : [])]) for (let d = -LEN / 2 - 6; d <= LEN / 2 + 10; d += 4) for (const e of [-1, 1]) taken.push(r.alongX ? [r.x + d * e, r.y, 6] : [r.x, r.y + d * e, 6]);

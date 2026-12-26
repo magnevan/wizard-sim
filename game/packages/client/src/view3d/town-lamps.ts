@@ -1,11 +1,11 @@
 /**
- * The shadow town's lamps (sim trip.ts): a lantern on a hook, dark or burning, and the pool of light no shade comes into. The pool is
+ * The shadow town's lamps (sim trip.ts): an iron street lamp, dark or burning, and the pool of light no shade comes into. The pool is
  * drawn as wide as the rule is, so where it ends is where they stop. Read from the world each frame.
  */
 import * as THREE from 'three';
 import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { HOOK_LANTERN } from './kit-scene';
+import { LANTERN } from './kit-scene';
 import { kitModel } from '../world/kit-render';
 
 /** s a lamp takes to come up to its full light. */
@@ -31,14 +31,14 @@ export class TownLamps {
   hide(): void { this.group.removeFromParent(); }
 
   private make(at: THREE.Vector3): Lamp | null {
-    const model = kitModel('hook-lamp');
+    const model = kitModel('iron-street-lamp');
     if (!model) return null;
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.6], [0.75, 0.3], [0.92, 0.16], [1, 0]]) }));
     pool.position.y = 0.07; pool.scale.setScalar(TRIP.town.light * 2);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
-    halo.position.set(...HOOK_LANTERN); halo.scale.setScalar(3.4);
+    halo.position.set(...LANTERN['dress.iron-street-lamp']); halo.scale.setScalar(3.4);
     pool.raycast = halo.raycast = () => {};
     stand.position.copy(at); stand.add(pool, halo);
     this.group.add(stand);

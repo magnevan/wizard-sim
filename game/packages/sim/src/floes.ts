@@ -120,7 +120,7 @@ function along(k: number, u: number): [number, number] {
 }
 const waits = (k: number): At => { const { to } = FLOES.lands[k]; return to[to.length - 1]; };
 /** Ticks floe k takes to come in: it keeps pace with the wave. */
-const rideIn = (k: number): number => { const { rests } = FLOES.lands[k], [x, y] = waits(k); return Math.round((len(rests[0] - x, rests[1] - y) / WAVE.pace) * T(1)); };
+export const rideIn = (k: number): number => { const { rests } = FLOES.lands[k], [x, y] = waits(k); return Math.round((len(rests[0] - x, rests[1] - y) / WAVE.pace) * T(1)); };
 /** The middle of floe k, from the crystal, at `alpha` of a tick on; undefined before it is there and once it has gone under. */
 export function floeAt(w: World, k: number, alpha = 0): [number, number] | undefined {
   const st = w.floes!.state, u = ((st[FL.t] + alpha) / T(1)) * FLOES.pace - k * FLOES.apart, came = st[FL.in + k];

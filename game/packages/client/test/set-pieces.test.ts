@@ -1,6 +1,6 @@
 /** The sounds of the opening's second half (audio/set-pieces.ts), against the real opening. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BAY, BS_BEND, CF, EL, EV, ICE_PHASE, IS, KIND, LAMP_PHASE, MAIN_PHASE, MAX_SEATS, STORM_EDGES, inlandAt, mainGateAt, waveEvery, westLamps, FIGHT, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, lanternAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
+import { ARCH, BAY, FL, HS, homeDusk, freeRoad, newHome, rideIn, BS_BEND, CF, EL, EV, ICE_PHASE, IS, KIND, LAMP_PHASE, MAIN_PHASE, MAX_SEATS, STORM_EDGES, inlandAt, mainGateAt, waveEvery, westLamps, FIGHT, LAMP, LOOSE, LS, NO_INPUT, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON_PHASE, benchAt, bySlab, courtHush, createWorld, lampAt, lanternAt, markerOf, onRing, restore, snapshot, step, wagonOf, type World } from '@wizard-sim/sim';
 import { LETTER } from '../src/letter-beats';
 import { SetPieces, hushed } from '../src/audio/set-pieces';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
@@ -241,6 +241,33 @@ describe('what was approved on 2026-12-26', () => {
     put(w, x + 300, y); const far = new SetPieces(seeded(1)); far.step(w);
     for (let t = 0; t < T(10); t++) { go(w); put(w, x + 300, y); expect(named(far, w)).not.toContain('sea:wave'); }
   });
+  it('a floe that Fire breaks is heard going under once, and never on the stones, though its clock jumps ahead', () => {
+    const w = opening('floes'), p = new SetPieces(seeded(1)), st = w.floes!.state, heard: [string, number][] = [];
+    st[FL.phase] = 1; st[FL.t] = T(60);
+    for (let t = 0; t < T(8); t++) {
+      if (t < T(1)) st[FL.in] = t; else st[FL.broke] = t - T(1) + 1;
+      if (t === T(4)) st[FL.in] = T(600);
+      for (const b of p.step(w)) if (b.make().name.startsWith('floe:')) heard.push([b.make().name, t]);
+    }
+    expect(heard).toEqual([['floe:sinks', T(1)]]);
+  });
+  it('a floe grinds along the quay as it comes to rest, and goes under once, whoever is left on it', () => {
+    const w = opening('floes'), p = new SetPieces(seeded(1)), st = w.floes!.state, heard: [string, number][] = [];
+    for (let t = 0; t < T(8); t++) { st[FL.in] = t; for (const b of p.step(w)) if (b.make().name.startsWith('floe:')) heard.push([b.make().name, t]); }
+    expect(heard.map((h) => h[0])).toEqual(['floe:grind', 'floe:sinks']);
+    expect(Math.abs(heard[0][1] - rideIn(0))).toBeLessThan(T(0.3));
+    expect(heard[1][1]).toBeGreaterThan(rideIn(0) + T(1));
+    // started past the fight they are long gone
+    const late = new SetPieces(seeded(1)); st[FL.in + 1] = 0; late.step(w); st[FL.in + 1] = T(600);
+    expect(named(late, w)).toEqual([]);
+  });
+  it('the haul road opening is heard once, a moment before its rocks are gone', () => {
+    const w = opening('floes'), p = new SetPieces(seeded(1)), at: number[] = [];
+    w.floes!.state.fill(0); p.step(w); freeRoad(w);
+    for (let t = 0; t < T(6); t++) { w.ice!.state[IS.road] = 1 + t; if (named(p, w).includes('road:opens')) at.push(t); }
+    expect(at.length).toBe(1);
+    expect(at[0]).toBeLessThan(T(BAY.holds + BAY.melts / 2));
+  });
   it('the road\'s lamps go out one after another, and coming back on is no such sound', () => {
     const w = opening('bend'), p = new SetPieces(seeded(1)), st = w.bend!.state;
     st[BS_BEND.out] = 0; st[BS_BEND.back] = 0; p.step(w);
@@ -296,5 +323,19 @@ describe('through the director', () => {
     for (let t = 1; t < T(4) && !on; t++) { go(w); h.d.afterStep(w, (s) => s === 0); h.d.frame(w, near(w), 1 + t / 60); if (!first && courtHush(w)) first = t; if (h.mutes.at(-1)) on = t; }
     expect(first).toBeGreaterThan(0);
     expect(on).toBeGreaterThan(first);
+  });
+});
+
+describe('home again', () => {
+  it('the graduates cheer for the first lantern and once after it, also if its wizard leaves, and the birds come with the dusk', () => {
+    const w = opening('court'), p = new SetPieces(seeded(1)), names: string[] = [], b = benchAt(w)!;
+    w.home ??= newHome();
+    put(w, b.x, b.y); w.home.state[HS.t] = 1; p.step(w);
+    expect(p.hums(w, near(w)).map((h) => h.id)).not.toContain('home|evening');
+    w.home.pos[3] = 0.5; expect(homeDusk(w)).toBe(0.5);
+    expect(p.hums(w, near(w)).find((h) => h.id === 'home|evening')?.gain).toBe(0.5);
+    w.home.seat[0] = 10; w.home.seat[1] = 60; w.seats.active[1] = 1;
+    for (let t = 2; t < T(12); t++) { w.home.state[HS.t] = t; if (t === T(3)) w.home.seat[0] = 0; names.push(...named(p, w).filter((n) => n.startsWith('home:'))); }
+    expect(names).toEqual(['home:cheer', 'home:cheer-after']);
   });
 });

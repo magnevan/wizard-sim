@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lay } from './places.mjs';
+import { dressLand, landOf } from './lands.mjs';
 import { PLACES, ROADS, deal } from './roads.mjs';
 import { Terrain, dist, evenly, land, route } from './route.mjs';
 
@@ -26,7 +27,7 @@ const VERGE = 11, WOOD = 36, SEEN = 46;
 /** Trees nearer than this south of ground you walk on stand between it and the camera. */
 const VEIL = 16;
 
-const L = land(seed), way = route(L);
+const L = land(seed), way = route(L), dressed = landOf();
 if (!way) throw new Error(`land ${seed} has no road for a trip`);
 const rnd = Terrain.mulberry(Terrain.hashSeed(`${seed}/trip`)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** What lies along the road, in order: how far along (share of the road), its size, and how far off the road its middle is. */
@@ -167,7 +168,7 @@ for (let k = 0; k < N; k++) {
   if (roadD[k] > 1e8 && !near) { level[k] = -9; continue; }
   // beside the road the land rises and falls as it does in the land itself, a shelf or two at most
   const [px, py] = road[roadI[k]], own = ((L.height(x, y) - L.height(px, py)) / U) * RELIEF / STEP;
-  level[k] = base + (far ? clamp(Math.round(own * Math.min(1, far / 14)), -1, 2) : 0);
+  level[k] = base + (far ? clamp(Math.round(own * (dressed?.swell ?? 1) * Math.min(1, far / 14)), -1, 2) : 0);
   const reach = near ? 0 : roadD[k];
   kind[k] = walk[k] ? 'G' : reach > WOOD ? 'F' : veils(k) ? 'B' : 'T';
 }
@@ -294,7 +295,7 @@ const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, 
 // (a merchant camps in one clearing of two roads in three; of the game's own, on those that say which)
 const stall = Terrain.mulberry(Terrain.hashSeed(`${seed}/merchant`)), sells = known ? known.merchant ?? -1 : stall() < 0.67 ? Math.floor(stall() * glades.length) : -1;
 // (whose way of building the village has: a road's own, or dealt from the ones that suit this land)
-const builders = known?.look ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
+const builders = dressed?.builders ?? known?.look ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
 const say = lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs: [hub], roadOf: () => road, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
@@ -302,6 +303,8 @@ const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-r
 for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 60; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, p = [road[i][0] + uy * side * o, road[i][1] - ux * side * o]; if (gladeD(...p) > r + 1 && put(piece, ...p, r)) break; }
 // the land's own trees that stand on open ground, and the wood behind them
 let trees = 0;
+// (an open land has a few by the road, up the screen from it)
+if (dressed) for (let i = 14; i < last - 10; i += 7) { const p = [road[i][0] + (rnd() - 0.5) * 8, road[i][1] - 6.5 - rnd() * 6], piece = dressed.by(rnd()); if (piece) put(piece, ...p, 1.3, { keep: 3.4, level: 1.4 }); }
 for (const t of L.trees) if (t[0] > x0 + 8 && t[1] > y0 + 8 && t[0] < x0 + W * G - 8 && t[1] < y0 + H * G - 8 && kindAt(t[0], t[1]) === 'G' && !veils(id(...cell(t[0], t[1]))) && ![...spots, ...glades].some((s) => dist([s.x, s.y], t) < s.r) && put(t[5] ? 'setpiece.tree-pine' : 'setpiece.tree-oak', t[0], t[1], 2.4, { keep: 4 })) trees++;
 // the step across it is a drop nobody sees from above when the high side is nearer the camera: stones and logs lie along its edge
 if (slope && !slope.alongX) {
@@ -321,12 +324,13 @@ for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push(
 objects.push(...flights);
 {
   const line = (id, pts, w, name) => objects.push({ id, kind: 'wear', name, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
-  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 7, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
+  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, dressed?.road ?? 7, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
   for (let i = 0, n = 0; i < track.length - 1; i += 60) line(`track-${n++}`, track.slice(i, i + 62), 1.9, 'the track');
   worn.forEach(([pts, w, name], n) => objects.push({ id: `worn-${n}`, kind: 'wear', name, w, pts: pts.map((p) => at(...p)) }));
 }
 
-const scene = { schema: 1, name, G, notes: `Generated by tools/wilds/trip-scene.mjs from land "${seed}" (the ${about.story} road). Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
+if (dressed) objects.splice(0, objects.length, ...dressLand(dressed, objects, seed));
+const scene = { schema: 1, name, G, ...(dressed ? { land: dressed.name } : {}), notes: `Generated by tools/wilds/trip-scene.mjs from land "${seed}" (the ${about.story} road). Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
 // The one layout every scene file has (tools/kit/scene.py dump()): one terrace, corner row or object to a line.
 const line = (v) => (Array.isArray(v) ? `[${v.map(line).join(', ')}]` : v && typeof v === 'object' ? `{${Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => `${JSON.stringify(k)}: ${line(x)}`).join(', ')}}` : JSON.stringify(v));
 const lists = Object.entries({ terraces, corners, objects }), settings = Object.entries(scene).filter(([k]) => !['terraces', 'corners', 'objects'].includes(k));

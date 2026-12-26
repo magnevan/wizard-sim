@@ -1,0 +1,47 @@
+/**
+ * What kind of land a generated road runs through: which plants and stones stand on it, who builds there, and the name its ground is
+ * drawn by (game/packages/client/src/world/land-look.ts). Where the road goes and who waits on it is the same in any land.
+ *   LAND=chalk node tools/wilds/trip-scene.mjs land4c000001
+ */
+import { Terrain } from './route.mjs';
+
+/**
+ * `builders`: the look its houses wear (tools/kit/looks). `tree(roll)`: what stands where the land has a tree, or null for nothing.
+ * `wood`: what covers the ground nobody walks on beside the road, u between two (a kit scatter). `by(roll)`: what stands here and
+ * there beside the road. `swap`: a piece of the plain country changed for one that fits here. `swell`: how much steeper the ground nobody walks on is than elsewhere. `road`: how wide its road is worn, u.
+ */
+export const LANDS = {
+  // open turf over white chalk: a few thorn trees leaning from the wind, gorse in bloom, and the bare hill
+  chalk: {
+    builders: 'chalk-hills',
+    tree: (r) => (r < 0.3 ? 'setpiece.tree-thorn' : r < 0.38 ? 'setpiece.bush-yellow' : r < 0.44 ? 'setpiece.bush-lilac' : r < 0.52 ? 'dress.lawn-stone' : r < 0.62 ? 'setpiece.meadow-flowers' : null),
+    by: (r) => (r < 0.34 ? 'setpiece.tree-thorn' : r < 0.42 ? 'setpiece.bush-yellow' : r < 0.48 ? 'setpiece.bush-lilac' : r < 0.55 ? 'dress.lawn-stone' : r < 0.66 ? 'setpiece.meadow-flowers' : null),
+    swap: { 'dress.stone-bench': 'dress.bench', 'dress.standing-stone': 'dress.dry-boulder' },
+    swell: 2.2, road: 5,
+    wood: { pieces: ['setpiece.tree-thorn', 'setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.meadow-flowers', 'dress.lawn-stone', 'setpiece.grass-long'], spacing: 9.5 },
+  },
+  // high ground: grit and snow, slabs of grey rock all tilted one way, spruces standing in twos and threes
+  pass: {
+    builders: 'chalk-hills',
+    tree: (r) => (r < 0.42 ? 'setpiece.tree-snowpine' : r < 0.6 ? 'dress.crag' : r < 0.7 ? 'dress.outcrop' : r < 0.8 ? 'dress.lawn-stone' : null),
+    by: (r) => (r < 0.4 ? 'setpiece.tree-snowpine' : r < 0.62 ? 'dress.crag' : r < 0.72 ? 'dress.outcrop' : r < 0.85 ? 'dress.lawn-stone' : null),
+    swap: { 'dress.stone-bench': 'dress.bench', 'setpiece.bush-gold': 'dress.lawn-stone', 'setpiece.meadow-flowers': 'dress.lawn-stone' },
+    swell: 2.2, road: 5,
+    wood: { pieces: ['setpiece.tree-snowpine', 'dress.crag', 'setpiece.tree-snowpine', 'dress.outcrop', 'dress.lawn-stone'], spacing: 8 },
+  },
+};
+
+/** The land asked for (LAND), or null for the wood every road runs through without one. */
+export const landOf = (name = process.env.LAND) => { if (!name) return null; if (!LANDS[name]) throw new Error(`no land "${name}": ${Object.keys(LANDS).join(', ')}`); return { name, ...LANDS[name] }; };
+
+/** The objects of a road as they are in this land: its trees and woods changed for its own. */
+export function dressLand(own, objects, seed) {
+  const rnd = Terrain.mulberry(Terrain.hashSeed(`${seed}/${own.name}`));
+  return objects.flatMap((o) => {
+    if (o.kind === 'scatter') return [{ ...o, name: 'the open hill', ...own.wood }];
+    if (own.swap?.[o.piece]) return [{ ...o, piece: own.swap[o.piece] }];
+    if (!/^setpiece\.tree-(pine|oak|birch)$/.test(o.piece ?? '')) return [o];
+    const piece = own.tree(rnd());
+    return piece ? [{ ...o, piece }] : [];
+  });
+}

@@ -1131,7 +1131,7 @@ def glyphs(objs, floor_u, T, G, nx, ny, placed, err, label):
 
 
 def compile_scene(sc):
-    G = sc['G']; rows = sc['corners']
+    G = sc['G']; rows = sc['corners']; own_land = sc.get('land')
     T = {t['glyph']: t for t in sc['terraces']}
     # an `unlit` paving lights itself by hand: no dressing rule stands a lamp within 10 u of it
     unlit = [(i, j) for j, row in enumerate(rows) for i, g in enumerate(row) if T.get(g, {}).get('unlit')]
@@ -1149,6 +1149,7 @@ def compile_scene(sc):
     def result(**kw):
         errs = [f['msg'] for f in findings if f['severity'] == 'error']; warns = [f['msg'] for f in findings if f['severity'] != 'error']
         base = dict(G=G, size=[(len(rows[0]) - 1) * G, (len(rows) - 1) * G] if rows else [0, 0], floors=[], instances=[], pieces={})
+        if own_land: base['land'] = own_land   # the kind of land, for its ground (client world/land-look.ts)
         return dict(base, **kw, findings=findings, errors=errs, warnings=warns)
 
     if not rows or len({len(r) for r in rows}) != 1:

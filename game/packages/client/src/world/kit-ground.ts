@@ -12,6 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
+import { LAND_GLSL, LAND_U, landScarps } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
@@ -40,6 +41,7 @@ type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => numb
 const CELL = 0.5;
 /** Shared by every ground material: the map, where it lies, and the wind's time. */
 export const GROUND_U = {
+  ...LAND_U,
   /** the ground's three per-cell maps in one texture (buildGround), so its shaders spend one texture unit on them: rows
    * 0..ny the map (R worn, G long grass, B contact shade, A distance from hard ground), then the dirt map, then the flowers' spill */
   grOn: { value: 0 }, grMap: { value: null as THREE.Texture | null },
@@ -639,6 +641,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  landScarps({ nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, noise: vnoise });
   cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
@@ -1251,6 +1254,7 @@ vec4 grFlowers(vec2 p, float cell, float size, float dens, vec3 col, float seed)
   }
   return acc;
 }
+${LAND_GLSL}
 // all of it: the lawn's colour at p (u) from its tile t (tile u across). The tile is painted in perspective, its
 // blades rising up the image, so its v runs against world z: the picture's top lies away from the camera (-z).
 vec3 groundLawn(sampler2D t, float tile, vec2 p) {
@@ -1382,6 +1386,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
   if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(0.72, 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)));
+  earth = landEarth(earth, p, rut.x, 1.0 - smoothstep(0.55, 1.0, wn));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
@@ -1402,6 +1407,11 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #endif
     c = mix(c, mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry), 0.85 * (1.0 - straw));
   }
+  #ifdef GR_CARD
+  c = landGrass(c, p, 0.0, lg);
+  #else
+  c = landGrass(c, p, bare, lg);
+  #endif
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
   // cool leaf shade blue-green, not olive), the bare earth left alone
   float lush_ = grLush * (1.0 - 0.8 * grCountry);

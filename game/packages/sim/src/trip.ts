@@ -44,6 +44,8 @@ export { CREWS, STOPS, type Stop } from './trip-stops';
 export const TRIP = {
   /** u from a stop's middle that a wizard comes and it is laid: past what any screen shows; and times that, that all of them have gone and it is taken up again, if nobody there has noticed them. */
   lay: 72, leaves: 1.4,
+  /** u from every wizard that all who are left of a fight are when they give up, with the party that far (`lay` times `leaves`) from the stop itself. They are back at it, all of them, when somebody comes again. */
+  loses: 45,
   /** s with everybody down before they get up, and the share of their health the fallen get up with once a stop is beaten. */
   again: 2.5, risen: 0.5,
   /** With everybody down for this many times at one stop, and every time after, fewer come (a size less: moves.scale), and who is left has this share of the health it had, down to the second share of its own. */
@@ -704,6 +706,13 @@ function again(w: World): void {
   forgetFalls(w);
 }
 
+/** Has the party left the fight at stop k, which stands at m, and everybody in it far behind? */
+function shakenOff(w: World, k: number, m: Spot): boolean {
+  if (wizardFallen(w, m) <= TRIP.lay * TRIP.leaves) return false;
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && alive(w, i) && wizardFallen(w, { x: b.x[i], y: b.y[i] }) < TRIP.loses) return false;
+  return true;
+}
 function director(w: World): void {
   const t = w.trip!;
   tickJoined(w);
@@ -722,6 +731,7 @@ function director(w: World): void {
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
+    if (t.stops[p] === STOP_PHASE.fight && k !== TOWN && w.clock[0] % T(1) === 0 && shakenOff(w, k, m)) { anew(w, k, t.stops[slot(k, SS.by)], t.stops[slot(k, SS.help)]); continue; }
     if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close ||= wizardNear(w, m.x, m.y) < TRIP.lay; }
     // (one they went past, never fought, is laid again when they come back: a wide land has more people than there is room for at once)
     else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && !t.stops[slot(k, SS.met)] && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }

@@ -133,7 +133,7 @@ export class TripWatch {
     const k = (stays ?? on)?.k ?? null;
     if (this.on !== null && k !== this.on) {
       const was = stops.find((s) => s.k === this.on);
-      if (was?.phase === STOP_PHASE.fight) this.over(w, was.id, `try ${(this.fights.get(was.k)?.wipes ?? 0) + 1}, left behind`); else this.tally.reset();
+      if (was?.phase === STOP_PHASE.fight || was?.phase === STOP_PHASE.ahead) this.over(w, was.id, `try ${(this.fights.get(was.k)?.wipes ?? 0) + 1}, left behind`); else this.tally.reset();
     }
     this.on = k;
     if (!this.saidQuiet && up && t - this.quietFrom > QUIET * SIM_HZ) { this.saidQuiet = true; say(`Quiet for ${QUIET} s, ${Math.round(this.party(w))} u along the road`, true); }

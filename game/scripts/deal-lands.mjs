@@ -98,10 +98,11 @@ async function main() {
   const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (broad + asked < wide) { asked++; return { id: freshId(true) }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
   const more = () => (good < count || broad + asked < wide) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
-    let late, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
+    let late, met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
-    w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(); });
+    w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(met); });
     w.on('message', (m) => {
+      met = true;
       const big = m.id && isWide(m.id);
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
@@ -113,7 +114,7 @@ async function main() {
       w.send(then);
     });
   });
-  await Promise.all(Array.from({ length: jobs }, async () => { do await work(); while (more()); }));
+  await Promise.all(Array.from({ length: jobs }, async () => { do if (!await work()) throw new Error('a dealer could not start'); while (more()); }));
   const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort();
   writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands }));
   console.log(`${lands.length} lands, ${out} seeds thrown away`);

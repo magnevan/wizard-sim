@@ -52,7 +52,7 @@ import { installRayCount } from './view3d/ray-count';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
-import { loaded, loadFailed } from './boot-fail';
+import { failureUp, loaded, loadFailed } from './boot-fail';
 import { loadingScreen } from './loading-screen';
 import { loadReport, loadRows, loadTiming } from './load-timing';
 import { painted } from './slices';
@@ -100,7 +100,7 @@ async function boot(): Promise<void> {
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
   prof.attachGl(view.renderer.getContext());
   // a room switch whose files didn't come: the scene before stays up under the new room, so say so
-  if (!headless) view.onSceneFailed = (err) => loadFailed(err, false);
+  if (!headless) view.onSceneFailed = (err) => loadFailed(err, true);
   const display = loadDisplay();
   applyDisplay(view, display);
   const fps = new FpsMeter(host);
@@ -520,7 +520,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || menu!.pausing || pins?.holding || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
+    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || pins?.holding || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
@@ -693,8 +693,10 @@ function selftest(): void {
 
 if (optOn('selftest')) selftest();
 else boot().then(loaded, (err: Error) => {
-  (window as unknown as { __error: string }).__error = String(err);
-  // a script's page (a shot, the bench) keeps the plain line and never reloads
-  if (opt('shot') || optOn('bench')) { hud.style.display = ''; hud.textContent = `boot error: ${err.stack ?? err}`; }
-  else loadFailed(err);
+  // a script's page (a shot, the bench) keeps the plain line
+  if (opt('shot') || optOn('bench')) {
+    hud.style.display = '';
+    hud.textContent = `boot error: ${err.stack ?? err}`;
+    (window as unknown as { __error: string }).__error = String(err);
+  } else loadFailed(err);
 });

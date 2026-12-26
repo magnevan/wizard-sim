@@ -7,7 +7,7 @@ topic: Client and UI
 
 **Context.** A friend joining over the home network got `Failed to fetch dynamically imported module` for one file of the dev server and sat on a loading screen whose clock kept running (issue 891).
 
-**Decision.** `game/packages/client/src/boot-fail.ts`. A failure of the page's first load reloads the page once a tab; a second one covers the loading screen with plain words and "Try again". A room switch whose files don't come shows the same message and never reloads by itself.
+**Decision.** `game/packages/client/src/boot-fail.ts`. A failure of the page's first load reloads the page once a tab; a second one covers the loading screen with plain words and "Try again". A room switch whose files don't come shows a message that can be closed, with the offline world standing still under it, and never reloads by itself.
 
 **Why.** A browser may remember a failed module for the life of the page, so asking again in place isn't dependable for code; a reload is, and the files that did arrive are mostly in the browser's cache. Any error counts, not only network ones: their texts differ by browser and loader, and a real bug costs one extra load before the message.
 

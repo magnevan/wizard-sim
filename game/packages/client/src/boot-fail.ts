@@ -35,15 +35,20 @@ const CSS = `
 
 let shown = false;
 
+/** The message is up: offline, the world stands still under it (main3d.ts). */
+export const failureUp = (): boolean => shown;
+
 /**
- * Cover the page with what went wrong. `retry` (the first load): reload by itself, once a tab; a failure in the middle
- * of a game passes false, as a reload there ends the player's run and is theirs to press.
+ * Cover the page with what went wrong. The first load reloads by itself, once a tab (never a script's ?shot or ?bench
+ * page). `midGame` (a room switch): no reload of its own, as that ends the player's run, and the message can be closed.
+ * window.__error tells the scripts (game/scripts) a first load failed.
  */
-export function loadFailed(err: unknown, retry = true): void {
+export function loadFailed(err: unknown, midGame = false): void {
   console.error('load failed', err);
+  if (!midGame) (window as unknown as { __error: string }).__error = String(err);
   if (shown) return;
   shown = true;
-  const again = retry && firstTry();
+  const again = !midGame && !/[?&](shot|bench)=/.test(location.search) && firstTry();
   const css = document.createElement('style'), el = document.createElement('div');
   css.textContent = CSS;
   el.className = 'bf';
@@ -59,10 +64,10 @@ export function loadFailed(err: unknown, retry = true): void {
     add('p', 'Trying again…');
     setTimeout(() => location.reload(), RELOAD_AFTER);
   } else {
-    add('b', 'The game didn\'t finish loading');
+    add('b', midGame ? 'This place didn\'t load' : 'The game didn\'t finish loading');
     add('p', 'Usually a file didn\'t come through. Check the connection to the game, then try again.');
-    const button = add('button', 'Try again');
-    button.addEventListener('click', () => location.reload());
+    add('button', midGame ? 'Reload the game' : 'Try again').addEventListener('click', () => location.reload());
+    if (midGame) add('button', 'Close').addEventListener('click', () => { el.remove(); css.remove(); shown = false; });
     add('small', String(err));
   }
   document.head.append(css);

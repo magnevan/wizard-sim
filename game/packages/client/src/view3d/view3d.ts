@@ -741,7 +741,11 @@ export class View3D implements GameView {
       const scene = sceneOf(w.def.id);
       // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
       if (scene && scene !== this.loading && (scene !== this.kit.name || this.loading !== '')) {
-        void this.load(scene).catch((err) => { console.error(`the ${scene} scene didn't load`, err); this.onSceneFailed?.(err); });
+        void this.load(scene).catch((err) => {
+          console.error(`the ${scene} scene didn't load`, err);
+          // (not for a room since left)
+          if (sceneOf(this.def!.id) === scene) this.onSceneFailed?.(err);
+        });
       }
     }
     this.smooth.ease(now);

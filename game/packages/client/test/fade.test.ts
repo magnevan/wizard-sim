@@ -326,7 +326,8 @@ describe('building fade, what the walls can\'t say', () => {
     expect(c.k.value).toBeGreaterThan(0.5);
     // every uniform the shader declares is given (the renderer reads each one), and its volumes never fade
     const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
-    (mesh.material as THREE.Material).onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
+    const depth = (mesh.children[0] as THREE.Mesh).material as THREE.Material;   // (what is kept is drawn first, by its depth)
+    depth.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, undefined as unknown as THREE.WebGLRenderer);
     expect(Object.values(sh.uniforms).every((u) => u != null)).toBe(true);
     expect((sh.uniforms.cutVol as { value: number[] }).value.every((v) => v === 0)).toBe(true);
     expect(mesh.customDepthMaterial).toBeUndefined();

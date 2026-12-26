@@ -295,16 +295,16 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
  * clear: a lane stops short of it.
  */
 /** A house people live in (one in a look, tools/kit/looks): its outlines on the ground (u), and the wall its door is in, end to end. */
-export interface Home { polys: readonly (readonly (readonly number[])[])[]; front?: readonly [readonly number[], readonly number[]]; /** outlines of its open sheds, trodden bare all over */ open?: readonly (readonly (readonly number[])[])[] }
+export interface Home { polys: readonly (readonly (readonly number[])[])[]; front?: readonly [readonly number[], readonly number[]] }
 const pointIn = (x: number, y: number, pl: readonly (readonly number[])[]) => {
   let is = false;
   for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) is = !is; }
   return is;
 };
 /** u: how far out a house's foot is worn bare, and how far its trodden doorstep reaches out and along the wall. */
-const YARD = { wall: 1.9, out: 4.2, along: 3.4 };
+const YARD = { wall: 2, out: 4.2, along: 3.4 };
 /**
- * The ground round a house people live in: the lawn worn away along its walls, wider here and thinner there, and trodden
+ * The ground round a house people live in: the lawn worn away along its walls, wide here and there and up to the wall elsewhere, and trodden
  * to bare earth before its door. why: code/2026-12-26-a-houses-foot
  */
 function homeYards(homes: readonly Home[], f: { nx: number; ny: number; x0: number; y0: number; lawn: Uint8Array; dWear: Float32Array; patch: Float32Array; R: Float32Array }): void {
@@ -317,8 +317,9 @@ function homeYards(homes: readonly Home[], f: { nx: number; ny: number; x0: numb
       if (!f.lawn[q]) continue;
       let d = Infinity;
       for (const pl of h.polys) for (let k = 0; k < pl.length; k++) d = Math.min(d, segDist(x, y, pl[k], pl[(k + 1) % pl.length]));
-      if (h.open?.some((pl) => pointIn(x, y, pl))) d = 0;
-      const reach = YARD.wall * (0.45 + 0.85 * vnoise(x * 0.32 + 21, y * 0.32 + 9));
+      // (inside it all is bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
+      if (h.polys.some((pl) => pointIn(x, y, pl))) d = -1;
+      const reach = YARD.wall * (0.15 + 1.35 * smooth(0.38, 0.72, vnoise(x * 0.2 + 21, y * 0.2 + 9)));
       f.patch[q] = Math.max(f.patch[q], (1 - smooth(reach * 0.35, reach, d + (vnoise(x * 1.7, y * 1.7) - 0.5) * 0.5)) * 0.95);
       if (!h.front) continue;
       // (an oval before the door's wall, its edge wandering: `u` along the wall from its middle, `v` out from it)

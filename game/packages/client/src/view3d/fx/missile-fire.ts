@@ -22,9 +22,11 @@
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
+import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
+import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
@@ -360,6 +362,8 @@ export function ringsOf(r: MissileRec): [number, number, number] {
 
 export class Fireball implements MissileLook {
   readonly group = new THREE.Group();
+  /** Its hits: the fluid draws their splash where it can. */
+  readonly hit = new HitWaves();
   readonly linger = 1.8;
   private B = new Pieces();
   private vols: GasBall[] = [];
@@ -459,7 +463,7 @@ export class Fireball implements MissileLook {
     const zw = hit ? Math.max(R * 3.6, Ro * 1.06, r1 * 1.3) : R * 2.2;
     u.uLo.value.set(lox, fy - head[1], -zw);
     u.uHi.value.set(hit ? Math.max(1.4 * Ro + R, 1.6 * r1 + R) : R * 2.0, R * 2.2 + (hit ? 0.8 + r1 : 0), zw);
-    v.mesh.visible = imp < 1.1;
+    v.mesh.visible = imp < 1.1 && !this.hit.drawn(r, imp, carries(r, EL.fire));
   }
 
   private gasCharge(v: GasBall, p: V3, dir: V3, R: number, c: ChargeRec, td: number): void {
@@ -541,7 +545,7 @@ export class Fireball implements MissileLook {
   private splashSheets(b: Ball): void {
     const { r, R, dir, imp, head } = b, [r1, Rs, r3] = b.rg;
     const fy = this.heightAt(head[0], head[2]);
-    const m = Math.round(6 + 3 * Rs + 1.5 * r3);
+    const m = this.hit.drawn(r, imp, carries(r, EL.fire)) ? 0 : Math.round(6 + 3 * Rs + 1.5 * r3);
     for (let j = 0; j < m; j++) {
       const sd = r.seed * 0.71 + j * 13.1, t = imp - hash(sd) * 0.1, life = 0.4 + 0.3 * hash(sd + 1);
       if (t < 0 || t > life) continue;

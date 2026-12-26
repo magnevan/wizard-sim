@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { potGone, potHigh } from './fire-pots';
 import { inFlight } from './from-sim';
 import type { SpellLights } from './lights';
+import { BEAT_WAVE, sinceBeat } from '../war-beat';
 import { hourK, type Batch, type RGB } from './standins-batch';
 
 const TAU = Math.PI * 2;
@@ -20,8 +21,6 @@ const FLAME: RGB = lin('#ffc04a'), EMBER: RGB = lin('#ff6a1a');
 const HEARD = { secs: 1.1, reach: 14 };
 /** Beats a second, as the drummer's clip strikes them. */
 const BEATS = 2;
-/** s between two blows on a war drum: a goblin's wind-up and his rest after it. */
-export const WAR_BEAT = ARCHETYPES[ARCH.swarmer].windup + ARCHETYPES[ARCH.swarmer].cooldown;
 
 export interface JobsFrame { t: number; alpha: number; lights?: SpellLights | null }
 
@@ -62,8 +61,8 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
       if (beater(w, i) >= 0) {
         B.circle(B.tintBuf, x, y, 1.45, 0.1, HORN_DARK, 0.18);
         B.circle(B.tintBuf, x, y, 1.45, 0.08, HORN_PALE, 0.5 * (0.4 + 0.6 * hourK()), -Math.PI / 2, -Math.PI / 2 + TAU * k);
-        const p = ((b.grabHp[i] + f.alpha) / 60 / WAR_BEAT) % 1;
-        B.wave(B.tintBuf, x, y, 1.3 + p * (3 + 4 * k), 0.4, SOUND, Math.min(1, p * 8) * (1 - p) ** 1.5 * (0.12 + 0.12 * k));
+        const p = (sinceBeat(w, i) + f.alpha / 60) / BEAT_WAVE;
+        if (p < 1) B.wave(B.tintBuf, x, y, 1.3 + p * (3 + 4 * k), 0.4, SOUND, Math.min(1, p * 8) * (1 - p) ** 1.5 * (0.12 + 0.12 * k));
       }
       const since = b.slamX[i] > 0 && b.ai[i] === AI.approach ? WAR_DRUM.rests - (b.aiT[i] - f.alpha) / 60 : Infinity;
       if (since >= 0 && since < HEARD.secs) B.wave(B.tintBuf, x, y, 1 + HEARD.reach * (since / HEARD.secs), 0.6, SOUND, 0.15 * (1 - since / HEARD.secs));

@@ -18,13 +18,16 @@ import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
+  ARCHETYPES, JOBS, STATUS_BIT, guardUp,
 } from '@wizard-sim/sim';
 import {
-  composeAuraLoop, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
+  composeAuraLoop, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
+import { CampSounds } from './camp-sounds';
+import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
@@ -99,6 +102,8 @@ const SAME_EVENT_TICKS = 6;
 const CHARGE_MIN_S = 0.3;
 /** How long a late event stays worth hearing (a rollback's 1 s window, and a little). */
 const LATE_MAX_TICKS = 75;
+/** Ticks the clock has to skip between two shown steps for the world to be another one, as on joining a match: what differs hasn't just happened. */
+const JUMPED = 120;
 /** World units walked per footfall. */
 const STRIDE = 1.7;
 /** At most this many sustained sounds at once, nearest first. */
@@ -119,7 +124,7 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
-  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster', [ARCH.carrier]: 'brute', [ARCH.beekeeper]: 'swarmer',
+  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.beekeeper]: 'beekeeper',
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
@@ -146,6 +151,15 @@ const byArrow = (w: World, e: SimEvent): boolean => {
   if (src < 0) return flameOn(w);
   for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
     && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
+  return false;
+};
+
+/** Was what body i has just been spared stopped by a wheel: his own, or one held up beside him? (An enemy with a shield of his own has that.) */
+const onWheel = (w: World, i: number): boolean => {
+  const b = w.bodies;
+  if (i < MAX_SEATS || b.arch[i] === ARCH.wheeler) return i >= MAX_SEATS;
+  if (ARCHETYPES[b.arch[i]].guard) return false;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.wheeler && guardUp(w, j) && Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]) <= JOBS.coverBehind) return true;
   return false;
 };
 
@@ -230,6 +244,8 @@ export class SoundDirector {
   private fires = new FireEar();
   private pieces: SetPieces;
   private cries: Cries;
+  private jobs: JobSounds;
+  private camp: CampSounds;
   private weary = new Weary();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
@@ -254,7 +270,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -272,7 +288,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -280,6 +296,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -371,7 +388,8 @@ export class SoundDirector {
         const amount = e.amount ?? 0;
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
-        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
+        if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
         return;
@@ -396,6 +414,8 @@ export class SoundDirector {
         if (e.who >= 0 && e.who < MAX_SEATS && e.tick - this.lastCastTick[e.who] <= 2) return;
         if (e.ev === EV.dismiss) { this.ask('dismiss', x, y, () => composeDismiss(el ?? 'arcane', r)); return; }
         if (e.ev === EV.wallBreak && e.who >= MAX_SEATS && e.look === EL.shield) { this.ask('burst', x, y, composePaneBurst, 1, false, 'pane'); return; } // an enemy's glass
+        // a fire pot's: the same one that watchMissiles may hear landing
+        if (e.who >= MAX_SEATS && e.look === EL.fire && w.bodies.arch[e.who] === ARCH.firepot) { this.ask('burst', x, y, () => composePotBurst(r), 1, false, 'pot'); return; }
         const size = Math.max(0.4, (e.amount ?? 1) / 2);
         this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r, !!el));
         return;
@@ -416,14 +436,16 @@ export class SoundDirector {
       case 'freeze': this.ask('interaction', x, y, () => composeInteraction('freeze', r), 1, false, 'freeze'); return;
       case 'fizzle':
         if (e.ev === EV.death) {
-          if (e.look === ARCH.bees) return; // (no goblin's cry, and none of their own)
+          if (e.look === ARCH.bees) { this.ask('death', x, y, () => composeBeesGone(r)); return; }
+          if (e.look === ARCH.wardrum) { this.ask('death', x, y, () => composeDrumBreak(r)); return; }
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);
+          if (e.look === ARCH.firepot && (e.el === EL.fire || ((e.status ?? 0) & STATUS_BIT.burning))) this.ask('burst', x, y, () => composePotBurst(r), 1, false, 'pot'); // (his pots go off at his feet)
           const kind = ENEMY_NAME[e.look ?? 0] ?? 'swarmer', killer = plain ? null : elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);
-        else if (e.ev === EV.blocked) this.ask('impact', x, y, () => composeBlocked(r));
+        else if (e.ev === EV.blocked) this.ask('impact', x, y, () => (onWheel(w, e.who) ? composeWheelBlock(r) : composeBlocked(r)));
         else if (e.ev === EV.rallyBroken) this.ask('ui', x, y, () => composeUi('error'));
         return;
       case 'move': {
@@ -467,9 +489,11 @@ export class SoundDirector {
   private watchMissiles(w: World): void {
     const m = w.missiles;
     for (let j = 0; j < MAX_MISSILES; j++) {
-      if (!m.alive[j] && this.mAlive[j] && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
-        if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', this.mX[j], this.mY[j], () => composeArrow(false)); // in a body, the hit is the sound
-      } else if (!m.alive[j] && this.mAlive[j]) {
+      const ended = !m.alive[j] && this.mAlive[j];
+      if (ended && this.mType[j] === MISSILE.pot) this.ask('burst', this.mX[j], this.mY[j], () => composePotBurst(this.rand), 1, false, 'pot');
+      else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
+        if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', this.mX[j], this.mY[j], this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(false)); // in a body, the hit is the sound
+      } else if (ended) {
         const el = elOf(this.mLook[j]) ?? 'arcane', size = this.mType[j] === 1 ? 1.6 : 0.5 + Math.min(0.8, this.mR[j]), x = this.mX[j], y = this.mY[j];
         const thrown = this.mType[j] === 1; // read now: the slot may be reused before the plan is made
         this.ask('impact', x, y, () => (thrown ? composeMissileLand(el, size, this.rand) : composeImpact(el, size, this.rand)));
@@ -532,7 +556,7 @@ export class SoundDirector {
   /** Enemies charging out of a portal call out as they come, and those on the harbor's floes over the water (cries.ts). */
   private watchCries(w: World): void {
     const me = this.mine.indexOf(1), b = w.bodies, dt = 1 / 60;
-    for (const { x, y, arch, take, rate, gain, wait, far } of [...this.cries.step(w, dt), ...(me < 0 ? [] : this.cries.afloat(w, dt, b.x[me], b.y[me]))]) {
+    for (const { x, y, arch, take, rate, gain, wait, far } of [...this.cries.step(w, dt), ...(me < 0 ? [] : [...this.cries.afloat(w, dt, b.x[me], b.y[me]), ...this.cries.onRoad(w, dt, b.x[me], b.y[me])])]) {
       const who = cryOf(ENEMY_NAME[arch]);
       if (who) this.ask('cry', x, y, () => composeCry(who, take, rate, wait, far), gain, false, wait ? 'answer' : '', TIER.near, true);
     }
@@ -540,6 +564,8 @@ export class SoundDirector {
 
   /** The hammer, the wagons, the lighthouse, the court and the letters (set-pieces.ts). A bolt about to fall on you is a warning like an enemy's. */
   private watchPieces(w: World): void {
+    for (const { x, y, make, group = 'piece' } of this.jobs.step(w)) this.ask(group, x, y, make, 1, false, 'job');
+    for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
       if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);
       const yours = aimed !== undefined && this.isMine(aimed);
@@ -642,6 +668,7 @@ export class SoundDirector {
     if (bench) { const u = w.teach!.state[TS.t] / T(LESSON.burst), stage = Math.floor(u * 4); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: bench.x, y: bench.y, gain: 0.5 + 0.5 * u }); }
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
+    for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

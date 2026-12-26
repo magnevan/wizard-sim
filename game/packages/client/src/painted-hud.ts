@@ -185,7 +185,7 @@ export class PaintedHud {
     this.rim.onanimationend = () => this.rim.classList.remove('new'); // (or a HUD shown again would replay it)
     row('shield', 92, this.conc, this.concNum);
     this.tag.style.cssText += ';left:262px;top:96px;font-size:13px;letter-spacing:1px;display:none';
-    // the rune keyboard: Q W E R over A S D F G, the lower row shifted a third of a key right
+    // the rune keyboard: Q W E R T over A S D F G, the lower row shifted a third of a key right
     KEY_ROWS.forEach((keys, rowN) => {
       keys.forEach((letter, col) => {
         const c = new CapView();
@@ -375,7 +375,9 @@ export class PaintedHud {
     let runes = 0, waits = false;
     for (let e = 1; e <= KEYED_EL && !waits; e++) waits = runesOwed(w, i, e) > 0;
     for (const [letter, cap] of this.caps) {
-      const element = runeKeys.elementAt(letter) as Element, id = elementId(element);
+      const element = runeKeys.elementAt(letter);
+      if (!element) { cap.empty(letter); continue; }
+      const id = elementId(element);
       cap.set(element, letter);
       const max = styleCap(w, i, id), locked = max <= 0, pool = element !== 'shield' && element !== 'sigil';
       const have = pool ? s.runes[i * N_EL + id - 1] : 0, limit = pool ? poolCap(w, i, id) : 0;

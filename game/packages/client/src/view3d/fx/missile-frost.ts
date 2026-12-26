@@ -30,6 +30,7 @@ import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
+import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
 import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
@@ -435,6 +436,8 @@ const MAX_BALLS = 12, MAX_CHUNKS = 160;
 
 export class FrostBoulder implements MissileLook {
   readonly group = new THREE.Group();
+  /** Its hits: the fluid draws their splash where it can. */
+  readonly hit = new HitWaves();
   readonly linger = 2.4;
   private B = new Pieces();
   private vols: SnowVol[] = [];
@@ -483,7 +486,8 @@ export class FrostBoulder implements MissileLook {
       if (mode !== 1 && imp < 0.034) this.ball(b);
       if (mode >= 2) this.sheets(b, mode === 2);
       // mode 3: the volume draws only the hit's rolling front (the painted puffs are the trail)
-      if (mode !== 2 && vi < MAX_VOL) this.snowVol(this.vols[vi++], b, td, mode === 1, mode === 3);
+      const fluid = mode !== 2 && this.hit.drawn(r, imp, carries(r, EL.cold));
+      if (mode !== 2 && !fluid && vi < MAX_VOL) this.snowVol(this.vols[vi++], b, td, mode === 1, mode === 3);
       if (imp >= 0) { this.chunksOf(b); this.flakes(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); }
       // a white flash on the impact ring, then a pale cold light over the outer ring
       if (imp >= 0 && imp < 1) {

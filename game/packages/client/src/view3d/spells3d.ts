@@ -291,11 +291,14 @@ export class Spells3D {
     this.lit(this.might.meshes, 'might.chips');
     this.show(this.might.group, 'might');
     this.earth = new EarthFx(h, this.air);
-    this.earth.carry(EL.fire, new Fireball(h, this.air));
-    this.earth.carry(EL.cold, new FrostBoulder(h, this.air));
+    const fireball = new Fireball(h, this.air), snowball = new FrostBoulder(h, this.air), mud = new MudBall(h, this.air), steamball = new SteamBoulder(h, this.air);
+    fireball.hit.takes = (v, age) => fluid.takes('fire', v, age); snowball.hit.takes = (v, age) => fluid.takes('frost', v, age);
+    mud.hit.takes = (v, age) => fluid.takes('water', v, age); steamball.hit.takes = (v, age) => fluid.takes('steam', v, age);
+    this.earth.carry(EL.fire, fireball);
+    this.earth.carry(EL.cold, snowball);
     this.earth.carry(EL.arcane, new ArcaneBoulder(h, this.air));
-    this.earth.carry(EL.water, new MudBall(h, this.air));
-    this.earth.carry(ROCK_STEAM, new SteamBoulder(h, this.air));
+    this.earth.carry(EL.water, mud);
+    this.earth.carry(ROCK_STEAM, steamball);
     const volley = new IceVolley(h, this.air);
     this.earth.carry(ICE_VOLLEY, volley);
     this.iceStream.alsoDraws = (w, j) => volley.byStream && rockKey(w, j) === ICE_VOLLEY;   // the volley's shards are the stream's
@@ -516,10 +519,6 @@ export class Spells3D {
     this.lightning.group.visible = this.real('lightning');
     this.life.group.visible = this.real('life');
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt, this.real('sigil')); prof.end();
-    prof.begin('fluid casts');
-    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt);
-    this.keep(this.fluidShaders, false);
-    prof.end();
     prof.begin('ice');
     if (!this.real('ice')) this.iceStream.group.visible = false;
     else this.iceStream.update(w, t, alpha, this.lights);
@@ -533,6 +532,10 @@ export class Spells3D {
     this.earth.meshes.visible = this.earth.group.visible = this.real('earth');
     prof.begin('earth');
     if (this.real('earth')) { this.earth.update(w, t, alpha, bodyAt, this.lights); this.shakeAt = t + alpha / 60; }
+    prof.end();
+    prof.begin('fluid casts');
+    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt);
+    this.keep(this.fluidShaders, false);
     prof.end();
     prof.begin('might'); this.might.update(t + alpha / 60, this.lights, this.busy); this.mightAt = t + alpha / 60; prof.end();
     prof.begin('arrows'); this.arrows.update(w, t, alpha); this.pots.update(w, t, alpha); prof.end();

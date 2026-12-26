@@ -37,9 +37,11 @@
  * Everything is a pure function of (td, the records): rollback and frozen frames draw the same.
  */
 import * as THREE from 'three';
+import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import { type HeightAt } from './decal';
 import type { SpellLights } from './lights';
+import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { add, smooth } from './missile-core';
 import { ringsOf } from './missile-fire';
@@ -63,6 +65,8 @@ const MAX_BALLS = 48, MAX_VOL = 8, MAX_WET = 8;
 
 export class MudBall implements MissileLook {
   readonly group = new THREE.Group();
+  /** Its hits: the fluid draws their splash where it can. */
+  readonly hit = new HitWaves();
   readonly linger = 3.4;
   private B = new Pieces();
   private S = new Sheets();
@@ -546,6 +550,7 @@ export class MudBall implements MissileLook {
       wetX: cx, wetY: cz, coverX: head[0] + dir[0] * on * R3, coverY: head[2] + dir[2] * on * R3,
       face: Math.atan2(dir[2], dir[0]), half: Math.PI, lead: K.k.uKLead.v,
     }, this.heightAt, lights);
+    if (this.hit.drawn(r, imp, carries(r, EL.water))) s.foam.mesh.visible = s.drops.mesh.visible = false;
   }
 
   // ---- mode 7 ----

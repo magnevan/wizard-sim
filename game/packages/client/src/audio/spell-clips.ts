@@ -14,7 +14,7 @@ const LEVEL = {
   'fire-spray-loop': 0.225, 'water-spray-loop': 0.189, 'ice-beam-loop': 0.152, 'flame-arc-loop': 0.229, 'burning-body-loop': 0.16, 'burning-ground-loop': 0.215,
   'rain-place-loop': 0.149, 'charge-fire-loop': 0.196, 'charge-earth-loop': 0.24, 'flight-fire-loop': 0.181, 'flight-earth-loop': 0.091, 'nova-fire': 0.971,
   'nova-fire-big': 0.957, 'nova-earth': 0.87, 'nova-water': 0.511, 'nova-shield': 0.863, 'nova-sigil': 1.249, 'nova-cold': 0.931,
-  'nova-lightning': 0.838, 'nova-arcane': 0.767, 'throw-fire': 0.416, 'throw-earth': 0.811, 'missile-lands-fire': 1.428, 'missile-lands-earth': 0.942,
+  'nova-lightning': 0.838, 'nova-arcane': 0.767, 'nova-ice': 0.807, 'nova-ice-big': 0.809, 'throw-fire': 0.416, 'throw-earth': 0.811, 'missile-lands-fire': 1.428, 'missile-lands-earth': 0.942,
   'lands-ice': 0.21, 'hit-fire': 0.228, 'hit-earth': 0.257, 'charge-full': 0.401, 'self-fire': 0.463, 'self-earth': 0.535,
   'self-water': 0.419, 'place-fire': 0.458, 'place-earth': 0.503, 'place-water': 0.438, 'blink': 0.607, 'fire-spray-start': 0.443,
   'fire-spray-stop': 0.129, 'water-spray-start': 0.422, 'water-spray-stop': 0.187, 'ice-beam-start': 0.487, 'ice-beam-stop': 0.223, 'flame-arc-start': 0.496,
@@ -24,7 +24,7 @@ export type SpellClip = keyof typeof LEVEL;
 
 /** What is played for a cast, by shape and leading element: a held one's start, with its `-loop` and `-stop`. */
 const CAST: Partial<Record<ShapeName, Partial<Record<ElementName, SpellClip>>>> = {
-  nova: { fire: 'nova-fire', earth: 'nova-earth', water: 'nova-water', shield: 'nova-shield', sigil: 'nova-sigil', cold: 'nova-cold', lightning: 'nova-lightning', arcane: 'nova-arcane' },
+  nova: { fire: 'nova-fire', earth: 'nova-earth', water: 'nova-water', shield: 'nova-shield', sigil: 'nova-sigil', cold: 'nova-cold', lightning: 'nova-lightning', arcane: 'nova-arcane', ice: 'nova-ice' },
   missile: { fire: 'throw-fire', earth: 'throw-earth' },
   self: { fire: 'self-fire', earth: 'self-earth', water: 'self-water' },
   place: { fire: 'place-fire', earth: 'place-earth', water: 'place-water' },
@@ -35,6 +35,8 @@ const HELD: Partial<Record<ShapeName, Partial<Record<ElementName, 'fire-spray' |
   spray: { fire: 'fire-spray', water: 'water-spray' },
   beam: { ice: 'ice-beam' },
 };
+/** Rings with a fuller recording from two runes. */
+const BIG: Partial<Record<SpellClip, SpellClip>> = { 'nova-fire': 'nova-fire-big', 'nova-ice': 'nova-ice-big' };
 /** Each rune past the first lowers a sound by this much of its pitch: less than the made sounds take (runeMod), as a recording soon turns to mud. */
 const DEEPER = 0.95;
 /** Another element in the spell is at most this loud beside the lead's recording: some rings were made louder than others. */
@@ -73,7 +75,7 @@ export function castLayers(shape: ShapeName, mix: Mix, runes: number, rand: Rand
   const rock = shape === 'missile' && lead !== 'fire' && mix.some((m) => m.el === 'earth');
   const c = rock ? 'throw-earth' : CAST[shape]?.[lead];
   if (!c || !ours(rock ? 'earth' : lead)) return null;
-  const big = c === 'nova-fire' && runes > 1, [gain, rate] = scaled(runes, big ? 2 : 1), own = clipLayer(big ? 'nova-fire-big' : c, rand, gain, rate);
+  const big = runes > 1 ? BIG[c] : undefined, [gain, rate] = scaled(runes, big ? 2 : 1), own = clipLayer(big ?? c, rand, gain, rate);
   const rest = shape === 'missile' ? mix.filter((m) => m.el !== 'earth' && (rock || m.el !== lead)) : mix.slice(1);
   return [own, ...rest.flatMap(({ el, g }): Layer[] => {
     const under = ours(el) && !rock ? CAST[shape]?.[el] : undefined, l = under ? clipLayer(under, rand, gain * Math.min(g, 0.62), rate) : other(el, Math.min(g, 0.62));

@@ -9,8 +9,9 @@ import { contactShade } from './contact';
 import { M, volumeGroup } from './mesh';
 import type { Building } from './model';
 import { expand, footings } from './features';
+import { plainFor } from './looks';
 import { lanternGlass, lanternGlow, lanternIron } from '../kit-lights';
-import { emblems, gilt, paints, picture, plaque, glazing, leafless, surface, trimStone, wallStone } from './surface';
+import { emblems, gilt, paints, picture, plaque, glazing, leafless, lookMats, surface, trimStone, wallStone } from './surface';
 
 export type BuildingMats = Parameters<typeof volumeGroup>[2];
 /**
@@ -19,10 +20,13 @@ export type BuildingMats = Parameters<typeof volumeGroup>[2];
  * why: code/2026-12-18-clear-of-the-rail
  */
 export const roofSlate = () => surface('slate', { color: 0xd4d2de, roughness: 0.72, mottle: 1.3, relief: 1.5, bump: 1.7 });
-/** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. */
-export const buildingMats = (): BuildingMats => { const m = {
+/** What buildings in a look are laid in (surface.ts lookMats), in the game's shading. */
+const dressed = () => { const { wood, rough, turf, pane } = lookMats(); return { wood: leafless(wood), rough: leafless(rough), turf: leafless(turf), pane }; };
+/** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. `looks`: with what buildings in a look need too, whose pictures then load. */
+export const buildingMats = (looks = false): BuildingMats => { const m = {
   wall: leafless(wallStone()), trim: leafless(trimStone()), roof: leafless(roofSlate()), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
   glass: glazing(), iron: lanternIron(), lit: lanternGlass(), glow: lanternGlow(),
+  ...(looks ? dressed() : {}),
 }; return { ...m, named: paints(m) }; };
 
 /** The building's footprint in metres: the box round every volume's outline. */
@@ -54,7 +58,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
     index++;
     if (foot[index] && vol.userData.floor && !apart.has(id)) {   // (a landing walked on gets no walls round it)
       const at = inner.position, polys = (vol.userData.floor as [number, number][][]).map((pl) => pl.map(([x, y]): [number, number] => [x * M + at.x, y * M + at.z]));
-      floors.push({ vol: index, y: plans[index].base * M + at.y, polys });
+      floors.push({ vol: index, y: plans[index].base * M + at.y, polys, ...(vol.userData.timber ? { timber: true } : {}) });
     }
     const key = apart.has(id) ? id : '', byMat = sets.get(key) ?? new Map<THREE.Material, THREE.BufferGeometry[]>();
     sets.set(key, byMat);
@@ -94,8 +98,8 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
 }
 
 interface Plan { id?: string; of?: string; poly: readonly (readonly [number, number])[]; base?: number; top: number }
-/** The floor inside a ground-standing volume's walls (view3d/fade.ts): its index, height and outlines, in u in the building's space (x, z). */
-export interface FadeFloor { vol: number; y: number; polys: [number, number][][] }
+/** The floor inside a ground-standing volume's walls (view3d/fade.ts): its index, height and outlines, in u in the building's space (x, z); `timber`: a building in a look, so its cut-off walls are wood. */
+export interface FadeFloor { vol: number; y: number; timber?: boolean; polys: [number, number][][] }
 
 /** The volume index (fadeVol) of a part that never fades with a volume, past any the fade holds (view3d/fade.ts MAX_VOLS). */
 export const FADE_NEVER = 1000;
@@ -183,7 +187,7 @@ function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
  */
 export function buildingGroup(doc: Building, mats: BuildingMats, drops?: Record<string, number>): THREE.Group {
   // placed by the volumes as drawn in the file (compile.py centres them the same way); the features grow round them
-  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc), grown = expand(doc), feet = footings(grown, drops), full = feet.length ? { ...grown, volumes: [...grown.volumes, ...feet] } : grown;
+  const g = new THREE.Group(), inner = new THREE.Group(), f = footprint(doc), grown = expand(plainFor(doc)), feet = footings(grown, drops), full = feet.length ? { ...grown, volumes: [...grown.volumes, ...feet] } : grown;
   for (const v of full.volumes) if (v.poly.length >= 3) inner.add(volumeGroup(v, full, mats));
   const shade = contactShade(full);
   if (shade) inner.add(shade);

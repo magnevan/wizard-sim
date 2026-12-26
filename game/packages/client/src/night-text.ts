@@ -25,6 +25,6 @@ export function nightPrompt(w: World, i: number): YardPrompt | undefined {
   if (!n || i < 0 || i >= MAX_SEATS || !w.seats.active[i] || b.downed[i]) return undefined;
   const f = nightFire(w), hour = w.day?.pos[0] ?? 0;
   if (!f) return nightPhase(w) === NIGHT_PHASE.cold && hour >= HOUR.sunset && hour < HOUR.sunset + GOING && packHas(w, 'provisions') && !w.enc.state[1] ? { head: 'Make camp', keys: [{ key: 'c' }] } : undefined;
-  if (nightPhase(w) !== NIGHT_PHASE.lit || n.sit[i] || n.hold[i] || nightTrouble(w) || Math.hypot(b.x[i] - f.x, b.y[i] - f.y) > NIGHT.settles) return undefined;
+  if (nightPhase(w) !== NIGHT_PHASE.lit || n.sit[i] || n.hold[i] || n.dark[0] > 0.3 || nightTrouble(w) || Math.hypot(b.x[i] - f.x, b.y[i] - f.y) > NIGHT.settles) return undefined;
   return { head: 'Settle by the fire', keys: [{ key: 'c' }] };
 }

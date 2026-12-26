@@ -115,7 +115,7 @@ export class CampPanel {
     const party = mk('div', 'party', ...seats.map((s) => { const h = mk('div'); h.innerHTML = hat(TEAMS[s].main, TEAMS[s].deep); return mk('div', 'who', h, mk('b', '', s === seat ? 'You' : TEAMS[s].name), mk('span', '', does(s)), mk('div', 'z', settled(w, s) ? 'Ready' : '')); }));
     this.root.replaceChildren(
       mk('h1', '', 'By the fire'), mk('h2', '', 'Main action'),
-      row(POT, 'Cook', cooks >= 0 && cooks !== seat ? 'Supper is on the fire' : `More health for everybody. Provisions: ${food}`, CAMP_ACT.cook, CAMP_SAY.cook, cooks === seat || (cooks < 0 && food > 0)),
+      row(POT, 'Cook', cooks >= 0 && cooks !== seat ? 'Supper is on the fire' : `More health for all. Provisions: ${food}`, CAMP_ACT.cook, CAMP_SAY.cook, cooks === seat || (cooks < 0 && food > 0)),
       row(EYE, 'Keep watch', 'See them coming, a few at a time', CAMP_ACT.watch, CAMP_SAY.watch),
       attune, els, party, this.pick(mk('div', `sleep${settled(w, seat) ? ' mine' : ''}`, settled(w, seat) ? 'Ready to sleep' : 'Sleep'), CAMP_SAY.sleep));
   }

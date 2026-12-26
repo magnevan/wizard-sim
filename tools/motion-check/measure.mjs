@@ -1,5 +1,5 @@
 /**
- * What a track (page.js) says about a move, in two lists: `flags`, things that are nearly always wrong, and `facts`,
+ * What a track (page.js) says about a move, in two lists: `flags`, things that are nearly always wrong (`value` grows with how bad it is), and `facts`,
  * what happens when, for whoever compares the move with what it was meant to be. Lengths are body heights (h).
  * The limits come from moves the user turned down and passed (README.md, "What it was tried on"); change one only with
  * faults.test.mjs and `check.mjs --all` re-run.
@@ -31,7 +31,7 @@ const speeds = (p, fps) => p.map((v, i) => i ? len(sub(v, p[i - 1])) * fps : len
 const smooth = (s, k = 1) => s.map((_, i) => { const w = s.slice(Math.max(0, i - k), i + k + 1); return w.reduce((a, b) => a + b, 0) / w.length; });
 const argmax = (s, a = 0, b = s.length - 1) => { let m = a; for (let i = a; i <= b; i++) if (s[i] > s[m]) m = i; return m; };
 
-export const isGait = (n) => /walk|run|march|push|stride|limp|hobble|lug|haul|carry|skip|hop/i.test(n);
+export const isGait = (n) => /walk|run|march|push|stride|limp|hobble|lug|haul|carry|skip|\bhop/i.test(n);
 export const isLoop = (n) => /walk|run|march/i.test(n) || /idle|look|aim|stir|drum/i.test(n);
 export const isFall = (n) => /death|fall|rise|knock|standup|sitlie/i.test(n);
 
@@ -67,7 +67,7 @@ export function guessHit(tr, s) {
  */
 export function measure(tr, { hit = null, loop = isLoop(tr.name), kind = 'act', limits = LIMITS } = {}) {
   const attack = kind !== 'act' && kind !== 'shot', blow = kind === 'blow';
-  const L = limits, F = tr.fps, n = tr.low.length - 1, flags = [], facts = [], flag = (id, text) => flags.push({ id, text }), T = (i) => `${(i / F).toFixed(2)} s`;
+  const L = limits, F = tr.fps, n = tr.low.length - 1, flags = [], facts = [], flag = (id, text, value) => flags.push({ id, text, value }), T = (i) => `${(i / F).toFixed(2)} s`;
   // a walk that travels in its own clip is measured as if it stayed
   const gait = isGait(tr.name), fall = isFall(tr.name), s = striker(tr);
   const points = { ...Object.fromEntries(['LeftHand', 'RightHand', 'Head'].filter((j) => tr.joints[j]).map((j) => [j, tr.joints[j]])) };
@@ -81,26 +81,26 @@ export function measure(tr, { hit = null, loop = isLoop(tr.name), kind = 'act', 
     for (let i = 1; i + step <= n; i++) {
       if (tool && !tool.shown.slice(Math.max(0, i - 2), i + step + 2).every(Boolean)) continue;
       const gain = v[i + step] - v[i], stood = i > 4 && Math.max(...own.slice(i - 4, i + 1)) < L.dead && own[i + step] - own[i] > L.kick, q = stood ? own : v;
-      if (((v[i] < L.still && gain > L.start) || stood) && i - last > F / 6) { last = i; flag('snap', `${name} goes from ${q[i].toFixed(1)} to ${q[i + step].toFixed(1)} h/s inside ${(step / F).toFixed(2)} s at ${T(i)}: it snaps.`); }
+      if (((v[i] < L.still && gain > L.start) || stood) && i - last > F / 6) { last = i; flag('snap', `${name} goes from ${q[i].toFixed(1)} to ${q[i + step].toFixed(1)} h/s inside ${(step / F).toFixed(2)} s at ${T(i)}: it snaps.`, q[i + step] - q[i]); }
     }
   }
   // the seam of a loop
   const h0 = tr.joints.Hips, d0 = h0 ? sub(h0[n], h0[0]) : [0, 0, 0], trip = isGait(tr.name) && Math.hypot(d0[0], d0[2]) > 0.2 ? [d0[0], 0, d0[2]] : [0, 0, 0];
-  if (loop) for (const [name, p] of Object.entries({ ...points, LeftFoot: tr.joints.LeftFoot, RightFoot: tr.joints.RightFoot })) {
+  if (loop && n > 0) for (const [name, p] of Object.entries({ ...points, LeftFoot: tr.joints.LeftFoot, RightFoot: tr.joints.RightFoot })) {
     if (!p) continue; const gap = len(sub(sub(p[n], p[0]), trip)), pace = Math.max(len(sub(p[1], p[0])), len(sub(p[n], p[n - 1])));
-    if (gap - pace * 2 > L.seam) flag('seam', `${name} jumps ${r2(gap)} h where the loop starts over.`);
+    if (gap - pace * 2 > L.seam) flag('seam', `${name} jumps ${r2(gap)} h where the loop starts over.`, gap);
   } else if (!fall) { const far = Object.entries(points).map(([k, p]) => [k, len(sub(p[n], p[0]))]).sort((a, b) => b[1] - a[1])[0]; facts.push(`It ends ${far[1] < 0.05 ? 'in the pose it starts in' : `with ${far[0]} ${r2(far[1])} h from where it starts`}.`); }
 
   // long tools: do they wave about in a walk or run, and does each hand really hold them
   for (const p of tools.filter((t) => /Hand$/.test(t.bone))) {
     const dirs = p.tip.map((t, i) => sub(t, p.butt[i])), mean = unit(dirs.reduce((a, d) => a.map((v, k) => v + unit(d)[k]), [0, 0, 0])), off = Math.max(...dirs.map((d) => angle(d, mean)));
-    if (gait && p.size[0] > L.pole && off > L.wave) flag('wave', `${p.name} swings ${off.toFixed(0)}° either way of its middle direction while he goes: a loose stick, not a held tool.`);
+    if (gait && p.size[0] > L.pole && off > L.wave) flag('wave', `${p.name} swings ${off.toFixed(0)}° either way of its middle direction while he goes: a loose stick, not a held tool.`, off);
     for (const side of ['Left', 'Right']) {
       const g = p.near[side].filter((_, i) => p.shown[i]); if (!g.length) continue; const lo = Math.min(...g), hi = Math.max(...g), own = p.bone === side + 'Hand';
-      if (own && lo > L.carry) flag('grip', `${p.name} hangs ${r2(lo)} h from the palm that carries it.`);
+      if (own && lo > L.carry) flag('grip', `${p.name} hangs ${r2(lo)} h from the palm that carries it.`, lo);
       if (!own) { const on = g.filter((v) => v < 0.06).length / g.length; facts.push(on > 0.8 ? `The ${side.toLowerCase()} hand holds ${p.name} too.` : on > 0.05 ? `The ${side.toLowerCase()} hand is on ${p.name} ${(on * 100).toFixed(0)}% of the time (nearest ${r2(lo)} h, farthest ${r2(hi)} h).` : `The ${side.toLowerCase()} hand never touches ${p.name} (nearest ${r2(lo)} h).`); }
     }
-    const face = p.near.Head.map((v, i) => p.shown[i] ? v : 9), k = argmax(face.map((v) => -v)); if (!gait && !fall) facts.push(`${p.name} comes nearest the face at ${T(k)}, ${r2(face[k])} h away.`);
+    const face = p.near.Head.map((v, i) => p.shown[i] ? v : 9), k = argmax(face.map((v) => -v)); if (face.length && !gait && !fall) facts.push(`${p.name} comes nearest the face at ${T(k)}, ${r2(face[k])} h away.`);
   }
 
   // the blow
@@ -110,23 +110,23 @@ export function measure(tr, { hit = null, loop = isLoop(tr.name), kind = 'act', 
     let w = top; while (w > 0 && s.speed[w] > s.speed[top] * 0.3) w--;
     facts.push(`${s.name} does the work: wound up at ${T(w)}, fastest at ${T(top)} (${s.speed[top].toFixed(1)} h/s), hit ${hit == null ? 'guessed ' : ''}at ${T(h)}, over at ${T(n)}.`);
     if (!s.tool) facts.push(`The hand that strikes holds no separate tool (one could be part of the body): it has to read as a fist or a throw, not as a swing with something invisible.`);
-    if (blow && s.speed[top] < L.speed) flag('slow', `The blow tops out at ${s.speed[top].toFixed(1)} h/s: no force in it.`);
-    if (blow && (h - w) / F > L.strike) flag('slow', `${((h - w) / F).toFixed(2)} s from the top of the wind-up to the hit: sluggish.`);
+    if (blow && s.speed[top] < L.speed) flag('slow', `The blow tops out at ${s.speed[top].toFixed(1)} h/s: no force in it.`, 1 / s.speed[top]);
+    if (blow && (h - w) / F > L.strike) flag('slow', `${((h - w) / F).toFixed(2)} s from the top of the wind-up to the hit: sluggish.`, (h - w) / F);
     if (blow && s.tool && s.tool.flat > L.blade && !EDGELESS.test(s.tool.name)) {
       const i = Math.max(1, Math.min(top, h)), dir = unit(sub(s.tool.tip[i], s.tool.butt[i])); let v = sub(s.path[i], s.path[i - 1]); const all = len(v); v = sub(v, dir.map((d) => d * dot(v, dir)));
       const e = angle(v, s.tool.edge[i]), off = len(v) < all / 2 ? 0 : Math.min(e, 180 - e); /* a stab goes along the blade */ if (off) facts.push(`${s.tool.name}'s edge is ${off.toFixed(0)}° off the way it travels at its fastest.`);
-      if (off > L.flat) flag('flat', `${s.tool.name} hits with its flat side: the edge is ${off.toFixed(0)}° off the way it travels.`);
+      if (off > L.flat) flag('flat', `${s.tool.name} hits with its flat side: the edge is ${off.toFixed(0)}° off the way it travels.`, off);
     }
   }
 
   // feet and ground
   const low = Math.min(...tr.low), high = Math.max(...tr.low);
-  if (low < -(fall ? L.buried : L.sink)) flag('sink', `The body goes ${r2(-low)} h under the ground at ${T(tr.low.indexOf(low))}.`);
-  if ((blow || /walk/i.test(tr.name)) && high > L.float) flag('float', `Nothing touches the ground at ${T(tr.low.indexOf(high))}: the lowest point is ${r2(high)} h up.`);
+  if (low < -(fall ? L.buried : L.sink)) flag('sink', `The body goes ${r2(-low)} h under the ground at ${T(tr.low.indexOf(low))}.`, -low);
+  if ((blow || /walk/i.test(tr.name)) && high > L.float) flag('float', `Nothing touches the ground at ${T(tr.low.indexOf(high))}: the lowest point is ${r2(high)} h up.`, high);
   if (!gait && !fall) for (const f of ['LeftFoot', 'RightFoot']) {
     const p = tr.joints[f]; if (!p) continue; const lo = Math.min(...p.map((v) => v[1])); let from = null, worst = 0, at = 0;
     p.forEach((v, i) => { if (v[1] - lo > 0.025) { from = null; return; } from ??= v; const d = Math.hypot(v[0] - from[0], v[2] - from[2]); if (d > worst) { worst = d; at = i; } });
-    if (worst > L.slide) flag('slide', `${f} slides ${r2(worst)} h along the ground without lifting (by ${T(at)}).`);
+    if (worst > L.slide) flag('slide', `${f} slides ${r2(worst)} h along the ground without lifting (by ${T(at)}).`, worst);
   }
   return { flags, facts, striker: s && { name: s.name, tool: !!s.tool }, hit: hit ?? (attack && s ? guessHit(tr, s) : null) };
 }

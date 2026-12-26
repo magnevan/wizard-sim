@@ -1,5 +1,6 @@
 // Plants faults of known kinds in moves that are fine, and expects the measurements to find each: node --test tools/motion-check/faults.test.mjs
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { aboutModel, openChecker } from './check.mjs';
@@ -27,4 +28,9 @@ const flags = async (slug, clip, fault) => {
 for (const [slug, clip, faults] of MOVES) {
   test(`${slug} / ${clip} as it is: nothing flagged`, async () => assert.deepEqual(await flags(slug, clip, null), []));
   for (const f of faults) test(`${slug} / ${clip} made ${f}`, async () => assert.ok((await flags(slug, clip, f)).includes(NAMED[f])));
+}
+
+const CLI = fileURLToPath(new URL('./check.mjs', import.meta.url));
+for (const args of [['dead-knight', 'attack0', 'walkk'], ['dead-nobody'], ['dead-knight', 'attack0', '--kind', 'blwo'], ['dead-knight', 'attack0', '--hit', '99'], ['dead-knight', '--hit', '0.5'], ['dead-knight', '--hitt', '0.5']]) {
+  test(`refuses ${args.join(' ')}`, () => { const r = spawnSync(process.execPath, [CLI, ...args, '--numbers'], { encoding: 'utf8' }); assert.equal(r.status, 2, r.stdout + r.stderr); assert.ok(r.stderr.trim().split('\n').length === 1, r.stderr); });
 }

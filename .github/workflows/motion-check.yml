@@ -7,6 +7,8 @@ on:
     paths:
       - 'game/content/assets/models/**'
       - 'tools/motion-check/**'
+      - 'game/package-lock.json'
+      - 'game/scripts/serve.mjs'
       - '.github/workflows/motion-check.yml'
   workflow_dispatch:
 

@@ -7,7 +7,8 @@
  * props (model-pose.ts litLook) and the glass ones (view3d/fx/guard-glass.ts); a prop's own numbers are its `InlaySpec`.
  */
 import * as THREE from 'three';
-import { HASH, NOISE } from '../view3d/fx/glsl';
+import { HASH, NOISE_TEX } from '../view3d/fx/glsl';
+import { NOISE_U, SIZE } from '../view3d/fx/noise-tex';
 import { addedEls } from './infuse';
 
 /** How many elements show at once: more than anybody can add with five runes, once the cancels are in. */
@@ -59,7 +60,7 @@ export const inlaySpec = (names: readonly string[]): InlaySpec | undefined => PA
 export function inlayUniforms(spec: InlaySpec, code: { value: number }): Record<string, { value: unknown }> {
   const end = spec.end;
   return {
-    inlCode: code,
+    ...NOISE_U, inlCode: code,
     inlCells: { value: spec.cells },
     inlBound: { value: spec.bound ? 1 : 0 },
     inlAlong: { value: new THREE.Vector4(...new THREE.Vector3(...spec.along).normalize(), spec.span) },
@@ -78,11 +79,12 @@ export const inlayDefines = (spec: InlaySpec): Record<string, string> => ({ INLA
 export const INLAY_GLSL = /* glsl */ `
 #ifdef INLAY
 ${HASH}
-${NOISE}
+${NOISE_TEX}
 uniform int inlCode; uniform float inlCells, inlBound; uniform vec3 inlMid; uniform vec4 inlAlong, inlEnd;
 vec3 inlLight; vec4 inlStain; float inlRim = 1.0;   // inlRim: how much of a rim this is (KIND.rim), where only part of a surface is one
-// three numbers for the price of one: Direct3D compiles each call anew. why: code/2026-12-22-shader-wait
-vec3 inlHash3(vec3 c) { uvec3 q = uvec3(ivec3(c) + 32768); return vec3(fxPcg4(uvec4(q.x) ^ (uvec4(0u, 1u, 2u, 3u) + fxPcg(q.y ^ fxPcg(q.z)))).xyz) / 4294967296.0; }
+// three numbers a cell, read rather than worked out: Direct3D unrolls the loops below and compiles each call anew. why: code/2026-12-22-shader-wait
+float inlCell(ivec3 c) { return texelFetch(uNoise3, c & ${SIZE - 1}, 0).r; }
+vec3 inlHash3(vec3 c) { ivec3 q = ivec3(c); return vec3(inlCell(q), inlCell(q + ivec3(17, 5, 29)), inlCell(q + ivec3(41, 23, 11))); }
 // how far p is from the nearest crack along a surface facing n (cells), how squarely the crack cuts that surface (one that
 // runs along it would open into a wide blot), and a number for the piece p is in
 vec3 inlCrack(vec3 p, vec3 n) {

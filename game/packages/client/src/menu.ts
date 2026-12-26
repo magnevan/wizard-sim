@@ -356,7 +356,7 @@ export class EscMenu {
     }
     if (section === 'Multiplayer') return net ? this.lobbyBlocks(net, net.lobbyView()) : [{ text: 'Online play is not available on this page.', col: COL.sub }];
     if (section === 'Controls') {
-      return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them, or onto T. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
+      return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them, or onto the empty key. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
     }
     // Settings
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));

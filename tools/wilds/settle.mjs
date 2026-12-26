@@ -227,10 +227,10 @@ export function settle(kit, name = '') {
 export const pack = (s) => Buffer.concat([Buffer.from(`${JSON.stringify({ v: 1, cell: CELL, nx: s.nx, ny: s.ny, x0: s.x0, y0: s.y0, planes: PLANES })}\n`), deflateRawSync(Buffer.concat(s.planes), { level: 9 })]);
 
 const LANDS = path.join(CLIENT, 'public/lands'), unsettled = () => (fs.existsSync(LANDS) ? fs.readdirSync(LANDS).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).filter((id) => !fs.existsSync(path.join(LANDS, `${id}.bin`))) : []);
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of process.argv.slice(2).flatMap((a) => (a === '--lands' ? unsettled() : [a]))) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of process.argv.slice(2).flatMap((a) => (a === '--lands' ? unsettled() : [a]))) try {
   const dealt = /^land[0-9a-f]{8}$/.test(name), read = JSON.parse(fs.readFileSync(dealt ? path.join(LANDS, `${name}.json`) : path.join(CLIENT, `src/world/kit-${name}.json`), 'utf8'));
   const t = performance.now(), s = settle(dealt ? read.kit : read, name), out = path.join(dealt ? LANDS : path.join(CLIENT, 'public/settled'), `${name}.bin`), file = pack(s);
   fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, file);
   console.log(`${name}: ${s.nx} x ${s.ny} cells, ${s.notes.cells} worked round ${s.notes.places} places, ${s.notes.trees} trees, ${Math.round(file.length / 1024)} KB, ${((performance.now() - t) / 1000).toFixed(1)} s`);
   if (process.env.LOOK) fs.writeFileSync(process.env.LOOK, Buffer.concat(s.planes));
-}
+} catch (e) { console.error(`${name}: ${e.stack}`); process.exitCode = 1; }   // (one land's fault keeps none of the others from theirs)

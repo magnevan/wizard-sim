@@ -11,7 +11,7 @@ topic: Content pipeline
 
 **Drawn only.** The floor a wizard stands on stays level. The rise and fall is a tilt of the light on the meadow, dark in the hollows and pale on the crowns. Heights that the sim knew would have to agree on every machine, and the kit's pieces all stand on level floors.
 
-**What stands there takes the ground's colour.** The lowest half unit of every opaque piece reads the ground cache under it and fades into it along a ragged line (`SETTLED_FEET`, put in by `cloudify`). No new meshes and no draw calls; one more texture in those shaders, and only in a land that has settled. On the user's laptop a first version cost at most 0.8 ms a frame.
+**What stands there takes the ground's colour.** The lowest half unit of every opaque piece reads the ground cache under it and fades into it along a ragged line (`SETTLED_FEET`, put in by `cloudify`). No new meshes and no draw calls; one more texture in those shaders, and only in materials first built in a land that has settled (they keep it, idle, if the page goes on to another room; one first built elsewhere goes without in a settled land until the page is loaded anew). On the user's laptop a first version cost at most 0.8 ms a frame.
 
 **What gives way to it.** With the switch on, the even bare ring at a prop's foot, the leaves in a ring under a tree and the worn earth round a house (`homeYards`) are weakened or left out, or the same ground would be worn twice.
 

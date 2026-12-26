@@ -648,6 +648,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  // (a settled land has its own worn ground: the painted scuffs and bare patches go, or the ground is worn twice in two hands. A cliff's own foot stays)
+  if (old) patch.fill(0);
   cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
@@ -729,7 +731,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   }
   // a land that has settled (settled.ts): worn where feet really went and rain ran, so the even rings round things give way to it
   if (old) for (let q = 0; q < N; q++) if (lawn[q] && soil[q] < 0.05) {
-    R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255)); patch[q] *= 0.45;
+    R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255));
   }
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
@@ -988,6 +990,7 @@ vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
   vec3 e = grHex(t, p / tile, grDx / tile, grDy / tile);
   e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
+  if (grBn > 3.5) sw = mix(0.5, sw, 0.3);                                             // (a settled land has its own dips)
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
   // turned soil: the painted tile browned toward a medium chocolate (it is painted redder and darker), its clods
   // calmed by a third toward its own mean
@@ -1327,7 +1330,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
-  if (grBn > 3.5) isl *= 1.0 - smoothstep(0.5, 0.75, s.r);
+  if (grBn > 3.5) isl = 0.0;   // (settled: only the simulation says where the ground is worn, dry or trodden: no painted islands, molehills, dry spots or packed middles of paths)
   fringe = max(fringe, isl * bare * 0.5); bare *= 1.0 - 0.5 * isl;
   // a field's turned soil, its edge wandering and fingering into the headland
   float sn = dt.r + (lwN(p * 0.22 + 9.0) - 0.5) * 0.6 + (lwN(p * 0.55 + 21.0) - 0.5) * 0.6 + (lwN(p * 2.3 + 2.0) - 0.5) * 0.35 + (tA.x - 0.5) * 0.2;
@@ -1337,7 +1340,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // molehills: now and then a small mound of fresh dark soil in the open lawn
   vec2 mc = floor(p / 6.5), mh2 = lwH2(mc + 71.0);
   float mole = 0.0;
-  if (lwH(mc + 13.0) < 0.1 * (1.0 - lg) * smoothstep(0.25, 0.5, s.a)) {
+  if (grBn < 3.5 && lwH(mc + 13.0) < 0.1 * (1.0 - lg) * smoothstep(0.25, 0.5, s.a)) {
     vec2 md = (p - (mc + 0.2 + 0.6 * mh2) * 6.5) / (0.32 + 0.12 * mh2.x);
     float me = length(md * vec2(1.0, 1.1)) + (lwN(p * 6.0) - 0.5) * 0.35;
     mole = 1.0 - smoothstep(0.75, 1.0, me);
@@ -1393,7 +1396,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // dry spots: here and there the short grass thins and yellows (the target's sunburnt patches). It keeps the grass's
   // own light and dark, only warmer: pulled toward its grey, a spot reads as a see-through ghost over the lawn.
   float dryS = smoothstep(0.68, 0.84, lwN(p * 0.16 + 19.0) * 0.7 + lwN(p * 0.6 + 4.0) * 0.3) * (1.0 - lg) * (1.0 - bare);
-  c = mix(c, c * vec3(1.16, 1.04, 0.66), dryS * 0.55);
+  if (grBn < 3.5) c = mix(c, c * vec3(1.16, 1.04, 0.66), dryS * 0.55);
   // the earth: the weathered paving's own tile, so paths and paving share one ground, with relief (groundEarthT);
   // damper at the grass's edge and in shade, the soil damp in its furrows
   // under a tree (the first ground type, vocabulary swatch 6): mossier, darker grass, damp dark earth, fallen leaves
@@ -1412,9 +1415,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   vec3 grassC = c;
   if (pathy > 0.01) {
     float core = smoothstep(0.7, 1.15, wn);
-    earth *= mix(0.84, 1.1, core);
-    earth *= 1.0 - 0.28 * (1.0 - smoothstep(0.42, 0.62, wn)) * pathy;               // the lip, damp under the grass
-    vec3 cl = grStones(p, 0.3, 0.55 * (1.0 - core) * pathy, 0.075, 53.0, 0.4);      // clods and lumps at its sides
+    if (grBn < 3.5) earth *= mix(0.84, 1.1, core);
+    if (grBn < 3.5) earth *= 1.0 - 0.28 * (1.0 - smoothstep(0.42, 0.62, wn)) * pathy;               // the lip, damp under the grass
+    vec3 cl = grStones(p, 0.3, (grBn > 3.5 ? 0.2 : 0.55) * (1.0 - core) * pathy, 0.075, 53.0, 0.4);      // clods and lumps at its sides
     earth *= cl.x; earth = mix(earth, earth * (0.95 + 0.25 * cl.z), cl.y);
     vec3 rk = grStones(p, 0.85, (0.55 - 0.42 * grCountry) * pathy, 0.2, 41.0, 0.6);                       // rocks and flat stones
     earth *= rk.x;
@@ -1455,7 +1458,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
       vec4 st = grSettledAt(p);
       float dm = grBand(p, 4.0).r, bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;
       // grass: deep green where it stays wet, at the foot of things and in hollows, straw only on the dry crowns
-      float wet = clamp(0.42 + dm * 0.9 + st.w * 0.7 + lg * 0.35 + bend * 1.1 - dry * 0.55 + (lwN(p * 0.5 + 33.0) - 0.5) * 0.4, 0.0, 1.0);
+      float wet = clamp(0.42 + dm * 0.9 + st.w * 0.7 + lg * 0.35 + bend * 1.1 - 0.12 - dry * 0.25 + (lwN(p * 0.5 + 33.0) - 0.5) * 0.4, 0.0, 1.0);
       meadow = plain * mix(mix(vec3(0.74, 0.62, 0.2), vec3(0.4, 0.5, 0.12), smoothstep(0.0, 0.45, wet)), vec3(0.2, 0.42, 0.08), smoothstep(0.4, 1.0, wet));
       meadow = mix(meadow, plain * vec3(0.36, 0.36, 0.17), 0.6 * smoothstep(0.35, 0.75, dm));   // (sour and dull in wet land)
       c = mix(c, meadow, 0.94 * (1.0 - straw));

@@ -81,6 +81,7 @@ jobs:
       # (their weather, and that of any land dealt without it; the game has them without if this fails)
       - run: node ../tools/wilds/settle.mjs --lands
         continue-on-error: true
+        timeout-minutes: 5
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -21,6 +21,9 @@ export async function readSettled(file: ArrayBuffer): Promise<Settled> {
   return { nx: head.nx, ny: head.ny, x0: head.x0, y0: head.y0, worn: at(0), long: at(1), slopeX: at(2), slopeY: at(3), leaves: at(4), moss: at(5), damp: at(6) };
 }
 
+/** How long a load waits for the weather before the land is drawn without it (ms). */
+const GIVE_UP = 15000;
+
 let now: Settled | null = null;
 /** The scene being built has settled so, or null. */
 export const settledLand = (): Settled | null => now;
@@ -29,7 +32,7 @@ export async function loadSettled(scene: string): Promise<void> {
   now = null;
   if (!optOn('settled')) return;
   try {
-    const r = await fetch(`${import.meta.env.BASE_URL}${isLand(scene) ? 'lands' : 'settled'}/${scene}.bin`);
+    const r = await fetch(`${import.meta.env.BASE_URL}${isLand(scene) ? 'lands' : 'settled'}/${scene}.bin`, { signal: AbortSignal.timeout(GIVE_UP) });
     // (a dev server answers a file it doesn't have with the page itself)
     if (!r.ok || r.headers.get('content-type')?.includes('html')) return;
     now = await readSettled(await r.arrayBuffer());

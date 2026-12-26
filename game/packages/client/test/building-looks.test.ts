@@ -35,6 +35,15 @@ describe('building looks', () => {
     expect(wrong).toEqual([]);
   });
 
+  it('draws no broken point on any building there is, arches and gate passages included', () => {
+    const wrong: string[] = [];
+    readdirSync(join(KIT, 'buildings')).filter((f) => f.endsWith('.building.json')).forEach((f, i) => {
+      const look = lookNames()[i % lookNames().length], bad = drawn(load(f.slice(0, -14)), look).reduce((n, { p }) => n + p.faces.filter((x) => !x.pts.every((q) => q.every(Number.isFinite))).length, 0);
+      if (bad) wrong.push(`${f} in ${look}: ${bad} broken faces`);
+    });
+    expect(wrong).toEqual([]);
+  });
+
   it('keeps walls, doors and shutters under the roof', () => {
     const through: string[] = [];
     for (const s of SHAPES.filter((n) => n.startsWith('village-'))) for (const look of lookNames()) {

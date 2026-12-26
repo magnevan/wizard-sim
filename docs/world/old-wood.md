@@ -26,7 +26,7 @@ It served a town, and people gave up on it when the town's lamps went out, so go
 | Goblins | felled trunks and stolen cart sides | a crooked fence facing the dark town, fires kept burning all night |
 | The dark town | the villagers' way of building, richer and older | tall lamps, since the trees shut out the sun |
 
-The villagers' houses are the look `old-wood` and the dark town's `dark-town`, both first versions ([looks](../../tools/kit/looks/README.md)).
+The villagers' houses are the look `old-wood` and the dark town's `dark-town` ([looks](../../tools/kit/looks/README.md)).
 
 ## What calls you off the road
 

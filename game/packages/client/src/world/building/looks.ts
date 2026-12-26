@@ -33,7 +33,7 @@ export type Look = {
   /** upright boards in the gables of log, stone or boarded walls, which run on up when absent (a frame has struts there) */
   gable?: { size: number; tints: Tints; /** leaves cut from boards, fanned out over the gable's beam */ carved?: boolean };
   roof: {
-    /** split shingles, a deep coat of straw, or living turf (the last two on four-cornered roofs; anything else gets shingles) */
+    /** split shingles, a deep coat of straw, or living turf (both on four-cornered roofs, and turf as a round mound on six corners or more; anything else gets shingles) */
     cover: 'shingles' | 'thatch' | 'turf';
     /** 'low': every roof becomes a nearly level one, hipped on all sides (turf); its own shape when absent */
     shape?: 'low';

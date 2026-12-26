@@ -33,7 +33,7 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [ ] Looks and the editor before the game port (the user's direction, 2026-12-07).
 - [ ] Interiors other than a library, and per-window variation.
 - [x] Styles beyond the academy: a look per people, worn by any building ([how](../../tools/kit/looks/README.md)), with seven village shapes (2026-12-26; [record](../decisions/code/2026-12-26-building-looks.md)).
-- [ ] Stand the roads' village houses in looks, in place of the Meshy ones; still missing as shapes: the open sawmill, the barge hall.
+- [ ] Stand the roads' village houses in looks, in place of the Meshy ones; still missing as shapes: a roof on posts with open sides (smithy, cart shed, the open sawmill), a lean-to, a small tower with a pointed roof, two roofs joined at a right angle, the barge hall.
 - [ ] Named style slots within the academy's own stone (stone, slate, trim, glass per building or placement).
 - [ ] Evening light for scenes (building mode's light is its own).
 - [x] The game port: placed buildings compiled into scenes, solid in the room, landings walked up, the surfaces in the game build; the buildings yard (2026-12-10; [record](../decisions/code/2026-12-10-buildings-in-the-game.md)).

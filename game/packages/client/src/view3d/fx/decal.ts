@@ -22,6 +22,8 @@ export interface DecalSpec {
   /** GLSL: `vec4 decal(vec3 wp)`, with any uniforms it declares. */
   look: string;
   uniforms?: Record<string, THREE.IUniform>;
+  /** The noise `look` calls: glsl.ts NOISE unless given (NOISE_TEX, with its NOISE_U among the uniforms). */
+  noise?: string;
   /**
    * GLSL: the whole vertex shader, when the sheet's points move (it must write `out vec3 vWp`, the world point, and
    * gl_Position); by default each point stays where cover() put it.
@@ -38,9 +40,9 @@ const VERT = /* glsl */ `
 out vec3 vWp;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
-const FRAG = (look: string) => /* glsl */ `
+const FRAG = (look: string, noise: string) => /* glsl */ `
 ${HASH}
-${NOISE}
+${noise}
 ${RAMPS}
 uniform float uOpacity;
 in vec3 vWp;
@@ -57,7 +59,7 @@ export class GroundDecal {
 
   constructor(readonly spec: DecalSpec, public heightAt: HeightAt = flatFloor) {
     this.u = { uSeed: { value: 0 }, uOpacity: { value: 1 }, ...spec.uniforms };
-    this.material = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: spec.vertex ?? VERT, fragmentShader: FRAG(spec.look) }));
+    this.material = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: spec.vertex ?? VERT, fragmentShader: FRAG(spec.look, spec.noise ?? NOISE) }));
     Object.assign(this.material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     // empty but with positions: the shader warm-up (FxStage) then compiles the program the filled mesh will use
     const empty = new THREE.BufferGeometry();

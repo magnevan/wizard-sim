@@ -132,6 +132,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Enemy warnings on the ground are quiet, and small enemies have none](design/2026-12-26-quiet-warnings.md)
+- 2026-12-26 · [On the roads, running is a good move but not a win](design/2026-12-26-running-is-not-winning.md)
 - 2026-12-26 · [A shield goblin's guard lets a little through, and gives way](design/2026-12-26-shields-give-way.md)
 - 2026-12-26 · [War drums any small goblin can play, in the horn blower's place](design/2026-12-26-war-drums.md)
 - 2026-12-25 · [Goblins with jobs in a fight: one runs for help, some go round you, archers keep their ground](design/2026-12-25-goblins-with-jobs.md)
@@ -230,6 +231,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
+- 2026-12-26 · [On the generated roads you get tired, and a bar at the bottom shows how rested you are](design/2026-12-26-tiredness-on-the-road.md)
 - 2026-12-25 · [The trip's road is one people gave up on, and the goblins live off it, each group with its job](design/2026-12-25-a-road-people-gave-up-on.md)
 - 2026-12-25 · [A trip through generated land: a road from late afternoon into night, with four places on it](design/2026-12-25-a-trip-through-generated-land.md) · *proposed*
 - 2026-12-25 · [Try designing new places as regions, starting with the old wood](design/2026-12-25-try-regions-first.md) · *proposed*

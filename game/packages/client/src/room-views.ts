@@ -15,6 +15,7 @@ import { icePrompt } from './ice-text';
 import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
+import { nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
 export interface BannerKit {
@@ -44,8 +45,9 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   infirmary: { banner: (k, w, t) => k.prompt(infirmaryPrompt(w, k.seat()), t) },
   yard: { banner: (k, w, t) => k.prompt(yardPrompt(w, k.seat()), t) },
   drum: { banner: (k, w, t) => k.prompt(drumPrompt(w, k.seat()), t) },
-  trip: { banner: () => { /* you see it as you walk */ } },
-  road: { banner: () => { /* as the trip */ } },
+  // (what waits along the road you see as you walk; only the night camp says what can be done there)
+  trip: { banner: (k, w, t) => k.prompt(nightPrompt(w, k.seat()), t) },
+  road: { banner: (k, w, t) => k.prompt(nightPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },
   ice: { banner: (k, w, t) => k.prompt(icePrompt(w, k.seat()), t) },

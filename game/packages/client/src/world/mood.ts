@@ -122,6 +122,8 @@ export const MOOD_U = {
   mdWayLit: { value: 99 },
   /** 1 while the other street lamps burn, 0 while they are out. */
   mdStreet: { value: 1 },
+  /** The light of a camp's fire at night (view3d/night-camp.ts): where its flames are (scene), and its strength (0: none, and not worked out). */
+  mdFire: { value: new THREE.Vector4(0, 0, 0, 0) },
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
@@ -240,18 +242,27 @@ uniform sampler2D clHt; uniform vec2 clHtK; uniform vec4 clHBox;
 `;
 export const LAMP_COLOR = 0xffb060;
 const lampCol = new THREE.Color(LAMP_COLOR);
+/** u from a campfire that its light ends. */
+const FIRE_REACH = 17;
 const HOURS_PARS = `
 #define MOOD_LOCAL
-${HEIGHT_PARS}uniform float mdLampOn, mdWayLit, mdStreet;
+${HEIGHT_PARS}uniform float mdLampOn, mdWayLit, mdStreet; uniform vec4 mdFire;
+// the campfire's light: strongest on what faces it, and gone ${FIRE_REACH} u away. (A foliage card has no normal: it takes an even share.)
+vec3 fireLight(vec3 wp, vec3 nW) {
+  vec3 d = mdFire.xyz - wp;
+  float r = length(d), f = max(0.0, 1.0 - r / ${FIRE_REACH.toFixed(1)});
+  return vec3(1.0, 0.43, 0.13) * (mdFire.w * f * f * (dot(nW, nW) > 0.0 ? 0.3 + 0.7 * max(0.0, dot(nW, d) / max(r, 1e-3)) : 0.6));
+}
 // the lamps' light at a world point, by day not even looked up; an upright face reads the ground in front of it.
 // y: the lamps', z: those of the way back, w: that times their group's place in its order
 vec3 lampLight(vec3 wp, vec3 nW) {
-  if (mdLampOn <= 0.0) return vec3(0.0);
+  vec3 fire = mdFire.w > 0.0 ? fireLight(wp, nW) : vec3(0.0);
+  if (mdLampOn <= 0.0) return fire;
   vec2 t = (wp.xz + nW.xz * 0.4 - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
   vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).gba;
   float k = l.x * mdStreet + l.y * smoothstep(-0.5, 0.5, mdWayLit - l.z / max(l.y, 1e-4) - 0.5);
   k *= mix(0.4, 1.5, min(k, 1.0));   // (a pool under each lamp rather than a warm wash between them)
-  return k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)}) * mdLampOn;
+  return fire + k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)}) * mdLampOn;
 }
 `;
 

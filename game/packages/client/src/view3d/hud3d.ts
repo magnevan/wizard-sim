@@ -70,6 +70,8 @@ export class Hud3D {
   private sh = 1;
   private lastTick = 0;
   private epoch = 0;
+  private readonly night = document.createElement('div');
+  private nightAt = 0;
   private v = new THREE.Vector3();
   /** `canvas`: the 2D canvas over the 3D one. */
   constructor(private canvas: HTMLCanvasElement) {
@@ -77,7 +79,9 @@ export class Hud3D {
     canvas.style.imageRendering = 'pixelated';
     this.edge.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
     this.edgeCtx = this.edge.getContext('2d')!;
+    this.night.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:none;background:#04040c';
     canvas.after(this.edge);
+    canvas.before(this.night);
     this.paint = new PaintedHud(canvas.parentElement!);
     this.device = new DevicePanel(canvas.parentElement!);
     this.asks = new PromptPanel(canvas.parentElement!);
@@ -130,6 +134,7 @@ export class Hud3D {
    */
   draw(w: World, alpha: number, now: number, cam: Camera3D, at: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
     const t = this.simTime(w, alpha), ct = now / 1000, c = this.art.x, k = this.base;
+    this.drawNight(w.night?.dark[0] ?? 0);
     c.clearRect(0, 0, this.hudW, this.hudH); c._fs = null;
     const toHud = (x: number, y: number, h: number): { x: number; y: number } => {
       const g = ground(x, y), p = this.project(cam, g.x, g.y + h, g.z, false);
@@ -163,6 +168,14 @@ export class Hud3D {
     o.clearRect(0, 0, this.canvas.width, this.canvas.height);
     o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, this.hudW * k, this.hudH * k);
+  }
+
+  /** The screen going dark as a camp falls asleep (sim night-camp.ts), under the HUD. */
+  private drawNight(dark: number): void {
+    const q = Math.round(dark * dark * (3 - 2 * dark) * 100) / 100;
+    if (q === this.nightAt) return;
+    this.nightAt = q;
+    this.night.style.display = q ? '' : 'none'; this.night.style.opacity = String(q);
   }
 
   private drawEdge(marks: readonly EdgeMark[], size: number, ct: number): void {

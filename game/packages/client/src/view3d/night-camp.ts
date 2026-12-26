@@ -1,0 +1,104 @@
+/**
+ * The camp the party makes for the night (sim night-camp.ts), beyond what the scene lays there: bedrolls, the stakes at each way in
+ * with what has been set between them, the pot over the fire while somebody cooks, and the fire's light on everything round it. That
+ * light is a number the world's lit materials read (world/mood.ts mdFire): a lamp more in the scene would build every shader again.
+ */
+import * as THREE from 'three';
+import { HOUR, MAX_SEATS, NIGHT_PHASE, NIGHT_SIDES, bellAt, cameBy, cook, markerOf, nightFire, nightPhase, nightSide, snareAt, type World } from '@wizard-sim/sim';
+import { tag } from '../census';
+import { MOOD_U, moodLitAll } from '../world/mood';
+
+/** The fire's light in the evening and at night: beside the sky's, the same fire does more in the dark. */
+const LIGHT = { dusk: 2.6, night: 7 };
+/** u from the middle of a way in to its stakes. */
+const HALF = 1.7;
+const mat = (color: number, rough = 1, metal = 0): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+const MATS = { wood: mat(0x7a5232), rope: mat(0xc9a56a), bronze: mat(0xd09a3c, 0.45, 0.35), iron: mat(0x3c3a44, 0.6, 0.2), wool: [mat(0xa8483c), mat(0x46689c), mat(0x5c8a4e), mat(0x9a6aa6)], linen: mat(0xe2d3b0) };
+
+const add = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.raycast = () => {}; g.add(o); return o; };
+const tube = (pts: readonly THREE.Vector3[], r: number, n = 14, closed = false): THREE.TubeGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...pts], closed), n, r, 6, closed);
+const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+
+/** A bedroll, its head up the screen: a thick blanket turned down at a rolled pillow. */
+function bedroll(k: number): THREE.Group {
+  const g = new THREE.Group(), wool = MATS.wool[k % 4];
+  const slab = (w: number, h: number, d: number, m: THREE.Material, y: number, z: number): void => {
+    const s = new THREE.Shape(), r = 0.16, x = w / 2 - r, q = d / 2 - r;
+    s.absarc(x, q, r, 0, Math.PI / 2, false); s.absarc(-x, q, r, Math.PI / 2, Math.PI, false); s.absarc(-x, -q, r, Math.PI, Math.PI * 1.5, false); s.absarc(x, -q, r, Math.PI * 1.5, Math.PI * 2, false);
+    add(g, new THREE.ExtrudeGeometry(s, { depth: h, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 4 }).rotateX(-Math.PI / 2), m, 0, y, z);
+  };
+  slab(1.25, 0.06, 2.5, MATS.linen, 0.06, 0); slab(1.32, 0.1, 1.75, wool, 0.14, 0.42);
+  add(g, new THREE.CapsuleGeometry(0.2, 0.75, 4, 10).rotateZ(Math.PI / 2), MATS.linen, 0, 0.3, -0.92);
+  return g;
+}
+/** Two stakes with a sagging cord of bells between them. Turned so that the cord lies across the way in. */
+function bellCord(): THREE.Group {
+  const g = new THREE.Group(), sag = (u: number): number => 0.78 + 0.34 * (2 * u - 1) ** 2;
+  add(g, tube(Array.from({ length: 9 }, (_, n) => v(-HALF + (2 * HALF * n) / 8, sag(n / 8), 0)), 0.028, 20), MATS.rope, 0, 0, 0);
+  const cup = new THREE.LatheGeometry([[0, 0.2], [0.07, 0.19], [0.1, 0.1], [0.115, 0.03], [0.16, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+  for (let n = 1; n < 6; n++) { const o = add(g, cup, MATS.bronze, -HALF + (2 * HALF * n) / 6, sag(n / 6) - 0.23, 0); o.name = 'bell'; }
+  return g;
+}
+/** A loop of rope on the ground, its line up to a bent stick. */
+function snareLoop(): THREE.Group {
+  const g = new THREE.Group();
+  add(g, tube(Array.from({ length: 10 }, (_, n) => { const a = (n / 10) * 2 * Math.PI; return v(Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.6); }), 0.045, 40, true), MATS.rope, 0, 0, 0);
+  add(g, tube([v(-HALF, 0, 0), v(-HALF + 0.02, 0.9, 0), v(-HALF + 0.35, 1.5, 0), v(-HALF + 0.95, 1.55, 0)], 0.055), MATS.wood, 0, 0, 0);
+  add(g, tube([v(-HALF + 0.95, 1.55, 0), v(-0.72, 0.8, 0), v(-0.72, 0.06, 0)], 0.024), MATS.rope, 0, 0, 0);
+  return g;
+}
+/** A pot on a tripod of sticks, over the flames. */
+function pot(): THREE.Group {
+  const g = new THREE.Group(), top = v(0, 2.7, 0);
+  for (let n = 0; n < 3; n++) { const a = (n / 3) * 2 * Math.PI + 0.5; add(g, tube([v(Math.cos(a) * 1.25, 0, Math.sin(a) * 1.05), top.clone().add(v(-Math.cos(a) * 0.14, 0.24, -Math.sin(a) * 0.12))], 0.06, 2), MATS.wood, 0, 0, 0); }
+  add(g, tube([top, v(0, 1.95, 0)], 0.025, 2), MATS.iron, 0, 0, 0);
+  add(g, new THREE.LatheGeometry([[0, 0], [0.3, 0.04], [0.46, 0.24], [0.45, 0.46], [0.38, 0.56], [0.46, 0.62], [0.4, 0.62], [0.32, 0.55]].map(([x, y]) => new THREE.Vector2(x, y)), 18), MATS.iron, 0, 1.35, 0);
+  return g;
+}
+
+interface Way { group: THREE.Group; bells: THREE.Group; snare: THREE.Group }
+
+export class NightCampView {
+  private group = tag(new THREE.Group(), 'props');
+  private ways: Way[] = [];
+  private pot = pot();
+  private lit = 0;
+  private t = 0;
+  private laidFor: World['def'] | null = null;
+
+  constructor(private parent: THREE.Object3D) { this.group.name = 'night-camp'; }
+
+  hide(): void { this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
+
+  private lay(w: World, ground: (x: number, y: number) => THREE.Vector3): void {
+    this.laidFor = w.def; this.group.clear(); this.ways = [];
+    const f = nightFire(w)!;
+    for (let n = 0; n < MAX_SEATS; n++) { const m = markerOf(w.def, `night-bed-${n}`); if (m) { const o = bedroll(n); o.position.copy(ground(m.x, m.y)); this.group.add(o); } }
+    for (let k = 0; k < NIGHT_SIDES; k++) {
+      const m = nightSide(w, k), group = new THREE.Group(), bells = bellCord(), snare = snareLoop();
+      group.position.copy(ground(m.x, m.y)); group.rotation.y = Math.atan2(m.x - f.x, m.y - f.y);
+      for (const x of [-HALF, HALF]) add(group, new THREE.CylinderGeometry(0.06, 0.085, 1.3, 7).translate(0, 0.6, 0), MATS.wood, x, 0, 0).rotation.z = x * -0.05;
+      snare.position.z = 0.9; // (outside the bells)
+      group.add(bells, snare); this.group.add(group); this.ways.push({ group, bells, snare });
+    }
+    this.pot.position.copy(ground(f.x, f.y)); this.group.add(this.pot);
+    moodLitAll(this.group);
+  }
+
+  sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3): void {
+    if (this.laidFor !== w.def) this.lay(w, ground);
+    if (!this.group.parent) this.parent.add(this.group);
+    const p = nightPhase(w), dt = Math.min(0.1, Math.max(0, t - this.t)), rings = cameBy(w);
+    this.t = t;
+    this.pot.visible = cook(w) >= 0;
+    this.ways.forEach((way, k) => {
+      way.bells.visible = bellAt(w, k); way.snare.visible = snareAt(w, k);
+      way.bells.children.forEach((o, n) => { if (o.name === 'bell') o.rotation.x = k === rings ? 0.8 * Math.sin(t * 17 + n * 1.3) * Math.max(0, 1 - w.night!.state[1] / 200) : 0; });
+    });
+    this.lit = Math.max(0, Math.min(1, this.lit + (p === NIGHT_PHASE.cold ? -dt : dt)));
+    const f = nightFire(w)!, at = ground(f.x, f.y), hour = w.day?.pos[0] ?? HOUR.dusk;
+    // (in the morning's light it is only a fire)
+    const k = hour < HOUR.dark ? LIGHT.night : hour >= HOUR.sunset ? LIGHT.dusk : LIGHT.dusk * Math.max(0, 1 - (hour - HOUR.sunrise) / 0.5);
+    MOOD_U.mdFire.value.set(at.x, at.y + 1.3, at.z, this.lit * k * (0.92 + 0.05 * Math.sin(t * 9.1) + 0.05 * Math.sin(t * 15.7 + 1.3)));
+  }
+}

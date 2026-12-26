@@ -17,6 +17,8 @@ topic: Visuals and deaths
 - The higher wall (1.5 u): it hides a wizard standing against it up to the beard.
 - Keeping the foot of the building's own walls (the old `low` and `soft` knobs): they are a shell with no thickness, and those where volumes meet inside would cross the floor.
 
+**Houses in a look** (2026-12-26). A house in a [look](../../../tools/kit/looks/README.md) is cut off in what its own walls are laid of: round logs crossing at the corners, squared beams, boards or rubble, in the walls' own colour. Height, dimness and floor stay as picked; only a log's rounded back stands 0.16 u over that height. Until then every house left the same plain brown frame, and a village street showed several at once.
+
 **Consequences.** One more mesh and draw call for each building being faded, none otherwise (`view3d/fade-stub.ts`), built from the volumes' footprints when the fade starts. A wizard right against a back wall loses the feet and the hem of the robe behind it. The merged buildings carry one float a vertex less (`fadeKeep` is gone). A footing under a building on a slope stays standing as the ground its walls rise from.
 
 **Record.** Issue #319.

@@ -157,7 +157,7 @@ export class Spells3D {
   readonly might: Might;
   /** Each seat's cast windup: motes drawn in to the hand (fx/windup.ts). */
   readonly windups = new WindupTells();
-  /** One row per spray kind. Seat slots load up front, turret slots on demand. */
+  /** One row per spray kind. Seat slots load up front, turret slots and all of Life's on demand, so a row can have holes. */
   private spraysBy: FireSpray[][] = SPRAYS.map(() => []);
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();

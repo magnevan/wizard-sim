@@ -1,4 +1,5 @@
 import type { SprayIn } from './from-sim';
+import { blastFront } from './fluid';
 import type { WaveIn } from './fluid-casts';
 import { nozzle, otherChannels } from './foe-casts';
 import { FIRST_TURRET } from './turret';
@@ -677,12 +678,14 @@ export class LifeFx {
       const s = this.ringSlots.at(i), a = t - b.rec.tick / 60, Rr = b.rec.r, ring = b.half > 3.1;
       const [cx, cy] = ring ? centerAt(b.rec, a) : [b.rec.x, b.rec.y], gy = this.heightAt(cx, cy);
       const L = R.life * KR.k.uKLife.v, T = R.throw * Math.max(0.8, Math.sqrt(Rr / 3));
-      const front = RING.r0 + (Rr * 1.05 - RING.r0) * easeDrag(Math.min(a, T * 3), T, R.drag);
+      const flows = (i < novas || !ring) && (this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring }, a) ?? false);
+      // (a palm's leaves ride the flow, which is slower off the hands than the painted wave)
+      const front = flows && !ring ? blastFront(Rr, a) : RING.r0 + (Rr * 1.05 - RING.r0) * easeDrag(Math.min(a, T * 3), T, R.drag);
       const fade = Math.pow(Math.max(0, 1 - a / L), 1.2) * Math.min(1, a / 0.06);
       s.group.visible = true;
       s.F.uFace.value = b.face; s.F.uHalf.value = b.half;
       s.A.uFade.value = fade; s.A.uClock.value = a;
-      s.air.mesh.visible = fade > 0 && front > 0.2 && !((i < novas || !ring) && this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring }, a));
+      s.air.mesh.visible = fade > 0 && front > 0.2 && !flows;
       if (s.air.mesh.visible) s.air.place(cx, cy, front, (1.0 + 0.12 * Rr) * KR.k.uKHeight.v * (0.6 + 0.4 * fade), 0.35 * (1 - fade), this.heightAt);
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;

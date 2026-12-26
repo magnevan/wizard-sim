@@ -20,10 +20,33 @@ describe('rune keys', () => {
     expect(k.elementAt('R')).toBe('fire');
     expect(k.elementAt('F')).toBe('cold');
     expect(k.keyOf('fire')).toBe('R');
-    expect(new Set(KEYS.map((x) => k.elementAt(x))).size).toBe(9);
+    expect(new Set(KEYS.map((x) => k.elementAt(x)).filter(Boolean)).size).toBe(9);
     expect(k.isDefault()).toBe(false);
     k.swap('R', 'R'); k.swap('R', 'Z'); // nothing to do
     expect(k.elementAt('R')).toBe('fire');
+  });
+
+  it('moves a rune to T, leaving its old key empty, and keeps that', () => {
+    const s = memory();
+    const k = new RuneKeys(s);
+    expect(k.elementAt('T')).toBeUndefined();
+    k.swap('G', 'T');
+    expect(k.elementAt('T')).toBe('earth');
+    expect(k.elementAt('G')).toBeUndefined();
+    const again = new RuneKeys(s);
+    expect(again.keyOf('earth')).toBe('T');
+    expect(again.elementAt('G')).toBeUndefined();
+    expect(again.isDefault()).toBe(false);
+    again.swap('T', 'G');
+    expect(again.isDefault()).toBe(true);
+  });
+
+  it('reads a layout saved before there was a T', () => {
+    const s = memory();
+    s.setItem('wizard-sim.rune-keys.v1', JSON.stringify({ ...defaultLayout(), Q: 'earth', G: 'water' }));
+    const k = new RuneKeys(s);
+    expect(k.elementAt('Q')).toBe('earth');
+    expect(k.elementAt('T')).toBeUndefined();
   });
 
   it('persists a swap and reads it back', () => {

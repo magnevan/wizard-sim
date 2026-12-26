@@ -2,6 +2,7 @@
 
   python tools/kit/big_models.py                    what's wrong, if anything
   python tools/kit/big_models.py --against <ref>    also: no building was added to the list since that commit
+  python tools/kit/big_models.py --word <text> ...  a line each: the word that makes it a building, or "-" (tools/meshy/guard.mjs)
 
 A model in meshy/kit/ as big as a hut (AREA and HEIGHT below), or named like a building, must be in big_models.json,
 either as one of the buildings made before the rule or with what it is instead.
@@ -119,6 +120,9 @@ def tell(names):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--word']:
+        for text in sys.argv[2:]: print(building_word(text) or '-')
+        sys.exit()
     sizes, listed = load()
     found = problems(sizes, listed)
     if '--against' in sys.argv:

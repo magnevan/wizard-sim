@@ -1,0 +1,236 @@
+/**
+ * The shadow town's shades (sim trip.ts): figures of smoke, hooded, their arms too long, with two pale eyes, that fray into
+ * black fog toward the ground. The fog stays hanging in the air they came through, so one that runs drags a tail. A new one
+ * thickens out of nothing; beaten, it comes apart into a last swell of fog and leaves no body.
+ *
+ * A goblin's bones move it (bodies.ts poses the goblin and hides it), so its walk and its blows are where the sim has them.
+ * Each is one instanced box, drawn in one go: the figure is a distance field on those bones, the fog a ray march up to it
+ * as a burning body's is (fx/body-burn.ts), the eyes a glow on it. The tail is three points that lag behind the shade, each
+ * later than the last, and the fog's noise stands still in the world: that is what makes it look left behind.
+ * The effects' scene stands in sim space (scene-map.ts), the bodies in the kit scene's. Look only: the lag points are kept
+ * from frame to frame and nothing reads them back. why: code/2026-12-26-shades-of-smoke
+ */
+import * as THREE from 'three';
+import { ARCH, MAX_BODIES, markerOf, type World } from '@wizard-sim/sim';
+import type { Inst } from '../art/model-pose';
+import { SHADE_GONE, type Bodies3D } from './bodies';
+import { DEPTH, HASH, MARCH, NOISE_TEX } from './fx/glsl';
+import { NOISE_U } from './fx/noise-tex';
+import { premulMaterial } from './fx/particles';
+import { FX_U } from './fx/stage';
+import { simX, simY } from './scene-map';
+
+/** Shades drawn at once (those off the screen don't count), march steps through one's fog, and steps to find its figure. */
+const MAX = 40, STEPS = 15, SEEK = 22;
+/** How far behind the shade its tail's points are, s. */
+const LAG = [0.12, 0.34, 0.75] as const;
+/** u the fog stands over the ground, how much taller than its goblin the figure is, and how much further it reaches. */
+const TALL = 2.7, GROWN = 1.25, REACH = 1.9;
+/** s one takes to thicken out of nothing. */
+const COMES = 0.6;
+/** The bones the figure hangs on, as figure() has them in vB; the hips stand for the foot of its robe. */
+const BONES = ['Head', 'neck', 'Hips', 'LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand'] as const;
+
+/** Whether any can come here: made with the room, so its shader is built behind the loading screen. */
+export const hasShades = (w: World): boolean => !!w.trip && !!markerOf(w.def, 'shade-0');
+
+const VERT = /* glsl */ `
+in vec4 aAt, aQ1, aQ2, aQ3, aLo, aHi, aB0, aB1, aB2, aB3, aB4, aB5, aB6;
+out vec3 vWorld; flat out vec4 vAt, vQ1, vQ2, vQ3; flat out vec4 vLo, vHi; flat out vec3 vB[7];
+void main() {
+  vAt = aAt; vQ1 = aQ1; vQ2 = aQ2; vQ3 = aQ3; vLo = aLo; vHi = aHi; vB = vec3[7](aB0.xyz, aB1.xyz, aB2.xyz, aB3.xyz, aB4.xyz, aB5.xyz, aB6.xyz);
+  vWorld = mix(vLo.xyz, vHi.xyz, position * 0.5 + 0.5);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+}`;
+const FRAG = /* glsl */ `
+#include <packing>
+${HASH}
+${NOISE_TEX}
+${DEPTH}
+${MARCH}
+uniform float uClock, uGraded;
+in vec3 vWorld;
+// where it and its tail's points are; w: its seed, how much of it there is, how far it has come apart, how white a hit flashes it
+flat in vec4 vAt, vQ1, vQ2, vQ3;
+flat in vec4 vLo, vHi;   // its box; w: how frozen, which way it looks (rad)
+flat in vec3 vB[7];
+out vec4 fxColor;
+#define TALL ${TALL.toFixed(2)}
+
+// how thick the fog is at p
+float fog(vec3 p) {
+  // the nearest place on the tail (0 at the shade, 1 at its end) and how far off it
+  vec3 pts[4] = vec3[4](vAt.xyz, vQ1.xyz, vQ2.xyz, vQ3.xyz);
+  float off = 1e3, s = 0.0, ground = vAt.y;
+  for (int i = 0; i < 3; i++) {
+    vec2 a = pts[i].xz, ab = pts[i + 1].xz - a; float k = clamp(dot(p.xz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0), d = length(p.xz - a - ab * k);
+    if (d < off) { off = d; s = (float(i) + k) / 3.0; ground = mix(pts[i].y, pts[i + 1].y, k); }
+  }
+  // (standing still the points lie on each other, and all of it is round the shade)
+  float gone = vQ2.w; s *= clamp(length(vQ3.xz - vAt.xz) * 0.6, 0.0, 1.0);
+  float y = p.y - ground, high = TALL * mix(1.0, 0.72, s) * (1.0 + 0.25 * gone);
+  if (y < -0.1 || y > high) return 0.0;
+  float h = y / high, wide = mix(0.56, 0.72, s) * (1.0 + 0.9 * gone) + 0.42 * (1.0 - smoothstep(0.0, 0.28, h));   // spread out over the ground
+  float side = 1.0 - smoothstep(wide * 0.35, wide * 1.15, off), body = side * mix(0.98, 0.42, h) * (1.0 - smoothstep(0.7, 1.0, h)) * (1.0 - 0.55 * s) - 0.40;
+  if (side <= 0.0 || body < -0.36) return 0.0;
+  // still in the world but for a slow rise and curl, and torn into strands: thin where the noise passes a half
+  vec3 q = vec3(p.x * 1.5, p.y * 1.15 - uClock * 0.75, p.z * 1.5) + vAt.w;
+  q.xz += (vec2(vnoise3(q * 0.6 + 3.1), vnoise3(q * 0.6 + 7.7)) - 0.5) * 1.8;
+  float n = mix(fbm3(q), 1.05 - abs(2.0 * vnoise3(q * vec3(1.9, 0.9, 1.9) + 11.0) - 1.0), 0.35);
+  return max(0.0, body + (n - 0.5) * 1.6) * vQ1.w * (1.0 - smoothstep(0.35, 1.0, gone)) * (1.0 - 0.5 * vLo.w);
+}
+
+// a tapering limb from a to b, and two shapes run together
+float limb(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 ab = b - a; float k = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0); return length(p - a - ab * k) - mix(ra, rb, k); }
+float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+// how far p is from the figure. vB: head, neck, foot of the robe, elbow, hand, elbow, hand
+float figure(vec3 p) {
+  float d = limb(p, vB[1], vB[2], 0.36, 0.22);
+  d = join(d, length((p - vB[0]) * vec3(1.0, 0.92, 1.0)) - 0.4, 0.3);
+  vec3 back = normalize(vB[2] - vB[0]), peak = vB[0] + vec3(back.x * 0.35, 0.62, back.z * 0.35);
+  d = join(d, limb(p, vB[0] + vec3(0.0, 0.16, 0.0), peak, 0.27, 0.03), 0.18);
+  for (int i = 0; i < 2; i++) { vec3 e = vB[3 + i * 2], h = vB[4 + i * 2]; d = join(d, min(limb(p, vB[1] - vec3(0.0, 0.12, 0.0), e, 0.2, 0.12), limb(p, e, h, 0.13, 0.05)), 0.14); }
+  if (d > 0.8) return d - 0.4;   // (further off than the noise reaches: most of a ray's steps)
+  // the lower, the more of it the noise eats (ice holds it together)
+  float low = 1.0 - smoothstep(0.2, 1.9, p.y - vAt.y);
+  return d + (vnoise3(vec3(p.x * 4.0, p.y * 1.6 - uClock * 1.3 * (1.0 - vLo.w), p.z * 4.0) + vAt.w) - 0.42 + 0.35 * low) * mix(0.2, 0.85, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7 + (1.0 - vQ1.w) * 0.5;
+}
+
+// the eyes' light where the ray passes them: rgb, and how much of it covers
+vec4 eyes(vec3 ro, vec3 rd, float far) {
+  vec3 look = vec3(cos(vHi.w), 0.0, sin(vHi.w)), at = vB[0] + look * 0.3 + vec3(0.0, 0.02, 0.0), left = vec3(-look.z, 0.0, look.x);
+  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  float t = dot(at - ro, back) / dot(rd, back);
+  // none when it looks away
+  float lit = smoothstep(-0.35, 0.1, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 1.8) * vQ1.w * vQ1.w * (1.0 - 0.6 * vLo.w) * step(t - 0.8, far);
+  if (lit <= 0.0) return vec4(0.0);
+  vec3 p = ro + rd * t; float turn = sign(dot(left, right)), blink = 1.0 - 0.92 * smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
+  vec4 c = vec4(0.0);
+  for (int i = 0; i < 2; i++) {
+    float side = float(i) * 2.0 - 1.0; vec3 o = p - at - left * side * 0.17; vec2 q = vec2(dot(o, right), dot(o, up)) / 0.38;
+    float halo = pow(max(0.0, 1.0 - length(q)), 2.6);
+    q.x *= side * turn; q = mat2(0.82, 0.57, -0.57, 0.82) * q;   // slanted down toward the nose
+    float eye = 1.0 - smoothstep(0.75, 1.0, length(q / vec2(0.34, (q.x > 0.0 ? 0.15 : 0.19) * blink)));
+    c += vec4(vec3(1.9, 1.75, 1.25) * eye + vec3(0.55, 0.5, 0.42) * halo * beat, eye);
+  }
+  return c * lit;
+}
+
+void main() {
+  vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
+  float scene = sceneDist(rd), tIn = boxEntry(ro, rd, vLo.xyz, vHi.xyz), tOut = min(length(vWorld - ro), scene);
+  if (tOut <= tIn) discard;
+  // the figure: black, but for a cold edge where it turns away
+  vec4 core = vec4(0.0);
+  float at = tIn; bool hit = false;
+  for (int i = 0; i < ${SEEK}; i++) { float d = figure(ro + rd * at); if (d < 0.012) { hit = true; break; } at += max(d * 0.7, 0.02); if (at > tOut) break; }
+  if (hit) {
+    vec3 p = ro + rd * at, nn = vec3(0.0);
+    for (int i = 0; i < 4; i++) { vec3 e = vec3(float((i + 3) >> 1 & 1), float(i >> 1 & 1), float(i & 1)) * 2.0 - 1.0; nn += e * figure(p + e * 0.07); }
+    float edge = pow(1.0 - clamp(-dot(normalize(nn), rd), 0.0, 1.0), 2.5);
+    vec3 dark = vec3(0.004, 0.003, 0.008) + vec3(0.035, 0.028, 0.07) * edge, ice = vec3(0.03, 0.13, 0.26) + vec3(0.35, 0.6, 0.8) * edge;
+    core = vec4(mix(dark, ice, vLo.w) + 0.8 * vQ3.w, 1.0);
+    tOut = at;
+  }
+  float dt = (tOut - tIn) / ${STEPS}.0, t = tIn + dt * marchJitter(), acc = 0.0; vec3 col = vec3(0.0);
+  for (int i = 0; i < ${STEPS}; i++) {
+    float g = fog(ro + rd * t);
+    if (g > 0.0) {
+      // black where it is thick; its thin edges a cold violet, or it is lost on dark ground
+      float a = (1.0 - exp(-g * 9.0 * dt)) * smoothstep(0.0, 0.4, g);
+      col += (1.0 - acc) * a * mix(vec3(0.04, 0.033, 0.066), vec3(0.003, 0.002, 0.006), smoothstep(0.05, 0.5, g)); acc += (1.0 - acc) * a;
+      if (acc > 0.97) break;
+    }
+    t += dt;
+  }
+  col += (1.0 - acc) * core.rgb; acc += (1.0 - acc) * core.a;
+  vec4 e = eyes(ro, rd, scene);
+  if (acc < 0.004 && e.r < 0.004) discard;
+  // the grade leaves alone whatever the effects' mask covers, which under thin fog shows as a dark ring: only the thick of it and the eyes are masked
+  fxColor = (uGraded > 0.5 ? vec4(0.0, 0.0, 0.0, 0.1 * smoothstep(0.6, 1.0, acc)) : vec4(col, acc)) * (1.0 - e.a) + e;
+}`;
+
+interface Tail { q: THREE.Vector3[]; t: number; amount: number }
+interface Seen { who: number; inst: Inst; face: number; gone: number; at: THREE.Vector3; tail: Tail; far: number }
+
+export class ShadesView {
+  private readonly uClock = { value: 0 };
+  private readonly geo: THREE.InstancedBufferGeometry;
+  private readonly mesh: THREE.Mesh;
+  private readonly tails = new Map<number, Tail>();
+  private readonly bones = new WeakMap<Inst, (THREE.Object3D | undefined)[]>();
+  private readonly bone = BONES.map(() => new THREE.Vector3());
+  private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  private readonly frustum = new THREE.Frustum();
+  private readonly m = new THREE.Matrix4();
+  private readonly v = new THREE.Vector3();
+
+  constructor(private readonly parent: THREE.Object3D) {
+    this.geo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(2, 2, 2) as unknown as THREE.InstancedBufferGeometry);
+    this.geo.deleteAttribute('normal'); this.geo.deleteAttribute('uv');
+    for (const n of ['aAt', 'aQ1', 'aQ2', 'aQ3', 'aLo', 'aHi', ...BONES.map((_, k) => `aB${k}`)]) this.geo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    this.geo.instanceCount = 0;
+    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uClock: this.uClock, ...FX_U, ...NOISE_U }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide }));
+    m.depthTest = false;   // (the march stops at the world's depth itself)
+    this.mesh = new THREE.Mesh(this.geo, m);
+    this.mesh.name = 'shades'; this.mesh.renderOrder = 2; this.mesh.frustumCulled = false;   // ?fxoff= (view3d/fx-off.ts)
+  }
+
+  hide(): void { this.mesh.removeFromParent(); this.tails.clear(); }
+
+  /** After Bodies3D.update(), at sim time t (s). */
+  sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Camera): void {
+    if (!this.mesh.parent) this.parent.add(this.mesh);
+    this.uClock.value = t;
+    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const seen: Seen[] = [];
+    for (const { who, inst, face, dead } of bodies.drawn(w, ARCH.shade)) {
+      const drawn = inst.root.parent!.position, at = new THREE.Vector3(simX(drawn.x), drawn.y, simY(drawn.z)), key = dead < 0 ? who : who + MAX_BODIES;
+      let tail = this.tails.get(key);
+      // (beaten, its fog goes on from where it was)
+      if (!tail) this.tails.set(key, tail = { q: (dead < 0 ? undefined : this.tails.get(who))?.q.map((q) => q.clone()) ?? LAG.map(() => at.clone()), t, amount: dead < 0 ? 0 : 1 });
+      const dt = t - tail.t, own = tail.q;
+      tail.t = t;
+      if (dt < 0 || dt > 0.5 || at.distanceToSquared(own[0]) > 25) for (const q of own) q.copy(at);   // (a jump: no tail across it)
+      else own.forEach((q, k) => q.lerp(k ? own[k - 1] : at, 1 - Math.exp(-dt / (LAG[k] - (LAG[k - 1] ?? 0)))));
+      tail.amount = Math.min(1, tail.amount + Math.max(0, dt) / COMES);
+      this.sphere.center.set(drawn.x, drawn.y + 1, drawn.z);
+      if (this.frustum.intersectsSphere(this.sphere)) seen.push({ who, inst, face, gone: dead < 0 ? 0 : Math.min(1, dead / SHADE_GONE), at, tail, far: this.sphere.center.distanceToSquared(cam.position) });
+    }
+    for (const [k, tail] of this.tails) if (t - tail.t > 1 || tail.t > t) this.tails.delete(k);
+    // the far ones first: each is laid over those behind it
+    seen.sort((a, c) => c.far - a.far);
+    const n = Math.min(MAX, seen.length);
+    for (let k = 0; k < n; k++) this.put(k, seen[seen.length - n + k]);
+    this.geo.instanceCount = n; this.mesh.visible = n > 0;
+    if (n) for (const a of Object.values(this.geo.attributes)) if (a instanceof THREE.InstancedBufferAttribute) a.needsUpdate = true;
+  }
+
+  private put(n: number, { who, inst, face, gone, at, tail }: Seen): void {
+    const set = (name: string, p: THREE.Vector3, w = 0): void => { (this.geo.getAttribute(name) as THREE.InstancedBufferAttribute).setXYZW(n, p.x, p.y, p.z, w); };
+    const { bone, v } = this, fx = Math.cos(face), fz = Math.sin(face), [q1, q2, q3] = tail.q;
+    let nodes = this.bones.get(inst);
+    if (!nodes) this.bones.set(inst, nodes = BONES.map((name) => inst.body.getObjectByName(name)));
+    nodes.forEach((o, k) => { const b = bone[k]; if (o) o.getWorldPosition(b); b.set(simX(b.x), at.y + (b.y - at.y) * GROWN, simY(b.z)); });
+    for (const [elbow, hand, side] of [[3, 4, 1], [5, 6, -1]]) {   // out from under the hood, and further than a goblin reaches
+      bone[elbow].add(v.set(fz * side * 0.16, 0, -fx * side * 0.16));
+      bone[hand].lerpVectors(bone[elbow], bone[hand], REACH).add(v.set(fz * side * 0.22 + fx * 0.15, 0, -fx * side * 0.22 + fz * 0.15));
+    }
+    const foot = bone[2];
+    foot.set(foot.x * 0.6 + at.x * 0.4 - fx * 0.15, at.y + 0.35, foot.z * 0.6 + at.z * 0.4 - fz * 0.15);
+    set('aAt', at, (who * 7.31) % 19); set('aQ1', q1, tail.amount); set('aQ2', q2, gone); set('aQ3', q3, inst.flash.value);
+    bone.forEach((b, k) => set(`aB${k}`, b));
+    const wide = 1.3 * (1 + 0.6 * gone), lo = v.copy(at);
+    for (const q of tail.q) lo.min(q);
+    lo.x -= wide; lo.y -= 0.1; lo.z -= wide;
+    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 0.45); lo.z = Math.min(lo.z, b.z - 0.45); }
+    set('aLo', lo, inst.frozen.value);
+    const hi = v.copy(at);
+    for (const q of tail.q) hi.max(q);
+    hi.x += wide; hi.y += TALL * (1 + 0.25 * gone); hi.z += wide;
+    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 0.45); hi.y = Math.max(hi.y, b.y + 0.7); hi.z = Math.max(hi.z, b.z + 0.45); }
+    set('aHi', hi, face);
+  }
+
+  dispose(): void { this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}

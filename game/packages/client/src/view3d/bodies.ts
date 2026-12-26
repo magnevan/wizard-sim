@@ -39,8 +39,10 @@ export const BODY_SCALE = 17 / 16;
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
-/** What a shade's stand-in body is darkened by, till it has a model of its own. */
+/** What a shade is darkened by while its goblin's model still loads; from then on view3d/shades.ts draws it. */
 const SHADE = 0x121216;
+/** s a beaten shade takes to come apart. */
+export const SHADE_GONE = 0.9;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
@@ -187,6 +189,7 @@ export class Bodies3D {
         sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size, s.thaw);
+        sh.inst.root.visible = tint !== SHADE;   // (view3d/shades.ts draws it, from these bones)
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
       else this.poseStand(sh, s, statusTint(s), tint);
@@ -420,6 +423,7 @@ export class Bodies3D {
     const inst = sh.inst!;
     sh.holder.scale.setScalar(this.scale * size * (sh.grow ?? 1));
     sh.holder.updateMatrixWorld(true);
+    inst.root.visible = true;
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);
     // wet and frozen show in the body's own shader (litLook) instead of a tint
@@ -455,6 +459,7 @@ export class Bodies3D {
   private drawFalls(ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
     this.lastCt = ct;
     for (const d of this.falls.slice()) {
+      if (d.arch === ARCH.shade) { this.drawGone(d, ct, toScene); continue; }
       if (Number.isNaN(d.t0)) d.t0 = ct - d.from;
       if (d.plan) { this.drawPlanned(d, d.plan, ct - d.t0, toScene); continue; }
       const td = ct - d.t0, m = model(d.slug)!, play = liveMeta(d.slug)?.clips.death?.duration ?? 2;
@@ -466,6 +471,16 @@ export class Bodies3D {
       d.shown.holder.updateMatrixWorld(true);
       this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, props: d.last.props, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
     }
+  }
+
+  /** A shade leaves no body: it comes apart where it stood, still in the pose it died in (view3d/shades.ts). */
+  private drawGone(d: Fall, ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
+    if (Number.isNaN(d.t0)) d.t0 = ct;
+    const s = ct - d.t0;
+    if (s < 0 || s > SHADE_GONE) { this.free(d.shown); this.falls.splice(this.falls.indexOf(d), 1); return; }
+    d.shown.holder.position.copy(toScene(d.x, d.y));
+    this.poseInst(d.shown, model(d.slug)!, { ...d.last, flash: false }, scopedKey('3d|fall|' + d.who), 0xffffff, 0xffffff, 0, 0, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
+    d.shown.inst!.root.visible = false;
   }
 
   /** A planned fall (art/death-falls.ts) `s` seconds after the death: still in the pose it died in, then thrown and falling, then lying, then sinking. */

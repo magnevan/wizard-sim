@@ -61,6 +61,7 @@ import { YardFireView, yardFireBodyFx } from './yard-fire';
 import { CampfireView } from './campfire';
 import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
+import { ShadesView, hasShades } from './shades';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
@@ -201,6 +202,7 @@ export class View3D implements GameView {
   private nightCamp: NightCampView | null = null;
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
+  private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   private harbor: HarborView | null = null;
   /** The west road's lamps and the violet light at its gate (view3d/west-lamps.ts). */
@@ -968,6 +970,7 @@ export class View3D implements GameView {
         if (nightFire(w)) camp.sync(w, (w.clock[0] + alpha) / 60, ground); else camp.hide();
       } else this.nightCamp?.hide();
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
+      if (hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam); else this.shades?.hide();
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

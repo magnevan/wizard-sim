@@ -36,6 +36,8 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] A budget for the shaders of the two full maps, in `check:frame-cost` ([code/2026-12-25-shader-budget](../decisions/code/2026-12-25-shader-budget.md)).
+- [x] Walls cut away in front of a wizard no longer need a second copy of their shader ([code/2026-12-25-cut-by-depth](../decisions/code/2026-12-25-cut-by-depth.md)). First load on the laptop 103 s twice, from 124 and 116 s; return loads 89 and 77 s, from 134 and 111 s.
 - [x] The opening's 20 floor programs were compiled twice, for 8 lights and again for 9; now once, and `check:loading` fails if any floor is ([code/2026-12-25-floors-compiled-once](../decisions/code/2026-12-25-floors-compiled-once.md)). First load on the laptop 148 and 141 s to 124 and 116 s.
 - [x] The lobby downloads the picked room while people gather, so Start has about 0.6 MB left to fetch ([code/2026-12-23-lobby-downloads-ahead](../decisions/code/2026-12-23-lobby-downloads-ahead.md)).
 - [x] The download: the build packs pictures, models and stone layouts, and a first visit to the opening fetches 51 MB, not 145 (the lobby about 3, not 12); `node scripts/download-size.mjs` measures it ([code/2026-12-23-smaller-download](../decisions/code/2026-12-23-smaller-download.md)).

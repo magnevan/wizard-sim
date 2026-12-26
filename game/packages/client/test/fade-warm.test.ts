@@ -17,12 +17,20 @@ function block(mats: THREE.Material | THREE.Material[], z: number, vol: boolean)
   return { obj, mesh, box: new THREE.Box3().setFromObject(obj) };
 }
 const attrs = (m: THREE.Mesh) => Object.keys(m.geometry.attributes).sort().join();
-/** What three picks a program by, as far as a cut changes it: the mesh's attributes, the shader patch's key, the shadow's. */
-const asks = (m: THREE.Mesh) => [m.material].flat().map((t) => `${attrs(m)}|${t.type}|${t.customProgramCacheKey()}|${m.customDepthMaterial?.customProgramCacheKey() ?? ''}`);
+/** What three picks a program by, as far as a cut changes it: the shader patch's key and the shadow's, and for a copy of the piece's own shader its attributes. */
+const asks = (m: THREE.Mesh): string[] => {
+  const shadow = m.customDepthMaterial?.customProgramCacheKey() ?? '';
+  return [m.material].flat().filter((t) => t.visible).flatMap((t) => {
+    const key = t.customProgramCacheKey();
+    return [...(key.endsWith('|cut') ? [`${attrs(m)}|${t.type}|${key}`] : key === 'cut-depth' || key.includes('stub') ? [key] : []), ...(shadow ? [shadow] : [])];
+  });
+};
+/** A piece's mesh and what the fader has hung under it. */
+const drawn = (m: THREE.Mesh): THREE.Mesh[] => [m, ...(m.children as THREE.Mesh[])];
 
 describe('fader stand-ins', () => {
   it('cover every program a cut asks for, and keep their materials when they leave', () => {
-    const patched = new THREE.MeshStandardMaterial();
+    const patched = new THREE.MeshStandardMaterial({ transparent: true });   // (glass keeps a cut copy of its shader)
     patched.customProgramCacheKey = () => 'stone';
     const pieces = [block([new THREE.MeshStandardMaterial(), patched], 3, true), block(patched, 6, false)];
     const fader = new Fader(pieces), world = new THREE.Group();
@@ -36,7 +44,8 @@ describe('fader stand-ins', () => {
     cam.position.set(0, 35, 33); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(true);
     fader.update(cam, [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
     expect(fader.count).toBe(2);
-    for (const p of pieces) for (const a of asks(p.mesh)) expect([...warmed]).toContain(a);
+    expect(pieces.flatMap((p) => drawn(p.mesh).flatMap(asks))).toContain('cut-depth');
+    for (const p of pieces) for (const a of drawn(p.mesh).flatMap(asks)) expect([...warmed]).toContain(a);
 
     fader.unwarm();
     expect(world.children).toHaveLength(0);
@@ -62,5 +71,25 @@ describe('fader stand-ins', () => {
     const plain = keys(false);
     expect(plain.some((k) => k.includes('fade-stub'))).toBe(true);
     expect(keys(true)).toEqual(plain);
+  });
+
+  it('a solid wall is cut by depth, with the program it has, and one that moves its vertices in a copy of its shader', () => {
+    const solid = new THREE.MeshStandardMaterial(), sways = new THREE.MeshStandardMaterial();
+    solid.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.0)).xyz;'); };
+    sways.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += 0.1;'); };
+    const pieces = [block(solid, 3, false), block(sways, 6, false)], fader = new Fader(pieces);
+    const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 500);
+    cam.position.set(0, 35, 33); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(true);
+    fader.update(cam, [{ x: 0, y: 0, z: 0, h: 2.7 }], 0.1, new THREE.Vector2(1920, 1080));
+    const [a, b] = pieces.map((p) => p.mesh), mark = a.children[0] as THREE.Mesh;
+    expect((a.material as THREE.Material).customProgramCacheKey()).toBe(solid.customProgramCacheKey());
+    expect((a.material as THREE.Material).depthFunc).toBe(THREE.EqualDepth);
+    expect(mark.renderOrder).toBeLessThan(a.renderOrder);
+    expect(mark.matrixWorld).toBe(a.matrixWorld);
+    expect(b.children).toHaveLength(0);
+    expect((b.material as THREE.Material).customProgramCacheKey()).toMatch(/\|cut$/);
+    fader.dispose();
+    expect(a.material).toBe(solid);
+    expect(a.children).toHaveLength(0);
   });
 });

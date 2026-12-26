@@ -716,8 +716,8 @@ export interface Run extends Rally {
 export interface Party {
   /** Max runes per keyed element (index id - 1): 0 is locked. */
   pools: Uint8Array;
-  /** [0]: 1 once Sigil's other casts are open; 0, only its weapon casts work (sigilWeaponsOnly). */
-  sigilFull: Uint8Array;
+  /** [0]: 1 in free play (route.ts grantEverything), whose pools the route's sizes don't bind. */
+  free: Uint8Array;
   /** Per patient (patients-roster.ts): 1 once the party has mended them at the infirmary (patients.ts savedPatients). */
   saved: Uint8Array;
 }
@@ -762,8 +762,8 @@ export interface PartyState {
   v: 1;
   /** Max runes per keyed element, by element name (fire: 1); a missing element is locked. */
   pools: Partial<Record<string, number>>;
-  /** Sigil's other casts are open; missing, only its weapon casts work. */
-  sigilFull?: boolean;
+  /** Free play: everything was given at once. */
+  free?: boolean;
   /** Who was mended at the infirmary, by id (patients-roster.ts); missing, nobody. */
   saved?: string[];
 }
@@ -773,7 +773,7 @@ export function partyOf(w: World): PartyState | undefined {
   if (!w.party) return undefined;
   const pools: Partial<Record<string, number>> = {};
   for (let id = 1; id <= KEYED_EL; id++) if (w.party.pools[id - 1]) pools[elementName(id)] = w.party.pools[id - 1];
-  const out: PartyState = w.party.sigilFull[0] ? { v: 1, pools, sigilFull: true } : { v: 1, pools };
+  const out: PartyState = w.party.free[0] ? { v: 1, pools, free: true } : { v: 1, pools };
   const saved = PATIENTS.filter((_, k) => w.party!.saved[k]).map((p) => p.id);
   if (saved.length) out.saved = saved;
   return out;
@@ -781,15 +781,12 @@ export function partyOf(w: World): PartyState | undefined {
 
 /** A campaign world's party, from what the last area handed over (or nothing: the campaign's start, all locked). */
 export function newParty(from?: PartyState): Party {
-  const p: Party = { pools: u8(N_EL), sigilFull: u8(1), saved: u8(PATIENTS.length) };
+  const p: Party = { pools: u8(N_EL), free: u8(1), saved: u8(PATIENTS.length) };
   if (from?.v === 1 && from.saved) PATIENTS.forEach((q, k) => { p.saved[k] = from.saved!.includes(q.id) ? 1 : 0; });
-  if (from?.v === 1 && from.sigilFull) p.sigilFull[0] = 1;
+  if (from?.v === 1 && from.free) p.free[0] = 1;
   if (from?.v === 1) for (let id = 1; id <= KEYED_EL; id++) p.pools[id - 1] = Math.max(0, Math.min(255, Math.floor(from.pools[elementName(id)] ?? 0)));
   return p;
 }
-
-/** Seat i is in a campaign party that hasn't been taught the rest of Sigil: only its weapon casts work (cast.ts). */
-export const sigilWeaponsOnly = (w: World, i: number): boolean => !!w.party && !w.party.sigilFull[0] && !(w.cheats.flags[i] & CHEAT.fullSigil);
 
 /** The party learns element `id` with at least `max` runes (the battery's infusion: Fire, WELL.own). */
 export function unlock(w: World, id: number, max: number): void {
@@ -802,7 +799,7 @@ export function unlock(w: World, id: number, max: number): void {
 
 /** What the Tools panel has changed and keeps changed (cheats.ts): per seat CHEAT bits, and per element how many runes it added to (or took from) what the game gives. */
 export interface Cheats { flags: Uint8Array; runes: Int8Array }
-export const CHEAT = { infinite: 1, god: 2, fullSigil: 4 } as const;
+export const CHEAT = { infinite: 1, god: 2 } as const;
 /** Cheats as plain data: what crosses to the next room. A save never holds them. */
 export interface CheatState { flags: number[]; runes: number[] }
 /** The cheats on now, or undefined for none. */

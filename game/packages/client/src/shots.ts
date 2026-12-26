@@ -4,7 +4,7 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { ringWorks, HOME_LONG, homeFor, homeLamp, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, castTime, FIGHT, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
+import { ringWorks, freeBindings, HOME_LONG, homeFor, homeLamp, homeWayLeft, lanternAt, lanternFor, markerOf, BS_BEND, BEND_PHASE, bendPhase, QS, bySlab, hammerStopped, AI, CF, castTime, FIGHT, LAST, courtBram, fightShove, ringSergeant, courtCalm, courtFoe, riftDone, LOOSE, RING_PHASE, RS, byRing, onRing, ringPhase, RIFT, paneOf, BAY, LAMP, lampAt, LAMP_PHASE, LS, underWave, freezeRound, byStore, floeAt, floeSize, ICE, ICE_PHASE, IS, grantRoute, openWater, BA, BASIN, BASIN_PHASE, BTAG, basinRunner, byWell, YF, YF_PHASE, PU, PICK_LOG, AIM_UNIT, BSTEP, WELL, CART, FLAME, FLAME_PHASE, FS, FTAG, FW, WALL, flameSite, glassStopped, DRUM_PHASE, ARCH, BOUT_PHASE, BS, BTN, DA, DID, EL, KIND, MAX_WALLS, N_EL, chargeCap, MAX_SEATS, NO_INPUT, PHASE, DRUM, DS, ORDERLY, T, YARD_LESSON, benchAt, breakLoose, LESSON, LESSON_PHASE, TS, lampSpent, lineBegun, orderlyAt, orderlyPlace, devDirectorDrill, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, elementId, drumAt, restore, siteOf, snapshot, step, strawPos, CAMP, OLD, INF, wellKnot, PATIENT, PATIENTS, PT, quantize, inFight, leadBody, leadRoutes, LEAD_GUARD, routeAt, routePoint, WEST_LEAD, LINES, lineId, linePlace, say, spokenIn, type LineKey, type PlayerInput, type World, PHASE_ENC, newBotMemory, botInput, devHeal, floorDisc, kindle, BEAT, HARBOR_WAY, bramAtGate, fireBram, FL, FLOE_PHASE, isWet, floePhase } from '@wizard-sim/sim';
 import { tugging } from './view3d/portal';
 import { demoInput, parseDemo } from './demo';
 import { optNum, optOn } from './dev-options';
@@ -33,7 +33,7 @@ export interface Shot { /** The way back from the armillary, from one of its mom
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
  */
-const LESSON_MOMENTS = ['blade', 'strike', 'show', 'sweep', 'breaks', 'wild', 'crack', 'stopped', 'raise', 'fall', 'kneel', 'out', 'over'] as const;
+const LESSON_MOMENTS = ['blade', 'bound', 'strike', 'show', 'sweep', 'breaks', 'wild', 'crack', 'stopped', 'raise', 'fall', 'kneel', 'out', 'over'] as const;
 type LessonMoment = (typeof LESSON_MOMENTS)[number];
 /** Graduation, moment by moment: before anything, the first lantern, the teacher's call, everybody's lit, yours surging, bursting, the birds, sent off, the graduates away. */
 type CourtMoment = 'on' | 'first' | 'call' | 'lit' | 'surge' | 'burst' | 'birds' | 'dead' | 'run';
@@ -62,6 +62,7 @@ const SHOTS: Record<string, Shot> = {
   'yard-out': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'out' },
   'yard-over': { room: 'opening', wiz: [[424, 251], [426, 251]], gob: [], lesson: 'over' },
   'drum-blade': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'blade' },
+  'drum-bound': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'bound' },
   'drum-wild': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'wild' },
   'drum-raise': { room: 'drum', wiz: [[0, 0], [0, 0]], gob: [], lesson: 'raise' },
   // the drum room's orderly (sim orderly.ts, stageOrderly): lit, a wizard healing beside her and one just got up; dark,
@@ -386,6 +387,11 @@ function stageLesson(world: World, view: View3D, moment: LessonMoment): void {
   put(0, cx - 0.6, cy + 8.2, cx, cy); put(1, cx - 2.4, cy + 9, cx, cy);
   until(() => lineBegun(world, 'dangerous')); run(1.5);
   if (moment === 'blade') return;
+  if (moment === 'bound') { // the one Binding is in a snare on the floor
+    let k = 0;
+    until(() => freeBindings(world, 0) < 1, (i) => (i ? {} : { aimX: 120, press0: k++ ? 0 : EL.sigil, buttons: k > 2 && k < 9 ? BTN.area : 0 }));
+    run(1); return;
+  }
   for (let i = 0; i < 2; i++) { s.weapon[i] = EL.sigil; s.weaponUses[i] = 30; }
   until(() => lineBegun(world, 'hitOne')); run(1);
   if (moment === 'strike') return;
@@ -1152,7 +1158,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   const casts = shot.casts ?? (shot.spell ? [{ spell: shot.spell, at: shot.at! }] : []);
   if (casts.length) {
     world.mode = { ...world.mode, runeMax: () => 5 };   // the court (and the party's pools) give no runes: five each, for this shot only
-    if (world.party) world.party.sigilFull[0] = 1;   // and Sigil's other casts open
+    if (world.party) world.party.free[0] = 1;
     casts.forEach((_, p) => devRefillRunes(world, p));
     if (shot.hold) devStage(world, { hold: true, puppet: -1, goal: null, aim: 0 });   // `hold`: the goblins stand where they were put
     const ds = casts.map((c) => parseDemo(`${c.spell}@${simX(c.at[0])},${simY(c.at[1])}`)!);

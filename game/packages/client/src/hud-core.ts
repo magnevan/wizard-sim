@@ -105,8 +105,6 @@ export class HudCore {
   onEvent(kind: string, who: number, look: number | undefined, text: string | undefined, t: number): void {
     if (who !== this.seat) return;
     if (kind === 'dry' && look) this.dryAt[look] = t;
-    // a cast the campaign hasn't opened yet says so in the spell's banner
-    if (kind === 'dry' && text === 'locked') { this.lastCastAt = t; this.lastTitle = 'Sigil - weapons only'; }
     if (kind === 'dry' && text === 'far') { this.lastCastAt = t; this.lastTitle = 'Too far off to open'; }
     if (kind === 'cast') { this.lastCastAt = t; this.spellRecovery = true; if (text) this.lastTitle = text; }
   }

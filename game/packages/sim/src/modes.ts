@@ -161,8 +161,8 @@ const BATTERY_MODE: Mode = {
 const SPARRING: EnemyRules = { restAt: sparRest, target: sparTarget, standoff: sparStandoff, shotRange: () => 24 };
 
 /**
- * The drill yard: the opening's crash course, stations along a path (yard.ts). A campaign area: you come with Sigil's
- * weapon casts only (route.ts), and the last station is conjuring the plain blade.
+ * The drill yard: the opening's crash course, stations along a path (yard.ts). A campaign area: you come with Sigil
+ * and no element (route.ts), and the last station is conjuring the plain blade.
  */
 const YARD_MODE: Mode = {
   id: 'yard',
@@ -196,7 +196,7 @@ const DRUM_MODE: Mode = {
   pools: (w) => [w.drum!, w.bout!],
 };
 
-/** Guarding a flame at the ward line, in grey (flame.ts): Sigil's weapon casts, Life and Fire, and Shield from the well. */
+/** Guarding a flame at the ward line, in grey (flame.ts): Sigil, Life and Fire, and Shield from the well. */
 const FLAME_MODE: Mode = {
   id: 'flame',
   campaign: true,
@@ -296,7 +296,7 @@ function toBatteryOnRoute(w: World, then?: Checkpoint): void {
  * in its own room: the defences, their lanes and the well's failing come from the battery's markers (battery.ts siteOf),
  * and stepping away from a defence gives your own pools back full. The checkpoint `freeplay` unlocks everything, for
  * testing. The infirmary's lesson is added by withInfirmary, the drill in the guards' yard by withDrill (yard-gate.ts).
- * why: code/2026-12-15-battery-in-the-one-world, code/2026-12-21-route-progression
+ * why: code/2026-12-15-battery-in-the-one-world, code/2026-12-26-no-sigil-flag
  */
 const OPENING_MODE: Mode = {
   id: 'opening',

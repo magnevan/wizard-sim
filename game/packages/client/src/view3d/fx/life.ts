@@ -49,7 +49,7 @@ import { R } from './life-ground';
 import { easeDrag } from './life-ground';
 import { ringLife } from './life-ground';
 import { RingSlot } from './life-ground';
-import { N_GRASS } from './life-ground';
+import { N_GRASS, N_RIDE } from './life-ground';
 import { SpringSlot } from './life-ground';
 
 // ---- the beam ---------------------------------------------------------------------------------------------------------
@@ -543,10 +543,11 @@ export class LifeFx {
       if (e.kind === 'move' && isLifeBurst(e) && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
         // the Healing tremor: small Healing rings sprouting one after another along Earth's line, out to its reach
         const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, L = e.amount ?? Math.hypot(dx, dy), d = Math.hypot(dx, dy) || 1;
+        const line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len: L, time: L * TREMOR.delay };
         const runes = Array.from(specOf(w, e.who)?.counts ?? []), k = Math.max(2, Math.round(L / TREMOR.step));
         for (let q = 0; q < k; q++) {
           const s = (q + 0.5) / k * L, x = e.x + dx / d * s, y = e.y + dy / d * s;
-          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [] }, face: 0, half: Math.PI, runes });
+          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, line, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [] }, face: 0, half: Math.PI, runes });
         }
       }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {
@@ -672,13 +673,12 @@ export class LifeFx {
 
   private drawRings(t: number, lights: SpellLights | null): void {
     const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, runes: this.ringRunes.get(`${rec.cast ?? rec.tick}:${rec.who}`) }));
-    const novas = live.length;   // (the rest are palms, which the fluid draws too, and the small rings where a heal lands, which it doesn't)
     this.bursts.live(t, live);
     live.forEach((b, i) => {
       const s = this.ringSlots.at(i), a = t - b.rec.tick / 60, Rr = b.rec.r, ring = b.half > 3.1;
       const [cx, cy] = ring ? centerAt(b.rec, a) : [b.rec.x, b.rec.y], gy = this.heightAt(cx, cy);
       const L = R.life * KR.k.uKLife.v, T = R.throw * Math.max(0.8, Math.sqrt(Rr / 3));
-      const flows = (i < novas || !ring) && (this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring }, a) ?? false);
+      const flows = this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring }, a) ?? false;
       // (a palm's leaves ride the flow, which is slower off the hands than the painted wave)
       const front = flows && !ring ? blastFront(Rr, a) : RING.r0 + (Rr * 1.05 - RING.r0) * easeDrag(Math.min(a, T * 3), T, R.drag);
       const fade = Math.pow(Math.max(0, 1 - a / L), 1.2) * Math.min(1, a / 0.06);
@@ -690,6 +690,7 @@ export class LifeFx {
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;
       s.ride.mesh.visible = a < L;
+      s.ride.count = flows && b.rec.line ? N_RIDE / 4 : N_RIDE;   // (a line of rings has as many leaves for each, which hid the light they ride on)
       setExtras(s.P, (e) => b.runes?.[e - 1] ?? 0);
       if (lights && fade > 0.2) lights.add(cx, gy + 0.6, cy, 0xb8f090, 1.5 * fade * KR.k.uKGlow.v, Rr + 1);
       // a brief green glow on the ground under the front

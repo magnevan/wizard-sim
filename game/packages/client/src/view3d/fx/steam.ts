@@ -204,12 +204,12 @@ export class SteamFx {
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     // a Steam geyser going off: a whole ring standing where it was placed (geyser.ts)
     for (const g of this.geysers.afterStep(w)) {
-      if (g.extra === GEYSER_STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+      if (g.extra === GEYSER_STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, n: g.en, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
       // a Stone burst carrying Fire and Water: small Steam rings bursting out of the line as the spines reach them
       if (e.kind === 'move' && stoneExtra(e) === STONE_STEAM && e.who >= 0 && e.who < MAX_SEATS && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
-        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, line: p.line, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
       }
       if (e.kind === 'move' && isSteamBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);

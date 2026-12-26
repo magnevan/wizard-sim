@@ -31,12 +31,15 @@ export const RING = {
 };
 /** Where along a Stone burst's line its extra bursts out: small whole rings of the element's own burst, each `wait`
  * ticks after the cast, as Earth's spines reach it (they run the line in LINE_T s: earth-ground.ts Q.line). */
-export interface StonePop { x: number; y: number; r: number; wait: number }
+export interface StonePop { x: number; y: number; r: number; wait: number; line: Line }
+/** A line of small rings that is one cast: where it starts, which way it runs (rad), how far (u) and for how long (s). */
+export interface Line { x: number; y: number; face: number; len: number; time: number }
 const LINE_T = 0.4, POP_STEP = 1.3, POP_R = 0.75;
 export function stonePops(e: { x: number; y: number; x2?: number; y2?: number }): StonePop[] {
   const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, len = Math.hypot(dx, dy), out: StonePop[] = [];
   if (len < 0.5) return out;
-  for (let s = 0.9; s <= len + 1e-3; s += POP_STEP) out.push({ x: e.x + (dx / len) * s, y: e.y + (dy / len) * s, r: POP_R, wait: Math.round(60 * LINE_T * s / len) });
+  const line: Line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len, time: LINE_T };
+  for (let s = 0.9; s <= len + 1e-3; s += POP_STEP) out.push({ line, x: e.x + (dx / len) * s, y: e.y + (dy / len) * s, r: POP_R, wait: Math.round(60 * LINE_T * s / len) });
   return out;
 }
 
@@ -69,8 +72,8 @@ export const pathUniform = (): THREE.Vector2[] => Array.from({ length: PATH_N },
  * `tick` is when the ring is drawn going off; `cast`, if set, the sim tick it was cast on (the lab's held Arcane charge
  * draws it later: see heldTicks).
  */
-// `n`: its runes, where the radius doesn't tell them (a fixture's ring grows its own way)
-export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec; device?: boolean }
+// `n`: its runes, where the radius doesn't tell them (a fixture's ring grows its own way); `line`: it's one of a line of them
+export interface RingRec { tick: number; who: number; x: number; y: number; r: number; seed: number; path: number[]; cast?: number; n?: number; parting?: SpellSpec; device?: boolean; line?: Line }
 
 /** The lab's preview of rule set D's held Arcane cast (`?archold=<s>`): seconds held after the sim's cast, else 0. */
 export const arcHoldS = (): number => Math.max(0, Math.min(2, optNum('archold', 0)));

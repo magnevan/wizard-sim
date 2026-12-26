@@ -428,6 +428,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land's low steps are grassy banks, drawn only](code/2026-12-26-grassy-banks.md)
 - 2026-12-26 · [Six natural floors share one ground shader](code/2026-12-26-natural-floors-share.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
+- 2026-12-26 · [What goes off away from its caster gets its own box of air, two for each caster and element](code/2026-12-26-splashes-on-the-fluid.md)
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
 - 2026-12-25 · [A wall cut away in front of a wizard keeps its own shader: its hole is drawn into the depth first](code/2026-12-25-cut-by-depth.md)

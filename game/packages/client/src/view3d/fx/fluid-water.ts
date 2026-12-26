@@ -27,6 +27,14 @@ void main() {
       // a nova or burst: thrown up and out from its front, here more, there less
       float a0 = r2 * 2.0 - 1.0, q = a0 * uBlA.y * 6.0, pl = 0.6 * vnoise3(vec3(q, uTime * 5.0, 3.0)) + 0.4 * vnoise3(vec3(q * 2.7, uTime * 11.0, 8.0));
       if (r1 > (1.0 - exp(-uDt * 40.0)) * smoothstep(0.3, 0.5, pl)) return;
+      if (uLine > 0.0) {   // out of a crack: up, falling to both sides
+        vec3 f = vec3(cos(uBlA.x), 0.0, sin(uBlA.x)), s = vec3(-f.z, 0.0, f.x) * a0;
+        float at = uBl.z - 1.3 * r3; if (at < 0.0) return;
+        s *= (0.3 + 0.7 * smoothstep(0.0, 1.4, at)) * (0.6 + 0.8 * vnoise3(vec3(at * 1.6, step(0.0, a0) * 9.0, 4.0)));
+        oB = vec4(s * (0.8 + 1.6 * r4) + f * 0.8 + vec3(0.0, 1.5 + 4.0 * r5 * pl, 0.0), step(0.55, r4) * 0.9);
+        oA = vec4(vec3(uBl.x, uFloor + 0.1, uBl.y) + f * at + s * uLine * 0.6 - uOrg, 1.2);
+        return;
+      }
       float a = uBlA.x + a0 * uBlA.y; vec3 way = vec3(cos(a), 0.0, sin(a));
       oB = vec4(way * uBlA.z * (0.6 + 0.6 * pl + 0.14 * r4) + vec3(0.0, r5 * (1.0 + 6.0 * pl * pl), 0.0), step(0.62, vnoise3(vec3(q * 5.0, uTime * 11.0, 20.0))) * 0.9);
       oA = vec4(vec3(uBl.x, uFloor, uBl.y) + way * uBl.z * (0.76 + 0.24 * r3) + vec3(0.0, 0.08 + uBlA.w * 0.55 * r5 * (0.3 + pl), 0.0) - uOrg, 1.2);

@@ -13,7 +13,7 @@ import math
 BAND = {'rise': 'fall_arise', 'fallover': 'shot_and_blown_back', 'fallface': 'shot_and_fall_forward', 'fallside': 'shot_and_slow_fall_backward'}
 
 ROLES = {
-    'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
+    'raider-hooded': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'slash_home'], 'death': 'knock_down', 'loops': BAND},
     'raider-goggles': {'walk': 'walking', 'run': 'sprint', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': BAND},
     # the goblin with a torch (2026-12-23): the band's moves, and bones for his ears (ears.py), and since 2026-12-24 a creep, a run, a skip and three ways to stand of his own (more-torch.glb). His straw and his torch are the game's own (torch_gear.py)
     'torchbearer': {'walk': 'crouch_walk_with_torch', 'run': 'run_03', 'attack': ['left_slash', 'thrust_slash', 'right_hand_sword_slash'], 'death': 'knock_down', 'loops': {**BAND, 'rise': 'arise', 'skip': 'skip_forward', 'hop': 'hop_with_arms', 'cheer': 'cheer_with_one', 'look': 'torch_look'}, 'ears': (0.42, 0.62), 'skin': (6, 1.35, 1.25)},
@@ -29,10 +29,10 @@ ROLES = {
     'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': BAND,
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
     'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {**BAND, 'lug': 'lug'}, 'grade': (0.84, 0.93, 0.9)},
-    'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['heavy_hammer_swing'], 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
+    'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['hammer_down'], 'tune': {'hammer_down': {'hit': 14}}, 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the dead and the sun cult (2026-12-25): carry_moves.py puts their moves in one file, and makes or speeds up the attacks
     # whose hits are set here
-    **{k: {'walk': 'walk', 'run': 'run', 'attack': ['attack'], 'death': 'fall', 'loops': {'rise': 'rise'}, **({'tune': {'attack': {'hit': hit}}} if hit else {})}
+    **{k: {'walk': 'walk', 'run': 'run', 'attack': ['slash_home' if k == 'cultist' else 'attack'], 'death': 'fall', 'loops': {'rise': 'rise'}, **({'tune': {'attack': {'hit': hit}}} if hit else {})}
        for k, hit in (('skeleton', 4.4), ('cultist', 0), ('cult-bruiser', 6), ('cult-priest', 0), ('necromancer', 0), ('dead-knight', 7.3))},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)
@@ -69,7 +69,7 @@ ROLES = {
                  'loops': {k: 'sgt_' + k for k in ('idle', 'smash', 'rock', 'thrust', 'kneel', 'shove', 'stand', 'stride')}},
     # the yard's three soldiers and the start court's people (2026-12-22): scenery, their moves made by people_moves.py;
     # what the soldiers' are for is in view3d/townsfolk.ts. The graduates run out ahead and the young soldier leads the way; the rest only walk, so the run every model must name is the walk
-    **{k: {'walk': 'walking', 'run': 'running' if k.startswith('graduate') or k == 'young-soldier' else 'walking', 'attack': [], 'loops': {m: m for m in moves}} for k, moves in {
+    **{k: {'walk': 'walking', 'run': 'running' if k.startswith('graduate') or k == 'young-soldier' else 'walking', 'attack': [], 'loops': {m: 'slash_home' if m == 'strike' else m for m in moves}} for k, moves in {
         'old-soldier': ('teach', 'hurt', 'rest', 'groan', 'standup', 'floor', 'idle', 'hop', 'strike', 'fall', 'rise', 'beat', 'point', 'push'), 'young-soldier': ('practise', 'scared', 'rest', 'standup', 'floor', 'limp', 'idle', 'wave', 'leg', 'ward', 'draped'),
         'sling-soldier': ('sit', 'tense'),
         # the start court's teacher and two graduates (view3d/teaching.ts)

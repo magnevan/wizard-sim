@@ -495,7 +495,7 @@ describe('recipes', () => {
   test('a kit takes over only while it is in use, and only the spells its element leads', () => {
     const flame: SpellSound = { els: { fire: 3 }, shape: 'spray', lead: 'fire' }, wet: SpellSound = { els: { water: 3 }, shape: 'spray', lead: 'water' };
     const before = composeSustain(flame).name;
-    expect(clipsOf(composeStop(flame)!)).toEqual(['sp-fire-spray-stop']);
+    expect(clipsOf(composeStop(flame)!)).toEqual([expect.stringMatching(/^sp-fire-spray-stop-\d$/)]);
     useKit('fire', FIRE_KIT);
     try {
       expect(composeSustain(flame).layers.map((l) => l.clip)).toEqual(['fire-jet', 'fire-jet-sub']);
@@ -507,7 +507,7 @@ describe('recipes', () => {
       for (const p of [composeCharge('fire'), composeFlight('fire'), composeFloorFire(), composeBurning()]) expect(p.name).toMatch(/^kit:/);
       expect(composeHit('fire', 5, seeded(1), false).layers.every((l) => l.clip.startsWith('fire-puff'))).toBe(true);
       expect(composeImpact('fire', 1).name).toBe('kit:land');
-      expect(clipsOf(composeStop(wet)!)).toEqual(['sp-water-spray-stop']);
+      expect(clipsOf(composeStop(wet)!)).toEqual([expect.stringMatching(/^sp-water-spray-stop-\d$/)]);
       expect(composeSustain(wet).name).not.toMatch(/^kit/);
     } finally { useKit('fire', null); }
     expect(composeSustain(flame).name).toBe(before);
@@ -610,8 +610,8 @@ describe('recipes', () => {
   });
   test('the stream of ice plays its recording, and a weapon\'s burst of Ice does not', () => {
     const ice = (form: string) => clipsOf(composeSpell({ els: { ice: 1 }, shape: 'force', form }, seeded(2)));
-    expect(ice('stream')).toEqual(['sp-ice-beam-start']);
-    expect(ice('imbue')).not.toContain('sp-ice-beam-start');
+    expect(ice('stream')).toEqual([expect.stringMatching(/^sp-ice-beam-start-\d$/)]);
+    expect(ice('imbue').filter(c => c.startsWith('sp-ice-beam-start'))).toEqual([]);
   });
   test('a recorded spell keeps its other elements under it, and its runes make it louder and lower', () => {
     const r = seeded(2), mixed = composeSpell({ els: { fire: 1, water: 1, life: 1 }, shape: 'nova', lead: 'fire' }, r).layers;

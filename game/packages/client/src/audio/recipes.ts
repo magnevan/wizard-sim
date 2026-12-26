@@ -411,7 +411,7 @@ export const composeDrumBeat = (rand: Rand = Math.random): Plan => said('drum:be
 export const composeDrumBreak = (rand: Rand = Math.random): Plan => said('drum:break', ['drum-break', 2, 0.55], rand);
 export const composePotBurst = (rand: Rand = Math.random): Plan => said('pot:burst', ['pot-burst', 4, 0.64], rand, 0.03);
 export const composeReload = (rand: Rand = Math.random): Plan => said('ballista:reload', ['ballista-reload', 2, 0.31], rand);
-export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 2, 0.75], rand);
+export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 4, 0.75], rand);
 export const composeWheelBlock = (rand: Rand = Math.random): Plan => said('wheel:block', ['wheel-block', 4, 0.44], rand);
 export const composeSting = (rand: Rand = Math.random): Plan => said('bees:sting', ['bees-sting', 3, 0.47], rand);
 export const composeBeesGone = (rand: Rand = Math.random): Plan => said('bees:gone', ['bees-die', 2, 0.2], rand);

@@ -15,7 +15,7 @@ export const LAND = {
   /** s to the next try after one that found no place. */
   retry: 1,
   /** u from you that they sound. */
-  off: [9, 17],
+  off: [8, 14],
   /** The land holds its breath with an enemy this near, u, and this long after, s. */
   hush: 20, after: 6,
   /** The hours that are night to a bird: before the first, from the last. */

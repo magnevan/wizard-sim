@@ -72,7 +72,7 @@ export const TAKES = {
   'sword-swing': [1.05, 0.98, 0.97, 1.16, 0.91, 0.94],
   'thud': [1.17, 1.1, 0.91, 0.86],
   'ballista-aim': [1.0, 0.94, 1.06],
-  'ballista-hit': [0.96, 1.04],
+  'ballista-hit': [0.96, 1.04, 0.98, 0.85],
   'ballista-loose': [1.02, 0.95, 1.02],
   'ballista-reload': [1.2, 0.8],
   'bees-die': [1.06, 0.94],
@@ -117,6 +117,18 @@ export const TAKES = {
   'land-pigeon': [1.03, 0.97],
   'land-songbird': [0.74, 1.15, 1.16, 1.0, 0.96, 1.39, 0.96, 0.64],
   'land-woodpecker': [1.06, 1.01, 0.93],
+  'brute-die': [1.0, 1.0, 0.79, 0.79],
+  'fire-die': [1.0, 1.0, 0.81, 0.78],
+  'grabber-swing': [1.0, 0.81, 0.72],
+  'grabber-windup': [1.0, 1.0, 0.84],
+  'imp-swing': [1.0, 1.0, 0.84, 0.82],
+  'imp-windup': [1.0, 1.0, 0.86, 0.85],
+  'sp-fire-spray-start': [1.0, 0.8, 0.98],
+  'sp-fire-spray-stop': [1.0, 1.07, 0.85],
+  'sp-ice-beam-start': [1.0, 0.75, 0.76],
+  'sp-ice-beam-stop': [1.0, 0.89, 0.63],
+  'sp-water-spray-start': [1.0, 0.86, 0.72],
+  'sp-water-spray-stop': [1.0, 1.11, 0.86],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

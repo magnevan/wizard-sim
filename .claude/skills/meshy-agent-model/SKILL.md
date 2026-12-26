@@ -1,9 +1,11 @@
 ---
 name: meshy-agent-model
-description: Make a 3D model with Meshy's agent page (the user's agent credits) from a picture painted in Codex, and get it into the game. Use when a prop, weapon, character or set piece needs a new Meshy model, or when the user wants agent credits spent.
+description: Make a 3D model with Meshy's agent page (the user's agent credits) from a picture painted in Codex, and get it into the game. Use when a prop, weapon, character or set piece needs a new Meshy model, or when the user wants agent credits spent. Not for buildings of any kind; those are made with the game's building system.
 ---
 
 # A model from Meshy's agent page
+
+**Stop if it's a building:** a house, barn, inn, mill, tower, hall or hut, whoever lives in it. Make it with the building system instead ([how](../../../tools/map-editor/README.md#buildings), [why](../../../docs/decisions/design/2026-12-26-buildings-from-the-building-system.md)). A painting that shows a village gives Meshy its carts, lamps and tables, never its houses. The agent page can't refuse for you, but the pull request will: `tools/kit/big_models.py` turns it red, after the credits are gone.
 
 The user has two kinds of Meshy credits. **Agent credits** can only be spent on Meshy's agent page, in the user's own Chrome; general ones are what `tools/meshy/meshy.py image` spends. Use this skill for models while agent credits last, and `meshy.py` when they run out.
 
@@ -89,7 +91,7 @@ Look at it from all sides first. If the shape is wrong, fix the picture and go a
   - Library moves (get up, knock down, a hammer swing) go on the rigged character the same way. Their card says paid actions need approval, but none was charged. Idle finished without a file, six times out of six.
   - Rigs and moves are not in the task list, but open by id (the remesh is only a step on the way; the rig carries it). To get the ids, open the model's 3D view on the page and run `performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('.glb')).map(n => n.split('?')[0])`; the id is the part after `tasks/`. A move appears there when it finishes. Then `meshy.py fetch <id> <out-dir> --rig` (the character, walk and run) or `--move` (one move; an out-dir each, since the file is always `animation.glb`). For `export.sh`, the rigged body with its moves is `output/<character>/clips.glb`, and each move added later is a file of its own there, named `attack-*`, `fall-*`, `guard-*` or `more-*.glb`.
   - Then [the roster's steps](../../../tools/sprites-3d/README.md#the-warband-roster-into-the-game).
-- **A set piece:** `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
+- **A set piece** (never a building): `tools/kit/fit.py` ([making a place](../../../docs/campaign/making-a-place.md)).
 
 ## 6. Check it and ship it
 

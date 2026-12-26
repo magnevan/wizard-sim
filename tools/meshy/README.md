@@ -8,7 +8,7 @@ Sessions on the user's machine use the hosted `meshy` MCP server ([record](../..
 
 **Before any credits:** the user approves the picture and its cost ([making a place](../../docs/campaign/making-a-place.md#building-it-on-the-kit), step 4).
 
-- `meshy.py image <picture> <out-dir>`: Meshy 7.1 with Meshy 7 textures, 30 credits, for set pieces and sheets. `--smart` (Smart Topology `meshy-t2.5`, about 15k triangles, 15 credits) for bodies that will be rigged; `--pose a-pose|t-pose` for a biped.
+- `meshy.py image <picture> <out-dir> --of "<what it is>"`: refuses a building before anything is spent, since [those are made with the building system](../../docs/decisions/design/2026-12-26-buildings-from-the-building-system.md). Meshy 7.1 with Meshy 7 textures, 30 credits, for set pieces and sheets. `--smart` (Smart Topology `meshy-t2.5`, about 15k triangles, 15 credits) for bodies that will be rigged; `--pose a-pose|t-pose` for a biped.
 - `meshy.py rig <image-task> <out-dir> [--quadruped] [--height M]`: 5 credits, with walk and run. Bipeds get `skeleton_template: meshyrig`.
 - `meshy.py animate <rig-task> <out-dir> <id,id,...>`: 3 credits per clip, up to 10 in one file. `meshy.py actions` lists the library (four-legged clips have `rig_type: quadruped`).
 - `meshy.py motion <rig-task> <out-dir> <seconds> <prompt>`: a move from words, put on a rig, 6 credits. It always asks for the `swift` model: clips from the default, `prime`, may not be shown in the EU, the UK or South Korea, and the game's page is public.

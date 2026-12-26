@@ -212,6 +212,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Maps and content
 
+- 2026-12-26 · [Buildings are made with the building system, never as Meshy models](design/2026-12-26-buildings-from-the-building-system.md)
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*

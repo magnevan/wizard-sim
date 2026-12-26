@@ -1,0 +1,20 @@
+---
+status: accepted
+date: 2026-12-26
+topic: Maps and content
+---
+# Buildings are made with the building system, never as Meshy models
+
+**Decision.** Every building, down to a hut that's only scenery, is made from volumes with [the building system](2026-12-06-procedural-buildings.md). Meshy makes props, characters and set pieces that aren't buildings. Four things hold the line:
+- **The guides say so** where new work starts: `CLAUDE.md`, the Meshy skill, the art direction and [making a place](../../campaign/making-a-place.md).
+- **`meshy.py image` asks what the picture shows** and refuses a building before credits are spent.
+- **The scripts that put models in the kit** (`slim.py`, `fit_wilds.py`) say STOP at once.
+- **CI fails** on a kit model as big as a hut, or named like a building, that isn't in `tools/kit/big_models.json`. A big thing that isn't a building gets a line there saying what it is.
+
+**Why.** The user, 2026-12-26, on the generated roads' village: "I see the visual style thread fucked up and made buildings with Meshy models instead of the games building system. Can we build in safeguards against this?" A modelled house is the same every time and can't be reshaped in the map editor. It happened because nothing written said no: the older record only *allowed* the building system, and the Meshy skill offered itself for any set piece.
+
+**The buildings already there** stay until each is rebuilt. They are listed in `big_models.json`: seven from the wilds' village, being rebuilt now, and fifteen older ones that nobody has asked to rebuild. The list only shrinks: CI compares it with the base branch and lets a new line in only with the user's words in it.
+
+**What it can't catch.** Meshy's own web page and the hosted Meshy tools on the laptop take any picture, so there the guides are the only stop before credits are spent. CI still stops the model from reaching the game. It checks size and names, so a building smaller than about 9 m² with an odd name, or one described as something else, is left to the reviewer.
+
+**Rejected.** Blocking all big models: trees, rock faces and machines are rightly made that way. Failing on the present houses: the roads need them until the new ones are ready.

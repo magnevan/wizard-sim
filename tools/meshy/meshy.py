@@ -5,7 +5,7 @@ The key is never read here: in a cloud session the network proxy adds it to
 requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
 
   meshy.py balance
-  meshy.py image <picture.png> <out-dir> [--smart [--polycount N] [--pose t-pose|a-pose]]
+  meshy.py image <picture.png> <out-dir> --of "<what it is>" [--smart [--polycount N] [--pose t-pose|a-pose]]
   meshy.py rig <image-task-id> <out-dir> [--quadruped] [--height M]
   meshy.py animate <rig-task-id> <out-dir> <action-id>[,<action-id>...]
   meshy.py motion <rig-task-id> <out-dir> <seconds> <prompt>
@@ -13,6 +13,8 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
   meshy.py list [N]          the newest N tasks (20), including ones made on Meshy's agent page
   meshy.py get <task-id>
   meshy.py fetch <task-id> <out-dir> [--rig|--move]    --rig, --move: made on the agent page, which `list` leaves out
+
+`image` refuses buildings: those are made with the building system (tools/kit/big_models.py).
 
 Every create waits for the task (at most WAIT_S seconds), appends a line to
 <out-dir>/ledger.jsonl (task id, kind, input, credits) and then downloads its
@@ -78,6 +80,12 @@ def urls(t):
 
 
 MODEL_EXT = (".glb", ".fbx", ".obj", ".usdz", ".stl")
+
+
+def big_models():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kit"))
+    import big_models
+    return big_models
 
 
 def model_dir(outdir):
@@ -154,9 +162,13 @@ def main(a):
         kind = "rigging" if "--rig" in a else "animations" if "--move" in a else None
         t = call("GET", f"/v1/{kind}/{a[1]}" if kind else f"/v2/tasks/{a[1]}")
         if kind: t["output"] = t.get("result")
+        if big_models().building_word(t.get("name") or ""): print(f'STOP: "{t["name"]}" sounds like a building. ' + big_models().HOW, file=sys.stderr)
         print(fetch(t, a[2]) or f"no files; the task is {t.get('status')} {t.get('task_error') or ''}")
     elif cmd == "image":
-        pic, outdir = a[1], a[2]
+        pic, outdir, what = a[1], a[2], opt(a, "--of")
+        if not what: sys.exit('say what the picture shows: --of "a goblin\'s drum". Buildings are not made in Meshy. ' + big_models().HOW)
+        word = big_models().building_word(what) or big_models().building_word(os.path.basename(pic))
+        if word: sys.exit(f'"{word}" is a building, so nothing was sent and nothing was spent. ' + big_models().HOW)
         if "--smart" in a:   # low poly, riggable as made: 15 credits textured
             body = {"ai_model": "meshy-t2.5", "texture_model": "meshy-n1",
                     "target_polycount": int(opt(a, "--polycount", 15000))}
@@ -164,7 +176,7 @@ def main(a):
         else:                # Meshy 7.1 with Meshy 7 textures, for anything seen all round: 30 credits
             body = {"ai_model": "meshy-7.1", "texture_model": "meshy-7"}
         body["target_formats"] = ["glb"]
-        given = dict(body, image=pic)
+        given = dict(body, image=pic, of=what)
         body["image_url"] = data_uri(pic)
         finish("image-to-3d", call("POST", "/v2/image-to-3d", body), outdir, given)
     elif cmd == "rig":

@@ -151,7 +151,7 @@ function flow(dt: number): void {
   flame.step(renderer, dt, s, p ? [p.x, p.y, p.z] : null, near, 0, kind, spell === 'camp' ? { at: null, x: CAMP.x, z: CAMP.y, emits: campFire(), cell: 0.1, life: 0.85 } : { at: floorFire(), x: b.x[0] + (spell === 'ball' ? Math.cos(ballWay) * 4 : 0), z: b.y[0] + (spell === 'ball' ? Math.sin(ballWay) * 4 : 0), emits: spell === 'ball' ? fireballs() : [], life: spell === 'ball' ? 0.45 : undefined });
 }
 const camp = new CampfireView(scene, spells.stage.scene), campWorld = { def: { markers: [{ kind: 'fire', id: 'fire', ...CAMP }] } } as unknown as World;
-const HIDE = /^spray\.(smoke|glow|puffs|core|embers)$|^wave\.(gas|smoke|embers|sparks)$|^spray\.(cold|steam|water)\.(glow|puffs|core|wisps|gas|sheet|beads|splashFoam)$|^life\.(beam(\..*)?|ring)$|^water\.foam$|^missile\.fire|^floor\.(gas|smoke)$|^statuses\.burn$|^steam\.puffs$|^(fog|steamcloud)\.mist$/;
+const HIDE = /^spray\.(smoke|glow|puffs|core|embers)$|^wave\.(gas|smoke|embers|sparks)$|^spray\.(cold|steam|water)\.(glow|puffs|core|wisps|gas|sheet|beads|splashFoam|splash)$|^life\.(beam(\..*)?|ring)$|^water\.foam$|^missile\.fire|^floor\.(gas|smoke)$|^statuses\.burn$|^steam\.puffs$|^(fog|steamcloud)\.mist$/;
 function draw(): void {
   place(w);
   const t = w.clock[0] / 60;

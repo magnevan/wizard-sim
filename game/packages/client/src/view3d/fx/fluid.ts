@@ -11,6 +11,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { optNum } from '../../dev-options';
 import type { SprayIn } from './from-sim';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
+import { WaterDrops } from './fluid-water';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -282,12 +283,9 @@ void main() {
   ivec3 s = ivec3(round(uShift * FINE)), i = ivec3(floor(q - 0.5));
   // most of the box is empty air: nothing came here, nothing is lit here, so nothing is worked out (this is most of the cost saved)
   vec2 j = jet(w);
-  float thread = WET ? streaks(w - uNoz, 0.45, uTime * uSpeed) : 0.0, loose = smoothstep(0.3, 2.5, j.x);
-  if (WET) j.y += loose * (0.75 - 1.1 * thread);
-  float src = (WET ? 1.0 - smoothstep(0.3, 1.05, j.y) * mix(0.6, 1.0, smoothstep(0.95, 1.05, j.y)) : 1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
+  float src = (1.0 - smoothstep(0.7, 1.05, j.y)) * smoothstep(-0.12, 0.0, j.x) * (1.0 - smoothstep(uFeed * 0.4, uFeed, j.x)) * uOn;
   vec4 fwd = cellOf(tFwd, c, HN, HT);
   vec3 bo; float bl = blast(w, bo) * uBl.w * (1.0 - lee(w));
-  if (WET && bl > 0.0) bl *= smoothstep(0.22, 0.5, streaks(w - vec3(uBl.x, uNoz.y, uBl.y), 0.5, uTime * 5.0) + 0.12);
   vec3 sv; float sp = max(seeps(w), small(w, sv));
   if (src <= 0.0 && bl <= 0.0 && sp <= 0.0 && fwd.x + fwd.y < 0.004) { o = vec4(0.0); return; }
   vec4 h = fwd + 0.5 * (cellOf(tHeat, c + s, HN, HT) - cellOf(tBwd, c, HN, HT));
@@ -305,7 +303,6 @@ void main() {
   // (solid at the hand, then in gusts flying out with the jet, so it leaves in tongues and not as a hose)
   vec3 g = vec3(w.xz * 1.7 - uDir.xz * uTime * uSpeed * 1.5, w.y * 1.7 + uTime * 3.0);
   float puff = mix(1.0, smoothstep(0.36, 0.62, 0.65 * vnoise3(g) + 0.35 * vnoise3(g * 2.3 + 5.0)), smoothstep(0.25, 1.2, j.x));
-  if (WET) puff = mix(1.0, smoothstep(0.3, 0.5, thread), smoothstep(0.4, 1.6, j.x));
   float in2 = src * min(puff, 1.0) * (1.0 - lee(w));
   h.x = max(h.x, in2);
   if (sp > h.x) { h.x = sp; h.z = mix(h.z, 0.35 + 0.6 * vnoise3(vec3(w.xz * 3.0, uTime * 2.0)), 0.5); }
@@ -342,25 +339,26 @@ void main() {
 }`,
   // sparks: where each is (xyz) and how much of it is left (w)
   spark: /* glsl */ `
-uniform sampler2D tSpark, tWind; uniform float uTick;
+uniform sampler2D tSpark, tWind; uniform float uTick; uniform vec3 uShift;
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec4 s = texelFetch(tSpark, c, 0);
+  s.xyz -= uShift * CELL;   // (kept from the box's low corner: half floats are too coarse for the map's own coordinates)
   float k = float(c.x + c.y * ${SPARKS});
   if (s.w <= 0.0 && uBl.w > 0.0) {
     float a = uBlA.x + (rnd(k, uTick + 1.0) * 2.0 - 1.0) * uBlA.y;
-    o = rnd(k, uTick) < 0.05 + 0.15 * uHot ? vec4(uBl.x + cos(a) * uBl.z, uFloor + 0.2 + rnd(k, uTick + 2.0) * uBlA.w, uBl.y + sin(a) * uBl.z, 1.0) : vec4(0.0);
+    o = rnd(k, uTick) < 0.05 + 0.15 * uHot ? vec4(uBl.x + cos(a) * uBl.z, uFloor + 0.2 + rnd(k, uTick + 2.0) * uBlA.w, uBl.y + sin(a) * uBl.z, 1.0) - vec4(uOrg, 0.0) : vec4(0.0);
     return;
   }
   if (s.w <= 0.0) {
-    float go = step(rnd(k, uTick), (uKind > 0.5 && uKind < 1.5 || uKind > 3.5 ? 0.03 : WET ? 0.07 : 0.004) + 0.05 * uHot * uHot) * uOn;
+    float go = step(rnd(k, uTick), (uKind > 0.5 && uKind < 1.5 || uKind > 3.5 ? 0.03 : 0.004) + 0.05 * uHot * uHot) * uOn;
     vec3 r = vec3(rnd(k, uTick + 1.0), rnd(k, uTick + 2.0), rnd(k, uTick + 3.0)) - 0.5;
-    o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35, 1.0) : vec4(0.0);
+    o = go > 0.0 ? vec4(uNoz + uDir * (0.5 + 0.25 * uReach * rnd(k, uTick + 4.0)) + r * 0.35 - uOrg, 1.0) : vec4(0.0);
     return;
   }
-  vec3 v = at(tWind, (s.xyz - uOrg) / CELL, WN, WT).xyz;
-  vec3 j = vec3(vnoise3(s.xyz * 2.0 + k), vnoise3(s.xyz * 2.0 + k + 40.0), vnoise3(s.xyz * 2.0 + k + 80.0)) - 0.5;
+  vec3 v = at(tWind, s.xyz / CELL, WN, WT).xyz, w = s.xyz + uOrg;
+  vec3 j = vec3(vnoise3(w * 2.0 + k), vnoise3(w * 2.0 + k + 40.0), vnoise3(w * 2.0 + k + 80.0)) - 0.5;
   s.xyz += (v + j * 2.6 + vec3(0.0, 0.5, 0.0)) * uDt;
-  if (s.y < uFloor + 0.04) { s.y = uFloor + 0.04; s.w -= uDt * 0.8; }
+  if (s.y < uFloor - uOrg.y + 0.04) { s.y = uFloor - uOrg.y + 0.04; s.w -= uDt * 0.8; }
   s.w -= uDt * (0.55 + 0.9 * rnd(k, 5.0));
   o = s;
 }`,
@@ -439,21 +437,6 @@ void main() {
       t += ST * 1.3;
       continue;
     }
-    if (uKind > 2.5) {
-      // water: threads of it side by side, racing outward; clear blue where it runs thick, white where it is torn, thrown up or lands
-      vec3 d0 = w - uNoz; float run = uTime * mix(9.0, uSpeed, uJet), st = streaks(d0, 0.42, run), far = length(d0.xz) / uReach;
-      float m = d.x * (0.8 + 0.25 * d.z) + ((st - 0.5) * (1.1 + 1.1 * smoothstep(0.45, 1.0, far)) + fine * 0.25) * smoothstep(0.02, 0.2, d.x), dens = smoothstep(0.2, 0.62, m), haze = smoothstep(0.02, 0.3, d.x + fine * 0.1) * (1.0 - dens) * smoothstep(0.35, 0.65, fine + 0.5 + (st - 0.5) * 0.6);
-      if (dens + haze <= 0.0) { t += ST; continue; }
-      float top = clamp((d.x - heat(w + vec3(-0.08, 0.2, 0.06)).x) * 1.6 + 0.45, 0.0, 1.0), thin = 1.0 - smoothstep(0.3, 0.62, m);
-      float foam = max(smoothstep(0.58, 0.68, st + fine * 0.12) * 0.85, smoothstep(0.62, 1.0, far + fine * 0.5 + (0.5 - d.x) * 0.5) * smoothstep(0.35, 0.6, st + fine * 0.5 + 0.12));
-      foam = max(foam, thin * 0.6);
-      vec3 wc = mix(vec3(0.01, 0.17, 0.36), vec3(0.08, 0.48, 0.74), clamp(st * 1.5 - 0.35 + (top - 0.5) * 0.5, 0.0, 1.0));
-      wc = mix(wc, vec3(0.8, 0.98, 1.06) * (0.7 + 0.45 * top), foam);
-      float aw = 1.0 - exp(-ST * (dens * mix(6.0, 9.0, foam) + haze * 0.9));
-      acc += vec4(wc * aw, aw) * (1.0 - acc.a);
-      t += ST;
-      continue;
-    }
     if (uKind > 0.5) {
       // frost and steam: one mist, thick where it is fresh, in a few steps of light; no glow of its own
       float m = d.x * (0.7 + 0.4 * d.z) + d.y * 0.8, dens = smoothstep(0.1, 0.75, m * (0.55 + 0.75 * d.z) + (uKind < 1.5 ? fine * 0.8 + (streaks(w - uNoz, 0.6, uTime * uSpeed * 0.6) - 0.5) * 0.7 * uJet : fine * 0.9) * smoothstep(0.04, 0.3, m));
@@ -494,20 +477,20 @@ void main() {
 }`;
 
 const SPARK_VERT = /* glsl */ `
-uniform sampler2D tSpark, tWas; uniform float uPx, uKind; in float aId; out float vLife, vTurn; out vec2 vDir;
+uniform sampler2D tSpark; uniform vec3 uOrg; uniform float uPx, uKind; in float aId; out float vLife, vTurn; out vec2 vDir;
 void main() {
   ivec2 c = ivec2(int(aId) % ${SPARKS}, int(aId) / ${SPARKS}); vec4 s = texelFetch(tSpark, c, 0);
   vLife = s.w;
-  vec4 mv = viewMatrix * vec4(s.xyz, 1.0);
+  vec4 mv = viewMatrix * vec4(s.xyz + uOrg, 1.0);
   gl_Position = s.w > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
-  vTurn = aId; gl_PointSize = max(1.5, uPx * (uKind > 0.5 && uKind < 1.5 ? 0.16 + 0.16 * fract(aId * 0.37) : uKind > 3.5 ? 0.11 : uKind > 2.5 ? 0.05 + 0.06 * fract(aId * 0.37) : 0.06) * (0.5 + 0.5 * s.w) / -mv.z);
+  vTurn = aId; gl_PointSize = max(1.5, uPx * (uKind > 0.5 && uKind < 1.5 ? 0.16 + 0.16 * fract(aId * 0.37) : uKind > 3.5 ? 0.11 : 0.06) * (0.5 + 0.5 * s.w) / -mv.z);
 }`;
 const SPARK_FRAG = /* glsl */ `
 uniform float uKind, uTime; in float vLife, vTurn; out vec4 fxColor;
 void main() {
   float m = 1.0 - smoothstep(0.25, 1.0, length(gl_PointCoord * 2.0 - 1.0));
   vec3 c = mix(vec3(0.9, 0.12, 0.01), vec3(3.2, 1.7, 0.3), smoothstep(0.15, 0.8, vLife));
-  if (uKind > 0.5) c = uKind < 1.5 ? vec3(1.3, 1.9, 2.4) : uKind > 3.5 ? vec3(2.8, 2.2, 0.8) : uKind > 2.5 ? vec3(1.1, 1.5, 1.75) : vec3(1.1);
+  if (uKind > 0.5) c = uKind < 1.5 ? vec3(1.3, 1.9, 2.4) : uKind > 3.5 ? vec3(2.8, 2.2, 0.8) : vec3(1.1);
   // frost throws snowflakes: six arms, turning, catching the light now and then
   if (uKind > 0.5 && uKind < 1.5) {
     vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x) + vTurn + uTime * (fract(vTurn * 0.61) - 0.5) * 5.0, s = abs(sin(a * 3.0)) * r;
@@ -518,7 +501,7 @@ void main() {
 }`;
 
 /** Dials: how the air behaves and how the flame is drawn. */
-export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, twist: 0.55, crest: 1.3, blastLife: 0.65, blastSmoke: 0.75, tint: 1, thick: 2.2, res: COARSE ? 0.42 : 0.5, step: COARSE ? 0.12 : 0.1 };
+export const LOOK = { swirl: 24, lift: 12, swell: 1.2, life: 0.85, speed: 2, rounds: COARSE ? 8 : 16, feed: 0.55, rough: 1.3, cut: 0.16, ink: 10, detail: 0.7, smoke: 0.9, twist: 0.55, crest: 1.3, blastLife: 0.65, blastSmoke: 0.75, tint: 1, thick: 2.2, res: COARSE ? 0.42 : 0.5, wet: COARSE ? 0.5 : 0.6, step: COARSE ? 0.12 : 0.1 };
 
 /** A nova or burst going off: where, how far it reaches, which way and how far to either side (rad; a nova's is pi), its runes. */
 export interface Blast { x: number; z: number; r: number; face: number; half: number; n: number }
@@ -572,6 +555,8 @@ export class FluidFlame {
   private idle = 1e9;
   private readonly mesh: THREE.Mesh;
   private readonly small = new THREE.Scene();
+  /** Water is drops that the air steers, and not the air's own density; made when water is first cast. */
+  private water: WaterDrops | null = null;
   private readonly pic = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
 
   constructor() {
@@ -623,17 +608,24 @@ export class FluidFlame {
   start(r: THREE.WebGLRenderer, b: Blast): void {
     const S = this.S, nova = b.half > 3, cell = nova ? Math.max(CELL, ((b.r * 1.15 + 0.8) * 2) / WIND.n.x) : CELL;
     // (a box that a bigger nova has just burned in stays as coarse as it is, or that fire would vanish)
-    if (this.idle >= REST || cell > S.uCell.value || (cell < S.uCell.value && this.sinceCast > 1.5)) { this.clear(r); S.uCell.value = cell; }
+    if (this.idle >= this.rest || cell > S.uCell.value || (cell < S.uCell.value && this.sinceCast > 1.5)) { this.clear(r); S.uCell.value = cell; }
     this.blast = b; this.blastAge = 0; this.idle = 0; S.uHot.value = (b.n - 1) / 4;
   }
 
   private pass(r: THREE.WebGLRenderer, name: string, to: RT): void { this.quad.material = this.mats[name]; r.setRenderTarget(to); this.quad.render(r); }
+
+  private makeWater(r: THREE.WebGLRenderer): WaterDrops {
+    const w = new WaterDrops(this.S, `${GRID}${HASH}${NOISE}${SCENE}`, COARSE ? 48 : 64, () => LOOK.wet);
+    w.mesh.renderOrder = this.group.children[0].renderOrder; this.group.add(w.mesh); w.clear(r);
+    return w;
+  }
 
   /** Empty air. */
   clear(r: THREE.WebGLRenderer): void {
     const keep = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha();
     r.setClearColor(0, 0);
     for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark]) { r.setRenderTarget(t); r.clear(true, false, false); }
+    this.water?.clear(r);
     r.setClearColor(col, a); r.setRenderTarget(keep);
     this.placed = false; this.fresh = true; this.idle = 1e9; this.blast = null;
   }
@@ -651,7 +643,7 @@ export class FluidFlame {
     const alight = kind === 'fire' && bodies.some((x) => x.burn), seeping = !!ground && (!!ground.at || alight || !!ground.emits?.length), fine = ground?.cell ?? CELL;
     if (seeping && !spray && !b && this.idle >= 1 && S.uCell.value !== fine) { this.clear(r); S.uCell.value = fine; }
     this.idle = spray || b || seeping ? 0 : this.idle + dt;
-    this.group.visible = this.idle < REST;
+    this.group.visible = this.idle < this.rest;
     if (!this.group.visible) { this.placed = false; return; }
     // a spray wants fine air again, once a big nova's fire has gone
     if (spray && !b && S.uCell.value !== CELL && this.sinceCast > 1.5) { this.clear(r); this.idle = 0; S.uCell.value = CELL; }
@@ -724,8 +716,8 @@ export class FluidFlame {
     // frost falls and creeps outward; steam swells, rises and hangs
     if (kind === 'frost') { S.uLift.value = -9; S.uLiftS.value = -5; S.uSwell.value = 0; S.uLife.value = 0.7; S.uSmoke.value = 0.9; }
     if (kind === 'steam') { S.uLift.value = 7; S.uLiftS.value = 3; S.uSwell.value = LOOK.swell * 1.2; S.uLife.value = 0.55; S.uSmoke.value = 0.6; }
-    // water keeps its shape, falls, and is gone soon after it lands
-    if (kind === 'water') { S.uLift.value = -16; S.uLiftS.value = 0; S.uSwell.value = 0; S.uLife.value = S.uJet.value ? 0.5 : 0.2; S.uSmoke.value = 0; S.uTwist.value = 0; S.uSpeed.value *= 1.6; S.uRough.value *= 0.5; }
+    // (water's drops weigh on the air no more than this: fluid-water.ts moves them)
+    if (kind === 'water') { S.uLift.value = S.uLiftS.value = S.uSwell.value = S.uTwist.value = 0; S.uSpeed.value *= 1.6; S.uRough.value *= 0.5; }
     if (kind === 'life') { S.uLift.value = 3; S.uLiftS.value = 1.5; S.uSwell.value = 0; S.uLife.value = S.uJet.value ? 1.0 : 0.45; S.uSmoke.value = 0.4; S.uTwist.value = LOOK.twist; if (spray) S.uHalf.value = Math.max(0.2, spray.half * 1.5); }
     S.uSmoke.value *= this.haze;
     const keep = r.getRenderTarget(), auto = r.autoClear;
@@ -738,11 +730,15 @@ export class FluidFlame {
     for (let k = 0; k < LOOK.rounds; k++) { S.tPress.value = this.press[0].texture; this.pass(r, 'press', this.press[1]); flip(this.press); }
     S.tPress.value = this.press[0].texture;
     this.pass(r, 'still', this.wind[1]); flip(this.wind); S.tWind.value = this.wind[0].texture;
-    S.uBack.value = -1; this.pass(r, 'carry', this.fwd);
-    S.tHeat.value = this.fwd.texture; S.uBack.value = 1; this.pass(r, 'carry', this.bwd);
-    S.tHeat.value = this.heat[0].texture; S.tFwd.value = this.fwd.texture; S.tBwd.value = this.bwd.texture;
-    this.pass(r, 'burn', this.heat[1]); flip(this.heat); S.tHeat.value = this.heat[0].texture;
-    S.tSpark.value = this.spark[0].texture; this.pass(r, 'spark', this.spark[1]); flip(this.spark); S.tSpark.value = this.spark[0].texture;
+    if (kind === 'water') { this.water ??= this.makeWater(r); this.water.move(r, 1 + 4 * hot); }
+    else {
+      S.uBack.value = -1; this.pass(r, 'carry', this.fwd);
+      S.tHeat.value = this.fwd.texture; S.uBack.value = 1; this.pass(r, 'carry', this.bwd);
+      S.tHeat.value = this.heat[0].texture; S.tFwd.value = this.fwd.texture; S.tBwd.value = this.bwd.texture;
+      this.pass(r, 'burn', this.heat[1]); flip(this.heat); S.tHeat.value = this.heat[0].texture;
+      S.tSpark.value = this.spark[0].texture; this.pass(r, 'spark', this.spark[1]); flip(this.spark); S.tSpark.value = this.spark[0].texture;
+    }
+    for (const m of this.group.children) m.visible = (m === this.water?.mesh) === (kind === 'water');
     r.setRenderTarget(keep); r.autoClear = auto;
     const D = this.draw;
     // what is drawn: the box round where the spray has lately been, so the empty rest of the grid costs no pixels
@@ -768,10 +764,13 @@ export class FluidFlame {
   haze = 1;
 
   /** Its place in the order the effects are drawn in. */
-  set layer(k: number) { this.group.children[0].renderOrder = k; }
+  set layer(k: number) { this.group.children[0].renderOrder = k; if (this.water) this.water.mesh.renderOrder = k; }
+
+  /** Seconds after letting go until the air is empty: water has fallen long before smoke has gone. */
+  private get rest(): number { return this.S.uKind.value === 3 ? 1.5 : REST; }
 
   /** Whether anything still burns, falls or hangs in the air. */
-  get busy(): boolean { return this.idle < REST || !!this.blast; }
+  get busy(): boolean { return this.idle < this.rest || !!this.blast; }
 
   /** Let go of everything in the air: the next cast starts in an empty box. */
   forget(): void { this.idle = 1e9; this.blast = null; this.placed = false; this.fresh = true; this.group.visible = false; this.sinceCast = 9; this.S.uCell.value = CELL; }
@@ -780,6 +779,6 @@ export class FluidFlame {
     for (const t of [...this.wind, ...this.press, ...this.heat, ...this.spark, this.curl, this.div, this.fwd, this.bwd, this.pic]) t.dispose();
     for (const m of Object.values(this.mats)) m.dispose();
     for (const o of [...this.group.children, this.mesh] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
-    this.mask.dispose(); this.quad.dispose();
+    this.mask.dispose(); this.quad.dispose(); this.water?.dispose();
   }
 }

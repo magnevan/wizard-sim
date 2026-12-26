@@ -17,4 +17,6 @@ topic: Maps and content
 
 **Rejected.** A fixed camping place on each road, which made the choice of where and when for you.
 
+**Since.** Its fire goes where you point, no longer where you stand: [placed by hand](2026-12-26-camp-by-hand.md).
+
 **Record.** [How it is built](../code/2026-12-26-a-camp-anywhere.md), [the direction for making camp](2026-12-26-make-camp.md).

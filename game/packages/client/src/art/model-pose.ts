@@ -100,6 +100,8 @@ export interface LivePose {
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
   reach?: readonly [left: number, right: number, up: number, wide?: number];
+  /** Sitting (0..1): the thighs swung up level ahead and the shins hanging, the feet a little apart. How low the body sits is its caller's. */
+  seated?: number;
   /** Ears with bones of their own (tools/sprites-3d/ears.py): how far they hang, and how far they are swept back (radians). */
   ears?: readonly [hang: number, back: number];
   /** The guard slung behind the shoulder (0..1): a two-handed weapon (the bow, the maul) leaves it on the back. By default 1 while the bow shoots. */
@@ -718,6 +720,21 @@ function reach(inst: Inst, left: number, right: number, up: number, wide = 0.6):
     }
   }
 }
+/** Sits it down (LivePose.seated): each thigh forward, each shin back down. */
+function seat(inst: Inst, k: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3());
+  for (const [side, out] of [['Left', 0.22], ['Right', -0.22]] as const) {
+    const joints = ['UpLeg', 'Leg', 'Foot'].map((n) => inst.root.getObjectByName(side + n));
+    if (!joints[0] || !joints[1] || !joints[2]) continue;
+    for (const n of [0, 1]) {
+      const to = new THREE.Vector3(n ? 0 : out, n ? -1 : -0.12, n ? 0.25 : 1).normalize().transformDirection(inst.body.matrixWorld);
+      joints[n]!.updateWorldMatrix(true, true);
+      const q = new THREE.Quaternion().setFromUnitVectors(at(joints[n + 1]!).sub(at(joints[n]!)).normalize(), to);
+      turnBone(joints[n]!, new THREE.Quaternion().slerp(q, k));
+    }
+  }
+}
 /** Turns the ears down and back (LivePose.ears). */
 function ears(inst: Inst, hang: number, back: number): void {
   inst.body.updateWorldMatrix(true, true);
@@ -799,6 +816,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.glance) glance(inst, p.glance);
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
+  if (p.seated) seat(inst, p.seated);
   if (p.ears) ears(inst, ...p.ears);
   const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);

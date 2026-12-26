@@ -39,7 +39,7 @@ export const WARD_CLICK = { held: 14, worn: 15 } as const;
 export const BIND_CLICK = 10;
 /** A click on a buff you wear, yours or a friend's: press0 is this and press1 its place on you + 1 (auras.ts aurasOn). */
 export const BUFF_CLICK = 11;
-/** The camp key, in place of a rune in press0: ask for a camp here, or say yes to one that somebody else asks for (night-camp.ts). */
+/** The camp key, or a click on the camp's panel, in place of two runes: press0 is this and press1 what it says (night-camp.ts CAMP_SAY). */
 export const CAMP_PRESS = 12;
 /** A click on one of the merchant's wares (merchant.ts), in place of two runes: press0 is this and press1 the ware's number + 1. */
 export const MERCHANT_CLICK = 13;

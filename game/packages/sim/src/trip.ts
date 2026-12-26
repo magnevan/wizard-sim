@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { daysShare, newNight, nightHands, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
+import { cameAt, daysShare, newNight, nightHands, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, ownDay, pressNight, tickNight } from './night-camp';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -550,13 +550,14 @@ function along(w: World): number {
   for (let n = Math.ceil(track.length / 2); n < track.length; n++) if (wizardNear(w, track[n].x, track[n].y) < 14) t.far[0] = Math.max(t.far[0], end);
   return t.far[0];
 }
-/** The hours of the road `w` is on. */
-const hoursOf = (w: World): readonly (readonly [number, number])[] => TRIP.hours[/^trip\d?$/.test(w.def.id) || markerOf(w.def, 'town') ? 0 : dealt(w.def.id, 'hours') % TRIP.hours.length];
+/** The hours of the road `w` is on; a day that didn't begin with the road is a prepared road's, so that it never goes back to a morning. */
+const hoursOf = (w: World): readonly (readonly [number, number])[] => TRIP.hours[ownDay(w) || /^trip\d?$/.test(w.def.id) || markerOf(w.def, 'town') ? 0 : dealt(w.def.id, 'hours') % TRIP.hours.length];
 function tickHour(w: World): void {
   const far = daysShare(w, along(w)), h = hoursOf(w);
   if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
+  due = Math.max(due, cameAt(w));
   // (back to the road's hour where a camp was left with nobody having slept: its evening goes again)
   const p = w.day!.pos;
   p[0] = p[0] > due ? Math.max(due, p[0] - 1 / T(TRIP.hourBack)) : Math.min(due, p[0] + 1 / T(TRIP.hourTakes));

@@ -285,7 +285,7 @@ for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push(
 objects.push(...flights);
 {
   const line = (id, pts, w, name) => objects.push({ id, kind: 'wear', name, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
-  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 4.6, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's old ruts", w: 2.1, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
+  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 5.2, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.3, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
   for (let i = 0, n = 0; i < track.length - 1; i += 60) line(`track-${n++}`, track.slice(i, i + 62), 1.9, 'the track');
   worn.forEach(([pts, w, name], n) => objects.push({ id: `worn-${n}`, kind: 'wear', name, w, pts: pts.map((p) => at(...p)) }));
 }

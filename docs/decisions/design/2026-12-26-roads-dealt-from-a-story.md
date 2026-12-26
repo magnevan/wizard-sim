@@ -13,7 +13,7 @@ What waits on each road isn't told here, because Magne wants to be surprised. It
 - **Some fights are on a slope**, with those above you shooting down.
 - **There is a way round.** Each road has a track across its big bend, with a place of its own on it.
 - **You may have friends there.** At some places soldiers fight beside you, or people come out when it is over.
-- **The road is worn into the meadow**, with a soft, wandering edge, instead of a strip laid on it.
+- **The road is a country road**, after the art direction's painting: brown earth worn into the meadow with a soft edge, two wheel ruts and grass holding on between them, in a drier meadow with fewer flowers than the academy's lawn (`grCountry` in `kit-ground.ts`; only scenes with a rut marked `lawn` have it).
 
 The menu and the checkpoints don't name what waits on the three new roads.
 

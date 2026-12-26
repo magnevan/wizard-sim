@@ -488,7 +488,7 @@ def wears(objs, G, nx, ny, err, label):
             err('wear-point', f"{label(o)}: its point ({off[0][0]},{off[0][1]}) is off the map", tuple(off[0][:2]), [o['id']]); continue
         pts = [[round(p[0] * G, 3), round(p[1] * G, 3)] for p in raw]
         out.append({'p': 'ground.wear', 'x': pts[0][0], 'y': pts[0][1], 'h': 0.0, 'rot': 0.0, 'pts': pts,
-                    'w': float(o.get('w', 1.2)), 'src': o['id']})
+                    'w': float(o.get('w', 1.2)), 'src': o['id'], **({'lawn': True} if o.get('lawn') else {})})
     return out
 
 
@@ -2436,7 +2436,7 @@ def compile_scene(sc):
     inst += pipes(kind('pipe'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += glyphs(kind('glyph'), floor_u, T, G, nx, ny, kind('setpiece') + kind('vignette'), err, label)
     inst += wears(kind('wear'), G, nx, ny, err, label)
-    inst += [dict(r, p='ground.rut') for r in wears([{'w': RUT_GAUGE, **o} for o in kind('rut')], G, nx, ny, err, label)]   # a wagon's two ruts along a road's middle (kit-ground.ts groundQuarry), w u apart
+    inst += [dict(r, p='ground.rut') for r in wears([{'w': RUT_GAUGE, **o} for o in kind('rut')], G, nx, ny, err, label)]   # a wagon's two ruts along a road's middle (kit-ground.ts groundQuarry), w u; `lawn`: a country road's, worn into the meadow (grCountry) apart
     inst += round_steps(kind('round-steps'), err, label, G)
     inst += tramples(kind('trample'), floor_u, T, G, nx, ny, err, label)
     inst += b_inst

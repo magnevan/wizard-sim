@@ -75,7 +75,7 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       marks(s, 'toll-from', [[36, 0], [46, 0]], 0);
       for (const q of [1, -1]) fence('toll', [3.4, 5.4, 7.4, 9.4, 11.4].map((o) => beside(s, (o % 2) * 0.3, o * q)), 'the stockade of the toll gate');
       bare(s, 9, [1, 3], [10, 3]);
-      things(s, [['spiked-barricade', -2.4, 3.6, 0.6], ['spiked-barricade', -2.4, -3.6, 0.6], ['cart', 10, 5.4, 1.4], ['crates', 12.4, 6.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 5, 9, 0.6], ['tent-canvas', 12, 10.6, 2.4, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
+      things(s, [['spiked-barricade', -2.4, 3.6, 0.6], ['spiked-barricade', -2.4, -3.6, 0.6], ['cart', 10, 5.4, 1.4], ['crates', 13.4, 7.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 5, 9, 0.6], ['tent-canvas', 12, 10.6, 2.4, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
     },
     callers(s) {
       mark('callers', s.x, s.y);
@@ -113,14 +113,14 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       things(s, [['cart', 0, 3.4, 1.3, { turn: 'S' }], ['barrel', 0.6, 5.6, 0.7], ['crates', 0, 7.2], ['bench', 0.4, 9.2, 1, { turn: 'E' }], ['straw-bales', 0, 11.4, 1.1], ['crates', 0, -3.2], ['cart', 0.4, -5.6, 1.3, { turn: 'S' }], ['barrel', 0, -8, 0.7], ['straw-bales', 0.4, -10, 1.1]]);
       things(s, [[3, 4.6], [3, 8.4], [3, -4.6], [3, -8.6]].map(([d, o]) => ['spiked-barricade', d, o, 0.6]));
       bare(s, 9, [-9, 2], [-2, 2]);
-      things(s, [['hook-lamp', -4, 5.6, 0.8], ['blankets', -8, 6, 0.9], ['camp-stool', -6.4, 4, 0.6], ['supply-table', -10.4, 5.4, 1.1]]);
+      things(s, [['hook-lamp', -4, 5.6, 0.8], ['blankets', -7.4, 7.4, 0.9], ['camp-stool', -6.4, 4, 0.6], ['supply-table', -10.4, 5.4, 1.1]]);
       marks(s, 'barricade-held', [[-1.8, 0.9], [-1.8, -1.2]]); marks(s, 'barricade', [[15, 1.5], [17, -1.5], [19, 3], [20, 0]]); marks(s, 'barricade-from', [[36, 0], [46, 0]], 0);
     },
     pickets(s) {
       mark('pickets', ...beside(s, 0, 0));
       marks(s, 'pickets', [[1, 0.8], [1.4, -2.4], [2, 3.6], [5, 0]]); marks(s, 'pickets-from', [[36, 0], [46, 0]], 0);
       bare(s, 8, [2, 5], [9, 5]);
-      things(s, [['quarry-block-long', -1, 4.6, 1.2], ['quarry-block-long', -1, -4.6, 1.2], ['quarry-block-cube', -1.4, 7, 0.9], ['standing-stone', -1, 9, 0.9], ['standing-stone', -1, -7, 0.9], ['tent-canvas', 9, 9.4, 2.4, { turn: 'S' }], ['tent-canvas', 14.6, 8, 2.4, { turn: 'S' }], ['supply-table', 5, 8, 1.1], ['hook-lamp', 11.6, 5, 0.8]]);
+      things(s, [['quarry-block-long', -1, 4.6, 1.2], ['quarry-block-long', -1, -4.6, 1.2], ['quarry-block-cube', -1.4, 7, 0.9], ['standing-stone', -1, 9, 0.9], ['standing-stone', -1, -8.6, 0.9], ['tent-canvas', 9, 9.4, 2.4, { turn: 'S' }], ['tent-canvas', 14.6, 8, 2.4, { turn: 'S' }], ['supply-table', 5, 8, 1.1], ['hook-lamp', 11.6, 5, 0.8]]);
     },
     haulers(s) {
       mark('haulers', ...beside(s, -6, 0));

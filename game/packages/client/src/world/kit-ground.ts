@@ -25,7 +25,7 @@ import { BANK } from './kit-steps';
 
 type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
-type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
+type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
   /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are); false:
    *  never (a seat or a lamp on a kept lawn: no dirt circle at its feet, walk-2026-12-18b gap 8) */
@@ -64,6 +64,8 @@ export const GROUND_U = {
   grBsJ: { value: new Array(56).fill(2) as number[] },
   /** a mood's lusher grass (mood.ts Mood.lush): 0 the lawn as painted, 1 greener and more saturated */
   grLush: { value: 0 },
+  /** 1 in a scene whose road is a country one (a `ground.rut` marked `lawn`): brown earth with two ruts, and a drier, plainer meadow. */
+  grCountry: { value: 0 },
   /** flowers: the blossom sheet (foliage-blossoms.png) and a second map per cell: how much a flowering plant spills
    * its blossoms into the grass round it (A) and their colour (RGB) */
   grBloom: { value: null as THREE.Texture | null }, grBloomOn: { value: 0 },
@@ -644,8 +646,25 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const c = parseInt(PALETTES[n as keyof typeof PALETTES][5].slice(1), 16);
     GROUND_U.grFlwPal.value[i].set((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
   });
+  // a country road's ruts in the lawn: how deep in one each cell is (B), and the grassy ridge between them (A, 1 where there is none)
+  const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6);
+  GROUND_U.grCountry.value = country.length ? 1 : 0;
+  for (const it of country) {
+    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0];
+    for (let s = 0; s + 1 < mid.length; s++) {
+      const a = mid[s], b = mid[s + 1], reach = g / 2 + 1.2;
+      const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
+      const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * nx + i, d = segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b);
+        // (from the middle line's nearest point: its other stretches lie a rut's breadth away too)
+        if (d >= dMid[q]) continue;
+        dMid[q] = d; rutIn[q] = 1 - smooth(0.15, 0.75, Math.abs(d - g / 2)); ridge[q] = 1 - smooth(0.25, 0.85, d);
+      }
+    }
+  }
   const fpx = new Uint8Array(N * 4);
-  for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 3] = 255; }
+  for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 2] = Math.round(rutIn[q] * 255); fpx[q * 4 + 3] = Math.round((1 - ridge[q]) * 255); }
   // a fight ground (groundArena): how far each of its cells is from the lawn (the dirt map's A, where a lawn has its bare
   // patches: both are 0 along the edge, so the filtered map blends cleanly there), and lanes worn in from each way onto
   // it (R, as the lawn's worn paths) (why: code/2026-12-17-fight-grounds)
@@ -756,7 +775,7 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grLush, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
+uniform float grLush, grCountry, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -1224,6 +1243,9 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   vec4 dt = grDirtAt(p);
   float edgeN = (lwN(p * 1.3) - 0.5) * 0.55 + (lwN(p * 4.1 + 7.0) - 0.5) * 0.3 + (tA.x - 0.5) * 0.2;
   float wn = max(s.r, dt.a * 0.92) + edgeN;
+  // a country road: two ruts, and grass holding on between them, here and there worn through
+  vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(p, 2.0).ba : vec2(0.0, 1.0);
+  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.65 + 0.6 * lwN(p * 0.35 + 61.0));
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
@@ -1281,7 +1303,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #ifdef GR_NO_FLOWERS
     open = 0.0;
     #endif
-    vec4 fw = grFlowers(p, 0.45, 0.3, (drift * 0.5 + 0.022) * open, wc, 23.0);
+    vec4 fw = grFlowers(p, 0.45, 0.3, (drift * 0.5 + 0.022) * open * (1.0 - 0.75 * grCountry), wc, 23.0);
     vec4 fs = grOn > 0.5 ? grSpillAt(p) : vec4(0.0);
     vec4 sp = grFlowers(p, 0.3, 0.3, fs.r * 0.35 * (1.0 - bare) * GR_SPILL, grFlwPal[int(fs.g * 7.0 + 0.5)], 37.0);
     // grass in front of the blossoms in longer grass, so they read as in it, not stuck on it
@@ -1315,10 +1337,12 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     earth *= 1.0 - 0.28 * (1.0 - smoothstep(0.42, 0.62, wn)) * pathy;               // the lip, damp under the grass
     vec3 cl = grStones(p, 0.3, 0.55 * (1.0 - core) * pathy, 0.075, 53.0, 0.4);      // clods and lumps at its sides
     earth *= cl.x; earth = mix(earth, earth * (0.95 + 0.25 * cl.z), cl.y);
-    vec3 rk = grStones(p, 0.85, 0.55 * pathy, 0.2, 41.0, 0.6);                       // rocks and flat stones
+    vec3 rk = grStones(p, 0.85, (0.55 - 0.42 * grCountry) * pathy, 0.2, 41.0, 0.6);                       // rocks and flat stones
     earth *= rk.x;
     earth = mix(earth, mix(vec3(0.6, 0.58, 0.54), vec3(0.66, 0.56, 0.44), lwH(floor(p / 0.85) + 43.0)) * (0.7 + 0.3 * lwH(floor(p / 0.85) + 41.0)) * rk.z, rk.y);
   }
+  // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
+  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(0.95, 0.36, rut.x * (1.0 - 0.3 * lwN(p * 1.7 + 11.0)));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
@@ -1329,7 +1353,8 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   #endif
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
   // cool leaf shade blue-green, not olive), the bare earth left alone
-  if (grLush > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * grLush) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), grLush);
+  float lush_ = grLush * (1.0 - 0.6 * grCountry);
+  if (lush_ > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * lush_) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), lush_);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;

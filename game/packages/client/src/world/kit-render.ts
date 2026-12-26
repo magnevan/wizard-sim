@@ -2814,6 +2814,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     // (a bare ramp's side is a grassy bank, leaning out to its foot)
     const lean = (t: number): number => cOut + (it.bare ? sg * (BANK_LEAN * Math.max(0, top(t) - h.floor)) / m : 0);
     if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(lean(ts[k]), ts[k], z0), P(lean(ts[k + 1]), ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
+    // (its brim laps over the slab, whose edge would show as a crack)
+    if (h.kind === 'drop' && it.bare) for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut - sg * 0.35, ts[k], top(ts[k]) + 0.002), P(cOut - sg * 0.35, ts[k + 1], top(ts[k + 1]) + 0.002), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: [0, 0, 1] });
     if (h.kind !== 'bank') wall.push({ pts: [P(c0, tStart, z0), P(c1, tStart, z0), P(c1, tStart, top(0)), P(c0, tStart, top(0))], out: up3 });
     // against a rising wall: the strip's top, flush under the paving, so no gap shows down into it where the wall's end
     // stops short of the ramp's head (masonry runs cut on the head's line: HEAD_ENDS)
@@ -2878,7 +2880,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       const mesh = new THREE.Mesh(geometry(lift), mat);
       // (a bank is lit nearly as the open ground it runs out into, or its grass comes out another colour)
       if (it.bare && faces === wall) { const n = mesh.geometry.getAttribute('normal'); for (let q = 0; q < n.count; q++) { const v = new THREE.Vector3(n.getX(q) * 0.25, 1, n.getZ(q) * 0.25).normalize(); n.setXYZ(q, v.x, v.y, v.z); } }
-      mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = !(it.bare && faces === wall); mesh.receiveShadow = true;
       g.add(mesh);
     }
   });

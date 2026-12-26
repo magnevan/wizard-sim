@@ -1429,7 +1429,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #ifndef GR_CARD
     if (grBn > 3.5) {
       // wet earth is dark, and in the worst of it water stands and holds the sky
-      float dm = grBand(p, 4.0).r + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, grBand(p, 4.0).r), mud = smoothstep(0.15, 0.75, dm) * bare;
+      float dm = grBand(p, 4.0).r + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, grBand(p, 4.0).r), mud = smoothstep(0.15, 0.75, dm) * bare * (1.0 - 0.55 * smoothstep(0.75, 1.15, wn));   // (a trodden line is packed hard: drier and paler than its sides)
       c *= mix(vec3(1.0), vec3(0.44, 0.38, 0.34), mud);
       c = mix(c, vec3(0.055, 0.062, 0.075), smoothstep(0.86, 0.92, dm + (lwN(p * 1.1 + 6.0) - 0.5) * 0.3) * bare * 0.85);
       // settled: moss where it stays wet and shaded, and the leaves over both

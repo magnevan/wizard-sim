@@ -61,6 +61,7 @@ const { ROOT, launchChrome, startPreview } = await import('./serve.mjs');
 const STATIONS = {
   district: { shot: 'district', at: { 'start court': [342, 168], court: [310, 310], gorge: [520, 108], cliff: [90, 262], 'infirmary bend': [570, 244], 'harbor stair': [162, 291] } },
   opening: { shot: 'opening-start', at: { 'start court': [342, 168], 'main gate': [412, 252], 'guards yard': [426, 243], road: [572, 262], battery: [605, 114], 'drill yard': [226, 182], 'gorge bridge': [531.4, 108.8] } },
+  trip: { shot: 'trip', sim: true, at: { village: [-264, -9], 'dark town': [-7, -54], camp: [176, 20], wood: [-190, -38] } },   // (a generated road: no budget, for comparing two looks of it with --query)
   court: { shot: 'plaza', at: { plaza: [141.5, 135.5], hall: [147, 44] } },
 };
 const COUNTS = ['walked', 'updated', 'calls', 'tris'];

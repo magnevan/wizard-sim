@@ -8,7 +8,7 @@
  *   leaves come down round the trees, blow downwind and stay where the air is still: behind walls, against stones, in hollows
  *   moss   grows where it stays wet and shaded and nobody walks
  * Nothing here moves the floor anybody stands on: the ground's own rise and fall is only drawn, as light on it.
- * why: docs/decisions/code/2026-12-26-land-that-settles.md
+ * why: code/2026-12-26-land-that-settles
  */
 import fs from 'node:fs';
 import path from 'node:path';

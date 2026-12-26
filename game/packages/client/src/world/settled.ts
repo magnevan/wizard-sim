@@ -4,7 +4,7 @@
  * (kit-ground.ts buildGround) takes it in: worn earth and long grass into the maps it has, and the ground's rise and fall,
  * the leaves, the moss and the damp as two more bands. What stands there takes the ground's colour at its foot (SETTLED_FEET).
  * The floor anybody stands on stays level: the rise and fall is only how the light falls on it.
- * why: docs/decisions/code/2026-12-26-land-that-settles.md
+ * why: code/2026-12-26-land-that-settles
  */
 import { optOn } from '../dev-options';
 

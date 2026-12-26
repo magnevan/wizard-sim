@@ -24,6 +24,7 @@ declare -A OPTS=(
   [necromancer]="--prop=$P:shovel@RightHand --prop=$P:grave-lantern@LeftHand --height=1.82" [dead-knight]="--prop=$P:chipped-sword@RightHand --height=1.82"
   # the infirmary's people, about the wizard's height (export.sh only: no baked sheets)
   [nurse]="--height=1.2" [guard]="--height=1.3 --fists=Right:1.2 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
+  [horse]="--height=1.6 --hips=hips --track=head"   # the travelling merchant's (export.sh only)
   # (two of them bring what they fought with to the freed well; hidden unless the game asks, view3d/patients.ts)
   [wounded]="--height=1.28 --prop=$P:soldier-bow@Spine02 --show=none" [wounded2]="--height=1.22 --prop=$P:soldier-shield@LeftForeArm --show=none"
 )

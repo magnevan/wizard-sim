@@ -51,6 +51,8 @@ export const TAKES = {
   'sp-nova-earth': [1.0, 1.06, 0.94],
   'sp-nova-fire': [0.95, 1.19, 0.86],
   'sp-nova-fire-big': [0.86, 1.14],
+  'sp-nova-ice': [1.13, 0.92, 1.12, 0.83],
+  'sp-nova-ice-big': [1.13, 0.87],
   'sp-nova-lightning': [1.02, 1.1, 0.88],
   'sp-nova-shield': [0.94, 1.06],
   'sp-nova-sigil': [0.94, 1.06],

@@ -85,6 +85,9 @@ export class PackPanel {
   private told: ItemId = KEPT[0].id;
   private world: World | null = null;
   private seat = 0;
+  /** The room and the sim time last shown: a new room, or time gone back further than a rollback does, is a new game. */
+  private def: World['def'] | null = null;
+  private seen = 0;
   private purse = -1;
   private gained = 0;
   private gainT = -1;
@@ -118,8 +121,8 @@ export class PackPanel {
 
   /** One frame, at t (sim s). */
   update(w: World, seat: number, t: number): void {
-    if (w !== this.world) { this.purse = -1; this.gainT = -1; this.gained = 0; this.open = ''; }
-    this.world = w; this.seat = seat;
+    if (w !== this.world || w.def !== this.def || t < this.seen - 1) { this.purse = -1; this.gainT = -1; this.gained = 0; this.open = ''; }
+    this.world = w; this.def = w.def; this.seat = seat; this.seen = t;
     if (!w.pack || (this.open === 'shop' && !byMerchant(w, seat))) this.open = '';
     this.purseLine(w, t);
     const has = w.pack && this.open ? ITEMS.map((it) => packHas(w, it.id)).join() : '', key = this.open && `${this.open}|${has}|${this.told}`;

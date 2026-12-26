@@ -5,6 +5,7 @@
  * Each frame touches only the cells that are lit or were a frame ago, never the bay's.
  */
 import * as THREE from 'three';
+import type { Glow } from './fx/lights';
 import { ICE, ICE_PHASE, IS, KIND, LAND, MAX_SEATS, SURF, T, afloat, dunkLeft, gustFront, gustTell, workAdd, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { sceneX, sceneZ } from './scene-map';
@@ -124,9 +125,9 @@ export class IceView {
   private wall: THREE.Mesh;
   private trail: THREE.Mesh;
   private crystal = new THREE.MeshStandardMaterial({ color: 0x9fe6ff, roughness: 0.2, flatShading: true, emissive: 0x3f9fc4 });
-  private light = new THREE.PointLight(0x9fe6ff, 0, 18, 1.4);
+  private lightAt = new THREE.Vector3();
 
-  constructor(parent: THREE.Object3D, w: World) {
+  constructor(parent: THREE.Object3D, w: World, private readonly glow: Glow) {
     const d = w.dims, px = new Uint8Array(d.gw * d.gh * 4);
     this.cells = new THREE.DataTexture(px, d.gw, d.gh, THREE.RGBAFormat);
     this.cells.magFilter = this.cells.minFilter = THREE.LinearFilter;
@@ -172,8 +173,8 @@ export class IceView {
     box(bx - 3.6, by + 1, 0, 3.6, 4.6, 5, block); box(bx + 3.6, by + 1, 0, 3.6, 4.6, 5, block); box(bx, by + 1, 3.5, 3.7, 1.1, 5, block); box(bx, by + 0.2, 0, 3.6, 3.5, 2, dark);
     const gem = this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75).scale(1, 1.7, 1), this.crystal);
     gem.position.set(sceneX(ICE.crystal[0]), 1.5, sceneZ(ICE.crystal[1] - 0.6));
-    this.light.position.set(sceneX(bx), 2, sceneZ(by + 4));
-    this.group.add(gem, this.light);
+    this.lightAt.set(sceneX(bx), 2, sceneZ(by + 4));
+    this.group.add(gem);
     // its shutters, drawn back beside the doorway until somebody hauls them to
     for (const side of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.4, 0.25).translate(0, 1.7, sceneZ(by + 3.7)), stone(0x5b4a38)); m.castShadow = true; m.userData.side = side; m.userData.x = sceneX(bx); this.shutters.push(m); this.group.add(m); }
     const [qx0, qy0, qx1, qy1] = LAND[0];
@@ -221,7 +222,7 @@ export class IceView {
     for (const m of this.shutters) m.position.x = m.userData.x + m.userData.side * (2.8 - 1.9 * Math.min(1, shut));
     this.gem.scale.setScalar(1 - 0.5 * warm);
     this.crystal.emissive.setHex(0x3f9fc4).lerp(EMBER, wild ? warm * 0.8 : 0);
-    this.light.intensity = quiet ? 6 : 12 + 70 * tell;
+    this.glow(this.lightAt, 0x9fe6ff, quiet ? 6 : 12 + 70 * tell, 18, 1.4);
     this.crystal.emissiveIntensity = quiet ? 0.5 : 0.8 + 2 * tell;
     // before it comes, the doorway fills with white; then it goes out over the bay
     const r = front ? Math.max(3, run) : 1.5 + 4 * tell, k = front ? Math.max(0, 1 - run / 75) : tell;

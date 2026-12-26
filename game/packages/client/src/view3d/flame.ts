@@ -7,6 +7,7 @@
  * In the opening (the same fight at its dark pylon) the ditch is the map's gully, and the cart rolls onto the road as the glass comes.
  */
 import * as THREE from 'three';
+import type { Glow } from './fx/lights';
 import { modelLoader } from '../world/gltf';
 import { CART, FLAME, FLAME_PHASE, cartComing, flameOn, guardSits, hauling, KIND, type FlameSite, flameSite, FTAG, FS, FW, MAX_WALLS, T, WALL, archerShare, arrowsOf, muzzled, shelter, stamping, trailFires, warnTicks, type World } from '@wizard-sim/sim';
 import { arrowGeometry } from './fx/arrows';
@@ -119,6 +120,8 @@ function beside(w: World, i: number, x: number, y: number, now: number): BodyFx 
 
 /** u the wall's light jolts the cart as it breaks against it, and how wide its flash is. */
 const JOLT = 0.22, FLASH = 6.5;
+/** u over the road the burning cart's light hangs. */
+const LIGHT_UP = new THREE.Vector3(0, 2, 0);
 /** The burst's picture: a hot core, a soft halo and uneven rays. */
 const burstTex = canvasTex(128, 128, (x) => {
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -144,7 +147,7 @@ export class FlameView {
   private fill: THREE.Mesh;
   /** Where the wall's light breaks against the cart (glass-try.ts). */
   private flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: burstTex, color: new THREE.Color(0xffd58a).multiplyScalar(2.4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
-  private light = new THREE.PointLight(0xff7a20, 0, 16, 1.4);
+  private lightAt = new THREE.Vector3();
   private well: ShieldWell;
   private zone: THREE.Mesh[] = [];
   /** The archers' shares of the ground, west to east: the outer two fade out at the stretch's ends. */
@@ -158,7 +161,7 @@ export class FlameView {
   private arrows: THREE.InstancedMesh;
   private ropes: THREE.Mesh[] = [];
 
-  constructor(parent: THREE.Object3D, fx: THREE.Object3D, readonly site: FlameSite) {
+  constructor(parent: THREE.Object3D, fx: THREE.Object3D, readonly site: FlameSite, private readonly glow: Glow) {
     for (const slug of FLAME_MODELS) model(slug); // on their way before anybody can mend the well
     const w = CART[1] - CART[0];
     loadCart((m) => {
@@ -181,8 +184,7 @@ export class FlameView {
     mark.position.set(-BAR / 2 - 0.55, 0.15, 0);
     this.bar.add(back, this.fill, mark);
     this.bar.position.set(0, 5.4, 0);
-    this.light.position.y = 2;
-    this.cart.add(this.trunks, this.bar, this.light);
+    this.cart.add(this.trunks, this.bar);
 
     this.well = new ShieldWell(fx, site.pylon - site.well[0], FLAME.lineY - site.well[1]);
 
@@ -255,8 +257,7 @@ export class FlameView {
       this.burn.count = FIRES.length;
     }
     else this.trail(w, t, world);
-    this.light.position.z = this.trunks.position.z;
-    this.light.intensity = lit ? (stamped ? 5 : 16 + 3 * Math.sin(t * 13)) * (left || 1) : 0;
+    if (lit) this.glow(this.lightAt.copy(this.cart.position).add(LIGHT_UP).setZ(this.cart.position.z + this.trunks.position.z), 0xff7a20, (stamped ? 5 : 16 + 3 * Math.sin(t * 13)) * (left || 1), 16, 1.4);
     this.bar.visible = burned > 0 && burned < 1;
     this.fill.scale.x = Math.max(0.001, BAR * burned);
 

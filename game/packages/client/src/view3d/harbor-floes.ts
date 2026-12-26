@@ -1,11 +1,11 @@
 /**
  * The goblins' ice floes in the harbor's last fight, drawn (sim floes.ts): three ragged slabs that ride the sea, lift at the
- * quay with the wave that brings them in and go under once they are empty; and the goblins on them held at the ice's height,
+ * quay with the wave that brings them in and go under once they are empty; under Fire they shrink, lose their snow and shine wet, and heel over as they go down with everybody aboard; and the goblins on them held at the ice's height,
  * shaking their weapons at a wizard they can't reach, and in the air as they jump ashore or on to somebody's ice. All of it is read from w.floes, so a rollback needs nothing undone, and nothing is in
- * the scene while no floe is there. why: design/2026-12-24-the-fight-comes-back-to-the-quay
+ * the scene while no floe is there. why: design/2026-12-24-the-fight-comes-back-to-the-quay, design/2026-12-26-fire-melts-the-floes
  */
 import * as THREE from 'three';
-import { ARCH, FLOES, FLOE_PHASE, braces, byStore, floeAt, floePhase, floeSize, floeSunk, jumping, rides, rousedBy, type World } from '@wizard-sim/sim';
+import { ARCH, FLOES, FLOE_PHASE, braces, byStore, floeAt, floeBroke, floePhase, floeSize, floeSunk, jumping, rides, rousedBy, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { hash } from './fx/math';
 import { CRACKS } from './ice';
@@ -14,6 +14,8 @@ import { sceneX, sceneZ } from './scene-map';
 
 /** How high a floe's top lies over the calm sea, u, how thick it is, how far it bobs, and how high a jump goes. */
 const TOP = 0.42, THICK = 1.5, BOB = 0.1, HIGH = 1.3;
+/** One that Fire broke: u deeper that it goes, so that a brute's head goes under too, and how far it heels over, radians. The share of its thickness a floe loses as it melts, which its shader reads how wet it is from. */
+const DEEPER = 1.4, HEELS = 0.5, THINS = 0.35;
 /** Points round a floe's rim. */
 const RIM = 19;
 /** Weapons shaken at a wizard out of reach: the blow's clip from the weapon drawn back to it raised, s, there and back this often a second, and u they hop with it. */
@@ -21,13 +23,14 @@ const SHAKE = { goblin: { move: 'attack0', from: 0.2, to: 0.45 }, brute: { move:
 
 /** A floe's ice, in the colours of the bay's sheet that it broke off (harbor.ts), far bluer than they are to look: the golden light turns white to cream. vAt: where on the floe, u, and how far up its side (1: the top). */
 const SKIN = /* glsl */`
-varying vec3 vAt;
+varying vec3 vAt; varying float vMelt;
 ${CRACKS}
 vec3 skin(vec3 a) {
   vec2 p = a.xy; float n = vnoise(p * .9) * .6 + vnoise(p * 2.6) * .4;
   vec3 ice = mix(vec3(.05, .20, .50), vec3(.20, .44, .86), smoothstep(.25, .75, n));
   ice = mix(ice, vec3(.42, .70, 1.10), (1. - smoothstep(.0, .035, cracks(p * .38 + 3.))) * .8);
-  float snow = smoothstep(.42, .60, vnoise(p * .75 + 9.) * .7 + vnoise(p * 3.1) * .3);
+  float snow = smoothstep(.42 + .5 * vMelt, .60 + .5 * vMelt, vnoise(p * .75 + 9.) * .7 + vnoise(p * 3.1) * .3);
+  ice = mix(ice, mix(vec3(.02, .22, .50), vec3(.10, .50, .92), n), vMelt * .8);
   vec3 top = mix(ice, vec3(.50, .72, 1.06), snow * .85);
   vec3 side = mix(vec3(.02, .16, .34), vec3(.22, .52, .95), smoothstep(.1, .95, a.z)) * (.8 + .4 * vnoise(vec2(p.x + p.y, a.z * 2.) * 3.));
   return mix(side, top, smoothstep(.93, .99, a.z));
@@ -58,7 +61,7 @@ function slab(k: number): THREE.BufferGeometry {
 }
 
 /** How far a floe's top is over the calm sea now, u: it bobs, and goes under in the end. */
-const rides0 = (w: World, k: number, t: number, alpha: number): number => TOP + BOB * Math.sin(t * 1.5 + k * 2.1) + 0.5 * BOB * Math.sin(t * 2.7 + k) - (THICK + TOP) * floeSunk(w, k, alpha) ** 2;
+const rides0 = (w: World, k: number, t: number, alpha: number): number => TOP * (1 - 0.5 * w.floes!.melt[k]) + BOB * Math.sin(t * 1.5 + k * 2.1) + 0.5 * BOB * Math.sin(t * 2.7 + k) - (THICK + TOP + (floeBroke(w, k) ? DEEPER : 0)) * floeSunk(w, k, alpha) ** 2;
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -69,8 +72,8 @@ export class FloesView {
   constructor(private parent: THREE.Object3D) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.55, flatShading: true });
     mat.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aUp; varying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat nth = floor(aUp * .5 + .001); vAt = vec3(position.xz * length(modelMatrix[0].xyz) + nth * 11., aUp - nth * 2.);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SKIN}`).replace('#include <color_fragment>', '#include <color_fragment>\nvec3 own = skin(vAt); diffuseColor.rgb = own * vec3(.34, .5, .72);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += own * .5;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aUp; varying vec3 vAt; varying float vMelt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvMelt = clamp((1. - length(modelMatrix[1].xyz) / ${(THICK * 1.2).toFixed(3)}) / ${THINS.toFixed(3)}, 0., 1.);\nfloat nth = floor(aUp * .5 + .001); vAt = vec3(position.xz * length(modelMatrix[0].xyz) + nth * 11., aUp - nth * 2.);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${SKIN}`).replace('#include <color_fragment>', '#include <color_fragment>\nvec3 own = skin(vAt); diffuseColor.rgb = own * vec3(.34, .5, .72);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, vMelt);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += own * .5;');
     };
     this.slabs = FLOES.lands.map((_, k) => { const m = new THREE.Mesh(slab(k), mat); m.castShadow = m.receiveShadow = true; this.group.add(m); return m; });
   }
@@ -84,10 +87,10 @@ export class FloesView {
       m.visible = !!p;
       if (!p) return;
       any = true;
-      const size = floeSize(w, k);
+      const size = floeSize(w, k), sunk = floeSunk(w, k, alpha), heel = floeBroke(w, k) ? HEELS : 0.3;
       m.position.set(sceneX(ox + p[0]), sea + rides0(w, k, t, alpha), sceneZ(oy + p[1]));
-      m.scale.set(size * 1.12, THICK * 1.2, size * 1.12);
-      m.rotation.set(0.035 * Math.sin(t * 1.3 + k), k * 2.4, 0.035 * Math.sin(t * 1.7 + k * 1.9) + 0.3 * floeSunk(w, k, alpha));
+      m.scale.set(size * 1.12, THICK * 1.2 * (1 - THINS * w.floes!.melt[k]), size * 1.12);
+      m.rotation.set(0.035 * Math.sin(t * 1.3 + k), k * 2.4, 0.035 * Math.sin(t * 1.7 + k * 1.9) + heel * sunk);
     });
     if (any && !this.group.parent) this.parent.add(this.group); else if (!any) this.hide();
   }

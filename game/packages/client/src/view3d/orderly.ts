@@ -8,6 +8,7 @@
  * She is no body, so she is posed here (as townsfolk.ts poses the scenery people). All of it is read from w.drum.
  */
 import * as THREE from 'three';
+import type { Glow } from './fx/lights';
 import { DRUM_PHASE, DS, KIND, MAX_SEATS, ORDERLY, ORDERLY_LEAD, leadBody, T, drumAt, drumOver, lampSpent, nearestSeat, orderlyAt, orderlyLight, orderlyPlace, practiceDrum, speakingFor, type OrderlyPlace, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
@@ -38,19 +39,18 @@ export class OrderlyView {
   private last = 0;
   private disc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private edge: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  private glow = new THREE.PointLight(LIGHT, 0, 9, 1.5);
+  private lightAt = new THREE.Vector3();
   private lamp = tag(new THREE.Group(), 'bodies');
   private glass = new THREE.MeshBasicMaterial({ color: LIGHT });
   private hand: THREE.Object3D | null = null;
   private lines: { beam: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }[] = [];
 
-  constructor(parent: THREE.Object3D) {
+  constructor(parent: THREE.Object3D, private readonly glow: Glow) {
     const mat = (opacity: number) => new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true, opacity, depthWrite: false });
     this.disc = new THREE.Mesh(new THREE.CircleGeometry(ORDERLY.reach, 56).rotateX(-Math.PI / 2), mat(0.2));
     this.edge = new THREE.Mesh(new THREE.RingGeometry(ORDERLY.reach - 0.12, ORDERLY.reach, 72).rotateX(-Math.PI / 2), mat(0.8));
     this.disc.position.y = 0.05;
     this.edge.position.y = 0.06;
-    this.glow.position.y = 1.2;
     this.holder.scale.setScalar(BODY_SCALE);
     const brass = new THREE.MeshLambertMaterial({ color: 0x9a7434 }), part = (g: THREE.BufferGeometry, y: number, m: THREE.Material) => {
       const o = new THREE.Mesh(g, m);
@@ -63,7 +63,7 @@ export class OrderlyView {
     part(new THREE.CylinderGeometry(0.06, 0.18, 0.09, 10), 0.375, brass);
     part(new THREE.TorusGeometry(0.075, 0.014, 6, 14), 0.48, brass);
     this.lamp.scale.setScalar(LAMP);
-    this.group.add(this.disc, this.edge, this.glow, this.holder, this.lamp);
+    this.group.add(this.disc, this.edge, this.holder, this.lamp);
     for (let i = 0; i < MAX_SEATS; i++) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 0.14, 0.14).translate(0.5, 0, 0), mat(1));
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.05, 40).rotateX(-Math.PI / 2), mat(1));
@@ -84,7 +84,6 @@ export class OrderlyView {
     // once she leads the way down she is a body of her own (guide.ts)
     this.group.visible = !!d && (practiceDrum(w) || leadBody(w, ORDERLY_LEAD) < 0);
     if (!d || !this.group.visible) return;
-    this.glow.visible = practiceDrum(w); // as the drum's (view3d/drum.ts)
     const [ox, oy] = orderlyAt(w), [cx, cy] = drumAt(w), light = orderlyLight(w), lit = light > 0, k = 0.45 + 0.55 * light, t = now / 1000;
     this.group.position.copy(ground(ox, oy));
     const at = orderlyPlace(w), moved = at.gone > 0, phase = d.state[DS.phase], age = d.state[DS.t] / 60;
@@ -93,7 +92,7 @@ export class OrderlyView {
     this.disc.visible = this.edge.visible = this.shown > 0;
     this.disc.material.opacity = this.shown * k * (0.18 + 0.03 * Math.sin(t * 2));
     this.edge.material.opacity = this.shown * 0.8 * k;
-    this.glow.intensity = moved ? 0 : 3 * light; // green on the ground always means it heals
+    if (practiceDrum(w) && !moved) this.glow(this.lightAt.copy(this.group.position).setY(this.group.position.y + 1.2), LIGHT, 3 * light, 9, 1.5); // green on the ground always means it heals
 
     const b = w.bodies;
     // she watches the drum, and looks to the nearest wizard while she speaks

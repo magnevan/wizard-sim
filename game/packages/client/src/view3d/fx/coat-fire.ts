@@ -595,8 +595,7 @@ vec4 decal(vec3 wp) {
 // ---- the crest's fire: one continuous ribbon of flame standing along the crest -----------------------------------
 
 /**
- * A vertical sheet along every segment from just under the crest to well above it, coloured like the Burning sheath
- * (fire-body.ts): the painted flow and two noises scrolling up fast, eroded by a threshold that climbs with height, so
+ * A vertical sheet along every segment from just under the crest to well above it, coloured like the Burning sheath: the painted flow and two noises scrolling up fast, eroded by a threshold that climbs with height, so
  * tongues are born and torn off by the noise itself; nothing appears or scales.
  */
 const RIBBON_VERT = /* glsl */ `

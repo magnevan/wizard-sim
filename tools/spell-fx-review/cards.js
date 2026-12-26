@@ -114,7 +114,7 @@ window.CARDS = [
   "el": "water",
   "date": "2026-11-30",
   "title": "Water: the card",
-  "lead": "What flows and fills. Files: fire.ts element water and water-sheet.ts (the spray), water.ts (the Splash ring, burst, Douse, Rain), art/model-pose.ts wet (Wet).",
+  "lead": "What flows and fills. Files: fluid-water.ts (the spray), water.ts (the Splash ring, burst, Douse, Rain), art/model-pose.ts wet (Wet).",
   "sections": [
    {
     "title": "Its casts",

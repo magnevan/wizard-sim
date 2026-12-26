@@ -19,7 +19,7 @@ Record: [the plan](../explorations/2026-11-25-port-3d-plan.md) (decisions, heigh
     - Arcane beam, crisp (`fx/arcane.ts`, `fx/beam-strip.ts`): closest to its concept; impact a or b is the open question.
     - Cold ring, crisp and toned down (`fx/cold.ts`, the reusable `fx/nova-ring.ts`): may now be too quiet in the court.
     - Earth rock sized by runes (`fx/earth*.ts`, `rock-mesh.ts`, `dust-mesh.ts`): rock, chips and cracks work; the dust is flat, like stains.
-    - Fire (`fx/fire-body.ts`, `fire-floor.ts`): one mesh now, but reads as pale cloth, not fire ([record](../explorations/2026-11-25-spell-concepts-fire.md)). Recommended: hand to the effects thread with one job, a painted flame texture moving through the mesh.
+    - Fire (`fx/fire-floor.ts`; the body has been the fluid's since 2026-12-26): one mesh now, but reads as pale cloth, not fire ([record](../explorations/2026-11-25-spell-concepts-fire.md)). Recommended: hand to the effects thread with one job, a painted flame texture moving through the mesh.
   - Then the spell-look guide and every other family: in [spell effects in 3D](spell-effects-3d.md).
 - No art for the practice ground: it's a temporary space and keeps placeholder dummies (the user, 2026-11-25). Practice dummies and the straw goblin get made with the yard ([opening thread](opening.md)).
 - [ ] Later: a profiling pass on the user's machine; an exploration of asset handling (streaming, levels of detail, keeping assets across sessions) rather than squeezing sizes.

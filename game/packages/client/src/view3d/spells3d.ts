@@ -25,7 +25,7 @@ import { Might } from './fx/might';
 import { EarthFx } from './fx/earth';
 import { FireSpray } from './fx/fire';
 import { FireFloor } from './fx/fire-floor';
-import { floorWindow, SurfGrid, sprays, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
+import { floorWindow, SurfGrid, sprays, type SprayIn, type SprayKind, ICE_VOLLEY, rockKey, ROCK_STEAM } from './fx/from-sim';
 import type { Offsets } from './corrections';
 import { basinGlow } from './basin';
 import { gardenGlow } from './garden';
@@ -143,8 +143,10 @@ export class Spells3D {
   readonly sigils: ZoneSigils;
   /** The Fire ring and the Fire burst, one travelling wave (fx/fire-wave.ts), unless the stand-ins draw Fire (standins.standin.fire). */
   readonly fireWaves = new FireWaves();
-  /** ?fluidfx=1: the wizards' Fire, Frost, Steam, Water and Life sprays, rings and bursts as a live fluid (fx/fluid-casts.ts); none in the help preview. */
-  private readonly fluid: FluidCasts | null;
+  /** The Fire, Frost, Steam, Water and Life sprays, and the wizards' rings and bursts, as a live fluid (fx/fluid-casts.ts). */
+  private readonly fluid: FluidCasts;
+  /** Its shaders, in the scene until they have compiled. */
+  private readonly fluidShaders: THREE.Group;
   /** The Arcane ring and burst: Fire's wave in Arcane's colours (fx/fire-wave.ts, element EL.arcane). */
   readonly arcWaves = new FireWaves(EL.arcane);
   /** The Arcane shockwave as a magic circle and a shell (fx/arcane-nova.ts), the default; ?arcnova=wave: the plasma wave. */
@@ -157,7 +159,7 @@ export class Spells3D {
   private spraysBy: FireSpray[][] = SPRAYS.map(() => []);
   /** Water's Splash ring, burst, Douse and Rain (fx/water.ts). */
   readonly water = new WaterFx();
-  /** Steam's ring, burst, Scald and scalded bodies (fx/steam.ts); its spray is fire.ts's, its cloud zone-fog.ts's. */
+  /** Steam's ring, burst, Scald and scalded bodies (fx/steam.ts); its spray is the fluid's, its cloud zone-fog.ts's. */
   readonly steam = new SteamFx();
   /** Lightning's casts, Stunned and the scorch (fx/lightning.ts). */
   readonly lightning = new LightningFx();
@@ -240,11 +242,10 @@ export class Spells3D {
     this.show(this.cold.group, 'cold');
     this.fireWaves.heightAt = h;
     this.show(this.fireWaves.group, 'wave');
-    const fluid = this.fluid = opts.seats === undefined ? new FluidCasts(this.stage.scene, h) : null;
-    if (fluid) {
-      this.fireWaves.fluid = (v, age) => fluid.takes('fire', v, age); this.cold.fluid = (v, age) => fluid.takes('frost', v, age); this.steam.fluid = (v, age) => fluid.takes('steam', v, age);
-      this.water.fluid = (v, age) => fluid.takes('water', v, age); this.life.fluid = (v, age) => fluid.takes('life', v, age);
-    }
+    const fluid = this.fluid = new FluidCasts(this.stage.scene, h);
+    this.show(this.fluidShaders = fluid.prepare(), 'fluid.shaders');
+    this.fireWaves.fluid = (v, age) => fluid.takes('fire', v, age); this.cold.fluid = (v, age) => fluid.takes('frost', v, age); this.steam.fluid = (v, age) => fluid.takes('steam', v, age);
+    this.water.fluid = (v, age) => fluid.takes('water', v, age); this.life.fluid = (v, age) => fluid.takes('life', v, age);
     this.arcWaves.heightAt = h;
     this.show(this.arcWaves.group, 'arcwave');
     this.arcNovas.heightAt = h;
@@ -374,10 +375,16 @@ export class Spells3D {
   /** How well seat s's defence is fed (view3d/battery.ts fed01): a starved one's flame thins. */
   fedAt: ((w: World, seat: number) => number) | null = null;
 
+  /** The world's sprays, each lotus's as well fed as its battery is. */
+  private fed(w: World): SprayIn[] {
+    const all = sprays(w, this.real('sigil'));
+    if (w.battery && this.fedAt) for (const p of all) if (p.seat < MAX_SEATS && w.battery.drive[p.seat] >= 0) p.fed = this.fedAt(w, p.seat);
+    return all;
+  }
+
   /** Update every spray of every seat from this tick's sprays (lights null between frames: the aim trails keep every tick). */
   private updateSprays(w: World, t: number, lights: SpellLights | null, castAt?: SpellFrame['castAt'], only?: (k: number) => boolean): void {
-    const all = sprays(w, this.real('sigil')), off = this.nudge;
-    if (w.battery && this.fedAt) for (const p of all) if (p.seat < MAX_SEATS) p.fed = this.fedAt(w, p.seat);
+    const all = this.fed(w), off = this.nudge;
     if (off) for (const p of all) if (p.seat < MAX_SEATS) { p.x += off.x[p.seat]; p.z += off.y[p.seat]; }
     // Lazily allocate only combinations that actually fire. Keep updating
     // empty slots until the tail has cleared, just as for a player's spray.
@@ -401,7 +408,6 @@ export class Spells3D {
       const ground = this.groundUnder(w, s);
       SPRAYS.forEach((d, k) => {
         if (only && !only(k)) return;
-        this.spraysBy[k][s].fluid = !!this.fluid?.sprays(w, s, d.kind);
         this.spraysBy[k][s].update(t, all.find((p) => p.seat === s && p.kind === d.kind) ?? null, ground, lights, castAt?.(s) ?? null, (w.battery?.drive[s] ?? -1) >= 0);
       });
     }
@@ -495,9 +501,11 @@ export class Spells3D {
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
     this.lightning.group.visible = this.real('lightning');
     this.life.group.visible = this.real('life');
-    this.life.fluidJet = this.fluid && ((s) => this.fluid!.sprays(w, s, 'life'));
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt, this.real('sigil')); prof.end();
-    if (this.fluid?.live) { prof.begin('fluid casts'); this.fluid.update(w, t, sprays(w, this.real('sigil')).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), this.life.group.visible ? healingJets(w) : [], o.castAt); prof.end(); }
+    prof.begin('fluid casts');
+    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), this.life.group.visible ? healingJets(w, this.real('sigil')) : [], o.castAt);
+    this.keep(this.fluidShaders, false);
+    prof.end();
     prof.begin('ice');
     if (!this.real('ice')) this.iceStream.group.visible = false;
     else this.iceStream.update(w, t, alpha, this.lights);
@@ -568,7 +576,7 @@ export class Spells3D {
     if (big) jolt = jolt ? jolt.clone().add(big) : big;
     if (jolt) cam.position.add(jolt);
     this.syncCam(cam);
-    if (this.fluid?.live) { prof.begin('fluid step'); prof.gpuBegin('fluid step'); this.fluid.step(renderer); prof.gpuEnd(); prof.end(); }
+    prof.begin('fluid step'); prof.gpuBegin('fluid step'); this.fluid.step(renderer); prof.gpuEnd(); prof.end();
     this.stage.render(renderer, world, cam, box, this.fxCam);
     if (!this.rehearsed && this.stage.hold && !this.stage.busy) loadTiming.enter('rehearsal', 'the first casts');   // (named a frame before it starts)
     if (jolt) { cam.position.sub(jolt); cam.updateMatrixWorld(); this.syncCam(cam); }
@@ -585,7 +593,7 @@ export class Spells3D {
     for (let k = 0; ; k++) {
       this.syncCam(cam);
       this.rehearsalFrames++;
-      this.fluid?.step(renderer);
+      this.fluid.step(renderer, true);
       this.stage.render(renderer, this.newLit() ? world : this.bare, cam, { x: 0, y: 0, w: 64, h: 64 }, this.fxCam);
       if (k === 3 || performance.now() - t0 > REHEARSE_MS || !this.rehearsal || this.rehearsal.done) return;
       this.frame(this.rehearsal.world, 0, { cam });
@@ -613,7 +621,7 @@ export class Spells3D {
     this.fields.reset();
     this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset(); this.wetGround?.reset();
     for (const row of this.spraysBy) row.forEach(f => f.reset());
-    this.arcane.reset(); this.fluid?.reset();
+    this.arcane.reset(); this.fluid.reset();
   }
 
   /**
@@ -621,7 +629,7 @@ export class Spells3D {
    * The painted sheets in fire-sheets.ts and the like are module-wide and stay.
    */
   dispose(): void {
-    this.lightRoot.removeFromParent(); this.fluid?.dispose();
+    this.lightRoot.removeFromParent(); this.fluid.dispose();
     for (const d of [this.weapons, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
@@ -638,6 +646,9 @@ export class Spells3D {
     this.floor.update(w.clock[0] / 60, null);
     this.wetGround?.watch(w, w.clock[0] / 60);
   }
+
+  /** The air moved on to the frame just prepared, when the host doesn't draw it (the lab, on its way to a frozen moment): what hangs in it comes from every step before. */
+  watchAir(r: THREE.WebGLRenderer): void { this.fluid.step(r); }
 
   private groundUnder(w: World, s: number): number { return this.simHeight(w.bodies.x[s], w.bodies.y[s]); }
 }

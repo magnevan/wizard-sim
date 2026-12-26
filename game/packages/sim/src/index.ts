@@ -7,7 +7,8 @@ export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts
 export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
-export { ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
+export { MERCHANT_NEAR, WARES, buy, byMerchant, wareStop } from './merchant';
+export { FIGHT_COINS, ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassEndAt, glassRunning, panesOf } from './battery-glass';

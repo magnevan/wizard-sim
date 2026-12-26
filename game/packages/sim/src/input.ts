@@ -6,7 +6,7 @@
 export interface PlayerInput {
   /** Held buttons, a BTN bitmask. Casts fire on the press edge (see step.ts). */
   buttons: number;
-  /** Up to two element presses this tick, in order: element ids 1–9 (rules BASE order + 1), 0 = none; or a WARD_CLICK. */
+  /** Up to two element presses this tick, in order: element ids 1–9 (rules BASE order + 1), 0 = none; or a WARD_CLICK or MERCHANT_CLICK. */
   press0: number;
   press1: number;
   /** Walk direction, -127..127 per axis (length is clamped to 127 in the sim). */
@@ -35,6 +35,8 @@ export const BTN = {
  * `held`: the ward you keep up on them (or on yourself); `worn`: the one they keep up on you.
  */
 export const WARD_CLICK = { held: 14, worn: 15 } as const;
+/** A click on one of the merchant's wares (merchant.ts), in place of two runes: press0 is this and press1 the ware's number + 1. */
+export const MERCHANT_CLICK = 13;
 /** The buttons a player holds, without a cheat and its byte: what a guess at their next input may repeat. */
 export const HELD_BUTTONS = BTN.cheat - 1;
 

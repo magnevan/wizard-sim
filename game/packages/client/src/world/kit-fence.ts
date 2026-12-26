@@ -13,6 +13,7 @@
  * - paling: a wooden paling: square posts with pointed heads, two rails, pointed pales; a paling gate with a brace;
  * - stakes: a goblin's stockade: sharpened trunks, no two of one height, lean or thickness, tied with rope to crooked
  *   poles, with boards nailed over a hole here and there; a gate is a paling one;
+ * - rail: a village's rail fence: two whole logs let through thick round posts, their cut ends poking out; a bar gate;
  * - railing: iron railings with spear heads on a dressed stone plinth between stone piers; a double iron gate;
  *   (a run's `bent` spans are bent down over it by somebody climbing in: bentIron);
  * - ringwall: a yard's low wall, broad and coped, its bends mitred with no pier on them, piers only at its ends and gates;
@@ -43,7 +44,8 @@ export const FENCE = {
   field: { batter: 0.72, cap: 0.26, course: 0.17, pier: 0.36 },
   garden: { pier: 0.3, plinth: 0.45, coping: 0.32, bay: 1.5 },
   paling: { post: 0.075, pale: 0.085, gap: 0.045 },
-  stakes: { every: 0.27, thick: 0.1, lean: 0.17, tip: 0.3 },
+  stakes: { every: 0.27, thick: 0.1, lean: 0.17, tip: 0.42 },
+  rail: { post: 0.12, rail: 0.062, poke: 0.16, lean: 0.05 },
   railing: { pier: 0.25, plinth: 0.5, bar: 0.12, bay: 1.8 },
   gatewall: { pier: 0.27, plinth: 0.35, coping: 0.26, bay: 1.9, panel: 0.16 },
   ringwall: { pier: 0.42, coping: 0.2, stone: 0.95, over: 0.06, bevel: 0.05, joint: 0.012 },
@@ -66,17 +68,18 @@ class Mesher {
   p: number[] = []; n: number[] = []; c: number[] = []; uv: number[] = [];
   /** vertical: a side face's texture runs up it (wood grain along a pale or post), else along it. */
   constructor(readonly tile: number, readonly vertical = false) {}
-  /** One triangle; its normals are the face's unless given per corner, its colour one or per corner. */
-  tri(a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, col: THREE.Color | THREE.Color[], ns?: THREE.Vector3[]) {
+  /** One triangle; its normals are the face's unless given per corner, its colour one or per corner. `grain`: the way the wood's grain runs, for a log that lies or leans. */
+  tri(a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, col: THREE.Color | THREE.Color[], ns?: THREE.Vector3[], grain?: THREE.Vector3) {
     const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a));
     if (n.lengthSq() < 1e-12) return;
     n.normalize();
     // UVs: a top face takes the plan, a side face runs along its horizontal and up
-    const t = Math.abs(n.y) > 0.7 ? null : new THREE.Vector3(n.z, 0, -n.x).normalize();
+    const t = Math.abs(n.y) > 0.7 ? null : new THREE.Vector3(n.z, 0, -n.x).normalize(), across = grain && new THREE.Vector3().crossVectors(n, grain);
     [a, b, d].forEach((v, k) => {
       const cl = Array.isArray(col) ? col[k] : col, nn = ns ? ns[k] : n;
       this.p.push(v.x, v.y, v.z); this.n.push(nn.x, nn.y, nn.z); this.c.push(cl.r, cl.g, cl.b);
-      if (t && this.vertical) this.uv.push(v.y / this.tile, (v.x * t.x + v.z * t.z) / this.tile);
+      if (grain && across) this.uv.push(v.dot(grain) / this.tile, v.dot(across) / this.tile);
+      else if (t && this.vertical) this.uv.push(v.y / this.tile, (v.x * t.x + v.z * t.z) / this.tile);
       else if (t) this.uv.push((v.x * t.x + v.z * t.z) / this.tile, v.y / this.tile); else this.uv.push(v.x / this.tile, v.z / this.tile);
     });
   }
@@ -687,24 +690,24 @@ function palingGate(P: Parts, f: Frame, L: number, g: number, shut: boolean, run
 }
 
 // ---- the stakes: what goblins put up ----
-const BARK = 0x9a7c62, CUT = 0xe6bf86, ROPE = 0xc9ab74, BRIGHT = 2.6;   // (fresh wood and rope, over a timber picture that is dark)
-/** A round trunk from a to b in six faces, `ra` thick at a and `rb` at b, both ends closed. */
-function trunk(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, col: THREE.Color, end = col) {
+const BARK = 0x9a7c62, DARK_BARK = 0x8f7360, CUT = 0xe6bf86, ROPE = 0xc9ab74, BRIGHT = 2.6;   // (fresh wood and rope, over a timber picture that is dark)
+/** A round trunk from a to b in `sides` faces, `ra` thick at a and `rb` at b, both ends closed. */
+function trunk(m: Mesher, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, col: THREE.Color, end = col, sides = 6) {
   const d = new THREE.Vector3().subVectors(b, a).normalize(), u = new THREE.Vector3(0, 0, 1).cross(d);
   if (u.lengthSq() < 1e-3) u.set(1, 0, 0).cross(d);
   u.normalize();
-  const w = new THREE.Vector3().crossVectors(d, u), out = Array.from({ length: 6 }, (_, k) => u.clone().multiplyScalar(Math.cos((k * Math.PI) / 3)).addScaledVector(w, Math.sin((k * Math.PI) / 3)));
-  for (let k = 0; k < 6; k++) {
-    const n = (k + 1) % 6, p = (o: THREE.Vector3, q: number, r: number) => o.clone().addScaledVector(out[q], r), ns = [out[k], out[n], out[n]], ns2 = [out[k], out[n], out[k]];
-    m.tri(p(a, k, ra), p(a, n, ra), p(b, n, rb), col, ns);
-    if (rb > 0.001) { m.tri(p(a, k, ra), p(b, n, rb), p(b, k, rb), col, ns2); m.tri(b, p(b, k, rb), p(b, n, rb), end); }
+  const w = new THREE.Vector3().crossVectors(d, u), out = Array.from({ length: sides }, (_, k) => u.clone().multiplyScalar(Math.cos((k * Math.PI * 2) / sides)).addScaledVector(w, Math.sin((k * Math.PI * 2) / sides)));
+  for (let k = 0; k < sides; k++) {
+    const n = (k + 1) % sides, p = (o: THREE.Vector3, q: number, r: number) => o.clone().addScaledVector(out[q], r), ns = [out[k], out[n], out[n]], ns2 = [out[k], out[n], out[k]];
+    m.tri(p(a, k, ra), p(a, n, ra), p(b, n, rb), col, ns, d);
+    if (rb > 0.001) { m.tri(p(a, k, ra), p(b, n, rb), p(b, k, rb), col, ns2, d); m.tri(b, p(b, k, rb), p(b, n, rb), end); }
     m.tri(a, p(a, n, ra), p(a, k, ra), end);
   }
 }
 /** A trunk driven into the ground at s, c, cut to a point: `h` high (m), leaning by `ls` along the run and `lc` across it. */
 function stake(P: Parts, f: Frame, s: number, c: number, g: number, h: number, r: number, ls: number, lc: number, rnd: () => number) {
   const tip = FENCE.stakes.tip * (0.7 + rnd() * 0.7), up = (y: number) => at(f, s + ls * y * M, c + lc * y * M, Y(g + y));
-  const bark = tone(BARK, rnd, 0.22, 0.03), cut = tone(CUT, rnd, 0.12, 0.03).multiplyScalar(BRIGHT);
+  const bark = tone(DARK_BARK, rnd, 0.22, 0.03), cut = tone(CUT, rnd, 0.12, 0.03).multiplyScalar(BRIGHT);
   trunk(P.wood, up(-0.15), up(h - tip), r * M, r * 0.86 * M, bark);
   trunk(P.wood, up(h - tip), up(h).add(new THREE.Vector3((rnd() - 0.5) * r * M, 0, (rnd() - 0.5) * r * M)), r * 0.86 * M, 0, cut);
 }
@@ -739,6 +742,48 @@ function stakesPost(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
     const h = y + k * 0.085, e = (q: number) => at(f, ls * q * M, lc * q * M, Y(g + q));
     trunk(P.wood, e(h), e(h + 0.07), (r + 0.02 + rnd() * 0.012) * M, (r + 0.012) * M, tone(ROPE, rnd, 0.12, 0.02).multiplyScalar(BRIGHT));
   }
+}
+
+// ---- the rail fence: what a village puts round its fields, whole logs let through thick posts ----
+const LOG = 0xe0bb84, RING = 0xb98350;
+/** A log's cut face, a hair proud of its end at c: pale wood with one darker ring in it. */
+function cutFace(m: Mesher, c: THREE.Vector3, d: THREE.Vector3, r: number, rnd: () => number, sides = 6) {
+  const pale = tone(CUT, rnd, 0.08, 0.02).multiplyScalar(BRIGHT), ring = tone(RING, rnd, 0.08, 0.02).multiplyScalar(BRIGHT);
+  for (const [k, col, out] of [[1, pale, 0.004], [0.62, ring, 0.008], [0.46, pale, 0.012]] as const) trunk(m, c, c.clone().addScaledVector(d, out * M), r * k, r * k, col, col, sides);
+}
+/** One log along a bent line, thinning from `ra` to `rb`: its rings are shared between stretches and its grain runs from end to end, so no joint shows. Its ends are left open for a cutFace. */
+function bentLog(m: Mesher, line: THREE.Vector3[], ra: number, rb: number, col: THREE.Color) {
+  const last = line.length - 1, d = new THREE.Vector3().subVectors(line[last], line[0]).normalize(), u = new THREE.Vector3(0, 1, 0).cross(d).normalize(), w = new THREE.Vector3().crossVectors(d, u);
+  const out = Array.from({ length: 6 }, (_, k) => u.clone().multiplyScalar(Math.cos((k * Math.PI) / 3)).addScaledVector(w, Math.sin((k * Math.PI) / 3)));
+  const p = (q: number, k: number) => line[q].clone().addScaledVector(out[k], ra + ((rb - ra) * q) / last);
+  for (let q = 0; q < last; q++) for (let k = 0; k < 6; k++) {
+    const n = (k + 1) % 6;
+    m.tri(p(q, k), p(q, n), p(q + 1, n), col, [out[k], out[n], out[n]], d);
+    m.tri(p(q, k), p(q + 1, n), p(q + 1, k), col, [out[k], out[n], out[k]], d);
+  }
+}
+function railSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
+  const R = FENCE.rail, H = run.hm, gs = (s: number) => g0 + (g1 - g0) * (s / L);
+  // (through a post and out the other side, but flush with a gate's post or a house, and not into the bank of a step)
+  const over = (k: string) => (k === 'gate' || k === 'step-low' || !drawn(k) ? 0 : (R.post + R.poke * (0.6 + rnd() * 0.7)) * M);
+  for (const [n, y] of [H * 0.4, H * 0.76].entries()) {
+    // the rails of two bays pass each other inside the post, one a little above the other
+    const a = -over(k0), b = L + over(k1), c = (n ? -1 : 1) * 0.012 * M, up = 0.045 * (rnd() - 0.5), sag = 0.03 + rnd() * 0.04, bow = (rnd() - 0.5) * 0.07 * M, r = R.rail * (0.88 + rnd() * 0.3);
+    const p = (t: number) => { const s = a + (b - a) * t, w = 4 * t * (1 - t); return at(f, s, c + bow * w, Y(gs(Math.min(L, Math.max(0, s))) + y + up * (1 - 2 * t) * 2 - sag * w)); };
+    const col = tone(LOG, rnd, 0.14, 0.03).multiplyScalar(1.6), line = [0, 0.2, 0.4, 0.6, 0.8, 1].map(p);
+    bentLog(P.wood, line, r * M * 1.05, r * M * 0.92, col);
+    for (const [e, q, k] of [[line[0], line[1], 1.05], [line[5], line[4], 0.92]] as const) cutFace(P.wood, e, new THREE.Vector3().subVectors(e, q).normalize(), r * M * k, rnd);
+  }
+}
+function railPost(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
+  if (!drawn(p.kind)) return;
+  const f: Frame = { ox: p.x, oz: p.y, dx: Math.cos(p.ang), dz: Math.sin(p.ang) }, R = FENCE.rail, big = p.kind === 'gate' || p.kind === 'corner' || p.kind === 'end';
+  const r = R.post * (big ? 1.15 : 1) * (0.92 + rnd() * 0.18), h = Math.max(p.gA, p.gB) + run.hm * (big ? 1.08 : 1) + (rnd() - 0.5) * 0.12, g = Math.min(p.gA, p.gB);
+  const ls = big ? 0 : (rnd() - 0.5) * 2 * R.lean, lc = big ? 0 : (rnd() - 0.5) * 2 * R.lean, e = (y: number) => at(f, ls * (y - g) * M, lc * (y - g) * M, Y(y));
+  const col = tone(LOG, rnd, 0.12, 0.03).multiplyScalar(1.6), top = e(h);
+  trunk(P.wood, e(g - 0.15), e(h - 0.035), r * M * 1.06, r * M, col, col, 8);
+  trunk(P.wood, e(h - 0.035), top, r * M, r * M * 0.86, tone(CUT, rnd, 0.08, 0.02).multiplyScalar(BRIGHT * 0.8), undefined, 8);   // (the edge the axe took off)
+  cutFace(P.wood, top, new THREE.Vector3().subVectors(top, e(g)).normalize(), r * M * 0.86, rnd, 8);
 }
 
 // ---- the railing: a stone plinth, iron bars with spear heads, stone piers ----
@@ -807,6 +852,7 @@ const STYLES: Record<string, Style> = {
   },
   paling: { span: palingSpan, post: palingPost, gate: (P, f, L, g, _k, shut, run, rnd) => palingGate(P, f, L, g, shut, run, rnd) },
   stakes: { span: stakesSpan, post: stakesPost, gate: (P, f, L, g, _k, shut, run, rnd) => palingGate(P, f, L, g, shut, run, rnd) },
+  rail: { span: railSpan, post: railPost, gate: (P, f, L, g, _k, shut, _run, rnd) => { const h = FENCE.rail.post * M * 1.2, f2: Frame = { ...f, ox: f.ox + f.dx * h, oz: f.oz + f.dz * h }; barGate(P, f2, L - 2 * h, g, shut, rnd); } },
   railing: {
     span: railingSpan,
     post: (P, p, run, rnd) => pier(P, p, FENCE.railing.pier * M, 0.25, rnd, run, 0.17 * M),

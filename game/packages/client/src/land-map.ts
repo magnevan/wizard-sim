@@ -127,7 +127,7 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
     const [x, y] = from(it.x, it.y);
     if (/^setpiece\.tree-/.test(it.p)) tree(x, y, /pine/.test(it.p), false);
     else if (/tent|lean-to/.test(it.p)) tent(x, y);
-    else if (HOUSE.test(it.p)) house(x, y, /-(inn|barn|corner|hall)$/.test(it.p) ? 17 : /-(hut|tower|\w*shed)$/.test(it.p) ? 10 : 13, ROOF[it.look ?? ''] ?? '#8c6a45');
+    else if (HOUSE.test(it.p)) house(x, y, /[-.](inn|barn|corner|hall)$/.test(it.p) ? 17 : /-(hut|tower|\w*shed)$/.test(it.p) ? 10 : 13, ROOF[it.look ?? ''] ?? '#8c6a45');
   }
   const EVERY = 17;
   for (let y = 0; y < H + EVERY; y += EVERY * 0.8) for (let x = 0; x < W + EVERY; x += EVERY) {

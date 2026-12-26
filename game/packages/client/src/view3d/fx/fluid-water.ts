@@ -46,6 +46,7 @@ void main() {
     vec3 v0 = d * go; v0.y = (uFloor - uNoz.y) / lands + 0.5 * FALL * lands;
     oB = vec4(v0, fill < 0.5 ? step(0.6, vnoise3(vec3(seat * 24.0, uTime * 9.0, 30.0))) * 0.9 : 0.0);
     oA = vec4(mix(uNozWas, uNoz, when) + v0 * uDt * (1.0 - when) + vec3(r3 - 0.5, r4 - 0.5, r2 - 0.5) * 0.12 - uOrg, fill > 0.5 ? lands * (0.4 + 0.35 * r3) : 1.2);
+    oA.xyz -= uDir * max(0.0, dot(oA.xyz + uOrg - uNoz, uDir) - uWall + 0.02);   // (born this side of a wall close by, so it is thrown back)
     return;
   }
   vec3 p = A.xyz - uMoved, v = B.xyz; float white = B.w;

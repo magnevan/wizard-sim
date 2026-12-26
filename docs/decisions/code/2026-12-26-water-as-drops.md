@@ -13,4 +13,4 @@ topic: 3D view
 
 **Rejected.** A sharper cut or more noise on the density: that is what the first three versions were. Bending today's water sheet by the wind: it keeps a flat fan's outline and can't part round a body. A full particle fluid (SPH, FLIP): no compute shaders in WebGL2, and water in flight hardly pushes on itself.
 
-**Known limits.** The drops know bodies, a flat floor and the wall that cuts a jet short (taken as square to the aim), but no other walls: a nova's drops fly through one. A place is kept from the box's low corner, since half floats are too coarse for the map's own coordinates; the fluid's sparks do the same now.
+**Known limits.** The drops know bodies, a flat floor and the wall that cuts a jet short (taken as square to the aim), but no other walls: a nova's drops fly through one. The drops don't know which cast they came from, so while one wizard's Water spray and nova overlap, the nova's fly past its edge, and letting the spray go then slows its last drops early. A place is kept from the box's low corner, since half floats are too coarse for the map's own coordinates; the fluid's sparks do the same now.

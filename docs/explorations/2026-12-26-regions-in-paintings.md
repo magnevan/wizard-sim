@@ -38,7 +38,7 @@ Finds to come across on the way, some shown at two moments: a road through a par
 
 On 2026-12-26 the user put "more of this" on five pictures: the old wood, its goblin camp, the dark town in the rain, the wood village and the chalk hills. No notes yet, and no picture was turned down. A second wave followed from those marks: more camps, town, village and chalk places, people and enemies for both lands, and six fights where every enemy has his own job.
 
-The user then picked "All eight" when asked whether the goblins with jobs should become models to try in a test room: a lookout on stilts with a horn, a beekeeper, a drummer, a shaman, one behind a cart wheel, a brute with a rider, one with a fire pot, and a bolt carrier with a ballista on a barrow. They move on the page [Goblins with jobs](https://claude.ai/artifact/8uuFtdYuAuCd5qdSf1Xhko). What each does in a fight is a proposal until it's been played.
+The user then picked "All eight" when asked whether the goblins with jobs should become models to try in a test room: a lookout on stilts with a horn, a beekeeper, a drummer, a shaman, one behind a cart wheel, a brute with a rider, one with a fire pot, and a bolt carrier with a ballista on a barrow. They're modelled now, each with his own moves, on the page [Goblins with jobs](https://claude.ai/artifact/8uuFtdYuAuCd5qdSf1Xhko). What each does in a fight is a proposal until it's been played.
 
 Village and camp pieces were modelled from the same pictures, to take the place of the academy's houses on the generated roads.
 

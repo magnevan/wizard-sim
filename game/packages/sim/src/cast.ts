@@ -30,7 +30,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, runeMax, runeRate, sigilWeaponsOnly, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, runeMax, runeRate, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -215,7 +215,7 @@ const tooFarToOpen = (w: World, i: number, spec: SpellSpec): boolean =>
 export function selfWorks(w: World, i: number): boolean {
   if (!w.seats.queueLen[i]) return false;
   const spec = compile(queueOf(w, i), 'self');
-  return spec.shape !== 'none' && !(spec.counts[EL.sigil - 1] && spec.shape !== 'weapon' && sigilWeaponsOnly(w, i)) && stylePays(w, i, spec);
+  return spec.shape !== 'none' && stylePays(w, i, spec);
 }
 
 function startCast(w: World, i: number, castId: number): void {
@@ -597,8 +597,6 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const queued = compile(queueOf(w, i), CASTS[c]);
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
-      // weapons only: any other cast with Sigil in it stays closed, and the queue stays
-      if (queued.counts[EL.sigil - 1] && queued.shape !== 'weapon' && sigilWeaponsOnly(w, i)) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: EL.sigil, text: 'locked', refused: 1 }); break; }
       if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(queued) ? concNeed(queued) : undefined;
         const far = tooFarToOpen(w, i, queued) ? { text: 'far' } : {};

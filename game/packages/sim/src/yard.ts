@@ -10,7 +10,7 @@
  *   RETREAT  a hired soldier with a mallet slams; hop out of two
  *   PARRY    a soldier at the end of the lane shoots blunt bolts; send one back (a training buckler is yours there)
  *   HANDS    four straw goblins, animated, rush whoever steps into the ring; Sweep catches them all (again once cleared)
- *   FOCUS    at the rack: conjure the plain blade (Sigil alone, then the Weapon cast), with the limited Sigil you have
+ *   FOCUS    at the rack: conjure the plain blade (Sigil alone, then the Weapon cast)
  *            (route.ts). Done once anyone holds one.
  *
  * A station that acts on you (the slam, the bolts, the rush) waits until someone has stood in it for YARD.ready, so

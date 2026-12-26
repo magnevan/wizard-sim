@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: code/2026-12-26-no-sigil-flag
 date: 2026-12-21
 topic: Sim and determinism
 ---

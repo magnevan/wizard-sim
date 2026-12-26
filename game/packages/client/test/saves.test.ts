@@ -29,7 +29,7 @@ describe('the campaign save', () => {
     writeSave(opening, 'battery', { v: 1, pools: { sigil: 3, life: 2, fire: 2 } });
     expect(loadSave()?.party?.pools).toEqual({ sigil: ROUTE.sigil, life: ROUTE.life, fire: 2 });
     store.clear();
-    writeSave(opening, 'battery', { v: 1, pools: { sigil: 3, life: 4 }, sigilFull: true });
+    writeSave(opening, 'battery', { v: 1, pools: { sigil: 3, life: 4 }, free: true });
     expect(loadSave()?.party?.pools).toEqual({ sigil: 3, life: 4 });
   });
 

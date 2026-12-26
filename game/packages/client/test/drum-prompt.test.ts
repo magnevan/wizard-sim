@@ -1,6 +1,6 @@
 // The lesson's prompts (drum-text.ts): one at a time, for each wizard by what they have done, and each comes in time to be read.
 import { describe, expect, it } from 'vitest';
-import { BOUT_PHASE, DRUM_PHASE, DS, T, lineBegun, step, type World } from '@wizard-sim/sim';
+import { BOUT_PHASE, BTN, CASTING, DRUM_PHASE, DS, EL, NO_INPUT, T, lineBegun, step, type World } from '@wizard-sim/sim';
 import { drumPrompt } from '../src/drum-text';
 import { bp, lesson, play, type Way } from '../../sim/test/lesson-play';
 import { drum, inputs, phase, run } from '../../sim/test/drum-play';
@@ -50,7 +50,21 @@ describe('the lesson\'s prompts', () => {
     expect(drumPrompt(w, 1)?.head).toBe('Conjure a blade');
     for (let t = 0; t < T(15.1); t++) step(w, inputs({}));
     expect(drumPrompt(w, 0)?.head).toBe('Sweep: both at once');
-    w.seats.weapon[0] = 0;
+    w.seats.weapon[0] = w.seats.bindHeld[0] = 0;
+    expect(drumPrompt(w, 0)?.head).toBe('Conjure a blade');
+  });
+
+  it('say how to get Sigil back when it is in another spell, until the blade can be conjured', () => {
+    const w = drum(); run(w, 5);
+    const tap = (id: number): void => { step(w, inputs({ 0: { ...NO_INPUT, press0: id } })); run(w, 3); };
+    tap(EL.sigil);
+    for (let t = 0; t < 5; t++) step(w, inputs({ 0: { ...NO_INPUT, buttons: BTN.area, aimX: 200 } }));
+    step(w, inputs({ 0: { ...NO_INPUT, aimX: 200 } })); // a snare on the floor
+    run(w, T(0.5));
+    expect(drumPrompt(w, 0)?.head).toBe('Sigil is in use: tap twice to let it go');
+    tap(EL.sigil); tap(EL.sigil);
+    expect(drumPrompt(w, 0)?.head).toBe('Sigil is coming back');
+    run(w, T(CASTING.bindCooldown) + 2);
     expect(drumPrompt(w, 0)?.head).toBe('Conjure a blade');
   });
 

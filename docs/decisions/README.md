@@ -137,6 +137,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### The opening and the battery
 
+- 2026-12-26 · [The opening gives you all of Sigil from the start, and the elements along the route](design/2026-12-26-all-of-sigil-from-the-start.md)
 - 2026-12-25 · [A blow at a vine that can't be cut shakes the knots that can](design/2026-12-25-a-blow-at-the-wrong-vine.md)
 - 2026-12-25 · [The arrow field leaves real time to run between volleys](design/2026-12-25-arrow-field-leaves-time-to-run.md) · *proposed*
 - 2026-12-25 · [Snowy rocks shut the haul road, and nothing steams that can't melt](design/2026-12-25-rocks-on-the-haul-road.md)
@@ -198,7 +199,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Bronze arms hold up the shield, over a stone channel in the ground](design/2026-12-22-shield-pylons.md)
 - 2026-12-22 · [The opening explains itself: a graduation, a guide, and a sergeant who plays the goblin](design/2026-12-22-the-opening-made-clear.md)
 - 2026-12-21 · [Prompts sit over the health panel, and the battery's camera looks a little north](design/2026-12-21-battery-prompt-and-camera.md)
-- 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md)
+- 2026-12-21 · [You start with a weapons-only Sigil, and elements arrive along the route](design/2026-12-21-route-progression.md) · *superseded by [The opening gives you all of Sigil from the start, and the elements along the route](design/2026-12-26-all-of-sigil-from-the-start.md)*
 - 2026-12-21 · [The drill yard ends on the plain blade](design/2026-12-21-yard-ends-on-the-plain-blade.md)
 - 2026-12-19 · [Wizards blink inside the lotus and pylons hold up the shield](design/2026-12-19-lotus-blink.md)
 - 2026-12-19 · [Wizards take manual control of fire lotuses as the shield breaks](design/2026-12-19-lotus.md)
@@ -290,6 +291,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-26 · [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)
 - 2026-12-25 · [A whole road of generated land is one kit scene, and its places are data](code/2026-12-25-a-road-of-generated-land-as-a-room.md)
 - 2026-12-25 · [The sergeant's lesson waits 8 s for a friend, then goes on](code/2026-12-25-lesson-waits-for-friends.md)
@@ -360,7 +362,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-21 · [The infirmary's lesson is a wrapper on the opening's mode, woken by position](code/2026-12-21-infirmary-in-the-one-world.md)
 - 2026-12-21 · [Lightning in rule set D: one jump picker, the wettest then the nearest](code/2026-12-21-lightning-d.md)
 - 2026-12-21 · [A room's layout is its own module, fetched when the room is entered](code/2026-12-21-rooms-load-on-entry.md)
-- 2026-12-21 · [The route's unlocks are the party's pools plus one Sigil flag](code/2026-12-21-route-progression.md)
+- 2026-12-21 · [The route's unlocks are the party's pools plus one Sigil flag](code/2026-12-21-route-progression.md) · *superseded by [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)*
 - 2026-12-21 · [Self rings stand twice as far out; the burst stretches further](code/2026-12-21-self-ring-and-burst-reach.md)
 - 2026-12-21 · [The Shield rework: general and specific wards, coats as ammunition, the charged wall, the hedge](code/2026-12-21-shield-rework.md)
 - 2026-12-21 · [The floor's surfaces are a list of live cells, saved sparsely](code/2026-12-21-sparse-surfaces.md)

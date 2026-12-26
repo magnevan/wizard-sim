@@ -183,7 +183,7 @@ const SHOTS = [
   // the sergeant's lesson in the opening's guards' yard, step by step (--only yard-blade,yard-strike,yard-show,yard-sweep,yard-breaks,yard-wild,
   // yard-crack,yard-stopped,yard-raise,yard-fall,yard-kneel,yard-out,yard-over; -close zoomed in), and in the practice room
   ...['blade', 'strike', 'show', 'sweep', 'breaks', 'wild', 'crack', 'stopped', 'raise', 'fall', 'kneel', 'out', 'over'].flatMap((m) => [{ name: `yard-${m}`, q: `shot=yard-${m}&cam=30` }, { name: `yard-${m}-close`, q: `shot=yard-${m}&cam=14` }]),
-  ...['blade', 'wild', 'raise'].map((m) => ({ name: `drum-${m}`, q: `shot=drum-${m}&cam=30` })),
+  ...['blade', 'bound', 'wild', 'raise'].map((m) => ({ name: `drum-${m}`, q: `shot=drum-${m}&cam=30` })),
   // the drum room's orderly: lit beside a wizard, and dark in the break (--only orderly-lit,orderly-dark)
   { name: 'orderly-lit', q: 'shot=orderly-lit&cam=26' },
   { name: 'orderly-dark', q: 'shot=orderly-dark&cam=26' },

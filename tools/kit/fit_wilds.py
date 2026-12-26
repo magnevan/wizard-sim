@@ -1,6 +1,6 @@
 """Fits the wilds' camp and grave models into the kit: python tools/kit/fit_wilds.py <folder of source .glb>
 
-The sources are ten small models cut from three Meshy sheets (2026-12-26), each about a unit large and off its sheet's
+The sources are small models cut from Meshy sheets (2026-12-26; those that aren't in the folder are left as they are), each about a unit large and off its sheet's
 middle. Each is turned, scaled to its size in the game (u; 1 u is 0.6 m), centred, and set with its foot on the ground;
 its front looks toward +z. Plain numpy, no Blender: only positions and normals change, the textures are left as they come.
 """
@@ -18,6 +18,7 @@ FIT = {
     'goblin-tent': ('goblin-tent', 0, 'y', 5.4), 'cult-tent': ('cult-tent', 0, 'y', 5.0),
     'headstone-round': ('headstone-round', 0, 'y', 1.9), 'headstone-broken': ('headstone-broken', 0, 'y', 1.5), 'headstone-cross': ('headstone-cross', 0, 'y', 2.1),
     'open-grave': ('open-grave', 0, 'z', 4.0), 'sun-banner': ('sun-banner', 0, 'y', 5.0), 'tripod': ('tripod', 0, 'y', 4.6),
+    'woodland-hut': ('woodland-hut', 0, 'x', 8.0), 'loot-cart': ('loot-cart', 0, 'x', 5.4),
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
 }
 BAR = 9.0   # u: the toll bar's length, its plain wood drawn out, the stone at its end left as it is
@@ -89,4 +90,5 @@ def fit(name, src):
 
 if __name__ == '__main__':
     if len(sys.argv) != 2: sys.exit(__doc__)
-    for name in FIT: fit(name, sys.argv[1])
+    for name in FIT:
+        if os.path.exists(os.path.join(sys.argv[1], FIT[name][0] + '.glb')): fit(name, sys.argv[1])

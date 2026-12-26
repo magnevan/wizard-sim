@@ -22,6 +22,8 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
   /** Bare earth between points of the road's own measure. */
   const bare = (s, w, ...pts) => trodden(pts.map(([d, o]) => beside(s, d, o)), w);
   const say = [];
+  /** A wooden hut north of the road, its door to it, at the first of these places with room for one. */
+  const hut = (s, name, ...spots) => spots.some(([d, o]) => put('dress.woodland-hut', ...beside(s, d, o), 4.4, { turn: 'S', keep: 0, name }));
   /** Houses along the road through a place, their doors to it: closest together at its middle, with the square left open. */
   function houses(s, most, kinds, square, extra) {
     let got = 0;
@@ -46,7 +48,7 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       for (let i = 0; i < 7; i++) mark(`camp-${i}`, ...ring(camp, inward + 0.6 + i * 0.8, 4.6), 0.8);
       gates.forEach((g, q) => mark(`guard-${q}`, ...ring(camp, g + 0.15, camp.r - 2.5), 1));
       for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.goblin-tent', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI) });
-      for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
+      for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['loot-cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
       for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.spiked-barricade', ...ring(camp, g + q, camp.r - 0.8), 0.6, { turn: facing(g), keep: 0 });
       // what they are afraid of lies west, so that is the side they have fenced: sharpened trunks, and whatever else they could drag there
       const toTown = Math.atan2((spot.town ?? hub).y - camp.y, (spot.town ?? hub).x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -64,6 +66,7 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       mark('cutters', cutters.x, cutters.y);
       [[-6, 8], [-1, 12], [4, 8], [7, 13]].forEach(([d, o], i) => mark(`cut-${i}`, ...beside(cutters, d, o), 0.8));
       mark('watch', ...beside(cutters, -9, 5.5), 0.8);
+      hut(cutters, "the woodcutters' hut", [2, 19], [8, 18], [-8, 19], [14, 16], [0, 22]);
       for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(cutters, d, o), 1.4, { turn: 'E' });
     },
     ambush() {
@@ -79,7 +82,7 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       marks(s, 'toll-from', [[36, 0], [46, 0]], 0);
       for (const q of [1, -1]) fence('toll', [4.6, 5.8, 7.4, 9.4, 11.4].map((o) => beside(s, (o % 2) * 0.3, o * q)), 'the stockade of the toll gate');
       bare(s, 9, [1, 3], [10, 3]);
-      things(s, [['spiked-barricade', -2.4, 3.6, 0.6], ['spiked-barricade', -2.4, -3.6, 0.6], ['cart', 10, 5.4, 1.4], ['crates', 13.4, 7.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 6, 10.6, 0.6], ['goblin-tent', 13, 13, 2.6, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
+      things(s, [['spiked-barricade', -2.4, 3.6, 0.6], ['spiked-barricade', -2.4, -3.6, 0.6], ['loot-cart', 10, 6, 2], ['crates', 13.4, 7.6], ['barrel', 8, 8.4, 0.8], ['crates', 7.6, -7.2], ['camp-stool', 6, 10.6, 0.6], ['goblin-tent', 13, 13, 2.6, { turn: 'S' }], ['weapon-rack', 9.6, -6.4, 1]]);
       // the bar over the gap, from post to post: nobody has to stop for it, and nobody can miss it
       const [bx, by] = beside(s, 0.2, 0.6), [ax, ay] = beside(s, 1.2, 0.6);
       objects.push({ id: 'toll-bar', kind: 'loose', piece: 'dress.toll-bar', at: at(bx, by), h: +(floor(s.x, s.y) + 2.35).toFixed(2), bearing: Math.round(Math.atan2(ay - by, ax - bx) * 180 / Math.PI) });
@@ -200,6 +203,8 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
     let inVillage = 0;
     for (const l of own.lots) { const big = l.kind === 'inn' || l.kind === 'chapel', [b, r] = big ? ['academy-lodge', 11] : l.kind === 'smithy' ? ['river-mill', 7] : l.kind === 'barn' ? ['river-cottage-wing', 7.6] : ['river-cottage', 6.6]; if (put(`house.${b}`, l.x, l.y, r * 0.8, { keep: 0, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
     inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house' });
+    // two huts of wood among them, where there is room
+    for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('dress.woodland-hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', keep: 2, name: 'a hut of the village' })) { got++; a += 2.2; }
     for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
     for (const d of [-26, -14, 0]) put('dress.lamp', ...beside(hub, d, 4.2), 0.6, { keep: 1 });
     // (one lantern of the shadow town's kind: a scene ships only the models it stands somewhere, and view3d/town-lamps.ts hangs that town's own)

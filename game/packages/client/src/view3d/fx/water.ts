@@ -22,6 +22,7 @@ import { FAN_K } from './glsl';
 import { EL, MAX_SEATS, N_EL, ZONE, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
+import type { WaveIn } from './fluid-casts';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
@@ -223,6 +224,8 @@ export class WaterFx {
   private ballU = { uFade: { value: 1 } };
   /** The rain falling this frame: x, z, radius, how hard (0..1). */
   readonly rains: [number, number, number, number][] = [];
+  /** Shown each live ring and burst and its age (s): true if the fluid draws its water (fluid-casts.ts), so only the wet floor and the light are drawn here. */
+  fluid: ((w: WaveIn, age: number) => boolean) | null = null;
   heightAt: HeightAt = () => 0;
 
   constructor() {
@@ -287,6 +290,7 @@ export class WaterFx {
       key: `${r.rec.tick}:${r.rec.who}:${r.kind}`, a: a - t0, clock: a, R: r.rec.r, douse, cx, cy, beadX: cx, beadY: cy,
       wetX: r.rec.x, wetY: r.rec.y, face: r.face, half: r.half, lead: 0,
     }, this.heightAt, lights);
+    if (!douse && this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a)) s.foam.mesh.visible = s.drops.mesh.visible = false;
     return bi;
   }
 

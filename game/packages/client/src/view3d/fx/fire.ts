@@ -675,8 +675,8 @@ const PHASE = { fall: 0.3, linger: 6.0 };
 /** Its runes' heat: shifts the colours hotter, 0.035 per rune past the first. */
 const hotOf = (n: number): number => 0.035 * (n - 1);
 
-/** The parts that are flame, smoke or mist (FireSpray.fluid). */
-const FLAMES = /^spray\.(smoke|glow|puffs|core|embers)$|^spray\.(cold|steam)\.(glow|puffs|core|wisps)$/;
+/** The parts that are flame, smoke, mist or flying water (FireSpray.fluid). */
+const FLAMES = /^spray\.(smoke|glow|puffs|core|embers)$|^spray\.(cold|steam|water)\.(glow|puffs|core|wisps|beads|splashFoam|splash)$/;
 
 export class FireSpray {
   readonly group = new THREE.Group();
@@ -822,7 +822,7 @@ export class FireSpray {
     this.body.uGrow.value = Math.min(1, (t - r.t0) / 1.0);
     // the release erodes outward in the body's shader; this only cleans up after it
     this.body.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - 0.8) / 0.3);
-    if (this.sheet) this.sheet.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - waterTravel()) / 0.2);
+    if (this.sheet) { this.sheet.mesh.visible = !this.fluid; this.sheet.uOn.value = r.end === Infinity ? 1 : Math.max(0, 1 - Math.max(0, t - r.end - waterTravel()) / 0.2); }
     const look = this.element === 'fire' ? sprayLook() : 'flip', gas = look !== 'flip';
     this.gas.mesh.visible = gas && !this.fluid;
     for (const l of this.layers) if (FLAMES.test(l.b.mesh.name)) l.b.mesh.visible = !this.fluid;

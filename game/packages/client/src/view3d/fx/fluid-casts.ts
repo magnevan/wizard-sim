@@ -1,6 +1,6 @@
 /**
- * The wizards' Fire, Frost, Steam and Life sprays, novas and bursts drawn by a live fluid (fluid.ts), behind `?fluidfx=1`.
- * Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts and life.ts would draw, and they keep their light and
+ * The wizards' Fire, Frost, Steam, Water and Life sprays, novas and bursts drawn by a live fluid (fluid.ts), behind `?fluidfx=1`.
+ * Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts, water.ts and life.ts would draw, and they keep their light and
  * what they leave on the floor. Turrets, goblins, geysers and the lotus keep their own. why: code/2026-12-25-fluid-casts
  */
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ const KEEP = 20;
 const BOXES = MAX_SEATS + 2;
 
 /** The sprays the fluid draws, and what it calls them. */
-const KIND_OF: Partial<Record<SprayKind, Kind>> = { fire: 'fire', cold: 'frost', scald: 'steam' };
+const KIND_OF: Partial<Record<SprayKind, Kind>> = { fire: 'fire', cold: 'frost', scald: 'steam', water: 'water' };
 
 /** A nova (`ring`) or burst, as its own effect tracks it. */
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }

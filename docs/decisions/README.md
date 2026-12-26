@@ -387,7 +387,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-26 · [The fluid Water is drops that the air steers, not the air's own density](code/2026-12-26-water-as-drops.md)
 - 2026-12-25 · [A blow's circle stays on the ground until the blow has crossed it](code/2026-12-25-circle-till-the-wave-has-passed.md)
-- 2026-12-25 · [The fluid spells are a second drawing of Fire, Frost, Steam and Life, off until they are timed](code/2026-12-25-fluid-casts.md)
+- 2026-12-25 · [The fluid spells are a second drawing of Fire, Frost, Steam, Water and Life, off until they are timed](code/2026-12-25-fluid-casts.md)
 - 2026-12-25 · [The Cold source's storm and star are one draw, moved on the CPU](code/2026-12-25-snow-in-one-draw.md)
 - 2026-12-25 · [The Water source's stream is melted into a small picture before the frame](code/2026-12-25-water-is-melted-small.md)
 - 2026-12-24 · [A goblin caster is read from his staff, and the brute's fists are a model of their own](code/2026-12-24-a-caster-is-read-from-his-staff.md)

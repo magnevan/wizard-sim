@@ -143,7 +143,7 @@ export class Spells3D {
   readonly sigils: ZoneSigils;
   /** The Fire ring and the Fire burst, one travelling wave (fx/fire-wave.ts), unless the stand-ins draw Fire (standins.standin.fire). */
   readonly fireWaves = new FireWaves();
-  /** ?fluidfx=1: the wizards' Fire, Frost, Steam and Life sprays, rings and bursts as a live fluid (fx/fluid-casts.ts); none in the help preview. */
+  /** ?fluidfx=1: the wizards' Fire, Frost, Steam, Water and Life sprays, rings and bursts as a live fluid (fx/fluid-casts.ts); none in the help preview. */
   private readonly fluid: FluidCasts | null;
   /** The Arcane ring and burst: Fire's wave in Arcane's colours (fx/fire-wave.ts, element EL.arcane). */
   readonly arcWaves = new FireWaves(EL.arcane);
@@ -243,7 +243,7 @@ export class Spells3D {
     const fluid = this.fluid = opts.seats === undefined ? new FluidCasts(this.stage.scene, h) : null;
     if (fluid) {
       this.fireWaves.fluid = (v, age) => fluid.takes('fire', v, age); this.cold.fluid = (v, age) => fluid.takes('frost', v, age); this.steam.fluid = (v, age) => fluid.takes('steam', v, age);
-      this.life.fluid = (v, age) => fluid.takes('life', v, age);
+      this.water.fluid = (v, age) => fluid.takes('water', v, age); this.life.fluid = (v, age) => fluid.takes('life', v, age);
     }
     this.arcWaves.heightAt = h;
     this.show(this.arcWaves.group, 'arcwave');

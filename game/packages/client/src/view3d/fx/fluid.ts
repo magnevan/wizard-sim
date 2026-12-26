@@ -618,7 +618,7 @@ export class FluidFlame {
   private pass(r: THREE.WebGLRenderer, name: string, to: RT): void { this.quad.material = this.mats[name]; r.setRenderTarget(to); this.quad.render(r); }
 
   private makeWater(r: THREE.WebGLRenderer): WaterDrops {
-    const w = new WaterDrops(this.S, `${GRID}${HASH}${NOISE}${SCENE}`, COARSE ? 48 : 64, () => LOOK.wet);
+    const w = new WaterDrops(this.S, `${GRID}${HASH}${NOISE}${SCENE}`, COARSE ? 52 : 72, () => LOOK.wet);
     w.mesh.renderOrder = this.group.children[0].renderOrder; this.group.add(w.mesh); w.clear(r);
     return w;
   }

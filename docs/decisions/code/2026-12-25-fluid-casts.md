@@ -3,14 +3,14 @@ status: accepted
 date: 2026-12-25
 topic: 3D view
 ---
-# The fluid spells are a second drawing of Fire, Frost, Steam and Life, off until they are timed
+# The fluid spells are a second drawing of Fire, Frost, Steam, Water and Life, off until they are timed
 
-**Context.** The user liked the fluid flamethrower, nova and burst of prototype 05 and chose to build them into the game behind a switch, timed with four wizards casting before they replace today's fire. They then called the fluid Fire, Frost and Steam "clear upgrades" and asked to bring more of them in together; Life, made golden, was approved a day later.
+**Context.** The user liked the fluid flamethrower, nova and burst of prototype 05 and chose to build them into the game behind a switch, timed with four wizards casting before they replace today's fire. They then called the fluid Fire, Frost and Steam "clear upgrades" and asked to bring more of them in together; Life, made golden, was approved a day later, and Water, drawn as drops, "probably beats today's".
 
 **Decision.**
-- `?fluidfx=1` (Tune › URL options › Fluid spells) draws the wizards' Fire, Frost, Steam and Life sprays and novas, and the first three's bursts, with the solver (`view3d/fx/fluid.ts`). Off, nothing is made.
+- `?fluidfx=1` (Tune › URL options › Fluid spells) draws the wizards' Fire, Frost, Steam, Water and Life sprays and novas, and all but Life's bursts, with the solver (`view3d/fx/fluid.ts`). Off, nothing is made.
 - `view3d/fx/fluid-casts.ts` gives each element a wizard has in the air its own box of air, because one box carries one kind of stuff: with a box to each seat, a Frost spray would wipe out the Fire nova before it. A box whose air is still goes back to a pool, and out of memory after 20 seconds (some 60 MB each). The last one stays, and its shaders with it.
-- It follows the effects it stands in for instead of the sim's events: `FireSpray`, `FireWaves`, `ColdNovas`, `SteamFx` and `LifeFx` keep their light and what they leave on the floor, and leave out only their flames, smoke, powder and steam. Frost keeps its ring of ice teeth and its flakes, Life's nova its leaves. So rollback, held casts and the rehearsal behind the loading screen work as they did.
+- It follows the effects it stands in for instead of the sim's events: `FireSpray`, `FireWaves`, `ColdNovas`, `SteamFx`, `WaterFx` and `LifeFx` keep their light and what they leave on the floor, and leave out only their flames, smoke, powder, steam and flying water. Frost keeps its ring of ice teeth and its flakes, Life's nova its leaves. So rollback, held casts and the rehearsal behind the loading screen work as they did.
 - The solver has one home, in the game. The prototype's page imports it, with the elements the game doesn't draw yet.
 - The grade draws the effects twice (its mask). The fluid's ray march is kept and reused the second time.
 

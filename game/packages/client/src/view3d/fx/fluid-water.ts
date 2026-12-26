@@ -14,8 +14,9 @@ import { FX_U } from './stage';
 
 const MOVE = (side: number): string => /* glsl */ `
 layout(location = 0) out vec4 oA;   // place (xyz), seconds left (w; 0: none)
-layout(location = 1) out vec4 oB;   // speed (xyz), how white (w; from 2 on it lies on the floor)
+layout(location = 1) out vec4 oB;   // speed (xyz), how white (w; 1.5: it has bounced once; from 2 on it lies on the floor)
 uniform sampler2D tA, tB, tWind; uniform float uTick, uJet; uniform vec3 uMoved, uDirWas, uNozWas;
+#define FALL 15.0   // (u/s2: a little more than real, as the spell is quick)
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); float k = float(c.x + c.y * ${side});
   vec4 A = texelFetch(tA, c, 0), B = texelFetch(tB, c, 0);
@@ -28,7 +29,7 @@ void main() {
       if (r1 > (1.0 - exp(-uDt * 40.0)) * smoothstep(0.3, 0.5, pl)) return;
       float a = uBlA.x + a0 * uBlA.y; vec3 way = vec3(cos(a), 0.0, sin(a));
       oB = vec4(way * uBlA.z * (0.6 + 0.6 * pl + 0.14 * r4) + vec3(0.0, r5 * (1.0 + 6.0 * pl * pl), 0.0), step(0.72, vnoise3(vec3(q * 5.0, uTime * 11.0, 20.0))) * 0.9);
-      oA = vec4(vec3(uBl.x, uFloor, uBl.y) + way * uBl.z * (0.76 + 0.24 * r3) + vec3(0.0, 0.08 + uBlA.w * 0.55 * r5 * (0.3 + pl), 0.0) - uOrg, 0.2 + 0.32 * r4);
+      oA = vec4(vec3(uBl.x, uFloor, uBl.y) + way * uBl.z * (0.76 + 0.24 * r3) + vec3(0.0, 0.08 + uBlA.w * 0.55 * r5 * (0.3 + pl), 0.0) - uOrg, 1.2);
       return;
     }
     if (uOn <= 0.0 || r1 > 1.0 - exp(-uDt * 9.0)) return;
@@ -37,55 +38,62 @@ void main() {
     float seat = r2 * 2.0 - 1.0, fill = step(0.66, r5);
     float beat = 0.6 * vnoise3(vec3(seat * 4.2, uTime * 6.0, 5.0)) + 0.4 * vnoise3(vec3(seat * 10.0, uTime * 15.0, 1.0));
     if (fill < 0.5 && beat < 0.4 + 0.12 * seat * seat + 0.08 * r3) return;
-    float when = rnd(k, uTick + 6.0), a = (seat + (vnoise3(vec3(seat * 7.0, uTime * 9.0, 13.0)) - 0.5) * 0.3) * uHalf * 0.95, pitch = -0.07 + (vnoise3(vec3(seat * 3.0, uTime * 4.0, 9.0)) - 0.5) * 0.2 + (r3 - 0.5) * 0.05;
-    vec3 d = normalize(mix(uDirWas, uDir, when)); d = normalize(vec3(d.x * cos(a) - d.z * sin(a), pitch, d.x * sin(a) + d.z * cos(a)));
+    float when = rnd(k, uTick + 6.0), a = (seat + (vnoise3(vec3(seat * 7.0, uTime * 9.0, 13.0)) - 0.5) * 0.3) * uHalf * 0.95;
+    vec3 d = normalize(mix(uDirWas, uDir, when)); d = vec3(d.x * cos(a) - d.z * sin(a), 0.0, d.x * sin(a) + d.z * cos(a));
     float go = uSpeed * (0.78 + 0.4 * beat + 0.05 * r4) * (1.0 - 0.14 * seat * seat);
-    oB = vec4(d * go, step(0.7, vnoise3(vec3(seat * 24.0, uTime * 9.0, 30.0))) * 0.9);
-    oA = vec4(mix(uNozWas, uNoz, when) + d * go * uDt * (1.0 - when) + vec3(r3 - 0.5, r4 - 0.5, r2 - 0.5) * 0.12 - uOrg, uReach / go * (fill > 0.5 ? 0.4 + 0.35 * r3 : 0.7 + 0.75 * vnoise3(vec3(seat * 6.0, uTime * 7.0, 17.0)) + 0.12 * r3));
+    // thrown so that it comes down where the spell ends, each strand a little nearer or further
+    float lands = uReach * (0.66 + 0.36 * vnoise3(vec3(seat * 6.0, uTime * 7.0, 17.0)) + 0.1 * r3) / go;
+    vec3 v0 = d * go; v0.y = (uFloor - uNoz.y) / lands + 0.5 * FALL * lands;
+    oB = vec4(v0, fill < 0.5 ? step(0.7, vnoise3(vec3(seat * 24.0, uTime * 9.0, 30.0))) * 0.9 : 0.0);
+    oA = vec4(mix(uNozWas, uNoz, when) + v0 * uDt * (1.0 - when) + vec3(r3 - 0.5, r4 - 0.5, r2 - 0.5) * 0.12 - uOrg, fill > 0.5 ? lands * (0.4 + 0.35 * r3) : 1.2);
     return;
   }
   vec3 p = A.xyz - uMoved, v = B.xyz; float white = B.w;
   A.w -= uDt;
   if (white >= 2.0) { oA = vec4(p + v * uDt, A.w); oB = vec4(v * exp(-uDt * 7.0), white); return; }
   vec3 w = p + uOrg; float far = length(w.xz - uNoz.xz) / uReach, end = smoothstep(0.8, 1.08, far);
-  // it flies by its own weight; the air only leans on it, and stops it where the spell stops
-  v = mix(v, at(tWind, p / CELL, WN, WT).xyz, 1.0 - exp(-uDt * 1.2));
-  v.y -= uDt * mix(uJet > 0.5 ? 5.0 : 15.0, 26.0, end);
-  v.xz *= exp(-uDt * (0.3 + 9.0 * end));
-  if (rnd(k, 3.0) < 0.35 * end) white = max(white, 0.8);
+  // it flies by its own weight; the air only leans on it
+  v.xz = mix(v.xz, at(tWind, p / CELL, WN, WT).xz, 1.0 - exp(-uDt * 0.6 * (1.0 - end)));
+  v.y -= uDt * FALL;
+  if (rnd(k, 3.0) < 0.1 * end) white = max(white, 0.8);
   // off a body: turned back and aside, thrown up, white
   vec3 away; float b = inBody(w - vec3(0.0, 0.4, 0.0), away), into = -dot(v, away);
   if (b > 0.25 && into > 0.0) {
-    v += away * into * (1.1 + 0.3 * r1); v *= 0.72;
+    v += away * into * (1.1 + 0.3 * r1); v *= 0.5;
     v += (vec3(r2 - 0.5, 0.15 + 0.5 * r3 * r3, r4 - 0.5) * 0.7) * min(into, 14.0);
-    white = 0.55 + 0.45 * r5; A.w = min(A.w, 0.12 + 0.3 * r1);
+    white = 0.55 + 0.45 * r5; A.w = r1 < 0.4 ? 0.1 : min(A.w, 0.9);
   }
   p += v * uDt;
   if (p.y + uOrg.y < uFloor + 0.05 && v.y < 0.0) {
     p.y = uFloor - uOrg.y + 0.05;
-    if (r1 < 0.35) { v = vec3(v.x * 0.35, 1.2 + 1.8 * r2, v.z * 0.35); white = 0.9; A.w = min(A.w, 0.2); }
-    else if (r1 < 0.7) A.w = 0.0;
-    else { v = vec3(v.x * 0.2, 0.0, v.z * 0.2); white = 2.0 + r3 * 0.9; A.w = 0.12 + 0.28 * r2; }
+    // it lands: some of it leaps up once more, the rest runs on along the floor, drawn out, and is gone
+    float go = length(v.xz);
+    if (white < 1.2 && r1 < 0.22) { v = vec3(v.x * 0.16 + (r3 - 0.5) * 2.2, 1.4 + 2.4 * r2, v.z * 0.16 + (r4 - 0.5) * 2.2); white = 1.5; A.w = 0.8; }
+    else { v = vec3(v.x * 0.22, 0.0, v.z * 0.22); white = 2.0 + 0.9 * min(1.0, go / 16.0); A.w = 0.1 + 0.26 * r2 * r2; }
   }
   oA = vec4(p, A.w); oB = vec4(v, white);
 }`;
 
 const DROP_VERT = (side: number): string => /* glsl */ `
-uniform sampler2D tA, tB; uniform vec3 uOrg, uNoz; uniform float uJet, uWide; in float aId;
+uniform sampler2D tA, tB; uniform vec3 uOrg, uNoz; uniform float uJet, uWide, uReach; in float aId;
 out vec2 vQ; out vec3 vTint; out float vZ, vLong;
 void main() {
   ivec2 c = ivec2(int(aId) % ${side}, int(aId) / ${side}); vec4 A = texelFetch(tA, c, 0), B = texelFetch(tB, c, 0);
   vQ = position.xy; float grain = fract(aId * 0.618), wide = uWide * (0.55 + 0.9 * grain * grain) * smoothstep(0.0, 0.08, A.w);
   vTint = vec3(1.0, min(B.w, 1.0), fract(aId * 0.381)); vZ = 0.0; vLong = 1.0;
-  wide *= mix(1.0, 0.5 + 0.35 * grain, (1.0 - smoothstep(4.0, 9.0, length(B.xyz))) * step(0.5, B.w));   // (what is thrown up is finer than the stream)
+  wide *= mix(1.0, 0.38 + 0.3 * grain, (1.0 - 0.8 * smoothstep(6.0, 15.0, length(B.xyz))) * step(0.5, B.w));   // (what is thrown up is finer than the stream)
   if (A.w <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = A.xyz + uOrg;
-  if (B.w >= 2.0) {   // a splash lying on the floor
-    vec4 m = viewMatrix * vec4(w + vec3(position.x, 0.0, position.y) * wide * (1.7 - 2.0 * A.w), 1.0);
-    vTint.x = 0.6; vLong = 1.0; vZ = -m.z; gl_Position = projectionMatrix * m; return;
+  if (B.w >= 2.0) {   // running out on the floor: flat, along the way it came
+    vec2 f = length(B.xz) > 0.01 ? normalize(B.xz) : vec2(1.0, 0.0), s = vec2(-f.y, f.x); float fade = smoothstep(0.0, 0.22, A.w), long1 = 1.3 + 3.2 * (B.w - 2.0);
+    wide *= 0.95; vec2 q = f * position.y * wide * long1 + s * position.x * wide;
+    vec4 m = viewMatrix * vec4(w + vec3(q.x, 0.0, q.y), 1.0);
+    vTint.xy = vec2(0.8 * fade, step(0.72, fract(aId * 0.733)) * 0.8); vLong = long1; vZ = -m.z; gl_Position = projectionMatrix * m; return;
   }
   // drawn out along its flight, never further back than the hand
-  float go = length(B.xyz), len = min(go * 0.034, uJet > 0.5 ? length(w - uNoz) : 9.0);
+  // (thinner and longer the further it has flown, as a strand is pulled out before it breaks)
+  float go = length(B.xyz), far = uJet > 0.5 ? smoothstep(0.35, 1.0, length(w.xz - uNoz.xz) / uReach) : 0.5; wide *= 1.0 - 0.42 * far;
+  float len = min(max(go * 0.034 * (1.0 + 0.5 * far), wide * 2.4), uJet > 0.5 ? length(w - uNoz) : 9.0);
   vec3 h = (viewMatrix * vec4(w, 1.0)).xyz, t = (viewMatrix * vec4(w - B.xyz / max(go, 1e-3) * len, 1.0)).xyz;
   vec2 ax = h.xy - t.xy; float l = length(ax); ax = l > 1e-4 ? ax / l : vec2(0.0, 1.0);
   vec3 m = mix(t, h, position.y * 0.5 + 0.5); m.xy += vec2(-ax.y, ax.x) * position.x * wide + ax * position.y * wide;

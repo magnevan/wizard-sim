@@ -4,7 +4,7 @@
  * Killing him, knocking him off it or breaking the drum stops that; the next goblin to run there starts from the beginning.
  *
  * The drum is a body like any other. Its `ai` is approach while nobody is at it, with `aiT` the ticks until one may go, and
- * windup while one is, with `aiT` the ticks since he was picked, slamY his body, and grabHp the ticks he has beaten it. slamX is how
+ * windup while one is, with `aiT` the ticks he has been away from it, slamY his body, and grabHp the ticks he has beaten it. slamX is how
  * often it has called. why: design/2026-12-26-war-drums
  */
 import { ARCH, ARCHETYPES } from './archetypes';
@@ -41,7 +41,7 @@ function volunteer(w: World, d: number): number {
   let best = -1, bd: number = WAR_DRUM.from;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     const t = b.target[i];
-    if (!ARCHETYPES[b.arch[i]].drums || !fit(w, i) || b.ai[i] !== AI.approach || goesTo[i] >= 0 || t < 0 || t >= MAX_SEATS || len(b.x[t] - b.x[i], b.y[t] - b.y[i]) < WAR_DRUM.busy) continue;
+    if (!ARCHETYPES[b.arch[i]].drums || !fit(w, i) || b.ai[i] !== AI.approach || goesTo[i] >= 0 || t < 0 || t >= MAX_SEATS || len(b.x[t] - b.x[d], b.y[t] - b.y[d]) > WAR_DRUM.fight || len(b.x[t] - b.x[i], b.y[t] - b.y[i]) < WAR_DRUM.busy) continue;
     const l = len(b.x[i] - b.x[d], b.y[i] - b.y[d]);
     if (l < bd) { bd = l; best = i; }
   }
@@ -55,16 +55,17 @@ export function planWarDrums(w: World): void {
   for (let d = MAX_SEATS; d < b.kind.length; d++) {
     if (b.kind[d] !== KIND.enemy || b.arch[d] !== ARCH.wardrum || b.hp[d] <= 0) continue;
     if (b.ai[d] === AI.windup) {
-      const i = b.slamY[d];
-      b.aiT[d]++;
-      if (!fit(w, i) || !ARCHETYPES[b.arch[i]].drums || (!b.grabHp[d] && b.aiT[d] > T(WAR_DRUM.late))) { rest(w, d, WAR_DRUM.again); continue; }
+      const i = b.slamY[d], at = beater(w, d) === i;
+      b.aiT[d] = at ? 0 : b.aiT[d] + 1;
+      if (!fit(w, i) || !ARCHETYPES[b.arch[i]].drums || b.aiT[d] > T(b.grabHp[d] ? WAR_DRUM.off : WAR_DRUM.late)) { rest(w, d, WAR_DRUM.again); continue; }
       goesTo[i] = d;
-      if (beater(w, d) === i && ++b.grabHp[d] >= T(WAR_DRUM.beats)) { callHelp(w, d); rest(w, d, WAR_DRUM.rests); goesTo[i] = -1; }
+      if (at && ++b.grabHp[d] >= T(WAR_DRUM.beats)) { callHelp(w, d); rest(w, d, WAR_DRUM.rests); goesTo[i] = -1; }
       continue;
     }
     const i = mayCall(w, d) ? volunteer(w, d) : -1;
+    // the first time it waits for a fight; after a call the time runs by itself
+    if (b.aiT[d] > 0) { if (i >= 0 || b.slamX[d] > 0) b.aiT[d]--; continue; }
     if (i < 0) continue;
-    if (b.aiT[d] > 0) { b.aiT[d]--; continue; }
     b.ai[d] = AI.windup; b.aiT[d] = 0; b.grabHp[d] = 0; b.slamY[d] = i; goesTo[i] = d;
   }
 }

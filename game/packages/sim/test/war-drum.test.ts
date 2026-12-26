@@ -45,6 +45,18 @@ describe('the war drum', () => {
     expect(goblins(w).length).toBeLessThanOrEqual(3);
   });
 
+  it('starts from the beginning when he is thrown off it, and rests by itself after a call', () => {
+    const { w, d } = room(4), b = w.bodies;
+    expect(until(w, 14, () => b.grabHp[d] > T(2))).toBe(true);
+    const i = beater(w, d);
+    b.x[i] += 5;
+    until(w, WAR_DRUM.off + 0.1, () => { b.vx[i] = b.vy[i] = 0; return false; });
+    expect(b.grabHp[d]).toBe(0);
+    b.ai[d] = AI.approach; b.slamX[d] = 2; b.aiT[d] = T(1);
+    until(w, 1.1, () => false);
+    expect(b.aiT[d]).toBe(0);
+  });
+
   it('is left alone with no fight on, and by goblins at blows with a wizard', () => {
     const { w, d } = room(3), b = w.bodies;
     b.kind[0] = KIND.none;

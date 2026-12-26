@@ -42,7 +42,7 @@ export class WarDrums {
     let n = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       const up = b.kind[i] === KIND.enemy && b.arch[i] === ARCH.wardrum && b.hp[i] > 0, was = this.whole.get(i);
-      if (!up) { if (was) { this.whole.delete(i); if (b.kind[i] === KIND.none || b.hp[i] <= 0) this.wrecks.push({ ...was, at: t }); } continue; }
+      if (!up) { if (was) { this.whole.delete(i); if (b.hp[i] <= 0) this.wrecks.push({ ...was, at: t }); } continue; }
       this.whole.set(i, { x: b.x[i], y: b.y[i] });
       if (!this.drums || n >= MOST) continue;
       const beat = beater(w, i) >= 0 ? ((b.grabHp[i] / T(1)) / WAR_BEAT) % 1 : 1, jump = 0.07 * Math.exp(-beat * 9) * Math.cos(beat * 40);

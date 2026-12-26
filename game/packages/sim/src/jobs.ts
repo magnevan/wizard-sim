@@ -57,10 +57,10 @@ export function callHelp(w: World, i: number): void {
     const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (!b.downed[s] && d < bd) { bd = d; seat = s; }
   }
-  b.slamX[i]++;
   if (seat < 0) return;
   const from: [number, number] | null = c.beside ? [b.x[i], b.y[i]] : wayIn(w, i, seat);
   if (!from) return;
+  b.slamX[i]++;
   const [x, y] = from, fetch = w.mode.enemies?.fetch;
   for (let n = 0; n < c.n + (c.beside ? 0 : wizards - 1); n++) {
     const a = c.beside ? b.face[i] + n * 0.2 : (n * 0.382) % 1, r = c.beside ? b.r[i] + 0.5 : 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat) && (!c.beside || clearLine(w, b.x[i], b.y[i], px, py, b.team[i]));

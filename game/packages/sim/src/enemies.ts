@@ -283,7 +283,7 @@ export function tickEnemies(w: World): void {
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
       const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
-      if (ready && (!a.plants || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
+      if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
         // out of reach of its target, a brute slams the wall in its way: the circle goes where the wall is, not on the target beyond

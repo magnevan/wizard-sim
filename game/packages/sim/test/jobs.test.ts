@@ -50,7 +50,7 @@ describe('the horn blower', () => {
       callHelp(w, i);
       expect(count(w, ARCH.swarmer)).toBe(3);
       for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.swarmer) {
-        expect(Math.hypot(b.x[j] - x, b.y[j] - y)).toBeGreaterThan(8);
+        expect(Math.hypot(b.x[j] - x, b.y[j] - y)).toBeGreaterThan(10);
         expect(Math.abs(b.x[j] - b.x[0]) > DIRECTOR.viewHalfW || Math.abs(b.y[j] - b.y[0]) > DIRECTOR.viewHalfH).toBe(true);
       }
     }
@@ -97,14 +97,15 @@ describe('the wheel bearer', () => {
   });
 
   it('covers a cone behind him from rings and bursts too, but not from the ground shaking', () => {
-    const hurt = (runes: Element[]) => {
-      const w = room(); spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
-      const b = w.bodies, near = spawnEnemy(w, ARCH.straw, 0.9, -1.6), aside = spawnEnemy(w, ARCH.straw, 3, 1.2);
+    const hurt = (runes: Element[], cast: 'area' | 'conjure' = 'area', wheel = true) => {
+      const w = room(); if (wheel) spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+      const b = w.bodies, near = spawnEnemy(w, ARCH.straw, 0.5, -1.2), aside = spawnEnemy(w, ARCH.straw, 3, 1.2);
       b.y[0] = 1.8;
-      fireSpell(w, 0, compile(runes, 'area'), 0.75, 0, 0, 0);
+      fireSpell(w, 0, compile(runes, cast), 0.75, 0, 0, 0);
       return [near, aside].map((i) => b.hp[i] < b.maxHp[i]);
     };
     expect(hurt(['fire', 'fire', 'fire', 'fire'])).toEqual([false, true]);
+    for (const el of ['fire', 'lightning'] as const) expect([false, true].map((wheel) => hurt([el, el, el, el], 'conjure', wheel)[0])).toEqual([true, false]);
     expect(hurt(['earth', 'earth', 'earth', 'earth'])).toEqual([true, true]);
   });
 

@@ -165,7 +165,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || i === src || !reaches(b.x[i], b.y[i], b.r[i])) continue;
       const power = spec.heal ? 1 : closePower(spec, true, share), ho = hitOpts(p, src, k * power, dx, dy);
-      ho.push *= power;
+      ho.push *= power; ho.wave = spec.form !== EL.earth; // (a Stone burst comes up out of the ground)
       hit(w, i, p, ho);
       struck.push(i);
     }
@@ -548,7 +548,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
   for (let m = 0; m < n; m++) {
     let best = -1, bd = Infinity;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
+      if (!alive(w, i) || hitList.includes(i) || passesTear(w, i, spec.counts, 0) || !inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i]) || behindWheel(w, i, src, b.x[i] - x, b.y[i] - y)) continue;
       const d = len(b.x[i] - x, b.y[i] - y);
       if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; best = i; }
     }

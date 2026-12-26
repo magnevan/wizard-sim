@@ -273,6 +273,20 @@ describe('the trip', () => {
     expect(sizes[4]).toBeGreaterThan(3);
   });
 
+  it('brings fewer of those still standing, when some have fallen already', () => {
+    const w = room(2, undefined, 'trip4'), id = 'callers', left: number[] = [];
+    for (let n = 0; n < 3; n++) {
+      put(w, at(w, id));
+      for (let t = 0; t < 20; t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 })));
+      if (!n) { const all = of(w, id); w.bodies.hp[all[all.length - 1]] = 0; }
+      w.bodies.hp[0] = w.bodies.hp[1] = -200;
+      for (let t = 0; t < 60 * (TRIP.again + 1); t++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, aimX: 32 })));
+      left.push(of(w, id).length);
+    }
+    expect(left[0]).toBeGreaterThan(2);
+    expect(left[1]).toBeLessThan(left[0]);
+  });
+
   it('the camp can be passed by, and whoever crosses the bend has left the road round it behind', () => {
     const w = room(1), out = (): number[] => tripSpots(w).map((p) => p.id);
     for (const n of [0, 2, 4, 6, 8, 10]) { put(w, at(w, `way-${n}`)); still(w, 2); }

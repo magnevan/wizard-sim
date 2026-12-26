@@ -566,7 +566,7 @@ export class Standins {
       const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60));
       if (charging(w, i)) {
         const x = b.x[i], y = b.y[i], ex = b.lockX[i], ey = b.lockY[i];
-        B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.16); // as wide as who comes down it, filling as he gets ready
+        B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.24); // as wide as who comes down it, filling as he gets ready
         B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.3);
       } else if (a.attack === ATTACK.slam) {
         const r = a.slamRadius ?? 2;

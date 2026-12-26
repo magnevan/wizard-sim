@@ -46,17 +46,14 @@ import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 
 const TRACK_SHARE = 0.55;
-/** Is body i winding up a charge, not a blow? Its mark lies at the charge's whole length, further than any blow's. */
-export function charging(w: World, i: number): boolean {
-  const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge;
-  return !!c && b.ai[i] === AI.windup && len(b.lockX[i] - b.x[i], b.lockY[i] - b.y[i]) > (c.speed * c.time) / 2 + 1;
-}
+/** Is body i winding up a charge, not a blow? (`grabHp`, which only a grabber has a use for, says so from markCharge until its next state: setAi.) */
+export const charging = (w: World, i: number): boolean => { const b = w.bodies; return !!ARCHETYPES[b.arch[i]].charge && b.ai[i] === AI.windup && b.grabHp[i] === 1; };
 /** s that the wind-up body i is in takes. */
 export const windupOf = (w: World, i: number): number => { const a = ARCHETYPES[w.bodies.arch[i]]; return charging(w, i) ? a.charge!.windup : a.windup; };
 /** Marks the line of body i's charge, through (x, y). */
 function markCharge(w: World, i: number, x: number, y: number): void {
   const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge!, dx = x - b.x[i], dy = y - b.y[i], k = (c.speed * c.time) / (len(dx, dy) || 1);
-  b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k;
+  b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; b.grabHp[i] = 1;
 }
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
@@ -148,7 +145,7 @@ function orderSpot(w: World, i: number, g: number): [number, number] {
   return len(x - b.x[i], y - b.y[i]) <= DIRECTOR.near ? [b.x[i], b.y[i]] : [x, y];
 }
 
-function setAi(w: World, i: number, state: number): void { w.bodies.ai[i] = state; w.bodies.aiT[i] = 0; }
+function setAi(w: World, i: number, state: number): void { const b = w.bodies; b.ai[i] = state; b.aiT[i] = 0; if (ARCHETYPES[b.arch[i]].charge) b.grabHp[i] = 0; }
 
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
 function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
@@ -261,7 +258,7 @@ export function tickEnemies(w: World): void {
 
     if (b.ai[i] === AI.approach) {
       const c = a.charge;
-      if (c && live && d >= c.from && d <= c.to && b.aiT[i] > T(c.rest) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
+      if (c && live && !b.root[i] && d >= c.from && d <= c.to && b.aiT[i] > T(c.rest) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
@@ -551,6 +548,7 @@ function slamWave(w: World, i: number): void {
 /** A charge: straight down its line, till it meets a wizard or an ally of theirs, or is through. */
 function runDown(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
+  if (b.root[i] > 0) { setAi(w, i, AI.cooldown); return; }
   const step = Math.min(d, (c.speed * b.speedMult[i]) / 60);
   b.x[i] += ux * step; b.y[i] += uy * step;
   for (let s = 0; s < b.kind.length; s++) {
@@ -560,7 +558,7 @@ function runDown(w: World, i: number): void {
     setAi(w, i, AI.cooldown);
     return;
   }
-  if (b.aiT[i] >= T(c.time) || d <= 0.1) setAi(w, i, AI.cooldown);
+  if (b.aiT[i] >= T(c.time / b.speedMult[i]) || d <= 0.1) setAi(w, i, AI.cooldown);
 }
 
 function dash(w: World, i: number): void {

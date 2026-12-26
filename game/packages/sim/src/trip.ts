@@ -548,9 +548,10 @@ function wizardFallen(w: World, m: Spot): number {
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
   settle(w, k);
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+  let home = t.stops[slot(k, SS.fell)] >= TRIP.eases && k !== TOWN ? 2 : 0; // of those still standing: whoever has fallen stays down anyway
+  for (let i = MAX_BODIES - 1; i >= MAX_SEATS; i--) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
-    if (t.stops[slot(k, SS.fell)] >= TRIP.eases && k !== TOWN && t.place[i] < HELPERS.from && !comers(w, k, arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {})).some((c) => c.n === t.place[i])) { b.kind[i] = KIND.none; continue; }
+    if (home && t.place[i] && LIGHT.includes(b.arch[i])) { b.kind[i] = KIND.none; home--; continue; }
     if ((isShade(w, i) && lampOf(w, i) < 0) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
   }
@@ -580,7 +581,7 @@ function again(w: World): void {
   // the fight they fell in is the nearest one still on; one they had run past stays as it is
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
-  if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least - friends(w), t.stops[slot(k, SS.by)] - 1);
+  if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least, t.stops[slot(k, SS.by)] - 1);
   if (k >= 0) resetFight(w, k);
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';

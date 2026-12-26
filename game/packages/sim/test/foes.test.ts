@@ -52,6 +52,13 @@ describe('the room of the dead and the sun cult', () => {
     }
   });
 
+  it('held where it stands, a knight does not charge', () => {
+    const w = createWorld(7, 1, { room: 'foes' }), b = w.bodies, i = find(w, ARCH.deadKnight);
+    for (const j of foes(w)) if (j !== i) b.kind[j] = KIND.none;
+    b.x[0] = b.x[i]; b.y[0] = b.y[i] + 6; b.hp[i] -= 1; b.aiT[i] = T(3);
+    for (let k = 0; k < T(2); k++) { b.root[i] = 5; step(w, none); expect(charging(w, i) || b.ai[i] === AI.dash).toBe(false); }
+  });
+
   it('has priests and necromancers cast at whoever walks up, backing off as they do', () => {
     for (const arch of [ARCH.cultPriest, ARCH.necromancer]) {
       const w = createWorld(7, 1, { room: 'foes' });

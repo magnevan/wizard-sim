@@ -300,20 +300,21 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     const k = over / BLEND;
     return { move, t: last, face, flash, ...extra, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: k * k * (3 - 2 * k) };
   };
+  const inlays = { weaponInlay: s.weaponInlay, guardInlay: s.guardInlay };   // on a wizard's gear, whatever he does with it
   const knocked = knockPose();
   if (knocked) return knocked;
-  if (s.dead > 0) return { move: 'death', t: dur('death') * Math.min(1, s.dead), face, flash, ...(s.kind === 'wizard' ? { props: wizardProps(s) } : {}) };
+  if (s.dead > 0) return { move: 'death', t: dur('death') * Math.min(1, s.dead), face, flash, ...(s.kind === 'wizard' ? { props: wizardProps(s), ...inlays } : {}) };
   // the wizard's changes of move blend from the pose on screen (model-pose blendPose); `settle` (a moveset's ready pose let go) eases slower
   let settle = 0, lift: number | undefined;
   if (s.kind === 'wizard') {
     const p = wizardPose();
     // a two-handed weapon (the bow, the maul) carries the guard on its back
-    return { ...p, drawBow: s.charge || bowFlex(p), infuse: s.infuse, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
+    return { ...p, drawBow: s.charge || bowFlex(p), ...inlays, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
   }
   /** Down from a knock, or getting up from one (FALL, RISE); null once it is up, or it acts before it is. */
   function knockPose(): LivePose | null {
     if (s.fell !== s.fell || !meta.clips.rise || !meta.clips.death) return null;
-    const wiz = s.kind === 'wizard', gear: Partial<LivePose> = wiz ? { props: wizardProps(s), seat: X.TEAMS[s.pal % X.TEAMS.length], grip: 1 } : {};
+    const wiz = s.kind === 'wizard', gear: Partial<LivePose> = wiz ? { props: wizardProps(s), seat: X.TEAMS[s.pal % X.TEAMS.length], grip: 1, ...inlays } : {};
     // out of health: thrown down the same way, but the staff drops and the body lies until it is raised
     if (s.toUp === Infinity) return { move: 'death', t: pathTime(FALL.path, s.fell) + Math.min(0.6, Math.max(0, s.fell - 0.75)), face: turned(s.fell / 0.1), flash, ...gear };
     const total = s.fell + s.toUp, lead = s.revived ? 0 : riseLead(total), short = !s.revived && total < FALL.stumble;

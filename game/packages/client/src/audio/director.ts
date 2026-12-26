@@ -390,7 +390,7 @@ export class SoundDirector {
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
-        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow('body', r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
         return;
@@ -493,7 +493,8 @@ export class SoundDirector {
       const ended = !m.alive[j] && this.mAlive[j];
       if (ended && this.mType[j] === MISSILE.pot) this.ask('burst', this.mX[j], this.mY[j], () => composePotBurst(this.rand), 1, false, 'pot');
       else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
-        if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', this.mX[j], this.mY[j], this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(false)); // in a body, the hit is the sound
+        const x = this.mX[j], y = this.mY[j], spent = m.life[j] <= 0; // (flown out its range: down into the ground)
+        if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', x, y, this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(spent && this.floorAt(w, x, y) !== 'stone' ? 'ground' : 'wall', this.rand)); // in a body, the hit is the sound
       } else if (ended) {
         const el = elOf(this.mLook[j]) ?? 'arcane', size = this.mType[j] === 1 ? 1.6 : 0.5 + Math.min(0.8, this.mR[j]), x = this.mX[j], y = this.mY[j];
         const thrown = this.mType[j] === 1; // read now: the slot may be reused before the plan is made

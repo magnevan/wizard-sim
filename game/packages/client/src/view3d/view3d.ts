@@ -822,6 +822,7 @@ export class View3D implements GameView {
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
       alpha, localSeat: this.localSeat, cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      bearersOf: i => this.bodies.bearersOf(i), wardrobeBearers: () => this.bodies.wardrobeBearers(),
       weaponAt: i => this.bodies.weaponAt(i),
       weaponBase: i => this.bodies.weaponBase(i),
       guardAt: i => this.bodies.guardAt(i),
@@ -1013,7 +1014,7 @@ export class View3D implements GameView {
     // (after everything this frame built, the battery and the wardrobe included, and once, before the warm-up in render(): these walk the whole map)
     if (this.spells.stage.due) {
       this.ground.seeLights(this.scene);
-      if (this.scene.fog) sweepHaze(this.scene, this.kit.root);
+      sweepHaze(this.scene, this.kit.root);   // (without a haze too: newcomers.ts takes everybody out of it, and that is part of a program's key)
       this.fader.warm(this.kit.root);
     }
     // the loading screen is about to go: the wardrobe (bodies.ts) and the fader's stand-ins leave before the first frame anyone sees

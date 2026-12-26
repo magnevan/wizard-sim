@@ -137,12 +137,12 @@ function geometryOf(floors: readonly FadeFloor[]): THREE.BufferGeometry {
   const corner = (v: number, part: keyof Parts, p: V, u: P, up: number, by = 1) => { pos.push(...p); uv.push(...u); const look = (parts.get(v) ?? PARTS)[part]; tone.push(...look.tone.map((x) => x * by)); slab.push(...look.slab); rise.push(up); vol.push(v, against); };
   const all = outlinesOf(floors);
   for (const { vol: v, y, p, solid } of all) {
-    for (const t of THREE.ShapeUtils.triangulateShape(p.map(([x, z]) => new THREE.Vector2(x, z)), [])) for (const i of t) corner(v, solid ? 'top' : 'floor', [p[i][0], solid ? y : y + FLOOR, p[i][1]], [p[i][0], p[i][1]], solid ? 1 : 0);
+    for (const t of THREE.ShapeUtils.triangulateShape(p.map(([x, z]) => new THREE.Vector2(x, z)), [])) for (const i of t) corner(v, solid ? 'top' : 'floor', [p[i][0], solid ? y : y + FLOOR, p[i][1]], [p[i][0], p[i][1] + 0.001], solid ? 1 : 0);
   }
   for (const { vol: v, beside, gap, y, a, d, n, from, to, from2, to2, thick } of wallsOf(all)) {
     const own = thick ? beside : -1;   // a solid pier's faces are all it has: always drawn
     against = own;
-    // a face by two corners in plan (along the edge, inward), foot to top
+    // a face by two corners in plan (along the edge, inward), foot to top; only a face's top edge has a row coordinate of exactly 0, which the shader raises with the wall
     const at = (u: number, s: number, h: number): V => [a[0] + d[0] * u + n[0] * s, h, a[1] + d[1] * u + n[1] * s];
     const quad = (part: keyof Parts, q: [V, P, number, number?][]) => { for (const i of [0, 1, 2, 0, 2, 3]) corner(v, part, ...q[i]); };
     const face = (part: keyof Parts, u0: number, s0: number, u1: number, s1: number) => quad(part, [
@@ -189,7 +189,7 @@ export function stubOf(obj: THREE.Object3D, cutVol: { value: number[] }, low: { 
     Object.assign(sh.uniforms, { cutVol, stubLow: low });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute float rise; attribute vec2 stubVol, stubUv; attribute vec3 stubSlab; uniform float stubLow; varying vec2 vStubVol, vStubUv; varying vec3 vStubSlab;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += rise * stubLow; vStubVol = stubVol; vStubUv = stubUv + vec2(0.0, rise * stubLow); vStubSlab = stubSlab;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += rise * stubLow; vStubVol = stubVol; vStubUv = stubUv + vec2(0.0, stubUv.y == 0.0 ? rise * stubLow : 0.0); vStubSlab = stubSlab;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float cutVol[${max}]; varying vec2 vStubVol, vStubUv; varying vec3 vStubSlab;
 float stubRnd(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }`)

@@ -2,14 +2,14 @@
  "name": "dark-town",
  "title": "The dark town",
  "notes": "The town whose lamps went out: tall narrow log houses gone grey, shutters shut, steep dark shingles, hardly a light. Pictures: docs/world/old-wood.md.",
- "foot": { "height": 0.7, "size": [0.6, 0.36], "proud": 0.2, "tints": ["#5f6066", "#525359", "#6c6d73"] },
+ "foot": { "height": 0.7, "size": [0.6, 0.36], "proud": 0.2, "tints": ["#66635c", "#575550", "#74716a"] },
  "walls": { "kind": "logs", "size": 0.34, "cross": 0.28, "tints": ["#4f3d31", "#45352b", "#594536"], "ends": ["#8a6a4a", "#7b5d40"], "behind": "#1b1512" },
  "gable": { "size": 0.32, "tints": ["#4c3a2e", "#413127", "#574334"] },
  "roof": {
-  "cover": "shingles", "pitch": 54, "eave": 0.55, "verge": 0.5, "thick": 0.16, "row": 0.46, "width": [0.26, 0.5], "deep": 0.08,
-  "tints": ["#4a4c58", "#40424e", "#555763", "#4b4a50"], "under": "#33271f", "sag": 0.035,
-  "moss": { "share": 0.2, "tints": ["#4d5c33", "#57643a"] }, "ridge": "log"
+  "cover": "shingles", "pitch": 54, "eave": 0.55, "verge": 0.5, "thick": 0.16, "row": 0.66, "width": [0.36, 0.72], "deep": 0.11,
+  "tints": ["#534e47", "#474239", "#5d574e", "#4d4842"], "under": "#33271f", "sag": 0.035,
+  "moss": { "share": 0.3, "tints": ["#4d5c33", "#57643a"] }, "ridge": "log"
  },
  "openings": { "casing": 0.18, "tints": ["#5b4636", "#4e3b2d"], "window": "square", "shutters": "mixed", "shutterTints": ["#4b392d", "#413126"], "lit": 0.15, "door": ["#463429", "#3b2b22", "#503c2f"] },
- "chimney": { "size": [0.4, 0.26], "proud": 0.07, "tints": ["#5b5c62", "#4e4f55"] }
+ "chimney": { "size": [0.4, 0.26], "proud": 0.07, "tints": ["#625f59", "#53514c"] }
 }

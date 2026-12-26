@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { expand } from '../src/world/building/features';
 import { dress } from '../src/world/building/dress';
 import { inLook, lookNames, lookOf, plainFor } from '../src/world/building/looks';
-import { ridge, wound, type Building } from '../src/world/building/model';
+import { ridge, roofAt, wound, type Building } from '../src/world/building/model';
+import { roofLift } from '../src/world/building/trim';
 
 const KIT = join(__dirname, '../../../../tools/kit'), load = (n: string) => JSON.parse(readFileSync(join(KIT, 'buildings', `${n}.building.json`), 'utf8')) as Building;
 const SHAPES = ['village-hut', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'river-cottage', 'academy-lodge'];
@@ -32,6 +33,15 @@ describe('building looks', () => {
       if (bad || out) wrong.push(`${s} in ${look}: ${bad} broken points, ${out} out of reach`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('keeps walls, doors and shutters under the roof', () => {
+    const through: string[] = [];
+    for (const s of SHAPES.filter((n) => n.startsWith('village-'))) for (const look of lookNames()) {
+      const full = expand(plainFor(inLook(load(s), look))), roofs = full.volumes.filter((v) => v.roof.kind !== 'flat').map((v) => ({ v, at: roofAt(v, full.cell, full.volumes, roofLift(v, full)) }));
+      for (const { v, at } of roofs) for (const p of dress(v, full, lookOf(look)!)) if (!p.key.startsWith('r:')) for (const f of p.faces) for (const q of f.pts) if (q[2] > at([q[0], q[1]]) + 0.05) through.push(`${s} in ${look}: ${p.key} ${(q[2] - at([q[0], q[1]])).toFixed(2)} m at ${q.map((x) => x.toFixed(1))}`);
+    }
+    expect([...new Set(through)].slice(0, 12)).toEqual([]);
   });
 
   it('lays a house the same way every time', () => {

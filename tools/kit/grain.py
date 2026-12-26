@@ -1,4 +1,4 @@
-"""Makes the neutral wood grain the building looks wear: textures/looks/grain.png, and its height and normal maps in textures/relief/.
+"""Makes the neutral wood grain the building looks wear (textures/looks/grain.png, and its height and normal maps in textures/relief/), and a small copy of the meadow for turf roofs.
 
   python tools/kit/grain.py
 
@@ -56,6 +56,8 @@ def main():
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 2.2; gy = (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 2.2
     n = np.dstack([-gx, -gy, np.ones_like(h)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     Image.fromarray(np.uint8((n * 0.5 + 0.5) * 255 + 0.5)).save(os.path.join(OUT, 'relief', 'grain-normal.png'))
+    # turf: the meadow's own picture, small, since a roof is far off and only a scene with such a roof loads it
+    Image.open(os.path.join(OUT, 'meadow.png')).convert('RGB').resize((N, N), Image.LANCZOS).save(os.path.join(OUT, 'looks', 'turf.png'))
     print('grain mean (linear)', round(float(lin.mean()), 3))
 
 

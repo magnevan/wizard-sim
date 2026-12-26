@@ -20,11 +20,13 @@ export type BuildingMats = Parameters<typeof volumeGroup>[2];
  * why: code/2026-12-18-clear-of-the-rail
  */
 export const roofSlate = () => surface('slate', { color: 0xd4d2de, roughness: 0.72, mottle: 1.3, relief: 1.5, bump: 1.7 });
-/** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. */
-export const buildingMats = (): BuildingMats => { const looks = lookMats(), m = {
+/** What buildings in a look are laid in (surface.ts lookMats), in the game's shading. */
+const dressed = () => { const { wood, rough, turf, pane } = lookMats(); return { wood: leafless(wood), rough: leafless(rough), turf: leafless(turf), pane }; };
+/** What a building is drawn in until it has materials of its own: the kit's stone, slate and timber (surface.ts), and plain colours for the rest. `looks`: with what buildings in a look need too, whose pictures then load. */
+export const buildingMats = (looks = false): BuildingMats => { const m = {
   wall: leafless(wallStone()), trim: leafless(trimStone()), roof: leafless(roofSlate()), frame: gilt(), plaque: plaque(), keystone: plaque('keystone'), doorArt: picture('door-arched', { rough: 0.7, metal: 0, glow: 0.08, plain: 0x7a5234, tint: 0xd6c8b4 }), capital: picture('capital-band', { wrap: 'band', depth: 0.06 }), frieze: picture('frieze-scroll', { wrap: 'band', rough: 0.75, metal: 0, glow: 0.05, plain: 0xdcc9a4, tint: 0xf4ead8 }), art: emblems(), gold: gilt(), door: surface('deck', { color: 0x9a6a48, roughness: 0.8 }),
   glass: glazing(), iron: lanternIron(), lit: lanternGlass(), glow: lanternGlow(),
-  wood: leafless(looks.wood), rough: leafless(looks.rough), turf: leafless(looks.turf),
+  ...(looks ? dressed() : {}),
 }; return { ...m, named: paints(m) }; };
 
 /** The building's footprint in metres: the box round every volume's outline. */

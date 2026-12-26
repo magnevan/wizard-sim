@@ -181,7 +181,7 @@ function parapet(top: Face, h: number): { carved: Face[]; plain: Face[] } {
 }
 /** The roof's metalwork: ridge capping, finials and a gable's emblem wear `mats.gold` when it is given. */
 const GILT = new Set(['r:cap', 'r:finial', 'r:emblem']);
-export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; wood?: THREE.Material; rough?: THREE.Material; turf?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
+export function volumeGroup(v: Volume, doc: Building, mats: { wall: THREE.Material; roof: THREE.Material; trim?: THREE.Material; gold?: THREE.Material; glass?: THREE.Material; frame?: THREE.Material; door?: THREE.Material; room?: THREE.Material; shelf?: THREE.Material; plaque?: THREE.Material; keystone?: THREE.Material; doorArt?: THREE.Material; iron?: THREE.Material; lit?: THREE.Material; glow?: THREE.Material; capital?: THREE.Material; frieze?: THREE.Material; emblem?: THREE.Material; wood?: THREE.Material; rough?: THREE.Material; turf?: THREE.Material; pane?: THREE.Material; art?: Record<string, THREE.Material>; named?: Record<string, THREE.Material> }): THREE.Group {
   const look = lookOf(doc.look);
   if (look) { const g = named(lookGroup(v, doc, mats, look), v, doc); g.userData.timber = true; return g; }
   const s = shell(v, doc.cell, doc.volumes, roofLift(v, doc)), g = new THREE.Group(), trim = mats.trim ?? mats.wall, col = v.colonnade ? colonnade(v, doc, s.walls) : null, cut = col ? { walls: col.walls, parts: [] } : withArches(v, doc, cutOpenings(v, doc, s.walls));
@@ -230,14 +230,15 @@ function named(g: THREE.Group, v: Volume, doc: Building): THREE.Group {
 }
 /** One volume laid in its building's look (dress.ts): a mesh for each part and material. */
 function lookGroup(v: Volume, doc: Building, mats: Parameters<typeof volumeGroup>[2], look: Look): THREE.Group {
-  const g = new THREE.Group(), sets = new Map<string, { mat: THREE.Material; key: string; faces: Face[] }>();
+  const g = new THREE.Group(), sets = new Map<string, { mat: THREE.Material; key: string; stay?: boolean; faces: Face[] }>();
   for (const p of dress(v, doc, look)) {
-    const mat = mats[p.mat] ?? mats.wall, k = `${p.mat}:${p.key}`, s = sets.get(k);
-    if (s) s.faces.push(...p.faces); else sets.set(k, { mat, key: p.key, faces: [...p.faces] });
+    const mat = mats[p.mat] ?? mats.wall, k = `${p.mat}:${p.key}:${p.stay ?? ''}`, s = sets.get(k);
+    if (s) s.faces.push(...p.faces); else sets.set(k, { mat, key: p.key, stay: p.stay, faces: [...p.faces] });
   }
-  for (const { mat, key, faces } of sets.values()) {
+  for (const { mat, key, stay, faces } of sets.values()) {
     const m = new THREE.Mesh(geometry(faces, false, mat.vertexColors), mat);
     m.userData[key.startsWith('o:') ? 'stone' : 'paint'] = key;
+    if (stay) m.userData.fadeStay = true;
     m.castShadow = m.receiveShadow = !mat.userData.noShadow;
     g.add(m);
   }

@@ -12,7 +12,7 @@ topic: Content pipeline
 **Rules that make it hold.**
 - **A look dresses only.** It never moves a wall or changes its height, so collision (`compile.py`), footings and the sim don't know looks exist; `compile.py` passes the name through. Roof pitch and overhang are the look's.
 - **The academy's stonework is taken off first** (`looks.ts plainFor`), so any existing building can be tried in any look.
-- **Colour is on the mesh, not in materials.** Two materials, a neutral wood grain (`tools/kit/grain.py`) and the plain sandstone, draw nearly everything, plus turf and glass. Looks write colours as they should be seen; `dress.ts` divides by the picture's own mean. A village in four looks costs the same shaders as one.
+- **Colour is on the mesh, not in materials.** Two materials, a neutral wood grain (`tools/kit/grain.py`) and the plain sandstone, draw nearly everything, plus turf and lit panes; they load only for a map that stands a building in a look. Looks write colours as they should be seen; `dress.ts` divides by the picture's own mean. A village in four looks costs the same shaders as one.
 - **Chance comes from the names** (building and volume), so a house is the same every time and two placements of one building in one look share a mesh.
 
 **Turned down.**
@@ -20,4 +20,4 @@ topic: Content pipeline
 - Writing each house's dressing by hand as volumes and courses: that is what made the academy the only style.
 - A material per colour: more draw calls and shaders for every look added.
 
-**Limits.** Straw and turf need four-cornered roofs; other roofs get shingles. Round windows sit on the wall, uncut. The word *look* is used because `style` already names a stonework set within a file.
+**Limits.** Straw and turf need four-cornered roofs; other roofs get shingles. Round windows sit on the wall, uncut. Arched doors and carved gables, which the dark town's painting has, are not made yet. Large academy shapes in rough stone are heavy (the court's hall: 370,000 triangles); the village shapes are what this is tuned for. The word *look* is used because `style` already names a stonework set within a file.

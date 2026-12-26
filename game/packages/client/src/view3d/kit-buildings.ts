@@ -46,7 +46,7 @@ export async function useBuildings(data: KitData): Promise<void> {
   trim.setLibrary((lib.default as unknown as { profiles: Parameters<typeof trim.setLibrary>[0] }).profiles);
   const docs: Record<string, Parameters<typeof place.buildingGroup>[0]> = {};
   await Promise.all(names.map(async (n) => { const f = FILES[fileOf(n)]; if (f) docs[n] = (await f()) as (typeof docs)[string]; }));
-  const mats = place.buildingMats(), merged = new Map<string, THREE.Group>();
+  const worn = data.instances.some((i) => i.look) || Object.values(docs).some((d) => d.look), mats = place.buildingMats(worn), merged = new Map<string, THREE.Group>();
   let mergedIn = -1;
   setPieceMaker('building', (it) => {
     // the merged buildings are kept for one build: a later one merges again. (By the build's number, not a microtask:

@@ -75,7 +75,7 @@ export type Colonnade = { walls?: number[]; spacing: number; width: number; roun
  * (and then has no openings). `features`: towers, chimneys, cross gables, a raised ridge, a porch (features.ts), grown into
  * volumes of their own when drawn; such a grown volume names the one it grew from in `of`, and is never saved.
  */
-export type Volume = { id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string>; features?: Feature[]; of?: string };
+export type Volume = { /** a chimney's stack or pot (features.ts), which a look lays in its chimney stone */ stack?: boolean; id: string; name: string; group?: string; poly: Pt[]; base: number; top: number; roof: Roof; courses?: Course[]; piers?: Piers[]; style?: string; steps?: Steps; openings?: Openings[]; colonnade?: Colonnade; arcade?: Arcade; passages?: Passage[]; paint?: Record<string, string>; features?: Feature[]; of?: string };
 /**
  * An open arcade (arcade.ts): the volume is hollow, its walls `thick` metres thick, and the walls named in `walls`
  * (every wall when absent) open in arches down to the base, a pier between each two: about one arch every `bay`

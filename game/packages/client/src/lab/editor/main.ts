@@ -17,6 +17,7 @@ import type { Compiled, Finding } from '../../../map-editor/compile-worker';
 import type { Draft, Pin } from '../../../map-editor/store';
 import { buildingGroup, buildingMats, footprint } from '../../world/building/place';
 import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../../world/building/range';
+import { inLook } from '../../world/building/looks';
 import { setLibrary } from '../../world/building/trim';
 import type { Building } from '../../world/building/model';
 import { Concepts } from './concepts';
@@ -286,10 +287,10 @@ function toggleFigure(on = !figureOn) {
 }
 
 // ---- buildings: made in building mode, stood in a scene by name, and drawn here from their files as they change ----
-const BUILDINGS: Record<string, Building> = {}, BMATS = buildingMats();
+const BUILDINGS: Record<string, Building> = {}, BMATS = buildingMats(true);
 const OUT: Record<string, [number, number]> = { S: [0, 1], N: [0, -1], E: [1, 0], W: [-1, 0] };
 setPieceMaker('building', (it) => {
-  const file = BUILDINGS[it.p.slice('building.'.length)], doc = file && rangeOf(file, it.range);
+  const file = BUILDINGS[it.p.slice('building.'.length)], doc = file && inLook(rangeOf(file, it.range), it.look);
   if (doc?.volumes.length) return buildingGroup(doc, BMATS, (it as { footings?: Record<string, number> }).footings);
   // a building whose file is gone: a plain block where it stood
   const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8), BMATS.wall);

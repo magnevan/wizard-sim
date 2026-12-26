@@ -888,8 +888,9 @@ def buildings(objs, floor_u, T, G, err, label):
         doc = load_building(o.get('building'))
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
-        if o.get('look') and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks', f"{o['look']}.json")):
-            err('building-look', f"{label(o)}: no look {o['look']!r} in tools/kit/looks", o.get('at'), [o['id']])
+        look = o.get('look') or doc.get('look')
+        if look and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks', f'{look}.json')):
+            err('building-look', f"{label(o)}: no look {look!r} in tools/kit/looks", o.get('at'), [o['id']])
         if o.get('range') is not None:
             bad = range_problem(doc, o['range'])
             if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])

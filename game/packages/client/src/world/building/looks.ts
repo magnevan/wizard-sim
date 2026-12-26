@@ -30,7 +30,7 @@ export type Look = {
     | ({ kind: 'stones'; behind: string } & Stones)
     /** upright boards about `size` wide */
     | { kind: 'boards'; size: number; tints: Tints; behind: string };
-  /** upright boards in the gables, over any kind of wall; the walls run on up when absent */
+  /** upright boards in the gables of log, stone or boarded walls, which run on up when absent (a frame has struts there) */
   gable?: { size: number; tints: Tints };
   roof: {
     /** split shingles, a deep coat of straw, or living turf (the last two on four-cornered roofs; anything else gets shingles) */

@@ -1,0 +1,12 @@
+{
+  "archer": {"attack0": {"kind": "shot"}},
+  "cult-priest": {"attack0": {"kind": "act"}},
+  "necromancer": {"attack0": {"kind": "act"}},
+  "shaman": {"attack0": {"kind": "act"}},
+  "goblin-shaman": {"attack0": {"kind": "act"}},
+  "goblin-piper": {"attack0": {"kind": "act", "means": "blows a horn: its mouthpiece at the lips, the bell pointing away"}},
+  "goblin-firepot": {"attack0": {"kind": "throw", "means": "throws a burning pot overhand: it leaves the open hand while the arm goes forward"}},
+  "goblin-boltcart": {"attack0": {"kind": "shot", "means": "shoots the crossbow on the barrow: aims along it with hands on it, and it kicks back"}, "reload": {"means": "draws the string back with the crank, then lays a new bolt in the groove"}},
+  "goblin-wheeler": {"attack0": {"kind": "push"}},
+  "goblin-drummer": {"drum": {"means": "beats the drum on the belly with a stick in each fist, the sticks landing on the skin"}}
+}

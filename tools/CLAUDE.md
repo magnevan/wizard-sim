@@ -25,6 +25,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `meshy/`: Meshy's v2 API from a cloud session (`meshy.py`, the call ledger) and `respace.py`, which spreads a sheet before it's modelled.
 - `art-import/`: scripts turning bought art into game assets.
 - `sprites-3d/`: characters from 3D models (export for the 3D game).
+- `motion-check/`: measures a model's moves and draws them so that motion shows (snaps, slow blows, flat blades, sliding feet). Run it on every new or changed move before the user sees it; how is in its `README.md`.
 - `grass-review/`, `dirt-review/`: the grass and bare-ground looks.
 - `wilds/`: the land generator (`land/`) and `camp-scene.mjs <seed>`, which cuts a goblin camp out of a generated land as a kit scene (trial). `route.mjs <from> <to>` lists the seeds with a good road, and `trip-scene.mjs [road] [seed] [story]` makes a road through one of them into that road's scene (`trip` to `trip6`): `roads.mjs` says which stories there are and deals their places, `places.mjs` lays each place out; then `python3 tools/kit/compile.py <road> --room` and `npm run content:build`. The roads' own tents, graves and toll bar are fitted by `kit/fit_wilds.py`.
 - `spell-fx-review/`: Spell Effects Review, one round per page.

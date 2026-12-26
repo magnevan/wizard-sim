@@ -1,0 +1,21 @@
+{
+  "chieftain/attack0/sink": "issue 929: the maul goes into the ground after the hit",
+  "chieftain/attack0/slow": "a boss's blow; the long wind-up may be the warning (issue 929)",
+  "chieftain/rise/sink": "getting up: goes under for a moment at the start",
+  "cultist/attack0/flat": "issue 928",
+  "goblin-wheeler/death/sink": "a fall: a limb goes under for a moment",
+  "groundskeeper/weed/sink": "kneels and reaches into the bed",
+  "guard/attack1/slide": "the foot turns under him as he lunges; not complained about",
+  "guard/hurt/slide": "staggers back from a blow",
+  "hooker/attack0/sink": "dips at the clip's end, which the game cuts before",
+  "hooker/attack0/slow": "a pull and a throw with a long wind-up, not a swing",
+  "old-soldier/beat/snap": "holds the sword up, then beats down once: meant to start at once",
+  "raider-goggles/attack1/slide": "the same library lunge as the guard's",
+  "raider-hooded/attack0/flat": "issue 928",
+  "raider-hooded/attack1/flat": "issue 928",
+  "raider-hooded/attack2/flat": "issue 928",
+  "raider-hooded/death/sink": "a fall: a limb goes under for a moment",
+  "sergeant/thrust/snap": "holds the maul back, then thrusts: meant to start at once",
+  "torchbearer/attack1/slide": "the same library lunge as the guard's",
+  "torchbearer/attack1/slow": "exactly on the limit (5.0 h/s)"
+}

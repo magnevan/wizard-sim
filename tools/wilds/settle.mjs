@@ -176,7 +176,7 @@ export function settle(kit, name = '') {
     blur(H, hollow, 3); for (const q of cells) { hollow[q] = hollow[q] - H[q]; leaves[q] *= 0.72 * (1 - 0.5 * Math.min(1, wear[q])); }
     for (const t of trees) {
       const q0 = cellOf(t.x, t.y); if (!live[q0]) continue;
-      for (let c = 0, n = (t.pine ? 14 : 130) * W.leaves[q0]; c < n; c++) {
+      for (let c = 0, n = (t.pine ? 40 : 190) * W.leaves[q0]; c < n; c++) {
         const a = R() * 6.283, r = Math.sqrt(R()) * t.crown * 1.15; let x = t.x + Math.cos(a) * r, y = t.y + Math.sin(a) * r, dir = (R() - 0.5) * 0.9;
         for (let i = 0; i < 26; i++) {
           const o = cellOf(x, y); if (!live[o]) break;
@@ -201,7 +201,10 @@ export function settle(kit, name = '') {
   }
 
   blur(flow, hollow, 1);
-  for (const q of cells) damp[q] = clamp((hollow[q] * 0.7 + clamp(-dH[q] * 2) * 0.3 + shade[q] * 0.3 + (sd[q] < 1.5 ? 0.12 : 0) + (roll(X(q) / 7 + 20, Y(q) / 7 + 90) - 0.5) * 0.9 - 0.12) * 0.75 * W.damp[q]);
+  for (const q of cells) damp[q] = clamp((hollow[q] * 0.7 + clamp(-dH[q] * 2) * 0.3 + shade[q] * 0.3 + (sd[q] < 1.5 ? 0.12 : 0) + (roll(X(q) / 7 + 20, Y(q) / 7 + 90) - 0.5) * 0.9 - 0.12) * 0.75 * W.damp[q] + 0.8 * Math.max(0, W.damp[q] - 1));
+
+  // (where it is too wet, shaded or churned for grass, the earth lies open: under what `barren` calls trodden, so paths still show in it)
+  const barren = (q) => { const b = W.barren[q]; if (b < 0.02) return 0; const x = X(q), y = Y(q), v = roll(x / 6 + 11, y / 6 + 5) * 0.65 + roll(x / 2.3, y / 2.3 + 31) * 0.35 + shade[q] * 0.12 + (crown[q] > 0 ? 0.12 : 0); return 0.6 * smooth(1 - b, 1.16 - b, v) * (1 - Math.min(1, wear[q])); };
 
   // ---- the outcome, a byte a cell; the slope is what the light reads, so it is taken from a height smoothed once
   const S = F(); blur(H, S, 1);
@@ -211,8 +214,8 @@ export function settle(kit, name = '') {
     // (the worked ground ends softly, far from any road)
     const edge = Math.min(1, Math.max(1 - smooth(REACH - 12, REACH - 2, near[q]), pull[q])), lift = Math.max(0, wide[q] - wear[q]);
     // (inside a house it is all bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
-    put(0, q, house[q] ? 1 : (Math.min(1, wear[q]) ** 0.6 * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
-    put(1, q, ((sd[q] < 1.2 ? 0.75 * (1 - Math.max(0, sd[q]) / 1.2) : 0) + lift * 1.6 + flow[q] * 0.35 - wear[q] * 2) * edge);
+    put(0, q, house[q] ? 1 : (Math.min(1, wear[q]) ** 0.6 * 0.95 + barren(q) + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
+    put(1, q, ((sd[q] < 1.2 ? 0.75 * (1 - Math.max(0, sd[q]) / 1.2) : 0) + lift * 2.2 + flow[q] * 0.35 - wear[q] * 2) * edge);
     put(2, q, 0.5 + ((S[q + 1] - S[q - 1]) / (2 * CELL)) * 0.8 * edge); put(3, q, 0.5 + ((S[q + nx] - S[q - nx]) / (2 * CELL)) * 0.8 * edge);
     put(4, q, leaves[q] * 0.75 * edge * (house[q] ? 0 : 1)); put(5, q, moss[q] * edge); put(6, q, damp[q] * edge);
   }

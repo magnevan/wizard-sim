@@ -97,7 +97,7 @@ export type MoodName = keyof typeof MOODS;
 /** A scene's own mood when ?mood= names none (others: day). */
 // (?sunfrom, ?sunup: try the day's sun from somewhere else)
 { const from = optNum('sunfrom', NaN), up = optNum('sunup', NaN);
-  if (!Number.isNaN(from) || !Number.isNaN(up)) for (const [name, m] of Object.entries(MOODS)) if (name !== 'night') {
+  if (!Number.isNaN(from) || !Number.isNaN(up)) for (const m of Object.values(MOODS)) {
     const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
     m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
   } }

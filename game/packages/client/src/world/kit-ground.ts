@@ -1299,13 +1299,15 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // worn to earth along paths, in bare patches and scuffs: ragged where the grass breaks into it
   vec4 dt = grDirtAt(p);
   float edgeN = (lwN(p * 1.3) - 0.5) * 0.55 + (lwN(p * 4.1 + 7.0) - 0.5) * 0.3 + (tA.x - 0.5) * 0.2;
+  if (grBn > 3.5) edgeN *= 0.55;   // (settled: the simulation drew the edge, the noise only frays it)
   float wn = max(s.r, dt.a * 0.92) + edgeN;
   // a country road: two ruts, and grass holding on between them, here and there worn through
-  vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(p, 2.0).ba : vec2(0.0, 1.0);
+  vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
   wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0));
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
+  if (grBn > 3.5) isl *= 1.0 - smoothstep(0.5, 0.75, s.r);
   fringe = max(fringe, isl * bare * 0.5); bare *= 1.0 - 0.5 * isl;
   // a field's turned soil, its edge wandering and fingering into the headland
   float sn = dt.r + (lwN(p * 0.22 + 9.0) - 0.5) * 0.6 + (lwN(p * 0.55 + 21.0) - 0.5) * 0.6 + (lwN(p * 2.3 + 2.0) - 0.5) * 0.35 + (tA.x - 0.5) * 0.2;
@@ -1407,12 +1409,13 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);
   }
   vec4 old = grSettledAt(p);
-  float fallen = grBn > 3.5 ? max(smoothstep(0.1, 0.85, old.z + (lwN(p * 0.9 + 15.0) - 0.5) * 0.5 * old.z) * 1.3, canopy * 0.1) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
+  float fallen = grBn > 3.5 ? max(smoothstep(0.06, 0.6, old.z + (lwN(p * 0.9 + 15.0) - 0.5) * 0.6 * old.z) * 1.35, canopy * 0.1) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
   vec4 lv = vec4(0.0);
   if (fallen > 0.01) {
     lv = grLeaves(p, fallen);
     // (where they pile up, a second layer under the first, on dark damp earth)
-    if (old.z > 0.3) { vec4 l2 = grLeaves(p + vec2(3.13, 7.07), fallen); float pile = smoothstep(0.45, 1.0, fallen); lv = vec4(mix(mix(vec3(0.2, 0.13, 0.07), l2.rgb * 0.75, l2.a), lv.rgb, lv.a), max(lv.a, max(l2.a, 0.6 * pile))); }
+    if (old.z > 0.3) { vec4 l2 = grLeaves(p + vec2(3.13, 7.07), fallen); float pile = smoothstep(0.45, 1.0, fallen); lv = vec4(mix(mix(vec3(0.17, 0.08, 0.035), l2.rgb * 0.7, l2.a), lv.rgb, lv.a), max(lv.a, max(l2.a, 0.85 * pile))); }
+    if (grBn > 3.5) lv.rgb *= mix(vec3(0.95, 0.72, 0.5), vec3(1.15, 0.62, 0.32), lwN(p * 0.6 + 71.0));   // (fresh and rust-red, to stand out from the earth)
     c = mix(c, lv.rgb, lv.a);
   }
   #endif
@@ -1426,22 +1429,31 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #else
     float straw = bare;
     #endif
-    c = mix(c, mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry), 0.85 * (1.0 - straw));
-    #ifndef GR_CARD
+    vec3 meadow = mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry);
     if (grBn > 3.5) {
-      // wet earth is dark, and in the worst of it water stands and holds the sky
-      float dm = grBand(p, 4.0).r + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, grBand(p, 4.0).r), mud = smoothstep(0.15, 0.75, dm) * bare * (1.0 - 0.55 * smoothstep(0.75, 1.15, wn));   // (a trodden line is packed hard: drier and paler than its sides)
-      c *= mix(vec3(1.0), vec3(0.44, 0.38, 0.34), mud);
-      c = mix(c, vec3(0.055, 0.062, 0.075), smoothstep(0.86, 0.92, dm + (lwN(p * 1.1 + 6.0) - 0.5) * 0.3) * bare * 0.85);
-      // settled: moss where it stays wet and shaded, and the leaves over both
-      float ms = smoothstep(0.25, 0.7, old.w + (lwN(p * 1.9 + 3.0) - 0.5) * 0.45) * (1.0 - 0.75 * bare);
-      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * mix(vec3(0.34, 0.52, 0.12), vec3(0.62, 0.86, 0.2), lwN(p * 3.7 + 8.0)), 0.8 * ms);
-      // the ground's own rise and fall: damp and dark where water stands, dry and pale on the crowns (how its slope turns, over a pace)
-      float bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;
-      c *= bend > 0.0 ? mix(vec3(1.0), vec3(0.5, 0.52, 0.55), smoothstep(0.02, 0.55, bend)) : mix(vec3(1.0), vec3(1.28, 1.2, 1.05), smoothstep(0.02, 0.5, -bend));
-      c = mix(c, lv.rgb * 0.8, lv.a * 0.85);
-    }
-    #endif
+      // settled (settled.ts): the ground tells where water goes. Its rise and fall first, how its slope turns over a pace: above 0 a hollow, below a crown
+      vec4 st = grSettledAt(p);
+      float dm = grBand(p, 4.0).r, bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;
+      // grass: deep green where it stays wet, at the foot of things and in hollows, straw only on the dry crowns
+      float wet = clamp(0.42 + dm * 0.9 + st.w * 0.7 + lg * 0.35 + bend * 1.1 - dry * 0.55 + (lwN(p * 0.5 + 33.0) - 0.5) * 0.4, 0.0, 1.0);
+      meadow = plain * mix(mix(vec3(0.74, 0.62, 0.2), vec3(0.4, 0.5, 0.12), smoothstep(0.0, 0.45, wet)), vec3(0.2, 0.42, 0.08), smoothstep(0.4, 1.0, wet));
+      c = mix(c, meadow, 0.94 * (1.0 - straw));
+      #ifndef GR_CARD
+      float dn = dm + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, dm), trod = smoothstep(0.7, 0.95, s.r + (lwN(p * 1.1 + 52.0) - 0.5) * 0.16);
+      // earth: a trodden line is packed hard and pale, its sides dark and crumbling, and wet earth nearly black-brown
+      c *= mix(vec3(1.0), mix(vec3(0.6, 0.55, 0.48), vec3(1.2, 1.18, 1.08), trod) * mix(vec3(1.0), vec3(0.34, 0.32, 0.31), smoothstep(0.12, 0.55, dn) * (1.0 - 0.35 * trod)), bare);
+      c *= 1.0 - 0.45 * smoothstep(0.2, 0.42, wn) * (1.0 - smoothstep(0.45, 0.66, wn));   // the lip where the turf breaks off
+      // moss, over earth and stones too where nobody walks
+      float ms = smoothstep(0.2, 0.55, st.w + (lwN(p * 1.9 + 3.0) - 0.5) * 0.45) * (1.0 - trod) * (1.0 - 0.4 * bare);
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11)) * 0.7 + 0.05) * mix(vec3(0.42, 0.78, 0.08), vec3(0.95, 1.25, 0.14), lwN(p * 3.7 + 8.0)), 0.85 * ms);
+      c *= bend > 0.0 ? mix(vec3(1.0), mix(vec3(0.55, 0.6, 0.55), vec3(0.38, 0.37, 0.37), bare), smoothstep(0.02, 0.5, bend)) : mix(vec3(1.0), vec3(1.4, 1.28, 1.08), smoothstep(0.02, 0.45, -bend));
+      // and in the worst of it water stands and holds the sky
+      float pool = smoothstep(0.8, 0.86, dn * 0.75 + bend * 0.55 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.5) * bare;
+      c = mix(c, c * 0.45, smoothstep(0.62, 0.82, dn * 0.75 + bend * 0.55 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.5) * bare);   // (its muddy rim)
+      c = mix(c, mix(vec3(0.05, 0.05, 0.038), vec3(0.1, 0.115, 0.11), smoothstep(0.5, 0.8, lwN(p * vec2(0.45, 1.5) + 23.0))), pool);
+      c = mix(c, lv.rgb, lv.a * 0.95);
+      #endif
+    } else c = mix(c, meadow, 0.85 * (1.0 - straw));
   }
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
   // cool leaf shade blue-green, not olive), the bare earth left alone

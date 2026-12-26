@@ -13,6 +13,8 @@ const PICS = {
   court: { q: 'shot=opening-graduates' },
   opening: { q: 'shot=opening-court&cam=26', part: [0.5, 0.5, 0.6] },
   drum: { q: 'shot=drum-raise&cam=40', part: [0.51, 0.26, 0.5] },
+  trip3: { q: 'shot=trip3&cam=24', part: [0.5, 0.5, 0.6] },
+  trip4: { q: 'shot=trip4&cam=24', part: [0.5, 0.5, 0.6] },
   practice: { q: 'shot=practice-fire&cam=24', part: [0.5, 0.32, 0.5] },
 };
 const names = process.argv[2]?.split(',') ?? Object.keys(PICS);

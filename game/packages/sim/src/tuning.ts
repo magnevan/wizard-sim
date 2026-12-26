@@ -99,7 +99,7 @@ table('waves', 'Waves', T(WAVE_TIMES));
 table('perks', 'Survive power-ups', T(PERKS));
 table('storm', 'Harbor storm', T(STORM));
 /** An archetype's numbers. One that never fights or walks (a bramble, straw) has only its health; the ones a mode moves itself (hp 999) have none. */
-const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'guard', 'keeps', 'turn', 'lob', 'calls', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
+const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'charge', 'guard', 'keeps', 'turn', 'lob', 'calls', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
 for (const a of ARCHETYPES) {
   if (a.id === 'none' || a.hp >= 999) continue;
   table(`enemy.${a.id}`, `Enemy: ${a.name}`, T(a), a.passive ? ['hp'] : a.id === 'patient' ? ['hp', 'speed'] : ENEMY_KEYS);

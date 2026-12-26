@@ -177,7 +177,7 @@ for (const e of edges) {
 }
 
 /** u from a bridge's middle to where the water ends, to either side. */
-for (const d of decks) { d.far = 0; for (let u = 0; u <= d.half * 2; u++) for (const q of [1, -1]) for (const v of [-3, 0, 3]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) d.far = u; d.far = snap(d.far + 1); }
+for (const d of decks) { d.far = 0; for (let u = 0; u <= d.half * 2 + 4; u++) for (const q of [1, -1]) for (const v of [-4, -2, 0, 2, 4]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) d.far = u; d.far = snap(d.far + 1); }
 
 // ---- where the stops are
 const dir = (i, on) => { const a = on[Math.max(0, i - 4)], b = on[Math.min(on.length - 1, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
@@ -296,7 +296,7 @@ const openD = away((k) => walk[k]);
 const veils = (k) => { for (let q = 1; q <= VEIL / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
-  if (wet[k] || decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1)) { kind[k] = 'D'; continue; }
+  if (decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1)) { kind[k] = 'D'; continue; }
   if (kind[k] === 'R' || kind[k] === 'C') continue;
   const p = [X(k), Y(k)]; kind[k] = 'G';
   if (spots.some((s) => (s.track && dist([s.x, s.y], p) < s.r + 1) || ((s.id === 'town' || hubs.includes(s)) && dist([s.x, s.y], p) < 13))) kind[k] = 'C';
@@ -374,7 +374,18 @@ const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d /
 edges.filter((e) => e.out).forEach((e, n) => { const i = OUT.off / 2, [ux, uy] = dir(i, e.pts), [x, y] = e.pts[i]; mark(`onward-${n}`, x, y, 5); mark(`before-onward-${n}`, ...e.pts[i - 9]); for (const o of [5, -5, 6.5, -6.5]) if (put('dress.signpost', e.pts[i - 5][0] - uy * o, e.pts[i - 5][1] + ux * o, 0.8, { keep: 1 })) break; });
 // the low walls of each bridge, a step on to the bank at both ends
 decks.forEach((d, n) => {
-  for (const v of [-3.7, 3.7]) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}`, kind: 'fence', name: "a bridge's wall", style: 'field', h: 0.8, pts: [-d.far - 1.5, d.far + 1.5].map((u) => at(...(d.alongX ? [d.x + u, d.y + v] : [d.x + v, d.y + u]))) });
+  // (open where another road or another bridge comes in from the side)
+  const on = (u, v) => (d.alongX ? [d.x + u, d.y + v] : [d.x + v, d.y + u]), most = d.far + 1.5;
+  const shut = (p) => decks.some((o) => o !== d && Math.abs(o.alongX ? p[0] - o.x : p[1] - o.y) < o.far + 2 && Math.abs(o.alongX ? p[1] - o.y : p[0] - o.x) < 4.6) || edges.some((e) => e !== d.e && e.pts.some((q) => dist(p, q) < 4.4));
+  for (const v of [-3.7, 3.7]) {
+    let from = null, part = 0;
+    for (let u = -most; u <= most + 0.51; u += 0.5) {
+      const open = u > most || shut(on(u, v));
+      if (!open) { from ??= u; continue; }
+      if (from !== null && u - 0.5 - from >= 3) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}${part++ || ''}`, kind: 'fence', name: "a bridge's wall", style: 'field', h: 0.8, pts: [from, u - 0.5].map((q) => at(...on(q, v))) });
+      from = null;
+    }
+  }
 });
 // where the party gets up again: on either side of every stop, whichever they fell nearer to
 for (const s of spots) {

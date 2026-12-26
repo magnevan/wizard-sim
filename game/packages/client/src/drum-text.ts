@@ -2,7 +2,7 @@
  * The prompts of the sergeant's lesson in the guards' yard (sim yard-lesson.ts, drum.ts): one at a time, for this seat by
  * what it has done, as keys over a few words, as the yard's are (yard-text.ts).
  */
-import { BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, T, atHer, canHop, drumAt, drumOver, hopNow, hopsOf, lineBegun, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
+import { BIND, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, T, atHer, bindingSlots, canHop, drumAt, drumOver, freeBindings, hopNow, hopsOf, lineBegun, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
 const HOP: YardPrompt = { head: 'Hop back', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] };
@@ -10,8 +10,16 @@ const STRIKE: YardPrompt = { head: 'Strike a goblin', keys: [{ key: 'rmb' }] };
 const SWEEP: YardPrompt = { head: 'Sweep: both at once', keys: [{ key: 'shift' }, 'plus', { key: 'lmb' }] };
 const HEAVY: YardPrompt = { head: 'Heavy: hit the drum', keys: [{ key: 'rmb', hold: true }] };
 const RUN_IN: YardPrompt = { head: 'Run in close to the drum', keys: [] };
+const LET_GO: YardPrompt = { head: 'Sigil is in use: tap twice to let it go', keys: [{ key: 'sigil' }, 'then', { key: 'sigil' }] };
+const COMING_BACK: YardPrompt = { head: 'Sigil is coming back', keys: [] };
 /** u from the drum's middle a Heavy reaches the brass. */
 const HEAVY_NEAR = DRUM.core + 2.3;
+
+/** The blade's keys; with every Binding in another Sigil spell (a snare, Haste), how to get one back first. */
+function bladePrompt(w: World, i: number): YardPrompt {
+  if (w.seats.weapon[i] || freeBindings(w, i) >= 1) return CONJURE;
+  return bindingSlots(w, i).some(([kind]) => kind === BIND.cooling) ? COMING_BACK : LET_GO;
+}
 
 /** Up to the sergeant, then out from under her maul: the hop's keys from the moment it goes up, still till a press beats it (hopNow). */
 function hopPrompt(w: World, i: number): YardPrompt | undefined {
@@ -39,12 +47,12 @@ export function drumPrompt(w: World, i: number): YardPrompt | undefined {
   switch (st[DS.phase]) {
     case DRUM_PHASE.calm:
       if (!lineBegun(w, 'dangerous')) return undefined;
-      if (did & DID.fold) return st[DS.swept] < T(DRUM.sweptFor) ? undefined : blade ? SWEEP : CONJURE; // (a friend is slow: anybody's next one will do)
-      if (!blade) return CONJURE;
+      if (did & DID.fold) return st[DS.swept] < T(DRUM.sweptFor) ? undefined : blade ? SWEEP : bladePrompt(w, i); // (a friend is slow: anybody's next one will do)
+      if (!blade) return bladePrompt(w, i);
       return did & DID.strike ? SWEEP : STRIKE;
     case DRUM_PHASE.wild: case DRUM_PHASE.brake: {
       if (st[DS.cracked] & (1 << i)) return undefined; // theirs has landed: the next is after the burst
-      if (!blade) return CONJURE;
+      if (!blade) return bladePrompt(w, i);
       const [cx, cy] = drumAt(w);
       if (Math.hypot(w.bodies.x[i] - cx, w.bodies.y[i] - cy) > HEAVY_NEAR) return RUN_IN;
       return st[DS.phase] === DRUM_PHASE.brake ? { head: 'Hit the drum', keys: [{ key: 'rmb' }] } : HEAVY;

@@ -313,7 +313,7 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
  * Dismissing creations. Your Bindings are how many creations you can keep; each one holds a Binding while it stands.
  *   Double-tap Sigil (Sigil cancels Sigil) while the cursor is on one of yours: that one goes, and
  *   its Binding comes back after the cooldown (tickBindings). On yourself: your wand or weapon, auras and motes go, or with none of those the auras friends gave you. On a friend: the auras you gave them.
- *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes.
+ *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes (recallOldest).
  */
 const HOVER = 1.0;
 const Q = { device: 1, onYou: 2, friend: 3 } as const;
@@ -408,14 +408,20 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
   return true;
 }
 
-/** Pressing Sigil twice with no free Binding: the oldest creation goes (its Binding returns after the cooldown). */
+/** Pressing Sigil twice with no free Binding: your oldest device or weapon goes (its Binding returns after the cooldown), or with neither your motes, then an aura you gave, your own first. */
 export function recallOldest(w: World, seat: number): boolean {
   const dv = w.devices, s = w.seats, b = w.bodies;
   let what = 0, idx = -1, born = Infinity;
   // a Clockwork turret holds no Binding, so recalling it would free none
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k) && dv.born[k] < born) { born = dv.born[k]; what = Q.device; idx = k; }
   if ((s.wand[seat] || s.weapon[seat]) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
-  if (!what) return false;
+  if (!what) {
+    const on = s.motes[seat] ? seat : Array.from({ length: MAX_SEATS }, (_, d) => (seat + d) % MAX_SEATS).find((j) => aurasOn(w, j).some((k) => auraHolder(w, k) === seat));
+    if (on === undefined) return false;
+    if (s.motes[seat]) s.motes[seat] = 0; else endAuras(w, on, seat);
+    w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
+    return true;
+  }
   if (what === Q.onYou) { s.wand[seat] = 0; s.weapon[seat] = 0; w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' }); }
   else if (what === Q.device && w.devices.type[idx] === DEVICE.orbital) { for (let k = 0; k < MAX_DEVICES; k++) if (w.devices.type[k] === DEVICE.orbital && w.devices.owner[k] === seat) removeOne(w, seat, Q.device, k); } // the ring is one device
   else removeOne(w, seat, what, idx);

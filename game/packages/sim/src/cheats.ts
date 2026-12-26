@@ -14,7 +14,7 @@ import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, rune
 
 /** What a cheat can do. Their order is their number on the wire. */
 export const CHEATS = [
-  'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal', 'fullSigil', 'usualSigil',
+  'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal',
   'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp', 'dummy',
   'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune', 'gmHelp', 'gmHelpAt',
 ] as const;
@@ -141,14 +141,12 @@ export function applyCheat(w: World, c: Cheat): boolean {
     case 'finite': flag(CHEAT.infinite, false); break;
     case 'god': flag(CHEAT.god, true); here((s) => heal(w, s)); break;
     case 'mortal': flag(CHEAT.god, false); break;
-    case 'fullSigil': flag(CHEAT.fullSigil, true); break;
-    case 'usualSigil': flag(CHEAT.fullSigil, false); break;
     case 'give': case 'take':
       if (arg >= 1 && arg <= KEYED_EL) seats((s) => asThemselves(w, s, (d) => setRunes(w, s, arg, runesOf(w, s, arg) + (c.do === 'give' ? 1 : -1), d)));
       break;
-    case 'allRunes': flag(CHEAT.fullSigil, true); every((s, id) => runeCap(w, s, id)); break;
-    case 'noRunes': flag(CHEAT.fullSigil, false); every(() => 0); break;
-    case 'usualRunes': flag(CHEAT.fullSigil, false); every((s, id) => runesOf(w, s, id, true)); break;
+    case 'allRunes': every((s, id) => runeCap(w, s, id)); break;
+    case 'noRunes': every(() => 0); break;
+    case 'usualRunes': every((s, id) => runesOf(w, s, id, true)); break;
     case 'wave': devStartWave(w, Math.max(1, arg), 2); break;
     case 'skipLull': devSkipLull(w); break;
     case 'stopWaves': devStopWaves(w); break;

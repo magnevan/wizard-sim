@@ -36,10 +36,10 @@ export function loadSave(): Save | null {
 
 /**
  * A save from a build whose route gave more Sigil or Life: down to what it gives now, since a later grant only ever
- * raises a pool. A party with all of Sigil open (free play's) keeps what it has.
+ * raises a pool. A party in free play keeps what it has.
  */
 function onRoute(p: PartyState | null): void {
-  if (!p?.pools || p.sigilFull) return;
+  if (!p?.pools || p.free) return;
   for (const [el, max] of [['sigil', ROUTE.sigil], ['life', ROUTE.life]] as const) if (p.pools[el]) p.pools[el] = Math.min(p.pools[el]!, max);
 }
 

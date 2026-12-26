@@ -118,7 +118,7 @@ export const unasked = (w: World, i: number): boolean => !!w.teach && !!w.bout &
 
 /** Each tick, wherever they are: who has been asked for a rune (the sergeant's first word, or the road's thorns), found one, or come too late to be asked. */
 export function markAsked(w: World): void {
-  const s = w.seats, b = w.bodies, seat = w.bout!.seat, begun = w.drum!.state[DS.phase] !== DRUM_PHASE.calm || !!w.party?.sigilFull[0];
+  const s = w.seats, b = w.bodies, seat = w.bout!.seat, begun = w.drum!.state[DS.phase] !== DRUM_PHASE.calm || !!w.party?.free[0];
   for (let i = 0; i < MAX_SEATS; i++) {
     if (seat[i] & BOUT_SEAT.asked || !s.active[i]) continue;
     const knot = w.road && roadGroups(w.def).some(({ markers: [m] }) => len(b.x[i] - m.x, b.y[i] - m.y) < YARD_LESSON.thorns);

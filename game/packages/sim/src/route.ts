@@ -1,8 +1,8 @@
 /**
- * What the campaign's route gives the party, in order: Sigil from the start, but only its weapon casts (cast.ts,
- * world.ts sigilWeaponsOnly), then Life at the infirmary's well, Fire at the battery's infusion and Shield at the
+ * What the campaign's route gives the party, in order: Sigil from the start with all its spells (one Binding:
+ * CAMPAIGN.sigil), then Life at the infirmary's well, Fire at the battery's infusion and Shield at the
  * dark pylon's well past the bridge (flame.ts), then Water at the dry basin (basin.ts) Cold at the harbor's cold store (harbor.ts), Lightning at its lighthouse (lighthouse.ts) and Earth at the quarry's hammer (quarry.ts). Arcane comes last, in the court (court-ring.ts). Each grant raises the party's pool
- * (world.ts unlock) and fills it in everyone here. why: code/2026-12-21-route-progression
+ * (world.ts unlock) and fills it in everyone here. why: code/2026-12-26-no-sigil-flag
  */
 import { CAMPAIGN, CASTING, RUNES, WELL } from './config';
 import { EL, KEYED_EL, N_EL, elementName } from './elements';
@@ -25,9 +25,9 @@ export function grantRoute(w: World, id: number, max: number): void {
   }
 }
 
-/** Free play, for testing: every element at the config's pools and all of Sigil. */
+/** Free play, for testing: every element at the config's pools, and Sigil's usual Bindings. */
 export function grantEverything(w: World): void {
   if (!w.party) return;
-  w.party.sigilFull[0] = 1;
+  w.party.free[0] = 1;
   for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, id === EL.sigil ? CASTING.bindings : id === EL.shield ? ROUTE.shield : RUNES.max[elementName(id)]);
 }

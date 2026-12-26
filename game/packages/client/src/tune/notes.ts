@@ -699,6 +699,29 @@ add('perks', {
   wellspring: { text: 'Wellspring: extra rune regen per stack.', reach: 'in:survive you', works: 'runes.regen opening.regen' },
 });
 
+// ---- the goblins with a job ----
+add('jobs', {
+  crowd: { text: 'Enemies near a horn blower above which he calls nobody.', reach: 'enemy:hornblower', works: 'jobs.crowdIn enemy.hornblower.calls.n' },
+  crowdIn: { text: 'How near (u) an enemy has to be to count for that.', reach: 'enemy:hornblower', works: 'jobs.crowd' },
+  coverBehind: { text: 'How far behind a wheel bearer (u) his wheel covers another.', reach: 'enemy:wheeler', works: 'jobs.coverSide enemy.wheeler.guard.half' },
+  coverSide: { text: 'How far to the side of the line through him (u) it covers.', reach: 'enemy:wheeler', works: 'jobs.coverBehind' },
+  potAir: { text: 'Seconds any pot is in the air, however short the throw.', reach: 'enemy:firepot', works: 'jobs.potSpeed' },
+  potSpeed: { text: 'Flight speed (u/s) of a pot, on top of that time.', reach: 'enemy:firepot', works: 'jobs.potAir' },
+  potAhead: { text: 'How much of your walk during the flight a pot is aimed ahead. 0 = where you are, 1 = where you will be.', reach: 'enemy:firepot', works: 'jobs.potAir' },
+  potBurns: { text: "Share of a burst's radius that burns on.", reach: 'enemy:firepot', works: 'enemy.firepot.lob.radius' },
+  potFloor: { text: "How long that ground burns, × a fire floor's life.", reach: 'enemy:firepot', works: 'surface.fire' },
+  potRune: { text: "Damage that counts as one Fire rune in a pot's burst. Higher = weaker pots.", reach: 'enemy:firepot', works: 'enemy.firepot.damage damage.fire' },
+  potsBurst: { text: 'Burst radius (u) when a fire pot goblin is killed by fire.', reach: 'enemy:firepot', works: 'jobs.potsHarm' },
+  potsHarm: { text: "That burst's strength, × a thrown pot's.", reach: 'enemy:firepot', works: 'jobs.potsBurst' },
+  drumReach: { text: 'How far (u) a drum carries.', reach: 'enemy:drummer', works: 'jobs.drumPace jobs.drumRest' },
+  drumPace: { text: 'Walk speed multiplier for goblins who hear it.', reach: 'enemy:drummer', works: 'jobs.drumReach' },
+  drumRest: { text: 'Every how many ticks they rest an extra tick between blows: 2 = half as fast again. Lower = faster.', reach: 'enemy:drummer', works: 'jobs.drumReach' },
+  greatSpeed: { text: "Speed (u/s) of the bolt carrier's bolt.", reach: 'enemy:boltcart', works: 'jobs.greatFlies' },
+  greatFlies: { text: 'How far (u) it flies.', reach: 'enemy:boltcart', works: 'enemy.boltcart.reach' },
+  greatAimed: { text: 'How near his line you must be before he starts to shoot (turns off it).', reach: 'enemy:boltcart', works: 'enemy.boltcart.turn' },
+  greatTracks: { text: 'Share of his wind-up in which he still turns. After it the line is fixed.', reach: 'enemy:boltcart', works: 'enemy.boltcart.windup enemy.boltcart.turn' },
+});
+
 // ---- enemies ----
 
 /** {n} is the enemy's name, and `.key` in `works` is this same enemy's. */
@@ -722,6 +745,14 @@ const ENEMY: Record<string, Omit<Row, 'reach'>> = {
   'grab.breakDamage': { text: 'Damage needed to make it let go. A stun, freeze or hard shove also works.', works: '.grab.hold .hp' },
   'guard.half': { text: "Half its shield's arc, in turns (0.125 = a 90° arc). Blocks shots, sprays and beams, not melee or AoE.", works: '.guard.turnRate' },
   'guard.turnRate': { text: 'How fast its shield turns to face you, in turns a second.', works: '.guard.half' },
+  'guard.opens': { text: 'Seconds after its blow that its guard is out of the way.', works: '.cooldown' },
+  keeps: { text: 'Distance (u) it keeps from you.', works: '.reach' },
+  turn: { text: 'How fast it turns (turns a second). Lower = easier to run round.', works: '.windup' },
+  'lob.radius': { text: 'Burst radius (u) of a pot.', works: 'jobs.potBurns' },
+  'calls.n': { text: 'How many come when it is heard, and one more for each wizard after the first.', works: '.calls.most' },
+  'calls.most': { text: 'How often it can be heard in its life.', works: '.calls.n' },
+  'calls.breakDamage': { text: 'Damage during the call that breaks it off. A stun or freeze also works.', works: '.windup .hp' },
+  'calls.retry': { text: 'Seconds before it tries again after it was broken off.', works: '.windup' },
   fireMult: { text: 'Fire damage multiplier. It never burns.', works: 'damage.fire' },
   coldMult: { text: 'Cold and Ice damage and chill multiplier.', works: 'damage.cold damage.ice status.chillPerRune' },
   soakDamage: { text: 'Bonus damage from the first Water hit while dry.', works: 'status.soakDecay damage.water' },
@@ -732,6 +763,11 @@ const OWN: Record<string, Omit<Row, 'reach'>> = {
   'caster.reach': { text: 'Range (u) where it starts aiming. The battery and ward line set their own.', works: 'enemy.caster.bolt.keepAway enemy.caster.windup' },
   'grabber.damage': { text: 'Damage of the throw. Breaking free avoids it.', works: 'enemy.grabber.grab.hold enemy.grabber.grab.breakDamage' },
   'torchbearer.damage': { text: 'Damage of a blow with the torch. It also adds a fixed 1 burn.', works: 'enemy.torchbearer.windup enemy.torchbearer.cooldown' },
+  'hornblower.windup': { text: 'Seconds it has to blow before it is heard.', works: 'enemy.hornblower.calls.breakDamage' },
+  'hornblower.cooldown': { text: 'Rest (s) between two calls.', works: 'enemy.hornblower.calls.most' },
+  'hornblower.reach': { text: 'Range (u) of a wizard within which it starts to blow.', works: 'enemy.hornblower.keeps' },
+  'firepot.damage': { text: "A pot's burst, before it burns on. It hurts goblins too.", works: 'jobs.potRune jobs.potFloor damage.fire' },
+  'boltcart.damage': { text: 'Bolt strength. Damage is this × Arcane damage ÷ 14.', works: 'damage.arcane enemy.boltcart.cooldown' },
   'imp.damage': { text: 'Bite damage. The bite also adds a fixed 18 burn.', works: 'enemy.imp.windup enemy.imp.cooldown' },
 };
 for (const a of ARCHETYPES) for (const [k, row] of Object.entries(ENEMY)) {

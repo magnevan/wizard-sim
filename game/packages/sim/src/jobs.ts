@@ -1,0 +1,169 @@
+/**
+ * The goblins with a job (archetypes.ts from `hornblower` on): what each does besides walking and striking, which is
+ * enemies.ts's.
+ *
+ *   hornblower: keeps back and blows; heard out, he has more goblins come in from out of sight. Enough damage, a stun or a freeze breaks it off.
+ *   wheeler: his wheel stops what comes from in front, for himself and for whoever stands behind it. A shove leaves him open for a moment.
+ *   firepot: throws a pot over everything onto a marked spot; it bursts and the ground burns. Killed by fire, his pots burst at his feet.
+ *   drummer: while he drums, the goblins round him walk faster and get over their blows sooner. Their wind-ups stay as they are.
+ *   boltcart: pushes a great crossbow that turns slowly and shoots where it points.
+ */
+import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
+import { JOBS, T } from './config';
+import { burstEvent, disc } from './effects';
+import { EL, N_EL } from './elements';
+import { angleDiff, len } from './geom';
+import { HIT_KIND, setHitKind } from './hit';
+import { spawnMissile } from './missiles';
+import { canStand } from './nav';
+import { type Payload } from './payload';
+import { spawnEnemy } from './spawn';
+import { floorDisc } from './surfaces';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { AI, KIND, MAX_BODIES, MAX_SEATS, MISSILE, type World } from './world';
+
+const awake = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
+
+// ---- the horn ------------------------------------------------------------------------------------------------------------
+
+/** Has horn blower i another call in him, and is there room for whoever would come? How often he has been heard is in slamX (spawn.ts starts it at 0). */
+export function mayCall(w: World, i: number): boolean {
+  const b = w.bodies, c = ARCHETYPES[b.arch[i]].calls!;
+  if (b.slamX[i] >= c.most) return false;
+  let near = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.hp[j] > 0 && !ARCHETYPES[b.arch[j]].passive && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < JOBS.crowdIn) near++;
+  return near < JOBS.crowd;
+}
+
+/** Those horn blower i called come in, out of sight of the wizards, on ground they can walk to them from. */
+export function callHelp(w: World, i: number): void {
+  const b = w.bodies, c = ARCHETYPES[b.arch[i]].calls!;
+  let seat = -1, wizards = 0, bd = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (b.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
+    wizards++;
+    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
+    if (!b.downed[s] && d < bd) { bd = d; seat = s; }
+  }
+  b.slamX[i]++;
+  if (seat < 0) return;
+  const [x, y] = wayIn(w, i, seat), fetch = w.mode.enemies?.fetch;
+  for (let n = 0; n < c.n + wizards - 1; n++) {
+    const a = (n * 0.382) % 1, r = 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat);
+    if (fetch) fetch(w, i, c.arch, ok ? px : x, ok ? py : y); else spawnEnemy(w, c.arch, ok ? px : x, ok ? py : y);
+  }
+}
+
+/** Where help comes in: on the horn blower's side of wizard `seat`, or as near it as there is ground, as far off as there is; at the worst beside him. */
+function wayIn(w: World, i: number, seat: number): [number, number] {
+  const b = w.bodies, face = atan2Turns(b.y[i] - b.y[seat], b.x[i] - b.x[seat]);
+  for (const far of JOBS.comesFrom) {
+    for (let k = 0; k < 16; k++) {
+      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 16, x = b.x[seat] + cosTurns(a) * far, y = b.y[seat] + sinTurns(a) * far;
+      if (!canStand(w, x, y, seat)) continue;
+      let seen = false;
+      for (let s = 0; s < MAX_SEATS; s++) if (s !== seat && b.kind[s] === KIND.wizard && w.seats.active[s] && len(b.x[s] - x, b.y[s] - y) < far * 0.85) seen = true;
+      if (!seen) return [x, y];
+    }
+  }
+  return [b.x[i], b.y[i]];
+}
+
+// ---- the wheel -----------------------------------------------------------------------------------------------------------
+
+/** Is body j's guard up: on its feet, and not just after a shove that leaves it open? */
+export function guardUp(w: World, j: number): boolean {
+  const b = w.bodies, g = ARCHETYPES[b.arch[j]].guard;
+  return !!g && !b.frozen[j] && !b.stun[j] && !(g.opens && (b.down[j] || (b.ai[j] === AI.cooldown && b.aiT[j] < T(g.opens))));
+}
+
+/** Does something going (dirX, dirY) meet body j's guard? */
+export const guardMeets = (w: World, j: number, dirX: number, dirY: number): boolean =>
+  guardUp(w, j) && Math.abs(angleDiff(atan2Turns(-dirY, -dirX), w.bodies.face[j])) <= ARCHETYPES[w.bodies.arch[j]].guard!.half;
+
+/** The wheel bearer that body t stands behind, for something going (dirX, dirY), or -1. */
+export function coverFor(w: World, t: number, dirX: number, dirY: number): number {
+  const b = w.bodies, d = len(dirX, dirY) || 1, ux = dirX / d, uy = dirY / d;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (j === t || b.kind[j] !== KIND.enemy || b.arch[j] !== ARCH.wheeler || b.hp[j] <= 0) continue;
+    const ox = b.x[t] - b.x[j], oy = b.y[t] - b.y[j], along = ox * ux + oy * uy, side = Math.abs(ox * uy - oy * ux);
+    if (along > 0 && along <= JOBS.coverBehind && side <= JOBS.coverSide && guardMeets(w, j, dirX, dirY)) return j;
+  }
+  return -1;
+}
+
+// ---- the fire pots -------------------------------------------------------------------------------------------------------
+
+const POT_ELS = new Uint8Array(N_EL);
+POT_ELS[EL.fire - 1] = 1;
+const POT: Payload = { counts: POT_ELS, at: 0, heal: false, scald: false, freeze: false, spell: true, mod: null, look: EL.fire, formN: 1 };
+
+/** s a pot is in the air over `d` u. */
+export const potFlight = (d: number): number => JOBS.potAir + d / JOBS.potSpeed;
+
+/** Body i throws a pot to its locked spot. The missile's (tx, ty) is where it lands and arcR the ticks it flies: the view draws the mark and the arc from them. */
+export function throwPot(w: World, i: number): void {
+  const b = w.bodies, m = w.missiles, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy) || 1;
+  const j = spawnMissile(w, i, POT, dx / d, dy / d, MISSILE.pot, b.dmgMult[i] * ARCHETYPES[b.arch[i]].damage / JOBS.potRune, 0, 0);
+  if (j < 0) return;
+  const ticks = T(potFlight(d));
+  m.tx[j] = b.lockX[i]; m.ty[j] = b.lockY[i]; m.life[j] = ticks; m.arcR[j] = ticks;
+  m.vx[j] = ((m.tx[j] - m.x[j]) / ticks) * 60; m.vy[j] = ((m.ty[j] - m.y[j]) / ticks) * 60;
+}
+
+/** Pots burst at (x, y): on everyone there, goblins too, and the ground burns for a while. */
+export function burstPot(w: World, src: number, x: number, y: number, r: number, scale: number): void {
+  setHitKind(HIT_KIND.burst);
+  disc(w, POT, src, x, y, r, scale, -1);
+  burstEvent(w, src, x, y, r, EL.fire);
+  floorDisc(w, x, y, r * JOBS.potBurns, EL.fire, JOBS.potFloor, 1, src);
+}
+
+// ---- the drum ------------------------------------------------------------------------------------------------------------
+
+/** Is body i a drummer who is drumming: up, and after somebody? */
+export function drumming(w: World, i: number): boolean {
+  const b = w.bodies;
+  return b.kind[i] === KIND.enemy && b.arch[i] === ARCH.drummer && b.hp[i] > 0 && b.target[i] >= 0 && awake(w, i);
+}
+
+// Scratch, worked out afresh by each tick's planDrums (not state).
+const drummers: number[] = [];
+/** Once a tick, before anyone walks: who is drumming. */
+export function planDrums(w: World): void {
+  drummers.length = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (drumming(w, i)) drummers.push(i);
+}
+const hears = (w: World, i: number, j: number): boolean => i !== j && w.bodies.arch[i] !== ARCH.drummer && len(w.bodies.x[i] - w.bodies.x[j], w.bodies.y[i] - w.bodies.y[j]) <= JOBS.drumReach;
+/** Is enemy i driven on by a drum this tick (after planDrums)? */
+export const drivenNow = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && drummers.some((j) => hears(w, i, j));
+/** The same, for the view. */
+export function driven(w: World, i: number): boolean {
+  if (w.bodies.kind[i] !== KIND.enemy || ARCHETYPES[w.bodies.arch[i]].passive) return false;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (drumming(w, j) && hears(w, i, j)) return true;
+  return false;
+}
+
+// ---- the great crossbow --------------------------------------------------------------------------------------------------
+
+const GREAT_ELS = new Uint8Array(N_EL);
+GREAT_ELS[EL.arcane - 1] = 1;
+const GREAT: Payload = { counts: GREAT_ELS, at: 0, heal: false, scald: false, freeze: false, shot: true, mod: null, look: EL.arcane, formN: 1 };
+
+/** Which way the great crossbow has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. */
+export function aheadOf(w: World, i: number, t: number, x: number, y: number, live: boolean, wait: number): number {
+  const b = w.bodies, s = wait + len(x - b.x[i], y - b.y[i]) / JOBS.greatSpeed;
+  return atan2Turns(y + (live ? b.vy[t] * s : 0) - b.y[i], x + (live ? b.vx[t] * s : 0) - b.x[i]);
+}
+
+/** The bolt goes where the bow points, whoever is there by now. */
+export function looseGreat(w: World, i: number): void {
+  const b = w.bodies, m = w.missiles, dx = cosTurns(b.face[i]), dy = sinTurns(b.face[i]), a = ARCHETYPES[b.arch[i]];
+  const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0);
+  if (j < 0) return;
+  m.vx[j] = dx * JOBS.greatSpeed; m.vy[j] = dy * JOBS.greatSpeed; m.r[j] = 0.32; m.life[j] = T(JOBS.greatFlies / JOBS.greatSpeed);
+}
+
+/** Does enemy i shoot, throw or call from a distance: it starts by how far off its target is, not by the gap to it? */
+export const fromAfar = (attack: number): boolean => attack === ATTACK.bolt || attack === ATTACK.grab || attack === ATTACK.lob || attack === ATTACK.call || attack === ATTACK.great;
+

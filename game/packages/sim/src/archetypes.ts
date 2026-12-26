@@ -5,7 +5,8 @@
  * Every dangerous attack has a 0.6-1.2 s telegraph. Speeds were set at ~70-80% of a wizard's when that was 4.2 u/s; a wizard now outruns them by more (BODY.walkSpeed).
  * The art names them: swarmers are goblins, casters are archers.
  */
-export const ATTACK = { melee: 0, slam: 1, bolt: 2, grab: 3 } as const;
+/** `lob` throws a pot to a spot, `call` blows for help, `great` shoots the turning crossbow, `none` never strikes (jobs.ts). */
+export const ATTACK = { melee: 0, slam: 1, bolt: 2, grab: 3, lob: 4, call: 5, great: 6, none: 7 } as const;
 
 export interface Archetype {
   id: string;
@@ -28,8 +29,14 @@ export interface Archetype {
   slamSpeed?: number;
   bolt?: { speed: number; keepAway: number; /** Slower than an arrow, and magic to look at (enemies.ts looseBolt). */ magic?: boolean };
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
-  /** Shieldbearer: a frontal guard (half angle in turns) that turns slowly (turns per second). */
-  guard?: { half: number; turnRate: number };
+  /** A frontal guard (half angle in turns) that turns slowly (turns per second). `opens`: s after its blow that it is out of the way. */
+  guard?: { half: number; turnRate: number; opens?: number };
+  /** How far it likes to be from who it is after, u, for one that keeps back without a bolt's `keepAway`. */
+  keeps?: number;
+  /** Lob: how wide its burst is, u. */
+  lob?: { radius: number };
+  /** Call: who comes, how many (one more for each wizard after the first), how often in its life, the damage that breaks it off, and the s until it tries again after that. */
+  calls?: { arch: number; n: number; most: number; breakDamage: number; retry: number };
   /** How fast it turns (turns/s), if not at once. */
   turn?: number;
   /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts; its bite burns for so much more, over so many s. */
@@ -119,8 +126,14 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'cult-priest', name: 'Masked priest', question: 'Can you reach past the front?', radius: 0.4, space: 0.7, hp: 80, speed: 2.3, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8, magic: true } },
   { id: 'necromancer', name: 'Necromancer', question: 'Can you reach past the front?', radius: 0.55, space: 0.8, hp: 220, speed: 2.0, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 2.6, damage: 18, knockback: 4, bolt: { speed: 9, keepAway: 7, magic: true } },
   { id: 'dead-knight', name: 'Dead knight', question: 'Can you keep away?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 2.0, attack: ATTACK.melee, reach: 1.2, windup: 0.7, cooldown: 1.6, damage: 30, knockback: 14 },
+  // The goblins with a job (jobs.ts).
+  { id: 'hornblower', name: 'Horn blower', question: 'Can you reach him in time?', radius: 0.4, space: 0.6, hp: 45, speed: 2.8, attack: ATTACK.call, reach: 18, windup: 2.4, cooldown: 9, damage: 0, knockback: 0, keeps: 9, calls: { arch: 1, n: 3, most: 2, breakDamage: 12, retry: 4 } },
+  { id: 'wheeler', name: 'Wheel bearer', question: 'Can you get round him?', radius: 0.55, space: 0.8, hp: 140, speed: 2.1, attack: ATTACK.melee, reach: 0.5, windup: 0.65, cooldown: 1.7, damage: 10, knockback: 14, guard: { half: 0.2, turnRate: 0.22, opens: 0.85 } },
+  { id: 'firepot', name: 'Fire pot goblin', question: 'Can you keep moving?', radius: 0.35, space: 0.55, hp: 40, speed: 3.0, attack: ATTACK.lob, reach: 9, windup: 0.7, cooldown: 2.8, damage: 8, knockback: 0, keeps: 6.5, lob: { radius: 1.5 } },
+  { id: 'drummer', name: 'Drummer', question: 'Who do you go for first?', radius: 0.45, space: 0.65, hp: 60, speed: 2.8, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, keeps: 8 },
+  { id: 'boltcart', name: 'Bolt carrier', question: 'Can you stay off his line?', radius: 0.6, space: 0.9, hp: 90, speed: 1.4, attack: ATTACK.great, reach: 14, windup: 1.1, cooldown: 3.4, damage: 45, knockback: 14, turn: 0.11 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring || arch === ARCH.lamp;

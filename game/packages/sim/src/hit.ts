@@ -7,8 +7,7 @@ import { possessed } from './possess';
 import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, PERKS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCHETYPES } from './archetypes';
-import { angleDiff } from './geom';
-import { atan2Turns } from './trig';
+import { coverFor, guardMeets } from './jobs';
 import { disruptShare } from './walls';
 import { disruptSeat } from './held';
 import { meetRing } from './court-ring';
@@ -131,9 +130,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const arcane = c(els, at, EL.arcane), life = c(els, at, EL.life), per = o.spell ? DAMAGE : GEAR;
   const s = w.seats, src = o.source;
   const arch = b.kind[t] === KIND.enemy || b.kind[t] === KIND.ally ? ARCHETYPES[b.arch[t]] : null;
-  // The shieldbearer's guard blocks shots, beams and sprays that come from in front of it.
-  if (arch?.guard && o.frontal && (o.dirX || o.dirY) && !b.frozen[t] && !b.stun[t]) {
-    if (Math.abs(angleDiff(atan2Turns(-o.dirY, -o.dirX), b.face[t])) <= arch.guard.half) {
+  // A guard blocks shots, beams and sprays that come from in front of it,
+  // and a wheel bearer's covers those behind him too (jobs.ts).
+  if (arch && o.frontal && (o.dirX || o.dirY) && b.kind[t] === KIND.enemy && !(src >= 0 && b.team[src] === b.team[t])) {
+    if ((arch.guard && guardMeets(w, t, o.dirX, o.dirY)) || coverFor(w, t, o.dirX, o.dirY) >= 0) {
       if (w.clock[0] % 20 === 0 || (o.statusScale ?? 1) >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       return 0;
     }

@@ -118,9 +118,9 @@ export interface Bodies {
   ai: Uint8Array; aiT: Int32Array; target: Int16Array; lockX: Float64Array; lockY: Float64Array;
   /** Who an enemy last saw and where (veil.ts): steam hides a target, and it goes where it last saw them. seenT -1: nobody. */
   seenT: Int16Array; seenX: Float64Array; seenY: Float64Array;
-  /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold). Victims: who holds them. */
+  /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold); a horn blower's as he raised the horn. Victims: who holds them. */
   holding: Int16Array; grabHp: Float64Array; heldBy: Int16Array;
-  /** Brute: where its slam's shockwave starts (its fists). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
+  /** Brute: where its slam's shockwave starts (its fists). Horn blower: how often he has been heard (slamX). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
   slamX: Float64Array; slamY: Float64Array; slamBy: Int16Array; slamAt: Int32Array;
   /** Wave scaling. */
   dmgMult: Float64Array; speedMult: Float64Array;
@@ -249,8 +249,8 @@ export const WARD_SLOTS = 4;
 /** Auras a wizard can wear at once: one for every Binding there can be (auras.ts). */
 export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
 
-/** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner. */
-export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4 } as const;
+/** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner; `pot` bursts where it lands (tx, ty) and `great` is the great crossbow's (jobs.ts). */
+export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6 } as const;
 
 export interface Missiles {
   alive: Uint8Array;

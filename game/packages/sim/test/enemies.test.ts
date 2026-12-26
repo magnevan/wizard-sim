@@ -5,6 +5,8 @@ import {
   AI, ARCH, ARCHETYPES, BTN, KIND, WARD, NO_INPUT, PHASE_ENC, TEAM, WALL, createWorld, devWavesFromStart, elementId, hashWorld, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
+import { JOBS } from '../src/config';
+import { guardUp } from '../src/jobs';
 import { slamRolling } from '../src/enemies';
 import { applyHit, slabBlock, type HitOpts } from '../src/hit';
 import { weaponBlow } from '../src/blows';
@@ -173,15 +175,33 @@ describe('enemies', () => {
     expect(w.bodies.kind[e]).toBe(KIND.none);
   });
 
-  it("the shieldbearer's guard blocks a beam from the front, not a nova", () => {
-    const a = pit(ARCH.shieldbearer, 4);
-    a.w.bodies.face[a.e] = 0.5; // facing the wizard
-    a.d.aimAt(4, 0).queue('arcane').cast(BTN.force, 30, 0);
-    expect(a.w.bodies.hp[a.e]).toBe(ARCHETYPES[ARCH.shieldbearer].hp);
+  it("the shieldbearer's guard stops most of a beam from the front, and none of a nova", () => {
+    const full = ARCHETYPES[ARCH.shieldbearer].hp, lost = (face: number) => {
+      const a = pit(ARCH.shieldbearer, 4);
+      a.w.bodies.face[a.e] = face;
+      const o: HitOpts = { scale: 1, heal: false, scald: false, freeze: false, spell: true, source: 0, dirX: 1, dirY: 0, push: 0, frontal: true }, els = new Uint8Array(N_EL);
+      els[EL.arcane - 1] = 1;
+      applyHit(a.w, a.e, els, 0, o);
+      return full - a.w.bodies.hp[a.e];
+    };
+    expect(lost(0)).toBeGreaterThan(0);
+    expect(lost(0.5)).toBeCloseTo(lost(0) * JOBS.guardLeaks);
     const b = pit(ARCH.shieldbearer, 2);
     b.w.bodies.face[b.e] = 0.5;
     b.d.queue('arcane').ring(2, 20);
     expect(b.w.bodies.hp[b.e]).toBeLessThan(ARCHETYPES[ARCH.shieldbearer].hp);
+  });
+
+  it('a wizard alone wears a shieldbearer\'s guard down from the front: he goes over, open, and it starts afresh', () => {
+    const { w, d, e } = pit(ARCH.shieldbearer, 5), b = w.bodies;
+    b.face[e] = 0.5; b.hp[0] = b.maxHp[0] = 5000;
+    d.aimAt(5, 0).queue('fire', 'fire', 'fire', 'fire');
+    let k = 0;
+    for (; k < 600 && !b.down[e]; k++) { d.aimAt(b.x[e], b.y[e]).tick({ buttons: k % 130 < 90 ? BTN.force : 0 }); if (k % 130 === 129) { w.seats.runes.fill(4); d.queue('fire', 'fire', 'fire', 'fire'); } }
+    expect(b.down[e]).toBeGreaterThan(0);
+    expect(guardUp(w, e)).toBe(false);
+    expect(b.grabHp[e]).toBe(0);
+    expect(b.hp[e]).toBeGreaterThan(0);
   });
 
   it('fire does nothing to an imp, and getting wet hurts it', () => {

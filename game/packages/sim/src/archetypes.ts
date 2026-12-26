@@ -31,8 +31,8 @@ export interface Archetype {
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
   /** Runs at whoever is between `from` and `to` u away, straight, `speed` u/s for at most `time` s, and hits the first it meets for `damage`: the way out is to the side. `rest`: s on its feet between two. */
   charge?: { from: number; to: number; windup: number; speed: number; time: number; damage: number; rest: number };
-  /** A frontal guard (half angle in turns) that turns slowly (turns per second). `opens`: s after its blow that it is out of the way. */
-  guard?: { half: number; turnRate: number; opens?: number };
+  /** A frontal guard (half angle in turns) that turns slowly (turns per second). `opens`: s after its blow that it is out of the way. `holds`: the damage it stops before whoever carries it is beaten off his feet (JOBS.guardLeaks, guardFloors). */
+  guard?: { half: number; turnRate: number; opens?: number; holds: number };
   /** How far it likes to be from who it is after, u, for one that keeps back without a bolt's `keepAway`. */
   keeps?: number;
   /** Lob: how wide its burst is, u. */
@@ -84,7 +84,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'none', name: '', question: '', radius: 0.4, hp: 1, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
   { id: 'swarmer', name: 'Goblin', question: 'Can you hit many at once?', radius: 0.3, space: 0.55, fans: true, drums: true, hp: 30, speed: 3.2, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
   { id: 'brute', name: 'Brute', question: 'Can you sustain damage and protect its target?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14 },
-  { id: 'shieldbearer', name: 'Shieldbearer', question: 'Can you go around?', radius: 0.55, space: 0.7, hp: 135, speed: 2.2, attack: ATTACK.melee, reach: 0.4, windup: 0.8, cooldown: 1.2, damage: 18, knockback: 8, guard: { half: 0.18, turnRate: 0.24 } },
+  { id: 'shieldbearer', name: 'Shieldbearer', question: 'Can you go around?', radius: 0.55, space: 0.7, hp: 135, speed: 2.2, attack: ATTACK.melee, reach: 0.4, windup: 0.8, cooldown: 1.2, damage: 18, knockback: 8, guard: { half: 0.18, turnRate: 0.24, holds: 40 } },
   { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, space: 0.55, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 12, keepAway: 8 } },
   { id: 'grabber', name: 'Grabber', question: 'Can you rescue?', radius: 0.45, space: 0.6, hp: 90, speed: 2.8, attack: ATTACK.grab, reach: 5, windup: 0.8, cooldown: 3, damage: 13, knockback: 9, grab: { dashSpeed: 12, dashTime: 0.55, dragSpeed: 2.3, hold: 3.5, breakDamage: 25 } },
   { id: 'imp', name: 'Fire imp', question: 'Do you read the battlefield?', radius: 0.36, space: 0.5, hp: 60, speed: 3.0, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 1.0, damage: 9, knockback: 2, fireMult: 0, coldMult: 2.5, burnImmune: true, soakDamage: 14, hitBurn: [18, 3] },
@@ -136,7 +136,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'dead-knight', name: 'Dead knight', question: 'Can you step aside?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 2.0, attack: ATTACK.melee, reach: 1.2, windup: 0.7, cooldown: 1.6, damage: 30, knockback: 14, charge: { from: 4, to: 9, windup: 0.95, speed: 13, time: 0.8, damage: 26, rest: 2 } },
   // The goblins with a job (jobs.ts).
   { id: 'hornblower', name: 'Horn blower', question: 'Can you reach him in time?', radius: 0.4, space: 0.6, hp: 45, speed: 2.8, attack: ATTACK.call, reach: 18, windup: 2.4, cooldown: 9, damage: 0, knockback: 0, keeps: 9, calls: { arch: 1, n: 3, most: 2, breakDamage: 12, retry: 4 } },
-  { id: 'wheeler', name: 'Wheel bearer', question: 'Can you get round him?', radius: 0.55, space: 0.8, hp: 140, speed: 2.1, attack: ATTACK.melee, reach: 0.5, windup: 0.65, cooldown: 1.7, damage: 10, knockback: 14, guard: { half: 0.2, turnRate: 0.22, opens: 0.85 } },
+  { id: 'wheeler', name: 'Wheel bearer', question: 'Can you get round him?', radius: 0.55, space: 0.8, hp: 140, speed: 2.1, attack: ATTACK.melee, reach: 0.5, windup: 0.65, cooldown: 1.7, damage: 10, knockback: 14, guard: { half: 0.2, turnRate: 0.22, opens: 0.85, holds: 60 } },
   { id: 'firepot', name: 'Fire pot goblin', question: 'Can you keep moving?', radius: 0.35, space: 0.55, hp: 40, speed: 3.0, attack: ATTACK.lob, reach: 9, windup: 0.7, cooldown: 2.8, damage: 8, knockback: 0, keeps: 6.5, lob: { radius: 1.5 } },
   { id: 'drummer', name: 'Drummer', question: 'Who do you go for first?', radius: 0.45, space: 0.65, hp: 60, speed: 2.8, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, keeps: 8 },
   { id: 'boltcart', name: 'Bolt carrier', question: 'Can you stay off his line?', radius: 0.6, space: 0.9, hp: 90, speed: 1.4, attack: ATTACK.great, reach: 14, windup: 1.1, cooldown: 3.4, damage: 38, knockback: 14, turn: 0.13 },

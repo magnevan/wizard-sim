@@ -99,10 +99,20 @@ export function breakCall(w: World, i: number): void {
 
 // ---- the wheel -----------------------------------------------------------------------------------------------------------
 
-/** Is body j's guard up: on its feet, and not just after a shove that leaves it open? */
+/** Is body j's guard up: on his feet, and not just after a shove that leaves him open? */
 export function guardUp(w: World, j: number): boolean {
   const b = w.bodies, g = ARCHETYPES[b.arch[j]].guard;
-  return !!g && !b.frozen[j] && !b.stun[j] && !(g.opens && (b.down[j] || (b.ai[j] === AI.cooldown && b.aiT[j] < T(g.opens))));
+  return !!g && !b.frozen[j] && !b.stun[j] && !b.down[j] && !(g.opens && b.ai[j] === AI.cooldown && b.aiT[j] < T(g.opens));
+}
+
+/** Body j's guard has stopped `amount` of damage. Once that comes to what it holds he is thrown on his back, open, and it starts afresh. `grabHp` counts it. */
+export function wearGuard(w: World, j: number, amount: number): void {
+  const b = w.bodies, g = ARCHETYPES[b.arch[j]].guard;
+  if (!g || b.hp[j] <= 0 || amount <= 0) return;
+  b.grabHp[j] += amount;
+  if (b.grabHp[j] < g.holds) return;
+  b.grabHp[j] = 0;
+  b.down[j] = Math.max(b.down[j], T(JOBS.guardFloors));
 }
 
 /** Does something going (dirX, dirY) meet body j's guard? */

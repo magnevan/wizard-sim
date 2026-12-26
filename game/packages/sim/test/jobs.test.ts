@@ -76,13 +76,14 @@ describe('the horn blower', () => {
 });
 
 describe('the wheel bearer', () => {
-  it('stops what comes from the front for himself and for whoever is right behind him, not from the side', () => {
+  it('stops what comes from the front, most of it for himself and all of it for whoever is right behind him, not from the side', () => {
     const w = room(), i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8), far = spawnEnemy(w, ARCH.caster, 3, -1.8);
-    expect(shot(w, i, 0, -1)).toBe(0);
+    const whole = shot(w, i, 1, 0);
+    expect(shot(w, i, 0, -1)).toBeCloseTo(whole * JOBS.guardLeaks);
     expect(shot(w, a, 0, -1)).toBe(0);
     expect(shot(w, far, 0, -1)).toBeGreaterThan(0);
     expect(shot(w, a, 1, 0)).toBeGreaterThan(0);
-    expect(shot(w, i, 1, 0)).toBeGreaterThan(0);
+    expect(whole).toBeGreaterThan(0);
   });
 
   it('doesn\'t stop what sets out from behind him, and covers the archers who hide there', () => {
@@ -130,12 +131,22 @@ describe('the wheel bearer', () => {
     expect(a).toBeGreaterThan(0);
   });
 
+  it('is thrown on his back once his wheel has stopped as much as it holds, and covers nobody meanwhile', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8);
+    let n = 0;
+    while (!b.down[i] && n < 100) { shot(w, i, 0, -1); n++; }
+    expect(b.hp[i]).toBeGreaterThan(b.maxHp[i] / 2);
+    expect(shot(w, a, 0, -1)).toBeGreaterThan(0);
+    run(w, JOBS.guardFloors + 0.1, () => { b.face[i] = 0.25; });
+    expect(b.down[i]).toBe(0);
+  });
+
   it('is open for a moment after his shove', () => {
     const w = room(), i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
     w.bodies.ai[i] = AI.cooldown; w.bodies.aiT[i] = 1;
-    expect(shot(w, i, 0, -1)).toBeGreaterThan(0);
+    const open = shot(w, i, 0, -1);
     w.bodies.aiT[i] = T(1);
-    expect(shot(w, i, 0, -1)).toBe(0);
+    expect(shot(w, i, 0, -1)).toBeCloseTo(open * JOBS.guardLeaks);
   });
 });
 

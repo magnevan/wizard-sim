@@ -467,6 +467,8 @@ export const JOBS = {
   crowd: 14, crowdIn: 40, comesPast: [5, 4, 3, -3, -6] as readonly number[], comesFrom: 12,
   /** Swarms a beekeeper has out at once. */
   swarms: 2,
+  /** Any guard an enemy carries, a shield or the wheel: the share of a hit from the front that still reaches him, and s he is on his back once it has stopped as much as it holds (archetypes.ts). */
+  guardLeaks: 0.25, guardFloors: 1.8,
   /** The wheel: how far behind the bearer it covers another, u, and how far to either side of the line through him: so much at him, u, and so much more a u behind him. */
   coverBehind: 6.5, coverSide: 0.8, coverWidens: 0.4,
   /** Who he guards: those within `guardsIn` u. He stands `guardsAhead` u in front of their middle, but between the two `guardsOff` from the wizard; one nearer to him than `guardsFrom` u he goes for. */

@@ -139,8 +139,8 @@ export function lay({ road, camp, spots, spot, hub, own, gates, track, campAt, d
       mark('barrow-0', ...ring(s, -Math.PI / 2, 2.6), 0.8); round(s, 'barrow', [[0, 0]].slice(1));
       [[0.06, 4.4], [0.44, 4.4], [0.25, 4.6]].forEach(([a, d], n) => mark(`barrow-${n + 1}`, ...ring(s, a * 2 * Math.PI, d), 0.8));
       round(s, 'barrow-grave', [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2], [0, 7.4], [0.5, 7.4]], 0.6);
-      // the ring, one of them fallen, and what it stands round
-      for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
+      // the ring, with stumps to the south, where whole stones would hide the ground from the camera; and what it stands round
+      for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
       put('dress.quarry-block-long', s.x, s.y, 1.2, { keep: -1, turn: 'S', name: 'the slab in the middle' });
       trodden([ring(s, 0, 2), ring(s, Math.PI, 2)], 13);
       for (const [a, d] of [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2]]) put('dress.quarry-rubble', ...ring(s, (a + 0.045) * 2 * Math.PI, d + 0.6), 0.6, { scale: 0.5 });

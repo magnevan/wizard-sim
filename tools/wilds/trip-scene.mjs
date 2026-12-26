@@ -174,6 +174,8 @@ const flights = [];
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2);
   for (let k = 0; k < N; k++) {
     const u = ((r.alongX ? X(k) : Y(k)) - edge) * down, v = Math.abs(r.alongX ? Y(k) - r.y : X(k) - r.x);
+    // (the shelf's edge runs on in line with the head as far as you walk, or a dead-end trench is left beside the ramp)
+    if (v > 9 && v < 24 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)

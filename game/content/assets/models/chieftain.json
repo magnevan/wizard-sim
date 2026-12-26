@@ -14,7 +14,7 @@
   },
   "attack0": {
    "source": "hammer_down",
-   "duration": 1.9333
+   "duration": 2.1333
   },
   "death": {
    "source": "Knock_Down",
@@ -30,7 +30,7 @@
    "clip": "attack0",
    "first": 0.0,
    "hit": 1.1666666666666667,
-   "last": 1.875,
+   "last": 2.0833333333333335,
    "cut": null
   }
  ],

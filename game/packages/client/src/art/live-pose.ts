@@ -441,11 +441,13 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   // a model with a flinch or a get-up blends between its moves (model-pose blendPose), so the flinch neither pops in over a swing
   // nor snaps back out of it
   const body = bodyPose();
-  return meta.clips.hurt || meta.clips.rise ? { ...body, hl: HURT.hl } : body;
+  const all = s.rider ? { ...body, rider: s.rider } : body;
+  return meta.clips.hurt || meta.clips.rise ? { ...all, hl: HURT.hl } : all;
   function bodyPose(): LivePose {
     // a flinch: on a model that has one, from a full hit taken after its own blow's contact (bodies-track starts none in
     // a wind-up, and a new wind-up takes over from it); the legs keep walking under it
     if (s.hurtT === s.hurtT && meta.clips.hurt && !(s.hitT < s.hurtT)) return { move: 'hurt', t: HURT.from + s.hurtT * HURT.rate, face, flash, ...under };
+    if (s.own && meta.clips[s.own.move]) return { move: s.own.move, t: s.own.t, loop: s.own.loop, face, flash };
     if ((s.hitT === s.hitT || s.hold > 0) && meta.attacks.length) {
       const a = meta.attacks[variantOf(who, s.swing, meta.attacks.length)];
       const cut = a.cut, gap = cut ? cut[1] - cut[0] + 1 / meta.fps : 0;

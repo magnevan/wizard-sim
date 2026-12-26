@@ -10,7 +10,7 @@
  */
 import type { World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
-import { drawLand, hasRoad, housesOf, layNames, placesOn, type LandScene, type PlaceOn } from './land-map';
+import { crossingsOf, drawLand, hasRoad, housesOf, layNames, placesOn, type LandScene, type PlaceOn } from './land-map';
 
 /** One wizard on the map (sim u); `face` in turns, 0 along x. */
 export interface MapWizard { seat: number; x: number; y: number; face: number; down: boolean; you: boolean }
@@ -108,7 +108,7 @@ export class MapPanel {
   private sync(at = ''): void {
     const go = this.host.canGo(), land = this.land;
     this.tip.textContent = this.failed && !land ? `No map picture for ${this.def.id} yet. M or Esc to close.`
-      : land ? `${go ? `Shift + click starts the road again from there${at} · ` : ''}M or Esc to close`
+      : land ? `Pale dots: something to find · ${go ? `Shift + click starts the road again from there${at} · ` : ''}M or Esc to close`
         : `${go ? 'Click to go there' : 'Online: look only'}${at} · M or Esc to close`;
   }
 
@@ -181,7 +181,7 @@ export class MapPanel {
       return { el, name, at };
     });
     const { w, h } = this.def, px = (p: { x: number; y: number }): [number, number] => [(p.x / w + 0.5) * W, (p.y / h + 0.5) * H], named = this.marks.filter((m) => m.name);
-    const boxes = layNames(named.map((m) => { const [x, y] = px(m.at); return { x, y, w: m.name!.offsetWidth, h: m.name!.offsetHeight }; }), all.map(px), W, H, this.drawnFor ? housesOf(this.drawnFor).map(([x, y]) => px({ x, y })) : []);
+    const boxes = layNames(named.map((m) => { const [x, y] = px(m.at); return { x, y, w: m.name!.offsetWidth, h: m.name!.offsetHeight }; }), all.map(px), W, H, this.drawnFor ? housesOf(this.drawnFor).map(([x, y]) => px({ x, y })) : [], this.drawnFor ? crossingsOf(this.def, this.drawnFor).map(([x, y]) => px({ x, y })) : []);
     named.forEach((m, i) => { m.name!.style.left = `${boxes[i].x}px`; m.name!.style.top = `${boxes[i].y}px`; });
   }
 }

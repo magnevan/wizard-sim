@@ -12,7 +12,7 @@ The rules, from the user (2026-11-06): prefer free libraries and packs, tuned wi
 - `npm run audio:bank -- --originals <dir>` re-cuts the Commons excerpts from full downloads. Only needed for a new or moved cut.
 - `npm run sound-gallery` then rebuilds the Sound Gallery's files.
 
-Sounds not listed here are made in code (`packages/client/src/audio/synth.ts`): whooshes, the sub thump, electric buzz and zaps, shimmer, stingers, and the old rune blip (used only where no kit has a rune sound).
+Sounds not listed here are made in code (`packages/client/src/audio/synth.ts`): whooshes, the sub thump, electric buzz and zaps, shimmer and stingers.
 
 ## Sources
 
@@ -65,7 +65,7 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 | File | Made by | Used for |
 |---|---|---|
-| `sources/made/rune-blop.ogg` | `rune-blops.py`, take 1: a sine gliding up, like a drop of water | A rune going into the queue, at each element's own pitch |
+| `sources/made/rune-blop.ogg` | `rune-blops.py`, take 1: a sine gliding up, like a drop of water | Steam or Ice made in the queue, each at its own pitch |
 | `sources/made/haste-hum.ogg` | `haste-hums.py`, take 3: noise shaped to the average spectrum of a reference thrum, under a 24 Hz vibration | Haste's loop. **Temporary:** it's derived from a reference recording that isn't ours. The user chose to ship it as is and to replace the whole Haste sound later (2026-11-11). |
 
 `sources/made/sword-draw.mp3` and `sword-hit-1` to `3` (2026-12-22): made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects, layered with the bank's own cloth and punch.
@@ -79,6 +79,12 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 `sources/made/hammer-rise.ogg`, `hammer-blow`, `crystal-wild` and `ring-grind` (2026-12-24): from foley generated for this game with ElevenLabs sound effects, trimmed and evened out. `lightning-warn`, `crystal-falter`, `ring-land`, `lantern-home` and `wagon-roll` (same day): layered from those and recordings already here. Made by measurement, not by ear; the user heard them on films of the game before they went in, except `wagon-roll`, which was rebuilt after his note on it.
 
 `sources/made/ring-land.ogg` (a new take), `portal-rip`, `letter-lift` and `letter-open` (2026-12-25): from foley generated for this game with ElevenLabs sound effects, trimmed and re-ordered; `ring-land` also has the grind under it. `portal-snap` (same day): layered from recordings already here. Made by measurement; the user heard them on films of the game before they went in.
+
+`sources/made/goblin-*.ogg`, `shield-*`, `archer-*`, `brute-*`, `cry-*`, `caster-*`, `glass-*`, `crystal-flash`, `ring-clang-*`, `gate-open`, `gust`, `doors-shut`, `wave-*`, `lamp-out-*` and `soldiers-come` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here. The user heard them on films of the game before they went in.
+
+`sources/made/sword-swing-*.ogg`, `sword-sweep-*`, `sword-hit-4` to `6`, `sleeve-*`, `thud-*`, `scuff-*`, `fire-burst-4` to `6`, and the later takes of the goblins', brute's, shield goblins' and archers' moves (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
+
+`sources/made/cultist-*.ogg`, `bruiser-*`, `priest-*`, `skeleton-*`, `necromancer-*`, `knight-*`, `grabber-*`, `imp-*`, `rune-press-*`, `land-earth-*`, `spell-shield-self-*` and `spell-sigil-self-*` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
 
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
 

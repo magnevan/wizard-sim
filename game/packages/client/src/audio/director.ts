@@ -20,7 +20,7 @@ import { aurasOn, auraRunes,
   DISPELLED, flameOn,
 } from '@wizard-sim/sim';
 import {
-  composeAuraLoop, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
+  composeAuraLoop, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
@@ -29,8 +29,11 @@ import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
-import { LoopTable, Limiter, crosses, envOfRoom, jitter, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
+import { Weary, vary } from './vary';
+import { LoopTable, Limiter, crosses, envOfRoom, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 import { FireEar } from './fires';
+import { Cries } from './cries';
+import { CRIES } from './enemy-voices';
 import { SetPieces, hushed } from './set-pieces';
 import { Crowd, MIX, TIER, type Tier } from './mix';
 
@@ -72,6 +75,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   // several things taken back at once are one sound
   dismiss: { gap: 0.15, max: 2, len: 0.3, prio: 4 },
   interaction: { gap: 0.08, max: 3, len: 0.6, prio: 6 },
+  // a charge cry, over the fight but rare
+  cry: { gap: 0.1, max: 3, len: 0.9, prio: 6 },
   impact: { gap: 0.04, max: 5, len: 0.4, prio: 5 },
   attack: { gap: 0.06, max: 5, len: 0.4, prio: 5 },
   // an enemy winding up at you: the moment to move, so it never waits for a slot that swings have taken
@@ -113,11 +118,11 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
-  [ARCH.skeleton]: 'swarmer', [ARCH.cultist]: 'swarmer', [ARCH.cultBruiser]: 'brute', [ARCH.deadKnight]: 'brute', // borrowed until they have sounds of their own; the two who cast are as quiet as the shaman
+  [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
 };
 
-/** Bodies that fall and tread with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.deadKnight]);
+/** Bodies whose steps are heard, and who fall with a brute's weight. */
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
 const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);
@@ -223,6 +228,8 @@ export class SoundDirector {
   private lastCastTick = new Int32Array(MAX_SEATS).fill(-999);
   private fires = new FireEar();
   private pieces: SetPieces;
+  private cries: Cries;
+  private weary = new Weary();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
   /** Sustained sounds with an ending of their own, and where they last were. */
@@ -246,7 +253,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -264,7 +271,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -281,6 +288,7 @@ export class SoundDirector {
     this.watchWalls(w);
     this.watchFeet(w);
     this.watchPieces(w);
+    this.watchCries(w);
   }
 
   /** After each step a rollback replays: keep what was never heard, with the spell as it stood at that tick. */
@@ -332,7 +340,7 @@ export class SoundDirector {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
     switch (e.kind) {
       case 'queue':
-        if (isLocal(e.who) && el) { const n = w.seats.queueLen[e.who]; this.ask('ui', x, y, () => composeQueue(el, n), 1, true); }
+        if (isLocal(e.who) && el) { this.ask('ui', x, y, () => composeQueue(el, r), 1, true); }
         return;
       case 'dry':
         if (!isLocal(e.who) || e.text === 'none') return;   // (no spell at all: the runes shake, without a sound)
@@ -360,7 +368,9 @@ export class SoundDirector {
         // a burn's tick is silent: the burning loop already says so
         if (e.dot || struck === 'zapped') return;
         const amount = e.amount ?? 0;
-        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword')), 1, false, '',
+        // (an enemy's own blow says who struck in `by`, not `src`)
+        const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
+        if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? composeArrow(true, r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
         return;
@@ -384,6 +394,7 @@ export class SoundDirector {
         // a burst a tick or two after its cast: the cast already is that sound (heardIn has the ones in the same step)
         if (e.who >= 0 && e.who < MAX_SEATS && e.tick - this.lastCastTick[e.who] <= 2) return;
         if (e.ev === EV.dismiss) { this.ask('dismiss', x, y, () => composeDismiss(el ?? 'arcane', r)); return; }
+        if (e.ev === EV.wallBreak && e.who >= MAX_SEATS && e.look === EL.shield) { this.ask('burst', x, y, composePaneBurst, 1, false, 'pane'); return; } // an enemy's glass
         const size = Math.max(0.4, (e.amount ?? 1) / 2);
         this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r, !!el));
         return;
@@ -407,7 +418,7 @@ export class SoundDirector {
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);
-          const kind = HEAVY.has(e.look ?? 0) ? 'big' : 'small', killer = plain ? null : elOf(e.el);
+          const kind = ENEMY_NAME[e.look ?? 0] ?? 'swarmer', killer = plain ? null : elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);
         else if (e.ev === EV.blocked) this.ask('impact', x, y, () => composeBlocked(r));
@@ -428,6 +439,12 @@ export class SoundDirector {
         if (e.ev === EV.knock) { this.ask('move', x, y, () => composeMove('knock', null, r), 1, false, 'knock'); return; }
         if (e.ev === EV.bindingBack) { this.ask('ui', x, y, composeBindingBack, isLocal(e.who) ? 1 : 0.4, isLocal(e.who), isLocal(e.who) ? 'bind' : 'bind-other'); return; }
         if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
+        // a goblin caster begins: a warning, if it is you he means
+        if (e.ev === EV.castBegins) {
+          const cast = elOf(e.look), you = this.threatens(w, e.who) || this.isMine(w.magic?.onto[e.who]);
+          if (cast === 'fire' || cast === 'cold' || cast === 'life' || cast === 'shield') this.ask(you ? 'warning' : 'attack', x, y, () => composeCaster(cast), 1, false, 'cast', you ? TIER.you : TIER.near);
+          return;
+        }
         if (e.ev === EV.horn) { this.ask('stinger', x, y, composeHorn, 1, true, 'horn'); return; }
         // graduation's lanterns (sim teaching.ts); the first graduate's is who -1
         if (e.ev === EV.benchChime && goingHome(w)) this.ask('stinger', x, y, composeLanternHome, isLocal(e.who) ? 0.75 : 0.35, true, isLocal(e.who) ? 'bench' : 'bench-other');
@@ -505,14 +522,23 @@ export class SoundDirector {
       if (this.walked[i] >= (heavy ? STRIDE * 1.6 : STRIDE)) {
         this.walked[i] = 0;
         const x = b.x[i], y = b.y[i];
-        this.ask('foot', x, y, () => composeFootstep(this.rand, heavy), 1, false, '', this.isMine(i) ? TIER.near : TIER.back);
+        this.ask('foot', x, y, () => composeFootstep(this.rand, heavy ? ENEMY_NAME[b.arch[i]] : null), 1, false, '', this.isMine(i) ? TIER.near : TIER.back);
       }
+    }
+  }
+
+  /** Enemies charging out of a portal call out as they come (cries.ts). */
+  private watchCries(w: World): void {
+    for (const { x, y, arch, take, rate, gain, wait } of this.cries.step(w, 1 / 60)) {
+      const who = cryOf(ENEMY_NAME[arch]);
+      if (who) this.ask('cry', x, y, () => composeCry(who, take, rate, wait), gain, false, wait ? 'answer' : '', TIER.near, true);
     }
   }
 
   /** The hammer, the wagons, the lighthouse, the court and the letters (set-pieces.ts). A bolt about to fall on you is a warning like an enemy's. */
   private watchPieces(w: World): void {
-    for (const { x, y, make, aimed, seat, gain = 1 } of this.pieces.step(w)) {
+    for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
+      if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);
       const yours = aimed !== undefined && this.isMine(aimed);
       this.ask(yours ? 'warning' : 'piece', x, y, make, seat === undefined || this.isMine(seat) ? gain : gain * 0.35, false, '', yours ? TIER.you : TIER.near, true);
     }
@@ -653,15 +679,12 @@ export class SoundDirector {
         if (place.gain * q.gain < INAUDIBLE) continue;
         const rule = RULES[q.group], g = this.limiter.admit(q.key, rule, now, rule.len, rule.prio >= 9 || q.tier === TIER.you);
         if (!g) continue;
-        const j = q.group === 'ui' ? { rate: 1, gain: 1 } : jitter(this.rand);
         const plan = q.make();
         if (this.hearPlan && !this.hearPlan(plan)) continue;
-        for (const layer of plan.layers) {
-          if (layer.fixedRate) continue;
-          layer.rate *= j.rate;
-          if (layer.rateTo) layer.rateTo *= j.rate;
-        }
-        this.sink.play(plan, place, q.gain * g * j.gain * this.crowd.gain(q.tier, now), q.tier);
+        // (the menu's clicks are meant to sound the same, however often, and a rune's key is levelled take by take in its recipe)
+        if (q.group !== 'ui') vary(plan, this.rand);
+        const mine = q.tier === TIER.you, tired = q.group === 'ui' || (q.group === 'warning' && mine) ? 1 : this.weary.play(plan.name, now, mine);
+        this.sink.play(plan, place, q.gain * g * tired * this.crowd.gain(q.tier, now), q.tier);
         this.crowd.add(now);
         if (q.group === 'warning') this.sink.dip();
         this.onPlan?.(plan.name, false);

@@ -4,13 +4,14 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, composeHammerRise, composeHammerBlow, composeBoltWarning, composeBolt, composeCrystalWild, composeCrystalFalter, composeWagonHeave, composeWagonRoll, composeWagonCrash, composeRingGrind, composeRingLand, composePortalRip, composePortalSnap, composeLetterLift, composeLetterOpen, composeLanternHome, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeCaster, composeCry, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneBurst, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeMissileLand, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, composeHammerRise, composeHammerBlow, composeBoltWarning, composeBolt, composeCrystalWild, composeCrystalFalter, composeWagonHeave, composeWagonRoll, composeWagonCrash, composeRingGrind, composeRingLand, composePortalRip, composePortalSnap, composeLetterLift, composeLetterOpen, composeLanternHome, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
+import { CRIES } from '../src/audio/enemy-voices';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
 import { BANK } from '../src/audio/bank.gen';
 import { BUILT_IN_KITS, FIRE_KIT, useKit, layersOf, type Kit } from '../src/audio/kits';
 import { LAB_ONLY, SYNTH_IDS, SYNTH_LOOPS, renderSynth } from '../src/audio/synth';
 import { Crowd, MIX, TIER, toDrop, type Tier } from '../src/audio/mix';
-import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, jitter, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
+import { ENVS, LOOP_GRACE, Limiter, LoopTable, OPEN_HZ, envOfRoom, impulse, occlusion, pick, placeOf, runeMod, seeded, wallsBetween, type EnvName, type Listener, type WallSet } from '../src/audio/variation';
 import { SoundDirector, type SoundSink } from '../src/audio/director';
 import { FireEar } from '../src/audio/fires';
 import { AI, ARCH, EL, EV, HIT_KIND, NO_INPUT, PHASE, createWorld, devRefillRunes, devWavesFromStart, douseBlazes, floorDisc, kindle, loadRoom, looseArrow, spawnEnemy, step, type SimEvent, type World } from '@wizard-sim/sim';
@@ -113,11 +114,6 @@ describe('where a sound is', () => {
 });
 
 describe('repeats and crowds', () => {
-  test('jitter stays small and moves', () => {
-    const r = seeded(4), seen = new Set<number>();
-    for (let i = 0; i < 50; i++) { const j = jitter(r); seen.add(j.rate); expect(j.rate).toBeGreaterThan(0.94); expect(j.rate).toBeLessThan(1.06); }
-    expect(seen.size).toBeGreaterThan(40);
-  });
   test('pick never repeats the last clip', () => {
     const r = seeded(9), list = ['a', 'b', 'c'];
     let last: string | undefined;
@@ -197,16 +193,19 @@ function everyPlan(): Plan[] {
     // Sample all footstep variants independently of how many random draws the spell recipes use.
     out.push(composeFootstep(() => round / rounds));
     for (const el of ELEMENT_NAMES) {
-      out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeHit(el, 20, r), composeHit(el, 4, r, true, true), composeQueue(el, 2), composeDeath('small', el, r), composeDeath('big', el, r));
+      out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeMissileLand(el, 1, r), composeHit(el, 20, r), composeHit(el, 4, r, true, true), composeQueue(el, r), composeDeath('swarmer', el, r), composeDeath('brute', el, r));
       for (const m of WEAPON_MOVES) out.push(composeMove(m, el, r));
       for (const sh of SHAPE_NAMES) for (const n of [1, 3, 5]) { out.push(composeSpell({ els: { [el]: n }, shape: sh }, r), composeSustain({ els: { [el]: n }, shape: sh })); }
     }
     for (const sh of SHAPE_NAMES) out.push(composeShape(sh));
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
-    for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r));
+    for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r), composeDeath(k, null, r), composeHit(null, 8, r, true, false, k));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeVineHit(null, 8, true, r), composeVineHit('fire', 8, false, r), composeVineBreak(r), composeArrow(true, r), composeArrow(false), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), composeFootstep(r, true), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
+    out.push(composeVineHit(null, 8, true, r), composeVineHit('fire', 8, false, r), composeVineBreak(r), composeArrow(true, r), composeArrow(false), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), ...ENEMY_KINDS.map((k) => composeFootstep(r, k)), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
     out.push(composeHammerRise(), composeHammerBlow(r), composeBoltWarning(), composeBolt('wet', r), composeBolt('dry', r), composeBolt('sea', r), composeCrystalWild(r), composeCrystalFalter(), composeWagonHeave(r), composeWagonRoll(0, r), composeWagonCrash(r), composeRingGrind(r), composeRingLand(), composePortalRip(), composePortalSnap(r), composeLetterLift(), composeLetterOpen(), composeLanternHome());
+    out.push(composeCrystalFlash(), composeRingClang(1), composeRingClang(2), composeRingClang(3, true), composeGateOpen(), composeDoorsShut(), composeWave(r), composeLampOut(r), composeSoldiers(), composePaneHit(r), composePaneBurst(), composePaneUp());
+    for (const el of ['fire', 'cold', 'life', 'shield'] as const) out.push(composeCaster(el));
+    for (const who of ['goblin', 'brute'] as const) for (let n = 0; n < CRIES[who].gains.length; n++) out.push(composeCry(who, n, 1, 0));
   }
   return out;
 }
@@ -337,10 +336,10 @@ describe('recipes', () => {
       d.afterStep(w, () => true); d.frame(w, ear, 1);
       return s.plays.flatMap(clipsOf);
     };
-    for (const el of [EL.sigil, EL.earth]) expect(dies(el, HIT_KIND.melee), `melee ${el}`).toEqual([expect.stringMatching(/^growl-/), expect.stringMatching(/^punch-/)]);
-    expect(dies(EL.fire, HIT_KIND.melee)[2]).toMatch(/^fire-/);
-    expect(dies(EL.earth, HIT_KIND.missile)[2]).toMatch(/^(earth-hit|debris)/);
-    expect(clipsOf(composeDeath('small', 'sigil', seeded(1)))).not.toContain('y-sigil');
+    for (const el of [EL.sigil, EL.earth]) expect(dies(el, HIT_KIND.melee), `melee ${el}`).toEqual([expect.stringMatching(/^goblin-die-/)]);
+    expect(dies(EL.fire, HIT_KIND.melee)[1]).toMatch(/^fire-/);
+    expect(dies(EL.earth, HIT_KIND.missile)[1]).toMatch(/^(earth-hit|debris)/);
+    expect(clipsOf(composeDeath('swarmer', 'sigil', seeded(1)))).not.toContain('y-sigil');
   });
 
   /** Every sound a demo cast makes near a standing brute, by the step it came in (runes, feet and the brute's own left out). */
@@ -388,7 +387,7 @@ describe('recipes', () => {
 
   test('a held spell touches without a punch, and a zap lands once; a boulder still thuds', () => {
     for (const el of ['arcane', 'water', 'cold', 'fire', 'lightning']) {
-      const plans = [...soundsOf(`${el}/force@3,0`, 100, true).values()].flat().filter((p) => p.name !== 'hit:plain'); // (the brute's own blow at you)
+      const plans = [...soundsOf(`${el}/force@3,0`, 100, true).values()].flat().filter((p) => !p.name.startsWith('hit:plain')); // (the brute's own blow at you)
       expect(plans.flatMap(clipsOf).filter((c) => c.startsWith('punch')), el).toEqual([]);
       expect(plans.some((p) => /^(hit:|kit:land)/.test(p.name)), `${el} still lands`).toBe(true);
       if (el === 'lightning') expect(plans.some((p) => p.name.startsWith('hit:'))).toBe(false);
@@ -443,7 +442,7 @@ describe('recipes', () => {
     for (const s of [body, wall]) expect([...s.plays, ...s.live.values()].flatMap(clipsOf).filter((c) => c.startsWith('y-plasma'))).toEqual([]);
   });
 
-  test('a plant is chopped and breaks, with no punch and no growl', () => {
+  test('a plant is chopped and breaks, with no punch and no cry', () => {
     const w = createWorld(7, 1, { room: 'sanctum', dummies: false });
     const names = (arch: number, look: number, ev?: number, kind: number = HIT_KIND.none) => {
       const sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5)), i = spawnEnemy(w, arch, 0, -3, {});
@@ -458,7 +457,7 @@ describe('recipes', () => {
       expect(names(a, EL.cold, undefined, HIT_KIND.melee).filter((c) => /^(vine|chop|punch)/.test(c)), 'an icy blade chops it').toEqual([expect.stringMatching(/^vine-hit-/)]);
       expect(names(a, 0, EV.death)).toEqual([expect.stringMatching(/^vine-break-/)]);
     }
-    expect(names(ARCH.swarmer, 0, EV.death).some((c) => c.startsWith('growl'))).toBe(true);
+    expect(names(ARCH.swarmer, 0, EV.death).some((c) => c.startsWith('goblin-die'))).toBe(true);
   });
 
   test('the Lab turret demo plays the spawn once', () => {
@@ -535,7 +534,7 @@ describe('recipes', () => {
   test("a kit's rune tick is pitched by the element", () => {
     useKit('sigil', { spells: { queue: [{ clips: ['fire-catch'], gain: 0.3 }] } });
     try {
-      const fire = composeQueue('fire', 1).layers[0], water = composeQueue('water', 1).layers[0];
+      const fire = composeQueue('fire').layers[0], water = composeQueue('water').layers[0];
       expect(fire.clip).toBe('fire-catch');
       expect(fire.rate).not.toBe(water.rate);
     } finally { useKit('sigil', null); }
@@ -557,7 +556,8 @@ describe('recipes', () => {
   test('every gain is sane and every layer fades', () => {
     for (const p of everyPlan()) for (const l of p.layers) {
       expect(l.gain, p.name).toBeGreaterThan(0);
-      expect(l.gain, p.name).toBeLessThanOrEqual(1.1);
+      // (a short knock or a long fall-away has little sound for its peak, and may need more)
+      expect(l.gain, p.name).toBeLessThanOrEqual(1.6);
       expect(l.rate, p.name).toBeGreaterThan(0.2);
       expect(l.attack, p.name).toBeGreaterThan(0);
       expect(l.release, p.name).toBeGreaterThan(0.02);

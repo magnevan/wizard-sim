@@ -10,12 +10,13 @@ import { BANK } from './bank.gen';
 import { AudioEngine } from './engine';
 import { spellSoundOf } from './director';
 import {
-  ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
+  ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, SHAPE_NAMES, SUSTAINS, composeBlink, composeBurning, composeCry, composeDeath, composeDowned, composeDry, composeElement, composeFloorFire,
   composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked,
   composeArrow, composeVineBreak, composeVineHit, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
-import { CENTRE, ENVS, Limiter, jitter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
+import { vary } from './vary';
+import { CENTRE, ENVS, Limiter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
 
 export interface Step { plan: Plan; at: number; place?: Partial<Place>; gain?: number }
 
@@ -74,7 +75,7 @@ const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   self: 'Drawn in toward you, rising, then held for a moment.',
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const ENEMY_TITLE: Record<typeof ENEMY_KINDS[number], string> = { swarmer: 'Goblin', brute: 'Brute', shieldbearer: 'Shieldbearer', caster: 'Archer', grabber: 'Grabber', imp: 'Imp' };
+const ENEMY_TITLE: Record<typeof ENEMY_KINDS[number], string> = { swarmer: 'Goblin', brute: 'Brute', shieldbearer: 'Shieldbearer', caster: 'Archer', grabber: 'Grabber', imp: 'Imp', cultist: 'Sun cultist', cultPriest: 'Sun priest', cultBruiser: 'Sun cult bruiser', skeleton: 'Skeleton', necromancer: 'Gravedigger', deadKnight: 'Dead knight' };
 
 /** The test spell of the variation demos: the same cast every time, so only the variation changes. */
 const demo = (queue: ElementName[], cast: Cast = 'area') => (r: Rand) => mix(queue, cast, r).steps;
@@ -88,9 +89,8 @@ function crowd(r: Rand): Step[] {
     l.frame();
     const g = l.admit('hit', rule, at, 0.2);
     if (!g) continue;
-    const j = jitter(r), plan = composeHit(i % 3 ? 'fire' : null, 6, r);
-    for (const y of plan.layers) y.rate *= j.rate;
-    steps.push({ plan, at, gain: g * j.gain, place: { pan: Math.sin(i * 1.7) * 0.6 } });
+    const plan = composeHit(i % 3 ? 'fire' : null, 6, r);
+    steps.push({ plan, at, gain: g, place: { pan: Math.sin(i * 1.7) * 0.6 } });
   }
   return steps;
 }
@@ -132,11 +132,12 @@ export const ITEMS: readonly Item[] = [
   { id: 'hit-heavy', group: 'bodies', title: 'Heavy hit', blurb: 'A big blow.', steps: (r) => [once(composeHit(null, 20, r))] },
   { id: 'hit-fire', group: 'bodies', title: 'Burning hit', blurb: 'A blow with Fire on it.', steps: (r) => [once(composeHit('fire', 10, r))] },
   { id: 'heal', group: 'bodies', title: 'Healed', blurb: 'A touch of Life landing.', steps: (r) => [once(composeHeal(r))] },
-  { id: 'death-small', group: 'bodies', title: 'Goblin death', blurb: 'A small enemy, killed by Cold.', steps: (r) => [once(composeDeath('small', 'cold', r))] },
-  { id: 'death-big', group: 'bodies', title: 'Brute death', blurb: 'The big one going down.', steps: (r) => [once(composeDeath('big', null, r))] },
+  { id: 'death-small', group: 'bodies', title: 'Goblin death', blurb: 'A small enemy, killed by Cold.', steps: (r) => [once(composeDeath('swarmer', 'cold', r))] },
+  { id: 'death-big', group: 'bodies', title: 'Brute death', blurb: 'The big one going down.', steps: (r) => [once(composeDeath('brute', null, r))] },
   { id: 'downed', group: 'bodies', title: 'Wizard downed', blurb: 'One of you is out.', steps: () => [once(composeDowned())] },
-  { id: 'foot-stone', group: 'bodies', title: 'Footsteps on stone', blurb: 'A wizard walking; random clip and pitch each step.', steps: (r) => [0, 0.34, 0.68, 1.02, 1.36].map((at) => { const p = composeFootstep(r); for (const y of p.layers) y.rate *= jitter(r).rate; return once(p, at); }) },
-  { id: 'foot-brute', group: 'bodies', title: 'Brute footsteps', blurb: 'Slower and much heavier.', steps: (r) => [0, 0.6, 1.2].map((at) => once(composeFootstep(r, true), at)) },
+  { id: 'foot-stone', group: 'bodies', title: 'Footsteps on stone', blurb: 'A wizard walking; random clip and pitch each step.', steps: (r) => [0, 0.34, 0.68, 1.02, 1.36].map((at) => once(composeFootstep(r), at)) },
+  { id: 'cries', group: 'bodies', title: 'Goblins charge', blurb: 'What they call out as they come through a portal; the last is a brute.', steps: (r) => [once(composeCry('goblin', 0, 1, 0)), once(composeCry('goblin', 3, 1.05, 0), 1.2), once(composeCry('goblin', 1, 0.96, 0), 2.6), once(composeCry('brute', 0, 1, 0), 4), once(composeHit(null, 8, r, true, false, 'swarmer'), 5.6)] },
+  { id: 'foot-brute', group: 'bodies', title: 'Brute footsteps', blurb: 'Slower and much heavier.', steps: (r) => [0, 0.6, 1.2].map((at) => once(composeFootstep(r, 'brute'), at)) },
   { id: 'wall-break', group: 'bodies', title: 'Rock wall breaks', blurb: 'A wall giving way.', steps: (r) => [once(composeRockBreak(r))] },
   { id: 'blink', group: 'bodies', title: 'Blink', blurb: 'A pop and a flutter.', steps: () => [once(composeBlink())] },
 
@@ -148,6 +149,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'vine-hit', group: 'bodies', title: 'Vine chopped', blurb: 'A blow on a thorny vine.', steps: (r) => [once(composeVineHit(null, 8, true, r))] },
   { id: 'vine-break', group: 'bodies', title: 'Vine gives way', blurb: 'The last blow: the stem cracks and its twigs fall.', steps: (r) => [once(composeVineBreak(r))] },
   { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow landing in the ground or a wall.', steps: () => [once(composeArrow(false))] },
+  { id: 'swings', group: 'weapons', title: 'Ten swings', blurb: 'How a sound heard over and over keeps from repeating.', steps: (r) => Array.from({ length: 10 }, (_, k) => once(composeMove('strike', 'sigil', r), k * 0.55)) },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },
@@ -165,7 +167,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'zone-burn', group: 'world', title: 'Burning body', blurb: 'Someone on fire nearby.', steps: () => [once(held(composeBurning(), 1.8))] },
   { id: 'zone-floorfire', group: 'world', title: 'Burning floor', blurb: 'A Fire patch.', steps: () => [once(held(composeFloorFire(), 1.8))] },
 
-  { id: 'ui-queue', group: 'ui', title: 'Rune queue', blurb: 'Five runes going in. Each element has its note, so a queue is a small tune.', steps: () => (['earth', 'water', 'arcane', 'lightning', 'cold'] as ElementName[]).map((el, i) => once(composeQueue(el, i + 1), i * 0.16)) },
+  { id: 'ui-queue', group: 'ui', title: 'Rune queue', blurb: 'Five runes going in. Each element has its own key.', steps: () => (['earth', 'water', 'arcane', 'lightning', 'cold'] as ElementName[]).map((el, i) => once(composeQueue(el), i * 0.16)) },
   { id: 'ui-dry', group: 'ui', title: 'Out of runes', blurb: 'A dull knock.', steps: () => [once(composeDry())] },
   { id: 'ui-open', group: 'ui', title: 'Menu open', blurb: 'The Esc menu.', steps: () => [once(composeUi('open'))] },
   { id: 'ui-close', group: 'ui', title: 'Menu close', blurb: 'The Esc menu.', steps: () => [once(composeUi('close'))] },
@@ -288,14 +290,16 @@ export const SoundLab = {
   async playItem(id: string): Promise<void> {
     const it = itemById.get(id)!, e = await ready();
     e.setEnv(it.env ?? 'hall');
-    start(e, it.steps(Math.random));
+    const steps = it.steps(Math.random);
+    // as the game plays them (director.ts): all but the menu's vary
+    start(e, it.group === 'ui' ? steps : steps.map((s) => ({ ...s, plan: vary(s.plan, Math.random) })));
   },
   async playMix(q: ElementName[], cast: Cast, env: EnvName): Promise<void> {
     const e = await ready();
     e.setEnv(env);
     start(e, mix(q, cast, Math.random).steps);
   },
-  async playQueue(el: ElementName, n: number): Promise<void> { start(await ready(), [once(composeQueue(el, n))]); },
+  async playQueue(el: ElementName): Promise<void> { start(await ready(), [once(composeQueue(el))]); },
   async playCancel(): Promise<void> { start(await ready(), [once(composeInteraction('cancel'))]); },
   async volume(v: number): Promise<void> { (await ready()).setVolumes({ master: v, effects: 1, music: 1, ambience: 1 }); },
   /** For the checks: every item rendered offline, or one mix. */

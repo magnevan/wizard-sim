@@ -6,9 +6,11 @@
  * - runeMod: 1 to 5 runes change a spell's size, pitch and weight.
  * - ENVS: a reverb profile per kind of place (hall, cave, outdoor), with generated impulse responses.
  * - placeOf: pan from the camera, distance from you, plus occlusion from walls between the source and your ears.
- * - jitter: random pitch and gain so repeats don't sound mechanical.
+ * - pick: which take of a sound plays (the rest of what keeps repeats apart is in vary.ts).
  * - Limiter: a voice cap and a per-group gap, so a hundred hits stay pleasant.
  */
+
+import { deal } from './vary';
 
 export type Rand = () => number;
 
@@ -158,15 +160,10 @@ export function placeOf(x: number, y: number, l: Listener, walls: WallSet | null
 }
 
 // ---- repeats and crowds ----------------------------------------------------------------------
-
-/** Random pitch and gain for one play: `cents` either way, and a dB or so. */
-export function jitter(rand: Rand, cents = 90): { rate: number; gain: number } {
-  return { rate: Math.pow(2, ((rand() * 2 - 1) * cents) / 1200), gain: 0.88 + rand() * 0.24 };
-}
-
-/** Picks a clip, avoiding the one this group played last. */
+/** Picks a clip. The takes of a sound (strings) are dealt off a deck (vary.ts), unless the caller says which to avoid. */
 export function pick<T>(list: readonly T[], rand: Rand, last?: T): T {
   if (list.length < 2) return list[0];
+  if (last === undefined && typeof list[0] === 'string') return list[deal(list.join(), list.length, rand)];
   const i = Math.floor(rand() * list.length) % list.length;
   return list[i] === last ? list[(i + 1) % list.length] : list[i];
 }

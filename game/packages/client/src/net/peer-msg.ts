@@ -5,7 +5,7 @@
  * is unpacked with a cap, so a gzip bomb stops at MAX_SNAP_BYTES instead of filling the page's memory.
  */
 import type { Gone } from '@wizard-sim/net';
-import { INPUT_BYTES, N_EL, surfEntryFits, type CheatState, type PartyState, type Snapshot } from '@wizard-sim/sim';
+import { INPUT_BYTES, N_EL, ROAD_MOST, surfEntryFits, type CheatState, type PartyState, type Snapshot } from '@wizard-sim/sim';
 import { fromB64, toB64 } from './bus';
 
 /** The seats a page still plays with, its own included, and how far its world is. */
@@ -74,6 +74,7 @@ function party(v: unknown): v is PartyState {
   const pools = v.pools;
   const keys = Object.keys(pools);
   if (v.saved !== undefined && !(Array.isArray(v.saved) && v.saved.length <= 32 && v.saved.every(str))) return false;
+  if (v.road !== undefined && !(Array.isArray(v.road) && v.road.length <= ROAD_MOST.lists && v.road.every((l) => Array.isArray(l) && l.length <= ROAD_MOST.numbers && l.every((n) => int(n, 0, 65535))))) return false;
   return keys.length <= 32 && keys.every((k) => k.length <= MAX_STR && int(pools[k], 0, 255));
 }
 /** Bytes per seat, and signed ones per seat and element (sim world.ts Cheats). */

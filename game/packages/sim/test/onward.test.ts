@@ -1,0 +1,44 @@
+/** The way on (onward.ts): out of one generated land and into the next, with what the party has. */
+import { describe, expect, it } from 'vitest';
+import { KIND, MAX_SEATS, N_EL, NO_INPUT, ONWARD, createWorld, onwardCarry, onwardDark, onwardSays, packHas, packTake, step, type World } from '../src/index';
+import { spawnEnemy } from '../src/spawn';
+import { ARCH } from '../src/content';
+import { room } from './trip-walk';
+
+const OUT = { x: 0, y: 0 };
+const land = (seats: number): World => {
+  const w = room(seats, undefined, 3, 'trip'), marks = w.def.markers as { id: string; x: number; y: number }[];
+  [OUT.x, OUT.y] = [w.bodies.x[0], w.bodies.y[0]];
+  if (!marks.some((m) => m.id === 'onward-0')) marks.push({ id: 'onward-0', ...OUT });
+  return w;
+};
+const still = (w: World, secs: number): void => { for (let t = 0; t < secs * 60; t++) step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); };
+
+describe('the way on', () => {
+  it('waits for everybody, and for no enemy to be near', () => {
+    const w = land(2);
+    w.bodies.x[1] = OUT.x + ONWARD.reach + 6; still(w, 6);
+    expect([onwardSays(w), w.mode.leaveTo!(w)]).toEqual(['friend', undefined]);
+    w.bodies.x[1] = OUT.x + 1;
+    const foe = spawnEnemy(w, ARCH.swarmer, OUT.x + 20, OUT.y, 0);
+    expect(onwardSays(w)).toBe('foe');
+    w.bodies.kind[foe] = KIND.none; still(w, 1);
+    expect([onwardSays(w), onwardDark(w) > 0, w.mode.leaveTo!(w)]).toEqual(['going', true, undefined]);
+    still(w, 2);
+    expect(w.mode.leaveTo!(w)).toEqual({ room: 'wide' });
+  });
+
+  it('takes health, runes, the pack and the hour along, and gives nobody more than they can have', () => {
+    const w = land(2);
+    w.bodies.hp[0] = w.bodies.maxHp[0] / 4; w.seats.runes[0] = 1.5; w.seats.runes[N_EL] = 0; packTake(w, 'provisions'); w.day!.pos[0] += 0.4;
+    const road = onwardCarry(w), at = (): World => createWorld(9, 2, { room: 'trip', party: { v: 1, pools: {}, road } }), n = at();
+    expect(n.bodies.hp[0] / n.bodies.maxHp[0]).toBeCloseTo(0.25, 2);
+    expect(n.bodies.hp[1]).toBe(n.bodies.maxHp[1]);
+    expect([n.seats.runes[0], n.seats.runes[N_EL], n.seats.runes[1]]).toEqual([1.5, 0, w.seats.runes[1]]);
+    expect([packHas(n, 'provisions'), packHas(n, 'coin')]).toEqual([packHas(w, 'provisions'), packHas(w, 'coin')]);
+    expect(n.day!.pos[0]).toBeCloseTo(w.day!.pos[0], 2);
+    expect(onwardDark(n)).toBeGreaterThan(0.9); still(n, 2); expect(onwardDark(n)).toBe(0);
+    const greedy = createWorld(9, 1, { room: 'trip', party: { v: 1, pools: {}, road: [road[0].map(() => 65535), [65535, 65535, 65535, 65535], [1, 2]] } }), fresh = land(1);
+    expect([...greedy.seats.runes]).toEqual([...fresh.seats.runes]); expect(greedy.bodies.hp[0]).toBe(fresh.bodies.maxHp[0]);
+  });
+});

@@ -19,7 +19,7 @@ import { TEAMS } from './art/px';
 import {
   BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
-  NIGHT_PHASE, nightPhase,
+  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
@@ -46,7 +46,7 @@ import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/d
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
 import { fetchLand, rollLand } from './lands';
-import { rolls } from './scenario-list';
+import { ANY_WIDE, rolls } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
@@ -292,9 +292,29 @@ async function boot(): Promise<void> {
   let leaving = false;
   /** The latest scenario switch waiting for its room's layout: an earlier one that finishes loading later is dropped. */
   let switchSeq = 0;
+  /** The land the party goes to next, fetched as they come near a road that leaves this one (sim onward.ts). */
+  let nextLand: Promise<Scenario> | undefined;
+  let saidOnward: string | undefined;
+  const ONWARD_SAYS = { friend: 'This road leads to another land. You go on once everybody is here.', foe: 'You can go on once nobody is after you.', night: 'You can go on in the morning.', going: undefined };
+  const tickOnward = () => {
+    if (!world.trip || headless) return;
+    const says = onwardSays(world);
+    if (says !== saidOnward) { saidOnward = says; const text = says && ONWARD_SAYS[says]; if (text) flashNote(text); }
+    if (!nextLand && follows() && world.clock[0] % 30 === 0 && nearOnward(world, 90)) nextLand = rollLand(ANY_WIDE);
+  };
+  /** Online the host takes everybody along. */
+  const follows = (): boolean => net?.state !== 'playing' || net.isHost;
   const checkLeave = () => {
+    tickOnward();
     const to = world.mode.leaveTo?.(world);
     if (!to || leaving || headless) return;
+    if (to.room === ANY_WIDE) {
+      if (!follows()) return;
+      leaving = true;
+      const seq = ++switchSeq, party: PartyState = { v: 1, pools: {}, road: onwardCarry(world) };
+      void (nextLand ?? rollLand(ANY_WIDE)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
+      return;
+    }
     leaving = true;
     const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
     queueMicrotask(() => switchScenario(next, at, next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh

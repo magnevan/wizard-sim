@@ -10,7 +10,7 @@
 import { waitingSpots } from './homecoming';
 import { graduateSpots } from './teaching';
 import * as THREE from 'three';
-import { EL, WELL, selfWorks, siteOf, wellAway, type World } from '@wizard-sim/sim';
+import { EL, WELL, onwardDark, selfWorks, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
 import { LetterPanel } from '../letter';
@@ -142,7 +142,7 @@ export class Hud3D {
    */
   draw(w: World, alpha: number, now: number, cam: Camera3D, at: (i: number) => [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
     const t = this.simTime(w, alpha), ct = now / 1000, c = this.art.x, k = this.base;
-    this.drawNight(w.night?.dark[0] ?? 0);
+    this.drawNight(Math.max(w.night?.dark[0] ?? 0, onwardDark(w)));
     c.clearRect(0, 0, this.hudW, this.hudH); c._fs = null;
     const toHud = (x: number, y: number, h: number): { x: number; y: number } => {
       const g = ground(x, y), p = this.project(cam, g.x, g.y + h, g.z, false);

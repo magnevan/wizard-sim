@@ -10,7 +10,7 @@ import { CELL, type RoomDef } from '@wizard-sim/sim';
 const PX_PER_M = 14.5;
 
 /** The characters of tiers 0 to 61 in the rows (packages/content/src/compile.mjs TIER_CHARS). */
-const TIER_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const TIER_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const STAIR = '/';
 
 interface HeightMap {

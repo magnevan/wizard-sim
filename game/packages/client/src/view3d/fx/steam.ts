@@ -25,6 +25,7 @@ import { GeyserWatch } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
+import type { WaveIn } from './fluid-casts';
 import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
 import { bodyHeight } from '../hud-marks';
 import { STONE_STEAM, stoneExtra, GEYSER_STEAM, isSteamNova, isSteamBurst, isScaldSelf } from './from-sim';
@@ -186,6 +187,8 @@ export class SteamFx {
     uClock: { value: 0 }, uSheet: { value: FIRE_TEX.smokeburn },
   };
   heightAt: HeightAt = () => 0;
+  /** Shown each live ring and burst and its age (s): true if the fluid draws its steam (fluid-casts.ts), so only the damp floor and the light are drawn here. */
+  fluid: ((w: WaveIn, age: number) => boolean) | null = null;
 
   constructor() {
     this.group.name = 'steam';
@@ -210,7 +213,7 @@ export class SteamFx {
       }
       if (e.kind === 'move' && isSteamBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
-        this.bursts.push({ kind: 'burst', rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 3, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
+        this.bursts.push({ kind: 'burst', rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 3, seed: tick % 9973, n: Math.min(5, specOf(w, e.who).power), path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
       }
       if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isScaldSelf(specOf(w, e.who))) {
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
@@ -241,7 +244,7 @@ export class SteamFx {
     const T = S.throw * Math.max(0.8, Math.sqrt(R / 3));
     s.P.uMode.value = self ? 1 : 0; s.P.uAge.value = a; s.P.uR.value = R; s.P.uT.value = T; s.P.uLife.value = self ? 1.2 : S.life;
     s.P.uC.value.set(cx, g, cy);
-    s.puffs.mesh.visible = a < T * 1.1 + S.life + 0.1;
+    s.puffs.mesh.visible = a < T * 1.1 + S.life + 0.1 && !(this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a) ?? false);
     // the damp floor behind the front (none under Scald: the steam leaves the caster, not the floor)
     const front = Math.min(1, (1 - Math.exp(-S.drag * a)) / (1 - Math.exp(-S.drag * T)));
     const wet = self ? 0 : front * (1 - Math.max(0, Math.min(1, (a - T - S.dampHold) / S.dampDry)));

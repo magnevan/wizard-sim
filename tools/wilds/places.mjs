@@ -363,7 +363,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     const { own } = hub, of = hub === hubs[0] ? '' : `${hub.id}-`;
     mark(hub.id, hub.x, hub.y);
     put('dress.draw-well', ...beside(hub, -8, 8), 2);
-    for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5]].entries()) mark(`${of}villager-${q}`, ...beside(hub, d, o), 0.8);
+    for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5], [5, 4], [14, -4.5], [2, -5.5], [21, 4], [-27, -4]].entries()) mark(`${of}villager-${q}`, ...beside(hub, d, o), 0.8);
     // the goblins who have come down on it: three at the first houses, the rest in the square
     for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`${of}raid-${q}`, ...beside(hub, d, o), 0.8);
     if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));

@@ -497,8 +497,17 @@ function standFolk(w: World, name: string, tag: number): void {
     const m = spots[n];
     if (w.bodies.kind.some((kind, i) => kind === KIND.ally && t.stop[i] === tag && t.place[i] === n)) continue;
     const i = spawnAlly(w, ARCH.patient, m.x, m.y, { face: 0.25 });
-    if (i >= 0) { t.stop[i] = tag; t.place[i] = n; }
+    if (i >= 0) { t.stop[i] = tag; t.place[i] = n; if (tag >= OUT) w.bodies.speedMult[i] = STROLL.pace; }
   }
+}
+/** s a villager stays at one spot, and how fast one walks to the next (a share of their run). */
+const STROLL = { stays: 9, pace: 0.4 } as const;
+/** Where one who came out of their house walks to: from one villager's spot to another, but for every third, who stays by the door. */
+function stroll(w: World, i: number): Post | undefined {
+  const s = stopOf(w, w.trip!.stop[i] - OUT), n = w.trip!.place[i], all = s?.out ? run(w, s.out) : [];
+  if (all.length < 4) return undefined;
+  const m = all[n % 3 ? (n + Math.floor(w.clock[0] / T(STROLL.stays) + n / 3) * 3) % all.length : n];
+  return m && wayTo(w, i, m.x + (n % 2 ? 0.9 : -0.9), m.y + 0.5);
 }
 /** u from a dark lamp that its shades stand. */
 const ROUND = 1.9;
@@ -935,7 +944,7 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   spares: (w, i) => w.bodies.kind[i] === KIND.ally,
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
-    allyPost: (w, i) => { const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
+    allyPost: (w, i) => { if (w.trip!.stop[i] >= OUT && w.trip!.stop[i] < OUT + STOPS.length) return stroll(w, i); const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
     holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },

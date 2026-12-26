@@ -570,6 +570,7 @@ export class View3D implements GameView {
    */
   dispose(): void {
     this.spells.dispose();
+    this.shades?.dispose();
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
@@ -970,7 +971,7 @@ export class View3D implements GameView {
         if (nightFire(w)) camp.sync(w, (w.clock[0] + alpha) / 60, ground); else camp.hide();
       } else this.nightCamp?.hide();
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
-      if (hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam); else this.shades?.hide();
+      if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

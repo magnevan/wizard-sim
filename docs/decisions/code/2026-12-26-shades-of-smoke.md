@@ -11,6 +11,8 @@ topic: 3D view
 
 **The grade's mask.** The colour grade leaves alone what the effects' mask covers. Thin dark fog in the mask showed as a brown speckled ring, so only the thick of the fog and the eyes are written to it.
 
-**What it costs.** Nine shades at the game's camera, 1600x900, on the software renderer in a cloud session: about 0.4 s on a frame of 1.6 s, from 0.75 s before the march was shortened (15 steps for the fog, 22 for the figure, no noise worked out away from the figure). Not yet timed on a real graphics card.
+**What it costs.** One draw for all of them, and a second for the grade's mask, so the march runs twice where the grade is on, as in the town. Nine shades at the game's camera, 1600x900, on the software renderer in a cloud session with the grade on: about 0.55 s on a frame of 1.6 s. A step far from the figure works out no noise, which saved the most. Not yet timed on a real graphics card.
+
+**The noise is turned out of the axes.** Cut at a level, its grid showed as square edges in the fog.
 
 **Rejected.** Fraying the goblin's own body in `litLook`: it adds to the shader of every body in the game and still reads as a goblin. A fluid box per shade, as the sprays have: 2.5 to 4 ms each to simulate on the laptop, too dear for something always on the screen.

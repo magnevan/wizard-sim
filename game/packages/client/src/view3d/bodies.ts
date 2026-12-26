@@ -5,7 +5,7 @@
  * facing, walk and run by the distance walked, turn steps, blows on their move sets, casts,
  * blocking, attacks with their contact frame on the game's hit, a downed wizard lying in the knock-down. The seat's
  * colours, the status tint and the white hit flash are material settings (model-pose.ts litLook). A warband body that
- * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground.
+ * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground. A shade leaves none (shades.ts).
  *
  * Bodies with no model (the imp, the straw goblin, dummies, brambles, sacks, the yard's soldiers and students) and
  * bodies whose model is still loading stand as a neutral grey capsule of about their size.

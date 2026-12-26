@@ -5,7 +5,7 @@ topic: Enemies
 ---
 # Shades are figures of smoke
 
-**Decision (proposed).** A shade in the shadow town is a hooded figure of black smoke with long arms and two pale, slanted eyes. It frays into fog toward the ground, and the fog hangs in the air it came through, so a running one drags a tail. A new one thickens out of nothing. A beaten one comes apart in 0.9 s and leaves no body. Frozen, it stands as a figure of ice; burning shows as on anybody. It moves, hits and is hit as before.
+**Decision (proposed).** A shade in the shadow town is a hooded figure of black smoke with long clawed arms and two pale, slanted eyes in a black face. Its cloth is a little lighter than the fog and has a cold rim, so that one with its back turned, or one in a pack, still reads. It frays into fog toward the ground, and the fog hangs in the air it came through, so a running one drags a tail. A new one thickens out of nothing. A beaten one comes apart in 0.9 s and leaves no body. Frozen, it stands as a figure of ice; burning shows as on anybody. It moves, hits and is hit as before.
 
 **Why.** The user (2026-12-26): "I wonder if we should make the shadow creatures shed a black fog or something. Right now it just looks like black painted goblins. Not very menacing".
 

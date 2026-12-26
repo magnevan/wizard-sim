@@ -11,7 +11,7 @@
  * from frame to frame and nothing reads them back. why: code/2026-12-26-shades-of-smoke
  */
 import * as THREE from 'three';
-import { ARCH, MAX_BODIES, markerOf, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, markerOf, type World } from '@wizard-sim/sim';
 import type { Inst } from '../art/model-pose';
 import { SHADE_GONE, type Bodies3D } from './bodies';
 import { DEPTH, HASH, MARCH, NOISE_TEX } from './fx/glsl';
@@ -21,7 +21,7 @@ import { FX_U } from './fx/stage';
 import { simX, simY } from './scene-map';
 
 /** Shades drawn at once (those off the screen don't count), march steps through one's fog, and steps to find its figure. */
-const MAX = 40, STEPS = 15, SEEK = 22;
+const MAX = 40, STEPS = 18, SEEK = 26;
 /** How far behind the shade its tail's points are, s. */
 const LAG = [0.12, 0.34, 0.75] as const;
 /** u the fog stands over the ground, how much taller than its goblin the figure is, and how much further it reaches. */
@@ -31,8 +31,13 @@ const COMES = 0.6;
 /** The bones the figure hangs on, as figure() has them in vB; the hips stand for the foot of its robe. */
 const BONES = ['Head', 'neck', 'Hips', 'LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand'] as const;
 
-/** Whether any can come here: made with the room, so its shader is built behind the loading screen. */
-export const hasShades = (w: World): boolean => !!w.trip && !!markerOf(w.def, 'shade-0');
+/** Whether this is a town of theirs (there it is made with the room, so its shader is built behind the loading screen), or one is about (the Tools panel puts one anywhere). */
+export const hasShades = (w: World): boolean => {
+  if (w.trip && markerOf(w.def, 'shade-0')) return true;
+  const b = w.bodies;
+  for (let i = 0; i < MAX_BODIES; i++) if (b.arch[i] === ARCH.shade && b.kind[i] === KIND.enemy) return true;
+  return false;
+};
 
 const VERT = /* glsl */ `
 in vec4 aAt, aQ1, aQ2, aQ3, aLo, aHi, aB0, aB1, aB2, aB3, aB4, aB5, aB6;
@@ -74,7 +79,8 @@ float fog(vec3 p) {
   float side = 1.0 - smoothstep(wide * 0.35, wide * 1.15, off), body = side * mix(0.98, 0.42, h) * (1.0 - smoothstep(0.7, 1.0, h)) * (1.0 - 0.55 * s) - 0.40;
   if (side <= 0.0 || body < -0.36) return 0.0;
   // still in the world but for a slow rise and curl, and torn into strands: thin where the noise passes a half
-  vec3 q = vec3(p.x * 1.5, p.y * 1.15 - uClock * 0.75, p.z * 1.5) + vAt.w;
+  // (turned out of the axes, or the noise's grid shows as square edges)
+  vec3 q = mat3(0.8, 0.36, -0.48, -0.6, 0.48, -0.64, 0.0, 0.8, 0.6) * vec3(p.x * 1.5, p.y * 1.15 - uClock * 0.75, p.z * 1.5) + vAt.w;
   q.xz += (vec2(vnoise3(q * 0.6 + 3.1), vnoise3(q * 0.6 + 7.7)) - 0.5) * 1.8;
   float n = mix(fbm3(q), 1.05 - abs(2.0 * vnoise3(q * vec3(1.9, 0.9, 1.9) + 11.0) - 1.0), 0.35);
   return max(0.0, body + (n - 0.5) * 1.6) * vQ1.w * (1.0 - smoothstep(0.35, 1.0, gone)) * (1.0 - 0.5 * vLo.w);
@@ -85,15 +91,21 @@ float limb(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 ab = b - a; float 
 float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
 // how far p is from the figure. vB: head, neck, foot of the robe, elbow, hand, elbow, hand
 float figure(vec3 p) {
-  float d = limb(p, vB[1], vB[2], 0.36, 0.22);
-  d = join(d, length((p - vB[0]) * vec3(1.0, 0.92, 1.0)) - 0.4, 0.3);
-  vec3 back = normalize(vB[2] - vB[0]), peak = vB[0] + vec3(back.x * 0.35, 0.62, back.z * 0.35);
+  float d = limb(p, vB[1], vB[2], 0.34, 0.42);
+  d = join(d, length((p - vB[0]) * vec3(1.0, 0.92, 1.0)) - 0.37, 0.26);
+  vec3 back = normalize(vB[2] - vB[0]), peak = vB[0] + vec3(back.x * 0.35, 0.74, back.z * 0.35);
   d = join(d, limb(p, vB[0] + vec3(0.0, 0.16, 0.0), peak, 0.27, 0.03), 0.18);
-  for (int i = 0; i < 2; i++) { vec3 e = vB[3 + i * 2], h = vB[4 + i * 2]; d = join(d, min(limb(p, vB[1] - vec3(0.0, 0.12, 0.0), e, 0.2, 0.12), limb(p, e, h, 0.13, 0.05)), 0.14); }
+  float arms = 1e3;
+  for (int i = 0; i < 2; i++) {
+    vec3 e = vB[3 + i * 2], h = vB[4 + i * 2], on = normalize(h - e + 1e-4), wide = vec3(-on.z, 0.0, on.x) * 0.16;
+    arms = min(arms, min(limb(p, vB[1] - vec3(0.0, 0.12, 0.0), e, 0.2, 0.13), limb(p, e, h, 0.13, 0.08)));
+    arms = min(arms, min(limb(p, h, h + on * 0.38 + wide, 0.06, 0.012), limb(p, h, h + on * 0.38 - wide, 0.06, 0.012)));   // claws
+  }
+  float robe = d; d = join(d, arms, 0.14);
   if (d > 0.8) return d - 0.4;   // (further off than the noise reaches: most of a ray's steps)
-  // the lower, the more of it the noise eats (ice holds it together)
-  float low = 1.0 - smoothstep(0.2, 1.9, p.y - vAt.y);
-  return d + (vnoise3(vec3(p.x * 4.0, p.y * 1.6 - uClock * 1.3 * (1.0 - vLo.w), p.z * 4.0) + vAt.w) - 0.42 + 0.35 * low) * mix(0.2, 0.85, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7 + (1.0 - vQ1.w) * 0.5;
+  // the lower, the more of it the noise eats: not of its arms, nor when ice holds it together
+  float low = (1.0 - smoothstep(0.15, 1.5, p.y - vAt.y)) * smoothstep(-0.1, 0.15, arms - robe);
+  return d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.24, 0.95, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7;
 }
 
 // the eyes' light where the ray passes them: rgb, and how much of it covers
@@ -102,7 +114,7 @@ vec4 eyes(vec3 ro, vec3 rd, float far) {
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   float t = dot(at - ro, back) / dot(rd, back);
   // none when it looks away
-  float lit = smoothstep(-0.35, 0.1, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 1.8) * vQ1.w * vQ1.w * (1.0 - 0.6 * vLo.w) * step(t - 0.8, far);
+  float lit = smoothstep(-0.35, 0.1, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 1.8) * smoothstep(0.5, 1.0, vQ1.w) * (1.0 - 0.6 * vLo.w) * step(t, far);
   if (lit <= 0.0) return vec4(0.0);
   vec3 p = ro + rd * t; float turn = sign(dot(left, right)), blink = 1.0 - 0.92 * smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
   vec4 c = vec4(0.0);
@@ -123,21 +135,24 @@ void main() {
   // the figure: black, but for a cold edge where it turns away
   vec4 core = vec4(0.0);
   float at = tIn; bool hit = false;
-  for (int i = 0; i < ${SEEK}; i++) { float d = figure(ro + rd * at); if (d < 0.012) { hit = true; break; } at += max(d * 0.7, 0.02); if (at > tOut) break; }
+  for (int i = 0; i < ${SEEK}; i++) { float d = figure(ro + rd * at); if (d < 0.012) { hit = true; break; } at += max(d * 0.62, 0.02); if (at > tOut) break; }
   if (hit) {
     vec3 p = ro + rd * at, nn = vec3(0.0);
     for (int i = 0; i < 4; i++) { vec3 e = vec3(float((i + 3) >> 1 & 1), float(i >> 1 & 1), float(i & 1)) * 2.0 - 1.0; nn += e * figure(p + e * 0.07); }
-    float edge = pow(1.0 - clamp(-dot(normalize(nn), rd), 0.0, 1.0), 2.5);
-    vec3 dark = vec3(0.004, 0.003, 0.008) + vec3(0.035, 0.028, 0.07) * edge, ice = vec3(0.03, 0.13, 0.26) + vec3(0.35, 0.6, 0.8) * edge;
-    core = vec4(mix(dark, ice, vLo.w) + 0.8 * vQ3.w, 1.0);
+    // cloth a little lighter than the fog, with a cold rim (none in its folds, where the slopes cancel out), and nothing but black under the hood
+    float slope = length(nn); nn /= max(slope, 1e-4);
+    float edge = pow(1.0 - clamp(-dot(nn, rd), 0.0, 1.0), 2.0) * smoothstep(0.6, 0.95, slope / 0.28);
+    float face = smoothstep(0.2, 0.42, length(p - vB[0] - vec3(cos(vHi.w), 0.0, sin(vHi.w)) * 0.36));
+    vec3 dark = (vec3(0.005, 0.004, 0.010) + vec3(0.010, 0.008, 0.020) * max(0.0, nn.y) + vec3(0.050, 0.042, 0.10) * edge) * mix(0.08, 1.0, face), ice = vec3(0.03, 0.13, 0.26) + vec3(0.35, 0.6, 0.8) * edge;
+    core = vec4(mix(dark, ice, vLo.w) + 0.8 * vQ3.w, 1.0) * smoothstep(0.0, 0.7, vQ1.w);
     tOut = at;
   }
-  float dt = (tOut - tIn) / ${STEPS}.0, t = tIn + dt * marchJitter(), acc = 0.0; vec3 col = vec3(0.0);
+  float dt = (tOut - tIn) / ${STEPS}.0, t = tIn + dt * (0.2 + 0.6 * marchJitter()), acc = 0.0; vec3 col = vec3(0.0);
   for (int i = 0; i < ${STEPS}; i++) {
     float g = fog(ro + rd * t);
     if (g > 0.0) {
       // black where it is thick; its thin edges a cold violet, or it is lost on dark ground
-      float a = (1.0 - exp(-g * 9.0 * dt)) * smoothstep(0.0, 0.4, g);
+      float a = (1.0 - exp(-g * 6.5 * dt)) * smoothstep(0.0, 0.6, g);
       col += (1.0 - acc) * a * mix(vec3(0.04, 0.033, 0.066), vec3(0.003, 0.002, 0.006), smoothstep(0.05, 0.5, g)); acc += (1.0 - acc) * a;
       if (acc > 0.97) break;
     }
@@ -147,7 +162,7 @@ void main() {
   vec4 e = eyes(ro, rd, scene);
   if (acc < 0.004 && e.r < 0.004) discard;
   // the grade leaves alone whatever the effects' mask covers, which under thin fog shows as a dark ring: only the thick of it and the eyes are masked
-  fxColor = (uGraded > 0.5 ? vec4(0.0, 0.0, 0.0, 0.1 * smoothstep(0.6, 1.0, acc)) : vec4(col, acc)) * (1.0 - e.a) + e;
+  fxColor = (uGraded > 0.5 ? vec4(0.0, 0.0, 0.0, 0.1 * smoothstep(0.75, 1.0, acc)) : vec4(col, acc)) * (1.0 - e.a) + e;
 }`;
 
 interface Tail { q: THREE.Vector3[]; t: number; amount: number }
@@ -160,7 +175,7 @@ export class ShadesView {
   private readonly tails = new Map<number, Tail>();
   private readonly bones = new WeakMap<Inst, (THREE.Object3D | undefined)[]>();
   private readonly bone = BONES.map(() => new THREE.Vector3());
-  private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 6.5);
   private readonly frustum = new THREE.Frustum();
   private readonly m = new THREE.Matrix4();
   private readonly v = new THREE.Vector3();
@@ -176,19 +191,19 @@ export class ShadesView {
     this.mesh.name = 'shades'; this.mesh.renderOrder = 2; this.mesh.frustumCulled = false;   // ?fxoff= (view3d/fx-off.ts)
   }
 
-  hide(): void { this.mesh.removeFromParent(); this.tails.clear(); }
-
   /** After Bodies3D.update(), at sim time t (s). */
   sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Camera): void {
     if (!this.mesh.parent) this.parent.add(this.mesh);
     this.uClock.value = t;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const seen: Seen[] = [];
-    for (const { who, inst, face, dead } of bodies.drawn(w, ARCH.shade)) {
+    // the dead first: each takes its fog with it, so a new shade in its body's slot starts with none
+    for (const { who, inst, face, dead } of [...bodies.drawn(w, ARCH.shade)].sort((a, c) => c.dead - a.dead)) {
       const drawn = inst.root.parent!.position, at = new THREE.Vector3(simX(drawn.x), drawn.y, simY(drawn.z)), key = dead < 0 ? who : who + MAX_BODIES;
       let tail = this.tails.get(key);
-      // (beaten, its fog goes on from where it was)
-      if (!tail) this.tails.set(key, tail = { q: (dead < 0 ? undefined : this.tails.get(who))?.q.map((q) => q.clone()) ?? LAG.map(() => at.clone()), t, amount: dead < 0 ? 0 : 1 });
+      if (!tail && dead >= 0) { tail = this.tails.get(who); this.tails.delete(who); }
+      if (!tail) tail = { q: LAG.map(() => at.clone()), t, amount: dead < 0 ? 0 : 1 };
+      this.tails.set(key, tail);
       const dt = t - tail.t, own = tail.q;
       tail.t = t;
       if (dt < 0 || dt > 0.5 || at.distanceToSquared(own[0]) > 25) for (const q of own) q.copy(at);   // (a jump: no tail across it)
@@ -223,12 +238,12 @@ export class ShadesView {
     const wide = 1.3 * (1 + 0.6 * gone), lo = v.copy(at);
     for (const q of tail.q) lo.min(q);
     lo.x -= wide; lo.y -= 0.1; lo.z -= wide;
-    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 0.45); lo.z = Math.min(lo.z, b.z - 0.45); }
+    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 0.6); lo.z = Math.min(lo.z, b.z - 0.6); }
     set('aLo', lo, inst.frozen.value);
     const hi = v.copy(at);
     for (const q of tail.q) hi.max(q);
     hi.x += wide; hi.y += TALL * (1 + 0.25 * gone); hi.z += wide;
-    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 0.45); hi.y = Math.max(hi.y, b.y + 0.7); hi.z = Math.max(hi.z, b.z + 0.45); }
+    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 0.6); hi.y = Math.max(hi.y, b.y + 0.9); hi.z = Math.max(hi.z, b.z + 0.6); }
     set('aHi', hi, face);
   }
 

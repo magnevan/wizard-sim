@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freeFrom, pairs, toStop } from './friend.mjs';
+import { freeFrom, pairs, takeLands, toStop } from './friend.mjs';
 import { agesBuild, buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
 
 const worktrees = parseWorktrees([
@@ -134,4 +134,11 @@ test('playing with a friend: what stops, which ports, and whether the copies mat
   assert.equal(pairs(rows, w({ commits: 0, edits: 0, builtAt: Date.parse('2026-12-26T12:30:00Z') }))[0].behind, 'built again since');
   assert.equal(pairs(rows.slice(1), w({ commits: 0, edits: 0 }))[0].host, null);
   assert.deepEqual(pairs(rows.slice(2), w(null)), []);
+});
+
+test('random lands: another version of the public game never replaces the ones here', () => {
+  assert.equal(takeLands({ have: true, dealtHere: false, same: false }), false);
+  assert.equal(takeLands({ have: true, dealtHere: false, same: true }), true);
+  assert.equal(takeLands({ have: true, dealtHere: true, same: true }), false);
+  assert.equal(takeLands({ have: false, dealtHere: true, same: false }), true);
 });

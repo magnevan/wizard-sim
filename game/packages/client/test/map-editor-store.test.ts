@@ -51,6 +51,30 @@ describe('map editor store: draft and save', () => {
     expect(again.draft()).toMatchObject({ dirty: true, edits: [{ author: 'claude' }] });
   });
 
+  it('reading a scene lays no paving; changing it does', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'map-store-'));
+    writeFileSync(join(dir, 't.scene.json'), dumpScene(base()));
+    const laid: string[] = [];
+    const s = new SceneStore('t', dir, worker, () => undefined, (n) => laid.push(n));
+    await s.load();
+    expect(laid).toEqual([]);
+    await s.apply({ ops: [paint], author: 'user' });
+    expect(laid).toEqual(['t']);
+    await s.undo();
+    expect(laid).toEqual(['t', 't']);
+    await s.external(dumpScene({ ...base(), corners: ['UUUU', 'UPPP', 'PPPP'] }));
+    expect(laid).toHaveLength(3);
+    await s.apply({ ops: [paint], author: 'user' });
+    // a restarted server lays the unsaved edits it finds, and nothing once they are discarded
+    const again = new SceneStore('t', dir, worker, () => undefined, (n) => laid.push(n));
+    await again.load();
+    expect(laid).toHaveLength(5);
+    await again.discard();
+    expect(laid).toHaveLength(6);
+    await new SceneStore('t', dir, worker, () => undefined, (n) => laid.push(n)).load();
+    expect(laid).toHaveLength(6);
+  });
+
   it('undoing back to the saved scene leaves nothing unsaved', async () => {
     const { s, draftFile } = await open();
     await s.apply({ ops: [paint], author: 'user' });

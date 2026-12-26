@@ -3,7 +3,7 @@
  * HTTP for the page and for Claude's CLI, and Vite's own WebSocket to push every change to the open editor pages
  * (map:update, map:pins, map:draft) and to ask a page for a picture (map:view-request -> map:view). The scenes live in
  * tools/kit/scenes/; a change to a scene file from outside (an Edit, a git checkout) is picked up by a watcher. After
- * each compile the stone layer lays the scene's road and paving again in the background (map:stones when it has).
+ * each change the stone layer lays the scene's road and paving again in the background (map:stones when it has).
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -144,6 +144,7 @@ export function mapEditor(repoRoot: string): Plugin {
           writeFileSync(file, dumpScene(sc));
         }
         const s = await store(name);
+        if (s.compiled) stones.compiled(name, s.compiled);   // (loading a scene lays nothing, and this one has no paving yet)
         return json(res, 200, { name, rev: s.rev, summary: s.summary() });
       }
       case 'GET findings': { const s = await store(name); return json(res, 200, { rev: s.rev, findings: s.compiled?.findings ?? [] }); }

@@ -97,7 +97,7 @@ export const NIGHT_VISITOR = 210;
 export const newNight = (): Night => ({
   state: Int32Array.of(0, 0, -1, 0, 0, 0, 0, 0, 0, 0), act: new Uint8Array(MAX_SEATS), el: new Uint8Array(MAX_SEATS), bed: new Uint8Array(MAX_SEATS), set: new Uint8Array(NIGHT_SIDES * 2),
   fed: new Uint8Array(MAX_SEATS), gift: new Uint8Array(MAX_SEATS), dark: new Float64Array(1),
-  yes: new Uint8Array(MAX_SEATS), at: new Float64Array((AT.side + NIGHT_SIDES) * 2), since: new Float64Array(1),
+  yes: new Uint8Array(MAX_SEATS), at: new Float64Array((AT.side + NIGHT_SIDES) * 2), since: new Float64Array(1), still: new Uint8Array(MAX_SEATS),
 });
 
 export interface Spot { readonly x: number; readonly y: number }
@@ -162,7 +162,7 @@ function use(w: World, i: number, thing: CampThing): void {
   } else if (thing.what === 'lookout') takeUp(w, i, act === CAMP_ACT.watch ? CAMP_ACT.none : CAMP_ACT.watch);
   else if (thing.what === 'bed') {
     if (act === CAMP_ACT.watch) n.act[i] = CAMP_ACT.none;
-    n.bed[i] = thing.n + 1; b.x[i] = thing.x; b.y[i] = thing.y; b.vx[i] = b.vy[i] = 0;
+    n.bed[i] = thing.n + 1; n.still[i] = 0; b.x[i] = thing.x; b.y[i] = thing.y; b.vx[i] = b.vy[i] = 0;
   } else {
     const bell = thing.n * 2, snare = bell + 1;
     if (!n.set[bell] && packTake(w, 'bell')) n.set[bell] = 1;
@@ -292,7 +292,12 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     const inp = inputs[i];
     if (!inp || !w.seats.active[i] || !alive(w, i)) continue;
-    if (n.bed[i]) { if (Math.abs(inp.moveX) + Math.abs(inp.moveY) > 30) { n.bed[i] = 0; w.bodies.down[i] = 0; } continue; }
+    if (n.bed[i]) {
+      // (somebody who still walks as they lie down stays there: it takes letting go, and then walking off)
+      const walks = Math.abs(inp.moveX) + Math.abs(inp.moveY) > 30;
+      if (!walks) n.still[i] = 1; else if (n.still[i]) { n.bed[i] = 0; w.bodies.down[i] = 0; }
+      continue;
+    }
     if (!(inp.buttons & ~w.seats.prevButtons[i] & BTN.use) || nightTrouble(w)) continue;
     const thing = campThing(w, i);
     if (thing) use(w, i, thing);
@@ -329,7 +334,7 @@ const CULT: Party = { who: [ARCH.cultist, ARCH.cultist, ARCH.cultBruiser, ARCH.c
 function visitors(w: World): number[] {
   const of = markerOf(w.def, 'besieged') ? DEAD : markerOf(w.def, 'taken') ? CULT : GOBLINS;
   let friends = -1;
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) friends++;
+  for (let i = 0; i < MAX_SEATS; i++) if (playing(w, i)) friends++;
   const all = [...of.who];
   for (let f = 0; f < friends; f++) all.push(...of.more);
   return all.slice(0, Math.max(NIGHT.least, Math.min(NIGHT.most, all.length) - NIGHT.fewer * w.night!.state[NS.lost]));
@@ -416,6 +421,7 @@ export function nightLost(w: World): boolean {
   const n = w.night, p = nightPhase(w), b = w.bodies;
   if (!n || (p !== NIGHT_PHASE.fight && p !== NIGHT_PHASE.calm)) return false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isVisitor(w, i)) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
+  for (let i = 0; i < MAX_SEATS; i++) b.heldBy[i] = -1; // (whoever held them is gone)
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.gift.fill(0); n.bed.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);
   rested(w, 1);
@@ -441,13 +447,13 @@ export function tickNight(w: World): boolean {
   const st = n.state, t = ++st[NS.t], p = st[NS.phase], f = nightFire(w), darker = (s: number): void => { n.dark[0] = Math.max(0, Math.min(1, n.dark[0] + 1 / T(s))); };
   if (st[NS.asks]) st[NS.asks]--;
   if (st[NS.says]) st[NS.says]--;
-  let near = false;
+  let near = false, anybody = false;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (n.bed[i] && w.seats.active[i]) b.down[i] = Math.max(b.down[i], 2);
     if (b.downed[i]) n.fed[i] = 0; // (a meal lasts until you first go down)
-    if (f && w.seats.active[i] && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true;
+    if (f && asked(w, i)) { anybody = true; if (len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true; }
   }
-  if (f && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { packUp(w); return false; }
+  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { packUp(w); return false; }
   // (nobody stands in the flames)
   if (f) for (let i = 0; i < MAX_BODIES; i++) {
     const dx = b.x[i] - f.x, dy = b.y[i] - f.y, d = len(dx, dy);

@@ -72,7 +72,7 @@ export const TRIP = {
     catches: 2.5, cools: 1.2,
   },
   /** Hours (day.ts HOUR) at these shares of the road: gold, then the sunset, and dusk by the time the town is near. */
-  hours: [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]], hourTakes: 40,
+  hours: [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]], hourTakes: 40, hourBack: 10,
 } as const;
 
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
@@ -545,7 +545,9 @@ function tickHour(w: World): void {
   if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
-  w.day!.pos[0] = Math.min(Math.max(due, w.day!.pos[0]), w.day!.pos[0] + 1 / T(TRIP.hourTakes));
+  // (back to the road's hour where a camp was left with nobody having slept: its evening goes again)
+  const p = w.day!.pos;
+  p[0] = p[0] > due ? Math.max(due, p[0] - 1 / T(TRIP.hourBack)) : Math.min(due, p[0] + 1 / T(TRIP.hourTakes));
 }
 
 /** Puts the party at a marker, side by side. */

@@ -133,6 +133,14 @@ describe('a camp for the night', () => {
     expect(has()).toEqual(start);
   });
 
+  it('keeps somebody lying down who still walks as they do, until they let go and walk off', () => {
+    const w = camp(); put(w, 0, 'bed-0');
+    go(w, 1, { 0: { moveX: 127, buttons: BTN.use } }); go(w, 20, { 0: { moveX: 127 } });
+    expect(w.night!.bed[0]).toBe(1);
+    go(w, 2); go(w, 3, { 0: { moveX: 127 } });
+    expect(w.night!.bed[0]).toBe(0);
+  });
+
   it('is as hard a night as the camp was left open', () => {
     const night = (set: (w: World) => void): World => { const w = camp(); set(w); sleep(w); expect(nightPhase(w)).toBe(NIGHT_PHASE.fight); return w; };
     const open = night(() => {}), wrong = night((w) => use(w, 0, 'side-2')), bell = night((w) => use(w, 0, 'side-0')), watch = night((w) => use(w, 0, 'lookout')), both = night((w) => { use(w, 0, 'side-0'); use(w, 0, 'side-0'); });
@@ -225,9 +233,13 @@ describe('a camp for the night', () => {
     everybodyAgrees(w, 2);
     expect(nightPhase(w)).toBe(NIGHT_PHASE.lit);
     expect(w.night!.state[NS.side]).toBe(-1);
-    // left before anybody slept, what was set comes along
+    // a friend who has dropped out keeps no camp up, and left before anybody slept, what was set comes along and the day goes on
+    go(w, T(NIGHT.evening * 2));
+    expect(w.day!.pos[0]).toBe(HOUR.dusk);
     use(w, 1, 'side-1');
-    stand(w, 'way-3', 2);
+    for (let t = 0; t < T(NIGHT.absent) + 2; t++) { const m = markerOf(w.def, 'way-3')!; w.bodies.x[0] = m.x; w.bodies.y[0] = m.y; go(w, 1, { 1: { aimX: 0 } }); }
     expect([nightPhase(w), packHas(w, 'bell')]).toEqual([NIGHT_PHASE.cold, start[0]]);
+    go(w, T(25));
+    expect(w.day!.pos[0]).toBeLessThan(HOUR.sunset);
   });
 });

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lay } from './places.mjs';
 import { dressLand, landOf } from './lands.mjs';
+import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES } from './roads.mjs';
 import { pieces, villagesOf } from './region.mjs';
 import { Terrain, dist, evenly, land } from './route.mjs';
@@ -19,6 +20,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), [name, given] = proce
 const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U, RELIEF = 0.5;
 /** u from a road that is always open; from there to FIELD it is open but for woods and water; u of trees behind ground you walk on; u of ground made at all behind them. */
 const VERGE = 13, FIELD = 64, WOOD = 25, VEIL = 16;
+/** The same for a trunk taller than the camera (trip-scene.mjs). */
+const CAMERA = 34;
 /** u between the middles of two stops, at the least. */
 const APART = 78;
 /** m the water lies under its banks. */
@@ -209,14 +212,29 @@ function room(id, e, i) {
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
   if (spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== e && o.pts.some((p) => dist(p, c) < s.r + 3))) return null;
+  if (wood && wood.e.pts.some((p, k) => k >= wood.a && k <= wood.b && dist(p, c) < s.r + 20)) return null;
   for (let x = -s.r - 8; x <= s.r + 8; x += 2) for (let y = -s.r - 8; y <= s.r + 8; y += 2) if (Math.hypot(x, y) <= s.r + 8 && wetAt(c[0] + x, c[1] + y)) return null; // (a stop's ground is dry: a stream through it would be cut in two)
   return s;
 }
+let wood = null;
 const slots = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((_, i) => ({ e, i }))).filter((q) => q.i % 3 === 0);
 for (let k = slots.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1)); [slots[k], slots[q]] = [slots[q], slots[k]]; }
 const tryAt = (ids) => { for (const { e, i } of slots) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
-// (the dark town first, which takes most room, then those who want a slope, then everybody else)
-tryAt(() => ['town']); for (const id of ['overlook', 'haulers']) tryAt(() => [id]);
+// (the dark town first, which takes most room, then the old wood, then those who want a slope, then everybody else)
+tryAt(() => ['town']);
+/** Points up to 30 u from another. */
+const AROUND = [10, 20, 30].flatMap((r) => Array.from({ length: 12 }, (_, k) => [Math.cos((k / 6) * Math.PI) * r, Math.sin((k / 6) * Math.PI) * r]));
+// ---- the old wood (old-wood.mjs), on the longest stretch of any road that is level and dry; the stops that can lie anywhere keep out of it
+// (a land of its own kind, lands.mjs, has none)
+wood = dressed ? null : edges.filter((e) => !e.track && !e.out).flatMap((e) => {
+  const busy = [...e.ramps.map((r) => [r.i, LEN / 2 + 10]), ...decks.filter((d) => d.e === e).map((d) => [d.i, d.half * 2 + 10])];
+  // (nor beside a stop or a stream, where trunks at your back would box you in, nor where another way runs near, which they'd stand on)
+  e.pts.forEach((p, i) => { if (spots.some((s) => dist([s.x, s.y], p) < s.r + 20) || AROUND.some(([a, b]) => wetAt(p[0] + a, p[1] + b)) || edges.some((o) => o !== e && o.pts.some((q) => dist(p, q) < 34)) || ramps.some((r) => r.e !== e && dist([r.x, r.y], p) < 40)) busy.push([i, 2]); });
+  const on = oldWood(e.pts.length - 1, busy);
+  return on ? [{ e, a: on[0], b: on[1] }] : [];
+}).sort((p, q) => q.b - q.a - (p.b - p.a))[0] ?? null;
+const inWood = (e, i, more = 0) => !!wood && e === wood.e && i >= wood.a - more && i <= wood.b + more;
+for (const id of ['overlook', 'haulers']) tryAt(() => [id]);
 const whose = (e, i) => { const p = e.pts[i]; return holders.map((h) => ({ who: h.who, d: dist([h.x, h.y], p) })).sort((a, b) => a.d - b.d)[0]?.who ?? 'goblins'; };
 const shuffled = (list) => { const l = [...list]; for (let k = l.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1)); [l[k], l[q]] = [l[q], l[k]]; } return l; };
 while (tryAt((e, i) => shuffled(PEOPLE[whose(e, i)].ids))); // (nearest neighbours' own)
@@ -294,7 +312,7 @@ for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 
   console.log(`${lost * G * G} sq u out of reach`);
 }
 const openD = away((k) => walk[k]);
-const veils = (k) => { for (let q = 1; q <= VEIL / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
+const veils = (k, far = VEIL) => { for (let q = 1; q <= far / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
   if (decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1)) { kind[k] = 'D'; continue; }
@@ -304,20 +322,22 @@ for (let k = 0; k < N; k++) {
   if (roadD[k] < 2.7) kind[k] = trackD[k] < 1.9 ? 'C' : trackD[k] < 2.7 ? kind[k] : 'R';
   if (lanes.some(({ h, l }) => dist([h.x, h.y], p) < h.r - 2 && l.some((q) => dist(q, p) < 2.3))) kind[k] = 'R';
 }
+// (the old road's broken paving)
+if (wood) for (let k = 0; k < N; k++) if (roadD[k] < 3.7 && walk[k] && 'GR'.includes(kind[k]) && inWood(edges[roadE[k]], roadI[k])) kind[k] = 'S';
 const onRamp = (p) => ramps.some((r) => Math.abs(r.alongX ? p[0] - r.x : p[1] - r.y) < LEN / 2 + 4 && Math.abs(r.alongX ? p[1] - r.y : p[0] - r.x) < 9);
 for (const e of edges) for (let i = 1; i < e.pts.length; i++) { const a = id(...cell(...e.pts[i - 1])), b = id(...cell(...e.pts[i])); if (level[a] !== level[b] && !onRamp(e.pts[i - 1]) && !onRamp(e.pts[i])) throw new Error(`a step across a ${e.track ? 'track' : 'road'} at ${e.pts[i].map(Math.round)}`); if (!walk[b]) throw new Error(`no way along a road at ${e.pts[i].map(Math.round)}`); }
 
 const glyphOf = (k) => `${kind[k]}${level[k]}`, groundOf = (k) => `${'RC'.includes(kind[k]) ? 'G' : kind[k]}${level[k]}`;
 let crosses = 0;
 /** The compiler's order of grounds, by height and then by kind (their letters below follow it): at a corner point the two higher of four may not lie across from each other. */
-const rank = (k) => (level[k] + 20) * 100 - (kind[k] === 'W' ? 60 : 0) + 'FTBGRCD'.indexOf('RC'.includes(kind[k]) ? 'G' : kind[k]);
+const rank = (k) => (level[k] + 20) * 100 - (kind[k] === 'W' ? 60 : 0) + 'FTBGSRCD'.indexOf('RC'.includes(kind[k]) ? 'G' : kind[k]);
 const only = (g) => (g[0] === g[2] && g[1] !== g[0] && g[3] !== g[0]) || (g[1] === g[3] && g[0] !== g[1] && g[2] !== g[1]), saddle = ([a, b, c, d]) => Math.min(a, c) > Math.max(b, d) || Math.min(b, d) > Math.max(a, c);
 for (let again = true, pass = 0; again && pass < 40; pass++) {
   again = false; crosses = 0;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
     if (!only(q.map(glyphOf)) && !only(q.map(groundOf)) && !saddle(q.map(rank))) continue;
-    const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DRCGBTFW'.indexOf(kind[q[b]]) - 'DRCGBTFW'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
+    const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DSRCGBTFW'.indexOf(kind[q[b]]) - 'DSRCGBTFW'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
     kind[q[n]] = kind[from]; level[q[n]] = level[from]; walk[q[n]] = walk[from]; again = true; crosses++;
   }
 }
@@ -340,7 +360,7 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
   }
 }
 
-const MAT = { G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'cobble', true] };
+const MAT = { S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'cobble', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1])) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
@@ -437,21 +457,36 @@ glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)
 const builders = dressed?.builders ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
 const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
+const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
+  a: wood.a, b: wood.b, road: wood.e.pts, dir: (i) => dir(i, wood.e.pts), rnd: Terrain.mulberry(Terrain.hashSeed(`${seed}/old wood`)), even, clear,
+  gladeD: (x, y) => Math.min(1e9, ...glades.map((g) => dist([g.x, g.y], [x, y]) - g.r)), shut: (x, y, r) => taken.push([x, y, r]),
+  path: ([on, x, y]) => trodden([0, 0.25, 0.5, 0.75, 0.9].map((q) => [on[0] + (x - on[0]) * q + Math.sin(q * 9) * 0.9, on[1] + (y - on[1]) * q]), 1.6, 'a path into the old wood'),
+  put: (what, x, y, r, more) => !inSpot(x, y, r + 2) && !glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + r) && put(what, x, y, r, more),
+  behind: (what, x, y, r, turn) => { const k = id(...cell(x, y)); if (!inner(k) || !'TF'.includes(kind[k]) || veils(k, CAMERA) || !clear(x, y, r) || roadNear(x, y) < 12) return false; for (const q of [-2, -1, 1, 2]) if (level[k + q] !== level[k] || level[k + q * (W + 1)] !== level[k]) return false; taken.push([x, y, r]); objects.push({ id: `tree-old-${n++}`, kind: 'setpiece', piece: what, at: at(x, y), turn }); return true; },
+  loose: (what, x, y, bearing) => objects.push({ id: `${what.split('.')[1]}-${n++}`, kind: 'loose', piece: what, at: at(x, y), h: +(level[id(...cell(x, y))] * STEP).toFixed(2), bearing }),
+});
+/** Is this in the old wood, where only its own things stand? */
+const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= wood.b; i += 2) if (dist(wood.e.pts[i], [x, y]) < 30) return true; return false; };
+
 // small things by the roads now and then
 const QUIET = [['dress.wayside-shrine', 1.2, 6], ['dress.standing-stone', 1.2, 7], ['dress.stone-bench', 1.2, 5], ['setpiece.meadow-ruin', 3.6, 11], ['dress.signpost', 1.3, 4.9]];
-edges.filter((e) => !e.track).forEach((e, q) => { for (let i = 20, k = q; i < e.pts.length - 16; i += 34, k++) { const [pc, r, o] = QUIET[k % QUIET.length], [ux, uy] = dir(i, e.pts), side = ux > 0 ? 1 : -1, p = [e.pts[i][0] + uy * side * o, e.pts[i][1] - ux * side * o]; if (!inSpot(...p, r + 2)) put(pc, ...p, r); } });
+edges.filter((e) => !e.track).forEach((e, q) => { for (let i = 20, k = q; i < e.pts.length - 16; i += 34, k++) { const [pc, r, o] = QUIET[k % QUIET.length], [ux, uy] = dir(i, e.pts), side = ux > 0 ? 1 : -1, p = [e.pts[i][0] + uy * side * o, e.pts[i][1] - ux * side * o]; if (!inSpot(...p, r + 2) && !amongOld(...p)) put(pc, ...p, r); } });
 for (const node of nodes) if (ends(node).length > 2 && !village.has(node.place)) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', node.x + Math.cos(a) * 6, node.y + Math.sin(a) * 6, 1.3, { keep: 2 })) break;
 // (an open land has a few things by the road, up the screen from it)
 if (dressed) for (const e of edges) if (!e.track) for (let i = 16; i < e.pts.length - 12; i += 9) { const [x, y] = [e.pts[i][0] + (rnd() - 0.5) * 8, e.pts[i][1] - 7.5 - rnd() * 6], piece = dressed.by(rnd()); if (piece && !inSpot(x, y, 3)) put(piece, x, y, 2.4, { keep: 4, level: 4 }); }
 // the land's own trees on the open ground: alone and in clumps, with the ground before a fight kept clear for the camera
 let trees = 0;
 const hides = (x, y) => spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + 5 || (y > s.y && y - s.y < s.r + VEIL + 6 && Math.abs(x - s.x) < s.r + 3)) || glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + 1);
-for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x > x0 + W * G - 8 || y > y0 + H * G - 8 || kindAt(x, y) !== 'G' || hides(x, y) || roadNear(x, y) < 8) continue; if (put(t[5] ? 'setpiece.tree-pine' : rnd() < 0.7 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', x, y, 1.9, { keep: 4, level: 4 })) trees++; }
+for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x > x0 + W * G - 8 || y > y0 + H * G - 8 || kindAt(x, y) !== 'G' || hides(x, y) || amongOld(x, y) || roadNear(x, y) < 8) continue; if (put(t[5] ? 'setpiece.tree-pine' : rnd() < 0.7 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', x, y, 1.9, { keep: 4, level: 4 })) trees++; }
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
 objects.push(...flights);
 {
   const line = (lid, pts, w, what) => objects.push({ id: lid, kind: 'wear', name: what, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
-  edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track) { line(`track-${q}-${k}`, part, 1.9, 'the track'); continue; } line(`road-${q}-${k}`, part, dressed?.road ?? 7, 'the road'); objects.push({ id: `rut-${q}-${k}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: part.filter((_, o) => o % 2 === 0).map((p) => at(...p)) }); } });
+  edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track) { line(`track-${q}-${k}`, part, 1.9, 'the track'); continue; } 
+    // (none on the old wood's paving)
+    const cut = part.map((_, o) => inWood(e, i + o, -1)), runs = []; cut.forEach((c, o) => { if (c) return; if (!o || cut[o - 1]) runs.push([]); runs[runs.length - 1].push(part[o]); });
+    runs.filter((run) => run.length > 5 || (runs.length === 1 && run.length > 2)).forEach((run, r) => { const rid = `${q}-${k}${r ? `-${r}` : ''}`; line(`road-${rid}`, run, dressed?.road ?? 7, 'the road'); objects.push({ id: `rut-${rid}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: run.filter((_, o) => o % 2 === 0).map((p) => at(...p)) }); });
+  } });
   worn.forEach(([pts, w, what], k) => objects.push({ id: `worn-${k}`, kind: 'wear', name: what, w, pts: pts.map((p) => at(...p)) }));
 }
 
@@ -465,6 +500,6 @@ const out = ['{', ...settings.map(([k, v]) => `  ${JSON.stringify(k)}: ${line(v)
 fs.writeFileSync(path.join(HERE, '..', 'kit', 'scenes', `${name}.scene.json`), out.join('\n'));
 
 const open = walk.reduce((a, b) => a + b, 0);
-console.log(`${name}: land "${seed}", ${W * G} x ${H * G} u, ${Math.round(edges.reduce((s, e) => s + e.pts.length * 2, 0))} u of ways, ${piece.places.length} places, ${ramps.length} ramps and ${flights.length - ramps.length} off the roads, ${decks.length} bridges, ${Math.round((open / N) * 100)}% open ground, ${terraces.length} grounds, ${objects.length} objects (${trees} lone trees${say})`);
+console.log(`${name}: land "${seed}", ${W * G} x ${H * G} u, ${Math.round(edges.reduce((s, e) => s + e.pts.length * 2, 0))} u of ways, ${piece.places.length} places, ${ramps.length} ramps and ${flights.length - ramps.length} off the roads, ${decks.length} bridges, ${Math.round((open / N) * 100)}% open ground, ${terraces.length} grounds, ${objects.length} objects (${trees} lone trees${wood ? `, ${(wood.b - wood.a) * 2} u of old wood at ${wood.e.pts[(wood.a + wood.b) >> 1].map((v, q) => Math.round(v - (q ? y0 + H * G / 2 : x0 + W * G / 2)))} with ${oldTrees} old trees and ${woodFind || 'nothing to find'}` : ''}${say})`);
 console.log(spots.map((s) => `${s.id} at ${Math.round(s.x - x0 - W * G / 2)}, ${Math.round(s.y - y0 - H * G / 2)}`).join('; '));
 if (process.env.MAP) fs.writeFileSync(process.env.MAP, JSON.stringify({ W, H, kind: kind.join(''), level: [...level], spots: spots.map((s) => [s.id, ...at(s.x, s.y), s.r]), glades: glades.map((g) => at(g.x, g.y)), flights: flights.map((f) => f.head) }));

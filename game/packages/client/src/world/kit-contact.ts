@@ -18,6 +18,8 @@ const FILM = {
   out: 0.35, outMax: 0.8, alpha: 0.85, grime: 0x2e2216, moss: 0x3a4220, blot: 0.35,
   /** rings out from the foot: [m out (negative: tucked under it; past the second, a share of the reach), darkness 0..1] */
   rings: [[-0.03, 1], [0.05, 0.95], [0.4, 0.35], [1, 0]] as [number, number][],
+  /** a root's: near black, thinner, and well in under it, since its outline is taken a little wide of it */
+  root: { grime: 0x100d0c, moss: 0x14180c, alpha: 0.6, rings: [[-0.3, 1], [-0.02, 0.9], [0.4, 0.4], [1, 0]] as [number, number][] },
   /** the lawn's lap round a foot: m between tufts, and their size against the steps' */
   tuftStep: 0.1, tuft: 1.35,
 };
@@ -62,15 +64,17 @@ function straighten(pts: Pt[], stray: number): Pt[] {
   return out.length >= 3 ? out : pts;
 }
 
-/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it. */
-export type Foot = { pts: Pt[]; h: number; lap?: boolean };
+/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it; `reach` (m): how far its film goes, for an outline that branches. */
+export type Foot = { pts: Pt[]; h: number; lap?: boolean; reach?: number };
 
 /** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
 const GRAIN = 0.1, SIDE = 0.15, CHUNK = 0.8;
 /** m: the most a thing may be across for its foot to follow its own sides (smaller), not the grain's cells (a building-sized set piece: the grain is fine there, and following every side of it costs). */
 const EXACT = 3;
+/** The same, signed by which way round its points go. */
+const turning = (pl: Pt[]) => pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 /** A closed outline's area (its own units, squared). */
-const area = (pl: Pt[]) => Math.abs(pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+const area = (pl: Pt[]) => Math.abs(turning(pl));
 
 /** Feet already found, in their thing's own frame, by piece and scale (every lamp of a scene is one lamp). */
 const LOCAL = new Map<string, { lo: number; outlines: Pt[][] }>();
@@ -233,7 +237,7 @@ function footLine(f: Foot): { p: Pt; out: Pt }[] {
   const n = f.pts.length, c = f.pts.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
   let m = mitres(f.pts, true);
   // (mitres turns right of the way the outline runs: outward for one winding, inward for the other)
-  if ((m[0][0] * (f.pts[0][0] - c[0]) + m[0][1] * (f.pts[0][1] - c[1])) < 0) m = m.map(([x, y]): Pt => [-x, -y]);
+  if (f.reach ? turning(f.pts) < 0 : (m[0][0] * (f.pts[0][0] - c[0]) + m[0][1] * (f.pts[0][1] - c[1])) < 0) m = m.map(([x, y]): Pt => [-x, -y]);
   return f.pts.map((p, i) => { const l = Math.hypot(m[i][0], m[i][1]) || 1; return { p, out: [m[i][0] / l, m[i][1] / l] as Pt }; });
 }
 
@@ -252,17 +256,17 @@ function blots(x: number, y: number, k = 0): number {
  * outermost's reach wandering along the foot by noise so the edge comes and goes rather than running as an even
  * halo; grime, with moss in the joint-wide ring at the foot in patches. Pushed onto the arrays of one mesh.
  */
-function ringFilm(line: { p: Pt; out: Pt }[], reach: number, h: number, pos: number[], col: number[], idx: number[]) {
-  const grime = new THREE.Color(FILM.grime), moss = new THREE.Color(FILM.moss), c = new THREE.Color();
-  const n = line.length, b = pos.length / 3, y = (h + 0.006) * M, R = FILM.rings.length;
+function ringFilm(line: { p: Pt; out: Pt }[], reach: number, h: number, pos: number[], col: number[], idx: number[], look: Pick<typeof FILM, 'grime' | 'moss' | 'alpha' | 'rings'>) {
+  const grime = new THREE.Color(look.grime), moss = new THREE.Color(look.moss), c = new THREE.Color();
+  const n = line.length, b = pos.length / 3, y = (h + 0.006) * M, R = look.rings.length;
   for (let i = 0; i < n; i++) {
     const { p, out } = line[i], wander = 0.55 + 0.9 * blots(p[0], p[1]), mossy = Math.max(0, blots(p[0], p[1], 1) * 1.8 - 0.7);
-    FILM.rings.forEach(([d, a], r) => {
+    look.rings.forEach(([d, a], r) => {
       // (the inner rings at fixed distances, the dark core never broken; the outer ones' reach wanders)
       const dd = d < 0 ? d : r < R - 2 ? d : d * reach * wander;
       pos.push((p[0] + out[0] * dd) * M, y, (p[1] + out[1] * dd) * M);
       c.copy(grime).lerp(moss, r === 1 ? mossy : mossy * 0.4);
-      col.push(c.r, c.g, c.b, a * FILM.alpha);
+      col.push(c.r, c.g, c.b, a * look.alpha);
     });
   }
   for (let i = 0; i < n; i++) {
@@ -282,8 +286,8 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
     const line = footLine(f);
     let area = 0;
     for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
-    const reach = Math.min(FILM.outMax, FILM.out * Math.min(1, 0.4 + 1.2 * Math.sqrt(Math.abs(area) / 2)) + 0.2 * Math.sqrt(Math.abs(area) / 2));
-    ringFilm(line, reach, f.h, pos, col, idx);
+    const reach = f.reach ?? Math.min(FILM.outMax, FILM.out * Math.min(1, 0.4 + 1.2 * Math.sqrt(Math.abs(area) / 2)) + 0.2 * Math.sqrt(Math.abs(area) / 2));
+    ringFilm(line, reach, f.h, pos, col, idx, f.reach ? FILM.root : FILM);
     if (f.lap !== false) tufts.push(...footTufts(line, true, f.h, FILM.tuftStep, FILM.tuft));
   }
   if (!idx.length) return { mesh: null, tufts };

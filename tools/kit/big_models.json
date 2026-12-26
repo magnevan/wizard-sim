@@ -26,6 +26,10 @@
     "lighthouse": "the user, 2026-12-26: \"the lighthouse in the opening is fine that it was a model\""
   },
   "not buildings": {
+    "tree-old": "the trunk and roots of an old tree",
+    "tree-old-split": "the split trunk and roots of an old tree, on its mound",
+    "tree-tall": "a tall bare tree trunk",
+    "root-arch": "a tree's root arching over a road",
     "armillary": "the court's great bronze instrument",
     "hanging-ring": "the armillary's loose outer ring",
     "battery-stack": "a smokestack",

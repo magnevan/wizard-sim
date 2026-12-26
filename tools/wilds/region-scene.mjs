@@ -208,7 +208,7 @@ function room(id, e, i) {
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
   if (spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== e && o.pts.some((p) => dist(p, c) < s.r + 3))) return null;
-  for (let a = 0; a < 12; a++) if (wetAt(c[0] + Math.cos(a / 1.91) * (s.r + 3), c[1] + Math.sin(a / 1.91) * (s.r + 3))) return null;
+  for (let x = -s.r - 8; x <= s.r + 8; x += 2) for (let y = -s.r - 8; y <= s.r + 8; y += 2) if (Math.hypot(x, y) <= s.r + 8 && wetAt(c[0] + x, c[1] + y)) return null; // (a stop's ground is dry: a stream through it would be cut in two)
   return s;
 }
 const slots = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((_, i) => ({ e, i }))).filter((q) => q.i % 3 === 0);
@@ -327,6 +327,17 @@ for (let q = flights.length - 1; q >= ramps.length; q--) {
   const side = (from, to) => { const g = new Set(); for (let u = from; u <= to; u++) for (let v = -2; v <= 2; v++) g.add(groundOf(on(u, v))); return g.size === 1 && [...g][0][0] === 'G'; };
   if (!side(...(t < 0 ? [-3, -1] : [1, 3])) || !side(...(t < 0 ? [1, 10] : [-10, -1]))) flights.splice(q, 1);
 }
+// ---- streams: none starts or stops in open country, and no two run side by side
+/** u from open ground within which that shows; u of a stream that may be missing (a ramp's foot, a ford); u of a stream by its spring, or beside the one it runs into, that are left alone. */
+const SHOWS = 18, DRY = 8, ENDS = 40;
+{
+  const lines = L.streams.map((s) => evenly(s.pts, 2).map(([x, y]) => { const [i, j] = cell(x, y), k = id(i, j); return { x, y, shows: inner(k) && x > x0 && y > y0 && x < x0 + W * G && y < y0 + H * G && openD[k] < SHOWS, water: [k, k - 1, k + 1, k - W - 1, k + W + 1].some((q) => kind[q] === 'W' || kind[q] === 'D') }; }));
+  for (const [n, line] of lines.entries()) {
+    for (let i = 0, dry = 0; i < line.length - ENDS / 2; i++) { dry = line[i].shows && !line[i].water ? dry + 1 : 0; if (dry * 2 > DRY) throw new Error(`a stream stops in the open at ${Math.round(line[i].x)}, ${Math.round(line[i].y)}`); }
+    for (const [m, other] of lines.entries()) if (m < n) { const beside = line.filter((p) => p.shows && p.water && other.some((q) => q.water && dist([p.x, p.y], [q.x, q.y]) < 14)); if (beside.length * 2 > ENDS) throw new Error(`two streams side by side at ${Math.round(beside[0].x)}, ${Math.round(beside[0].y)}`); }
+  }
+}
+
 const MAT = { G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'cobble', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1])) {

@@ -11,6 +11,8 @@ topic: Content pipeline
 
 **Checks.** Test wizards walk a road from end to end; here they would have to choose where to go. Instead a flood fill from the start has to reach every marker (`landFaults` in `sim/test/road-check.ts`). About one land in four has a good piece, and about half of those can be laid out. A failed one costs 5 s, a good one about 80 s.
 
+**Its streams.** A stop's ground and a village's are dry, so a stream through one was cut in two, and its ends lay in the open grass. Stops now keep clear of water altogether, and a land where a stream still stops within sight, or where two run side by side, is thrown away while it is laid out, which costs 4 s.
+
 **What it costs.** A file is about 7 MB, 0.45 MB on the wire, against 3 MB for a road. The sim's time per tick didn't change measurably with the size of the room.
 
 **Rejected.** Several rooms with loading between them: you would be sent through a gate at each border, which is the constraint this takes away. Laying each road on its own and joining them where they meet: crossings came out on different shelves.

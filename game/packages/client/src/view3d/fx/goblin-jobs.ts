@@ -14,7 +14,7 @@ import { hourK, type Batch, type RGB } from './standins-batch';
 
 const TAU = Math.PI * 2;
 const lin = (hex: string): RGB => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const HORN: RGB = lin('#ffae1a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#cf4f12'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
+const HORN: RGB = lin('#ffae1a'), HORN_PALE: RGB = lin('#ffd58a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#cf4f12'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
 const FLAME: RGB = lin('#ffc04a'), EMBER: RGB = lin('#ff6a1a');
 /** s the ring runs out over the ground once a horn has been heard, and how far, u. */
 const HEARD = { secs: 1.1, reach: 14 };
@@ -42,8 +42,8 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
         f.lights?.add(x, ground(x, y) + 2, y, new THREE.Color(...HORN), 0.6 + 0.9 * k, 5);
       } else if (b.ai[i] === AI.cooldown && age < HEARD.secs && b.slamX[i] > 0) {
         const p = age / HEARD.secs;
-        B.wave(B.tintBuf, x, y, 1 + HEARD.reach * p, 1.6, SOUND, 0.35 * (1 - p));
-        B.wave(B.tintBuf, x, y, 1 + HEARD.reach * p * 0.8, 1, SOUND, 0.18 * (1 - p));
+        B.wave(B.tintBuf, x, y, 1 + HEARD.reach * p, 0.6, SOUND, 0.15 * (1 - p));
+        B.wave(B.tintBuf, x, y, 1 + HEARD.reach * p * 0.8, 0.4, SOUND, 0.1 * (1 - p));
       }
     } else if (b.arch[i] === ARCH.bees) {
       const hive = hiveOf(w, i), out = hive ? smooth((hive.age + f.alpha) / 60 / HIVE.out) : 1, t = b.target[i];
@@ -60,13 +60,13 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
       // while it is beaten, a dial round it that fills up to the call, and a wave with each blow; a wide one once it has called
       const k = drumCall(w, i);
       if (beater(w, i) >= 0) {
-        B.circle(B.tintBuf, x, y, 1.45, 0.2, HORN_DARK, 0.3);
-        B.circle(B.tintBuf, x, y, 1.45, 0.14, HORN, 0.7 * (0.4 + 0.6 * hourK()), -Math.PI / 2, -Math.PI / 2 + TAU * k);
+        B.circle(B.tintBuf, x, y, 1.45, 0.1, HORN_DARK, 0.18);
+        B.circle(B.tintBuf, x, y, 1.45, 0.08, HORN_PALE, 0.5 * (0.4 + 0.6 * hourK()), -Math.PI / 2, -Math.PI / 2 + TAU * k);
         const p = ((b.grabHp[i] + f.alpha) / 60 / WAR_BEAT) % 1;
-        B.wave(B.tintBuf, x, y, 1.3 + p * (3 + 4 * k), 1, SOUND, (1 - p) ** 1.5 * (0.14 + 0.16 * k));
+        B.wave(B.tintBuf, x, y, 1.3 + p * (3 + 4 * k), 0.4, SOUND, Math.min(1, p * 8) * (1 - p) ** 1.5 * (0.12 + 0.12 * k));
       }
       const since = b.slamX[i] > 0 && b.ai[i] === AI.approach ? WAR_DRUM.rests - (b.aiT[i] - f.alpha) / 60 : Infinity;
-      if (since >= 0 && since < HEARD.secs) B.wave(B.tintBuf, x, y, 1 + HEARD.reach * (since / HEARD.secs), 1.6, SOUND, 0.35 * (1 - since / HEARD.secs));
+      if (since >= 0 && since < HEARD.secs) B.wave(B.tintBuf, x, y, 1 + HEARD.reach * (since / HEARD.secs), 0.6, SOUND, 0.15 * (1 - since / HEARD.secs));
     } else if (b.arch[i] === ARCH.drummer && drumming(w, i)) {
       // each beat goes out over the ground, and is gone by where it stops being heard
       for (let q = 0; q < 2; q++) {

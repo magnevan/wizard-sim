@@ -5,11 +5,12 @@
 //   --at <tick>        also print every body (place, health, state) at the start of this tick
 //   --leg <n>          which leg (match or room) to use for --at and --bench; the last by default (1 is the oldest)
 //   --against <file>   another player's report of the same match: where the two pages first differ
+//   --lands <folder>   where the report's random road lies as <id>.json; packages/client/public/lands by default, then the public game
 //   --bench <out.json> the leg as a bench, to watch it: npm run profile -- <out.json>
 // The file may be the .json.gz, its base64 (as a Drive download gives it), or plain JSON.
 // Replay on the commit the report names: a rule changed since plays out differently (it says when that is so).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -17,7 +18,7 @@ import { createServer } from 'vite';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
-const file = args.find((a, i) => !a.startsWith('--') && !['--at', '--leg', '--against', '--bench'].includes(args[i - 1]));
+const file = args.find((a, i) => !a.startsWith('--') && !['--at', '--leg', '--against', '--bench', '--lands'].includes(args[i - 1]));
 if (!file) { console.error('usage: npm run report -- <report.json.gz> [--text] [--at tick] [--leg n] [--against other] [--bench out.json]'); process.exit(2); }
 
 /** Reports come from strangers' machines: they are read as data, with a cap on what they unpack to. */
@@ -50,6 +51,7 @@ try {
     if (!same) console.log(`This checkout is ${head}, the report's build ${r.commit}. If the replay goes wrong, use that commit:\n  git worktree add ../report-${r.commit.replace(/\+.*/, '')} ${r.commit.replace(/\+.*/, '')}\n`);
     if (r.commit.includes('+')) console.log('That build had uncommitted changes, so no commit matches it exactly.\n');
     if (!r.log.legs.length) console.log('Nothing was played before the report.');
+    sim.useLands(landRoom);
     const legs = r.log.legs, pick = Number(opt('--leg') ?? legs.length) - 1;
     for (const [i, leg] of legs.entries()) {
       say(`## Leg ${i + 1} of ${legs.length}: ${leg.room}${leg.match ? `, match ${leg.match}` : ''}, ticks ${leg.first} to ${leg.first + leg.ticks}`);
@@ -65,6 +67,15 @@ try {
     if (at !== undefined && leg) await bodiesAt(leg, Number(at));
     if (opt('--against')) await against(leg, load(opt('--against')));
     if (opt('--bench') && leg) await bench(r, leg, opt('--bench'));
+  }
+
+  /** The room of a random road: they are in no build (scripts/deal-lands.mjs), and the public game drops its own at each publish. */
+  async function landRoom(id) {
+    const at = join(opt('--lands') ?? join(here, '../packages/client/public/lands'), `${id}.json`);
+    if (existsSync(at)) return JSON.parse(readFileSync(at, 'utf8')).room;
+    const got = await fetch(`https://magnevan.github.io/wizard-sim/lands/${id}.json`);
+    if (!got.ok) throw new Error(`the road ${id} is gone from the public game; give its file with --lands`);
+    return (await got.json()).room;
   }
 
   /** Prints what each step's events say, one line a tick. */

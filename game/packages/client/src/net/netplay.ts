@@ -40,7 +40,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, N_EL, cheatsOf, createWorld, loadRoom, partyOf, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatsOf, createWorld, loadRoom, onwardSeats, partyOf, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -443,7 +443,8 @@ export class NetPlay {
     if (this.state !== 'playing' || !s || !this.isHost) return false;
     const players = this.joinedPlayers.filter((_, p) => p === this.seat || !s.isOut(p));
     for (const m of this.lobbyRoom?.members ?? []) if (players.length < MAX_SEATS && !players.includes(m.id)) players.push(m.id);
-    const cheats = this.cheatsBySeat();
+    const cheats = this.cheatsBySeat(), { from, stay } = this.seatsNext();
+    if (party?.road) party = { ...party, road: onwardSeats(party.road, from.map((p, i) => (i < stay ? p : -1))) };
     const prev = this.match;
     this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
@@ -458,12 +459,18 @@ export class NetPlay {
 
   /** The cheats on now, for the next match's seats: they follow their players, who close up over the seats of any who left. */
   private cheatsBySeat(): CheatState | undefined {
-    const c = cheatsOf(this.world), s = this.session!;
+    const c = cheatsOf(this.world);
     if (!c) return undefined;
+    const { from } = this.seatsNext();
+    return { flags: from.map((p) => c.flags[p]), runes: from.flatMap((p) => c.runes.slice(p * N_EL, (p + 1) * N_EL)) };
+  }
+  /** Which of today's seats each of the next match's takes after, and how many of them are the same players. */
+  private seatsNext(): { from: number[]; stay: number } {
+    const s = this.session!;
     // 0: stays; 1: a seat nobody has had (a newcomer gets what was given to everyone); 2: left
     const rank = (p: number): number => (p >= this.players ? 1 : p === this.seat || !s.isOut(p) ? 0 : 2);
     const from = Array.from({ length: MAX_SEATS }, (_, p) => p).sort((p, q) => rank(p) - rank(q) || p - q);
-    return { flags: from.map((p) => c.flags[p]), runes: from.flatMap((p) => c.runes.slice(p * N_EL, (p + 1) * N_EL)) };
+    return { from, stay: from.filter((p) => rank(p) === 0).length };
   }
 
   // ---- for the Esc menu (menu.ts): the same lobby as the panel, as data ----

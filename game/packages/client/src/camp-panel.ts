@@ -4,7 +4,7 @@
  * whose frame and caps it wears.
  * why: design/2026-12-26-camp-by-hand
  */
-import { ATTUNES, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, cook, elementName, nightFire, nightPhase, nightTrouble, packHas, runeMax, settled, type World } from '@wizard-sim/sim';
+import { ATTUNES, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, TIRED_STATE, cook, elementName, nightFire, nightPhase, nightTrouble, packHas, runeMax, settled, tiredState, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 import { ICONS } from './pack-panel';
@@ -30,6 +30,7 @@ const CSS = `
 .cp .els { display: flex; gap: 3px; margin: 2px 0 6px 0; }
 .cp .el { position: relative; width: 52px; height: 50px; cursor: pointer; background: url(${hudUrl('cap')}) 0 0 / 100% 100%; }
 .cp .el:hover { filter: brightness(1.2); } .cp .el.mine { background-image: url(${hudUrl('cap-lit')}); }
+.cp .el.no { cursor: default; opacity: .5; }
 .cp .el img { left: 13px; top: 5px; width: 26px; height: 26px; }
 .cp .el i { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 700 13px/14px 'Palatino Linotype', Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
 .cp .el .hats { position: absolute; right: -4px; top: -8px; } .cp .el .hats svg { width: 24px; height: 24px; }
@@ -75,7 +76,7 @@ export class CampPanel {
       else if (Math.hypot(b.x[seat] - f.x, b.y[seat] - f.y) < NIGHT.setTo + 4 && (packHas(w, 'bell') || packHas(w, 'snare') || n.trap.some((v) => v))) show = 'set';
     }
     const party = Array.from({ length: MAX_SEATS }, (_, s) => (w.seats.active[s] ? `${n?.act[s]}.${n?.el[s]}.${n?.ready[s]}.${n?.sit[s]}` : '')).join();
-    const key = show && `${show}|${seat}|${party}|${n!.hold[seat]}|${packHas(w, 'bell')}|${packHas(w, 'snare')}|${packHas(w, 'provisions')}`;
+    const key = show && `${show}|${seat}|${party}|${n!.hold[seat]}|${packHas(w, 'bell')}|${packHas(w, 'snare')}|${packHas(w, 'provisions')}|${tiredState(w, seat)}`;
     if (key === this.drawn) return;
     this.drawn = key;
     this.root.hidden = !show;
@@ -99,22 +100,23 @@ export class CampPanel {
 
   /** What the evening can be spent on, and what everybody spends theirs on. */
   private fillEvening(w: World, seat: number): void {
-    const n = w.night!, seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]), food = packHas(w, 'provisions'), cooks = cook(w);
+    const n = w.night!, seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]), food = packHas(w, 'provisions'), cooks = cook(w), worn = tiredState(w, seat) === TIRED_STATE.exhausted;
     const hats = (does: (s: number) => boolean): HTMLElement => { const e = mk('div', 'hats'); e.innerHTML = seats.filter(does).map((s) => hat(TEAMS[s].main, TEAMS[s].deep)).join(''); return e; };
-    const row = (icon: string, title: string, line: string, act: number, say: number, can = true): HTMLElement => {
+    const row = (icon: string, title: string, line: string, act: number, say: number, able = true): HTMLElement => {
+      const can = able && !worn;
       const e = mk('div', `row${n.act[seat] === act ? ' mine' : ''}${can ? '' : ' no'}`, picture(icon), mk('div', '', mk('b', '', title), mk('p', '', line)), hats((s) => n.act[s] === act));
       return can ? this.pick(e, say) : e;
     };
-    const attune = mk('div', 'row plain', picture(STAR), mk('div', '', mk('b', '', 'Attune'), mk('p', '', 'One more rune')), mk('div'));
+    const attune = mk('div', `row plain${worn ? ' no' : ''}`, picture(STAR), mk('div', '', mk('b', '', 'Attune'), mk('p', '', 'One more rune')), mk('div'));
     const els = mk('div', 'els', ...ATTUNES.map((id) => {
-      const mine = n.act[seat] === CAMP_ACT.attune && n.el[seat] === id, img = mk('img'), e = mk('div', `el${mine ? ' mine' : ''}`, img, mk('i', '', String(runeMax(w, seat, id) + (mine ? 1 : 0))), hats((s) => n.act[s] === CAMP_ACT.attune && n.el[s] === id));
+      const mine = n.act[seat] === CAMP_ACT.attune && n.el[seat] === id, img = mk('img'), e = mk('div', `el${mine ? ' mine' : ''}${worn ? ' no' : ''}`, img, mk('i', '', String(runeMax(w, seat, id) + (mine ? 1 : 0))), hats((s) => n.act[s] === CAMP_ACT.attune && n.el[s] === id));
       img.src = hudUrl(elementName(id) as string); e.title = name(id);
-      return this.pick(e, CAMP_SAY.attune + id);
+      return worn ? e : this.pick(e, CAMP_SAY.attune + id);
     }));
     const does = (s: number): string => (!n.sit[s] ? 'Still up' : n.act[s] === CAMP_ACT.cook ? 'Cooks' : n.act[s] === CAMP_ACT.watch ? 'Keeps watch' : n.act[s] === CAMP_ACT.attune ? `Attunes to ${name(n.el[s])}` : 'Resting');
     const party = mk('div', 'party', ...seats.map((s) => { const h = mk('div'); h.innerHTML = hat(TEAMS[s].main, TEAMS[s].deep); return mk('div', 'who', h, mk('b', '', s === seat ? 'You' : TEAMS[s].name), mk('span', '', does(s)), mk('div', 'z', settled(w, s) ? 'Ready' : '')); }));
     this.root.replaceChildren(
-      mk('h1', '', 'By the fire'), mk('h2', '', 'Main action'),
+      mk('h1', '', 'By the fire'), mk('h2', '', worn ? 'Too exhausted for more than sleep' : 'Main action'),
       row(POT, 'Cook', cooks >= 0 && cooks !== seat ? 'Supper is on the fire' : `More health for all. Provisions: ${food}`, CAMP_ACT.cook, CAMP_SAY.cook, cooks === seat || (cooks < 0 && food > 0)),
       row(EYE, 'Keep watch', 'See them coming, a few at a time', CAMP_ACT.watch, CAMP_SAY.watch),
       attune, els, party, this.pick(mk('div', `sleep${settled(w, seat) ? ' mine' : ''}`, settled(w, seat) ? 'Ready to sleep' : 'Sleep'), CAMP_SAY.sleep));

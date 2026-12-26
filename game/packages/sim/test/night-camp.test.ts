@@ -1,6 +1,6 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
-import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, trapAt, TRAPS, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, type PlayerInput, type Room, type World } from '../src';
 import { wayTo } from '../src/nav';
 import { TRIP } from '../src/trip';
 import { dealt } from '../src/trip-stops';
@@ -263,6 +263,24 @@ describe('the night', () => {
     expect(foes(w).length).toBe(came - NIGHT.fewer);
   });
 
+  it('has only sleep for the exhausted, and rests whoever kept watch by half', () => {
+    const w = camp(2); w.tired!.k[0] = 1; w.tired!.k[1] = 0.8;
+    does(w, 0, CAMP_SAY.cook); does(w, 0, CAMP_SAY.attune + EL.fire); does(w, 1, CAMP_SAY.watch);
+    expect([w.night!.act[0], w.night!.act[1]]).toEqual([CAMP_ACT.none, CAMP_ACT.watch]);
+    sleep(w); kill(w); go(w, T(NIGHT.rest) + 5); kill(w); go(w, DAWN); // (with a watch they come in two lots)
+    expect(nightPhase(w)).toBe(NIGHT_PHASE.morning);
+    expect([w.tired!.k[0], w.tired!.k[1]]).toEqual([0, expect.closeTo(0.8 * (1 - TIRED.watch), 2)]);
+  });
+
+  it('takes a rune attuned to only once, and leaves only sleep, when its night is lost exhausted', () => {
+    const w = camp(1), b = w.bodies, had = runeMax(w, 0, EL.cold);
+    does(w, 0, CAMP_SAY.attune + EL.cold); sleep(w, 1);
+    w.night!.gift.fill(0); w.tired!.k[0] = 1; // (as becoming exhausted does)
+    for (let t = 0; t < T(5) && nightPhase(w) === NIGHT_PHASE.fight; t++) { b.hp[0] = Math.min(0, b.hp[0]); w.wilds!.falls.fill(3); go(w, 1); }
+    expect([nightPhase(w), runeMax(w, 0, EL.cold)]).toEqual([NIGHT_PHASE.lit, had]);
+    expect(w.night!.act[0]).toBe(CAMP_ACT.none);
+  });
+
   it('is the same night again after a rollback', () => {
     const w = camp(2);
     say(w, 0, CAMP_SAY.bell); click(w, 0, 0, 7); expect(trapAt(w, 0)?.bell).toBe(true);
@@ -292,8 +310,10 @@ describe('the night', () => {
   it('is packed up once everybody has left it, and the next can be made, with a day of its own before it', () => {
     const w = camp(2), f = nightFire(w)!, start = [packHas(w, 'bell'), packHas(w, 'snare')];
     lay(w, 0, HOLD.bell, { x: f.x + 10, y: f.y }); lay(w, 1, HOLD.snare, { x: f.x, y: f.y + 10 }); w.pack!.n[2]--; w.pack!.n[3]--;
+    w.tired!.k.fill(0.7);
     sleep(w); w.night!.sprung[1] = 1; kill(w); go(w, DAWN);
     expect(nightPhase(w)).toBe(NIGHT_PHASE.morning);
+    expect([...w.tired!.k.slice(0, 2)]).toEqual([0, 0]); // (slept off)
     expect([packHas(w, 'bell'), packHas(w, 'snare')]).toEqual([start[0], start[1] - 1]); // (the snare that held somebody is done for)
     say(w, 0);
     expect(w.night!.state[NS.no]).toBe(CAMP_NO.slept);

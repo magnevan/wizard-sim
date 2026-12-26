@@ -24,6 +24,7 @@ import type { InlaySpec } from '../art/inlay';
 import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
+import { WARM_CODE } from './fx/added';
 import { growthOf } from './fx/ward-arc';
 import type { BodyFx } from './fx/infusion';
 import type { Limb } from './body-pick';
@@ -273,6 +274,11 @@ export class Bodies3D {
       for (let o: THREE.Object3D | null = mesh; on && o && o !== inst.root; o = o.parent) on = o.visible;
       if (on) yield { mesh, spec, code };
     }
+  }
+
+  /** Every part that can bear them, on the wardrobe's wizard: what fx/added.ts gets ready behind the loading screen. */
+  *wardrobeBearers(): Generator<{ mesh: THREE.Mesh; spec: InlaySpec; code: number }> {
+    for (const { bearers } of this.wardrobe) for (const { mesh, spec } of bearers) yield { mesh, spec, code: WARM_CODE };
   }
 
   /** Posed socket in scene space. Spell casts keep their independent palm origin. */

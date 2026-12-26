@@ -32,6 +32,8 @@ export interface InlaySpec {
   end?: { dir: [number, number, number]; from: number };
   /** The wizard's guard rather than its weapon: which of the wizard's two numbers it reads. */
   guard?: boolean;
+  /** Two or more elements share it by blade, fanned out from the stalk, not along a line (INLAY 2's own rule, below). */
+  fan?: boolean;
 }
 
 /** The element-bearing parts, by object name (wizard-arms.glb and the wizard's own guards). */
@@ -49,7 +51,7 @@ const PARTS: readonly [RegExp, InlaySpec][] = [
   [/^ember/, { kind: KIND.cracks, cells: 4, along: [1, 0.4, 0], span: 0.8, guard: true }],
   [/^prism/, { kind: KIND.rim, cells: 3.6, along: [1, 0.3, 0], span: 0.7, guard: true }],
   [/^(spark prong|tide nozzle)/, { kind: KIND.rim, cells: 7, along: [1, 0, 0], span: 0.6, guard: true }],
-  [/^leaf core/, { kind: KIND.veins, cells: 4, along: [1, 0.25, 0], span: 0.8, guard: true }],
+  [/^leaf core/, { fan: true, kind: KIND.veins, cells: 4, along: [1, 0.25, 0], span: 0.8, guard: true }],
 ];
 export const inlaySpec = (names: readonly string[]): InlaySpec | undefined => PARTS.find(([re]) => names.some((n) => re.test(n)))?.[1];
 
@@ -127,7 +129,7 @@ void inlGlow(int el, float core, float halo, float all, float piece, vec3 q, flo
   } else if (el == 5) { // lightning: it jumps from crack to crack, white in violet, over stone gone dark
     float beat = floor(t * 9.0), at = vnoise3(q * 0.8 + vec3(beat * 3.7, beat * 1.9, 0.0)), on = 0.55 + 1.7 * smoothstep(0.45, 0.7, at) * (1.0 - 0.6 * fract(t * 9.0));
     light = (pow(core, 3.0) * vec3(1.6, 1.4, 2.4) + core * vec3(0.4, 0.14, 1.9) + halo * halo * vec3(0.2, 0.07, 0.8)) * on;
-    stain = vec4(mix(vec3(0.17, 0.13, 0.33), vec3(0.4, 0.25, 0.9), halo), 0.78 * max(all, halo));
+    stain = vec4(mix(vec3(0.12, 0.11, 0.27), vec3(0.3, 0.24, 0.72), halo), 0.78 * max(all, halo));
   } else if (el == 11) { // steam: scalded pale, the heat white in its cracks
     float puff = smoothstep(0.25, 0.8, slow);
     light = core * vec3(1.2, 1.15, 1.1) * (0.5 + 0.8 * puff) + all * vec3(0.1, 0.1, 0.1) * puff;

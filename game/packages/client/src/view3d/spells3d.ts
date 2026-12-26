@@ -94,6 +94,8 @@ export interface SpellFrame {
   warded?: readonly Warded[];
   guardAt?: Bodies3D['guardAt'];
   bearersOf?: Bodies3D['bearersOf'];
+  /** Every part that can bear added elements, for the rehearsal to get ready. */
+  wardrobeBearers?: Bodies3D['wardrobeBearers'];
   weaponAt?: Bodies3D['weaponAt'];
   weaponBase?: Bodies3D['weaponBase'];
   staffTip?: (i: number) => THREE.Vector3 | null;
@@ -349,7 +351,6 @@ export class Spells3D {
   private drawn = 0;
   /** An effect that is rarely there is in the scene only while it draws, or every frame walks it (check:frame-cost); it stays until its shaders have compiled. */
   private keep(o: THREE.Object3D, on: boolean): void {
-    this.drawn = this.stage.busy ? 0 : this.drawn + 1;
     if (on && !o.parent) this.stage.scene.add(o); else if (!on && o.parent && this.drawn > 2) o.removeFromParent();
   }
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */
@@ -462,10 +463,11 @@ export class Spells3D {
     // once the loading screen's shaders are compiled and settled, the rehearsal's world is drawn in place of the game's
     if (!this.rehearsed && this.stage.hold && !this.stage.busy && this.grid) { this.rehearsed = true; this.rehearsal = new Rehearsal(); this.rehearsalFrames = 0; }
     if (this.rehearsal && loadTiming.open?.now.stage === 'rehearsal') loadTiming.count(this.rehearsal.at, this.rehearsal.ticks, 'ticks', this.rehearsal.casting);
-    if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; o = { cam: o.cam }; }
+    if (this.rehearsal?.advance((x) => this.shownStep(x))) { w = this.rehearsal.world; t = w.clock[0] / 60; const ready = o.wardrobeBearers; o = { cam: o.cam, bearersOf: function* (i) { if (!i && ready) yield* ready(); } }; }
     else if (this.rehearsal) {
       loadTiming.note('rehearsal', `${this.rehearsal.ticks} ticks, ${this.rehearsalFrames} frames`);
       this.rehearsal = null; this.litDrawn.clear(); this.reset(); }
+    this.drawn = this.stage.busy ? 0 : this.drawn + 1;
     w = this.statusView(w, t);
     this.lightRoot.position.set(sceneX(0), 0, sceneZ(0));
     if (o.cam) this.syncCam(o.cam);

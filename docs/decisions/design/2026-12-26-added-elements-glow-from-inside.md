@@ -14,12 +14,12 @@ topic: Visuals and deaths
 - On **healing hands** and the **whip's** lash, which have no solid part, the elements burn on the palms and along the lash; the end of the lash by the hand stays lightning.
 - A **glyph's** figure stays the leading element's. The frame round it (or a line glyph's rails) is shared among the added ones, and each lets its own effect rise from its part.
 
-This second build is waiting for the user's verdict.
+The user approved this second build: "Looks more or less correct, we can ship it" (2026-12-26).
 
 **Why.** Every element can be told apart from the game's height, which thin glowing cracks and a small rune could not do.
 
 **Turned down:** thin glowing cracks with a round Arcane seal (the first build, above); the whole surface becoming the added element, with nothing left of the lead's; streams of each element circling the thing (lively, but busy with four wizards).
 
-**What it costs.** One draw for all the gas and one for the bolts, only while somebody carries an added element; the gas is marched per pixel, so its cost grows with how much of the screen the things cover. Not timed on a graphics card yet. Earth on a leaf or on healing hands has no gas of its own and shows least.
+**What it costs.** One draw for all the gas and one for the bolts, only while somebody carries an added element; the gas is marched per pixel, so its cost grows with how much of the screen the things cover. The bench is `game/bench/four-glows.json` (four wizards with weapons and shields that carry two or three elements). Earth on a leaf has no gas of its own and shows least.
 
 **Not covered:** a shield wall still shows two added elements at most.

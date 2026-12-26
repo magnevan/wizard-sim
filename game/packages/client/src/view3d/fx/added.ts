@@ -35,20 +35,22 @@ const DRIFT: Readonly<Record<number, number>> = { [EL.fire]: 0.6, [EL.steam]: 0.
 /** How far (u) the gas stands off the part at most. */
 const CLING = 0.13;
 
-/** A part's distance field: cells a side, parts held, the furthest distance kept (model units), and the surface points it is made from. */
+/** A part's distance field: cells a side, parts held, the furthest distance kept (u), and the surface points it is made from. */
 const CELLS = 18, SHAPES = 24, FAR = 0.5, POINTS = 420;
 
 /** A solid part hides the gas behind it; glass (Prism) doesn't, so it says itself where it is; a strand is a plain capsule. */
 const KIND = { solid: 0, glass: 1, strand: 2 } as const;
+/** What a warm-up shows on every part: one element of gas and one of bolts. */
+export const WARM_CODE = EL.fire | (EL.lightning << 4);
 
 const VERT = /* glsl */ `
-in vec4 aMid, aAxisX, aAxisY, aHalf, aShare, aKind;   // middle + seed; axes (their w: its field's slot, its KIND); half sizes + scale; share = dot(p, xyz) + w; element, first, last share, drift
+in vec4 aMid, aAxisX, aAxisY, aHalf, aShare, aKind;   // middle + seed; axes (their w: its field's slot, its KIND); half sizes + how much bigger than when its field was made; share = dot(p, xyz) + w, or the fan's foot (see fan()); element, first, last share, drift
 out vec3 vWorld; flat out vec4 vMid, vHalf, vShare, vKind; flat out vec3 vX, vY, vC, vH; flat out vec2 vSlot;
 void main() {
   vMid = aMid; vHalf = aHalf; vShare = aShare; vKind = aKind; vX = aAxisX.xyz; vY = aAxisY.xyz; vSlot = vec2(aAxisX.w, aAxisY.w);
   vec3 z = cross(vX, vY), h = abs(vX) * aHalf.x + abs(vY) * aHalf.y + abs(z) * aHalf.z + ${CLING.toFixed(2)};
   float up = max(aKind.w, 0.0), down = max(-aKind.w, 0.0);
-  vC = aMid.xyz + vec3(0.0, 0.5 * (up - down), 0.0); vH = h + vec3(0.05, 0.5 * (up + down), 0.05);
+  vC = aMid.xyz + vec3(0.0, 0.5 * (up - down), 0.0); vH = h + vec3(0.12, 0.5 * (up + down) + 0.07, 0.12);
   vWorld = vC + position * vH;
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
@@ -66,18 +68,26 @@ out vec4 fxColor;
 float body(vec3 p) {
   p -= vMid.xyz;
   if (vSlot.y == ${KIND.strand}.0) { float l = dot(p, vX); return length(p - vX * clamp(l, -vHalf.x, vHalf.x)) - vHalf.y; }
-  vec3 q = vec3(dot(p, vX), dot(p, vY), dot(p, cross(vX, vY))), h = vHalf.xyz + ${CLING.toFixed(2)}, g = clamp(q, -h, h);
+  vec3 q = vec3(dot(p, vX), dot(p, vY), dot(p, cross(vX, vY))), h = vHalf.xyz + ${CLING.toFixed(2)} * vHalf.w, g = clamp(q, -h, h);
   vec3 c = (g / h * 0.5 + 0.5) * ${CELLS - 1}.0 + 0.5;
-  return texture(uShapes, vec3(c.xy, c.z + vSlot.x * ${CELLS}.0) / vec3(${CELLS}.0, ${CELLS}.0, ${CELLS * SHAPES}.0)).r * ${FAR.toFixed(1)} * vHalf.w + distance(q, g);
+  return textureLod(uShapes, vec3(c.xy, c.z + vSlot.x * ${CELLS}.0) / vec3(${CELLS}.0, ${CELLS}.0, ${CELLS * SHAPES}.0), 0.0).r * ${FAR.toFixed(1)} * vHalf.w + distance(q, g);
+}
+// which share of the part o is at (inlay.ts): along a line, or on the leaf by blade, fanned out from its stalk
+float shareOf(vec3 o) {
+  if (vShare.w < 90.0) return dot(o, vShare.xyz) + vShare.w;
+  o -= vMid.xyz;
+  return 1.5 + atan(dot(o, vX) + vShare.x, max(vShare.z, dot(o, vY) + vShare.y)) / 0.45;
 }
 // how thick the gas is at p (0..1 before the noise), how far it has been carried off the part (0..1), and how far the nearest is
 vec3 off(vec3 p) {
   vec3 best = vec3(0.0, 0.0, 9.0);
   // tongues: some places throw it far, others hardly
+  // it sways a little, so what hangs or rises off a straight end isn't cut straight itself
+  p.xz += 0.05 * sin(vec2(p.y, p.y + 1.7) * 9.0 + p.zx * 8.0 + uClock * vec2(1.7, 1.3) + vMid.w);
   float reach = 0.35 + 1.1 * vnoise3(vec3(p.x * 3.4, uClock * 1.6 + vMid.w, p.z * 3.4 + p.x));
   for (int k = 0; k < 4; k++) {
     float l = float(k) / 3.0; vec3 o = p - vec3(0.0, vKind.w * l, 0.0);
-    float d = body(o), s = dot(o, vShare.xyz) + vShare.w;
+    float d = body(o), s = shareOf(o);
     float mine = smoothstep(vKind.y - 0.12, vKind.y + 0.12, s + step(vKind.y, 0.0)) * smoothstep(vKind.z + 0.12, vKind.z - 0.12, s);
     best.z = min(best.z, d);
     float v = max(0.0, 1.0 - d / (${CLING.toFixed(2)} * (1.0 - 0.35 * l))) * max(0.0, 1.0 - 0.8 * l / reach) * mine;
@@ -90,6 +100,13 @@ void main() {
   int el = int(vKind.x + 0.5);
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   float tIn = boxEntry(ro, rd, vC - vH, vC + vH), tEnd = sceneDist(rd), tOut = min(length(vWorld - ro), tEnd);
+  if (vShare.w < 90.0 && vSlot.y != ${KIND.strand}.0) {
+    // only the stretch of the ray that can hold this element's share of the part, however far its gas is carried
+    float at = dot(ro, vShare.xyz) + vShare.w, by = dot(rd, vShare.xyz), far = vKind.w * vShare.y, room = 0.13 + 0.08 * length(vShare.xyz);
+    float lo = vKind.y - room + min(far, 0.0), hi = vKind.z + room + max(far, 0.0);
+    if (abs(by) > 1e-4) { float a = (lo - at) / by, b = (hi - at) / by; tIn = max(tIn, min(a, b)); tOut = min(tOut, max(a, b)); }
+    else if (at < lo || at > hi) discard;
+  }
   if (tOut <= tIn) discard;
   float jit = marchJitter(), t = tIn + jit * ${STEP}, dt = ${STEP}, acc = 0.0;
   // each element's own grain: how fine, how drawn out along its way, how fast it goes, how thick, how hard its edge
@@ -101,7 +118,7 @@ void main() {
   // before the part itself it is thin, so the part keeps showing: it burns off the edges and out behind
   bool face = vSlot.y != ${KIND.strand}.0 && body(ro + rd * tEnd) < 0.07;
   if (vSlot.y == ${KIND.glass}.0) for (float s = tIn, k = 0.0; k < 10.0 && s < tOut && !face; k++) { float d = body(ro + rd * s); face = d < 0.03; s += max(d, 0.03); }
-  if (face) { fill -= 0.5; thick *= 0.4; }
+  if (face) { fill -= vSlot.y == ${KIND.glass}.0 ? 0.62 : 0.5; thick *= 0.4; }
   vec3 col = vec3(0.0);
   for (int k = 0; k < ${STEPS}; k++) {
     if (t > tOut) break;
@@ -135,6 +152,8 @@ void main() {
 }`;
 
 const ATTRS = ['aMid', 'aAxisX', 'aAxisY', 'aHalf', 'aShare', 'aKind'] as const;
+/** A part's place in the texture, and the size it was drawn at when its field was made. */
+interface Shape { slot: number; scale: THREE.Vector3 }
 const m = new THREE.Matrix4(), inv = new THREE.Matrix4(), at = new THREE.Vector3(), size = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3(), way = new THREE.Vector3(), mid = new THREE.Vector3(), half = new THREE.Vector3();
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), out = new THREE.Vector3();
 
@@ -149,7 +168,7 @@ export class AddedFx {
   private readonly bolts = new BoltBatch();
   private readonly clock = { value: 0 };
   private readonly shapes = new THREE.Data3DTexture(new Uint8Array(CELLS ** 3 * SHAPES), CELLS, CELLS, CELLS * SHAPES);
-  private readonly slots = new Map<THREE.BufferGeometry, number>();
+  private readonly shapeBy = new Map<THREE.BufferGeometry, Shape>();
   private n = 0;
 
   constructor() {
@@ -210,66 +229,80 @@ export class AddedFx {
       const far = mid.getComponent(a) * d + half.getComponent(a), h = (far - spec.end.from) / 2;
       mid.setComponent(a, (far - h) * d); half.setComponent(a, h);
     }
-    at.copy(mid).applyMatrix4(m); size.copy(half).multiplyScalar(scale.x);
+    const shape = this.shapeOf(g, spec), grown = scale.x / shape.scale.x;
+    at.copy(mid).applyMatrix4(m); size.set(half.x * Math.abs(scale.x), half.y * Math.abs(scale.y), half.z * Math.abs(scale.z));
     X.set(1, 0, 0).applyQuaternion(quat); Y.set(0, 1, 0).applyQuaternion(quat);
-    // the share along the part (inlay.ts), as a plane in the effects' space
+    // the share along the part (inlay.ts), as a plane in the effects' space; the leaf's fan as its foot from the part's middle
     way.set(...spec.along).normalize();
     const n = els.length, e = inv.elements, k = n / spec.span, w = way.x, u = way.y, v = way.z, o = spec.mid ?? [0, 0, 0];
     const sx = (e[0] * w + e[1] * u + e[2] * v) * k, sy = (e[4] * w + e[5] * u + e[6] * v) * k, sz = (e[8] * w + e[9] * u + e[10] * v) * k;
     const s0 = ((e[12] - o[0]) * w + (e[13] - o[1]) * u + (e[14] - o[2]) * v) * k + n / 2;
-    const seed = 3.7 * seat + (spec.guard ? 1.3 : 0);
-    const slot = this.shapeOf(g, spec, scale.x);
+    const seed = 3.7 * seat + (spec.guard ? 1.3 : 0), fan = !!spec.fan, footX = mid.x * scale.x, footY = (mid.y + 0.5) * scale.y;
+    // of a point on the part (model space)
+    const share = (p: THREE.Vector3) => (fan ? 1.5 + Math.atan2(p.x, Math.max(0.05, p.y + 0.5)) / 0.45 : ((p.x - o[0]) * w + (p.y - o[1]) * u + (p.z - o[2]) * v) * k + n / 2);
     els.forEach((el, j) => {
       const lo = j ? j : -99, hi = j < n - 1 ? j + 1 : 99;
-      if (el === EL.lightning) { this.jump(g, seed, t, (x, y, z) => { const s = x * sx + y * sy + z * sz + s0; return s >= lo && s < hi; }, spec); return; }
+      if (el === EL.lightning) { this.jump(g, seed, t, (p) => { const s = share(p); return s >= lo && s < hi; }, spec); return; }
       const drift = DRIFT[el];
       if (drift === undefined || this.n >= MAX) return;
       const q = this.n++, d = this.data;
-      d.aMid.setXYZW(q, at.x, at.y, at.z, seed); d.aAxisX.setXYZW(q, X.x, X.y, X.z, slot); d.aAxisY.setXYZW(q, Y.x, Y.y, Y.z, (mesh.material as THREE.Material).userData?.guardGlass ? KIND.glass : KIND.solid);
-      d.aHalf.setXYZW(q, size.x, size.y, size.z, scale.x);
-      d.aShare.setXYZW(q, sx, sy, sz, s0); d.aKind.setXYZW(q, el, lo, hi, drift);
+      d.aMid.setXYZW(q, at.x, at.y, at.z, seed); d.aAxisX.setXYZW(q, X.x, X.y, X.z, shape.slot); d.aAxisY.setXYZW(q, Y.x, Y.y, Y.z, (mesh.material as THREE.Material).userData?.guardGlass ? KIND.glass : KIND.solid);
+      d.aHalf.setXYZW(q, size.x, size.y, size.z, grown);
+      if (fan) d.aShare.setXYZW(q, footX, footY, 0.05 * scale.x, 99); else d.aShare.setXYZW(q, sx, sy, sz, s0); d.aKind.setXYZW(q, el, lo, hi, drift);
     });
   }
 
-  /** The part's distance field (its slot in the texture), made the first time it is seen, of points strewn evenly over its surface. */
-  private shapeOf(g: THREE.BufferGeometry, spec: InlaySpec, k: number): number {
-    const had = this.slots.get(g);
-    if (had !== undefined) return had;
-    const slot = this.slots.size % SHAPES, pos = g.getAttribute('position'), idx = g.index, n = (idx ? idx.count : pos.count) / 3, end = spec.end;
-    const tri = (j: number) => [0, 1, 2].map((c) => new THREE.Vector3().fromBufferAttribute(pos, idx ? idx.getX(3 * j + c) : 3 * j + c));
-    const upTo: number[] = [], pts: THREE.Vector3[] = [];
-    let area = 0;
-    for (let j = 0; j < n; j++) { const [a, b, c] = tri(j); area += b.sub(a).cross(c.sub(a)).length() / 2; upTo.push(area); }
-    for (let j = 0, r = 0; pts.length < POINTS && j < POINTS * 4; j++) {
-      const want = ((j * 0.61803399) % 1) * area, u = hash(j + 0.5), v = hash(j + 91.7), f = Math.sqrt(u);
+  /**
+   * The part's distance field, made the first time it is seen (behind the loading screen for the wizards' own: WARM_CODE), of
+   * points strewn evenly over its surface. It is made as the part is drawn, whatever its scale on each axis.
+   */
+  private shapeOf(g: THREE.BufferGeometry, spec: InlaySpec): Shape {
+    const had = this.shapeBy.get(g);
+    if (had) return had;
+    let slot = this.shapeBy.size;
+    if (slot >= SHAPES) { const [old, { slot: its }] = this.shapeBy.entries().next().value!; this.shapeBy.delete(old); slot = its; }
+    const pos = g.getAttribute('position'), idx = g.index, corners = idx ? idx.count : pos.count, n = Math.floor(corners / 3), end = spec.end;
+    const at3 = new Float32Array(corners * 3), upTo = new Float32Array(n), xs = new Float32Array(POINTS), ys = new Float32Array(POINTS), zs = new Float32Array(POINTS);
+    for (let c = 0; c < corners; c++) { const i = idx ? idx.getX(c) : c; at3[3 * c] = pos.getX(i) * scale.x; at3[3 * c + 1] = pos.getY(i) * scale.y; at3[3 * c + 2] = pos.getZ(i) * scale.z; }
+    let area = 0, kept = 0, tried = 0;
+    for (let j = 0, o = 0; j < n; j++, o += 9) {
+      const ax = at3[o + 3] - at3[o], ay = at3[o + 4] - at3[o + 1], az = at3[o + 5] - at3[o + 2], bx = at3[o + 6] - at3[o], by = at3[o + 7] - at3[o + 1], bz = at3[o + 8] - at3[o + 2];
+      upTo[j] = area += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+    }
+    for (; kept < POINTS && tried < POINTS * 4; tried++) {
+      const want = ((tried * 0.61803399) % 1) * area, u = Math.sqrt(hash(tried + 0.5)), v = hash(tried + 91.7);
       let lo = 0, hi = n - 1;
-      while (lo < hi) { r = (lo + hi) >> 1; if (upTo[r] < want) lo = r + 1; else hi = r; }
-      const [a, b, c] = tri(lo), p = a.multiplyScalar(1 - f).addScaledVector(b, f * (1 - v)).addScaledVector(c, f * v);
-      if (!end || p.x * end.dir[0] + p.y * end.dir[1] + p.z * end.dir[2] > end.from) pts.push(p);
+      while (lo < hi) { const r = (lo + hi) >> 1; if (upTo[r] < want) lo = r + 1; else hi = r; }
+      const on = (a: number) => at3[9 * lo + a] * (1 - u) + at3[9 * lo + 3 + a] * u * (1 - v) + at3[9 * lo + 6 + a] * u * v;
+      const x = on(0), y = on(1), z = on(2);
+      if (end && (x / scale.x) * end.dir[0] + (y / scale.y) * end.dir[1] + (z / scale.z) * end.dir[2] <= end.from) continue;
+      xs[kept] = x; ys[kept] = y; zs[kept++] = z;
     }
     // (half the gap between two points comes off, so the field is whole)
-    const data = this.shapes.image.data as Uint8Array, gap = 0.5 * Math.sqrt(area / Math.max(1, pts.length)), pad = CLING / k, last = CELLS - 1;
+    const data = this.shapes.image.data as Uint8Array, gap = 0.5 * Math.sqrt((area * kept) / Math.max(1, tried) / Math.max(1, kept)), last = CELLS - 1;
+    const cell = (c: number, a: 'x' | 'y' | 'z') => mid[a] * scale[a] + ((2 * c) / last - 1) * (half[a] * Math.abs(scale[a]) + CLING);
     for (let z = 0, o = slot * CELLS ** 3; z < CELLS; z++) for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++, o++) {
-      const X0 = mid.x + (2 * x / last - 1) * (half.x + pad), Y0 = mid.y + (2 * y / last - 1) * (half.y + pad), Z0 = mid.z + (2 * z / last - 1) * (half.z + pad);
+      const px = cell(x, 'x'), py = cell(y, 'y'), pz = cell(z, 'z');
       let near = 1e9;
-      for (const p of pts) { const d = (p.x - X0) ** 2 + (p.y - Y0) ** 2 + (p.z - Z0) ** 2; if (d < near) near = d; }
+      for (let i = 0; i < kept; i++) { const dx = xs[i] - px, dy = ys[i] - py, dz = zs[i] - pz, d = dx * dx + dy * dy + dz * dz; if (d < near) near = d; }
       data[o] = 255 * Math.min(1, Math.max(0, Math.sqrt(near) - gap) / FAR);
     }
     this.shapes.needsUpdate = true;
-    this.slots.set(g, slot);
-    return slot;
+    const shape = { slot, scale: scale.clone() };
+    this.shapeBy.set(g, shape);
+    return shape;
   }
 
   /** Lightning's bolts from one place on the part to another, over what lies between. */
-  private jump(g: THREE.BufferGeometry, seed: number, t: number, mine: (x: number, y: number, z: number) => boolean, spec: InlaySpec): void {
+  private jump(g: THREE.BufferGeometry, seed: number, t: number, mine: (p: THREE.Vector3) => boolean, spec: InlaySpec): void {
     const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
     const spot = (h: number): V3 | null => {
       for (let a = 0; a < 6; a++) {
         const i = Math.floor(hash(h + a * 7.13) * pos.count) % pos.count;
         way.fromBufferAttribute(pos, i);
         if (spec.end && way.x * spec.end.dir[0] + way.y * spec.end.dir[1] + way.z * spec.end.dir[2] < spec.end.from) continue;
+        if (!mine(way)) continue;
         way.applyMatrix4(m);
-        if (!mine(way.x, way.y, way.z)) continue;
         if (nor) way.addScaledVector(out.fromBufferAttribute(nor, i).applyQuaternion(quat), BOLTS.off);
         return [way.x, way.y, way.z];
       }

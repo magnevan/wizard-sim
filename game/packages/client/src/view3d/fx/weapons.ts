@@ -438,7 +438,7 @@ export class WeaponFx {
           const pos =
             mesh instanceof SkinnedMesh ? mesh.skeleton.getBoneByName(name)?.getWorldPosition(new Vector3()) : null;
           const c: Point = pos ? [simX(pos.x), pos.y, simY(pos.z)] : hand;
-palmGlow(b, f, c, t);
+          palmGlow(b, f, c, t);
           // the added ones take a hand each, one alone both
           const added = addedEls(el, extrasOf(s.weaponEls, i, el)), right = name === 'RightHand' ? 1 : 0;
           added.forEach((id, k) => {

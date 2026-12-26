@@ -50,4 +50,14 @@ describe('added elements', () => {
     expect(kind.getZ(0)).toBe(1); expect(kind.getY(1)).toBe(1);
     fx.dispose();
   });
+  it('fits a part drawn at a different scale on each axis, and keeps to it as it grows', () => {
+    const fx = new AddedFx(), mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+    const half = (fx.group.children[0] as THREE.Mesh).geometry.getAttribute('aHalf');
+    const bears = (i: number): Bearer[] => (i ? [] : [{ mesh, spec: inlaySpec(['ember'])!, code: packInlay(EL.earth, [EL.fire]) }]);
+    mesh.scale.set(0.8, 0.8, 0.5); fx.update(0, bears);
+    [0.4, 0.4, 0.25, 1].forEach((v, k) => expect(half.getComponent(0, k)).toBeCloseTo(v));
+    mesh.scale.multiplyScalar(1.5); fx.update(1, bears);
+    [0.6, 0.6, 0.375, 1.5].forEach((v, k) => expect(half.getComponent(0, k)).toBeCloseTo(v));
+    fx.dispose();
+  });
 });

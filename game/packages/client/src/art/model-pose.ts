@@ -500,7 +500,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
     if (!mesh.isMesh) return;
     const src = mesh.material as THREE.MeshStandardMaterial;
     const spec = inlaySpec(partName(o).split('|').map((n) => n.replace(/_/g, ' ')));
-    if (spec) bearers.push({ mesh, spec });
+    if (spec && mesh.name !== 'prism_side') bearers.push({ mesh, spec });   // (Prism's sides share its faces' geometry: once is enough)
     // the guards' own effect materials (guard-glass.ts, guard-water.ts) keep their look, and their copy keeps the shared clock
     // why: code/2026-12-15-guard-effect-materials
     if (src.userData?.guardGlass) {

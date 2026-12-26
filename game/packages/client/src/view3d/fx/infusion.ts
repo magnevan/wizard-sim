@@ -321,6 +321,8 @@ export interface BodyFx {
   stoop?: number;
   reach?: readonly [number, number, number, number?];
   ears?: readonly [number, number];
+  /** Sitting, 0..1 (art/model-pose.ts LivePose). */
+  seated?: number;
   /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */
   walk?: 'legs' | 'whole';
   /** The model's props to show, by name; unset, the model's own choice. */

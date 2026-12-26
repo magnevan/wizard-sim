@@ -463,12 +463,14 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
-  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it: under 0 it is seen coming. */
-  crowd: 14, crowdIn: 40, comesPast: [3, 1, -3, -6] as readonly number[],
+  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); and how far from him at the least. */
+  crowd: 14, crowdIn: 40, comesPast: [5, 4, 3, -3, -6] as readonly number[], comesFrom: 12,
   /** Swarms a beekeeper has out at once. */
   swarms: 2,
-  /** The wheel: how far behind the bearer, and to either side of the line through him, it covers another, u. */
-  coverBehind: 3.4, coverSide: 0.95,
+  /** The wheel: how far behind the bearer it covers another, u, and how far to either side of the line through him: so much at him, u, and so much more a u behind him. */
+  coverBehind: 6.5, coverSide: 0.8, coverWidens: 0.4,
+  /** Who he guards: those within `guardsIn` u. He stands `guardsAhead` u in front of their middle, but between the two `guardsOff` from the wizard; one nearer to him than `guardsFrom` u he goes for. */
+  guardsIn: 16, guardsAhead: 2.8, guardsOff: [4.2, 7] as readonly [number, number], guardsFrom: 3.4,
   /** A pot: s in the air for any throw, u/s on top of that, how much of your walk it is aimed ahead; the share of its burst that burns on, and × a fire floor's life. */
   potAir: 0.45, potSpeed: 13, potAhead: 0.6, potBurns: 0.8, potFloor: 0.34,
   /** The damage of one Fire rune, which a pot's burst is measured in; the burst at the feet of one killed by fire, u and × a pot's. */
@@ -478,6 +480,13 @@ export const JOBS = {
   /** The great crossbow: its bolt's speed, u/s, and flight, u; how near the line he has to be to shoot, turns; the share of the wind-up he still turns in. */
   greatSpeed: 26, greatFlies: 20, greatAimed: 0.02, greatTracks: 0.65,
 };
+
+/**
+ * A war drum (war-drum.ts): s of fight before somebody first runs to it, until the next one after he was stopped, and after it has
+ * called; s he beats it until the call, has at most to get there, and may be off it before he has to start over. He comes from
+ * within `from` u of it, if the wizard he is after is within `fight` u of it but not within `busy` u of him, and stands `gap` u off it.
+ */
+export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, off: 0.6, from: 14, fight: 20, busy: 2.2, gap: 0.12 };
 
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to

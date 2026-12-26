@@ -16,7 +16,7 @@
  * With everybody down the party gets up where the stop's road begins, and the stop goes back to how it was, but for lamps lit
  * and goblins beaten. All of it lives in w.trip and runs inside step().
  */
-import { ARCH, ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
 import { elementOf, giveElement } from './casters';
@@ -355,12 +355,13 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
     if (i >= 0) { w.trip!.stop[i] = k + 1; w.trip!.place[i] = n; }
   }
 }
-/** Somebody a horn blower called comes in: one of his stop's, who knows where to go. */
-function heard(w: World, by: number, arch: number, x: number, y: number): void {
+/** Somebody a horn or a war drum called comes in: one of its stop's, who knows where to go. */
+function heard(w: World, by: number, arch: number, x: number, y: number): number {
   const t = w.trip!, k = t.stop[by] - 1, own = k >= 0 && k < ALL && k !== TOWN, i = foe(w, arch, x, y, 0, own ? k : TOWN);
-  if (i < 0 || !own) return;
+  if (i < 0 || !own) return i;
   t.stop[i] = k + 1; t.place[i] = HELPERS.from + HELPERS.called + (i % (256 - HELPERS.from - HELPERS.called));
   t.stops[slot(k, SS.up)] |= (1 << HELPERS.crew) | (1 << HELPERS.here);
+  return i;
 }
 /** Takes away everybody of stop k. */
 function clearStop(w: World, k: number): void {
@@ -369,7 +370,7 @@ function clearStop(w: World, k: number): void {
 /** How many of stop k are left, of one crew or of all. */
 function left(w: World, k: number, crew = -1): number {
   let n = 0;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && w.bodies.arch[i] !== ARCH.lamp && (crew < 0 || placeOf(w, i)?.[2] === crew)) n++;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && !standsBy(w.bodies.arch[i]) && (crew < 0 || placeOf(w, i)?.[2] === crew)) n++;
   return n;
 }
 
@@ -702,7 +703,7 @@ export function foesAt(w: World, k: number): FoesAt[] {
     const kinds = k === TOWN ? Array.from({ length: townShades(w) }, () => ARCH.shade as number) : comers(w, k).map((c) => c.arch);
     for (const arch of kinds) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed); }
   } else for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (w.trip.stop[i] !== k + 1 || b.kind[i] !== KIND.enemy || !alive(w, i) || b.arch[i] === ARCH.lamp) continue;
+    if (w.trip.stop[i] !== k + 1 || b.kind[i] !== KIND.enemy || !alive(w, i) || standsBy(b.arch[i])) continue;
     // (a guard on his round walks slower than he fights)
     one(b.arch[i], b.maxHp[i], b.dmgMult[i], lurks(w, i) ? tuned(w, b.arch[i])[2] : b.speedMult[i]);
   }

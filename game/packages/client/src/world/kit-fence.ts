@@ -711,12 +711,14 @@ function stake(P: Parts, f: Frame, s: number, c: number, g: number, h: number, r
 function stakesSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: string, k1: string, run: FenceRun, rnd: () => number) {
   const S = FENCE.stakes, H = run.hm, gs = (s: number) => g0 + (g1 - g0) * (s / L), a = stop(k0, 0.16 * M), b = L - stop(k1, 0.16 * M);
   if (b - a < 0.05) return;
+  // (past a post, but not into a gate or a house)
+  const over = (k: string, half: number): number => (k === 'gate' || !drawn(k) ? half : -0.15 - rnd() * 0.3);
   // the poles that hold it, each tied on wherever it reached
   for (const y of [0.42 + rnd() * 0.15, H * 0.62 + rnd() * 0.15]) {
     const e = (s: number) => at(f, s, 0.13 * M, Y(gs(Math.min(L, Math.max(0, s))) + y + (rnd() - 0.5) * 0.3));
-    trunk(P.wood, e(-0.15 - rnd() * 0.3), e(L + 0.15 + rnd() * 0.3), 0.06 * M, 0.045 * M, tone(BARK, rnd, 0.16, 0.04), tone(CUT, rnd, 0.1).multiplyScalar(BRIGHT));
+    trunk(P.wood, e(over(k0, a)), e(L - over(k1, L - b)), 0.06 * M, 0.045 * M, tone(BARK, rnd, 0.16, 0.04), tone(CUT, rnd, 0.1).multiplyScalar(BRIGHT));
   }
-  const n = Math.max(1, Math.round((b - a) / (S.every * M))), hole = rnd() < 0.4 ? 1 + Math.floor(rnd() * (n - 2)) : -1;
+  const n = Math.max(1, Math.round((b - a) / (S.every * M))), hole = n > 2 && rnd() < 0.4 ? 1 + Math.floor(rnd() * (n - 2)) : -1;
   for (let k = 0; k < n; k++) {
     const s = a + ((k + 0.5 + (rnd() - 0.5) * 0.4) * (b - a)) / n, r = S.thick * (0.72 + rnd() * 0.6);
     // (one broke, or was never there)
@@ -724,8 +726,8 @@ function stakesSpan(P: Parts, f: Frame, L: number, g0: number, g1: number, k0: s
   }
   // boards nailed over the hole, from whatever cart they came off
   if (hole >= 0) for (let k = 0; k < 2; k++) {
-    const s = a + ((hole + 0.5) * (b - a)) / n, w = (0.45 + rnd() * 0.2) * M, y = 0.62 + k * 0.34, q = (rnd() - 0.5) * 0.36, hh = 0.2;
-    block(P.wood, f, { s0: s - w, s1: s + w, c0: -0.2 * M, c1: -0.15 * M, b0: Y(gs(s) + y - q / 2), b1: Y(gs(s) + y + q / 2), t0: Y(gs(s) + y - q / 2 + hh), t1: Y(gs(s) + y + q / 2 + hh) }, tone(0xb08a5e, rnd, 0.16, 0.04));
+    const s = a + ((hole + 0.5) * (b - a)) / n, w = Math.min((b - a) / 2, (0.45 + rnd() * 0.2) * M), y = 0.62 + k * 0.34, q = (rnd() - 0.5) * 0.36, hh = 0.2;
+    block(P.wood, f, { s0: Math.max(a, s - w), s1: Math.min(b, s + w), c0: -0.2 * M, c1: -0.15 * M, b0: Y(gs(s) + y - q / 2), b1: Y(gs(s) + y + q / 2), t0: Y(gs(s) + y - q / 2 + hh), t1: Y(gs(s) + y + q / 2 + hh) }, tone(0xb08a5e, rnd, 0.16, 0.04));
   }
 }
 function stakesPost(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
@@ -735,7 +737,7 @@ function stakesPost(P: Parts, p: Post, run: FenceRun, rnd: () => number) {
   // rope round it where the poles meet
   for (const y of [0.5, run.hm * 0.68]) for (let k = 0; k < 2; k++) {
     const h = y + k * 0.085, e = (q: number) => at(f, ls * q * M, lc * q * M, Y(g + q));
-    trunk(P.wood, e(h), e(h + 0.07), (r + 0.035) * M, (r + 0.03) * M, tone(ROPE, rnd, 0.12, 0.02).multiplyScalar(BRIGHT));
+    trunk(P.wood, e(h), e(h + 0.07), (r + 0.02 + rnd() * 0.012) * M, (r + 0.012) * M, tone(ROPE, rnd, 0.12, 0.02).multiplyScalar(BRIGHT));
   }
 }
 

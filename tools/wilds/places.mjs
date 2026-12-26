@@ -341,10 +341,12 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     trodden([[g.x - 1.6, g.y - 0.4], [g.x + 1.6, g.y + 0.2]], 9);
     // the bedrolls, in a half ring up the screen from the fire, so that nobody lies behind its flames
     [[-4.4, -1.2], [-2, -3.6], [2, -3.6], [4.4, -1.2]].forEach(([x, y], n) => spot1(`bed-${n}`, x, y));
-    // the old stone somebody can attune at, and the log at the mouth of the path to keep watch from
+    // the old stone somebody can attune at; and what the others left, as much of it as there is room for
     put1('dress.standing-stone', -7.4, -5.2, 1, { turn: 158, scale: 1.25, name: 'the old stone' }); spot1('stone', -6.6, -3.8);
-    put1('dress.mossy-log', 4.6, 6.6, 1.2, { front: 'S', scale: 0.8, name: "the lookout's log" }); spot1('lookout', 4.4, 5.2);
-    for (const [piece, x, y, r, more] of [['cart', 6.8, -5.6, 1.4, { front: 'S' }], ['barrel', 4.4, -6.4, 0.8], ['crates', 9, -3.6, 1], ['blankets', 8.6, -1.2, 0.8]]) put1(`dress.${piece}`, x, y, r, more);
+    for (const [piece, x, y, r, more] of [['cart', 6.8, -5.6, 1.4, { front: 'S' }], ['barrel', 4.4, -6.4, 0.8], ['crates', 9, -3.6, 1], ['blankets', 8.6, -1.2, 0.8]]) put1(`dress.${piece}`, x, y, r, { ...more, may: true });
+    // the log to keep watch from, beside the mouth of the path and clear of it
+    const [px, py] = [g.on[0] - g.x, g.on[1] - g.y].map((v, _, d) => v / Math.hypot(...d)), by = px > 0.4 ? 1 : -1, [lx, ly] = [px * 6.6 - py * 4.4 * by, py * 6.6 + px * 4.4 * by];
+    put1('dress.mossy-log', lx, ly, 1.2, { front: 'S', scale: 0.8, name: "the lookout's log" }); spot1('lookout', lx - 0.2, ly - 1.4);
     // the ways in: the path, and the wood's edge to the left and to the right
     const at1 = (dx, dy) => { const l = Math.hypot(dx, dy); return [dx / l * 8.2, dy / l * 8.2]; };
     [[g.on[0] - g.x, g.on[1] - g.y], [-1, 0.12], [1, 0.12]].forEach((d, n) => spot1(`side-${n}`, ...at1(...d)));
@@ -357,7 +359,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     mark(`glade-${n}`, g.x, g.y + 5);
     // (the path to it, trodden by whoever else has found it)
     objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
-    (find === 'nightcamp' ? nightcamp : FINDS[find])((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more })) throw new Error(`no room for ${piece} at the ${find}`); }, g);
+    (find === 'nightcamp' ? nightcamp : FINDS[find])((piece, x, y, r = 1, { front, may, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more }) && !may) throw new Error(`no room for ${piece} at the ${find}`); }, g);
     say.push(find);
   });
   theEnd();

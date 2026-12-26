@@ -25,7 +25,7 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { newNight, nightHasHour, nightLost, nightMeal, nightRunes, pressNight, tickNight } from './night-camp';
+import { newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightStand, pressNight, tickNight } from './night-camp';
 import { newPack } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -823,7 +823,7 @@ export const TRIP_MODE: Mode = withEnemyMagic({
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
-    holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, standoff: ownGround, target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
+    holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),

@@ -37,6 +37,8 @@ export const NIGHT = {
   far: 15, caught: 9, near: 8, amid: 5,
   /** u between them as they come in. */
   apart: 1.8,
+  /** u from the fire that an archer keeps within. */
+  strays: 14,
   /** u from the fire's middle that is clear of its logs. */
   log: 2.4,
   /** A snare holds this many of them, for so many s. */
@@ -49,6 +51,8 @@ export const NIGHT = {
   meal: 0.4, attunes: 1,
   /** Each night lost brings so many fewer, down to `least`. */
   fewer: 2, least: 3,
+  /** So many at once at most, however many friends there are. */
+  most: 14,
   /** s that an hour of the evening takes once the fire is lit: the camp is made as the light goes. */
   evening: 14,
   /** s from sunrise to full daylight. */
@@ -178,23 +182,32 @@ function enter(w: World, phase: number): void { const s = w.night!.state; s[NS.p
 interface Party { readonly who: readonly number[]; readonly more: readonly number[] }
 /** Who comes, by what the road is about: goblins, the dead or the cult. The first of `who` are first in; `more` for each friend. */
 const GOBLINS: Party = { who: [ARCH.swarmer, ARCH.swarmer, ARCH.shieldbearer, ARCH.caster, ARCH.swarmer], more: [ARCH.grabber, ARCH.swarmer, ARCH.swarmer] };
-const DEAD: Party = { who: [ARCH.skeleton, ARCH.skeleton, ARCH.skeleton, ARCH.skeleton, ARCH.skeleton, ARCH.skeleton], more: [ARCH.skeleton, ARCH.skeleton, ARCH.deadKnight] };
+const DEAD: Party = { who: Array(7).fill(ARCH.skeleton), more: Array(4).fill(ARCH.skeleton) }; // (no knight: one so big wedges itself in among the camp's things)
 const CULT: Party = { who: [ARCH.cultist, ARCH.cultist, ARCH.cultBruiser, ARCH.cultist, ARCH.cultist], more: [ARCH.cultist, ARCH.cultist, ARCH.cultist] };
 function visitors(w: World): number[] {
   const of = markerOf(w.def, 'besieged') ? DEAD : markerOf(w.def, 'taken') ? CULT : GOBLINS;
   let friends = -1;
   for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) friends++;
   const all = [...of.who];
-  // (the big one of a second friend's share comes once, however many friends there are)
-  for (let f = 0; f < friends; f++) all.push(...of.more.filter((a) => !f || a !== ARCH.deadKnight));
-  return all.slice(0, Math.max(NIGHT.least, all.length - NIGHT.fewer * w.night!.state[NS.lost]));
+  for (let f = 0; f < friends; f++) all.push(...of.more);
+  return all.slice(0, Math.max(NIGHT.least, Math.min(NIGHT.most, all.length) - NIGHT.fewer * w.night!.state[NS.lost]));
 }
-/** One of them, at a point as far out as there is open ground on the straight way from the fire. */
-function visitor(w: World, arch: number, a: number, out: number): number {
+/** One of them all round a camp with nothing set: `out` u from the fire at angle a, or as near to that as the ground is open. */
+function round(w: World, arch: number, a: number, out: number): number {
   const f = nightFire(w)!, c = cosTurns(a), s = sinTurns(a);
   let r = out;
   while (r > NIGHT.log + 1 && !clearWay(w, f.x + c * NIGHT.log, f.y + s * NIGHT.log, f.x + c * r, f.y + s * r)) r -= 0.5;
   return visitorAt(w, arch, f.x + c * r, f.y + s * r);
+}
+/** One of them on way in k: `out` u from the fire and `aside` u off its middle, or as near to that as there is open ground from the stakes there. */
+function onWay(w: World, arch: number, k: number, out: number, aside: number): number {
+  const f = nightFire(w)!, m = nightSide(w, k), far = (k === 0 && markerOf(w.def, 'night-from')) || undefined, d = len(m.x - f.x, m.y - f.y) || 1, tx = far ? far.x - m.x : m.x - f.x, ty = far ? far.y - m.y : m.y - f.y, l = len(tx, ty) || 1;
+  const ux = tx / l, uy = ty / l;
+  for (let on = out - d; on > -1; on -= 0.5) for (const by of [aside, aside / 2, 0]) {
+    const x = m.x + ux * on - uy * by, y = m.y + uy * on + ux * by;
+    if (clearWay(w, m.x, m.y, x, y)) return visitorAt(w, arch, x, y);
+  }
+  return visitorAt(w, arch, m.x, m.y);
 }
 function visitorAt(w: World, arch: number, x: number, y: number): number {
   const f = nightFire(w)!, i = spawnEnemy(w, arch, x, y, { face: atan2Turns(f.y - y, f.x - x) });
@@ -203,6 +216,14 @@ function visitorAt(w: World, arch: number, x: number, y: number): number {
 }
 const isVisitor = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.trip!.stop[i] === NIGHT_VISITOR;
 const left = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isVisitor(w, i) && alive(w, i)) n++; return n; };
+
+/** Where an archer of the night's stays: never further from the fire than this, so that nobody has to be hunted down in the dark. */
+export function nightStand(w: World, i: number): [number, number] | undefined {
+  const f = nightFire(w);
+  if (!f || !isVisitor(w, i)) return undefined;
+  const dx = w.bodies.x[i] - f.x, dy = w.bodies.y[i] - f.y, d = len(dx, dy);
+  return d > NIGHT.strays ? [f.x + (dx / d) * NIGHT.strays * 0.9, f.y + (dy / d) * NIGHT.strays * 0.9] : undefined;
+}
 
 /** Is anything of the party's own laid out round the camp: a glyph, a turret, a wall that stands? */
 function laidOut(w: World): boolean {
@@ -223,10 +244,10 @@ function deepNight(w: World): void {
   const all = visitors(w), now = watch ? Math.max(2, Math.round(all.length * NIGHT.first)) : all.length, f = nightFire(w)!, m = nightSide(w, k), way = atan2Turns(m.y - f.y, m.x - f.x);
   let held = 0;
   for (let q = 0; q < now; q++) {
-    if (nothing) { const i = visitor(w, all[q], (way + q / now) % 1, NIGHT.amid); if (i >= 0) b.stun[i] = T(NIGHT.pause); continue; }
+    if (nothing) { const i = round(w, all[q], (way + q / now) % 1, NIGHT.amid); if (i >= 0) b.stun[i] = T(NIGHT.pause); continue; }
     const trapped = snare && held < NIGHT.holds && all[q] !== ARCH.caster, out = (trapped ? NIGHT.caught : (known ? NIGHT.far : NIGHT.near) + Math.floor(q / 3) * NIGHT.apart);
     // (three side by side across the way in, rank behind rank)
-    const i = visitor(w, all[q], way + (((q % 3) - 1) * NIGHT.apart) / (out * 2 * Math.PI), out);
+    const i = onWay(w, all[q], k, out, ((q % 3) - 1) * NIGHT.apart);
     if (i >= 0 && trapped) { b.root[i] = T(NIGHT.holdFor); held++; }
   }
   st[NS.later] = all.length - now;

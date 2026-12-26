@@ -486,7 +486,7 @@ export class FrostBoulder implements MissileLook {
       if (mode !== 1 && imp < 0.034) this.ball(b);
       if (mode >= 2) this.sheets(b, mode === 2);
       // mode 3: the volume draws only the hit's rolling front (the painted puffs are the trail)
-      const fluid = this.hit.drawn(r, imp, carries(r, EL.cold));
+      const fluid = mode !== 2 && this.hit.drawn(r, imp, carries(r, EL.cold));
       if (mode !== 2 && !fluid && vi < MAX_VOL) this.snowVol(this.vols[vi++], b, td, mode === 1, mode === 3);
       if (imp >= 0) { this.chunksOf(b); this.flakes(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); }
       // a white flash on the impact ring, then a pale cold light over the outer ring

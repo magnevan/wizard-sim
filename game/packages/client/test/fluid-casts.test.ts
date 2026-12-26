@@ -25,9 +25,9 @@ describe('a healing rock', () => {
 });
 
 describe('a rock carrying an element', () => {
-  const rock = (): MissileRec => ({ slot: 3, owner: 0, t0: 1, x0: 0, z0: 0, vx: 20, vz: 0, n: 3, r: 0.3, seed: 7, end: 2, endX: 10, endZ: 4, y: 1, key: 1, share: new Float32Array(9), splash: 2, rings: [0.5, 1.4, 2], through: [] });
+  const rock = (): MissileRec => ({ slot: 3, owner: 0, t0: 1, x0: 0, z0: 4, vx: 10, vz: 0, n: 3, r: 0.3, seed: 7, end: 2, endX: 0, endZ: 0, y: 1, key: 1, share: new Float32Array(9), splash: 2, rings: [0.5, 1.4, 2], through: [] });
 
-  it('breaks on the fluid, centred on its outer ring, and not before it lands', () => {
+  it('breaks on the fluid where its flight ended, centred on its outer ring, and not before', () => {
     const f = make(), hit = new HitWaves(), seen: WaveIn[] = [], r = rock();
     hit.takes = (v, age) => { seen.push(v); return f.takes('fire', v, age); };
     expect(hit.drawn(r, -1, 2)).toBe(false);
@@ -41,7 +41,7 @@ describe('a rock carrying an element', () => {
   it('breaks somewhere else when a rollback ends it there', () => {
     const f = make(), hit = new HitWaves(), r = rock();
     hit.takes = (v, age) => f.takes('fire', v, age);
-    hit.drawn(r, 0, 2); r.endX = 14; r.end = 2.2;
+    hit.drawn(r, 0, 2); r.end = 2.4;
     expect(hit.drawn(r, 0, 2)).toBe(true);
     expect(lit(f)).toHaveLength(2);
   });

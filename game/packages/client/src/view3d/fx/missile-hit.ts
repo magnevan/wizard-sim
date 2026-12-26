@@ -23,12 +23,14 @@ export class HitWaves {
   drawn(r: MissileRec, imp: number, hot: number): boolean {
     if (!this.takes || imp < 0) return false;
     const tick = Math.round(r.end * 60);
+    // (from its flight, as its own look draws it: a rock swept away ends without the sim saying where)
+    const fl = r.end - r.t0, x = r.x0 + r.vx * fl, y = r.z0 + r.vz * fl;
     let v = this.waves.get(r);
     // (a rollback can end the same rock elsewhere)
-    if (!v || v.rec.tick !== tick || v.rec.seed !== r.endX) {
+    if (!v || v.rec.tick !== tick) {
       const reach = ringsOf(r)[2], on = (SHAPES.splashAhead * reach) / (Math.hypot(r.vx, r.vz) || 1);
       this.waves.set(r, v = {
-        rec: { tick, who: r.owner, x: r.endX + r.vx * on, y: r.endZ + r.vz * on, r: reach, seed: r.endX, path: [], hot: Math.min(5, Math.max(1, Math.round(hot))) },
+        rec: { tick, who: r.owner, x: x + r.vx * on, y: y + r.vz * on, r: reach, seed: r.seed, path: [], hot: Math.min(5, Math.max(1, Math.round(hot))) },
         face: Math.atan2(r.vz, r.vx), half: Math.PI, ring: false,
       });
     }

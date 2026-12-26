@@ -924,6 +924,7 @@ const ANOTHER = { room: 'wide' } as const;
 export const TRIP_MODE: Mode = withEnemyMagic({
   id: 'trip',
   shaping: true,
+  hunts: true,
   navRoom: false,
   state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},

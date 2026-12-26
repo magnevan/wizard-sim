@@ -27,6 +27,7 @@ import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BTN, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
+import { castTires } from './tired';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
@@ -226,6 +227,7 @@ function startCast(w: World, i: number, castId: number): void {
   s.castQueue.set(s.queue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
   s.castLen[i] = s.queueLen[i];
   setQueue(w, i, []); // the reserved runes are now spent
+  castTires(w, s.castLen[i]);
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? s.bufCharge[i] : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up

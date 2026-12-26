@@ -635,6 +635,17 @@ add('fan', {
 });
 
 // ---- Going down ----
+add('tired', {
+  travel: { text: 'How far (u) a party walks on before that alone wears it out completely. Higher = you tire more slowly.', reach: 'in:tired you', works: 'tired.ring tired.casts tired.from tired.exhausted' },
+  casts: { text: 'Runes each wizard casts in fights before that alone wears the party out completely. Higher = you tire more slowly.', reach: 'in:tired you', works: 'tired.travel tired.from' },
+  ring: { text: 'How far (u) round one spot you can wander without it counting as travel.', reach: 'in:tired you', works: 'tired.travel' },
+  from: { text: 'How worn out you are (0 to 1) when you become tired.', reach: 'in:tired you', works: 'tired.regen tired.travel tired.casts' },
+  regen: { text: 'Rune regen multiplier while tired.', reach: 'in:tired you', works: 'runes.regen tired.from' },
+  exhausted: { text: 'How worn out you are (0 to 1) when you become exhausted.', reach: 'in:tired you', works: 'tired.exhaustedRegen tired.exhaustedWalk tired.travel tired.casts' },
+  exhaustedRegen: { text: 'Rune regen multiplier while exhausted.', reach: 'in:tired you', works: 'runes.regen' },
+  exhaustedWalk: { text: 'Walking speed multiplier while exhausted.', reach: 'in:tired you', works: 'body.walkSpeed' },
+});
+
 add('sink', {
   start: { text: 'How far below zero the first fall takes you (share of max HP).', reach: 'in:sink you', works: 'sink.deeper sink.floor body.wizardHp' },
   deeper: { text: 'Extra depth for each later fall in the same part of the fight (share of max HP).', reach: 'in:sink you', works: 'sink.start' },

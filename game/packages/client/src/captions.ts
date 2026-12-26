@@ -14,7 +14,7 @@ const CSS = `
   font: 400 clamp(15px, 1.95vh, 28px)/1.3 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
 .speech.on { opacity: 1; }
 .speech b { display: block; font-size: .84em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffe2a0; }
-.speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
+.speech-sound { left: 50%; top: calc(1.85vh + var(--rest-bar, 0px)); transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
 .speech-sound.title { top: 9vh; max-width: none; border: 0; background: none; box-shadow: none; font-size: clamp(30px, 6vh, 84px); line-height: 1.1;
   text-shadow: 0 .04em .08em #000, 0 0 .5em #1a0d18, 0 0 .9em #1a0d18; transition: opacity 1s; }
 .speech-sound.title b { font-size: .42em; margin-bottom: .35em; text-shadow: 0 .06em .12em #000, 0 0 .6em #1a0d18; }

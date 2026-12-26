@@ -25,13 +25,14 @@ import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import type { Checkpoint, Mode, Post } from './mode';
 import { clearWay, wayTo } from './nav';
-import { daysShare, newNight, nightHasHour, nightLost, nightMeal, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
+import { daysShare, newNight, NIGHT_PHASE, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, pressNight, tickNight } from './night-camp';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
+import { newTired, setTired, tickTired } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, type World } from './world';
@@ -632,7 +633,7 @@ function director(w: World): void {
   tickHour(w);
   if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
-  if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; return; } // (the road's own fights wait for the morning)
+  if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; tickTired(w, nightPhase(w) === NIGHT_PHASE.fight); return; } // (the road's own fights wait for the morning)
   let fight = 0;
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
@@ -645,6 +646,7 @@ function director(w: World): void {
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   w.enc.state[1] = fight;
+  tickTired(w, !!fight);
 }
 
 /** Can stop k still be changed: no fight is on there, and no wizard is near enough to see it happen. */
@@ -837,21 +839,21 @@ function workFrom(w: World, k: number, x: number, y: number): number | undefined
 /** A start part-way: what lies behind it is over. (Whoever comes to the cart by the road has left the camp alone.) */
 const from = (id: string, name: string, done: number, far: number): Checkpoint => ({
   id, name,
-  apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } standAt(w, `before-${id}`); w.trip!.far[0] = far; let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
+  apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } standAt(w, `before-${id}`); w.trip!.far[0] = far; setTired(w, far); let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
 });
 
 export const TRIP_MODE: Mode = withEnemyMagic({
   id: 'trip',
   shaping: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   director,
   /** What the opening leaves a wizard with. How they grow after it isn't settled. */
   runeMax: (w, i, id) => ROUTE[elementName(id) as keyof typeof ROUTE] + nightRunes(w, i, id),
   extraLife: nightMeal,
   press: pressNight,
-  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!],
+  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
@@ -871,7 +873,7 @@ const farAlong = (id: string, name: string, share: number): Checkpoint => ({
   id, name,
   apply: (w) => {
     STOPS.forEach((s, k) => { const m = midOf(w, k); if (!m || nearestWay(w, m) >= share) return; w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (k === TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } });
-    const ways = run(w, 'way'); standAt(w, `way-${Math.round(share * (ways.length - 1))}`); w.trip!.far[0] = share;
+    const ways = run(w, 'way'); standAt(w, `way-${Math.round(share * (ways.length - 1))}`); w.trip!.far[0] = share; setTired(w, share);
     let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); }
   },
 });

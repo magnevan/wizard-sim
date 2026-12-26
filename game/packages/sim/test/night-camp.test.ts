@@ -219,8 +219,10 @@ describe('a camp for the night', () => {
   it('is packed up once everybody has left it, and the next can be made, with a day of its own before it', () => {
     const w = camp(2), start = [packHas(w, 'bell'), packHas(w, 'snare')];
     use(w, 1, 'side-0'); use(w, 1, 'side-0');
+    w.tired!.k.fill(0.7);
     sleep(w); kill(w); go(w, T(NIGHT.calm + NIGHT.falls + NIGHT.black) + 5);
     expect(nightPhase(w)).toBe(NIGHT_PHASE.morning);
+    expect(w.tired!.k[0]).toBe(0); // (slept off)
     press(w, 0);
     expect(w.night!.state[NS.no]).toBe(CAMP_NO.slept);
     stand(w, 'way-19', 2);

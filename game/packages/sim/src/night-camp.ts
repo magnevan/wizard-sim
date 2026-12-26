@@ -22,6 +22,7 @@ import { nextFloat, nextInt } from './rng';
 import { markerOf } from './room';
 import { forgetFalls } from './sink';
 import { spawnEnemy } from './spawn';
+import { restTired } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
 import { settleWardLife } from './walls';
@@ -412,6 +413,7 @@ function morning(w: World): void {
   for (let q = 0; q < NIGHT_SIDES; q++) gather(w, q);
   n.act.fill(CAMP_ACT.none); n.bed.fill(0); n.state[NS.lost] = 0;
   rested(w, 1);
+  for (let i = 0; i < MAX_SEATS; i++) restTired(w, i);
   w.day!.pos[0] = HOUR.sunrise + NIGHT.up;
   n.since[0] = w.trip!.far[0];
   enter(w, NIGHT_PHASE.morning);

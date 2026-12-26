@@ -488,6 +488,18 @@ export const JOBS = {
  */
 export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, off: 0.6, from: 14, fight: 20, busy: 2.2, gap: 0.12 };
 
+/** Tiredness on the roads through the wilds (tired.ts), counted from 0, rested, to 1. why: design/2026-12-26-tiredness-on-the-road */
+export const TIRED = {
+  /** u of road, or runes cast in fights by each wizard, that alone would take a rested party all the way to 1. */
+  travel: 2000, casts: 530,
+  /** u round a wizard they can walk about in without getting anywhere: about a screen. */
+  ring: 14,
+  /** How far along you are tired, and the regen from there on. */
+  from: 0.5, regen: 0.8,
+  /** How far along you are exhausted, and the regen and walking speed from there on. */
+  exhausted: 0.85, exhaustedRegen: 0.5, exhaustedWalk: 0.88,
+};
+
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero

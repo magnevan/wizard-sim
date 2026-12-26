@@ -969,7 +969,7 @@ export class View3D implements GameView {
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       prof.end();
       if (w.mode.id === 'wilds' || w.trip) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
-      if (w.trip && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
+      if (w.trip && optOn('woodmist') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
       if (w.night) {
         const camp = (this.nightCamp ??= new NightCampView(this.scene));
         camp.ease(w, dt); camp.preview(w, (s) => this.isLocal(s), ground);

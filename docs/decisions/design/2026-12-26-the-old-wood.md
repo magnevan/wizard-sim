@@ -9,7 +9,7 @@ topic: Maps and content
 
 - **You can leave the road.** Between the trees there are open pockets on both sides, wide enough for a fight or [a camp](2026-12-26-camp-by-hand.md). No tall trunk stands close below the road, and one that comes between you and the camera thins out.
 - **Things grow where they stand.** Roots go down into the ground and close round boulders, the earth is bare and dark along them, leaves and moss gather against them, and the paving is lifted or gone where a root crosses it.
-- **Mist comes with the hour and the weather**: thick before sunrise and at dusk, thin or none in the afternoon, back in the rain.
+- **Mist comes with the hour and the weather**: thick before sunrise and at dusk, thin or none in the afternoon, back in the rain. It is switched off for now (Tune, "Mist in the old wood", `?woodmist=1`): on a laptop the wood in mist ran far below the plain road.
 
 **Why.** The user chose old growth, strong roots and broken paths out of the first paintings, said the mist could follow "some time of day or weathers pattern", and found the second round "satisfying". Of the first trees in the game: "the trees just look like they're stamped on the ground. In the concept they curl around rock, and break up paths, they burrow into the ground and have mushrooms by the roots. These little details matter a lot to make the world look real". Of these: "that looks a lot better" (2026-12-26).
 

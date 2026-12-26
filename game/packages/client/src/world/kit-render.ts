@@ -349,6 +349,7 @@ function tallTrunk(m: THREE.Material): THREE.Material {
   if (!gl_FrontFacing || tkIn < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.998 + 0.001) discard;   // (never its hollow inside)`);
   };
   m.customProgramCacheKey = () => `${key()}|trunk`; m.userData.trunk = true;
+  m.side = THREE.FrontSide;   // (its back is never drawn: the test above only stands for the shadow's side)
   return m;
 }
 /** Load the fitted models once (skip it for pure greybox). */

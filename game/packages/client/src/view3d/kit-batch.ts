@@ -39,6 +39,8 @@ const INST_MIN = 3;
  * scene hides, so the GPU skips what is covered; the picture is the same in any order. why: code/2026-12-18-rock-after-ground
  */
 const LATE = 0.1;
+/** And of an old wood's trunks: before the ground, which they hide much of and which is dearer to draw. */
+const TRUNKS = -0.001;
 
 type Slot = { mesh: THREE.Mesh; start: number; count: number } | { tile: THREE.Mesh } | { bm: THREE.BatchedMesh; i: number };
 
@@ -138,6 +140,7 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     bm.castShadow = list[0].mesh.castShadow; bm.receiveShadow = list[0].mesh.receiveShadow;
     if (list[0].cat !== 'other') bm.userData.cat = list[0].cat;
     bm.sortObjects = false;
+    if (copies(list[0].mesh.material as THREE.Material)) bm.renderOrder = TRUNKS;
     for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
     bm.computeBoundingSphere();
     bm.raycast = () => {};

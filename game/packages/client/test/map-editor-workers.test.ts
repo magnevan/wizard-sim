@@ -62,6 +62,38 @@ describe("the map editor's Python workers", () => {
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
+  it('a new scene is laid once, listing scenes lays nothing', async () => {
+    vi.useRealTimers();
+    const root = mkdtempSync(join(tmpdir(), 'map-new-')), scenes = join(root, 'tools/kit/scenes'), laid: string[] = [];
+    mkdirSync(scenes, { recursive: true });
+    writeFileSync(join(scenes, 'old.scene.json'), JSON.stringify({ schema: 1, name: 'old', G: 2, terraces: [], corners: [], objects: [] }));
+    spawn.mockImplementation((_py: string, args: string[]) => {
+      const p = python();
+      p.stdin.write = ((line: string) => {
+        const { id, name } = JSON.parse(line) as { id: number; name?: string };
+        if (args[1].includes('stones_worker')) laid.push(name!);
+        const result = { G: 2, size: [0, 0], floors: [{}], instances: [], pieces: {}, errors: [], warnings: [], findings: [] };
+        queueMicrotask(() => p.stdout.emit('data', `${JSON.stringify({ id, result, path: 'x', laid: 1, kept: 0, ms: 1 })}\n`));
+        return true;
+      }) as never;
+      return p;
+    });
+    let handle!: (req: unknown, res: unknown) => void;
+    const httpServer = new EventEmitter(), ws = Object.assign(new EventEmitter(), { send: vi.fn(), clients: new Set() });
+    const configure = mapEditor(root).configureServer as unknown as (s: ViteDevServer) => void;
+    configure({ httpServer, ws, middlewares: { use: (_p: string, h: typeof handle) => { handle = h; } } } as unknown as ViteDevServer);
+    const call = (method: string, url: string, body?: unknown) => new Promise<number>((ok) => {
+      const req = Object.assign(new EventEmitter(), { method, url }), res = { statusCode: 0, setHeader: () => undefined, end: () => ok(res.statusCode) };
+      handle(req, res);
+      if (body) { req.emit('data', JSON.stringify(body)); req.emit('end'); }
+    });
+    try {
+      expect(await call('GET', '/scenes')).toBe(200);
+      expect(await call('POST', '/new', { name: 'fresh' })).toBe(200);
+      await vi.waitFor(() => expect(laid).toEqual(['fresh']), { timeout: 3000 });
+    } finally { httpServer.emit('close'); rmSync(root, { recursive: true, force: true }); }
+  });
+
   it('a closed server no longer follows the scene files', async () => {
     vi.useRealTimers();
     const root = mkdtempSync(join(tmpdir(), 'map-close-')), scenes = join(root, 'tools/kit/scenes'), file = join(scenes, 't.scene.json');

@@ -180,9 +180,11 @@ function sinkAll(w: World): void {
   for (let k = 0; k < FLOES.lands.length; k++) st[FL.in + k]++;
 }
 
+/** The share of a whole cast's heat that a held flame gives in `ticks`. */
+export const heldHeat = (ticks: number): number => (ticks / T(1)) * FLOES.held;
 /** A cast that may touch the floes: its Fire heats each that `inside` reaches while its crew hasn't jumped. `share`: of a whole cast's heat. No heat in Fire that heals, or that Water goes with. */
 export function castOnFloes(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean, share = 1): void {
-  if (!floesComing(w)) return;
+  if (!share || !floesComing(w)) return;
   const f = w.floes!, st = f.state, fire = counts[at * N_EL + EL.fire - 1], [ox, oy] = byStore(w, [0, 0]);
   if (!fire || counts[at * N_EL + EL.water - 1] || counts[at * N_EL + EL.life - 1]) return;
   for (let k = 0; k < FLOES.lands.length; k++) {
@@ -213,11 +215,17 @@ function thaw(w: World): void {
       if (!rides(w, i) || f.on[i] !== k + 1 || !alive(w, i)) continue;
       if (n >= T(FLOES.goes * FLOES.douses)) {
         if (b.burn[i]) w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: -1, x: b.x[i], y: b.y[i] });
-        drench(w, i); douse(w, i);
+        b.scald[i] = 0; drench(w, i); douse(w, i);
       }
       if (n === T(FLOES.goes)) { b.kind[i] = KIND.none; w.ice!.ours[i] = f.on[i] = 0; }
     }
-    if (n < T(FLOES.goes) || st[FL.in + k]) continue;
+    if (n < T(FLOES.goes)) continue;
+    if (st[FL.in + k]) {
+      // (it was on its way in as the first of all: the next is that now, and waits for somebody on the quay)
+      if (!FLOES.lands.some((_, j) => st[FL.in + j] && !floeBroke(w, j))) { st[FL.gap] = T(999); st[FL.waited] = 0; }
+      st[FL.in + k] = T(600);
+      continue;
+    }
     // it lands nowhere. If it was the next to land: before the first landing it doesn't count as one, and after it the wait for the next starts again
     const turn = FLOES.lands.every((_, j) => j >= k || st[FL.in + j] > 0);
     st[FL.in + k] = T(600);

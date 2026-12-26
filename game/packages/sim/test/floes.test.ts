@@ -1,6 +1,7 @@
 // The harbor's last fight (floes.ts): goblins drift past the lighthouse on floes, land soaked on a wave, and the road is clear when the last one falls; with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, FL, FLOES, FLOE_PHASE, IS, KIND, LS, MAX_SEATS, N_EL, T, braces, castOnFloes, byStore, cellAt, createWorld, floeAt, floeBroke, floePhase, floeSize, floeSunk, freezeRound, harborFought, hashWorld, iceSite, idles, isWet, lampAt, openWater, restore, rides, roadShut, rousedBy, snapshot, step, thinFrom, waveReach, type World } from '../src';
+import { ARCH, BTN, EL, EV, FL, FLOES, FLOE_PHASE, IS, KIND, LS, MAX_SEATS, N_EL, T, braces, castOnFloes, byStore, cellAt, createWorld, floeAt, floeBroke, floePhase, floeSize, floeSunk, freezeRound, harborFought, hashWorld, iceSite, idles, isWet, lampAt, openWater, restore, rides, roadShut, rousedBy, snapshot, step, thinFrom, waveReach, type World } from '../src';
+import { heldBlow } from '../src/blows';
 import { aimAt, begin, casting, hands, inputs, put, rune } from './ice-play';
 import { backOver, floes, from, lastFight, lastInput } from './harbor-play';
 
@@ -301,6 +302,49 @@ describe('Fire on a floe', () => {
     expect([...heat]).toEqual([0, 0, 0]);
     castOnFloes(w, spell({ [EL.fire]: 1 }), 0, all, 0.1);
     expect(heat[0]).toBeCloseTo(0.1 / 3);
+  });
+
+  it('counts a cast once by its Fire, however it reaches the ice, and a held one by how long it is held', () => {
+    const told: Record<string, number> = {};
+    const { w, hold } = waiting(0), s0 = snapshot(w), b = w.bodies;
+    /** Runes of heat that the floe has had, with seat 0 `off` u from its rim on ice that doesn't reach it. */
+    const heatOf = (off: number, els: readonly number[], button: number, held: number, by?: () => void): number => {
+      restore(w, s0);
+      for (const el of [EL.fire, EL.lightning, EL.earth]) w.party!.pools[el - 1] = w.seats.runes[el - 1] = 2;
+      const [x, y] = byStore(w, floeAt(w, 0)!), at = x + floeSize(w, 0) + off;
+      for (let t = 0; t < T(3); t++) {
+        hold(); freezeRound(w, at, y, 1); put(w, 0, at, y);
+        for (const i of crew(w, 0)) b.hp[i] = 30;
+        if (by && t === 5) by();
+        const go = els.length + 1, el = els[t];
+        step(w, inputs({ 0: { ...aimAt(w, 0, x, y), ...(by ? {} : el ? { press0: el } : t >= go && t < go + held ? { buttons: button } : {}) } }));
+      }
+      return w.floes!.heat[0] * FLOES.melts[0];
+    };
+    told.place = heatOf(8, [EL.fire], BTN.area, 6); told.ring = heatOf(1.5, [EL.fire], BTN.weapon, 6);
+    told.rock = heatOf(6, [EL.fire, EL.earth], BTN.force, 6); told.strike = heatOf(6, [EL.fire, EL.lightning], BTN.area, 6);
+    told.sweep = heatOf(1, [], 0, 0, () => {
+      w.seats.weapon[0] = EL.fire; w.seats.weaponUses[0] = 5; w.seats.weaponEls.set(spell({ [EL.fire]: 1 }), 0);
+      for (let j = 0; j < 12; j++) heldBlow(w, 0, 0.5, 'sweep', { arc: [j / 12, (j + 1) / 12], reach: 3 });
+    });
+    for (const [how, heat] of Object.entries(told)) expect(heat, how).toBeCloseTo(1, 1);
+    for (const [how, els] of [['flame', [EL.fire]], ['arc', [EL.fire, EL.lightning]]] as const) { const h = heatOf(3, els, BTN.force, 60); expect(h, how).toBeGreaterThan(0.5); expect(h, how).toBeLessThan(1.3); }
+  });
+
+  it('puts out whoever burns or is scalded as they go under, with one puff each', () => {
+    const { w, hold } = waiting(0), on = crew(w, 0); let puffs = 0;
+    w.floes!.heat[0] = 1; run(w, FLOES.thaws + 0.1, hold); expect(floeBroke(w, 0)).toBe(true);
+    for (const i of on) { w.bodies.burn[i] = 300; w.bodies.burnPool[i] = 5; w.bodies.scald[i] = 1; }
+    run(w, FLOES.goes - 0.2, () => { hold(); puffs += w.events.filter((e) => e.kind === 'note' && e.ev === EV.quench).length; });
+    expect(puffs).toBe(on.length); for (const i of on) expect(w.bodies.burn[i]).toBe(0);
+  });
+
+  it('that melts the first as it comes in leaves the next waiting for somebody on the quay', () => {
+    const w = floes(1), st = w.floes!.state; put(w, 0, ...byStore(w, [-3, 40]));
+    run(w, 60, () => { whole(w); return st[FL.in] > 0; });
+    w.floes!.heat[0] = 1; w.floes!.melt[0] = 0.99; put(w, 0, lampAt(w)[0], lampAt(w)[1] + 4);
+    run(w, 20, () => whole(w)); expect(st[FL.in + 1]).toBe(0);
+    put(w, 0, ...byStore(w, [-3, 25])); expect(run(w, 12, () => { whole(w); return st[FL.in + 1] > 0; })).toBeGreaterThanOrEqual(0);
   });
 
   it('takes more of it for a party', () => { const { w } = waiting(0, 4); castOnFloes(w, spell({ [EL.fire]: 1 }), 0, () => true); expect(w.floes!.heat[0]).toBeCloseTo(1 / 6); });

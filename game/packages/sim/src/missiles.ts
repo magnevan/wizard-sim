@@ -114,7 +114,7 @@ export function tickMissiles(w: World): void {
     if (dead) {
       m.alive[j] = 0;
       if (m.els[j * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, m.x[j], m.y[j], 1, FLASH);
-      castOnBay(w, m.els, j, m.x[j], m.y[j], 0.8, (px, py) => len(px - m.x[j], py - m.y[j]) <= 0.8);
+      castOnBay(w, m.els, j, m.x[j], m.y[j], 0.8, (px, py) => len(px - m.x[j], py - m.y[j]) <= 0.8, undefined, m.type[j] === 2 ? Math.min(1, m.scale[j]) : 1); // (a stream's shard is a small part of a cast)
       // a carried or fully charged rock splashes wherever it ends (Cold's frost puff, Arcane's burst and the rest)
       if (splashes(w, j)) splash(w, j, p);
       w.events.push({ tick: w.clock[0], kind: 'fizzle', who: m.owner[j], x: m.x[j], y: m.y[j], look: m.look[j] });

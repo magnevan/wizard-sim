@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { AIM_UNIT, BTN, EL, EV, MAX_SEATS, NO_INPUT, SURF, createWorld, elementId, floorDisc, grantRoute, step, surfAt, type PlayerInput, type World } from '../src';
+import { quenchRing } from '../src/surfaces';
+
+type El = 'water' | 'cold' | 'fire' | 'earth';
+
+/** A wizard casts `els` once: a burst aimed east, or aimed at themselves, which makes it a ring; or placed on the eastern fire; fire (or `on`) lies in patches east and west of them, 2 u off. What each is after, and the notes told. */
+function cast(els: El[], how: 'ring' | 'burst' | 'place', on: number = EL.fire, far = 2): { east: number; west: number; puffs: number } {
+  const w: World = createWorld(1, 1, { room: 'practice' }), b = w.bodies, x = b.x[0], y = b.y[0];
+  for (const el of els) grantRoute(w, elementId(el), 4);
+  floorDisc(w, x + far, y, 0.6, on);
+  floorDisc(w, x - far, y, 0.6, on);
+  let puffs = 0;
+  for (let t = 0; t < 90; t++) {
+    const me: PlayerInput = { ...NO_INPUT, aimX: Math.round((how === 'ring' ? 0 : how === 'place' ? far : 3) / AIM_UNIT), press0: els[t] ? elementId(els[t]) : 0, buttons: t !== 6 ? 0 : how === 'place' ? BTN.area : BTN.weapon };
+    step(w, Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : me)));
+    puffs += w.events.filter((e) => e.kind === 'note' && e.ev === EV.quench).length;
+  }
+  return { east: surfAt(w, x + far, y), west: surfAt(w, x - far, y), puffs };
+}
+
+describe('a Water ring or burst on burning floor', () => {
+  it('a ring puts it out all round, lays no puddle and tells where', () => {
+    const r = cast(['water'], 'ring');
+    expect(r).toMatchObject({ east: SURF.none, west: SURF.none });
+    expect(r.puffs).toBeGreaterThan(1);
+  });
+  it('a burst puts it out in front only', () => {
+    const r = cast(['water'], 'burst');
+    expect(r).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(r.puffs).toBeGreaterThan(0);
+  });
+  it('Water carried in an Earth ring or burst does too', () => {
+    expect(cast(['earth', 'water'], 'ring')).toMatchObject({ east: SURF.none, west: SURF.none });
+    expect(cast(['earth', 'water'], 'burst')).toMatchObject({ east: SURF.none, west: SURF.fire });
+  });
+  it('so does the geyser of Earth and Water, where it comes up', () => {
+    expect(cast(['earth', 'water'], 'place', EL.fire, 6)).toMatchObject({ east: SURF.none, west: SURF.fire });
+  });
+  it('fire out of its reach burns on', () => {
+    expect(cast(['water'], 'ring', EL.fire, 6)).toEqual({ east: SURF.fire, west: SURF.fire, puffs: 0 });
+  });
+  it('leaves fire to every other element and to steam, and ice to Water', () => {
+    for (const els of [['cold'], ['earth'], ['water', 'fire']] as El[][]) for (const how of ['ring', 'burst'] as const) {
+      expect(cast(els, how), els.join('+')).toEqual({ east: SURF.fire, west: SURF.fire, puffs: 0 });
+    }
+    expect(cast(['water'], 'ring', EL.cold)).toEqual({ east: SURF.ice, west: SURF.ice, puffs: 0 });
+  });
+  it('tells a wide fire out all over, in no more than 16 notes', () => {
+    const w: World = createWorld(1, 1, { room: 'practice' }), b = w.bodies, x = b.x[0], y = b.y[0];
+    floorDisc(w, x, y, 4, EL.fire);
+    quenchRing(w, 0, x, y, 4);
+    const told = w.events.filter((e) => e.kind === 'note' && e.ev === EV.quench);
+    expect(told).toHaveLength(16);
+    expect(told.some((e) => e.y < y - 2) && told.some((e) => e.y > y + 2)).toBe(true);
+  });
+});

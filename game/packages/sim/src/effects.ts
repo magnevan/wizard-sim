@@ -20,7 +20,7 @@ import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
-import { cellAt, floorDisc, surfAt, touchFloor, quenchDrop } from './surfaces';
+import { cellAt, floorDisc, surfAt, touchFloor, quenchDrop, quenchRing } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, rockSplash, spawnMissile, withCoat } from './missiles';
 import { arcRadius, shotHash, streamAimD, streamLane, streamLaneOf } from './stream-lanes';
@@ -153,13 +153,15 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
   else {
     setHitKind(HIT_KIND.burst);
     const line = imbueLine(spec), struck: number[] = [];
+    /** Does it reach something `r` u round at (px, py)? */
+    const reaches = (px: number, py: number, r: number): boolean => {
+      if (!line) return inCone(x, y, face, half, reach, px, py, r);
+      // along the line: how far out, and how far to the side
+      const rx = px - x, ry = py - y, along = rx * dx + ry * dy, side = Math.abs(rx * dy - ry * dx);
+      return along >= -r && along <= reach + r && side <= imbueLineHalf(spec.power) + r;
+    };
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || i === src) continue;
-      if (line) {
-        // along the line: how far out, and how far to the side
-        const rx = b.x[i] - x, ry = b.y[i] - y, along = rx * dx + ry * dy, side = Math.abs(rx * dy - ry * dx);
-        if (along < -b.r[i] || along > reach + b.r[i] || side > imbueLineHalf(spec.power) + b.r[i]) continue;
-      } else if (!inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) continue;
+      if (!alive(w, i) || i === src || !reaches(b.x[i], b.y[i], b.r[i])) continue;
       const power = spec.heal ? 1 : closePower(spec, true, share), ho = hitOpts(p, src, k * power, dx, dy);
       ho.push *= power;
       hit(w, i, p, ho);
@@ -168,6 +170,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
     if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => inCone(x, y, face, half, reach, px, py));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => inCone(x, y, face, half, reach, px, py));
+    if (quenches(spec)) quenchRing(w, src, x, y, reach, (px, py) => reaches(px, py, 0));
   }
   if (flames(spec)) kindle(w, x + dx * reach * 0.6, y + dy * reach * 0.6, 1, FLASH);
   let mask = 0;
@@ -177,6 +180,9 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
 
 /** Does this spell burn: Fire in it that neither heals nor turns to steam? */
 const flames = (spec: SpellSpec): boolean => spec.counts[EL.fire - 1] > 0 && !spec.heal && !spec.scald;
+
+/** Does this spell put out burning floor it passes over: Water in it, and no steam? */
+const quenches = (spec: SpellSpec): boolean => spec.counts[EL.water - 1] > 0 && !spec.scald;
 
 /** A rock's hit scale at `charge` (0..1). */
 const rockScale = (charge: number): number => SHAPES.rockTap + (SHAPES.rockFull - SHAPES.rockTap) * charge;
@@ -257,11 +263,13 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const sh = ex.share ?? 1;
       if (spec.shape === 'imbue' && (!fixed || possession(w).open)) { imbue(w, src, p, spec, x, y, face, dx, dy, k, ex.share); break; }
       const r = ringRadius(w, src, spec, sh);
-      // Leaves the floor alone: a floor laid round you soaks or burns you, the caster (Place is for floors).
+      // Lays nothing on the floor: a floor laid round you soaks or burns you, the caster (Place is for floors). Water's puts
+      // out what burns there. why: design/2026-12-26-water-rings-and-bursts-put-out-fire
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, power = spec.heal ? SHAPES.healRingPower : closePower(spec, false, ex.share), scale = k * power;
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).open ? y : undefined, spec.heal ? 1 : power, struck); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
       castOnBay(w, spec.counts, 0, x, y, r, (px, py) => len(px - x, py - y) <= r);
+      if (quenches(spec)) quenchRing(w, src, x, y, r, fixed && !possession(w).open ? (_, py) => py <= y : undefined);
       if (flames(spec)) kindle(w, x, y, 1, FLASH);
       burstEvent(w, src, x, y, r, spec.look);
       break;
@@ -623,7 +631,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     });
     // Sprays lay nothing on the floor (walking forward into your own spray's puddle or fire is awkward): floors come from
     // Place patches. Water's puts out what burns there; Steam's (a scald) does not. why: design/2026-12-24-water-spray-puts-out-fire
-    if (spec.counts[EL.water - 1] > 0 && !spec.scald) quenchDrop(w, src, x, y, dx, dy, range, rb, wallD);
+    if (quenches(spec)) quenchDrop(w, src, x, y, dx, dy, range, rb, wallD);
     return;
   }
   if (spec.shape === 'stream') {

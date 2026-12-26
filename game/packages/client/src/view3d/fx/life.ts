@@ -1,3 +1,5 @@
+import type { JetIn } from './fluid';
+import type { WaveIn } from './fluid-casts';
 import { nozzle, otherChannels } from './foe-casts';
 import { FIRST_TURRET } from './turret';
 /**
@@ -313,6 +315,19 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
   return out;
 }
 
+/** The wizards' healing sprays as the fluid takes them (fluid-casts.ts). */
+export function healingJets(w: World): JetIn[] {
+  const s = w.seats, out: JetIn[] = [];
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!s.active[i] || s.phase[i] !== PHASE.channel || !s.chanTicks[i]) continue;
+    const spec = specOf(w, i), x = w.bodies.x[i], z = w.bodies.y[i], dx = s.chanEndX[i] - x, dz = s.chanEndY[i] - z;
+    if (!isLifeChannel(spec) || spec.shape !== 'spray') continue;
+    const { half, range } = sprayDrop(Math.max(1, Math.min(5, spec.sizeN || 1)));
+    out.push({ seat: i, n: Math.max(1, Math.min(5, spec.power)), half, range, reach: Math.min(range, Math.hypot(dx, dz)), x, z, ang: Math.atan2(dz, dx) });
+  }
+  return out;
+}
+
 // ---- the healing missiles ---------------------------------------------------------------------------------------------
 
 /**
@@ -494,6 +509,10 @@ export class LifeFx {
   private cordBatch: ParticleBatch;
   private leafBatch: ParticleBatch;
   private BU = { uBA: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBB: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBE: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uBX: { value: Array.from({ length: MAX_BEAMS }, () => new THREE.Vector4()) }, uTime: { value: 0 }, uNB: { value: 0 }, ...KB.u };
+  /** Shown each live ring and its age (s): true if the fluid draws its air (fluid-casts.ts); its leaves, light and glow on the floor are drawn here either way. */
+  fluid: ((w: WaveIn, age: number) => boolean) | null = null;
+  /** Whether the fluid draws this seat's healing spray: then only its light is drawn here. */
+  fluidJet: ((seat: number) => boolean) | null = null;
   /** Heal (self) casts by tick, and when each spring zone was first seen (its age, for the grass's growth). */
   private selfs: { tick: number; who: number }[] = [];
   private springBorn = new Map<string, number>();
@@ -621,8 +640,12 @@ export class LifeFx {
       if (t < r.t0 || t > r.t1 + r.len / (4.5 * KB.k.uKSpeed.v) + 0.1) this.beams.delete(slot);
     }
     let n = 0;
-    for (const [, r] of this.beams) {
+    for (const [slot, r] of this.beams) {
       if (n >= MAX_BEAMS) break;
+      if (r.spread > 0 && slot < MAX_SEATS * 2 && this.fluidJet?.(slot / 2)) {
+        if (r.live) lights?.add(r.b.x, r.b.y + 0.3, r.b.z, 0xc8f0a0, 3 * Math.min(1, (t - r.t0) / 0.15) * KB.k.uKGlow.v, 4);
+        continue;
+      }
       this.BU.uBA.value[n].set(r.a.x, r.a.y, r.a.z, r.n);
       this.BU.uBB.value[n].set(r.b.x, r.b.y, r.b.z, r.t0);
       this.BU.uBE.value[n].set(r.live ? t + 1 : r.t1, r.len, r.spread, 0);
@@ -674,6 +697,7 @@ export class LifeFx {
 
   private drawRings(t: number, lights: SpellLights | null): void {
     const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, runes: this.ringRunes.get(`${rec.cast ?? rec.tick}:${rec.who}`) }));
+    const novas = live.length;   // (the rest are palms, and the small rings where a heal lands)
     this.bursts.live(t, live);
     live.forEach((b, i) => {
       const s = this.ringSlots.at(i), a = t - b.rec.tick / 60, Rr = b.rec.r, ring = b.half > 3.1;
@@ -684,7 +708,7 @@ export class LifeFx {
       s.group.visible = true;
       s.F.uFace.value = b.face; s.F.uHalf.value = b.half;
       s.A.uFade.value = fade; s.A.uClock.value = a;
-      s.air.mesh.visible = fade > 0 && front > 0.2;
+      s.air.mesh.visible = fade > 0 && front > 0.2 && !(i < novas && this.fluid?.({ rec: b.rec, face: 0, half: Math.PI, ring: true }, a));
       if (s.air.mesh.visible) s.air.place(cx, cy, front, (1.0 + 0.12 * Rr) * KR.k.uKHeight.v * (0.6 + 0.4 * fade), 0.35 * (1 - fade), this.heightAt);
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;

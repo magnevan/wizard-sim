@@ -59,7 +59,7 @@ import { FrostBoulder } from './fx/missile-frost';
 import { IceVolley } from './fx/missile-ice';
 import { MudBall } from './fx/missile-water';
 import { SteamBoulder } from './fx/missile-steam';
-import { LifeFx } from './fx/life';
+import { LifeFx, healingJets } from './fx/life';
 import { IceStreamFx } from './fx/ice-stream';
 import { StreamArcane } from './fx/stream-arcane';
 import { StreamCold } from './fx/stream-cold';
@@ -143,7 +143,7 @@ export class Spells3D {
   readonly sigils: ZoneSigils;
   /** The Fire ring and the Fire burst, one travelling wave (fx/fire-wave.ts), unless the stand-ins draw Fire (standins.standin.fire). */
   readonly fireWaves = new FireWaves();
-  /** ?fluidfx=1: the wizards' Fire, Frost and Steam sprays, rings and bursts as a live fluid (fx/fluid-casts.ts); none in the help preview. */
+  /** ?fluidfx=1: the wizards' Fire, Frost, Steam and Life sprays, rings and bursts as a live fluid (fx/fluid-casts.ts); none in the help preview. */
   private readonly fluid: FluidCasts | null;
   /** The Arcane ring and burst: Fire's wave in Arcane's colours (fx/fire-wave.ts, element EL.arcane). */
   readonly arcWaves = new FireWaves(EL.arcane);
@@ -243,6 +243,7 @@ export class Spells3D {
     const fluid = this.fluid = opts.seats === undefined ? new FluidCasts(this.stage.scene, h) : null;
     if (fluid) {
       this.fireWaves.fluid = (v, age) => fluid.takes('fire', v, age); this.cold.fluid = (v, age) => fluid.takes('frost', v, age); this.steam.fluid = (v, age) => fluid.takes('steam', v, age);
+      this.life.fluid = (v, age) => fluid.takes('life', v, age);
     }
     this.arcWaves.heightAt = h;
     this.show(this.arcWaves.group, 'arcwave');
@@ -492,10 +493,11 @@ export class Spells3D {
     prof.begin('water'); if (this.water.group.visible) this.water.update(w, t, this.lights); prof.end();
     this.steam.group.visible = this.real('steam');
     prof.begin('steam'); if (this.steam.group.visible) this.steam.update(w, t, this.lights, bodyAt); prof.end();
-    if (this.fluid?.live) { prof.begin('fluid casts'); this.fluid.update(w, t, sprays(w, this.real('sigil')).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt); prof.end(); }
     this.lightning.group.visible = this.real('lightning');
     this.life.group.visible = this.real('life');
+    this.life.fluidJet = this.fluid && ((s) => this.fluid!.sprays(w, s, 'life'));
     prof.begin('life'); if (this.life.group.visible) this.life.update(w, t, this.lights, bodyAt, this.real('sigil')); prof.end();
+    if (this.fluid?.live) { prof.begin('fluid casts'); this.fluid.update(w, t, sprays(w, this.real('sigil')).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), this.life.group.visible ? healingJets(w) : [], o.castAt); prof.end(); }
     prof.begin('ice');
     if (!this.real('ice')) this.iceStream.group.visible = false;
     else this.iceStream.update(w, t, alpha, this.lights);

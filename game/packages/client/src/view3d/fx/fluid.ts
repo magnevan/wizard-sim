@@ -519,6 +519,9 @@ export interface Emit { a: readonly [number, number, number]; b: readonly [numbe
  * while nothing is being cast, and how big its cells of wind are (a small fire wants small ones); how long its flames last, beside the spray's (0.75 unless given). */
 export interface Ground { at: ((x: number, z: number) => number) | null; x: number; z: number; emits?: readonly Emit[]; cell?: number; life?: number }
 
+/** What a jet needs of a spray. */
+export type JetIn = Pick<SprayIn, 'seat' | 'n' | 'half' | 'range' | 'reach' | 'x' | 'z' | 'ang'>;
+
 type RT = THREE.WebGLRenderTarget;
 const target = (g: { n: THREE.Vector3; cols: number; rows: number }, filter: THREE.MagnificationTextureFilter = THREE.LinearFilter): RT =>
   new THREE.WebGLRenderTarget(g.n.x * g.cols, g.n.z * g.rows, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: filter, magFilter: filter, depthBuffer: false, generateMipmaps: false });
@@ -634,7 +637,7 @@ export class FluidFlame {
    * One step of dt seconds: `spray` as the sim has it (null: not casting), `hand` where the flame leaves the caster, and
    * the bodies it has to go round.
    */
-  step(r: THREE.WebGLRenderer, dt: number, spray: SprayIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor = 0, kind: Kind = 'fire', ground: Ground | null = null): void {
+  step(r: THREE.WebGLRenderer, dt: number, spray: JetIn | null, hand: [number, number, number] | null, bodies: readonly Body[], floor = 0, kind: Kind = 'fire', ground: Ground | null = null): void {
     const S = this.S;
     let b = this.blast;
     const run = b ? RUN * Math.min(3, Math.max(0.7, b.r / RUN_R)) : 1;

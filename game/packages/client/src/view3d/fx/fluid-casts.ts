@@ -1,12 +1,12 @@
 /**
- * The wizards' Fire, Frost and Steam sprays, novas and bursts drawn by a live fluid (fluid.ts), behind `?fluidfx=1`.
- * Only the look: it follows what fire.ts, fire-wave.ts, cold.ts and steam.ts would draw, and they keep their light and
+ * The wizards' Fire, Frost, Steam and Life sprays, novas and bursts drawn by a live fluid (fluid.ts), behind `?fluidfx=1`.
+ * Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts and life.ts would draw, and they keep their light and
  * what they leave on the floor. Turrets, goblins, geysers and the lotus keep their own. why: code/2026-12-25-fluid-casts
  */
 import * as THREE from 'three';
 import { MAX_SEATS, alive, workAdd, type World } from '@wizard-sim/sim';
 import { optOn } from '../../dev-options';
-import { FluidFlame, type Body, type Kind } from './fluid';
+import { FluidFlame, type Body, type JetIn, type Kind } from './fluid';
 import type { SprayIn, SprayKind } from './from-sim';
 import { runesOf, type RingRec } from './ring-shape';
 
@@ -26,7 +26,7 @@ const KIND_OF: Partial<Record<SprayKind, Kind>> = { fire: 'fire', cold: 'frost',
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
 /** One seat's casts of one element, the box they burn in, and what to feed it at the next render. */
-interface Cast { seat: number; kind: Kind; flame: FluidFlame | null; spray: SprayIn | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
+interface Cast { seat: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
 
 export class FluidCasts {
   private readonly casts = new Map<string, Cast>();
@@ -46,7 +46,7 @@ export class FluidCasts {
   private get on(): boolean { return optOn('fluidfx'); }
 
   /** Whether the fluid draws this seat's sprays of `kind`. A wizard at a battery's lotus works its flame, which stays as it is. */
-  sprays(w: World, seat: number, kind: SprayKind): boolean { return this.on && !!KIND_OF[kind] && seat < MAX_SEATS && !((w.battery?.drive[seat] ?? -1) >= 0); }
+  sprays(w: World, seat: number, kind: SprayKind | 'life'): boolean { return this.on && (kind === 'life' || !!KIND_OF[kind]) && seat < MAX_SEATS && !((w.battery?.drive[seat] ?? -1) >= 0); }
 
   /** For the waves' own effects: takes over a wizard's own nova or burst. A replay after a rollback makes the same wave anew: it isn't set off twice. */
   takes(kind: Kind, v: WaveIn, age: number): boolean {
@@ -85,14 +85,15 @@ export class FluidCasts {
     this.free.push({ flame: c.flame, at: this.t }); c.flame = null;
   }
 
-  /** Each frame, after the waves: what every seat casts at effect time `t` (s), and who stands in the way. */
-  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null): void {
+  /** Each frame, after the waves: what every seat casts at effect time `t` (s), Life's sprays (`healing`) apart since sprays() leaves them out, and who stands in the way. */
+  update(w: World, t: number, all: readonly SprayIn[], healing: readonly JetIn[], castAt?: (i: number) => [number, number, number] | null): void {
     if (!this.on) return;
     if (t < this.t - 1) this.reset();   // (another world, or this one begun again)
     this.dt += t < this.t || this.t < 0 ? 0 : t - this.t; this.t = t;
     const b = w.bodies;
     for (const c of this.casts.values()) c.spray = null;
     for (const p of all) if (this.sprays(w, p.seat, p.kind)) this.cast(p.seat, KIND_OF[p.kind]!).spray = p;
+    for (const p of healing) if (this.sprays(w, p.seat, 'life')) this.cast(p.seat, 'life').spray = p;
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
       const i = s.seat, x = b.x[i], z = b.y[i];

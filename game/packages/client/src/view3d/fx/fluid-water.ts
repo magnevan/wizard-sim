@@ -28,7 +28,7 @@ void main() {
       float a0 = r2 * 2.0 - 1.0, q = a0 * uBlA.y * 6.0, pl = 0.6 * vnoise3(vec3(q, uTime * 5.0, 3.0)) + 0.4 * vnoise3(vec3(q * 2.7, uTime * 11.0, 8.0));
       if (r1 > (1.0 - exp(-uDt * 40.0)) * smoothstep(0.3, 0.5, pl)) return;
       float a = uBlA.x + a0 * uBlA.y; vec3 way = vec3(cos(a), 0.0, sin(a));
-      oB = vec4(way * uBlA.z * (0.6 + 0.6 * pl + 0.14 * r4) + vec3(0.0, r5 * (1.0 + 6.0 * pl * pl), 0.0), step(0.72, vnoise3(vec3(q * 5.0, uTime * 11.0, 20.0))) * 0.9);
+      oB = vec4(way * uBlA.z * (0.6 + 0.6 * pl + 0.14 * r4) + vec3(0.0, r5 * (1.0 + 6.0 * pl * pl), 0.0), step(0.62, vnoise3(vec3(q * 5.0, uTime * 11.0, 20.0))) * 0.9);
       oA = vec4(vec3(uBl.x, uFloor, uBl.y) + way * uBl.z * (0.76 + 0.24 * r3) + vec3(0.0, 0.08 + uBlA.w * 0.55 * r5 * (0.3 + pl), 0.0) - uOrg, 1.2);
       return;
     }
@@ -44,7 +44,7 @@ void main() {
     // thrown so that it comes down where the spell ends, each strand a little nearer or further
     float lands = uReach * (0.66 + 0.36 * vnoise3(vec3(seat * 6.0, uTime * 7.0, 17.0)) + 0.1 * r3) * (uWall < 50.0 ? 1.6 : 1.0) / go;   // (against a wall: on into it)
     vec3 v0 = d * go; v0.y = (uFloor - uNoz.y) / lands + 0.5 * FALL * lands;
-    oB = vec4(v0, fill < 0.5 ? step(0.7, vnoise3(vec3(seat * 24.0, uTime * 9.0, 30.0))) * 0.9 : 0.0);
+    oB = vec4(v0, fill < 0.5 ? step(0.6, vnoise3(vec3(seat * 24.0, uTime * 9.0, 30.0))) * 0.9 : 0.0);
     oA = vec4(mix(uNozWas, uNoz, when) + v0 * uDt * (1.0 - when) + vec3(r3 - 0.5, r4 - 0.5, r2 - 0.5) * 0.12 - uOrg, fill > 0.5 ? lands * (0.4 + 0.35 * r3) : 1.2);
     return;
   }
@@ -56,7 +56,7 @@ void main() {
   v.xz = mix(v.xz, at(tWind, p / CELL, WN, WT).xz, 1.0 - exp(-uDt * 0.6 * (1.0 - end)));
   v.y -= uDt * FALL;
   if (uJet < 0.5) v.xz *= exp(-uDt * 9.0 * smoothstep(0.7, 1.1, far));   // (a nova or burst is spent where it ends)
-  if (rnd(k, 3.0) < 0.1 * end) white = max(white, 0.8);
+  if (rnd(k, 3.0) < 0.2 * end) white = max(white, 0.8);
   // off a body: turned back and aside, thrown up, white
   vec3 away; float b = inBody(w - vec3(0.0, 0.4, 0.0), away), into = -dot(v, away);
   if (b > 0.25 && into > 0.0) {
@@ -129,7 +129,7 @@ void main() {
   float body = smoothstep(0.3, 0.44, s.x), skirt = smoothstep(0.03, 0.34, s.x) * 0.22;
   vec2 g = vec2(thick(vec2(1.3, 0.0)) - thick(vec2(-1.3, 0.0)), thick(vec2(0.0, 1.3)) - thick(vec2(0.0, -1.3)));
   vec3 n = normalize(vec3(-g * 1.7, 1.0));
-  float deep = smoothstep(0.4, 3.2, s.x), li = dot(n, normalize(vec3(-0.45, 0.75, 0.5))), foam = smoothstep(0.4, 0.58, s.y / max(s.x, 1e-3));
+  float deep = smoothstep(0.4, 3.2, s.x), li = dot(n, normalize(vec3(-0.45, 0.75, 0.5))), part = s.y / max(s.x, 1e-3), foam = max(smoothstep(0.36, 0.56, part), 0.36 * smoothstep(0.04, 0.34, part));   // (some white in it: froth; mostly white: foam)
   vec3 c = mix(vec3(0.16, 0.6, 0.84), vec3(0.03, 0.3, 0.58), deep) * (0.62 + 0.75 * clamp(li, 0.0, 1.0)) * (1.0 + 1.5 * clamp(s.z / s.x - 0.5, -0.25, 0.25));   // (each drop its own shade: lines along the flow also where it's thick)
   c += vec3(0.75, 0.95, 1.0) * smoothstep(0.84, 0.97, li) * 0.7;
   c = mix(c, mix(vec3(0.36, 0.7, 0.9), vec3(0.92, 1.04, 1.1), smoothstep(0.15, 0.7, li)), foam);

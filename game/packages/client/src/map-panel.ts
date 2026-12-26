@@ -40,8 +40,8 @@ const CSS = `
 .mp .wiz.you i { box-shadow: 0 0 0 2.5px #fff; }
 .mp .wiz.down i { filter: grayscale(.75) brightness(.7); }
 .mp .wiz b { position: absolute; left: 0; top: -6px; height: 12px; width: 22px; transform-origin: 0 50%; }
-.mp .wiz b::after { content: ''; position: absolute; left: 11px; top: 0; border: 6px solid transparent; border-left: 9px solid #1a1020; border-right: 0; }
-.mp .wiz.you b::after { left: 14px; }
+.mp .wiz b::after { content: ''; position: absolute; left: 9px; top: 0; border: 6px solid transparent; border-left: 9px solid var(--c); border-right: 0; filter: drop-shadow(0 0 1px #1a1020) drop-shadow(0 0 1px #1a1020); }
+.mp .wiz.you b::after { left: 12px; border-left-color: #fff; }
 .mp .mark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a1a12; background: #b8392c; color: #fff1d6; font: 13px/18px system-ui, 'Segoe UI Symbol', sans-serif; text-align: center; pointer-events: none; }
 .mp .mark.fight { box-shadow: 0 0 0 4px #ff8a3c; }
 .mp .mark.won { background: #71805a; border-color: #333c22; }
@@ -67,6 +67,9 @@ export class MapPanel {
   /** What the marks were last laid for: the places, how they stood, and the picture's size. */
   private laid = '';
   private drawnFor: LandScene | null = null;
+  /** In place of a land's picture while its scene loads. */
+  private blank = mk('pic', 'canvas');
+  private shownFor = '';
   private loadedFor = '';
   private failed = false;
 
@@ -114,14 +117,16 @@ export class MapPanel {
     const { id } = this.def, land = this.land, scene = land ? this.host.scene() : null;
     this.root.classList.toggle('land', land);
     if (!land) {
-      this.use(this.img);
+      this.use(this.img); this.drawnFor = null;
       if (this.loadedFor !== id) { this.loadedFor = id; this.failed = false; this.img.src = mapUrl(id); }
-    } else if (scene && scene !== this.drawnFor) {
+    } else if (!scene) { this.drawnFor = null; this.use(this.blank); } // (not up yet: drawn once it is)
+    else if (scene !== this.drawnFor) {
       const c = drawLand(this.def, scene);
       c.className = 'pic';
       this.drawnFor = scene;
       this.use(c);
-    } else if (this.pic === this.img || !scene) this.drawnFor = null; // (the scene isn't up yet, or another room's was between: drawn at the next frame)
+    }
+    this.shownFor = id;
   }
   private use(pic: HTMLElement): void {
     if (pic === this.pic) return;
@@ -142,10 +147,12 @@ export class MapPanel {
   frame(): void {
     if (!this.open) return;
     const { w, h } = this.def, land = this.land;
-    if (land && this.drawnFor !== this.host.scene()) this.picture();
+    if (this.shownFor !== this.def.id || (land && this.drawnFor !== this.host.scene())) { this.picture(); this.sync(); } // (a friend's game can go to another room under an open map)
     const put = (e: HTMLElement, x: number, y: number): void => { e.style.left = `${(x / w + 0.5) * 100}%`; e.style.top = `${(y / h + 0.5) * 100}%`; };
-    this.places(land ? placesOn(this.host.world()) : [], put);
     const all = this.host.wizards();
+    this.places(land && this.drawnFor ? placesOn(this.host.world()) : [], put);
+    // the party begins at the start: its flag makes way for whoever stands on it
+    for (const m of this.marks) if (m.at.is === 'start') { const hid = all.some((p) => Math.hypot((p.x - m.at.x) / w * this.pic.clientWidth, (p.y - m.at.y) / h * this.pic.clientHeight) < 45); m.el.style.display = hid ? 'none' : ''; m.name!.style.display = hid ? 'none' : ''; }
     while (this.wiz.length < all.length) { const e = mk('wiz'); e.append(mk('', 'b'), mk('', 'i')); this.frameEl.append(e); this.wiz.push(e); }
     this.wiz.forEach((e, i) => {
       const p = all[i];
@@ -153,7 +160,7 @@ export class MapPanel {
       if (!p) return;
       const [way, dot] = e.children as unknown as [HTMLElement, HTMLElement], name = `${p.seat + 1}`;
       e.className = `wiz${p.you ? ' you' : ''}${p.down ? ' down' : ''}`;
-      if (dot.textContent !== name) { dot.textContent = name; dot.style.background = TEAMS[p.seat % TEAMS.length].light; }
+      if (dot.textContent !== name) { dot.textContent = name; dot.style.background = TEAMS[p.seat % TEAMS.length].light; e.style.setProperty('--c', TEAMS[p.seat % TEAMS.length].light); }
       way.style.transform = `rotate(${p.face}turn)`;
       put(e, p.x, p.y);
     });

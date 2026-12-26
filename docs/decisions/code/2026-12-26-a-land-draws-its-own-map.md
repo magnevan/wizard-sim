@@ -9,7 +9,7 @@ topic: Client and UI
 
 **Decision.** `client/src/land-map.ts` draws the picture on a canvas when the map is first opened in a land, from what the game already holds: the sim's room (levels, rock, the `way-<n>` and `track-<n>` markers) and the compiled scene's trees, houses, fields and fences. What changes in play (the fights and how they stand, the merchant, the camp, the wizards) lies over it as page elements, read from the world each frame and never written to, so opening it can't part two players' worlds. A fight's name is the stop's own (`STOPS` in `trip-stops.ts`): a new stop is on the map with nothing added here.
 
-**Why not a picture made with the land.** It would be one more file per land, make each publish longer, and leave the lands already dealt without one. Drawing takes about a tenth of a second, once per land.
+**Why not a picture made with the land.** It would be one more file per land, make each publish longer, and leave the lands already dealt without one. Drawing takes about a tenth of a second, and the picture is kept until the map is opened in another room.
 
 **A click.** In the other rooms a click on the map restarts the room at that point. On a road that would throw away a walk of a quarter of an hour, so there it takes Shift.
 

@@ -79,15 +79,19 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
 
   // ways: the paths to the clearings, the track, the road
   for (const it of scene.instances) if (it.p === 'ground.wear' && it.pts) stroke(it.pts.map((p) => from(p[0], p[1])), 3, '#d9c08ccc');
-  const track = run(def, 'track').map((p) => at(...p)), road = run(def, 'way').map((p) => at(...p));
-  stroke(track, 5, '#e2c994'); stroke(track, 1.6, '#7a5a36', [7, 7]);
+  const track = run(def, 'track').map((p) => at(...p)), road = run(def, 'way').map((p) => at(...p)), far = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  /** The point of the road nearest to p: the track's own markers stop short of it. */
+  const onRoad = (p: Pt): Pt => { let best = road[0]; for (let i = 1; i < road.length; i++) for (let k = 0; k <= 10; k++) { const q: Pt = [road[i - 1][0] + (road[i][0] - road[i - 1][0]) * k / 10, road[i - 1][1] + (road[i][1] - road[i - 1][1]) * k / 10]; if (far(q, p) < far(best, p)) best = q; } return best; };
+  if (track.length) { track.unshift(onRoad(track[0])); track.push(onRoad(track[track.length - 1])); }
+  stroke(track, 6, '#ead4a0'); stroke(track, 2.6, '#7a5a36', [9, 8]);
   stroke(road, 14, '#7a5a36'); stroke(road, 10.5, '#ecd6a2');
 
   // fields and their walls
   for (const it of scene.instances) {
     if (it.p === 'fence.run' && it.pts) stroke(it.pts.map((p) => from(p[0], p[1])), 2.4, '#7b6a55');
     if (!/field-|cabbage/.test(it.p)) continue;
-    g.save(); g.translate(...from(it.x, it.y)); g.rotate(it.rot ?? 0);
+    g.save(); g.translate(...from(it.x, it.y)); g.rotate((it.rot ?? 0) - Math.PI / 2); // (its long side lies along x at a quarter turn, as the game stands it)
+    if (/cabbage/.test(it.p)) g.scale(0.5, 0.5);
     g.fillStyle = /wheat/.test(it.p) ? '#dcb85a' : '#9aa650'; g.strokeStyle = '#6d5a2c'; g.lineWidth = 1;
     g.fillRect(-14, -10, 28, 20);
     for (let y = -7; y < 10; y += 5) { g.beginPath(); g.moveTo(-14, y); g.lineTo(14, y); g.stroke(); }

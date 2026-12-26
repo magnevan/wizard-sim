@@ -1,0 +1,104 @@
+{
+ "slug": "goblin-boltcart",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1,
+   "stride": 0.6156
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 1.1365
+  },
+  "idle": {
+   "source": "aim",
+   "duration": 2
+  },
+  "aim": {
+   "source": "aim",
+   "duration": 2
+  },
+  "reload": {
+   "source": "reload",
+   "duration": 2.4
+  },
+  "attack0": {
+   "source": "shoot",
+   "duration": 0.8
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0,
+   "hit": 0.1,
+   "last": 0.8,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 1.9,
+ "props": [],
+ "tris": 9315,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHandIndex1",
+  "LeftHandIndex2",
+  "LeftHandIndex3",
+  "LeftHandRing1",
+  "LeftHandRing2",
+  "LeftHandRing3",
+  "LeftHandMiddle1",
+  "LeftHandMiddle2",
+  "LeftHandMiddle3",
+  "LeftHandThumb1",
+  "LeftHandThumb2",
+  "LeftHandThumb3",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHandIndex1",
+  "RightHandIndex2",
+  "RightHandIndex3",
+  "RightHandRing1",
+  "RightHandRing2",
+  "RightHandRing3",
+  "RightHandMiddle1",
+  "RightHandMiddle2",
+  "RightHandMiddle3",
+  "RightHandThumb1",
+  "RightHandThumb2",
+  "RightHandThumb3",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase"
+ ]
+}

@@ -1,0 +1,112 @@
+{
+ "slug": "goblin-firepot",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1,
+   "stride": 0.8883
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.625,
+   "stride": 1.8868
+  },
+  "idle": {
+   "source": "look around",
+   "duration": 9.3333
+  },
+  "attack0": {
+   "source": "throw a pot",
+   "duration": 1.5
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8333
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0,
+   "hit": 0.7,
+   "last": 1.5,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 1.9,
+ "props": [],
+ "tris": 7818,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHandIndex1",
+  "LeftHandIndex2",
+  "LeftHandIndex3",
+  "LeftHandMiddle1",
+  "LeftHandMiddle2",
+  "LeftHandMiddle3",
+  "LeftHandRing1",
+  "LeftHandRing2",
+  "LeftHandRing3",
+  "LeftHandThumb1",
+  "LeftHandThumb2",
+  "LeftHandThumb3",
+  "Bone_035",
+  "Bone_036",
+  "Bone_021",
+  "Bone_022",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHandIndex1",
+  "RightHandIndex2",
+  "RightHandIndex3",
+  "RightHandMiddle1",
+  "RightHandMiddle2",
+  "RightHandMiddle3",
+  "RightHandRing1",
+  "RightHandRing2",
+  "RightHandRing3",
+  "RightHandThumb1",
+  "RightHandThumb2",
+  "RightHandThumb3",
+  "Bone_038",
+  "Bone_039",
+  "Bone_024",
+  "Bone_025",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "Bone_028",
+  "Bone_029",
+  "Bone_015",
+  "Bone_016",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "Bone_032",
+  "Bone_033",
+  "Bone_018",
+  "Bone_019"
+ ]
+}

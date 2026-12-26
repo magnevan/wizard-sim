@@ -33,7 +33,7 @@ import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, ARCH, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
-  heldPlace, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
+  heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -619,7 +619,7 @@ export class Standins {
       const walled = possessed(w, i) && !w.mode.possession!.open;
       const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = walled || (possessed(w, i) ? onFixture(w, i) : d <= SHAPES.selfAim);
       let spec: SpellSpec;
-      try { spec = compile(queueOf(w, i), onMe ? 'area' : 'conjure'); } catch { continue; }
+      try { const cast = onMe ? 'area' : 'conjure'; spec = compile(heldQueue(w, i, cast), cast); } catch { continue; }
       if (spec.shape === 'todo') continue;
       const P = specPal(spec), [x, y] = at(i), a = i === f.localSeat ? 0.8 : 0.5;
       const share = heldShare(w, i);

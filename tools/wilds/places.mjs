@@ -48,7 +48,7 @@ export function lay({ builders, halfOf, glades, sells, dice, road, camp, spots, 
     }
     return got;
   }
-  const HOUSES = ['farmhouse', 'barn', 'croft', 'inn', 'corner', 'shed', 'farmhouse', 'tower'], TOWN = ['tallhouse', 'inn', 'tallhouse', 'townhouse', 'tower', 'corner'];
+  const HOUSES = ['farmhouse', 'barn', 'croft', 'inn', 'corner', 'shed', 'farmhouse', 'tower'], TOWN = ['tallhouse', 'townhouse', 'tallhouse', 'inn', 'tallhouse', 'tower', 'corner'];
 
   const LAY = {
     camp() {

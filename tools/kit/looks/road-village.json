@@ -3,9 +3,9 @@
  "title": "The road village",
  "notes": "Farmers and innkeepers along the road by the old wood: a dark timber frame filled with cream plaster on a fieldstone foot, under a deep golden thatch.",
  "foot": { "height": 0.6, "size": [0.5, 0.32], "proud": 0.13, "tints": ["#8b877f", "#7a7670", "#9b968b", "#6d6b67"] },
- "walls": { "kind": "frame", "size": 0.24, "every": 1.7, "braces": true, "tints": ["#4a3222", "#3f2a1c", "#573b28"], "fill": "#e2d2b0" },
+ "walls": { "kind": "frame", "size": 0.24, "every": 1.7, "braces": true, "tints": ["#4a3222", "#3f2a1c", "#573b28"], "fill": "#b1986a" },
  "roof": {
-  "cover": "thatch", "pitch": 48, "eave": 0.6, "verge": 0.55, "thick": 0.14, "row": 1.0, "width": [0.16, 0.28], "deep": 0.38,
+  "cover": "thatch", "pitch": 48, "eave": 0.6, "verge": 0.55, "thick": 0.14, "row": 1.0, "width": [0.16, 0.28], "deep": 0.46,
   "tints": ["#86673a", "#997646", "#a88752", "#745832"], "under": "#4a3222", "sag": 0.025,
   "moss": { "share": 0.4, "tints": ["#6f7a35"] }, "ridge": "none"
  },

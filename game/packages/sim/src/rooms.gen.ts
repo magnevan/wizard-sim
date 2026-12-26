@@ -24,7 +24,7 @@ export const ROOM_META = {
   opening: { w: 746, h: 466, hash: 0xba1e8b7e },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },
   practice: { w: 54, h: 40, hash: 0x44c98cef },
-  trip: { w: 728, h: 268, hash: 0xcf20d15e },
+  trip: { w: 728, h: 268, hash: 0x027dd64e },
   trip2: { w: 606, h: 460, hash: 0x20a4f536 },
   trip3: { w: 672, h: 490, hash: 0x485eff5f },
   trip4: { w: 630, h: 506, hash: 0x81a4cce7 },

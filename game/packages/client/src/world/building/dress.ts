@@ -408,7 +408,7 @@ function soft(v: Volume, doc: Building, r: Look['roof'], sag: (p: V3) => V3, see
     const zs = eaves.map((e) => tan * inside(e, p)), lo = Math.min(...zs), blend = lo - Math.log(zs.reduce((s, z) => s + Math.exp(-K * (z - lo)), 0)) / K;
     const edge = Math.min(...es.map((e, i) => (reach[i] === Infinity ? 1e3 : inside(e, p) + reach[i]))), k = Math.max(0, 1 - edge / R), roll = r.deep * 0.55 * (1 - Math.sqrt(Math.max(0, 1 - k * k)));
     let z = v.top + lift + blend + r.deep / Math.cos(Math.atan(tan)) - roll + (patches(p[0] * 0.8, p[1] * 0.8, own) - 0.5) * r.deep * 0.35;
-    if (straw) { const run = (lo / tan + r.eave) / Math.cos(Math.atan(tan)), f = run / r.row + ragged(p); z -= (f - Math.floor(f)) * 0.17; z += (capped(p) ? 0.12 : 0) + 0.08 * mossy(p); }
+    if (straw) { const run = (lo / tan + r.eave) / Math.cos(Math.atan(tan)), f = run / r.row + ragged(p); z -= (f - Math.floor(f)) * 0.24; z += (capped(p) ? 0.12 : 0) + 0.08 * mossy(p); }
     return z;
   };
   const e0 = [rim[1][0] - rim[0][0], rim[1][1] - rim[0][1]], e1 = [rim[3][0] - rim[0][0], rim[3][1] - rim[0][1]], l0 = Math.hypot(...e0), l1 = Math.hypot(...e1), at = (s: number, t: number): Pt => [rim[0][0] + e0[0] * s + e1[0] * t, rim[0][1] + e0[1] * s + e1[1] * t];
@@ -417,15 +417,16 @@ function soft(v: Volume, doc: Building, r: Look['roof'], sag: (p: V3) => V3, see
   const up0 = kinds[0] === 'gable', S = cuts(l0, straw ? (up0 ? 0.11 : 0.24) : 0.4), T = cuts(l1, straw ? (up0 ? 0.24 : 0.11) : 0.4), mat = straw ? 'wood' : 'turf';
   const skin = (p: Pt): V3 => sag([p[0], p[1], height(p)]), nor = (p: Pt): V3 => { const h = 0.04, dx = (skin([p[0] + h, p[1]])[2] - skin([p[0] - h, p[1]])[2]) / (2 * h), dy = (skin([p[0], p[1] + h])[2] - skin([p[0], p[1] - h])[2]) / (2 * h); return unit([-dx, -dy, 1]); };
   type Pn = { p: Pt; q: V3; n: V3; uv: P2; tint: V3 };
-  const made: Pn[][] = S.map((s) => T.map((t): Pn => {
-    const p = at(s, t), zs = eaves.map((e) => inside(e, p)), e = eaves[zs.indexOf(Math.min(...zs))], run = Math.min(...zs) / Math.cos(Math.atan(tan)), side = (p[0] - e.a[0]) * e.d[0] + (p[1] - e.a[1]) * e.d[1], m = r.moss;
+  const lay = (p: Pt): Pn => {
+    const zs = eaves.map((e) => inside(e, p)), e = eaves[zs.indexOf(Math.min(...zs))], run = Math.min(...zs) / Math.cos(Math.atan(tan)), side = (p[0] - e.a[0]) * e.d[0] + (p[1] - e.a[1]) * e.d[1], m = r.moss;
     const k = patches(p[0] * 0.6, p[1] * 0.6, own + 1), f = k * (r.tints.length - 1), i = Math.min(r.tints.length - 1, Math.floor(f)), j = Math.min(r.tints.length - 1, i + 1);
     let tint = mix(colour(r.tints[i], mat), colour(r.tints[j], mat), f - i); tint = tint.map((x) => x * (0.86 + patches(side * 6, run * 0.8, own + 2) * 0.28)) as V3;
     // the shade under the row above, and under the ridge's coat
-    if (straw) { const x = (run + r.eave / Math.cos(Math.atan(tan))) / r.row + ragged(p), f2 = x - Math.floor(x), by = capped(p) ? 1.1 : (0.66 + 0.36 * Math.min(1, (1 - f2) * 2.2)) * (1 + 0.08 * (1 - f2)); tint = tint.map((c) => c * by) as V3; }
+    if (straw) { const x = (run + r.eave / Math.cos(Math.atan(tan))) / r.row + ragged(p), f2 = x - Math.floor(x), by = capped(p) ? 1.1 : (0.46 + 0.58 * Math.min(1, (1 - f2) * 3.6)) * (1 + 0.1 * (1 - f2)); tint = tint.map((c) => c * by) as V3; }
     if (m) tint = mix(tint, colour(m.tints[own % m.tints.length], mat).map((c) => c * (0.8 + patches(p[0] * 4, p[1] * 4, own + 9) * 0.4)) as V3, 0.9 * mossy(p));
     return { p, q: skin(p), n: nor(p), uv: straw ? [run * 1.1, side * 6.5] : [p[0], p[1]], tint };
-  }));
+  };
+  const made: Pn[][] = S.map((s) => T.map((t) => lay(at(s, t)))), toned = (p: Pt): V3 => lay(p).tint;
   const out: Face[] = [], quad = (c: Pn[], n: V3) => {
     // (each half its own flat triangle, since the skin bends)
     for (const t of [[0, 1, 2], [0, 2, 3]]) { const q = t.map((k) => c[k]); out.push({ pts: q.map((x) => x.q), out: n, nor: q.map((x) => x.n), uv: q.map((x) => x.uv), tint: q.map((x) => x.tint) }); }
@@ -440,10 +441,23 @@ function soft(v: Volume, doc: Building, r: Look['roof'], sag: (p: V3) => V3, see
     // blades or straw ends over the edge, uneven
     const len = Math.hypot(line[line.length - 1].p[0] - line[0].p[0], line[line.length - 1].p[1] - line[0].p[1]), n = Math.round(len / (straw ? 0.055 : 0.06)), d = es[i].d, side: V3 = [d[0], d[1], 0];
     for (let k = 0; k < n; k++) {
-      const s = rnd() * 0.999, a = line[0], b = line[line.length - 1], back = straw ? 0.04 : 0.08, p: Pt = [a.p[0] + (b.p[0] - a.p[0]) * s - o[0] * back, a.p[1] + (b.p[1] - a.p[1]) * s - o[1] * back], q = skin(p), w = straw ? 0.03 + rnd() * 0.04 : 0.05 + rnd() * 0.06, h = straw ? 0.1 + rnd() * 0.24 : 0.06 + rnd() * 0.2, tip = add(q, [o, straw ? 0.07 + rnd() * 0.05 : 0.16 + rnd() * 0.16], [[0, 0, 1], -h], [side, (rnd() - 0.5) * 0.15]), t = shade(r.tints, mat, rnd, 0.22), tint: V3 = straw ? mix(t, [0, 0, 0], 0.2) : [t[0] * 1.25, t[1] * 1.25, t[2] * 1.25], u: P2 = [rnd() * 6, rnd() * 6];
+      const s = rnd() * 0.999, a = line[0], b = line[line.length - 1], back = straw ? 0.04 : 0.08, p: Pt = [a.p[0] + (b.p[0] - a.p[0]) * s - o[0] * back, a.p[1] + (b.p[1] - a.p[1]) * s - o[1] * back], q = skin(p), w = straw ? 0.03 + rnd() * 0.04 : 0.05 + rnd() * 0.06, h = straw ? 0.3 + rnd() * 0.3 : 0.06 + rnd() * 0.2, tip = add(q, [o, straw ? 0.07 + rnd() * 0.05 : 0.16 + rnd() * 0.16], [[0, 0, 1], -h], [side, (rnd() - 0.5) * 0.15]), t = shade(r.tints, mat, rnd, 0.22), tint: V3 = straw ? toned(p).map((c) => c * (0.78 + rnd() * 0.3)) as V3 : [t[0] * 1.25, t[1] * 1.25, t[2] * 1.25], u: P2 = [rnd() * 6, rnd() * 6];
       out.push({ pts: [add(q, [side, -w]), add(q, [side, w]), tip], out: add(o, [[0, 0, 1], 0.6]), nor: [[0, 0, 1], [0, 0, 1], unit(add(o, [[0, 0, 1], 1.2]))], uv: [u, [u[0], u[1] + 0.1], [u[0] + 0.3, u[1]]], tint });
     }
   });
+  // each row's lower edge: bundles of straw hanging over the row below
+  if (straw) for (const e of eaves) {
+    const cos = Math.cos(Math.atan(tan)), i = es.indexOf(e), down: V3 = [e.out[0] * cos, e.out[1] * cos, -Math.sin(Math.atan(tan))], side: V3 = [e.d[0], e.d[1], 0], long = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) + 2 * Math.max(r.verge, r.eave);
+    const on = (t: number, run: number): Pt => { const d = run * cos - reach[i]; return [e.a[0] + e.d[0] * t - e.out[0] * d, e.a[1] + e.d[1] * t - e.out[1] * d]; };
+    const mine = (p: Pt) => es.every((x, j) => inside(x, p) > 0.1 - (reach[j] === Infinity ? 0 : reach[j])) && Math.min(...eaves.map((x) => inside(x, p))) === inside(e, p) && ridgeTo(p) > 0.75;
+    if (reach[i] !== Infinity) for (let row = 1; row < 20; row++) for (let t = -Math.max(r.verge, r.eave); t < long; t += 0.04 + rnd() * 0.05) {
+      const w = 0.045 + rnd() * 0.05, h = 0.16 + rnd() * 0.24, edge = row * r.row - ragged(on(t, row * r.row)) * r.row, p = on(t, edge + 0.1);
+      if (!mine(p)) continue;
+      // (in the straw's own colour where it leaves the row, so only its hanging end shows)
+      const q = add(skin(p), [[0, 0, 1], 0.004]), tip = add(q, [down, h], [side, (rnd() - 0.5) * 0.12], [[0, 0, 1], 0.03]), n = nor(on(t, edge + 0.3)), c = toned(p), end = c.map((x) => x * (0.8 + rnd() * 0.3)) as V3, u: P2 = [rnd() * 6, rnd() * 6];
+      out.push({ pts: [add(q, [side, -w]), tip, add(q, [side, w])], out: n, nor: [n, n, n], uv: [u, [u[0] + 0.3, u[1]], [u[0], u[1] + 0.2]], tint: [c, end, c] });
+    }
+  }
   if (!straw) out.push(...grass(() => at(0.02 + rnd() * 0.96, 0.02 + rnd() * 0.96), skin, l0 * l1, r.tints, rnd));
   // small flowers in the turf
   if (!straw && r.flowers) for (let k = Math.round(l0 * l1 * 3); k > 0; k--) {

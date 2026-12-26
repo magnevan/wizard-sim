@@ -1,0 +1,98 @@
+/**
+ * Deals lands nobody has walked, for the scenario `land` (packages/client/src/lands.ts): each a road through generated land from a
+ * seed that was never used before. The publish runs it before the build, so every version of the game has new ones. They are
+ * never in git: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
+ *   npm run deal:lands -- [--count 36] [--minutes 12] [--jobs 4] [--keep]     # --keep adds to those already there
+ *   npm run fetch:lands      # the public game's lands instead: seconds, no Python, and a copy of the game at the same commit then has the same ones
+ * Of the seeds about a third give a road at all (tools/wilds/route.mjs). Of those, a land is thrown away if something on it can't be
+ * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
+ * why: code/2026-12-26-lands-dealt-at-publish
+ */
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sceneRoom } from '../packages/content/src/scene-room.mjs';
+
+const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GAME, '..'), OUT = join(GAME, 'packages/client/public/lands');
+const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : or; };
+/** s a pair of test wizards gets for a road: over twice what they take on the prepared ones. */
+const WALK = 1000;
+/** A program's end: its exit code and the last lines it wrote. */
+const run = (cmd, args, cwd) => new Promise((done) => {
+  let said = '';
+  const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { said = (said + d).slice(-4000); });
+  p.on('error', (e) => done({ ok: false, said: String(e) })); p.on('close', (code) => done({ ok: code === 0, said }));
+});
+const python = process.platform === 'win32' ? 'python' : 'python3';
+
+/** One land from its seed: what it is about, or why it was thrown away. `sim` has the game's own rules (worker). */
+async function deal(id, sim) {
+  const files = { scene: join(REPO, `tools/kit/scenes/${id}.scene.json`), kit: join(GAME, `packages/client/src/world/kit-${id}.json`), room: join(GAME, `content/generated/rooms/${id}.room.json`) };
+  try {
+    const laid = await run(process.execPath, ['tools/wilds/trip-scene.mjs', id], REPO);
+    if (!laid.ok) return { no: /Error: (.*)/.exec(laid.said)?.[1] ?? 'no scene' };
+    const made = await run(python, ['tools/kit/compile.py', id, '--room'], REPO);
+    if (!made.ok) return { no: `compile: ${made.said.trim().split('\n').pop()}` };
+    const { room, errors } = sceneRoom({ file: files.room, doc: JSON.parse(readFileSync(files.room, 'utf8')) });
+    if (errors.length) return { no: errors[0] };
+    const tried = sim(room);
+    if (tried.no) return tried;
+    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit: JSON.parse(readFileSync(files.kit, 'utf8')) }));
+    return tried;
+  } finally { for (const f of Object.values(files)) rmSync(f, { force: true }); }
+}
+
+/** A child of the dealer: deals each seed it is sent, and says how it went. */
+async function worker() {
+  const { createServer } = await import('vite');
+  const server = await createServer({ root: GAME, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
+  const { stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts');
+  const sim = (def) => {
+    registerRoom(def.id, def);
+    const faults = roadFaults(world(1, undefined, 3, def.id));
+    if (faults.length) return { no: faults[0] };
+    const r = walk(2, undefined, WALK, 3, undefined, def.id);
+    if (!r.there) return { no: `test wizards stuck at ${r.at} after ${Object.keys(r.over).join(', ')}` };
+    return { stops: stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id), secs: r.secs, falls: r.falls };
+  };
+  process.on('message', async (id) => { if (id === null) { await server.close(); process.exit(0); } process.send({ id, ...(await deal(id, sim).catch((e) => ({ no: String(e.message ?? e) }))) }); });
+  process.send({ ready: true });
+}
+
+async function main() {
+  const count = Number(arg('count', 36)), jobs = Number(arg('jobs', 4)), until = Date.now() + Number(arg('minutes', 12)) * 60_000;
+  if (!process.argv.includes('--keep')) rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  const { fork } = await import('node:child_process');
+  let good = 0, out = 0;
+  await Promise.all(Array.from({ length: jobs }, () => new Promise((done) => {
+    const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    w.on('exit', done);
+    w.on('message', (m) => {
+      if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
+      if (m.id && !m.no) { good++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
+      w.send(good < count && Date.now() < until ? `land${randomBytes(4).toString('hex')}` : null);
+    });
+  })));
+  const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort();
+  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands }));
+  console.log(`${lands.length} lands, ${out} seeds thrown away`);
+  if (!lands.length) process.exitCode = 1;
+}
+
+/** The lands of the public game, in place of those here. */
+async function fetchPublished() {
+  const at = arg('from', 'https://magnevan.github.io/wizard-sim/lands/');
+  const get = async (file) => { const r = await fetch(at + file); if (!r.ok) throw new Error(`${at}${file}: ${r.status}`); return r.text(); };
+  const index = await get('index.json'), { lands } = JSON.parse(index), files = [];
+  for (const id of lands) files.push([`${id}.json`, await get(`${id}.json`)]);
+  rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
+  for (const [name, text] of [...files, ['index.json', index]]) writeFileSync(join(OUT, name), text);
+  console.log(`${lands.length} lands from ${at}`);
+}
+
+await (process.argv.includes('--worker') ? worker() : process.argv.includes('--fetch') ? fetchPublished() : main());

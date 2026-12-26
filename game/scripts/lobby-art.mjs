@@ -15,6 +15,7 @@ const PICS = {
   drum: { q: 'shot=drum-raise&cam=40', part: [0.51, 0.26, 0.5] },
   trip3: { q: 'shot=trip3&cam=24', part: [0.5, 0.5, 0.6] },
   trip4: { q: 'shot=trip4&cam=24', part: [0.5, 0.5, 0.6] },
+  land: { q: 'shot=land&cam=26', part: [0.58, 0.5, 0.8] },
   practice: { q: 'shot=practice-fire&cam=24', part: [0.5, 0.32, 0.5] },
 };
 const names = process.argv[2]?.split(',') ?? Object.keys(PICS);

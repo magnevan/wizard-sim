@@ -4,6 +4,7 @@ import { applyCheat, ARCH, ARCHETYPES, cheatInput, FOES, GM_ARG, hashWorld, HELP
 import { spawnEnemy } from '../src/spawn';
 import { joinSeat } from '../src/world';
 import { wayTo } from '../src/nav';
+import { roadFaults } from './road-check';
 import { at, foes, room as roomOf } from './trip-walk';
 
 /** Every road through the wilds: each has some of the stops. */
@@ -25,33 +26,7 @@ describe('the trip', () => {
 
   // (a house that the scene script stood on the road, or a lamp it shut in, can't be seen in its own numbers)
   for (const road of ROADS) it(`${road} has every marker its stops name, and can be walked from end to end and up to everybody on it`, () => {
-    const w = room(1, undefined, road), b = w.bodies, run = (name: string): string[] => { const out: string[] = []; while (markerOf(w.def, `${name}-${out.length}`)) out.push(`${name}-${out.length}`); return out; };
-    /** Follows the way from one marker to another in half-u steps: how far from it that ends. */
-    const reach = (from: string, to: string): number => {
-      const [gx, gy] = at(w, to);
-      [b.x[0], b.y[0]] = at(w, from);
-      for (let n = 0; n < 900; n++) {
-        const [tx, ty] = wayTo(w, 0, gx, gy), dx = tx - b.x[0], dy = ty - b.y[0], d = Math.hypot(dx, dy);
-        if (d < 0.05) break;
-        const k = Math.min(1, 0.5 / d);
-        b.x[0] += dx * k; b.y[0] += dy * k;
-      }
-      return Math.hypot(b.x[0] - gx, b.y[0] - gy);
-    };
-    const legs: string[][] = [], here = stopsOn(road), end = here.find((s) => s.out === 'villager')!, ways = run('way');
-    for (const line of [ways, run('track')]) for (let n = 1; n < line.length; n++) legs.push([line[n - 1], line[n]]);
-    legs.push([ways.at(-1)!, end.at]);
-    for (const s of here) {
-      const ids = [`before-${s.id}`, s.at, ...[...s.who, ...s.more, ...(s.with ?? [])].map((p) => p[0]), ...s.crews.flatMap((c) => [...(c.comes ?? []), ...(c.walks ? run(c.walks) : [])]), ...(s.runner ? [s.runner.to] : []), ...(s.out ? run(s.out) : [])];
-      for (const id of new Set(ids)) { expect(markerOf(w.def, id), id).toBeTruthy(); if (id !== s.at) legs.push([`before-${s.id}`, id]); }
-    }
-    if (here.some((s) => s.id === 'camp') && road === 'trip') legs.push(['camp-0', 'way-13']);
-    for (const name of ['lamp', 'folk', 'shade']) for (const id of run(name)) legs.push(['town', id]);
-    // (the clearings beside the road: each from the stretch of road nearest to it)
-    const glades = run('glade'), far = (a: string, c: string): number => { const [x, y] = [a, c].map((n) => markerOf(w.def, n)!); return Math.hypot(x.x - y.x, x.y - y.y); };
-    expect(glades.length).toBeGreaterThan(1);
-    for (const id of glades) legs.push([ways.reduce((a, c) => (far(a, id) < far(c, id) ? a : c)), id]);
-    for (const [from, to] of legs) expect(reach(from, to), `${from} to ${to}`).toBeLessThan(1);
+    expect(roadFaults(room(1, undefined, road))).toEqual([]);
   });
 
   it('lays a stop only as somebody comes, and they keep busy until they notice', () => {

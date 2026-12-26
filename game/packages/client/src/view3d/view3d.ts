@@ -84,6 +84,7 @@ import { BatteryLead, leadTo } from './battery-lead';
 import { FlameLead } from './flame-lead';
 import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
+import { isLand } from '../scenario-list';
 import { freeze } from './kit-batch';
 import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
 import { Bodies3D } from './bodies';
@@ -526,8 +527,8 @@ export class View3D implements GameView {
   /** The hour's lights, haze and grade for a scene, without what is baked from its pieces: all of the mood that its materials' programs depend on. */
   private setLight(scene: string): Mood {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
-    setHours(!opt('mood') && SCENE_HOURS.has(scene));
-    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
+    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.hour = undefined;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }

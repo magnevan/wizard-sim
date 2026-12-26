@@ -8,7 +8,8 @@
 import { loadFailed } from './boot-fail';
 import { Ahead } from './lobby-ahead';
 import { SIM_BUILD } from './build-id';
-import { CHECKPOINT_NAMES, OFFERED, SCENARIOS } from './scenario-list';
+import { rollLand } from './lands';
+import { ANY_LAND, CHECKPOINT_NAMES, OFFERED, SCENARIOS, isLand, scenarioNamed } from './scenario-list';
 import { broadcastBus } from './net/bus';
 import { Room, party } from './net/lobby';
 import { MAX_MEMBERS, NAME_MAX, cleanCode, cleanName } from './net/room-msg';
@@ -184,17 +185,19 @@ function people(): void {
 
 /** What the host has unfolded: the scenarios without a card, and the checkpoints inside a place. */
 let more = false, moreAt = false;
-/** The cards that come first, last first: the game itself, two roads through the wilds, its yard. */
-const FIRST = ['drum', 'trip3', 'trip4', 'opening'];
+/** The cards that come first, last first: a land nobody has walked, the game's opening, two roads through the wilds, the yard. */
+/** Which land the host rolls, each time they pick that card. */
+const roll = (): void => { void rollLand().then((s) => { if (room.isHost && !room.go) room.setPick({ scenario: s.id }); }); };
+const FIRST = ['drum', 'trip3', 'trip4', 'opening', ANY_LAND];
 
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;
   const boss = room.nameOf(room.host) || 'The host';
   box.append(el('h2', '', 'Where to?'));
   const card = (s: (typeof OFFERED)[number]): void => {
-    const on = room.pick.scenario === s.id;
+    const on = room.pick.scenario === s.id || (s.id === ANY_LAND && isLand(room.pick.scenario));
     if (!mine && !on) return;
-    const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => room.setPick({ scenario: s.id })), words = el('span');
+    const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (s.id === ANY_LAND ? roll() : room.setPick({ scenario: s.id }))), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;
     words.append(el('b', '', s.name), s.card ?? s.blurb);
     if (s.card) { const pic = el('img'); pic.src = art(s.id); pic.alt = ''; b.append(pic); }
@@ -276,14 +279,14 @@ room.onChange(() => {
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&]join=)[^&]*/, `$1${room.code}`)); } catch { /* sandboxed */ }
   }
   if (room.go) launch(room.pick.scenario); else draw();
-  if (room.status === 'in') ahead.want(SCENARIOS.find((s) => s.id === room.pick.scenario)?.room);
+  if (room.status === 'in') ahead.want(scenarioNamed(room.pick.scenario)?.room);
 });
 // A match already under way: come in when it names us (the host moved everyone), or when it has an empty seat.
 const offMatch = bus.on('lobby', (raw, from) => {
   const m = raw as { t?: unknown; room?: unknown; players?: unknown; rejoin?: unknown };
   if (launched) { offMatch(); return; }
   if (room.status !== 'in' || !room.members.some((x) => x.id === from) || !((m?.t === 'start' && Array.isArray(m.players) && m.players.includes(bus.self)) || (m?.t === 'host' && m.rejoin === true))) return;
-  const s = SCENARIOS.find((x) => x.room === m.room);
+  const s = typeof m.room === 'string' && isLand(m.room) ? scenarioNamed(m.room) : SCENARIOS.find((x) => x.room === m.room);
   if (s) launch(s.id);
 });
 addEventListener('pagehide', () => room.leave());

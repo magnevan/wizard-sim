@@ -33,7 +33,9 @@ The limits are in `measure.mjs`, each with its reason.
 
 ## What it was tried on
 
-**The user's own verdicts** (2026-12-25 and 26, the exact versions seen). The numbers find the fire pot that snapped (1.7 to 15.6 h/s in 0.03 s), the knight's flat sword (64° off, 3° once fixed), the skeleton's waving pitchfork, and the slow brute, knight and bruiser. They pass the versions the user accepted, but for one: the wheel bearer's old shove, 0.22 h into the ground, which nobody had remarked on. The limits were set with these in view, so this shows they fit, not that they will catch the next one.
+**The user's own verdicts** (2026-12-25 and 26, the exact versions seen). The numbers find the fire pot that snapped (1.7 to 15.6 h/s in 0.03 s), the knight's flat sword (51° off, 1° once fixed), the skeleton's waving pitchfork, and the slow brute, knight and bruiser. They pass the versions the user accepted, but for one: the wheel bearer's old shove, 0.22 h into the ground, which nobody had remarked on. The limits were set with these in view, so this shows they fit, not that they will catch the next one.
+
+**Curved blades** (2026-12-26). At first the check took a blade's widest direction for its edge. A hook's or a sickle's outer half is widest along the haft, so it called the hooded goblin's three good blows flat. It now asks how far the blade leaves its own plane, which also lets a stab pass, and the old soldier's strike has its real hit in `moves.json` instead of a guessed one.
 
 **Faults planted in the game's own moves** (every attack and walk, on 2026-12-26; `faults.test.mjs` keeps a few of them). Found: seam 35 of 35, float 35 of 35, sink 20 of 20, slide 20 of 20, slip 15 of 16, snap 25 of 29, slow 15 of 20, flat 9 of the 10 on something with an edge.
 

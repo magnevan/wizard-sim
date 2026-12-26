@@ -10,5 +10,5 @@
   "goblin-carrier": {"ridershoot": {"means": "the one on his back lifts the bow he carries at his left side, draws, shoots, and lowers it again; the bow never leaves his left hand"}},
   "goblin-wheeler": {"attack0": {"kind": "push"}},
   "goblin-drummer": {"drum": {"means": "beats the drum on the belly with a stick in each fist, the sticks landing on the skin"}},
-  "old-soldier": {"strike": {"kind": "blow"}}
+  "old-soldier": {"strike": {"kind": "blow", "hit": 0.62}}
 }

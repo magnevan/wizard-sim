@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BATTERY, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, T, WALL, WELL, bindMax, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
-  wellDry, yardSteps, type RoomDef,
+  ARCH, BATTERY, BIND, BODY, TEAM, BSTEP, BTN, CAMPAIGN, CASTING, EL, KIND, MAX_SEATS, NO_INPUT, ROOMS, ROUTE, RUNES, T, WALL, WELL, bindMax, bindingSlots, createTerrain, createWorld, markerOf, runeMax, specOf, step, terrainNear,
+  wellDry, yardSteps, type PlayerInput, type RoomDef,
 } from '../src';
 import { siteOf } from '../src/battery';
 import { USED } from '../src/used';
@@ -80,6 +80,18 @@ describe('the opening, one world of places (tools/kit/compose.py)', () => {
     expect(pools('battery')).toEqual([ROUTE.life, 0, 0, ROUTE.sigil]);
     expect(pools('battery-repair')).toEqual([ROUTE.life, ROUTE.fire, 0, ROUTE.sigil]);
     expect(pools('freeplay')).toEqual([RUNES.max.life, RUNES.max.fire, RUNES.max.cold, CASTING.bindings]);
+  });
+
+  it('starts with every Sigil spell, one Binding\'s worth at a time', () => {
+    const casts: [string, number, Partial<PlayerInput>][] = [['glyph', BTN.area, { aimX: 200 }], ['aura', BTN.self, {}], ['weapon', BTN.weapon, {}]];
+    for (const [shape, buttons, aim] of casts) {
+      const w = createWorld(1, 1, { room: 'opening' });
+      step(w, [{ ...NO_INPUT, press0: EL.sigil }]);
+      step(w, [NO_INPUT]);
+      for (let t = 0; t < 6; t++) step(w, [{ ...NO_INPUT, ...aim, buttons }]);
+      for (let t = 0; t < T(0.6); t++) step(w, [{ ...NO_INPUT, ...aim }]);
+      expect([shape, bindingSlots(w, 0)[0][0]]).toEqual([shape, { glyph: BIND.glyph, aura: BIND.aura, weapon: BIND.weapon }[shape]]);
+    }
   });
 
   it('is a world like any other', () => {

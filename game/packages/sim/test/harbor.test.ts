@@ -423,11 +423,10 @@ describe('the way to the lighthouse', () => {
   });
 
   it('a beam and a blade with Fire on them reach the crystal too', () => {
-    // (Arcane and a second Sigil come later in the route; a blade reaches 1.8 u)
+    // (Arcane comes later in the route; a blade reaches 1.8 u)
     const heat = (y: number, els: number[], button: number, hold: number, strike = false): number => {
       const w = quiet(0, y), aim = aimAt(w, 0, ...byStore(w, [0, 0])), t0 = els.length * 2 + 1;
       for (let id = 1; id <= KEYED_EL; id++) grantRoute(w, id, 4);
-      w.party!.sigilFull[0] = 1;
       for (let t = 0; t < T(2); t++) step(w, inputs({ 0: { ...aim, ...(t < t0 - 1 ? (t % 2 ? {} : { press0: els[t / 2] }) : t >= t0 && t < t0 + hold ? { buttons: button } : strike && t > 40 && t < 45 ? { buttons: BTN.force } : {}) } }));
       return w.ice!.state[IS.heat];
     };

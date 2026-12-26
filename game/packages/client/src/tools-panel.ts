@@ -22,7 +22,6 @@ const SCALES = [0.25, 0.5, 1, 2];
 const HELD = [
   { label: 'Infinite runes', bit: CHEAT.infinite, on: 'infinite', off: 'finite' },
   { label: 'God mode', bit: CHEAT.god, on: 'god', off: 'mortal' },
-  { label: 'All of Sigil', bit: CHEAT.fullSigil, on: 'fullSigil', off: 'usualSigil' },
 ] as const;
 /** Steps between two looks at the world, for what the panel shows of it (another player may have changed it). */
 const SYNC_STEPS = 10;
@@ -201,7 +200,7 @@ export class ToolsPanel extends DebugPanel {
       box.addEventListener('change', () => this.cheat({ do: box.checked ? c.on : c.off, who: this.who }));
       lab.append(box, document.createTextNode(c.label));
       toggles.appendChild(lab);
-      return { ...c, lab, box };
+      return { ...c, box };
     });
     const once = h('div', 'tune-line');
     once.append(forWho('Refill runes', 'refill'), forWho('Heal', 'heal', 'Full health, on their feet, no burn, chill or stun'), forWho('Clear enemies', 'clear', 'Every enemy, ally and spawned dummy, whoever is picked'));
@@ -216,13 +215,11 @@ export class ToolsPanel extends DebugPanel {
         b.classList.toggle('on', seat === this.who);
       }
       const on = this.seats();
-      for (const { bit, lab, box } of boxes) {
+      for (const { bit, box } of boxes) {
         const n = on.filter((s) => w.cheats.flags[s] & bit).length;
         box.checked = n > 0 && n === on.length; box.indeterminate = n > 0 && n < on.length;
-        if (bit === CHEAT.fullSigil) lab.style.display = w.party && !w.party.sigilFull[0] ? '' : 'none'; // elsewhere Sigil is whole already
       }
     });
-    toggles.title = 'All of Sigil: its spells as well as its weapon, which is all the campaign starts with';
   }
 
   /** What whoever is picked has of each element, with - and + for each. */
@@ -249,7 +246,7 @@ export class ToolsPanel extends DebugPanel {
       });
     }
     const line = h('div', 'tune-line');
-    line.append(forWho('All runes', 'allRunes', 'Every element at its full size, and all of Sigil'), forWho('No runes', 'noRunes'),
+    line.append(forWho('All runes', 'allRunes', 'Every element at its full size'), forWho('No runes', 'noRunes'),
       forWho('Reset', 'usualRunes', 'What the level itself has given so far'));
     body.append(grid, line);
   }

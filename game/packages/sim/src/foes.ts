@@ -79,6 +79,7 @@ function tickFoes(w: World): void {
 export const FOES_MODE: Mode = {
   id: 'foes',
   shaping: true,
+  hunts: true,
   navRoom: true,
   setup: (w) => startFoes(w, FOE_STAGE.row),
   director: tickFoes,

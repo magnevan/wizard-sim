@@ -1,0 +1,24 @@
+---
+status: accepted
+date: 2026-12-26
+topic: Enemies
+---
+# On the roads, running is a good move but not a win
+
+**Decision.** On the roads through the wilds (and in the foes room), and nowhere else:
+
+- **Melee enemies run after you.** They walk up close as before, and run once you get away from them. A goblin's run is a little faster than your walk; big ones run slower than you.
+- **Some cut you off.** Half of the runners make for where you are going, so a circle has a way across it.
+- **A blow follows you** a step or two while it winds up. It catches who casts on the move or runs into its path. Running straight away from it still gets clear.
+- **Archers and priests aim ahead** of a walker. A turn beats them.
+- **Bodies stand their ground.** You go round an enemy instead of shouldering it aside, and a big one never gives way. A close ring holds you. A knock, a hop, Blink or a kill opens it, and one that lies on the ground can be walked past.
+
+The numbers are `HUNT` in `sim/src/config.ts`, the rules `sim/src/hunt.ts`, and every number is in the Tune panel under "Running from enemies". `hold: 0`, `lunge: 0`, `cut: 0` and `lead: 0` with the runs at walking pace give the old behaviour.
+
+**Why.** Magne, 2026-12-26, after a second road with less regen and a dearer Blink: "It was still really trivial. think the core problem is to some degree just that I can outrun basically everything, so it easy to just run. I also never really get blocked in, because I seem to bump enemies away so its hard to get overwhelmed." A wizard walks 5.5 u/s, a goblin 3.2 and a brute 1.8. A goblin also stands still for 0.6 s to swing, so not even a faster one would have hit a runner.
+
+**Measured** with a scripted wizard who only walks a circle and never fights back: against five goblins it lost nothing; now it loses roughly a fifth of its health every 10 s. The script plays worse than a person, so this shows only that the circle is no longer free.
+
+**Rejected.** Slowing the wizard down: running should stay fun. Faster enemies alone: they would still stop to swing.
+
+**Where not.** The opening and Survive use the same enemies and were tuned without this. They keep the old rules until it has been played.

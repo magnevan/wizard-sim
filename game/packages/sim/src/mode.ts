@@ -131,6 +131,8 @@ export interface Mode {
   readonly navRoom?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
+  /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
+  readonly hunts?: boolean;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
   readonly campaign?: boolean;
   /**

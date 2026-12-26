@@ -1,0 +1,134 @@
+0.00s 308ms cpu 44ms Renderer / CrRendererMain : ThreadControllerImpl::RunTask {"chrome_task_annotator":{"delay_policy":"PRECISE","task_delay_us":15999},"src_file":"third_party/blink/renderer/core/scheduler/dom_timer.cc","src_func":"DOMTimer","src_line":374}
+0.00s 308ms cpu 44ms Renderer / CrRendererMain : TimerFire {"data":{"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","timerId":1821}}
+0.00s 308ms cpu 44ms Renderer / CrRendererMain : v8.callFunction {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795272622,"scriptId":"22","url":"http://localhost:4187
+0.00s 308ms cpu 44ms Renderer / CrRendererMain : FunctionCall {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795272623,"scriptId":"22","url":"http://localhost:4187
+0.03s 257ms cpu 0ms Renderer / CrRendererMain : GLES2Implementation::GetProgramiv {}
+0.03s 257ms cpu 0ms Renderer / CrRendererMain : ImplementationBase::WaitForCmd {}
+0.03s 257ms cpu 0ms Renderer / CrRendererMain : CommandBufferHelper::Finish {}
+0.03s 257ms cpu 0ms Renderer / CrRendererMain : CommandBufferProxyImpl::WaitForGetOffset {"end":189639,"start":189639}
+0.03s 257ms cpu 0ms Renderer / CrRendererMain : ScopedAllowBaseSyncPrimitivesOutsideBlockingScope {"file_name":"mojo/public/cpp/bindings/sync_call_restrictions.h","function_name":"ScopedAllowSyncCall","line_number":152,"source_location_iid":3}
+0.03s 257ms cpu 0ms Renderer / CrRendererMain : ScopedBlockingCallWithBaseSyncPrimitives {"source_location":{"file_name":"mojo\\public\\cpp\\bindings\\lib\\interface_endpoint_client.cc","function_name":"SendMessageWithResponder"}}
+0.16s 284ms cpu 282ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+0.16s 284ms cpu 282ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+0.16s 284ms cpu 282ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+0.48s 229ms cpu 226ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+0.48s 229ms cpu 226ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+0.48s 229ms cpu 226ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+0.57s 355ms cpu 81ms GPU Process / CrGpuMain : ThreadController active {}
+1.11s 215ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+1.12s 901ms cpu 0ms Renderer / AudioOutputDevice : ScopedBlockingCall {"file_name":"base/sync_socket_win.cc","function_name":"CancelableFileOperation","line_number":122,"source_location_iid":1}
+6.11s 749ms cpu 635ms Renderer / CrRendererMain : ThreadController active {}
+6.18s 255ms cpu 141ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 255ms cpu 138ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 255ms cpu 137ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 255ms cpu 138ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 255ms cpu 138ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 255ms cpu 137ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.18s 255ms cpu 141ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 255ms cpu 141ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.18s 254ms cpu 138ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 255ms cpu 138ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 255ms cpu 145ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 255ms cpu 141ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 254ms cpu 138ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.18s 254ms cpu 143ms Renderer / ThreadPoolForegroundWorker : WorkerThread active {}
+6.18s 255ms cpu 138ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.18s 254ms cpu 141ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 254ms cpu 141ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.18s 254ms cpu 143ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 254ms cpu 143ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.18s 253ms cpu 144ms Renderer / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"v8/src/heap/concurrent-marking.cc","src_func":"void v8::internal::ConcurrentMarking::TryScheduleJob(GarbageCollector, TaskPriority)","src_line":683}
+6.18s 253ms cpu 144ms Renderer / ThreadPoolForegroundWorker : V8.GC_MC_BACKGROUND_MARKING {"epoch":534}
+6.70s 1390ms cpu 1366ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+6.70s 1390ms cpu 1366ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+6.70s 1390ms cpu 1366ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+6.84s 179ms cpu 2ms GPU Process / GpuVSyncThread : ThreadController active {}
+8.13s 324ms cpu 194ms Renderer / CrRendererMain : ThreadController active {}
+8.13s 322ms cpu 191ms Renderer / CrRendererMain : ThreadControllerImpl::RunTask {"chrome_task_annotator":{"delay_policy":"PRECISE","task_delay_us":15998},"src_file":"third_party/blink/renderer/core/scheduler/dom_timer.cc","src_func":"DOMTimer","src_line":374}
+8.13s 322ms cpu 191ms Renderer / CrRendererMain : TimerFire {"data":{"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","timerId":1943}}
+8.13s 322ms cpu 191ms Renderer / CrRendererMain : v8.callFunction {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795264253,"scriptId":"22","url":"http://localhost:4187
+8.13s 322ms cpu 191ms Renderer / CrRendererMain : FunctionCall {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795264250,"scriptId":"22","url":"http://localhost:4187
+8.32s 195ms cpu 2ms GPU Process / GpuVSyncThread : ThreadController active {}
+8.58s 234ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+9.38s 162ms cpu 2ms GPU Process / GpuVSyncThread : ThreadController active {}
+9.68s 447ms cpu 6ms GPU Process / GpuVSyncThread : ThreadController active {}
+10.23s 268ms cpu 4ms GPU Process / GpuVSyncThread : ThreadController active {}
+10.86s 162ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+11.66s 557ms cpu 9ms GPU Process / GpuVSyncThread : ThreadController active {}
+12.67s 216ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+13.06s 234ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+13.58s 1624ms cpu 1600ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+13.58s 1624ms cpu 1600ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+13.58s 1624ms cpu 1600ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+14.30s 676ms cpu 401ms Renderer / CrRendererMain : ThreadController active {}
+14.30s 667ms cpu 393ms Renderer / CrRendererMain : ThreadControllerImpl::RunTask {"chrome_task_annotator":{"delay_policy":"PRECISE","task_delay_us":15998},"src_file":"third_party/blink/renderer/core/scheduler/dom_timer.cc","src_func":"DOMTimer","src_line":374}
+14.30s 667ms cpu 393ms Renderer / CrRendererMain : TimerFire {"data":{"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","timerId":2045}}
+14.30s 667ms cpu 393ms Renderer / CrRendererMain : v8.callFunction {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795265805,"scriptId":"22","url":"http://localhost:4187
+14.30s 667ms cpu 393ms Renderer / CrRendererMain : FunctionCall {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795265802,"scriptId":"22","url":"http://localhost:4187
+14.62s 273ms cpu 16ms GPU Process / CrGpuMain : ThreadController active {}
+14.62s 415ms cpu 412ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+14.62s 415ms cpu 412ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+14.62s 415ms cpu 412ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+14.64s 259ms cpu 1ms Renderer / CrRendererMain : GLES2Implementation::GetProgramiv {}
+14.64s 259ms cpu 1ms Renderer / CrRendererMain : ImplementationBase::WaitForCmd {}
+14.64s 259ms cpu 1ms Renderer / CrRendererMain : CommandBufferHelper::Finish {}
+14.64s 259ms cpu 1ms Renderer / CrRendererMain : CommandBufferProxyImpl::WaitForGetOffset {"end":129978,"start":129978}
+14.64s 259ms cpu 1ms Renderer / CrRendererMain : ScopedAllowBaseSyncPrimitivesOutsideBlockingScope {"file_name":"mojo/public/cpp/bindings/sync_call_restrictions.h","function_name":"ScopedAllowSyncCall","line_number":152,"source_location_iid":17}
+14.64s 259ms cpu 1ms Renderer / CrRendererMain : ScopedBlockingCallWithBaseSyncPrimitives {"source_location":{"file_name":"mojo\\public\\cpp\\bindings\\lib\\interface_endpoint_client.cc","function_name":"SendMessageWithResponder"}}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : ThreadControllerImpl::RunTask {"src_file":"gpu/command_buffer/service/scheduler.cc","src_func":"RunNextTask","src_line":654}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : Scheduler::RunTask {}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : GpuChannel::ExecuteDeferredRequest {}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : WebGL {}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : CommandBuffer::Flush {}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : CommandBufferStub::OnAsyncFlush {"put_offset":129978}
+14.64s 257ms cpu 3ms GPU Process / CrGpuMain : CommandBufferService:PutChanged {"handler":".WebGL-0x357c00ea1e00","put_offset":129978}
+14.64s 251ms cpu 246ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+14.64s 251ms cpu 246ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+14.64s 251ms cpu 246ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+15.22s 230ms cpu 135ms Renderer / CrRendererMain : ThreadController active {}
+15.22s 227ms cpu 132ms Renderer / CrRendererMain : ThreadControllerImpl::RunTask {"chrome_task_annotator":{"delay_policy":"PRECISE","task_delay_us":15997},"src_file":"third_party/blink/renderer/core/scheduler/dom_timer.cc","src_func":"DOMTimer","src_line":374}
+15.22s 227ms cpu 132ms Renderer / CrRendererMain : TimerFire {"data":{"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","timerId":2050}}
+15.22s 227ms cpu 132ms Renderer / CrRendererMain : v8.callFunction {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795266541,"scriptId":"22","url":"http://localhost:4187
+15.22s 227ms cpu 132ms Renderer / CrRendererMain : FunctionCall {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795266538,"scriptId":"22","url":"http://localhost:4187
+15.38s 157ms cpu 152ms GPU Process / CrGpuMain : ThreadController active {}
+15.95s 180ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+16.97s 163ms cpu 2ms GPU Process / GpuVSyncThread : ThreadController active {}
+18.04s 270ms cpu 4ms GPU Process / GpuVSyncThread : ThreadController active {}
+18.53s 1089ms cpu 1071ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+18.53s 207ms cpu 206ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+18.53s 207ms cpu 206ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+18.53s 1089ms cpu 1071ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+18.53s 207ms cpu 206ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+18.53s 1089ms cpu 1071ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+18.62s 179ms cpu 3ms GPU Process / GpuVSyncThread : ThreadController active {}
+19.31s 202ms cpu 195ms Renderer / CrRendererMain : ThreadController active {}
+19.31s 200ms cpu 193ms Renderer / CrRendererMain : ThreadControllerImpl::RunTask {"chrome_task_annotator":{"delay_policy":"PRECISE","task_delay_us":15999},"src_file":"third_party/blink/renderer/core/scheduler/dom_timer.cc","src_func":"DOMTimer","src_line":374}
+19.31s 200ms cpu 193ms Renderer / CrRendererMain : TimerFire {"data":{"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","timerId":2115}}
+19.31s 200ms cpu 193ms Renderer / CrRendererMain : v8.callFunction {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795254003,"scriptId":"22","url":"http://localhost:4187
+19.31s 200ms cpu 193ms Renderer / CrRendererMain : FunctionCall {"data":{"columnNumber":20589,"frame":"6A7F25881FFF1AA29BBB910C233FB4A7","functionName":"","isolate":"16839516670108315404","lineNumber":13459,"sampleTraceId":3546212795254000,"scriptId":"22","url":"http://localhost:4187
+19.69s 178ms cpu 175ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+19.69s 1320ms cpu 1300ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+19.69s 178ms cpu 175ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+19.69s 178ms cpu 175ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+19.69s 1320ms cpu 1300ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+19.69s 1320ms cpu 1300ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+21.07s 775ms cpu 761ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+21.08s 195ms cpu 193ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+21.08s 195ms cpu 193ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+21.08s 195ms cpu 193ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+21.08s 766ms cpu 760ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+21.08s 766ms cpu 760ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+21.88s 934ms cpu 909ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+21.88s 178ms cpu 176ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+21.88s 178ms cpu 176ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+21.88s 178ms cpu 176ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+21.88s 927ms cpu 909ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+21.89s 927ms cpu 909ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+22.83s 223ms cpu 215ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+22.83s 1404ms cpu 1369ms GPU Process / ThreadPoolForegroundWorker : WorkerThread active {}
+22.83s 223ms cpu 215ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+22.83s 1404ms cpu 1369ms GPU Process / ThreadPoolForegroundWorker : ThreadPool_RunTask {"src_file":"ui/gl/angle_platform_impl.cc","src_func":"ANGLEPlatformImpl_postWorkerTask","src_line":102}
+22.83s 223ms cpu 215ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+22.83s 1404ms cpu 1369ms GPU Process / ThreadPoolForegroundWorker : ANGLEPlatformImpl::RunWorkerTask {}
+23.98s 180ms cpu 2ms GPU Process / GpuVSyncThread : ThreadController active {}
+24.39s 178ms cpu 2ms GPU Process / GpuVSyncThread : ThreadController active {}

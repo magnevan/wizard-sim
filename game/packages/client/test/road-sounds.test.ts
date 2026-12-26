@@ -122,4 +122,10 @@ describe('steps by the ground', () => {
     expect([5, 14, 25, 35, 45, 90].map((x) => underfootAt(x, 5))).toEqual(['grass', 'dirt', 'leaves', 'stone', 'water', 'stone']);
     expect(underfootAt(5, 5, 1)).toBe('stone'); // (up on a flight of steps)
   });
+  it('fallen leaves lie under a tree in a meadow', () => {
+    const square = (x0: number, x1: number): number[][][][] => [[[[x0, 0], [x1, 0], [x1, 40], [x0, 40], [x0, 0]]]];
+    buildGround([{ h: 0, mat: 'meadow', polys: square(0, 40) }] as never,
+      [{ p: 'setpiece.tree-oak', x: 10, y: 20, rot: 0 }] as never, () => ({ footprint: [1, 1], height: 8 }));
+    expect([[12, 20], [32, 20]].map(([x, z]) => underfootAt(x, z))).toEqual(['leaves', 'grass']);
+  });
 });

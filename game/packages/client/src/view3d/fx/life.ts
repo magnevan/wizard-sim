@@ -1,4 +1,4 @@
-import type { JetIn } from './fluid';
+import type { SprayIn } from './from-sim';
 import type { WaveIn } from './fluid-casts';
 import { nozzle, otherChannels } from './foe-casts';
 import { FIRST_TURRET } from './turret';
@@ -265,7 +265,7 @@ const isLifeChannel = (s: SpellSpec | null | undefined): boolean => isLifeBeam(s
 
 /**
  * Every Life channel the sim is channelling, by slot (seat × 2; turrets and goblins who mend after the seats'), as arcane.ts reads its own.
- * A spray has only its light here, at its reach: the rest of it is the fluid's (healingJets).
+ * A spray has only its light here, at its reach: the rest of it is the fluid's, and its shade on the floor fire.ts's (healingSprays).
  */
 function lifeBeams(w: World, devices = true): LifeChannel[] {
   const s = w.seats, b = w.bodies, out: LifeChannel[] = [];
@@ -292,16 +292,16 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
   return out;
 }
 
-/** The healing sprays as the fluid takes them (fluid-casts.ts), the turrets' and the goblins' too with `devices`. */
-export function healingJets(w: World, devices = true): JetIn[] {
-  const s = w.seats, out: JetIn[] = [];
-  const add = (seat: number, spec: SpellSpec, x: number, z: number, ex: number, ez: number): void => {
+/** The healing sprays, which sprays() leaves out: for the fluid and the shade on the floor (fire.ts), the turrets' and the goblins' too with `devices`. */
+export function healingSprays(w: World, devices = true): SprayIn[] {
+  const s = w.seats, out: SprayIn[] = [];
+  const add = (seat: number, spec: SpellSpec, age: number, x: number, z: number, ex: number, ez: number): void => {
     if (!isLifeChannel(spec) || spec.shape !== 'spray') return;
-    const { half, range } = sprayDrop(Math.max(1, Math.min(5, spec.sizeN || 1)));
-    out.push({ seat, n: Math.max(1, Math.min(5, spec.power)), half, range, reach: Math.min(range, Math.hypot(ex - x, ez - z)), x, z, ang: Math.atan2(ez - z, ex - x) });
+    const { half, range, rb } = sprayDrop(Math.max(1, Math.min(5, spec.sizeN || 1)));
+    out.push({ seat, kind: 'life', age, heat: 0, n: Math.max(1, Math.min(5, spec.power)), half, range, rb, reach: Math.min(range, Math.hypot(ex - x, ez - z)), x, z, ang: Math.atan2(ez - z, ex - x) });
   };
-  for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.channel && s.chanTicks[i]) add(i, specOf(w, i), w.bodies.x[i], w.bodies.y[i], s.chanEndX[i], s.chanEndY[i]);
-  if (devices) for (const c of otherChannels(w)) add(c.slot, c.spec, c.x, c.y, c.ex, c.ey);
+  for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.channel && s.chanTicks[i]) add(i, specOf(w, i), s.chanTicks[i] / 60, w.bodies.x[i], w.bodies.y[i], s.chanEndX[i], s.chanEndY[i]);
+  if (devices) for (const c of otherChannels(w)) add(c.slot, c.spec, c.age, c.x, c.y, c.ex, c.ey);
   return out;
 }
 
@@ -555,7 +555,7 @@ export class LifeFx {
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the palm: the sim's cone (effects.ts 'palm'), from the caster toward the event's mark, which is half its reach away
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
-        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.08) * Math.PI * 2 * 1.25, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
+        this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.08) * Math.PI * 2, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
       if (e.kind === 'zap' && e.x2 === e.x && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeStrike(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the healing bolt's foot: a small Healing ring where it lands (the bolt itself is lightning.ts's, in Life's arc look)
@@ -671,7 +671,7 @@ export class LifeFx {
 
   private drawRings(t: number, lights: SpellLights | null): void {
     const live: Burst[] = this.rings.live(t).map((rec) => ({ rec, face: 0, half: Math.PI, runes: this.ringRunes.get(`${rec.cast ?? rec.tick}:${rec.who}`) }));
-    const novas = live.length;   // (the rest are palms, and the small rings where a heal lands)
+    const novas = live.length;   // (the rest are palms, which the fluid draws too, and the small rings where a heal lands, which it doesn't)
     this.bursts.live(t, live);
     live.forEach((b, i) => {
       const s = this.ringSlots.at(i), a = t - b.rec.tick / 60, Rr = b.rec.r, ring = b.half > 3.1;
@@ -682,7 +682,7 @@ export class LifeFx {
       s.group.visible = true;
       s.F.uFace.value = b.face; s.F.uHalf.value = b.half;
       s.A.uFade.value = fade; s.A.uClock.value = a;
-      s.air.mesh.visible = fade > 0 && front > 0.2 && !(i < novas && this.fluid?.({ rec: b.rec, face: 0, half: Math.PI, ring: true }, a));
+      s.air.mesh.visible = fade > 0 && front > 0.2 && !((i < novas || !ring) && this.fluid?.({ rec: b.rec, face: b.face, half: b.half, ring }, a));
       if (s.air.mesh.visible) s.air.place(cx, cy, front, (1.0 + 0.12 * Rr) * KR.k.uKHeight.v * (0.6 + 0.4 * fade), 0.35 * (1 - fade), this.heightAt);
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;

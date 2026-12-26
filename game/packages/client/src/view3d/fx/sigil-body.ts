@@ -248,14 +248,15 @@ function regeneration(B: Batch, x: number, g: number, z: number, t: number, k: n
   }
 }
 
-/** The Opening's own dark violet, behind its bright strands so they read on pale stone; and where its core sits: this far up the body (u), and this far toward the camera so the robe never hides it. */
+/** The Opening's own dark violet, behind its bright strands so they read on pale stone; and the point at the chest its streamers run into: this far up the body (u), and this far toward the camera so the robe never hides it. */
 const DEEP: RGB = [0.17, 0.012, 0.36], CORE_H = 1.0, CORE_OUT = 0.95, MID = 9, OPEN_IN = 0.7;
 /**
  * Opening (Sigil + Arcane on a wizard): the deep field pours in. Violet streamers wind inward from the floor and the air
- * round the wizard to a bright core at the chest, held open by curved petals: more magic, and nothing guarding it.
+ * round the wizard and into the chest: more magic, and nothing guarding it. Nothing sits at
+ * the chest itself. why: design/2026-12-26-healing-shade-and-no-orb
  */
 function opening(B: Batch, x: number, z: number, t: number, k: number, pal: Pal) {
-  const g = B.ground(x, z), breath = 0.5 + 0.5 * Math.sin(3.1 * t);
+  const g = B.ground(x, z);
   B.ring(B.tintBuf, x, z, 0, 1.55, pal.deep, 0.72 * k, pal.mid, 0);
   const eye = B.eye, dx = eye.x - x, dy = eye.y - g - CORE_H, dz = eye.z - z, d = Math.hypot(dx, dy, dz) || 1;
   const core: V3 = [x + CORE_OUT * dx / d, g + CORE_H + CORE_OUT * dy / d, z + CORE_OUT * dz / d];
@@ -284,23 +285,6 @@ function opening(B: Batch, x: number, z: number, t: number, k: number, pal: Pal)
     }
     B.blob(B.glowBuf, ...path(tip), 0.07, pal.light, strength);
   }
-  // The core and its petals lie in the screen's plane, so they read from the game camera.
-  const R = B.right, U = B.up;
-  const on = (r: number, a: number): V3 => [
-    core[0] + r * (R.x * Math.cos(a) + U.x * Math.sin(a)),
-    core[1] + r * (R.y * Math.cos(a) + U.y * Math.sin(a)),
-    core[2] + r * (R.z * Math.cos(a) + U.z * Math.sin(a)),
-  ];
-  B.blob(B.glowBuf, ...core, 0.68 + 0.06 * breath, DEEP, k);
-  for (let i = 0; i < 5; i++) {
-    const a = tau * i / 5 + 0.35 * t, open = 0.44 + 0.08 * breath;
-    const petal = Array.from({ length: 9 }, (_, j) => on(0.13 + open * Math.sin(Math.PI * j / 16), a + 1.15 * j / 8));
-    B.ribbon(B.veilBuf, petal, 0.3, pal.mid, k, pal.mid, 0.2 * k, 0.04);
-    B.ribbon(B.veilBuf, petal, 0.09, pal.light, k, pal.mid, 0, 0.02);
-  }
-  B.blob(B.glowBuf, ...core, 0.46 + 0.05 * breath, pal.mid, k);
-  B.blob(B.glowBuf, ...core, 0.3 + 0.05 * breath, [1.9, 1.05, 2.7], k);
-  B.blob(B.glowBuf, ...core, 0.14 + 0.02 * breath, [3, 2.6, 3.2], k);
 }
 
 /** A Fire aura's reach past the body, from two runes: small tongues that leap from the floor all through it, and embers off them. */

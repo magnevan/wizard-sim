@@ -168,6 +168,87 @@ export function lay({ glades, sells, dice, road, camp, spots, spot, hub, own, ga
       for (const [piece, x, y, r] of [['barrel', -5.4, 3, 0.8], ['straw-bales', 6.8, 2.2, 1.1], ['cart', 7.4, -1.4, 1.4]]) put(`dress.${piece}`, ...yard(x, y), r, { keep: -9 });
       wall(s, [-15, 5], [-10, 4.8], [-4.6, 5]); wall(s, [4.6, 5], [9, 4.8], [15, 5.2]);
     },
+    drill(s) {
+      mark('drill', s.x, s.y);
+      // a row of straw men, as many goblins hitting them, and the one who shouts
+      const row = [[-7, 12], [-2.4, 12.6], [2.4, 12.6], [7, 12]];
+      bare(s, 12, [-6, 10.4], [6, 10.4]);
+      row.forEach(([d, o]) => put('dress.training-dummy', ...beside(s, d, o), 0.9, { keep: -9, turn: 'S', name: 'a straw soldier' })); work(s, 'drill', row);
+      marks(s, 'drill', [[-7, 9.8], [-2.4, 10.4], [2.4, 10.4], [7, 9.8], [0, 6.6], [0.4, 16.4], [-10.6, 14]]);
+      things(s, [['chair-throne', 3.4, 17.6, 1.5, { turn: 'S', name: 'the seat of the one who shouts' }], ['weapon-rack', -6, 16.4, 1], ['weapon-rack', 8, 16, 1], ['goblin-tent', -11.4, 18.6, 2.6, { turn: 'S' }], ['skull-pole', -10.6, 7.4, 0.6], ['skull-pole', 10.6, 7.4, 0.6], ['barrel', 11.4, 13, 0.8]]);
+      fire(s, -4, 18.6);
+    },
+    potmakers(s) {
+      mark('potmakers', s.x, s.y);
+      // what they fill their pots with is cooked here, and kept well away from the fire by nobody
+      const tubs = [[-4, 11.6], [4.4, 11.4]];
+      bare(s, 11, [-4, 10.4], [4, 10.4]);
+      things(s, [['cauldron', ...tubs[0], 1.4, { name: 'what they fill their pots with' }], ['stump-forge', ...tubs[1], 1.8, { turn: 'S' }], ['barrel', -8, 13.4, 0.8], ['barrel', -9.6, 12.2, 0.8], ['barrel', -8.8, 15.2, 0.8], ['barrel', 9, 13.4, 0.8], ['crates', 9.6, 15.6], ['loot-cart-small', 0.4, 16.8, 1.4, { turn: 'S' }], ['goblin-tent', -4.4, 18.8, 2.6, { turn: 'S' }], ['goblin-tent', 6, 19.6, 2.6, { turn: 'S' }]]);
+      work(s, 'potmakers', tubs);
+      marks(s, 'potmakers', [[-5.4, 9.2], [-1.6, 10.2], [4.4, 8.6], [0.6, 6], [-1.4, 15], [3.2, 15.2], [8.4, 10]]);
+    },
+    apiary(s) {
+      mark('apiary', s.x, s.y);
+      // hives of straw in two rows with flowers between them, and a hut of sorts for whoever minds them
+      const hives = [[-8, 13.4], [-4, 14], [0, 14.2], [4, 14], [8, 13.4]];
+      hives.forEach(([d, o]) => put('dress.straw-bales', ...beside(s, d, o), 1.1, { keep: -9, turn: 'S', scale: 0.8, name: 'a hive of straw' })); work(s, 'apiary', [hives[0], hives[4]]);
+      marks(s, 'apiary', [[0, 10.4], [-7, 11], [7, 11], [0, 6.4], [3.4, 17.4], [-3.4, 17]]);
+      bare(s, 8, [-5, 11], [5, 11]);
+      things(s, [['cabbage-bed', -11.6, 9, 2, { turn: 'S' }], ['cabbage-bed', 11.6, 9, 2, { turn: 'S' }], ['barrel', 10.6, 15, 0.8], ['lean-to', 0, 19.8, 2.2, { turn: 'S' }], ['goblin-kitchen', -7.6, 18.6, 1.8, { turn: 'S' }]]);
+      for (const d of [-9.6, -5.4, 5.4, 9.6]) put('dress.rail-fence', ...beside(s, d, 5), 0.5, { keep: -9, turn: Math.abs(s.ux) > 0.7 ? 'S' : 'E' });
+    },
+    vigil(s) {
+      mark('vigil', s.x, s.y);
+      // one grave with a doorway over it, green lamps still lit, and the man who was told to watch it
+      bare(s, 10, [-2, 11], [2, 11]);
+      things(s, [['stone-doorway', 0, 16.4, 2.2, { turn: 'S', name: 'the doorway of the tomb' }], ['slab-coffin', 0, 12.6, 1.8, { turn: 'S', name: 'whoever he watches over' }], ['green-lamp', -3.6, 13.4, 0.7], ['green-lamp', 3.6, 13.4, 0.7], ['standing-stone', -7, 15.4, 1, { scale: 1.4 }], ['standing-stone', 7, 15.4, 1, { scale: 1.4 }], ['standing-stone', -9.4, 10.4, 0.9], ['standing-stone', 9.4, 10.4, 0.9]]);
+      marks(s, 'vigil', [[0, 9.2], [-3, 7.6]]);
+      marks(s, 'vigil-grave', [[-6, 12], [6, 12], [-6, 7.4], [6, 7.4], [-10.6, 13.4], [10.6, 13.4]], 0.6);
+    },
+    circle(s) {
+      mark('circle', s.x, s.y);
+      // old stones that were here before them, their banners between, and the fire they sing to
+      bare(s, 14, [-2, 11], [2, 11]);
+      for (const [n, a] of [-2.7, -2.1, -1.57, -1.04, -0.44].entries()) { const [x, y] = beside(s, 0, 11.6); put('dress.standing-stone', x + Math.cos(a) * 8.6, y + Math.sin(a) * 8.6, 1, { keep: -9, turn: 'S', scale: 1.5 + (n % 2) * 0.3, name: 'an old stone' }); }
+      things(s, [['sun-banner', -5.4, 17, 0.6, { turn: 'S' }], ['sun-banner', 5.4, 17, 0.6, { turn: 'S' }], ['standing-torch', -8.6, 8.4, 0.7], ['standing-torch', 8.6, 8.4, 0.7], ['supply-table', 11, 13, 1.1], ['cult-tent', -13.4, 16, 2.6, { turn: 'S' }]]);
+      marks(s, 'circle', [[-3.4, 13.4], [3.4, 13.4], [0, 15], [-4.4, 9.8], [4.4, 9.8], [0, 7.4], [8.8, 11.6]]);
+      fire(s, 0, 11.4);
+    },
+    pyre(s) {
+      mark('pyre', s.x, s.y);
+      // the dead who walked here, stacked up to be burned, and those who are still to be
+      const heaps = [[-4.6, 12], [4.6, 12]];
+      bare(s, 12, [-4, 11], [4, 11]);
+      things(s, [['straw-bales', ...heaps[0], 1.2, { turn: 'S', name: 'a pyre not lit yet' }], ['planks', ...heaps[1], 1.6, { turn: 'S', name: 'wood for the next one' }], ['slab-coffin', 0, 17, 1.8, { turn: 'S' }], ['cart', 9.6, 15, 1.4], ['open-grave', -9.6, 14.4, 1.9, { turn: 'N' }], ['earth-heap-small', -11.8, 12, 1.1], ['sun-banner', 2.8, 15, 0.6, { turn: 'S' }], ['standing-torch', -7.6, 8.4, 0.7], ['standing-torch', 7.6, 8.4, 0.7], ['cult-tent', 12, 19, 2.6, { turn: 'S' }]]);
+      work(s, 'pyre', heaps);
+      marks(s, 'pyre', [[-4.6, 9.6], [4.6, 9.4], [0, 13.6], [0, 7], [7.6, 11]]);
+      marks(s, 'pyre-grave', [[-8, 11], [-2.4, 15.6], [8.6, 9], [-6, 6.8], [3, 6.4]], 0.6);
+      fire(s, 0, 10.4);
+    },
+    crossfire(s) {
+      mark('crossfire', ...beside(s, 0, 0));
+      // a lookout on either side of the road, and a gap between them that somebody has made as inviting as they can
+      things(s, [['lookout', 2, 9.4, 2], ['lookout', 2, -9.6, 2], ['loot-cart', 14, 2.6, 1.6, { turn: 'S', name: 'the cart they left as bait' }], ['crates', 12, -3.4], ['barricade-heap', 6, 13, 1.8], ['barricade-heap', 6, -13.4, 1.8], ['skull-pole', 10, 7, 0.6]]);
+      for (const q of [1, -1]) fence('crossfire', [6, 8.2, 10.4].map((d) => beside(s, d - 7.4, 5.6 * q)), 'what the archers stand behind', 1.2);
+      marks(s, 'crossfire', [[0.4, 7.4], [5, 8.4], [0.4, -7.4], [5, -8.4], [9, 1.6], [9, -1.6], [12, 0.4]]);
+      marks(s, 'crossfire-from', [[-36, 0], [-46, 0]], 0);
+      fire(s, 12, 9.4);
+    },
+    patrol(s) {
+      mark('patrol', ...beside(s, 0, 0));
+      // two soldiers with their backs to a wagon that has lost its horse
+      things(s, [['cover-wagon', 0, 5, 2.2, { turn: Math.abs(s.ux) > 0.7 ? 'S' : 'E', name: 'the wagon the soldiers walked beside' }], ['crates', -4.4, 5.4], ['barrel', 4, 3.6, 0.8], ['barrel', 4.8, 5.2, 0.8], ['tipped-barrow', -4.6, -4.6, 1.1], ['medical-crate', -3.4, 3.2, 0.8]]);
+      marks(s, 'patrol-held', [[-1.2, 1], [1.4, -0.8]]); marks(s, 'patrol', [[13, 2.4], [14, -2.4], [17, 0.6], [16, 4]]);
+      marks(s, 'patrol-from', [[36, 0], [46, 0]], 0); marks(s, 'patrol-behind', [[-36, 0], [-46, 0]], 0);
+    },
+    doorkeepers(s) {
+      mark('doorkeepers', ...beside(s, 0, 0));
+      // a gate of the old road, of which only its two sides stand
+      things(s, [['stone-doorway', 0, 6.8, 2, { turn: Math.abs(s.ux) > 0.7 ? 'E' : 'S', name: 'a side of the old gate' }], ['stone-doorway', 0, -6.8, 2, { turn: Math.abs(s.ux) > 0.7 ? 'E' : 'S', name: 'a side of the old gate' }], ['green-lamp', -2.4, 4, 0.7], ['green-lamp', -2.4, -4, 0.7], ['standing-stone', -8, 6.4, 1, { scale: 1.3 }], ['standing-stone', -8, -6.4, 1], ['standing-stone', 8, 6.4, 1, { scale: 1.3 }], ['standing-stone', 8, -6.4, 1]]);
+      wall(s, [0, 10], [-0.6, 13], [0.4, 16]); wall(s, [0, -10], [0.6, -13], [-0.2, -16]);
+      marks(s, 'doorkeepers', [[1.8, 3], [1.8, -3], [4.6, 1.6], [4.6, -1.6], [6.6, 0]]);
+      marks(s, 'doorkeepers-grave', [[-5, 5.4], [-5, -5.4], [5, 9], [5, -9], [11, 5], [11, -5]], 0.6);
+    },
     procession(s) {
       mark('procession', ...beside(s, 0, 0)); marks(s, 'procession-walk', [-20, -12, -4, 4, 12, 20].map((d) => [d, 0]), 0);
       marks(s, 'procession-from', [[36, 0], [46, 0]], 0);

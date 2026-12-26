@@ -19,3 +19,5 @@ topic: Content pipeline
 **What it costs.** No more draw calls. A view of a full log village draws 3% more triangles (850,000 to 875,000, shadows included). Faces inside a woodpile are left out.
 
 **Limits.** The door is taken to be in a four-cornered house's third wall, where every `village-*` shape has it; a house with more corners gets the worn edge but no trodden patch. A look named only in the building file, not where the house is placed, gives no worn earth (no file does that today). Buildings without a look, the academy's among them, are as they were.
+
+**To take the earth over.** The worn earth is one function with one call: leave `homeYards(…)` out of `buildGround` and the ground is as it was, with the things at the walls untouched. A simulation that weathers the land is meant to replace it.

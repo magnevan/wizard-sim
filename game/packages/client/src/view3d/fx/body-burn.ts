@@ -11,7 +11,8 @@
  * pure function of them and the clock: frozen frames and rollback draw it exactly.
  */
 import * as THREE from 'three';
-import { DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE } from './glsl';
+import { DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE_TEX } from './glsl';
+import { NOISE_U } from './noise-tex';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -20,7 +21,7 @@ const STEPS = 18;
 
 const HEAD = (max: number) => /* glsl */ `
 ${HASH}
-${NOISE}
+${NOISE_TEX}
 uniform vec4 uP[${max}];   // x, ground, z, drawn height
 uniform vec4 uS[${max}];   // burn 0..1, ...
 uniform vec4 uS2[${max}];  // -, radius, seed, flare 0..1 (the caster's Burn going off)
@@ -114,7 +115,7 @@ export class BodyBurn {
   constructor(max: number, uniforms: Record<string, THREE.IUniform>) {
     this.geo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(2, 2, 2) as unknown as THREE.InstancedBufferGeometry);
     this.geo.instanceCount = 0;
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, ...FX_U }, vertexShader: VERT(max), fragmentShader: FRAG(max), side: THREE.BackSide }));
+    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, ...FX_U, ...NOISE_U }, vertexShader: VERT(max), fragmentShader: FRAG(max), side: THREE.BackSide }));
     m.depthTest = false;   // the march stops at the world's depth itself
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;

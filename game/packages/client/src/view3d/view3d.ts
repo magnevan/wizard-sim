@@ -891,7 +891,7 @@ export class View3D implements GameView {
       else this.garden?.hide();
       prof.end();
       prof.begin('gate fight');
-      if (gateBody(w, 'guard') >= 0) (this.gateFight ??= new GateFightView(this.scene)).sync(w, ground);
+      if (gateBody(w, 'guard') >= 0) (this.gateFight ??= new GateFightView(this.kit.root)).sync(w, ground);
       else this.gateFight?.hide();
       prof.end();
       // the hurt by the well: nothing is made or posed while nobody is near it

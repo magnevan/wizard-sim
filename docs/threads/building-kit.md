@@ -32,7 +32,9 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 
 - [ ] Looks and the editor before the game port (the user's direction, 2026-12-07).
 - [ ] Interiors other than a library, and per-window variation.
-- [ ] Named style slots (stone, slate, trim, glass per building or placement).
+- [x] Styles beyond the academy: a look per people, worn by any building ([how](../../tools/kit/looks/README.md)), with five village shapes (2026-12-26; [record](../decisions/code/2026-12-26-building-looks.md)).
+- [ ] Stand the roads' village houses in looks, in place of the Meshy ones; still missing as shapes: the open sawmill, the barge hall.
+- [ ] Named style slots within the academy's own stone (stone, slate, trim, glass per building or placement).
 - [ ] Evening light for scenes (building mode's light is its own).
 - [x] The game port: placed buildings compiled into scenes, solid in the room, landings walked up, the surfaces in the game build; the buildings yard (2026-12-10; [record](../decisions/code/2026-12-10-buildings-in-the-game.md)).
 - [ ] Buildings into the real places (the court, the infirmary), and doorways that open. Started 2026-12-15: the opening's start cloister and the north road's academy halls ([record](../decisions/code/2026-12-15-opening-ranges-as-kit-buildings.md)).
@@ -73,7 +75,5 @@ Known causes of flatness, to design against: too few depth planes, unbevelled ed
 - [ ] Drag handles for silhouette features (now numbers in the Roof tab's Silhouette section).
 - [ ] Dragging piers sideways.
 - [ ] Placed buildings: footprint and walls into compile.py and room.py (collision, walkability, checks).
-- [ ] Named style slots per placement.
-- [ ] Styles shared across buildings, if wanted (they are per building now).
 
 The Meshy credits expiring 2026-12-16 are the user's to handle.

@@ -34,13 +34,13 @@ export async function buildingsDrawn(data: KitData): Promise<void> {
  * own space (the stone's foot, its corners), which kit-batch's merge into world space would lose. Within its group it
  * is merged by material (place.ts mergeBuilding), its landings kept apart for kit-scene's walking. A building stood
  * more than once is merged once: each placement is a copy that shares the first's geometry and materials (a range
- * piece once for each length, storeys and roof it is stood with).
+ * piece once for each length, storeys and roof it is stood with, and any building once for each look).
  */
 export async function useBuildings(data: KitData): Promise<void> {
   const names = buildingsIn(data);
   if (!names.length) return;
-  const [{ setPieceMaker, buildNumber }, place, trim, range, lib] = await Promise.all([
-    import('../world/kit-render'), import('../world/building/place'), import('../world/building/trim'), import('../world/building/range'),
+  const [{ setPieceMaker, buildNumber }, place, trim, range, looks, lib] = await Promise.all([
+    import('../world/kit-render'), import('../world/building/place'), import('../world/building/trim'), import('../world/building/range'), import('../world/building/looks'),
     import('../../../../../tools/kit/buildings/mouldings.json'),
   ]);
   trim.setLibrary((lib.default as unknown as { profiles: Parameters<typeof trim.setLibrary>[0] }).profiles);
@@ -52,10 +52,10 @@ export async function useBuildings(data: KitData): Promise<void> {
     // the merged buildings are kept for one build: a later one merges again. (By the build's number, not a microtask:
     // the build runs in slices. why: code/2026-12-21-sliced-scene-build)
     if (mergedIn !== buildNumber()) { merged.clear(); mergedIn = buildNumber(); }
-    const name = it.p.slice('building.'.length), doc = docs[name] && range.rangeOf(docs[name], it.range);
+    const name = it.p.slice('building.'.length), doc = docs[name] && looks.inLook(range.rangeOf(docs[name], it.range), it.look);
     let g = new THREE.Group();
     if (doc?.volumes.length) {
-      const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${range.rangeKey(it.range)}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
+      const apart = landingsOf(data, it.src), drops = (it as { footings?: Record<string, number> }).footings, key = `${name}|${it.look ?? ''}|${range.rangeKey(it.range)}|${[...apart].sort().join()}|${JSON.stringify(drops ?? {})}`;
       let first = merged.get(key);
       if (!first) {
         merged.set(key, (first = place.mergeBuilding(place.buildingGroup(doc, mats, drops), apart)));

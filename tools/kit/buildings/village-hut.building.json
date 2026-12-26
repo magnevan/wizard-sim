@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "name": "village-hut",
+ "cell": 1.2,
+ "notes": "A small house with its gable to the front, a door and a window in it, a chimney down one slope. A plain shape with no stonework of its own: it takes its walls, roof and windows from the look it stands in (tools/kit/looks).",
+ "volumes": [
+  {"id":"v1","name":"house","poly":[[-2.0,-2.3333],[2.0,-2.3333],[2.0,2.3333],[-2.0,2.3333]],"base":0,"top":2.35,"roof":{"kind":"gable","pitch":44,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"openings":[{"id":"o1","name":"door","kind":"door","walls":[2],"count":1,"width":1.15,"height":2.0,"sill":0,"head":"flat","depth":0.18,"frame":0.06,"mullions":0,"shift":0.9},{"id":"o2","name":"windows","kind":"window","walls":[2],"count":1,"width":0.95,"height":0.95,"sill":1.1,"head":"flat","depth":0.18,"frame":0.06,"mullions":1,"shift":-1.2},{"id":"o3","name":"windows","kind":"window","walls":[1,3],"count":1,"width":0.9,"height":0.9,"sill":1.1,"head":"flat","depth":0.18,"frame":0.06,"mullions":1}],"features":[{"id":"f1","name":"chimney","kind":"chimneys","place":"slope","count":1,"width":0.95,"depth":0.8,"rise":0.7,"back":1.2,"walls":[1]}]}
+ ]
+}

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { M } from './mesh';
 
-const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-plain,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza}.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
+const URLS = import.meta.glob<string>(['../../../../../content/generated/textures/{ashlar,limestone,sandstone,sandstone-plain,sandstone-trim,dressed-stone,smooth-stone,slate,deck,plaza,meadow}.png', '../../../../../content/generated/textures/looks/*.png', '../../../../../content/generated/textures/relief/*.png', '../../../../../content/generated/textures/decor/*.png'], { eager: true, query: '?url', import: 'default' });
 /** Each surface's tile in metres (textures/tiles.json has the kit's, in its own units), how deep its joints sink, in metres, and the plain colour it wears until its pictures have loaded. */
 export const SURFACES = {
   ashlar: { tile: 2.4, depth: 0.03, plain: 0xdcc9a4 },
@@ -21,7 +21,9 @@ export const SURFACES = {
   'smooth-stone': { tile: 1.2, depth: 0.006, plain: 0xdccfb4 },
   slate: { tile: 3.2, depth: 0.09, plain: 0x5a6080 },
   deck: { tile: 2.4, depth: 0.015, plain: 0x5b3d24 },
-} as const;
+  // the looks' neutral wood (tools/kit/grain.py), coloured piece by piece by the mesh (dress.ts)
+  'looks/grain': { tile: 1.8, depth: 0.012, plain: 0xcdcdcd, relief: 'grain' },
+} as const satisfies Record<string, { tile: number; depth: number; plain: number; relief?: string }>;
 export type SurfaceName = keyof typeof SURFACES;
 
 const loader = new THREE.TextureLoader(), cache: Record<string, THREE.Texture> = {}, loading: Promise<void>[] = [];
@@ -416,6 +418,18 @@ export const leafless = <T extends THREE.Material>(m: T): T => { (m.defines ??= 
 export const PLINTH: NonNullable<SurfaceOpts['alt']> = { color: 0xeee4d2, relief: 1.9, round: 0.05, foot: 0.45, moss: 0.6, blocks: { l: 0.9, h: 0.42, joint: 0.01, shoulder: 0.04, tone: 0.35 } };
 /** The building's dressed stone (cornices, piers, columns, surrounds): the same sandstone, paler, in long blocks with fine joints. */
 export const trimStone = (o: SurfaceOpts = {}) => surface('sandstone-plain', { color: 0xfff6e0, mottle: 0.8, relief: 0.5, round: 0.1, foot: 0.42, moss: 0.4, blocks: { l: 0.75, h: 0.6, joint: 0.004, shoulder: 0.012, tone: 0.07, each: true }, alt: PLINTH, ...o });
+/**
+ * What the looks are built of (looks.ts, dress.ts): wood and straw, rough stone and plaster, and turf. Each is a plain
+ * surface coloured piece by piece by the mesh, so one of each draws a whole village in any number of looks.
+ */
+export function lookMats(): { wood: THREE.Material; rough: THREE.Material; turf: THREE.Material } {
+  const wood = surface('looks/grain', { color: 0xffffff, roughness: 0.88, mottle: 0, round: 0.018, foot: 0.25 });
+  const rough = surface('sandstone-plain', { color: 0xffffff, roughness: 0.95, mottle: 1, relief: 1, bump: 1.5, round: 0.03, foot: 0.3, moss: 0.35 });
+  const turf = new THREE.MeshStandardMaterial({ color: 0x7f8a3c, roughness: 1 }), grass = tex('meadow', 3.2, true);
+  if (grass) void surfacesReady().then(() => { turf.map = grass; turf.color.set(0xffffff); turf.needsUpdate = true; });
+  for (const m of [wood, rough, turf]) m.vertexColors = true;
+  return { wood, rough, turf };
+}
 /** A material for one surface. Its textures load in the background, and it is a plain colour until they are in (surfacesReady() settles then). */
 /** The stone's numbers a face with an alt reads (vAlt 1) in place of its own: each a mix of the two uniforms. */
 const ALTS = ['pDepth', 'pTone', 'pShoulder', 'pJoinDark', 'pBlock', 'pRound', 'pFoot', 'pMoss'];
@@ -425,8 +439,8 @@ const altPars = (pars: string) => pars
   .replace('uniform float pRound, pLay;', 'uniform float pRoundU, pRoundA, pLay;');
 const ALT_FOOT = 'uniform float pFootU, pFootA, pMossU, pMossA, pStreak;';
 export function surface(name: SurfaceName, o: SurfaceOpts = {}): THREE.MeshStandardMaterial {
-  const s = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
-  const paint = o.paint !== false ? tex(name, s.tile, true) : null, from = o.reliefFrom && tex(`relief/${o.reliefFrom}-normal`, s.tile, false) ? o.reliefFrom : name, normal = tex(`relief/${from}-normal`, s.tile, false);
+  const s: { tile: number; depth: number; plain: number; relief?: string } = SURFACES[name], m = new THREE.MeshStandardMaterial({ color: o.paint === false ? o.color ?? 0xffffff : s.plain, roughness: o.roughness ?? 0.9 });
+  const paint = o.paint !== false ? tex(name, s.tile, true) : null, from = o.reliefFrom && tex(`relief/${o.reliefFrom}-normal`, s.tile, false) ? o.reliefFrom : s.relief ?? name, normal = tex(`relief/${from}-normal`, s.tile, false);
   const height = tex(`relief/${from}-height`, s.tile, false), alt = o.alt;
   // its colour without its pattern: what the thin lip of a roofing wears (mesh.ts)
   m.userData.plain = o.paint === false ? new THREE.Color(o.color ?? 0xffffff) : new THREE.Color(s.plain).multiply(new THREE.Color(o.color ?? 0xffffff));

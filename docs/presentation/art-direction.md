@@ -70,7 +70,7 @@ Shield, Arcane and Fire fit the rule as they stand in the game, and keep their a
 ## Places
 
 - Each place has one cooler or darker colour to set things against, so the golden light doesn't swallow it. The quarry is the warning: rock, timber, machine and ground are all orange-brown there.
-- Each people who build things get one sheet: their materials, colours and three typical shapes. Only the academy has one so far, in the style rules above.
+- Each people who build things get one sheet: their materials, colours and three typical shapes. The academy's is the style rules above. For other peoples it is a *look*, a file the building system reads ([the looks and how to add one](../../tools/kit/looks/README.md)); the four there are first versions, not judged yet.
 - **Beyond the academy, design regions, not single places** *(proposed)*. Each place there would be made of the land (ground, plants, rock, light, one main colour), the people (what each group builds with) and what happened to it. [The old wood](../world/old-wood.md) is being tried first, in paintings. ([Proposal](../decisions/design/2026-12-25-try-regions-first.md).)
 - **What a group builds shows what it fears** *(proposed)*. A fence faces the danger, and is made of what that group could find or steal.
 - **The camera never sees the horizon** *(the rule from it is proposed)*, so a region is told by its floor, trunks and shadows, and what calls you off the road lies on the ground or in the air near it: tracks, smoke, light, a sound.

@@ -26,6 +26,13 @@ const PARTS = {
   outer: { tone: [0.08, 0.062, 0.051], slab: [0.55, 2.6] },
   inner: { tone: [0.057, 0.044, 0.036], slab: [0.55, 2.6] },
 } as const;
+/** The same for a building in a look (tools/kit/looks): long timbers and a boarded floor. */
+const TIMBER: { [k in keyof typeof PARTS]: { tone: readonly number[]; slab: readonly number[] } } = {
+  floor: { tone: [0.028, 0.019, 0.012], slab: [0.5, 5] },
+  top: { tone: [0.1, 0.066, 0.041], slab: [0, 0] },
+  outer: { tone: [0.07, 0.045, 0.028], slab: [0.6, 9] },
+  inner: { tone: [0.05, 0.033, 0.021], slab: [0.6, 9] },
+};
 
 type P = [number, number];
 type V = [number, number, number];
@@ -117,7 +124,8 @@ export function wallsOf(all: readonly Outline[]): Wall[] {
 function geometryOf(floors: readonly FadeFloor[]): THREE.BufferGeometry {
   const pos: number[] = [], uv: number[] = [], tone: number[] = [], slab: number[] = [], rise: number[] = [], vol: number[] = [];
   let against = -1;
-  const corner = (v: number, part: keyof typeof PARTS, p: V, u: P, up: number) => { pos.push(...p); uv.push(...u); tone.push(...PARTS[part].tone); slab.push(...PARTS[part].slab); rise.push(up); vol.push(v, against); };
+  const timber = new Set(floors.filter((f) => f.timber).map((f) => f.vol));
+  const corner = (v: number, part: keyof typeof PARTS, p: V, u: P, up: number) => { pos.push(...p); uv.push(...u); const look = (timber.has(v) ? TIMBER : PARTS)[part]; tone.push(...look.tone); slab.push(...look.slab); rise.push(up); vol.push(v, against); };
   const all = outlinesOf(floors);
   for (const { vol: v, y, p, solid } of all) {
     for (const t of THREE.ShapeUtils.triangulateShape(p.map(([x, z]) => new THREE.Vector2(x, z)), [])) for (const i of t) corner(v, solid ? 'top' : 'floor', [p[i][0], solid ? y : y + FLOOR, p[i][1]], [p[i][0], p[i][1]], solid ? 1 : 0);

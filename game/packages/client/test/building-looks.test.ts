@@ -1,0 +1,40 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { expand } from '../src/world/building/features';
+import { dress } from '../src/world/building/dress';
+import { inLook, lookNames, lookOf, plainFor } from '../src/world/building/looks';
+import { ridge, wound, type Building } from '../src/world/building/model';
+
+const KIT = join(__dirname, '../../../../tools/kit'), load = (n: string) => JSON.parse(readFileSync(join(KIT, 'buildings', `${n}.building.json`), 'utf8')) as Building;
+const SHAPES = ['village-hut', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'river-cottage', 'academy-lodge'];
+const drawn = (doc: Building, look: string) => { const full = expand(plainFor(inLook(doc, look))); return full.volumes.flatMap((v) => dress(v, full, lookOf(look)!).map((p) => ({ v, p }))); };
+
+describe('building looks', () => {
+  it('names each look after its file', () => {
+    expect(lookNames()).toEqual(readdirSync(join(KIT, 'looks')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort());
+  });
+
+  it('dresses only: footprints and wall heights stay as the file has them', () => {
+    for (const s of SHAPES) { const doc = load(s), plain = plainFor(inLook(doc, 'old-wood')); expect(plain.volumes.map((v) => [v.id, v.poly, v.base, v.top, v.steps])).toEqual(doc.volumes.map((v) => [v.id, v.poly, v.base, v.top, v.steps])); }
+  });
+
+  it('stands every shape in every look, sound and within reach of its walls', () => {
+    const wrong: string[] = [];
+    for (const s of SHAPES) for (const look of lookNames()) {
+      const doc = load(s), parts = drawn(doc, look), faces = parts.reduce((n, { p }) => n + p.faces.length, 0), r = lookOf(look)!.roof, reach = Math.max(r.eave, r.verge) + 0.7;
+      const xs = expand(plainFor(inLook(doc, look))).volumes.flatMap((v) => wound(v.poly).map((p) => [p[0] * doc.cell, p[1] * doc.cell])), x0 = Math.min(...xs.map((p) => p[0])), x1 = Math.max(...xs.map((p) => p[0])), y0 = Math.min(...xs.map((p) => p[1])), y1 = Math.max(...xs.map((p) => p[1]));
+      const full = expand(plainFor(inLook(doc, look))), high = Math.max(...full.volumes.map((v) => ridge(v, full.cell, full.volumes))) + 1;
+      if (faces < 200) wrong.push(`${s} in ${look}: only ${faces} faces`);
+      if (doc.name.startsWith('village-') && faces > 16000) wrong.push(`${s} in ${look}: ${faces} faces`);
+      let bad = 0, out = 0;
+      for (const { p } of parts) for (const f of p.faces) for (const q of f.pts) { if (!q.every(Number.isFinite)) bad++; else if (q[0] < x0 - reach || q[0] > x1 + reach || q[1] < y0 - reach || q[1] > y1 + reach || q[2] > high || q[2] < -1) out++; }
+      if (bad || out) wrong.push(`${s} in ${look}: ${bad} broken points, ${out} out of reach`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('lays a house the same way every time', () => {
+    expect(drawn(load('village-hut'), 'old-wood')).toEqual(drawn(load('village-hut'), 'old-wood'));
+  });
+});

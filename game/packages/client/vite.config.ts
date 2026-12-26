@@ -248,11 +248,13 @@ function gameFiles(): Plugin {
       ]);
       /** (A texture with a .ktx2 twin is only its fallback: world/tex-ktx2.ts.) */
       const owned = (paths: string[]): Set<string> => new Set(paths.filter((p) => !(p.endsWith('.png') && paths.includes(p.replace(/png$/, 'ktx2')))).map((p) => `generated/${p}`));
+      /** A land's settled file (world/settled.ts), when it has one. */
+      const weather = (file: string): string[] => (existsSync(join(here, 'public', file)) ? [file] : []);
       const rooms: Record<string, string[]> = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths, looks }]) => {
         const own = owned(paths);
-        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json`)])].filter((f) => !all.has(f))];
+        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json`), ...weather(`settled/${scene}.bin`)])].filter((f) => !all.has(f))];
       }));
-      for (const { id, art: paths, looks } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...art((p) => own.has(p) || (looks && LOOK_ART.test(p))).filter((f) => !all.has(f))]; }
+      for (const { id, art: paths, looks } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...weather(`lands/${id}.bin`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p))).filter((f) => !all.has(f))]; }
       this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });
     },
   };

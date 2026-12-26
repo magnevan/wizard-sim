@@ -14,6 +14,7 @@
  */
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
+import { SETTLED_FEET, settledLand } from './settled';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
@@ -43,6 +44,10 @@ export const GROUND_U = {
   /** the ground's three per-cell maps in one texture (buildGround), so its shaders spend one texture unit on them: rows
    * 0..ny the map (R worn, G long grass, B contact shade, A distance from hard ground), then the dirt map, then the flowers' spill */
   grOn: { value: 0 }, grMap: { value: null as THREE.Texture | null },
+  /** how many bands grMap has: 3, or 5 on a land that has settled (settled.ts): its slope (RG, level at 0.5), fallen leaves (B), moss (A), then how damp it is (R). Those two lie in a second column, beside the first three: a wide land's five in one would be taller than some graphics cards take */
+  grBn: { value: 3 },
+  /** 1 where what stands on the ground takes its colour at the foot (settled.ts SETTLED_FEET) */
+  grFeet: { value: 0 },
   grO: { value: new THREE.Vector2() }, grS: { value: new THREE.Vector2(1, 1) }, grTime: FOLIAGE_TIME,
   /** the weather's wind strength and the sheen's (weather.ts) */
   grWind: WEATHER.wind, grSheen: WEATHER.sheen,
@@ -562,6 +567,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // worked fields: the soil painted into the ground with a ragged edge (the shader frays it), a grassy headland of
   // longer tufts round each, and narrow trodden paths along the strips of lawn between neighbouring fields (the
   // Codex target, docs/reference/dirt/d1-fields.jpg)
+  const settled = settledLand(), old = settled && settled.nx === nx && settled.ny === ny && Math.abs(settled.x0 - x0) < 0.01 && Math.abs(settled.y0 - y0) < 0.01 ? settled : null;
+  if (settled && !old) console.warn('[kit-settled] the land has changed since it settled: run tools/wilds/settle.mjs again');
   const soil = new Float32Array(N), patch = new Float32Array(N), canopy = new Float32Array(N);
   const dSoil = new Float32Array(N).fill(1e6), dSoil2 = new Float32Array(N).fill(1e6);
   for (const f of fields) {
@@ -634,12 +641,15 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q])), far = smooth(3, 8, Math.min(dWear[q], dHard[q]));
     patch[q] = Math.max(patch[q], smooth(0.73 + 0.05 * far, 0.85 + 0.04 * far, v) * 0.85);
   }
-  homeYards(homes, { nx, ny, x0, y0, lawn, dWear, patch, R });
+  // (on a land that has settled, feet and rain wore the ground round the houses instead)
+  if (!old) homeYards(homes, { nx, ny, x0, y0, lawn, dWear, patch, R });
   // long grass: away from hard ground and paths
   for (let q = 0; q < N; q++) {
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
+  // (a settled land has its own worn ground: the painted scuffs and bare patches go, or the ground is worn twice in two hands. A cliff's own foot stays)
+  if (old) patch.fill(0);
   cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
@@ -719,6 +729,10 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (!lawn[q]) { quarry[q] = 1; dRut[q] = Math.min(dRut[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b)); } }
   }
+  // a land that has settled (settled.ts): worn where feet really went and rain ran, so the even rings round things give way to it
+  if (old) for (let q = 0; q < N; q++) if (lawn[q] && soil[q] < 0.05) {
+    R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255));
+  }
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {
     px[q * 4] = Math.round(R[q] * 255); px[q * 4 + 1] = Math.round(Math.min(1, G[q]) * 255);
@@ -737,9 +751,14 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
   GROUND_U.grDirt.value?.dispose(); GROUND_U.grDirt.value = dt;
-  const all = new Uint8Array(N * 12);
-  all.set(px, 0); all.set(dp, N * 4); all.set(fpx, N * 8);
-  const t = new THREE.DataTexture(all, nx, ny * 3, THREE.RGBAFormat, THREE.UnsignedByteType);
+  const bands = old ? 5 : 3, cols = old ? 2 : 1, all = new Uint8Array(N * 12 * cols), W4 = nx * 4;
+  if (!old) { all.set(px, 0); all.set(dp, N * 4); all.set(fpx, N * 8); }
+  else for (let j = 0; j < ny; j++) {
+    [px, dp, fpx].forEach((b, k) => all.set(b.subarray(j * W4, (j + 1) * W4), (k * ny + j) * W4 * 2));
+    for (let i = 0, q = j * nx, o = j * W4 * 2 + W4, d = (ny + j) * W4 * 2 + W4; i < nx; i++, q++, d += 4) { all[o++] = old.slopeX[q]; all[o++] = old.slopeY[q]; all[o++] = old.leaves[q]; all[o++] = old.moss[q]; all[d] = old.damp[q]; }
+  }
+  GROUND_U.grBn.value = bands; GROUND_U.grFeet.value = old ? 1 : 0;
+  const t = new THREE.DataTexture(all, nx * cols, ny * 3, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
   GROUND_U.grMap.value?.dispose();
   GROUND_U.grMap.value = t; GROUND_U.grO.value.set(x0, y0); GROUND_U.grS.value.set(nx * CELL, ny * CELL); GROUND_U.grOn.value = 1;
@@ -831,7 +850,7 @@ vec3 grPushAt(vec2 p) {
 `;
 export const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grLush, grCountry, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
+uniform float grLush, grCountry, grBn, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -841,11 +860,14 @@ vec2 grDx = vec2(0.0), grDy = vec2(0.0);
 // grMap's bands at p: 0 the map, 1 the dirt map (filtered and clamped to the band's edge, as when each had a texture of
 // its own), and the flowers' spill (nearest)
 vec4 grBand(vec2 p, float b) {
-  vec2 n = vec2(textureSize(grMap, 0)) / vec2(1.0, 3.0), t = clamp((p - grO) / grS * n, vec2(0.5), n - 0.5);
-  return textureLod(grMap, vec2(t.x / n.x, (t.y + b * n.y) / (3.0 * n.y)), 0.0);
+  float w = grBn > 3.5 ? 2.0 : 1.0, k = step(2.5, b);
+  vec2 n = vec2(textureSize(grMap, 0)) / vec2(w, 3.0), t = clamp((p - grO) / grS * n, vec2(0.5), n - 0.5);
+  return textureLod(grMap, vec2((t.x + k * n.x) / (w * n.x), (t.y + (b - 3.0 * k) * n.y) / (3.0 * n.y)), 0.0);
 }
+// a settled land's band (settled.ts): xy its slope along x and z, z its leaves, w its moss; nothing on any other
+vec4 grSettledAt(vec2 p) { if (grOn < 0.5 || grBn < 3.5) return vec4(0.0); vec4 v = grBand(p, 3.0); return vec4((v.xy - 0.502) * 1.25, v.zw); }
 vec4 grSpillAt(vec2 p) {
-  ivec2 n = textureSize(grMap, 0) / ivec2(1, 3), c = clamp(ivec2(floor((p - grO) / grS * vec2(n))), ivec2(0), n - 1);
+  ivec2 n = textureSize(grMap, 0) / ivec2(grBn > 3.5 ? 2 : 1, 3), c = clamp(ivec2(floor((p - grO) / grS * vec2(n))), ivec2(0), n - 1);
   return texelFetch(grMap, c + ivec2(0, 2 * n.y), 0);
 }
 float lwH(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
@@ -968,6 +990,7 @@ vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
   vec3 e = grHex(t, p / tile, grDx / tile, grDy / tile);
   e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
+  if (grBn > 3.5) sw = mix(0.5, sw, 0.3);                                             // (a settled land has its own dips)
   e *= 0.86 + 0.28 * sw;                                                              // the ground's swells and dips
   // turned soil: the painted tile browned toward a medium chocolate (it is painted redder and darker), its clods
   // calmed by a third toward its own mean
@@ -1298,13 +1321,15 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // worn to earth along paths, in bare patches and scuffs: ragged where the grass breaks into it
   vec4 dt = grDirtAt(p);
   float edgeN = (lwN(p * 1.3) - 0.5) * 0.55 + (lwN(p * 4.1 + 7.0) - 0.5) * 0.3 + (tA.x - 0.5) * 0.2;
+  if (grBn > 3.5) edgeN *= 0.55;   // (settled: the simulation drew the edge, the noise only frays it)
   float wn = max(s.r, dt.a * 0.92) + edgeN;
   // a country road: two ruts, and grass holding on between them, here and there worn through
-  vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(p, 2.0).ba : vec2(0.0, 1.0);
-  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0));
+  vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
+  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0)) * (grBn > 3.5 ? 0.35 : 1.0);   // (settled: hardly any, its feet and wheels keep the middle bare too)
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
+  if (grBn > 3.5) isl = 0.0;   // (settled: only the simulation says where the ground is worn, dry or trodden: no painted islands, molehills, dry spots or packed middles of paths)
   fringe = max(fringe, isl * bare * 0.5); bare *= 1.0 - 0.5 * isl;
   // a field's turned soil, its edge wandering and fingering into the headland
   float sn = dt.r + (lwN(p * 0.22 + 9.0) - 0.5) * 0.6 + (lwN(p * 0.55 + 21.0) - 0.5) * 0.6 + (lwN(p * 2.3 + 2.0) - 0.5) * 0.35 + (tA.x - 0.5) * 0.2;
@@ -1314,7 +1339,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // molehills: now and then a small mound of fresh dark soil in the open lawn
   vec2 mc = floor(p / 6.5), mh2 = lwH2(mc + 71.0);
   float mole = 0.0;
-  if (lwH(mc + 13.0) < 0.1 * (1.0 - lg) * smoothstep(0.25, 0.5, s.a)) {
+  if (grBn < 3.5 && lwH(mc + 13.0) < 0.1 * (1.0 - lg) * smoothstep(0.25, 0.5, s.a)) {
     vec2 md = (p - (mc + 0.2 + 0.6 * mh2) * 6.5) / (0.32 + 0.12 * mh2.x);
     float me = length(md * vec2(1.0, 1.1)) + (lwN(p * 6.0) - 0.5) * 0.35;
     mole = 1.0 - smoothstep(0.75, 1.0, me);
@@ -1370,7 +1395,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // dry spots: here and there the short grass thins and yellows (the target's sunburnt patches). It keeps the grass's
   // own light and dark, only warmer: pulled toward its grey, a spot reads as a see-through ghost over the lawn.
   float dryS = smoothstep(0.68, 0.84, lwN(p * 0.16 + 19.0) * 0.7 + lwN(p * 0.6 + 4.0) * 0.3) * (1.0 - lg) * (1.0 - bare);
-  c = mix(c, c * vec3(1.16, 1.04, 0.66), dryS * 0.55);
+  if (grBn < 3.5) c = mix(c, c * vec3(1.16, 1.04, 0.66), dryS * 0.55);
   // the earth: the weathered paving's own tile, so paths and paving share one ground, with relief (groundEarthT);
   // damper at the grass's edge and in shade, the soil damp in its furrows
   // under a tree (the first ground type, vocabulary swatch 6): mossier, darker grass, damp dark earth, fallen leaves
@@ -1389,23 +1414,32 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   vec3 grassC = c;
   if (pathy > 0.01) {
     float core = smoothstep(0.7, 1.15, wn);
-    earth *= mix(0.84, 1.1, core);
-    earth *= 1.0 - 0.28 * (1.0 - smoothstep(0.42, 0.62, wn)) * pathy;               // the lip, damp under the grass
-    vec3 cl = grStones(p, 0.3, 0.55 * (1.0 - core) * pathy, 0.075, 53.0, 0.4);      // clods and lumps at its sides
+    if (grBn < 3.5) earth *= mix(0.84, 1.1, core);
+    if (grBn < 3.5) earth *= 1.0 - 0.28 * (1.0 - smoothstep(0.42, 0.62, wn)) * pathy;               // the lip, damp under the grass
+    vec3 cl = grStones(p, 0.3, (grBn > 3.5 ? 0.2 : 0.55) * (1.0 - core) * pathy, 0.075, 53.0, 0.4);      // clods and lumps at its sides
     earth *= cl.x; earth = mix(earth, earth * (0.95 + 0.25 * cl.z), cl.y);
     vec3 rk = grStones(p, 0.85, (0.55 - 0.42 * grCountry) * pathy, 0.2, 41.0, 0.6);                       // rocks and flat stones
     earth *= rk.x;
     earth = mix(earth, mix(vec3(0.6, 0.58, 0.54), vec3(0.66, 0.56, 0.44), lwH(floor(p / 0.85) + 43.0)) * (0.7 + 0.3 * lwH(floor(p / 0.85) + 41.0)) * rk.z, rk.y);
   }
   // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
-  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(0.72, 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)));
+  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(grBn > 3.5 ? 0.66 : 0.72, grBn > 3.5 ? 0.36 : 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)) * (grBn > 3.5 ? smoothstep(0.24, 0.6, lwN(p * 0.17 + 53.0) * 0.7 + lwN(p * 0.6 + 19.0) * 0.3) : 1.0));   // (settled: the ruts are shallow and come and go, so they lie in the worn earth and not over it)
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
     vec2 bt = grBomb(p, 0.42, 3.0, 1.0, 0.62, edgeBand * 0.85, 29.0, pu);
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);
   }
-  if (canopy > 0.01) { vec4 lv = grLeaves(p, canopy * (0.65 + 0.35 * bare)); c = mix(c, lv.rgb, lv.a); }
+  vec4 old = grSettledAt(p);
+  float fallen = grBn > 3.5 ? max(smoothstep(0.12, 0.62, old.z + (lwN(p * 0.9 + 15.0) - 0.5) * 0.7 * old.z) * 1.35, canopy * 0.05) : canopy * (0.65 + 0.35 * bare);   // (where they blew to, not an even ring)
+  vec4 lv = vec4(0.0);
+  if (fallen > 0.01) {
+    lv = grLeaves(p, fallen);
+    // (where they pile up, a second layer under the first, on dark damp earth)
+    if (old.z > 0.3) { vec4 l2 = grLeaves(p + vec2(3.13, 7.07), fallen); float pile = smoothstep(0.45, 1.0, fallen); lv = vec4(mix(mix(vec3(0.17, 0.08, 0.035), l2.rgb * 0.7, l2.a), lv.rgb, lv.a), max(lv.a, max(l2.a, 0.85 * pile))); }
+    if (grBn > 3.5) lv.rgb *= mix(vec3(0.78, 0.68, 0.5), vec3(0.98, 0.62, 0.36), lwN(p * 0.6 + 71.0));   // (rust-brown, to stand out from the earth but not as fire does)
+    c = mix(c, lv.rgb, lv.a);
+  }
   #endif
   // a country meadow lies in big calm patches, straw-coloured where it is dry and olive in the hollows
   if (grCountry > 0.5) {
@@ -1417,7 +1451,33 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #else
     float straw = bare;
     #endif
-    c = mix(c, mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry), 0.85 * (1.0 - straw));
+    vec3 meadow = mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry);
+    if (grBn > 3.5) {
+      // settled (settled.ts): the ground tells where water goes. Its rise and fall first, how its slope turns over a pace: above 0 a hollow, below a crown
+      vec4 st = grSettledAt(p);
+      float dm = grBand(p, 4.0).r, bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;
+      // grass: deep green where it stays wet, at the foot of things and in hollows, straw only on the dry crowns
+      float wet = clamp(0.42 + dm * 0.9 + st.w * 0.7 + lg * 0.35 + bend * 1.1 - 0.12 - dry * 0.25 + (lwN(p * 0.5 + 33.0) - 0.5) * 0.4, 0.0, 1.0);
+      meadow = plain * mix(mix(vec3(0.74, 0.62, 0.2), vec3(0.4, 0.5, 0.12), smoothstep(0.0, 0.45, wet)), vec3(0.2, 0.42, 0.08), smoothstep(0.4, 1.0, wet));
+      meadow = mix(meadow, plain * vec3(0.36, 0.36, 0.17), 0.6 * smoothstep(0.35, 0.75, dm));   // (sour and dull in wet land)
+      c = mix(c, meadow, 0.94 * (1.0 - straw));
+      #ifndef GR_CARD
+      float dn = dm + (lwN(p * 0.8 + 44.0) - 0.5) * 0.35 * smoothstep(0.0, 0.3, dm), trod = smoothstep(0.7, 0.95, s.r + (lwN(p * 1.1 + 52.0) - 0.5) * 0.16);
+      // earth: a trodden line is packed hard and pale, its sides dark and crumbling, and wet earth nearly black-brown
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(1.16, 0.97, 0.76), 0.6 * bare * smoothstep(0.15, 0.6, dn)) * mix(1.0, 0.86 + 0.28 * lwN(p * 8.5 + 3.0), bare);   // (wet earth is brown, not rust; and earth has a grain)
+      c *= mix(vec3(1.0), mix(vec3(0.6, 0.55, 0.48), vec3(1.2, 1.18, 1.08), trod) * mix(vec3(1.0), vec3(0.34, 0.32, 0.31), smoothstep(0.12, 0.55, dn) * (1.0 - 0.35 * trod)), bare);
+      c *= 1.0 - 0.45 * smoothstep(0.2, 0.42, wn) * (1.0 - smoothstep(0.45, 0.66, wn));   // the lip where the turf breaks off
+      // moss, over earth and stones too where nobody walks
+      float ms = smoothstep(0.2, 0.55, st.w + (lwN(p * 1.9 + 3.0) - 0.5) * 0.45) * (1.0 - trod) * (1.0 - 0.4 * bare);
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11)) * 0.7 + 0.05) * mix(vec3(0.42, 0.78, 0.08), vec3(0.95, 1.25, 0.14), lwN(p * 3.7 + 8.0)), 0.85 * ms * (1.0 - 0.6 * bare));
+      c *= bend > 0.0 ? mix(vec3(1.0), mix(vec3(0.55, 0.6, 0.55), vec3(0.38, 0.37, 0.37), bare), smoothstep(0.02, 0.5, bend)) : mix(vec3(1.0), vec3(1.4, 1.28, 1.08), smoothstep(0.02, 0.45, -bend));
+      // and in the worst of it water stands and holds the sky
+float lie = dn * 0.72 + bend * 0.6 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.4 + (lwN(p * 2.7 + 9.0) - 0.5) * 0.09, pool = smoothstep(0.86, 0.96, lie) * bare;
+      c = mix(c, vec3(0.085, 0.066, 0.045), 0.85 * smoothstep(0.66, 0.88, lie) * bare);   // (its muddy rim)
+      c = mix(c, mix(vec3(0.05, 0.047, 0.036), vec3(0.11, 0.125, 0.125), smoothstep(0.6, 0.78, lwN(p * vec2(0.8, 3.4) + 23.0) * 0.7 + lwN(p * vec2(2.2, 7.0)) * 0.3)), pool);
+      c = mix(c, lv.rgb, lv.a * 0.95);
+      #endif
+    } else c = mix(c, meadow, 0.85 * (1.0 - straw));
   }
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
   // cool leaf shade blue-green, not olive), the bare earth left alone
@@ -2044,6 +2104,7 @@ export function cloudedAs(from: THREE.Material, to: THREE.Material): void {
 }
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
 export function cloudify(root: THREE.Object3D) {
+  const feet = !!settledLand();
   root.traverse((o) => {
     const mats = (o as THREE.Mesh).material;
     if (!mats) return;
@@ -2070,6 +2131,12 @@ export function cloudify(root: THREE.Object3D) {
         if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
         if (!m.transparent) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
+        // on a settled land (settled.ts), what stands on the ground takes its colour at the foot; the floors themselves (they read the cache already) don't
+        if (feet && !m.transparent && !sh.fragmentShader.includes('grBkTex')) {
+          Object.assign(sh.uniforms, CACHE_U, { grFeet: GROUND_U.grFeet });
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}`)
+            .replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SETTLED_FEET}\n$&`);
+        }
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';
         if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))
@@ -2077,7 +2144,7 @@ export function cloudify(root: THREE.Object3D) {
             .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CL_SHADOW_GLSL}`)
             .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(dir, 'CL_SHADOW( directionalShadowMap[ i ]'));
       };
-      m.customProgramCacheKey = () => `${key()}|cl${m.transparent ? 1 : 0}`;
+      m.customProgramCacheKey = () => `${key()}|cl${m.transparent ? 1 : 0}${feet ? 'f' : ''}`;
       m.needsUpdate = true;
       moodLit(m);   // and the mood's local light (mood.ts)
     }

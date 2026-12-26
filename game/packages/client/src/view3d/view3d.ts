@@ -140,8 +140,14 @@ const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new T
 /** The yard's young one, while he is the guard who fetches you (guide.ts). */
 const YOUNG_SOLDIER = 'young-soldier', SLING_SOLDIER = 'sling-soldier';
 
-/** Scenes whose own lights are only made with the first frame drawn (drum.ts, orderly.ts), so floors compiled before it would compile twice. */
-const LATE_LIGHTS = new Set(['drum']);
+/**
+ * Scenes with a point light of their own that a view brings, made with the first frame that needs it: the lessons'
+ * burst, the cart fight's fire, the ice. A floor's program is compiled for the number of lights, so until that view is
+ * there a stand-in holds its light's place while the floors compile early. why: code/2026-12-25-floors-compiled-once
+ */
+const LATE_LIGHT: Readonly<Record<string, 'teaching' | 'flame' | 'ice'>> = { opening: 'teaching', flame: 'flame', ice: 'ice' };
+/** Scenes whose lights come and go more freely (drum.ts, orderly.ts): their floors aren't compiled early. */
+const LATE_FLOORS = new Set(['drum']);
 /** u: a body whose middle is further than this from the cursor's ray can't be under it, a brute with its arms up included. */
 const PICK_REACH = 3.2;
 /** u that a wizard's hat and robe stand out past the limbs under them. */
@@ -594,8 +600,14 @@ export class View3D implements GameView {
         if (m.contact || m.lamps > 0) primeBakes(this.renderer, this.scene, m.lamps > 0 || MOOD.hours);
         void stage.warmEarly(this.renderer, this.camera.cam);
       };
-      const floorsUp = (floors: THREE.Mesh[]) => { this.setLight(scene); stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); };
-      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_LIGHTS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
+      const floorsUp = (floors: THREE.Mesh[]) => {
+        this.setLight(scene);
+        // (after a room switch the view is there already, light and all)
+        const late = LATE_LIGHT[scene], standIn = late && !this[late] ? new THREE.PointLight(0xffffff, 0) : null;
+        if (standIn) this.scene.add(standIn);
+        try { stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors); } finally { standIn?.removeFromParent(); }
+      };
+      await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp: LATE_FLOORS.has(scene) ? undefined : floorsUp } : undefined), this.bodies.loadWardrobe()]);
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();

@@ -1321,7 +1321,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // worn to earth along paths, in bare patches and scuffs: ragged where the grass breaks into it
   vec4 dt = grDirtAt(p);
   float edgeN = (lwN(p * 1.3) - 0.5) * 0.55 + (lwN(p * 4.1 + 7.0) - 0.5) * 0.3 + (tA.x - 0.5) * 0.2;
-  if (grBn > 3.5) edgeN *= 0.55;   // (settled: the simulation drew the edge, the noise only frays it)
+  if (grBn > 3.5) edgeN *= 0.55 * smoothstep(0.1, 0.5, s.r);   // (settled: the simulation drew the edge, the noise only frays it, and makes no bare spots out in the grass)
   float wn = max(s.r, dt.a * 0.92) + edgeN;
   // a country road: two ruts, and grass holding on between them, here and there worn through
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
@@ -1474,7 +1474,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
       // and in the worst of it water stands and holds the sky
 float lie = dn * 0.72 + bend * 0.6 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.4 + (lwN(p * 2.7 + 9.0) - 0.5) * 0.09, pool = smoothstep(0.86, 0.96, lie) * bare;
       c = mix(c, vec3(0.085, 0.066, 0.045), 0.85 * smoothstep(0.66, 0.88, lie) * bare);   // (its muddy rim)
-      c = mix(c, mix(vec3(0.05, 0.047, 0.036), vec3(0.11, 0.125, 0.125), smoothstep(0.6, 0.78, lwN(p * vec2(0.8, 3.4) + 23.0) * 0.7 + lwN(p * vec2(2.2, 7.0)) * 0.3)), pool);
+      c = mix(c, mix(vec3(0.05, 0.047, 0.036), vec3(0.075, 0.08, 0.076), smoothstep(0.55, 0.85, lwN(p * vec2(0.8, 3.4) + 23.0) * 0.7 + lwN(p * vec2(2.2, 7.0)) * 0.3)), pool);
       c = mix(c, lv.rgb, lv.a * 0.95);
       #endif
     } else c = mix(c, meadow, 0.85 * (1.0 - straw));
@@ -1712,11 +1712,14 @@ export function marginGrass(): THREE.Group | null {
     // a cliff's lip: a thick fringe of long grass rooted at the edge and leaning out over it, so the top's line is broken
     const lip = F.lawn[q] ? lipOut(i, j, q) : null;
     if (lip) {
-      // (a country's low steps run down in a bank, kit-meadow-bank.ts: only a tuft here and there breaks its brim)
-      if (hash(jx * 2.9, jy * 1.9) < (GROUND_U.grCountry.value ? 1.3 - vnoise(jx * 0.3 + 9, jy * 0.3) : 0.2)) continue;
-      const w = 0.6 + 0.35 * hash(jx, jy + 9.0), h = w * (0.85 + 0.35 * hash(jx + 4.0, jy));
+      // (a country's low steps run down in a bank, kit-meadow-bank.ts: only a tuft here and there breaks its brim. But where
+      // the step goes down away from the camera its bank is hidden and the brim is a ruled line across what lies below: rank grass there, in uneven clumps)
+      const u = q - F.nx, away = !!GROUND_U.grCountry.value && u >= 0 && Number.isFinite(F.top[u]) && !F.walled[u] && F.top[q] - F.top[u] >= LIP_DROP, thick = vnoise(jx * 0.45 + 9, jy * 0.45);
+      if (hash(jx * 2.9, jy * 1.9) < (away ? 0.4 - 0.6 * thick : GROUND_U.grCountry.value ? 1.3 - vnoise(jx * 0.3 + 9, jy * 0.3) : 0.2)) continue;
+      const w = 0.6 + 0.35 * hash(jx, jy + 9.0) + (away ? 0.5 * thick : 0), h = w * ((away ? 0.65 : 0.85) + 0.35 * hash(jx + 4.0, jy));
       const sp = 2 * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
-      roots.push(jx + lip[0] * LIP_OUT, F.top[q] * UPM, jy + lip[1] * LIP_OUT);
+      const out = away ? -0.12 : LIP_OUT;   // (rooted on the brim, its foot hides the line)
+      roots.push(jx + lip[0] * out, F.top[q] * UPM, jy + lip[1] * out);
       fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
       continue;
     }

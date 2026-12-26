@@ -74,6 +74,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
     float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
     float s = smoothstep(0.38, 0.62, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
     vec3 g = s < 0.99 ? passGravel(p) * (1.0 - 1.4 * s * (1.0 - s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
+    c = mix(c, l * vec3(1.5, 1.2, 0.6), smoothstep(0.0, 0.05, c.g - c.r));   // (the tufts beside a way are dry too)
     return mix(mix(g, snow, s), c, bare);
   }
   // turf the sheep keep short, blue-green; where it grows long it is combed over by the wind, pale only at the tips
@@ -134,7 +135,7 @@ export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = fal
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float landRock;\nuniform vec2 landSnow, landTop;')
-      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.15, 0.155, 0.185), vec3(0.37, 0.36, 0.385), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }\n#include <normal_fragment_begin>`);
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.11, 0.115, 0.145), vec3(0.32, 0.315, 0.345), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }\n#include <normal_fragment_begin>`);
   };
   m.customProgramCacheKey = () => `${key()}land-rock${rim}`;
   return m;

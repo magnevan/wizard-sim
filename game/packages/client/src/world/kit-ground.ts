@@ -1498,7 +1498,7 @@ float lie = dn * 0.72 + bend * 0.6 + (lwN(p * 0.55 + 6.0) - 0.5) * 0.4 + (lwN(p 
   #endif
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
   // cool leaf shade blue-green, not olive), the bare earth left alone
-  float lush_ = grLush * (1.0 - 0.8 * grCountry);
+  float lush_ = grLand > 0.5 ? 0.0 : grLush * (1.0 - 0.8 * grCountry);
   if (lush_ > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * lush_) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), lush_);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn

@@ -95,7 +95,7 @@ export const MOODS: Record<string, Mood> = {
     clouds: 1, sheen: 1, shadow: 4096, lamps: 0, carry: 0, carryRange: 0,
     haze: { col: 0xa8cce0, top: 2, depth: 22, max: 0.15 }, glitter: 3, contact: 0.8, shadowLift: 0.08, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.42 },
   // a high pass in clear cold: a paler, whiter sun and a strong blue sky, so snow in shade is blue and grit stays grey; no leaf shade to speak of
-  mountain: { sun: 5.2, sunCol: 0xffe2bc, sunAt: [-44, 30, 14], sky: 0x8fb2f0, ground: 0x59607a, hemi: 1.25, env: 0.22, bg: 0x2a3146, exposure: 1.05,
+  mountain: { sun: 5.4, sunCol: 0xffe2bc, sunAt: [-44, 30, 14], sky: 0x8fb2f0, ground: 0x59607a, hemi: 0.95, env: 0.22, bg: 0x2a3146, exposure: 0.98,
     clouds: 0.6, sheen: 0.6, shadow: 4096, lamps: 0.2, carry: 0, carryRange: 0,
     haze: { col: 0xa8c4ea, top: 2, depth: 18, max: 0.3 }, glitter: 3, contact: 0.8, shadowLift: 0.08, softShadow: 0.7, shadeFill: 0.8, uprightShade: 0.4 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,

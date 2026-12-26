@@ -114,7 +114,7 @@ async function main() {
       w.send(then);
     });
   });
-  await Promise.all(Array.from({ length: jobs }, async () => { do if (!await work()) throw new Error('a dealer could not start'); while (more()); }));
+  await Promise.all(Array.from({ length: jobs }, async () => { do if (!await work()) return console.log('  a dealer could not start'); while (more()); }));
   const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort();
   writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands }));
   console.log(`${lands.length} lands, ${out} seeds thrown away`);

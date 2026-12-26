@@ -731,7 +731,7 @@ function director(w: World): void {
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
-    if (t.stops[p] === STOP_PHASE.fight && k !== TOWN && w.clock[0] % T(1) === 0 && shakenOff(w, k, m)) { anew(w, k, t.stops[slot(k, SS.by)], t.stops[slot(k, SS.help)]); continue; }
+    if (t.stops[p] === STOP_PHASE.fight && k !== TOWN && w.clock[0] % T(1) === 0 && shakenOff(w, k, m)) { const fell = t.stops[slot(k, SS.fell)]; anew(w, k, t.stops[slot(k, SS.by)], t.stops[slot(k, SS.help)]); t.stops[slot(k, SS.fell)] = fell; continue; }
     if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close ||= wizardNear(w, m.x, m.y) < TRIP.lay; }
     // (one they went past, never fought, is laid again when they come back: a wide land has more people than there is room for at once)
     else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && !t.stops[slot(k, SS.met)] && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }

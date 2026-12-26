@@ -123,6 +123,7 @@ export class TripWatch {
         if (was !== STOP_PHASE.fight && (!this.fights.has(s.k) || this.fights.get(s.k)!.secs !== null)) this.fights.set(s.k, { name: stopName(s.id), from: t, secs: null, lost: 0, low: 1, falls: 0, wipes: 0, size: s.size, runner: '', errand: 'here' });
         if (was !== STOP_PHASE.fight) say(`A fight began: ${stopName(s.id)}, ${s.foes} enemies${s.coming ? `, ${s.coming} of them still to be fetched` : ''}`);
       }
+      if (s.phase === STOP_PHASE.ahead && was === STOP_PHASE.fight) say(`They gave up at ${stopName(s.id)}: everybody is far away. All of them wait there again`);
       if (s.phase === STOP_PHASE.won && was === STOP_PHASE.fight) {
         const f = this.fights.get(s.k);
         this.beaten++;

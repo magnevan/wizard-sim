@@ -7,7 +7,7 @@
 import { STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, markerOf, nightFire, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
-export interface LandScene { size: readonly number[]; instances: readonly { p: string; x: number; y: number; rot?: number; pts?: readonly (readonly number[])[] }[] }
+export interface LandScene { size: readonly number[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
 type Pt = readonly [number, number];
 
 /** Is this a road with a map to draw? */
@@ -19,7 +19,9 @@ function run(def: RoomDef, name: string): Pt[] {
   for (let n = 0; ; n++) { const m = markerOf(def, `${name}-${n}`); if (!m) return out; out.push([m.x, m.y]); }
 }
 
-const HOUSE = /^building\.|townhouse|farmhouse|\.inn$|\.barn$|-hut$|-hall$/;
+const HOUSE = /^building\.|-hall$/;
+/** A house's roof on the map, by the look it wears (tools/kit/looks). */
+const ROOF: Record<string, string> = { 'old-wood': '#8c6a45', 'road-village': '#cf9f4c', 'dark-town': '#646a72', 'chalk-hills': '#8f9a56' };
 /** Where the houses are, sim u: names are laid beside them where there is room. */
 export const housesOf = (scene: LandScene): Pt[] => scene.instances.filter((it) => HOUSE.test(it.p)).map((it): Pt => [it.x - scene.size[0] / 2, it.y - scene.size[1] / 2]);
 
@@ -125,7 +127,7 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
     const [x, y] = from(it.x, it.y);
     if (/^setpiece\.tree-/.test(it.p)) tree(x, y, /pine/.test(it.p), false);
     else if (/tent|lean-to/.test(it.p)) tent(x, y);
-    else if (HOUSE.test(it.p)) house(x, y, /inn|barn|hall|building/.test(it.p) ? 17 : /hut/.test(it.p) ? 10 : 13, /barn|hut/.test(it.p) ? '#8c6a45' : '#a8553c');
+    else if (HOUSE.test(it.p)) house(x, y, /-(inn|barn|corner|hall)$/.test(it.p) ? 17 : /-(hut|tower|\w*shed)$/.test(it.p) ? 10 : 13, ROOF[it.look ?? ''] ?? '#8c6a45');
   }
   const EVERY = 17;
   for (let y = 0; y < H + EVERY; y += EVERY * 0.8) for (let x = 0; x < W + EVERY; x += EVERY) {

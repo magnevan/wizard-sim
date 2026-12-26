@@ -50,6 +50,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Spell grammar and elements
 
+- 2026-12-26 · [Fire on yourself dries you, a ward clears its element, buffs last 15 s](design/2026-12-26-wards-and-fire-clear-you.md)
 - 2026-12-26 · [A Water ring or burst puts out burning ground too](design/2026-12-26-water-rings-and-bursts-put-out-fire.md)
 - 2026-12-25 · [Ice cracks and shakes for a second before it breaks](design/2026-12-25-ice-warns-before-it-breaks.md)
 - 2026-12-24 · [One Water and one Cold hold a goblin for over 5 s, and nobody is frozen for good](design/2026-12-24-a-one-rune-freeze-pays-off.md)
@@ -297,8 +298,14 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-22 · [Every Life and Arcane cast is made of the picked sounds](design/2026-12-22-picked-sounds-everywhere.md)
 - 2026-12-22 · [A sword sounds like a sword](design/2026-12-22-sword-sounds.md)
 
+### Balance and tuning
+
+- 2026-12-26 · [A cast goes with the runes you have](design/2026-12-26-cast-with-the-runes-you-have.md)
+- 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)
+
 ### Menus, UI and onboarding
 
+- 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
 - 2026-12-25 · [A cast that does nothing answers, and shows Space where Space would work](design/2026-12-25-a-cast-that-does-nothing-answers.md)
 - 2026-12-24 · [The F1 panel has its own short text, and says what each rune adds](design/2026-12-24-help-panel-in-plain-words.md) · *proposed*
@@ -623,6 +630,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-26 · [The map of a generated land is drawn in the game, from the land](code/2026-12-26-a-land-draws-its-own-map.md)
 - 2026-12-26 · [Playing with a friend starts two copies, and the invite link points at the friend's](code/2026-12-26-play-with-a-friend.md)
 - 2026-12-26 · [A failed load reloads the page once, then asks the player](code/2026-12-26-reload-on-failed-load.md)
 - 2026-12-25 · [A live game master through the dev server](code/2026-12-25-live-game-master.md)
@@ -650,6 +658,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
+- 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)
 - 2026-12-26 · [The roads' houses are built by the building system, in the style of whoever lives there](code/2026-12-26-own-houses-on-the-roads.md)
 - 2026-12-26 · [The village's rail fence is a style of the fence system, not a model](code/2026-12-26-rail-fence-in-the-fence-system.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)

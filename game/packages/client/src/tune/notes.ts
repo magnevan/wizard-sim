@@ -702,6 +702,7 @@ add('perks', {
 // ---- the goblins with a job ----
 add('jobs', {
   crowd: { text: 'Enemies near a horn blower above which he calls nobody.', reach: 'enemy:hornblower', works: 'jobs.crowdIn enemy.hornblower.calls.n' },
+  swarms: { text: 'Swarms a beekeeper has out at once.', reach: 'enemy:beekeeper', works: 'enemy.beekeeper.cooldown' },
   crowdIn: { text: 'How near (u) an enemy has to be to count for that.', reach: 'enemy:hornblower', works: 'jobs.crowd' },
   coverBehind: { text: 'How far behind a wheel bearer (u) his wheel covers another.', reach: 'enemy:wheeler', works: 'jobs.coverSide enemy.wheeler.guard.half' },
   coverSide: { text: 'How far to the side of the line through him (u) it covers.', reach: 'enemy:wheeler', works: 'jobs.coverBehind' },
@@ -753,6 +754,9 @@ const ENEMY: Record<string, Omit<Row, 'reach'>> = {
   'calls.most': { text: 'How often it can be heard in its life.', works: '.calls.n' },
   'calls.breakDamage': { text: 'Damage during the call that breaks it off. A stun or freeze also works.', works: '.windup .hp' },
   'calls.retry': { text: 'Seconds before it tries again after it was broken off.', works: '.windup' },
+  'rider.every': { text: 'Seconds between two arrows from the one on its back.', works: '.rider.damage' },
+  'rider.reach': { text: 'Range (u) within which the rider shoots.', works: '.rider.every' },
+  'rider.damage': { text: 'Arrow strength of the rider. Damage is this × Arcane damage ÷ 14.', works: 'damage.arcane .rider.every' },
   fireMult: { text: 'Fire damage multiplier. It never burns.', works: 'damage.fire' },
   coldMult: { text: 'Cold and Ice damage and chill multiplier.', works: 'damage.cold damage.ice status.chillPerRune' },
   soakDamage: { text: 'Bonus damage from the first Water hit while dry.', works: 'status.soakDecay damage.water' },
@@ -766,6 +770,10 @@ const OWN: Record<string, Omit<Row, 'reach'>> = {
   'hornblower.windup': { text: 'Seconds it has to blow before it is heard.', works: 'enemy.hornblower.calls.breakDamage' },
   'hornblower.cooldown': { text: 'Rest (s) between two calls.', works: 'enemy.hornblower.calls.most' },
   'hornblower.reach': { text: 'Range (u) of a wizard within which it starts to blow.', works: 'enemy.hornblower.keeps' },
+  'beekeeper.windup': { text: 'Seconds it stirs before a swarm comes out.', works: 'enemy.beekeeper.calls.breakDamage' },
+  'beekeeper.cooldown': { text: 'Rest (s) between two swarms.', works: 'jobs.swarms' },
+  'beekeeper.reach': { text: 'Range (u) of a wizard within which it stirs its hive.', works: 'enemy.beekeeper.keeps' },
+  'beekeeper.calls.n': { text: 'Swarms let out at a time.', works: 'jobs.swarms' },
   'firepot.damage': { text: "A pot's burst, before it burns on. It hurts goblins too.", works: 'jobs.potRune jobs.potFloor damage.fire' },
   'boltcart.damage': { text: 'Bolt strength. Damage is this × Arcane damage ÷ 14.', works: 'damage.arcane enemy.boltcart.cooldown' },
   'imp.damage': { text: 'Bite damage. The bite also adds a fixed 18 burn.', works: 'enemy.imp.windup enemy.imp.cooldown' },

@@ -24,7 +24,7 @@ import { openPrice } from './auras';
 import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
-import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, mayCall, planDrums, potFlight, throwPot } from './jobs';
+import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -249,6 +249,7 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * (driven ? JOBS.drumPace : 1);
+    if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
     turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach ? WALK_TURN : 0);
@@ -432,7 +433,7 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
 }
 
 /** Who others hide behind. */
-const inFront = (arch: number): boolean => arch === ARCH.brute || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
+const inFront = (arch: number): boolean => arch === ARCH.brute || arch === ARCH.carrier || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
 /** Where to walk. Archers hide behind the nearest such body, else keep their distance; whoever `keeps` back does only that, since the front ends up on top of you. */
 function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [number, number] {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], keep = a.bolt?.keepAway ?? a.keeps;

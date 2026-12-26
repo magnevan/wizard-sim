@@ -36,7 +36,9 @@ export interface Archetype {
   /** Lob: how wide its burst is, u. */
   lob?: { radius: number };
   /** Call: who comes, how many (one more for each wizard after the first), how often in its life, the damage that breaks it off, and the s until it tries again after that. */
-  calls?: { arch: number; n: number; most: number; breakDamage: number; retry: number };
+  calls?: { arch: number; n: number; most: number; breakDamage: number; retry: number; /** They are his own, let out beside him, and no more than JOBS.swarms at once. */ beside?: boolean };
+  /** Somebody rides on its back and shoots arrows: one every so many s at who it is after within `reach` u, as strong as an archer's `damage`. */
+  rider?: { every: number; reach: number; damage: number };
   /** How fast it turns (turns/s), if not at once. */
   turn?: number;
   /** Imp: fire does nothing and it can't burn; cold hurts more; getting wet hurts; its bite burns for so much more, over so many s. */
@@ -132,8 +134,11 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'firepot', name: 'Fire pot goblin', question: 'Can you keep moving?', radius: 0.35, space: 0.55, hp: 40, speed: 3.0, attack: ATTACK.lob, reach: 9, windup: 0.7, cooldown: 2.8, damage: 8, knockback: 0, keeps: 6.5, lob: { radius: 1.5 } },
   { id: 'drummer', name: 'Drummer', question: 'Who do you go for first?', radius: 0.45, space: 0.65, hp: 60, speed: 2.8, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, keeps: 8 },
   { id: 'boltcart', name: 'Bolt carrier', question: 'Can you stay off his line?', radius: 0.6, space: 0.9, hp: 90, speed: 1.4, attack: ATTACK.great, reach: 14, windup: 1.1, cooldown: 3.4, damage: 38, knockback: 14, turn: 0.11 },
+  { id: 'carrier', name: 'Brute with a rider', question: 'Can you watch two at once?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14, rider: { every: 3, reach: 12, damage: 12 } },
+  { id: 'beekeeper', name: 'Beekeeper', question: 'Can you burn them out?', radius: 0.4, space: 0.6, hp: 55, speed: 2.8, attack: ATTACK.call, reach: 13, windup: 1.6, cooldown: 7, damage: 0, knockback: 0, keeps: 8, calls: { arch: 40, n: 1, most: 99, breakDamage: 14, retry: 3, beside: true } },
+  { id: 'bees', name: 'Bees', question: 'Fire, or run?', radius: 0.35, space: 0.7, hp: 12, speed: 4.3, attack: ATTACK.melee, reach: 0.15, windup: 0.4, cooldown: 0.8, damage: 4, knockback: 0 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring || arch === ARCH.lamp;

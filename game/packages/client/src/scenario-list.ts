@@ -53,7 +53,7 @@ const ROAD_PARTS = [{ id: 'part', name: 'Part of the way along' }, { id: 'far', 
 export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; name: string }[]>> = {
   ice: [{ id: 'cold', name: 'Take Cold' }, { id: 'gap', name: 'The gap in the causeway' }],
   portals: [{ id: 'portal', name: 'A portal, held by one' }, { id: 'wide', name: 'A wide portal, held by two' }, { id: 'fire', name: 'A caster of Fire' }, { id: 'cold', name: 'A caster of Cold' }, { id: 'life', name: 'A caster of Life' }, { id: 'shield', name: 'A caster of Shield' }],
-  foes: [{ id: 'cult', name: 'The sun cult' }, { id: 'dead', name: 'The dead' }, { id: 'horn', name: 'Goblins: the horn blower' }, { id: 'wheel', name: 'Goblins: the wheel bearer' }, { id: 'pots', name: 'Goblins: the fire pots' }, { id: 'drum', name: 'Goblins: the drummer' }, { id: 'bolt', name: 'Goblins: the bolt carrier' }, { id: 'band', name: 'Goblins: all of them together' }],
+  foes: [{ id: 'cult', name: 'The sun cult' }, { id: 'dead', name: 'The dead' }, { id: 'horn', name: 'Goblins: the horn blower' }, { id: 'wheel', name: 'Goblins: the wheel bearer' }, { id: 'pots', name: 'Goblins: the fire pots' }, { id: 'drum', name: 'Goblins: the drummer' }, { id: 'bolt', name: 'Goblins: the bolt carrier' }, { id: 'rider', name: 'Goblins: the brute with a rider' }, { id: 'bees', name: 'Goblins: the beekeeper' }, { id: 'band', name: 'Goblins: all of them together' }],
   wilds: [{ id: 'camp', name: 'The track down to the camp' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   trip2: ROAD_PARTS,

@@ -119,11 +119,11 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
-  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster',
+  [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'shieldbearer', [ARCH.firepot]: 'swarmer', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'caster', [ARCH.carrier]: 'brute', [ARCH.beekeeper]: 'swarmer',
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight]);
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.carrier]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
 const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);

@@ -58,7 +58,7 @@ function add(id: string, group: string, obj: Record<string, unknown>, key: strin
  * the archer's arrow doesn't throw, nor a pot; the horn blower and the drummer strike nobody; and the two Refs only repeat their Rates.
  */
 const UNUSED: readonly string[] = ['shapes.shardRange', 'shapes.swingHalfAngle', 'structures.reach.arcane', 'structures.waveRange', 'structures.waveHalf', 'structures.waveHalfPerRune', 'structures.shove', 'structures.energyHp', 'structures.energyHpPerRune', 'shapes.missileRadius',
-  'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['damage', 'knockback', 'calls.arch'].map((k) => `enemy.hornblower.${k}`), 'enemy.firepot.knockback', ...['windup', 'cooldown', 'damage', 'knockback', 'reach'].map((k) => `enemy.drummer.${k}`), ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].flatMap((e) => [`damage.${e}`, `gear.${e}`])];
+  'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['damage', 'knockback', 'calls.arch'].map((k) => `enemy.hornblower.${k}`), ...['damage', 'knockback', 'calls.arch', 'calls.most'].map((k) => `enemy.beekeeper.${k}`), 'enemy.firepot.knockback', ...['windup', 'cooldown', 'damage', 'knockback', 'reach'].map((k) => `enemy.drummer.${k}`), ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].flatMap((e) => [`damage.${e}`, `gear.${e}`])];
 
 /** Adds every numeric leaf of `obj` (one level of nesting) under `prefix`, or only its `keys`. */
 function table(prefix: string, group: string, obj: Record<string, unknown>, keys = Object.keys(obj)): void {
@@ -99,7 +99,7 @@ table('waves', 'Waves', T(WAVE_TIMES));
 table('perks', 'Survive power-ups', T(PERKS));
 table('storm', 'Harbor storm', T(STORM));
 /** An archetype's numbers. One that never fights or walks (a bramble, straw) has only its health; the ones a mode moves itself (hp 999) have none. */
-const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'guard', 'keeps', 'turn', 'lob', 'calls', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
+const ENEMY_KEYS = ['hp', 'speed', 'damage', 'windup', 'cooldown', 'reach', 'knockback', 'slamRadius', 'slamSpeed', 'bolt', 'grab', 'guard', 'keeps', 'turn', 'lob', 'calls', 'rider', 'fireMult', 'coldMult', 'soakDamage', 'sight'];
 for (const a of ARCHETYPES) {
   if (a.id === 'none' || a.hp >= 999) continue;
   table(`enemy.${a.id}`, `Enemy: ${a.name}`, T(a), a.passive ? ['hp'] : a.id === 'patient' ? ['hp', 'speed'] : ENEMY_KEYS);

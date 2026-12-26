@@ -20,9 +20,9 @@ export const FOE_ROOM = {
   rest: 3,
 } as const;
 /** The stages, in enc.state[1]; [2] counts the rest between them, [3] has a bit for each of the row who has woken. */
-export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9 } as const;
+export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9, rider: 10, bees: 11 } as const;
 /** The stage after each: the dead and the cult go round among themselves, and the goblins with a job among themselves. */
-const after = (s: number): number => (s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
+const after = (s: number): number => (s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
 
 type Spot = readonly [arch: number, x: number, y: number];
 /** `n` ordinary goblins side by side, in front. */
@@ -36,6 +36,8 @@ const STAGES: Readonly<Record<number, readonly Spot[]>> = {
   [FOE_STAGE.pots]: [[ARCH.firepot, -4, -11], [ARCH.firepot, 4, -11], ...goblins(3)],
   [FOE_STAGE.drum]: [[ARCH.drummer, 0, -12], ...goblins(6)],
   [FOE_STAGE.bolt]: [[ARCH.boltcart, 0, -12], ...goblins(3)],
+  [FOE_STAGE.rider]: [[ARCH.carrier, 0, -9], ...goblins(2)],
+  [FOE_STAGE.bees]: [[ARCH.beekeeper, 0, -11], ...goblins(3)],
   [FOE_STAGE.band]: [[ARCH.wheeler, 0, -8], [ARCH.boltcart, 0, -12], [ARCH.hornblower, -4, -13], [ARCH.drummer, 4, -13], [ARCH.firepot, 7, -11], ...goblins(4)],
 };
 
@@ -90,6 +92,8 @@ export const FOES_MODE: Mode = {
     { id: 'pots', name: 'Goblins: the fire pots', apply: (w) => startFoes(w, FOE_STAGE.pots) },
     { id: 'drum', name: 'Goblins: the drummer', apply: (w) => startFoes(w, FOE_STAGE.drum) },
     { id: 'bolt', name: 'Goblins: the bolt carrier', apply: (w) => startFoes(w, FOE_STAGE.bolt) },
+    { id: 'rider', name: 'Goblins: the brute with a rider', apply: (w) => startFoes(w, FOE_STAGE.rider) },
+    { id: 'bees', name: 'Goblins: the beekeeper', apply: (w) => startFoes(w, FOE_STAGE.bees) },
     { id: 'band', name: 'Goblins: all of them together', apply: (w) => startFoes(w, FOE_STAGE.band) },
   ],
 };

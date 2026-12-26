@@ -17,6 +17,7 @@ import { AI, ARCH, ARCHETYPES, type World } from '@wizard-sim/sim';
 const BEATS: Record<number, { hold: number; rec: number }> = {
   [ARCH.swarmer]: { hold: 0.1, rec: 0.3 },
   [ARCH.brute]: { hold: 0.3, rec: 0.6 },
+  [ARCH.carrier]: { hold: 0.3, rec: 0.6 },
   [ARCH.shieldbearer]: { hold: 0.12, rec: 0.4 },
   [ARCH.caster]: { hold: 0, rec: 0.36 },
   [ARCH.grabber]: { hold: 0.15, rec: 0.5 },

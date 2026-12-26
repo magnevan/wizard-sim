@@ -12,7 +12,7 @@ The rules, from the user (2026-11-06): prefer free libraries and packs, tuned wi
 - `npm run audio:bank -- --originals <dir>` re-cuts the Commons excerpts from full downloads. Only needed for a new or moved cut.
 - `npm run sound-gallery` then rebuilds the Sound Gallery's files.
 
-Sounds not listed here are made in code (`packages/client/src/audio/synth.ts`): whooshes, the sub thump, electric buzz and zaps, shimmer, stingers, and the old rune blip (used only where no kit has a rune sound).
+Sounds not listed here are made in code (`packages/client/src/audio/synth.ts`): whooshes, the sub thump, electric buzz and zaps, shimmer and stingers.
 
 ## Sources
 

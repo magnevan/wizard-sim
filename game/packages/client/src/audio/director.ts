@@ -681,9 +681,9 @@ export class SoundDirector {
         if (!g) continue;
         const plan = q.make();
         if (this.hearPlan && !this.hearPlan(plan)) continue;
-        // (the menu's clicks are meant to sound the same, and a rune's key is levelled take by take in its recipe)
+        // (the menu's clicks are meant to sound the same, however often, and a rune's key is levelled take by take in its recipe)
         if (q.group !== 'ui') vary(plan, this.rand);
-        const mine = q.tier === TIER.you, tired = q.group === 'warning' && mine ? 1 : this.weary.play(plan.name, now, mine);
+        const mine = q.tier === TIER.you, tired = q.group === 'ui' || (q.group === 'warning' && mine) ? 1 : this.weary.play(plan.name, now, mine);
         this.sink.play(plan, place, q.gain * g * tired * this.crowd.gain(q.tier, now), q.tier);
         this.crowd.add(now);
         if (q.group === 'warning') this.sink.dip();

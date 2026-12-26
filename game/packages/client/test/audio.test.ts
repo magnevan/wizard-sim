@@ -387,7 +387,7 @@ describe('recipes', () => {
 
   test('a held spell touches without a punch, and a zap lands once; a boulder still thuds', () => {
     for (const el of ['arcane', 'water', 'cold', 'fire', 'lightning']) {
-      const plans = [...soundsOf(`${el}/force@3,0`, 100, true).values()].flat().filter((p) => p.name !== 'hit:plain'); // (the brute's own blow at you)
+      const plans = [...soundsOf(`${el}/force@3,0`, 100, true).values()].flat().filter((p) => !p.name.startsWith('hit:plain')); // (the brute's own blow at you)
       expect(plans.flatMap(clipsOf).filter((c) => c.startsWith('punch')), el).toEqual([]);
       expect(plans.some((p) => /^(hit:|kit:land)/.test(p.name)), `${el} still lands`).toBe(true);
       if (el === 'lightning') expect(plans.some((p) => p.name.startsWith('hit:'))).toBe(false);

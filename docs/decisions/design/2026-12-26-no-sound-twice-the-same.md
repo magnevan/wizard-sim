@@ -20,6 +20,6 @@ Astra made 49 new takes: sword swings, sweeps and hits, goblin, brute, shield go
 
 The user picked it over today's on one fight played both ways (2026-12-26).
 
-**Not done.** The spray of fire, arrows landing and Lightning's landing still have two or three takes.
+**Not done.** Every weapon swings with the sword's takes, as they all shared its one recording before; a spear, maul or staff may want its own. The spray of fire, arrows landing and Lightning's landing still have two or three takes.
 
 **How.** `game/packages/client/src/audio/vary.ts` has the numbers (`VARY`) and each take's level (`TAKES`).

@@ -305,7 +305,7 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   }
   const club = !el && punched ? voiceOf(by) : null;
   if (club) {
-    const p = said('hit:plain', club.hit, rand);
+    const p = said(`hit:plain:${by}`, club.hit, rand);
     p.layers.push(thud(rand), ...(club.step ? [scuff(rand)] : []));
     return p;
   }
@@ -353,7 +353,7 @@ export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5
 
 export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null): Plan => {
   const step = voiceOf(by)?.step;
-  return step ? said('foot', step, rand) : one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
+  return step ? said(`foot:${by}`, step, rand) : one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
 };
 
 export type EnemyKind = keyof typeof VOICES;

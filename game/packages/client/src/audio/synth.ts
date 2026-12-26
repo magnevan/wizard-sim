@@ -457,8 +457,6 @@ const MAKERS: Record<string, (r: Rand) => Float32Array> = {
   )),
 
   // ---- UI --------------------------------------------------------------------------------------
-  /** The rune queue's blip: pitched per element at play time. */
-  'y-blip': () => normal(tone(0.09, () => 880, (t) => hit(t) * Math.exp(-t * 6)), 0.8),
   /** Out of runes: a dull, dry knock. */
   'y-dry': () => normal(tone(0.12, (t) => 210 - 90 * t, (t) => hit(t) * Math.exp(-t * 8))),
   'y-tick': () => normal(tone(0.03, () => 1800, (t) => Math.exp(-t * 5)), 0.6),

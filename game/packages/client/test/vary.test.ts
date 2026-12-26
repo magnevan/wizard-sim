@@ -40,6 +40,12 @@ describe('parts', () => {
     for (let k = 0; k < 400; k++) { const q = plan(); q.layers[1].spare = 0.25; there += vary(q, r).layers.length - 2; }
     expect(there / 400).toBeCloseTo(0.75, 1);
   });
+  it('a held body moves in pitch with the rest, but starts on time', () => {
+    const p = plan(); p.layers.forEach((l) => { l.loop = true; });
+    const { layers } = vary(p, seeded(6));
+    expect(layers.every((l) => l.rate !== 1)).toBe(true);
+    expect(layers.map((l) => l.at)).toEqual([0, 0.1, 0.2]);
+  });
   it('sixty swings of a sword are never quite alike, nor the same blade twice running', () => {
     const r = seeded(5), heard = Array.from({ length: 60 }, () => composeMove('strike', 'sigil', r).layers[0].clip);
     expect(new Set(heard).size).toBeGreaterThanOrEqual(4);

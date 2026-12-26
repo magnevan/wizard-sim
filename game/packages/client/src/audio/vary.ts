@@ -80,10 +80,11 @@ export function vary(p: Plan, rand: Rand): Plan {
   p.layers = p.layers.filter((l) => !l.spare || rand() >= l.spare);
   p.layers.forEach((l, i) => {
     l.gain *= loud * (EVEN.get(l.clip) ?? 1) * (i ? db(about(VARY.partLoud)) : 1);
-    if (l.fixedRate || l.loop) return;
+    if (l.fixedRate) return;
     const rate = whole * (i ? cents(about(VARY.part)) : 1);
     l.rate *= rate;
     if (l.rateTo) l.rateTo *= rate;
+    if (l.loop) return;
     if (i) l.at += rand() * VARY.late;
     l.lowpass ??= VARY.open * Math.pow(VARY.dull / VARY.open, rand());
   });

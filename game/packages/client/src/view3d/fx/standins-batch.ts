@@ -17,6 +17,7 @@ import rockUrl from '../../../../../content/generated/textures/rock.png?url';
 import reliefUrl from '../../../../../content/generated/textures/relief/rock-relief.png?url';
 import type { V3 } from './math';
 import { fxTexLoad } from './tex-ready';
+import { MOOD_U } from '../../world/mood';
 
 export type RGB = readonly [number, number, number];
 export type Ground = (x: number, y: number) => number;
@@ -31,6 +32,9 @@ const TINT_K = 1.35;
 const LIGHT = new THREE.Vector3(-0.55, 0.75, 0.4).normalize();
 /** How much of the aim shows through what covers it. */
 const AIM_GHOST = 0.6;
+
+/** How strong a mark on the floor is drawn at this hour, or it would glow at night: 1 by day, down to `least`. */
+export const hourK = (least = 0.2): number => Math.min(1, least + MOOD_U.mdPlant.value.g);
 
 class Buf {
   pos = new Float32Array(3 * 4096);
@@ -320,6 +324,21 @@ export class Batch {
   /** A thin circle outline on the floor (width w, u). */
   circle(buf: Buf, x: number, y: number, r: number, w: number, c: RGB, a: number, a0 = 0, a1 = Math.PI * 2): void {
     this.ring(buf, x, y, Math.max(0, r - w / 2), r + w / 2, c, a, c, a, a0, a1);
+  }
+
+  /** A shade on the floor out to r, thin in the middle, with a soft rim: where an enemy's blow will land. `a` 1 is as strong as a warning gets. */
+  shade(buf: Buf, x: number, y: number, r: number, c: RGB, a: number): void {
+    a *= hourK(0.45);
+    this.ring(buf, x, y, 0, r - 0.12, c, 0.06 * a, c, 0.15 * a);
+    this.ring(buf, x, y, r - 0.12, r, c, 0.15 * a, c, 0.42 * a);
+    this.ring(buf, x, y, r, r + 0.1, c, 0.42 * a, c, 0);
+  }
+
+  /** The front of a wave running out over the floor, now at r: `w` wide, soft on both sides. */
+  wave(buf: Buf, x: number, y: number, r: number, w: number, c: RGB, a: number): void {
+    a *= hourK();
+    this.ring(buf, x, y, Math.max(0, r - w), r, c, 0, c, a);
+    this.ring(buf, x, y, r, r + w * 0.35, c, a, c, 0);
   }
 
   /** A strip on the floor from a to b, `w` wide, its colour fading from (c0, a0) at a to (c1, a1) at b. */

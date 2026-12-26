@@ -42,7 +42,7 @@ export function burstSpec(w: World, e: SimEvent, cast: SpellSpec): SpellSpec {
 /** Ticks a floor takes to fade at the end of its life (the last second). */
 export const FLOOR_FADE = 60;
 
-export type SprayKind = 'fire' | 'water' | 'cold' | 'scald';
+export type SprayKind = 'fire' | 'water' | 'cold' | 'scald' | 'life';
 
 export interface SprayIn {
   seat: number; kind: SprayKind;

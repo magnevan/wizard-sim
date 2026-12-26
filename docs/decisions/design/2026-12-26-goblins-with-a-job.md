@@ -11,8 +11,8 @@ topic: Enemies
 |---|---|---|
 | Horn blower | Keeps back and blows for over two seconds, with a gold ring that fills round him. Heard out, three goblins come in from out of sight, one more for each extra wizard. Twice in his life at most. | Hurt, stun or freeze him before the ring is full, or kill him |
 | Wheel bearer | His wheel stops shots, beams and sprays from the front, for himself and whoever is right behind him. Archers hide there. He turns slowly and shoves you far. | Go round him, or strike in the moment after a shove, when the wheel is out of the way |
-| Fire pot goblin | Throws a pot over everything at a ring on the ground, a little ahead of a wizard who walks. It burns goblins as well, and the ground burns for about four seconds. | Leave the ring. Kill him with fire and his pots go off among his friends |
-| Drummer | Never strikes. Goblins who hear him walk a third faster and rest less between blows; they wear a violet ring that beats with the drum. | Get to him first |
+| Fire pot goblin | Throws a pot over everything at a spot that darkens on the ground, a little ahead of a wizard who walks. It burns goblins as well, and the ground burns for about four seconds. | Leave the spot. Kill him with fire and his pots go off among his friends |
+| Drummer | Never strikes. Goblins who hear him walk a third faster and rest less between blows. A faint wave runs out over the ground with each beat. | Get to him first |
 | Bolt carrier | Aims a great crossbow that turns at a fixed slow rate, leads a wizard who walks, and shows its line before it shoots. Nearly half a wizard's health a hit, then a long reload. | Change direction, keep a wall between you, or go in close and circle him |
 | Brute with a rider | Slams as any brute, while the goblin on his back shoots an arrow every three seconds, a weaker one than an archer's. | Keep moving across him, or keep a wall between you; a stun or a freeze stops both |
 | Beekeeper | Keeps back and stirs his hive until a swarm comes out, two swarms at once at the most. Bees are quicker than most goblins and sting a little, often. | Any fire clears a swarm. Break him off, or kill him |

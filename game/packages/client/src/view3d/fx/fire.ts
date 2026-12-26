@@ -1,6 +1,6 @@
 /**
- * What a Fire, Frost, Water or Scalding spray has besides its flames, mist, water or steam (those are the live fluid's:
- * fluid-casts.ts): the light it throws, its warm or cold or wet fan on the floor, and the bits that fly off it (ash,
+ * What a Fire, Frost, Water, Scalding or Healing spray has besides its flames, mist, water or steam (those are the live fluid's:
+ * fluid-casts.ts): the light it throws, its warm, cold, wet or golden fan on the floor (Life's light is life.ts's), and the bits that fly off it (ash,
  * ice glints and snowflakes, scalding drops). The floor it burns is fire-floor.ts.
  *
  * The fan is the sim's: every particle follows the aim it left the staff with (AimTrail, so a sweep bends like a hose),
@@ -159,7 +159,7 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
  * the flames fly above it.
  */
 const FAN = /* glsl */ `
-uniform vec4 uFan; uniform float uHalf, uFanOn, uClock, uNozF, uRange, uRb, uCool, uWater, uSteam, uHeat;
+uniform vec4 uFan; uniform float uHalf, uFanOn, uClock, uNozF, uRange, uRb, uCool, uWater, uSteam, uHeal, uHeat;
 float dropW(float d) {
   float c = uRange - uRb, at = (c * c - uRb * uRb) / max(c, 1e-3);
   return d < at ? d * tan(min(uHalf, 1.4)) : sqrt(max(uRb * uRb - (d - c) * (d - c), 0.0));
@@ -170,7 +170,7 @@ vec4 decal(vec3 wp) {
   vec2 dir = vec2(cos(uFan.z), sin(uFan.z));
   float along = dot(d, dir), across = abs(d.x * dir.y - d.y * dir.x);
   // the light follows the raindrop (where the flames are), spilling a little past it, never further
-  float w = dropW(clamp(along, 0.0, uRange)) + 0.15 * max(along, 0.0);
+  float w0 = dropW(clamp(along, 0.0, uRange)), w = w0 + 0.15 * max(along, 0.0);
   float side = (1.0 - smoothstep(w * 0.8, w * 1.25 + 0.3, across)) * step(-0.5, along), end = 1.0 - smoothstep(uFan.w - 0.2, uFan.w + 1.6, r);
   float n = fbm3(vec3(wp.xz * 1.1 - dir * uClock * 3.0, uClock * 0.7));
   float fan = side * end * smoothstep(0.2, 1.0, r) * (0.7 + 0.3 * n);
@@ -189,6 +189,13 @@ vec4 decal(vec3 wp) {
   // (the Scalding spray's: the stone darkened damp under the steam, a touch of warmth near the hands with Fire in it; drier
   // and fainter the more Fire)
   if (uSteam > 0.5) return vec4(vec3(0.05, 0.045, 0.04) * k * 0.3 + vec3(0.9, 0.4, 0.15) * pool * uFanOn * 0.05 * uHeat, clamp(k * mix(0.32, 0.14, uHeat), 0.0, 0.5));
+  // (the Healing spray's: an amber shade, darker than pale stone since gold light doesn't show on it, kept closer
+  // to the sim's edge than the others' light and strongest there, since the stream itself is thinner than what it heals)
+  if (uHeal > 0.5) {
+    float edge = (1.0 - smoothstep(w0 * 0.92, w0 * 1.08 + 0.12, across)) * step(0.0, along) * (1.0 - smoothstep(uFan.w - 0.1, uFan.w + 0.25, r)) * smoothstep(0.3, 1.2, r);
+    float h = edge * (0.55 + 0.45 * smoothstep(w0 * 0.4, w0, across)) * (0.8 + 0.2 * n) * uFanOn;
+    return vec4(vec3(0.46, 0.23, 0.0) * h * 0.72, clamp(h * 0.72, 0.0, 0.8));
+  }
   return vec4(c * k * 0.35, clamp(k * 0.12, 0.0, 0.95));
 }`;
 
@@ -211,14 +218,14 @@ export class FireSpray {
   private layers: { b: ParticleBatch; rate: (n: number) => number; life: number; by: ((heat: number) => number) | null }[] = [];
   /** The warm pool and fan on the floor (FAN). */
   readonly fan: GroundDecal;
-  private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 }, uSteam: { value: 0 } };
+  private F = { uFan: { value: new THREE.Vector4() }, uFanOn: { value: 0 }, uClock: { value: 0 }, uNozF: { value: NOZZLE.forward + 0.6 }, uCool: { value: 0 }, uWater: { value: 0 }, uSteam: { value: 0 }, uHeal: { value: 0 } };
 
-  /** `element`: Fire's (ash), Cold's (ice glints and snowflakes), Water's (nothing in the air) or Steam's (scalding drops, and embers with much Fire in it). */
-  constructor(seed: number, readonly element: 'fire' | 'cold' | 'water' | 'steam' = 'fire') {
+  /** `element`: Fire's (ash), Cold's (ice glints and snowflakes), Water's and Life's (nothing in the air) or Steam's (scalding drops, and embers with much Fire in it). */
+  constructor(seed: number, readonly element: 'fire' | 'cold' | 'water' | 'steam' | 'life' = 'fire') {
     const cold = element === 'cold', water = element === 'water', steam = element === 'steam';
     /** The parts' names (?fxoff=, the Studio's layers), under the group's own name in Spells3D. */
     const P = element === 'fire' ? 'spray' : `spray.${element}`;
-    this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0; this.F.uSteam.value = steam ? 1 : 0;
+    this.F.uCool.value = cold ? 1 : 0; this.F.uWater.value = water ? 1 : 0; this.F.uSteam.value = steam ? 1 : 0; this.F.uHeal.value = element === 'life' ? 1 : 0;
     const add = (name: string, motion: string, look: string, rate: (n: number) => number, life: number, seedOf: number, by: ((heat: number) => number) | null = null): void => {
       const b = new ParticleBatch({ motion, look, cap: Math.ceil(rate(5) * life) + 2, order: 5, uniforms: { ...this.U, uRate: { value: 1 }, uLife: { value: 1 } } });
       b.u.uSeed.value = seed + seedOf * 101;
@@ -290,7 +297,7 @@ export class FireSpray {
     this.fan.heightAt = () => groundY;
     this.fan.cover({ x0: now.x - now.reach - 3, z0: now.z - now.reach - 3, x1: now.x + now.reach + 3, z1: now.z + now.reach + 3 });
     // light: the staff's flare and the stream, brighter with more runes, only while it's running
-    if (lights && t <= r.end && this.element !== 'water') {
+    if (lights && t <= r.end && this.element !== 'water' && this.element !== 'life') {
       const A = now, cs = Math.cos(A.ang), sn = Math.sin(A.ang), on2 = Math.min(1, (t - r.t0) / 0.12);
       const nf = this.U.uNoz.value.x, at = (f: number) => nf + f * Math.max(0, A.reach - nf);
       const flick = (0.85 + 0.15 * Math.sin(t * 23) * Math.sin(t * 7.3)) * (0.3 + 0.7 * this.fed);

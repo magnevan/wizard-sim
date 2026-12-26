@@ -630,6 +630,9 @@ export class View3D implements GameView {
     } finally { if (this.loading === scene) this.loading = ''; }
   }
 
+  /** A room switch's scene didn't load (main3d.ts tells the player). */
+  onSceneFailed: ((err: unknown) => void) | null = null;
+
   /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
   get busy(): boolean { return this.loading !== '' || this.spells.busy; }
 
@@ -738,7 +741,7 @@ export class View3D implements GameView {
       const scene = sceneOf(w.def.id);
       // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
       if (scene && scene !== this.loading && (scene !== this.kit.name || this.loading !== '')) {
-        void this.load(scene).catch((err) => console.error(`the ${scene} scene didn't load`, err));
+        void this.load(scene).catch((err) => { console.error(`the ${scene} scene didn't load`, err); this.onSceneFailed?.(err); });
       }
     }
     this.smooth.ease(now);

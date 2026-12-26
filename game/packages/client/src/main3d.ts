@@ -52,6 +52,7 @@ import { installRayCount } from './view3d/ray-count';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
+import { loaded, loadFailed } from './boot-fail';
 import { loadingScreen } from './loading-screen';
 import { loadReport, loadRows, loadTiming } from './load-timing';
 import { painted } from './slices';
@@ -98,6 +99,8 @@ async function boot(): Promise<void> {
   // the one view lives as long as the page (a room switch or leaving a match resets it): freed when the page goes for good
   addEventListener('pagehide', (e) => { if (!e.persisted) view.dispose(); });
   prof.attachGl(view.renderer.getContext());
+  // a room switch whose files didn't come: the scene before stays up under the new room, so say so
+  if (!headless) view.onSceneFailed = (err) => loadFailed(err, false);
   const display = loadDisplay();
   applyDisplay(view, display);
   const fps = new FpsMeter(host);
@@ -689,8 +692,9 @@ function selftest(): void {
 }
 
 if (optOn('selftest')) selftest();
-else boot().catch((err: Error) => {
-  hud.style.display = '';
-  hud.textContent = `boot error: ${err.stack ?? err}`;
+else boot().then(loaded, (err: Error) => {
   (window as unknown as { __error: string }).__error = String(err);
+  // a script's page (a shot, the bench) keeps the plain line and never reloads
+  if (opt('shot') || optOn('bench')) { hud.style.display = ''; hud.textContent = `boot error: ${err.stack ?? err}`; }
+  else loadFailed(err);
 });

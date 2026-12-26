@@ -34,7 +34,9 @@ export const NIGHT = {
   /** The chance that somebody comes. */
   comes: 1,
   /** u from the fire that they are when you wake: heard or seen; caught in a snare; come in where nothing was set; and all round a camp with nothing set at all. */
-  far: 10.5, caught: 8, near: 6.5, amid: 5,
+  far: 15, caught: 9, near: 6.5, amid: 5,
+  /** u between them as they come in. */
+  apart: 1.8,
   /** u from the fire's middle that is clear of its logs. */
   log: 2.4,
   /** A snare holds this many of them, for so many s. */
@@ -47,6 +49,8 @@ export const NIGHT = {
   meal: 0.4, attunes: 1,
   /** Each night lost brings so many fewer, down to `least`. */
   fewer: 2, least: 3,
+  /** s that an hour of the evening takes once the fire is lit: the camp is made as the light goes. */
+  evening: 14,
   /** s from sunrise to full daylight. */
   day: 70,
 } as const;
@@ -173,7 +177,7 @@ function enter(w: World, phase: number): void { const s = w.night!.state; s[NS.p
 
 interface Party { readonly who: readonly number[]; readonly more: readonly number[] }
 /** Who comes, by what the road is about: goblins, the dead or the cult. The first of `who` are first in; `more` for each friend. */
-const GOBLINS: Party = { who: [ARCH.swarmer, ARCH.swarmer, ARCH.shieldbearer, ARCH.caster, ARCH.swarmer, ARCH.grabber], more: [ARCH.swarmer, ARCH.caster, ARCH.swarmer] };
+const GOBLINS: Party = { who: [ARCH.swarmer, ARCH.swarmer, ARCH.shieldbearer, ARCH.caster, ARCH.swarmer], more: [ARCH.grabber, ARCH.swarmer, ARCH.swarmer] };
 const DEAD: Party = { who: [ARCH.skeleton, ARCH.skeleton, ARCH.skeleton, ARCH.skeleton, ARCH.skeleton, ARCH.skeleton], more: [ARCH.skeleton, ARCH.skeleton, ARCH.deadKnight] };
 const CULT: Party = { who: [ARCH.cultist, ARCH.cultist, ARCH.cultBruiser, ARCH.cultist, ARCH.cultist], more: [ARCH.cultist, ARCH.cultist, ARCH.cultist] };
 function visitors(w: World): number[] {
@@ -220,9 +224,9 @@ function deepNight(w: World): void {
   let held = 0;
   for (let q = 0; q < now; q++) {
     if (nothing) { const i = visitor(w, all[q], (way + q / now) % 1, NIGHT.amid); if (i >= 0) b.stun[i] = T(NIGHT.pause); continue; }
-    // (side by side across the way in, the second rank behind the gaps of the first)
-    const at = ((q % 2 ? 1 : -1) * Math.ceil(q / 2)) * 0.032, trapped = snare && held < NIGHT.holds && all[q] !== ARCH.caster;
-    const i = visitor(w, all[q], way + at, trapped ? NIGHT.caught : known ? NIGHT.far : NIGHT.near);
+    const trapped = snare && held < NIGHT.holds && all[q] !== ARCH.caster, out = (trapped ? NIGHT.caught : (known ? NIGHT.far : NIGHT.near) + Math.floor(q / 3) * NIGHT.apart);
+    // (three side by side across the way in, rank behind rank)
+    const i = visitor(w, all[q], way + (((q % 3) - 1) * NIGHT.apart) / (out * 2 * Math.PI), out);
     if (i >= 0 && trapped) { b.root[i] = T(NIGHT.holdFor); held++; }
   }
   st[NS.later] = all.length - now;
@@ -257,7 +261,7 @@ export function nightLost(w: World): boolean {
   return true;
 }
 /** Does the night have the hour now, so that the road doesn't move it on? */
-export const nightHasHour = (w: World): boolean => nightPhase(w) >= NIGHT_PHASE.falls;
+export const nightHasHour = (w: World): boolean => nightPhase(w) >= NIGHT_PHASE.lit;
 
 /** A tick of the camp. Returns whether the night has the party: the road's own fights wait. */
 export function tickNight(w: World): boolean {
@@ -271,6 +275,7 @@ export function tickNight(w: World): boolean {
   switch (p) {
     case NIGHT_PHASE.lit:
       darker(-NIGHT.falls);
+      w.day!.pos[0] = Math.min(HOUR.dusk, w.day!.pos[0] + 1 / T(NIGHT.evening));
       if (t > T(1) && !w.enc.state[1] && allSettled(w)) enter(w, NIGHT_PHASE.falls);
       return false;
     case NIGHT_PHASE.falls: darker(NIGHT.falls); if (t >= T(NIGHT.falls + NIGHT.black)) deepNight(w); return true;

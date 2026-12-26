@@ -326,7 +326,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     put1('dress.mossy-log', 4.6, 6.6, 1.2, { front: 'S', scale: 0.8, name: "the lookout's log" }); spot1('lookout', 4.4, 5.2);
     for (const [piece, x, y, r, more] of [['cart', 6.8, -5.6, 1.4, { front: 'S' }], ['barrel', 4.4, -6.4, 0.8], ['crates', 9, -3.6, 1], ['blankets', 8.6, -1.2, 0.8]]) put1(`dress.${piece}`, x, y, r, more);
     // the ways in: the path, and the wood's edge to the left and to the right
-    const at1 = (dx, dy) => { const l = Math.hypot(dx, dy); return [dx / l * 9.4, dy / l * 9.4]; };
+    const at1 = (dx, dy) => { const l = Math.hypot(dx, dy); return [dx / l * 8.2, dy / l * 8.2]; };
     [[g.on[0] - g.x, g.on[1] - g.y], [-1, 0.12], [1, 0.12]].forEach((d, n) => spot1(`side-${n}`, ...at1(...d)));
     mark('night-from', g.on[0] + g.nx * 3, g.on[1] + g.ny * 3, 0);
   }

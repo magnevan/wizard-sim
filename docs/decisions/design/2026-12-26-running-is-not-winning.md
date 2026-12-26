@@ -11,7 +11,8 @@ topic: Enemies
 - **Some cut you off.** Half of the runners make for where you are going, so a circle has a way across it. Nobody runs ahead of a wizard who comes at them.
 - **A blow follows you** a step or two while it winds up. It catches who casts on the move or runs into its path. Running straight away from it still gets clear.
 - **Archers and priests aim ahead** of a walker. A turn beats them.
-- **Bodies stand their ground.** You go round an enemy instead of shouldering it aside, and a big one never gives way. A close ring holds you. A knock, a hop, Blink or a kill opens it, and one that lies on the ground can be walked past.
+- **Bodies stand their ground.** You go round an enemy instead of shouldering it aside, and a big one never gives way. A close ring holds you. A knock, a hop, Blink, Bulldoze or a kill opens it, and one that lies on the ground can be walked past.
+- **Bulldoze is the way to push.** Sigil + Earth on yourself walks you straight through: enemies make all the room, big ones half. Magne, the same day: "Not being able to push enemies tracks. There's a self buff that lets you push."
 
 The numbers are `HUNT` in `sim/src/config.ts`, the rules `sim/src/hunt.ts`, and every number is in the Tune panel under "Running from enemies". `hold: 0`, `lunge: 0`, `cut: 0` and `lead: 0` with the runs at walking pace give the old behaviour.
 

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BODY, HUNT, KIND, MAX_SEATS, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+import { ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -45,6 +45,13 @@ describe('running from enemies', () => {
     go(w, 1 / 16, 90); go(old, 1 / 16, 90);
     expect(from0(w)).toBeLessThan(2);
     expect(from0(old)).toBeGreaterThan(3);
+  });
+
+  it('Bulldoze (Sigil + Earth on yourself) walks through the ring, shoving them aside', () => {
+    const w = field('foes', ARCH.swarmer, ring(8)), old = field('sanctum', ARCH.swarmer, ring(8));
+    for (const v of [w, old]) { v.seats.aura[0] = 900; v.seats.auraEls[EL.earth - 1] = 1; }
+    go(w, 1 / 16, 90); go(old, 1 / 16, 90);
+    expect(from0(w)).toBeGreaterThan(Math.max(3, from0(old) - 0.5));
   });
 
   it('gets past one who lies on the ground', () => {

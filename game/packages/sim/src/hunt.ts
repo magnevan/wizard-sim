@@ -5,7 +5,9 @@
  * why: design/2026-12-26-running-is-not-winning
  */
 import { ARCHETYPES } from './archetypes';
+import { auraRunes, aurasOn } from './auras';
 import { BODY, HUNT } from './config';
+import { EL } from './elements';
 import { len } from './geom';
 import { clearWay } from './nav';
 import { KIND, MAX_SEATS, type World } from './world';
@@ -55,23 +57,28 @@ function closing(w: World, s: number, e: number): [mine: number, its: number] {
   return [mine > STANDS ? mine : 0, its > STANDS ? its : 0];
 }
 
+/** Does wizard s wear Bulldoze (an aura with Earth in it)? Nobody holds them up: walking into enemies shoves them aside. */
+const bulldozes = (w: World, s: number): boolean => aurasOn(w, s).some((k) => auraRunes(w, k, EL.earth) > 0);
+
 /**
  * How wide enemy e is in the way of wizard s who walks into it, u from its middle: as wide as it is drawn (Archetype.space), but never
- * so wide that its own blow falls short. Its radius for anybody else, and once it lies on the ground.
+ * so wide that its own blow falls short. Its radius for anybody else and for a Bulldoze, and once it lies on the ground.
  */
 export function barsAt(w: World, s: number, e: number): number {
   const b = w.bodies, a = ARCHETYPES[b.arch[e]], r = b.r[e];
-  if (!w.mode.hunts || !a.space || b.kind[s] !== KIND.wizard || b.down[e] > 0 || closing(w, s, e)[0] <= 0) return r;
+  if (!w.mode.hunts || !a.space || b.kind[s] !== KIND.wizard || b.down[e] > 0 || closing(w, s, e)[0] <= 0 || bulldozes(w, s)) return r;
   return r + Math.max(0, Math.min(a.space, r + a.reach - 0.1) - r) * HUNT.hold;
 }
 
 /**
  * How much of an overlap wizard s gives when they and enemy e meet, 0..1: all of it if they walked into it, none if it walked into
  * them, half when neither did. Past its radius (barsAt) only they give. A heavy one never gives way; one that lies on the ground does.
+ * Under Bulldoze it is the enemy who gives all of it, and a heavy one half.
  */
 export function wizardGives(w: World, s: number, e: number): number {
   const b = w.bodies;
   if (!w.mode.hunts || b.down[e] > 0) return 0.5;
+  if (bulldozes(w, s)) return ARCHETYPES[b.arch[e]].heavy ? 0.5 : 0;
   if (len(b.x[e] - b.x[s], b.y[e] - b.y[s]) >= b.r[s] + b.r[e]) return 1;
   const [mine, its] = closing(w, s, e), all = ARCHETYPES[b.arch[e]].heavy ? 1 : mine + its > 0 ? mine / (mine + its) : 0.5;
   return 0.5 + (all - 0.5) * HUNT.hold;

@@ -2,14 +2,14 @@
  "name": "mountain-pass",
  "title": "The mountain pass",
  "notes": "The people who keep the pass: low, thick walls of rough grey rock under heavy slabs of the same stone, snow lying where the wind has left it, honey-coloured timber and small windows with a warm light in nearly all of them. Painting: passhouses.png in the project's files (biomes/painted).",
- "walls": { "kind": "stones", "size": [0.78, 0.46], "proud": 0.15, "uneven": 1.8, "worn": 0.055, "tints": ["#8a8d93", "#787b82", "#9b9da1", "#6d7078", "#918f8c"], "behind": "#4a4b50" },
- "gable": { "size": 0.3, "tints": ["#735740", "#664c37", "#7e6149"] },
+ "walls": { "kind": "stones", "size": [0.78, 0.46], "proud": 0.15, "uneven": 1.8, "worn": 0.055, "tints": ["#999ba0", "#888a90", "#a8a9ac", "#7d8087", "#a09d98"], "behind": "#4a4b50" },
+ "gable": { "size": 0.3, "tints": ["#8a6a4d", "#7b5e44", "#967456"] },
  "roof": {
   "cover": "slabs", "pitch": 36, "eave": 0.5, "verge": 0.42, "thick": 0.16, "row": 0.86, "width": [0.7, 1.25], "deep": 0.17,
-  "tints": ["#8d9199", "#7c8089", "#9c9fa5", "#73767f"], "under": "#70553f", "sag": 0.03, "ridge": "log",
+  "tints": ["#a5a8ae", "#94979f", "#b3b5b9", "#8b8e95"], "under": "#70553f", "sag": 0.03, "ridge": "log",
   "snow": { "deep": 0.13, "share": 0.4, "slid": 0.9, "tints": ["#c6dafa", "#dbe8ff", "#d0e1fc"], "ice": "#b9d3f2" }
  },
- "openings": { "casing": 0.18, "tints": ["#75583f", "#684d37"], "window": "square", "shutters": "none", "lit": 0.9, "door": ["#6f5039", "#604530", "#7b5a41"] },
+ "openings": { "casing": 0.18, "tints": ["#8c6b4c", "#7e5f44"], "window": "square", "shutters": "none", "lit": 0.9, "door": ["#866245", "#77573d", "#926d4e"] },
  "chimney": { "size": [0.45, 0.32], "proud": 0.09, "uneven": 1.6, "worn": 0.045, "tints": ["#80838a", "#70737a", "#909297"] },
  "yard": { "wood": 0.6, "lean": 0.1, "bark": ["#6e5842", "#5f4c39"], "ends": ["#cba673", "#b99463"], "stones": 1.0, "big": 1.5, "snow": ["#d3e2fb"] }
 }

@@ -348,7 +348,7 @@ function shingles(l: Slope, r: Look['roof'], sunk: (p: V3) => V3, seed: string):
       if (q.length < 3) continue;
       // thick at its lower edge, lying down on the row below at its upper one
       const up = (b: number) => 0.015 + t * Math.max(0, 1 - (b - lo) / (hi - lo)) + r.deep * 0.55, tint = shade(r.tints, mat, rnd, 0.14);
-      const top = q.map((p) => sag(onSlope(l, p[0], p[1], up(p[1])))), u0 = rnd() * 9, v0 = rnd() * 9, dark = mix(tint, [0, 0, 0], 0.4);
+      const top = q.map((p) => sag(onSlope(l, p[0], p[1], up(p[1])))), u0 = rnd() * 9, v0 = rnd() * 9, dark = mix(tint, [0, 0, 0], mat === 'rough' ? 0.2 : 0.4);
       laid.push({ pts: top, out: l.n, uv: q.map((p) => [p[1] + u0, p[0] + v0]), tint });
       q.forEach((p, i) => { const j = (i + 1) % q.length, e: P2 = [q[j][0] - p[0], q[j][1] - p[1]]; if (e[0] < 0.01 && Math.abs(e[1]) < Math.abs(e[0])) return; laid.push({ pts: [top[i], top[j], sag(onSlope(l, q[j][0], q[j][1], -0.02)), sag(onSlope(l, p[0], p[1], -0.02))], out: add([0, 0, 0], [l.h, e[1]], [l.s, -e[0]]), tint: dark }); });
     }

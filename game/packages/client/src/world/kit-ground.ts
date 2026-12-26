@@ -23,7 +23,6 @@ import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
 import { BANK } from './kit-steps';
 
-type Pt = number[];
 type GFloor = { h: number; mat: string; polys: number[][][][] };
 type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
@@ -155,7 +154,7 @@ function distField(src: Uint8Array, nx: number, ny: number): Float32Array {
   }
   return d;
 }
-const segDist = (px: number, py: number, a: Pt, b: Pt) => {
+const segDist = (px: number, py: number, a: readonly number[], b: readonly number[]) => {
   const ex = b[0] - a[0], ey = b[1] - a[1], L = ex * ex + ey * ey;
   const t = L > 0 ? Math.max(0, Math.min(1, ((px - a[0]) * ex + (py - a[1]) * ey) / L)) : 0;
   return Math.hypot(px - a[0] - ex * t, py - a[1] - ey * t);
@@ -295,6 +294,41 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
  * ground's middle, tapering and fading out a little under halfway, its line wandering a little. The ground's middle stays
  * clear: a lane stops short of it.
  */
+/** A house people live in (one in a look, tools/kit/looks): its outlines on the ground (u), and the wall its door is in, end to end. */
+export interface Home { polys: readonly (readonly (readonly number[])[])[]; front?: readonly [readonly number[], readonly number[]]; /** outlines of its open sheds, trodden bare all over */ open?: readonly (readonly (readonly number[])[])[] }
+const pointIn = (x: number, y: number, pl: readonly (readonly number[])[]) => {
+  let is = false;
+  for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) { const a = pl[i], b = pl[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) is = !is; }
+  return is;
+};
+/** u: how far out a house's foot is worn bare, and how far its trodden doorstep reaches out and along the wall. */
+const YARD = { wall: 1.9, out: 4.2, along: 3.4 };
+/**
+ * The ground round a house people live in: the lawn worn away along its walls, wider here and thinner there, and trodden
+ * to bare earth before its door. why: code/2026-12-26-a-houses-foot
+ */
+function homeYards(homes: readonly Home[], f: { nx: number; ny: number; x0: number; y0: number; lawn: Uint8Array; dWear: Float32Array; patch: Float32Array; R: Float32Array }): void {
+  for (const h of homes) {
+    const all = h.polys.flat(), far = YARD.out + 2;
+    const i0 = Math.max(0, Math.floor((Math.min(...all.map((p) => p[0])) - far - f.x0) / CELL)), i1 = Math.min(f.nx - 1, Math.ceil((Math.max(...all.map((p) => p[0])) + far - f.x0) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(...all.map((p) => p[1])) - far - f.y0) / CELL)), j1 = Math.min(f.ny - 1, Math.ceil((Math.max(...all.map((p) => p[1])) + far - f.y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * f.nx + i, x = f.x0 + (i + 0.5) * CELL, y = f.y0 + (j + 0.5) * CELL;
+      if (!f.lawn[q]) continue;
+      let d = Infinity;
+      for (const pl of h.polys) for (let k = 0; k < pl.length; k++) d = Math.min(d, segDist(x, y, pl[k], pl[(k + 1) % pl.length]));
+      if (h.open?.some((pl) => pointIn(x, y, pl))) d = 0;
+      const reach = YARD.wall * (0.45 + 0.85 * vnoise(x * 0.32 + 21, y * 0.32 + 9));
+      f.patch[q] = Math.max(f.patch[q], (1 - smooth(reach * 0.35, reach, d + (vnoise(x * 1.7, y * 1.7) - 0.5) * 0.5)) * 0.95);
+      if (!h.front) continue;
+      // (an oval before the door's wall, its edge wandering: `u` along the wall from its middle, `v` out from it)
+      const [a, b] = h.front, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / len, ty = (b[1] - a[1]) / len, mx = x - (a[0] + b[0]) / 2, my = y - (a[1] + b[1]) / 2;
+      const u = (mx * tx + my * ty) / Math.min(YARD.along, len * 0.45), v = Math.hypot(mx - (mx * tx + my * ty) * tx, my - (mx * tx + my * ty) * ty) / YARD.out, e = Math.hypot(u, v) + (vnoise(x * 0.6 + 4, y * 0.6) - 0.5) * 0.5;
+      f.R[q] = Math.max(f.R[q], (1 - smooth(0.5, 1, e)) * 0.95);
+      f.dWear[q] = Math.min(f.dWear[q], (e - 0.8) * YARD.out);
+    }
+  }
+}
 /**
  * Each dry basin's drain (groundBasin): the cell of each connected run of basin cells farthest from its rim (dEdge,
  * the distance to the nearest cell that is not basin), with that distance; the four largest basins, written to grDrain.
@@ -372,7 +406,7 @@ function arenaLanes(arena: Uint8Array, top: Float32Array, lawn: Uint8Array, wate
     }
   }
 }
-export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined, blocks: readonly number[][][] = []) {
+export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: string) => GPiece | undefined, blocks: readonly number[][][] = [], homes: readonly Home[] = []) {
   SCREE = []; SCREE_CELLS = new Uint8Array(0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const f of floors) for (const poly of f.polys) for (const p of poly[0]) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
@@ -599,6 +633,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const v = vnoise(x * 0.2 + 51, y * 0.2 + 7) * 0.7 + vnoise(x * 0.55 + 3, y * 0.55) * 0.3 + 0.08 * (1 - smooth(1, 4, dWear[q])), far = smooth(3, 8, Math.min(dWear[q], dHard[q]));
     patch[q] = Math.max(patch[q], smooth(0.73 + 0.05 * far, 0.85 + 0.04 * far, v) * 0.85);
   }
+  homeYards(homes, { nx, ny, x0, y0, lawn, dWear, patch, R });
   // long grass: away from hard ground and paths
   for (let q = 0; q < N; q++) {
     if (!lawn[q]) continue;

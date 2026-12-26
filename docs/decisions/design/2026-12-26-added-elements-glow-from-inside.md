@@ -10,8 +10,9 @@ topic: Visuals and deaths
 **Decision.** The user picked "C: glows from inside" from paintings of three directions, each on a hammer, a held shield and a glyph: "It keeps its own material. Added elements glow in its cracks or as a rune, and on a glyph they light the frame." So the leading element sets the shape and the material, and every added one is light inside it:
 
 - **Stone and ice** glow through cracks, the **leaf** along its veins, a **prism** and the glass guards along their rim, a wand's **orb** as wisps in its depth. Several elements share the thing, a stretch each.
-- **Arcane** is one clear rune cut in the face, never a crack.
+- **Arcane** is one clear rune cut in the face, never a crack, and always whole: a lump in the stone doesn't break it.
 - A **glyph's** figure stays the leading element's. The frame round it (or a line glyph's rails) is shared among the added ones, and each lets its own effect rise from its part.
+- **Healing hands** have no prop to light, so each added element is a strand turning round the wrists.
 - The **whip's** lash stays lightning, with the added elements running inside it.
 
 **Why.** The leading element and every added one can be read at a glance, and it adds the least clutter in a fight.

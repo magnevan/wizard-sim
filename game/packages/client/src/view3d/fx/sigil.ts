@@ -142,14 +142,14 @@ float noise(vec2 p) {
 void main(){
   vec2 p=(st-.5)*size;
   // Whose cut this is: the figure's the lead's, the frame shared out between the added elements (frameShare).
-  int element=kinds.x; vec3 hue=hues[0];
+  int element=kinds.x; vec3 hue=hues[0]; bool added=false;
   if(kinds.y>0){
     vec3 whose=textureLod(cuts,st,2.6).rgb;
     if(whose.b>.5*whose.r){
       int n=kinds.z==0 ? 1 : kinds.w==0 ? 2 : 3;
       float share=size.x>2.13 ? st.x : fract(atan(-p.x,p.y)/6.2831853);
       int k=1+clamp(int(share*float(n)),0,n-1);
-      element=kinds[k]; hue=hues[k];
+      element=kinds[k]; hue=hues[k]; added=true;
     }
   }
   vec3 eye=cameraPosition-world;
@@ -184,7 +184,7 @@ void main(){
   vec3 hot=mix(hue,vec3(1.),.71);
   float mist=0.;
   if(element==${EL.fire}){
-    hot=vec3(2.4,.86,.045);
+    hot=added ? vec3(2.1,.3,.008) : vec3(2.4,.86,.045);   // (redder on a frame, beside Earth's ochre)
     vein+=core*(.09+.28*wave);
   } else if(element==${EL.lightning}){
     vein=vein*.72+core*pow(wave,10.)*1.6;
@@ -210,7 +210,8 @@ void main(){
   vec3 tint=hue;
   if(element==${EL.arcane}) tint=vec3(.64,.024,.13);
   if(element==${EL.lightning}) tint=vec3(.044,.112,.58);
-  if(element==${EL.fire}) tint=vec3(1.,.115,.006);
+  if(element==${EL.fire}) tint=added ? vec3(.95,.035,.002) : vec3(1.,.115,.006);
+  if(element==${EL.earth} && added) tint*=.55;
   vec3 current=tint*(.52+.68*wave)+hot*vein;
   // Bounce the moving current onto the lower stone, leaving the lip sunlit.
   vec3 wall=rock*(1.-.86*depth)+light*depth*depth*(.32*tint+.24*current);

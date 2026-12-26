@@ -214,8 +214,8 @@ export const SEAT_FRAG = `
   }`;
 
 /**
- * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, its weapon's
- * the elements added to the weapon and the guard (LivePose.weaponInlay, guardInlay), a status tint multiplied in, how wet it is (0..1, the 3D view's sheen; litLook) and
+ * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, the
+ * elements added to the weapon and the guard (LivePose.weaponInlay, guardInlay), a status tint multiplied in, how wet it is (0..1, the 3D view's sheen; litLook) and
  * how frozen (0..1: the body itself turned to glassy ice; litLook), how far that ice has given (0..1; thaw.ts) and its
  * pieces per model unit.
  */
@@ -261,8 +261,7 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
   const seeThrough = fxMode === 3;
   if (seeThrough) { m.transparent = true; m.depthWrite = false; }
   const fx = FX_FRAG
-    .replace('if (bayer4(gl_FragCoord.xy * 0.5) > 0.38 + 0.12 * band) discard;', 'fxAlpha = 0.38 + 0.12 * band;')
-;
+    .replace('if (bayer4(gl_FragCoord.xy * 0.5) > 0.38 + 0.12 * band) discard;', 'fxAlpha = 0.38 + 0.12 * band;');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       fxMode: { value: fxMode }, fxTime, ...(inlay ? inlayUniforms(inlay, inlay.guard ? u.guardInlay : u.weaponInlay) : {}),

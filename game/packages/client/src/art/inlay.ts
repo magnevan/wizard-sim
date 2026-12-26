@@ -29,6 +29,8 @@ export interface InlaySpec {
   mid?: [number, number, number]; along: [number, number, number]; span: number;
   /** Where the rune is cut on the front and on the back: the flattest place there (model space), the way it faces, and its radius. */
   rune?: { r: number; front: readonly [Vec, Vec]; back: readonly [Vec, Vec] };
+  /** Bound with a root, which holds the light back. */
+  bound?: boolean;
   /** Only this end of the prop bears elements: the part where dot(p, dir) is over `from` (a blade, not its hilt). */
   end?: { dir: [number, number, number]; from: number };
   /** The wizard's guard rather than its weapon: which of the wizard's two numbers it reads. */
@@ -37,7 +39,7 @@ export interface InlaySpec {
 
 /** The element-bearing parts, by object name (wizard-arms.glb and the wizard's own guards). */
 const PARTS: readonly [RegExp, InlaySpec][] = [
-  [/^maul boulder/, { kind: KIND.cracks, cells: 6.2, mid: [0, 0.27, 0], along: [1, 0.35, 0], span: 0.46, rune: { r: 0.1, front: [[0.135, 0.395, 0.085], [0.1, 0.75, 0.6]], back: [[-0.14, 0.249, -0.14], [-0.3, -0.02, -0.94]] } }],
+  [/^maul boulder/, { kind: KIND.cracks, cells: 6.2, bound: true, mid: [0, 0.27, 0], along: [1, 0.35, 0], span: 0.46, rune: { r: 0.1, front: [[0.135, 0.395, 0.085], [0.1, 0.75, 0.6]], back: [[-0.14, 0.249, -0.14], [-0.3, -0.02, -0.94]] } }],
   [/^bow limb 1/, { kind: KIND.cracks, cells: 7, mid: [0, 0.33, 0], along: [0.3, 1, 0], span: 0.3, rune: { r: 0.062, front: [[-0.083, 0.314, 0.069], [0, 0, 1]], back: [[-0.083, 0.314, -0.07], [0, 0, -1]] } }],
   [/^bow limb -1/, { kind: KIND.cracks, cells: 7, mid: [0, -0.33, 0], along: [0.3, 1, 0], span: 0.3, rune: { r: 0.062, front: [[-0.083, -0.314, 0.069], [0, 0, 1]], back: [[-0.083, -0.314, -0.07], [0, 0, -1]] } }],
   [/^focus orb/, { kind: KIND.wisps, cells: 5, along: [1, 0.4, 0.3], span: 0.4 }],
@@ -60,6 +62,7 @@ export function inlayUniforms(spec: InlaySpec, code: { value: number }): Record<
   return {
     inlCode: code,
     inlCells: { value: spec.cells },
+    inlBound: { value: spec.bound ? 1 : 0 },
     inlAlong: { value: new THREE.Vector4(...new THREE.Vector3(...spec.along).normalize(), spec.span) },
     inlRune: { value: [spec.rune?.front, spec.rune?.back].map((s) => new THREE.Vector4(...(s?.[0] ?? [0, 0, 0]), spec.rune?.r ?? 0)) },
     inlRuneDir: { value: [spec.rune?.front, spec.rune?.back].map((s) => new THREE.Vector3(...(s?.[1] ?? [0, 0, 1])).normalize()) },
@@ -79,9 +82,10 @@ export const INLAY_GLSL = /* glsl */ `
 #ifdef INLAY
 ${HASH}
 ${NOISE}
-uniform int inlCode; uniform float inlCells; uniform vec3 inlMid; uniform vec4 inlAlong, inlRune[2], inlEnd; uniform vec3 inlRuneDir[2];
+uniform int inlCode; uniform float inlCells, inlBound; uniform vec3 inlMid; uniform vec4 inlAlong, inlRune[2], inlEnd; uniform vec3 inlRuneDir[2];
 vec3 inlLight; vec4 inlStain; float inlRim = 1.0;   // inlRim: how much of a rim this is (KIND.rim), where only part of a surface is one
-vec3 inlHash3(vec3 c) { return vec3(fxH3(c), fxH3(c + 71.0), fxH3(c + 137.0)); }
+// three numbers for the price of one: Direct3D compiles each call anew. why: code/2026-12-22-shader-wait
+vec3 inlHash3(vec3 c) { uvec3 q = uvec3(ivec3(c) + 32768); return vec3(fxPcg4(uvec4(q.x) ^ (uvec4(0u, 1u, 2u, 3u) + fxPcg(q.y ^ fxPcg(q.z)))).xyz) / 4294967296.0; }
 // how far p is from the nearest crack along a surface facing n (cells), and how squarely the crack cuts that surface: one
 // that runs along it would open into a wide blot
 vec2 inlCrack(vec3 p, vec3 n) {
@@ -105,8 +109,8 @@ void inlGlow(int el, float core, float halo, vec3 q, float t, out vec3 light, ou
   float slow = vnoise3(q * 0.9 + vec3(0.0, -t * 0.55, t * 0.2)), quick = vnoise3(q * 2.3 + vec3(t * 0.5, -t * 1.7, 0.0));
   if (el == 8) {        // fire: molten in the crack, its heat creeping out into the stone
     float heat = 0.55 + 0.9 * slow;
-    light = core * mix(vec3(1.5, 0.24, 0.01), vec3(2.1, 0.95, 0.09), smoothstep(0.45, 0.85, quick * (0.5 + 0.7 * core))) * heat + halo * halo * vec3(0.62, 0.06, 0.0) * heat;
-    stain = vec4(0.34, 0.17, 0.12, 0.55 * halo);
+    light = core * mix(vec3(1.5, 0.1, 0.0), vec3(1.9, 0.72, 0.03), smoothstep(0.5, 0.95, core * (0.55 + 0.7 * quick))) * heat + halo * halo * vec3(0.85, 0.035, 0.0) * heat;
+    stain = vec4(0.42, 0.07, 0.03, 0.7 * halo);
   } else if (el == 1) { // water: a stream running through it, its light broken by ripples
     float run = smoothstep(0.42, 0.78, quick);
     light = core * mix(vec3(0.0, 0.2, 1.0), vec3(0.25, 0.95, 1.5), run) + halo * halo * vec3(0.0, 0.07, 0.34);
@@ -126,9 +130,9 @@ void inlGlow(int el, float core, float halo, vec3 q, float t, out vec3 light, ou
     float puff = smoothstep(0.25, 0.8, slow);
     light = core * vec3(1.15, 1.2, 1.25) * (0.5 + 0.8 * puff) + halo * vec3(0.3, 0.31, 0.32) * puff;
     stain = vec4(0.8, 0.82, 0.84, 0.35 * halo * puff);
-  } else {              // earth: amber light, as in the ore of the stone hammer
-    light = core * mix(vec3(0.62, 0.2, 0.01), vec3(1.05, 0.48, 0.05), quick) * (0.6 + 0.6 * slow) + halo * halo * vec3(0.4, 0.15, 0.01);
-    stain = vec4(0.4, 0.23, 0.09, 0.7 * halo);
+  } else {              // earth: ochre, dim beside fire: the ore's own colour more than a light
+    light = core * mix(vec3(0.16, 0.08, 0.01), vec3(0.5, 0.3, 0.05), quick) * (0.6 + 0.6 * slow);
+    stain = vec4(0.36, 0.23, 0.1, 0.9 * halo);
   }
 }
 float inlLine(float d, float w, float px) { return smoothstep(w + px, max(0.0, w - px), abs(d)); }
@@ -148,15 +152,18 @@ void inlay(vec3 p, vec3 n, vec3 eye, vec3 paint, float t) {
   float keep = smoothstep(-0.03, 0.05, dot(p, inlEnd.xyz) - inlEnd.w);
 #if INLAY == 0
   // the root that binds the hammer's stone is no stone: it holds the light back
-  keep *= 1.0 - smoothstep(0.3, 0.42, paint.r - paint.b) * (1.0 - smoothstep(0.52, 0.62, paint.g)) * step(0.4, paint.r);
+  keep *= 1.0 - inlBound * smoothstep(0.3, 0.42, paint.r - paint.b) * (1.0 - smoothstep(0.52, 0.62, paint.g)) * step(0.4, paint.r);
 #endif
   // the rune, cut in the face of the prop, and its clear place among the cracks
   float free = 1.0;
   if (inlCode >= 4096 && inlRune[0].w > 0.0) {
-    int side = dot(n, inlRuneDir[0]) > dot(n, inlRuneDir[1]) ? 0 : 1;
-    vec3 dir = inlRuneDir[side], o = p - inlRune[side].xyz, across = normalize(cross(vec3(0.0, 1.0, 0.0), dir));
-    vec2 m = vec2(dot(o, across), dot(o, cross(dir, across))) / inlRune[side].w;
-    float faces = smoothstep(0.3, 0.55, dot(n, dir)) * smoothstep(0.75, 0.5, abs(dot(o, dir)) / inlRune[side].w), r = length(m);
+    // it lies on one plane in the face, seen down the sightline, so that a lump or a step in the stone never breaks it
+    int side = dot(eye, inlRuneDir[0]) > dot(eye, inlRuneDir[1]) ? 0 : 1;
+    vec3 dir = inlRuneDir[side], o = p - inlRune[side].xyz; float R = inlRune[side].w, deep = dot(o, dir), tilt = dot(eye, dir);
+    o -= eye * deep / max(tilt, 0.2);
+    vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), dir));
+    vec2 m = vec2(dot(o, across), dot(o, cross(dir, across))) / R;
+    float faces = smoothstep(0.22, 0.45, tilt) * smoothstep(0.95, 0.7, abs(deep) / R), r = length(m);
     faces *= keep;
     vec2 seal = inlSeal(m, t) * faces;
     float beat = 0.86 + 0.14 * sin(t * 2.1);
@@ -199,6 +206,10 @@ void inlay(vec3 p, vec3 n, vec3 eye, vec3 paint, float t) {
   // two elements share the prop between them, three in thirds, along a line that wavers
   int n0 = el1 == 0 ? 1 : el2 == 0 ? 2 : 3;
   float s = (dot(p - inlMid, inlAlong.xyz) / inlAlong.w + 0.5 + 0.22 * (vnoise3(q * 0.8 + 31.0) - 0.5)) * float(n0);
+#if INLAY == 2
+  // on the leaf each blade is one element's: they fan out from the stalk
+  s = 1.5 + atan(p.x, max(0.05, p.y + 0.5)) / 0.45;
+#endif
   int pick = clamp(int(floor(s)), 0, n0 - 1), el = pick == 0 ? el0 : pick == 1 ? el1 : el2;
   vec3 light; vec4 stain;
   inlGlow(el, core, halo, q, t, light, stain);

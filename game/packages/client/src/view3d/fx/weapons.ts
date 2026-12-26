@@ -433,7 +433,7 @@ export class WeaponFx {
           const pos =
             mesh instanceof SkinnedMesh ? mesh.skeleton.getBoneByName(name)?.getWorldPosition(new Vector3()) : null;
           const c: Point = pos ? [simX(pos.x), pos.y, simY(pos.z)] : hand;
-          palmGlow(b, f, c, t);
+          palmGlow(b, f, c, t, addedEls(el, extrasOf(s.weaponEls, i, el)));
         }
         const l = s.linkTo[i];
         if (l >= 0 && w.bodies.kind[l]) {
@@ -1180,11 +1180,11 @@ function drain(b: WeaponSurface, f: Frame, from: Point, orb: Point, t: number) {
   light(f, EL.arcane, orb, 6 * on);
   light(f, EL.arcane, from, 2 * on);
 }
-/** The healing hands at rest: a soft light on each palm with two thin strands turning round the wrist (no beads). */
-function palmGlow(b: WeaponSurface, f: Frame, c: Point, t: number) {
-  for (let j = 0; j < 2; j++) {
-    const r = 0.12 + 0.03 * j, spin = t * (2.4 + j) + j * Math.PI;
-    cord(b, EL.life, (u) => {
+/** The healing hands at rest: a soft light on each palm with two thin strands turning round the wrist (no beads), one of them for each element added. */
+function palmGlow(b: WeaponSurface, f: Frame, c: Point, t: number, added: readonly number[]) {
+  for (let j = 0, n = Math.max(1, added.length); j <= n; j++) {
+    const r = 0.12 + 0.03 * j, spin = t * (2.4 + j) + (j * tau) / (n + 1);
+    cord(b, j ? added[j - 1] ?? EL.life : EL.life, (u) => {
       const a = spin + u * tau * 0.7;
       return [c[0] + r * Math.cos(a), c[1] + 0.07 * Math.sin(a * 2 + t), c[2] + r * Math.sin(a)];
     }, 10, 0.028, 0.75, 0.7);

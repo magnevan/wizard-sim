@@ -352,14 +352,19 @@ const roadNear = (x, y) => nearest(ways, x, y), trackNear = (x, y) => nearest(tr
 const clear = (x, y, r) => { for (const t of taken.near(x, y, r + 9)) if (dist(t, [x, y]) <= t[2] + r) return false; return true; };
 const even = (x, y, r, same = false) => { const g = new Set(), steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const k = id(...cell(x + (2 * p / steps - 1) * r, y + (2 * q / steps - 1) * r)); g.add(walk[k] ? (same ? groundOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
 let n = 0;
-const HALF = { farmhouse: [6.4, 4.9], barn: [4.2, 7.4], inn: [6.9, 5.2], townhouse: [3.2, 3.7], sawmill: [4, 2.4], 'barge-hall': [3.8, 1.8] };
-function plan(building, x, y, turn) { const [w, d] = HALF[building], a = (turn * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = []; for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]); return out; }
+/** u from the middle of a long thing to its sides, and to its front and back (it stands on the middle of its plan). */
+const HALF = { 'barge-hall': [3.8, 1.8] };
+/** The same of a house, from the building file it is (tools/kit/buildings/village-<name>), with a little of its eaves. A house stands in the look of whoever built it (tools/kit/looks). */
+const halfOf = (name) => (HALF[name] ??= (() => { const b = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'kit', 'buildings', `village-${name}.building.json`), 'utf8')), half = (k) => { const v = b.volumes.flatMap((q) => q.poly.map((p) => p[k])); return +((Math.max(...v) - Math.min(...v)) / 2 * b.cell * U + 0.4).toFixed(2); }; return [half(0), half(1)]; })());
+const BEARING = { N: 0, E: 90, S: 180, W: 270 };
+function plan(building, x, y, turn) { const [w, d] = halfOf(building), a = ((BEARING[turn] ?? turn) * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = []; for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]); return out; }
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1, 2.4, 4), ...more } = {}) {
-  const small = piece.startsWith('dress.'), ground = HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
-  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (piece.startsWith('house.') ? 3.8 : 3) && trackNear(...p) > 3) : !clear(x, y, r) || !even(x, y, flat, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && trackNear(x, y) < r * 0.8 + 1.4)) return false;
+  const small = piece.startsWith('dress.'), house = piece.startsWith('house.'), ground = house || HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
+  if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (house ? 3.8 : 3) && trackNear(...p) > 3) : !clear(x, y, r) || !even(x, y, flat, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && trackNear(x, y) < r * 0.8 + 1.4)) return false;
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
-  const big = piece.startsWith('setpiece');
-  objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: big ? 'setpiece' : 'vignette', piece: ground ? `dress.${piece.slice(6)}` : piece, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(ground ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
+  const what = house ? { kind: 'building', building: `village-${piece.slice(6)}` } : { kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece };
+  // (a building's turn is the bearing its front looks along, a long piece's the other way round)
+  objects.push({ id: `${piece.split('.')[1]}-${n++}`, ...what, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(ground && !house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
   return true;
 }
 flights.forEach((f) => { const [[a, b], [c, d]] = f.head, x = x0 + ((a + c) / 2) * G, y = y0 + ((b + d) / 2) * G; for (let q = -LEN - 6; q <= LEN + 6; q += 4) taken.push(a === c ? [x + q, y, 6] : [x, y + q, 6]); });
@@ -414,7 +419,9 @@ for (let q = 0; q < 20000 && glades.length < GLADE.most; q++) {
   glades.push({ id: 'glade', r: GLADE.r, level: level[k], x, y, on: on ?? [x, y + 20], nx: on ? (x - on[0]) / d : 0, ny: on ? (y - on[1]) / d : -1 });
 }
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
-const say = lay({ glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+// (whose way of building the villages have: dealt from the ones that suit this land)
+const builders = ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
+const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // small things by the roads now and then
 const QUIET = [['dress.wayside-shrine', 1.2, 6], ['dress.standing-stone', 1.2, 7], ['dress.stone-bench', 1.2, 5], ['setpiece.meadow-ruin', 3.6, 11], ['dress.signpost', 0.8, 4.6]];

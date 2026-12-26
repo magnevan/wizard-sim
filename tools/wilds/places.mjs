@@ -6,7 +6,7 @@
 import { dist } from './route.mjs';
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -24,7 +24,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
   /** The turn that points a thing's +x along the road, away from the stop's middle. */
   const outward = (s, d) => { const [ux, uy] = dir(Math.max(0, Math.min(roadOf(s).length - 1, s.i + Math.round(d / 2))), roadOf(s)), k = d < 0 ? -1 : 1; return (Math.atan2(uy * k, ux * k) * 180 / Math.PI + 360) % 360; };
   /** Stands a piece at [x, y], or at the nearest place round it with room, no further than `far` u off. */
-  const nearby = (piece, [x, y], r, more, far = 9) => { for (let q = 0; q <= far; q += 1.5) for (let a = 0; a < (q ? 10 : 1); a++) if (put(`dress.${piece}`, x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q, r, { keep: 2.6, turn: 'S', level: r > 3 ? r + 1 : r, ...more })) return true; return false; };
+  const nearby = (piece, [x, y], r, more, far = 9, kind = 'dress') => { for (let q = 0; q <= far; q += 1.5) for (let a = 0; a < (q ? 10 : 1); a++) if (put(`${kind}.${piece}`, x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q, r, { keep: 2.6, turn: 'S', level: r > 3 ? r + 1 : r, ...more })) return true; return false; };
   /** Where a stop's war drum stands: free ground with room to beat it, the first of these places or near one. */
   const drum = (s, ...spots) => { for (let q = 0; q <= 6; q += 1.5) for (const [x, y] of spots) for (let a = 0; a < (q ? 10 : 1); a++) { const p = [x + Math.cos(a * 0.63) * q, y + Math.sin(a * 0.63) * q]; if (clear(...p, 2.2) && even(...p, 2) && roadNear(...p) > 4) return void mark(`${s.id}-drum`, ...p, 2.2); } throw new Error(`no place for a drum at the ${s.id}`); };
   /** The bearing the road runs along at stop s, in degrees: 0 along x. */
@@ -44,7 +44,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
     for (let q = 0; q < 800 && got < most; q++) {
       const side = q % 2 ? 1 : -1, d = (q % 4 < 2 ? 1 : -1) * (square * 0.75 + ((q % 400) >> 2) * 1.5), i = s.i + Math.round(d / 2);
       if (!road[i]) continue;
-      const [ux, uy] = dir(i, road), [building, r] = kinds[q < 400 ? got % kinds.length : 0], o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0) + (ux * side > 0 ? (q < 400 ? 9 : 4) : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
+      const [ux, uy] = dir(i, road), building = kinds[(got + Math.floor((q % 400) / 40)) % kinds.length], r = halfOf(building)[1] + 0.6, o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0) + (ux * side > 0 ? (q < 400 ? 9 : 4) : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
       if (dist([x, y], [s.x, s.y]) > s.r - r) continue;
       // (a bearing: 0 is north, 90 east)
       if (put(`house.${building}`, x, y, r, { turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) got++;
@@ -443,7 +443,7 @@ export function lay({ glades, sells, dice, spots, spot, hubs, roadOf, dir, roadN
     },
     hermit(put1, g) {
       // somebody lives here by themselves, and is out
-      put1('house.hut', -1, -5.4, 4, { turn: 'S', look: 'old-wood', name: 'a hut in the wood' }); put1('dress.cabbage-bed', 6, -1.4, 1.8, { front: 'S' }); put1('dress.draw-well', -7.4, -0.6, 1.4);
+      put1('house.hut', -1, -5.4, 4, { turn: 'S', look: 'old-wood', name: 'a hut in the wood' }); put1('dress.cabbage-bed', 7.4, -0.8, 1.8, { front: 'S' }); put1('dress.draw-well', -8.6, 0.4, 1.4);
       trodden([[g.x - 2.4, g.y - 1], [g.x + 2.4, g.y - 1]], 7);
     },
     lanterns(put1) {

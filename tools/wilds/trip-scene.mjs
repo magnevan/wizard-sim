@@ -293,7 +293,9 @@ for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) *
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
 // (a merchant camps in one clearing of two roads in three; of the game's own, on those that say which)
 const stall = Terrain.mulberry(Terrain.hashSeed(`${seed}/merchant`)), sells = known ? known.merchant ?? -1 : stall() < 0.67 ? Math.floor(stall() * glades.length) : -1;
-const say = lay({ glades, sells, dice, spots, spot, hubs: [hub], roadOf: () => road, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+// (whose way of building the village has: a road's own, or dealt from the ones that suit this land)
+const builders = known?.look ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
+const say = lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs: [hub], roadOf: () => road, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];

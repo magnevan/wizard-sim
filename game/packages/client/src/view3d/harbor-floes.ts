@@ -19,7 +19,7 @@ const DEEPER = 1.4, HEELS = 0.5, THINS = 0.35;
 /** Points round a floe's rim. */
 const RIM = 19;
 /** Weapons shaken at a wizard out of reach: the blow's clip from the weapon drawn back to it raised, s, there and back this often a second, and u they hop with it. */
-const SHAKE = { goblin: { move: 'attack0', from: 0.2, to: 0.45 }, brute: { move: 'attack0', from: 0.75, to: 1.15 }, often: 1.5, hop: 0.09 } as const;
+const SHAKE = { goblin: { move: 'attack0', from: 0.2, to: 0.45 }, brute: { move: 'attack0', from: 0.14, to: 0.61 }, often: 1.5, hop: 0.09 } as const;
 
 /** A floe's ice, in the colours of the bay's sheet that it broke off (harbor.ts), far bluer than they are to look: the golden light turns white to cream. vAt: where on the floe, u, and how far up its side (1: the top). */
 const SKIN = /* glsl */`

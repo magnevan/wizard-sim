@@ -332,22 +332,15 @@ export function drainShield(w: World, owner: number, amount: number): void {
   w.seats.conc[owner] = Math.max(0, w.seats.conc[owner] - amount);
 }
 
-/** How many casts of rock or ice wall seat has standing (a cast's segments share a birth tick): each holds one Binding. */
-export function stoneCasts(w: World, seat: number): number {
-  const wl = w.walls;
-  let n = 0;
-  // one pass: a cast is a birth tick not seen yet (a seat holds a handful of casts at most, so the list stays short)
+/** The birth ticks of seat's standing casts of rock or ice wall, in the walls' order (a cast's segments share one): each cast holds one Binding. */
+export function stoneCasts(w: World, seat: number): number[] {
+  const wl = w.walls, out: number[] = [];
   for (let k = 0; k < MAX_WALLS; k++) {
     if (wl.owner[k] !== seat || (wl.type[k] !== WALL.rock && wl.type[k] !== WALL.ice)) continue;
-    const born = wl.born[k];
-    let seen = false;
-    for (let j = 0; j < n; j++) if (castBorn[j] === born) { seen = true; break; }
-    if (!seen && n < castBorn.length) castBorn[n++] = born;
+    if (!out.includes(wl.born[k])) out.push(wl.born[k]); // (a handful at most: Bindings cap them)
   }
-  return n;
+  return out;
 }
-/** Scratch for stoneCasts: the birth ticks of the casts counted so far (more than this many can't be held: Bindings cap them). */
-const castBorn = new Float64Array(16);
 
 /** Whose Binding holds the stone armour at index k (wards.ts): its caster's, or the wearer's own when nobody cast it. */
 export const wardHolder = (w: World, k: number): number => (w.seats.wardBy[k] >= 0 ? w.seats.wardBy[k] : wearerOf(k));
@@ -367,7 +360,7 @@ export function heldBindings(w: World, seat: number): number {
     for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) n++;
   }
   if (s.guard[seat]) n++;
-  n += stoneCasts(w, seat);
+  n += stoneCasts(w, seat).length;
   return n;
 }
 

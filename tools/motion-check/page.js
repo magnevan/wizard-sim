@@ -54,11 +54,11 @@ window.load = async (url, propFilter) => {
     const from = hand ? hand.getWorldPosition(V()) : a.c, s = [0, 1].map((k) => a.c.clone().addScaledVector(a.axes[0], a.half[0][k]));
     s.sort((x, y) => y.distanceTo(from) - x.distanceTo(from));
     p.tip = s[0].clone().applyMatrix4(inv); p.butt = s[1].clone().applyMatrix4(inv);
-    // the blade is the outer half: its wide axis is where the edges are
+    // the blade is the outer half, and `thin` stands square to its flat side. (Not its wide axis: a hook's or a sickle's outer half is widest along the haft.)
     const mid = s[0].clone().lerp(s[1], 0.5), dir = s[0].clone().sub(s[1]).normalize();
     const outer = w.filter((x) => x.clone().sub(mid).dot(dir) > 0), b = outer.length > 12 ? axesOf(outer) : a, size = b.half.map(([x, y]) => y - x);
     p.size = a.half.map(([x, y]) => (y - x) / H); p.flat = size[1] / Math.max(size[2], 1e-6);
-    p.edge = b.c.clone().add(b.axes[1]).applyMatrix4(inv); p.mid = b.c.clone().applyMatrix4(inv);
+    p.thin = b.c.clone().add(b.axes[2]).applyMatrix4(inv); p.mid = b.c.clone().applyMatrix4(inv);
   }
   renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(1);
   scene = new THREE.Scene(); scene.background = new THREE.Color('#aeb6a6');
@@ -76,7 +76,7 @@ const palmOf = (side) => { const h = model.getObjectByName(side + 'Hand'), f = m
 
 /** Everything that moved, `fps` times a second, in body heights. */
 window.track = (name, fps) => {
-  const D = clips.find((c) => c.name === name).duration, n = Math.round(D * fps), out = { name, duration: D, fps, height: H, joints: {}, turns: {}, palms: { Left: [], Right: [] }, props: props.map((p) => ({ name: p.name, bone: p.bone, size: p.size, flat: p.flat, tip: [], butt: [], edge: [], shown: [], near: { Left: [], Right: [], Head: [] } })), low: [] };
+  const D = clips.find((c) => c.name === name).duration, n = Math.round(D * fps), out = { name, duration: D, fps, height: H, joints: {}, turns: {}, palms: { Left: [], Right: [] }, props: props.map((p) => ({ name: p.name, bone: p.bone, size: p.size, flat: p.flat, tip: [], butt: [], thin: [], shown: [], near: { Left: [], Right: [], Head: [] } })), low: [] };
   const bones = JOINTS.map((j) => [j, model.getObjectByName(j)]).filter(([, b]) => b), skins = []; model.traverse((o) => o.isSkinnedMesh && skins.push(o));
   const arr = (v) => [v.x / H, v.y / H, v.z / H], q = new THREE.Quaternion(), v = V();
   for (let i = 0; i <= n; i++) {
@@ -86,7 +86,7 @@ window.track = (name, fps) => {
     const head = model.getObjectByName('Head'), end = model.getObjectByName('head_end') ?? model.getObjectByName('headfront'), face = head ? head.getWorldPosition(V()) : null; if (face && end) face.lerp(end.getWorldPosition(V()), 0.4);
     props.forEach((p, k) => {
       const o = out.props[k], M = p.o.matrixWorld, tip = p.tip.clone().applyMatrix4(M);
-      o.tip.push(arr(tip)); o.butt.push(arr(p.butt.clone().applyMatrix4(M))); o.edge.push(arr(p.edge.clone().applyMatrix4(M).sub(p.mid.clone().applyMatrix4(M)).normalize().multiplyScalar(H)));
+      o.tip.push(arr(tip)); o.butt.push(arr(p.butt.clone().applyMatrix4(M))); o.thin.push(arr(p.thin.clone().applyMatrix4(M).sub(p.mid.clone().applyMatrix4(M)).normalize().multiplyScalar(H)));
       const w = p.pts.map((x) => x.clone().applyMatrix4(M)); o.shown.push(w.some((x) => x.distanceTo(w[0]) > 0.02 * H));
       for (const [s, at] of [['Left', palms.Left], ['Right', palms.Right], ['Head', face]]) if (at) o.near[s].push(Math.min(...w.map((x) => x.distanceTo(at))) / H);
     });

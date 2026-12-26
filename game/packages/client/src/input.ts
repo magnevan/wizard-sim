@@ -35,12 +35,12 @@ export class KeyboardMouse {
   private mouse = 0;
   /** Runes were queued as of the last sample. */
   private queued = false;
-  /** What on the HUD takes a left press for itself, such as a ward's chip: `press` says whether it does, and then `release` is its too. */
+  /** What on the HUD takes a left press for itself, such as a ward's chip or a Binding's ring: `press` says whether it does, and then `release` is its too. */
   hud: { press(e: PointerEvent): boolean; release(e: PointerEvent): void } | null = null;
   private onHud = false;
   /** When the HUD took that press (event time, ms). */
   private hudSince = 0;
-  /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat] or [MERCHANT_CLICK, the ware]; and the camp key, [CAMP_PRESS, -1]. */
+  /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat], [BUFF_CLICK, its place on you], [BIND_CLICK, its place among what you hold] or [MERCHANT_CLICK, the ware]; and the camp key, [CAMP_PRESS, -1]. */
   private hudClicks: [number, number][] = [];
   private sx = 0;
   private sy = 0;
@@ -76,7 +76,7 @@ export class KeyboardMouse {
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
   release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
 
-  /** A ward or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
+  /** A ward, a buff, a Binding or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
   clickHud(kind: number, n: number): void { this.hudClicks.push([kind, n]); }
 
   /** Mouse buttons that went down or up since the last event. */

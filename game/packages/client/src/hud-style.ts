@@ -17,6 +17,14 @@ export const PIP_FILTER: Record<string, string> = {
   ice: 'none', steam: 'none',
 };
 
+/** ms after a click on a chip or a ring in which another there does nothing: its neighbour has moved under the pointer, and a double click would take both. */
+export const CLICK_REST = 400;
+
+/** The colour that rises behind a key's icon as its next rune comes back. */
+export const FILL_COLOR: Record<string, string> = {
+  water: '#3f9bff', life: '#4fd35a', cold: '#8fe9ff', lightning: '#b08cff', arcane: '#ff6f9f', fire: '#ff9a2e', earth: '#c69a55',
+};
+
 /** The element name for each rune, for its icon's file. */
 export const iconOf = (el: Element): string => el;
 
@@ -50,6 +58,11 @@ const CSS = `
 .cap .c-d, .cap .c-l { opacity: 0; }
 .cap .face { position: absolute; inset: 0; }
 .cap .icon { left: 19px; top: 8px; width: 38px; height: 38px; transition: transform .1s ease-out; filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+/* the next rune coming back, as a colour rising behind the icon: strong on a key you have no rune of, faint on one that isn't full */
+.cap .fill { position: absolute; left: 6px; right: 6px; top: 5px; bottom: 6px; border-radius: 9px; overflow: hidden; display: none; }
+.cap .fill s { position: absolute; inset: 0; background: var(--fill); border-top: 2px solid transparent; opacity: .24; transform: translateY(100%); }
+.cap.none .fill, .cap.part .fill { display: block; }
+.cap.none .fill s { opacity: .55; border-top-color: #fff; }
 .cap .key { position: absolute; right: 4px; top: 3px; width: 19px; height: 19px; border-radius: 5px; background: linear-gradient(#3a2418, #1c0f12); border: 1px solid #c98b3c; box-shadow: 0 1px 2px #000; text-align: center; font: 700 13px/17px 'Palatino Linotype', Georgia, serif; color: #ffe2a0; }
 .cap .pips { position: absolute; left: 0; right: 0; bottom: 7px; height: 12px; display: flex; justify-content: center; gap: 2px; }
 .cap .pip { position: relative; width: 8px; height: 12px; }
@@ -60,10 +73,17 @@ const CSS = `
 .cap.lit .c-n { opacity: 0; } .cap.lit .c-l { opacity: 1; }
 .cap.lit.sigil .c-l { filter: hue-rotate(240deg) saturate(1.25); }
 .cap.locked .face { filter: brightness(.5) saturate(.35); }
-.cap.locked .icon, .cap.locked .pips, .cap.locked .free { display: none; }
+.cap.locked .icon, .cap.locked .pips, .cap.locked .free, .cap.solo .pips { display: none; }
+.cap.none .c-n, .cap.none .c-d { filter: brightness(.55) saturate(.3); }
+.ph.open .cap.feed:not(.dry) .face { filter: drop-shadow(0 0 6px #b45cff); }
+.ph.open .cap.feed .fill s { border-top-color: #e9b8ff; }
+.ph.open .cap.part.feed .fill s { opacity: .5; }
 .cap.dry .face { filter: drop-shadow(0 0 5px #ff3040) brightness(1.1); }
 .cap.spent .icon { transform: translateY(-4px) scale(1.12); }
 .cap.drain .icon { filter: drop-shadow(0 0 5px #ff5a50) brightness(1.2); }
+/* no rune to spend: grey until there is one */
+.cap.none .icon { filter: grayscale(1) brightness(.55); }
+.cap.none.drain .icon { filter: grayscale(1) brightness(.7) drop-shadow(0 0 5px #ff5a50); }
 .cap.fresh .face { animation: ph-fresh .5s steps(2, jump-none) 2; }
 @keyframes ph-fresh { 50% { filter: brightness(1.8) drop-shadow(0 0 8px #fff); } }
 .ph .hint, .ph .toast { position: absolute; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .6px; color: #f3e6cc; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
@@ -79,7 +99,10 @@ const CSS = `
 .slot.held .what { opacity: 1; }
 .slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
 .slot.cool .base { filter: brightness(.8); }
-/* the wards you hold and wear (ward-chips.ts) */
+.slot.timed .lit { -webkit-mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); }
+.slot .x { position: absolute; inset: 12%; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #7e1a2ad0; color: #fff; font: 700 26px/1 Georgia, serif; opacity: 0; }
+.slot.over .x { opacity: 1; }
+/* the wards you hold and wear, and the buffs on you (ward-chips.ts) */
 .wards { position: absolute; height: 44px; transform-origin: 0 100%; }
 .wchip { position: absolute; top: 0; width: 44px; height: 44px; }
 .wchip .face { position: absolute; inset: 0; border-radius: 12px 12px 22px 22px; background: linear-gradient(#3a2432, #1a0d18); border: 2px solid var(--team, #c98b3c); box-shadow: 0 2px 5px #000a; }
@@ -91,9 +114,20 @@ const CSS = `
 .wchip.worn .face { border-radius: 50%; background: var(--fill); }
 .wchip.worn .x { border-radius: 50%; }
 .wchip.worn .hat { right: 12px; bottom: 33px; }
+.wchip.buff .face { inset: 0; border-radius: 50%; border: 0; box-shadow: 0 0 0 1.5px #1a0d18, 0 0 7px 1px #a04cffb0, 0 2px 6px #000c; background: radial-gradient(circle at 50% 35%, #4a2c5e, #1d0f28); }
+.wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rim, #d08cff) var(--p, 100%), #5a4070 var(--p, 100%)); -webkit-mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); }
+.wchip.buff img { top: 9px; }
+.wchip.buff img[src*='b-haste'] { filter: brightness(1.5); }
+.wchip.buff .x { inset: 4px; border-radius: 50%; line-height: 35px; }
+/* (at its foot: the last seconds run round the top) */
+.wchip.buff .hat { right: 27px; bottom: -5px; transform: scale(1.2); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.wchip.buff.last { --rim: #ffd27a; }
+.wchip.buff.last .time { animation: ph-last .5s ease-in-out infinite alternate; }
+@keyframes ph-last { to { filter: brightness(1.5) drop-shadow(0 0 5px #d9a8ff); } }
 .wchip.over .x { opacity: 1; }
-.wards .tip { position: absolute; left: 0; bottom: 50px; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
-.wards .tip.on { display: block; }
+.ph .tip { position: absolute; left: 0; bottom: 50px; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
+.slot ~ .tip { left: auto; right: 24px; bottom: 122px; }
+.ph .tip.on { display: block; }
 /* the banner and the guard chip */
 .banner { position: absolute; width: 380px; height: 61px; transition: opacity .15s; }
 .banner .ttl { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 56px 0 52px; white-space: nowrap; }

@@ -12,7 +12,7 @@ export const LIMITS = {
   seam: 0.06,        // h a hand, foot, head or tip jumps where a loop starts over, beyond its own pace there
   wave: 45,          // degrees a tool longer than `pole` swings about in a walk or run (every one-handed run swings a sword 64, and that passes)
   pole: 0.9,         // h from which a tool is a pole
-  flat: 40,          // degrees between a blade's edge and the way it travels as it hits
+  flat: 30,          // degrees the way a blade travels as it hits leans out of its own plane (turned down: 51; a sickle at 32 looked flat; the most that passes: 27)
   blade: 1.35,       // wide / thin from which a thing counts as a blade, unless its name says it has no edge
   strike: 0.3,       // s from the top of the wind-up to the hit: slower reads as sluggish
   speed: 5,          // h/s the striking end must reach in a blow
@@ -113,8 +113,9 @@ export function measure(tr, { hit = null, loop = isLoop(tr.name), kind = 'act', 
     if (blow && s.speed[top] < L.speed) flag('slow', `The blow tops out at ${s.speed[top].toFixed(1)} h/s: no force in it.`, 1 / s.speed[top]);
     if (blow && (h - w) / F > L.strike) flag('slow', `${((h - w) / F).toFixed(2)} s from the top of the wind-up to the hit: sluggish.`, (h - w) / F);
     if (blow && s.tool && s.tool.flat > L.blade && !EDGELESS.test(s.tool.name)) {
-      const i = Math.max(1, Math.min(top, h)), dir = unit(sub(s.tool.tip[i], s.tool.butt[i])); let v = sub(s.path[i], s.path[i - 1]); const all = len(v); v = sub(v, dir.map((d) => d * dot(v, dir)));
-      const e = angle(v, s.tool.edge[i]), off = len(v) < all / 2 ? 0 : Math.min(e, 180 - e); /* a stab goes along the blade */ if (off) facts.push(`${s.tool.name}'s edge is ${off.toFixed(0)}° off the way it travels at its fastest.`);
+      // how far the way it travels leans out of the blade's own plane: 0 for a cut or a stab, 90 for a slap
+      const i = Math.max(1, Math.min(top, h)), off = Math.abs(90 - angle(sub(s.path[i], s.path[i - 1]), s.tool.thin[i]));
+      facts.push(`${s.tool.name}'s edge is ${off.toFixed(0)}° off the way it travels at its fastest.`);
       if (off > L.flat) flag('flat', `${s.tool.name} hits with its flat side: the edge is ${off.toFixed(0)}° off the way it travels.`, off);
     }
   }

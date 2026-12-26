@@ -87,7 +87,7 @@ async function getLands(w) {
   const { code } = await runScript(w, 'lands', ['scripts/deal-lands.mjs', '--fetch']);
   if (code !== 0) return have ? 'Ready, but the newest random lands could not be fetched, so the ones already here are used.' : 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
   writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: hash(index) }));
-  return same ? null : 'Ready. The random lands come from another version of the game: if one looks wrong, pick a prepared road.';
+  return same ? null : 'Ready. The random lands may come from another version of the game: if one looks wrong, pick a prepared road.';
 }
 
 const answers = (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);

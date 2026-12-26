@@ -319,6 +319,13 @@ describe('recipes', () => {
     }
   });
 
+  test('the end of a held spell is varied and evened like any other sound', () => {
+    const { sink } = online('fire,fire/force', 400);
+    const ends = sink.plays.flatMap((p) => p.layers).filter((l) => l.clip.startsWith('sp-fire-spray-stop-'));
+    expect(ends.length).toBeGreaterThan(0);
+    for (const l of ends) expect(l.lowpass).toBeGreaterThan(0);
+  });
+
   test('a sword is drawn, swung and lands with no rune bell in it', () => {
     const bell = /^(y-sigil|sigil-gong|y-shimmer|y-arcane)/, blade: SpellSound = { els: { sigil: 1 }, shape: 'conjure', lead: 'sigil', form: 'weapon' };
     for (let i = 0; i < 12; i++) {

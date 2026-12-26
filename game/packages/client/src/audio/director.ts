@@ -748,7 +748,7 @@ export class SoundDirector {
       this.sink.stop(id);
       const t = this.tails.get(id), plan = t && !still ? t.plan() : null;
       this.tails.delete(id);
-      if (t && plan && (!this.hearPlan || this.hearPlan(plan))) { this.sink.play(plan, placeAt(t.x, t.y), 1, this.loopTier(id)); this.onPlan?.(plan.name, false); }
+      if (t && plan && (!this.hearPlan || this.hearPlan(plan))) { this.sink.play(vary(plan, this.rand), placeAt(t.x, t.y), 1, this.loopTier(id)); this.onPlan?.(plan.name, false); }
       this.onPlan?.('', true, id);
     }
     for (const { id, want: q } of d.start) {

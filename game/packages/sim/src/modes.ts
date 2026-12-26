@@ -433,7 +433,8 @@ const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
   sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', foes: 'foes', wilds: 'wilds', trip: 'trip', trip2: 'road', trip3: 'road', trip4: 'road', trip5: 'road', trip6: 'road', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
-export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room]];
+/** (A room the build doesn't know is a dealt land: a road.) */
+export const modeOf = (room: Room): Mode => MODES[ROOM_MODE[room] ?? 'road'];
 
 /** Slot zero belongs to the academy until the breach. The standalone gate uses a burning curtain. */
 function raiseDefenceLine(w: World): void {

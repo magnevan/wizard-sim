@@ -1,6 +1,6 @@
 # Builds the game and publishes it to GitHub Pages on every push to main, once the checks pass:
 # the typecheck and tests (check.yml) and the browser determinism check (browser-check.yml).
-# A red check leaves the page on its last good build.
+# A red check leaves the page on its last good build. Beside them it deals the new lands (game/scripts/deal-lands.mjs).
 name: Deploy game to Pages
 
 on:
@@ -25,8 +25,36 @@ jobs:
     uses: ./.github/workflows/check.yml
   browser-check:
     uses: ./.github/workflows/browser-check.yml
+  # New lands for "A road nobody has walked", from seeds never used before. If this fails the game is published all the same,
+  # and that card goes to one of the prepared roads. why: code/2026-12-26-lands-dealt-at-publish
+  lands:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1 pillow==13.0.0
+      - run: npm ci
+      - run: npm run deal:lands -- --count 40 --minutes 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lands
+          path: game/packages/client/public/lands
+          retention-days: 7
   deploy:
-    needs: [check, browser-check]
+    needs: [check, browser-check, lands]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.browser-check.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -43,6 +71,11 @@ jobs:
           cache: npm
           cache-dependency-path: game/package-lock.json
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: lands
+          path: game/packages/client/public/lands
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

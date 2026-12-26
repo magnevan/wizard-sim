@@ -58,6 +58,8 @@ npm run preview        # serve the last build (vite preview)
 npm run artifact       # build + package artifact/ for a claude.ai link
 npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts and rooms/*.gen.ts
+npm run deal:lands -- --count 6   # new lands for "A road nobody has walked" (about 20 s each, needs Python); the publish deals its own
+npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
 npm run content -- list                        # each room: size, hash, rock walls, entities

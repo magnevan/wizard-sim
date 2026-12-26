@@ -49,6 +49,8 @@
     "check:lobby": "npm run build && node scripts/lobby-e2e.mjs",
     "check:net3d": "npm run build && node scripts/net-e2e.mjs --gpu",
     "sync-rules": "node scripts/sync-rules.mjs",
+    "deal:lands": "node scripts/deal-lands.mjs",
+    "fetch:lands": "node scripts/deal-lands.mjs --fetch",
     "content": "node packages/content/src/cli.mjs",
     "content:build": "node packages/content/src/cli.mjs build",
     "content:scene-map": "node packages/content/src/scene-map.mjs",

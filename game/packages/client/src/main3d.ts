@@ -17,7 +17,7 @@
  */
 import { TEAMS } from './art/px';
 import {
-  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
@@ -44,6 +44,8 @@ import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
+import { fetchLand, rollLand } from './lands';
+import { ANY_LAND } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
@@ -60,6 +62,7 @@ import { HelpPanel } from './help-panel';
 import { fxTexReady } from './view3d/fx/tex-ready';
 
 const start = fromLocation(location.search, location.hash);
+useLands((id) => fetchLand(id).then((l) => l.room as RoomDef));
 if (start.ally) seedOpt('ally', '1');
 const hud = document.getElementById('hud')!;
 
@@ -297,6 +300,7 @@ async function boot(): Promise<void> {
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
+    if (s.id === ANY_LAND) { const seq = ++switchSeq; void rollLand().then((l) => { if (seq === switchSeq) switchScenario(l, checkpoint, party); }); return; }
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
     if (!roomLoaded(s.room as Room)) {
       const seq = ++switchSeq;

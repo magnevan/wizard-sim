@@ -10,6 +10,8 @@ prototypes/*/artifact/
 .claude/settings.local.json
 game/artifact/
 game/shots/
+# lands dealt from fresh seeds when the game is published (game/scripts/deal-lands.mjs)
+game/packages/client/public/lands/
 # what the live game master did and what players said to it (game/packages/client/gm/hub.ts)
 game/gm-log/
 docs/personal notes/

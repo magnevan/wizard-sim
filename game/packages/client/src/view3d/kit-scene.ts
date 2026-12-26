@@ -32,6 +32,8 @@ import { buildingsDrawn, landingsOf, useBuildings } from './kit-buildings';
 import { tag, tagKit } from '../census';
 import { nextTask, runSliced, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
+import { fetchLand } from '../lands';
+import { isLand } from '../scenario-list';
 
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
 const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
@@ -85,10 +87,12 @@ export function nearOnly(data: KitData, box: string | null): KitData {
   return { ...data, instances };
 }
 
+/** A room's compiled scene: the build's own, or a dealt land's (lands.ts). */
+const sceneData = (name: string): Promise<KitData> => (isLand(name) ? fetchLand(name).then((l) => l.kit as KitData) : SCENES[name]().then((m) => (m as { default: KitData }).default));
 /** Is there a compiled scene for this room? */
-export const hasScene = (room: string): boolean => Object.prototype.hasOwnProperty.call(SCENES, room);
+export const hasScene = (room: string): boolean => isLand(room) || Object.prototype.hasOwnProperty.call(SCENES, room);
 /** Start a scene's data on its way ahead of its load, which then finds it there. A failure is the load's to report. */
-export function prefetchScene(name: string): void { if (hasScene(name)) SCENES[name]().catch(() => undefined); }
+export function prefetchScene(name: string): void { if (hasScene(name)) sceneData(name).catch(() => undefined); }
 /** The scene a room is drawn on, or undefined (it plays on the scene before). */
 export const sceneOf = (room: string): string | undefined => (hasScene(room) ? room : undefined);
 
@@ -187,8 +191,7 @@ export class KitScene {
     setKitPieces(pieces);
     told.detail('the scene\'s data');
     const stones = loadStones(name);
-    const mod = await SCENES[name]();
-    const data = nearOnly((mod as unknown as { default: KitData }).default, opt('kitnear'));
+    const data = nearOnly(await sceneData(name), opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
       this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });

@@ -24,7 +24,7 @@ AREA, HEIGHT = 25.0, 3.0   # u2 of ground and u high (1 u is 0.6 m): 9 m2, a sma
 TALL = 9.0                 # u: a slim thing this high may be a tower
 BUILDING = re.compile(r'(\w*(house|tower|mill|building)|hut|cottage|barn|inn|tavern|hall|guildhall|chapel|church|cathedral|temple|smithy|stable|granary'
                       r'|(work)?shop|cabin|shack|hovel|dwelling|home|mansion|manor|castle|keep|library|lodge|villa|shed|village|town|hamlet)(s|es)?', re.I)
-FILLER = re.compile(r'(\d+|v\d+|[a-z]|model|picture|sheet|front|final|old|new|big|small|half|png|jpe?g|webp)', re.I)   # words that follow a file's real name
+FILLER = re.compile(r'(\d+|v\d+|[a-z]|model|picture|sheet|front|facade|ruins?|final|old|new|big|small|half|png|jpe?g|webp)', re.I)   # words that follow a file's real name
 HOW = ('Buildings are made with the building system: tools/kit/buildings/<name>.building.json, made in the map editor and placed '
        'as {"kind": "building"} (tools/map-editor/README.md, "Buildings").')
 ASKED = re.compile(r'the user, \d{4}-\d\d-\d\d: ".+"')
@@ -33,7 +33,7 @@ ASKED = re.compile(r'the user, \d{4}-\d\d-\d\d: ".+"')
 def building_word(text):
     """The word that says a name or a description is of a building, or None. What it is comes last in a phrase, so an inn's
     sign, a tower shield and a cart outside a barn are not buildings, and a farmhouse of stone is."""
-    text = re.sub(r'\b(model|picture|painting|sheet|set|row|pair)s? of\b', ' ', text, flags=re.I)
+    text = re.sub(r'\b(model|picture|painting|sheet|set|row|pair|group|cluster|ruin|remain|kind|type)s? of\b', ' ', text, flags=re.I)
     for part in re.split(r'[,;:()]|\band\b', re.sub(r'[-_./\\]', ' ', text)):
         part = re.split(r'\b(?:of|with|in|by|on|at|for|from|to|outside|beside|near|over|under|without|that|which)\b', part)[0]
         words = re.sub(r'(?<=[a-z])\d+\b', '', part).split()

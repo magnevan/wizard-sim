@@ -12,7 +12,7 @@ import { HOW, building } from './guard.mjs';
 const args = process.argv.slice(2);
 const stop = (why) => { console.error(why); process.exit(1); };
 if (!args.length || args.length % 2) stop('usage: node tools/meshy/hand-over.mjs <picture> "<what it shows>" [...]');
-const pairs = args.flatMap((a, i) => (i % 2 ? [] : [{ file: a, shows: args[i + 1].replace(/[.\n"'`]+/g, (m) => (m === "'" ? m : ' ')).trim() }]));
+const pairs = args.flatMap((a, i) => (i % 2 ? [] : [{ file: a, shows: args[i + 1].replace(/[.\s"`]+/g, ' ').trim() }]));
 
 const found = building(pairs.flatMap((p) => [p.shows, basename(p.file)]));
 if (found) stop(`"${found}" is a building. ${HOW}`);
@@ -22,6 +22,7 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdi
 const commit = git('rev-parse', 'HEAD');
 const files = pairs.map((p) => relative(root, resolve(p.file)).replaceAll('\\', '/'));
 for (const f of files) try { git('cat-file', '-e', `${commit}:${f}`); } catch { stop(`${f} isn't in the last commit: commit and push it first`); }
+if (git('status', '--porcelain', '--', ...files)) stop('a picture has changes that are not committed: the page would get the old one');
 if (!git('branch', '-r', '--contains', commit)) stop('push the last commit first: the page fetches the pictures from GitHub');
 
 const shows = `Shows: ${pairs.map((p) => p.shows).join('; ')}.`;
@@ -31,9 +32,10 @@ console.log(`Run in the tab:
 // ${shows}
 const d = new DataTransfer();
 for (const p of ${JSON.stringify(files)}) {
-  const r = await fetch('https://raw.githubusercontent.com/magnevan/wizard-sim/${commit}/' + p);
+  const r = await fetch('https://raw.githubusercontent.com/magnevan/wizard-sim/${commit}/' + encodeURIComponent(p).replaceAll('%2F', '/'));
+  if (!r.ok) throw new Error(p + ': ' + r.status);
   const b = await r.blob();
-  d.items.add(new File([b], p.split('/').pop(), { type: p.endsWith('.png') ? 'image/png' : 'image/jpeg' }));
+  d.items.add(new File([b], p.split('/').pop(), { type: /\\.(png|webp)$/.test(p) ? 'image/' + p.slice(-4).replace('.', '') : 'image/jpeg' }));
 }
 const i = document.querySelector('input[type=file]');
 i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true }));

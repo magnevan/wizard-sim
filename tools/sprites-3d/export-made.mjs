@@ -30,7 +30,7 @@ const WHO = {
   'goblin-drummer': { file: 'drummer', tall: 1.9, moves: { idle: 'look around', drum: 'drum', drummarch: 'drum on the march' } },
   'goblin-boltcart': { file: 'boltcart', tall: 1.9, moves: { idle: 'aim', aim: 'aim', reload: 'reload', attack0: 'shoot' }, attack: [0, 0.1, 0.8] },
   'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
-  'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.6, 1.33] },
+  'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
 };
 
 const KIND = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array };

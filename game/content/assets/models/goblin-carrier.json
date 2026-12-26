@@ -18,7 +18,7 @@
   },
   "attack0": {
    "source": "stone fist",
-   "duration": 1.3
+   "duration": 1.3333
   },
   "ridershoot": {
    "source": "rider shoots",
@@ -37,8 +37,8 @@
   {
    "clip": "attack0",
    "first": 0,
-   "hit": 0.55,
-   "last": 1.3,
+   "hit": 0.6,
+   "last": 1.33,
    "cut": null
   }
  ],

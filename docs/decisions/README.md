@@ -35,6 +35,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Every road has its own cast, hour and finds](design/2026-12-26-every-road-its-own-cast.md) · *proposed*
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
+- 2026-12-26 · [Now and then one thing is heard out in the quiet land](design/2026-12-26-the-land-is-heard.md) · *proposed*
 
 ## Design
 
@@ -298,6 +299,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A wizard's steps sound like the ground they walk on](design/2026-12-26-steps-by-the-ground.md)
 - 2026-12-26 · [The sun cult, the dead, the rope goblin and the fire imp have voices of their own](design/2026-12-26-the-cult-and-the-dead-have-voices.md)
 - 2026-12-26 · [The goblins' floes, the haul road opening and the walk home are heard](design/2026-12-26-the-harbor-and-home-are-heard.md)
+- 2026-12-26 · [Now and then one thing is heard out in the quiet land](design/2026-12-26-the-land-is-heard.md) · *proposed*
 - 2026-12-26 · [The goblins with a job, the camp for the night and the merchant have sounds of their own](design/2026-12-26-the-road-has-sounds.md)
 - 2026-12-25 · [The court's portals rip and snap, the ring lands harder, and the letter rustles](design/2026-12-25-portals-rip-and-letters-rustle.md)
 - 2026-12-24 · [The opening's big things past the harbor have their own sounds](design/2026-12-24-sounds-of-the-second-half.md)

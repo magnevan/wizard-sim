@@ -108,6 +108,15 @@ export const TAKES = {
   'arrow-body': [1.03, 1.11, 1.13, 1.1, 1.03, 0.6],
   'arrow-ground': [1.06, 1.16, 1.03, 0.79, 0.96],
   'arrow-wall': [1.08, 0.87, 1.07, 0.97],
+  'foot-planks': [0.97, 0.92, 0.88, 1.3, 0.82, 1.21, 1.06, 0.85],
+  'land-bough': [0.82, 1.03, 1.16],
+  'land-cricket': [1.2, 1.07, 0.93, 0.81],
+  'land-insect': [0.93, 1.01, 1.06],
+  'land-leaves': [0.94, 1.22, 0.95, 0.9],
+  'land-owl': [1.26, 0.99, 0.74, 1.01],
+  'land-pigeon': [1.03, 0.97],
+  'land-songbird': [0.74, 1.15, 1.16, 1.0, 0.96, 1.39, 0.96, 0.64],
+  'land-woodpecker': [1.06, 1.01, 0.93],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

@@ -15,4 +15,4 @@ topic: Sound
 
 **How.** `composeArrow` in `game/packages/client/src/audio/recipes.ts`; `byArrow` and `watchMissiles` in `director.ts` tell an arrow by its missile type.
 
-**2026-12-26, more takes.** Arrows are shot by the dozen on the generated roads, and all of them landed on three recordings. There are six now for a body, four for stone and timber, and five of their own for an arrow that flies out its range and comes down in grass, earth, leaves or snow, which used to sound like a wall. Made by Astra, let in before the user had heard them ([record](2026-12-26-the-road-has-sounds.md)).
+**2026-12-26, more takes.** Arrows are shot by the dozen on the generated roads, and all of them landed on three recordings. There are six now for a body, four for stone and timber, and five of their own for an arrow that flies out its range and comes down in grass, earth, leaves, snow or a puddle's bottom, which used to sound like a wall. Made by Astra, let in before the user had heard them ([record](2026-12-26-the-road-has-sounds.md)).

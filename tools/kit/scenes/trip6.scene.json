@@ -329,7 +329,7 @@
     {"id": "captives-free-2", "kind": "marker", "at": [202.5, 158.05]},
     {"id": "cage-cart-27", "kind": "vignette", "piece": "dress.cage-cart", "at": [196.28, 154.66], "front": "S", "name": "the cage they came for people with"},
     {"id": "cart-28", "kind": "vignette", "piece": "dress.cart", "at": [204.39, 157.12], "front": "S"},
-    {"id": "blankets-29", "kind": "vignette", "piece": "dress.blankets", "at": [198.82, 155.76], "front": "S"},
+    {"id": "blankets-29", "kind": "vignette", "piece": "dress.blankets", "at": [201.79, 156.27], "front": "S"},
     {"id": "sun-banner-30", "kind": "vignette", "piece": "dress.sun-banner", "at": [206.08, 156.48], "front": "S"},
     {"id": "leaning-stakes-31", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [193.45, 158.31], "turn": 184},
     {"id": "leaning-stakes-32", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [204.26, 161.94], "turn": 29},

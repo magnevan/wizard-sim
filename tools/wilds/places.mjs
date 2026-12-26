@@ -34,7 +34,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
   const say = [];
   /** A wooden hut north of the road, its door to it, at the first of these places with room for one. */
   const hut = (s, name, ...spots) => spots.some(([d, o]) => put('dress.woodland-hut', ...beside(s, d, o), 5.6, { turn: 'S', keep: 0, name }));
-  /** Houses along the road through a place, their doors to it: closest together at its middle, with the square left open. Those south of the road
+  /** Houses along the road through a place, their fronts to it (an inn's has its outside stairs, its door is round the corner): closest together at its middle, with the square left open. Those south of the road
    * stand further off: a roof hides as much ground behind it as it is high. */
   function houses(s, most, kinds, square, extra) {
     let got = 0;
@@ -196,7 +196,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     barricade(s) {
       mark('barricade', ...beside(s, 0, 0));
       // one line of whatever there was, right across the road, with a way through at its middle
-      things(s, [['cart', -1.2, 3.8, 1.3, { turn: 'S' }], ['barrel', -1, 6, 0.7], ['crates', -1.2, 7.6], ['barricade-heap', 0, 13, 1.8], ['crates', -1.2, -3], ['cart', -1.2, -5.4, 1.3, { turn: 'S' }], ['barrel', -1, -7.6, 0.7], ['barricade-heap', 0, -13, 1.8]]);
+      things(s, [['barrel', -1, 5.4, 0.7], ['crates', -1.2, 7.6], ['barricade-heap', 0, 13, 1.8], ['crates', -1.2, -3], ['cart', -4.6, -6, 1.3, { turn: 'S' }], ['barrel', -1, -7.6, 0.7], ['barricade-heap', 0, -13, 1.8]]);
       for (const q of [1, -1]) fence('barricade', [1.9, 4.2, 6.6, 9, 11].map((o, n) => beside(s, 0.4 + (n % 2) * 0.4, o * q)), 'the barricade right across the road', 1.5);
       things(s, [[2.8, 5], [2.4, 10], [2.8, -5], [2.4, -9.6]].map(([d, o]) => ['leaning-stakes', d, o, 0.6]));
       fire(s, -7, 4.8);
@@ -220,7 +220,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
       mark('captives', s.x, s.y);
       bare(s, 11, [-4, 11], [4, 11]);
       marks(s, 'captives-guard', [[-9, 11], [9, 11]]); marks(s, 'captives', [[0, 6.6], [-5, 8.6], [5, 8.4], [0, 14.6]]); marks(s, 'captives-free', [[-3, 11.4], [0, 10.6], [3, 11.6]], 0.7);
-      things(s, [['cage-cart', -6.4, 14.8, 2.4, { turn: 'S', name: 'the cage they came for people with' }], ['cart', 6.6, 15, 1.4], ['blankets', -1.6, 13.6, 0.8], ['cult-tent', 12, 16.4, 2.6, { turn: 'S' }], ['sun-banner', 8.6, 18, 0.6, { turn: 'S' }], ['leaning-stakes', -10.6, 7, 0.6], ['leaning-stakes', 10.6, 7, 0.6]]);
+      things(s, [['cage-cart', -6.4, 14.8, 2.4, { turn: 'S', name: 'the cage they came for people with' }], ['cart', 6.6, 15, 1.4], ['blankets', 2.4, 14.4, 0.8], ['cult-tent', 12, 16.4, 2.6, { turn: 'S' }], ['sun-banner', 8.6, 18, 0.6, { turn: 'S' }], ['leaning-stakes', -10.6, 7, 0.6], ['leaning-stakes', 10.6, 7, 0.6]]);
     },
     barrow(s) {
       mark('barrow', s.x, s.y);
@@ -263,7 +263,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
       for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [5, 8, 'dress.lamplighter-ladder'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
-      for (const [piece, d, o] of [['dead-lanterns', -4, -7], ['great-lantern', 18, 7], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
+      for (const [piece, d, o] of [['dead-lanterns', -4, -7], ['great-lantern', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
       say.push(`${inTown} houses in the town`);
       trodden([beside(town, -12, 3), beside(town, 12, 3)], 11);
     },
@@ -285,7 +285,7 @@ export function lay({ glades, dice, road, camp, spots, spot, hub, own, gates, tr
     for (let d = -44, got = 0; d < 0 && got < 3; d += 2) if (put('dress.lamp-post', ...beside(hub, d, -5.4), 0.8, { keep: 1 })) { got++; d += 8; }
     for (const [piece, d, o, r] of [['signpost', -30, 5, 0.7], ['feast-table', 3, 9, 2], ['feast-table', -20, 9.6, 2]]) nearby(piece, beside(hub, d, o), r);
     // what they grow, fenced towards the road, beside the farmhouses
-    for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y, 0.5, { keep: 0, turn: 'S' }); }
+    for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y * Math.sign(o), 0.5, { keep: 0, turn: 'S' }); }
     // whoever comes later comes from outside, by the ways there are
     let from = 0;
     for (let a = 0.4; a < 40 && from < 3; a += 2.1) { const p = ring(hub, a, hub.r - 8 - (Math.floor(a / 6.3) % 6) * 5); if (clear(...p, 1.4) && even(...p, 1.4)) mark(`raid-from-${from++}`, ...p); }

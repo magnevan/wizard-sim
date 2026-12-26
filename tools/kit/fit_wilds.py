@@ -2,8 +2,9 @@
 
 The sources are small models cut from Meshy sheets (2026-12-26; those that aren't in the folder are left as they are), each a unit or two large and off its sheet's
 middle. Each is turned, scaled to its size in the game (u; 1 u is 0.6 m), centred, and set with its foot on the ground;
-its front looks toward +z. Plain numpy, no Blender: only positions and normals change, the textures are left as they come.
+its front looks toward +z. Plain numpy, no Blender: positions and normals change, the textures only where LIGHTER says so.
 """
+import io
 import json
 import math
 import os
@@ -11,6 +12,7 @@ import struct
 import sys
 
 import numpy as np
+from PIL import Image
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'content', 'generated', 'meshy', 'kit')
 # name in the kit: (source, turn about the upright in degrees, the measure that is given ('y' height, 'x' width), u)
@@ -31,6 +33,8 @@ FIT = {
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
 }
 ON_FOOT = {'lamp-post', 'iron-street-lamp', 'green-lamp'}   # set with the foot of its post on the middle, not its whole width
+THIN = {'lamp-post': 0.8}   # drawn slimmer than it came, by this much across
+LIGHTER = {'townhouse': 0.68, 'woodland-hut': 0.72}   # its painted darks lifted (a gamma): the shaded side of a dark roof is black at dusk
 BAR = 9.0   # u: the toll bar's length, its plain wood drawn out, the stone at its end left as it is
 
 
@@ -61,6 +65,24 @@ def column(j, bn, a):
     return np.ndarray((acc['count'], 3), '<f4', bn, o, (st, 4))
 
 
+def lighter(j, bn, gamma):
+    """The model's bytes with its colour picture's darks lifted."""
+    tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
+    v = j['bufferViews'][j['images'][j['textures'][tex]['source']]['bufferView']]
+    at, old = v.get('byteOffset', 0), v['byteLength']
+    im = Image.open(io.BytesIO(bytes(bn[at:at + old]))).convert('RGB').point([round(255 * (c / 255) ** gamma) for c in range(256)] * 3)
+    out = io.BytesIO()
+    im.save(out, 'JPEG', quality=90)
+    new = out.getvalue()
+    room = len(new) + -len(new) % 4 - (old + -old % 4)
+    for w in j['bufferViews']:
+        if w.get('byteOffset', 0) > at: w['byteOffset'] += room
+    end = at + old + -old % 4
+    v['byteLength'] = len(new)
+    j['buffers'][0]['byteLength'] = len(bn) + room
+    return bn[:at] + new + b'\0' * (-len(new) % 4) + bn[end:]
+
+
 def fit(name, src):
     source, deg, measure, size = FIT[name]
     j, bn = read(os.path.join(src, source + '.glb'))
@@ -86,6 +108,7 @@ def fit(name, src):
         keep = 0.5 * long
         x = np.where(x > keep, keep + (x - keep) * (BAR - keep) / (long - keep), x)
         p[:, 0] = x
+    p[:, [0, 2]] *= THIN.get(name, 1)
     lo, hi = p.min(0), p.max(0)
     if name in ON_FOOT: foot = p[p[:, 1] < lo[1] + 0.4]; lo, hi = np.array([*foot.min(0)[:1], lo[1], foot.min(0)[2]]), np.array([foot.max(0)[0], hi[1], foot.max(0)[2]])
     p -= [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
@@ -95,6 +118,7 @@ def fit(name, src):
     acc['min'], acc['max'] = [float(v) for v in pos.min(0)], [float(v) for v in pos.max(0)]
     for k in ('rotation', 'scale', 'translation', 'matrix'): node.pop(k, None)
     node['name'] = name
+    if name in LIGHTER: bn = lighter(j, bn, LIGHTER[name])
     write(os.path.join(OUT, name + '.glb'), j, bn)
     print(f'{name}: {np.ptp(pos, axis=0).round(2).tolist()} u')
 

@@ -565,6 +565,18 @@
     {"id": "steam-puff-1", "src": "made/steam-puff-1.ogg"},
     {"id": "steam-puff-2", "src": "made/steam-puff-2.ogg"},
     {"id": "steam-puff-3", "src": "made/steam-puff-3.ogg"},
-    {"id": "steam-puff-4", "src": "made/steam-puff-4.ogg"}
+    {"id": "steam-puff-4", "src": "made/steam-puff-4.ogg"},
+    {"id": "arrow-body-3", "src": "made/arrow-body-3.ogg"},
+    {"id": "arrow-body-4", "src": "made/arrow-body-4.ogg"},
+    {"id": "arrow-body-5", "src": "made/arrow-body-5.ogg"},
+    {"id": "arrow-body-6", "src": "made/arrow-body-6.ogg"},
+    {"id": "arrow-ground-1", "src": "made/arrow-ground-1.ogg"},
+    {"id": "arrow-ground-2", "src": "made/arrow-ground-2.ogg"},
+    {"id": "arrow-ground-3", "src": "made/arrow-ground-3.ogg"},
+    {"id": "arrow-ground-4", "src": "made/arrow-ground-4.ogg"},
+    {"id": "arrow-ground-5", "src": "made/arrow-ground-5.ogg"},
+    {"id": "arrow-wall-2", "src": "made/arrow-wall-2.ogg"},
+    {"id": "arrow-wall-3", "src": "made/arrow-wall-3.ogg"},
+    {"id": "arrow-wall-4", "src": "made/arrow-wall-4.ogg"}
   ]
 }

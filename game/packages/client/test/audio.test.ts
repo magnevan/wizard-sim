@@ -208,7 +208,7 @@ function everyPlan(): Plan[] {
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
     for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r), composeDeath(k, null, r), composeHit(null, 8, r, true, false, k));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeVineHit(null, 8, true, r), composeVineHit('fire', 8, false, r), composeVineBreak(r), composeArrow(true, r), composeArrow(false), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), ...ENEMY_KINDS.map((k) => composeFootstep(r, k)), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
+    out.push(composeVineHit(null, 8, true, r), composeVineHit('fire', 8, false, r), composeVineBreak(r), composeArrow('body', r), composeArrow('ground', r), composeArrow('wall', r), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), ...ENEMY_KINDS.map((k) => composeFootstep(r, k)), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
     out.push(composeHammerRise(), composeHammerBlow(r), composeBoltWarning(), composeBolt('wet', r), composeBolt('dry', r), composeBolt('sea', r), composeCrystalWild(r), composeCrystalFalter(), composeWagonHeave(r), composeWagonRoll(0, r), composeWagonCrash(r), composeRingGrind(r), composeRingLand(), composePortalRip(), composePortalSnap(r), composeLetterLift(), composeLetterOpen(), composeLanternHome());
     out.push(composeCrystalFlash(), composeRingClang(1), composeRingClang(2), composeRingClang(3, true), composeGateOpen(), composeDoorsShut(), composeWave(r), composeLampOut(r), composeSoldiers(), composePaneHit(r), composePaneBurst(), composePaneUp(), composeFloeGrind(), composeFloeSinks(), composeRoadOpens(), composeEvening(r), composeCheer(), composeCheerAfter(), composeRainStop());
     for (const el of ['fire', 'cold', 'life', 'shield'] as const) out.push(composeCaster(el));
@@ -427,13 +427,14 @@ describe('recipes', () => {
   });
 
   test("an archer's arrow lands as an arrow, in a body or on the ground, with none of Arcane's sounds", () => {
-    const shoot = (x: number, turned = false) => {
+    const shoot = (x: number, turned = false, life = 40) => {
       loadRoom('sanctum');
       const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), sink = new FakeSink(), dir = new SoundDirector(sink, seeded(5));
+      dir.underfoot = () => 'grass';
       w.bodies.x[0] = x; w.bodies.y[0] = 3;
       looseArrow(w, spawnEnemy(w, ARCH.caster, 0, -3, {}), 0, 1, 20);
       const j = w.missiles.alive.indexOf(1);
-      w.missiles.life[j] = 40;
+      w.missiles.life[j] = life;
       for (let t = 0; t < 200 && w.missiles.alive[j]; t++) { if (turned && t === 5) w.missiles.lastHit[j] = 0; step(w, [NO_INPUT]); dir.afterStep(w, () => true); dir.frame(w, ear, t / 60); }
       // the spent slot still names whom it hit: a later Arcane hit by the same body isn't an arrow
       const before = sink.plays.length;
@@ -442,13 +443,14 @@ describe('recipes', () => {
       expect(sink.plays.slice(before).map((p) => p.name)).toContain('hit:arcane');
       return { plays: sink.plays.slice(0, before), live: sink.live };
     };
-    const body = shoot(0), wall = shoot(6), mirrored = shoot(6, true);
+    const body = shoot(0), ground = shoot(6), mirrored = shoot(6, true), wall = shoot(6, false, 4000);
     const arrows = (s: { plays: Plan[] }) => s.plays.flatMap(clipsOf).filter((c) => c.startsWith('arrow-'));
-    expect(arrows(body)).toHaveLength(1);
     expect(arrows(body)[0]).toMatch(/^arrow-body-/);
-    expect(arrows(wall)).toEqual(['arrow-wall-1']);
-    expect(arrows(mirrored), 'one a Mirror turned still lands').toEqual(['arrow-wall-1']);
-    for (const s of [body, wall]) expect([...s.plays, ...s.live.values()].flatMap(clipsOf).filter((c) => c.startsWith('y-plasma'))).toEqual([]);
+    for (const s of [body, ground, mirrored, wall]) expect(arrows(s)).toHaveLength(1);
+    expect(arrows(ground)[0], 'its range flown out over grass').toMatch(/^arrow-ground-/);
+    expect(arrows(mirrored)[0], 'one a Mirror turned still lands').toMatch(/^arrow-ground-/);
+    expect(arrows(wall)[0], 'stopped by a wall, with grass at its foot').toMatch(/^arrow-wall-/);
+    for (const s of [body, ground, wall]) expect([...s.plays, ...s.live.values()].flatMap(clipsOf).filter((c) => c.startsWith('y-plasma'))).toEqual([]);
   });
 
   test('a plant is chopped and breaks, with no punch and no cry', () => {

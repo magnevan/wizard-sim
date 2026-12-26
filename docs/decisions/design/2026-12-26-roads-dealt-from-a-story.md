@@ -13,7 +13,7 @@ What waits on each road isn't told here, because Magne wants to be surprised. It
 - **Some fights are on a slope**, with those above you shooting down.
 - **There is a way round.** Each road has a track across its big bend, with a place of its own on it.
 - **You may have friends there.** At some places soldiers fight beside you, or people come out when it is over.
-- **The road is a country road**, after the art direction's painting: brown earth worn into the meadow with a soft edge, two wheel ruts and grass holding on between them, in a drier meadow with fewer flowers than the academy's lawn (`grCountry` in `kit-ground.ts`; only scenes with a rut marked `lawn` have it).
+- **The road is a country road**, after the art direction's painting: brown earth worn into the meadow with a soft edge, two wheel ruts and grass holding on between them, in an open meadow that lies in straw-coloured and olive patches, without the academy lawn's flowers and leaf shade; low steps in the land are grassy banks (`grCountry` in `kit-ground.ts`; only scenes with a rut marked `lawn` have it).
 
 The menu and the checkpoints don't name what waits on the three new roads.
 
@@ -22,6 +22,6 @@ Places and who is at them: `STOPS` in `game/packages/sim/src/trip-stops.ts`. Sto
 **Why.** Magne, 2026-12-25: "there's very clearly a small fixed number of set pieces that can appear so there isn't much wonder to discover"; after playing the first road, "everyone is kind of doing the same thing" and "no sense of waves or re-enforcements"; and that each land should start from one thing that went wrong. Breadth comes before depth, so each place is simple and there are many.
 
 **Open.**
-- The look. No region is settled. Trees, houses, tents and fences are what the game already has, until the art direction has its own.
+- The look. No region is settled. The goblins' and the cult's tents, the headstones and open graves, the banner, the tripod and the toll bar are the art direction's first models for these roads (2026-12-26); the user hasn't judged them. Trees, houses and fences are still what the game already has.
 - How strong the enemies should be for the wizard who comes: that waits for how wizards grow.
 - Only test wizards have walked the new roads. They say that a road can be finished, not that it is fun.

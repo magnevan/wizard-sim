@@ -108,6 +108,8 @@ export const MOOD = {
   level: 1, lampK: 1, carryK: 1,
   /** The moon's shadows drawn at all. */
   shadows: true,
+  /** How much of the shade of trees out of view (Mood.dapple's drift) falls here: open country has few of them. */
+  drift: 1,
 };
 
 /** Uniforms every lit material may read. mdPlant: the light plants take from sun and sky, as a share of day's. */
@@ -341,7 +343,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   MOOD_U.mdSun.value.w = m.glitter ?? 0;
   MOOD_U.mdSunSet.value.fromArray(m.sunAt).normalize();
   MOOD_U.mdShade.value.set(m.dapple?.k ?? 0, m.contact ?? 0, m.dapple?.size ?? 1, m.dapple?.core ?? 0);
-  const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value.set(dp?.pave ?? 1, dp?.canopy ? 1 : 0, optNum('drift', dp?.drift ?? 0)); MOOD_U.mdUpright.value = m.uprightShade ?? 0;
+  const dp = m.dapple; MOOD_U.mdDapple.value.set(dp?.streak ?? 1, dp?.pools ?? 0, dp?.cover ?? 0, dp?.width ?? 1); MOOD_U.mdDapPave.value.set(dp?.pave ?? 1, dp?.canopy ? 1 : 0, optNum('drift', (dp?.drift ?? 0) * MOOD.drift)); MOOD_U.mdUpright.value = m.uprightShade ?? 0;
   st.sun.castShadow = m.shadow > 0 && (m === day || MOOD.shadows);
   st.sun.shadow.intensity = 1 - (m.shadowLift ?? 0);
   const shc = st.sun.shadow.camera; MOOD_U.mdSoft.value.set((m.softShadow ?? 0) / (shc.right - shc.left), 1 / (shc.far - shc.near)); MOOD_U.mdFill.value = m.shadeFill ?? 0; MOOD_U.mdSunK.value = 1;

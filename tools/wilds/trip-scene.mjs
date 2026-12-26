@@ -173,9 +173,11 @@ const flights = [];
   // the flight's head: the upper side is flat ground, the ramp lies on the lower
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2);
   for (let k = 0; k < N; k++) {
-    const u = ((r.alongX ? X(k) : Y(k)) - edge) * down, v = Math.abs(r.alongX ? Y(k) - r.y : X(k) - r.x);
-    // (the shelf's edge runs on in line with the head as far as you walk, or a dead-end trench is left beside the ramp)
-    if (v > 9 && v < 24 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
+    const u = ((r.alongX ? X(k) : Y(k)) - edge) * down, across = r.alongX ? Y(k) - r.y : X(k) - r.x, v = Math.abs(across);
+    // (the shelf's edge runs on from the head, or a dead-end trench is left beside the ramp; it bends as it leaves the road, so no
+    // ruler-straight step crosses the view)
+    const bend = clamp((v - 9) / 7, 0, 1) * (5 * Math.sin(across * 0.24 + n * 2.1) + 2 * Math.sin(across * 0.61 + n));
+    if (v > 9 && v < 24 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)
@@ -259,7 +261,7 @@ const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
-const say = lay({ road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden });
+const say = lay({ road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];
@@ -285,7 +287,7 @@ for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push(
 objects.push(...flights);
 {
   const line = (id, pts, w, name) => objects.push({ id, kind: 'wear', name, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
-  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 5.2, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.3, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
+  for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 7, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }
   for (let i = 0, n = 0; i < track.length - 1; i += 60) line(`track-${n++}`, track.slice(i, i + 62), 1.9, 'the track');
   worn.forEach(([pts, w, name], n) => objects.push({ id: `worn-${n}`, kind: 'wear', name, w, pts: pts.map((p) => at(...p)) }));
 }

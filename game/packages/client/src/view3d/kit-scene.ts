@@ -248,7 +248,7 @@ export class KitScene {
       if (o.userData.floor) { this.walkable.push(o); continue; }
       // a run of steps drawn whole (world/kit-steps.ts): stood on like a flight, never in the way
       if (o.userData.walk) { this.walkable.push(o); this.walkPieces.push({ obj: o, box: new THREE.Box3().setFromObject(o) }); continue; }
-      if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh)
+      if (o.userData.noFade) continue;   // drawn flat on the ground over the whole scene (the glyph paths' one mesh), or the ground's own banks
       const inst = typeof o.userData.inst === 'number' ? this.data.instances[o.userData.inst] : undefined;
       if (inst && /^setpiece\.tree-/.test(inst.p)) this.canopies.push(o);
       if (o.userData.well) this.wells.push(o.userData.well as BatteryWell);

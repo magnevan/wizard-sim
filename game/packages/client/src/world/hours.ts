@@ -118,7 +118,7 @@ export function setHour(hour: number, st: MoodStage, grade: boolean): Mood {
   MOOD_U.mdSunK.value = Math.min(1, m.sun / LEAST_SUN);
   MOOD_U.mdShade.value.x = dp.k; MOOD_U.mdShade.value.w = dp.core!;
   MOOD_U.mdDapple.value.set(dp.streak!, dp.pools!, dp.cover!, dp.width!);
-  MOOD_U.mdDapPave.value.x = dp.pave!; MOOD_U.mdDapPave.value.z = optNum('drift', dp.drift!);
+  MOOD_U.mdDapPave.value.x = dp.pave!; MOOD_U.mdDapPave.value.z = optNum('drift', dp.drift! * MOOD.drift);
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds; WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
   plantLight(m, lv, MOOD_U.mdPlant.value);
   setWaterColours(m.water);

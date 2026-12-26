@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
-import { HEIGHT_PARS, HEIGHT_U, MOOD_U, moodLit, moodLitAs } from './mood';
+import { HEIGHT_PARS, HEIGHT_U, MOOD, MOOD_U, moodLit, moodLitAs } from './mood';
 import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
@@ -648,9 +648,11 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   });
   // a country road's ruts in the lawn: how deep in one each cell is (B), and the grassy ridge between them (A, 1 where there is none)
   const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6);
-  GROUND_U.grCountry.value = country.length ? 1 : 0;
-  for (const it of country) {
-    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0];
+  GROUND_U.grCountry.value = country.length ? 1 : 0; MOOD.drift = country.length ? 0.15 : 1;
+  const ends = country.map((it) => [it.pts![0], it.pts![it.pts!.length - 1]]), apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const [n, it] of country.entries()) {
+    // (a road is laid in several lines: where one meets the next, the pair runs on)
+    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !ends.some((o, m) => m !== n && o.some((e) => apart(e, ends[n][k]) < 6)));
     for (let s = 0; s + 1 < mid.length; s++) {
       const a = mid[s], b = mid[s + 1], reach = g / 2 + 1.2;
       const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
@@ -659,7 +661,9 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
         const q = j * nx + i, d = segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b);
         // (from the middle line's nearest point: its other stretches lie a rut's breadth away too)
         if (d >= dMid[q]) continue;
-        dMid[q] = d; rutIn[q] = 1 - smooth(0.15, 0.75, Math.abs(d - g / 2)); ridge[q] = 1 - smooth(0.25, 0.85, d);
+        // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
+        const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, on = Math.min(1, ...stops.map((e) => smooth(g, g + 5, apart([x, y], e))));
+        dMid[q] = d; rutIn[q] = on * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2))); ridge[q] = on * (1 - smooth(0.05, 0.7, d));
       }
     }
   }
@@ -1245,7 +1249,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float wn = max(s.r, dt.a * 0.92) + edgeN;
   // a country road: two ruts, and grass holding on between them, here and there worn through
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(p, 2.0).ba : vec2(0.0, 1.0);
-  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.65 + 0.6 * lwN(p * 0.35 + 61.0));
+  wn -= (1.0 - rut.y) * (1.0 - rut.x) * (0.45 + 0.8 * lwN(p * 0.35 + 61.0));
   float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
@@ -1303,7 +1307,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     #ifdef GR_NO_FLOWERS
     open = 0.0;
     #endif
-    vec4 fw = grFlowers(p, 0.45, 0.3, (drift * 0.5 + 0.022) * open * (1.0 - 0.75 * grCountry), wc, 23.0);
+    vec4 fw = grFlowers(p, 0.45, 0.3, (grCountry > 0.5 ? max(0.0, drift * 0.12 - 0.02) : drift * 0.5 + 0.022) * open, wc, 23.0);
     vec4 fs = grOn > 0.5 ? grSpillAt(p) : vec4(0.0);
     vec4 sp = grFlowers(p, 0.3, 0.3, fs.r * 0.35 * (1.0 - bare) * GR_SPILL, grFlwPal[int(fs.g * 7.0 + 0.5)], 37.0);
     // grass in front of the blossoms in longer grass, so they read as in it, not stuck on it
@@ -1342,7 +1346,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     earth = mix(earth, mix(vec3(0.6, 0.58, 0.54), vec3(0.66, 0.56, 0.44), lwH(floor(p / 0.85) + 43.0)) * (0.7 + 0.3 * lwH(floor(p / 0.85) + 41.0)) * rk.z, rk.y);
   }
   // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
-  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(0.95, 0.36, rut.x * (1.0 - 0.3 * lwN(p * 1.7 + 11.0)));
+  if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(0.72, 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
@@ -1351,9 +1355,21 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   if (canopy > 0.01) { vec4 lv = grLeaves(p, canopy * (0.65 + 0.35 * bare)); c = mix(c, lv.rgb, lv.a); }
   #endif
+  // a country meadow lies in big calm patches, straw-coloured where it is dry and olive in the hollows
+  if (grCountry > 0.5) {
+    float dry = smoothstep(0.49, 0.78, lwN(p * vec2(0.1, 0.2) + 87.0) * 0.65 + lwN(p * vec2(0.22, 0.44) + 5.0) * 0.35);
+    vec3 plain = vec3(dot(c, vec3(0.3, 0.59, 0.11)));
+    #ifdef GR_CARD
+    float straw = 0.0;   // (a tuft on trodden earth is dry grass too)
+    dry = max(dry, 0.8 * bare);
+    #else
+    float straw = bare;
+    #endif
+    c = mix(c, mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry), 0.85 * (1.0 - straw));
+  }
   // a mood's lusher grass: a deep, saturated green (less red and far less blue, so a warm sun reads yellow-green and the
   // cool leaf shade blue-green, not olive), the bare earth left alone
-  float lush_ = grLush * (1.0 - 0.6 * grCountry);
+  float lush_ = grLush * (1.0 - 0.8 * grCountry);
   if (lush_ > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * lush_) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), lush_);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
   // contact shade at the foot of what stands on the lawn
@@ -1414,6 +1430,8 @@ export function softLawnShadow(sh: { fragmentShader: string; uniforms: Record<st
 // edge, never as a spot. Open lawn gets none: there the painted ground is enough.
 // ---------------------------------------------------------------------------------------------------------------
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+/** Smooth noise over the ground, 0 to 1. */
+export const softNoise = (x: number, y: number) => vnoise(x, y);
 const vnoise = (x: number, y: number) => {
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
@@ -1479,7 +1497,9 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         // the lawn's colour at its root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
         // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
         vec3 g; vec2 mgUv = grBkUv(vMgRoot); vec4 mgX = mgUv.x >= 0.0 ? grBkAuxAt(mgUv) : vec4(0.0);
-        if (mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
+        // (out in the country tufts stand on trodden earth too, whose colour isn't theirs)
+        bool onEarth = grCountry > 0.5 && grOn > 0.5 && max(grBand(vMgRoot, 0.0).r, grBand(vMgRoot, 1.0).a) > 0.25;
+        if (!onEarth && mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
           g = grBkColAt(mgUv).rgb / max(mgX.r * 2.0, 0.3) * 0.97;
           g += grSheen * vec3(0.1, 0.085, 0.025) * mgX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vMgRoot, grTime));
         } else g = groundLawn(grLawn, grLawnS, vMgRoot);
@@ -1580,7 +1600,8 @@ export function marginGrass(): THREE.Group | null {
     // a cliff's lip: a thick fringe of long grass rooted at the edge and leaning out over it, so the top's line is broken
     const lip = F.lawn[q] ? lipOut(i, j, q) : null;
     if (lip) {
-      if (hash(jx * 2.9, jy * 1.9) < 0.2) continue;
+      // (a country's low steps run down in a bank, kit-meadow-bank.ts: only a tuft here and there breaks its brim)
+      if (hash(jx * 2.9, jy * 1.9) < (GROUND_U.grCountry.value ? 1.3 - vnoise(jx * 0.3 + 9, jy * 0.3) : 0.2)) continue;
       const w = 0.6 + 0.35 * hash(jx, jy + 9.0), h = w * (0.85 + 0.35 * hash(jx + 4.0, jy));
       const sp = 2 * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
       roots.push(jx + lip[0] * LIP_OUT, F.top[q] * UPM, jy + lip[1] * LIP_OUT);

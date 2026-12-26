@@ -5,7 +5,7 @@ topic: Spell grammar and elements
 ---
 # A charge held full settles, and stays alive
 
-**Decision.** An Arcane nova or burst held past full no longer stands still. The streaks already on their way fly on into the staff and no new ones come. The runes slow within half a second from their rush to an easy drift round the wizard, a little further out, each on its own part of the circle. Their light and the glow at the staff breathe. The gauge turns white, as it was drawn to but never did, being held just short of full. It goes on for as long as the button is held.
+**Decision.** An Arcane nova or burst held past full no longer stands still. The streaks already on their way fly on into the staff and no new ones come. The runes slow within half a second from their rush to an easy drift round the wizard, a little further out, each on its own part of the circle. Their light and the glow at the staff breathe. The gauge turns white, as it was drawn to but never did, being held just short of full. It goes on for as long as the button is held, also when a rune comes back and the charge has more to fill: only the gauge drops back and fills again.
 
 **Why.** The user, playing: "if you're sitting on a fully wound up arcane burst, the visual looks weird, because the streaks that move when you are charging up just sit there frozen in the air". Settling also says "ready": rushing in means still filling, a calm drift means full. The user asked for the freeze to go; this motion is our answer to it, and theirs to change.
 

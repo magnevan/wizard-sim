@@ -33,7 +33,7 @@ const STATUS: Readonly<Record<string, HowLine>> = {
 const status = (e: string): HowLine[] => (STATUS[e] ? [STATUS[e]] : []);
 /** A ring's or a burst's number; a charged Arcane one's is its own. */
 const close = (e: string, burst: boolean): string => (e === 'arcane' ? ` × {shapes.arcaneFull}${burst ? ' × {shapes.arcaneBurst}' : ''}` : burst ? ' × {shapes.burstPower}' : ' × {shapes.ringPower}');
-const HELD: HowLine = ['Cost', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune.'];
+const HELD: HowLine = ['Cost', 'Free for {rhythm.naturalChannel} s (let go sooner and the unused share comes back, all but {rhythm.channelLeast}), then {rhythm.upkeep} runes a second per rune.'];
 /** Ice and Steam are two runes each. */
 const held = (s: Spell): HowLine => ((s.els as readonly string[]).some((e) => e === 'ice' || e === 'steam') ? [HELD[0], `${HELD[1].slice(0, -1)}; Ice and Steam count twice.`] : HELD);
 const CHARGED: HowLine = ['Charge', '{charge.fullSec} s × √runes. A tap hits at × {shapes.rockTap} and spends {charge.minShare} of the runes.'];
@@ -119,7 +119,7 @@ function shield(s: Spell): HowLine[] {
     const upkeep = `{structures.idleDrain} × {structures.wardDrainMult} Concentration a second${has('life') ? ' per Life rune' : ''}`;
     if (!els.length) return [['Block', '{structures.wardSoftens} of all damage and effects but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked. Cold and Water runes count as {casting.wardRune} damage.`]];
     if (els.every((e) => e === 'life')) return [...more, ['Cost', `${upkeep}.`]];
-    return [...more, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage.`]];
+    return [...more, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage. {casting.wardClears} more if raising it dries, douses or thaws the wearer.`]];
   }
   if (has('earth')) {
     const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];
@@ -310,7 +310,7 @@ export function howOf(s: Subject): readonly HowLine[] {
 /** The same for a page of knobs (a tuning group). */
 export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   Runes: [['Regen', '{runes.regen} runes a second in total, split between the pools that aren\'t full. An empty pool takes {runes.emptyShare} shares.']],
-  'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s, then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill a rock, {charge.arcaneSec} s for an Arcane ring or burst.']],
+  'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s (let go sooner and the unused share comes back, all but {rhythm.channelLeast}), then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill a rock, {charge.arcaneSec} s for an Arcane ring or burst.']],
   'Damage & healing': [
     ['Full hit', 'What a spell\'s runes deal at base strength. Every spell multiplies it by its own power; held spells deal it per second.'],
     ['Extra runes', 'More of the lead element: + {combat.formScaling} each. A mixed-in element: a whole rune each.'],

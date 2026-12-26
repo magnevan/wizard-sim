@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, imbueReach, imbueStretch, queueOf, ringRadius, specOf, type World } from '@wizard-sim/sim';
+import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, heldQueue, imbueReach, imbueStretch, ringRadius, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -648,6 +648,8 @@ interface Wave {
   hold?: number; charge?: number;
   /** The button is still down: the charge is drawn on past `hold`, held full. */
   held?: boolean;
+  /** How full the gauge is, where that isn't the charge's own share: a rune came back while it was held full. */
+  gauge?: number;
   /** A dispel: who cast it from where, and what it found (sim EV.dispel). `rec` is whoever it landed on, `rec.tick` when the spark gets there. */
   dispel?: { src: number; sx: number; sy: number; found: number; el: number };
   /** A nova or burst carrying an element: which (its glyph circle, its colours); the element's own ring or burst is the blast. */
@@ -811,7 +813,7 @@ class Slot {
     // the gauge: the caster's alone, on the floor's near half, filling as far as the charge will go
     this.circle.mesh.visible = mine;
     this.D.uC.value.set(cx, cy); this.D.uR.value = 1.0; this.D.uPrev.value = 0; this.D.uPrev2.value = 0; this.D.uShock.value = 0; this.D.uFade.value = Math.min(1, age / 0.08);
-    this.D.uGauge.value = 1; this.D.uFill.value = L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
+    this.D.uGauge.value = 1; this.D.uFill.value = w.gauge ?? L; this.D.uFlash.value = 0; this.D.uCore.value = 0;
     this.shell.mesh.visible = false;
     // a carried nova's glyph circle: at its full size from the start (it never grows), igniting from the centre out as
     // the charge begins, brightening with it; its clock is time from the release (negative now), so it runs on unbroken
@@ -871,9 +873,9 @@ export class ArcaneNovas {
   /** How full each nova was charged when it went off (by its record's tick and caster; the sim's `castCharge`). */
   private charges = new Map<string, number>();
   /** The bursts and novas being charged right now, drawn live from the sim's hold (`seats.chargeT`). */
-  private charging: { who: number; start: number; full: number; x: number; y: number; r: number; face: number; ring: boolean }[] = [];
-  /** The tick each seat's charge began: `chargeT` stops counting when it's full, and the hold has to go on moving. */
-  private readonly chargeStart = new Map<number, number>();
+  private charging: { who: number; start: number; full: number; gauge?: number; x: number; y: number; r: number; face: number; ring: boolean }[] = [];
+  /** The tick each seat's charge began, and its ticks to full: `chargeT` stops counting there, and the hold has to go on moving. */
+  private readonly pressed = new Map<number, { start: number; full: number }>();
   private readonly thrown = new DispelThrow();
   heightAt: (x: number, y: number) => number = () => 0;
 
@@ -904,14 +906,15 @@ export class ArcaneNovas {
     this.charging = [];
     for (let i = 0; i < MAX_SEATS; i++) {
       const sp = w.seats.active[i] && w.seats.chargeT[i] > 0 ? chargingSpec(w, i) : null;
-      if (!sp || sp.form !== EL.arcane) { this.chargeStart.delete(i); continue; }
+      if (!sp || sp.form !== EL.arcane) { this.pressed.delete(i); continue; }
       const full = chargeTicks(sp), ticks = w.seats.chargeT[i];
-      // still filling, first seen, or rewound to before this press was full: the counter says when it began
-      const began = this.chargeStart.get(i);
-      if (ticks < full || began === undefined || began > tick - ticks) this.chargeStart.set(i, tick - ticks);
+      // still filling, first seen, or rewound to before this press was full: the counter says when it began. Once full it
+      // stays so in the air, also when a rune comes back mid-hold and the charge has more to fill: the gauge shows that.
+      let c = this.pressed.get(i);
+      if (!c || ticks < c.full || c.start > tick - ticks) this.pressed.set(i, c = { start: tick - ticks, full });
       const aim = Math.hypot(w.seats.aimX[i], w.seats.aimY[i]), onMe = aim <= SHAPES.selfAim, face = Math.atan2(w.seats.aimY[i], w.seats.aimX[i]);
-      const r = onMe ? ringRadius(w, i, compile(queueOf(w, i), 'area')) : imbueReach(sp, imbueStretch(aim));
-      this.charging.push({ who: i, start: this.chargeStart.get(i)!, full, x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
+      const r = onMe ? ringRadius(w, i, compile(heldQueue(w, i, 'area'), 'area')) : imbueReach(sp, imbueStretch(aim));
+      this.charging.push({ who: i, ...c, gauge: ticks >= c.full ? ticks / full : undefined, x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
     }
     for (const e of w.events) {
       // the burst (Shift+RMB): cut to the aimed fan
@@ -971,7 +974,7 @@ export class ArcaneNovas {
     // a real hold: the charge draws from the press, for as long as it's held
     for (const c of this.charging) {
       const rec = { tick: c.start, who: c.who, x: c.x, y: c.y, r: c.r, seed: c.who, path: [] };
-      live.push({ rec, face: c.face, half: Math.PI, ring: c.ring, hold: c.full / 60, charge: 1, held: true });
+      live.push({ rec, face: c.face, half: Math.PI, ring: c.ring, hold: c.full / 60, charge: 1, held: true, gauge: c.gauge });
     }
     this.slots.each(live.length, (s, i) => {
       const wv = live[i];
@@ -982,6 +985,6 @@ export class ArcaneNovas {
     });
   }
 
-  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.chargeStart.clear(); this.slots.hideFrom(0); this.thrown.hide(); }
+  reset(): void { this.rings.reset(); this.carriedRings.reset(); this.carries.clear(); this.bursts.reset(); this.faces.clear(); this.charges.clear(); this.charging = []; this.pressed.clear(); this.slots.hideFrom(0); this.thrown.hide(); }
   dispose(): void { this.slots.dispose(); this.thrown.dispose(); }
 }

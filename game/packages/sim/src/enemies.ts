@@ -25,7 +25,8 @@ import { openPrice } from './auras';
 import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
-import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
+import { drumFor, drumPlace, planWarDrums } from './war-drum';
+import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, guardSpot, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
@@ -210,6 +211,7 @@ export function tickEnemies(w: World): void {
   veilWork(w);
   planFan(w);
   planDrums(w);
+  planWarDrums(w);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -232,6 +234,8 @@ export function tickEnemies(w: World): void {
     // its group's order (director.ts): keep busy at a spot, or flee to one
     if (order === ORDER.busy) { holdWall(w, i, a, orderSpot(w, i, g), w.dir.face[g]); continue; }
     if (order === ORDER.flee) { standAt(w, i, a, orderSpot(w, i, g)); continue; }
+    const drum = drumFor(i);
+    if (drum >= 0) { const { at, face } = drumPlace(w, drum, i); holdWall(w, i, a, at, face); continue; }
     // the mode may have it hold a spot instead (the battery's lanes: harmless, they batter a wall)
     const hold = rules?.holdAt?.(w, i);
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }
@@ -262,7 +266,8 @@ export function tickEnemies(w: World): void {
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
-    turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach ? WALK_TURN : 0);
+    const planted = !!a.plants && (b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] < T(a.plants)));
+    if (!planted) turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach || a.plants ? WALK_TURN : 0);
 
     if (b.ai[i] === AI.approach) {
       const c = a.charge;
@@ -272,16 +277,17 @@ export function tickEnemies(w: World): void {
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
         if (!wait.far) continue;
       }
-      const fan = live ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
+      const guards = live && b.arch[i] === ARCH.wheeler ? guardSpot(w, i, sx, sy) : null;
+      const fan = live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null, look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)
-      const round = move(w, i, fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed * rushOf(i));
+      const round = move(w, i, guards ?? fan ?? approachSpot(w, i, t, sx, sy), live ? t : -1, speed * rushOf(i));
       if (round && !a.guard) lookFrom(w, i, faced, atan2Turns(b.vy[i], b.vx[i])); // going round a wall it looks where it walks, not at its target through the rock (but a shield stays towards you)
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
       const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
-      if (ready) {
+      if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
         // out of reach of its target, a brute slams the wall in its way: the circle goes where the wall is, not on the target beyond
@@ -299,7 +305,7 @@ export function tickEnemies(w: World): void {
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
-      if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
       else {
         const edge = live ? fanEdge(w, i, sx, sy) : null;
         move(w, i, edge ?? [sx, sy], live ? t : -1, speed * (edge ? FAN.edge : 0.3));
@@ -427,6 +433,8 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
 
 /** How fast a body turns on its way to its target, turns a second: coming round a corner takes a few steps, not one frame. */
 const WALK_TURN = 1.8;
+/** How near to facing its target whoever plants itself for a blow has to be to begin it, turns. */
+const SQUARE = 0.04;
 /** Turns body i towards `face` for this tick from where it looked before it (`faced`). */
 function lookFrom(w: World, i: number, faced: number, face: number): void { w.bodies.face[i] = faced; turnToward(w, i, face, WALK_TURN); }
 /** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once, or at `most` turns a second. */

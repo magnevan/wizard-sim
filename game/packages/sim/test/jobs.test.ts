@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, quantize, spawnEnemy, startFoes, step,
+  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, hiveOf, quantize, spawnEnemy, startFoes, step,
   type World,
 } from '../src';
+import { DIRECTOR } from '../src/config';
 import { applyHit } from '../src/hit';
+import { compile } from '../src/compile';
+import { fireSpell } from '../src/effects';
+import type { Element } from '../src/elements';
+import { callHelp } from '../src/jobs';
 import { angleDiff } from '../src/geom';
 
 const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -35,6 +40,19 @@ describe('the horn blower', () => {
       run(w, 40);
       expect(w.bodies.slamX[i]).toBe(2);
       expect(count(w, ARCH.swarmer)).toBe(2 * n);
+    }
+  });
+
+  it('never has them come in on his own ground or in sight, wherever he stands', () => {
+    for (const [x, y] of [[0, -13], [0, -6], [22, 6], [-14, 14], [28, -18]]) {
+      const w = room(), i = spawnEnemy(w, ARCH.hornblower, x, y), b = w.bodies;
+      b.speedMult[i] = 0;
+      callHelp(w, i);
+      expect(count(w, ARCH.swarmer)).toBe(3);
+      for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.swarmer) {
+        expect(Math.hypot(b.x[j] - x, b.y[j] - y)).toBeGreaterThan(10);
+        expect(Math.abs(b.x[j] - b.x[0]) > DIRECTOR.viewHalfW || Math.abs(b.y[j] - b.y[0]) > DIRECTOR.viewHalfH).toBe(true);
+      }
     }
   });
 
@@ -76,6 +94,40 @@ describe('the wheel bearer', () => {
     let covered = 0;
     run(v, 6, () => { b.x[wheel] = 0; b.y[wheel] = 0; const dx = b.x[one] - b.x[0], dy = b.y[one] - b.y[0], d = Math.hypot(dx, dy); if (coverFor(v, one, 0, dx / d, dy / d) === wheel) covered++; });
     expect(covered).toBeGreaterThan(T(3));
+  });
+
+  it('covers a cone behind him from rings and bursts too, but not from the ground shaking', () => {
+    const hurt = (runes: Element[], cast: 'area' | 'conjure' = 'area', wheel = true) => {
+      const w = room(); if (wheel) spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+      const b = w.bodies, near = spawnEnemy(w, ARCH.straw, 0.5, -1.2), aside = spawnEnemy(w, ARCH.straw, 3, 1.2);
+      b.y[0] = 1.8;
+      fireSpell(w, 0, compile(runes, cast), 0.75, 0, 0, 0);
+      return [near, aside].map((i) => b.hp[i] < b.maxHp[i]);
+    };
+    expect(hurt(['fire', 'fire', 'fire', 'fire'])).toEqual([false, true]);
+    for (const el of ['fire', 'lightning'] as const) expect([false, true].map((wheel) => hurt([el, el, el, el], 'conjure', wheel)[0])).toEqual([true, false]);
+    expect(hurt(['earth', 'earth', 'earth', 'earth'])).toEqual([true, true]);
+  });
+
+  it('stands between a wizard and those who fight from further back, wherever the wizard goes', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 5, -6), archers = [spawnEnemy(w, ARCH.caster, -1, -9), spawnEnemy(w, ARCH.caster, 1, -9)];
+    let between = 0, n = 0;
+    run(w, 12, () => {
+      if (++n < T(5)) return;
+      const mx = (b.x[archers[0]] + b.x[archers[1]]) / 2 - b.x[0], my = (b.y[archers[0]] + b.y[archers[1]]) / 2 - b.y[0], d = Math.hypot(mx, my), ox = b.x[i] - b.x[0], oy = b.y[i] - b.y[0];
+      if (Math.abs(ox * my - oy * mx) / d < 1.2 && (ox * mx + oy * my) / d < d) between++;
+    });
+    expect(between / (n - T(5))).toBeGreaterThan(0.8);
+    expect(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])).toBeGreaterThan(3);
+  });
+
+  it('goes for a wizard who comes close, and for one when nobody is left to guard', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0), a = spawnEnemy(w, ARCH.caster, 0, -4);
+    b.y[0] = 2.5;
+    expect(until(w, 4, () => b.ai[i] === AI.windup)).toBe(true);
+    const v = room(), j = spawnEnemy(v, ARCH.wheeler, 0, -4);
+    expect(until(v, 8, () => v.bodies.ai[j] === AI.windup)).toBe(true);
+    expect(a).toBeGreaterThan(0);
   });
 
   it('is open for a moment after his shove', () => {
@@ -186,6 +238,25 @@ describe('the brute with a rider', () => {
     expect(until(w, 8, () => w.bodies.ai[i] === AI.cooldown)).toBe(true);
   });
 
+  it('faces who he strikes at first, then neither turns nor walks till the blow is over', () => {
+    const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, 2), b = w.bodies, a = ARCHETYPES[ARCH.carrier];
+    let blows = 0, face = NaN, x = 0, y = 0;
+    for (let k = 0; k < T(12); k++) {
+      b.x[0] = b.x[i] + 2.6 * Math.cos(k / 40); b.y[0] = b.y[i] + 2.6 * Math.sin(k / 40); // round him, close by
+      const was = b.ai[i];
+      step(w, none);
+      const planted = b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] > 0 && b.aiT[i] < T(a.plants!) - 1);
+      if (b.ai[i] === AI.windup && was !== AI.windup) {
+        blows++; face = b.face[i]; x = b.x[i]; y = b.y[i];
+        expect(Math.abs(angleDiff(Math.atan2(b.lockY[i] - y, b.lockX[i] - x) / (2 * Math.PI), face))).toBeLessThan(0.06);
+      } else if (planted) {
+        expect(b.face[i]).toBe(face);
+        expect(Math.hypot(b.x[i] - x, b.y[i] - y)).toBeLessThan(0.5);
+      }
+    }
+    expect(blows).toBeGreaterThan(3);
+  });
+
   it('holds his fire while the brute is stunned', () => {
     const w = room(), i = spawnEnemy(w, ARCH.carrier, 0, -2);
     let shots = 0;
@@ -200,6 +271,10 @@ describe('the beekeeper', () => {
     let most = 0;
     run(w, 30, () => { most = Math.max(most, count(w, ARCH.bees)); });
     expect(most).toBe(2);
+    const out = [...b.kind.keys()].filter((j) => b.kind[j] === KIND.enemy && b.arch[j] === ARCH.bees).map((j) => hiveOf(w, j)!);
+    expect(out.map((h) => [h.keeper, h.nth])).toEqual([[i, 1], [i, 2]]);
+    expect(out[0].age).toBeGreaterThan(out[1].age);
+    expect(hiveOf(w, spawnEnemy(w, ARCH.bees, 5, 5))).toBeNull();
     expect(b.kind[i]).toBe(KIND.enemy);
     for (let j = MAX_SEATS; j < b.kind.length; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.bees) b.kind[j] = KIND.none;
     expect(until(w, 12, () => count(w, ARCH.bees) > 0)).toBe(true);

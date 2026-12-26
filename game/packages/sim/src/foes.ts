@@ -4,7 +4,7 @@
  * left standing, and after the last it starts over. No encounter runs (enc.state[0] stays 0), so a wizard who falls gets
  * straight up.
  */
-import { ARCH } from './archetypes';
+import { ARCH, standsBy } from './archetypes';
 import { T } from './config';
 import { len } from './geom';
 import type { Mode } from './mode';
@@ -31,14 +31,14 @@ const STAGES: Readonly<Record<number, readonly Spot[]>> = {
   [FOE_STAGE.row]: [ARCH.cultist, ARCH.cultBruiser, ARCH.cultPriest, ARCH.necromancer, ARCH.deadKnight, ARCH.skeleton].map((a, k) => [a, (k - 2.5) * 3, FOE_ROOM.row]),
   [FOE_STAGE.cult]: [[ARCH.cultPriest, 0, -12], [ARCH.cultBruiser, 0, -8], [ARCH.cultist, -4, -8], [ARCH.cultist, -2, -9], [ARCH.cultist, 2, -9], [ARCH.cultist, 4, -8]],
   [FOE_STAGE.dead]: [[ARCH.necromancer, 0, -12], [ARCH.deadKnight, 0, -8], [ARCH.skeleton, -5, -7], [ARCH.skeleton, -3.5, -8.5], [ARCH.skeleton, -2, -7], [ARCH.skeleton, 2, -7], [ARCH.skeleton, 3.5, -8.5], [ARCH.skeleton, 5, -7]],
-  [FOE_STAGE.horn]: [[ARCH.hornblower, 0, -13], ...goblins(3)],
+  [FOE_STAGE.horn]: [[ARCH.wardrum, 0, -13], ...goblins(5)],
   [FOE_STAGE.wheel]: [[ARCH.wheeler, 0, -8], [ARCH.caster, -1, -11], [ARCH.caster, 1, -11], ...goblins(2)],
   [FOE_STAGE.pots]: [[ARCH.firepot, -4, -11], [ARCH.firepot, 4, -11], ...goblins(3)],
   [FOE_STAGE.drum]: [[ARCH.drummer, 0, -12], ...goblins(6)],
   [FOE_STAGE.bolt]: [[ARCH.boltcart, 0, -12], ...goblins(3)],
   [FOE_STAGE.rider]: [[ARCH.carrier, 0, -9], ...goblins(2)],
   [FOE_STAGE.bees]: [[ARCH.beekeeper, 0, -11], ...goblins(3)],
-  [FOE_STAGE.band]: [[ARCH.wheeler, 0, -8], [ARCH.boltcart, 0, -12], [ARCH.hornblower, -4, -13], [ARCH.drummer, 4, -13], [ARCH.firepot, 7, -11], ...goblins(4)],
+  [FOE_STAGE.band]: [[ARCH.wheeler, 0, -8], [ARCH.boltcart, 0, -12], [ARCH.wardrum, -4, -13], [ARCH.drummer, 4, -13], [ARCH.firepot, 7, -11], ...goblins(4)],
 };
 
 /** Sets out stage `s`, over whatever stood there. */
@@ -72,7 +72,7 @@ function wakeRow(w: World): void {
 function tickFoes(w: World): void {
   const b = w.bodies, st = w.enc.state;
   if (st[1] === FOE_STAGE.row) wakeRow(w);
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) { st[2] = 0; return; }
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !standsBy(b.arch[i])) { st[2] = 0; return; }
   if (++st[2] >= T(FOE_ROOM.rest)) startFoes(w, after(st[1]));
 }
 
@@ -87,7 +87,7 @@ export const FOES_MODE: Mode = {
     { id: 'row', name: 'All six in a row', apply: () => {} },
     { id: 'cult', name: 'The sun cult', apply: (w) => startFoes(w, FOE_STAGE.cult) },
     { id: 'dead', name: 'The dead', apply: (w) => startFoes(w, FOE_STAGE.dead) },
-    { id: 'horn', name: 'Goblins: the horn blower', apply: (w) => startFoes(w, FOE_STAGE.horn) },
+    { id: 'horn', name: 'Goblins: the war drum', apply: (w) => startFoes(w, FOE_STAGE.horn) },
     { id: 'wheel', name: 'Goblins: the wheel bearer', apply: (w) => startFoes(w, FOE_STAGE.wheel) },
     { id: 'pots', name: 'Goblins: the fire pots', apply: (w) => startFoes(w, FOE_STAGE.pots) },
     { id: 'drum', name: 'Goblins: the drummer', apply: (w) => startFoes(w, FOE_STAGE.drum) },

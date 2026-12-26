@@ -431,12 +431,12 @@ async function boot(): Promise<void> {
     uiSound: (k) => audio?.director.ui(k),
     report: report ? () => { menu!.hide(); report.show(); } : undefined,
   });
-  view.hud.paint.field = view.canvas;
+  view.hud.paint.field = view.hud.rest.field = view.canvas;
   keyboard.hud = view.hud.paint.chipPress;
   view.hud.paint.wards.onDrop = (kind, n) => keyboard.clickHud(kind, n);
   view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
-  view.hud.paint.blocked = () => !!menu?.open || !!report?.open || tune.covering;
+  view.hud.paint.blocked = view.hud.rest.blocked = () => !!menu?.open || !!report?.open || tune.covering;
   tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());

@@ -9,6 +9,7 @@ import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, d
 import { EL, KEYED_EL, N_EL } from './elements';
 import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
 import { grant } from './survive';
+import { setTired } from './tired';
 import { FOE_STATS, MOVES, STOPS, STOP_PHASE, TUNE_STEPS, moves, stopsNow } from './trip';
 import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, runeMax, type World } from './world';
 
@@ -16,13 +17,13 @@ import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, rune
 export const CHEATS = [
   'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal',
   'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp', 'dummy',
-  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune', 'gmHelp', 'gmHelpAt',
+  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune', 'gmHelp', 'gmHelpAt', 'tire',
 ] as const;
 export interface Cheat {
   do: (typeof CHEATS)[number];
   /** The seat it is for; missing, every seat (one still empty too, so a player who joins later has it). */
   who?: number;
-  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU. 0 to 255. */
+  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent. 0 to 255. */
   arg?: number;
   /** spawn, ally, dummy: where (world u). */
   x?: number;
@@ -152,6 +153,7 @@ export function applyCheat(w: World, c: Cheat): boolean {
     case 'stopWaves': devStopWaves(w); break;
     case 'newRun': devRestartRun(w); break;
     case 'powerUp': if (w.run && arg > 0 && arg < N_PU) here((s) => grant(w, s, arg, arg === PU.deepEl ? EL.fire : 0)); break;
+    case 'tire': here((s) => setTired(w, arg / 100, s)); break;
     default: if (!gmMove(w, c.do, arg)) return false; w.trip!.made[0]++;
   }
   return true;

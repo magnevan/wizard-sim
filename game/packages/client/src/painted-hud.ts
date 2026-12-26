@@ -301,12 +301,16 @@ export class PaintedHud {
   /** Scales the box to the window; returns where it lies (CSS px). */
   resize(sw: number, sh: number): { x: number; y: number; w: number; h: number } {
     const s = Math.max(MIN_SCALE, Math.min((sw * SHARE_W) / ROOT_W, (sh * SHARE_H) / ROOT_H));
-    this.root.style.transform = `translateX(-50%) scale(${s})`;
+    const lift = this.under * s;
+    this.root.style.transform = `translate(-50%, ${-lift}px) scale(${s})`;
     this.tipLies = null;
-    const w = ROOT_W * s, h = ROOT_H * s;
+    const w = ROOT_W * s, h = ROOT_H * s + lift;
     this.box = { x: (sw - w) / 2, y: sh - h, w, h };
     return this.box;
   }
+
+  /** Base px kept free under the HUD for the bar of how rested you are (rest-bar.ts); it counts as part of the HUD's box. */
+  under = 0;
 
   /** Where the HUD lies on the window (CSS px) and whether it shows. */
   get rect(): { x: number; y: number; w: number; h: number; shown: boolean } { return { ...this.box, shown: this.shown }; }

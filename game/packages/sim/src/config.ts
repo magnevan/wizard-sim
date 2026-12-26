@@ -482,6 +482,13 @@ export const JOBS = {
 };
 
 /**
+ * A war drum (war-drum.ts): s of fight before somebody first runs to it, until the next one after he was stopped, and after it has
+ * called; s he beats it until the call, and has at most to get there. He comes from within `from` u of it, if no wizard is within
+ * `busy` u of him, and stands `gap` u off it.
+ */
+export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, from: 14, busy: 2.2, gap: 0.12 };
+
+/**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero
  */

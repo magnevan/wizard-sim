@@ -55,6 +55,8 @@ export interface Archetype {
   wadesFire?: boolean;
   /** Torchbearer: the newest flame within `sight` u draws it, at `rush` times its pace, and it stands round it, `ring` u off its edge; it still strikes whoever comes within `snap` u. */
   lured?: { sight: number; rush: number; snap: number; ring: number };
+  /** Runs to a war drum and beats it while a fight is on (war-drum.ts). */
+  drums?: boolean;
   /** Never attacks or walks (straw targets, brambles, vine knots). */
   passive?: boolean;
   /** Clear of bodies (the drum's straw, the ward line's heap): blows and spells reach it, bodies pass it. */
@@ -80,7 +82,7 @@ export interface Archetype {
 
 export const ARCHETYPES: readonly Archetype[] = [
   { id: 'none', name: '', question: '', radius: 0.4, hp: 1, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
-  { id: 'swarmer', name: 'Goblin', question: 'Can you hit many at once?', radius: 0.3, space: 0.55, fans: true, hp: 30, speed: 3.2, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
+  { id: 'swarmer', name: 'Goblin', question: 'Can you hit many at once?', radius: 0.3, space: 0.55, fans: true, drums: true, hp: 30, speed: 3.2, attack: ATTACK.melee, reach: 0.3, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
   { id: 'brute', name: 'Brute', question: 'Can you sustain damage and protect its target?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 1.8, attack: ATTACK.slam, reach: 2.6, windup: 1.1, cooldown: 1.8, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14 },
   { id: 'shieldbearer', name: 'Shieldbearer', question: 'Can you go around?', radius: 0.55, space: 0.7, hp: 135, speed: 2.2, attack: ATTACK.melee, reach: 0.4, windup: 0.8, cooldown: 1.2, damage: 18, knockback: 8, guard: { half: 0.18, turnRate: 0.24 } },
   { id: 'caster', name: 'Archer', question: 'Can you reach past the front?', radius: 0.4, space: 0.55, hp: 68, speed: 2.4, attack: ATTACK.bolt, reach: 11, windup: 1.0, cooldown: 2.4, damage: 20, knockback: 4, bolt: { speed: 12, keepAway: 8 } },
@@ -141,8 +143,12 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'carrier', name: 'Brute with a rider', question: 'Can you watch two at once?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 3, attack: ATTACK.slam, reach: 2, windup: 0.6, cooldown: 1.5, plants: 0.7, damage: 38, knockback: 16, slamRadius: 2.1, slamSpeed: 14, rider: { every: 3, reach: 12, damage: 12 } },
   { id: 'beekeeper', name: 'Beekeeper', question: 'Can you burn them out?', radius: 0.4, space: 0.6, hp: 55, speed: 2.8, attack: ATTACK.call, reach: 13, windup: 1.6, cooldown: 7, damage: 0, knockback: 0, keeps: 8, calls: { arch: 40, n: 1, most: 99, breakDamage: 14, retry: 3, beside: true } },
   { id: 'bees', name: 'Bees', question: 'Fire, or run?', radius: 0.35, space: 0.7, hp: 12, speed: 4.3, attack: ATTACK.melee, reach: 0.15, windup: 0.4, cooldown: 0.8, damage: 4, knockback: 0 },
+  { id: 'wardrum', name: 'War drum', question: 'Can you stop them beating it?', radius: 0.7, hp: 90, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, calls: { arch: 1, n: 3, most: 2, breakDamage: 0, retry: 0 } },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
+/** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum. */
+export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum;
+
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring || arch === ARCH.lamp;

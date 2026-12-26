@@ -47,7 +47,8 @@ export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeR
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { coverFor, driven, drumming, guardUp, hiveOf, potFlight, riderSees, riderWaits } from './jobs';
-export { ARCHETYPES, ARCH, ATTACK, drillBody, type Archetype } from './archetypes';
+export { beater, drumCall } from './war-drum';
+export { ARCHETYPES, ARCH, ATTACK, drillBody, standsBy, type Archetype } from './archetypes';
 export { wavePlan, WAVE_TIMES } from './waves';
 export { YARD, YARD_CHECKPOINTS, YS, YST, YTAG, N_YST, yardDone, yardMarker } from './yard';
 export { ROUTE, grantEverything, grantRoute } from './route';

@@ -25,6 +25,7 @@ import { openPrice } from './auras';
 import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
+import { drumFor, drumPlace, planWarDrums } from './war-drum';
 import { aheadOf, breakCall, burstPot, callHelp, drivenNow, fromAfar, guardSpot, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
@@ -210,6 +211,7 @@ export function tickEnemies(w: World): void {
   veilWork(w);
   planFan(w);
   planDrums(w);
+  planWarDrums(w);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -232,6 +234,8 @@ export function tickEnemies(w: World): void {
     // its group's order (director.ts): keep busy at a spot, or flee to one
     if (order === ORDER.busy) { holdWall(w, i, a, orderSpot(w, i, g), w.dir.face[g]); continue; }
     if (order === ORDER.flee) { standAt(w, i, a, orderSpot(w, i, g)); continue; }
+    const drum = drumFor(i);
+    if (drum >= 0) { const { at, face } = drumPlace(w, drum, i); holdWall(w, i, a, at, face); continue; }
     // the mode may have it hold a spot instead (the battery's lanes: harmless, they batter a wall)
     const hold = rules?.holdAt?.(w, i);
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }

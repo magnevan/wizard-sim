@@ -9,7 +9,7 @@ topic: Enemies
 
 | Goblin | What he does | The answer |
 |---|---|---|
-| Horn blower | Keeps back and blows for over two seconds, with a gold ring that fills round him. Heard out, three goblins come in from past the edge of the screen and well away from him, one more for each extra wizard. Twice in his life at most. | Hurt, stun or freeze him before the ring is full, or kill him |
+| Horn blower (off the roads since [war drums](2026-12-26-war-drums.md)) | Keeps back and blows for over two seconds, with a gold ring that fills round him. Heard out, three goblins come in from past the edge of the screen and well away from him, one more for each extra wizard. Twice in his life at most. | Hurt, stun or freeze him before the ring is full, or kill him |
 | Wheel bearer | His wheel stops shots, beams, sprays, rings and close bursts from the front, for himself and for whoever is in the cone behind him. He keeps himself between a wizard and the goblins who fight from further back, archers above all, and shoves whoever comes close very far. He turns slowly. | Go round him; shake the ground under them with Earth's ring; place something behind him; strike with a weapon, or in the moment after a shove, when the wheel is out of the way |
 | Fire pot goblin | Throws a pot over everything at a spot that darkens on the ground, a little ahead of a wizard who walks. It burns goblins as well, and the ground burns for about four seconds. | Leave the spot. Kill him with fire and his pots go off among his friends |
 | Drummer | Never strikes. Goblins who hear him walk a third faster and rest less between blows. A faint wave runs out over the ground with each beat. | Get to him first |
@@ -24,6 +24,6 @@ topic: Enemies
 - A horn that calls for ever: whoever can't reach him would never finish the fight.
 - Fire burning the wheel away: one more rule to read, for later if the wheel proves too strong.
 
-**Open.** War drums any small goblin can play, in the horn blower's place. A crossbow on a pivot. No sound of its own for the horn, the drum or the pots before the user has heard it. The numbers are first guesses for the playtest.
+**Open.** A crossbow on a pivot. No sound of its own for the horn, the drum or the pots before the user has heard it. The numbers are first guesses for the playtest.
 
 **Record.** `game/packages/sim/src/jobs.ts`; try them at `?room=foes&at=horn`.

@@ -54,8 +54,18 @@ export class CapView {
     this.root.append(face, this.key, this.pips, this.free);
   }
 
+  /** No rune on this key: the HUD shows nothing there, the rebind screen an empty place to drop one. */
+  empty(letter: string): void {
+    this.element = null;
+    this.whole = -1;
+    this.cls = 'empty';
+    this.root.className = 'cap empty';
+    if (letter !== this.letter) { this.letter = letter; this.key.textContent = letter; }
+  }
+
   /** Which rune is on this cap, and the key it answers to. */
   set(element: Element, letter: string): void {
+    this.root.classList.remove('empty');
     if (element !== this.element) {
       this.element = element;
       this.icon.src = this.icon.src.replace(/[^/]*$/, `${iconOf(element)}.webp`);

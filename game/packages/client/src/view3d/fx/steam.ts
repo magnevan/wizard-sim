@@ -19,14 +19,14 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
 import type { WaveIn } from './fluid-casts';
-import { BurstList, RING, RingTracker, SlotPool, centerAt, heldTicks, stonePops, type RingRec } from './ring-shape';
+import { BurstList, RING, RingTracker, SlotPool, centerAt, heatOf, heldTicks, stonePops, type RingRec } from './ring-shape';
 import { bodyHeight } from '../hud-marks';
 import { STONE_STEAM, stoneExtra, GEYSER_STEAM, isSteamNova, isSteamBurst, isScaldSelf } from './from-sim';
 
@@ -204,12 +204,12 @@ export class SteamFx {
     const tick = w.clock[0], has = (x: number, y: number, who: number) => this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === who && b.rec.x === x && b.rec.y === y);
     // a Steam geyser going off: a whole ring standing where it was placed (geyser.ts)
     for (const g of this.geysers.afterStep(w)) {
-      if (g.extra === GEYSER_STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
+      if (g.extra === GEYSER_STEAM && !has(g.x, g.y, g.owner)) this.bursts.push({ kind: 'burst', rec: { tick, who: g.owner, x: g.x, y: g.y, r: g.r, hot: g.en, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
     }
     for (const e of w.events) {
       // a Stone burst carrying Fire and Water: small Steam rings bursting out of the line as the spines reach them
       if (e.kind === 'move' && stoneExtra(e) === STONE_STEAM && e.who >= 0 && e.who < MAX_SEATS && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
-        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.fire, EL.water), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
       }
       if (e.kind === 'move' && isSteamBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
@@ -244,7 +244,7 @@ export class SteamFx {
     const T = S.throw * Math.max(0.8, Math.sqrt(R / 3));
     s.P.uMode.value = self ? 1 : 0; s.P.uAge.value = a; s.P.uR.value = R; s.P.uT.value = T; s.P.uLife.value = self ? 1.2 : S.life;
     s.P.uC.value.set(cx, g, cy);
-    s.puffs.mesh.visible = a < T * 1.1 + S.life + 0.1 && !(this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a) ?? false);
+    s.puffs.mesh.visible = a < T * 1.1 + S.life + 0.1 && !(!self && this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a));
     // the damp floor behind the front (none under Scald: the steam leaves the caster, not the floor)
     const front = Math.min(1, (1 - Math.exp(-S.drag * a)) / (1 - Math.exp(-S.drag * T)));
     const wet = self ? 0 : front * (1 - Math.max(0, Math.min(1, (a - T - S.dampHold) / S.dampDry)));

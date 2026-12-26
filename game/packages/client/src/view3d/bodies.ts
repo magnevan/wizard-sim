@@ -20,9 +20,11 @@ import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
+import type { InlaySpec } from '../art/inlay';
 import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
 import { BodyTrack, modelOf, type Fallen } from './bodies-track';
+import { WARM_CODE } from './fx/added';
 import { growthOf } from './fx/ward-arc';
 import type { BodyFx } from './fx/infusion';
 import type { Limb } from './body-pick';
@@ -260,6 +262,23 @@ export class Bodies3D {
     const c = inst.carriers.find(p => p.face && p.node.visible);
     const axis = c && inst.soft.find(s => s.node === c.node)?.axis;
     return c && axis ? { c, axis } : null;
+  }
+
+  /** The parts of wizard i's weapon and guard that bear added elements, as posed and drawn, and which elements (art/inlay.ts packInlay). */
+  *bearersOf(i: number): Generator<{ mesh: THREE.Mesh; spec: InlaySpec; code: number }> {
+    const sh = this.shown[i], inst = sh?.inst;
+    if (!inst || !sh.holder.visible) return;
+    for (const { mesh, spec } of inst.bearers) {
+      const code = (spec.guard ? inst.guardInlay : inst.weaponInlay).value;
+      let on = code > 0;
+      for (let o: THREE.Object3D | null = mesh; on && o && o !== inst.root; o = o.parent) on = o.visible;
+      if (on) yield { mesh, spec, code };
+    }
+  }
+
+  /** Every part that can bear them, on the wardrobe's wizard: what fx/added.ts gets ready behind the loading screen. */
+  *wardrobeBearers(): Generator<{ mesh: THREE.Mesh; spec: InlaySpec; code: number }> {
+    for (const { bearers } of this.wardrobe) for (const { mesh, spec } of bearers) yield { mesh, spec, code: WARM_CODE };
   }
 
   /** Posed socket in scene space. Spell casts keep their independent palm origin. */

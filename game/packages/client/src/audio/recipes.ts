@@ -13,6 +13,7 @@ import { clamp, pick, runeMod, seeded, type Rand } from './variation';
 import { deal, takeOf, type Family } from './vary';
 import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
 import { castLayers, clipLayer, clipPlan, heldLayers, stopLayers } from './spell-clips';
+import type { Underfoot } from '../world/kit-ground';
 import { INF, realOf } from '../infusion-beats';
 
 export interface Layer {
@@ -289,7 +290,7 @@ export function composeInteraction(kind: Interaction, rand: Rand = Math.random):
   switch (kind) {
     case 'cancel': return many('cancel', 0, ['y-cancel', 0.7], ['y-hiss', 0.22, 1.5]);
     case 'douse': return many('douse', 0.03, ['y-hiss', 0.75], [pick(['water-splash-2', 'water-splash-3'], rand), 0.5, 1.2]);
-    case 'steam': return many('steam', 0.05, ['y-hiss', 0.9, 0.8], ['water-gurgle', 0.3, 1.3]);
+    case 'steam': return said('steam', ['steam-puff', 4, 0.68], rand, 0.05);
     case 'freeze': return many('freeze', 0.04, ['y-frost-snap', 0.62, 0.78 + rand() * 0.2]);
     case 'shatter': return many('shatter', 0.06, [pick(['ice-hit-2', 'ice-hit-3', 'ice-hit-4'], rand), 1, 0.85], ['y-sub', 0.55], ['ice-hit-1', 0.6, 1.3, 0.04]);
   }
@@ -330,9 +331,9 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   return { name: `hit:${el ?? 'plain'}`, layers, wet: 0 };
 }
 
-/** An archer's arrow landing: in a body, or in the ground or a wall. why: design/2026-12-22-arrows-sound-like-arrows */
-export const composeArrow = (body: boolean, rand: Rand = Math.random): Plan =>
-  body ? one('hit:arrow', pick(['arrow-body-1', 'arrow-body-2'], rand), 0.6) : one('impact:arrow', 'arrow-wall-1', 0.4);
+/** An archer's arrow landing: in a body, in soft ground, or against stone and timber. why: design/2026-12-22-arrows-sound-like-arrows */
+export const composeArrow = (on: 'body' | 'ground' | 'wall', rand: Rand = Math.random): Plan => said(on === 'body' ? 'hit:arrow' : 'impact:arrow', ARROWS[on], rand);
+const ARROWS = { body: ['arrow-body', 6, 0.56], ground: ['arrow-ground', 5, 0.22], wall: ['arrow-wall', 4, 0.37] } as const satisfies Record<string, Takes>;
 
 /** A plant struck: a chop into a woody stem from a blow, and the element's own landing if it has one. why: design/2026-12-23-vines-sound-like-vines */
 export function composeVineHit(el: ElementName | null, amount: number, chopped: boolean, rand: Rand = Math.random): Plan {
@@ -362,9 +363,15 @@ export const composeBench = (n: number): Plan => one('bench', 'lantern-light', 0
 
 export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5], ['punch-heavy-1', 0.7]);
 
-export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null): Plan => {
+/** A wizard's steps on ground that isn't stone. why: design/2026-12-26-steps-by-the-ground */
+const STEPS: Readonly<Record<Exclude<Underfoot, 'stone'>, Takes>> = {
+  grass: ['foot-grass', 8, 0.18], dirt: ['foot-dirt', 8, 0.15], leaves: ['foot-leaves', 8, 0.16], snow: ['foot-snow', 8, 0.16], water: ['foot-water', 6, 0.17],
+};
+export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null, on: Underfoot = 'stone'): Plan => {
   const step = voiceOf(by)?.step;
-  return step ? said(`foot:${by}`, step, rand) : one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
+  if (step) return said(`foot:${by}`, step, rand);
+  if (on === 'stone') return one('foot', pick(['foot-1', 'foot-2', 'foot-3', 'foot-4', 'foot-5'], rand), 0.42, 1, 0);
+  return said(`foot:${on}`, STEPS[on], rand);
 };
 
 export type EnemyKind = keyof typeof VOICES;
@@ -373,11 +380,44 @@ export const ENEMY_KINDS = Object.keys(VOICES) as EnemyKind[];
 /** An enemy's telegraph: heard as the wind-up begins. */
 export const composeTelegraph = (kind: EnemyKind, rand: Rand = Math.random): Plan => said(`tell:${kind}`, VOICES[kind].windup, rand);
 
+/** The party's camp for the night, the roads' fires, the merchant and the coins (camp-sounds.ts). */
+export const composeCampMade = (rand: Rand = Math.random): Plan => said('camp:made', ['camp-made', 2, 0.35], rand);
+export const composeFireLit = (): Plan => one('camp:lit', 'camp-fire-lit', 0.49);
+export const composeFireOut = (): Plan => one('camp:out', 'camp-fire-out', 0.43);
+/** Two turns of it at different speeds, so that they don't come round together. */
+export const composeCampFire = (rand: Rand = Math.random): Plan => held('camp:fire', ['camp-fire-loop', 0.22, 1, rand()], ['camp-fire-loop', 0.12, 0.87, rand()]);
+export const composeSit = (rand: Rand = Math.random): Plan => said('camp:sit', ['camp-sit', 3, 0.17], rand);
+export const composeRise = (rand: Rand = Math.random): Plan => said('camp:rise', ['camp-rise', 2, 0.16], rand);
+export const composeCook = (): Plan => one('camp:cook', 'camp-cook', 0.3);
+export const composeBellsSet = (rand: Rand = Math.random): Plan => said('trap:bells-set', ['trap-bells-set', 2, 0.23], rand);
+export const composeBellsRing = (rand: Rand = Math.random): Plan => said('trap:bells-ring', ['trap-bells-ring', 3, 0.42], rand);
+export const composeSnareSet = (rand: Rand = Math.random): Plan => said('trap:snare-set', ['trap-snare-set', 2, 0.26], rand);
+export const composeSnareSnap = (rand: Rand = Math.random): Plan => said('trap:snare-snap', ['trap-snare-snap', 2, 0.44], rand);
+export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
+export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
+export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);
+export const composeHorse = (rand: Rand = Math.random): Plan => said('merchant:horse', ['horse', 4, 0.29], rand);
+export const composeWagonCreaks = (rand: Rand = Math.random): Plan => said('merchant:wagon', ['wagon-creak', 3, 0.19], rand);
+
+/** What the goblins with a job do beside their blows. */
+export const composeDrumBeat = (rand: Rand = Math.random): Plan => said('drum:beat', ['drum-beat', 6, 0.5], rand);
+export const composeDrumBreak = (rand: Rand = Math.random): Plan => said('drum:break', ['drum-break', 2, 0.55], rand);
+export const composePotBurst = (rand: Rand = Math.random): Plan => said('pot:burst', ['pot-burst', 4, 0.64], rand, 0.03);
+export const composeReload = (rand: Rand = Math.random): Plan => said('ballista:reload', ['ballista-reload', 2, 0.31], rand);
+export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 2, 0.75], rand);
+export const composeWheelBlock = (rand: Rand = Math.random): Plan => said('wheel:block', ['wheel-block', 4, 0.44], rand);
+export const composeSting = (rand: Rand = Math.random): Plan => said('bees:sting', ['bees-sting', 3, 0.47], rand);
+export const composeBeesGone = (rand: Rand = Math.random): Plan => said('bees:gone', ['bees-die', 2, 0.2], rand);
+/** A swarm in the air: each at its own pitch, from anywhere in the recording. */
+export const composeBees = (rand: Rand = Math.random): Plan => held('bees', ['bees-loop', 0.3, 0.94 + 0.14 * rand(), rand()]);
+
 /** An enemy's blow leaving it: the strike or release. What it hits has its own sound. */
 export const composeStrike = (kind: EnemyKind, rand: Rand = Math.random): Plan => said(`strike:${kind}`, VOICES[kind].swing, rand);
 
+/** Who shouts with a small goblin's throat. */
+const SHOUTS: ReadonlySet<EnemyKind> = new Set(['swarmer', 'wheeler', 'firepot', 'boltcart', 'beekeeper']);
 /** Who charges out of a portal with a cry of his own. */
-export const cryOf = (kind: EnemyKind | undefined): keyof typeof CRIES | null => (kind === 'swarmer' || kind === 'brute' ? (kind === 'brute' ? 'brute' : 'goblin') : null);
+export const cryOf = (kind: EnemyKind | undefined): keyof typeof CRIES | null => (kind === 'brute' ? 'brute' : kind && SHOUTS.has(kind) ? 'goblin' : null);
 /** A cry (cries.ts picks the take, its pitch and when): `wait` s from now; `far`: over the water, duller. */
 export function composeCry(who: keyof typeof CRIES, n: number, rate = 1, wait = 0, far = false): Plan {
   const { clip, gains } = CRIES[who], p = one(`cry:${who}`, `${clip}-${n + 1}`, gains[n], rate, 0.03);
@@ -513,7 +553,7 @@ export const composeConcLow = (): Plan => ({ name: 'conc:low', wet: 0, layers: [
 export const composeDispel = (): Plan => one('cast:dispel', 'd-dispel-unravel', 0.7, 1, 0.1);
 export const composeCoatSpent = (): Plan => one('field:coat-spent', 'd-coat-fizzle', 0.7);
 export const composeChargeBurst = (): Plan => many('wall:charge-burst', 0.1, ['d-charged-burst', 0.8], ['y-sub', 0.35]);
-export const composeBoil = (): Plan => one('zone:boil', 'd-steam-hiss', 1, 1, 0.05);
+export const composeBoil = (rand: Rand = Math.random): Plan => said('zone:boil', ['steam-boil', 2, 0.85], rand, 0.05);
 
 /** The director reads a text event's banner into one of these. */
 export const composeStinger = (kind: 'wave' | 'clear' | 'lose'): Plan => one(`stinger:${kind}`, `y-${kind}`, 0.5, 1, 0.1);
@@ -521,7 +561,7 @@ export const composeStinger = (kind: 'wave' | 'clear' | 'lose'): Plan => one(`st
 /** Water left falling on the ground, and its last drops. */
 export const composeRain = (): Plan => clipPlan('zone:rain', 'rain-place-loop', Math.random);
 export const composeRainStop = (): Plan => clipPlan('stop:rain', 'rain-place-stop', Math.random);
-export const composeSteamCloud = (): Plan => ({ name: 'zone:steam', wet: 0, layers: [{ clip: 'y-steam', gain: 0.36, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
+export const composeSteamCloud = (): Plan => ({ name: 'zone:steam', wet: 0, layers: [{ clip: 'steam-cloud-loop', gain: 0.3, rate: 1, at: 0, attack: 0.2, hold: 0, release: 0.3, loop: true }] });
 /** Each new patch gets its own starting point, even when several appear together. */
 export function composeFrostFog(rand: Rand = Math.random): Plan {
   const ground = kitOf('cold')?.ground;

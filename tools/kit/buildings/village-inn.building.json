@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "name": "village-inn",
+ "cell": 1.2,
+ "notes": "An inn: two storeys, the upper one reaching out over the lower, and a lower wing at one side. A plain shape with no stonework of its own: it takes its walls, roof and windows from the look it stands in (tools/kit/looks).",
+ "volumes": [
+  {"id":"v1","name":"ground floor","poly":[[-2.9167,-1.9167],[1.4167,-1.9167],[1.4167,1.9167],[-2.9167,1.9167]],"base":0,"top":2.6,"roof":{"kind":"flat","pitch":45,"axis":"y","edge":0,"eave":0,"verge":0,"thick":0},"openings":[{"id":"o1","name":"door","kind":"door","walls":[2],"count":1,"width":1.3,"height":2.05,"sill":0,"head":"flat","depth":0.18,"frame":0.06,"mullions":0,"shift":0.9},{"id":"o2","name":"windows","kind":"window","walls":[2],"count":1,"width":1.2,"height":1.0,"sill":1.1,"head":"flat","depth":0.18,"frame":0.06,"mullions":1,"shift":-1.0},{"id":"o3","name":"windows","kind":"window","walls":[3],"count":1,"width":1.0,"height":1.0,"sill":1.1,"head":"flat","depth":0.18,"frame":0.06,"mullions":1}]},
+  {"id":"v2","name":"upper floor","poly":[[-3.0833,-2.0833],[1.5833,-2.0833],[1.5833,2.0833],[-3.0833,2.0833]],"base":2.6,"top":4.8,"roof":{"kind":"gable","pitch":44,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"openings":[{"id":"o1","name":"windows","kind":"window","walls":[2],"count":2,"width":1.0,"height":1.1,"sill":0.65,"head":"flat","depth":0.18,"frame":0.06,"mullions":1},{"id":"o2","name":"windows","kind":"window","walls":[1,3],"count":2,"width":0.9,"height":1.0,"sill":0.65,"head":"flat","depth":0.18,"frame":0.06,"mullions":1}],"features":[{"id":"f1","name":"chimney","kind":"chimneys","place":"slope","count":1,"width":0.95,"depth":0.8,"rise":0.7,"back":1.3,"walls":[3]}]},
+  {"id":"v3","name":"wing","poly":[[1.25,-1.75],[3.25,-1.75],[3.25,1.25],[1.25,1.25]],"base":0,"top":2.3,"roof":{"kind":"gable","pitch":44,"axis":"x","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"openings":[{"id":"o1","name":"windows","kind":"window","walls":[1,2],"count":1,"width":0.8,"height":0.8,"sill":1.1,"head":"flat","depth":0.18,"frame":0.06,"mullions":1}]}
+ ]
+}

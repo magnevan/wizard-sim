@@ -193,7 +193,7 @@ const flights = [];
     // (the shelf's edge runs on from the head, or a dead-end trench is left beside the ramp; it bends as it leaves the road, so no
     // ruler-straight step crosses the view)
     const bend = clamp((v - 9) / 7, 0, 1) * (5 * Math.sin(across * 0.24 + n * 2.1) + 2 * Math.sin(across * 0.61 + n));
-    if (v > 9 && v < 24 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
+    if (v > 9 && v < 24 && roadD[k] > 6 && backD[k] > 5 && u > -10 && u < LEN + 10 && (level[k] === r.from || level[k] === r.to)) level[k] = u <= bend ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)
@@ -203,6 +203,12 @@ const flights = [];
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
   flights.push({ id: `ramp-${n}`, kind: 'flight', style: 'ramp', gradient: GRADE, mat: 'meadow', bare: true, name: `${r === slope ? 'the track' : 'the road'}, ${r.to > r.from ? 'up' : 'down'} a shelf`, head: r.alongX ? [[line, mid - 2], [line, mid + 2]] : [[mid - 2, line], [mid + 2, line]] });
 });
+// (nothing beside a ramp may cut a step across the way, off the ramps themselves)
+const onRamp = (p) => [...ramps, ...(slope ? [slope] : [])].some((r) => Math.abs(r.alongX ? p[0] - r.x : p[1] - r.y) < LEN / 2 + 4 && Math.abs(r.alongX ? p[1] - r.y : p[0] - r.x) < 9);
+for (const way of [road, track]) for (let i = 1; i < way.length; i++) {
+  const a = id(...cell(...way[i - 1])), b = id(...cell(...way[i]));
+  if (level[a] !== level[b] && !onRamp(way[i - 1]) && !onRamp(way[i])) throw new Error(`a step across the ${way === road ? 'road' : 'track'} at point ${i}`);
+}
 
 // two grounds that meet only at a corner's point can't be drawn: one of the four gives way
 const glyphOf = (k) => `${kind[k]}${level[k]}`;
@@ -277,7 +283,9 @@ const WAYS = 24;
 for (let q = 0; q <= WAYS; q++) mark(`way-${q}`, ...road[Math.round((q / WAYS) * last)]);
 
 const worn = [], trodden = (pts, w, name = 'trodden ground') => worn.push([pts, w, name]);
-const say = lay({ glades, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+// (a merchant camps in one clearing of two roads in three; of the game's own, on those that say which)
+const stall = Terrain.mulberry(Terrain.hashSeed(`${seed}/merchant`)), sells = known ? known.merchant ?? -1 : stall() < 0.67 ? Math.floor(stall() * glades.length) : -1;
+const say = lay({ glades, sells, dice, road, last, track, campAt, camp, spots, spot, hub, own, lanes, gates, rnd, dir, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 // quiet stretches: something to look at now and then, never a fight
 const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];

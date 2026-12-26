@@ -1,0 +1,15 @@
+{
+ "name": "dark-town",
+ "title": "The dark town",
+ "notes": "The town whose lamps went out: tall narrow log houses, gable to the street with leaves carved in it, on a high stone foot; heavy shutters closed, steep cold shingles, hardly a light. Pictures: docs/world/old-wood.md.",
+ "foot": { "height": 0.85, "size": [0.62, 0.42], "proud": 0.24, "worn": 0.05, "tints": ["#6d6c69", "#5d5c59", "#7a7975"] },
+ "walls": { "kind": "logs", "size": 0.34, "cross": 0.3, "tints": ["#443b32", "#3a322b", "#50463b"], "ends": ["#6e6150", "#5f5445"], "behind": "#1b1512" },
+ "gable": { "size": 0.32, "tints": ["#3d352d", "#342d27", "#474036"], "carved": true },
+ "roof": {
+  "cover": "shingles", "pitch": 56, "eave": 0.6, "verge": 0.7, "thick": 0.18, "row": 0.74, "width": [0.4, 0.85], "deep": 0.14, "droop": 0.14,
+  "tints": ["#54554c", "#4a4c44", "#606157", "#51504a"], "under": "#302923", "sag": 0.035,
+  "moss": { "share": 0.33, "tints": ["#4d5c33", "#57643a"] }, "ridge": "log"
+ },
+ "openings": { "casing": 0.2, "tints": ["#4f453a", "#453c33"], "window": "square", "shutters": "shut", "shutterTints": ["#3c342c", "#332c26"], "lit": 0.15, "door": ["#3b332b", "#322b25", "#453c32"] },
+ "chimney": { "size": [0.45, 0.3], "proud": 0.08, "tints": ["#64666a", "#54565a"] }
+}

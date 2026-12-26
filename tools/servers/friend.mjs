@@ -1,11 +1,13 @@
 // "Play with a friend" (f in the servers tool): the player's own dev server, with the game master and the F9 pins, and
 // beside it a built copy for the friend, which downloads far less. Both come from one checkout, and the dev server is told
 // the friend's address, so the invite link copied in the lobby is the one to send. why: code/2026-12-26-play-with-a-friend
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { FIRST_PORT, HOME, LANDS, formatBehind, killServer, readBuildState, readLogTail, readNetstat, readProcesses, runScript, startBuild, startServer } from './core.mjs';
 
 /** The kinds that make up the pair: `host` is the player's dev server, `friend` the built copy. */
@@ -60,17 +62,32 @@ export function pairs(rows, worktrees) {
 const FETCHED = join(HOME, 'fetched-lands.json');
 const hash = (file) => { try { return createHash('sha1').update(readFileSync(file)).digest('hex'); } catch { return null; } };
 const fetched = () => { try { return JSON.parse(readFileSync(FETCHED, 'utf8')); } catch { return {}; } };
+const PUBLIC = 'https://magnevan.github.io/wizard-sim/';
+/** Whether the public game was built from the same game as this checkout's commit. False when that can't be told. */
+async function samePublic(path) {
+  try {
+    const { commit } = await (await fetch(`${PUBLIC}build-info.json`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })).json();
+    if (!/^[0-9a-f]{40}$/.test(commit)) return false;
+    await promisify(execFile)('git', ['diff', '--quiet', commit, 'HEAD', '--', 'game', 'tools/kit'], { cwd: path, windowsHide: true });
+    return true;
+  } catch { return false; }   // (another version, a commit this checkout doesn't know, or no network)
+}
 /**
- * The public game's random lands into the checkout, so both copies have the same ones: the friend's has only what it was
- * built with. Lands the user dealt here are kept. Returns a warning, or null.
+ * Whether to take the public game's lands. `have`: the checkout has some; `dealtHere`: they aren't ones this tool fetched;
+ * `same`: the public game is this version. The public game moves on with every merge, so lands from another version never
+ * replace the ones here; with none here they are better than nothing.
  */
+export const takeLands = ({ have, dealtHere, same }) => !have || (!dealtHere && same);
+
+/** The public game's random lands into the checkout, so both copies have the same ones: the friend's has only what it was built with. Returns a warning, or null. */
 async function getLands(w) {
   if (!existsSync(join(w.path, 'game/scripts/deal-lands.mjs'))) return null;
-  const index = join(w.path, LANDS, 'index.json'), have = hash(index), known = fetched();
-  if (have && have !== known[w.path]) return null;
+  const index = join(w.path, LANDS, 'index.json'), have = hash(index), known = fetched(), same = await samePublic(w.path);
+  if (!takeLands({ have: !!have, dealtHere: have !== known[w.path], same })) return null;
   const { code } = await runScript(w, 'lands', ['scripts/deal-lands.mjs', '--fetch']);
-  if (code === 0) { writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: hash(index) })); return null; }
-  return have ? 'Ready, but the newest random lands could not be fetched, so the ones already here are used.' : 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
+  if (code !== 0) return have ? 'Ready, but the newest random lands could not be fetched, so the ones already here are used.' : 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
+  writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: hash(index) }));
+  return same ? null : 'Ready. The random lands may come from another version of the game: if one looks wrong, pick a prepared road.';
 }
 
 const answers = (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);

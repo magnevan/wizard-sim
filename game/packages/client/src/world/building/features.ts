@@ -170,10 +170,10 @@ export function grow(v: Volume, f: Feature, doc: Building): { vols: Volume[]; do
     const lift = roofLift(v, doc), at = roofHeight(v, doc, lift), w = Math.max(0.3, f.width), d = Math.max(0.3, f.depth), kinds = edgeKinds(v.poly, v.roof);
     const stack = (c: Pt, dir: Pt) => {
       const poly = rect(c, dir, w / 2, d / 2), zs = poly.map(at), lo = Math.min(...zs), hi = Math.max(...zs, at(c)), top = hi + Math.max(0.3, f.rise);
-      add(poly, Math.max(v.base, lo - 0.5), top, roofFor(v, 'flat', { eave: 0.06, thick: 0.14 }), { courses: [{ id: 'c1', name: 'cap', profile: 'band', at: 0, from: 'top', scale: 1.1, wrap: true }, { id: 'c2', name: 'necking', profile: 'band', at: 0.42, from: 'top', scale: 0.8, wrap: true }] });
+      add(poly, Math.max(v.base, lo - 0.5), top, roofFor(v, 'flat', { eave: 0.06, thick: 0.14 }), { stack: true, courses: [{ id: 'c1', name: 'cap', profile: 'band', at: 0, from: 'top', scale: 1.1, wrap: true }, { id: 'c2', name: 'necking', profile: 'band', at: 0.42, from: 'top', scale: 0.8, wrap: true }] });
       // the pots: one, or two along a wide stack
       const pots = w >= 0.9 ? [-w / 4, w / 4] : [0];
-      for (const s of pots) add(rect([c[0] + dir[0] * s, c[1] + dir[1] * s], dir, 0.13, 0.13), top, top + 0.45, roofFor(v, 'flat', { eave: 0, thick: 0 }));
+      for (const s of pots) add(rect([c[0] + dir[0] * s, c[1] + dir[1] * s], dir, 0.13, 0.13), top, top + 0.45, roofFor(v, 'flat', { eave: 0, thick: 0 }), { stack: true });
     };
     if (v.roof.kind === 'flat') return { vols: [] };
     if (f.place === 'ridge') for (const l of roofLines(v, doc).filter((x) => x.kind === 'ridge')) {

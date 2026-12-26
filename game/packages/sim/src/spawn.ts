@@ -2,7 +2,8 @@
  * The one way an enemy (or an ally) enters the world. Every director (waves, Survive, the battery, the yard, dev tools) calls
  * this, so a new per-enemy column or setup rule is written once, here, and can't be missed in one of them.
  */
-import { ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
+import { T, WAR_DRUM } from './config';
 import { KIND, TEAM, spawnBody, type World } from './world';
 
 export interface EnemyOpts {
@@ -44,5 +45,7 @@ function spawnFighter(w: World, kind: number, team: number, arch: number, x: num
   b.speedMult[i] = o.speed ?? 1;
   b.face[i] = o.face ?? 0;
   if (a.calls) b.slamX[i] = 0;
+  if (arch === ARCH.bees) b.slamY[i] = 0;
+  if (arch === ARCH.wardrum) b.aiT[i] = T(WAR_DRUM.first);
   return i;
 }

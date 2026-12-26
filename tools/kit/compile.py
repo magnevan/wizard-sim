@@ -878,8 +878,9 @@ def buildings(objs, floor_u, T, G, err, label):
     lantern on a tower) don't touch the ground.
     An arcade or a volume with gate passages is 'open': only its `solid` pieces (walk_solids) stand in the way.
     A placement with `range: {length?, storeys?, roof?}` stands its file as a range piece (range_of), before its
-    features grow.
-    Checks: building (no such file), building-ground (partly off the terraces), building-arches (a malformed arcade or
+    features grow. One with `look: <name>` wears that look (tools/kit/looks/<name>.json); a look dresses only, so nothing
+    here depends on it.
+    Checks: building (no such file), building-look (no such look), building-ground (partly off the terraces), building-arches (a malformed arcade or
     passage: arch_problem), building-range (a malformed range: range_problem). It stands on the terrace under most of
     its ground floor; an instance's `footings` gives the metres of footing under each volume over lower ground."""
     inst, geo = [], []
@@ -887,6 +888,9 @@ def buildings(objs, floor_u, T, G, err, label):
         doc = load_building(o.get('building'))
         if not doc or not doc.get('volumes'):
             err('building', f"{label(o)}: no building {o.get('building')!r} in tools/kit/buildings", o.get('at'), [o['id']]); continue
+        look = o.get('look') or doc.get('look')
+        if look and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks', f'{look}.json')):
+            err('building-look', f"{label(o)}: no look {look!r} in tools/kit/looks", o.get('at'), [o['id']])
         if o.get('range') is not None:
             bad = range_problem(doc, o['range'])
             if bad: err('building-range', f"{label(o)}: {bad}; placed as its file stands", o.get('at'), [o['id']])
@@ -963,7 +967,7 @@ def buildings(objs, floor_u, T, G, err, label):
             if v['role'] == 'above': continue
             lows = [T[ch]['h'] for ch, u in floor_u.items() if under.get(ch) and u.intersection(gpoly(v)).area > 1e-4]
             if lows and h - min(lows) > 0.01: drops[v['id']] = round(h - min(lows), 4)
-        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {}), **({'footings': drops} if drops else {})))
+        inst.append(dict(p=f"building.{o['building']}", x=ax, y=ay, h=h, rot=math.atan2(dy, dx), src=o['id'], **({'range': o['range']} if o.get('range') else {}), **({'look': o['look']} if o.get('look') else {}), **({'footings': drops} if drops else {})))
         # each arcaded wall standing on the ground, for dressing in front of it (dress along: arcade): its outer face from
         # a to b (u), the outward normal, and its piers' middles (u along a to b), the corner piers included
         fronts = []

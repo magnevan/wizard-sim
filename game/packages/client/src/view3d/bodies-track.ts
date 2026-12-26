@@ -28,6 +28,8 @@ const TAU = Math.PI * 2;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 /** Art px per world unit, the unit a walked distance is counted in (art/live-pose.ts plays walk and run by it). */
 const DIST_PX = 16;
+/** How far against its facing a body has to move to step backwards, and to go on doing it (cosine). */
+const BACK = { on: 0.4, off: 0.15 };
 /** Turn steps (view.ts turnPh): the same numbers as view.ts's. */
 const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TURN_START = 0.2;
 /** The blow moves that put the wizard's body through its weapon's blow clip, and which of them are a Heavy (view.ts). */
@@ -136,6 +138,7 @@ export class BodyTrack {
   /** Art px each body has walked (DIST_PX a unit), its eased speed (1 a run), its turn steps' phase and what it still owes. */
   private dist = new Float64Array(MAX_BODIES);
   private spd = new Float64Array(MAX_BODIES);
+  private back = new Uint8Array(MAX_BODIES); // 1 while its steps go backwards
   private turnPh = new Float64Array(MAX_BODIES);
   private turnOwe = new Float64Array(MAX_BODIES);
   private flashT = new Float64Array(MAX_BODIES).fill(-9);
@@ -305,13 +308,16 @@ export class BodyTrack {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       if (this.prevKind[i] !== b.kind[i]) {
-        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN; this.fellAt[i] = NaN;
+        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.back[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN; this.fellAt[i] = NaN;
         this.prevFace[i] = b.face[i]; this.turnPh[i] = 0; this.turnOwe[i] = 0;
       }
       this.knockdown(w, i, t);
       const d = Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]);
       this.spd[i] += ((d * 60) / 4.2 - this.spd[i]) * 0.3;
-      this.dist[i] += d * DIST_PX;
+      // backing away from what he looks at, his legs go the other way round
+      const along = (b.x[i] - this.prevX[i]) * Math.cos(b.face[i] * TAU) + (b.y[i] - this.prevY[i]) * Math.sin(b.face[i] * TAU);
+      if (d > 0.002) this.back[i] = along < -BACK.on * d ? 1 : along > -BACK.off * d ? 0 : this.back[i];
+      this.dist[i] += (this.back[i] ? -d : d) * DIST_PX;
       const turned = Math.abs(mod(b.face[i] - this.prevFace[i] + 0.5, 1) - 0.5);
       if (this.spd[i] >= 0.15) { this.turnPh[i] = 0; this.turnOwe[i] = 0; }
       else {
@@ -366,7 +372,7 @@ export class BodyTrack {
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
     // a cut vine or thorn knot draws back with its vines; the drum draws its own straw; a soaked torchbearer runs off (torchbearers.ts)
-    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || (a === ARCH.torchbearer && e.el === EL.water)) return;
+    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || a === ARCH.wardrum || (a === ARCH.torchbearer && e.el === EL.water)) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);

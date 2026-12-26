@@ -84,6 +84,8 @@ Synthesized locally with numpy. The scripts live in the gitignored `.reference/t
 
 `sources/made/sword-swing-*.ogg`, `sword-sweep-*`, `sword-hit-4` to `6`, `sleeve-*`, `thud-*`, `scuff-*`, `fire-burst-4` to `6`, and the later takes of the goblins', brute's, shield goblins' and archers' moves (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
 
+`sources/made/cultist-*.ogg`, `bruiser-*`, `priest-*`, `skeleton-*`, `necromancer-*`, `knight-*`, `grabber-*` and `imp-*` (2026-12-26): made by Astra, by ear, from foley and voices generated for this game with ElevenLabs sound effects and recordings already here.
+
 `sources/made/horn.ogg` (2026-12-22) is `python scripts/make-horn.py content/audio/sources/made/horn.wav`, saved as Ogg: two bugle blasts, the second higher, heard as the battery's well runs dry. Synthesised from nothing (numpy, scipy); the design is Astra's and the person picked it from four.
 
 ### The opening's ambience (2026-12-22)

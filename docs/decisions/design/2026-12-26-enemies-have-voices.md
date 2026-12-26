@@ -19,6 +19,6 @@ topic: Sound
 
 **Trade-off.** Waves are heard only while you stand where the sea reaches, and at most once per wave: they come every few seconds and mustn't tire.
 
-**Not changed yet.** Rope goblins, fire imps, the dead and the sun cult keep the sounds they had until the user has heard theirs. The dead and the cult borrow the goblins' and brute's, so for now they change with them.
+**The rest.** Rope goblins, fire imps, the dead and the sun cult followed in [their own record](2026-12-26-the-cult-and-the-dead-have-voices.md).
 
 **How.** `enemy-voices.ts` has each kind's clips and levels, `cries.ts` says who calls out and when, `set-pieces.ts` watches the places; all in `game/packages/client/src/audio/`. Sources in `game/content/audio/README.md`. Follows [the second round](2026-12-25-portals-rip-and-letters-rustle.md).

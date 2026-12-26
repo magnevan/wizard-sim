@@ -118,11 +118,11 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
-  [ARCH.skeleton]: 'swarmer', [ARCH.cultist]: 'swarmer', [ARCH.cultBruiser]: 'brute', [ARCH.deadKnight]: 'brute', // borrowed until they have sounds of their own; the two who cast are as quiet as the shaman
+  [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
 };
 
-/** Bodies that fall and tread with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.deadKnight]);
+/** Bodies whose steps are heard, and who fall with a brute's weight. */
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
 const SWORDS: ReadonlySet<number> = new Set([EL.sigil, EL.fire]);

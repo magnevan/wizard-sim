@@ -21,7 +21,7 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 ## Next
 
 - [ ] **The opening's second half, what's left:** snow underfoot, the ice floes, a brute of ice shattering, the trough, steam, lamps coming on, the walk home (issues 694, 754, 760, 762, 765, 767, 781, 784).
-- [ ] **Enemies still without the user's yes:** the rope goblin and fire imp, the sun cult and the dead: films are with him.
+- [ ] **The new enemies' charge cries,** and the falls of the sun priest and the gravedigger: made, not heard by the user yet ([record](../decisions/design/2026-12-26-the-cult-and-the-dead-have-voices.md)).
 - [ ] **Repetition** (2026-12-26): the fixes are built ([record](../decisions/design/2026-12-26-no-sound-twice-the-same.md)); more takes are still wanted for the spray of fire, arrows landing, Lightning's landing and the runes' keys.
 - [ ] **The older sounds:** Astra scored all 172 against the user's taste on 2026-12-26; the worst are the Sigil's landing and hit, a wizard going down, and Shield's held spells. Remakes go to him before they go in.
 - [ ] **Life, still only Close:** the beam's contact (Grace) and stream (Canopy), and the spring's heal (Grace). The user's words are in `lab-notes.json` under `life/`.

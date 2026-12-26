@@ -1,7 +1,7 @@
 /**
  * What each kind of enemy sounds like as it fights: its small effort before a blow (your warning), the blow through the air,
  * the blow on you, its fall, its step, and the cry it charges with (cries.ts says when). Each has several takes, dealt
- * like cards (vary.ts). why: design/2026-12-26-enemies-have-voices
+ * like cards (vary.ts). why: design/2026-12-26-enemies-have-voices, design/2026-12-26-the-cult-and-the-dead-have-voices
  */
 import { deal } from './vary';
 import type { Rand } from './variation';
@@ -12,12 +12,22 @@ export type Takes = readonly [clip: string, n: number, gain: number];
 export interface Voice { windup: Takes; swing: Takes; hit: Takes; die: Takes; /** Only the heavy ones' steps are heard. */ step?: Takes }
 
 const GOBLIN = { hit: ['goblin-hit', 6, 0.38], die: ['goblin-die', 5, 0.27] } as const satisfies Partial<Voice>;
+const CULT = { hit: ['cultist-hit', 3, 0.31], die: ['cultist-die', 4, 0.26] } as const satisfies Partial<Voice>;
+const BONES = { hit: ['skeleton-hit', 3, 0.23], die: ['skeleton-die', 4, 0.3] } as const satisfies Partial<Voice>;
 
 export const VOICES = {
   swarmer: { ...GOBLIN, windup: ['goblin-windup', 6, 0.13], swing: ['goblin-swing', 5, 0.19] },
   shieldbearer: { ...GOBLIN, windup: ['shield-windup', 4, 0.35], swing: ['shield-bash', 4, 0.45] },
   caster: { ...GOBLIN, windup: ['archer-draw', 4, 0.37], swing: ['archer-loose', 4, 0.35] },
   brute: { windup: ['brute-windup', 4, 0.66], swing: ['brute-swing', 4, 0.39], hit: ['brute-slam', 4, 0.73], die: ['brute-die', 2, 0.52], step: ['brute-step', 3, 0.31] },
+  grabber: { ...GOBLIN, windup: ['grabber-windup', 2, 0.4], swing: ['grabber-swing', 1, 0.33] },
+  imp: { ...GOBLIN, windup: ['imp-windup', 2, 0.35], swing: ['imp-swing', 2, 0.32] },
+  cultist: { ...CULT, windup: ['cultist-windup', 4, 0.1], swing: ['cultist-swing', 3, 0.15] },
+  cultPriest: { ...CULT, windup: ['priest-windup', 4, 0.27], swing: ['priest-loose', 2, 0.21] },
+  cultBruiser: { windup: ['bruiser-windup', 3, 0.41], swing: ['bruiser-swing', 2, 0.27], hit: ['bruiser-hit', 2, 0.53], die: ['bruiser-die', 2, 0.36], step: ['bruiser-step', 3, 0.2] },
+  skeleton: { ...BONES, windup: ['skeleton-windup', 4, 0.15], swing: ['skeleton-swing', 3, 0.08] },
+  necromancer: { ...BONES, windup: ['necromancer-windup', 4, 0.37], swing: ['necromancer-loose', 2, 0.2] },
+  deadKnight: { windup: ['knight-windup', 3, 0.45], swing: ['knight-swing', 2, 0.32], hit: ['knight-hit', 2, 0.51], die: ['knight-die', 2, 0.55], step: ['knight-step', 4, 0.21] },
 } as const satisfies Record<string, Voice>;
 
 /** The charge cries, each take levelled on its own by ear. */

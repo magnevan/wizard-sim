@@ -75,7 +75,7 @@ const SHAPE_BLURB: Record<typeof SHAPE_NAMES[number], string> = {
   self: 'Drawn in toward you, rising, then held for a moment.',
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const ENEMY_TITLE: Record<typeof ENEMY_KINDS[number], string> = { swarmer: 'Goblin', brute: 'Brute', shieldbearer: 'Shieldbearer', caster: 'Archer', grabber: 'Grabber', imp: 'Imp' };
+const ENEMY_TITLE: Record<typeof ENEMY_KINDS[number], string> = { swarmer: 'Goblin', brute: 'Brute', shieldbearer: 'Shieldbearer', caster: 'Archer', grabber: 'Grabber', imp: 'Imp', cultist: 'Sun cultist', cultPriest: 'Sun priest', cultBruiser: 'Sun cult bruiser', skeleton: 'Skeleton', necromancer: 'Gravedigger', deadKnight: 'Dead knight' };
 
 /** The test spell of the variation demos: the same cast every time, so only the variation changes. */
 const demo = (queue: ElementName[], cast: Cast = 'area') => (r: Rand) => mix(queue, cast, r).steps;

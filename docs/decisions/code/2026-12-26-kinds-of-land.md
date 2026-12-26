@@ -1,0 +1,20 @@
+---
+status: accepted
+date: 2026-12-26
+topic: Content pipeline
+---
+# A kind of land is a name in the scene, read in four places
+
+**Decision.** `tools/wilds/lands.mjs` says what stands in a kind of land and who builds there, and deals one to a land's id; the scene carries its name (`land`). The client draws by that name: the ground in `world/land-look.ts`, the daylight in `world/hours.ts`. How it settles is its entry in `tools/wilds/weathering.json`. The sim doesn't know about lands.
+
+**Why this way.**
+- **Dressing comes last.** The road is laid as for the wood and `dressLand` then swaps the pieces. A seed keeps its road, stops and fights in every land, so a land can't break the generator, and two lands can be compared on one road (`LAND=chalk`, `LAND=none`).
+- **One picture for three tiles.** The ground's shaders are at the limit of 16 textures, so a land's painted tiles lie one under the other in one picture (`tools/kit/land_tiles.py`) that takes the place of the country's earth. They are read with `textureGrad` and a rim of their own on each side, so mips don't bleed from one to the next.
+- **One uniform, not a shader per land.** All lands compile into the same program: entering another land costs no compile.
+- **Settled wear in the land's own colours.** Where people walk is the simulation's; the damp, moss, puddles and leaves it lays are drawn in the wood only. Brown mud on chalk looked like a fault.
+
+**Rocks need level ground.** The compiler turns away a scene where a rock hangs over a shelf's edge, and a slab of the pass is larger than the tree it stands in for. `dressLand` asks for the ground round each rock, and puts a smaller one or none where it doesn't fit.
+
+**Turned down.** A texture array for the tiles: it was built first, and needed a unit the shaders don't have beside the country's earth. A land laid out from its own rules (a road that hugs a cliff): better, but every rule is a new way for a seed to fail.
+
+**A new land** needs a line in `LANDS` in `lands.mjs`, a number, tiles and colours in `land-look.ts`, a day in `hours.ts`, and an entry in `weathering.json`.

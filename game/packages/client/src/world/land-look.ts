@@ -16,7 +16,7 @@ const snowAt = (x: number, y: number): number => { const [low, high] = LAND_U.gr
 export function setLand(land?: string, top?: [number, number]): void {
   const [name, where] = (opt('land') ?? land ?? '').split('-');
   LAND_U.grLand.value = Math.max(0, (LANDS as readonly string[]).indexOf(name)); LAND_U.grTop.value = top ?? [0, 0];
-  LAND_U.grSnow.value = name === 'pass' ? [where ? 0.75 : 0.15, where || top ? 0.75 : 0.15] : [0, 0];
+  LAND_U.grSnow.value = name === 'pass' ? [where ? 0.75 : 0.3, where || top ? 0.75 : 0.3] : [0, 0];
 }
 
 /** The land being drawn, without its part (`pass-high` is the pass). */
@@ -62,8 +62,10 @@ vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
 }
 // grass at p. c: as the country has it; bare: how much of it is earth; lg: how long it has grown
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
-  if (grLand < 0.5 || bare > 0.995) return c;
+  if (grLand < 0.5) return c;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
+  if (grLand > 1.5) c = mix(c, l * vec3(1.5, 1.2, 0.6), smoothstep(-0.01, 0.03, c.g - c.r));   // (the tufts on a way and beside it are dry too)
+  if (bare > 0.995) return c;
   #ifdef GR_CARD
   // (a blade takes one colour: on the pass dry, in the shelter of a stone; on chalk the turf's)
   return l * (grLand > 1.5 ? vec3(1.75, 1.40, 0.62) : vec3(0.92, 1.30, 0.44));
@@ -74,13 +76,12 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
     float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
     float s = smoothstep(0.38, 0.62, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
     vec3 g = s < 0.99 ? passGravel(p) * (1.0 - 1.4 * s * (1.0 - s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
-    c = mix(c, l * vec3(1.5, 1.2, 0.6), smoothstep(0.0, 0.05, c.g - c.r));   // (the tufts beside a way are dry too)
     return mix(mix(g, snow, s), c, bare);
   }
   // turf the sheep keep short, blue-green; where it grows long it is combed over by the wind, pale only at the tips
   float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5);
-  vec3 turf = landT(0.0, p, 8.0) * vec3(0.95, 1.10, 0.80), comb = drift > 0.01 ? landT(1.0, p, 7.5) : turf;
-  comb = mix(turf, comb * vec3(0.80, 0.86, 1.0), 0.65);
+  vec3 turf = landT(0.0, p, 8.0) * vec3(0.86, 1.02, 0.86), comb = drift > 0.01 ? landT(1.0, p, 7.5) : turf;
+  comb = mix(turf, comb * vec3(0.76, 0.86, 1.08), 0.65);
   vec3 g = mix(turf, comb, drift) * (0.72 + 0.56 * lwN(p * vec2(0.05, 0.11) + 13.0));
   return mix(g * mix(1.0, grTuftOn > 0.5 ? grTuftK : 1.0, 0.45), c, bare);
   #endif

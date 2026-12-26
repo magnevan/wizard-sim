@@ -468,13 +468,14 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
 /**
  * What makes running no way to win by itself, where a mode has it (mode.ts hunts; hunt.ts): the pace each kind runs at when you get
  * away, u/s (its own walk up close), from how far off it starts to run (u) and where it is at full pace. `cut` of them make for where you will be,
- * at most `ahead` s of your walk on, instead of for you. A blow follows you at `lunge` of the runner's pace until it lands. Who shoots
+ * at most `ahead` s of your walk on, instead of for you. A blow follows you until it lands, at `lunge` of a pace that is
+ * at least `step` u/s, big ones too. Who shoots
  * aims `lead` of the way ahead of a walker. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
  * why: design/2026-12-26-running-is-not-winning
  */
 export const HUNT = {
   run: { swarmer: 5.8, skeleton: 5.6, cultist: 5.5, shade: 6, imp: 5.8, bees: 5.6, grabber: 5, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2 },
-  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, lead: 0.8, hold: 1,
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, lead: 0.8, hold: 1,
 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */

@@ -97,18 +97,19 @@ const CSS = `
 .wchip.worn .face { border-radius: 50%; background: var(--fill); }
 .wchip.worn .x { border-radius: 50%; }
 .wchip.worn .hat { right: 12px; bottom: 33px; }
-.wchip.buff .face { inset: 3px; border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 35%, #4a2c5e, #1d0f28); }
-.wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#d9a8ff var(--p, 100%), #2a1838 var(--p, 100%)); box-shadow: 0 2px 5px #000a; -webkit-mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); }
+.wchip.buff .face { inset: 0; border-radius: 50%; border: 0; box-shadow: 0 0 0 1.5px #1a0d18, 0 0 7px 1px #a04cffb0, 0 2px 6px #000c; background: radial-gradient(circle at 50% 35%, #4a2c5e, #1d0f28); }
+.wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rim, #d08cff) var(--p, 100%), #5a4070 var(--p, 100%)); -webkit-mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); }
 .wchip.buff img { top: 9px; }
 .wchip.buff img[src*='b-haste'] { filter: brightness(1.5); }
 .wchip.buff .x { inset: 4px; border-radius: 50%; line-height: 35px; }
 /* (at its foot: the last seconds run round the top) */
-.wchip.buff .hat { right: 29px; bottom: -4px; }
+.wchip.buff .hat { right: 27px; bottom: -5px; transform: scale(1.2); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.wchip.buff.last { --rim: #ffd27a; }
 .wchip.buff.last .time { animation: ph-last .5s ease-in-out infinite alternate; }
 @keyframes ph-last { to { filter: brightness(1.5) drop-shadow(0 0 5px #d9a8ff); } }
 .wchip.over .x { opacity: 1; }
 .ph .tip { position: absolute; left: 0; bottom: 50px; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
-.slot ~ .tip { left: auto; right: 24px; bottom: 76px; }
+.slot ~ .tip { left: auto; right: 24px; bottom: 122px; }
 .ph .tip.on { display: block; }
 /* the banner and the guard chip */
 .banner { position: absolute; width: 380px; height: 61px; transition: opacity .15s; }

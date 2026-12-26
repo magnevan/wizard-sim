@@ -102,10 +102,10 @@ export class BindingRings {
 
   private say(p: number): void {
     const h = p < this.count ? this.held[p] : undefined, text = h ? bindingTip(this.world!, h, this.you) : '';
+    this.slots[p]?.root.classList.toggle('over', !!text);
     if (text === this.said) return;
     this.said = text;
     this.tip.classList.toggle('on', !!text);
-    this.slots[p]?.root.classList.toggle('over', !!text);
     if (text) this.tip.textContent = text;
   }
 

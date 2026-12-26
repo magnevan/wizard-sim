@@ -506,7 +506,7 @@ const STROLL = { stays: 9, pace: 0.4 } as const;
 function stroll(w: World, i: number): Post | undefined {
   const s = stopOf(w, w.trip!.stop[i] - OUT), n = w.trip!.place[i], all = s?.out ? run(w, s.out) : [];
   if (all.length < 4) return undefined;
-  const m = all[n % 3 ? (n + Math.floor(w.clock[0] / T(STROLL.stays) + n / 3) * 3) % all.length : n];
+  const m = all[n % 3 ? (n + Math.floor(w.clock[0] / T(STROLL.stays) + n * 0.1) * 3) % all.length : n];
   return m && wayTo(w, i, m.x + (n % 2 ? 0.9 : -0.9), m.y + 0.5);
 }
 /** u from a dark lamp that its shades stand. */

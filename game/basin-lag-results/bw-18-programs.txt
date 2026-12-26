@@ -1,0 +1,36 @@
+﻿[load] court (boot)
+[load]   js                0.8 s  Game code; 0.5 s of it after the last script arrived
+[load]   setup             2.0 s  Spell textures and renderer
+[load]   fetch             8.9 s  Scene, models and textures
+[load]   build             8.0 s  Building the map
+[load]   batch             1.6 s  Grouping the map's pieces
+[load]   bake              0.6 s  Light and shade
+[load]   start             0.0 s  Rules, sound and panels
+[load]   shaders            43 s  Compiling shaders; 278 programs, 0 waited for
+[load]   ground            0.3 s  Painting the ground
+[load]   settle            1.3 s  First frames
+[load]   rehearsal         3.4 s  Casting every spell once; 1471 ticks, 123 frames
+[load]   total              70 s  page start to ready
+[load]   longest freeze    1.6 s  1.6 s in "Spell textures and renderer" (starting the renderer and the spells' effects)
+[load]   files               321  321 files, 30.8 MB downloaded
+[load]   frozen at   1.1 s for 1.6 s in "Spell textures and renderer" (starting the renderer and the spells' effects)
+[load]   frozen at    66 s for 1.2 s in "First frames" (frame 1 of 2)
+[load]   frozen at    15 s for 1.2 s in "Building the map" (building.court-hall)
+[load]   frozen at    24 s for 1.1 s in "Compiling shaders" (handing shaders to the graphics driver)
+[load]   frozen at    22 s for 1.1 s in "Compiling shaders" (handing shaders to the graphics driver)
+[load]   frozen at    19 s for 0.8 s in "Building the map" (where things stand on the floor)
+[load]   frozen at    18 s for 0.8 s in "Building the map" (building.court-wing)
+[load]   frozen at   3.2 s for 0.8 s in "Scene, models and textures" (got pipe-band)
+[load]   frozen at    17 s for 0.8 s in "Building the map" (building.court-wing)
+[load]   frozen at    21 s for 0.6 s in "Light and shade" (what fades when it hides a wizard)
+[load]   frozen at    67 s for 0.6 s in "Casting every spell once" (fire+fire/area)
+[load]   frozen at    44 s for 0.6 s in "Compiling shaders" (handing shaders to the graphics driver)
+291 programs when ready; 7 more in the fight
+  at tick 3: MeshStandardMaterial on char1 < Armature < turn < Scene < Group (93 KB), frame 630 ms  IN THE FIGHT
+  at tick 6: MeshStandardMaterial on staff_claw_a0 < staff_carrier < RightHand < RightForeArm < RightArm (93 KB), frame 38 ms  IN THE FIGHT
+  at tick 6: ShaderMaterial on ward.kept < Group (12 KB), frame 47 ms
+  at tick 15: MeshStandardMaterial on Mesh < Group < bodies < Scene (83 KB), frame 26 ms  IN THE FIGHT
+  at tick 15: MeshStandardMaterial on char1 < Armature < turn < Scene < Group (93 KB), frame 34 ms  IN THE FIGHT
+  at tick 18: MeshStandardMaterial on hooked-blade < hooked-blade_carrier < RightHand < RightForeArm < RightArm (93 KB), frame 31 ms  IN THE FIGHT
+  at tick 21: ShaderMaterial on ward.kept < Group (12 KB), frame 66 ms
+FAIL: programs were built after the loading screen

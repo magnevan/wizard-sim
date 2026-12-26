@@ -48,7 +48,7 @@ export const TRIP = {
   eases: 2, weaker: 0.8, weakest: 0.35,
   /** Rounds of `more` every stop has beyond its list, for one wizard too; and the share of its health a party has left after a fight, with nobody down, that makes the fights still ahead a round bigger. A fight lost makes them a round smaller. */
   base: 1, easy: 0.6,
-  /** Every round of `more` past the first `from` closes the way out: they don't stand with the others, but so many s into the fight they come up the road the party came by, at a point at least `off` u from every wizard. Every other goblin of them throws. */
+  /** Every round of `more` past the first `from` closes the way out: they don't stand with the others, but so many s into the fight they come up the road, on the side nearest the party that is at least `off` u from every wizard: most often the one it came by. Every other goblin of them throws. */
   closes: { from: 0, secs: 6, off: 22 },
   /** Share of their own pace the guards walk their round at, how far round the fence it goes (turns, either way), and s for all of it. */
   round: { pace: 0.4, turns: 0.07, secs: 22 },
@@ -651,6 +651,7 @@ function resetFight(w: World, k: number): void {
     if ((isShade(w, i) && lampOf(w, i) < 0) || closes(w, k, t.place[i]) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
     if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
+    const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && elementOf(w, i) !== el) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
   }
 }
 /** Who joins after the others have set out comes in beside the foremost of them, not back at the road's start. */
@@ -707,8 +708,8 @@ function director(w: World): void {
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
     if (t.stops[p] === STOP_PHASE.fight) fight = 1;
-    // (one they went past unseen is laid again when they come back: a wide land has more people than there is room for at once)
-    else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }
+    // (one they went past, never fought, is laid again when they come back: a wide land has more people than there is room for at once)
+    else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && !t.stops[slot(k, SS.met)] && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   w.enc.state[1] = fight;

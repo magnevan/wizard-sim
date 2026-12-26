@@ -266,18 +266,24 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 }
 `;
 
-const patched = new Set<THREE.Material>();
+const patched = new WeakSet<THREE.Material>();
+/** The same materials, to go through: held weakly, since the shader change of a building's material keeps the whole scene it stood in. */
+let patchedRefs: WeakRef<THREE.Material>[] = [];
+const patch = (m: THREE.Material): void => { patched.add(m); patchedRefs.push(new WeakRef(m)); m.addEventListener('dispose', () => patched.delete(m)); };
+/** Every one of them is compiled anew. */
+function recompile(): void {
+  patchedRefs = patchedRefs.filter((r) => { const m = r.deref(), here = !!m && patched.has(m); if (here) m.needsUpdate = true; return here; });
+}
 /** Whether this scene's hours go by (MOOD.hours): set before its shaders are warmed, as it changes the lit materials' programs. */
 export function setHours(on: boolean): void {
   if (on === MOOD.hours) return;
   MOOD.hours = on;
-  for (const m of patched) m.needsUpdate = true;
+  recompile();
 }
 /** `to` was copied from `from`, shader change and all: if that already takes the local light, so does the copy. */
 export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
   if (!patched.has(from)) return;
-  patched.add(to);
-  to.addEventListener('dispose', () => patched.delete(to));
+  if (!patched.has(to)) patch(to);
 }
 /**
  * Let a lit material take the mood's local light (the baked lamps), after any shader change it already makes. `own`:
@@ -286,8 +292,7 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
  */
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
-  patched.add(m);
-  m.addEventListener('dispose', () => patched.delete(m));
+  patch(m);
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
@@ -363,7 +368,7 @@ export function applyMood(name: string, st: MoodStage): Mood {
   plantLight(m, k, MOOD_U.mdPlant.value);
   MOOD_U.mdLampOn.value = m.lamps * MOOD.lampK;
   const local = m.lamps > 0;
-  if (local !== MOOD.local) { MOOD.local = local; for (const mat of patched) mat.needsUpdate = true; }
+  if (local !== MOOD.local) { MOOD.local = local; recompile(); }
   return m;
 }
 

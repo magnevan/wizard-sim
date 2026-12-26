@@ -333,7 +333,8 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
 {
   const lines = L.streams.map((s) => evenly(s.pts, 2).map(([x, y]) => { const [i, j] = cell(x, y), k = id(i, j); return { x, y, shows: inner(k) && x > x0 && y > y0 && x < x0 + W * G && y < y0 + H * G && openD[k] < SHOWS, water: [k, k - 1, k + 1, k - W - 1, k + W + 1].some((q) => kind[q] === 'W' || kind[q] === 'D') }; }));
   for (const [n, line] of lines.entries()) {
-    for (let i = 0, dry = 0; i < line.length - ENDS / 2; i++) { dry = line[i].shows && !line[i].water ? dry + 1 : 0; if (dry * 2 > DRY) throw new Error(`a stream stops in the open at ${Math.round(line[i].x)}, ${Math.round(line[i].y)}`); }
+    const born = L.streams[n].spring && line[line.length - 1].water ? ENDS / 2 : 0;
+    for (let i = 0, dry = 0; i < line.length - born; i++) { dry = line[i].shows && !line[i].water ? dry + 1 : 0; if (dry * 2 > DRY) throw new Error(`a stream stops in the open at ${Math.round(line[i].x)}, ${Math.round(line[i].y)}`); }
     for (const [m, other] of lines.entries()) if (m < n) { const beside = line.filter((p) => p.shows && p.water && other.some((q) => q.water && dist([p.x, p.y], [q.x, q.y]) < 14)); if (beside.length * 2 > ENDS) throw new Error(`two streams side by side at ${Math.round(beside[0].x)}, ${Math.round(beside[0].y)}`); }
   }
 }

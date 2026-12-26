@@ -3,7 +3,7 @@
  */
 import { CELL, COMBAT, STATUS, SURFACE, T } from './config';
 import { EL, formCurve } from './elements';
-import { inDrop } from './geom';
+import { inDrop, len } from './geom';
 import { addChill, douse, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
 import { isTear } from './enemy-magic';
@@ -61,29 +61,46 @@ export function snuffFloor(w: World, x: number, y: number, r: number): void {
   }
 }
 
-/** u across the blocks that a spray's quenching is told in (one note each), and the most of them a tick. */
+/** Keep what burns on the floor within r of (x, y) burning as if new lit. What has been put out there stays out. */
+export function feedFire(w: World, x: number, y: number, r: number): void {
+  for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
+    const c = gx * gx + gy * gy > r * r ? -1 : cellAt(w, x + gx, y + gy);
+    if (c >= 0 && w.surf.kind[c] === SURF.fire) touchFloor(w, c, EL.fire);
+  }
+}
+
+/** u across the blocks that a quenching is told in (one note each), and the most of them a tick. */
 const PUFF = 1.2, PUFFS = 16;
 
 /**
- * A Water spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that
- * burns under it. It lays nothing: no puddle. why: design/2026-12-24-water-spray-puts-out-fire
+ * Water passing over the square `r` u either side of (mx, my) puts out the floor that burns where `wets` says it reaches.
+ * It lays nothing: no puddle. why: design/2026-12-24-water-spray-puts-out-fire
  */
-export function quenchDrop(w: World, src: number, x: number, y: number, dx: number, dy: number, range: number, rb: number, reach: number): void {
+function quench(w: World, src: number, mx: number, my: number, r: number, wets: (px: number, py: number) => boolean): void {
   if (!w.live.n) return;
-  const told: number[] = [], mx = x + (dx * range) / 2, my = y + (dy * range) / 2, r = range / 2 + rb;
-  const across = Math.ceil((2 * r) / CELL);
+  const told: number[] = [], at: [number, number][] = [], across = Math.ceil((2 * r) / CELL);
   workAdd('quench cells', across * across);
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
-    const c = cellAt(w, mx + gx, my + gy);
-    if (c < 0 || w.surf.kind[c] !== SURF.fire) continue;
-    const px = mx + gx, py = my + gy;
-    if ((px - x) * dx + (py - y) * dy > reach || !inDrop(x, y, dx, dy, range, rb, px, py, CELL)) continue;
+    const px = mx + gx, py = my + gy, c = cellAt(w, px, py);
+    if (c < 0 || w.surf.kind[c] !== SURF.fire || !wets(px, py)) continue;
     w.surf.kind[c] = SURF.none; w.surf.life[c] = w.surf.heat[c] = 0;
     const block = Math.floor(px / PUFF) * 4096 + Math.floor(py / PUFF);
-    if (told.length >= PUFFS || told.includes(block)) continue;
-    told.push(block);
-    w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: src, x: px, y: py });
+    if (told.includes(block)) continue;
+    told.push(block); at.push([px, py]);
   }
+  // (more than the most: spread over all of them, not the first ones)
+  const n = Math.min(PUFFS, at.length);
+  for (let k = 0; k < n; k++) { const [x, y] = at[Math.floor((k * at.length) / n)]; w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: src, x, y }); }
+}
+
+/** A Water spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that burns under it. */
+export function quenchDrop(w: World, src: number, x: number, y: number, dx: number, dy: number, range: number, rb: number, reach: number): void {
+  quench(w, src, x + (dx * range) / 2, y + (dy * range) / 2, range / 2 + rb, (px, py) => (px - x) * dx + (py - y) * dy <= reach && inDrop(x, y, dx, dy, range, rb, px, py, CELL));
+}
+
+/** A Water ring or burst from (x, y), no further than `r`, does the same where `wets` says it reaches (everywhere, for a whole ring). */
+export function quenchRing(w: World, src: number, x: number, y: number, r: number, wets: (px: number, py: number) => boolean = () => true): void {
+  quench(w, src, x, y, r, (px, py) => len(px - x, py - y) <= r && wets(px, py));
 }
 
 export const surfAt = (w: World, x: number, y: number): number => { const c = cellAt(w, x, y); return c < 0 ? 0 : w.surf.kind[c]; };

@@ -481,7 +481,7 @@ export class FireFloor {
     this.U = {
       uClock: { value: 0 }, uBurn: { value: grid.burning }, uAge: { value: this.ages }, uSurf: { value: null }, uSurfDims: { value: grid.dims }, uSurfSize: { value: grid.gridSize }, uOrigin: { value: grid.origin },
     };
-    this.bed = new GroundDecal({ look: BED, uniforms: { ...this.U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks }, uBare: BARE_STEPS } }, grid.heightAt);
+    this.bed = new GroundDecal({ look: BED, noise: NOISE_TEX, uniforms: { ...this.U, ...NOISE_U, uChar: { value: null }, uCracks: { value: FIRE_TEX.cracks }, uBare: BARE_STEPS } }, grid.heightAt);
     this.G = { ...this.U, ...FX_U, uSeed: { value: seed }, uChar: { value: null }, uH: { value: FLAME_H }, uFlare: this.flare };
     for (let i = 0; i < PATCHES; i++) {
       const gy = { value: 0 }, lean = { value: new THREE.Vector2() }, small = { value: 0 }, c = { value: new THREE.Vector3() }, h = { value: new THREE.Vector3(1, 1, 1) };

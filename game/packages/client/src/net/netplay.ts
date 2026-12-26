@@ -819,7 +819,8 @@ export class NetPlay {
     if (!snap) { r.answered = false; return; }
     if (this.rejoin !== r || this.state !== 'joining') return;
     const inputs = fromB64(m.inputs);
-    await loadRoom(roomOf(m.room));
+    // A layout that doesn't come (a dealt land, on a poor line) is asked for again with the next welcome.
+    if (!await loadRoom(roomOf(m.room)).then(() => true, () => false)) { r.answered = false; this.message = 'That room could not be loaded. Trying again.'; this.render(); return; }
     if (this.rejoin !== r || this.state !== 'joining') return;
     const fresh = createWorld(0, m.players.length, { room: roomOf(m.room) }); // the snapshot's layout
     if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { r.answered = false; return; }

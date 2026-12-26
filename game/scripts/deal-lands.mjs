@@ -19,10 +19,12 @@ const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GA
 const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : or; };
 /** s a pair of test wizards gets for a road: over twice what they take on the prepared ones. */
 const WALK = 1000;
+/** ms after which a step, or a whole seed, is taken to hang. */
+const HANGS = 120_000;
 /** A program's end: its exit code and the last lines it wrote. */
 const run = (cmd, args, cwd) => new Promise((done) => {
   let said = '';
-  const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: HANGS });
   for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { said = (said + d).slice(-4000); });
   p.on('error', (e) => done({ ok: false, said: String(e) })); p.on('close', (code) => done({ ok: code === 0, said }));
 });
@@ -69,15 +71,19 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const { fork } = await import('node:child_process');
   let good = 0, out = 0;
-  await Promise.all(Array.from({ length: jobs }, () => new Promise((done) => {
+  const more = () => good < count && Date.now() < until;
+  const work = () => new Promise((done) => {
+    let late;
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
-    w.on('exit', done);
+    w.on('exit', () => { clearTimeout(late); done(); });
     w.on('message', (m) => {
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
       if (m.id && !m.no) { good++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
-      w.send(good < count && Date.now() < until ? `land${randomBytes(4).toString('hex')}` : null);
+      clearTimeout(late); late = setTimeout(() => { out++; console.log('  a seed hangs: left there'); w.kill(); }, 2 * HANGS);
+      w.send(more() ? `land${randomBytes(4).toString('hex')}` : null);
     });
-  })));
+  });
+  await Promise.all(Array.from({ length: jobs }, async () => { do await work(); while (more()); }));
   const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort();
   writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands }));
   console.log(`${lands.length} lands, ${out} seeds thrown away`);

@@ -185,9 +185,14 @@ function people(): void {
 
 /** What the host has unfolded: the scenarios without a card, and the checkpoints inside a place. */
 let more = false, moreAt = false;
+/** The host picked the card of a land nobody has walked: rolls which one. It counts unless they have picked something else meanwhile. */
+let rolling = false;
+const roll = (): void => {
+  const before = room.pick;
+  rolling = true; draw();
+  void rollLand().then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) room.setPick({ scenario: s.id }); draw(); });
+};
 /** The cards that come first, last first: a land nobody has walked, the game's opening, two roads through the wilds, the yard. */
-/** Which land the host rolls, each time they pick that card. */
-const roll = (): void => { void rollLand().then((s) => { if (room.isHost && !room.go) room.setPick({ scenario: s.id }); }); };
 const FIRST = ['drum', 'trip3', 'trip4', 'opening', ANY_LAND];
 
 function places(): HTMLElement {
@@ -231,8 +236,9 @@ function places(): HTMLElement {
   }
   rest.filter((s) => more || s.id === room.pick.scenario).forEach(card);
   if (mine) {
-    const n = room.members.length;
-    box.append(button('lb-start', n > 1 ? `Start with ${n} wizards` : 'Start alone', () => room.start()));
+    const n = room.members.length, go = button('lb-start', rolling ? 'Finding a road…' : n > 1 ? `Start with ${n} wizards` : 'Start alone', () => room.start());
+    go.disabled = rolling;
+    box.append(go);
     box.append(el('p', 'lb-note', 'Everyone loads first, then you all begin together.'));
   } else box.append(el('p', 'lb-note', `${boss} picks where you go, and starts when everyone is here.`));
   return box;

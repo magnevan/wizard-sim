@@ -78,18 +78,19 @@ const PUFF = 1.2, PUFFS = 16;
  */
 function quench(w: World, src: number, mx: number, my: number, r: number, wets: (px: number, py: number) => boolean): void {
   if (!w.live.n) return;
-  // (wide water tells of bigger blocks, so that the most there can be still cover all of it)
-  const told: number[] = [], across = Math.ceil((2 * r) / CELL), puff = Math.max(PUFF, (2 * r) / Math.sqrt(PUFFS));
+  const told: number[] = [], at: [number, number][] = [], across = Math.ceil((2 * r) / CELL);
   workAdd('quench cells', across * across);
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     const px = mx + gx, py = my + gy, c = cellAt(w, px, py);
     if (c < 0 || w.surf.kind[c] !== SURF.fire || !wets(px, py)) continue;
     w.surf.kind[c] = SURF.none; w.surf.life[c] = w.surf.heat[c] = 0;
-    const block = Math.floor(px / puff) * 4096 + Math.floor(py / puff);
-    if (told.length >= PUFFS || told.includes(block)) continue;
-    told.push(block);
-    w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: src, x: px, y: py });
+    const block = Math.floor(px / PUFF) * 4096 + Math.floor(py / PUFF);
+    if (told.includes(block)) continue;
+    told.push(block); at.push([px, py]);
   }
+  // (more than the most: spread over all of them, not the first ones)
+  const n = Math.min(PUFFS, at.length);
+  for (let k = 0; k < n; k++) { const [x, y] = at[Math.floor((k * at.length) / n)]; w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: src, x, y }); }
 }
 
 /** A Water spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that burns under it. */

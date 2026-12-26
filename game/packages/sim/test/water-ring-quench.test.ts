@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AIM_UNIT, BTN, EL, EV, MAX_SEATS, NO_INPUT, SURF, createWorld, elementId, floorDisc, grantRoute, step, surfAt, type PlayerInput, type World } from '../src';
+import { quenchRing } from '../src/surfaces';
 
 type El = 'water' | 'cold' | 'fire' | 'earth';
 
@@ -44,5 +45,13 @@ describe('a Water ring or burst on burning floor', () => {
       expect(cast(els, how), els.join('+')).toEqual({ east: SURF.fire, west: SURF.fire, puffs: 0 });
     }
     expect(cast(['water'], 'ring', EL.cold)).toEqual({ east: SURF.ice, west: SURF.ice, puffs: 0 });
+  });
+  it('tells a wide fire out all over, in no more than 16 notes', () => {
+    const w: World = createWorld(1, 1, { room: 'practice' }), b = w.bodies, x = b.x[0], y = b.y[0];
+    floorDisc(w, x, y, 4, EL.fire);
+    quenchRing(w, 0, x, y, 4);
+    const told = w.events.filter((e) => e.kind === 'note' && e.ev === EV.quench);
+    expect(told).toHaveLength(16);
+    expect(told.some((e) => e.y < y - 2) && told.some((e) => e.y > y + 2)).toBe(true);
   });
 });

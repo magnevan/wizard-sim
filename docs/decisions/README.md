@@ -215,6 +215,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### Maps and content
 
 - 2026-12-26 · [A merchant by the road, and fights leave coins](design/2026-12-26-a-merchant-by-the-road.md)
+- 2026-12-26 · [You can make camp anywhere in the wild, once the whole party agrees](design/2026-12-26-camp-anywhere.md)
 - 2026-12-26 · [Making camp: three camp actions, tiredness from fights and travel, and a night shaped by your setup](design/2026-12-26-make-camp.md)
 - 2026-12-26 · [The party shares one pack](design/2026-12-26-one-pack-for-the-party.md)
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
@@ -636,7 +637,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
-- 2026-12-26 · [A night camp is a stage of its own on the road, found by its markers](code/2026-12-26-a-night-camp-on-a-road.md)
+- 2026-12-26 · [A camp is laid out by the sim where the party stands, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
 - 2026-12-26 · [The village's rail fence is a style of the fence system, not a model](code/2026-12-26-rail-fence-in-the-fence-system.md)
 - 2026-12-23 · [The young guard's way is paved, as its own unlit terrace](code/2026-12-23-guard-way-paved.md)

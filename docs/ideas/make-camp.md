@@ -1,7 +1,7 @@
 ---
-status: prototyping  # 2026-12-26: the user's idea, one round of answers; a first camp is on the generated roads (../current-state/rooms.md, "A night camp"), without tiredness or finding supplies
+status: prototyping  # 2026-12-26: the user's idea, one round of answers; you can camp anywhere on the generated roads (../current-state/rooms.md, "Making camp"), without tiredness
 pillars: [7, 1, 3]
-related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md]
+related: [spell-preparation.md, progression.md, ../explorations/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-make-camp.md, ../decisions/design/2026-12-26-camp-anywhere.md]
 ---
 
 # Make camp
@@ -22,6 +22,7 @@ In the rules below, points marked *(Claude)* are proposals the user hasn't answe
 - Three states: **normal**; **tired**, noticeable but not debilitating, where night fights may generally happen (*(Claude)* a little less regen); **exhausted**, slower on your feet and with much less regen, but still able to fight. A rested bonus, if any, comes from a camp action.
 
 **Choosing the spot**
+- Anywhere in the wild: one of you asks with a key, the others agree, and it is set up there ([decision](../decisions/design/2026-12-26-camp-anywhere.md)).
 - Some spots are quietly safer than others, and the ground itself can help you. How hidden you choose to camp counts at night.
 
 **At the fire**

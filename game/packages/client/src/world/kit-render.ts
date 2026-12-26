@@ -455,9 +455,10 @@ async function loadTextures() {
 /**
  * GLSL, opening a cached floor's colour: from the ground cache when its tile is baked at this floor's height and nobody
  * is parting the grass here (then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
- * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand.
+ * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand (to sand only: beside a
+ * meadow, a tile's edge blends in the meadow's 1).
  */
-const cacheRead = (lawn: boolean, stone: boolean, sand: boolean) => `
+const cacheRead = (lawn: boolean, stone: boolean, natural: boolean) => `
   vec4 grBakeA = vec4(0.0), grBakeX = vec4(0.5, 0.5, 0.0, 0.0);
   vec2 grUv = tpW.y > 0.6 ? grBkUv(vTpPos.xz) : vec2(-1.0);
   ${lawn ? 'if (grUv.x >= 0.0) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
@@ -467,16 +468,16 @@ const cacheRead = (lawn: boolean, stone: boolean, sand: boolean) => `
     vec4 grX = grBkAuxAt(grUv);
     ${stone ? 'vec2 grN = grX.rg * 2.0 - 1.0; if (dot(grN, grN) < 1e-4) grN = vec2(0.0); if (grX.b > 0.5) { stLaid = 1.0; stNrm = vec3(grN.x, sqrt(max(0.0, 1.0 - dot(grN, grN))), grN.y); }' : ''}
     ${lawn ? 'diffuseColor.rgb += grSheen * vec3(0.1, 0.085, 0.025) * grX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vTpPos.xz, grTime));' : ''}
-    ${sand ? 'grWetOut = grX.a;' : ''}
+    ${natural ? 'if (tpNature == 1) grWetOut = grX.a;' : ''}
   } else {`;
 /**
  * GLSL, closing cacheRead: what the floor's own code made, for the bake to write. Aux: RG a laid stone's bevel normal
  * (xz), or on the meadow R the stamped tufts' factor / 2 and G 0; B the sheen's strength, or 1 on a laid stone (a flat one on a
  * ramp is lit facing up, not along the slope); A wet sand, or 1 on the meadow.
  */
-const cacheWrite = (lawn: boolean, stone: boolean, sand: boolean) => `
+const cacheWrite = (lawn: boolean, stone: boolean, natural: boolean) => `
   grBakeA = diffuseColor;
-  grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : stone ? 'stLaid' : '0.0'}, ${sand ? 'grWetOut' : lawn ? '1.0' : '0.0'});
+  grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : stone ? 'stLaid' : '0.0'}, ${natural ? 'grWetOut' : lawn ? '1.0' : '0.0'});
   }`;
 /**
  * A cliff lip's band of earth (kit-lip.ts: aSoil 1 at its top under the turf to 2 at its foot): warm brown, darkest

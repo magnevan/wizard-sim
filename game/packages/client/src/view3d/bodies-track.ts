@@ -518,7 +518,8 @@ export class BodyTrack {
     const [move, sided, at] = b.ai[i] === AI.windup ? ['attack0', 'shoot', Math.max(0, SHOT_AT - (ARCHETYPES[ARCH.boltcart].windup - age))]
       : b.ai[i] === AI.cooldown && since < 0 ? ['attack0', 'shoot', SHOT_AT + age]
       : b.ai[i] === AI.cooldown && since < last('goblin-boltcart', 'reload') ? ['reload', 'reload', since] : ['aim', 'aim', t % last('goblin-boltcart', 'aim')];
-    const h = this.heaves[i], round = Math.abs(h), off = Math.min(1, Math.abs(b.slamX[i]) / JOBS.greatCone) * (1 - round);
-    return { move, t: at, loop: move === 'aim', mix: [[sided + side, off, at], [h < 0 ? 'heaveleft' : 'heaveright', round, (this.heaved[i] * HEAVE_S) % last('goblin-boltcart', 'heaveleft')]] };
+    const h = this.heaves[i], round = Math.abs(h), off = Math.min(1, Math.abs(b.slamX[i]) / JOBS.greatCone);
+    // (as he takes hold of the barrow the bow comes in by half at once, the rest as it is brought straight)
+    return { move, t: at, loop: move === 'aim', mix: [[sided + side, off * (1 - round / 2), at], [h < 0 ? 'heaveleft' : 'heaveright', round * (1 - off / 2), (this.heaved[i] * HEAVE_S) % last('goblin-boltcart', 'heaveleft')]] };
   }
 }

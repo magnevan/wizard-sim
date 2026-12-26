@@ -346,9 +346,9 @@ function manBow(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, 
   }
 }
 
-/** Turns the bow on its post towards `want`, as far as it goes. */
-function swingBow(w: World, i: number, want: number): void {
-  const b = w.bodies, most = JOBS.greatSwings / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
+/** Turns the bow on its post towards `want`, as far as it goes, `rate` turns a second. */
+function swingBow(w: World, i: number, want: number, rate = JOBS.greatSwings): void {
+  const b = w.bodies, most = rate / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
   b.slamX[i] += Math.max(-most, Math.min(most, to - b.slamX[i]));
 }
 
@@ -357,7 +357,7 @@ function heave(w: World, i: number, a: (typeof ARCHETYPES)[number], want: number
   const b = w.bodies, off = angleDiff(want, b.face[i]);
   if (Math.abs(off) <= (heaves ? JOBS.greatSet : JOBS.greatCone) || b.root[i]) return false;
   b.slamY[i] = off < 0 ? -1 : 1;
-  swingBow(w, i, b.face[i]);
+  swingBow(w, i, b.face[i], a.turn); // as fast as the barrow comes round under it, so it never swings away from whom he is after
   const was = b.face[i], face = was + b.slamY[i] * Math.min(Math.abs(off), a.turn! / 60), far = JOBS.greatWheel * 60;
   b.vx[i] = (cosTurns(was) - cosTurns(face)) * far; b.vy[i] = (sinTurns(was) - sinTurns(face)) * far;
   b.face[i] = face;

@@ -27,6 +27,15 @@ export function mistAt(hour: number): number {
 interface Scene { instances: readonly { p: string; x: number; y: number; scale?: number }[] }
 type Sheets = THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
+/** u from a giant trunk that still counts as in the old wood. */
+const AMONG = 16;
+let olds: { of: Scene; at: [number, number][] } | null = null;
+/** Does (x, z) lie among the giant trees of an old wood? */
+export function inOldWood(scene: Scene, x: number, z: number): boolean {
+  if (olds?.of !== scene) olds = { of: scene, at: scene.instances.filter((it) => it.p.startsWith('setpiece.tree-old')).map((it) => [it.x, it.y]) };
+  return olds.at.some(([a, b]) => Math.hypot(a - x, b - z) < AMONG);
+}
+
 export class WoodMist {
   private of: Scene | null = null;
   private sheets: Sheets[] = [];

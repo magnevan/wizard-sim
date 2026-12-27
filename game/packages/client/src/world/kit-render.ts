@@ -29,7 +29,7 @@ import { gilt, glazing, leafless, trimStone as bTrimStone, wallStone as bWallSto
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
-import { easeShores, riverBanks, riverDress, riverMesh, riverSystem, shoresOf, waterPlants } from './kit-river';
+import { easeShores, riverBanks, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
@@ -3191,6 +3191,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     console.info(`[kit-river] ${waters.length} waters in ${Math.round(performance.now() - t0)} ms`);
     return { runs, waters };
   })() : null;
+  setCurrent(river?.runs ?? null);
   const fallen = [...cliffScree(), ...(river ? river.waters.flatMap((q) => q.dress.stones) : bankStones(data.floors, lawnMat))];
   if (fallen.length && SCREE_MAT()) {
     const tiles = new Map<string, Scree[]>();

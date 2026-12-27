@@ -11,7 +11,9 @@ import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend
   heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
   JOBS, formOf,
+  folkDoes,
 } from '@wizard-sim/sim';
+import { TRIP_FOLK } from './villagers';
 import type { RigKind, RigState } from '../art/rig-state';
 import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
 import { liveMeta } from '../art/model-pose';
@@ -92,8 +94,6 @@ export function modelOf(s: RigState): string | null {
   return s.variant === 1 ? 'raider-goggles' : 'raider-hooded';
 }
 
-/** Who lives along the trip's road, by their place at a stop (sim trip.ts; townsfolk.ts names the first three). */
-const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier'] as const;
 /** The goblins with torches (torchbearers.ts), and how much smaller than a goblin they are. */
 export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 /** The goblins who hold magic (enemy-magic.ts), and how much bigger they are. */
@@ -443,7 +443,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
+    s.slug = w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

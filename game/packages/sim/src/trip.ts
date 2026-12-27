@@ -41,7 +41,7 @@ import { spawnAlly, spawnEnemy } from './spawn';
 import { surfAt } from './surfaces';
 import { newTired, setTired, tickTired } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { isHome, withVillagers } from './villagers';
+import { withVillagers } from './villagers';
 import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
 
@@ -123,7 +123,7 @@ export const MAX_ADDED = 6;
 export const MOVES = { least: -2, most: 3, unseen: 40, apart: 30 } as const;
 /** The stops of the road and then the added ones: added stop `STOPS.length + j` has its marker + 1 and its crew in w.trip.added. */
 const ALL = STOPS.length + MAX_ADDED;
-/** Whose people are whose (w.trip.stop, past every stop's own): those who stand with the party at stop k, and those who come out once it is beaten. */
+/** Whose people are whose (w.trip.stop, past every stop's own): those who stand with the party at stop k, and those it is about, during it and after. */
 const WITH = 100, OUT = 150;
 const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? castFor(w.def.id, (id) => !!markerOf(w.def, id))[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
 /** The middle of a stop, or undefined for an added one that isn't there. */
@@ -580,20 +580,8 @@ function standFolk(w: World, name: string, tag: number): void {
     const m = spots[n];
     if (w.bodies.kind.some((kind, i) => kind === KIND.ally && t.stop[i] === tag && t.place[i] === n)) continue;
     const i = spawnAlly(w, ARCH.patient, m.x, m.y, { face: 0.25 });
-    if (i >= 0) { t.stop[i] = tag; t.place[i] = n; if (tag >= OUT) w.bodies.speedMult[i] = STROLL.pace; }
+    if (i >= 0) { t.stop[i] = tag; t.place[i] = n; }
   }
-}
-/** s a villager stays at one spot, and how fast one walks to the next (a share of their run). */
-const STROLL = { stays: 9, pace: 0.4 } as const;
-/** Where one who came out of their house walks to: from one villager's spot to another, but for every third, who stays by the door. */
-function stroll(w: World, i: number): Post | undefined {
-  const s = stopOf(w, w.trip!.stop[i] - OUT), n = w.trip!.place[i], all = s?.out ? run(w, s.out) : [];
-  if (all.length < 4) return undefined;
-  const m = all[n % 3 ? (n + Math.floor(w.clock[0] / T(STROLL.stays) + n * 0.1) * 3) % all.length : n];
-  // only where they can see to go: a search for the way round a house would run over the whole land
-  const b = w.bodies, at = (q: { x: number; y: number }): [number, number] => [q.x + (n % 2 ? 0.9 : -0.9), q.y + 0.5];
-  const go = [m, ...all].find((q) => clearWay(w, b.x[i], b.y[i], ...at(q)));
-  return go ? at(go) : undefined;
 }
 /** u from a dark lamp that its shades stand. */
 const ROUND = 1.9;
@@ -816,8 +804,6 @@ function director(w: World): void {
   let fight = 0, close = false;
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
-    // (the villagers come out of their houses once it is over)
-    if (m && k < STOPS.length && STOPS[k].out && !isHome(STOPS[k].id) && w.clock[0] % T(1) === 0 && t.stops[p] === STOP_PHASE.won) standFolk(w, stopOf(w, k).out!, OUT + k);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
@@ -1063,6 +1049,9 @@ function post(w: World, i: number): Rest | undefined {
 /** Where one who works keeps hitting what lies there. */
 const log = (w: World, i: number): [number, number] | undefined => (!isShade(w, i) && lurks(w, i) && does(w, i, WORKS) ? spot(w, i) : undefined);
 
+/** The stop at whose work body i is, for whoever wants to hear it: `cutters`, `diggers`; undefined for anybody else. */
+export const worksAt = (w: World, i: number): string | undefined => (w.trip && w.bodies.hp[i] > 0 && log(w, i) ? STOPS[w.trip.stop[i] - 1]?.id : undefined);
+
 /** Which way what they are at lies, from (x, y): the nearest of the room's markers `<stop>-at-<n>`, or undefined where a stop has none. */
 function workFrom(w: World, k: number, x: number, y: number): number | undefined {
   let best = Infinity, to: number | undefined;
@@ -1103,7 +1092,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   spares: (w, i) => w.bodies.kind[i] === KIND.ally,
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
-    allyPost: (w, i) => { const freed = freedAt(w, i); if (freed) return freed; if (w.trip!.stop[i] >= OUT && w.trip!.stop[i] < OUT + STOPS.length) return stroll(w, i); const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
+    allyPost: (w, i) => { const freed = freedAt(w, i); if (freed) return freed; const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
     holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },

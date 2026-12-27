@@ -397,9 +397,32 @@ export const composeSnareSnap = (rand: Rand = Math.random): Plan => said('trap:s
 const LAND_SOUNDS = {
   songbird: ['land-songbird', 8, 0.08], insect: ['land-insect', 3, 0.08], woodpecker: ['land-woodpecker', 3, 0.13], pigeon: ['land-pigeon', 2, 0.05], jay: ['land-jay', 1, 0.07],
   bough: ['land-bough', 3, 0.07], leaves: ['land-leaves', 4, 0.08], owl: ['land-owl', 4, 0.04], cricket: ['land-cricket', 4, 0.05], fox: ['land-fox', 1, 0.05],
+  oldTrunk: ['oldwood-trunk', 4, 0.11], oldDrop: ['oldwood-drop', 6, 0.1], oldBird: ['oldwood-bird', 4, 0.04], passStone: ['pass-stone', 6, 0.13], passBird: ['pass-bird', 1, 0.06], passGust: ['pass-gust', 2, 0.07], oldSmall: ['oldwood-small', 4, 0.09],
 } as const satisfies Record<string, Takes>;
 export type LandSound = keyof typeof LAND_SOUNDS;
 export const composeLand = (what: LandSound, rand: Rand = Math.random): Plan => said(`land:${what}`, LAND_SOUNDS[what], rand);
+/** What people and goblins on the roads are at before they have seen you, one blow of it. */
+const WORK_SOUNDS = { axe: ['work-axe', 7, 0.39], dig: ['work-dig', 6, 0.34], pick: ['work-pick', 5, 0.52], door: ['work-door', 4, 0.41], club: ['work-club', 4, 0.27], jar: ['work-jar', 4, 0.36] } as const satisfies Record<string, Takes>;
+export type WorkSound = keyof typeof WORK_SOUNDS;
+export const composeWork = (what: WorkSound, rand: Rand = Math.random): Plan => said(`work:${what}`, WORK_SOUNDS[what], rand);
+export const composeLampCatch = (rand: Rand = Math.random): Plan => said('town:lamp', ['town-lamp-catch', 3, 0.28], rand);
+export const composeShadesCome = (rand: Rand = Math.random): Plan => said('shades:come', ['shade-come', 4, 0.31], rand);
+export const composeDeadRise = (rand: Rand = Math.random): Plan => said('dead:rise', ['dead-rise', 5, 0.35], rand);
+export const composeRelief = (rand: Rand = Math.random): Plan => said('folk:relief', ['folk-relief', 1, 0.26], rand);
+/** Those who wait on the roads and think they are alone: a sniff, a mutter, a bone settling; `pair` is two goblins, one answering the other. */
+const IDLE_SOUNDS = { goblin: ['goblin-idle', 10, 0.12], pair: ['pair-talk', 4, 0.1], brute: ['brute-idle', 5, 0.22], bones: ['bones-idle', 5, 0.22], cult: ['cult-idle', 4, 0.1] } as const satisfies Record<string, Takes>;
+export type IdleVoice = keyof typeof IDLE_SOUNDS;
+export const composeIdle = (who: IdleVoice, rand: Rand = Math.random): Plan => said(`idle:${who}`, IDLE_SOUNDS[who], rand);
+/** The leaking trough above the opening's quarry. */
+export const composeTroughDrip = (rand: Rand = Math.random): Plan => said('trough:drip', ['trough-drip', 6, 0.15], rand);
+/** A brute, or anybody else as heavy, freezing through and breaking. */
+export const composeIceBody = (what: 'set' | 'break', rand: Rand = Math.random): Plan => said(`ice-body:${what}`, what === 'set' ? ['ice-body-set', 3, 0.55] : ['ice-body-break', 4, 0.78], rand);
+/** A lamp of the west road coming back on. */
+export const composeLampOn = (rand: Rand = Math.random): Plan => said('lamp:on', ['lamp-on', 5, 0.22], rand);
+/** A lake's edge: a small wave on the stones, or something going in further out. */
+export const composeShore = (what: 'lap' | 'plop', rand: Rand = Math.random): Plan => said(`shore:${what}`, what === 'lap' ? ['shore-lap', 6, 0.13] : ['shore-plop', 4, 0.16], rand);
+/** A river running past, from anywhere in one of its two recordings. */
+export const composeBrook = (rand: Rand = Math.random): Plan => held('brook', [`brook-loop-${rand() < 0.5 ? 1 : 2}`, 0.09, 0.97 + 0.06 * rand(), rand()]);
 export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
 export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
 export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);

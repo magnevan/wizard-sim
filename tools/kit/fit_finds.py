@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHEET = os.path.join(fw.OUT, '..', '..', 'textures', 'finds.png')
 KIT = os.path.join(HERE, 'kit.json')
 CELL, ACROSS = 256, 8   # px of a small thing's square on the sheet, and how many of them lie side by side
-# name in the kit: (source, turn in degrees, the measure given, u, cells across on the sheet, how it stands: 'solid', or 'low': walked through, note)
+# name in the kit: (source, turn in degrees, the measure given, u, cells across on the sheet, how it stands: 'solid', 'low': walked through, or 'sunk': so too, and a third of it in the ground, note)
 FINDS = {
     # by a road
     'milestone': ('milestone', 0, 'y', 2.3, 1, 'solid', 'a leaning milestone with a gilt sun'),
@@ -89,6 +89,13 @@ FINDS = {
     'small-sled': ('small-sled', 0, 'z', 2.8, 1, 'solid', 'a small sled with a bundle on it'),
     'flag-cairn': ('flag-cairn', 0, 'y', 3.4, 1, 'solid', 'a cairn with a red flag that shows the way in snow'),
     'ice-barrel': ('ice-barrel', 0, 'y', 2.2, 1, 'solid', 'a barrel its ice has burst'),
+    # rock that breaks through the ground of the lands without woods
+    'slate-rib': ('slate-rib', 0, 'z', 7.0, 2, 'sunk', 'a rib of slate'),
+    'slate-split': ('slate-split', 0, 'z', 5.0, 2, 'sunk', 'a rib of slate with a mossy crack'),
+    'slate-hump': ('slate-hump', 0, 'z', 6.4, 2, 'sunk', 'a hump of slate the ice scraped'),
+    'slate-fan': ('slate-fan', 0, 'z', 5.0, 2, 'sunk', 'slabs of slate lying like fallen books'),
+    'slate-turf': ('slate-turf', 0, 'z', 5.6, 2, 'sunk', 'a rib of slate with turf grown over one end'),
+    'sarsen': ('sarsen', 0, 'z', 3.4, 1, 'sunk', 'a worn grey stone in the turf'),
     # woodfolk's
     'mushroom-basket': ('mushroom-basket', 0, 'x', 1.5, 1, 'low', 'a basket of mushrooms and a knife'),
     'charcoal-mound': ('charcoal-mound', 0, 'x', 4.4, 2, 'solid', "a charcoal burner's mound"),
@@ -136,7 +143,7 @@ def main(src):
         p, n = (pos * s) @ r.T, (nor / s) @ r.T
         p = p * size / np.ptp(p[:, 'xyz'.index(measure)])
         lo, hi = p.min(0), p.max(0)
-        p -= [(lo[0] + hi[0]) / 2, lo[1] + 0.03 * (hi[1] - lo[1]), (lo[2] + hi[2]) / 2]   # (its foot a little in the ground)
+        p -= [(lo[0] + hi[0]) / 2, lo[1] + (0.36 if stands == 'sunk' else 0.03) * (hi[1] - lo[1]), (lo[2] + hi[2]) / 2]   # (its foot a little in the ground)
         n /= np.linalg.norm(n, axis=1, keepdims=True)
         # its picture into its square, and where it is read from there
         tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
@@ -162,7 +169,7 @@ def main(src):
         w, h, dep = (hi - lo)
         # what stops feet is a little smaller than what is seen
         kit['pieces']['dress.' + name] = {'grime': False, 'class': 'dress', 'shape': 'round' if abs(w - dep) < 0.25 * max(w, dep) else 'box', 'footprint': [round(float(w) * 0.9, 1), round(float(dep) * 0.9, 1)],
-                                          'height': round(float(h) * 0.6, 2), 'scuff': False, 'atlas': 'finds', **({'walked': True} if stands == 'low' else {}), 'note': f'{note} (2026-12-27 Meshy, fit_finds.py)'}
+                                          'height': round(float(h) * 0.6, 2), 'scuff': False, 'atlas': 'finds', **({'walked': True} if stands != 'solid' else {}), 'note': f'{note} (2026-12-27 Meshy, fit_finds.py)'}
         print(f'{name}: {w:.1f} x {dep:.1f} x {h:.1f} u, {len(idx) // 3} triangles')
     sheet.save(SHEET)
     print('sheet', sheet.size)

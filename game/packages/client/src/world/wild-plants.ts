@@ -91,7 +91,7 @@ function material(): THREE.MeshLambertMaterial {
         if (diffuseColor.a < 0.02) discard;
         // its leaves toward the lawn's own green (its flowers keep their colour), and its foot into the grass it grows from
         float bloom = smoothstep(0.02, 0.2, max(tx.r, tx.b) - tx.g);
-        tx.rgb = mix(tx.rgb, vec3(dot(tx.rgb, vec3(0.4, 0.4, 0.2))), 0.3 * smoothstep(0.15, 0.4, min(tx.r, tx.b) - tx.g));   // (thistles' pink is duller than Arcane's)
+        tx.rgb = mix(tx.rgb, vec3(dot(tx.rgb, vec3(0.4, 0.4, 0.2))), 0.55 * smoothstep(0.1, 0.35, min(tx.r, tx.b) - tx.g));   // (thistles' pink is duller than Arcane's)
         vec3 leaf = mix(tx.rgb, grLawnMean * (0.35 + 2.6 * dot(tx.rgb, vec3(0.3, 0.6, 0.1))), 0.55 * (1.0 - bloom));
         diffuseColor.rgb = mix(grLawnMean * 0.6, leaf, smoothstep(0.0, 0.5, vWpUv.y));
       }`)
@@ -101,7 +101,7 @@ function material(): THREE.MeshLambertMaterial {
         vWpL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'vec3(0.09, 0.14, 0.02)');
   };
-  m.customProgramCacheKey = () => 'wild-plants-2';
+  m.customProgramCacheKey = () => 'wild-plants-3';
   moodLit(m, true);
   return (mat = m);
 }

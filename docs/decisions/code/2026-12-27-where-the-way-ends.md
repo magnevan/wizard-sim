@@ -21,6 +21,8 @@ topic: 3D view
 
 **Why drawn only.** Brush with its own collision would move the line bodies stop at, and every fight's space was laid out with that line.
 
+What makes a step look grown and slipped is put into the same meshes, so it costs no draw calls: blades in the meadow's own material that hang over the brim, roots under it, broken stones and clods in heaps at its foot (`loosened`).
+
 On the chalk hills and the mountain pass the steps are bare rock (`scarpMeshes`) and the brush is those lands' own (`hem` in `tools/wilds/lands.mjs`).
 
 **Rejected.** Opening the ground to the next obstacle everywhere: beyond many of these ends there is nothing made, so players would walk into bare land. Rolling slopes in place of steps, for the reasons in the earlier record.

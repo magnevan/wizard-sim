@@ -30,9 +30,11 @@ const FARM = ['scarecrow', 'hay-rick', 'handcart', 'stone-heap'];
 const EDGE = ['charm-line', 'mushroom-basket', 'charcoal-mound', 'split-log', 'dead-branch', 'mossy-stump', 'root-plate', 'shelf-log', 'dead-branch', 'dead-snag', 'sawhorse', 'mossy-stump', 'firewood'];
 /** What a land adds of its own: at its doors, by its roads, on its open ground. */
 const OWN = {
-  chalk: { door: ['wool-hurdle', 'fleece', 'yoke-buckets'], road: [['chalk-sheep']], field: [['wool-hurdle'], ['shepherds-stool', 'fleece'], ['yoke-buckets'], ['chalk-sheep']] },
+  chalk: { door: ['wool-hurdle', 'fleece', 'yoke-buckets'], road: [['chalk-sheep']], field: [['wool-hurdle'], ['shepherds-stool', 'fleece'], ['yoke-buckets'], ['chalk-sheep'], ['sarsen'], ['sarsen']] },
   pass: { door: ['snow-shovel', 'small-sled', 'ice-barrel', 'snowman'], road: [['flag-cairn'], ['flag-cairn'], ['small-sled']], field: [['flag-cairn']] },
 };
+/** The pass's bedrock: ribs of slate a few together, all lying the way the rock is folded, across the wind (land-look.ts). Low enough to walk over. */
+const SLATE = ['slate-rib', 'slate-hump', 'slate-split', 'slate-rib', 'slate-fan', 'slate-turf', 'slate-hump'], FOLD = [0.93, -0.37];
 const WATER = ['stream-boulders', 'fish-trap', 'stream-boulders'];
 
 /**
@@ -120,6 +122,19 @@ export function strewFinds({ objects, seed, G, x0, y0, W, H, near, take, even, h
     const by = ring(x, y, 5.5), of = by.some((p) => wet(...p)) ? shore : by.some((p) => kindAt(...p) === 'T') ? (land ? null : edge) : rnd() < 0.35 ? field : null;
     const group = of?.();
     if (group && lay(group[0], x, y, group[1] ? facing() : spin(), { open: true, road: 3, apart: of === shore ? 40 : /stones|mole|heap/.test(group[0]) ? APART : of === field ? 170 : 90 })) { n++; round(group, x, y); }
+  }
+
+  // ---- rock that breaks through
+  const slate = deck(SLATE), folds = land === 'pass' ? Math.round((W * H * G * G) / 7000) : 0, along = (Math.atan2(FOLD[0], -FOLD[1]) * 180) / Math.PI;
+  for (let q = 0, n = 0; q < folds * 14 && n < folds; q++) {
+    const x = x0 + rnd() * W * G, y = y0 + rnd() * H * G, some = 2 + Math.floor(rnd() * 3), side = rnd() < 0.5 ? 1 : -1;
+    if (kindAt(x, y) !== 'G' || laid.some((v) => /^slate/.test(v.what) && dist(v.p, [x, y]) < 34)) continue;
+    let got = 0;
+    for (let k = 0; k < some; k++) {
+      const a = k * (4 + rnd() * 3.5), c = k * side * (1.6 + rnd() * 1.6), u = x + FOLD[0] * a - FOLD[1] * c, v = y + FOLD[1] * a + FOLD[0] * c;
+      if (kindAt(u, v) === 'G' && lay(slate(), u, v, along + (rnd() < 0.5 ? 180 : 0) + (rnd() - 0.5) * 24, { road: 1.2, apart: 9 })) got++;
+    }
+    if (got) n++;
   }
   return laid;
 }

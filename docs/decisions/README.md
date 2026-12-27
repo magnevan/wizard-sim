@@ -36,6 +36,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
+- 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 
 ## Design
 
@@ -322,6 +323,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
 - 2026-12-26 · [A rune can be moved onto T](design/2026-12-26-runes-can-move-to-t.md)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { setLand } from '../src/world/land-look';
-import { easeShores, reachAt, riverDress, riverMesh, riverSystem, shoresOf, type RiverFloor } from '../src/world/kit-river';
+import { currentAt, easeShores, reachAt, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, type RiverFloor } from '../src/world/kit-river';
 
 const lawn = (m: string) => m === 'meadow', size = [80, 80];
 /** A river 8 u wide that comes in at the left edge, turns a right angle and leaves at the bottom one. */
@@ -28,6 +28,17 @@ describe('rivers of open country', () => {
     const w = riverSystem([water(up, 0.6), water(down, -0.9), water(pool)], size, lawn);
     expect(at(w.along, 60, 23)).toBeGreaterThan(at(w.along, 20, 23));
     expect(at(w.speed, 28, 58)).toBe(0);
+  });
+
+  it('tells the sound where water runs, where it stands, and that a scene without rivers has none', () => {
+    const river = riverSystem([water(bend), water([[60, 50], [76, 50], [76, 66], [60, 66]])], size, lawn);
+    setCurrent(river);
+    expect(currentAt(10.5, 24.5)).toBeGreaterThan(0.5);
+    expect(currentAt(68, 58)).toBe(0);
+    expect(currentAt(10, 50)).toBe(0);
+    expect(currentAt(-3, 500)).toBe(0);
+    setCurrent(null);
+    expect(currentAt(10.5, 24.5)).toBe(0);
   });
 
   it('rounds a shore in every floor that shares it, and leaves the map\'s edge, held points and falls alone', () => {

@@ -1,17 +1,26 @@
 /**
  * What happens along the roads through the wilds beside the blows: a street lamp of the dark town catching, shades gathering out
  * of the dark, the dead coming up out of their graves, people coming out of their houses once it is over, and the work somebody
- * is at before they have seen you. Pure, like the set pieces: it reads the sim's state against the last shown step.
+ * is at before they have seen you, or what they mutter while they wait. Pure, like the set pieces: it reads the sim's state against the last shown step.
  * why: design/2026-12-27-the-dark-town-and-the-work-are-heard
  */
-import { AI, ARCH, KIND, MAX_LAMPS, MAX_SEATS, STOPS, STOP_PHASE, markerOf, stopPhase, townLamp, townLampLit, worksAt, type World } from '@wizard-sim/sim';
-import { composeDeadRise, composeLampCatch, composeRelief, composeShadesCome, composeWork, type WorkSound } from './recipes';
+import { AI, ARCH, KIND, MAX_LAMPS, MAX_SEATS, STOPS, STOP_PHASE, markerOf, stopPhase, townLamp, townLampLit, lurks, worksAt, type World } from '@wizard-sim/sim';
+import { composeDeadRise, composeIdle, composeLampCatch, composeRelief, composeShadesCome, composeWork, type IdleVoice, type WorkSound } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
 
 /** What is struck at each stop where somebody works. The others are heard by their voices alone. */
 const WORK: Readonly<Record<string, WorkSound>> = { cutters: 'axe', diggers: 'dig', dig: 'pick', hut: 'door', drill: 'club', potmakers: 'jar' };
+/** Who makes himself heard while he waits, and as what. A shade never does. */
+const IDLE: Readonly<Record<number, IdleVoice>> = {
+  [ARCH.swarmer]: 'goblin', [ARCH.caster]: 'goblin', [ARCH.shieldbearer]: 'goblin', [ARCH.grabber]: 'goblin', [ARCH.wheeler]: 'goblin', [ARCH.firepot]: 'goblin', [ARCH.boltcart]: 'goblin', [ARCH.beekeeper]: 'goblin',
+  [ARCH.brute]: 'brute', [ARCH.skeleton]: 'bones', [ARCH.deadKnight]: 'bones', [ARCH.cultist]: 'cult', [ARCH.cultPriest]: 'cult',
+};
+/** The stops whose crews lie in wait for somebody: they keep quiet. */
+const HIDES = ['ambush', 'crossfire'];
 export const ROAD_LIFE = {
+  /** Of those who wait: u from you that one is heard, s from one sound to the next, u between two goblins who may talk to each other, and how often they do. */
+  idles: 22, rest: [2.2, 5.5], pair: 5, talk: 0.35,
   /** s after the last enemy has fallen that the people breathe out, and u from you that they are heard. */
   relief: 1.6, hears: 40,
   /** u from a grave that whoever is suddenly there came up out of it. */
@@ -25,12 +34,14 @@ interface Seen { lamps: number[]; kind: Uint8Array; arch: Uint8Array; ai: Uint8A
 
 export class RoadLife {
   private was: Seen | null = null;
+  private quiet = 1;
+  private spoke = -1;
   private due: { t: number; x: number; y: number }[] = [];
   private graves: { def: World['def']; at: readonly { x: number; y: number }[] } | null = null;
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = null; this.due = []; }
+  reset(): void { this.was = null; this.due = []; this.quiet = 1; this.spoke = -1; }
 
   /** After each shown step, `dt` s after the last one. `me`: the seat it is heard by, or -1. */
   step(w: World, dt: number, me: number): Beat[] {
@@ -55,8 +66,20 @@ export class RoadLife {
       });
     }
     this.due = this.due.filter((d) => { if ((d.t -= dt) > 0) return true; out.push({ x: d.x, y: d.y, make: () => composeRelief(r) }); return false; });
+    if ((this.quiet -= dt) <= 0) { this.quiet = ROAD_LIFE.rest[0] + (ROAD_LIFE.rest[1] - ROAD_LIFE.rest[0]) * r(); const one = me < 0 ? undefined : this.idle(w, me); if (one) out.push(one); }
     this.was = { lamps, phase, kind: Uint8Array.from(b.kind), arch: Uint8Array.from(b.arch), ai: Uint8Array.from(b.ai) };
     return out;
+  }
+
+  /** One of those near you who haven't noticed anybody, not the same twice running where there is another; two goblins who stand together may talk. */
+  private idle(w: World, me: number): Beat | undefined {
+    const b = w.bodies, r = this.rand, near: number[] = [], hides = HIDES.map((id) => STOPS.findIndex((s) => s.id === id) + 1);
+    for (let i = MAX_SEATS; i < b.kind.length; i++) if (IDLE[b.arch[i]] && b.hp[i] > 0 && lurks(w, i) && !hides.includes(w.trip!.stop[i]) && Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) < ROAD_LIFE.idles) near.push(i);
+    const others = near.length > 1 ? near.filter((i) => i !== this.spoke) : near, i = others[Math.floor(r() * others.length)];
+    if (i === undefined) return undefined;
+    this.spoke = i;
+    const who = IDLE[b.arch[i]], two = who === 'goblin' && r() < ROAD_LIFE.talk && near.some((j) => j !== i && IDLE[b.arch[j]] === 'goblin' && Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]) < ROAD_LIFE.pair);
+    return { x: b.x[i], y: b.y[i], group: 'attack', make: () => composeIdle(two ? 'pair' : who, r) };
   }
 
   private byGrave(w: World, x: number, y: number): boolean {

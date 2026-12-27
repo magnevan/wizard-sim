@@ -409,10 +409,19 @@ export const composeLampCatch = (rand: Rand = Math.random): Plan => said('town:l
 export const composeShadesCome = (rand: Rand = Math.random): Plan => said('shades:come', ['shade-come', 4, 0.31], rand);
 export const composeDeadRise = (rand: Rand = Math.random): Plan => said('dead:rise', ['dead-rise', 5, 0.35], rand);
 export const composeRelief = (rand: Rand = Math.random): Plan => said('folk:relief', ['folk-relief', 1, 0.26], rand);
+/** Those who wait on the roads and think they are alone: a sniff, a mutter, a bone settling; `pair` is two goblins, one answering the other. */
+const IDLE_SOUNDS = { goblin: ['goblin-idle', 10, 0.12], pair: ['pair-talk', 4, 0.1], brute: ['brute-idle', 5, 0.22], bones: ['bones-idle', 5, 0.22], cult: ['cult-idle', 4, 0.1] } as const satisfies Record<string, Takes>;
+export type IdleVoice = keyof typeof IDLE_SOUNDS;
+export const composeIdle = (who: IdleVoice, rand: Rand = Math.random): Plan => said(`idle:${who}`, IDLE_SOUNDS[who], rand);
+/** The quarry's leaking trough, and a brute there who is frozen through and broken. */
+export const composeTroughDrip = (rand: Rand = Math.random): Plan => said('trough:drip', ['trough-drip', 6, 0.15], rand);
+export const composeIceBody = (what: 'set' | 'break', rand: Rand = Math.random): Plan => said(`ice-body:${what}`, what === 'set' ? ['ice-body-set', 3, 0.55] : ['ice-body-break', 4, 0.78], rand);
+/** A lamp of the west road coming back on. */
+export const composeLampOn = (rand: Rand = Math.random): Plan => said('lamp:on', ['lamp-on', 5, 0.22], rand);
 /** A lake's edge: a small wave on the stones, or something going in further out. */
 export const composeShore = (what: 'lap' | 'plop', rand: Rand = Math.random): Plan => said(`shore:${what}`, what === 'lap' ? ['shore-lap', 6, 0.13] : ['shore-plop', 4, 0.16], rand);
 /** A river running past, from anywhere in one of its two recordings. */
-export const composeBrook = (rand: Rand = Math.random): Plan => held('brook', [`brook-loop-${rand() < 0.5 ? 1 : 2}`, 0.12, 0.97 + 0.06 * rand(), rand()]);
+export const composeBrook = (rand: Rand = Math.random): Plan => held('brook', [`brook-loop-${rand() < 0.5 ? 1 : 2}`, 0.09, 0.97 + 0.06 * rand(), rand()]);
 export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
 export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
 export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);

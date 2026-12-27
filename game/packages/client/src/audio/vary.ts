@@ -148,6 +148,15 @@ export const TAKES = {
   'oldwood-drop': [0.74, 0.9, 1.28, 0.96, 1.09, 1.02],
   'oldwood-small': [0.97, 1.18, 0.88, 0.97],
   'oldwood-trunk': [0.94, 0.8, 1.42, 0.84],
+  'bones-idle': [1.05, 1.02, 0.72, 1.16, 1.05],
+  'brute-idle': [0.59, 0.42, 1.61, 1.33, 1.05],
+  'cult-idle': [0.89, 1.17, 1.0, 0.93],
+  'goblin-idle': [0.89, 1.08, 1.02, 0.85, 1.17, 1.06, 0.78, 0.82, 0.72, 1.62],
+  'pair-talk': [1.01, 0.81, 1.26, 0.93],
+  'ice-body-break': [0.91, 1.07, 1.07, 0.94],
+  'ice-body-set': [0.97, 1.41, 0.62],
+  'lamp-on': [1.01, 0.73, 1.44, 0.89, 0.93],
+  'trough-drip': [0.97, 1.07, 0.94, 1.27, 0.83, 0.92],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

@@ -1,4 +1,4 @@
-import { AI, ARCH, HOUR, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, NIGHT_PHASE, SIT, STOPS, STOP_PHASE, NO_INPUT, T, step, stopPhase, townLamp, type World } from '@wizard-sim/sim';
+import { AI, ARCH, HOUR, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, NIGHT_PHASE, SIT, STOPS, STOP_PHASE, NO_INPUT, T, lurks, step, stopPhase, townLamp, type World } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { BANK } from '../src/audio/bank.gen';
 import { CampSounds } from '../src/audio/camp-sounds';
@@ -200,11 +200,24 @@ describe('along the road', () => {
     const w = room(1, undefined, 3, 'trip');
     stand(w, 'before-cutters');
     const out = heard(w, 12);
-    expect(out.length).toBeGreaterThan(3); expect(new Set(out)).toEqual(new Set(['work:axe']));
+    expect(out.length).toBeGreaterThan(3); expect(out.filter((name) => !name.startsWith('idle:')).every((name) => name === 'work:axe')).toBe(true); expect(out).toContain('work:axe');
     const worker = foes(w).find((i) => soundsWork(w, i))!;
     expect(worker).toBeDefined();
     stand(w, 'cut-0', 4); heard(w, 1);
     expect(foes(w).some((i) => soundsWork(w, i))).toBe(false);
+  });
+  it('those who wait are heard now and then, but nobody who lies in wait or has seen you', () => {
+    const w = room(1, undefined, 3, 'trip');
+    stand(w, 'before-cutters'); heard(w, 5);
+    const b = w.bodies, i = foes(w).find((n) => lurks(w, n))!;
+    b.x[0] = b.x[i] + 14; b.y[0] = b.y[i] + 6;
+    const road = new RoadLife(seeded(5)), out: string[] = [];
+    for (let t = 0; t < T(30); t++) for (const { make } of road.step(w, DT, 0)) out.push(make().name);
+    expect(out.length).toBeGreaterThan(4); expect(out.length).toBeLessThan(15); expect(out.every((name) => name.startsWith('idle:'))).toBe(true);
+    w.trip!.stop.fill(STOPS.findIndex((s) => s.id === 'ambush') + 1);
+    out.length = 0;
+    for (let t = 0; t < T(20); t++) for (const { make } of road.step(w, DT, 0)) out.push(make().name);
+    expect(out).toEqual([]);
   });
   it('people breathe out once, a moment after the last enemy fell', () => {
     const w = room(1, undefined, 3, 'trip'), b = w.bodies, k = STOPS.findIndex((s) => s.id === 'village');

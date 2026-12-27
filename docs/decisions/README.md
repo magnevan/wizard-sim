@@ -37,6 +37,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 - 2026-12-26 · [The old wood stands on every road through the wilds](design/2026-12-26-the-old-wood.md) · *proposed*
+- 2026-12-27 · [Shades, work, waiting enemies, water and the old wood are heard](design/2026-12-27-the-dark-town-and-the-work-are-heard.md) · *proposed*
 
 ## Design
 
@@ -296,6 +297,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sound
 
+- 2026-12-27 · [Shades, work, waiting enemies, water and the old wood are heard](design/2026-12-27-the-dark-town-and-the-work-are-heard.md) · *proposed*
 - 2026-12-26 · [Goblins have voices of their own, and call out as they charge](design/2026-12-26-enemies-have-voices.md)
 - 2026-12-26 · [Sounds you hear often never play the same way twice](design/2026-12-26-no-sound-twice-the-same.md)
 - 2026-12-26 · [Every element's rune key has its own small sound](design/2026-12-26-rune-keys-and-first-spells-remade.md)

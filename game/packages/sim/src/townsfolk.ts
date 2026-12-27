@@ -20,6 +20,8 @@ const TAG = STOPS.findIndex((s) => s.id === 'town') + 1;
 export const TOWNSFOLK = {
   /** By place, which also says who it is (client TRIP_FOLK): a lad, a farmer's wife, an old woman. */
   names: ['Per', 'Edda', 'Tora'],
+  /** Which of them, by place, crouches with her arms over her head while there are shades about. */
+  cowers: 2,
   /** u from one of them that a wizard hears them (they shout), s between two lines, s with no lamp lit before they say it again, and how often at most. */
   hears: 40, gap: 0.8, again: 28, times: 3,
   come: { text: "Into the light! They can't follow you in here!", secs: 3.4 },
@@ -52,6 +54,8 @@ export function townLine(w: World): { body: number; who: string; text: string; k
 }
 /** Whether body i is the one who speaks, and for how many ticks. */
 export const townSpeaks = (w: World, i: number): number => (w.folk!.cues[C.now] && w.folk!.cues[C.by] === i + 1 ? w.folk!.cues[C.t] : -1);
+/** Are there shades about, as far as they know? */
+export const townFights = (w: World): boolean => w.folk!.cues[C.lit] > 0 && w.folk!.cues[C.last] < CUE.won && w.folk!.cues[C.now] < CUE.won;
 /** The town is dark again, and nobody has said anything. */
 export const townHushed = (w: World): void => { w.folk!.cues.fill(0); };
 

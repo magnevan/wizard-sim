@@ -18,13 +18,13 @@ import { packGive, type ItemId } from './pack';
 import type { MarkerDef, RoomDef } from './room';
 import { spawnAlly } from './spawn';
 import { atan2Turns } from './trig';
-import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townSpeaks, type Town } from './townsfolk';
+import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks, type Town } from './townsfolk';
 import { STOPS, dealt } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type Folk, type World } from './world';
 
 /** What one of them is doing. `out` and `in`: in the doorway, on the way through it. */
-export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10 } as const;
+export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11 } as const;
 const D = FOLK_DOES;
 /** How far a home has got. `calls`: beset, they are inside. `talks`: out, and with you. `lives`: about the yard. `hides`: inside again. */
 export const HOME_PHASE = { shut: 0, calls: 1, talks: 2, lives: 3, hides: 4 } as const;
@@ -159,7 +159,7 @@ const spotOf = (w: World, h: number, [dx, dy]: Pt): Pt => { const m = marker(w, 
 /** Which of its home's people body i is, what they do, for how many ticks, and whether they are getting away from something; undefined for anybody else. */
 export function folkDoes(w: World, i: number): { who: number; does: number; t: number; hurries: boolean } | undefined {
   const who = whoIs(w, i);
-  if (!who && w.folk && w.trip && inTown(w, i)) { const t = townSpeaks(w, i); return { who: w.trip.place[i], does: t < 0 ? D.stands : D.speaks, t: Math.max(0, t), hurries: false }; }
+  if (!who && w.folk && w.trip && inTown(w, i)) { const t = townSpeaks(w, i); return { who: w.trip.place[i], does: t >= 0 ? D.speaks : !townFights(w) ? D.stands : w.trip.place[i] === TOWNSFOLK.cowers ? D.cowers : D.looks, t: t >= 0 ? t : w.clock[0] + w.trip.place[i] * 97, hurries: false }; }
   if (!who) return undefined;
   const [h, p] = who, f = w.folk!;
   return { who: p, does: f.one[of(h, p, O.does)], t: f.one[of(h, p, O.t)], hurries: f.state[at(h, S.phase)] === P.hides };
@@ -273,7 +273,7 @@ function danger(w: World, h: number, road: Road): boolean {
   return false;
 }
 /** Turned so that the arm they point with, out to their right, is towards (x, y). An arm straight at the camera (due south) can't be seen: it goes this much to a side of it, turns. */
-const ASIDE = 0.11;
+const ASIDE = 0.09;
 const pointTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy < 1e-6) return; const off = angleDiff(atan2Turns(dy, dx), 0.25); turnToward(w, i, Math.abs(off) < ASIDE ? (off > -ASIDE / 2 ? ASIDE : -ASIDE) : off, 0.75); };
 const faceTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy > 1e-6) turnToward(w, i, atan2Turns(dy, dx), 0.75); };
 

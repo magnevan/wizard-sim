@@ -15,7 +15,7 @@ const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
 const WALK = [{ u: 1.75, s: 1.0333 }, { u: 1.5223, s: 1.0333 }] as const;
 /** The stretches of clips that are used, and s there and back (they stand up from both kinds of work at the end). `points`: the arm goes up as far as `up`, and is held there. */
-const STANDS = 5.9667, TENDS = { from: 1, to: 4.6, s: 7.2 }, WORKS = { from: 0.1, to: 4.3, s: 8.4 }, POINTS = { up: 1.1, to: 2.4, s: 3 };
+const STANDS = 5.9667, TENDS = { from: 1, to: 4.6, s: 7.2 }, WORKS = { from: 0.1, to: 4.3, s: 8.4 }, COWERS = { from: 0.3, to: 3.4, s: 5 }, POINTS = { up: 1.1, to: 2.4, s: 3 };
 /** The head of one who looks round: how far to each side (rad) and s there and back. */
 const LOOKS = { by: 0.95, s: 3.6 };
 /** The hand of one who talks: how high (radians, 0 level), how far it goes, and how often. */
@@ -51,6 +51,7 @@ export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     case D.speaks: return { ...pose, move: 'idle', t: (now + f.who * 1.7) % STANDS, reach: [0, Math.min(1, s / 0.3), TALKS.high + TALKS.by * Math.sin((s / TALKS.s) * Math.PI * 2)] };
     case D.points: return { ...pose, move: 'point', t: s < POINTS.up ? s : sway({ from: POINTS.up, to: POINTS.to, s: POINTS.s }, s - POINTS.up), glance: glance(w, i) * 0.7 };
     case D.gives: { const k = Math.min(1, s / GIVES.s); return { ...pose, move: 'idle', t: (now + f.who * 1.7) % STANDS, reach: [k, k, GIVES.high, GIVES.apart], stoop: 0.12 * k }; }
+    case D.cowers: return { ...pose, move: 'cower', t: sway(COWERS, s) };
     case D.tends: return { ...pose, move: 'weed', t: sway(TENDS, s), glance: glance(w, i) };
     case D.fetches: return { ...pose, move: 'bench', t: sway(WORKS, s), glance: glance(w, i) };
     default: return { ...pose, glance: f.does === D.goes ? glance(w, i) * 0.6 : 0 };
@@ -136,7 +137,7 @@ export class VillagerGift {
   private readonly from = new THREE.Vector3();
   constructor(parent: THREE.Object3D) {
     this.mesh = new THREE.Group(); tag(this.mesh, 'effects');
-    const cloth = new THREE.MeshStandardMaterial({ color: 0xd9c49a, roughness: 1, flatShading: true }), band = new THREE.MeshStandardMaterial({ color: 0x9c3f2e, roughness: 1 });
+    const cloth = new THREE.MeshStandardMaterial({ color: 0x4f7396, roughness: 1, flatShading: true }), band = new THREE.MeshStandardMaterial({ color: 0xe2cf9c, roughness: 1 });
     const pts = [[0, -0.5], [0.42, -0.44], [0.6, -0.1], [0.5, 0.22], [0.16, 0.42], [0.13, 0.5], [0.3, 0.74], [0.2, 0.7], [0, 0.55]].map(([x, y]) => new THREE.Vector2(x * BUNDLE.size, y * BUNDLE.size));
     const sack = new THREE.Mesh(new THREE.LatheGeometry(pts, 9), cloth), tie = new THREE.Mesh(new THREE.TorusGeometry(0.15 * BUNDLE.size, 0.05 * BUNDLE.size, 5, 9), band);
     tie.rotation.x = Math.PI / 2; tie.position.y = 0.45 * BUNDLE.size; sack.castShadow = true;

@@ -25,7 +25,7 @@ const SHAKE = 1.5, REACH = 4, HOOPS = 8, LASHES = 1.7;
 /** Colours over the painted bark and leaves, and the plain ones of thorns and earth. */
 const WOOD: V3 = [1, 0.92, 0.86], SPRING: V3 = [1.75, 1.6, 0.8], ROOT_HORN: V3 = [0.2, 0.075, 0.04], HORN_POINT: V3 = [1.0, 0.69, 0.4], SOIL: V3 = [0.11, 0.06, 0.04], RIM: V3 = [0.36, 0.2, 0.15];
 /** The thorns nobody cast (sim thorns.ts) are another plant: a few canes as thick as an arm, all but bare, in dark wood with dull thorns. */
-const WILD_WOOD: V3 = [0.56, 0.42, 0.36], WILD_POINT: V3 = [0.42, 0.26, 0.17];
+const WILD_WOOD: V3 = [0.185, 0.2, 0.18], WILD_POINT: V3 = [0.13, 0.085, 0.06], WILD_SOIL: V3 = [0.02, 0.012, 0.009], WILD_RIM: V3 = [0.03, 0.02, 0.014];
 const ORANGE: RGB = [1.5, 0.24, 0.005];
 
 /** A spot along the hedge: how much of its leaf stands (0..1), how hard it burns, and how black its wood is. */
@@ -236,11 +236,11 @@ export class Hedges {
     };
 
     // hoops of cane, feet in the ground, looping through one another: along its front and its back, over its top, and through the dark inside
-    const H = Math.max(3, Math.round(len * (wild ? 4.4 : HOOPS))), full = 0.75 + 0.25 * hp;
+    const H = Math.max(3, Math.round(len * (wild ? 3.6 : HOOPS))), full = 0.75 + 0.25 * hp;
     for (let i = 0; i < H; i++) {
       const id = seed + i * 1013, r = (j: number) => hash(id + j), mid = (i + 0.5 + 0.7 * (r(5) - 0.5)) * len / H, kind = i % 4, side = kind < 2 ? (kind ? 1 : -1) : 0;
       const g0 = clamp((age - 0.02 - 0.3 * r(6)) / 0.5), g = 1 - (1 - g0) ** 2.4;
-      if (g <= 0.02 || (gone && Math.abs(mid / len - 0.5) < 0.36)) continue;
+      if (g <= 0.02 || (gone && Math.abs(mid / len - 0.5) < 0.32)) continue;
       const over = kind === 2, S = over ? 0.5 + 0.12 * r(7) : 0.5 + 0.5 * r(7), tall = (over ? 1.75 + 0.55 * r(8) : side ? 1.15 + 0.95 * r(8) : 1.2 + 0.6 * r(8)) * full, skew = 0.7 * (r(9) - 0.5), flip = r(10) > 0.5 ? 1 : -1, wob = 6.28 * r(11), o0 = side * (0.34 + 0.16 * r(12)), lean = -side * 0.22 * r(13);
       // over the top it runs from front to back; the rest stand along the hedge, bellied out over their feet
       const pts = Array.from({ length: 17 }, (_, j): V3 => {
@@ -248,7 +248,7 @@ export class Hedges {
         return over ? [mid + skew * Math.cos(a) * 1.3 + w2, x, h - 0.04] : [mid + x + skew * u * 0.6, o0 * (1 + 0.25 * Math.sin(Math.PI * u)) + lean * u + (side ? 0 : 0.5 * (r(14) - 0.5)) + w2 + 0.1 * Math.cos(a) * flip, h - 0.04];
       });
       const red = 0.85 + 0.35 * r(15);
-      if (wild) { cane(id, pts, g, 0.12 + 0.07 * r(16), [WILD_WOOD[0] * red, WILD_WOOD[1] * red, WILD_WOOD[2] * red], kind === 3 ? 0.7 : 0, 6, !gone && r(17) > 0.72 ? [0.5] : [], 0.3, 0.3); continue; }
+      if (wild) { cane(id, pts, g, 0.16 + 0.09 * r(16), [WILD_WOOD[0] * red, WILD_WOOD[1] * red, WILD_WOOD[2] * red], kind === 3 ? 0.5 : 0, 4, !gone && r(17) > 0.72 ? [0.5] : [], 0.3, 0.3); continue; }
       cane(id, pts, g, 0.052 + 0.028 * r(16), [WOOD[0] * red, WOOD[1] * red, WOOD[2] * red], kind === 3 ? 1 : 0, kind === 3 ? 0 : 7, kind === 3 ? [0.35, 0.7] : over ? [0.24, 0.5, 0.76] : [0.2 + 0.2 * r(17), 0.62 + 0.2 * r(18)], 0.62, 0.15);
     }
 
@@ -266,7 +266,7 @@ export class Hedges {
         p = [p[0] + Math.cos(phi) * Math.cos(el) * step, p[1] + Math.sin(phi) * Math.cos(el) * step, p[2] + Math.sin(el) * step];
         pts.push(p);
       }
-      if (wild) cane(id, pts, g, 0.13 + 0.03 * r(14), WILD_WOOD, 0, 9, [], 0, 0.72);
+      if (wild) cane(id, pts, g, 0.17 + 0.04 * r(14), WILD_WOOD, 0, 6, [], 0, 0.72);
       else cane(id, pts, g, 0.082 + 0.022 * r(14), WOOD, 0, 11, [0.4, 0.55, 0.7, 0.84, 0.97], 0.36, 0.72);
     }
 
@@ -276,17 +276,17 @@ export class Hedges {
       const id = seed + 5000 + i * 53, r = (j: number) => hash(id + j), a = (i + r(1)) * len / D, h = 0.1 + 1.25 * ((i * 0.618) % 1) * full, s = spot(a), grow = clamp((age - 0.1 - 0.25 * h) / 0.35), p: V3 = [a, 0.5 * (r(2) - 0.5), h];
       if (grow > 0) leaves(id + 20, p, 0.95 * grow, 2, s, Math.max(1 - born, s.char > 0 ? s.leaf * s.char : 0), 0.42, outward(p));
     }
-    const E = Math.max(2, Math.round(len * 2.4)), open = clamp(age / 0.3);
+    const E = Math.max(2, Math.round(len * 2.4)), open = clamp(age / 0.3), soil = wild ? WILD_SOIL : SOIL;
     for (let i = 0; i < E; i++) {
       const id = seed + 9000 + i * 211, r = (j: number) => hash(id + j), a0 = (i + 0.5) * len / E, o0 = 0.3 * (r(1) - 0.5), s = spot(a0), ring = M.verts;
-      M.vert(put([a0, o0, 0.09]), [0, 1, 0], 0, 0, [SOIL[0] * 0.5, SOIL[1] * 0.5, SOIL[2] * 0.5], HORN, 0.3 * s.char, 0);
+      M.vert(put([a0, o0, 0.09]), [0, 1, 0], 0, 0, [soil[0] * 0.5, soil[1] * 0.5, soil[2] * 0.5], HORN, 0.3 * s.char, 0);
       for (let q = 0; q <= 18; q++) {
-        const a = q / 18 * 6.28319, R = (0.3 + 0.2 * hash(id + q % 18)) * open * (q % 2 ? 1 : 0.8), nn: V3 = [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.8];
-        for (const [m, h, c] of [[0.62, 0.05, SOIL], [1, 0.012, RIM]] as const) M.vert(put([a0 + Math.cos(a) * R * m * 0.85, o0 + Math.sin(a) * R * m * 1.25, h]), turn(nn), 0, 0, c, HORN, 0.3 * s.char, 0);
+        const a = q / 18 * 6.28319, R = (0.3 + 0.2 * hash(id + q % 18)) * open * (gone ? 1.7 : 1) * (q % 2 ? 1 : 0.8), nn: V3 = [Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.8];
+        for (const [m, h, c] of [[0.62, 0.05, soil], [1, 0.012, wild ? WILD_RIM : RIM]] as const) M.vert(put([a0 + Math.cos(a) * R * m * 0.85, o0 + Math.sin(a) * R * m * 1.25, h]), turn(nn), 0, 0, c, HORN, 0.3 * s.char, 0);
         if (q) { const v = ring + 1 + 2 * q; M.tri(ring, v - 2, v); M.tri(v - 2, v - 1, v + 1); M.tri(v - 2, v + 1, v); }
       }
-      for (let q = 0; q < 4; q++) {
-        const face = q % 2 ? 1 : -1, px = a0 + (r(140 + q) - 0.5) * 0.6, py = o0 + face * (0.48 + 0.24 * r(144 + q)), z = (0.05 + 0.07 * r(148 + q) ** 2) * open, tip = 0.9 * (r(152 + q) - 0.5), yaw = 3 * r(156 + q), tone = (wild ? 0.14 : 0.5) + (wild ? 0.08 : 0.22) * r(160 + q), cy = Math.cos(yaw), sy = Math.sin(yaw);
+      for (let q = 0; q < (wild ? 0 : 4); q++) {   // (clods: a wild one stands in smooth dark earth)
+        const face = q % 2 ? 1 : -1, px = a0 + (r(140 + q) - 0.5) * 0.6, py = o0 + face * (0.48 + 0.24 * r(144 + q)), z = (0.05 + 0.07 * r(148 + q) ** 2) * open, tip = 0.9 * (r(152 + q) - 0.5), yaw = 3 * r(156 + q), tone = 0.5 + 0.22 * r(160 + q), cy = Math.cos(yaw), sy = Math.sin(yaw);
         for (const [nx, ny, nz] of [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
           const f1 = M.verts;
           for (let e = 0; e < 4; e++) {

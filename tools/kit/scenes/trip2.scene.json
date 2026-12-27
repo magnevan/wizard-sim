@@ -406,7 +406,7 @@
     {"id": "leaning-stakes-53", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [134.07, 107.37], "turn": 188},
     {"id": "leaning-stakes-54", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [132.99, 114.79], "turn": 188},
     {"id": "leaning-stakes-55", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [132.66, 117.07], "turn": 188},
-    {"id": "mossy-log-56", "kind": "vignette", "piece": "dress.mossy-log", "at": [137.85, 110.7], "front": "E", "scale": 0.42, "name": "a fire"},
+    {"id": "mossy-log-56", "kind": "vignette", "piece": "dress.mossy-log", "at": [137.85, 110.7], "front": "E", "scale": 0.42, "live": true, "name": "a fire"},
     {"id": "fire-0", "kind": "marker", "at": [137.85, 110.7]},
     {"id": "lamp-post-57", "kind": "vignette", "piece": "dress.lamp-post", "at": [140.69, 111.71], "front": "S"},
     {"id": "lean-to-58", "kind": "vignette", "piece": "dress.lean-to", "at": [139.41, 108.78], "front": "S"},

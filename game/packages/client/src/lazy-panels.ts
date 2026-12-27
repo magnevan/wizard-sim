@@ -1,6 +1,6 @@
 /**
  * Stand-ins for the dev panels, so the panels' code stays out of the entry chunk and loads on first use: Tune (F2),
- * Tools (F3), Stats (F4), Profile (F7), the report box (F8) and Inspect (hold Alt). Each stand-in owns what has to
+ * Tools (F3), Stats (F4), Profile (F7), the report box (F9) and Inspect (hold Alt). Each stand-in owns what has to
  * work from boot (the button and key, the Stats meters' count, the report box's key capture, Alt and the pointer)
  * and answers the loop with the defaults (not paused, time 1x, no cheats) until its panel has loaded; after that it
  * passes everything to the panel.
@@ -13,7 +13,6 @@ import { Meters } from './meters';
 import { PanelButton } from './panel-bar';
 import type { ProfileHost, ProfilePanel } from './profile-panel';
 import { prof } from './profiler';
-import type { PinsHost, PinsPanel } from './pins';
 import type { ReportBox, ReportHost } from './report';
 import type { SpikeLog } from './spike-log';
 import type { StatsPanel } from './stats-panel';
@@ -60,7 +59,7 @@ export class TuneSlot extends PanelSlot<TunePanel> {
   /** What the player did lately, noted every step from boot, open or not. */
   private readonly context = new TuneContext();
   /** `onToggle`: it opened, shut or changed size (let go of the keys). */
-  /** Is another screen (the Esc menu, the report, the map, the pins) open over the panel? Then keys and clicks are its. */
+  /** Is another screen (the Esc menu, the report, the map) open over the panel? Then keys and clicks are its. */
   above: () => boolean = () => false;
   constructor(private world: World, private seat: () => number, private onToggle: () => void, openNow: boolean) {
     super('right', 'F2', 'Tune', 'Tuning panel', 3);
@@ -207,7 +206,7 @@ export class InspectSlot {
 }
 
 /**
- * F8 (and F9 where there are no pins: `opens`; or the Esc menu's "Report a problem"): the report box (report.ts), loaded the first time it opens. Its keys are
+ * F9 (or the Esc menu's "Report a problem"): the report box (report.ts), loaded the first time it opens. Its keys are
  * caught here, in the capture phase on window and registered before the menu's: while the box is open (or loading)
  * no game key or menu key sees a press (typing still reaches the field, which is the press's default action).
  * While it loads there is no field yet, so the slot keeps what is typed and the box opens holding it.
@@ -219,11 +218,10 @@ export class ReportSlot {
   private pending = false;
   /** What was typed since then. */
   private typed = '';
-  /** `opens`: is this key (its code) the box's just now? */
-  constructor(host: ReportHost, opens: (code: string) => boolean) {
+  constructor(host: ReportHost) {
     this.lazy = new Lazy(async () => new (await import('./report')).ReportBox(host));
     addEventListener('keydown', (e) => {
-      if (opens(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
+      if (e.code === 'F9') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
       if (!this.open) return;
       e.stopImmediatePropagation();
       if (this.lazy.real) { this.lazy.real.key(e); return; }
@@ -242,31 +240,6 @@ export class ReportSlot {
     this.lazy.load().then((box) => { if (this.pending) { this.pending = false; box.show(this.typed); } }, () => { this.pending = false; });
   }
   hide(): void { this.pending = false; this.lazy.real?.hide(); }
-}
-
-/**
- * F9: the review pins (pins.ts), loaded the first time it opens. The game keeps running with it open; its keys are
- * caught here, before the game's and the menu's, only while one of its boxes has the focus.
- */
-export class PinsSlot {
-  private lazy: Lazy<PinsPanel>;
-  constructor(host: PinsHost, onToggle: () => void) {
-    this.lazy = new Lazy(async () => new (await import('./pins')).PinsPanel(host));
-    addEventListener('keydown', (e) => {
-      if (e.code === 'F9') {
-        e.preventDefault(); e.stopImmediatePropagation();
-        if (!e.repeat) { this.toggle(); onToggle(); }
-        return;
-      }
-      if (this.lazy.real?.typing()) { e.stopImmediatePropagation(); this.lazy.real.key(e); }
-    }, true);
-    addEventListener('keyup', (e) => { if (this.lazy.real?.typing()) e.stopImmediatePropagation(); }, true);
-  }
-  get open(): boolean { return !!this.lazy.real?.open; }
-  /** A note is being written in single player: the sim stands still (main3d.ts). */
-  get holding(): boolean { return !!this.lazy.real?.holding; }
-  toggle(): void { if (this.open) this.lazy.real!.hide(); else void this.lazy.load().then((p) => p.show()); }
-  frame(): void { this.lazy.real?.frame(); }
 }
 
 /**

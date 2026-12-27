@@ -18,9 +18,10 @@ it('a night at a camp, over a slow lossy link, is the same night for both', asyn
     if (phase === NIGHT_PHASE.fight) return botInput(w, p, mem[p]);
     const n = w.night!, say = (press1: number): PlayerInput => ({ ...NO_INPUT, press0: CAMP_PRESS, press1 }), near = { aimX: 0, aimY: -4 / AIM_UNIT };
     if (phase === NIGHT_PHASE.cold) return p === 0 && t === 40 ? say(CAMP_SAY.key) : p === 1 && t === 90 ? say(CAMP_SAY.key) : { ...NO_INPUT, ...near, buttons: p === 0 && t === 60 ? BTN.force : 0 }; // one puts it down, the other agrees
+    if (phase === NIGHT_PHASE.lit && n.hold[p]) return { ...NO_INPUT, aimX: 0, aimY: 7 / AIM_UNIT, buttons: t % 20 ? 0 : BTN.force }; // (it goes down as the button comes up)
     if (phase !== NIGHT_PHASE.lit || t % 20) return NO_INPUT;
-    // one lays a snare first, then both sit down, choose, and are ready
-    if (p === 1 && !n.trap[0] && !n.sit[1]) return n.hold[1] ? { ...NO_INPUT, aimX: 0, aimY: 7 / AIM_UNIT, buttons: BTN.force } : say(CAMP_SAY.snare);
+    // one lays a cord of bells first, then both sit down, choose, and are ready
+    if (p === 1 && !n.trap[0] && !n.sit[1]) return say(CAMP_SAY.bell);
     return !n.sit[p] ? say(CAMP_SAY.key) : n.sit[p] !== SIT.sits || n.ready[p] ? NO_INPUT : !n.act[p] ? say(p ? CAMP_SAY.attune + EL.fire : CAMP_SAY.cook) : say(CAMP_SAY.sleep);
   };
   for (let f = 0; f < END * 2 && s.some((x) => x.tick < END); f++) {

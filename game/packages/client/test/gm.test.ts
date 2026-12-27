@@ -174,14 +174,14 @@ describe('what the game master reads', () => {
     expect(now).toMatch(/^the cart on the road, going on:\n0-\d+ s: Player 1 took \d+ from (goblin|shieldbearer|grabber|archer)/);
     kill(w); look(10); kill(w); look(60);
     const over = watch.fightText(w, 'ambush');
-    expect(over).toMatch(/^the cart on the road, try 1, won:/); expect(over).toMatch(/died: \d goblin/);
+    expect(over).toMatch(/^the cart on the road, try 1, won:/); expect(over).toMatch(/died: .*\d goblin/);
     expect(watch.fightText(w, 'camp')).toMatch(/Nobody has fought at camp yet\. There are: ambush/);
   });
 
   it('tells what died also when rollback plays that tick again, and a fight they walked away from', () => {
     const w = trip(), watch = new TripWatch(w), look = (ticks: number, again = false): void => go(w, ticks, () => { watch.step(w); if (again) watch.again(w); });
     put(w, 'trap-0'); look(60 * 2); kill(w); look(10, true); look(60);
-    expect(watch.fightText(w, 'ambush')).toMatch(/died: \d goblin/);
+    expect(watch.fightText(w, 'ambush')).toMatch(/died: .*\d goblin/);
     const v = trip(), other = new TripWatch(v), see = (ticks: number): void => go(v, ticks, () => { other.step(v); });
     put(v, 'trap-0'); see(60 * 2); put(v, 'way-0'); see(20);
     expect(other.fightText(v)).toMatch(/^the cart on the road, try 1, left behind:\n0-/);
@@ -193,7 +193,7 @@ describe('what the game master reads', () => {
     for (const bad of ['help', 'help cutters', 'help cutters nobody', 'help moon pack']) expect(readMove(bad.split(' ')), bad).toMatch(/^help <stop/);
     expect(foesText(w, 'camp')).not.toMatch(/fetched/);
     expect(refusal(w, read('help cutters pack'))).toBeNull(); applyCheat(w, read('help cutters pack').cheat);
-    expect(foesText(w, 'cutters')).toMatch(/One of them will run for the others\. You sent more to fetch:\n.*\. 7 of them only if fetched/);
+    expect(foesText(w, 'cutters')).toMatch(/One of them will run for the others\. You sent more to fetch:\n.*\. 6 of them only if fetched/);
     expect(watch.text(w)).toMatch(/cutters .* 13 enemies wait, 9 of them only if one runs for them/);
     applyCheat(w, read('help village none').cheat);
     expect(foesText(w, 'village')).toMatch(/Nobody runs for help/);

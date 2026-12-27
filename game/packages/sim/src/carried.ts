@@ -12,7 +12,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
 import { len } from './geom';
 import type { Post } from './mode';
-import { wayTo } from './nav';
+import { clearWay, wayTo } from './nav';
 import { packGive } from './pack';
 import { markerOf } from './room';
 import { spawnAlly } from './spawn';
@@ -67,7 +67,7 @@ export function layHaul(w: World, at: { x: number; y: number }, tag: number): vo
   h[H.face] = to ? atan2Turns(to.y - at.y, to.x - at.x) : 0;
   const i = was || spawnAlly(w, ARCH.patient, at.x, at.y, { face: h[H.face] }) + 1;
   if (!i) { h[H.phase] = HAUL_PHASE.none; return; }
-  h[H.who] = i; w.trip!.stop[i - 1] = tag; w.trip!.place[i - 1] = VILLAGER;
+  h[H.who] = i; w.trip!.stop[i - 1] = tag; w.trip!.place[i - 1] = VILLAGER; w.bodies.hp[i - 1] = w.bodies.maxHp[i - 1];
   bind(w);
 }
 /** The villager is where the sledge is, and stays down. */
@@ -92,10 +92,16 @@ function nearest(w: World): number {
   return d;
 }
 
+/** Is the villager's body still theirs? (The Tools panel can clear everybody away.) */
+const stillThere = (w: World): boolean => { const i = has(w)[H.who] - 1; return w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.patient; };
+/** While the whole party is down nothing else here moves, and the villager still lies tied up. */
+export function holdHaul(w: World): void { if (held(w) && stillThere(w)) bind(w); }
+
 /** The stop's tick: `up` is whether they have noticed anybody, `mine` whether body i is one of them who has. */
 export function tickHaul(w: World, up: boolean, mine: (i: number) => boolean): void {
   if (!held(w)) return;
   const h = has(w), b = w.bodies;
+  if (!stillThere(w)) { h.fill(0); h[H.phase] = HAUL_PHASE.gone; return; }
   if (h[H.phase] === HAUL_PHASE.tied) {
     bind(w);
     if (!up) return;
@@ -105,7 +111,8 @@ export function tickHaul(w: World, up: boolean, mine: (i: number) => boolean): v
   }
   if (h[H.by] && !(fit(w, h[H.by] - 1) && mine(h[H.by] - 1))) { h[H.by] = 0; h[H.lain] = 0; }
   const d = nearest(w), to = next(w, h[H.side], h[H.next]);
-  if (d < Infinity && (d > HAUL.lost || (!to && d > HAUL.slips))) {
+  // (with nobody left to take them they are as good as free)
+  if (d < Infinity && (d > HAUL.lost || (!to && d > HAUL.slips)) && b.kind.some((kind, i) => kind === KIND.enemy && b.hp[i] > 0 && alive(w, i) && mine(i))) {
     // (whoever is with the sledge then goes with it)
     for (const i of [h[H.who] - 1, h[H.by] - 1]) if (i >= 0) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
     h.fill(0); h[H.phase] = HAUL_PHASE.gone;
@@ -128,7 +135,16 @@ export function tickHaul(w: World, up: boolean, mine: (i: number) => boolean): v
 /** Where body i goes for the sledge's sake, or undefined: to the rope, along the road with it, or, if `beside`, at the sledge's side. */
 export function haulPost(w: World, i: number, beside: boolean): Post | undefined {
   if (haulPhase(w) !== HAUL_PHASE.off) return undefined;
-  const h = has(w), b = w.bodies, own = ARCHETYPES[b.arch[i]].speed * b.speedMult[i], go = (x: number, y: number, pace: number): Post => { const [px, py] = wayTo(w, i, x, y); return [px, py, pace / own]; };
+  const h = has(w), b = w.bodies, own = ARCHETYPES[b.arch[i]].speed * b.speedMult[i];
+  // (round a bend by the road's own markers. The ground itself is searched only with none of those in sight, and then for a marker: a search
+  // goes over the whole map and is kept by where it leads, so one for a spot that moves would run anew every few ticks)
+  const go = (x: number, y: number, pace: number): Post => {
+    if (clearWay(w, b.x[i], b.y[i], x, y)) return [x, y, pace / own];
+    const marks = [0, 1].flatMap((n) => next(w, h[H.side], h[H.next] + n) ?? []), by = marks.find((m) => len(m.x - b.x[i], m.y - b.y[i]) > 1.5 && clearWay(w, b.x[i], b.y[i], m.x, m.y));
+    if (by || !marks.length) return [by?.x ?? x, by?.y ?? y, pace / own];
+    const [px, py] = wayTo(w, i, marks[0].x, marks[0].y);
+    return [px, py, pace / own];
+  };
   if (h[H.by] === i + 1) { const to = pulls(w) && next(w, h[H.side], h[H.next]); return to ? go(to.x, to.y, HAUL.pace) : go(h[H.x], h[H.y], HAUL.runs); }
   if (!beside || !next(w, h[H.side], h[H.next])) return undefined;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && alive(w, s) && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < HAUL.guards) return undefined;

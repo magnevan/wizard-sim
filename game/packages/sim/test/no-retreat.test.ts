@@ -71,6 +71,36 @@ describe('the villager carried off', () => {
     expect([haulPhase(w), w.bodies.kind.filter((k) => k === KIND.ally).length]).toEqual([HAUL_PHASE.none, 0]);
   });
 
+  it('is free, not gone, when the last of them falls while every wizard is far off', () => {
+    const w = taken(), fell = (but: number): void => { whole(w); for (const i of of(w, 'carried').slice(but)) w.bodies.hp[i] = 0; };
+    still(w, 60 * 10, () => fell(1)); // (those who come to help too)
+    expect([haulPhase(w), of(w, 'carried').length]).toEqual([HAUL_PHASE.off, 1]);
+    for (const i of of(w, 'carried')) w.bodies.hp[i] = 0;
+    stand(w, markerOf(w.def, 'carried')!.x - 60, markerOf(w.def, 'carried')!.y);
+    still(w, 120, () => fell(0));
+    expect(haulPhase(w)).toBe(HAUL_PHASE.free);
+  });
+
+  it('goes on past the end of its way only with no wizard near: with one there they stand and fight', () => {
+    const w = taken(), beside = (): void => { whole(w); const s = sledgeNow(w); if (s) stand(w, s.x - 6, s.y); };
+    still(w, 60 * 40, beside);
+    expect(haulPhase(w)).toBe(HAUL_PHASE.off);
+    const { x, y } = sledgeNow(w)!;
+    still(w, 60 * 3, beside);
+    expect(Math.hypot(sledgeNow(w)!.x - x, sledgeNow(w)!.y - y)).toBeLessThan(0.5);
+    stand(w, x - HAUL.slips - 6, y); still(w, 5, () => whole(w));
+    expect(haulPhase(w)).toBe(HAUL_PHASE.gone);
+  });
+
+  it('is taken back to where it began when the party falls at the far end, with the villager unhurt', () => {
+    const w = taken(), beside = (): void => { const s = sledgeNow(w); if (s && !w.bodies.downed[0]) stand(w, s.x - 5, s.y); };
+    still(w, 60 * 30, () => { whole(w); beside(); });
+    const far = sledgeNow(w)!.x;
+    for (let n = 0; n < 60 && sledgeNow(w)!.x === far; n++) { if (!w.bodies.downed[0]) w.bodies.hp[0] = 0; still(w, 15); }
+    const s = sledgeNow(w)!, mid = markerOf(w.def, 'carried')!;
+    expect([s.x, s.y, w.bodies.hp[s.who]]).toEqual([mid.x, mid.y, w.bodies.maxHp[s.who]]);
+  });
+
   it('plays on the same from a snapshot, as a rollback needs', () => {
     const w = taken(), s = snapshot(w);
     still(w, 300); const once = hashWorld(w);
@@ -95,6 +125,12 @@ describe('the necromancer at the stones', () => {
     expect(last).toBeGreaterThan(later);
     expect(stopsNow(w).find((s) => s.id === 'barrow')!.later).toBeGreaterThan(0);
     expect(Math.hypot(w.bodies.x[him()] - at[0], w.bodies.y[him()] - at[1])).toBeLessThan(3);
+  });
+  it('stops calling more once there is a crowd', () => {
+    const { w } = met();
+    let most = 0; still(w, 60 * 90, () => { whole(w); most = Math.max(most, of(w, 'barrow').length); });
+    expect(most).toBeGreaterThan(14);
+    expect(most).toBeLessThanOrEqual(19); // (18, and one for the wizard who is there)
   });
   it('takes all of the dead with him when he falls, and nobody more comes', () => {
     const { w, him } = met();

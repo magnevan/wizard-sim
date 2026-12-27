@@ -19,7 +19,7 @@
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
-import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, layHaul, tickHaul } from './carried';
+import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, held, holdHaul, layHaul, sledgeNow, tickHaul } from './carried';
 import { elementOf, giveElement } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { elementName, N_EL } from './elements';
@@ -354,9 +354,9 @@ export function layStop(w: World, k: number): void {
 /** Do more of stop k still come, whoever of it has fallen? */
 const moreCome = (w: World, k: number): boolean => !unbound(w, k) && stopOf(w, k).crews.some((c, n) => arrival(c) === 2 && (!(w.trip!.stops[slot(k, SS.up)] & (1 << n)) ? !c.follows!.heard : !!c.again && !c.again.by.length && w.trip!.stops[slot(k, SS.came)] < c.again.most));
 /** Those of crew c who aren't standing come: out of the ground where they lie, or in at the first of their markers no wizard is near. */
-function bring(w: World, k: number, c: number): void {
+function bring(w: World, k: number, c: number, most = Infinity): void {
   const t = w.trip!, crew = stopOf(w, k).crews[c], at = crew.comes && farFrom(w, crew.comes.map((id) => markerOf(w.def, id)!));
-  const missing = comers(w, k, 2, c).filter(({ n }) => !w.bodies.kind.some((kind, i) => kind === KIND.enemy && t.stop[i] === k + 1 && t.place[i] === n && alive(w, i)));
+  const missing = comers(w, k, 2, c).filter(({ n }) => !w.bodies.kind.some((kind, i) => kind === KIND.enemy && t.stop[i] === k + 1 && t.place[i] === n && alive(w, i))).slice(0, most);
   if (at) { fetch(w, k, at, missing); return; }
   for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
 }
@@ -405,7 +405,7 @@ function tickAgain(w: World, k: number): void {
   const st = w.trip!.stops, s = stopOf(w, k), c = s.crews.findIndex((q) => q.again), a = s.crews[c]?.again, came = slot(k, SS.came), next = slot(k, SS.next);
   if (!a || !(st[slot(k, SS.up)] & (1 << c)) || (st[came] >= a.most && !a.binds) || ++st[next] < T(a.every)) return;
   st[next] = 0; if (!brought(w, k, a)) return;
-  st[came]++; bring(w, k, c);
+  st[came]++; bring(w, k, c, a.binds ? Math.max(0, a.binds.crowd + friends(w) - left(w, k)) : Infinity);
   if (a.binds) swell(w, k, c, (st[came] - 1) * a.binds.grows, a.binds.crowd);
 }
 /** Is body i its stop's runner, on his way? */
@@ -742,7 +742,7 @@ function again(w: World): void {
   nightSpent(w);
   // the fight they fell in is the nearest one still on; one they had run past stays as it is
   let k = -1, d = Infinity;
-  for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? wizardFallen(w, m) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
+  for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? Math.min(wizardFallen(w, m), n === CARRIED && held(w) ? wizardFallen(w, sledgeNow(w)!) : Infinity) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
   if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least, t.stops[slot(k, SS.by)] - 1);
   if (k >= 0) { resetFight(w, k); ahead(w, -1); }
   // (a stop with a far side has them get up on the side they fell nearer to)
@@ -765,7 +765,7 @@ function director(w: World): void {
   tickSink(w);
   tickFires(w);
   tickHour(w);
-  if (allDown(w)) { if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
+  if (allDown(w)) { holdHaul(w); if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
   if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; tickTired(w, nightPhase(w) === NIGHT_PHASE.fight); return; } // (the road's own fights wait for the morning)
   tickOnward(w);

@@ -32,7 +32,7 @@ function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => vo
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 31.7) * 43758.5; return k - Math.floor(k); };
 
 /** Logs leaning together over a bed of coals: bark where they stand on the ground, charred and split with glowing cracks where they meet. */
-function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
+function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[]; spread: THREE.Mesh } {
   const g = new THREE.Group();
   const bark = painted(64, 128, (c) => {
     // (the top of the picture is the end in the fire)
@@ -70,8 +70,23 @@ function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
   for (let n = 1; n < at.count; n++) at.setY(n, -0.14);
   heap.geometry.computeVertexNormals();
   g.add(heap);
+  // ash raked out round it, with cinders and burnt ends of wood, thinning into the grass
+  const strewn = painted(256, 256, (c) => {
+    for (let n = 0; n < 420; n++) {
+      const a = chance(n) * 6.283, d = 112 * chance(n + 700) ** 0.75, q = (1 - d / 125) * (7 + 15 * chance(n + 300)), v = Math.round(66 + 78 * chance(n + 400));
+      c.fillStyle = `rgba(${v},${v - 3},${v - 5},${0.75 * (1 - (d / 118) ** 2)})`; c.beginPath(); c.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, q, q * (0.5 + 0.5 * chance(n + 500)), a, 0, 6.283); c.fill();
+    }
+    for (let n = 0; n < 90; n++) {
+      const a = chance(n + 11) * 6.283, d = 34 + 84 * chance(n + 71), q = 1.6 + 3.4 * chance(n + 31), v = Math.round(14 + 26 * chance(n + 41));
+      c.fillStyle = `rgb(${v + 3},${v},${v})`; c.save(); c.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); c.rotate(chance(n + 51) * 3.14); c.fillRect(-q * (n % 5 ? 0.6 : 2.2), -q / 2, q * (n % 5 ? 1.2 : 4.4), q); c.restore();
+    }
+  });
+  strewn.wrapS = THREE.ClampToEdgeWrapping;
+  const spread = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6, 10, 10).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: strewn, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  spread.position.y = 0.03; spread.receiveShadow = true; spread.raycast = () => {};
+  g.add(spread);
   moodLitAll(g);
-  return { group: g, mats: [log, bed] };
+  return { group: g, mats: [log, bed], spread };
 }
 
 export class CampfireView {
@@ -112,6 +127,11 @@ export class CampfireView {
     }
     if (!m) { this.hide(); return; }
     this.group.visible = true;
+    if (!this.group.position.equals(at)) { // the ash lies on the ground as it rises and falls there
+      const lie = this.wood.spread.geometry.getAttribute('position');
+      for (let n = 0; n < lie.count; n++) lie.setY(n, ground(m.x + lie.getX(n), m.y + lie.getZ(n)).y - at.y);
+      lie.needsUpdate = true;
+    }
     this.group.position.copy(at);
     // (a night camp's has burnt out by morning: night-camp.ts lays its ash)
     const ash = m === camp && fireOut(w);

@@ -60,7 +60,7 @@ vec3 yardGround(vec3 c, vec2 p, vec4 yd, float straw, float bare, float rut, flo
   // wet earth at the foot of a well, and the puddles: there, in the ruts, and wherever a road is low and damp
   float wet = smoothstep(0.1, 0.75, yd.b + (fray - 0.5) * 0.5) * bare;
   c *= mix(vec3(1.0), vec3(0.5, 0.44, 0.4), wet);
-  float broad = smoothstep(0.12, 0.5, rut) * (1.0 - smoothstep(0.12, 0.42, abs(mid - 1.0))) * bare * smoothstep(0.26, 0.46, lwN(p * 0.4 + 31.0));   // (water spreads past the track that holds it, in short pools)
+  float broad = smoothstep(0.12, 0.5, rut) * (1.0 - smoothstep(0.12, 0.42, abs(mid - 1.0))) * bare * smoothstep(0.26, 0.46, lwN(p * 0.4 + 31.0)) * smoothstep(0.36, 0.5, lwN(p * 0.8 + 47.0));   // (water spreads past the track that holds it, in short pools)
   float low = max(broad * (0.36 + 0.5 * dn), max(yd.b * 0.66, (0.4 * dn + 0.5 * bend) * (1.0 - smoothstep(1.6, 2.6, mid)))) + (lwN(p * 0.32 + 6.0) - 0.5) * 1.0 + (lwN(p * 1.3 + 9.0) - 0.5) * 0.12;
   float pool = smoothstep(0.8, 0.86, low) * smoothstep(0.35, 0.7, bare), rim = smoothstep(0.62, 0.8, low) * bare;
   c = mix(c, c * vec3(0.42, 0.38, 0.36), rim);

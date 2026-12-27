@@ -167,6 +167,8 @@ const segDist = (px: number, py: number, a: readonly number[], b: readonly numbe
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
+/** TRIAL (relief.ts): this land is settled and drawn with relief. */
+const RELIEF = (): boolean => !!settledLand() && Number(new URLSearchParams(location.search).get('relief') ?? 0) > 0;
 export type Scree = { x: number; y: number; h: number; r: number; seed: number };
 let SCREE: Scree[] = [];
 /** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
@@ -245,9 +247,9 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
   // the fallen stones: at each spot along a face's foot, now and then a boulder with smaller stones round it, set where
   // it lands on clear lawn
   const cellAt = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
-  const clear = (x: number, y: number, r: number, low: number) => {
+  const clear = (x: number, y: number, r: number, low: number, off = 0.8) => {
     const q = cellAt(x, y);
-    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + 0.8 && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
+    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + off && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
   };
   const lerp = (r: number[], t: number) => r[0] + (r[1] - r[0]) * t;
   for (const f of faces) {
@@ -270,6 +272,15 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
         if ((sx - px) * sp.out[0] + (sy - py) * sp.out[1] < front - 0.1 || !clear(sx, sy, r, low)) continue;
         SCREE.push({ x: sx, y: sy, h: f.low, r, seed: hs(18 + k) });
       }
+    }
+  }
+  // stones half sunk in the turf of a settled land: thicker along its roads, where they were thrown clear, a few out in the meadow
+  if (RELIEF()) for (let y = y0 + 2; y < y0 + ny * CELL - 2; y += 4.5) for (let x = x0 + 2; x < x0 + nx * CELL - 2; x += 4.5) {
+    const hs = (k: number) => hash(x * 1.37 + k * 7.1, y * 2.11 - k * 3.3), bx = x + (hs(1) - 0.5) * 4, by = y + (hs(2) - 0.5) * 4, q = cellAt(bx, by); if (q < 0) continue;
+    const near = smooth(4.5, 1.5, dWear[q]) , low = top[q]; if (hs(0) > 0.05 + 1.1 * near * vnoise(bx * 0.07 + 5, by * 0.07)) continue;
+    for (let k = 0, n = 1 + Math.floor(hs(3) * 3); k < n; k++) {
+      const r = k ? 0.18 + 0.2 * hs(5 + k) : 0.36 + 0.6 * hs(4) ** 2, a = hs(9 + k) * 6.283, sx = bx + (k ? Math.cos(a) * (0.7 + 0.5 * hs(13 + k)) : 0), sy = by + (k ? Math.sin(a) * (0.7 + 0.5 * hs(13 + k)) : 0);
+      if (clear(sx, sy, r, low, 0.15)) SCREE.push({ x: sx, y: sy, h: low - 0.12 * r, r, seed: hs(17 + k) });
     }
   }
   // each stone sits in the ground: shade and damp earth tight round its foot, a little long grass grown up round it
@@ -1679,6 +1690,7 @@ export function marginGrass(): THREE.Group | null {
   if (!F || !GROUND_U.grTuftOn.value) return null;
   const roots: number[] = [], fans: number[] = [];
   const step = 0.4;   // u: candidate spacing
+  const trial = RELIEF();
   // a lawn cell beside q at about q's height (so grass can step over onto flat paving, not up a terrace's face)
   const lawnBeside = (i: number, j: number, q: number) => {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1729,6 +1741,15 @@ export function marginGrass(): THREE.Group | null {
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
     const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)
     const headland = F.dSoil[q] > 0.05 && F.dSoil[q] < 0.9;          // uncut tufts round a field's soil
+    // a settled path's edge: nobody treads there, so the grass stands tall and leans in over the bare earth
+    const beside = trial && F.lawn[q] === 1 && F.R[q] < 0.35 && [-2, 2, -2 * F.nx, 2 * F.nx, -1, 1, -F.nx, F.nx].some((k) => F.R[q + k] > 0.42);
+    const lush = vnoise(jx * 0.23 + 31, jy * 0.23);   // (rank in one stretch, cropped or gone in the next: never a hedge)
+    if (beside && hash(jx * 1.9, jy * 2.7) < smooth(0.3, 0.75, lush) * 0.9) {
+      const w = (0.42 + 0.75 * smooth(0.35, 0.85, lush) * (0.5 + 0.5 * hash(jx, jy + 9.0))), back = 1.1 * hash(jx + 6.1, jy) ** 2, sp = (hash(jx + 5.5, jy) < 0.6 ? 2 : 0) * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
+      const gx = F.R[q + 2] - F.R[q - 2], gy = F.R[q + 2 * F.nx] - F.R[q - 2 * F.nx], gl = Math.hypot(gx, gy) || 1;
+      roots.push(jx - (gx / gl) * back, F.top[q] * UPM, jy - (gy / gl) * back); fans.push(w, w * (0.75 + 0.6 * hash(jx + 4.0, jy)), hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+      continue;
+    }
     if (!verge && !shoulder && !foot && !headland) continue;
     // broken into irregular runs with gaps (thinner over the edge)
     if (vnoise(jx * 0.55, jy * 0.55) < (over ? 0.55 : foot ? 0.32 : 0.4)) continue;
@@ -1742,6 +1763,17 @@ export function marginGrass(): THREE.Group | null {
     const sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
     roots.push(jx, F.top[q] * UPM, jy);
     fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+  }
+  // tussocks out in the meadow: humps of old grass, in loose companies
+  if (trial) for (let y = F.y0 + 2; y < F.y0 + F.ny * CELL - 2; y += 2.6) for (let x = F.x0 + 2; x < F.x0 + F.nx * CELL - 2; x += 2.6) {
+    const tx = x + (hash(x, y + 2.2) - 0.5) * 2.4, ty = y + (hash(y, x + 5.7) - 0.5) * 2.4, q = Math.floor((ty - F.y0) / CELL) * F.nx + Math.floor((tx - F.x0) / CELL);
+    if (hash(x * 1.3, y * 0.7) > 0.75 * smooth(0.5, 0.8, vnoise(tx * 0.09 + 3, ty * 0.09 + 44))) continue;
+    if (!F.lawn[q] || F.R[q] > 0.15 || F.dHard[q] < 1.5 || F.dWear[q] < 1.2 || F.walled[q] || SCREE_CELLS[q] || F.soil[q] > 0.1) continue;
+    const size = 0.35 + 0.4 * hash(tx, ty);
+    for (let k = 0, n = 5 + Math.floor(size * 7); k < n; k++) {
+      const a = k * 2.4 + hash(tx + k, ty), d = size * 0.75 * Math.sqrt((k + 0.3) / n), w = 0.5 + 0.45 * size + 0.2 * hash(tx, ty + k), sp = 2 * 4 + Math.floor(hash(tx + k * 1.3, ty) * 4);
+      roots.push(tx + Math.cos(a) * d, F.top[q] * UPM, ty + Math.sin(a) * d * 0.8); fans.push(w, w * (0.75 + 0.35 * hash(tx + k, ty + 3)), hash(tx, ty + k * 2.2) > 0.5 ? sp : -sp - 0.0001);
+    }
   }
   // the hems: grass walked round each plant's outline, rooted just outside it, so its blades rise over the plant's foot
   for (const hm of F.hems) {

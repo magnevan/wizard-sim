@@ -409,7 +409,7 @@
     {"id": "leaning-stakes-26", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [136.77, 239.92], "turn": 23},
     {"id": "leaning-stakes-27", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [126.08, 238.72], "turn": 214},
     {"id": "leaning-stakes-28", "kind": "vignette", "piece": "dress.leaning-stakes", "at": [135.24, 243.61], "turn": 23},
-    {"id": "mossy-log-29", "kind": "vignette", "piece": "dress.mossy-log", "at": [131.66, 237.25], "front": "E", "scale": 0.42, "name": "a fire"},
+    {"id": "mossy-log-29", "kind": "vignette", "piece": "dress.mossy-log", "at": [131.66, 237.25], "front": "E", "scale": 0.42, "live": true, "name": "a fire"},
     {"id": "fire-0", "kind": "marker", "at": [131.66, 237.25]},
     {"id": "hut", "kind": "marker", "at": [116.9, 138.19]},
     {"id": "hut-30", "kind": "building", "building": "village-hut", "at": [119, 137.56], "front": "S", "look": "old-wood", "name": "the hut by the road"},

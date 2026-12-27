@@ -5,7 +5,7 @@
  * facing, walk and run by the distance walked, turn steps, blows on their move sets, casts,
  * blocking, attacks with their contact frame on the game's hit, a downed wizard lying in the knock-down. The seat's
  * colours, the status tint and the white hit flash are material settings (model-pose.ts litLook). A warband body that
- * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground.
+ * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground. A shade leaves none (shades.ts).
  *
  * Bodies with no model (the imp, the straw goblin, dummies, brambles, sacks, the yard's soldiers and students) and
  * bodies whose model is still loading stand as a neutral grey capsule of about their size.
@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { ARCH, EL, KIND, MAX_BODIES, heaving, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, charging, heaving, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
@@ -39,8 +39,10 @@ export const BODY_SCALE = 17 / 16;
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
-/** What a shade's stand-in body is darkened by, till it has a model of its own. */
+/** What a shade is darkened by while its goblin's model still loads; from then on view3d/shades.ts draws it. */
 const SHADE = 0x121216;
+/** s a beaten shade takes to come apart. */
+export const SHADE_GONE = 0.9;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
@@ -48,7 +50,7 @@ const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 
 const WARDROBE = ['wizard', 'raider-hooded'];
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
-interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number }
+interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number; /** How high a leap still has it off the ground, u (LEAPS), and when that was last eased (s). */ air?: number; airAt?: number }
 interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; last: LivePose; shown: Shown }
 
 /**
@@ -69,6 +71,19 @@ const SHIVER = 0.06;
  * the half-life of the gap between the standing pose and the walk.
  */
 const STANDS = { breath: 0.05, often: 2.3, looks: 2.7, turns: 0.6, eases: 0.5, leaves: 0.2, blends: 0.08 } as const;
+const NO_LEAP = { crouch: 0, up: 0 } as const;
+/** A small one that leaps (archetypes.ts `leaps`): how far its back bends as it gets ready, radians; how high it goes, u; and how fast it comes down when it has hit somebody on its way, u/s. */
+const LEAPS = { crouch: 0.5, high: 1, falls: 5 } as const;
+/** How far body i is bent for its leap now, and how high it is in it. */
+function leaping(w: World, i: number, alpha: number): { crouch: number; up: number } {
+  const b = w.bodies, c = b.kind[i] === KIND.enemy ? ARCHETYPES[b.arch[i]].charge : undefined;
+  if (!c?.leaps) return NO_LEAP;
+  const age = (b.aiT[i] + alpha) / 60;
+  if (charging(w, i)) return { crouch: LEAPS.crouch * Math.min(1, age / (windupOf(w, i) * 0.7)), up: 0 };
+  if (b.ai[i] !== AI.dash) return NO_LEAP;
+  const k = Math.min(1, (age * b.speedMult[i]) / c.time);
+  return { crouch: LEAPS.crouch * (1 - k), up: LEAPS.high * 4 * k * (1 - k) };
+}
 /** Which way body i looks now, from straight ahead: it holds each look, and turns to the next in half a second. */
 function lookAbout(now: number, i: number): number {
   const at = now / STANDS.looks + i * 0.37, n = Math.floor(at), k = Math.min(1, ((at - n) * STANDS.looks) / 0.5);
@@ -165,6 +180,12 @@ export class Bodies3D {
       const fx = this.lastFx[i] = this.fx?.(i, x, y) ?? null;
       if (fx?.off) sh.holder.position.copy(toScene(x + fx.off[0], y + fx.off[1]));
       if (fx) sh.holder.position.y += fx.lift;
+      const leap = leaping(real, i, alpha);
+      if (leap.up || sh.air) {
+        sh.air = Math.max(leap.up, (sh.air ?? 0) - LEAPS.falls * Math.min(0.1, Math.abs(ct - (sh.airAt ?? ct))));
+        sh.holder.position.y += sh.air;
+      }
+      sh.airAt = ct;
       // a maul's or a spear's Heavy held: the wizard sinks into it, stage by stage (the spear crouches lower: live-pose.ts TIMED)
       if (s.tb === 2 && s.tbTo !== s.tbTo && (s.weapon === EL.earth || s.weapon === EL.cold)) sh.holder.position.y -= (s.weapon === EL.cold ? 0.11 : 0.07) * s.stage / 3;
       // a hit-stop holds the victim's pose (hitstop.ts) and shakes it along the blow's line
@@ -196,6 +217,7 @@ export class Bodies3D {
           sh.stood = stands ? Math.min(1, (sh.stood ?? 0) + dt / STANDS.eases) : Math.max(0, (sh.stood ?? 0) - dt / STANDS.leaves);
           sh.stoodAt = ct;
           if (real.bodies.target[i] < 0) { p.hl ??= STANDS.blends; p.still = stands; } // (who strolls stops and starts in plain sight)
+          if (leap.crouch) p.stoop = (p.stoop ?? 0) + leap.crouch;
           if (sh.stood && !fx?.stoop && !fx?.glance) {
             p.stoop = (p.stoop ?? 0) + sh.stood * STANDS.breath * (1 + Math.sin(ct * STANDS.often + i * 2.4));
             if (real.bodies.target[i] < 0) p.glance = (p.glance ?? 0) + sh.stood * lookAbout(ct, i);
@@ -209,6 +231,7 @@ export class Bodies3D {
         sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size, s.thaw);
+        sh.inst.root.visible = tint !== SHADE;   // (view3d/shades.ts draws it, from these bones)
         if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
       }
       else this.poseStand(sh, s, statusTint(s), tint);
@@ -442,6 +465,7 @@ export class Bodies3D {
     const inst = sh.inst!;
     sh.holder.scale.setScalar(this.scale * size * (sh.grow ?? 1));
     sh.holder.updateMatrixWorld(true);
+    inst.root.visible = true;
     pose(inst, m, p, key);
     inst.flash.value = flashLevel(flash);
     // wet and frozen show in the body's own shader (litLook) instead of a tint
@@ -477,6 +501,7 @@ export class Bodies3D {
   private drawFalls(ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
     this.lastCt = ct;
     for (const d of this.falls.slice()) {
+      if (d.arch === ARCH.shade) { this.drawGone(d, ct, toScene); continue; }
       if (Number.isNaN(d.t0)) d.t0 = ct - d.from;
       if (d.plan) { this.drawPlanned(d, d.plan, ct - d.t0, toScene); continue; }
       const td = ct - d.t0, m = model(d.slug)!, play = liveMeta(d.slug)?.clips.death?.duration ?? 2;
@@ -488,6 +513,16 @@ export class Bodies3D {
       d.shown.holder.updateMatrixWorld(true);
       this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, props: d.last.props, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
     }
+  }
+
+  /** A shade leaves no body: it comes apart where it stood, still in the pose it died in (view3d/shades.ts). */
+  private drawGone(d: Fall, ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
+    if (Number.isNaN(d.t0)) d.t0 = ct;
+    const s = ct - d.t0;
+    if (s < 0 || s > SHADE_GONE) { this.free(d.shown); this.falls.splice(this.falls.indexOf(d), 1); return; }
+    d.shown.holder.position.copy(toScene(d.x, d.y));
+    this.poseInst(d.shown, model(d.slug)!, { ...d.last, flash: false }, scopedKey('3d|fall|' + d.who), 0xffffff, 0xffffff, 0, 0, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
+    d.shown.inst!.root.visible = false;
   }
 
   /** A planned fall (art/death-falls.ts) `s` seconds after the death: still in the pose it died in, then thrown and falling, then lying, then sinking. */

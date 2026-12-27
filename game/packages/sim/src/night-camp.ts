@@ -21,6 +21,7 @@ import { nextFloat } from './rng';
 import { markerOf } from './room';
 import { forgetFalls } from './sink';
 import { spawnEnemy } from './spawn';
+import { letAllGo } from './structures';
 import { restTired, TIRED_STATE, tiredState } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
@@ -52,10 +53,16 @@ export const NIGHT = {
   reach: 2, settles: 13,
   /** u from the fire that something can be set, nearest and furthest. */
   setFrom: 4.5, setTo: 24,
-  /** u from a bell that it hears somebody pass, and from a snare that it catches them. */
-  hears: 5, catches: 1.5,
+  /** u from a cord of bells that somebody passes and it rings, and from a snare that it catches them. */
+  hears: 1.5, catches: 1.5,
+  /** How long a cord of bells is, u: one set down with a click, and the shortest and longest drawn. A drag under `draws` is a click. */
+  cord: 3.4, shortest: 2.4, longest: 10, draws: 1,
+  /** u between a cord and anything else that was set. */
+  beside: 0.8,
   /** s it takes to get dark for a camp to be made, that it stays dark; and the same for the night; and to get light again: for a camp, a night that wakes you, and a morning. */
   fades: 0.7, made: 0.5, falls: 1.8, black: 1, wakes: 0.7, dawns: 3,
+  /** When a bell or the watch wakes you: s that it stays dark while the bells ring, that it takes to get light, and that they then stand where they were heard before they come on. */
+  rings: 1, stirs: 1.4, startles: 2.2,
   /** s of quiet after the last of them, before the party sleeps on. */
   calm: 2.5,
   /** u from the fire that they are when you wake: seen by the watch; come in unheard; and all round a camp with nothing set at all. */
@@ -71,7 +78,7 @@ export const NIGHT = {
   /** A snare holds this many of them, for so many s. */
   holds: 2, holdFor: 6,
   /** With somebody on watch only this share of them has come in when you wake. The rest come up the path so many s later. */
-  first: 0.4, rest: 8,
+  first: 0.4, rest: 12,
   /** Runes you wake with, a share, when nothing was set; and s that those round you take to be on you. */
   caughtOut: 0.5, pause: 0.7,
   /** The share of your health that a cooked meal adds, until you first go down; and runes that attuning adds, for good. */
@@ -113,8 +120,8 @@ export const NIGHT_VISITOR = 210;
 
 export const newNight = (): Night => ({
   state: new Int32Array(9), act: new Uint8Array(MAX_SEATS), el: new Uint8Array(MAX_SEATS), sit: new Uint8Array(MAX_SEATS), ready: new Uint8Array(MAX_SEATS), still: new Uint8Array(MAX_SEATS),
-  hold: new Uint8Array(MAX_SEATS), aim: new Float64Array(MAX_SEATS * 2), was: new Uint16Array(MAX_SEATS), mute: new Uint8Array(MAX_SEATS),
-  trap: new Uint8Array(TRAPS), trapAt: new Float64Array(TRAPS * 2), sprung: new Uint8Array(TRAPS),
+  hold: new Uint8Array(MAX_SEATS), aim: new Float64Array(MAX_SEATS * 2), was: new Uint16Array(MAX_SEATS), mute: new Uint8Array(MAX_SEATS), drag: new Uint8Array(MAX_SEATS), from: new Float64Array(MAX_SEATS * 2),
+  trap: new Uint8Array(TRAPS), trapAt: new Float64Array(TRAPS * 2), trapHalf: new Float64Array(TRAPS * 2), sprung: new Uint8Array(TRAPS),
   fed: new Uint8Array(MAX_SEATS), gift: new Uint8Array(MAX_SEATS * N_EL), dark: new Float64Array(1),
   yes: new Uint8Array(MAX_SEATS), at: new Float64Array((AT.seat + MAX_SEATS) * 2), since: new Float64Array(4),
 });
@@ -129,10 +136,12 @@ export const nightBed = (w: World, i: number): Spot => spot(w, AT.bed + i);
 export const nightSeat = (w: World, i: number): Spot => spot(w, AT.seat + i);
 /** On their feet between their seat and the fire. */
 const bySeat = (w: World, i: number): Spot => { const m = nightSeat(w, i), f = spot(w, AT.fire); return { x: m.x + (f.x - m.x) * 0.3, y: m.y + (f.y - m.y) * 0.3 }; };
+/** Something set down, or about to be: its middle, and from there to one end of it. A snare has no length. */
+export interface Laid extends Spot { readonly hx: number; readonly hy: number }
 /** What lies at trap k, or undefined. */
-export const trapAt = (w: World, k: number): (Spot & { readonly bell: boolean; readonly sprung: boolean }) | undefined => {
+export const trapAt = (w: World, k: number): (Laid & { readonly bell: boolean; readonly sprung: boolean }) | undefined => {
   const n = w.night;
-  return n && n.trap[k] ? { x: n.trapAt[k * 2], y: n.trapAt[k * 2 + 1], bell: n.trap[k] === HOLD.bell, sprung: n.sprung[k] > 0 } : undefined;
+  return n && n.trap[k] ? { x: n.trapAt[k * 2], y: n.trapAt[k * 2 + 1], hx: n.trapHalf[k * 2], hy: n.trapHalf[k * 2 + 1], bell: n.trap[k] === HOLD.bell, sprung: n.sprung[k] > 0 } : undefined;
 };
 /** Is the fire burnt out? It is by morning. */
 export const fireOut = (w: World): boolean => nightPhase(w) === NIGHT_PHASE.morning;
@@ -189,10 +198,12 @@ function gather(w: World, k: number): void {
   if (n.trap[k] === HOLD.snare && !n.sprung[k]) packGive(w, 'snare', 1);
   n.trap[k] = n.sprung[k] = 0;
 }
+/** u from (x, y) to the nearest of something set down. */
+const offLaid = (x: number, y: number, m: Laid): number => toLine(x, y, { x: m.x - m.hx, y: m.y - m.hy }, { x: m.x + m.hx, y: m.y + m.hy });
 /** The trap within seat i's reach, or -1. */
 export function trapBy(w: World, i: number): number {
   let best = -1, d: number = NIGHT.reach;
-  for (let k = 0; k < TRAPS; k++) { const m = trapAt(w, k), e = m ? len(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) : Infinity; if (e < d) { d = e; best = k; } }
+  for (let k = 0; k < TRAPS; k++) { const m = trapAt(w, k), e = m ? offLaid(w.bodies.x[i], w.bodies.y[i], m) : Infinity; if (e < d) { d = e; best = k; } }
   return best;
 }
 /** Where seat i's aim puts what they hold: under the cursor, or as far toward it as they reach. */
@@ -200,11 +211,24 @@ export function holdAt(w: World, i: number): Spot {
   const n = w.night!, far = n.hold[i] === HOLD.camp ? NIGHT.reaches : NIGHT.sets, dx = n.aim[i * 2], dy = n.aim[i * 2 + 1], d = len(dx, dy), k = d > far ? far / d : 1;
   return { x: w.bodies.x[i] + dx * k, y: w.bodies.y[i] + dy * k };
 }
-/** Can the bell or snare that seat i holds lie where they point? */
+/** The bell or snare that seat i holds, as it would lie. A cord of bells runs from where they pressed to where they point, like a wall; until they have drawn it out it is a short one across the way to the fire. */
+export function heldLaid(w: World, i: number): Laid {
+  const n = w.night!, p = holdAt(w, i);
+  if (n.hold[i] !== HOLD.bell) return { ...p, hx: 0, hy: 0 };
+  const a = n.drag[i] ? { x: n.from[i * 2], y: n.from[i * 2 + 1] } : p, dx = p.x - a.x, dy = p.y - a.y, d = len(dx, dy);
+  if (d >= NIGHT.draws) { const k = Math.max(NIGHT.shortest, Math.min(NIGHT.longest, d)) / d / 2, hx = dx * k, hy = dy * k; return { x: a.x + hx, y: a.y + hy, hx, hy }; }
+  const f = nightFire(w) ?? a, fx = a.x - f.x, fy = a.y - f.y, l = len(fx, fy), k = NIGHT.cord / 2;
+  return { x: a.x, y: a.y, hx: l ? (fy / l) * k : k, hy: l ? (-fx / l) * k : 0 };
+}
+/** Can the bell or snare that seat i holds lie where they point? A cord's stakes need room to stand; between them it goes past a tree or a post. */
 export function setsHere(w: World, i: number): boolean {
-  const m = holdAt(w, i), f = nightFire(w), d = f ? len(m.x - f.x, m.y - f.y) : 0;
-  if (!f || d < NIGHT.setFrom || d > NIGHT.setTo || !canStand(w, m.x, m.y, i)) return false;
-  for (let k = 0; k < TRAPS; k++) { const o = trapAt(w, k); if (o && len(o.x - m.x, o.y - m.y) < NIGHT.gap) return false; }
+  const m = heldLaid(w, i), f = nightFire(w), half = len(m.hx, m.hy), steps = Math.ceil(half);
+  if (!f || !canStand(w, m.x - m.hx, m.y - m.hy, i) || !canStand(w, m.x + m.hx, m.y + m.hy, i)) return false;
+  for (let q = -steps; q <= steps; q++) {
+    const x = m.x + (steps ? (m.hx * q) / steps : 0), y = m.y + (steps ? (m.hy * q) / steps : 0), d = len(x - f.x, y - f.y);
+    if (d < NIGHT.setFrom || d > NIGHT.setTo) return false;
+    for (let k = 0; k < TRAPS; k++) { const o = trapAt(w, k); if (o && offLaid(x, y, o) < (half || o.bell ? NIGHT.beside : NIGHT.gap)) return false; }
+  }
   return true;
 }
 
@@ -312,9 +336,9 @@ function putDown(w: World, i: number): void {
     n.hold[i] = HOLD.none; n.yes.fill(0); n.yes[i] = 1; st[NS.asks] = T(NIGHT.asks); st[NS.asker] = i + 1; st[NS.says] = 0;
     return;
   }
-  const k = n.trap.indexOf(HOLD.none), item = what === HOLD.bell ? 'bell' : 'snare', m = holdAt(w, i);
+  const k = n.trap.indexOf(HOLD.none), item = what === HOLD.bell ? 'bell' : 'snare', m = heldLaid(w, i);
   if (k < 0 || !setsHere(w, i) || !packTake(w, item)) return;
-  n.trap[k] = what; n.sprung[k] = 0; n.trapAt[k * 2] = m.x; n.trapAt[k * 2 + 1] = m.y;
+  n.trap[k] = what; n.sprung[k] = 0; n.trapAt[k * 2] = m.x; n.trapAt[k * 2 + 1] = m.y; n.trapHalf[k * 2] = m.hx; n.trapHalf[k * 2 + 1] = m.hy;
   n.hold[i] = HOLD.none;
 }
 /** What the pack has to put down after `now`, for a player without a pointer. */
@@ -362,6 +386,7 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     n.was[i] = inp.buttons;
     if (n.mute[i] && !(inp.buttons & (BTN.force | BTN.clear | BTN.use))) n.mute[i] = 0;
     if (held && (b.downed[i] || sinkOf(w)!.idle[i] > T(NIGHT.drops) || (held !== HOLD.camp && !evening(w, i)))) n.hold[i] = HOLD.none;
+    if (!n.hold[i]) n.drag[i] = 0;
     if (n.hold[i]) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
     if (inp.press0 === CAMP_PRESS) {
       if (inp.press1 === CAMP_SAY.key) campKey(w, i);
@@ -370,8 +395,10 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
       else if (n.sit[i]) choose(w, i, inp.press1);
     } else if (held && n.hold[i]) {
       if (pressed & BTN.clear) n.hold[i] = HOLD.none;
-      else if (pressed & BTN.force) putDown(w, i);
-      else if (pressed & BTN.use && held !== HOLD.camp) n.hold[i] = nextHold(w, held);
+      else if (held === HOLD.camp) { if (pressed & BTN.force) putDown(w, i); }
+      else if (pressed & BTN.force) { const m = holdAt(w, i); n.from[i * 2] = m.x; n.from[i * 2 + 1] = m.y; n.drag[i] = 1; }
+      else if (n.drag[i]) { if (!(inp.buttons & BTN.force)) { putDown(w, i); n.drag[i] = 0; } }
+      else if (pressed & BTN.use) n.hold[i] = nextHold(w, held);
     } else if (evening(w, i) && pressed & BTN.use) {
       const k = trapBy(w, i), f = nightFire(w)!;
       if (n.sit[i]) nextChoice(w, i);
@@ -469,6 +496,17 @@ function visitorAt(w: World, arch: number, x: number, y: number): number {
 const isVisitor = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.trip!.stop[i] === NIGHT_VISITOR;
 const left = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isVisitor(w, i) && alive(w, i)) n++; return n; };
 
+/** Did a bell or the watch wake the party tonight? */
+const warned = (w: World): boolean => { const n = w.night!; return n.act.some((a, i) => a === CAMP_ACT.watch && !!w.seats.active[i]) || n.trap.some((v, k) => v === HOLD.bell && n.sprung[k] > 0); };
+/** Where one of the night's visitors stands still: the bells have startled them, or they know they are seen. Until you have had time to look round, or have hurt one of them. */
+export function nightStartled(w: World, i: number): [number, number] | undefined {
+  if (nightPhase(w) !== NIGHT_PHASE.fight || !isVisitor(w, i) || !warned(w)) return undefined;
+  const t = w.night!.state[NS.t], b = w.bodies;
+  if (t > T(NIGHT.rings + NIGHT.stirs + NIGHT.startles) || left(w) < visitors(w).length - w.night!.state[NS.later]) return undefined;
+  for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (isVisitor(w, k) && b.hp[k] < b.maxHp[k]) return undefined;
+  return [b.x[i], b.y[i]];
+}
+
 /** Where an archer of the night's stays: never further from the fire than this, so that nobody has to be hunted down in the dark. */
 export function nightStand(w: World, i: number): [number, number] | undefined {
   const f = nightFire(w);
@@ -508,7 +546,7 @@ function toLine(x: number, y: number, a: Spot, b: Spot): number {
 }
 /** The trap that somebody at m walks into, or -1. */
 function sprungBy(w: World, m: Spot): number {
-  for (let k = 0; k < TRAPS; k++) { const o = trapAt(w, k); if (o && len(o.x - m.x, o.y - m.y) < (o.bell ? NIGHT.hears : NIGHT.catches)) return k; }
+  for (let k = 0; k < TRAPS; k++) { const o = trapAt(w, k); if (o && offLaid(m.x, m.y, o) < (o.bell ? NIGHT.hears : NIGHT.catches)) return k; }
   return -1;
 }
 
@@ -570,6 +608,7 @@ function morning(w: World): void {
   for (let k = 0; k < TRAPS; k++) gather(w, k);
   for (let i = 0; i < MAX_SEATS; i++) restTired(w, i, n.act[i] === CAMP_ACT.watch ? TIRED.watch : 1);
   n.act.fill(CAMP_ACT.none); n.el.fill(0); n.sit.fill(0); n.ready.fill(0); n.state[NS.lost] = 0;
+  for (let i = 0; i < MAX_SEATS; i++) letAllGo(w, i);
   rested(w, 1);
   w.day!.pos[0] = HOUR.sunrise + NIGHT.up;
   n.since[DS.far] = w.trip!.far[0]; n.since[DS.came] = 0; n.since[DS.own] = 1;
@@ -640,7 +679,7 @@ export function tickNight(w: World): boolean {
       return false;
     case NIGHT_PHASE.falls: darker(NIGHT.falls); if (t >= T(NIGHT.falls + NIGHT.black)) deepNight(w); return true;
     case NIGHT_PHASE.fight:
-      darker(-NIGHT.wakes);
+      if (!warned(w)) darker(-NIGHT.wakes); else if (t > T(NIGHT.rings)) darker(-NIGHT.stirs);
       snares(w);
       if (st[NS.later] && t >= T(NIGHT.rest)) theRest(w);
       if (!left(w) && !st[NS.later]) enter(w, NIGHT_PHASE.calm);

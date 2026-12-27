@@ -23,10 +23,11 @@ import { elementOf, giveElement } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
+import { taken } from './hunt';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
 import { clearWay, wayTo } from './nav';
-import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, ownDay, pressNight, tickNight } from './night-camp';
+import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
@@ -280,7 +281,7 @@ function tickLate(w: World, k: number, now: boolean): boolean {
 /** How a crew gets there: 0 it is there from the start, 1 the runner fetches it, 2 something wakes it (Crew.follows). */
 const arrival = (c: Crew): number => (c.rises || (c.comes && c.follows) ? 2 : c.comes ? 1 : 0);
 /** Who stays at home when a stop is made smaller. */
-const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.skeleton, ARCH.cultist];
+const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist];
 /** Who comes to stop k as it is laid now, or, by `how` (arrival), later: their numbers in its list, last first. Of a smaller stop the last of the LIGHT stay at home, never its leaders. */
 function comers(w: World, k: number, how = 0, only = -1, late = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [];
@@ -898,12 +899,12 @@ function goesRound(w: World, i: number): Post | undefined {
   const x = front > 1 ? px + uy * side * f.wide : px - ux * f.past, y = front > 1 ? py - ux * side * f.wide : py - uy * f.past;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : undefined;
 }
-/** Where an archer stays: on their own ground, while the wizard is in their range from there. */
+/** Where an archer stays: on their own ground, while the wizard is in their range from there and no other archer has it (hunt.ts). */
 function ownGround(w: World, i: number, t: number): [number, number] | undefined {
   const k = w.trip!.stop[i] - 1;
   if (k < 0 || k >= STOPS.length || t >= MAX_SEATS || w.trip!.place[i] >= HELPERS.from || arrival(stopOf(w, k).crews[placeOf(w, i)?.[2] ?? 0] ?? {})) return undefined;
   const [x, y] = spot(w, i), d = len(w.bodies.x[t] - x, w.bodies.y[t] - y);
-  return d > TRIP.holds[0] && d < TRIP.holds[1] ? [x, y] : undefined;
+  return d > TRIP.holds[0] && d < TRIP.holds[1] && !taken(w, i, x, y) ? [x, y] : undefined;
 }
 /** The way of body i to a point, at a run. */
 function runsTo(w: World, i: number, m: Spot): Post {
@@ -959,6 +960,7 @@ function idles(w: World, i: number, x: number, y: number): Rest {
 /** Where an enemy goes that isn't after a wizard: on its errand; or, if it hasn't noticed anybody, at its place, or somewhere on a guard's round. */
 function post(w: World, i: number): Rest | undefined {
   if (isShade(w, i)) return shadeWaits(w, i);
+  if (w.night && w.trip!.stop[i] === NIGHT_VISITOR) return nightStartled(w, i);
   if (running(w, i)) return runsTo(w, i, markerOf(w.def, runnerOf(w, w.trip!.stop[i] - 1)!.to)!);
   if (!lurks(w, i) && w.trip!.stop[i] && w.trip!.place[i] >= HELPERS.from) return cameFor(w, i);
   if (!lurks(w, i)) return w.trip!.stop[i] && w.trip!.stop[i] <= ALL && does(w, i, ROUND_YOU) ? goesRound(w, i) : undefined;

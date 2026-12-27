@@ -21,6 +21,7 @@ import { PromptPanel } from '../prompt-panel';
 import { CampPanel } from '../camp-panel';
 import { PackPanel } from '../pack-panel';
 import { REST_ROOM, RestBar } from '../rest-bar';
+import { WaitRing } from '../wait-ring';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
 import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
@@ -52,6 +53,8 @@ export class Hud3D {
   readonly pack: PackPanel;
   /** How rested you are, on the roads (DOM). */
   readonly rest: RestBar;
+  /** How long a queued spell still waits, round the cursor (DOM). */
+  readonly wait: WaitRing;
   /** What there is to do at a camp in the evening (DOM). */
   readonly camp: CampPanel;
   /** The waves' banner, the power-ups and the run's last card (DOM). */
@@ -96,6 +99,7 @@ export class Hud3D {
     this.asks = new PromptPanel(canvas.parentElement!);
     this.pack = new PackPanel(canvas.parentElement!);
     this.rest = new RestBar(canvas.parentElement!);
+    this.wait = new WaitRing(canvas.parentElement!);
     this.camp = new CampPanel(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
@@ -118,7 +122,7 @@ export class Hud3D {
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox);
-    this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH);
+    this.wait.resize(screenH); this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH);
   }
 
   /** What the bottom of the view is taken by, for whatever keeps clear of it (CSS px): the driven defence's bar, or the painted HUD (its place, shown or not). */
@@ -170,6 +174,7 @@ export class Hud3D {
     this.core.update(w, t); this.device.update(this.core.device);
     this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.core.prompt, t); this.pack.update(w, this.seat, t); this.camp.update(w, this.seat, this.pack.open !== '');
     this.rest.update(w, this.seat, this.paint.rect.shown);
+    this.wait.update(w, this.seat, t, alpha, this.paint.rect.shown);
     this.letter.update(w, this.isLocal);
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {

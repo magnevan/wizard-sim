@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat } from '../src/world/kit-rocks';
+import { cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat, setCountry } from '../src/world/kit-rocks';
 import { CHALK, chalkSteps, type BankRun } from '../src/world/kit-meadow-bank';
 import { setLand } from '../src/world/land-look';
 
@@ -88,6 +88,8 @@ describe('each land\'s own rock', () => {
 
 describe('the green country\'s river stones', () => {
   const stone = { x: 3, y: 4, h: 0, r: 0.6, seed: 0.4 };
+  beforeEach(() => setCountry(true)); afterEach(() => setCountry(false));
+  it('lays none in a room that is no open country, though the sheet is still there', () => { setCountry(false); expect(looseMat()).toBeNull(); expect(rockGeometry([stone], 'broken', (m) => m)).toBeNull(); });
   it('has loose stones and no rock of its own', () => {
     expect(rockMat()).toBeNull(); expect(looseMat()).not.toBeNull();
     expect(cragGeometry(1, 3, 2, 2)).toBeNull();

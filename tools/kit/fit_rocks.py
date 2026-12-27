@@ -24,6 +24,7 @@ WIDE = 1024
 CELL = {'ledge': 512, 'crag': 512, 'broken': 256, 'pebble': 256}      # the picture's side on the sheet, by kind, the larger first
 TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184), 'rocks-river': (136, 126, 108)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
 DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}, 'rocks-river': {}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
+SOFT = {'rocks-river': 0.35}              # how much is kept of what is lighter than a stone's middle tone: the round pale spots of lichen looked stamped on
 CREASE = 38                               # a crag's faces further apart than this (degrees) meet in an edge; smoothed over, its beds looked like dough
 
 
@@ -133,6 +134,9 @@ def main(src, name='rocks'):
         im = picture(j, bn)
         px = np.asarray(im.resize((cell, cell), Image.LANCZOS)).astype(float)
         px *= TONE * DIM[name].get(kind, 1) / np.median(px.reshape(-1, 3)[px.sum(2).ravel() > 90], axis=0)
+        if name in SOFT:
+            lum, mid = px.sum(2, keepdims=True), TONE.sum() * DIM[name].get(kind, 1) * 1.08
+            px *= np.where(lum > mid, (mid + (lum - mid) * SOFT[name]) / np.maximum(lum, 1), 1)
         sheet.paste(Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)), (left, top))
         uv = np.clip(uv, 1 / cell, 1 - 1 / cell) * cell
         uv = np.stack([(left + uv[:, 0]) / WIDE, 1 - (top + uv[:, 1]) / y], 1)   # (read like any painted texture, from the bottom up)

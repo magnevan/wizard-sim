@@ -22,7 +22,10 @@ export async function loadRocks(land: 'pass' | 'chalk' | 'river', sheet?: THREE.
 /** The painted rock of the land being drawn; null on one that has none. */
 export const rockMat = (): THREE.MeshStandardMaterial | null => here()?.mat ?? null;
 /** What lies loose on its shores and under its earth steps: the land's own rock, or the green country's river stones. */
-const loose = () => here() ?? ROCKS.river;
+let country = false;
+/** Whether the scene being built is open country with no rock of its own (kit-render.ts). The stones stay fetched from land to land, and the opening keeps its own. */
+export const setCountry = (on: boolean): void => { country = on; };
+const loose = () => here() ?? (country ? ROCKS.river : undefined);
 export const looseMat = (): THREE.MeshStandardMaterial | null => loose()?.mat ?? null;
 
 /** A stone's length against its radius, how far it may tip (rad), how much of its height is in the ground (a ledge: deep), how much taller a ledge and a block are made (a river's stone is round and lies low), how much of a ledge's depth is left (it stands in a step, where nobody walks, and not out on the way), and the way broken rock lies (rad, and how far either side): split along one bedding, a hillside's blocks all lean alike. */
@@ -30,7 +33,7 @@ const LAY = { long: [2.1, 2.7], tip: 0.2, sink: 0.15, deep: 0.3, tall: 1.35, blo
 /** The way the pass's beds run on the ground (tools/wilds/finds.mjs FOLD, the slate ribs). */
 export const BEDS = [Math.cos(LAY.grain[0]), -Math.sin(LAY.grain[0])] as const;
 /** A stone in the water: how high its wet band stands over it and fades (u), and how dark that is; the moss on a round stone's top, as a tint. */
-const WET = { up: 0.07, fade: 0.05, dark: 0.45, moss: [0.74, 0.86, 0.52] };
+const WET = { up: 0.12, fade: 0.06, dark: 0.55, moss: [0.74, 0.86, 0.52] };
 const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /** The stones in one geometry (x and z in u, y by yOf); null while the shapes aren't in. */

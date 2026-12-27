@@ -211,7 +211,7 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
       if (k > S.share * Math.max(0, noise(x * 0.27 + 63, y * 0.27) * 2.4 - 0.8)) continue;
       const c = hash(x, y), out = S.out[0] + (S.out[1] - S.out[0]) * c * c, size = (S.size[0] + (S.size[1] - S.size[0]) * hash(x * 3, y) ** 2) * Math.min(1, drop), to = tileAt(x, y).rubble, base = to.pos.length / 3;
       if (!open(x + a.ox * out, y + a.oy * out, h - drop)) continue;
-      const st = { x: x + a.ox * out, y: y + a.oy * out, h: h - drop, r: size, seed: c }, clod = hash(x + 1, y + 2) >= 0.45;
+      const st = { x: x + a.ox * out, y: y + a.oy * out, h: h - drop, r: size, seed: c }, clod = hash(x + 1, y + 2) >= (fallen ? 0.65 : 0.45);
       if (fallen) { if (!clod) fallen.push(st); continue; }   // (clods of bare earth, beside painted stones, read as stones nobody had painted)
       const g = screeGeometry([st], (m) => m * UPM), p = g.getAttribute('position'), tint = clod ? TINT.clod : TINT.stone;
       for (let q = 0; q < p.count; q++) { to.pos.push(p.getX(q), p.getY(q), p.getZ(q)); to.uv.push(...TINT.at); to.col.push(...tint); to.idx.push(base + q); }

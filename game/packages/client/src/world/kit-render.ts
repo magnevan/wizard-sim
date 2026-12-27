@@ -10,7 +10,7 @@ import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
-import { BEDS, cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat } from './kit-rocks';
+import { BEDS, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
@@ -3179,7 +3179,8 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   BUILD_NO++;
   const root = new THREE.Group();
   // open country's lakes and rivers: their shores rounded before anything is built from them (kit-river.ts)
-  const lawnMat = (m: string) => VARY.has(m), rivered = optOn('rivers') && data.floors.some((f) => f.mat === 'water') && data.instances.some((it) => it.p === 'ground.rut' && (it as { lawn?: boolean }).lawn && it.pts);
+  const lawnMat = (m: string) => VARY.has(m), country = data.instances.some((it) => it.p === 'ground.rut' && (it as { lawn?: boolean }).lawn && !!it.pts), rivered = optOn('rivers') && country && data.floors.some((f) => f.mat === 'water');
+  setCountry(country);
   if (rivered) { const held = new Set(data.instances.flatMap((it) => [...(it.pts ?? []), ...(it.x2 != null ? [[it.x, it.y], [it.x2, it.y2!]] : [])]).map(([x, y]) => jkey(x, y))); data = { ...data, floors: easeShores(data.floors, data.size, (x, y) => held.has(jkey(x, y)), lawnMat) }; }
   noteBridgeTails(data.instances); WALL_FEET.length = 0; SIDE_CLIMBERS.length = 0; RUN_SOIL = null; RUN_PAVED = null;
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }

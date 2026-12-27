@@ -66,7 +66,7 @@ function straighten(pts: Pt[], stray: number): Pt[] {
   return out.length >= 3 ? out : pts;
 }
 
-/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it; `reach` (m): how far its film goes, for an outline that branches.; `sunk`: it goes deep into the ground (BURIED) */
+/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it; `reach` (m): how far its film goes, for an outline that branches; `sunk`: it goes deep into the ground (BURIED) */
 export type Foot = { pts: Pt[]; h: number; lap?: boolean; reach?: number; sunk?: boolean };
 
 /** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
@@ -265,16 +265,17 @@ function blots(x: number, y: number, k = 0): number {
 /**
  * A foot's film: rings out from just under the foot (FILM.rings, each a share of the reach and how dark it is), the
  * outermost's reach wandering along the foot by noise so the edge comes and goes rather than running as an even
- * halo; grime, with moss in the joint-wide ring at the foot in patches. Pushed onto the arrays of one mesh.
+ * halo; grime, with moss in the joint-wide ring at the foot in patches. Pushed onto the arrays of one mesh. `deep`: the most a ring may go
+ * in under it (m), so a small foot's never comes out on its other side.
  */
-function ringFilm(line: { p: Pt; out: Pt }[], reach: number, h: number, pos: number[], col: number[], idx: number[], look: Pick<typeof FILM, 'grime' | 'moss' | 'alpha' | 'rings'>) {
+function ringFilm(line: { p: Pt; out: Pt }[], reach: number, h: number, pos: number[], col: number[], idx: number[], look: Pick<typeof FILM, 'grime' | 'moss' | 'alpha' | 'rings'>, deep: number) {
   const grime = new THREE.Color(look.grime), moss = new THREE.Color(look.moss), c = new THREE.Color();
   const n = line.length, b = pos.length / 3, y = (h + 0.006) * M, R = look.rings.length;
   for (let i = 0; i < n; i++) {
     const { p, out } = line[i], wander = 0.55 + 0.9 * blots(p[0], p[1]), mossy = Math.max(0, blots(p[0], p[1], 1) * 1.8 - 0.7);
     look.rings.forEach(([d, a], r) => {
       // (the inner rings at fixed distances, the dark core never broken; the outer ones' reach wanders)
-      const dd = d < 0 ? d : r < R - 2 ? d : d * reach * wander;
+      const dd = d < 0 ? Math.max(d, -deep) : r < R - 2 ? d : d * reach * wander;
       pos.push((p[0] + out[0] * dd) * M, y, (p[1] + out[1] * dd) * M);
       c.copy(grime).lerp(moss, r === 1 ? mossy : mossy * 0.4);
       col.push(c.r, c.g, c.b, a * look.alpha);
@@ -298,7 +299,7 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
     let area = 0;
     for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
     const reach = f.reach ?? Math.min(FILM.outMax, FILM.out * Math.min(1, 0.4 + 1.2 * Math.sqrt(Math.abs(area) / 2)) + 0.2 * Math.sqrt(Math.abs(area) / 2));
-    ringFilm(line, reach, f.h, pos, col, idx, f.reach ? FILM.root : f.sunk ? FILM.rock : FILM);
+    ringFilm(line, reach, f.h, pos, col, idx, f.reach ? FILM.root : f.sunk ? FILM.rock : FILM, 0.3 * Math.sqrt(Math.abs(area) / 2));
     if (f.lap !== false) tufts.push(...footTufts(line, true, f.h, FILM.tuftStep, FILM.tuft));
   }
   if (!idx.length) return { mesh: null, tufts };

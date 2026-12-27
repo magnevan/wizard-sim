@@ -6,8 +6,8 @@ import * as THREE from 'three';
 
 /** wide: a board's least and most width; gap between two; thick, how high they stand; how much an end may stick out past the deck; how far one lies askew (all u). The rows of boards in the deck's picture. */
 export const BOARD = { wide: [0.8, 1.15] as const, gap: 0.05, thick: 0.1, ends: 0.28, askew: 0.05, rows: 8, u: 5 };
-/** Weathered oak over the greyed picture, and how far a board strays from it. */
-const TONE = { from: 0xe6cfa8, to: 0xb09f88, stray: 0.14 };
+/** Weathered oak over the picture, and how far a board strays from it. */
+const TONE = { from: 0xfff0dc, to: 0xc8bfb4, stray: 0.14 };
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 

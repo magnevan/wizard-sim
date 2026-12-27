@@ -62,7 +62,7 @@ async function deal(id, story, sim) {
     if (errors.length) return { no: errors[0] };
     const tried = sim(room);
     if (tried.no) return tried;
-    const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = isWide(id) ? lookFaults({ room, kit })[0] : null;
+    const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = lookFaults({ room, kit })[0];
     if (odd) return { no: odd };
     const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
     // (years of weather on it: 15 s, a wide one 40. A land plays without)

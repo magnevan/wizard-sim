@@ -12,3 +12,5 @@ topic: 3D view
 **Why.** The edge is still where the sim stops bodies. The bank's cut is therefore steep in its first half unit, so a wizard who stands against it is covered to the shins and no further. It takes the meadow's own material and nearly upright normals, so grass runs over it without a change of colour.
 
 **Rejected.** Rolling ground: the sim's floors are level, and spells and aiming on a slope are untested. `kit-bank.ts`'s earthen banks: they are for a lawn over water, where nobody stands at the foot.
+
+**Changed on 2026-12-27.** The grass picture stretched down the whole step read as a smear, so the middle of the step is bare earth now and grass only hangs over the brim and climbs the foot: [where the way ends](2026-12-27-where-the-way-ends.md).

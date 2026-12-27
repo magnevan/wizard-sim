@@ -1805,7 +1805,7 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
-    if ((!ft.free && (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15)) || F.R[q] > 0.35 || hash(jx * 2.1, jy * 1.3) < 0.15) continue;
+    if ((!ft.free && (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15)) || F.R[q] > (ft.free ? 0.85 : 0.35) || hash(jx * 2.1, jy * 1.3) < 0.15) continue;
     if (!ft.free && vnoise(jx * 0.7, jy * 0.7) < (big ? 0.08 : 0.2)) continue;   // in runs with gaps, not a hedge
     const w = (0.6 + 0.35 * hash(jx + 3.3, jy)) * (ft.s ?? 1), h = w * (0.85 + 0.4 * hash(jx, jy + 6.6));
     const row = hash(jx + 5.5, jy) < 0.45 ? 2 : Math.floor(hash(jx + 7.0, jy) * 2);

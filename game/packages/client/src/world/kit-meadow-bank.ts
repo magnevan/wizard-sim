@@ -17,13 +17,13 @@ export type GroundAt = (x: number, y: number) => number | null;
 /** drop: the least and most a bank covers (m; the more is a cliff's). reach: how far it runs out, u per metre of drop. */
 export const BANK_LOW = { drop: [0.3, 2] as const, reach: 0.95, step: 1, lap: 0.35, tile: 48 };
 /** The grass at the bank's foot: how far out (of its reach) and how high (of its drop) each row lies. */
-const FOOT: readonly (readonly [number, number])[] = [[0.14, 0.17], [0.3, 0.09], [0.64, 0.04], [1, -0.03]];
-/** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), and how big its picture's tile is (u). */
-const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 3.2 };
+const FOOT: readonly (readonly [number, number])[] = [[0.17, 0.08], [0.32, 0.05], [0.64, 0.025], [1, -0.03]];
+/** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), and how wide its picture is (u: textures/bank-earth.png, which shows the whole height once). */
+const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 5 };
 /** Its colour over the picture's: in the hollows and in the shade under the brim, and on the lumps. */
-const SOIL = { dark: [0.12, 0.15, 0.18], light: [0.42, 0.54, 0.66], shade: 0.4 } as const;
+const SOIL = { dark: [0.55, 0.55, 0.55], light: [1.3, 1.27, 1.2], shade: 0.4 } as const;
 /** The grass over the brim: how far out it stands at the least and how much further it wanders (u), and the least and most it hangs down (of the drop). */
-const LIP = { out: 0.16, wander: 0.3, down: [0.08, 0.5] as const };
+const LIP = { out: 0.16, wander: 0.3, down: [0.04, 0.2] as const };
 /** Tufts along the brim: u between two places for one, the share that have one where they stand thick, and their size. */
 const BRIM = { every: 0.4, share: 1, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
 const UPM = 1 / 0.6;
@@ -148,9 +148,9 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
         const ends = [cut(i, u0), cut(i, u1)];
         for (const name of ['lip', 'bare', 'foot'] as const) {
           const to = name === 'bare' ? t.bare : t.grass, base = to.pos.length / 3, R = ends[0][name].length;
-          for (const c of ends) for (const [o, z, lie, s] of c[name]) {
+          for (const c of ends) for (const [r, [o, z, lie, s]] of c[name].entries()) {
             to.pos.push(c.x + c.ox * o, z * UPM, c.y + c.oy * o);
-            if (name === 'bare') { to.uv.push(s / EARTH.tile, (z * UPM) / EARTH.tile); to.col.push(...SOIL.dark.map((a, q) => a + (SOIL.light[q] - a) * lie)); }
+            if (name === 'bare') { to.uv.push(s / EARTH.tile, 0.985 - (0.97 * r) / EARTH.rows); to.col.push(...SOIL.dark.map((a, q) => a + (SOIL.light[q] - a) * lie)); }
             // (the grass is lit nearly as the open ground it joins, or it comes out another colour)
             else { const l = Math.hypot(lie, 1); to.nor.push((c.ox * lie) / l, 1 / l, (c.oy * lie) / l); }
           }

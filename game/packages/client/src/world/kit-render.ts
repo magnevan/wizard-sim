@@ -420,7 +420,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1717,8 +1717,8 @@ const PILE = (): THREE.Material => {
   return (pileMat = m);
 };
 let boardMat: THREE.MeshStandardMaterial | null = null;
-/** A country bridge's timber: the deck's picture greyed, coloured board by board (kit-planks.ts). */
-const BOARDS = (): THREE.MeshStandardMaterial => (boardMat ??= new THREE.MeshStandardMaterial({ map: greyed('deck'), vertexColors: true, roughness: 0.9 }));
+/** A country bridge's timber: its own painted boards, coloured board by board (kit-planks.ts). */
+const BOARDS = (): THREE.MeshStandardMaterial => (boardMat ??= new THREE.MeshStandardMaterial({ map: RAW['deck-weathered'] ?? greyed('deck'), vertexColors: true, roughness: 0.9 }));
 let beamMat: THREE.MeshStandardMaterial | null = null;
 /** Its beams and piles: the same oak, wet and in shade. */
 const BEAMS = (): THREE.MeshStandardMaterial => (beamMat ??= new THREE.MeshStandardMaterial({ map: greyed('deck'), color: 0x4e4034, roughness: 0.9, side: THREE.DoubleSide }));
@@ -2961,7 +2961,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 
 let bankEarth: THREE.MeshStandardMaterial | null = null;
 /** The bare earth of those banks: the roads' own, laid along the face by its uv. (The boards' kind of material, so no shader of its own.) */
-const BANK_EARTH = (): THREE.MeshStandardMaterial => (bankEarth ??= new THREE.MeshStandardMaterial({ map: RAW.earth ?? RAW.weathered ?? null, vertexColors: true, roughness: 0.95 }));
+const BANK_EARTH = (): THREE.MeshStandardMaterial => (bankEarth ??= new THREE.MeshStandardMaterial({ map: RAW['bank-earth'] ?? null, vertexColors: true, roughness: 0.95 }));
 /** The grassy banks along a country scene's low steps (kit-meadow-bank.ts). */
 function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   const F = groundFields();

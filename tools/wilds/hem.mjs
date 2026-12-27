@@ -17,8 +17,8 @@ export const grid = () => {
 
 /**
  * Lays it into `objects` and says how many pieces it took. Of the scene, by cells (`W` + 1 to a row, `G` u each, their
- * places `X`, `Y`): which are walked on, their kind, level and height in m (`high`), and those beside a ramp whose own
- * side shows (`sided`). `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
+ * places `X`, `Y`): which are walked on, their kind, level and height in m (`high`), and those beside a ramp (`sided`): 1
+ * where its own side shows, 2 at its low end, which always gets some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
  */
 export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear, wave, seed }, objects) {
   const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/hem`)), laid = grid(), row = W + 1;
@@ -26,7 +26,7 @@ export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear
   let n = 0;
   for (let k = 0; k < walk.length; k++) if (walk[k]) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
     const o = k + a + b * row;
-    if (walk[o] || sided[o] || kind[o] === 'W' || level[o] !== level[k]) continue;
+    if (walk[o] || sided[o] === 1 || kind[o] === 'W' || level[o] !== level[k]) continue;
     const x = X(k) + a * HEM.in + (roll() - 0.5) * 0.8, y = Y(k) + b * HEM.in + (roll() - 0.5) * 0.8, dice = roll();
     // (a log lies along the line, so only where that runs straight)
     const straight = [-2, -1, 1, 2].every((q) => { const m = k + q * b + q * a * row; return walk[m] && !walk[m + a + b * row] && level[m] === level[k]; });
@@ -34,7 +34,7 @@ export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear
       : dice < HEM.stone + HEM.log && straight ? ['dress.mossy-log', 3.6, (b ? 180 : 90) + (roll() - 0.5) * 24]
         : [`setpiece.bush-${BRUSH[Math.floor((wave(x, y) + 2) * 0.74) % 3][Math.floor(roll() * 3)]}`, HEM.step / 2, roll() * 360];
     // (thinned out here and there, so it stands in clumps)
-    if (!free(x, y, r) || roadNear(x, y) < r + 1.5 || (roll() < HEM.thin && !free(x, y, r + 2))) continue;
+    if (!free(x, y, r) || roadNear(x, y) < r + 1.5 || (!sided[o] && roll() < HEM.thin && !free(x, y, r + 2))) continue;
     laid.push([x, y, r]); n++;
     const scale = piece.startsWith('dress') ? 0.6 + roll() * 0.3 : 0.8 + roll() * 0.5;
     objects.push({ id: `hem-${n}`, kind: 'loose', piece, at: at(x, y), h: high(k), bearing: Math.round(bearing), scale: +scale.toFixed(2) });

@@ -123,5 +123,13 @@
   "magic-flow": {
     "mode": "etc1s",
     "src": "791dd62d89dccbec8e0dedacadb528bae9ab79ba"
+  },
+  "bank-earth": {
+    "mode": "etc1s",
+    "src": "c7b9315a548743dbdfad2486706d4f60bcc7352c"
+  },
+  "deck-weathered": {
+    "mode": "etc1s",
+    "src": "5148ad223a5daade9d3e12d19cdcf93dd952e8d0"
   }
 }

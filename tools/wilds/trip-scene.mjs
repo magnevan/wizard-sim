@@ -197,7 +197,7 @@ for (let k = 0; k < N; k++) {
   if (inWood(roadI[k]) && kind[k] === 'G' && gladeD(X(k), Y(k)) > 2) { kind[k] = roadD[k] < 3.7 ? 'S' : 'W'; continue; }
   if (roadD[k] < 2.7 || (dist([hub.x, hub.y], p) < hub.r - 2 && lanes.some((l) => l.some((q) => dist(q, p) < 2.3)))) kind[k] = 'R';
 }
-const flights = [], sided = new Uint8Array(N);   // (and the closed ground beside a ramp, where its own side shows)
+const flights = [], sided = new Uint8Array(N);   // (and the closed ground beside a ramp: 1 where its own side shows, 2 at its low end)
 [...ramps, ...(slope ? [slope] : [])].forEach((r, n) => {
   // the flight's head: the upper side is flat ground, the ramp lies on the lower
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2);
@@ -212,7 +212,7 @@ const flights = [], sided = new Uint8Array(N);   // (and the closed ground besid
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)
-    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9 && v <= 7 && u < LEN * 0.66) sided[k] = 1; } else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : 2.9) ? 'R' : 'G';
+    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9 && v <= 7) sided[k] = u < LEN * 0.6 ? 1 : 2; } else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : 2.9) ? 'R' : 'G';
     walk[k] = 'RG'.includes(kind[k]) ? 1 : 0;
   }
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;

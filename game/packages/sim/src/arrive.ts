@@ -91,8 +91,8 @@ const HERE = 'here:';
 /** How far from the asked-for point (u) a seat may stand, on a grid of ARRIVE.step. */
 const HERE_REACH = 6;
 /**
- * The checkpoint that starts the party standing at sim point (x, y) (to a tenth of a u): a dev and review start (the
- * game's F9 pins' Go, `?at=here:x,y`), carried like an arrival so every peer builds the same world.
+ * The checkpoint that starts the party standing at sim point (x, y) (to a tenth of a u): a dev and review start (a click on
+ * the map, `?at=here:x,y`), carried like an arrival so every peer builds the same world.
  */
 export const hereCheckpoint = (x: number, y: number): string => `${HERE}${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
 /** The point a `here:` checkpoint names, or undefined. */

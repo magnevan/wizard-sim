@@ -54,6 +54,14 @@ const own = (w: World, k: number): boolean => w.walls.owner[k] === WILD && w.wal
 /** Is the ring closing, or closed? */
 export const thornsUp = (w: World): boolean => !!w.trip && w.trip.thorns[0] > 0;
 
+/** The pieces of a closed ring that were burnt or cut down, for whoever draws them: which, where, and how many s ago. */
+export function thornsGone(w: World): { id: number; x1: number; y1: number; x2: number; y2: number; since: number }[] {
+  if (!thornsUp(w)) return [];
+  const t = w.trip!.thorns, whole = T(THORNS.again);
+  // (while the ring first closes a piece waits no longer than THORNS.closes)
+  return thornPieces(w.def).flatMap((p, n) => (-t[1 + n] > T(THORNS.closes) + 1 ? [{ id: n, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, since: (whole + t[1 + n]) / T(1) }] : []));
+}
+
 function grow(w: World, p: Piece): number {
   const wl = w.walls, b = w.bodies;
   if (b.kind.some((kind, i) => kind !== KIND.none && alive(w, i) && segDist(b.x[i], b.y[i], p.x1, p.y1, p.x2, p.y2)[0] < THORNS.room)) return 0;

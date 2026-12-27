@@ -613,8 +613,8 @@ export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; m
  * per seat, a yes to the camp that is asked for; where everything of the camp lies, an x and a y each; and whose day it is (DS).
  */
 export interface Night {
-  state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array;
-  trap: Uint8Array; trapAt: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
+  state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array; drag: Uint8Array; from: Float64Array;
+  trap: Uint8Array; trapAt: Float64Array; trapHalf: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
 }
 /** How tired each wizard is (tired.ts), 0 to 1; where the ring each drags along is; who was here last tick; and whether a fight is on, and the runes cast in it since the last tick. */
 export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }

@@ -43,7 +43,7 @@ A segment has many places at different stages, and going deep on one makes it ea
 - **A board at the top of that page:** one row per stop (and one for the walks), one column per stage, each cell done, in progress, waiting on the user, next for Claude, or later. It answers "where are we" at a glance, and it's updated in the same commit as any change to the segment.
 - **Waiting on you lists every open question,** including ones on other pages, so nothing waits unseen.
 - **One stop deep at a time.** Past concept art, a stop moves through its stages before the next one starts. The others wait, shallow, at concept art.
-- **Discoveries go to issues.** Something noticed on the way (a bug, an idea for another stop) is filed with the `file` skill or F8, not added to the thread unless it's the next step.
+- **Discoveries go to issues.** Something noticed on the way (a bug, an idea for another stop) is filed with the `file` skill or F9's GitHub issue button, not added to the thread unless it's the next step.
 - **The thread file holds the order of work,** and the board holds where everything stands. Neither holds long notes; those go in the segment's explorations.
 
 ## Every brief answers

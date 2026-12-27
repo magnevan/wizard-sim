@@ -28,7 +28,7 @@ import { len } from './geom';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
 import { clearWay, wayTo } from './nav';
-import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, ownDay, pressNight, tickNight } from './night-camp';
+import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
@@ -1011,6 +1011,7 @@ function idles(w: World, i: number, x: number, y: number): Rest {
 /** Where an enemy goes that isn't after a wizard: on its errand; or, if it hasn't noticed anybody, at its place, or somewhere on a guard's round. */
 function post(w: World, i: number): Rest | undefined {
   if (isShade(w, i)) return shadeWaits(w, i);
+  if (w.night && w.trip!.stop[i] === NIGHT_VISITOR) return nightStartled(w, i);
   if (running(w, i)) return runsTo(w, i, markerOf(w.def, runnerOf(w, w.trip!.stop[i] - 1)!.to)!);
   if (!lurks(w, i) && w.trip!.stop[i] && w.trip!.place[i] >= HELPERS.from) return cameFor(w, i);
   if (!lurks(w, i) && w.trip!.stop[i] === CARRIED + 1) { const to = haulPost(w, i, does(w, i, BESIDE)); if (to) return to; }

@@ -23,7 +23,9 @@ const SAME_R = 0.9, SAME_T = 24, SAME_BLOW = 5;
 const SHAKE = 1.5, REACH = 4, HOOPS = 8, LASHES = 1.7;
 
 /** Colours over the painted bark and leaves, and the plain ones of thorns and earth. */
-const WOOD: V3 = [1, 0.92, 0.86], SPRING: V3 = [1.75, 1.6, 0.8], ROOT_HORN: V3 = [0.2, 0.075, 0.04], POINT: V3 = [1.0, 0.69, 0.4], SOIL: V3 = [0.11, 0.06, 0.04], RIM: V3 = [0.36, 0.2, 0.15];
+const WOOD: V3 = [1, 0.92, 0.86], SPRING: V3 = [1.75, 1.6, 0.8], ROOT_HORN: V3 = [0.2, 0.075, 0.04], HORN_POINT: V3 = [1.0, 0.69, 0.4], SOIL: V3 = [0.11, 0.06, 0.04], RIM: V3 = [0.36, 0.2, 0.15];
+/** The thorns nobody cast (sim thorns.ts) are another plant: a few canes as thick as an arm, all but bare, in dark wood with dull thorns. */
+const WILD_WOOD: V3 = [0.56, 0.42, 0.36], WILD_POINT: V3 = [0.42, 0.26, 0.17];
 const ORANGE: RGB = [1.5, 0.24, 0.005];
 
 /** A spot along the hedge: how much of its leaf stands (0..1), how hard it burns, and how black its wood is. */
@@ -43,6 +45,9 @@ interface Kept { key: string; chunk: Chunk; seats: Seat[]; used: boolean }
 
 /** Is wall k a living hedge? */
 export const isHedge = (w: World, k: number): boolean => w.walls.type[k] === WALL.rock && w.walls.owner[k] !== TERRAIN && w.walls.els[k * N_EL + EL.life - 1] > 0;
+
+/** Where wild thorns stood and were burnt or cut down, `since` s ago: charred ends beside the stones and scorched earth between. */
+export interface Stubs { id: number; x1: number; y1: number; x2: number; y2: number; since: number }
 
 export class Hedges {
   /** The flames, in the weapons' own fire. */
@@ -90,14 +95,19 @@ export class Hedges {
   }
   dispose(): void { this.fire.dispose(); this.plant.dispose(); }
 
-  /** Draws wall k's thicket, and the fire on it, at time t (s). `hp` is its share of health. */
-  draw(w: World, B: Batch, k: number, t: number, hp: number, lights?: SpellLights | null): void {
-    const wl = w.walls, ax = wl.x1[k], az = wl.y1[k], bx = wl.x2[k], bz = wl.y2[k], len = Math.hypot(bx - ax, bz - az), age = t - wl.born[k] / 60;
+  /** What is left of wild thorns. */
+  stubs(w: World, B: Batch, s: Stubs, t: number, lights?: SpellLights | null): void { this.draw(w, B, -1 - s.id, t, 0.1, lights, s); }
+
+  /** Draws wall k's thicket, and the fire on it, at time t (s). `hp` is its share of health. `gone`: it isn't there any more, and this is what is left of it. */
+  draw(w: World, B: Batch, k: number, t: number, hp: number, lights?: SpellLights | null, gone?: Stubs): void {
+    const wl = w.walls, ax = gone?.x1 ?? wl.x1[k], az = gone?.y1 ?? wl.y1[k], bx = gone?.x2 ?? wl.x2[k], bz = gone?.y2 ?? wl.y2[k], len = Math.hypot(bx - ax, bz - az), from = gone ? 0 : wl.born[k], age = gone ? 9 : t - from / 60, wild = !!gone || wl.owner[k] < 0;
     if (len < 0.001 || age <= 0) return;
-    const dx = (bx - ax) / len, dz = (bz - az) / len, seed = k * 311 + wl.born[k], mine = (r: { owner: number; born: number; tick: number }) => r.owner === wl.owner[k] && r.born === wl.born[k] && r.tick / 60 <= t;
+    const dx = (bx - ax) / len, dz = (bz - az) / len, seed = k * 311 + from, mine = (r: { owner: number; born: number; tick: number }) => !gone && r.owner === wl.owner[k] && r.born === wl.born[k] && r.tick / 60 <= t;
     const midX = (ax + bx) / 2, midZ = (az + bz) / 2, fires = this.blazes.items.filter((r) => mine(r) && (wl.owner[k] >= 0 || Math.hypot(midX - r.x, midZ - r.y) < len)), blows = this.blows.items.filter((r) => mine(r) && t - r.tick / 60 < SHAKE && Math.hypot(midX - r.x, midZ - r.y) < REACH + len);
     // a spot along it: how much of its leaf stands, how hard it burns, how black its wood is
+    const embers = gone && this.blazes.items.some((r) => r.owner < 0 && Math.hypot((ax + bx) / 2 - r.x, (az + bz) / 2 - r.y) < len) ? clamp(1 - gone.since / 6) : 0; // (what Fire didn't cut down doesn't glow)
     const spot = (along: number): Spot => {
+      if (gone) return { leaf: 0, flame: 0.5 * embers * (0.6 + 0.4 * hash(seed + Math.round(along * 3))), char: 1 };
       let leaf = 1, flame = 0, char = 0;
       for (const r of fires) {
         const a = t - r.tick / 60 - Math.hypot(ax + dx * along - r.x, az + dz * along - r.y) / RUN;
@@ -157,7 +167,7 @@ export class Hedges {
       for (let j = 0; j < 3; j++) {
         const u = j / 2, w2 = size * 0.27 * (1 - u) ** 0.85, bend = size * 0.5 * u * u, first = M.verts, c: V3 = [p[0] + d[0] * size * u, p[1] + d[1] * size * u, p[2] + d[2] * size * u + bend];
         for (let i = 0; i <= 4; i++) {
-          const a = i / 4 * 6.28319, ca = Math.cos(a), sa = Math.sin(a), nn: V3 = [side[0] * ca + over[0] * sa, side[1] * ca + over[1] * sa, over[2] * sa], tone = clamp(u * 1.35 - 0.1);
+          const a = i / 4 * 6.28319, ca = Math.cos(a), sa = Math.sin(a), nn: V3 = [side[0] * ca + over[0] * sa, side[1] * ca + over[1] * sa, over[2] * sa], tone = clamp(u * 1.35 - 0.1), POINT = wild ? WILD_POINT : HORN_POINT;
           M.vert(put([c[0] + nn[0] * w2, c[1] + nn[1] * w2, c[2] + nn[2] * w2 * 1.5]), turn(nn), 0, 0, [ROOT_HORN[0] + (POINT[0] - ROOT_HORN[0]) * tone, ROOT_HORN[1] + (POINT[1] - ROOT_HORN[1]) * tone, ROOT_HORN[2] + (POINT[2] - ROOT_HORN[2]) * tone], HORN, burn, 0);
         }
         if (j) for (let i = 0; i < 4; i++) { M.tri(prev + i, prev + i + 1, first + i + 1); M.tri(prev + i, first + i + 1, first + i); }
@@ -226,11 +236,11 @@ export class Hedges {
     };
 
     // hoops of cane, feet in the ground, looping through one another: along its front and its back, over its top, and through the dark inside
-    const H = Math.max(3, Math.round(len * HOOPS)), full = 0.75 + 0.25 * hp;
+    const H = Math.max(3, Math.round(len * (wild ? 4.4 : HOOPS))), full = 0.75 + 0.25 * hp;
     for (let i = 0; i < H; i++) {
       const id = seed + i * 1013, r = (j: number) => hash(id + j), mid = (i + 0.5 + 0.7 * (r(5) - 0.5)) * len / H, kind = i % 4, side = kind < 2 ? (kind ? 1 : -1) : 0;
       const g0 = clamp((age - 0.02 - 0.3 * r(6)) / 0.5), g = 1 - (1 - g0) ** 2.4;
-      if (g <= 0.02) continue;
+      if (g <= 0.02 || (gone && Math.abs(mid / len - 0.5) < 0.36)) continue;
       const over = kind === 2, S = over ? 0.5 + 0.12 * r(7) : 0.5 + 0.5 * r(7), tall = (over ? 1.75 + 0.55 * r(8) : side ? 1.15 + 0.95 * r(8) : 1.2 + 0.6 * r(8)) * full, skew = 0.7 * (r(9) - 0.5), flip = r(10) > 0.5 ? 1 : -1, wob = 6.28 * r(11), o0 = side * (0.34 + 0.16 * r(12)), lean = -side * 0.22 * r(13);
       // over the top it runs from front to back; the rest stand along the hedge, bellied out over their feet
       const pts = Array.from({ length: 17 }, (_, j): V3 => {
@@ -238,11 +248,12 @@ export class Hedges {
         return over ? [mid + skew * Math.cos(a) * 1.3 + w2, x, h - 0.04] : [mid + x + skew * u * 0.6, o0 * (1 + 0.25 * Math.sin(Math.PI * u)) + lean * u + (side ? 0 : 0.5 * (r(14) - 0.5)) + w2 + 0.1 * Math.cos(a) * flip, h - 0.04];
       });
       const red = 0.85 + 0.35 * r(15);
+      if (wild) { cane(id, pts, g, 0.12 + 0.07 * r(16), [WILD_WOOD[0] * red, WILD_WOOD[1] * red, WILD_WOOD[2] * red], kind === 3 ? 0.7 : 0, 6, !gone && r(17) > 0.72 ? [0.5] : [], 0.3, 0.3); continue; }
       cane(id, pts, g, 0.052 + 0.028 * r(16), [WOOD[0] * red, WOOD[1] * red, WOOD[2] * red], kind === 3 ? 1 : 0, kind === 3 ? 0 : 7, kind === 3 ? [0.35, 0.7] : over ? [0.24, 0.5, 0.76] : [0.2 + 0.2 * r(17), 0.62 + 0.2 * r(18)], 0.62, 0.15);
     }
 
     // a few long canes lash up out of it and hook over, every which way
-    const W = Math.max(1, Math.round(len * LASHES));
+    const W = gone ? 0 : Math.max(1, Math.round(len * (wild ? 0.9 : LASHES)));
     for (let i = 0; i < W; i++) {
       const id = seed + 77 + i * 1409, r = (j: number) => hash(id + j), a0 = (i + 0.5 + 0.5 * (r(5) - 0.5)) * len / W, g0 = clamp((age - 0.12 - 0.25 * r(6)) / 0.55), g = 1 - (1 - g0) ** 3;
       if (g <= 0.02) continue;
@@ -255,11 +266,12 @@ export class Hedges {
         p = [p[0] + Math.cos(phi) * Math.cos(el) * step, p[1] + Math.sin(phi) * Math.cos(el) * step, p[2] + Math.sin(el) * step];
         pts.push(p);
       }
-      cane(id, pts, g, 0.082 + 0.022 * r(14), WOOD, 0, 11, [0.4, 0.55, 0.7, 0.84, 0.97], 0.36, 0.72);
+      if (wild) cane(id, pts, g, 0.13 + 0.03 * r(14), WILD_WOOD, 0, 9, [], 0, 0.72);
+      else cane(id, pts, g, 0.082 + 0.022 * r(14), WOOD, 0, 11, [0.4, 0.55, 0.7, 0.84, 0.97], 0.36, 0.72);
     }
 
     // leaf all through the middle of it, dark, so nobody sees through; and the broken ground it stands in
-    const D = Math.max(3, Math.round(len * 9));
+    const D = wild ? 0 : Math.max(3, Math.round(len * 9));
     for (let i = 0; i < D; i++) {
       const id = seed + 5000 + i * 53, r = (j: number) => hash(id + j), a = (i + r(1)) * len / D, h = 0.1 + 1.25 * ((i * 0.618) % 1) * full, s = spot(a), grow = clamp((age - 0.1 - 0.25 * h) / 0.35), p: V3 = [a, 0.5 * (r(2) - 0.5), h];
       if (grow > 0) leaves(id + 20, p, 0.95 * grow, 2, s, Math.max(1 - born, s.char > 0 ? s.leaf * s.char : 0), 0.42, outward(p));
@@ -274,7 +286,7 @@ export class Hedges {
         if (q) { const v = ring + 1 + 2 * q; M.tri(ring, v - 2, v); M.tri(v - 2, v - 1, v + 1); M.tri(v - 2, v + 1, v); }
       }
       for (let q = 0; q < 4; q++) {
-        const face = q % 2 ? 1 : -1, px = a0 + (r(140 + q) - 0.5) * 0.6, py = o0 + face * (0.48 + 0.24 * r(144 + q)), z = (0.05 + 0.07 * r(148 + q) ** 2) * open, tip = 0.9 * (r(152 + q) - 0.5), yaw = 3 * r(156 + q), tone = 0.5 + 0.22 * r(160 + q), cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const face = q % 2 ? 1 : -1, px = a0 + (r(140 + q) - 0.5) * 0.6, py = o0 + face * (0.48 + 0.24 * r(144 + q)), z = (0.05 + 0.07 * r(148 + q) ** 2) * open, tip = 0.9 * (r(152 + q) - 0.5), yaw = 3 * r(156 + q), tone = (wild ? 0.14 : 0.5) + (wild ? 0.08 : 0.22) * r(160 + q), cy = Math.cos(yaw), sy = Math.sin(yaw);
         for (const [nx, ny, nz] of [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]]) {
           const f1 = M.verts;
           for (let e = 0; e < 4; e++) {
@@ -291,7 +303,7 @@ export class Hedges {
 
     // It is built only when it has changed: every frame as it grows, 20 times a second while it burns and sprouts again, and otherwise kept
     const alight = fires.some((r) => { const a = t - r.tick / 60, d = Math.hypot(midX - r.x, midZ - r.y); return a > (d - len) / RUN && a < HEALED + (d + len) / RUN; });
-    const key = `${wl.born[k]}|${ax}|${az}|${bx}|${bz}|${Math.round(hp * 100)}|${age < GROWN ? t : alight ? Math.floor(t * 20 + k * 0.382) : 'still'}`, v0 = M.verts, c0 = M.corners;
+    const key = `${from}|${ax}|${az}|${bx}|${bz}|${Math.round(hp * 100)}|${age < GROWN ? t : embers > 0 ? Math.floor(t * 6) : alight ? Math.floor(t * 20 + k * 0.382) : 'still'}`, v0 = M.verts, c0 = M.corners;
     let kept = this.kept.get(k);
     if (kept?.key === key) M.paste(kept.chunk);
     else {

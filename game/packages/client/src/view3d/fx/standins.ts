@@ -35,7 +35,7 @@ import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
-  workAdd,
+  thornsGone, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
@@ -169,6 +169,11 @@ export class Standins {
 
   dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.hedges.dispose(); this.bodySigils.echoes.dispose(); }
 
+  /** What is left where the wild thorns of a closed ring were burnt or cut down, until they grow again. */
+  private goneThorns(w: World, t: number, lights?: SpellLights | null): void {
+    thornsGone(w).forEach((s) => this.hedges.stubs(w, this.batch, s, t, lights));
+  }
+
   /** Draws everything for this frame. */
   draw(w: World, f: StandinFrame): void {
     const B = this.batch;
@@ -181,6 +186,7 @@ export class Standins {
     this.zones(w, f.t);
     this.hedges.begin(f.t);
     this.walls(w, f.t, f.lights);
+    this.goneThorns(w, f.t, f.lights);
     this.hedges.finish();
     this.devices(w, f, at);
     prof.end();

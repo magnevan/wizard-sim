@@ -39,6 +39,8 @@ const INST_MIN = 3;
  * scene hides, so the GPU skips what is covered; the picture is the same in any order. why: code/2026-12-18-rock-after-ground
  */
 const LATE = 0.1;
+/** And of an old wood's trunks: before the ground, which they hide much of and which is dearer to draw. */
+const TRUNKS = -0.001;
 
 type Slot = { mesh: THREE.Mesh; start: number; count: number } | { tile: THREE.Mesh } | { bm: THREE.BatchedMesh; i: number };
 
@@ -67,7 +69,9 @@ export interface KitBatch {
 
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 /** Whether a material's shader is the stock one (so an instance matrix in the vertex stage is all it needs). */
-const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile');
+const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile') || copies(m);
+/** Whether a material's shader must have each copy's own space, however few there are (an old tree's trunk: kit-render.ts tallTrunk). */
+const copies = (m: THREE.Material) => !!m.userData.trunk;
 
 /** Whether a see-through material's meshes look the same drawn in any order, so they may be merged. why: code/2026-12-18-merge-plant-ground-shade */
 const anyOrder = (m: THREE.Material) => !!m.userData.anyOrder;
@@ -128,7 +132,7 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
   }
   const instanced = new Set<Src>();
   for (const list of uses.values()) {
-    if (list.length < INST_MIN) continue;
+    if (list.length < INST_MIN && !copies(list[0].mesh.material as THREE.Material)) continue;
     // one BatchedMesh per model: one call a pass, each copy culled on its own (in the shadow pass too)
     const g = list[0].mesh.geometry;
     const bm = new THREE.BatchedMesh(list.length, g.attributes.position.count, g.index ? g.index.count : 0, list[0].mesh.material as THREE.Material);
@@ -136,6 +140,7 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     bm.castShadow = list[0].mesh.castShadow; bm.receiveShadow = list[0].mesh.receiveShadow;
     if (list[0].cat !== 'other') bm.userData.cat = list[0].cat;
     bm.sortObjects = false;
+    if (copies(list[0].mesh.material as THREE.Material)) bm.renderOrder = TRUNKS;
     for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
     bm.computeBoundingSphere();
     bm.raycast = () => {};

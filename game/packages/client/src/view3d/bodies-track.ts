@@ -31,6 +31,14 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 const DIST_PX = 16;
 /** How far against its facing a body has to move to step backwards, and to go on doing it (cosine). */
 const BACK = { on: 0.4, off: 0.15 };
+/**
+ * Legs: standing, walking or running, by the eased speed (1 a run). Each has its own thresholds up and down, and a body
+ * has to want another for a few ticks before it changes: one that is pushed about in a crowd, or goes along at just the
+ * speed between two, would swap clips several times a second, which stutters. Stepping backwards waits the same way. why: code/2026-12-27-legs-that-dont-stutter (Seats go by the bare speed: they answer to hands.)
+ */
+const GAIT = { walk: 0.15, stand: 0.1, run: 0.68, slow: 0.5, seat: 0.6, /** ticks: out of standing, and between the others */ start: 3, change: 9 };
+/** The gait a body with eased speed `sp` wants, going at gait `g` now: 0 standing, 1 walking, 2 running. */
+const gaitFor = (sp: number, g: number): number => sp < (g ? GAIT.stand : GAIT.walk) ? 0 : sp < (g === 2 ? GAIT.slow : GAIT.run) ? 1 : 2;
 /** Turn steps (view.ts turnPh): the same numbers as view.ts's. */
 const TURN_MIN = 0.001, TURN_STEPS = 2, TURN_RATE = 1.8, TURN_OWE_MAX = 1.5, TURN_START = 0.2;
 /** The blow moves that put the wizard's body through its weapon's blow clip, and which of them are a Heavy (view.ts). */
@@ -139,7 +147,10 @@ export class BodyTrack {
   /** Art px each body has walked (DIST_PX a unit), its eased speed (1 a run), its turn steps' phase and what it still owes. */
   private dist = new Float64Array(MAX_BODIES);
   private spd = new Float64Array(MAX_BODIES);
+  private gait = new Uint8Array(MAX_BODIES); // 0 standing, 1 walking, 2 running (GAIT)
+  private gaitWant = new Uint8Array(MAX_BODIES); // ticks it has wanted another
   private back = new Uint8Array(MAX_BODIES); // 1 while its steps go backwards
+  private backWant = new Uint8Array(MAX_BODIES); // ticks it has wanted them the other way
   private turnPh = new Float64Array(MAX_BODIES);
   private turnOwe = new Float64Array(MAX_BODIES);
   private flashT = new Float64Array(MAX_BODIES).fill(-9);
@@ -312,7 +323,7 @@ export class BodyTrack {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       if (this.prevKind[i] !== b.kind[i]) {
-        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.back[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN; this.fellAt[i] = NaN;
+        this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; this.dist[i] = 0; this.spd[i] = 0; this.gait[i] = 0; this.gaitWant[i] = 0; this.back[i] = 0; this.backWant[i] = 0; this.flashT[i] = -9; this.hurtAt[i] = -9; this.hitAt[i] = NaN; this.fellAt[i] = NaN;
         this.prevFace[i] = b.face[i]; this.turnPh[i] = 0; this.turnOwe[i] = 0;
       }
       this.knockdown(w, i, t);
@@ -320,7 +331,9 @@ export class BodyTrack {
       this.spd[i] += ((d * 60) / 4.2 - this.spd[i]) * 0.3;
       // backing away from what he looks at, his legs go the other way round
       const along = (b.x[i] - this.prevX[i]) * Math.cos(b.face[i] * TAU) + (b.y[i] - this.prevY[i]) * Math.sin(b.face[i] * TAU);
-      if (d > 0.002) this.back[i] = along < -BACK.on * d ? 1 : along > -BACK.off * d ? 0 : this.back[i];
+      const back = d <= 0.002 ? this.back[i] : along < -BACK.on * d ? 1 : along > -BACK.off * d ? 0 : this.back[i];
+      if (back === this.back[i]) this.backWant[i] = 0;
+      else if (i < MAX_SEATS || !this.gait[i] || ++this.backWant[i] >= GAIT.change) { this.back[i] = back; this.backWant[i] = 0; }
       this.dist[i] += (this.back[i] ? -d : d) * DIST_PX;
       const turned = Math.abs(mod(b.face[i] - this.prevFace[i] + 0.5, 1) - 0.5);
       if (b.arch[i] === ARCH.boltcart) {
@@ -328,7 +341,10 @@ export class BodyTrack {
         this.heaves[i] = Math.abs(to - was) < 0.02 ? to : was + (to - was) * 0.2; this.heaved[i] += turned;
         if (to) this.spd[i] = 0;   // his steps round it are the heave's own
       }
-      if (this.spd[i] >= 0.15) { this.turnPh[i] = 0; this.turnOwe[i] = 0; }
+      const legs = gaitFor(this.spd[i], this.gait[i]);
+      if (legs === this.gait[i]) this.gaitWant[i] = 0;
+      else if (++this.gaitWant[i] >= (this.gait[i] ? GAIT.change : GAIT.start)) { this.gait[i] = legs; this.gaitWant[i] = 0; }
+      if (i < MAX_SEATS ? this.spd[i] >= GAIT.walk : this.gait[i]) { this.turnPh[i] = 0; this.turnOwe[i] = 0; }
       else {
         if (turned > TURN_MIN) this.turnOwe[i] = Math.min(TURN_OWE_MAX, this.turnOwe[i] + turned * TURN_STEPS);
         else if (this.turnPh[i] === 0) this.turnOwe[i] *= 0.9;
@@ -447,7 +463,7 @@ export class BodyTrack {
       else { s.pal = i % 3; s.variant = kind === 'goblin' ? i % 3 : 0; }
     }
     const sp = this.spd[i];
-    s.spd = sp < 0.15 ? 0 : sp < 0.6 ? 0.5 : 1;
+    s.spd = seat ? (sp < GAIT.walk ? 0 : sp < GAIT.seat ? 0.5 : 1) : this.gait[i] / 2;
     if (heaving(w, i) >= 0) { s.spd = 1; this.dist[i] += 0.035; }   // his feet dig in, and he gets nowhere (wagons.ts)
     s.face = kind === 'dummy' || kind === 'bramble' || kind === 'sack' ? Math.PI / 2 : b.face[i] * TAU;
     s.faceT = b.face[i] * TAU; s.dist = this.dist[i]; s.turnPh = s.spd ? 0 : this.turnPh[i];

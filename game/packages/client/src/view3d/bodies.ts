@@ -216,7 +216,7 @@ export class Bodies3D {
           const stands = !fx?.move && !s.own && s.spd === 0 && p.move === 'walk' && p.t === 0, dt = Math.min(0.1, Math.abs(ct - (sh.stoodAt ?? ct)));
           sh.stood = stands ? Math.min(1, (sh.stood ?? 0) + dt / STANDS.eases) : Math.max(0, (sh.stood ?? 0) - dt / STANDS.leaves);
           sh.stoodAt = ct;
-          if (real.bodies.target[i] < 0) { p.hl ??= STANDS.blends; p.still = stands; } // (who strolls stops and starts in plain sight)
+          if (real.bodies.target[i] < 0 || p.move === 'walk' || p.move === 'run') { p.hl ??= STANDS.blends; p.still = stands; } // (legs change softly; a blow is still cut to at once in a fight)
           if (leap.crouch) p.stoop = (p.stoop ?? 0) + leap.crouch;
           if (sh.stood && !fx?.stoop && !fx?.glance) {
             p.stoop = (p.stoop ?? 0) + sh.stood * STANDS.breath * (1 + Math.sin(ct * STANDS.often + i * 2.4));

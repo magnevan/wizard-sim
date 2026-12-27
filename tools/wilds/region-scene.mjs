@@ -60,11 +60,13 @@ const bending = (x, y) => bends.find((b) => dist(at2(b), [x, y]) < b.r);
 const bent = ([x, y]) => { const b = bending(x, y); if (!b) return [x, y]; const r = dist(at2(b), [x, y]) || 0.01, k = (HUB + (r * (b.r - HUB)) / b.r) / r; return [b.x + (x - b.x) * k, b.y + (y - b.y) * k]; };
 /** The bent streams near each village, as points 1 u apart with half their width there. */
 for (const b of bends) b.water = L.streams.flatMap((s) => [...s.pts.slice(1).flatMap((p, i) => { const q = s.pts[i], n = Math.max(1, Math.ceil(dist(p, q))); return Array.from({ length: n }, (_, k) => [...bent([q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n]), s.wide[i] + ((s.wide[i + 1] - s.wide[i]) * k) / n]); }), ...(s.spring ? [[...bent([s.spring.x, s.spring.y]), s.spring.r]] : [])]).filter((p) => dist(at2(b), p) < b.r + 20);
-/** Is there water here? (Lakes and the sea stay where they are.) */
+/** Is there water here? Lakes and the sea stay where they are, but for the village's own ground, along which their shore winds. */
 const wetAt = (x, y) => {
-  const b = bending(x, y);
-  if (!b) return Math.min(L.lerpAt(L.riverD, x, y), L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6;
-  return dist(at2(b), [x, y]) >= HUB && (Math.min(L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y)) < 0.6 || b.water.some((p) => Math.hypot(p[0] - x, p[1] - y) - p[2] < 0.6));
+  const b = bends.find((q) => dist(at2(q), [x, y]) < q.r + 8), r = b ? dist(at2(b), [x, y]) : 0, still = Math.min(L.lerpAt(L.lakeD, x, y), L.lerpAt(L.seaD, x, y));
+  if (!b) return Math.min(L.lerpAt(L.riverD, x, y), still) < 0.6;
+  if (r < HUB) return false;
+  const a = Math.atan2(y - b.y, x - b.x);
+  return (still < 0.6 && r > HUB + 6 + 4 * Math.sin(3 * a + b.x) + 2 * Math.sin(8 * a + b.y)) || b.water.some((p) => Math.hypot(p[0] - x, p[1] - y) - p[2] < 0.6);
 };
 const ends = (n) => edges.filter((e) => e.a === n || e.b === n);
 // where the party comes in: the end of a road, or else a quiet place, as far from the big village as there is

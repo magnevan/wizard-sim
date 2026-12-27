@@ -31,6 +31,8 @@ const OPENING_PARTS = ['district', 'court', 'infirmary', 'yard', 'start', 'batte
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
+// (older copies of the merge driver tell people to run this)
+if (args.includes('--docs')) { console.log('regen: --docs has nothing to do any more: the list of decision records is not committed. If docs/decisions/README.md clashed, take main\'s copy.'); process.exit(0); }
 const only = (() => {
   const i = args.indexOf('--scenes');
   return i >= 0 ? (args[i + 1] || '').split(',').filter(Boolean) : null;

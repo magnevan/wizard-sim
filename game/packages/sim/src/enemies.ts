@@ -22,7 +22,7 @@
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { openPrice } from './auras';
-import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
+import { DIRECTOR, FAN, HUNT, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
@@ -34,7 +34,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, leadOf, lungeOf } from './hunt';
+import { cutSpot, huntPace, leadOf, lungeOf, runOf } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -281,7 +281,7 @@ export function tickEnemies(w: World): void {
 
     if (b.ai[i] === AI.approach) {
       const c = a.charge;
-      if (c && live && !b.root[i] && d >= c.from && d <= c.to && b.aiT[i] > T(c.rest) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
+      if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
@@ -306,7 +306,7 @@ export function tickEnemies(w: World): void {
       }
     } else if (b.ai[i] === AI.windup) {
       if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
-        const [ax, ay] = live && a.bolt ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), a.bolt.speed) : [0, 0];
+        const flies = a.bolt?.speed ?? a.grab?.dashSpeed ?? 0, [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
         b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
@@ -315,12 +315,18 @@ export function tickEnemies(w: World): void {
       }
       if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
       const runs = charging(w, i);
-      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) markCharge(w, i, sx, sy);
+      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
+        const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed) : [0, 0];
+        markCharge(w, i, sx + ax, sy + ay);
+      }
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
-      if (a.attack === ATTACK.melee && !runs && live && gap > a.reach) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); } // its blow goes after who runs on
+      // its blow, its leap or its grab goes after who runs on
+      const follows = runs ? !!a.charge!.leaps && gap > a.charge!.from : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
+      if (follows && live) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      else if (live && gap > a.reach && runOf(w, i)) move(w, i, [sx, sy], t, speed * HUNT.after); // who runs on doesn't lose it by its blow
       else {
         const edge = live ? fanEdge(w, i, sx, sy) : null;
         move(w, i, edge ?? [sx, sy], live ? t : -1, speed * (edge ? FAN.edge : 0.3));

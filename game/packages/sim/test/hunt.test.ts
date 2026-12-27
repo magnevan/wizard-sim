@@ -52,6 +52,23 @@ describe('running from enemies', () => {
     expect(missed).toEqual([]);
   });
 
+  it('a goblin who has swung is still at the heels of who walks on', () => {
+    const after = HUNT.after, apart = (): number => { const w = field('foes', ARCH.swarmer, [[-0.9, 0]]); go(w, 0, 12, undefined, 0); go(w, 0, 90); return w.bodies.x[0] - w.bodies.x[MAX_SEATS]; };
+    const now = apart(); HUNT.after = 0.3;
+    try { expect([now < 2, apart() > 3]).toEqual([true, true]); } finally { HUNT.after = after; }
+  });
+
+  it('a skeleton leaps at who runs from it, a grabber catches them, and neither where nobody hunts', () => {
+    const met = (room: 'foes' | 'sanctum', arch: number, off: number, waits: number): boolean => {
+      const w = field(room, arch, [[-off, 0]]);
+      let hit = false;
+      w.bodies.aiT[MAX_SEATS] = waits;
+      go(w, 0, 80, () => { hit ||= w.events.some((e) => e.kind === 'hit' && e.who === 0); });
+      return hit;
+    };
+    expect([met('foes', ARCH.skeleton, 4, 300), met('foes', ARCH.grabber, 3.5, 60), met('sanctum', ARCH.skeleton, 4, 300), met('sanctum', ARCH.grabber, 3.5, 60)]).toEqual([true, true, false, false]);
+  });
+
   it('a wizard goes round a body, not through a ring of them', () => {
     const w = field('foes', ARCH.swarmer, ring(8)), old = field('sanctum', ARCH.swarmer, ring(8));
     go(w, 1 / 16, 90); go(old, 1 / 16, 90);

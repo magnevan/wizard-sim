@@ -655,7 +655,8 @@ add('hunt', {
   ahead: { text: 'How far ahead (s of your walk) they cut you off at most.', reach: 'in:hunts enemy', works: 'hunt.cut' },
   lunge: { text: 'How fast an enemy follows you while it winds up a blow, as a share of its run. 0 = it stands still to swing. 1 = a goblin lands it even on somebody who runs straight away, 0.75 = only on who runs across.', reach: 'in:hunts enemy', works: 'body.walkSpeed' },
   step: { text: 'The least pace (u/s) of an enemy who follows you while it winds up a blow, whatever it runs at. You walk 5.5, so above that the knight and the shield goblin land theirs too.', reach: 'in:hunts enemy', works: 'hunt.lunge body.walkSpeed' },
-  lead: { text: 'How far ahead of a walking wizard archers and priests aim. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
+  after: { text: 'How fast an enemy goes on after you once it has swung, as a share of its run, when you are out of its reach. 0.3 = it falls behind with every swing.', reach: 'in:hunts enemy', works: 'hunt.lunge body.walkSpeed' },
+  lead: { text: 'How far ahead of a walking wizard archers and priests aim, grabbers dash and others charge. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
   hold: { text: 'How well enemies block your way. 0 = you shoulder them aside, 1 = you have to go round.', reach: 'in:hunts enemy' },
 });
 

@@ -280,7 +280,7 @@ function tickLate(w: World, k: number, now: boolean): boolean {
 /** How a crew gets there: 0 it is there from the start, 1 the runner fetches it, 2 something wakes it (Crew.follows). */
 const arrival = (c: Crew): number => (c.rises || (c.comes && c.follows) ? 2 : c.comes ? 1 : 0);
 /** Who stays at home when a stop is made smaller. */
-const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.skeleton, ARCH.cultist];
+const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist];
 /** Who comes to stop k as it is laid now, or, by `how` (arrival), later: their numbers in its list, last first. Of a smaller stop the last of the LIGHT stay at home, never its leaders. */
 function comers(w: World, k: number, how = 0, only = -1, late = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [];

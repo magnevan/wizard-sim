@@ -64,7 +64,7 @@ export const STOPS: readonly Stop[] = [
     id: 'cutters', at: 'cutters', name: 'the woodcutters', crews: [{ sees: 8 }, { sees: 8, comes: ['way-6', 'way-7'] }],
     runner: { n: 3, to: 'way-6', wakes: 1 },
     who: [
-      ['cut-0', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['cut-2', ARCH.swarmer, 0, WORKS], ['watch', ARCH.caster, 0],
+      ['cut-0', ARCH.swarmer, 0, WORKS], ['cut-1', ARCH.grabber, 0, WORKS | ROUND_YOU], ['cut-2', ARCH.swarmer, 0, WORKS], ['watch', ARCH.caster, 0],
       ['cut-0', ARCH.shieldbearer, 1], ['cut-1', ARCH.swarmer, 1], ['cut-2', ARCH.grabber, 1, ROUND_YOU],
     ],
     or: [[[4, ARCH.wheeler], [6, ARCH.caster]], [[0, ARCH.firepot], [5, ARCH.firepot]], [[5, ARCH.beekeeper]]],
@@ -75,7 +75,7 @@ export const STOPS: readonly Stop[] = [
     id: 'camp', at: 'fire', name: 'the camp in the woods', offRoad: true, crews: [{ sees: 11, rounds: true }, { sees: 8, follows: { crew: GUARD, secs: 3, heard: true } }],
     who: [
       ['guard-0', ARCH.swarmer, GUARD], ['guard-1', ARCH.shieldbearer, GUARD],
-      ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.swarmer, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU], ['camp-4', ARCH.caster, CAMP], ['camp-5', ARCH.swarmer, CAMP],
+      ['camp-0', ARCH.swarmer, CAMP], ['camp-1', ARCH.grabber, CAMP, ROUND_YOU], ['shaman', ARCH.shaman, CAMP], ['camp-3', ARCH.grabber, CAMP, ROUND_YOU], ['camp-4', ARCH.caster, CAMP], ['camp-5', ARCH.swarmer, CAMP],
       ['camp-drum', ARCH.wardrum, CAMP],
     ],
     or: [[[2, ARCH.drummer], [6, ARCH.firepot]], [[7, ARCH.boltcart], [4, ARCH.shaman, EL.fire]], [[5, ARCH.carrier], [4, ARCH.shaman, EL.cold]], [[6, ARCH.beekeeper]]],
@@ -86,7 +86,7 @@ export const STOPS: readonly Stop[] = [
     id: 'ambush', at: 'trap', name: 'the cart on the road', crews: [{ sees: 5, near: 6, hides: true }, { sees: 5, follows: { crew: 0, secs: 1 }, hides: true }, { sees: 8, comes: ['way-13', 'way-14'], from: 'camp' }],
     runner: { n: 0, to: 'way-12', wakes: 2 },
     who: [
-      ['trap-3', ARCH.swarmer, 1], ['trap-4', ARCH.swarmer, 1, ROUND_YOU], ['trap-5', ARCH.grabber, 1, ROUND_YOU], ['trap-0', ARCH.shieldbearer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.swarmer, 0],
+      ['trap-3', ARCH.swarmer, 1], ['trap-4', ARCH.swarmer, 1, ROUND_YOU], ['trap-5', ARCH.grabber, 1, ROUND_YOU], ['trap-0', ARCH.shieldbearer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.grabber, 0],
       ['trap-0', ARCH.shieldbearer, 2], ['trap-1', ARCH.swarmer, 2], ['trap-2', ARCH.swarmer, 2, ROUND_YOU], ['trap-4', ARCH.swarmer, 2, ROUND_YOU],
     ],
     or: [[[3, ARCH.wheeler], [5, ARCH.caster]], [[4, ARCH.boltcart]], [[4, ARCH.firepot], [7, ARCH.drummer]]],
@@ -98,7 +98,7 @@ export const STOPS: readonly Stop[] = [
     id: 'village', at: 'village', name: 'the village', out: 'villager', crews: [{ sees: 10 }, { sees: 13 }],
     runner: { n: 0, to: 'raid-5', wakes: 1 },
     who: [
-      ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.swarmer, 0], ['raid-2', ARCH.caster, 0],
+      ['raid-0', ARCH.swarmer, 0], ['raid-1', ARCH.grabber, 0], ['raid-2', ARCH.caster, 0],
       ['raid-3', ARCH.swarmer, 1, ROUND_YOU], ['raid-4', ARCH.swarmer, 1], ['raid-5', ARCH.shieldbearer, 1], ['raid-6', ARCH.caster, 1],
       ['village-drum', ARCH.wardrum, 1],
     ],
@@ -111,7 +111,7 @@ export const STOPS: readonly Stop[] = [
     id: 'toll', at: 'toll', name: 'the goblins\' toll gate', crews: [{ sees: 10 }, { sees: 8, comes: ['toll-from-0', 'toll-from-1'] }],
     runner: { n: 0, to: 'toll-from-0', wakes: 1 },
     who: [
-      ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.shieldbearer, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
+      ['toll-post-0', ARCH.swarmer, 0], ['toll-gate-0', ARCH.shieldbearer, 0], ['toll-gate-1', ARCH.grabber, 0], ['toll-post-1', ARCH.caster, 0], ['toll-post-2', ARCH.caster, 0],
       ['toll-gate-0', ARCH.swarmer, 1], ['toll-gate-1', ARCH.swarmer, 1, ROUND_YOU], ['toll-post-1', ARCH.grabber, 1, ROUND_YOU],
       ['toll-drum', ARCH.wardrum, 0],
     ],
@@ -122,7 +122,7 @@ export const STOPS: readonly Stop[] = [
     // a shaman who calls the others out of the wood, a few at a time, for as long as he stands, and mends those who hold you off him
     id: 'callers', at: 'callers', name: 'the shaman who calls', crews: [{ sees: 10 }, { sees: 8, comes: ['callers-from-0', 'callers-from-1'], follows: { crew: 0, secs: 6 }, again: { every: 13, most: 4, by: [0] } }],
     who: [
-      ['callers-0', ARCH.shaman, 0, 0, EL.life], ['callers-1', ARCH.shieldbearer, 0], ['callers-2', ARCH.shieldbearer, 0], ['callers-3', ARCH.swarmer, 0, ROUND_YOU], ['callers-4', ARCH.swarmer, 0],
+      ['callers-0', ARCH.shaman, 0, 0, EL.life], ['callers-1', ARCH.shieldbearer, 0], ['callers-2', ARCH.shieldbearer, 0], ['callers-3', ARCH.grabber, 0, ROUND_YOU], ['callers-4', ARCH.swarmer, 0],
       ['callers-1', ARCH.swarmer, 1], ['callers-2', ARCH.swarmer, 1, ROUND_YOU], ['callers-3', ARCH.swarmer, 1],
     ],
     or: [[[4, ARCH.firepot]], [[0, ARCH.shaman, EL.cold], [1, ARCH.wheeler]], [[0, ARCH.shaman, EL.fire]]],
@@ -132,7 +132,7 @@ export const STOPS: readonly Stop[] = [
     // archers where the road climbs, behind shields. Once it has begun others come up the road behind you
     id: 'overlook', at: 'overlook', name: 'the archers up the slope', crews: [{ sees: 13 }, { sees: 8, comes: ['overlook-from-0', 'overlook-from-1'], follows: { crew: 0, secs: 11, heard: true } }],
     who: [
-      ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.swarmer, 0],
+      ['overlook-0', ARCH.caster, 0], ['overlook-1', ARCH.caster, 0], ['overlook-3', ARCH.shieldbearer, 0], ['overlook-4', ARCH.shieldbearer, 0], ['overlook-5', ARCH.grabber, 0],
       ['overlook-3', ARCH.swarmer, 1], ['overlook-4', ARCH.swarmer, 1], ['overlook-5', ARCH.grabber, 1],
     ],
     or: [[[0, ARCH.boltcart], [1, ARCH.firepot]], [[2, ARCH.wheeler], [3, ARCH.wheeler]]],
@@ -254,7 +254,7 @@ export const STOPS: readonly Stop[] = [
     // the biggest at a stone (two of them, for a party), and the others who have laid bets
     id: 'brawl', at: 'brawl', name: 'the goblins\' contest', crews: [{ sees: 9 }, { sees: 9, follows: { crew: 0, secs: 2 } }],
     who: [
-      ['brawl-2', ARCH.swarmer, 0], ['brawl-5', ARCH.swarmer, 0, ROUND_YOU],
+      ['brawl-2', ARCH.swarmer, 0], ['brawl-5', ARCH.grabber, 0, ROUND_YOU],
       ['brawl-0', ARCH.brute, 1, WORKS], ['brawl-1', ARCH.swarmer, 1, WORKS],
     ],
     or: [[[1, ARCH.firepot]], [[3, ARCH.firepot], [1, ARCH.caster]]],
@@ -276,7 +276,7 @@ export const STOPS: readonly Stop[] = [
     id: 'laststand', at: 'laststand', name: 'the goblins\' last stand',
     crews: [{ sees: 11 }, { sees: 12, rises: true, follows: { crew: 0, secs: 8 }, again: { every: 12, most: 3, by: [] } }],
     who: [
-      ['laststand-0', ARCH.shaman, 0, 0, EL.life], ['laststand-1', ARCH.shieldbearer, 0], ['laststand-2', ARCH.shieldbearer, 0], ['laststand-3', ARCH.swarmer, 0, ROUND_YOU], ['laststand-4', ARCH.caster, 0], ['laststand-5', ARCH.swarmer, 0],
+      ['laststand-0', ARCH.shaman, 0, 0, EL.life], ['laststand-1', ARCH.shieldbearer, 0], ['laststand-2', ARCH.shieldbearer, 0], ['laststand-3', ARCH.grabber, 0, ROUND_YOU], ['laststand-4', ARCH.caster, 0], ['laststand-5', ARCH.swarmer, 0],
       ...rising('laststand', 5, 1),
     ],
     or: [[[4, ARCH.boltcart]], [[1, ARCH.wheeler], [3, ARCH.drummer]], [[4, ARCH.beekeeper]]],
@@ -307,7 +307,7 @@ export const STOPS: readonly Stop[] = [
     // goblins at a row of straw soldiers, and the big one who shouts at them
     id: 'drill', at: 'drill', name: 'the goblins\' drill', crews: [{ sees: 9 }, { sees: 9, follows: { crew: 0, secs: 4 } }],
     who: [
-      ['drill-0', ARCH.swarmer, 0, WORKS], ['drill-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['drill-2', ARCH.swarmer, 0, WORKS], ['drill-3', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['drill-4', ARCH.shieldbearer, 0],
+      ['drill-0', ARCH.swarmer, 0, WORKS], ['drill-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['drill-2', ARCH.swarmer, 0, WORKS], ['drill-3', ARCH.grabber, 0, WORKS | ROUND_YOU], ['drill-4', ARCH.shieldbearer, 0],
       ['drill-5', ARCH.brute, 1], ['drill-6', ARCH.caster, 1],
     ],
     or: [[[5, ARCH.carrier], [6, ARCH.swarmer]], [[4, ARCH.drummer], [6, ARCH.firepot]], [[5, ARCH.boltcart], [4, ARCH.wheeler]]],
@@ -317,7 +317,7 @@ export const STOPS: readonly Stop[] = [
     // they fill the pots that others throw, and throw them too
     id: 'potmakers', at: 'potmakers', name: 'the goblins who fill the pots', crews: [{ sees: 10 }, { sees: 9, follows: { crew: 0, secs: 6 } }],
     who: [
-      ['potmakers-0', ARCH.firepot, 0, WORKS], ['potmakers-1', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['potmakers-2', ARCH.firepot, 0, WORKS], ['potmakers-3', ARCH.shieldbearer, 0],
+      ['potmakers-0', ARCH.firepot, 0, WORKS], ['potmakers-1', ARCH.grabber, 0, WORKS | ROUND_YOU], ['potmakers-2', ARCH.firepot, 0, WORKS], ['potmakers-3', ARCH.shieldbearer, 0],
       ['potmakers-4', ARCH.swarmer, 1], ['potmakers-5', ARCH.swarmer, 1, ROUND_YOU], ['potmakers-6', ARCH.firepot, 1],
     ],
     or: [[[3, ARCH.grabber], [6, ARCH.caster]], [[4, ARCH.shaman, EL.fire]], [[3, ARCH.wheeler], [5, ARCH.drummer]]],
@@ -327,7 +327,7 @@ export const STOPS: readonly Stop[] = [
     // whoever minds the hives, and the others who have come for the honey
     id: 'apiary', at: 'apiary', name: 'the goblins\' hives', crews: [{ sees: 10 }, { sees: 9, follows: { crew: 0, secs: 8 } }],
     who: [
-      ['apiary-0', ARCH.beekeeper, 0], ['apiary-1', ARCH.swarmer, 0, WORKS], ['apiary-2', ARCH.swarmer, 0, WORKS | ROUND_YOU], ['apiary-3', ARCH.shieldbearer, 0],
+      ['apiary-0', ARCH.beekeeper, 0], ['apiary-1', ARCH.swarmer, 0, WORKS], ['apiary-2', ARCH.grabber, 0, WORKS | ROUND_YOU], ['apiary-3', ARCH.shieldbearer, 0],
       ['apiary-4', ARCH.caster, 1], ['apiary-5', ARCH.swarmer, 1],
     ],
     or: [[[4, ARCH.beekeeper], [3, ARCH.swarmer]], [[3, ARCH.wheeler], [5, ARCH.grabber]], [[4, ARCH.shaman, EL.life]]],
@@ -351,7 +351,7 @@ export const STOPS: readonly Stop[] = [
       { sees: 12, comes: ['patrol-behind-0', 'patrol-behind-1'], follows: { crew: 1, secs: 12 } },
     ],
     who: [
-      ['patrol-0', ARCH.swarmer, 0], ['patrol-1', ARCH.swarmer, 0, ROUND_YOU], ['patrol-2', ARCH.shieldbearer, 0], ['patrol-3', ARCH.caster, 0],
+      ['patrol-0', ARCH.swarmer, 0], ['patrol-1', ARCH.grabber, 0, ROUND_YOU], ['patrol-2', ARCH.shieldbearer, 0], ['patrol-3', ARCH.caster, 0],
       ['patrol-0', ARCH.swarmer, 1], ['patrol-1', ARCH.swarmer, 1], ['patrol-2', ARCH.caster, 1], ['patrol-3', ARCH.grabber, 1, ROUND_YOU],
       ['patrol-0', ARCH.brute, 2], ['patrol-1', ARCH.swarmer, 2],
     ],
@@ -424,9 +424,9 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
 /** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
 export const CREWS: readonly Stop[] = [
   { id: 'scouts', name: 'Two goblins and a thrower', at: '', crews: [{ sees: 11 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.caster, 0]], more: [['', ARCH.swarmer, 0]] },
-  { id: 'pack', name: 'A pack of goblins', at: '', crews: [{ sees: 10 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]] },
+  { id: 'pack', name: 'A pack of goblins', at: '', crews: [{ sees: 10 }], who: [['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]] },
   { id: 'shields', name: 'A shield wall with throwers behind', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shieldbearer, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.caster, 0], ['', ARCH.caster, 0]], more: [['', ARCH.shieldbearer, 0]] },
-  { id: 'brute', name: 'A brute and two goblins', at: '', crews: [{ sees: 11 }], who: [['', ARCH.brute, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.caster, 0]] },
+  { id: 'brute', name: 'A brute and two goblins', at: '', crews: [{ sees: 11 }], who: [['', ARCH.brute, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.caster, 0]] },
   { id: 'grabbers', name: 'Two grabbers and two goblins', at: '', crews: [{ sees: 9 }], who: [['', ARCH.grabber, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.grabber, 0]] },
-  { id: 'shaman', name: 'A shaman with a guard', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shaman, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0]] },
+  { id: 'shaman', name: 'A shaman with a guard', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shaman, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0]] },
 ];

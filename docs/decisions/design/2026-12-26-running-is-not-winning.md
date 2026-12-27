@@ -15,6 +15,8 @@ topic: Enemies
 - **Bulldoze is the way to push.** Sigil + Earth on yourself (or from a friend) walks you straight through: enemies make all the room, big ones half. Magne, the same day: "Not being able to push enemies tracks. There's a self buff that lets you push."
 - **A fight left far behind gives up.** Once the party is far from the place a fight began and everybody still chasing is far from every wizard, they go home. When somebody comes near that place again, all of them are there, busy as before. In a land you can wander, everyone you ever woke otherwise kept following for good, piled up over a long walk and used the room other fights need. `TRIP.loses` in `sim/src/trip.ts`; the town of the shades keeps its own rules.
 
+**Since then** [enemies that stop a runner](2026-12-27-enemies-that-stop-a-runner.md): faster runs, a leap, more grabbers, and no crawl after a blow.
+
 The numbers are `HUNT` in `sim/src/config.ts`, the rules `sim/src/hunt.ts`, and every number is in the Tune panel under "Running from enemies". `hold: 0`, `lunge: 0`, `cut: 0` and `lead: 0` with the runs at walking pace give the old behaviour.
 
 **Why.** Magne, 2026-12-26, after a second road with less regen and a dearer Blink: "It was still really trivial. think the core problem is to some degree just that I can outrun basically everything, so it easy to just run. I also never really get blocked in, because I seem to bump enemies away so its hard to get overwhelmed." A wizard walks 5.5 u/s, a goblin 3.2 and a brute 1.8. A goblin also stands still for 0.6 s to swing, so not even a faster one would have hit a runner.

@@ -184,10 +184,10 @@ function root(to: Part, x: number, y: number, z: number, ox: number, oy: number,
 
 /** One blade that hangs over the brim: rooted `back` u behind its line at (x, y, z), out over it and down by `long`, its tip `side` u along, on a brim that climbs by `tilt`. In the meadow's own material, which colours it by where it is. */
 function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number, long: number, side: number, wide: number, lean: number, tilt: number): void {
-  const b = to.pos.length / 3, l = Math.hypot(lean, 0.25, 1);
+  const b = to.pos.length / 3;
   for (const [out, down, w, s] of [[-0.12, -0.03, 1, 0], [0.1 + long * 0.1, -0.02 + long * 0.14, 0.85, 0.35], [0.1 + long * 0.16, long, 0, 1]] as const) for (const e of w ? [-1, 1] : [0]) {
-    const f = side * s + e * w * wide * 0.5;
-    to.pos.push(x + ox * out - oy * f, z - down + f * tilt, y + oy * out + ox * f); to.nor.push((ox * 0.25 - oy * lean) / l, 1 / l, (oy * 0.25 + ox * lean) / l);
+    const f = side * s + e * w * wide * 0.5, t = lean * s, l = Math.hypot(t, 0.25, 1);   // (lit as the turf where it's rooted, or its root is a dark square on it)
+    to.pos.push(x + ox * out - oy * f, z - down + f * tilt, y + oy * out + ox * f); to.nor.push((ox * 0.25 - oy * t) / l, 1 / l, (oy * 0.25 + ox * t) / l);
   }
   for (const [p, q, t] of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) to.idx.push(b + p, b + q, b + t);
 }

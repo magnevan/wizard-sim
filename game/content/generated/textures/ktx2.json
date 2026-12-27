@@ -124,9 +124,25 @@
     "mode": "etc1s",
     "src": "791dd62d89dccbec8e0dedacadb528bae9ab79ba"
   },
+  "bank-earth": {
+    "mode": "etc1s",
+    "src": "c7b9315a548743dbdfad2486706d4f60bcc7352c"
+  },
+  "deck-weathered": {
+    "mode": "etc1s",
+    "src": "5148ad223a5daade9d3e12d19cdcf93dd952e8d0"
+  },
   "land-chalk": {
     "mode": "etc1s",
     "src": "37888a5d84c049bb3b5812ef714058910301ffcb"
+  },
+  "land-rock-chalk": {
+    "mode": "etc1s",
+    "src": "29d6087bf3dffd512eb2e7e0d0abf38c1cda5a37"
+  },
+  "land-rock-pass": {
+    "mode": "etc1s",
+    "src": "5ed9b99ab31e259cff6e17df9b3941db662e848e"
   },
   "land-pass": {
     "mode": "etc1s",

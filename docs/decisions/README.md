@@ -134,8 +134,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-27 · [A ring of old stones closes behind you, and Blink doesn't cross it](design/2026-12-27-a-ring-that-closes.md)
 - 2026-12-27 · [Archers stand apart](design/2026-12-27-archers-stand-apart.md)
 - 2026-12-27 · [Every ordinary group has somebody who stops a runner](design/2026-12-27-enemies-that-stop-a-runner.md)
+- 2026-12-27 · [Some fights in the wilds can't be left to regenerate](design/2026-12-27-fights-you-cant-leave.md)
 - 2026-12-26 · [The bolt carrier's bow turns on its post, and past that he heaves the barrow round](design/2026-12-26-ballista-on-a-post.md)
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
@@ -256,6 +258,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-27 · [On a wide land the day goes by the ground covered](design/2026-12-27-a-wide-lands-day.md)
 - 2026-12-26 · [Generated land can be chalk hills or a mountain pass, not only wood](design/2026-12-26-chalk-hills-and-mountain-pass.md)
 - 2026-12-26 · [You walk out of one land into the next](design/2026-12-26-one-land-into-the-next.md)
 - 2026-12-26 · [A wide land to wander in, besides the roads](design/2026-12-26-wide-lands.md)
@@ -330,6 +333,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Balance and tuning
 
+- 2026-12-27 · [Concentration comes back at 5 a second](design/2026-12-27-concentration-comes-back-slower.md)
 - 2026-12-26 · [Blink costs 40 Concentration](design/2026-12-26-blink-costs-more.md)
 - 2026-12-26 · [A cast goes with the runes you have](design/2026-12-26-cast-with-the-runes-you-have.md)
 - 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)
@@ -458,6 +462,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 ### 3D view
 
 - 2026-12-27 · [Lakes and rivers get their banks and their current from the outline alone, at load](code/2026-12-27-rivers-that-run.md)
+- 2026-12-27 · [Generated land shows where the way ends, and a new land that doesn't is thrown away](code/2026-12-27-where-the-way-ends.md)
 - 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
 - 2026-12-26 · [The flames read their noise from a texture](code/2026-12-26-flame-noise-from-a-texture.md)
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)
@@ -696,6 +701,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-27 · [A settled land's floors are bent at load, for the eye only](code/2026-12-27-roads-worn-in.md)
 - 2026-12-26 · [A camp is laid out by the sim where the party puts it, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)

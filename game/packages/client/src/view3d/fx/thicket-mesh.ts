@@ -65,7 +65,7 @@ void main() {
   float lit = kind == ${LEAF} ? smoothstep(-0.7, 0.9, sun) : smoothstep(-0.35, 0.85, sun);
   c *= mix(vec3(0.40, 0.36, 0.56), vec3(1.34, 1.2, 1.0), lit);
   float rim = pow(1.0 - abs(dot(n, normalize(cameraPosition - vPos))), 3.0);
-  if (kind != ${LEAF}) c += rim * lit * vec3(0.16, 0.11, 0.06) * (1.0 - burn);
+  if (kind != ${LEAF}) c += rim * lit * vec3(0.16, 0.11, 0.06) * (1.0 - burn) * min(1.0, 8.0 * grey);   // (dark earth and dark wood take less of it)
   c += vState.z * vec3(2.2, 0.42, 0.03) * (0.02 + groove * groove) * (0.7 + 0.3 * sin(time * 6.0 + vPos.x * 5.0 + vPos.y * 7.0));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>

@@ -2,7 +2,7 @@
  * What the game master reads of a trip: the news as it happens (step), and the whole of it as text (text). Pure, and only
  * ever looks at the world. Healths are shares of one wizard's full health; places are u along the road.
  */
-import { allDown, FOE_STATS, TRIP, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, markerOf, stopsNow, tripSpots, type Errand, type StopNow, type World } from '@wizard-sim/sim';
+import { allDown, FOE_STATS, TRIP, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, isWideLand, markerOf, stopsNow, tripSpots, type Errand, type StopNow, type World } from '@wizard-sim/sim';
 import { FightTally, playerText, type PlayerFight } from './fight-stats';
 import { foeName, stopName } from './moves';
 
@@ -57,6 +57,8 @@ export class TripWatch {
     for (let n = 0; n < this.road.length; n++) { const m = at(w, n)!, e = Math.hypot(m.x - x, m.y - y); if (e < d) { d = e; best = n; } }
     return this.road[best] ?? 0;
   }
+  /** How far the party has come, in words. */
+  private where(w: World): string { return isWideLand(w) ? `${Math.round(w.trip!.far[0] * 100)}% of its roads' length` : `${Math.round(this.party(w))} u along the road`; }
   private party(w: World): number { let far = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) far = Math.max(far, this.along(w, w.bodies.x[s], w.bodies.y[s])); return far; }
 
   /** Stop `id` (or the crew at `spot`) is made anew: what was fought there before is another fight's. */
@@ -137,7 +139,7 @@ export class TripWatch {
       if (was?.phase === STOP_PHASE.fight || was?.phase === STOP_PHASE.ahead) this.over(w, was.id, `try ${(this.fights.get(was.k)?.wipes ?? 0) + 1}, left behind`); else this.tally.reset();
     }
     this.on = k;
-    if (!this.saidQuiet && up && t - this.quietFrom > QUIET * SIM_HZ) { this.saidQuiet = true; say(`Quiet for ${QUIET} s, ${Math.round(this.party(w))} u along the road`, true); }
+    if (!this.saidQuiet && up && t - this.quietFrom > QUIET * SIM_HZ) { this.saidQuiet = true; say(`Quiet for ${QUIET} s, ${this.where(w)}`, true); }
     return out;
   }
 
@@ -147,22 +149,24 @@ export class TripWatch {
 
   /** The trip as it is now. */
   text(w: World): string {
-    const b = w.bodies, me = this.party(w), out: string[] = [], hour = w.day?.pos[0], end = this.road.at(-1) ?? 0;
+    const b = w.bodies, me = this.party(w), out: string[] = [], hour = w.day?.pos[0], end = this.road.at(-1) ?? 0, wide = isWideLand(w);
+    /** u from a place to the nearest player. */
+    const off = (p: { x: number; y: number }): number => { let d = Infinity; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) d = Math.min(d, Math.hypot(b.x[s] - p.x, b.y[s] - p.y)); return d; };
     const seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]);
-    out.push(`${clock(w.clock[0])} on the clock. ${Math.round(me)} of ${Math.round(end)} u along the road (${Math.round((end - me) / BODY.walkSpeed)} s of walking left).${hour === undefined ? '' : ` Light: ${hour < HOUR.sunset - 0.3 ? 'day' : hour < HOUR.dusk - 0.2 ? 'sunset' : 'dusk'}.`}`);
+    out.push(`${clock(w.clock[0])} on the clock. ${wide ? `A wide land: they wander, and have walked ${this.where(w)}` : `${Math.round(me)} of ${Math.round(end)} u along the road (${Math.round((end - me) / BODY.walkSpeed)} s of walking left)`}.${hour === undefined ? '' : ` Light: ${hour < HOUR.sunset - 0.3 ? 'day' : hour < HOUR.dusk - 0.2 ? 'sunset' : 'dusk'}.`}`);
     out.push(seats.map((s) => `Player ${s + 1}: ${b.downed[s] ? 'down' : `${pct(b.hp[s] / b.maxHp[s])} health`}`).join('; '));
-    out.push('Stops, in the order of the road:');
-    const stops = stopsNow(w).map((s) => ({ ...s, u: this.along(w, s.x, s.y) })).sort((p, q) => p.u - q.u);
+    out.push(wide ? 'Stops, the nearest first (as the crow flies):' : 'Stops, in the order of the road:');
+    const stops = stopsNow(w).map((s) => ({ ...s, u: wide ? off(s) : this.along(w, s.x, s.y) })).sort((p, q) => p.u - q.u);
     for (const s of stops) {
       const f = this.fights.get(s.k), name = s.spot < 0 ? `${s.id} (${stopName(s.id)})` : `added at spot ${s.spot}: ${stopName(s.id)}`, sized = s.size ? `, size ${s.size}` : '';
-      const d = Math.round(s.u - me), where = d > 0 ? `${d} u ahead` : `${-d} u back`;
+      const d = Math.round(s.u - me), where = wide ? `${Math.round(s.u)} u away` : d > 0 ? `${d} u ahead` : `${-d} u back`;
       if (s.phase === STOP_PHASE.won) out.push(`- ${name}, ${where}: ${f?.secs != null ? `beaten in ${this.sumText(f)}` : 'nobody there'}`);
       else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${s.coming ? ` (${s.coming} of them not here yet)` : ''}${s.later ? `, up to ${s.later} more to come` : ''}${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}${s.k === this.on ? this.tally.report(w).map((p) => `\n  ${playerText(p)}`).join('') : ''}`);
       else out.push(`- ${name}, ${where}: ${s.foes} enemies wait${s.coming ? `, ${s.coming} of them only if one runs for them` : ''}${s.later ? `, and up to ${s.later} more come once it has begun` : ''}${sized}${f?.wipes ? `. The party has been beaten here ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`);
     }
     const tuned = FOES.flatMap((_, f) => FOE_STATS.flatMap((s, n) => { const by = foeSteps(w, f, n); return by ? [`${foeName(f)} ${s.id} ${by > 0 ? '+' : ''}${by}`] : []; }));
     out.push(`Tuned: ${tuned.join(', ') || 'nothing'}`);
-    const free = tripSpots(w).filter((s) => this.road[s.id] > me).slice(0, SPOTS).map((s) => `${s.id} (${Math.round(this.road[s.id] - me)} u ahead)`);
+    const free = tripSpots(w).map((s) => ({ id: s.id, u: wide ? off(s) : this.along(w, s.x, s.y) - me })).filter((s) => s.u > 0).sort((p, q) => p.u - q.u).slice(0, SPOTS).map((s) => `${s.id} (${Math.round(s.u)} u ${wide ? 'away' : 'ahead'})`);
     out.push(`Next free spots for a crew: ${free.join(', ') || 'none'}. Nothing changes within ${TRIP_MOVES.unseen} u of a player.`);
     out.push(`Crews: ${TRIP_CREWS.map((c) => c.id).join(', ')}`);
     return out.join('\n');

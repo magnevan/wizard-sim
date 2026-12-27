@@ -13,11 +13,11 @@ topic: 3D view
 **Decision.**
 
 - Ten posts, poles and lines, and seven carts whose shafts did the same, are marked `raised` in `tools/kit/kit.json`, as wagons were: they are left out of the contact shade. Their cast shadow is what shade they keep (the opening's lantern has its film too).
-- The film is held as far off a bent ground as the floor may miss it (`clearOf` in `world/relief-map.ts`), and stays down where the ground is level.
+- The film is held as far off a bent ground as the floor may miss it (`clearOf` in `world/relief-map.ts`), and stays down where the ground is level. Near where people walk the floor is cut finer, so the lift is smaller there (0.12 u against 0.18): lifted by the full amount, a lamp's light covered the feet of what stood in it.
 - A thing sunk deeper than 0.3 m is outlined where it comes out of the ground (`BURIED`), and its film fades on both sides of the outline, since that runs straight past the gaps between loose blocks. This reaches the opening's eight outcrops and a few other rocks made in code; its stills show no difference.
 - The rocks made in code (`ROCK` in `world/relief.ts`: crags, outcrops, lawn stones) are bent along the ground a corner at a time.
 
-**The same for what spells lay on the ground.** The light under every spray (`fan` in `view3d/fx/fire.ts`) was one flat sheet at the caster's height, so on a bank it ended in a torn straight line. It now follows the ground, and every ground sheet (`GroundDecal`) is held clear of it by the same `clearOf`. Where there is no floor it stays at the caster's height.
+**The same for what spells lay on the ground.** The light under every spray (`fan` in `view3d/fx/fire.ts`) was one flat sheet at the caster's height, so on a bank it ended in a torn straight line. It now follows the ground, and every ground sheet (`GroundDecal`, and `GroundStrip` under a beam) is held clear of it by the same `clearOf`. Where there is no floor it stays at the caster's height. Pools of light that stay in one place (the dark town's lamps, a campfire) are laid the same way once, by `view3d/ground-sheet.ts`; a lamp's pool then grows by its picture and not by its size, so the sheet stays put.
 
 **Snow round things** (`landDrifts` in `world/land-look.ts`). Snow was kept out from under everything, so a bench or a fire ring got a white ring with bare ground in it. Only what is wide and tall enough to walk under (`SHELTER`) keeps a dry floor now, with snow on its lee side alone.
 

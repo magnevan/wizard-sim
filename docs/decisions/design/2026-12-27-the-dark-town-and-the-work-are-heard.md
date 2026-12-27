@@ -18,4 +18,4 @@ topic: Sound
 
 **Trade-off.** Work heard from afar gives an ambush away to whoever listens. That is wanted at a camp; the crews that lie in wait make no sound. Shades that breathe are less alien than ones that hiss, and easier to miss in a crowd.
 
-**How.** `audio/road-life.ts` compares the sim's state with the last step it saw (`worksAt` in `trip.ts` says who is at work), `audio/land-water.ts` reads the ground the picture shows, and `inOldWood` (`view3d/wood-mist.ts`) says where the giant trees stand. Nothing in a fight depends on any of it.
+**How.** `audio/road-life.ts` compares the sim's state with the last step it saw (`worksAt` in `trip.ts` says who is at work), `audio/land-water.ts` reads the ground the picture shows and how fast its water is drawn running, and `inOldWood` (`view3d/wood-mist.ts`) says where the giant trees stand. Nothing in a fight depends on any of it.

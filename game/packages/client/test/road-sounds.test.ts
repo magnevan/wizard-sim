@@ -164,26 +164,26 @@ describe('the quiet land', () => {
 
 describe('the water of a land', () => {
   /** What a minute beside it sounds like: the names of what is heard once, and how many looks the river's hum was there. */
-  const beside = (wet: (x: number, y: number) => boolean, water = new LandWater(seeded(4))): { once: string[]; river: number } => {
+  const beside = (wet: (x: number, y: number) => boolean, pace: number, water = new LandWater(seeded(4))): { once: string[]; river: number } => {
     const once: string[] = [];
     let river = 0;
     for (let t = 0; t < T(60); t++) {
-      for (const { make } of water.step(world(), DT, 0, (x, y) => (wet(x, y) ? 'water' : 'grass'))) once.push(make().name);
+      for (const { make } of water.step(world(), DT, 0, (x, y) => (wet(x, y) ? 'water' : 'grass'), () => pace)) once.push(make().name);
       river += water.hums().length;
     }
     return { once, river };
   };
   it('a river runs past, from the side it is on', () => {
-    const water = new LandWater(seeded(4)), out = beside((x) => x > 6 && x < 10, water);
+    const water = new LandWater(seeded(4)), out = beside((x) => x > 6 && x < 10, 0.85, water);
     expect(out).toEqual({ once: [], river: T(60) });
     expect(water.hums()[0].x).toBeGreaterThan(5);
   });
   it('a lake only laps at its shore', () => {
-    const { once, river } = beside((x) => x > 5);
+    const { once, river } = beside((x) => x > 5, 0.1);
     expect(river).toBe(0);
     expect(new Set(once)).toEqual(new Set(['shore:lap', 'shore:plop']));
   });
-  it('far from both it is quiet', () => { expect(beside((x) => x > 20)).toEqual({ once: [], river: 0 }); });
+  it('far from both it is quiet', () => { expect(beside((x) => x > 20, 0.85)).toEqual({ once: [], river: 0 }); });
 });
 
 describe('along the road', () => {

@@ -550,6 +550,8 @@ export class SoundDirector {
   underfoot: ((x: number, y: number) => Underfoot) | null = null;
   /** Does (x, y) lie in a country with sounds of its own? From the view, like the ground. */
   country: ((x: number, y: number) => Country | undefined) | null = null;
+  /** How fast the water at (x, y) is drawn running (1: a river's plain current). From the view too. */
+  current: ((x: number, y: number) => number) | null = null;
   /** What a wizard steps on: a puddle or low water by the sim, else the ground as it's drawn. */
   private floorAt(w: World, x: number, y: number): Underfoot {
     const c = cellAt(w, x, y);
@@ -591,7 +593,7 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.jobs.step(w)) this.ask(group, x, y, make, 1, false, 'job');
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
-    for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back);
+    for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back);
     for (const { x, y, make, group = 'piece' } of this.road.step(w, 1 / 60, this.mine.indexOf(1))) this.ask(group, x, y, make, 1, false, 'road', group === 'piece' ? TIER.near : TIER.back);
     for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
       if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);

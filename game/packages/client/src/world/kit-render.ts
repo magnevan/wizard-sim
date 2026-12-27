@@ -2953,8 +2953,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     const ts = Array.from({ length: N + 1 }, (_, k) => tStart + ((tEnd - tStart) * k) / N);
     const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
     // the outer face (or, against a rising wall, nothing: it lies on the wall's face) and the head's end
-    // (a bare ramp's side is a bank: of earth as the steps' beside it, laid over this face (lowBanks), or between rock ones of grass, leaning out to its foot)
-    const lean = (t: number): number => cOut + (it.bare && bareScarps() ? sg * (BANK_LEAN * Math.max(0, top(t) - h.floor)) / m : 0);
+    // (a bare ramp's side is a bank: of earth as the steps' beside it, laid over this face (lowBanks), or, between rock ones and off the country lands, of grass leaning out to its foot)
+    const lean = (t: number): number => cOut + (it.bare && (bareScarps() || !GROUND_U.grCountry.value) ? sg * (BANK_LEAN * Math.max(0, top(t) - h.floor)) / m : 0);
     if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(lean(ts[k]), ts[k], z0), P(lean(ts[k + 1]), ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
     // (its brim laps over the slab, whose edge would show as a crack)
     if (h.kind === 'drop' && it.bare) for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut - sg * 0.35, ts[k], top(ts[k]) + 0.002), P(cOut - sg * 0.35, ts[k + 1], top(ts[k + 1]) + 0.002), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: [0, 0, 1] });

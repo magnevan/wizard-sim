@@ -182,12 +182,12 @@ function root(to: Part, x: number, y: number, z: number, ox: number, oy: number,
   }
 }
 
-/** One blade that hangs over the brim: rooted `back` u behind its line at (x, y, z), out over it and down by `long`, its tip `side` u along. In the meadow's own material, which colours it by where it is. */
-function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number, long: number, side: number, wide: number, lean: number): void {
+/** One blade that hangs over the brim: rooted `back` u behind its line at (x, y, z), out over it and down by `long`, its tip `side` u along, on a brim that climbs by `tilt`. In the meadow's own material, which colours it by where it is. */
+function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number, long: number, side: number, wide: number, lean: number, tilt: number): void {
   const b = to.pos.length / 3, l = Math.hypot(lean, 0.25, 1);
   for (const [out, down, w, s] of [[-0.12, -0.03, 1, 0], [0.1 + long * 0.1, -0.02 + long * 0.14, 0.85, 0.35], [0.1 + long * 0.16, long, 0, 1]] as const) for (const e of w ? [-1, 1] : [0]) {
     const f = side * s + e * w * wide * 0.5;
-    to.pos.push(x + ox * out - oy * f, z - down, y + oy * out + ox * f); to.nor.push((ox * 0.25 - oy * lean) / l, 1 / l, (oy * 0.25 + ox * lean) / l);
+    to.pos.push(x + ox * out - oy * f, z - down + f * tilt, y + oy * out + ox * f); to.nor.push((ox * 0.25 - oy * lean) / l, 1 / l, (oy * 0.25 + ox * lean) / l);
   }
   for (const [p, q, t] of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) to.idx.push(b + p, b + q, b + t);
 }
@@ -197,28 +197,29 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
   const { roots: R, stones: S, fringe: G } = LOOSE;
   let next = R.every, fall = S.every, hang = 0, far = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y), on = (u: number) => [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, (a.h ?? flat) + ((b.h ?? flat) - (a.h ?? flat)) * u];
+    const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y), rise = (b.h ?? flat) - (a.h ?? flat), on = (u: number) => [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, (a.h ?? flat) + rise * u, a.drop + (b.drop - a.drop) * u];
+    const tilt = l ? ((rise * UPM) / l) * Math.sign((b.y - a.y) * a.ox - (b.x - a.x) * a.oy) : 0;   // how fast the brim climbs along (-oy, ox), u a u
     if (a.oy < LOOSE.facing) { const e = far + l; next = Math.max(next, e); fall = Math.max(fall, e); hang = Math.max(hang, e); far = e; continue; }
     for (; next < far + l; next += R.every) {
-      const [x, y, h] = on((next - far) / l);
-      if (a.drop < R.drop || hash(x, y + 9) > R.share * Math.min(1, noise(x * 0.3 + 11, y * 0.3) * 1.6 - 0.2)) continue;
+      const [x, y, h, drop] = on((next - far) / l);
+      if (drop < R.drop || hash(x, y + 9) > R.share * Math.min(1, noise(x * 0.3 + 11, y * 0.3) * 1.6 - 0.2)) continue;
       const to = tileAt(x, y).bare, n = 2 + Math.floor(hash(y, x) * 3);
-      for (let q = 0; q < n; q++) { const s = hash(x + q * 3.7, y), at = (q - (n - 1) / 2) * 0.22; root(to, x + a.ox * 0.1 - a.oy * at, y + a.oy * 0.1 + a.ox * at, h * UPM - 0.12, a.ox, a.oy, a.drop * UPM * (0.35 + 0.4 * s), at * 2 + (s - 0.5) * 0.7, R.thick * (0.6 + 0.6 * hash(q, x)), s); }
+      for (let q = 0; q < n; q++) { const s = hash(x + q * 3.7, y), at = (q - (n - 1) / 2) * 0.22; root(to, x + a.ox * 0.1 - a.oy * at, y + a.oy * 0.1 + a.ox * at, h * UPM - 0.12 + at * tilt, a.ox, a.oy, drop * UPM * (0.35 + 0.4 * s), at * 2 + (s - 0.5) * 0.7, R.thick * (0.6 + 0.6 * hash(q, x)), s); }
     }
     for (; fall < far + l; fall += S.every) {
-      const [x, y, h] = on((fall - far) / l), k = hash(y + 4, x);
+      const [x, y, h, drop] = on((fall - far) / l), k = hash(y + 4, x);
       if (k > S.share * Math.max(0, noise(x * 0.27 + 63, y * 0.27) * 2.4 - 0.8)) continue;
-      const c = hash(x, y), out = S.out[0] + (S.out[1] - S.out[0]) * c * c, size = (S.size[0] + (S.size[1] - S.size[0]) * hash(x * 3, y) ** 2) * Math.min(1, a.drop), to = tileAt(x, y).rubble, base = to.pos.length / 3;
-      if (!open(x + a.ox * out, y + a.oy * out, h - a.drop)) continue;
-      const g = screeGeometry([{ x: x + a.ox * out, y: y + a.oy * out, h: h - a.drop, r: size, seed: c }], (m) => m * UPM), p = g.getAttribute('position'), tint = hash(x + 1, y + 2) < 0.45 ? TINT.stone : TINT.clod;
+      const c = hash(x, y), out = S.out[0] + (S.out[1] - S.out[0]) * c * c, size = (S.size[0] + (S.size[1] - S.size[0]) * hash(x * 3, y) ** 2) * Math.min(1, drop), to = tileAt(x, y).rubble, base = to.pos.length / 3;
+      if (!open(x + a.ox * out, y + a.oy * out, h - drop)) continue;
+      const g = screeGeometry([{ x: x + a.ox * out, y: y + a.oy * out, h: h - drop, r: size, seed: c }], (m) => m * UPM), p = g.getAttribute('position'), tint = hash(x + 1, y + 2) < 0.45 ? TINT.stone : TINT.clod;
       for (let q = 0; q < p.count; q++) { to.pos.push(p.getX(q), p.getY(q), p.getZ(q)); to.uv.push(...TINT.at); to.col.push(...tint); to.idx.push(base + q); }
       g.dispose();
     }
     for (; hang < far + l; hang += G.every) {
-      const [x, y, h] = on((hang - far) / l), thick = Math.min(1, Math.max(0, noise(x * 0.4 + 31, y * 0.4) * 2.2 - 0.6)), over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), to = tileAt(x, y).grass;
+      const [x, y, h, drop] = on((hang - far) / l), thick = Math.min(1, Math.max(0, noise(x * 0.4 + 31, y * 0.4) * 2.2 - 0.6)), over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), to = tileAt(x, y).grass;
       for (let q = 0; q < G.blades; q++) {
         const s = hash(x + q * 5.1, y), v = hash(y, x + q * 2.3), at = (q / (G.blades - 1) - 0.5) * 0.42;
-        blade(to, x + a.ox * over * 0.6 - a.oy * at, y + a.oy * over * 0.6 + a.ox * at, h * UPM + 0.02, a.ox, a.oy, Math.min(a.drop * UPM * 0.45, (G.long[0] + (G.long[1] - G.long[0]) * thick * s) * (0.75 + 0.5 * v)), at * 1.1 + (v - 0.5) * 0.25, G.wide * (0.7 + 0.6 * v), (v - 0.5) * 1.3);
+        blade(to, x + a.ox * over * 0.6 - a.oy * at, y + a.oy * over * 0.6 + a.ox * at, h * UPM + 0.02 + at * tilt, a.ox, a.oy, Math.min(drop * UPM * 0.45, (G.long[0] + (G.long[1] - G.long[0]) * thick * s) * (0.75 + 0.5 * v)), at * 1.1 + (v - 0.5) * 0.25, G.wide * (0.7 + 0.6 * v), (v - 0.5) * 1.3, tilt);
       }
     }
     far += l;
@@ -307,7 +308,7 @@ export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number
       for (; along < l; along += BRIM.every) {
         const u = along / l, h = ha + (hb - ha) * u, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, end = loose && Math.min(Math.hypot(x - pts[0].x, y - pts[0].y), Math.hypot(x - pts[m].x, y - pts[m].y)) < BRIM.ends, thick = end ? 1 : noise(x * 0.35 + 70, y * 0.35);
         if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x: x + a.ox * LIP.out, y: y + a.oy * LIP.out, h: h - 0.06, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
-        if (hash(y, x + 3) < (end ? 1 : BRIM.few) * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
+        if (hash(y, x + 3) < (end ? 1 : BRIM.few) * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop - (b.drop - a.drop) * u, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
       }
       along -= l;
     }

@@ -2,11 +2,14 @@
  * The page's end of the live game master (gm/hub.ts on the dev server; dev only, so main3d.ts imports it behind DEV): sends the
  * trip's news, answers what Claude asks, and makes its moves as cheats, so in a match every player's page makes them on the same tick.
  */
-import type { World } from '@wizard-sim/sim';
+import { findTunable, tuningRevision, overrides, type World } from '@wizard-sim/sim';
 import { foesText, playersText } from './ask';
+import { changedText, changesText, knobsText, readKnob, withKnob, type KnobMove } from './knobs';
 import { met, readMove, refusal, type GmMove } from './moves';
 import { GmPanel } from './panel';
 import { PanelButton } from '../panel-bar';
+import { anyLent, forgetLent, lend, ownTuning } from '../tune-io';
+import { usesOf } from '../tune/now';
 import { TripWatch, type News } from './watch';
 import type { FromPage, GmBoard, ToPage } from './wire';
 
@@ -17,6 +20,10 @@ export interface GmHost {
   playing: () => boolean;
   /** Puts a cheat in the game: in a match through this player's input (lazy-panels.ts ToolsSlot). */
   cheat: (c: GmMove['cheat']) => void;
+  /** The game's numbers (sim tuning.ts), for everybody in the match on the same tick. `now`: all that differ from the game's own, those on their way too. */
+  tuning: { now: () => Record<string, number>; mine: () => boolean; set: (map: Record<string, number>) => void };
+  /** A line on this player's screen. */
+  tell: (text: string) => void;
   /** Into the match log, beside the inputs. */
   note: (kind: string, data: Record<string, string>) => void;
 }
@@ -26,11 +33,20 @@ const MADE_TICKS = 180;
 /** Ticks between two looks at whether the players have met a move. */
 const MET_TICKS = 30;
 
+/** Ticks a tuning has to stand before it is news: a slider being dragged is one change. */
+const SETTLED = 120;
+
 export class GmLink {
   private watch: TripWatch | null = null;
   private ahead: { id: string; move: GmMove; was: number }[] = [];
   /** The move on its way: how many had been made before it, and when it was sent. */
   private sent: { d: ToPage['gm:ask']; move: GmMove; made: number; at: number } | null = null;
+  /** The knob on its way, and when it was sent. */
+  private turning: { d: ToPage['gm:ask']; knob: KnobMove; at: number } | null = null;
+  /** The tuning Claude has been told of, and when a newer one is to be. */
+  private told: Record<string, number> | null = null;
+  private revision = -1;
+  private tellAt = Infinity;
   private hello = '';
   private last = -1;
   private readonly button = new PanelButton('right', 'F10', 'Master', 'Write to the game master', 5);
@@ -64,17 +80,66 @@ export class GmLink {
   step(): void {
     const w = this.host.world, t = w.clock[0];
     this.greet();
-    if (!w.trip) { this.watch = null; this.ahead = []; return; }
+    if (!w.trip) { this.watch = null; this.ahead = []; this.giveBack(); return; }
     // (another trip: a room switch, a match begun, a rejoin)
-    if (!this.watch || t < this.last || t > this.last + 600) { this.watch = new TripWatch(w); this.ahead = []; this.sent = null; this.send('gm:fresh', {}); }
+    if (!this.watch || t < this.last || t > this.last + 600) { this.watch = new TripWatch(w); this.ahead = []; this.sent = this.turning = null; this.told = null; this.revision = tuningRevision(); this.tellAt = t; this.send('gm:fresh', {}); }
     this.last = t;
     this.arrived();
-    const news: News[] = this.watch.step(w);
+    this.turned();
+    const news: News[] = [...this.watch.step(w), ...this.retuned(t)];
     if (news.length) this.send('gm:news', { news });
     if (t % MET_TICKS === 0) this.ahead = this.ahead.filter((a) => { if (!met(w, a.move, this.watch!.beaten - a.was)) return true; this.send('gm:met', { id: a.id }); return false; });
   }
 
-  private answer(n: number, ok: boolean, text: string, says?: string): void { this.send('gm:answer', { n, ok, text, says }); }
+  private answer(n: number, ok: boolean, text: string, says?: string, met?: boolean): void { this.send('gm:answer', { n, ok, text, says, met }); }
+
+  /** Off the trip: what the game master set goes back to what the players had. */
+  private giveBack(): void {
+    if (!anyLent() || !this.host.tuning.mine()) return;
+    this.host.tuning.set(ownTuning(this.host.tuning.now()));
+    forgetLent();
+  }
+
+  /** What the players have changed in the Tune panel, once it has stood a moment; and at a trip's start, all that is changed. */
+  private retuned(t: number): News[] {
+    const r = tuningRevision();
+    if (r !== this.revision) { this.revision = r; if (this.tellAt === Infinity) this.tellAt = t + SETTLED; else this.tellAt = Math.max(this.tellAt, t + SETTLED); }
+    if (t < this.tellAt || this.turning) return [];
+    this.tellAt = Infinity;
+    const now = overrides(), text = changesText(this.told ?? {}, now), what = this.told ? 'Values changed (Tune panel)' : 'Values that are not the game\'s own';
+    this.told = now;
+    return text ? [{ tick: t, text: `${what}: ${text}`, wake: false }] : [];
+  }
+
+  /** Has the knob on its way been turned? Then it is answered for, and the players read of it at once: it is in force. */
+  private turned(): void {
+    const s = this.turning, w = this.host.world;
+    if (!s) return;
+    if (findTunable(s.knob.id)?.get() !== s.knob.value) {
+      if (w.trip && w.clock[0] - s.at < MADE_TICKS) return;
+      this.turning = null;
+      this.answer(s.d.n, false, 'It did not happen: the game had moved on. Look again.');
+      return;
+    }
+    this.turning = null;
+    if (this.told) this.told = withKnob(this.told, s.knob.id, s.knob.value);
+    this.host.note('game master', { move: s.d.words.join(' '), why: s.d.why.slice(0, 300) });
+    this.host.tell(`Game master: ${s.knob.says}`);
+    this.answer(s.d.n, true, `Done. ${s.knob.says}.`, s.knob.says, true);
+  }
+
+  private turn(d: ToPage['gm:ask']): void {
+    const w = this.host.world, tuning = this.host.tuning;
+    if (!w.trip) { this.answer(d.n, false, 'The game is not on the trip.'); return; }
+    if (!tuning.mine()) { this.answer(d.n, false, 'Only the page that hosts the match can change values, and the host is on another machine.'); return; }
+    if (this.turning) { this.answer(d.n, false, 'Another value is on its way. Try again in a moment.'); return; }
+    const map = tuning.now(), k = readKnob(d.words.slice(1), map, usesOf(w, this.host.seat()));
+    if (typeof k === 'string') { this.answer(d.n, false, k); return; }
+    this.turning = { d, knob: k, at: w.clock[0] };
+    lend(k.id, map[k.id] ?? findTunable(k.id)!.def, k.value);
+    tuning.set(withKnob(map, k.id, k.value));
+    this.turned(); // (offline it is in force at once)
+  }
 
   /** Has the move on its way been made? Then it is answered for. */
   private arrived(): void {
@@ -97,11 +162,12 @@ export class GmLink {
 
   ask(d: ToPage['gm:ask']): void {
     const w = this.host.world, answer = (ok: boolean, text: string): void => this.answer(d.n, ok, text);
-    if (d.what === 'look') { answer(true, w.trip ? (this.watch ??= new TripWatch(w)).text(w) : 'The game is not on the trip.'); return; }
+    if (d.what === 'look') { answer(true, w.trip ? `${(this.watch ??= new TripWatch(w)).text(w)}\n${changedText(usesOf(w, this.host.seat()))}` : 'The game is not on the trip.'); return; }
+    if (d.what === 'move' && d.words[0] === 'set') { this.turn(d); return; }
     if (d.what !== 'move') {
       if (!w.trip) { answer(false, 'The game is not on the trip.'); return; }
       const id = d.words[0];
-      answer(true, d.what === 'players' ? playersText(w) : d.what === 'foes' ? foesText(w, id) : (this.watch ??= new TripWatch(w)).fightText(w, id));
+      answer(true, d.what === 'players' ? playersText(w) : d.what === 'knobs' ? knobsText(d.words, usesOf(w, this.host.seat())) : d.what === 'foes' ? foesText(w, id) : (this.watch ??= new TripWatch(w)).fightText(w, id));
       return;
     }
     const m = readMove(d.words);

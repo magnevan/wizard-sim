@@ -317,10 +317,12 @@ export function rampTufts(ramps: readonly (BankRamp & { h: number; low: number }
 
 /** The bank's cut: how far out (of its reach) and how high (of its drop) each row lies. */
 const CUT: readonly (readonly [number, number])[] = [[0, 1], [0.1, 0.5], [0.27, 0.18], [0.6, 0.05], [1, -0.03]];
+/** The same where the turf rolls over the edge, whole, and the rock only breaks out of it here and there (outcrops). */
+const ROLL: readonly (readonly [number, number])[] = [[0.1, 1], [0.2, 0.84], [0.34, 0.52], [0.52, 0.24], [0.78, 0.07], [1.1, -0.03]];
 
 /** The banks of a land whose steps are bare rock, in `mat`, a tile of the map each. `noise` is smooth, 0 to 1. They are lit by its true slope, its aRim 1 along its upper edge and its foot for the turf to break (land-look.ts inLandRock). */
-export function scarpMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number): THREE.Mesh[] {
-  const tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[]; rim: number[] }>(), R = CUT.length + 1;
+export function scarpMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, turf = false): THREE.Mesh[] {
+  const rows = turf ? ROLL : CUT, tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[]; rim: number[] }>(), R = rows.length + 1;
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
     const m = pts.length - 1, round = m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y;   // (a run closed on its first point is smoothed across it)
@@ -335,17 +337,17 @@ export function scarpMeshes(runs: readonly BankRun[], mat: THREE.Material, noise
       const base = t.pos.length / 3;
       for (const q of [i, i + 1]) {
         const p = pts[q], [ox, oy] = way[q], gully = noise(p.x * 0.8 + 7, p.y * 0.8) - 0.5, bite = 1.1 * (noise(p.x * 0.45 + 19, p.y * 0.45) - 0.45) + 0.8 * gully;
-        const reach = p.drop * BANK_LOW.reach * (0.75 + 0.75 * noise(p.x * 0.21, p.y * 0.21) + 1.1 * gully);
+        const reach = p.drop * BANK_LOW.reach * (turf ? 1.15 + 0.6 * noise(p.x * 0.21, p.y * 0.21) : 0.75 + 0.75 * noise(p.x * 0.21, p.y * 0.21) + 1.1 * gully) + (turf ? 0.15 : 0);
         // (its brim laps over the slab, whose edge would show as a crack)
         // (and rock is bared back into the turf, by bites)
-        const lap = BANK_LOW.lap + 0.55 + Math.max(0, bite);
+        const lap = BANK_LOW.lap + (turf ? p.in ?? 0 : 0.55 + Math.max(0, bite));
         // (a scarp's rock breaks up over its last strides, where a ramp or a wall ends it)
         const end = !round ? Math.max(0, 1.15 - Math.min(Math.hypot(p.x - pts[0].x, p.y - pts[0].y), Math.hypot(p.x - pts[m].x, p.y - pts[m].y)) / 3.5) : 0;
-        t.rim.push(1, end, ...CUT.slice(1).map((_, k) => (k === CUT.length - 2 ? 1 : end)));
+        t.rim.push(1, end, ...rows.slice(1).map((_, k) => (k === rows.length - 2 ? 1 : end)));
         t.pos.push(p.x - ox * lap, h * UPM + 0.004, p.y - oy * lap); t.nor.push(0, 1, 0);
-        CUT.forEach(([o, z]) => {
-          t.pos.push(p.x + ox * reach * o, (h - p.drop + p.drop * z) * UPM + (z === 1 ? 0.004 : 0), p.y + oy * reach * o);
-          const lie = z > 0 ? 1.6 : 0.5, side = z < 1 ? 1.6 * (noise(p.x * 0.8 + 7 - oy * 0.4, p.y * 0.8 + ox * 0.4) - noise(p.x * 0.8 + 7 + oy * 0.4, p.y * 0.8 - ox * 0.4)) : 0, l = Math.hypot(lie, 1, side);
+        rows.forEach(([o, z]) => {
+          t.pos.push(p.x + ox * reach * o, (h - p.drop + p.drop * Math.min(1, z)) * UPM + (z === 1 ? 0.004 : 0), p.y + oy * reach * o);
+          const lie = turf ? 0.92 * (1 - Math.abs(z * 2 - 1)) : z > 0 ? 1.6 : 0.5, side = z < 1 && !turf ? 1.6 * (noise(p.x * 0.8 + 7 - oy * 0.4, p.y * 0.8 + ox * 0.4) - noise(p.x * 0.8 + 7 + oy * 0.4, p.y * 0.8 - ox * 0.4)) : 0, l = Math.hypot(lie, 1, side);
           t.nor.push((ox * lie - oy * side) / l, 1 / l, (oy * lie + ox * side) / l);
         });
       }
@@ -382,5 +384,31 @@ export function scarpBlocks(runs: readonly BankRun[]): Scree[][] {
       t.push({ x, y, h: foot ? h - p.drop : h - p.drop * Math.min(0.92, 0.12 + b * 0.8), r, seed: a });
     }
   });
+  return [...tiles.values()];
+}
+
+/** Outcrops along a step the turf rolls over: u between two of them, how long half of one is (u, more where the step runs with the beds), and the share that have lost a block. */
+const CROP = { gap: [0.5, 5.5], half: [1.1, 2.5], shed: 0.45 };
+/** Where the rock breaks out of the pass's steps, a list per tile of the map: tilted beds in the face, and now and then a block slid from them with its chips. `along`: the way the beds run (kit-rocks.ts). */
+export function outcrops(runs: readonly BankRun[], along: readonly [number, number]): { ledge: Scree[]; broken: Scree[] }[] {
+  const tiles = new Map<string, { ledge: Scree[]; broken: Scree[] }>();
+  const put = (kind: 'ledge' | 'broken', s: Scree) => { const key = `${Math.floor(s.x / BANK_LOW.tile)},${Math.floor(s.y / BANK_LOW.tile)}`; (tiles.get(key) ?? tiles.set(key, { ledge: [], broken: [] }).get(key)!)[kind].push(s); };
+  for (const { h, pts } of runs) {
+    let walked = 0, next = CROP.gap[0] * hash(pts[0].x, pts[0].y);
+    pts.forEach((p, i) => {
+      if (i) walked += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+      if (walked < next || p.drop < 0.45) return;
+      const a = hash(p.x, p.y * 1.7), b = hash(p.y, p.x * 1.3), c = hash(a * 91, b * 57), run = Math.abs(-p.oy * along[0] + p.ox * along[1]);
+      const half = (CROP.half[0] + (CROP.half[1] - CROP.half[0]) * a) * (0.45 + 0.55 * run) * Math.min(1, 0.4 + 0.6 * p.drop), deep = p.drop * BANK_LOW.reach;
+      next = walked + half + CROP.gap[0] + (CROP.gap[1] - CROP.gap[0]) * b * b;
+      put('ledge', { x: p.x + p.ox * deep * 0.22, y: p.y + p.oy * deep * 0.22, h: h - p.drop * (0.5 + 0.15 * c), r: half, seed: c });
+      if (c > CROP.shed) return;
+      const side = (b - 0.5) * half, out = deep * 0.75 + 0.35;
+      for (let k = 0; k < 3; k++) {
+        const d = hash(a * 31 + k, b);
+        put('broken', { x: p.x + p.ox * (out + k * 0.3 * d) - p.oy * (side + (k ? (d - 0.5) * 2 : 0)), y: p.y + p.oy * (out + k * 0.3 * d) + p.ox * (side + (k ? (d - 0.5) * 2 : 0)), h: h - p.drop, r: k ? 0.1 + 0.1 * d : 0.3 + 0.3 * d, seed: d });
+      }
+    });
+  }
   return [...tiles.values()];
 }

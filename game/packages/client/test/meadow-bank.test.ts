@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BANK_LOW, bankMeshes, bankRuns } from '../src/world/kit-meadow-bank';
+import { BANK_LOW, bankMeshes, bankRuns, outcrops, scarpMeshes } from '../src/world/kit-meadow-bank';
 
 /** A meadow 20 u across, 1.5 m over the one round it. */
 const HIGH = { h: 1.5, mat: 'meadow', polys: [[[[0, 0], [20, 0], [20, 20], [0, 20]]]] };
@@ -34,5 +34,14 @@ describe('the grassy banks along a country scene\'s low steps', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(10, 10, 20.5), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObjects(all)[0];
     expect(hit.point.y).toBeGreaterThan(0); expect(hit.point.y).toBeLessThan(0.8);
     expect(BANK_LOW.drop[1]).toBeLessThanOrEqual(2);   // (from there on compile.py lays a cliff: CLIFF_MIN)
+  });
+  it('on the pass, roll over whole, facing up enough to be drawn as ground, and have rock along them and nowhere else', () => {
+    const runs = bankRuns([HIGH], [], over(1.5)), [roll] = scarpMeshes(runs, new THREE.MeshBasicMaterial(), () => 0.5, true), nor = roll.geometry.getAttribute('normal');
+    // (steeper than this, the ground's material turns to plain grass)
+    for (let i = 0; i < nor.count; i++) expect(nor.getY(i)).toBeGreaterThan(0.7);
+    const crops = outcrops(runs, [0.93, -0.37]), all = crops.flatMap((c) => [...c.ledge, ...c.broken]);
+    expect(crops.flatMap((c) => c.ledge).length).toBeGreaterThan(5);
+    for (const s of all) { const out = Math.max(-s.x, s.x - 20, -s.y, s.y - 20); expect(out).toBeGreaterThan(-1.5); expect(out).toBeLessThan(4); }
+    expect(outcrops(runs, [0.93, -0.37])).toEqual(crops);
   });
 });

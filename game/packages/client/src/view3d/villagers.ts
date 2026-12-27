@@ -3,7 +3,10 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, FOLK_DOES, KIND, MAX_SEATS, VILLAGERS, crowdThings, folkDoes, folkDoors, isCrowded, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, FOLK_DOES, KIND, MAX_SEATS, VILLAGERS, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
+import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
+import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
 import bucketsUrl from '../../../../content/generated/meshy/kit/buckets.glb?url';
 import postUrl from '../../../../content/generated/meshy/kit/mooring-post.glb?url';
 import { tag } from '../census';
@@ -15,7 +18,7 @@ import { sway } from './guide';
 
 const D = FOLK_DOES;
 /** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts names the first three). */
-export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier'] as const;
+export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child'] as const;
 /** Behind the doorway, where nobody sees them; in it, clear of the dark that is drawn there (part way through it, a nose and a hat would stick out); and the share of the time they are behind it. All u from where a body stands before the door. Then the step on the way: how high, and u from there that it ends. */
 const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
@@ -115,7 +118,7 @@ export class VillagerDoors {
     const now = folkDoors(w);
     // (their bodies are fetched while the house is still beset, so that nobody comes out as a stand-in)
     if (now.some((d) => w.seats.active.some((on, s) => on && Math.hypot(w.bodies.x[s] - d.x, w.bodies.y[s] - d.y) < VILLAGERS.awake))) for (const slug of AT_HOME) model(slug);
-    if (w.folk && w.bodies.arch.some((a, i) => a === ARCH.bystander && w.bodies.kind[i] === KIND.ally)) for (const slug of TRIP_FOLK) model(slug);
+    if (w.folk && w.bodies.arch.some((a, i) => a === ARCH.bystander && w.bodies.kind[i] === KIND.ally)) for (const look of crowdLooks(w)) model(TRIP_FOLK[look]);
     while (this.doors.length < now.length) this.doors.push(this.make());
     this.doors.forEach((d, n) => {
       const at = now[n];
@@ -146,25 +149,32 @@ export class VillagerDoors {
   }
 }
 
-/** The bundle somebody holds out and gives away: how big, s that it takes to go over, and how high it is held if the hands aren't known. */
-const BUNDLE = { size: 0.4, goes: 0.4, high: 1.1 };
+/** What somebody holds out and gives away: s that it takes to go over, and how high it is held if the hands aren't known. And what it looks like, how wide (u): their purse, or if food comes first a loaf, or a basket of it. */
+const BUNDLE = { goes: 0.4, high: 1.1 };
+const GIFTS = { pouch: { url: pouchUrl, wide: 0.46 }, loaf: { url: loafUrl, wide: 0.52 }, basket: { url: basketUrl, wide: 0.62 } } as const;
+type Gift = keyof typeof GIFTS;
 /** What they give you, on its way from their hands to yours (sim VILLAGERS.hands says when it is there). */
 export class VillagerGift {
-  private readonly mesh: THREE.Group;
+  private readonly mesh = new THREE.Group();
   private readonly from = new THREE.Vector3();
-  constructor(parent: THREE.Object3D) {
-    this.mesh = new THREE.Group(); tag(this.mesh, 'effects');
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x4f7396, roughness: 1, flatShading: true }), band = new THREE.MeshStandardMaterial({ color: 0xe2cf9c, roughness: 1 });
-    const pts = [[0, -0.5], [0.42, -0.44], [0.6, -0.1], [0.5, 0.22], [0.16, 0.42], [0.13, 0.5], [0.3, 0.74], [0.2, 0.7], [0, 0.55]].map(([x, y]) => new THREE.Vector2(x * BUNDLE.size, y * BUNDLE.size));
-    const sack = new THREE.Mesh(new THREE.LatheGeometry(pts, 9), cloth), tie = new THREE.Mesh(new THREE.TorusGeometry(0.15 * BUNDLE.size, 0.05 * BUNDLE.size, 5, 9), band);
-    tie.rotation.x = Math.PI / 2; tie.position.y = 0.45 * BUNDLE.size; sack.castShadow = true;
-    this.mesh.add(sack, tie); this.mesh.visible = false; parent.add(this.mesh);
+  private fetched = false;
+  constructor(parent: THREE.Object3D) { tag(this.mesh, 'effects'); this.mesh.visible = false; parent.add(this.mesh); }
+  /** All three, the first time there are people to give any. */
+  private fetch(): void {
+    this.fetched = true;
+    for (const what of Object.keys(GIFTS) as Gift[]) void modelLoader().loadAsync(GIFTS[what].url).then(({ scene }) => {
+      const b = new THREE.Box3().setFromObject(scene), mid = b.getCenter(new THREE.Vector3()), k = GIFTS[what].wide / (b.max.x - b.min.x), held = new THREE.Group();
+      scene.position.sub(mid); held.scale.setScalar(k); held.name = what; held.visible = false; held.add(scene);
+      scene.traverse((q) => { if (q instanceof THREE.Mesh) { q.castShadow = true; q.raycast = () => {}; } });
+      this.mesh.add(held);
+    }).catch((e) => console.warn(`no ${what} to draw`, e));
   }
   hide(): void { this.mesh.visible = false; }
   /** `at`: where body i is drawn; `hands`: where its two hands are, if they are known. */
   update(w: World, alpha: number, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3, hands: (i: number) => readonly THREE.Vector3[] | null | undefined): void {
     this.mesh.visible = false;
     if (!w.folk) return;
+    if (!this.fetched && w.bodies.arch.some((a, i) => w.bodies.kind[i] === KIND.ally && (a === ARCH.bystander || !!folkDoes(w, i)))) this.fetch();
     for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) {
       const f = w.bodies.kind[i] === KIND.ally ? folkDoes(w, i) : undefined, s = f ? (f.t + alpha) / 60 : 0;
       if (f?.does !== D.gives || s > VILLAGERS.hands) continue;
@@ -176,6 +186,8 @@ export class VillagerGift {
       const k = Math.max(0, Math.min(1, (s - VILLAGERS.hands + BUNDLE.goes) / BUNDLE.goes));
       if (to >= 0 && k > 0) { const [x, y] = at(to), g = ground(x, y); this.from.lerp(new THREE.Vector3(g.x, g.y + BUNDLE.high, g.z), k); this.from.y += Math.sin(k * Math.PI) * 0.5; }
       this.mesh.position.copy(this.from); this.mesh.scale.setScalar(Math.min(1, s / 0.2) * (1 - 0.5 * k)); this.mesh.visible = true;
+      const [item, count] = f.gives?.[0] ?? ['coin', 1], what: Gift = item !== 'provisions' ? 'pouch' : count > 1 ? 'basket' : 'loaf';
+      for (const q of this.mesh.children) q.visible = q.name === what;
       return;
     }
   }
@@ -183,8 +195,8 @@ export class VillagerGift {
 
 /** What stands about where a crowd lives or is held: how high each is, and how wide of what its height would make it. A captive's post is behind them (u from where they sit). */
 const THINGS = { basket: { url: bucketsUrl, high: 1.05, wide: 1.1 }, post: { url: postUrl, high: 1.7, wide: 0.42 } } as const, BEHIND_THEM = 0.72;
-/** The rope round a captive and their post: its turns (how high over the lowest, how steep), how high the lowest is by who it is, the post's radius, u it lies off what it goes round, how thick it is, what of them it goes round, and the ticks they have sat still by when it is laid. */
-const ROPE = { turns: [[0, 0.08], [0.08, -0.08], [0.15, 0.06], [0.21, -0.04]], from: [0.44, 0.52], post: 0.17, off: -0.02, thick: 0.034, round: /^(Spine|Hips|(Left|Right)(Arm|Shoulder))/, sits: 30 } as const;
+/** The rope round a captive and their post: its turns (how high over the lowest, how steep), how high the lowest is by who it is (sim FOLK.sits), the post's radius, u it lies off what it goes round, how thick it is, what of them it goes round, and the ticks they have sat still by when it is laid. */
+const ROPE = { turns: [[0, 0.08], [0.08, -0.08], [0.15, 0.06], [0.21, -0.04]], from: { 0: 0.44, 1: 0.52, 8: 0.44 } as Record<number, number>, post: 0.17, off: -0.02, thick: 0.034, round: /^(Spine|Hips|(Left|Right)(Arm|Shoulder))/, sits: 30 } as const;
 /** Things drawn at once of a kind, and u from the camera's middle within which they are. */
 const MOST = 40, SEEN = 40;
 

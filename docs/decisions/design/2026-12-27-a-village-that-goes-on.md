@@ -16,6 +16,10 @@ topic: World, map and story
 
 **Nobody can hurt them.** The square is where the fight is, and three bodies that enemies hunt would turn every village into a rescue, with a new way to lose. They are no part of the fight for either side: spells pass them, and enemies don't look at them. A fight about saving somebody is its own event, and is being designed as one.
 
-**What it costs.** People who crouch unharmed beside a raider ask for some goodwill, and they are in the way as a post would be: nobody walks through them. And the few models show: a village has five different people, so a sixth is somebody's double.
+**What it costs.** People who crouch unharmed beside a raider ask for some goodwill, and they are in the way as a post would be: nobody walks through them.
+
+**Who lives there.** Eleven people: the five of the road and six the user chose from paintings the same day (smith, miller, innkeeper, shepherd, elder, child). Each land deals its own cast from them (`castOf`): nobody twice, and the captives are three who aren't in the village. The miller, the innkeeper and the child are painted laughing whatever they do, so they are never caught or captive, never the ones who tell what happened, and only have cheerful words in passing. They come out once nobody is looking, after the fight.
+
+**What they hand you** is what it is: a loaf in a cloth, a basket if it is more than one meal, or a purse.
 
 **Rejected.** Captives with only their hands together: from the game's camera they read as two people resting. Running indoors, as the couple do: only their house has a door that opens. Letting more people walk out of the houses as you watch, for the same reason.

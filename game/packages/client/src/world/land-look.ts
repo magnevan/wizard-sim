@@ -13,7 +13,7 @@ const ROCK_U = { landRockMap: { value: null as THREE.Texture | null }, landRockS
 /** u across a tile of each painting. Chalk's holds two seams of flint, so it goes at most twice up the tallest cliff. */
 const ROCK_TILE: Record<string, number> = { chalk: 13, pass: 9 };
 /** Draw the land's stone from this painting from now on (none: the plain rock, recoloured). */
-export function setLandRock(t?: THREE.Texture): void { ROCK_U.landRockMap.value = t ?? null; ROCK_U.landRockS.value = t ? 1 / ROCK_TILE[landName()] : 0; }
+export function setLandRock(t?: THREE.Texture): void { ROCK_U.landRockMap.value = t ?? null; ROCK_U.landRockS.value = t ? 1 / (ROCK_TILE[landName()] ?? 10) : 0; }
 /** u from the land's top to where the snow starts to thin out, and to where there is little of it. */
 const CLIMB = [45, 190];
 /** How much snow lies at (x, y). */
@@ -230,7 +230,7 @@ vTpPos = (modelMatrix * lrAt).xyz;`);
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${LAND_ROCK}\nvoid main() {`)   // (after the varyings it reads)
-      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); ${own ? 'diffuseColor.rgb *= vec3(0.93, 0.96, 1.08);' : 'diffuseColor.rgb = landStone(lrL);'} float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.70, 0.78, lrU + (lrL - 0.2) * 0.25) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { vec3 lrC = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = ${own ? 'mix(diffuseColor.rgb, lrC, smoothstep(-0.02, 0.01, diffuseColor.r - diffuseColor.g))' : 'lrC'}; }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); ${own ? 'diffuseColor.rgb *= vec3(0.93, 0.96, 1.08);' : 'diffuseColor.rgb = landStone(lrL);'} vec2 lrQ = vTpPos.xz; float lrU = normalize(vTpNrm).y - 0.17 * smoothstep(0.15, 0.75, sin(lrQ.x * 1.1 + 1.9 * sin(lrQ.y * 0.8)) * sin(lrQ.y * 1.5 + 1.6 * sin(lrQ.x * 0.7)) + 0.22 * sin(lrQ.x * 6.1 + 2.0 * sin(lrQ.y * 4.7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.70, 0.78, lrU + (lrL - 0.2) * 0.25) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { vec3 lrC = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = ${own ? 'mix(diffuseColor.rgb, lrC, smoothstep(-0.02, 0.01, diffuseColor.r - diffuseColor.g))' : 'lrC'}; }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
   };
   m.customProgramCacheKey = () => `${key()}land-rock${rim}${soil}${own}`;
   return m;

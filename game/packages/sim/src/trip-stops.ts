@@ -28,6 +28,8 @@ export interface Crew {
   /** Until they notice, they walk their round about the stop's middle (TRIP.round), or to and fro along the markers `<walks>-<n>`. */
   readonly rounds?: boolean;
   readonly walks?: string;
+  /** They lie in wait: nothing of them moves until they notice. */
+  readonly hides?: boolean;
 }
 /** What somebody does besides coming at you: goes round to your other side in the fight; until then, keeps hitting at what lies at their marker; walks beside the sledge (carried.ts). */
 export const ROUND_YOU = 1, WORKS = 2, BESIDE = 4;
@@ -87,7 +89,7 @@ export const STOPS: readonly Stop[] = [
   },
   {
     // out of sight until you are at the cart: some come down the road at you, then the others from the side. One of those runs up the road for the rest
-    id: 'ambush', at: 'trap', name: 'the cart on the road', crews: [{ sees: 5, near: 6 }, { sees: 5, follows: { crew: 0, secs: 1 } }, { sees: 8, comes: ['way-13', 'way-14'], from: 'camp' }],
+    id: 'ambush', at: 'trap', name: 'the cart on the road', crews: [{ sees: 5, near: 6, hides: true }, { sees: 5, follows: { crew: 0, secs: 1 }, hides: true }, { sees: 8, comes: ['way-13', 'way-14'], from: 'camp' }],
     runner: { n: 0, to: 'way-12', wakes: 2 },
     who: [
       ['trap-3', ARCH.swarmer, 1], ['trap-4', ARCH.swarmer, 1, ROUND_YOU], ['trap-5', ARCH.grabber, 1, ROUND_YOU], ['trap-0', ARCH.shieldbearer, 0], ['trap-1', ARCH.caster, 0], ['trap-2', ARCH.swarmer, 0],

@@ -196,7 +196,7 @@ varying vec2 vF;`;
         float rimY = fLip + 0.12;
         // (broken into glints that run along it and come and go, never one unbroken line)
         float rimN = valueNoise(vec2(x * 3.5 - t * 1.3, t * 0.5)) * 0.7 + valueNoise(vec2(x * 9.0 + t * 2.1, t * 0.9)) * 0.3;
-        float rim = exp(-pow((y - rimY - 0.05 * (rimN - 0.5)) / 0.14, 2.0)) * smoothstep(0.42, 0.72, rimN);
+        float rimD = (y - rimY - 0.05 * (rimN - 0.5)) / 0.14, rim = exp(-rimD * rimD) * smoothstep(0.42, 0.72, rimN);
         c = mix(c, vec3(0.9, 1.0, 1.0), rim * 0.75);
         // the breakup: below the glassy tongue it tears into white fingers; where that starts wobbles along the lip,
         // each finger capped white, then stretching into the falling streaks
@@ -204,7 +204,7 @@ varying vec2 vF;`;
         float aer = smoothstep(yOn - 0.05, yOn + 0.3, y);
         float cut = mix(0.5, 0.66, smoothstep(yOn, yOn + 2.5, y)) - 0.08 * down - 0.16 * (1.0 - smoothstep(yOn, yOn + 1.4, y));
         float streak = smoothstep(cut, cut + 0.03, s1) * aer;
-        float cap = exp(-pow((y - yOn - 0.1) / 0.11, 2.0)) * smoothstep(0.3, 0.5, valueNoise(vec2(x * 3.2, t * 0.6 + fy * 0.02)));
+        float capD = (y - yOn - 0.1) / 0.11, cap = exp(-capD * capD) * smoothstep(0.3, 0.5, valueNoise(vec2(x * 3.2, t * 0.6 + fy * 0.02)));
         streak = max(streak, cap);
         // the foot: foam climbing the curtain, solid at the water and patchy above
         float up = tot - y;
@@ -214,7 +214,7 @@ varying vec2 vF;`;
         c = mix(c, fFoam, fFoamK);
         float fRim = rim * (1.0 - fFoamK);
         diffuseColor.rgb = c;
-        diffuseColor.a = max(edgeA, fFoamK * edgeA * 2.0);
+        diffuseColor.a = min(edgeA * max(1.0, fFoamK * 2.0), 1.0);   // over 1 it would take away what is behind it: the picture is floats, and they don't stop at 0
         float fRough = mix(0.2, 0.65, fFoamK);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = fRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -226,7 +226,7 @@ varying vec2 vF;`;
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
         totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK) + fSky * fRim * 0.35;   // the rim keeps its shine in shade`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-5';
+  mat.customProgramCacheKey = () => 'fall-curtain-6';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 

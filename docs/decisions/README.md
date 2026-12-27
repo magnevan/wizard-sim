@@ -699,8 +699,10 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-27 · [The lands' small finds share one picture, and are set by where they belong](code/2026-12-27-finds-on-one-sheet.md)
 - 2026-12-27 · [The woods' trees are grown from painted boughs, by piece name](code/2026-12-27-painted-crowns.md)
 - 2026-12-27 · [A settled land's floors are bent at load, for the eye only](code/2026-12-27-roads-worn-in.md)
+- 2026-12-27 · [Wild plants are planted by the client, from the ground's map](code/2026-12-27-wild-plants.md)
 - 2026-12-26 · [A camp is laid out by the sim where the party puts it, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)

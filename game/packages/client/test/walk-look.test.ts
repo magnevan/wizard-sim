@@ -21,7 +21,7 @@ const last = (a: number[]): number => a.at(-1)!;
 describe('the view on the way down', () => {
   it('goes ahead walking down, stays there standing or going sideways, and goes back walking up', () => {
     const w = walker();
-    expect(last(w.go(0, 1, 4))).toBeCloseTo(DOWN_LEAD, 1);
+    expect(last(w.go(0, 1, 5))).toBeCloseTo(DOWN_LEAD, 1);
     expect(last(w.go(0, 0, 3))).toBeCloseTo(DOWN_LEAD, 1);
     expect(last(w.go(1, 0, 3))).toBeCloseTo(DOWN_LEAD, 1);
     expect(last(w.go(0, -1, 6))).toBeCloseTo(0, 1);
@@ -47,10 +47,28 @@ describe('the view on the way down', () => {
     expect(last(walker().go(0, 1, 5, { viewH: 60 }))).toBeCloseTo(2 * DOWN_LEAD, 1);
   });
 
-  it('is not moved by being set down elsewhere, and starts a new room at rest', () => {
+  it('stands still under somebody who stands, wherever the walk left it, and goes less far on a slant', () => {
     const w = walker();
-    w.put(100, 90);
+    w.go(0, 1, 1);
+    const stood = w.go(0, 0, 3).slice(FPS);   // (the walk's own last bit runs out first)
+    expect(Math.max(...stood) - Math.min(...stood)).toBe(0);
+    expect(stood[0]).toBeGreaterThan(1);
+    const slant = last(walker().go(Math.SQRT1_2, Math.SQRT1_2, 5));
+    expect(slant).toBeGreaterThan(2); expect(slant).toBeLessThan(DOWN_LEAD - 1);
+  });
+
+  it('takes no step aside, shove, leap or new middle for a way to go', () => {
+    const w = walker();
+    expect(last(w.go(0, 1, 0.2))).toBe(0);
     expect(last(w.go(0, 0, 1))).toBe(0);
+    for (const leap of [1.5, 3, 12]) { w.put(100, 50 + leap); expect(last(w.go(0, 0, 0.5))).toBe(0); w.put(100, 50); w.go(0, 0, 0.5); }
+  });
+
+  it('starts anew in a new room, or set down far away', () => {
+    const w = walker();
+    w.go(0, 1, 3);
+    w.put(300, 300);
+    expect(w.go(0, 0, 0.1)[0]).toBe(0);
     w.go(0, 1, 3);
     expect(w.look.frame({} as RoomDef, 0, 0, 0, 1 / FPS, 30)).toBe(0);
   });

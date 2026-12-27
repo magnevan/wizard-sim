@@ -348,7 +348,7 @@ async function boot(): Promise<void> {
     saves.reset();
     net?.setRoom(s.room, checkpoint, party);
     recorder = new ReplayRecorder(7, MAX_SEATS);
-    view.camera.reset();
+    view.camera.reset(); view.walkLook.reset();
     acc = 0;
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
   };
@@ -659,7 +659,7 @@ async function boot(): Promise<void> {
       if (view.kit.name !== scene) await view.load(scene);
       view.spells.reset();
       view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);
-      view.camera.reset();
+      view.camera.reset(); view.walkLook.reset();
     },
   };
   (window as unknown as { __bench: unknown }).__bench = {

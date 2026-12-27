@@ -1,6 +1,6 @@
 /**
- * The fires people have lit in the wilds (the room's markers `fire` and `fire-0` on): logs leaning together over the one the scene
- * stands there, and the flames, smoke and glow the burning yard uses. Only the one nearest the picture's middle is drawn: they lie
+ * The fires people have lit in the wilds (the room's markers `fire` and `fire-0` on): logs leaning together where the scene
+ * has one (`live`: it leaves the drawing to this), and the flames, smoke and glow the burning yard uses. Only the one nearest the picture's middle is drawn: they lie
  * further apart than a screen. The sim knows only which of them Water has put out (doused): those smoke on.
  */
 import * as THREE from 'three';
@@ -36,14 +36,14 @@ function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
   const g = new THREE.Group();
   const bark = painted(64, 128, (c) => {
     // (the top of the picture is the end in the fire)
-    const f = c.createLinearGradient(0, 0, 0, 128); f.addColorStop(0, '#0d0b0c'); f.addColorStop(0.5, '#1c1615'); f.addColorStop(0.72, '#5a3c28'); f.addColorStop(1, '#8a6040'); c.fillStyle = f; c.fillRect(0, 0, 64, 128);
+    const f = c.createLinearGradient(0, 0, 0, 128); f.addColorStop(0, '#0d0b0c'); f.addColorStop(0.62, '#1c1615'); f.addColorStop(0.82, '#5a3c28'); f.addColorStop(1, '#8a6040'); c.fillStyle = f; c.fillRect(0, 0, 64, 128);
     for (let n = 0; n < 46; n++) { c.fillStyle = n % 3 ? 'rgba(10,6,5,0.35)' : 'rgba(190,150,110,0.16)'; c.fillRect(chance(n) * 64, chance(n + 60) * 128, 1.5, 12 + 26 * chance(n + 90)); }
   });
   const cracks = painted(64, 128, (c) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, 64, 128); c.lineCap = 'round';
     for (let n = 0; n < 34; n++) {
-      const x = chance(n + 7) * 64, y = 82 * chance(n + 21) ** 1.3, hot = 1 - y / 92;
-      c.strokeStyle = `rgba(255,${Math.round(70 + 90 * hot)},${Math.round(20 * hot)},${0.35 + 0.65 * hot})`; c.lineWidth = 1 + 2.4 * hot * chance(n + 3);
+      const x = chance(n + 7) * 64, y = 6 + 96 * chance(n + 21) ** 1.2, hot = 1 - y / 112;
+      c.strokeStyle = `rgba(255,${Math.round(60 + 55 * hot)},${Math.round(12 * hot)},${0.35 + 0.65 * hot})`; c.lineWidth = 1 + 2.4 * hot * chance(n + 3);
       c.beginPath(); c.moveTo(x, y); c.lineTo(x + 5 * (chance(n + 40) - 0.5), y + 7); c.lineTo(x + 9 * (chance(n + 50) - 0.5), y + 9 + 9 * chance(n + 80)); c.stroke();
     }
   });
@@ -57,7 +57,9 @@ function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
   const log = new THREE.MeshStandardMaterial({ map: bark, emissiveMap: cracks, emissive: 0xffffff, roughness: 1 }), bed = new THREE.MeshStandardMaterial({ color: 0x1b1716, emissiveMap: embers, emissive: 0xffffff, roughness: 1 });
   for (let n = 0; n < LOGS.n; n++) {
     const a = ((n + 0.3 * chance(n + 5)) / LOGS.n) * 2 * Math.PI + 0.35, long = LOGS.long * (0.92 + 0.2 * chance(n + 9)), thick = LOGS.thick * (0.85 + 0.4 * chance(n + 13)), lean = Math.asin(Math.min(0.9, (LOGS.meet - 0.1) / long));
-    const o = new THREE.Mesh(new THREE.CylinderGeometry(thick * 0.8, thick, long, 9).rotateX(chance(n) * 0.06).translate(0, long / 2, 0), log), stand = new THREE.Group();
+    const geo = new THREE.CylinderGeometry(thick * 0.8, thick, long, 9).translate(0, long / 2, 0), uv = geo.getAttribute('uv'), up = geo.getAttribute('normal');
+    for (let k = 0; k < uv.count; k++) if (Math.abs(up.getY(k)) > 0.9) uv.setXY(k, 0.5, up.getY(k) > 0 ? 0.995 : 0.02); // (its sawn ends in one colour: black in the fire, bark's at the foot)
+    const o = new THREE.Mesh(geo, log), stand = new THREE.Group();
     // (its foot on the ground, its head in toward the middle)
     o.rotation.z = Math.PI / 2 - lean; stand.add(o); stand.rotation.y = -a; o.position.set(LOGS.foot, thick * 0.7, 0);
     o.castShadow = o.receiveShadow = true; o.raycast = () => {};

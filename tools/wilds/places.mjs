@@ -12,7 +12,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
   const wall = (s, ...pts) => fence('field-wall', pts.map(([d, o]) => beside(s, d, o)), 'a field wall nobody mends', 0.9, 'field');
   /** A fire on the ground (view3d/campfire.ts lays the rest and lights it). */
-  const fire = (s, d, o) => { put('dress.mossy-log', ...beside(s, d, o), 1.4, { turn: 'E', scale: 0.42, keep: -9, name: 'a fire' }); mark(`fire-${fires++}`, ...beside(s, d, o), 0); bare(s, 4.5, [d - 0.6, o], [d + 0.6, o]); };
+  const fire = (s, d, o) => { put('dress.mossy-log', ...beside(s, d, o), 1.4, { turn: 'E', scale: 0.42, live: true, keep: -9, name: 'a fire' }); mark(`fire-${fires++}`, ...beside(s, d, o), 0); bare(s, 4.5, [d - 0.6, o], [d + 0.6, o]); };
   /** Markers `<name>-0` and on, d along and o off the road at stop s. */
   const marks = (s, name, list, r = 0.8) => list.forEach(([d, o], n) => mark(`${name}-${n}`, ...beside(s, d, o), r));
   /** The same round the middle of a stop, as [turns, u]. Turn 0 is east, 0.25 down the screen. */
@@ -56,7 +56,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
   const LAY = {
     camp(camp) {
       const { gates } = camp;
-      put('dress.mossy-log', camp.x, camp.y, 1.4, { turn: 'E', scale: 0.42, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
+      put('dress.mossy-log', camp.x, camp.y, 1.4, { turn: 'E', scale: 0.42, live: true, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
       mark('fire', camp.x, camp.y);
       const inward = Math.atan2(-camp.ny, -camp.nx), away = inward + Math.PI, offGate = (a) => Math.min(...gates.map((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
       mark('chief', ...ring(camp, away, 7.5), 1); mark('shaman', ...ring(camp, away + 0.8, 7), 1);
@@ -421,7 +421,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     },
     fireside(put1, g) {
       // somebody sleeps here, and has only just gone
-      put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, name: 'a fire' }); mark(`fire-${fires++}`, g.x, g.y); trodden([[g.x - 0.6, g.y], [g.x + 0.6, g.y]], 5);
+      put1('dress.mossy-log', 0, 0, 1.4, { front: 'E', scale: 0.42, live: true, name: 'a fire' }); mark(`fire-${fires++}`, g.x, g.y); trodden([[g.x - 0.6, g.y], [g.x + 0.6, g.y]], 5);
       put1('dress.mossy-log', -3.6, -1, 1.2, { front: 'E', scale: 0.8 }); put1('dress.mossy-log', 3.4, 1.6, 1.2, { front: 'W', scale: 0.8 }); put1('dress.cart', 3.6, -4.6, 1.4, { front: 'S' }); put1('dress.barrel', -3, -4.6, 0.8);
       put1('setpiece.tree-pine', -7, -6, 1.6); put1('setpiece.tree-pine', 7.6, -5.6, 1.6);
     },

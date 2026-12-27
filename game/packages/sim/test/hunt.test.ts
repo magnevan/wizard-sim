@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -90,6 +90,16 @@ describe('running from enemies', () => {
     };
     const now = gaps('foes'), old = gaps('sanctum');
     expect([Math.min(...now.near) > HUNT.apart * 0.7, now.covered, Math.max(...old.near) < HUNT.apart * 0.7]).toEqual([true, 1, true]);
+  });
+
+  it('archers between two walls keep their distance, where there is no room to stand apart', () => {
+    const w = field('foes', ARCH.caster, [[-8, 0.3], [-8.6, -0.3], [-9.4, 0.2]]), b = w.bodies, wl = w.walls;
+    for (let k = 0; k < 16; k++) {
+      wl.type[k] = WALL.rock; wl.x1[k] = -14 + (k >> 1) * 1.5; wl.x2[k] = wl.x1[k] + 1.5; wl.y1[k] = wl.y2[k] = k % 2 ? 1.4 : -1.4; wl.hp[k] = wl.maxHp[k] = 1e6;
+    }
+    let near = Infinity;
+    go(w, 0, 60 * 10, () => { wl.born.fill(w.clock[0]); for (let i = MAX_SEATS; i < MAX_SEATS + 3; i++) near = Math.min(near, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }, 0);
+    expect(near).toBeGreaterThan(6);
   });
 
   it('a wizard goes round a body, not through a ring of them', () => {

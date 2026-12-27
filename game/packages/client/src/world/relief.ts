@@ -6,55 +6,49 @@
  * why: code/2026-12-27-roads-worn-in
  */
 import * as THREE from 'three';
-import { groundFields } from './kit-ground';
+import { GROUND_U, groundFields } from './kit-ground';
+import { reliefAt, setRelief } from './relief-map';
+import { runAll } from '../slices';
 import { settledLand } from './settled';
 import { optOn } from '../dev-options';
 
 const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
 const CELL_MAX = 1.2;   // u: a floor's longest edge once cut up
-const FAR_MAX = 9, SLACK = 0.18;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height
+const FAR_MAX = 9, SLACK = 0.18, SLACK_ROAD = 0.07;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height, out in the meadow and near a road
 const RIM = 0.35, TRUE = 0.03;       // u: the same along a floor's rim, where another floor's corners fall elsewhere and a miss is a gap
 const DIP = 1.05;       // u: how deep feet wear the middle of a road
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vn = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
 
-let R: { nx: number; ny: number; x0: number; y0: number; cell: number; h: Float32Array } | null = null;
-/** How far the drawn ground lies over its level floor at (x, z), u. */
-export function reliefAt(x: number, z: number): number {
-  if (!R) return 0;
-  const fx = (x - R.x0) / R.cell - 0.5, fy = (z - R.y0) / R.cell - 0.5, i = Math.floor(fx), j = Math.floor(fy);
-  if (i < 0 || j < 0 || i >= R.nx - 1 || j >= R.ny - 1) return 0;
-  const u = fx - i, v = fy - j, q = j * R.nx + i, h = R.h;
-  return (h[q] * (1 - u) + h[q + 1] * u) * (1 - v) + (h[q + R.nx] * (1 - u) + h[q + R.nx + 1] * u) * v;
-}
-
-/** Work the land's relief out from the ground map last built. */
-function plan(): void {
+/** Work the land's relief out from the ground map last built, or false for a land that has none. */
+function* plan(): Generator<{ text?: string }, boolean> {
   const F = groundFields(), S = settledLand();
-  R = null;
-  if (!F || !S) return;
+  if (!F || !S || !F.settled) return false;
   const { nx, ny } = F, N = nx * ny, cell = CELL, far = 1e3, d = new Float32Array(N).fill(far);
-  const worn = (x: number, y: number) => { const i = Math.floor((x - S.x0) / 0.5), j = Math.floor((y - S.y0) / 0.5); return i < 0 || j < 0 || i >= S.nx || j >= S.ny ? 0 : S.worn[j * S.nx + i]; };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
     const step = (k: number) => Math.abs(F.top[k] - F.top[q]) > 0.02;
-    if (!F.lawn[q] || F.walled[q] || F.dHard[q] < 0.3 || i === 0 || j === 0 || i === nx - 1 || j === ny - 1 || step(q - 1) || step(q + 1) || step(q - nx) || step(q + nx) || worn(F.x0 + (i + 0.5) * cell, F.y0 + (j + 0.5) * cell) === 255) d[q] = 0;
+    if (!F.lawn[q] || F.walled[q] || F.dHard[q] < 0.3 || i === 0 || j === 0 || i === nx - 1 || j === ny - 1 || step(q - 1) || step(q + 1) || step(q - nx) || step(q + nx) || F.houses[q]) d[q] = 0;
   }
   const D = Math.SQRT2;
   for (let j = 1; j < ny; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; d[q] = Math.min(d[q], d[q - 1] + 1, d[q - nx] + 1, d[q - nx - 1] + D, d[q - nx + 1] + D); }
   for (let j = ny - 2; j >= 0; j--) for (let i = nx - 2; i > 0; i--) { const q = j * nx + i; d[q] = Math.min(d[q], d[q + 1] + 1, d[q + nx] + 1, d[q + nx + 1] + D, d[q + nx - 1] + D); }
+  yield {};
   // the dip feet have worn: how trodden the ground is round about, so it's deepest down the middle of a path and gone at its edge
   const blur = (a: Float32Array, n: number, s: number) => { const o = new Float32Array(N); for (let q = n * s; q < N - n * s; q++) { let t = 0; for (let k = -n; k <= n; k++) t += a[q + k * s]; o[q] = t / (2 * n + 1); } return o; };
   let trod: Float32Array = Float32Array.from(F.R, (r) => smooth(0.25, 0.75, r)); for (let k = 0; k < 2; k++) trod = blur(blur(trod, 2, 1), 2, nx);
+  yield {};
   // slow noise, worked out every 2 u and read between
   const slow = (f: (x: number, y: number) => number) => {
     const w = Math.ceil(nx / 4) + 2, t = new Float32Array(w * (Math.ceil(ny / 4) + 2)); for (let k = 0; k < t.length; k++) t[k] = f(F.x0 + (k % w) * 2, F.y0 + Math.floor(k / w) * 2);
     return (x: number, y: number) => { const a = (x - F.x0) / 2, b = (y - F.y0) / 2, i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, k = j * w + i; return (t[k] * (1 - u) + t[k + 1] * u) * (1 - v) + (t[k + w] * (1 - u) + t[k + w + 1] * u) * v; };
   };
   const swells = slow((x, y) => (vn(x / 14 + 40, y / 14) - 0.5) * 3), humps = slow((x, y) => vn(x / 4.6, y / 4.6 + 70)), lumps = slow((x, y) => vn(x / 5 + 9, y / 5 + 3));
-  const h = new Float32Array(N);
+  const h = new Float32Array(N), near = new Uint8Array(N); yield {};
   for (let q = 0; q < N; q++) {
+    if (q % 200_000 === 0) yield {};
+    if (F.dWear[q] < 5) near[q] = 1;
     const m = smooth(0.4, 4, d[q] * cell); if (m <= 0) continue;
     const x = F.x0 + ((q % nx) + 0.5) * cell, y = F.y0 + (Math.floor(q / nx) + 0.5) * cell, w = F.dWear[q];
     // (out in the meadow only the long swells: every short one costs corners over the whole land)
@@ -64,11 +58,16 @@ function plan(): void {
   }
   const o = new Float32Array(N);
   for (let q = nx + 1; q < N - nx - 1; q++) if (d[q]) o[q] = (h[q] * 4 + 2 * (h[q - 1] + h[q + 1] + h[q - nx] + h[q + nx]) + h[q - nx - 1] + h[q - nx + 1] + h[q + nx - 1] + h[q + nx + 1]) / 16;
-  R = { nx, ny, x0: F.x0, y0: F.y0, cell, h: o };
+  setRelief({ nx, ny, x0: F.x0, y0: F.y0, cell, h: o });
+  nearRoad = (x, z) => { const i = Math.floor((x - F.x0) / cell), j = Math.floor((z - F.y0) / cell); return i >= 0 && j >= 0 && i < nx && j < ny && near[j * nx + i] === 1; };
+  return true;
 }
 
+let nearRoad = (_x: number, _z: number): boolean => false;
+
 /** A floor's sheet cut into pieces small enough to bend; its rim follows the ground closely, so that floors side by side still meet, and a sloped road its floors. `at`: from the mesh to the land. */
-export function cutUp(g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRotationX(-Math.PI / 2)): THREE.BufferGeometry {
+export const cutUp = (g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRotationX(-Math.PI / 2)): THREE.BufferGeometry => runAll(cutUpSteps(g, at3));
+function* cutUpSteps(g: THREE.BufferGeometry, at3: THREE.Matrix4): Generator<{ text?: string }, THREE.BufferGeometry> {
   const names = Object.keys(g.attributes), at = names.map((n) => g.getAttribute(n) as THREE.BufferAttribute), P = at[names.indexOf('position')];
   const data = at.map((a) => Array.from(a.array as Float32Array)), size = at.map((a) => a.itemSize), pos = data[names.indexOf('position')];
   let count = P.count, tris = g.index ? Array.from(g.index.array) : Array.from({ length: count }, (_, i) => i);
@@ -81,7 +80,8 @@ export function cutUp(g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRot
   const need = (a: number, b: number) => {
     const l = len(a, b), edge = rim.has(key(a, b)); if (l <= (edge ? RIM : CELL_MAX)) return false; if (l > FAR_MAX) return true;
     const ax = X(a), az = Z(a), bx = X(b), bz = Z(b), ha = reliefAt(ax, az), hb = reliefAt(bx, bz);
-    for (const t of [0.25, 0.5, 0.75]) if (Math.abs(reliefAt(ax + (bx - ax) * t, az + (bz - az) * t) - ha - (hb - ha) * t) > (edge ? TRUE : SLACK)) return true;
+    const slack = edge ? TRUE : nearRoad((ax + bx) / 2, (az + bz) / 2) ? SLACK_ROAD : SLACK;
+    for (const t of [0.25, 0.5, 0.75]) if (Math.abs(reliefAt(ax + (bx - ax) * t, az + (bz - az) * t) - ha - (hb - ha) * t) > slack) return true;
     return false;
   };
   const mid = (a: number, b: number) => {
@@ -96,6 +96,7 @@ export function cutUp(g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRot
     again = false;
     const next: number[] = [];
     for (let t = 0; t < tris.length; t += 3) {
+      if (t % 30_000 === 0) yield {};
       let [a, b, c] = [tris[t], tris[t + 1], tris[t + 2]];
       if (!(cut(a, b) || cut(b, c) || cut(c, a))) { next.push(a, b, c); continue; }
       let ab = len(a, b), bc = len(b, c), ca = len(c, a);
@@ -112,19 +113,19 @@ export function cutUp(g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRot
 
 const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4(), mt = new THREE.Matrix4();
 const LIT = 0.5;   // the corners' own normals tilt half as far as the ground, since the shaders take steeper for a side; the light makes up for it (kit-render.ts, the floors' normal)
-/** A corner's normal `n` (in the land's own axes), tilted with the ground. */
-const tilt = (n: THREE.Vector3, x: number, z: number) => n.divideScalar(n.y).add(v.set((reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z)) * LIT / 0.8, 0, (reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)) * LIT / 0.8)).normalize();
-/** Bend a mesh along the ground, a corner at a time. */
-function bend(m: THREE.Mesh, floor: boolean): void {
+/** Straight up (`n`), tilted with the ground. */
+const tilt = (n: THREE.Vector3, x: number, z: number) => n.add(v.set((reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z)) * LIT / 0.8, 0, (reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)) * LIT / 0.8)).normalize();
+/** Bend a mesh along the ground, a corner at a time. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal). */
+function* bend(m: THREE.Mesh, floor: boolean): Generator<{ text?: string }> {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z) !== 0; }
   if (!any && !floor) return;
-  g = floor ? cutUp(g, m.matrixWorld) : g.clone();
+  g = floor ? yield* cutUpSteps(g, m.matrixWorld) : g.clone();
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z;
     v.y += reliefAt(x, z); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
-    if (floor && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up, x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
+    if (floor && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
   p.needsUpdate = true; g.boundingBox = null; g.boundingSphere = null;
   const old = m.geometry; m.geometry = g; for (const c of m.children) if ((c as THREE.Mesh).geometry === old) (c as THREE.Mesh).geometry = g;
@@ -132,10 +133,11 @@ function bend(m: THREE.Mesh, floor: boolean): void {
 
 /** Lay a built scene over the land's relief, a floor at a time; with the switch off, or on a land that hasn't settled, it stays level. */
 export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: number; y: number; pts?: unknown; x2?: number }[]): Generator<{ text?: string }> {
-  R = null;
+  setRelief(null); GROUND_U.grBent.value = 0;
   if (!optOn('bentground') || !settledLand()) return;
   yield { text: 'the ground\'s rise and fall' };
-  plan(); if (!R) return;
+  if (!(yield* plan())) return;
+  GROUND_U.grBent.value = 1;
   kit.updateMatrixWorld(true);
   const done = new Set<THREE.Object3D>();
   function* go(o: THREE.Object3D): Generator<{ text?: string }> {
@@ -149,7 +151,7 @@ export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: numbe
       else if (im.isInstancedMesh) { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(m.matrixWorld); mt.elements[13] += reliefAt(v.x, v.z); im.setMatrixAt(i, mt); } im.instanceMatrix.needsUpdate = true; }
       else {
         const kids = [...m.children];
-        bend(m, !!m.userData.slab || (!!floor && floor.mat !== 'water'));
+        yield* bend(m, !!m.userData.slab || (!!floor && floor.mat !== 'water'));
         for (const c of kids) if ((c as THREE.Mesh).geometry === m.geometry) done.add(c);
         if (floor) yield {};
       }

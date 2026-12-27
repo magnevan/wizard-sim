@@ -1,0 +1,12 @@
+/** The drawn ground's height over its level floors, as relief.ts last worked it out; apart from it so the ground's own code can read it. */
+export interface ReliefMap { nx: number; ny: number; x0: number; y0: number; cell: number; h: Float32Array }
+let R: ReliefMap | null = null;
+export const setRelief = (r: ReliefMap | null): void => { R = r; };
+/** How far the drawn ground lies over its level floor at (x, z), u. */
+export function reliefAt(x: number, z: number): number {
+  if (!R) return 0;
+  const fx = (x - R.x0) / R.cell - 0.5, fy = (z - R.y0) / R.cell - 0.5, i = Math.floor(fx), j = Math.floor(fy);
+  if (i < 0 || j < 0 || i >= R.nx - 1 || j >= R.ny - 1) return 0;
+  const u = fx - i, v = fy - j, q = j * R.nx + i, h = R.h;
+  return (h[q] * (1 - u) + h[q + 1] * u) * (1 - v) + (h[q + R.nx] * (1 - u) + h[q + R.nx + 1] * u) * v;
+}

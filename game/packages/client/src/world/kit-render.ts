@@ -608,7 +608,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     // so is open country's meadow: on a track's slope the low sun made its slab a pale oblong with hard edges
     // (on a settled land it leans as its own rise and fall does, never so far that the low sun misses it: that read as a pit)
     // (4.4: relief.ts tilts a bent floor's corners half as far as it slopes, so nothing here takes it for a side; the light then takes it a little over twice as steep as it is)
-    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) { vec2 st = 3.6 * grSettledAt(vTpPos.xz).xy; st /= 1.0 + 2.0 * length(st); st -= 4.4 * vTpNrm.xz / vTpNrm.y; normal = normalize((viewMatrix * vec4(-st.x, 1.0, -st.y, 0.0)).xyz); }');
+    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) { vec2 st = 3.6 * grSettledAt(vTpPos.xz).xy; st /= 1.0 + 2.0 * length(st); st -= 4.4 * grBent * vTpNrm.xz / vTpNrm.y; normal = normalize((viewMatrix * vec4(-st.x, 1.0, -st.y, 0.0)).xyz); }');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
@@ -1243,12 +1243,12 @@ function piece(it: Inst): THREE.Group | null {
       const slab = new THREE.Mesh(new THREE.BoxGeometry(W + e0 + e1, 0.6, len), floorMat(it.mat ?? 'road'));
       const at = rampSlab(L, drop, 0.6);
       slab.position.set((W + e1 - e0) / 2, (yOf(it.h) + yOf(it.low!)) / 2 + at.y - 0.005, at.z); slab.rotation.x = tilt;
-      slab.receiveShadow = true; slab.userData.slab = true; g.add(slab); splitBaked(slab);   // (slab: relief.ts bends it as a floor)
+      slab.receiveShadow = true; slab.userData.slab = true; g.add(slab); splitBaked(slab);   // (slab: relief.ts bends it as a floor, its kerbs too)
       for (const x of [hug[0] ? NaN : -0.25, hug[1] ? NaN : W + 0.25]) {
         if (Number.isNaN(x)) continue;
         const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, len), TEX.tread ?? TEX.kerb ?? MAT.kerb);
         kerb.position.set(x, (yOf(it.h) + yOf(it.low!)) / 2 - 0.02, L / 2); kerb.rotation.x = tilt;
-        kerb.castShadow = kerb.receiveShadow = true; g.add(kerb);
+        kerb.castShadow = kerb.receiveShadow = true; kerb.userData.slab = true; g.add(kerb);
       }
       rampSides(g, it, W, L);
       return g;

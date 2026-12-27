@@ -17,7 +17,8 @@ import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
-import { layOnReliefSteps, reliefAt } from '../world/relief';
+import { layOnReliefSteps } from '../world/relief';
+import { reliefAt } from '../world/relief-map';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
@@ -297,7 +298,8 @@ export class KitScene {
   heightAt(x: number, z: number): number {
     return this.levelAt(x, z) + reliefAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
   }
-  private levelAt(x: number, z: number): number {
+  /** The same without the drawn ground's rise and fall: the height the sim's floors have. */
+  levelAt(x: number, z: number): number {
     const X = Math.round(x * 4) / 4, Z = Math.round(z * 4) / 4;
     const g = this.floorGrid, floor = g ? heightIn(g, X, Z) : NaN;
     let near: THREE.Object3D[] | null = null;
@@ -310,7 +312,7 @@ export class KitScene {
     if (h === undefined) {
       this.ray.set(new THREE.Vector3(X, 500, Z), new THREE.Vector3(0, -1, 0));
       const was = rayTag('height');
-      try { h = this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN; } finally { rayTag(was); }
+      try { h = (this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN) - reliefAt(X, Z); } finally { rayTag(was); }
       if (near && !(h >= floor)) h = floor;   // the floor over the piece there, or no piece under the ray
       if (this.heights.size > 200_000) this.heights.clear();
       this.heights.set(k, h);

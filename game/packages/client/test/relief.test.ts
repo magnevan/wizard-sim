@@ -1,7 +1,8 @@
 /** The bent ground (world/relief.ts): a floor cut into finer pieces still covers what it covered, with no corner left in the middle of a neighbour's edge (a crack once it bends). */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cutUp, reliefAt } from '../src/world/relief';
+import { cutUp } from '../src/world/relief';
+import { reliefAt } from '../src/world/relief-map';
 
 describe('the bent ground', () => {
   const shape = new THREE.Shape([[0, 0], [70, 0], [70, 22], [31, 22], [31, 48], [0, 40]].map(([x, y]) => new THREE.Vector2(x, y)));

@@ -136,6 +136,18 @@ export const TAKES = {
   'shade-swing': [1.08, 0.81, 0.87, 1.24],
   'shade-windup': [0.88, 0.93, 1.08, 1.05, 1.07],
   'town-lamp-catch': [0.88, 1.08, 1.03],
+  'shore-lap': [0.7, 0.97, 0.77, 0.73, 1.73, 1.1],
+  'shore-plop': [1.63, 0.86, 0.52, 0.99],
+  'work-axe': [0.93, 1.4, 1.04, 0.93, 0.91, 0.93, 0.86],
+  'work-club': [1.07, 1.01, 1.06, 0.86],
+  'work-dig': [0.89, 1.2, 0.92, 0.74, 1.18, 1.08],
+  'work-door': [0.94, 1.06, 1.1, 0.9],
+  'work-jar': [0.93, 1.19, 1.18, 0.7],
+  'work-pick': [0.83, 1.25, 0.71, 1.37, 0.84],
+  'oldwood-bird': [0.69, 1.37, 0.91, 1.03],
+  'oldwood-drop': [0.74, 0.9, 1.28, 0.96, 1.09, 1.02],
+  'oldwood-small': [0.97, 1.18, 0.88, 0.97],
+  'oldwood-trunk': [0.94, 0.8, 1.42, 0.84],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

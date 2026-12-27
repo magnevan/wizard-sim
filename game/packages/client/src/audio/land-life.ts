@@ -28,10 +28,10 @@ export type Country = 'old wood';
 const HEARD: Record<'meadow' | 'wood' | 'old' | 'snow' | 'night' | 'oldNight', readonly (readonly [LandSound, number])[]> = {
   meadow: [['songbird', 6], ['insect', 2], ['leaves', 1]],
   wood: [['songbird', 3], ['leaves', 3], ['woodpecker', 2], ['pigeon', 1.5], ['bough', 1.5], ['jay', 1]],
-  old: [['oldTrunk', 3], ['oldDrop', 4], ['oldBird', 3], ['oldSmall', 1.5], ['leaves', 1]],
+  old: [['oldTrunk', 3], ['oldDrop', 4], ['woodpecker', 1], ['pigeon', 2], ['oldSmall', 1.5], ['leaves', 1]],
   snow: [['bough', 2], ['jay', 1], ['songbird', 1]],
   night: [['cricket', 4], ['owl', 3], ['leaves', 2], ['fox', 0.5]],
-  oldNight: [['oldTrunk', 3], ['oldDrop', 3], ['owl', 3], ['oldSmall', 1.5]],
+  oldNight: [['oldTrunk', 3], ['oldDrop', 3], ['oldBird', 3], ['oldSmall', 1.5]],
 };
 
 export class LandLife {

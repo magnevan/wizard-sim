@@ -594,7 +594,7 @@ export class SoundDirector {
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back);
-    for (const { x, y, make, group = 'piece' } of this.road.step(w, 1 / 60, this.mine.indexOf(1))) this.ask(group, x, y, make, 1, false, 'road', group === 'piece' ? TIER.near : TIER.back);
+    for (const { x, y, make, group = 'piece' } of this.road.step(w, 1 / 60, this.mine.indexOf(1))) this.ask(group, x, y, make, 1, false, 'road', group === 'piece' ? TIER.near : TIER.back, group === 'piece');
     for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
       if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);
       const yours = aimed !== undefined && this.isMine(aimed);

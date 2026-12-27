@@ -23,7 +23,7 @@ export const behindBank = ({ walk, level, fields, W }, k) => !!walk[k] && !field
 /**
  * Lays it into `objects` and says how many pieces it took. Of the scene, by cells (`W` + 1 to a row, `G` u each, their
  * places `X`, `Y`): which are walked on, their kind, level and height in m (`high`), and those beside a ramp (`sided`): 1
- * where its own side shows, 2 at its low end; 3 is ground closed behind a bank, too narrow for a boulder or a log. 2 and 3 always get some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
+ * where its own side shows, 2 at its low end; 3 is ground closed behind a bank, too narrow for a boulder or a log; 4 a ramp's low end where boulders lie, or bushes on both sides look like gateposts. 2 to 4 always get some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
  */
 export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear, wave, seed }, objects) {
   const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/hem`)), laid = grid(), row = W + 1;
@@ -32,7 +32,7 @@ export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear
   for (let k = 0; k < walk.length; k++) if (walk[k]) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
     const o = k + a + b * row;
     if (walk[o] || sided[o] === 1 || kind[o] === 'W' || level[o] !== level[k]) continue;
-    const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll(), tall = sided[o] === 3, big = !tall && dice < HEM.stone + HEM.log;
+    const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll() * (sided[o] === 4 ? HEM.stone : 1), tall = sided[o] === 3, big = !tall && dice < HEM.stone + HEM.log;
     // (a log lies along the line, so only where that runs straight)
     const straight = [-2, -1, 1, 2].every((q) => { const m = k + q * b + q * a * row; return walk[m] && !walk[m + a + b * row] && level[m] === level[k]; });
     const off = big && (dice < HEM.stone || straight) ? HEM.big : tall ? TALL.in : HEM.in, x = X(k) + a * off + jx, y = Y(k) + b * off + jy;

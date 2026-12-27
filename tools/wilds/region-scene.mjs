@@ -294,7 +294,7 @@ for (let k = 0; k < N; k++) {
 // the flat floor of a bridge, and the water beside it kept clear
 for (const d of decks) for (let k = 0; k < N; k++) { const u = Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y), v = Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x); if (u <= d.half * 2 + 8 && v <= 16) { level[k] = d.e.level[d.i]; if (v <= 4.1) walk[k] = 1; } }
 const lanes = hubs.flatMap((h) => h.own.ways.map((l) => evenly(l, 2)).map((l) => ({ h, l }))), fields = [];
-/** Ramps, on the roads and off them; and closed ground (hem.mjs): beside a ramp 1 where its own side shows, 2 at its low end; 3 behind a bank. */
+/** Ramps, on the roads and off them; and closed ground (hem.mjs): beside a ramp 1 where its own side shows, 2 and 4 at its low end, a side each; 3 behind a bank. */
 const flights = [], sided = new Uint8Array(N), strips = new Map();
 function flight(r, n, what) {
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2), road = !!r.e, strip = [];
@@ -307,7 +307,7 @@ function flight(r, n, what) {
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? top : low; wet[k] = 0; fields[k] = 1;
     if (v > 7) continue; // (past the ramp's own sides the ground is open or closed as it was)
-    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9) { sided[k] = u < LEN * 0.6 ? 1 : 2; strip.push(k); } } else kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
+    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9) { sided[k] = u < LEN * 0.6 ? 1 : (across > 0) === (n % 2 === 0) ? 4 : 2; strip.push(k); } } else kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
     // (a road that turns off right behind its ramp stays open)
     walk[k] = 'RGC'.includes(kind[k]) || (road && roadD[k] < 3 && (u <= -2 || u > LEN + 2)) ? 1 : 0;
   }

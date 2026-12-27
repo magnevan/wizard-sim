@@ -10,11 +10,12 @@ topic: 3D view
 - **A step has to look like one,** because nobody can walk up it. The first version followed the painting closely: the ground's own material rolled over the edge. A look review took it for a slope you could walk up. The dark face says no at a glance, and the rest follows the painting.
 - **Few and big, not many and small.** Painted rocks laid at the old places still read as a spilled wall: the eye saw the even row, not the stones. Gaps are what makes an outcrop, and one way for all the beds to lie (`BEDS`, the way the slate ribs lie too) is what makes them one mountain.
 - **Clear of loose ends** (`CROP.clear`): a bed beside a ramp would stand in its way up without stopping anybody.
+- **Blocks over the join with a cliff** (`CROP.pile`): a cliff's rock ends ragged, and the thin earth face beside it left a gap with a chunk hanging over it. The grey blocks used to hide that.
 - **Kept close to the face** (`CROP.out`, `LAY.thin`): bodies walk up to the step's foot, and a bed reaching out there had a wizard standing in it. A bed that lies across its step is therefore short.
 - **No grass hanging over the brim on the pass.** The straw turf is short, and the hanging blades of the meadows read as a saw's teeth in it.
 - **Shapes in a file of their own, one sheet, merged by tile.** `tools/kit/fit_rocks.py` writes eight light models to `rocks.json` and their pictures to `textures/rocks.png`, all toned to one middle colour, as they came from two sheets painted apart. A wide land has thousands of them, so `world/kit-rocks.ts` lays them into two meshes (beds and blocks) for each 48 u of land, as the raw stones were. As pieces of the kit each would be an instance to cull and sort. The file is fetched only where the land needs it.
 - **A bed's underside goes down into the ground** (`fit_rocks.py`): the painted slabs are lifted at one end, and hovered over their own shadow.
 - **Snow at a step's foot** (`landScarps`) now lies only where the noise and the height already give snow. It used to run along the whole foot, which hid the join of the grey face and would have hidden the earth.
-- **Triangles** on the wide pass land it was tried on: 1.8 million of rock against 3.5 million, but 3.0 million of banks against 0.4 million. In view that comes to a little under a tenth fewer than before, with the same number of draw calls.
+- **Triangles** on the wide pass land it was tried on: 1.8 million of rock against 3.5 million, but 3.0 million of banks against 0.4 million. In view that comes to a little under a tenth fewer than before, with a few more draw calls.
 
 **Not done.** The chalk hills keep their bare scarps, which their painting has. The pass's cliffs still have their dark rock.

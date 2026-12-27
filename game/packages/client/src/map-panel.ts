@@ -4,8 +4,8 @@
  *
  * Two kinds of picture, both covering the room exactly, centred on the sim's origin, so a click maps to sim u from the room's size:
  * a prepared one (public/maps/<room id>.webp, tools/kit/map_image.py), or, on the roads through generated land, one drawn here from
- * the land itself (land-map.ts), with the stops marked and named. Offline a click sends the party there (the same restart at a point
- * as the F9 pins' Go, a testing aid). On a road that would undo the walk so far, so there it takes Shift.
+ * the land itself (land-map.ts), with the stops marked and named. Offline a click sends the party there (a restart at a point,
+ * sim arrive.ts hereCheckpoint, a testing aid). On a road that would undo the walk so far, so there it takes Shift.
  * Fog of war is a later step (#338).
  */
 import type { World } from '@wizard-sim/sim';

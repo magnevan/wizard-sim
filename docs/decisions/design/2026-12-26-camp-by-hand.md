@@ -17,7 +17,7 @@ topic: Maps and content
 *(Claude's, to be tried:)*
 - The menu has the main actions only. A section for optional ones comes with the first of them.
 - Whoever comes tonight picks a side with a way to the camp, and a road's side far oftener than another, so that a trap across the road is a good guess and never a certain one.
-- A bell hears a few steps round it, a snare has to be stepped in, and a watch sees them from every side but only so far. With all of them missed they are nearly at the beds, and with nothing set at all they stand round you.
+- A bell hears a few steps round it (since 2026-12-27 it is [a cord drawn between two points](2026-12-27-bells-are-drawn-like-walls.md), and rings when it is crossed), a snare has to be stepped in, and a watch sees them from every side but only so far. With all of them missed they are nearly at the beds, and with nothing set at all they stand round you.
 - The night starts once everybody has said they are ready, and walking off gets you up again.
 
 **Why.** The user, 2026-12-26, after playing [the first version](2026-12-26-camp-anywhere.md): "I think when you press C, you should get a preview and pick a place to put it", "The idea is that the player should be able to place traps in intelligent ways themselves", "Most of the explanatory text is bad", "In my head it would be more like a zoomed in view where you show a cozy scene of the wizards sitting my the fire. And there's a menu on the side where you can pick out actions", "There isn't actually supposed to be a max count of runes in the game btw" and "in the morning the fire should be burnt out".

@@ -1,7 +1,9 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
-import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
+import { putAura } from '../src/auras';
 import { wayTo } from '../src/nav';
+import { BIND, bindingSlots } from '../src/structures';
 import { TRIP } from '../src/trip';
 import { dealt } from '../src/trip-stops';
 import { foes as everybody, room as roomOf } from './trip-walk';
@@ -42,7 +44,15 @@ const settle = (w: World, s: number): void => { if (!w.night!.sit[s]) say(w, s);
 const does = (w: World, s: number, what: number): void => { settle(w, s); say(w, s, what); };
 const sleep = (w: World, seats = 2): void => { for (let s = 0; s < seats; s++) { settle(w, s); say(w, s, CAMP_SAY.sleep); } go(w, T(NIGHT.falls + NIGHT.black) + 3); };
 /** Something put down by hand in the pools, wherever: for what a night does with it. */
-const lay = (w: World, k: number, what: number, m: Spot): void => { const n = w.night!; n.trap[k] = what; n.trapAt[k * 2] = m.x; n.trapAt[k * 2 + 1] = m.y; };
+const lay = (w: World, k: number, what: number, m: Spot): void => {
+  const n = w.night!, f = nightFire(w) ?? { x: m.x + 1, y: m.y }, dx = m.x - f.x, dy = m.y - f.y, l = Math.hypot(dx, dy), half = what === HOLD.bell ? NIGHT.longest / 2 : 0;
+  n.trap[k] = what; n.trapAt[k * 2] = m.x; n.trapAt[k * 2 + 1] = m.y; n.trapHalf[k * 2] = (dy / l) * half; n.trapHalf[k * 2 + 1] = (-dx / l) * half; // (a cord as long as they come, across the way to the fire)
+};
+/** Seat s presses at one place and lets go at another, each `x, y` u from themselves. */
+const draw = (w: World, s: number, from: [number, number], to: [number, number], end: number = 0): void => {
+  const aim = ([x, y]: [number, number]) => ({ aimX: Math.round(x / AIM_UNIT), aimY: Math.round(y / AIM_UNIT) });
+  go(w, 2, { [s]: aim(from) }); go(w, 2, { [s]: { ...aim(from), buttons: BTN.force } }); go(w, 5, { [s]: { ...aim(to), buttons: BTN.force } }); go(w, 1, { [s]: { ...aim(to), buttons: end } }); go(w, 1, { [s]: aim(to) });
+};
 const nearest = (w: World): number => Math.min(...foes(w).map((i) => off(w, i, nightFire(w)!)));
 const kill = (w: World): void => { for (const i of foes(w)) w.bodies.hp[i] = 0; };
 const DAWN = T(NIGHT.calm + NIGHT.falls + NIGHT.black) + 5;
@@ -183,6 +193,31 @@ describe('the evening', () => {
   });
 });
 
+describe('a cord of bells', () => {
+  const ends = (w: World, k: number): number[] => { const m = trapAt(w, k)!; return [m.x - m.hx - w.bodies.x[0], m.y - m.hy - w.bodies.y[0], m.x + m.hx - w.bodies.x[0], m.y + m.hy - w.bodies.y[0]]; };
+  const near = (a: number[], b: number[]): void => { a.forEach((v, q) => expect(v).toBeCloseTo(b[q], 1)); };
+  const ready = (): World => { const w = camp(1), f = nightFire(w)!; w.bodies.x[0] = f.x; w.bodies.y[0] = f.y + 4; go(w, T(0.4)); say(w, 0, CAMP_SAY.bell); return w; };
+
+  it('runs from where you press to where you let go, no longer than it is, and a click sets a short one', () => {
+    let w = ready();
+    draw(w, 0, [-3, 4], [3, 5]); near(ends(w, 0), [-3, 4, 3, 5]);
+    // (whichever way there is room for it)
+    for (const [a, b] of [[[-6, 5], [6, 5]], [[-6, 3], [6, 3]], [[6, 2], [-5, 5]]] as [[number, number], [number, number]][]) { w = ready(); draw(w, 0, a, b); if (trapAt(w, 0)) break; }
+    expect(Math.hypot(trapAt(w, 0)!.hx, trapAt(w, 0)!.hy) * 2).toBeCloseTo(NIGHT.longest, 1);
+    w = ready(); click(w, 0, 0, 4); expect(ends(w, 0).map(Math.abs).map((v) => +v.toFixed(1))).toEqual([NIGHT.cord / 2, 4, NIGHT.cord / 2, 4]);
+  });
+
+  it('is not set through the fire or a bed of bells, and the other button lets go of it', () => {
+    const w = ready(), bells = packHas(w, 'bell');
+    draw(w, 0, [-1, 4], [0, -7]);
+    expect([trapAt(w, 0), w.night!.hold[0], w.night!.drag[0]]).toEqual([undefined, HOLD.bell, 0]);
+    draw(w, 0, [-3, 4], [3, 4], BTN.force | BTN.clear);
+    expect([trapAt(w, 0), w.night!.hold[0], w.night!.drag[0], packHas(w, 'bell')]).toEqual([undefined, HOLD.none, 0, bells]);
+    say(w, 0, CAMP_SAY.bell); draw(w, 0, [-3, 4], [3, 4]); say(w, 0, CAMP_SAY.bell); draw(w, 0, [0, 2], [0, 6]);
+    expect([trapAt(w, 0)?.bell, trapAt(w, 1)]).toEqual([true, undefined]);
+  });
+});
+
 describe('the night', () => {
   for (const road of ROADS) it(`${road}: everybody who comes has room of their own and can get to the party, whatever was set`, () => {
     for (let seed = 1; seed < 6; seed++) {
@@ -224,6 +259,33 @@ describe('the night', () => {
     for (const k of i) { w.bodies.x[k] = m.x; w.bodies.y[k] = m.y; w.bodies.root[k] = 0; }
     w.night!.sprung.fill(0); go(w, 1);
     expect([i.filter((k) => w.bodies.root[k] > 0).length, w.night!.sprung[0]]).toEqual([NIGHT.holds, NIGHT.holds]);
+  });
+
+  it('lets you wake and look round when a bell or the watch wakes you, unless you strike first', () => {
+    const still = T(NIGHT.rings + NIGHT.stirs + NIGHT.startles);
+    const night = (set: (w: World, f: Spot) => void): World => { const w = camp(); set(w, nightFire(w)!); sleep(w); return w; };
+    const all = (w: World): number[] => foes(w).flatMap((i) => [w.bodies.x[i], w.bodies.y[i]]), moved = (a: number[], b: number[]): number => Math.max(...a.map((v, q) => Math.abs(v - b[q])));
+    const bells = (w: World, f: Spot): void => { for (let k = 0; k < TRAPS; k++) lay(w, k, HOLD.bell, { x: f.x + Math.cos(k * Math.PI / 3) * 12, y: f.y + Math.sin(k * Math.PI / 3) * 12 }); };
+    for (const set of [bells, (w: World): void => does(w, 0, CAMP_SAY.watch)]) {
+      const w = night(set), was = all(w);
+      expect(w.night!.dark[0]).toBe(1);
+      go(w, still - w.night!.state[NS.t] - 1); expect([w.night!.dark[0], moved(was, all(w)) < 0.5]).toEqual([0, true]);
+      go(w, T(1.5)); expect(moved(was, all(w))).toBeGreaterThan(2);
+    }
+    const w = night(bells), was = all(w); go(w, 5); w.bodies.hp[foes(w)[0]] -= 5; go(w, T(1.5)); expect(moved(was, all(w))).toBeGreaterThan(2);
+    const x = night(bells), rest = all(x).slice(2); go(x, 5); x.bodies.hp[foes(x)[0]] = 0; go(x, T(1.5)); expect(moved(rest, all(x))).toBeGreaterThan(2);
+    const unheard = night((x, f) => lay(x, 0, HOLD.snare, { x: f.x + 0.5, y: f.y - 5 })), from = all(unheard); go(unheard, T(1.5)); expect(moved(from, all(unheard))).toBeGreaterThan(2);
+  });
+
+  it('leaves nothing of last night\'s magic on you in the morning, and every Binding free', () => {
+    const w = camp(1), s = w.seats;
+    does(w, 0, CAMP_SAY.watch); sleep(w, 1);
+    putAura(w, 0, 0, new Uint8Array(N_EL).fill(1, 7, 8), T(60)); s.ward[0] = WARD.ward; s.wardHp[0] = 50; s.wardBy[0] = 0; s.motes[0] = 3; go(w, 1); s.bindCool[1] = T(20);
+    expect([s.aura[0] > 0, s.ward[0]]).toEqual([true, WARD.ward]);
+    for (let q = 0; q < 6 && nightPhase(w) !== NIGHT_PHASE.morning; q++) { kill(w); go(w, DAWN); }
+    expect(nightPhase(w)).toBe(NIGHT_PHASE.morning);
+    expect([s.aura[0], s.ward[0], s.motes[0], bindingSlots(w, 0).every(([kind]) => kind === BIND.free)]).toEqual([0, WARD.none, 0, true]);
+    for (let e = 1; e <= N_EL; e++) expect(s.runes[e - 1]).toBeCloseTo(runeMax(w, 0, e), 1);
   });
 
   it('is won, and a morning comes with a rune and a meal until you fall, and a fire burnt out', () => {

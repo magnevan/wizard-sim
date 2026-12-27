@@ -869,6 +869,18 @@
     {"id": "folk-hush-2", "src": "made/folk-hush-2.ogg"},
     {"id": "folk-hush-3", "src": "made/folk-hush-3.ogg"},
     {"id": "folk-talk-1", "src": "made/folk-talk-1.ogg"},
-    {"id": "folk-talk-2", "src": "made/folk-talk-2.ogg"}
+    {"id": "folk-talk-2", "src": "made/folk-talk-2.ogg"},
+    {"id": "captive-call-4", "src": "made/captive-call-4.ogg"},
+    {"id": "captive-call-5", "src": "made/captive-call-5.ogg"},
+    {"id": "captive-call-6", "src": "made/captive-call-6.ogg"},
+    {"id": "folk-greet-2", "src": "made/folk-greet-2.ogg"},
+    {"id": "folk-greet-3", "src": "made/folk-greet-3.ogg"},
+    {"id": "folk-greet-4", "src": "made/folk-greet-4.ogg"},
+    {"id": "folk-greet-5", "src": "made/folk-greet-5.ogg"},
+    {"id": "folk-greet-6", "src": "made/folk-greet-6.ogg"},
+    {"id": "folk-talk-3", "src": "made/folk-talk-3.ogg"},
+    {"id": "folk-talk-4", "src": "made/folk-talk-4.ogg"},
+    {"id": "folk-talk-5", "src": "made/folk-talk-5.ogg"},
+    {"id": "folk-talk-6", "src": "made/folk-talk-6.ogg"}
   ]
 }

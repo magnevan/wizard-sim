@@ -161,7 +161,6 @@ export const TAKES = {
   'pass-stone': [1.1, 0.92, 0.86, 1.34, 1.01, 0.77],
   'bone-crouch': [1.02, 0.87, 1.0, 1.11],
   'bone-land': [0.76, 0.82, 1.44, 0.98],
-  'captive-call': [0.93, 1.13, 0.94],
   'captive-free': [0.96, 1.04],
   'dead-fall': [1.08, 0.97, 0.95],
   'sledge-start': [1.12, 1.03, 0.85],
@@ -181,7 +180,9 @@ export const TAKES = {
   'farm-door': [1.02, 1.13, 0.85],
   'farm-door-shut': [1.2, 0.8],
   'folk-hush': [0.93, 1.28, 0.79],
-  'folk-talk': [0.99, 1.01],
+  'captive-call': [1.03, 1.26, 1.04, 0.96, 0.86, 0.85],
+  'folk-greet': [1.18, 0.97, 1.17, 0.87, 0.65, 1.15],
+  'folk-talk': [0.77, 0.78, 1.27, 1.0, 1.08, 1.09],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

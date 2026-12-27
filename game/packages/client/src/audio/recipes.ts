@@ -426,7 +426,7 @@ export const composeSledge = (what: 'start' | 'stop', rand: Rand = Math.random):
 /** Its runners on the road, from anywhere in one of two recordings. */
 export const composeSledgeDrag = (rand: Rand = Math.random): Plan => held('sledge', [`sledge-loop-${rand() < 0.5 ? 1 : 2}`, 0.2, 0.97 + 0.06 * rand(), rand()]);
 /** Whoever lies on it, calling through a gag, and freed. */
-export const composeCaptive = (what: 'call' | 'free', rand: Rand = Math.random): Plan => said(`captive:${what}`, what === 'call' ? ['captive-call', 3, 0.2] : ['captive-free', 2, 0.18], rand);
+export const composeCaptive = (what: 'call' | 'free', rand: Rand = Math.random): Plan => said(`captive:${what}`, what === 'call' ? ['captive-call', 6, 0.18] : ['captive-free', 2, 0.18], rand);
 /** The dead a necromancer held up, all falling apart with him. */
 export const composeDeadFall = (rand: Rand = Math.random): Plan => said('dead:fall', ['dead-fall', 3, 0.72], rand);
 /** A skeleton that leaps: drawing itself together, and coming down. */
@@ -439,7 +439,7 @@ export const composeStoneDoors = (rand: Rand = Math.random): Plan => said('gate:
 export const composeCoffer = (rand: Rand = Math.random): Plan => said('gate:coffer', ['coffer-open', 3, 0.43], rand);
 /** People about their day: what their hands are at, two who talk, a word to you, a breath held, and their doors. */
 const FOLK_SOUNDS = {
-  bucket: ['chore-bucket', 5, 0.19], basket: ['chore-basket', 4, 0.17], barrel: ['chore-barrel', 3, 0.15], graves: ['chore-graves', 3, 0.3], talk: ['folk-talk', 2, 0.06], greet: ['folk-greet', 1, 0.17],
+  bucket: ['chore-bucket', 5, 0.19], basket: ['chore-basket', 4, 0.17], barrel: ['chore-barrel', 3, 0.15], graves: ['chore-graves', 3, 0.3], talk: ['folk-talk', 6, 0.08], greet: ['folk-greet', 6, 0.14],
   hush: ['folk-hush', 3, 0.19], 'door-open': ['farm-door', 3, 0.24], 'door-shut': ['farm-door-shut', 2, 0.28],
 } as const satisfies Record<string, Takes>;
 export type FolkSound = keyof typeof FOLK_SOUNDS;

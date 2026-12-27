@@ -165,7 +165,7 @@ export function parseStatusPaths(porcelain) {
 }
 
 /**
- * Whether a changed file makes a build old. Paving layouts don't: a dev server writes them again by itself when F9 or the map
+ * Whether a changed file makes a build old. Paving layouts don't: a dev server writes them again by itself when the map
  * editor opens (issue 913), and they are only drawn, so they can't keep two players apart.
  */
 export const agesBuild = (path) => !path.startsWith('game/content/generated/layouts/');

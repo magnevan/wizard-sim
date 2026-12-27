@@ -1,4 +1,4 @@
-// "Play with a friend" (f in the servers tool): the player's own dev server, with the game master and the F9 pins, and
+// "Play with a friend" (f in the servers tool): the player's own dev server, with the game master, and
 // beside it a built copy for the friend, which downloads far less. Both come from one checkout, and the dev server is told
 // the friend's address, so the invite link copied in the lobby is the one to send. why: code/2026-12-26-play-with-a-friend
 import { execFile } from 'node:child_process';

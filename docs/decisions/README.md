@@ -324,6 +324,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [F9 reports a problem, everywhere, and nothing else does](design/2026-12-27-one-way-to-report.md)
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
 - 2026-12-26 · [A rune can be moved onto T](design/2026-12-26-runes-can-move-to-t.md)

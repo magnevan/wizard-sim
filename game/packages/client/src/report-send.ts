@@ -22,6 +22,8 @@ const SEND_MS = 180_000;
 export interface About {
   where: { name: string; id: string };
   checkpoint?: string;
+  /** The middle of the local party (sim u); not every report has it. */
+  at?: [number, number];
   /** The Stats panel's rows. */
   rows: [string, string][];
   /** The machine: browser, graphics, window, a line each. */
@@ -74,12 +76,20 @@ function legText(l: LegFile): string[] {
   ];
 }
 
+/** Where the party stood, and the address that starts the room there (sim arrive.ts hereCheckpoint). */
+export function standing(a: About): string | null {
+  if (!a.at) return null;
+  const [x, y] = a.at.map((v) => Math.round(v * 10) / 10);
+  return `${x}, ${y} (to start there: ?at=here:${x},${y}#${a.where.id})`;
+}
+
 /** The report in words: what the player is shown, and what a reader opens first. */
 export function reportText(r: ReportFile): string {
   const a = r.about;
   return [
     `# Wizard Sim report ${r.id}`, '', r.note || '(no note)', '',
     `Where: ${a.where.name} (#${a.where.id})${a.checkpoint ? `, checkpoint ${a.checkpoint}` : ''}`,
+    ...(a.at ? [`Standing at: ${standing(a)}`] : []),
     `Made: ${r.made}`,
     `Build: commit ${r.commit}, sim ${r.sim}`,
     ...a.machine, '',

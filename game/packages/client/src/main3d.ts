@@ -25,7 +25,7 @@ import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
 import { KeyboardMouse } from './input';
 import { MapPanel, type MapWizard } from './map-panel';
-import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
+import { InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved } from './tune-io';
@@ -46,7 +46,7 @@ import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/d
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
 import { fetchLand, rollLand } from './lands';
-import { ANY_WIDE, isLand, rolls } from './scenario-list';
+import { ANY_WIDE, rolls } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
@@ -360,16 +360,14 @@ async function boot(): Promise<void> {
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   const report = headless ? null : new ReportSlot({
     about: () => ({
-      where: { name: scenario.name, id: scenario.id }, checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
+      where: { name: scenario.name, id: scenario.id }, at: partyMid(), checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
       machine: [...aboutLoad().slice(1), `Window: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, drawn at ${view.canvas.width} x ${view.canvas.height}`],
       load: stats.info().load?.(),
     }),
     log: () => log!.file(),
     shot: () => shotCanvas(),
     onToggle: () => { keyboard.release(); pads.resync(); },
-  }, (code) => code === 'F8' || (code === 'F9' && !pinsHere()));
-  /** Is F9 the pins' here, and not the report's? A generated land has no scene in the map editor to keep them in; a panel already open keeps its key. */
-  const pinsHere = (): boolean => !!pins && (pins.open || !isLand(world.def.id));
+  });
   /** The 3D view, no panels, at most 1280 px wide: rendered and read in one task, so the drawing buffer is still there. */
   const shotCanvas = (): HTMLCanvasElement => {
     view.render();
@@ -384,15 +382,6 @@ async function boot(): Promise<void> {
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
     return n ? [x / n, y / n] : [0, 0];
   };
-  // F9 on the dev server, which keeps them: review pins where you stand (pins.ts); before the menu, so its boxes keep Esc
-  const pins = headless || !import.meta.env.DEV ? null : new PinsSlot({
-    room: () => ({ id: world.def.id, w: world.def.w, h: world.def.h }),
-    party: () => partyMid(),
-    toScreen: (x, y) => view.camera.worldToScreen(x, y),
-    shot: async () => shotCanvas().toDataURL('image/jpeg', 0.82),
-    go: (x, y) => switchScenario(scenario, hereCheckpoint(x, y), partyOf(world)),
-    canPause: () => !onlinePlay(),
-  }, () => { keyboard.release(); pads.resync(); });
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first
   const mapView = headless ? null : new MapPanel({
@@ -428,7 +417,7 @@ async function boot(): Promise<void> {
   const campBusy = (): boolean => { const n = world.night, s = net?.state === 'playing' ? net.seat : 0; return !!n && (n.hold[s] > 0 || (n.sit[s] > 0 && nightPhase(world) === NIGHT_PHASE.lit)); };
   if (!headless) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
-    if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open || pins?.open) return;
+    if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open) return;
     if (e.code === 'KeyI') packs.toggle();
     else if (e.code === 'KeyX') packs.talk();
     else if (e.code === 'Escape' && packs.shut()) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -461,7 +450,7 @@ async function boot(): Promise<void> {
   view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
   view.hud.paint.blocked = view.hud.rest.blocked = () => !!menu?.open || !!report?.open || tune.covering;
-  tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open || !!pins?.open;
+  tune.above = () => !!menu?.open || !!report?.open || !!mapView?.open;
   const menuAsk = opt('menu');
   const menuSection = MENU_SECTIONS.find((x) => x.toLowerCase() === (menuAsk ?? '').toLowerCase());
   if (menuAsk) menu.show(menuSection ?? 'Resume');
@@ -557,7 +546,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || pins?.holding || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
+    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
@@ -576,7 +565,6 @@ async function boot(): Promise<void> {
     prof.end();
     try {
       prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
-      pins?.frame();
       mapView?.frame();
       guideFrame();
       prof.begin('help'); help?.frame(now); prof.end();

@@ -7,8 +7,8 @@ export interface TalkRow { id: string; who: string; text: string }
 /** What every page's panel shows. `gm`: Claude is waiting for news, thinking, or not there. */
 export interface GmBoard { gm: 'listening' | 'thinking' | 'away'; moves: MoveRow[]; talk: TalkRow[] }
 
-/** What can be asked for beyond the look: how a fight unfolded, who waits ahead, what each player has. */
-export const QUESTIONS = ['fight', 'foes', 'players'] as const;
+/** What can be asked for beyond the look: how a fight unfolded, who waits ahead, what each player has, the game's numbers. */
+export const QUESTIONS = ['fight', 'foes', 'players', 'knobs'] as const;
 export type Question = (typeof QUESTIONS)[number];
 
 /** Page to server. */
@@ -20,11 +20,12 @@ export interface FromPage {
   'gm:met': { id: string };
   'gm:message': { seat: number; text: string };
   'gm:verdict': { id: string; good: boolean; note: string };
-  'gm:answer': { n: number; ok: boolean; text: string; says?: string };
+  /** `met`: the players may read of the move at once. */
+  'gm:answer': { n: number; ok: boolean; text: string; says?: string; met?: boolean };
 }
 /** Server to page. */
 export interface ToPage {
   'gm:board': GmBoard;
-  /** `look`: the trip as text. `move`: these words, for this reason. The rest are asked about a stop, or about no one in particular. */
+  /** `look`: the trip as text. `move`: these words, for this reason. The rest are asked about a stop, `knobs` about words to look for, or about nothing in particular. */
   'gm:ask': { n: number; id: string; what: 'look' | 'move' | Question; words: string[]; why: string };
 }

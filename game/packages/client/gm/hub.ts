@@ -123,7 +123,7 @@ export class GmHub {
   }
   async look(gone = (): boolean => false): Promise<string> { this.heard = this.now(); this.show(); return this.read(gone); }
 
-  /** One of the QUESTIONS, about a stop or not. Logged: what is asked for often belongs in the news. */
+  /** One of the QUESTIONS, about a stop, words to look for, or nothing. Logged: what is asked for often belongs in the news. */
   async question(what: Question, about: string): Promise<{ ok: boolean; text: string }> {
     this.heard = this.now();
     this.log({ kind: 'asked', what, about });
@@ -153,7 +153,7 @@ export class GmHub {
     this.heard = this.now();
     if (!why.trim()) return { ok: false, text: 'Say why: --why "...". The players judge the move by it, and later maps learn from it.' };
     const id = this.id(), a = await this.ask('move', words, why, id);
-    if (a.ok) this.moves = [...this.moves, { id, says: a.says ?? words.join(' '), why: why.trim(), met: false }].slice(-KEEP_ROWS);
+    if (a.ok) this.moves = [...this.moves, { id, says: a.says ?? words.join(' '), why: why.trim(), met: !!a.met }].slice(-KEEP_ROWS);
     if (words.length) this.log({ kind: a.ok ? 'move' : 'refused', id, move: words.join(' '), why, ...(a.ok ? { says: a.says } : { text: a.text }) });
     this.show();
     return { ok: a.ok, text: a.text };
@@ -171,21 +171,21 @@ export class GmHub {
     // (the header is one no other site's page can send without the server's leave)
     if (req.headers['x-gm'] !== '1' || !onThisMachine(req.socket.remoteAddress)) return end(403, 'This is for scripts/gm.mjs.\n');
     if (req.method === 'GET' && url.pathname === '/look') return end(200, await this.look(() => res.destroyed));
-    const asks = /^\/(\w+)(?:\/([\w-]*))?$/.exec(url.pathname), what = QUESTIONS.find((q) => q === asks?.[1]);
-    if (req.method === 'GET' && what) { const a = await this.question(what, asks![2] ?? ''); return end(a.ok ? 200 : 409, `${a.text}\n`); }
+    const asks = /^\/(\w+)(?:\/([^/]*))?$/.exec(url.pathname), what = QUESTIONS.find((q) => q === asks?.[1]);
+    if (req.method === 'GET' && what) { const a = await this.question(what, decodeURIComponent(asks![2] ?? '')); return end(a.ok ? 200 : 409, `${a.text}\n`); }
     const waits = /^\/wait\/(\d+)$/.exec(url.pathname);
     if (req.method === 'GET' && waits) {
       const s = Number(waits[1]);
       return end(200, await this.wait(1000 * Math.min(3600, Math.max(1, s || 540)), (stop) => res.on('close', stop)));
     }
-    if (req.method !== 'POST') return end(404, 'look, wait, fight, foes, players, move or say.\n');
+    if (req.method !== 'POST') return end(404, 'look, wait, fight, foes, players, knobs, move or say.\n');
     let body = '';
     for await (const c of req) { body += c; if (body.length > 1e4) return end(413, 'Too long.\n'); }
     let d: { words?: unknown; why?: unknown; text?: unknown };
     try { d = JSON.parse(body); } catch { return end(400, 'Not JSON.\n'); }
     if (url.pathname === '/move') { const a = await this.move(Array.isArray(d.words) ? d.words.map(String) : [], String(d.why ?? '')); return end(a.ok ? 200 : 409, `${a.text}\n`); }
     if (url.pathname === '/say' && String(d.text ?? '').trim()) { this.say(String(d.text)); return end(200, 'Said.\n'); }
-    return end(404, 'look, wait, fight, foes, players, move or say.\n');
+    return end(404, 'look, wait, fight, foes, players, knobs, move or say.\n');
   }
 }
 

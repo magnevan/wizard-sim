@@ -10,6 +10,7 @@ import { HOUR } from '@wizard-sim/sim';
 import { optNum } from '../dev-options';
 import { GRADE, setGrade } from '../view3d/fx/stage';
 import { setWaterColours } from './kit-water';
+import { landName } from './land-look';
 import { MOOD, MOODS, MOOD_U, plantLight, skyOf, type Mood, type MoodStage } from './mood';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 
@@ -88,13 +89,21 @@ function either(hour: number): { a: Look; b: Look; k: number } {
   const a = LOOKS[i], b = LOOKS[Math.min(i + 1, LOOKS.length - 1)], u = b.at > a.at ? Math.max(0, Math.min(1, (hour - a.at) / (b.at - a.at))) : 0;
   return { a, b, k: u * u * (3 - 2 * u) };
 }
+/**
+ * A land's own daylight in place of the gold (land-look.ts): chalk and snow go sand-coloured in it. Its numbers over the gold's, so every
+ * other hour is reached from it as from the gold, with the same sun to stand by; no leaf shade, since there is no wood; and hardly any grade.
+ */
+const landDay = (m: typeof MOODS.downs): Look => ({ at: HOUR.gold, mood: { ...gold, ...m, sunAt: gold.sunAt, sun: m.sun, dapple: noLeaves, water: gold.water, grade: gold.grade }, grade: { gA: [0, 1, 0.15, 1] } });
+const LAND_DAY: Record<string, Look> = { chalk: landDay(MOODS.downs), pass: landDay(MOODS.mountain) };
+/** A look as the land being drawn has it. */
+const here = (l: Look): Look => (l.mood === gold ? LAND_DAY[landName()] ?? l : l);
 /** The mood at `hour`. */
-export function moodAt(hour: number): Mood { const { a, b, k } = either(hour); return between(a.mood, b.mood, k); }
+export function moodAt(hour: number): Mood { const { a, b, k } = either(hour); return between(here(a).mood, here(b).mood, k); }
 
 const GRADES = ['gA', 'gWarm', 'gCool', 'gLift', 'gStoneCool', 'gStoneLift', 'gSplit'] as const;
 /** The grade at `hour`, over the golden preset. */
 function gradeAt(hour: number): void {
-  const { a, b, k } = either(hour);
+  const { a: a0, b: b0, k } = either(hour), a = here(a0), b = here(b0);
   setGrade(gold.grade!);
   if (a.mood === gold && !(k > 0)) return;
   for (const g of GRADES) {

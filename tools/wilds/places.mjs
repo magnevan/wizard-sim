@@ -135,6 +135,15 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       things(s, [['standing-stone', 0, 11.6, 1, { scale: 1.3, turn: 158, name: 'the stone they are hitting' }], ['barrel', -10, 12.6, 0.8], ['barrel', -8.6, 14.6, 0.8], ['crates', 10.8, 13.6], ['chair-throne', 0, 17, 1.5, { turn: 'S', name: 'the seat of whoever wins' }], ['goblin-tent', 6, 19.6, 2.6, { turn: 'S' }], ['goblin-kitchen', -6, 18.4, 1.8, { turn: 'S' }]]);
       fire(s, -11.6, 15.4);
     },
+    carried(s) {
+      mark('carried', ...beside(s, 0, 0));
+      // the cart they stopped, off its wheels, and what they threw out of it; the sledge stands in the road beside it
+      marks(s, 'carried', [[2.4, 0], [0, -1.8], [-4.2, 1.8], [-4.2, -1.8], [-1.4, -5], [3, 5.4], [5, -3.2]]);
+      things(s, [['cart', -1.4, 6.4, 1.6, { name: 'the cart they stopped' }], ['crates', 2.6, 7.8], ['blankets', -4.6, 5.6, 0.8], ['barrel', 5, 7, 0.8]]);
+      work(s, 'carried', [[0, 0]]);
+      const road = roadOf(s); // the way it is dragged: a marker every 8 u, both ways along the road
+      [-1, 1].forEach((way, side) => { for (let n = 0; n < 9 && road[s.i + way * 4 * (n + 1) + way * 3]; n++) mark(`haul-${side}-${n}`, ...road[s.i + way * 4 * (n + 1)], 0); });
+    },
     runaways(s) {
       mark('runaways', ...beside(s, 0, 0));
       // two carts in the ruts, one behind the other, on their way down the road; and what has come off them

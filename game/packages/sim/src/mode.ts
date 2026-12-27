@@ -98,6 +98,8 @@ export interface EnemyRules {
   circles?(w: World, i: number): number;
   /** Where an archer stands against target t. */
   standoff?(w: World, i: number, t: number): [number, number] | undefined;
+  /** The spot enemy i keeps to in a fight, whatever it casts and whoever comes: it goes back there when it has been moved. */
+  staysAt?(w: World, i: number): [number, number] | undefined;
   /** Horn blower i has been heard: one of `arch` comes in at (x, y), and its slot, or -1. Without the hook, spawnEnemy. */
   fetch?(w: World, i: number, arch: number, x: number, y: number): number;
   /** How near an archer comes before it shoots. */

@@ -364,7 +364,7 @@ export function withEnemyMagic(mode: Mode): Mode {
     // one with an element looses no bolts
     shotRange: (w, i) => (castsMagic(w, i) && (!w.trip || w.magic!.cast[i]) ? 0 : own?.shotRange?.(w, i)),
     // behind his glass he stays where he is; a caster moves on a few steps between two spells
-    standoff: (w, i, t) => (castsMagic(w, i) ? castStand(w, i, t) : isShaman(w, i) && paneOf(w, i) >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : own?.standoff?.(w, i, t)),
+    standoff: (w, i, t) => own?.staysAt?.(w, i) ?? (castsMagic(w, i) ? castStand(w, i, t) : isShaman(w, i) && paneOf(w, i) >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : own?.standoff?.(w, i, t)),
   };
   return {
     ...mode, enemies,

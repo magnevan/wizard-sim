@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lay } from './places.mjs';
+import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES } from './roads.mjs';
 import { pieces, villagesOf } from './region.mjs';
@@ -26,7 +27,7 @@ const APART = 78;
 /** m the water lies under its banks. */
 const DEEP = 0.9;
 
-const L = land(seed), piece = pieces(L)[0];
+const L = land(seed), piece = pieces(L)[0], dressed = landOf(name);
 if (!piece) throw new Error(`land ${seed} has no piece for a room`);
 const rnd = Terrain.mulberry(Terrain.hashSeed(`${seed}/region`)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), village = villagesOf(L);
 const length = (pts) => pts.reduce((sum, p, i) => sum + (i ? dist(p, pts[i - 1]) : 0), 0);
@@ -238,7 +239,8 @@ tryAt(() => ['town']);
 /** Points up to 30 u from another. */
 const AROUND = [10, 20, 30].flatMap((r) => Array.from({ length: 12 }, (_, k) => [Math.cos((k / 6) * Math.PI) * r, Math.sin((k / 6) * Math.PI) * r]));
 // ---- the old wood (old-wood.mjs), on the longest stretch of any road that is level and dry; the stops that can lie anywhere keep out of it
-wood = edges.filter((e) => !e.track && !e.out).flatMap((e) => {
+// (a land of its own kind, lands.mjs, has none)
+wood = dressed ? null : edges.filter((e) => !e.track && !e.out).flatMap((e) => {
   const busy = [...e.ramps.map((r) => [r.i, LEN / 2 + 10]), ...decks.filter((d) => d.e === e).map((d) => [d.i, d.half * 2 + 10])];
   // (nor beside a stop or a stream, where trunks at your back would box you in, nor where another way runs near, which they'd stand on)
   e.pts.forEach((p, i) => { if (spots.some((s) => dist([s.x, s.y], p) < s.r + 20) || AROUND.some(([a, b]) => wetAt(p[0] + a, p[1] + b)) || edges.some((o) => o !== e && o.pts.some((q) => dist(p, q) < 34)) || ramps.some((r) => r.e !== e && dist([r.x, r.y], p) < 40)) busy.push([i, 2]); });
@@ -478,7 +480,7 @@ for (let q = 0; q < 20000 && glades.length < GLADE.most; q++) {
 }
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
 // (whose way of building the villages have: dealt from the ones that suit this land)
-const builders = ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
+const builders = dressed?.builders ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
 const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
@@ -496,6 +498,8 @@ const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= 
 const QUIET = [['dress.wayside-shrine', 1.2, 6], ['dress.standing-stone', 1.2, 7], ['dress.stone-bench', 1.2, 5], ['setpiece.meadow-ruin', 3.6, 11], ['dress.signpost', 1.3, 4.9]];
 edges.filter((e) => !e.track).forEach((e, q) => { for (let i = 20, k = q; i < e.pts.length - 16; i += 34, k++) { const [pc, r, o] = QUIET[k % QUIET.length], [ux, uy] = dir(i, e.pts), side = ux > 0 ? 1 : -1, p = [e.pts[i][0] + uy * side * o, e.pts[i][1] - ux * side * o]; if (!inSpot(...p, r + 2) && !amongOld(...p)) put(pc, ...p, r); } });
 for (const node of nodes) if (ends(node).length > 2 && !village.has(node.place)) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', node.x + Math.cos(a) * 6, node.y + Math.sin(a) * 6, 1.3, { keep: 2 })) break;
+// (an open land has a few things by the road, up the screen from it)
+if (dressed) for (const e of edges) if (!e.track) for (let i = 16; i < e.pts.length - 12; i += 9) { const [x, y] = [e.pts[i][0] + (rnd() - 0.5) * 8, e.pts[i][1] - 7.5 - rnd() * 6], piece = dressed.by(rnd()); if (piece && !inSpot(x, y, 3)) put(piece, x, y, 2.4, { keep: 4, level: 4 }); }
 // the land's own trees on the open ground: alone and in clumps, with the ground before a fight kept clear for the camera
 let trees = 0;
 const hides = (x, y) => spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + 5 || (y > s.y && y - s.y < s.r + VEIL + 6 && Math.abs(x - s.x) < s.r + 3)) || glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + 1);
@@ -507,12 +511,15 @@ objects.push(...flights);
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track) { line(`track-${q}-${k}`, part, 1.9, 'the track'); continue; } 
     // (none on the old wood's paving)
     const cut = part.map((_, o) => inWood(e, i + o, -1)), runs = []; cut.forEach((c, o) => { if (c) return; if (!o || cut[o - 1]) runs.push([]); runs[runs.length - 1].push(part[o]); });
-    runs.filter((run) => run.length > 5 || (runs.length === 1 && run.length > 2)).forEach((run, r) => { const rid = `${q}-${k}${r ? `-${r}` : ''}`; line(`road-${rid}`, run, 7, 'the road'); objects.push({ id: `rut-${rid}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: run.filter((_, o) => o % 2 === 0).map((p) => at(...p)) }); });
+    runs.filter((run) => run.length > 5 || (runs.length === 1 && run.length > 2)).forEach((run, r) => { const rid = `${q}-${k}${r ? `-${r}` : ''}`; line(`road-${rid}`, run, dressed?.road ?? 7, 'the road'); objects.push({ id: `rut-${rid}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: run.filter((_, o) => o % 2 === 0).map((p) => at(...p)) }); });
   } });
   worn.forEach(([pts, w, what], k) => objects.push({ id: `worn-${k}`, kind: 'wear', name: what, w, pts: pts.map((p) => at(...p)) }));
 }
 
-const scene = { schema: 1, name, G, notes: `Generated by tools/wilds/region-scene.mjs from land "${seed}". Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
+if (dressed) objects.splice(0, objects.length, ...dressLand(dressed, objects, seed, ([i, j], r) => { const p = [x0 + i * G, y0 + j * G]; return even(...p, r, true) && roadNear(...p) > r + 2.5 && trackNear(...p) > r + 1; }));
+// (its snow lies deepest round the crossing that stands highest)
+const top = nodes.reduce((a, b) => (level[id(...cell(b.x, b.y))] > level[id(...cell(a.x, a.y))] ? b : a));
+const scene = { schema: 1, name, G, ...(dressed ? { land: dressed.name, ...(dressed.gate ? { landTop: at(top.x, top.y) } : {}) } : {}), notes: `Generated by tools/wilds/region-scene.mjs from land "${seed}". Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
 const line = (v) => (Array.isArray(v) ? `[${v.map(line).join(', ')}]` : v && typeof v === 'object' ? `{${Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => `${JSON.stringify(k)}: ${line(x)}`).join(', ')}}` : JSON.stringify(v));
 const lists = Object.entries({ terraces, corners, objects }), settings = Object.entries(scene).filter(([k]) => !['terraces', 'corners', 'objects'].includes(k));
 const out = ['{', ...settings.map(([k, v]) => `  ${JSON.stringify(k)}: ${line(v)},`), ...lists.flatMap(([k, rows], i) => [`  "${k}": [`, ...rows.map((v, q) => `    ${line(v)}${q < rows.length - 1 ? ',' : ''}`), i < lists.length - 1 ? '  ],' : '  ]']), '}', ''];

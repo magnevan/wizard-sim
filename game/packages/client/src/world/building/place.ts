@@ -56,6 +56,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
   for (const vol of vols) {
     const id = vol.userData.vol as string;
     index++;
+    const landing = foot[index] && plans[index].top - plans[index].base <= 0.75;   // (walked on: ground, never in the way of who stands on it)
     if (foot[index] && vol.userData.floor && !apart.has(id)) {   // (a landing walked on gets no walls round it)
       const at = inner.position, polys = (vol.userData.floor as [number, number][][]).map((pl) => pl.map(([x, y]): [number, number] => [x * M + at.x, y * M + at.z]));
       floors.push({ vol: index, y: plans[index].base * M + at.y, polys, ...(vol.userData.cut ? { cut: vol.userData.cut } : {}) });
@@ -73,7 +74,7 @@ export function mergeBuilding(g: THREE.Group, apart: ReadonlySet<string> = new S
       // (a footing's walls stand on as the ground its volume is cut down to: only the circle round a wizard cuts them;
       // its lid, level with a gate's road, goes with the volume)
       const geo = at.equals(new THREE.Matrix4()) ? m.geometry.clone() : m.geometry.clone().applyMatrix4(at), n = geo.getAttribute('position').count;
-      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(isFooting(id) && m.userData.paint !== 'r:roof' ? FADE_NEVER : m.userData.fadeStay ? -2 - index : index), 1));
+      geo.setAttribute('fadeVol', new THREE.BufferAttribute(new Float32Array(n).fill(landing || (isFooting(id) && m.userData.paint !== 'r:roof') ? FADE_NEVER : m.userData.fadeStay ? -2 - index : index), 1));
       list.push(geo);
       byMat.set(mat, list);
     }

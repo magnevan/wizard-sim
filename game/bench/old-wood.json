@@ -1,0 +1,13 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "old-wood",
+  "note": "The old wood on the second road, four wizards at 12 goblins between the trunks: giant trees, broken paving, and (with --query hour=1) mist. On a build without the wood it is the plain road there.",
+  "room": "trip2",
+  "players": 4,
+  "runes": true,
+  "ticks": 900,
+  "setup": ["place 0 516 188", "place 1 519 190", "place 2 522 190", "place 3 525 188", "hold", "spawn swarmer 12 520 183 6"],
+  "each": ["god", "keep swarmer 12 520 183 6"],
+  "casts": ["fire+fire/force@520,183", "lightning+lightning/force@520,183", "water+cold/force@520,183", "earth+earth/force@520,183"]
+}

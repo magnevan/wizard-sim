@@ -137,6 +137,29 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       things(s, [['standing-stone', 0, 11.6, 1, { scale: 1.3, turn: 158, name: 'the stone they are hitting' }], ['barrel', -10, 12.6, 0.8], ['barrel', -8.6, 14.6, 0.8], ['crates', 10.8, 13.6], ['chair-throne', 0, 17, 1.5, { turn: 'S', name: 'the seat of whoever wins' }], ['goblin-tent', 6, 19.6, 2.6, { turn: 'S' }], ['goblin-kitchen', -6, 18.4, 1.8, { turn: 'S' }]]);
       fire(s, -11.6, 15.4);
     },
+    carried(s) {
+      mark('carried', ...beside(s, 0, 0));
+      // the cart they stopped, off its wheels, and what they threw out of it; the sledge stands in the road beside it
+      marks(s, 'carried', [[2.4, 0], [0, -1.8], [-4.2, 1.8], [-4.2, -1.8], [-1.4, -5], [3, 5.4], [5, -3.2]]);
+      things(s, [['cart', -1.4, 6.4, 1.6, { name: 'the cart they stopped' }], ['crates', 2.6, 7.8], ['blankets', -4.6, 5.6, 0.8], ['barrel', 5, 7, 0.8]]);
+      work(s, 'carried', [[0, 0]]);
+      const road = roadOf(s); // the way it is dragged: a marker every 8 u, both ways along the road
+      [-1, 1].forEach((way, side) => { for (let n = 0; n < 9 && road[s.i + way * 4 * (n + 1) + way * 3]; n++) mark(`haul-${side}-${n}`, ...road[s.i + way * 4 * (n + 1)], 0); });
+    },
+    stones(s) {
+      mark('stones', ...beside(s, 0, 0));
+      // an old ring as wide as the ground there is, the road through two of its gaps; graves all over it, and nothing to hide behind. The thorns grow from stone to stone (sim/thorns.ts)
+      const R = 22, N = 14, a0 = Math.atan2(s.uy, s.ux) + Math.PI / N;
+      for (let n = 0; n < N; n++) {
+        // (a stone in the road's way steps aside, no further than half a gap)
+        const a1 = a0 + (n / N) * 2 * Math.PI, on = (a) => [s.x + Math.cos(a) * R, s.y + Math.sin(a) * R], a = [0, 0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2].map((q) => a1 + q).find((q) => roadNear(...on(q)) > 5.6) ?? a1, p = on(a);
+        if (!put('dress.standing-stone', ...p, 1, { keep: -9, scale: 1.9 + ((n * 5) % 3) * 0.25, turn: facing(a + Math.PI), name: 'a stone of the wide ring' })) throw new Error('no room for the ring of stones');
+        mark(`thorn-${n}`, ...p, 0);
+      }
+      for (let n = 0; n < 12; n++) { const a = a0 + n * 2.4, d = 8 + (n % 3) * 3.2, p = ring(s, a, d); mark(`stones-grave-${n}`, ...p, 0.8); if (roadNear(...p) > 3.4) put('dress.earth-heap-small', p[0], p[1] - 0.8, 0.6, { keep: -9, scale: 0.6 }); }
+      [0.3, 3.4].forEach((a, n) => mark(`stones-knight-${n}`, ...ring(s, a0 + a, 13), 0.9));
+      for (const [d, o] of [[5, 6.4], [-6, -6.4]]) put('dress.green-lamp', ...beside(s, d, o), 0.7, { keep: -9, turn: 'S' });
+    },
     runaways(s) {
       mark('runaways', ...beside(s, 0, 0));
       // two carts in the ruts, one behind the other, on their way down the road; and what has come off them

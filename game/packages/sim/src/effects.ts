@@ -2,6 +2,7 @@
  * Spell shapes in the world: what each Shape does when it fires (fireSpell), and each tick of a channel (channelTick).
  * The cast state machine (cast.ts) decides when. Missiles, zones, surfaces and blows have their own files.
  */
+import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
 import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, SURFACE, T, grown, sprayShape } from './config';
@@ -360,6 +361,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const r = b.r[src];
       let nx = Math.max(-w.dims.w / 2 + r, Math.min(w.dims.w / 2 - r, tx));
       let ny = Math.max(-w.dims.h / 2 + r, Math.min(w.dims.h / 2 - r, ty));
+      const free = thornsClip(w, x, y, nx, ny); // (not over a ring of thorns)
+      nx = x + (nx - x) * free; ny = y + (ny - y) * free;
       const bx = x - nx, by = y - ny, bl = len(bx, by);
       for (let k = 0; k < 200 && !freeSpot(w, src, nx, ny); k++) {
         if (bl < 1e-6) break;

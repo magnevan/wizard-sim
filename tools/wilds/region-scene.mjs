@@ -214,8 +214,8 @@ spots.push(...hubs);
 for (const e of edges) if (e.track) { const i = (e.pts.length - 1) >> 1, s = spotOn(e.track, e, i, { off: 0 }); s.x = e.pts[i][0]; s.y = e.pts[i][1]; s.track = e.pts; s.campAt = i; s.gates = [-1, 1].map((q) => { const p = e.pts[i + q * Math.round(s.r / 2)]; return Math.atan2(p[1] - s.y, p[0] - s.x); }); spots.push(s); }
 /** Whose country each part is: the nearest camp's or village's people hold the roads round it, and here and there somebody else does. */
 const PEOPLE = {
-  goblins: { near: ['village', 'camp'], ids: ['cutters', 'callers', 'toll', 'ambush', 'overlook', 'brawl', 'drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'runaways'] },
-  dead: { near: ['besieged', 'barrow'], ids: ['march', 'hut', 'diggers', 'vigil', 'doorkeepers', 'laststand', 'barricade'] },
+  goblins: { near: ['village', 'camp'], ids: ['cutters', 'callers', 'toll', 'ambush', 'overlook', 'brawl', 'drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'runaways', 'carried'] },
+  dead: { near: ['besieged', 'barrow'], ids: ['march', 'hut', 'diggers', 'vigil', 'doorkeepers', 'laststand', 'barricade', 'stones'] },
   cult: { near: ['taken', 'dig'], ids: ['pickets', 'procession', 'captives', 'circle', 'pyre', 'haulers'] },
 };
 const holders = Object.entries(PEOPLE).flatMap(([who, p]) => spots.filter((s) => p.near.includes(s.id)).map((s) => ({ who, x: s.x, y: s.y }))), used = new Set();

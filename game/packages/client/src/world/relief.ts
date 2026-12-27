@@ -133,7 +133,8 @@ function drawInRows(m: THREE.Mesh): void {
       let a = 0, b = rows; while (a < b && !seen.intersectsBox(box[a])) a++; while (b > a && !seen.intersectsBox(box[b - 1])) b--;
       g.setDrawRange(start[a] * 3, (start[b] - start[a]) * 3);
     };
-    d.onAfterRender = () => g.setDrawRange(0, Infinity);   // (rays read the whole floor)
+    d.frustumCulled = false;   // (till it has been drawn once, behind the loading screen: a big floor sent to the graphics card in play is a hitch)
+    d.onAfterRender = () => { g.setDrawRange(0, Infinity); d.frustumCulled = true; };   // (rays read the whole floor)
   }
 }
 const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4(), mt = new THREE.Matrix4();
@@ -144,7 +145,7 @@ const tilt = (n: THREE.Vector3, x: number, z: number) => n.add(v.set((reliefAt(x
 function* bend(m: THREE.Mesh, floor: boolean, turf = floor): Generator<{ text?: string }> {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z) !== 0; }
-  if (!any && !floor) return;
+  if (!any && !turf) return;
   g = floor ? yield* cutUpSteps(g, m.matrixWorld) : g.clone();
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {

@@ -292,6 +292,14 @@ describe('the trip', () => {
       expect(stopsNow(v).find((s) => s.spot === p.id)).toMatchObject({ x: p.x, y: p.y });
       expect(applyCheat(v, { do: 'gmHelpAt', arg: GM_ARG.help(p.id, 1) }), `help at ${p.id}`).toBe(true);
     }
+    // whoever falls there gets up near by, not at the marker with the number before it
+    const v = wideRoom(); put(v, at(v, 'way-0')); still(v, 1);
+    const p = spots[4]; expect(tripMoves.add(v, 0, p.id)).toBe(true);
+    put(v, [p.x + 3, p.y]); still(v, 3);
+    for (let t = 0; t < 60 * (TRIP.again + 1); t++) { if (t < 60) v.bodies.hp[0] = 0; still(v, 1); }
+    expect(v.bodies.hp[0]).toBeGreaterThan(0);
+    const back = Math.hypot(v.bodies.x[0] - p.x, v.bodies.y[0] - p.y);
+    expect(back).toBeGreaterThan(15); expect(back).toBeLessThan(60);
     // behind them too, once they are out of sight: on a wide land people come back
     put(w, at(w, 'way-88')); still(w, 1);
     expect(tripSpots(w).some((p) => p.id === 2)).toBe(true);

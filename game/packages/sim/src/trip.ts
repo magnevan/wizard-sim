@@ -132,8 +132,14 @@ function wayAt(w: World, k: number): number {
 }
 /** Is this a wide land (tools/wilds/region-scene.mjs)? It has several roads to wander between, and its `way-<n>` lie along all of them, by how far each is from the start. */
 export const isWide = (w: World): boolean => !!markerOf(w.def, 'road-0-0');
+/** nextWays' answers for the room last asked about (as `runs`: no game state). */
+let nexts: { def: World['def']; of: number[][] } | null = null;
 /** The road markers next to `way-<n>`, where help is fetched from: further up the road, then back down it; on a wide land the nearest at least `HELPERS.away` u off. */
-function nextWays(w: World, n: number): number[] {
+function nextWays(w: World, n: number): readonly number[] {
+  if (nexts?.def !== w.def) nexts = { def: w.def, of: [] };
+  return (nexts.of[n] ??= waysBy(w, n));
+}
+function waysBy(w: World, n: number): number[] {
   const ways = run(w, 'way');
   if (!isWide(w)) return [n + 1, n + 2, n - 1, n - 2].filter((u) => ways[u]);
   const off = (u: number): number => len(ways[u].x - ways[n].x, ways[u].y - ways[n].y);
@@ -714,7 +720,7 @@ function again(w: World): void {
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';
   wholeAgain(w);
-  if (k >= 0) standAt(w, k < STOPS.length ? `${side}-${STOPS[k].id}` : `way-${Math.max(0, t.added[(k - STOPS.length) * 2] - 2)}`); // (on quiet road they get up where they lie)
+  if (k >= 0) standAt(w, k < STOPS.length ? `${side}-${STOPS[k].id}` : `way-${isWide(w) ? nextWays(w, wayAt(w, k))[0] : Math.max(0, wayAt(w, k) - 1)}`); // (on quiet road they get up where they lie)
   forgetFalls(w);
 }
 
@@ -846,7 +852,7 @@ export const moves = {
   /** Whoever runs for help at stop k (a named one, or an added crew) fetches crew `help` - 1 besides those he always does; or nobody runs (HELP). */
   help: (w: World, k: number, help: number): boolean => {
     if ((k < STOPS.length && !STOPS[k]?.runner) || !unseen(w, k) || w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won || !(CREWS[help - 1] || help === HELP.usual || help === HELP.none)) return false;
-    if (k >= STOPS.length && !nextWays(w, wayAt(w, k)).length) return false; // (the road ends there: nowhere to run)
+    if (k >= STOPS.length && !nextWays(w, wayAt(w, k)).length) return false; // (nowhere to run)
     anew(w, k, w.trip!.stops[slot(k, SS.by)], help);
     return true;
   },

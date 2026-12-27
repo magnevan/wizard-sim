@@ -11,6 +11,6 @@ topic: World, map and story
 
 **Why.** You choose where to go on a wide land, so no place on it can stand for an hour. Walking does, and it can't jump.
 
-**Also.** A move travels in one byte with five bits for the spot, so a land with more than 32 road markers offers every second or third of them ([#999](https://github.com/magnevan/wizard-sim/issues/999)). A second byte would have changed the input every peer sends each tick.
+**Also.** A move travels in one byte with five bits for the spot, so a land with more than 32 road markers offers only every so many of them ([#999](https://github.com/magnevan/wizard-sim/issues/999)). A second byte would have changed the input every peer sends each tick.
 
 **Trade-off.** Two players who split up move the day at the pace of their average, and a party that stands still keeps its light.

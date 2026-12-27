@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLand } from '../src/world/land-look';
 import { easeShores, reachAt, riverDress, riverMesh, riverSystem, shoresOf, type RiverFloor } from '../src/world/kit-river';
 
 const lawn = (m: string) => m === 'meadow', size = [80, 80];
@@ -55,5 +56,15 @@ describe('rivers of open country', () => {
     expect(shores.some((s) => s.ax === 0 && s.bx === 0)).toBe(false);   // none along the map's edge
     const w = riverSystem([f, low, cliff], size, lawn);
     for (let x = 1; x < 40; x++) expect(reachAt(w, x, 20)).toBeLessThan(4 * 0.5);
+  });
+
+  it('grows reeds along its shores and lilies only on still, wide water; on the mountain pass neither', () => {
+    const pond: number[][] = [[10, 10], [70, 10], [70, 70], [10, 70]], land: number[][] = [[0, 0], [80, 0], [80, 80], [0, 80]], f = [water(pond), { h: 0, mat: 'meadow', polys: [[land, pond]] }];
+    const plants = () => riverDress(riverSystem(f, size, lawn), shoresOf(f, f[0], f[0].polys[0], size, lawn, () => false), -0.9).plants;
+    const grown = plants();
+    expect(grown.some((p) => p.cell < 4)).toBe(true);
+    for (const p of grown) { const out = Math.min(p.x - 10, 70 - p.x, p.y - 10, 70 - p.y); expect(out).toBeGreaterThan(0); expect(out).toBeLessThan(p.cell > 5 ? 7 : 4); }
+    setLand('pass');
+    try { expect(plants().filter((p) => p.cell !== 5 && p.cell !== 2)).toEqual([]); } finally { setLand(); }
   });
 });

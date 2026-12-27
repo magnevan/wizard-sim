@@ -27,7 +27,7 @@ describe('the fights you can\'t walk away from', () => {
     w.bodies.hp[sledgeNow(w)!.by] = 0;
     expect(times(heard(w, ears, 0.2), 'sledge:stop')).toBe(1);
     expect(ears.hums(w)).toEqual([]);
-    const s = sledgeNow(w)!, on = heard(w, ears, 10, () => stand(w, s.x - 7, s.y));
+    const s = sledgeNow(w)!, on = heard(w, ears, 20, () => stand(w, s.x - 7, s.y));
     expect(times(on, 'captive:call')).toBeGreaterThan(1); expect(times(on, 'captive:call')).toBeLessThan(5);
     const end = heard(w, ears, 14, () => fell(w, 'carried'));
     expect(haulPhase(w)).toBe(HAUL_PHASE.free);

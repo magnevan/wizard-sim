@@ -10,7 +10,7 @@ import type { Rand } from './variation';
 
 export const ROAD_FIGHTS = {
   /** s from one call of whoever lies on the sledge to the next: dragged away, and tied up before anybody has come; and u they are heard at. */
-  calls: [3, 6], waits: [7, 13], hears: 34,
+  calls: [5, 9], waits: [7, 13], hears: 34,
   /** The dead that have to fall with him for one sound of it, and steps within which they do. */
   many: 2, falls: 12,
   /** s between two stretches of thorns that are heard to grow, and the share of the way to them that they sound from: a ring is 20 u off all round, and that it closes has to be heard over the dead. */

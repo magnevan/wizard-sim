@@ -187,7 +187,7 @@ describe("map editor store: a save keeps the sim's room in step", () => {
   });
 });
 
-describe("map editor store: the game's F9 pins", () => {
+describe("map editor store: pins with a picture", () => {
   it('a pin keeps its picture beside the scene, and a user reply brings it back as unseen', async () => {
     const { s } = await open();
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');

@@ -10,7 +10,7 @@ Press `f`. It takes about half a minute when the build is recent, a minute or tw
 
 1. It fetches the public game's random lands into the checkout, so both copies have the same ones. When the public game is another version than the checkout, the lands already here stay (with none here, it takes the public ones and says so). Lands you put there yourself (`npm run deal:lands` or `npm run fetch:lands`) are always kept; delete `game/packages/client/public/lands/` to get new ones.
 2. It builds the friend's copy, unless the one there is `current` and was made without uncommitted edits.
-3. It starts both servers and opens your lobby in the browser. Yours is a dev server on this computer, with F9 and the game master. Your friend's is the built copy, open to the home network, which is a much smaller download.
+3. It starts both servers and opens your lobby in the browser. Yours is a dev server on this computer, with the game master. Your friend's is the built copy, open to the home network, which is a much smaller download.
 
 Then press **Copy invite link** in the lobby and send it: the link already points at your friend's copy. While the two run, the top of the screen says whether your friend's copy is still the same version as yours; when it may not be, `f` updates both and starts them again (it asks first, since a game being played on them ends).
 

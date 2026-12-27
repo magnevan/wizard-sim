@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCheat, ARCH, ARCHETYPES, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { castFor } from '../src/trip-stops';
-import { joinSeat } from '../src/world';
+import { joinSeat, registerRoom } from '../src/world';
 import { wayTo } from '../src/nav';
 import { roadFaults } from './road-check';
 import { at, foes, room as roomOf } from './trip-walk';
@@ -45,6 +45,54 @@ describe('the trip', () => {
 
   /** Holds the wizard where they are, unhurt, for so many s. `each` may look every tick. */
   const hold = (w: World, secs: number, each = (): void => {}): void => { const [x, y] = [w.bodies.x[0], w.bodies.y[0]]; for (let t = 0; t < secs * 60; t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = x; w.bodies.y[0] = y; still(w, 1); each(); } };
+
+  it('those who wait stroll and look about near their place, start nothing by it, and stand still in an ambush', () => {
+    /** How far each gets from where it first stood, and how often it goes from standing to walking, with a wizard `off` u away for `secs`. */
+    const watch = (w: World, who: () => number[], x: number, y: number, off: number, secs: number) => {
+      const far = new Map<number, number>(), starts = new Map<number, number>(), from = new Map<number, [number, number]>(), went = new Set<number>(), b = w.bodies;
+      for (let t = 0; t < secs * 60; t++) {
+        put(w, [x + off, y]); b.hp[0] = 100; still(w, 1);
+        if (t >= 120) for (const i of who()) { // (they have found their spot by then)
+          const [ax, ay] = from.get(i) ?? [b.x[i], b.y[i]], walks = Math.hypot(b.vx[i], b.vy[i]) > 0.05;
+          from.set(i, [ax, ay]);
+          far.set(i, Math.max(far.get(i) ?? 0, Math.hypot(b.x[i] - ax, b.y[i] - ay)));
+          if (walks && !went.has(i)) starts.set(i, (starts.get(i) ?? 0) + 1);
+          if (walks) went.add(i); else went.delete(i);
+        }
+      }
+      return { far: [...far.values()], starts: [...starts.values()] };
+    };
+    const w = room(1, undefined, roadOf('callers')), m = markerOf(w.def, STOPS.find((s) => s.id === 'callers')!.at)!, all = watch(w, () => of(w, 'callers'), m.x, m.y, 24, 40);
+    expect(stopPhase(w, 'callers')).toBe(STOP_PHASE.laid);
+    expect(all.far.filter((d) => d > 0.5).length).toBeGreaterThan(all.far.length / 2);
+    expect(Math.max(...all.far)).toBeLessThan(2 * TRIP.idles.roams + 1.5);
+    expect(Math.max(...all.starts)).toBeLessThan(30); // a walk now and then, not a step and a stop
+
+    const v = room(), spot = tripSpots(v)[2], a = { x: spot.x, y: spot.y };
+    expect(tripMoves.add(v, 1, spot.id)).toBe(true);
+    const band = watch(v, () => foes(v).filter((i) => v.trip!.stop[i] > STOPS.length), a.x, a.y, 20, 40);
+    expect(band.far.length).toBeGreaterThan(3);
+    expect(band.far.filter((d) => d > 0.5).length).toBeGreaterThan(band.far.length / 2);
+    expect(Math.max(...band.starts)).toBeLessThan(40);
+
+    const u = room(1, undefined, roadOf('ambush')), at0 = STOPS.find((s) => s.id === 'ambush')!, c = markerOf(u.def, at0.at)!;
+    const hid = watch(u, () => of(u, 'ambush').filter((i) => at0.who[u.trip!.place[i]][2] < 2), c.x, c.y, 24, 15);
+    expect(hid.far.length).toBeGreaterThan(3);
+    expect(Math.max(...hid.far)).toBeLessThan(0.5);
+  });
+
+  it('nobody notices a wizard by strolling towards him', () => {
+    let tried = 0;
+    for (const id of ['taken', 'pickets', 'brawl']) for (let d = 0; d < 8; d++) {
+      const s = STOPS.find((q) => q.id === id)!, w = room(1, undefined, roadOf(id)), m = markerOf(w.def, s.who[0][0])!, off = s.crews[s.who[0][2]].sees + 1;
+      const x = m.x + off * Math.cos(d * Math.PI / 4), y = m.y + off * Math.sin(d * Math.PI / 4);
+      if (s.who.some(([at, , crew]) => { const p = markerOf(w.def, at)!; return Math.hypot(p.x - x, p.y - y) < s.crews[crew].sees + 0.9; })) continue; // (somebody else's place is nearer)
+      tried++;
+      for (let t = 0; t < 30 * 60; t++) { put(w, [x, y]); w.bodies.hp[0] = 100; still(w, 1); }
+      expect(stopPhase(w, id), `${id} ${d}`).toBe(STOP_PHASE.laid);
+    }
+    expect(tried).toBeGreaterThan(4);
+  });
 
   it('a runner fetches the others, and nobody comes if he is stopped', () => {
     for (const s of STOPS.filter((q) => q.runner)) {
@@ -257,6 +305,52 @@ describe('the trip', () => {
     expect(stopsNow(w).find((q) => q.k === STOPS.length)!.phase).toBe(STOP_PHASE.won);
     restore(w, back);
     expect(tripSpots(w)).toEqual(spots);
+  });
+
+  /** The trip's land with far more road markers, as a wide land has them. */
+  const WIDE = 'landb1test00' as Room;
+  const wideRoom = (): World => {
+    const def = roads.get('trip')!.def, ways = def.markers.filter((m) => /^way-\d+$/.test(m.id)), n = 90;
+    const more = Array.from({ length: n }, (_, k) => { const f = (k / (n - 1)) * (ways.length - 1), i = Math.min(ways.length - 2, Math.floor(f)), a = at(roads.get('trip')!, `way-${i}`), b = at(roads.get('trip')!, `way-${i + 1}`); return { ...ways[0], id: `way-${k}`, x: a[0] + (b[0] - a[0]) * (f - i), y: a[1] + (b[1] - a[1]) * (f - i) }; });
+    registerRoom(WIDE, { ...def, id: WIDE, markers: [...def.markers.filter((m) => !ways.includes(m)), ...more, { ...ways[0], id: 'road-0-0' }] });
+    return room(1, undefined, WIDE);
+  };
+
+  it('on a wide land the day goes by the ground covered, not by how far across it somebody is', () => {
+    const w = wideRoom(), last = at(w, 'way-88');
+    put(w, last); still(w, 5);
+    expect(w.trip!.far[0]).toBeLessThan(0.01);
+    const v = wideRoom(); put(v, at(v, 'way-0')); still(v, 2);
+    const from = v.bodies.x[0];
+    for (let t = 0; t < 100; t++) { v.bodies.x[0] += 0.5; still(v, 1); }
+    const gone = v.bodies.x[0] - from;
+    expect(v.trip!.far[0]).toBeGreaterThan(0);
+    expect(v.trip!.far[0]).toBeLessThanOrEqual(gone / (90 * TRIP.wayApart) + 1e-9);
+  });
+
+  it('on a wide land every spot offered takes a crew and its help, through the byte a move travels in', () => {
+    const w = wideRoom(); put(w, at(w, 'way-0')); still(w, 1);
+    const spots = tripSpots(w);
+    expect(spots.length).toBeGreaterThan(12);
+    expect(new Set(spots.map((p) => `${p.x},${p.y}`)).size).toBe(spots.length);
+    for (const p of spots) {
+      expect(p.id).toBeLessThan(32);
+      const v = wideRoom(); put(v, at(v, 'way-0')); still(v, 1);
+      expect(applyCheat(v, { do: 'gmAdd', arg: GM_ARG.add(3, p.id) }), `spot ${p.id}`).toBe(true);
+      expect(stopsNow(v).find((s) => s.spot === p.id)).toMatchObject({ x: p.x, y: p.y });
+      expect(applyCheat(v, { do: 'gmHelpAt', arg: GM_ARG.help(p.id, 1) }), `help at ${p.id}`).toBe(true);
+    }
+    // whoever falls there gets up near by, not at the marker with the number before it
+    const v = wideRoom(); put(v, at(v, 'way-0')); still(v, 1);
+    const p = spots[4]; expect(tripMoves.add(v, 0, p.id)).toBe(true);
+    put(v, [p.x + 3, p.y]); still(v, 3);
+    for (let t = 0; t < 60 * (TRIP.again + 1); t++) { if (t < 60) v.bodies.hp[0] = 0; still(v, 1); }
+    expect(v.bodies.hp[0]).toBeGreaterThan(0);
+    const back = Math.hypot(v.bodies.x[0] - p.x, v.bodies.y[0] - p.y);
+    expect(back).toBeGreaterThan(15); expect(back).toBeLessThan(60);
+    // behind them too, once they are out of sight: on a wide land people come back
+    put(w, at(w, 'way-88')); still(w, 1);
+    expect(tripSpots(w).some((p) => p.id === 2)).toBe(true);
   });
 
   /** Everybody falls at once; steps until they are up. */

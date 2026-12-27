@@ -273,6 +273,7 @@ describe('the night', () => {
       go(w, T(1.5)); expect(moved(was, all(w))).toBeGreaterThan(2);
     }
     const w = night(bells), was = all(w); go(w, 5); w.bodies.hp[foes(w)[0]] -= 5; go(w, T(1.5)); expect(moved(was, all(w))).toBeGreaterThan(2);
+    const x = night(bells), rest = all(x).slice(2); go(x, 5); x.bodies.hp[foes(x)[0]] = 0; go(x, T(1.5)); expect(moved(rest, all(x))).toBeGreaterThan(2);
     const unheard = night((x, f) => lay(x, 0, HOLD.snare, { x: f.x + 0.5, y: f.y - 5 })), from = all(unheard); go(unheard, T(1.5)); expect(moved(from, all(unheard))).toBeGreaterThan(2);
   });
 

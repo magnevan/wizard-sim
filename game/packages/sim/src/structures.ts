@@ -464,7 +464,7 @@ export function letAllGo(w: World, seat: number): void {
   dropWard(w, seat);
   for (const k of aurasOn(w, seat)) s.aura[k] = 0;
   loseWeapon(w, seat); s.motes[seat] = s.guard[seat] = 0;
-  w.bodies.blessT[seat] = w.bodies.wet[seat] = 0;
+  w.bodies.blessT[seat] = w.bodies.wet[seat] = 0; w.bodies.bless.fill(0, seat * 5, (seat + 1) * 5);
   s.bindHeld[seat] = 0; s.bindCool.fill(0, seat * MAX_BIND, (seat + 1) * MAX_BIND);
 }
 

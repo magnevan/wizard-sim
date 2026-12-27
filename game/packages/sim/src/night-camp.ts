@@ -502,7 +502,7 @@ const warned = (w: World): boolean => { const n = w.night!; return n.act.some((a
 export function nightStartled(w: World, i: number): [number, number] | undefined {
   if (nightPhase(w) !== NIGHT_PHASE.fight || !isVisitor(w, i) || !warned(w)) return undefined;
   const t = w.night!.state[NS.t], b = w.bodies;
-  if (t > T(NIGHT.rings + NIGHT.stirs + NIGHT.startles)) return undefined;
+  if (t > T(NIGHT.rings + NIGHT.stirs + NIGHT.startles) || left(w) < visitors(w).length - w.night!.state[NS.later]) return undefined;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (isVisitor(w, k) && b.hp[k] < b.maxHp[k]) return undefined;
   return [b.x[i], b.y[i]];
 }

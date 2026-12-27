@@ -76,7 +76,8 @@ export class KeyboardMouse {
     target.addEventListener('pointerdown', (e) => { this.sx = e.clientX; this.sy = e.clientY; this.sync(e); });
     addEventListener('pointermove', (e) => { if (this.mouse) this.sync(e); });
     addEventListener('pointerup', (e) => this.sync(e));
-    addEventListener('blur', () => { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
+    // (a cord half drawn is let go of, not set)
+    addEventListener('blur', () => { if (this.placing && this.mouse) this.tapClear = true; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
   }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */

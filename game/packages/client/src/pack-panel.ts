@@ -12,7 +12,7 @@ import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 const TEXT: Record<ItemId, { one: string; many: string; line: string }> = {
   coin: { one: 'Coin', many: 'Coins', line: '' },
   provisions: { one: 'Provisions', many: 'Provisions', line: 'One lights a fire for the night. One more cooks a meal.' },
-  bell: { one: 'Bell', many: 'Bells', line: 'Put it anywhere round your camp. It rings when something comes past at night.' },
+  bell: { one: 'Bell', many: 'Bells', line: 'Stretch it between two points round your camp. It rings when something crosses it at night.' },
   snare: { one: 'Snare', many: 'Snares', line: 'Put it anywhere round your camp. It holds the first two to step in it.' },
 };
 const STOP = { none: 'Not for sale', full: 'Your pack is full', coin: 'Not enough coins' } as const;

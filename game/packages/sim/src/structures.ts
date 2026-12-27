@@ -456,6 +456,18 @@ export function dismissBinding(w: World, seat: number, p: number): boolean {
   return true;
 }
 
+/** Everything seat's magic holds up is gone, and every ward and buff on its wizard: it has slept. No Binding has to come back after it. */
+export function letAllGo(w: World, seat: number): void {
+  const s = w.seats, dv = w.devices, wl = w.walls;
+  for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat) dv.type[k] = DEVICE.none;
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && wl.owner[k] === seat) wl.type[k] = WALL.none;
+  dropWard(w, seat);
+  for (const k of aurasOn(w, seat)) s.aura[k] = 0;
+  loseWeapon(w, seat); s.motes[seat] = s.guard[seat] = 0;
+  w.bodies.blessT[seat] = w.bodies.wet[seat] = 0; w.bodies.bless.fill(0, seat * 5, (seat + 1) * 5);
+  s.bindHeld[seat] = 0; s.bindCool.fill(0, seat * MAX_BIND, (seat + 1) * MAX_BIND);
+}
+
 /** Seat ends the `p`th buff on itself, its own or a friend's (aurasOn, oldest first; BUFF_CLICK). True if there was one. */
 export function dismissBuff(w: World, seat: number, p: number): boolean {
   const k = aurasOn(w, seat)[p];
@@ -827,6 +839,17 @@ const coolingBindings = (w: World, seat: number): number => {
 /** Bindings seat can spend on a new thing now: its count, less those held and those cooling. */
 export const freeBindings = (w: World, seat: number): number =>
   Math.max(0, bindMax(w, seat) - Math.max(heldBindings(w, seat), w.seats.bindHeld[seat]) - coolingBindings(w, seat)); // one just ended counts as held until tickBindings starts its cooldown
+
+/** Is one of seat's Bindings on its way back? (A cooldown left over from a bigger count brings none.) */
+export const bindingComing = (w: World, seat: number): boolean =>
+  coolingBindings(w, seat) > 0 && bindMax(w, seat) > heldBindings(w, seat);
+
+/** Ticks until seat has a free Binding again, by the cooldowns running; Infinity with none that would free one. */
+export function bindingBack(w: World, seat: number): number {
+  const at = seat * MAX_BIND, cool = Array.from(w.seats.bindCool.subarray(at, at + MAX_BIND)).filter((n) => n > 0).sort((a, b) => a - b);
+  const first = heldBindings(w, seat) + cool.length - bindMax(w, seat); // cooldowns past the count free nothing
+  return cool[Math.max(0, first)] ?? Infinity;
+}
 
 /** One thing a Binding holds: its kind (BIND) and where it is: a device, the aura's or the stone armour's index, a wall cast's birth tick; else the seat. */
 export interface Held { kind: number; at: number }

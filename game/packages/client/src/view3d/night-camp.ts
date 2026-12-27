@@ -5,7 +5,8 @@
  * scene would build every shader again. While somebody picks a place, all of it is a pale likeness under their cursor.
  */
 import * as THREE from 'three';
-import { HOLD, HOUR, MAX_SEATS, NIGHT, SIT, TRAPS, campAhead, campHolder, cook, fireOut, holdAt, nightBed, nightFire, nightSeat, setsHere, trapAt, type World } from '@wizard-sim/sim';
+import { HOLD, HOUR, MAX_SEATS, NIGHT, SIT, TRAPS, campAhead, campHolder, cook, fireOut, heldLaid, nightBed, nightFire, nightSeat, setsHere, trapAt, type Laid, type World } from '@wizard-sim/sim';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
 import { MOOD_U, moodLitAll } from '../world/mood';
@@ -13,8 +14,10 @@ import type { BodyFx } from './fx/infusion';
 
 /** The fire's light in the evening and at night: beside the sky's, the same fire does more in the dark. */
 const LIGHT = { dusk: 2.6, night: 6 };
-/** u from the middle of a cord of bells to its stakes. */
+/** u from a snare's loop to its stick. */
 const HALF = 1.7;
+/** u between two bells on a cord, about. */
+const BELLS = 1.1;
 /** How big the kit's mossy log is as a seat, u that one is lowered onto it, and u it lies behind them. */
 const LOG = 0.42, SEAT_DOWN = -0.42, BEHIND = 0.35;
 /** s to sit down on a log, or get up from it. */
@@ -49,17 +52,23 @@ function bedroll(k: number): THREE.Group {
   add(g, new THREE.CapsuleGeometry(0.19, 0.6, 5, 12).rotateZ(Math.PI / 2).scale(1, 0.85, 1.25), MATS.pillow, 0, 0.2, -0.98).rotation.y = 0.12 * Math.cos(k * 1.9);
   return g;
 }
-/** Two stakes with a sagging cord of bells between them. Turned so that the cord lies across the way in. */
+/** How high the cord hangs, u, at a share of its length. */
+const sag = (u: number): number => 1.15 + 0.3 * (2 * u - 1) ** 2;
+/** Two stakes with a sagging cord of bells between them, along its own x; `stretch` gives it its length. */
 function bellCord(): THREE.Group {
-  const g = new THREE.Group(), sag = (u: number): number => 1.15 + 0.3 * (2 * u - 1) ** 2;
-  for (const x of [-HALF, HALF]) add(g, new THREE.CylinderGeometry(0.1, 0.13, 1.7, 7).translate(0, 0.7, 0), MATS.wood, x, 0, 0).rotation.z = x * -0.05;
-  add(g, tube(Array.from({ length: 9 }, (_, n) => v(-HALF + (2 * HALF * n) / 8, sag(n / 8), 0)), 0.045, 20), MATS.rope, 0, 0, 0);
-  const cup = new THREE.LatheGeometry([[0.3, 0], [0.33, 0.03], [0.22, 0.13], [0.17, 0.3], [0.12, 0.38], [0, 0.42]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
-  for (let n = 1; n < 4; n++) {
-    const o = add(g, cup.clone().translate(0, -0.6, 0), MATS.brass, -HALF + (2 * HALF * n) / 4, sag(n / 4), 0); // (it swings from the cord)
-    add(o, new THREE.SphereGeometry(0.09, 8, 6), MATS.iron, 0, -0.62, 0); add(o, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 5), MATS.rope, 0, -0.1, 0); o.name = 'bell';
-  }
+  const g = new THREE.Group(), most = Math.round(NIGHT.longest / BELLS);
+  for (const x of [-1, 1]) add(g, new THREE.CylinderGeometry(0.1, 0.13, 1.7, 7).translate(0, 0.7, 0), MATS.wood, x, 0, 0).rotation.z = x * -0.085;
+  add(g, tube(Array.from({ length: 9 }, (_, n) => v(n / 4 - 1, sag(n / 8), 0)), 0.045, 20), MATS.rope, 0, 0, 0);
+  const cup = new THREE.LatheGeometry([[0.3, 0], [0.33, 0.03], [0.22, 0.13], [0.17, 0.3], [0.12, 0.38], [0, 0.42]].map(([x, y]) => new THREE.Vector2(x, y)), 14).translate(0, -0.6, 0);
+  const bell = mergeGeometries([cup, new THREE.SphereGeometry(0.09, 8, 6).translate(0, -0.62, 0), new THREE.CylinderGeometry(0.03, 0.03, 0.2, 5).translate(0, -0.1, 0)])!;
+  for (let n = 1; n < most; n++) add(g, bell, MATS.brass, 0, 0, 0).name = 'bell'; // (it swings from the cord)
   return g;
+}
+/** Draws a cord out to `half` u either side of its middle. */
+function stretch(g: THREE.Object3D, half: number): void {
+  const [left, right, rope, ...bells] = g.children, n = Math.max(3, Math.round((2 * half) / BELLS) - 1);
+  left.position.x = -half; right.position.x = half; rope.scale.x = half;
+  bells.forEach((o, k) => { const u = (k + 1) / (n + 1); o.visible = k < n; o.position.set((2 * u - 1) * half, sag(u), 0); });
 }
 /** A loop of rope on the ground, its line up to a bent stick. */
 function snareLoop(): THREE.Group {
@@ -104,6 +113,12 @@ const FITS = new THREE.Color(0xffe9b8), NOT = new THREE.Color(0xff4a3a);
 const ghostly = (g: THREE.Object3D): THREE.Object3D => { g.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = GHOST; o.castShadow = o.receiveShadow = false; } }); return g; };
 
 type Ground = (x: number, y: number) => THREE.Vector3;
+/** Lays a cord of bells between its two ends, on whatever ground they stand. */
+function string(o: THREE.Object3D, m: Laid, ground: Ground): void {
+  const half = Math.hypot(m.hx, m.hy) || 1, y1 = ground(m.x - m.hx, m.y - m.hy).y, y2 = ground(m.x + m.hx, m.y + m.hy).y;
+  stretch(o, half); o.position.copy(ground(m.x, m.y)); o.position.y = (y1 + y2) / 2;
+  o.rotation.set(0, Math.atan2(-m.hy, m.hx), Math.atan2(y2 - y1, 2 * half), 'YXZ');
+}
 /** Lays `o` at m, its front to the fire f. */
 function face(o: THREE.Object3D, m: { x: number; y: number }, f: { x: number; y: number }, ground: Ground): void { o.position.copy(ground(m.x, m.y)); o.rotation.y = Math.atan2(m.x - f.x, m.y - f.y); }
 
@@ -126,7 +141,18 @@ export class NightCampView {
 
   constructor(private parent: THREE.Object3D) { this.group.name = 'night-camp'; }
 
-  hide(): void { if (this.ghost) this.ghost.root.visible = false; this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
+  /** All of it, once a frame: the camp that stands, and the likeness of what somebody here is about to put down. */
+  draw(w: World, t: number, dt: number, local: (s: number) => boolean, ground: Ground): void {
+    this.ease(w, dt);
+    if (nightFire(w)) this.sync(w, t, ground); else this.strike();
+    this.preview(w, local, ground);
+  }
+
+  /** Nothing of it, in a room without nights. */
+  hide(): void { this.strike(); if (this.ghost) this.ghost.root.visible = false; }
+
+  /** No camp stands. One may still be held (preview). */
+  private strike(): void { this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
 
   private lay(w: World, ground: Ground): void {
     const f = nightFire(w)!, stones = hearth();
@@ -151,7 +177,7 @@ export class NightCampView {
   }
 
   /** The likeness of what somebody here is about to put down. */
-  preview(w: World, local: (s: number) => boolean, ground: Ground): void {
+  private preview(w: World, local: (s: number) => boolean, ground: Ground): void {
     const ahead = campAhead(w), n = w.night, holder = campHolder(w), s = n ? n.hold.findIndex((h, i) => h > HOLD.camp && local(i)) : -1;
     // (somebody else's camp shows once they have asked for it)
     const camp = ahead && !nightFire(w) && (holder < 0 || local(holder)) ? ahead : undefined;
@@ -160,19 +186,19 @@ export class NightCampView {
       const root = new THREE.Group(), beds = Array.from({ length: MAX_SEATS }, (_, k) => ghostly(bedroll(k))), seats = beds.map(() => ghostly(new THREE.Group().add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 9).rotateZ(Math.PI / 2).translate(0, 0.3, 0)))));
       const fire = ghostly(hearth()), bell = ghostly(bellCord()), snare = ghostly(snareLoop());
       fire.add(new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.7, 9).translate(0, 0.85, 0), GHOST), ring(NIGHT.room));
-      bell.add(ring(NIGHT.hears)); snare.add(ring(NIGHT.catches));
+      snare.add(ring(NIGHT.catches));
       root.add(fire, bell, snare, ...beds, ...seats); root.traverse((o) => { o.renderOrder = 4; o.raycast = () => {}; o.position.y += 0; });
       this.ghost = { root, beds, seats, holds: { [HOLD.camp]: fire, [HOLD.bell]: bell, [HOLD.snare]: snare } };
       this.parent.add(tag(root, 'props'));
     }
     const g = this.ghost, up = (o: THREE.Object3D): void => { o.position.y += 0.08; };
     g.root.visible = true;
-    const what = camp ? HOLD.camp : n!.hold[s], at = camp ?? holdAt(w, s), fits = camp ? camp.fits : setsHere(w, s);
+    const what = camp ? HOLD.camp : n!.hold[s], at = camp ?? heldLaid(w, s), fits = camp ? camp.fits : setsHere(w, s);
     GHOST.color.copy(fits ? FITS : NOT);
     const now = camp ? ground(at.x, at.y).clone() : null;
     if (now && this.held && now.distanceTo(this.held) < 6) this.trail.add(this.held).sub(now).multiplyScalar(0.75); else this.trail.set(0, 0, 0);
     this.held = now; g.root.position.copy(this.trail);
-    for (const [k, o] of Object.entries(g.holds)) { o.visible = +k === what; if (o.visible) { if (camp) o.position.copy(ground(at.x, at.y)); else face(o, at, nightFire(w) ?? at, ground); up(o); } }
+    for (const [k, o] of Object.entries(g.holds)) { o.visible = +k === what; if (o.visible) { if (camp) o.position.copy(ground(at.x, at.y)); else if (what === HOLD.bell) string(o, at as Laid, ground); else face(o, at, nightFire(w) ?? at, ground); up(o); } }
     for (let k = 0; k < MAX_SEATS; k++) {
       g.beds[k].visible = g.seats[k].visible = !!camp && fits && w.seats.active[k] === 1;
       if (!g.beds[k].visible) continue;
@@ -181,7 +207,7 @@ export class NightCampView {
     }
   }
 
-  sync(w: World, t: number, ground: Ground): void {
+  private sync(w: World, t: number, ground: Ground): void {
     const f = nightFire(w)!, laid = `${f.x},${f.y},${w.seats.active.join()}`;
     if (this.laid !== laid) { this.laid = laid; this.lay(w, ground); }
     if (!this.group.parent) this.parent.add(this.group);
@@ -194,7 +220,7 @@ export class NightCampView {
       if (!m) continue;
       if (!this.traps[k]) { const o = m.bell ? bellCord() : snareLoop(); moodLitAll(o); this.group.add(o); this.traps[k] = { what, o }; }
       const o = this.traps[k].o;
-      face(o, m, f, ground);
+      if (m.bell) string(o, m, ground); else face(o, m, f, ground);
       o.children.forEach((c, q) => { if (c.name === 'bell') c.rotation.x = m.sprung ? 0.8 * Math.sin(t * 17 + q * 1.3) * Math.max(0, 1 - w.night!.state[1] / 200) : 0; });
     }
     this.lit = Math.max(0, Math.min(1, this.lit + dt));
@@ -202,8 +228,8 @@ export class NightCampView {
     MOOD_U.mdFire.value.set(at.x, at.y + 1.3, at.z, out ? 0 : this.lit * (hour < HOUR.dark ? LIGHT.night : LIGHT.dusk) * (0.92 + 0.05 * Math.sin(t * 9.1) + 0.05 * Math.sin(t * 15.7 + 1.3)));
   }
 
-  /** How far seat s has sat down by the fire, eased; once a frame. */
-  ease(w: World, dt: number): void { for (let s = 0; s < MAX_SEATS; s++) this.sat[s] = Math.max(0, Math.min(1, this.sat[s] + (w.night?.sit[s] === SIT.sits ? dt : -dt * 1.6) / SITS)); }
+  /** How far everybody has sat down by the fire, eased. */
+  private ease(w: World, dt: number): void { for (let s = 0; s < MAX_SEATS; s++) this.sat[s] = Math.max(0, Math.min(1, this.sat[s] + (w.night?.sit[s] === SIT.sits ? dt : -dt * 1.6) / SITS)); }
 
   /** Wizard i on their log by the fire, or null. */
   bodyFx(w: World, i: number, now: number): BodyFx | null {

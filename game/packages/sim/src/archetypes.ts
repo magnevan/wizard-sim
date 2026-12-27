@@ -29,8 +29,9 @@ export interface Archetype {
   slamSpeed?: number;
   bolt?: { speed: number; keepAway: number; /** Slower than an arrow, and magic to look at (enemies.ts looseBolt). */ magic?: boolean };
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
-  /** Runs at whoever is between `from` and `to` u away, straight, `speed` u/s for at most `time` s, and hits the first it meets for `damage`: the way out is to the side. `rest`: s on its feet between two. */
-  charge?: { from: number; to: number; windup: number; speed: number; time: number; damage: number; rest: number };
+  /** Runs at whoever is between `from` and `to` u away, straight, `speed` u/s for at most `time` s, and hits the first it meets for `damage`: the way out is to the side. `rest`: s on its feet between two.
+   * `leaps`: a small, quick one, unmarked on the ground and only where enemies hunt (mode.ts hunts), with `rest` up to twice as long, each their own. */
+  charge?: { from: number; to: number; windup: number; speed: number; time: number; damage: number; rest: number; leaps?: boolean };
   /** A frontal guard (half angle in turns) that turns slowly (turns per second). `opens`: s after its blow that it is out of the way. `holds`: the damage it stops before whoever carries it is beaten off his feet (JOBS.guardLeaks, guardFloors). */
   guard?: { half: number; turnRate: number; opens?: number; holds: number };
   /** How far it likes to be from who it is after, u, for one that keeps back without a bolt's `keepAway`. */
@@ -128,7 +129,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.55, cooldown: 1.1, damage: 9, knockback: 2 },
   { id: 'lamp', name: 'Dark lamp', question: 'Can you light it?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
   // The dead and the sun cult (foes.ts, their test room). They fight as goblins, brutes and shamans do for now: what each of them asks of you is still to be designed.
-  { id: 'skeleton', name: 'Skeleton', question: 'Can you hit many at once?', radius: 0.3, space: 0.6, fans: true, hp: 24, speed: 3.2, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3 },
+  { id: 'skeleton', name: 'Skeleton', question: 'Can you hit many at once?', radius: 0.3, space: 0.6, fans: true, hp: 24, speed: 3.2, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3, charge: { from: 2.5, to: 6, windup: 0.4, speed: 14, time: 0.55, damage: 6, rest: 2, leaps: true } },
   { id: 'cultist', name: 'Cultist', question: 'Can you hit many at once?', radius: 0.35, space: 0.6, fans: true, hp: 45, speed: 3.0, attack: ATTACK.melee, reach: 0.35, windup: 0.6, cooldown: 1.0, damage: 7, knockback: 3 },
   { id: 'cult-bruiser', name: 'Cult bruiser', question: 'Can you keep away?', radius: 0.5, space: 0.8, hp: 130, speed: 2.4, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 1.4, damage: 16, knockback: 9, charge: { from: 3.5, to: 7, windup: 0.75, speed: 11, time: 0.7, damage: 14, rest: 3 } },
   { id: 'cult-priest', name: 'Masked priest', question: 'Can you reach past the front?', radius: 0.4, space: 0.7, hp: 80, speed: 2.3, attack: ATTACK.bolt, reach: 10, windup: 0.8, cooldown: 3, damage: 14, knockback: 3, bolt: { speed: 9, keepAway: 8, magic: true } },

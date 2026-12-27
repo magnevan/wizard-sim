@@ -445,6 +445,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-27 · [The old wood's trunks are drawn twice, their depth first](code/2026-12-27-old-trunks-depth-first.md)
 - 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
 - 2026-12-26 · [The flames read their noise from a texture](code/2026-12-26-flame-noise-from-a-texture.md)
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)

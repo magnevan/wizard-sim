@@ -5,6 +5,7 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
+import { tallTrunk } from './tall-trunk';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
@@ -323,37 +324,6 @@ function inGully(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.M
   cloudedAs(m, c);   // (in a second room the original already has the clouds)
   gullyMats.set(k, gullyShade(c, y1, y0));
   return c;
-}
-/** u from the camera to what it looks at (view3d.ts sets it each frame), for the trunks that go up past it. */
-export const TRUNK_U = { tkFar: { value: 1e-3 } };
-/** Share of that way at which an old tree's trunk is gone, and at which it is whole. */
-const TRUNK_NEAR = [0.68, 0.84];
-/** u from its middle: a trunk to here, a root from there. */
-const TRUNK_WIDE = [2.8, 4.8];
-/**
- * An old tree's trunk goes up past the camera: standing nearer to it than what the camera looks at, it would be a post across the picture. So
- * it thins out toward the camera, and its roots and foot stay.
- */
-function tallTrunk(m: THREE.Material): THREE.Material {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    prev.call(m, sh, r);
-    Object.assign(sh.uniforms, TRUNK_U);
-    // (how far off by the trunk's middle at its height, not by its bark: its sides and grooves lie farther off than its front, and would stay as lines. A root counts by itself)
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTrunk;').replace('#include <project_vertex>', `#include <project_vertex>
-  vec4 tkMid = vec4(position.xz * smoothstep(${TRUNK_WIDE[0].toFixed(1)}, ${TRUNK_WIDE[1].toFixed(1)}, length(position.xz)) * (1.0 - smoothstep(1.5, 4.0, position.y)), position.y, 1.0).xzyw;
-  #ifdef USE_BATCHING
-  tkMid = batchingMatrix * tkMid;
-  #endif
-  vTrunk = -(modelViewMatrix * tkMid).z;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float tkFar;\nvarying float vTrunk;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  float tkIn = smoothstep(${TRUNK_NEAR[0].toFixed(2)}, ${TRUNK_NEAR[1].toFixed(2)}, vTrunk / tkFar);
-  if (!gl_FrontFacing || tkIn < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.998 + 0.001) discard;   // (never its hollow inside)`);
-  };
-  m.customProgramCacheKey = () => `${key()}|trunk`; m.userData.trunk = true;
-  m.side = THREE.FrontSide;   // (its back is never drawn: the test above only stands for the shadow's side)
-  return m;
 }
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {

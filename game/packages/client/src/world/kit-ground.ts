@@ -2063,7 +2063,7 @@ const CL_DISC = [0, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, ...Array.from({ length: 13 },
 // first third met that still shade it with the surface lifted 4 u toward the sun. The court's range shadow lands with an
 // edge about a stone wide while a wizard's, a cornice's or a buttress's stays tight.
 const CL_SHADOW_GLSL = `
-#if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+#if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined( CL_NARROW )
 uniform vec2 clSoft;
 // the wide disc's lookups, worked out once (CL_DISC). why: code/2026-12-22-smooth-soft-shadow
 const vec2 clDisc[24] = vec2[24](${CL_DISC});

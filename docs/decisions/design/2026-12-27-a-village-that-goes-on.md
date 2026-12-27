@@ -18,7 +18,7 @@ topic: World, map and story
 
 **What it costs.** People who crouch unharmed beside a raider ask for some goodwill, and they are in the way as a post would be: nobody walks through them.
 
-**Who lives there.** Eleven people: the five of the road and six the user chose from paintings the same day (smith, miller, innkeeper, shepherd, elder, child). Each land deals its own cast from them (`castOf`): nobody twice, and the captives are three who aren't in the village. The miller, the innkeeper and the child are painted laughing whatever they do, so they are never caught or captive, never the ones who tell what happened, and only have cheerful words in passing. They come out once nobody is looking, after the fight.
+**Who lives there.** Eleven people: the five of the road and six the user chose from paintings the same day (smith, miller, innkeeper, shepherd, elder, child). Each land deals its own cast from them (`castOf`): nobody twice in one village, and the captives are three who aren't in any. A wide land with several villages has more places than people, so there somebody can turn up again, in another village and only once everybody else has a place. The elder stands his ground where the others crouch (his hands would go through the brim of his hat). The miller, the innkeeper and the child are painted laughing whatever they do, so they are never caught or captive, never the ones who tell what happened, and only have cheerful words in passing. They come out once nobody is looking, after the fight.
 
 **What they hand you** is what it is: a loaf in a cloth, a basket if it is more than one meal, or a purse.
 

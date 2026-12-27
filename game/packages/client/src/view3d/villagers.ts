@@ -29,6 +29,8 @@ const STANDS = 5.9667, TENDS = { from: 1, to: 4.6, s: 7.2 }, WORKS = { from: 0.1
 const RISES = { from: 3.65, to: 4.95, freed: 3.95 }, WAVES = { from: 0.25, to: 3.1 };
 /** The lad folds up so far that from above he is a head of hair and two hands, so he keeps down sitting, and gets up by the second half of that clip, this much faster. */
 const SITS = { who: 0, from: 1.6, fast: 1.8 };
+/** The elder stands his ground where others crouch, and looks on where they fetch: his hands would go through the brim of his hat, or into his beard. */
+const UPRIGHT = 9;
 /** The head of one who looks round: how far to each side (rad) and s there and back. */
 const LOOKS = { by: 0.95, s: 3.6 };
 /** The hand of one who talks: how high (radians, 0 level), how far it goes, and how often. */
@@ -65,14 +67,14 @@ export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
     case D.stands: return { ...pose, move: 'idle', t: (now + f.who * 1.7) % STANDS };
     case D.speaks: return { ...pose, move: 'idle', t: (now + f.who * 1.7) % STANDS, reach: [0, Math.min(1, s / 0.3), TALKS.high + TALKS.by * Math.sin((s / TALKS.s) * Math.PI * 2)] };
     case D.points: return { ...pose, move: 'point', t: s < POINTS.up ? s : sway({ from: POINTS.up, to: POINTS.to, s: POINTS.s }, s - POINTS.up), glance: glance(w, i) * 0.7, ...(f.who === HER_ARM.who && { reach: [0, Math.min(1, s / HER_ARM.s), HER_ARM.high] as const }) };
-    case D.gives: { const k = Math.min(1, s / GIVES.s); return { ...pose, move: 'idle', t: (now + f.who * 1.7) % STANDS, reach: [k, k, GIVES.high, GIVES.apart], stoop: 0.12 * k }; }
-    case D.cowers: return f.who === SITS.who ? { ...pose, move: 'tied', t: now % STANDS, glance: glance(w, i) * 0.4 } : { ...pose, move: 'cower', t: sway(COWERS, s) };
+    case D.gives: { const k = Math.min(1, s / GIVES.s) * (1 - Math.min(1, Math.max(0, s - VILLAGERS.hands) / GIVES.s)); return { ...pose, move: 'idle', t: (now + f.who * 1.7) % STANDS, reach: [k, k, GIVES.high, GIVES.apart], stoop: 0.12 * k }; }
+    case D.cowers: if (f.who === UPRIGHT) return { ...pose, move: 'idle', t: now % STANDS, glance: LOOKS.by * Math.sin((now / LOOKS.s) * Math.PI * 2) }; return f.who === SITS.who ? { ...pose, move: 'tied', t: now % STANDS, glance: glance(w, i) * 0.4 } : { ...pose, move: 'cower', t: sway(COWERS, s) };
     case D.tied: return { ...pose, move: 'tied', t: now % STANDS, glance: glance(w, i) * 0.7 };
     case D.frees: return { ...pose, move: 'getup', t: Math.min(s, RISES.freed) };
-    case D.rises: return f.who === SITS.who ? { ...pose, move: 'getup', t: Math.min(SITS.from + s * SITS.fast, RISES.freed) } : { ...pose, move: 'cower', t: Math.min(RISES.from + s, RISES.to) };
+    case D.rises: if (f.who === UPRIGHT) return { ...pose, move: 'idle', t: now % STANDS, glance: glance(w, i) }; return f.who === SITS.who ? { ...pose, move: 'getup', t: Math.min(SITS.from + s * SITS.fast, RISES.freed) } : { ...pose, move: 'cower', t: Math.min(RISES.from + s, RISES.to) };
     case D.waves: return { ...pose, move: 'wave', t: Math.min(WAVES.from + s, WAVES.to) };
     case D.tends: return { ...pose, move: 'weed', t: sway(TENDS, s), glance: glance(w, i) };
-    case D.fetches: return { ...pose, move: 'bench', t: sway(WORKS, s), glance: glance(w, i) };
+    case D.fetches: if (f.who === UPRIGHT) return { ...pose, move: 'idle', t: now % STANDS, glance: glance(w, i) }; return { ...pose, move: 'bench', t: sway(WORKS, s), glance: glance(w, i) };
     default: return { ...pose, glance: f.does === D.goes ? glance(w, i) * 0.6 : 0 };
   }
 }
@@ -196,7 +198,7 @@ export class VillagerGift {
 /** What stands about where a crowd lives or is held: how high each is, and how wide of what its height would make it. A captive's post is behind them (u from where they sit). */
 const THINGS = { basket: { url: bucketsUrl, high: 1.05, wide: 1.1 }, post: { url: postUrl, high: 1.7, wide: 0.42 } } as const, BEHIND_THEM = 0.72;
 /** The rope round a captive and their post: its turns (how high over the lowest, how steep), how high the lowest is by who it is (sim FOLK.sits), the post's radius, u it lies off what it goes round, how thick it is, what of them it goes round, and the ticks they have sat still by when it is laid. */
-const ROPE = { turns: [[0, 0.08], [0.08, -0.08], [0.15, 0.06], [0.21, -0.04]], from: { 0: 0.44, 1: 0.52, 8: 0.44 } as Record<number, number>, post: 0.17, off: -0.02, thick: 0.034, round: /^(Spine|Hips|(Left|Right)(Arm|Shoulder))/, sits: 30 } as const;
+const ROPE = { turns: [[0, 0.08], [0.08, -0.08], [0.15, 0.06], [0.21, -0.04]], from: { 0: 0.44, 1: 0.52, 8: 0.36 } as Record<number, number>, post: 0.17, off: -0.06, thick: 0.034, round: /^(Spine|Hips|(Left|Right)(Arm|Shoulder))/, sits: 90 } as const;
 /** Things drawn at once of a kind, and u from the camera's middle within which they are. */
 const MOST = 40, SEEN = 40;
 
@@ -274,7 +276,9 @@ function ropeRound(pts: readonly THREE.Vector3[], from: number): THREE.BufferGeo
     at.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     const half = (all: number[][]): number[][] => { const h: number[][] = []; for (const p of all) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) <= (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0])) h.pop(); h.push(p); } return h.slice(0, -1); };
     const hull = [...half(at), ...half([...at].reverse())], mx = hull.reduce((s, p) => s + p[0], 0) / hull.length, mz = hull.reduce((s, p) => s + p[1], 0) / hull.length;
-    const line = new THREE.CatmullRomCurve3(hull.map(([x, z]) => { const dx = x - mx, dz = z - mz, k = 1 + (ROPE.off + ROPE.thick) / (Math.hypot(dx, dz) || 1); return new THREE.Vector3(mx + dx * k, high + steep * x, mz + dz * k); }), true, 'centripetal');
+    // (a corner of it and points along the way to the next, so that the curve is drawn tight between them)
+    const taut = hull.flatMap(([x, z], q) => { const [nx, nz] = hull[(q + 1) % hull.length], n = Math.max(1, Math.round(Math.hypot(nx - x, nz - z) / 0.06)); return Array.from({ length: n }, (_, e) => [x + ((nx - x) * e) / n, z + ((nz - z) * e) / n]); });
+    const line = new THREE.CatmullRomCurve3(taut.map(([x, z]) => { const dx = x - mx, dz = z - mz, k = 1 + (ROPE.off + ROPE.thick) / (Math.hypot(dx, dz) || 1); return new THREE.Vector3(mx + dx * k, high + steep * x, mz + dz * k); }), true, 'centripetal');
     return new THREE.TubeGeometry(line, 72, ROPE.thick, 6, true);
   });
   return mergeGeometries(turns);

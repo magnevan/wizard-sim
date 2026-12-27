@@ -163,6 +163,9 @@ describe('the people of a place somebody has taken', () => {
     const markers = [...one.markers.filter((m) => !people2.includes(m)), ...people2.map((m) => ({ ...m, id: `village-${m.id}` })), { ...hub, id: 'taken', ...at }, ...people2.map((m) => ({ ...m, id: `taken-${m.id}`, x: at.x + m.x - hub.x, y: at.y + m.y - hub.y }))];
     registerRoom('landb1000002' as Room, { ...one, id: 'landb1000002', markers } as never);
     const w = room(1, undefined, 3, 'landb1000002' as Room);
+    // (and nobody lives in both as long as there are others)
+    const all = crowdLooks(w);
+    expect([all.length, new Set(all).size]).toEqual([12, 11]);
     for (const id of ['taken', 'village']) {
       const m = midOf(w, id);
       hold(w, m, 3);

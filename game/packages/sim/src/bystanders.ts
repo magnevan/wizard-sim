@@ -145,32 +145,38 @@ export const CROWD_SLOTS = LIST.length * PER;
 const at = (g: number, s: number): number => g * PER + s, of = (g: number, n: number, s: number): number => g * PER + SLOTS + n * ONE + s;
 
 const bodyOf = (w: World, g: number, n: number): number => { const i = w.folk!.crowd[of(g, n, Q.body)] - 1; return i >= 0 && w.bodies.kind[i] === KIND.ally ? i : -1; };
-let last: { def: RoomDef; spots: { x: number; y: number }[][]; looks: number[][] } | undefined;
+let last: { def: RoomDef; spots: { x: number; y: number }[][]; looks: number[][]; met: number[] } | undefined;
 /** The spots of a crowd's people, by place: a marker on top of an earlier one is nobody's. */
 function spots(w: World, g: number): readonly { x: number; y: number }[] {
-  if (last?.def !== w.def) last = { def: w.def, spots: LIST.map(({ k }) => {
+  if (last?.def === w.def) return last.spots[g];
+  const found = LIST.map(({ k }) => {
     const all: { x: number; y: number }[] = [];
     const { out } = castFor(w.def.id, (id) => !!marker(w, id))[k]; // (each village of a land with several has markers of its own)
     for (let n = 0, m = marker(w, `${out}-0`); m && all.length < B.most; m = marker(w, `${out}-${++n}`)) { const { x, y } = m; if (all.every((q) => len(q.x - x, q.y - y) > B.spread)) all.push({ x, y }); }
     return all;
-  }), looks: castOf(w) };
-  return last.spots[g];
+  });
+  const many = found.map((q, n) => (marker(w, STOPS[LIST[n].k].at) ? q.length : 0)), looks = castOf(w, many);
+  last = { def: w.def, spots: found, looks, met: looks.flatMap((q, n) => q.slice(0, many[n])) };
+  return found[g];
 }
-/** Who lives where in a land, by crowd and place: nobody twice, the captives' three aren't in the village, and where the couple's house stands they aren't either while others will do. */
-function castOf(w: World): number[][] {
-  const has = (id: string): boolean => { const s = STOPS.find((q) => q.id === id); return !!s && !!marker(w, s.at); }, couple = has('hut');
-  const deal = (from: readonly number[], what: string): number[] => from.map((q): [number, number] => [(couple && FOLK.couple.some((c) => c === q) ? 0x100000000 : 0) + dealt(w.def.id, `${what}-${q}`), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
+/** Who lives where in a land, by crowd and place (`many`: how many places each has): nobody twice in one village, the captives' three in none, and whoever lives in another village or the lonely house only when nobody else will do. */
+function castOf(w: World, many: readonly number[]): number[][] {
+  const has = (id: string): boolean => { const s = STOPS.find((q) => q.id === id); return !!s && !!marker(w, s.at); }, used = [...FOLK.grave, ...FOLK.glad, ...FOLK.idle].map(() => 0);
+  if (has('hut')) for (const q of FOLK.couple) used[q]++;
+  const deal = (from: readonly number[], what: string): number[] => from.map((q): [number, number] => [used[q] * 0x100000000 + dealt(w.def.id, `${what}-${q}`), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   const taken = [...deal(FOLK.sits, 'tied').slice(0, 2), deal(FOLK.beside, 'tied')[0]], free = (q: number): boolean => !has('captives') || !taken.includes(q);
-  return LIST.map(({ c }) => {
+  return LIST.map(({ c }, g) => {
     if (c.tied) return taken;
     const caught = deal(FOLK.grave.filter(free), c.id).slice(0, c.caught.length), rest = deal([...FOLK.grave, ...FOLK.glad, ...FOLK.idle].filter((q) => free(q) && !caught.includes(q)), c.id);
-    return Array.from({ length: B.most }, (_, n) => (c.caught.includes(n) ? caught : rest).shift()!);
+    const cast = Array.from({ length: B.most }, (_, n) => (c.caught.includes(n) ? caught : rest).shift()!);
+    for (const q of cast.slice(0, many[g])) used[q]++;
+    return cast;
   });
 }
 /** Who person n of crowd g is drawn as. */
 const lookOf = (w: World, g: number, n: number): number => { spots(w, g); return last!.looks[g][n]; };
 /** Everybody the people of this land are drawn as, for whoever has to fetch them. */
-export const crowdLooks = (w: World): number[] => LIST.flatMap(({ k }, g) => (marker(w, STOPS[k].at) ? spots(w, g).map((_, n) => lookOf(w, g, n)) : []));
+export const crowdLooks = (w: World): readonly number[] => { spots(w, 0); return last!.met; };
 /** Which crowd and place body i is of. */
 function whoIs(w: World, i: number): [number, number] | undefined {
   if (!w.folk || i < MAX_SEATS || w.bodies.arch[i] !== ARCH.bystander) return undefined;
@@ -257,7 +263,7 @@ function dayOf(w: World, g: number, n: number): { x: number; y: number; does: nu
   const pair = n ^ 1, chats = pair < all.length && (day + (n >> 1)) % 3 === 0;
   if (chats) { const m = all[((n >> 1) * 2 + day) % all.length]; return { x: m.x + (n & 1 ? 0.8 : -0.8), y: m.y + 0.4, does: D.stands, pair }; }
   const m = all[(n * 3 + day * 5) % all.length];
-  const job = works(w, g, n) ? [D.tends, D.looks, D.fetches][turn % 3] : D.looks;
+  const job = works(w, g, n) && lookOf(w, g, n) !== FOLK.child ? [D.tends, D.looks, D.fetches][turn % 3] : D.looks;
   if (job === D.tends) { const q = basketBy(all[all.indexOf(m) & ~1]), side = n % 2 ? 1 : -1; return { x: q.x + side * B.bends, y: q.y + 0.1, does: job, pair: -1 }; }
   return { x: m.x + ((n % 3) - 1) * 1.1, y: m.y + 0.6 - (n % 2) * 1.2, does: job, pair: -1 };
 }

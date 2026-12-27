@@ -76,7 +76,8 @@ export class KeyboardMouse {
     target.addEventListener('pointerdown', (e) => { this.sx = e.clientX; this.sy = e.clientY; this.sync(e); });
     addEventListener('pointermove', (e) => { if (this.mouse) this.sync(e); });
     addEventListener('pointerup', (e) => this.sync(e));
-    addEventListener('blur', () => { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
+    // (a cord half drawn is let go of, not set)
+    addEventListener('blur', () => { if (this.placing && this.mouse) this.tapClear = true; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
   }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
@@ -161,6 +162,7 @@ export class KeyboardMouse {
    * Your own figure, or the lotus you are in, is the exception: on any part of it a burst, a Place or a Self cast is on yourself. why: design/2026-12-24-on-yourself-is-your-whole-figure
    */
   private aimPoint(w: World, seat: number, ground: { x: number; y: number }): { x: number; y: number } {
+    if (this.placing) return ground; // (a cord drawn past somebody doesn't jump to them)
     const s = w.seats, b = w.bodies, runes = s.queueLen[seat] > 0, me = { x: b.x[seat], y: b.y[seat] }, mine = !possessed(w, seat);
     /** u round where you stand that the sim counts as on yourself; none in a wall's defence, which has one blast. */
     const round = mine ? SHAPES.selfAim : w.mode.possession?.open?.at;

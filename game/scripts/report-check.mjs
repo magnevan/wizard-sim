@@ -1,5 +1,5 @@
-// The report box in real Chrome: F8 (or F9) opens it and pauses the sim; typing (digits too) stays in the box and
-// doesn't switch rooms, from the first key after F8 on the first open (the box's chunk is held back while those
+// The report box in real Chrome: F9 opens it and pauses the sim; typing (digits too) stays in the box and
+// doesn't switch rooms, from the first key after F9 on the first open (the box's chunk is held back while those
 // keys are pressed); Esc closes it without opening the menu; Enter closes it and play goes on while
 // what the box showed is sent; a refusal says why and Try again sends the same report; and
 // the match log that was sent replays to the same world (read-report.mjs); the GitHub button opens a pre-filled issue
@@ -48,7 +48,7 @@ try {
   // some play for the log first (two seconds of it, however slow the machine)
   await p.waitForFunction(() => window.wizardSim.world.clock[0] > 130, { timeout: 120000, polling: 100 });
 
-  await p.keyboard.press('F8');
+  await p.keyboard.press('F9');
   await p.keyboard.type('Maul clipz');
   await p.keyboard.press('Backspace');
   await p.keyboard.type('s the robe 8 times');
@@ -62,7 +62,7 @@ try {
   await p.keyboard.type(' and 1 more');
   await sleep(200);
   const first = await field();
-  if (first !== 'Maul clips the robe 8 times and 1 more') fail(`typed right after F8 on the first open, the box holds ${JSON.stringify(first)}`);
+  if (first !== 'Maul clips the robe 8 times and 1 more') fail(`typed right after F9 on the first open, the box holds ${JSON.stringify(first)}`);
   // the field lost the focus (a click on the game): the next key goes back into it
   await p.evaluate(() => document.activeElement?.blur());
   await p.keyboard.type('!');
@@ -79,7 +79,7 @@ try {
   if (d.menu) fail('Esc in the box opened the menu');
   await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t, { timeout: 15000, polling: 50 }, d.tick).catch(() => fail('the sim stayed paused after the box closed'));
 
-  // F9 opens it too on a build (its pins are the dev server's), and Enter sends the report where __reportUrl says
+  // Enter sends the report where __reportUrl says
   await p.keyboard.press('F9');
   await sleep(300);
   if (await field() !== '') fail(`the box reopened holding ${JSON.stringify(await field())}`);
@@ -119,6 +119,7 @@ try {
   const same = (t) => t.replace(/^Made: .*$/m, '');
   if (same(sent.text) !== same(shown)) fail('what was sent is not what the box showed');
   if (!sent.picture.startsWith('/9j/')) fail('no JPEG with the report');
+  if (!/^Standing at: -?[\d.]+, -?[\d.]+ \(to start there: \?at=here:-?[\d.]+,-?[\d.]+#infirmary\)$/m.test(sent.text)) fail('the report does not say where the party stands');
   const report = join(out, 'report.json.gz');
   writeFileSync(report, Buffer.from(sent.log, 'base64'));
   console.log(`sent ${sent.id}: ${Math.round(posted.at(-1).length / 1024)} KB, log ${Math.round((sent.log.length * 0.75) / 1024)} KB`);
@@ -127,7 +128,7 @@ try {
   await p.waitForFunction(() => !document.querySelector('.report-notice'), { timeout: 15000, polling: 100 }).catch(() => fail('the notice stayed after the report was sent'));
 
   // the GitHub button: a pre-filled issue, the picture on the clipboard
-  await p.keyboard.press('F8');
+  await p.keyboard.press('F9');
   await sleep(300);
   await p.keyboard.type('Third note');
   await p.keyboard.down('Shift'); await p.keyboard.press('Enter'); await p.keyboard.up('Shift');

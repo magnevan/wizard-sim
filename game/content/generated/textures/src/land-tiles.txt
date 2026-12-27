@@ -23,3 +23,11 @@ A seamless ground tile for a storybook 3D game, seen from straight above, lit fl
 Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
 Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilesnow.png.
 
+== short (chalk since 2026-12-27, in place of turf)
+Painted by Astra beside a look target of the chalk hills (short turf with no direction to it), 1254 px, resized to 1024.
+
+== earth (the pass since 2026-12-27, in place of grit)
+Not painted anew: grit with its flat stones filled in from the same painting elsewhere, and its light and dark turned into warm browns.
+
+== straw (the pass)
+Not painted anew: the tufts of short over the brush strokes of earth, their light and dark turned from olive to straw.

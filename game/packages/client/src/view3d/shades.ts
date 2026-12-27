@@ -4,9 +4,9 @@
  * thickens out of nothing; beaten, it comes apart into a last swell of fog and leaves no body.
  *
  * A goblin's bones move it (bodies.ts poses the goblin and hides it), so its walk and its blows are where the sim has them.
- * Each is one instanced box, drawn in one go: the figure is a distance field on those bones, the fog a ray march up to it
- * as a burning body's is (fx/body-burn.ts), the eyes a glow on it. The tail is three points that lag behind the shade, each
- * later than the last, and the fog's noise stands still in the world: that is what makes it look left behind.
+ * Each is one instanced box, drawn in one go: smoke, ray marched as a burning body's flames are (fx/body-burn.ts) and
+ * thickest within a distance field on those bones, and the eyes a glow on it. The tail is three points that lag behind the
+ * shade, each later than the last, and the fog's noise stands still in the world: that is what makes it look left behind.
  * The effects' scene stands in sim space (scene-map.ts), the bodies in the kit scene's. Look only: the lag points are kept
  * from frame to frame and nothing reads them back. why: code/2026-12-26-shades-of-smoke
  */
@@ -20,8 +20,8 @@ import { premulMaterial } from './fx/particles';
 import { FX_U } from './fx/stage';
 import { simX, simY } from './scene-map';
 
-/** Shades drawn at once (those off the screen don't count), march steps through one's fog, and steps to find its figure. */
-const MAX = 40, STEPS = 18, SEEK = 26;
+/** Shades drawn at once (those off the screen don't count), and march steps through one. */
+const MAX = 40, STEPS = 22;
 /** How far behind the shade its tail's points are, s. */
 const LAG = [0.12, 0.34, 0.75] as const;
 /** u the fog stands over the ground, how much taller than its goblin the figure is, and how much further it reaches. */
@@ -66,11 +66,13 @@ out vec4 fxColor;
 float fog(vec3 p) {
   // the nearest place on the tail (0 at the shade, 1 at its end) and how far off it
   vec3 pts[4] = vec3[4](vAt.xyz, vQ1.xyz, vQ2.xyz, vQ3.xyz);
-  float off = 1e3, s = 0.0, ground = vAt.y;
+  float off = 1e3, s = 0.0, ground = 0.0, sum = 0.0;
   for (int i = 0; i < 3; i++) {
     vec2 a = pts[i].xz, ab = pts[i + 1].xz - a; float k = clamp(dot(p.xz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0), d = length(p.xz - a - ab * k);
-    if (d < off) { off = d; s = (float(i) + k) / 3.0; ground = mix(pts[i].y, pts[i + 1].y, k); }
+    // (weighed, not the nearest alone: where the tail folds back on itself that would change over along a straight line)
+    float w = exp(-7.0 * d) + 1e-9; off = min(off, d); sum += w; s += w * (float(i) + k) / 3.0; ground += w * mix(pts[i].y, pts[i + 1].y, k);
   }
+  s /= sum; ground /= sum;
   // (standing still the points lie on each other, and all of it is round the shade)
   float gone = vQ2.w; s *= clamp(length(vQ3.xz - vAt.xz) * 0.6, 0.0, 1.0);
   float y = p.y - ground, high = TALL * mix(1.0, 0.72, s) * (1.0 + 0.25 * gone);
@@ -105,24 +107,24 @@ float figure(vec3 p) {
   if (d > 0.8) return d - 0.4;   // (further off than the noise reaches: most of a ray's steps)
   // the lower, the more of it the noise eats: not of its arms, nor when ice holds it together
   float low = (1.0 - smoothstep(0.15, 1.5, p.y - vAt.y)) * smoothstep(-0.1, 0.15, arms - robe);
-  return d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.24, 0.95, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7;
+  return d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.3, 0.7, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7;
 }
 
 // the eyes' light where the ray passes them: rgb, and how much of it covers
 vec4 eyes(vec3 ro, vec3 rd, float far) {
-  vec3 look = vec3(cos(vHi.w), 0.0, sin(vHi.w)), at = vB[0] + look * 0.3 + vec3(0.0, 0.02, 0.0), left = vec3(-look.z, 0.0, look.x);
+  vec3 look = vec3(cos(vHi.w), 0.0, sin(vHi.w)), at = vB[0] + look * 0.22 + vec3(0.0, 0.02, 0.0), left = vec3(-look.z, 0.0, look.x);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   float t = dot(at - ro, back) / dot(rd, back);
   // none when it looks away
-  float lit = smoothstep(-0.35, 0.1, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 1.8) * smoothstep(0.5, 1.0, vQ1.w) * (1.0 - 0.6 * vLo.w) * step(t, far);
+  float lit = smoothstep(-0.15, 0.25, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 3.0) * smoothstep(0.5, 1.0, vQ1.w) * (1.0 - 0.6 * vLo.w) * step(t, far);
   if (lit <= 0.0) return vec4(0.0);
-  vec3 p = ro + rd * t; float turn = sign(dot(left, right)), blink = 1.0 - 0.92 * smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
+  vec3 p = ro + rd * t; float turn = sign(dot(left, right)), blink = 1.0 - smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
   vec4 c = vec4(0.0);
   for (int i = 0; i < 2; i++) {
     float side = float(i) * 2.0 - 1.0; vec3 o = p - at - left * side * 0.17; vec2 q = vec2(dot(o, right), dot(o, up)) / 0.38;
     float halo = pow(max(0.0, 1.0 - length(q)), 2.6);
     q.x *= side * turn; q = mat2(0.82, 0.57, -0.57, 0.82) * q;   // slanted down toward the nose
-    float eye = 1.0 - smoothstep(0.75, 1.0, length(q / vec2(0.34, (q.x > 0.0 ? 0.15 : 0.19) * blink)));
+    float eye = (1.0 - smoothstep(0.75, 1.0, length(q / vec2(0.34, (q.x > 0.0 ? 0.15 : 0.19) * max(blink, 0.3))))) * smoothstep(0.0, 0.4, blink);
     c += vec4(vec3(1.9, 1.75, 1.25) * eye + vec3(0.55, 0.5, 0.42) * halo * beat, eye);
   }
   return c * lit;
@@ -132,33 +134,21 @@ void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
   float scene = sceneDist(rd), tIn = boxEntry(ro, rd, vLo.xyz, vHi.xyz), tOut = min(length(vWorld - ro), scene);
   if (tOut <= tIn) discard;
-  // the figure: black, but for a cold edge where it turns away
-  vec4 core = vec4(0.0);
-  float at = tIn; bool hit = false;
-  for (int i = 0; i < ${SEEK}; i++) { float d = figure(ro + rd * at); if (d < 0.012) { hit = true; break; } at += max(d * 0.62, 0.02); if (at > tOut) break; }
-  if (hit) {
-    vec3 p = ro + rd * at, nn = vec3(0.0);
-    for (int i = 0; i < 4; i++) { vec3 e = vec3(float((i + 3) >> 1 & 1), float(i >> 1 & 1), float(i & 1)) * 2.0 - 1.0; nn += e * figure(p + e * 0.07); }
-    // cloth a little lighter than the fog, with a cold rim (none in its folds, where the slopes cancel out), and nothing but black under the hood
-    float slope = length(nn); nn /= max(slope, 1e-4);
-    float edge = pow(1.0 - clamp(-dot(nn, rd), 0.0, 1.0), 2.0) * smoothstep(0.6, 0.95, slope / 0.28);
-    float face = smoothstep(0.2, 0.42, length(p - vB[0] - vec3(cos(vHi.w), 0.0, sin(vHi.w)) * 0.36));
-    vec3 dark = (vec3(0.005, 0.004, 0.010) + vec3(0.010, 0.008, 0.020) * max(0.0, nn.y) + vec3(0.050, 0.042, 0.10) * edge) * mix(0.08, 1.0, face), ice = vec3(0.03, 0.13, 0.26) + vec3(0.35, 0.6, 0.8) * edge;
-    core = vec4(mix(dark, ice, vLo.w) + 0.8 * vQ3.w, 1.0) * smoothstep(0.0, 0.7, vQ1.w);
-    tOut = at;
-  }
-  float dt = (tOut - tIn) / ${STEPS}.0, t = tIn + dt * (0.2 + 0.6 * marchJitter()), acc = 0.0; vec3 col = vec3(0.0);
+  float dt = (tOut - tIn) / ${STEPS}.0, t = tIn + dt * (0.2 + 0.6 * marchJitter()), acc = 0.0, ice = vLo.w; vec3 col = vec3(0.0);
   for (int i = 0; i < ${STEPS}; i++) {
-    float g = fog(ro + rd * t);
+    vec3 p = ro + rd * t;
+    // the figure is only where the smoke is thickest: no surface, its outline as soft as the rest (ice draws it in)
+    float body = (1.0 - smoothstep(mix(-0.22, -0.06, ice), mix(0.32, 0.05, ice), figure(p))) * smoothstep(0.0, 0.7, vQ1.w), g = max(fog(p), body * mix(1.0, 2.5, ice));
     if (g > 0.0) {
       // black where it is thick; its thin edges a cold violet, or it is lost on dark ground
-      float a = (1.0 - exp(-g * 6.5 * dt)) * smoothstep(0.0, 0.6, g);
-      col += (1.0 - acc) * a * mix(vec3(0.04, 0.033, 0.066), vec3(0.003, 0.002, 0.006), smoothstep(0.05, 0.5, g)); acc += (1.0 - acc) * a;
+      float a = (1.0 - exp(-g * mix(5.5, 6.5, ice) * dt)) * smoothstep(0.0, 0.6, g);
+      vec3 c = mix(vec3(0.04, 0.033, 0.066), vec3(0.003, 0.002, 0.006), smoothstep(0.05, 0.75, g));
+      c = mix(c, vec3(0.05, 0.2, 0.36) + vec3(0.3, 0.45, 0.55) * smoothstep(0.9, 0.1, body), ice * body) + 0.6 * vQ3.w * body;
+      col += (1.0 - acc) * a * c; acc += (1.0 - acc) * a;
       if (acc > 0.97) break;
     }
     t += dt;
   }
-  col += (1.0 - acc) * core.rgb; acc += (1.0 - acc) * core.a;
   vec4 e = eyes(ro, rd, scene);
   if (acc < 0.004 && e.r < 0.004) discard;
   // the grade leaves alone whatever the effects' mask covers, which under thin fog shows as a dark ring: only the thick of it and the eyes are masked

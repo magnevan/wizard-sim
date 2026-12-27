@@ -3,15 +3,17 @@ status: accepted
 date: 2026-12-26
 topic: 3D view
 ---
-# A shade is a distance field on a hidden goblin's bones
+# A shade is smoke shaped by a hidden goblin's bones
 
-**Decision.** `view3d/bodies.ts` still poses a goblin for every shade and hides it; `view3d/shades.ts` reads seven of its bones and draws the figure as a distance field on them, the fog as a ray march up to that figure, and the eyes as a glow, in one instanced box per shade and one draw for all. Walk, blows, knockdowns and freezing so come from the goblin's clips and stay in step with the sim, and a real model can take over by not hiding it.
+**Decision.** `view3d/bodies.ts` still poses a goblin for every shade and hides it; `view3d/shades.ts` reads seven of its bones and marches one ray through the smoke, which is thickest within a distance field on those bones and has no surface, with the eyes as a glow on it: one instanced box per shade, one draw for all. Walk, blows, knockdowns and freezing so come from the goblin's clips and stay in step with the sim, and a real model can take over by not hiding it.
 
 **The tail** is three points that lag behind the body, kept from frame to frame in the view only. The noise stands still in the world, so the fog looks left behind instead of carried along.
 
 **The grade's mask.** The colour grade leaves alone what the effects' mask covers. Thin dark fog in the mask showed as a brown speckled ring, so only the thick of the fog and the eyes are written to it.
 
-**What it costs.** One draw for all of them, and a second for the grade's mask, so the march runs twice where the grade is on, as in the town. Nine shades at the game's camera, 1600x900, on the software renderer in a cloud session with the grade on: about 0.55 s on a frame of 1.6 s. A step far from the figure works out no noise, which saved the most. Not yet timed on a real graphics card.
+**What it costs.** One draw for all of them, and a second for the grade's mask, so the march runs twice where the grade is on, as in the town. Nine shades at the game's camera, 1600x900, on the software renderer in a cloud session with the grade on: about 0.7 s on a frame of 1.7 s. Not yet timed on a real graphics card.
+
+**Where the tail folds back** on itself, its nearest stretch changes over along a straight line, and the fog was cut there. The stretches are weighed by how near they are instead.
 
 **The noise is turned out of the axes.** Cut at a level, its grid showed as square edges in the fog.
 

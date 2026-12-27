@@ -3036,7 +3036,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);
       // (a bank is lit nearly as the open ground it runs out into, or its grass comes out another colour)
-      if (it.bare && faces === wall) { const n = mesh.geometry.getAttribute('normal'); for (let q = 0; q < n.count; q++) { const v = new THREE.Vector3(n.getX(q) * 0.25, 1, n.getZ(q) * 0.25).normalize(); n.setXYZ(q, v.x, v.y, v.z); } }
+      if (it.bare && faces === wall) { const n = mesh.geometry.getAttribute('normal'); for (let q = 0; q < n.count; q++) { const v = new THREE.Vector3(n.getX(q) * 0.25, 1, n.getZ(q) * 0.25).normalize(); n.setXYZ(q, v.x, v.y, v.z); } mesh.userData.slab = true; }
       mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = !(it.bare && faces === wall); mesh.receiveShadow = true;
       g.add(mesh);
     }
@@ -3056,6 +3056,7 @@ function lowBanks(data: KitData): THREE.Mesh[] {
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as BankRamp[];
   const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at);
   const out = bankMeshes(runs, rock ?? floorMat('meadow'), softNoise, !!rock);
+  if (!rock) for (const m of out) m.userData.turf = true;   // (lit as the floors: relief.ts)
   if (rock) for (const stones of scarpBlocks(runs)) { const m = new THREE.Mesh(screeGeometry(stones, yOf), rock); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; out.push(m); }
   return out;
 }

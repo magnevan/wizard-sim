@@ -13,6 +13,8 @@ topic: Content pipeline
 
 **Finer only where it bends.** Cut fine everywhere, a wide land took 2.3 million triangles; cutting an edge only while the ground leaves it by more than 0.18 u (0.07 near a road, where marks and feet are looked at closely), and keeping short humps to within 10 u of a road, takes about 590,000 (its level floors are 44,000). Pieces are halved by their longest edge until no corner lies in the middle of a neighbour's edge, or the floor would crack. A floor's rim follows the ground to 0.03 u, since the next floor's corners fall elsewhere. The slabs that carry a road from one level to the next are cut and bent too; left as plain boxes they stood over the worn road at their foot, a green strip right across it.
 
+**Only the rows in view are drawn.** A floor is one mesh over the whole land, so every frame worked on every corner of it: on the user's laptop the bent ground cost 0.5 to 1.8 ms a frame, most in towns. Its triangles now lie in rows 8 u deep from north to south, and each draw takes the rows from the first in view to the last. Tiles would draw less still, but each is a node of its own that every frame walks.
+
 **Light.** The floor shaders take a normal that leans past 0.9 for a side and paint it as one, in hard-edged patches. So the corners lean half as far as the ground and the floors' own normal takes them further, only where the land is bent (`grBent`). A slope between two levels is lit as if it were level, or it stands out as a pale oblong.
 
 **Limits.** Flat things laid on the ground must take their height at more than one point (`fx/decal.ts` does). A land that hasn't settled, and the opening, stay level.

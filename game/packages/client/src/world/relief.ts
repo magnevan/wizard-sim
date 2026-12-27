@@ -73,7 +73,7 @@ function* cutUpSteps(g: THREE.BufferGeometry, at3: THREE.Matrix4): Generator<{ t
   let count = P.count, tris = g.index ? Array.from(g.index.array) : Array.from({ length: count }, (_, i) => i);
   const mids = new Map<number, number>(), key = (a: number, b: number) => Math.min(a, b) * 4e6 + Math.max(a, b);
   const rim = new Set<number>();   // the edges only one triangle has
-  if (g.index) for (let t = 0; t < tris.length; t++) { const k = key(tris[t], tris[t % 3 === 2 ? t - 2 : t + 1]); if (!rim.delete(k)) rim.add(k); }
+  for (let t = 0; t < tris.length; t++) { const k = key(tris[t], tris[t % 3 === 2 ? t - 2 : t + 1]); if (!rim.delete(k)) rim.add(k); }
   const e = at3.elements, X = (a: number) => e[0] * pos[a * 3] + e[4] * pos[a * 3 + 1] + e[8] * pos[a * 3 + 2] + e[12], Z = (a: number) => e[2] * pos[a * 3] + e[6] * pos[a * 3 + 1] + e[10] * pos[a * 3 + 2] + e[14];
   const len = (a: number, b: number) => Math.hypot(X(a) - X(b), Z(a) - Z(b));
   // an edge is cut while the ground leaves it by more than SLACK, so a level meadow stays coarse and a road's banks get the corners
@@ -111,12 +111,37 @@ function* cutUpSteps(g: THREE.BufferGeometry, at3: THREE.Matrix4): Generator<{ t
   return o;
 }
 
+const ROW = 8;   // u: a bent floor is drawn in rows this deep, from the first in view to the last
+const seen = new THREE.Frustum(), pv = new THREE.Matrix4();
+/** A floor is one mesh over the whole land, so once it is cut up a frame would work on every corner of it: its triangles are put in rows from north to south, and only the rows the camera sees are drawn. */
+function drawInRows(m: THREE.Mesh): void {
+  const g = m.geometry, t = g.index!.array, p = g.getAttribute('position'), n = t.length / 3; if (n < 2000) return;
+  const X = new Float32Array(p.count), Y = new Float32Array(p.count), Z = new Float32Array(p.count); let z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); X[i] = v.x; Y[i] = v.y; Z[i] = v.z; if (v.z < z0) z0 = v.z; if (v.z > z1) z1 = v.z; }
+  const rows = Math.floor((z1 - z0) / ROW) + 1, row = new Uint16Array(n), start = new Uint32Array(rows + 1), box = Array.from({ length: rows }, () => new THREE.Box3());
+  for (let k = 0; k < n; k++) {
+    const r = row[k] = Math.floor(((Z[t[k * 3]] + Z[t[k * 3 + 1]] + Z[t[k * 3 + 2]]) / 3 - z0) / ROW); start[r + 1]++;
+    for (let c = 0; c < 3; c++) { const i = t[k * 3 + c]; box[r].expandByPoint(v.set(X[i], Y[i], Z[i])); }
+  }
+  for (let r = 0; r < rows; r++) start[r + 1] += start[r];
+  const at = start.slice(), o = new Uint32Array(t.length);
+  for (let k = 0; k < n; k++) { const q = at[row[k]]++ * 3; o[q] = t[k * 3]; o[q + 1] = t[k * 3 + 1]; o[q + 2] = t[k * 3 + 2]; }
+  g.setIndex(new THREE.BufferAttribute(o, 1));
+  for (const d of [m, ...m.children] as THREE.Mesh[]) if (d.geometry === g) {
+    d.onBeforeRender = (_r, _s, cam) => {
+      seen.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      let a = 0, b = rows; while (a < b && !seen.intersectsBox(box[a])) a++; while (b > a && !seen.intersectsBox(box[b - 1])) b--;
+      g.setDrawRange(start[a] * 3, (start[b] - start[a]) * 3);
+    };
+    d.onAfterRender = () => g.setDrawRange(0, Infinity);   // (rays read the whole floor)
+  }
+}
 const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4(), mt = new THREE.Matrix4();
 const LIT = 0.5;   // the corners' own normals tilt half as far as the ground, since the shaders take steeper for a side; the light makes up for it (kit-render.ts, the floors' normal)
 /** Straight up (`n`), tilted with the ground. */
 const tilt = (n: THREE.Vector3, x: number, z: number) => n.add(v.set((reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z)) * LIT / 0.8, 0, (reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)) * LIT / 0.8)).normalize();
-/** Bend a mesh along the ground, a corner at a time. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal). */
-function* bend(m: THREE.Mesh, floor: boolean): Generator<{ text?: string }> {
+/** Bend a mesh along the ground, a corner at a time. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
+function* bend(m: THREE.Mesh, floor: boolean, turf = floor): Generator<{ text?: string }> {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z) !== 0; }
   if (!any && !floor) return;
@@ -125,10 +150,11 @@ function* bend(m: THREE.Mesh, floor: boolean): Generator<{ text?: string }> {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z;
     v.y += reliefAt(x, z); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
-    if (floor && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
+    if (turf && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
   p.needsUpdate = true; g.boundingBox = null; g.boundingSphere = null;
   const old = m.geometry; m.geometry = g; for (const c of m.children) if ((c as THREE.Mesh).geometry === old) (c as THREE.Mesh).geometry = g;
+  if (floor) drawInRows(m);
 }
 
 /** Lay a built scene over the land's relief, a floor at a time; with the switch off, or on a land that hasn't settled, it stays level. */
@@ -151,7 +177,8 @@ export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: numbe
       else if (im.isInstancedMesh) { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(m.matrixWorld); mt.elements[13] += reliefAt(v.x, v.z); im.setMatrixAt(i, mt); } im.instanceMatrix.needsUpdate = true; }
       else {
         const kids = [...m.children];
-        yield* bend(m, !!m.userData.slab || (!!floor && floor.mat !== 'water'));
+        const cut = !!m.userData.slab || (!!floor && floor.mat !== 'water');
+        yield* bend(m, cut, cut || !!m.userData.turf);
         for (const c of kids) if ((c as THREE.Mesh).geometry === m.geometry) done.add(c);
         if (floor) yield {};
       }

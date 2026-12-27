@@ -141,11 +141,10 @@ export interface Road {
 export const isHome = (id: string): boolean => id in HOMES;
 
 /** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
-const byName = new WeakMap<RoomDef, Map<string, MarkerDef>>();
+let last: { def: RoomDef; all: Record<string, MarkerDef> } | undefined;
 function marker(w: World, id: string): MarkerDef | undefined {
-  let all = byName.get(w.def);
-  if (!all) byName.set(w.def, (all = new Map([...w.def.markers].reverse().map((m) => [m.id, m]))));
-  return all.get(id);
+  if (last?.def !== w.def) last = { def: w.def, all: Object.fromEntries([...w.def.markers].reverse().map((m) => [m.id, m])) };
+  return last.all[id];
 }
 /** The body of person p, or -1: indoors, or taken out of the world by a game master who laid the place again. */
 const bodyOf = (w: World, h: number, p: number): number => { const i = w.folk!.one[of(h, p, O.body)] - 1; return i >= 0 && w.bodies.kind[i] === KIND.ally ? i : -1; };

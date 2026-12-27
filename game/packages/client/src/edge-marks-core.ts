@@ -1,11 +1,11 @@
 /**
  * Off-screen marks, for an arena the camera pans over: a dart on the edge of the view for enemies outside it (red;
  * bigger for a pack), one in the seat's colour with their number for each wizard outside it (pulsing while downed), a
- * violet flame for each open portal and a gold star for the altars, each pointing the way. Enemies close together share
+ * violet flame for each open portal, a gold star for the altars and a bound figure for somebody goblins are carrying off, each pointing the way. Enemies close together share
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, type World, isTorchbearer } from '@wizard-sim/sim';
+import { ARCH, HAUL_PHASE, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, sledgeNow, type World, isTorchbearer } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 
 /** px at a view 1080 high: how far in from the edge a mark stands, and how near along the edge enemies' marks merge. */
@@ -16,7 +16,7 @@ const PACK = 3, HORDE = 5;
 const FAR = 45;
 
 export interface EdgeMark {
-  kind: 'foe' | 'wizard' | 'portal' | 'altars';
+  kind: 'foe' | 'wizard' | 'portal' | 'altars' | 'captive';
   /** screen px: where it stands; (ux, uy) the way it points */
   x: number; y: number; ux: number; uy: number;
   /** how many it stands for (a pack of enemies) */
@@ -94,6 +94,9 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
     const q = b.kind[s] === KIND.wizard ? place(...at(s)) : null;
     if (q) add({ kind: 'wizard', n: 1, seat: s, down: !!b.downed[s] }, q);
   }
+  // somebody goblins are dragging off: which way they went
+  const sledge = sledgeNow(w), gone = sledge?.phase === HAUL_PHASE.off ? place(...at(sledge.who)) : null;
+  if (gone) add({ kind: 'captive', n: 1 }, gone);
   // Survive's pick: one mark toward the altars while they are off screen, as they rise somewhere else each time
   if (run && w.enc.state[0] === PHASE_ENC.pick) {
     let x = 0, y = 0;
@@ -156,6 +159,12 @@ export function paintMarks(c: CanvasRenderingContext2D, marks: readonly EdgeMark
       // a small flame of the portal's own fire
       c.beginPath(); c.moveTo(0, -11); c.bezierCurveTo(7, -3, 8, 8, 0, 9); c.bezierCurveTo(-8, 8, -6, 0, -2.5, -3); c.bezierCurveTo(-1, -5, 0, -8, 0, -11); c.closePath();
       c.fillStyle = beat > 0.5 ? '#d9a0ff' : '#b970f8'; c.fill();
+    } else if (m.kind === 'captive') {
+      dart(13, 17 + 3 * beat, 10, '#fff3cf', '#e0a044', RIM); disc(16, '#6a4a2a', '#2c1a0e', '#ffe2a0');
+      // a head and a body with rope round it
+      c.fillStyle = '#ffeccb'; c.beginPath(); c.arc(0, -6, 3.8, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(-5, 10); c.quadraticCurveTo(-6.5, -1, 0, -1); c.quadraticCurveTo(6.5, -1, 5, 10); c.closePath(); c.fill();
+      c.strokeStyle = '#8a5a30'; c.lineWidth = 1.8; for (const y of [2.6, 6.4]) { c.beginPath(); c.moveTo(-6, y); c.lineTo(6, y); c.stroke(); }
     } else {
       dart(13, 17, 10, '#ffeeb8', '#d8942c', RIM); disc(15, '#5a3a18', '#2a1608', GOLD);
       c.beginPath();

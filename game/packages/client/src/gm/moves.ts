@@ -4,7 +4,7 @@
  */
 import { SET_HELP } from './knobs';
 import {
-  ARCHETYPES, FOES, FOE_STATS, GM_ARG, HELP, STOPS, TRIP_CREWS, TRIP_MOVES, TUNE_STEPS, applyCheat, createWorld, markerOf, restore, snapshot, stopPhase, stopsNow, STOP_PHASE, tripSpots,
+  ARCHETYPES, FOES, FOE_STATS, GM_ARG, HELP, STOPS, TRIP_CREWS, TRIP_MOVES, TUNE_STEPS, applyCheat, createWorld, restore, snapshot, stopPhase, stopsNow, STOP_PHASE, tripSpots,
   type Cheat, type Room, type World,
 } from '@wizard-sim/sim';
 
@@ -78,7 +78,6 @@ export function refusal(w: World, m: GmMove): string | null {
     const spot = (m.about as { spot: number }).spot, s = stopsNow(w).find((x) => x.spot === spot && x.phase !== STOP_PHASE.won);
     if (!s) return 'No added crew waits at that spot.';
     if (s.phase === STOP_PHASE.fight) return 'They are fighting there right now.';
-    if (!markerOf(w.def, `way-${spot + 1}`)) return 'The road ends there: nobody can run for help.';
   }
   if (phase === STOP_PHASE.fight) return 'They are fighting there right now.';
   if ((m.cheat.do === 'gmScale' || m.cheat.do === 'gmHelp') && phase === STOP_PHASE.won) return 'It is beaten already. Reset it first.';

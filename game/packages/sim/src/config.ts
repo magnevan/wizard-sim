@@ -93,11 +93,11 @@ export const OPENING = {
 export const CASTING = {
   /** Concentration's size: about a player's HP (docs/ideas/casting-styles.md). */
   concMax: 100,
-  /** Concentration regained a second, its own pool apart from the rune budget (full in 10 s). */
-  concRegen: 10,
+  /** Concentration regained a second, its own pool apart from the rune budget (full in 20 s). why: design/2026-12-27-concentration-comes-back-slower */
+  concRegen: 5,
   /** One old Shield rune is this much Concentration, so the drain rates (STRUCT.idleDrain...) keep their feel. */
   concPerRune: 25,
-  /** Blink's lump of Concentration: two in a row from a full pool, then one every 4 s. why: design/2026-12-26-blink-costs-more */
+  /** Blink's lump of Concentration: two in a row from a full pool, then one every 8 s. why: design/2026-12-26-blink-costs-more */
   blinkCost: 40,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,

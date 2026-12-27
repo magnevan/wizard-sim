@@ -612,7 +612,8 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     if (natural) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (tpNature == 4 && vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     // so is open country's meadow: on a track's slope the low sun made its slab a pale oblong with hard edges
     // (on a settled land it leans as its own rise and fall does, never so far that the low sun misses it: that read as a pit)
-    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) { vec2 st = 3.6 * grSettledAt(vTpPos.xz).xy; st /= 1.0 + 2.0 * length(st); normal = normalize((viewMatrix * vec4(-st.x, 1.0, -st.y, 0.0)).xyz); }');
+    // (4.4: relief.ts tilts a bent floor's corners half as far as it slopes, so nothing here takes it for a side; the light then takes it a little over twice as steep as it is)
+    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) { vec2 st = 3.6 * grSettledAt(vTpPos.xz).xy; st /= 1.0 + 2.0 * length(st); st -= 4.4 * grBent * vTpNrm.xz / vTpNrm.y; normal = normalize((viewMatrix * vec4(-st.x, 1.0, -st.y, 0.0)).xyz); }');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
@@ -1247,12 +1248,12 @@ function piece(it: Inst): THREE.Group | null {
       const slab = new THREE.Mesh(new THREE.BoxGeometry(W + e0 + e1, 0.6, len), floorMat(it.mat ?? 'road'));
       const at = rampSlab(L, drop, 0.6);
       slab.position.set((W + e1 - e0) / 2, (yOf(it.h) + yOf(it.low!)) / 2 + at.y - 0.005, at.z); slab.rotation.x = tilt;
-      slab.receiveShadow = true; g.add(slab); splitBaked(slab);
+      slab.receiveShadow = true; slab.userData.slab = true; g.add(slab); splitBaked(slab);   // (slab: relief.ts bends it as a floor, its kerbs too)
       for (const x of [hug[0] ? NaN : -0.25, hug[1] ? NaN : W + 0.25]) {
         if (Number.isNaN(x)) continue;
         const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, len), TEX.tread ?? TEX.kerb ?? MAT.kerb);
         kerb.position.set(x, (yOf(it.h) + yOf(it.low!)) / 2 - 0.02, L / 2); kerb.rotation.x = tilt;
-        kerb.castShadow = kerb.receiveShadow = true; g.add(kerb);
+        kerb.castShadow = kerb.receiveShadow = true; kerb.userData.slab = true; g.add(kerb);
       }
       rampSides(g, it, W, L);
       return g;
@@ -3027,7 +3028,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);
       // (a bank is lit nearly as the open ground it runs out into, or its grass comes out another colour)
-      if (it.bare && faces === wall) { const n = mesh.geometry.getAttribute('normal'); for (let q = 0; q < n.count; q++) { const v = new THREE.Vector3(n.getX(q) * 0.25, 1, n.getZ(q) * 0.25).normalize(); n.setXYZ(q, v.x, v.y, v.z); } }
+      if (it.bare && faces === wall) { const n = mesh.geometry.getAttribute('normal'); for (let q = 0; q < n.count; q++) { const v = new THREE.Vector3(n.getX(q) * 0.25, 1, n.getZ(q) * 0.25).normalize(); n.setXYZ(q, v.x, v.y, v.z); } mesh.userData.slab = true; }
       mesh.matrixAutoUpdate = false; mesh.matrix.copy(back); mesh.castShadow = !(it.bare && faces === wall); mesh.receiveShadow = true;
       g.add(mesh);
     }
@@ -3049,7 +3050,11 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   };
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
   const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock);
-  if (!rock) return { meshes: bankMeshes(runs, floorMat('meadow'), softNoise, BANK_EARTH()), tufts: [...bankTufts(runs, softNoise), ...rampTufts(ramps, softNoise)] };
+  if (!rock) {
+    const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH());
+    for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
+    return { meshes, tufts: [...bankTufts(runs, softNoise), ...rampTufts(ramps, softNoise)] };
+  }
   const meshes = scarpMeshes(runs, rock, softNoise);
   for (const stones of scarpBlocks(runs)) { const m = new THREE.Mesh(screeGeometry(stones, yOf), rock); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); }
   return { meshes, tufts: rampTufts(ramps, softNoise) };

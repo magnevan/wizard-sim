@@ -30,7 +30,7 @@ import type { Underfoot } from '../world/kit-ground';
 import { CampSounds } from './camp-sounds';
 import { LandLife, type Country } from './land-life';
 import { LandWater } from './land-water';
-import { RoadLife, soundsWork } from './road-life';
+import { RoadLife } from './road-life';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
@@ -526,8 +526,8 @@ export class SoundDirector {
       prev[i] = ai;
       if (b.kind[i] !== KIND.enemy || ai === was) continue;
       const kind = ENEMY_NAME[b.arch[i]];
-      // (at its work it is the work that is heard: road-life.ts)
-      if (!kind || soundsWork(w, i)) continue;
+      // (at its work nobody is being attacked: road-life.ts gives the blow its sound)
+      if (!kind || worksAt(w, i) !== undefined) continue;
       const x = b.x[i], y = b.y[i], tier = this.threatens(w, i) ? TIER.you : TIER.back;
       if (ai === AI.windup) this.ask(tier === TIER.you ? 'warning' : 'attack', x, y, () => composeTelegraph(kind, r), 1, false, '', tier);
       else if ((ai === AI.cooldown && was === AI.windup) || ai === AI.dash) this.ask('attack', x, y, () => composeStrike(kind, r), 1, false, '', tier);

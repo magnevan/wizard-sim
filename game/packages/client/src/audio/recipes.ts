@@ -413,8 +413,9 @@ export const composeRelief = (rand: Rand = Math.random): Plan => said('folk:reli
 const IDLE_SOUNDS = { goblin: ['goblin-idle', 10, 0.12], pair: ['pair-talk', 4, 0.1], brute: ['brute-idle', 5, 0.22], bones: ['bones-idle', 5, 0.22], cult: ['cult-idle', 4, 0.1] } as const satisfies Record<string, Takes>;
 export type IdleVoice = keyof typeof IDLE_SOUNDS;
 export const composeIdle = (who: IdleVoice, rand: Rand = Math.random): Plan => said(`idle:${who}`, IDLE_SOUNDS[who], rand);
-/** The quarry's leaking trough, and a brute there who is frozen through and broken. */
+/** The leaking trough above the opening's quarry. */
 export const composeTroughDrip = (rand: Rand = Math.random): Plan => said('trough:drip', ['trough-drip', 6, 0.15], rand);
+/** A brute, or anybody else as heavy, freezing through and breaking. */
 export const composeIceBody = (what: 'set' | 'break', rand: Rand = Math.random): Plan => said(`ice-body:${what}`, what === 'set' ? ['ice-body-set', 3, 0.55] : ['ice-body-break', 4, 0.78], rand);
 /** A lamp of the west road coming back on. */
 export const composeLampOn = (rand: Rand = Math.random): Plan => said('lamp:on', ['lamp-on', 5, 0.22], rand);

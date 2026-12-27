@@ -9,11 +9,11 @@ topic: Sound
 
 **Decision.**
 - **Shades** are breath and cloth, no growl: a quick intake of breath before the blow, air past the ear, a padded thud, and a last breath out when light or a wizard ends them. A new pack is heard once as it gathers.
-- **Work is heard at the blow** (an axe in wood, a spade, a pick on stone, fists on a door, a club on straw, a potter's jar), instead of the worker's attack grunt, for as long as they haven't noticed you. So you can hear a camp before you see it, and the grunt keeps meaning "he is attacking".
+- **Work is heard at the blow** (an axe in wood, a spade, a pick on stone, fists on a door, a club on straw, a potter's jar), instead of the worker's attack grunt, for as long as they haven't noticed you. Work with no blow to hear (hives, a pyre, a stuck cart) has no grunt either. So you can hear a camp before you see it, and the grunt keeps meaning "he is attacking".
 - **Those who wait** are heard every few seconds, one at a time and softly: a goblin sniffs, mutters or answers another, a brute lets out a long breath, a skeleton's jaw knocks shut, a cultist murmurs. The crews of an ambush keep quiet.
 - **A street lamp** catches with a soft puff, **the dead** break the ground as they rise, and **people** breathe out a moment after the last enemy at their place has fallen.
 - **A river** runs past from where it is nearest, softly. **A lake** is still but for a small wave on its stones now and then, and a plop further out.
-- **In the opening's quarry** the leaking trough drips, a brute frozen through creaks as he sets and breaks in heavy blocks, and the west road's lamps catch softly as they come back on.
+- **Brutes and other heavy enemies**, anywhere, creak as they freeze through and break in heavy blocks. **In the opening's quarry** the leaking trough drips, and the west road's lamps catch softly as they come back on.
 - **A mountain pass** has loose stones skipping down, a gust round a rock and now and then one short whistle of a bird.
 - **The old wood** has its own single sounds in place of the common wood's: a great trunk giving, a drop from high up, a bird far in, something small in the leaves.
 

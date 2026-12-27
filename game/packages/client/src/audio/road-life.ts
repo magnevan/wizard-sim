@@ -9,13 +9,14 @@ import { composeDeadRise, composeIdle, composeLampCatch, composeRelief, composeS
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
 
-/** What is struck at each stop where somebody works. The others are heard by their voices alone. */
+/** What is struck at each stop where somebody works. The others are only heard muttering. */
 const WORK: Readonly<Record<string, WorkSound>> = { cutters: 'axe', diggers: 'dig', dig: 'pick', hut: 'door', drill: 'club', potmakers: 'jar' };
 /** Who makes himself heard while he waits, and as what. A shade never does. */
 const IDLE: Readonly<Record<number, IdleVoice>> = {
   [ARCH.swarmer]: 'goblin', [ARCH.caster]: 'goblin', [ARCH.shieldbearer]: 'goblin', [ARCH.grabber]: 'goblin', [ARCH.wheeler]: 'goblin', [ARCH.firepot]: 'goblin', [ARCH.boltcart]: 'goblin', [ARCH.beekeeper]: 'goblin',
   [ARCH.brute]: 'brute', [ARCH.skeleton]: 'bones', [ARCH.deadKnight]: 'bones', [ARCH.cultist]: 'cult', [ARCH.cultPriest]: 'cult',
 };
+const TOWN = STOPS.findIndex((s) => s.id === 'town');
 /** The stops whose crews lie in wait for somebody: they keep quiet. */
 const HIDES = ['ambush', 'crossfire'];
 export const ROAD_LIFE = {
@@ -27,8 +28,8 @@ export const ROAD_LIFE = {
   grave: 2,
 } as const;
 
-/** Is body i at a kind of work that has a sound of its own? */
-export const soundsWork = (w: World, i: number): WorkSound | undefined => { const at = worksAt(w, i); return at === undefined ? undefined : WORK[at]; };
+/** The sound of the work body i is at, if it has one of its own. */
+const soundsWork = (w: World, i: number): WorkSound | undefined => { const at = worksAt(w, i); return at === undefined ? undefined : WORK[at]; };
 
 interface Seen { lamps: number[]; kind: Uint8Array; arch: Uint8Array; ai: Uint8Array; phase: number[] }
 
@@ -49,7 +50,9 @@ export class RoadLife {
     const b = w.bodies, r = this.rand, was = this.was, out: Beat[] = [];
     const lamps = Array.from({ length: MAX_LAMPS }, (_, n) => (townLampLit(w, n) ? 1 : 0)), phase = STOPS.map((s) => stopPhase(w, s.id));
     if (was) {
-      lamps.forEach((lit, n) => { const at = lit && !was.lamps[n] ? townLamp(w, n) : undefined; if (at) out.push({ x: at.x, y: at.y, make: () => composeLampCatch(r) }); });
+      // (two burn already as the town is laid, and a town that is skipped lights up at once: nobody lit those)
+      const byHand = was.phase[TOWN] !== STOP_PHASE.ahead && (phase[TOWN] !== STOP_PHASE.won || was.phase[TOWN] === STOP_PHASE.fight);
+      if (byHand) lamps.forEach((lit, n) => { const at = lit && !was.lamps[n] ? townLamp(w, n) : undefined; if (at) out.push({ x: at.x, y: at.y, make: () => composeLampCatch(r) }); });
       let shades = false;
       for (let i = MAX_SEATS; i < b.kind.length; i++) {
         if (b.kind[i] !== KIND.enemy) continue;

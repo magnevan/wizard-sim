@@ -6,8 +6,8 @@
  */
 import { ANY_LAND, ANY_WIDE, SCENARIOS, isLand, isWide, scenarioNamed, type Scenario } from './scenario-list';
 
-/** One dealt land. `room` is a RoomDef, `kit` a KitData. */
-export interface Land { room: unknown; kit: unknown }
+/** One dealt land. `room` is a RoomDef, `kit` a KitData, `stones` its paving laid stone by stone (kit-stones.ts), if it has any. */
+export interface Land { room: unknown; kit: unknown; stones?: unknown }
 
 /** Where they are: beside the page, or, on a dev server that has dealt none, at the public game. */
 const HERE = `${import.meta.env.BASE_URL}lands/`, PUBLISHED = 'https://magnevan.github.io/wizard-sim/lands/';

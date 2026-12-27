@@ -415,7 +415,7 @@
     {"id": "tree-birch-44", "kind": "setpiece", "piece": "setpiece.tree-birch", "at": [166.66, 123.62], "front": "S"},
     {"id": "glade-2", "kind": "marker", "at": [125.31, 81.83]},
     {"id": "glade-path-2", "kind": "wear", "name": "a path into the wood", "w": 1.6, "pts": [[117.33, 90.83], [118.52, 88.78], [119.83, 86.72], [121.93, 84.67], [123.29, 82.61]]},
-    {"id": "mossy-log-45", "kind": "vignette", "piece": "dress.mossy-log", "at": [125.31, 79.33], "front": "E", "scale": 0.42, "name": "a fire"},
+    {"id": "mossy-log-45", "kind": "vignette", "piece": "dress.mossy-log", "at": [125.31, 79.33], "front": "E", "scale": 0.42, "live": true, "name": "a fire"},
     {"id": "fire-0", "kind": "marker", "at": [125.31, 79.33]},
     {"id": "mossy-log-46", "kind": "vignette", "piece": "dress.mossy-log", "at": [123.51, 78.83], "front": "E", "scale": 0.8},
     {"id": "mossy-log-47", "kind": "vignette", "piece": "dress.mossy-log", "at": [127.01, 80.13], "front": "W", "scale": 0.8},

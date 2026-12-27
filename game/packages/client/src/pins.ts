@@ -188,7 +188,7 @@ export class PinsPanel {
   private async add(): Promise<void> {
     const note = this.field.value.trim();
     if (!note) return;
-    if (!this.scene) { this.setStatus(`Not pinned. ${this.why}`); return; }
+    if (this.scene?.name !== this.host.room().id) { this.setStatus(`Not pinned. ${this.why}`); return; }
     const [x, y] = this.host.party(), s = this.scene;
     this.setStatus('Pinning...');
     try {

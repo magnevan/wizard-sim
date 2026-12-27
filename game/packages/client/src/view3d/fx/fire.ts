@@ -240,7 +240,7 @@ export class FireSpray {
       add('embers', EMBER, LOOK_EMBER, (n) => 14 + 4 * n, RATE.emberLife, 13, (h) => Math.max(0, (h - 0.5) * 2));
     }
     if (cold || element === 'fire') add('drift', DRIFT, cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 9);
-    this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb, uHeat: this.U.uHeat } });
+    this.fan = new GroundDecal({ look: FAN, step: 1, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb, uHeat: this.U.uHeat } });
     this.fan.mesh.name = `${P}.fan`;
     this.group.add(this.fan.mesh);
   }

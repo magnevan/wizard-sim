@@ -459,6 +459,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-27 · [The old wood's trunks are drawn twice, their depth first](code/2026-12-27-old-trunks-depth-first.md)
 - 2026-12-27 · [Generated land shows where the way ends, and a new land that doesn't is thrown away](code/2026-12-27-where-the-way-ends.md)
 - 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
 - 2026-12-26 · [The flames read their noise from a texture](code/2026-12-26-flame-noise-from-a-texture.md)
@@ -698,6 +699,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-27 · [The woods' trees are grown from painted boughs, by piece name](code/2026-12-27-painted-crowns.md)
 - 2026-12-27 · [A settled land's floors are bent at load, for the eye only](code/2026-12-27-roads-worn-in.md)
 - 2026-12-26 · [A camp is laid out by the sim where the party puts it, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)

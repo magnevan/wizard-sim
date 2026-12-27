@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { PITCH } from './camera3d';
 import { cornersOf, tilesOf } from './kit-tiles';
 import { cullOnceDrawn } from '../world/seen-once';
+import { trunkPair } from '../world/tall-trunk';
 import { runAll, type Step } from '../slices';
 
 /** A cell's side (u). */
@@ -41,6 +42,8 @@ const INST_MIN = 3;
 const LATE = 0.1;
 /** And of an old wood's trunks: before the ground, which they hide much of and which is dearer to draw. */
 const TRUNKS = -0.001;
+/** The trunks' depth, before the trunks themselves (tall-trunk.ts trunkPair). */
+const TRUNKS_DEPTH = -0.002;
 
 type Slot = { mesh: THREE.Mesh; start: number; count: number } | { tile: THREE.Mesh } | { bm: THREE.BatchedMesh; i: number };
 
@@ -70,7 +73,7 @@ export interface KitBatch {
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 /** Whether a material's shader is the stock one (so an instance matrix in the vertex stage is all it needs). */
 const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile') || copies(m);
-/** Whether a material's shader must have each copy's own space, however few there are (an old tree's trunk: kit-render.ts tallTrunk). */
+/** Whether a material's shader must have each copy's own space, however few there are (an old tree's trunk: tall-trunk.ts). */
 const copies = (m: THREE.Material) => !!m.userData.trunk;
 
 /** Whether a see-through material's meshes look the same drawn in any order, so they may be merged. why: code/2026-12-18-merge-plant-ground-shade */
@@ -135,16 +138,19 @@ export function* batchKitSteps(kit: THREE.Group): Generator<Step | void, KitBatc
     if (list.length < INST_MIN && !copies(list[0].mesh.material as THREE.Material)) continue;
     // one BatchedMesh per model: one call a pass, each copy culled on its own (in the shadow pass too)
     const g = list[0].mesh.geometry;
-    const bm = new THREE.BatchedMesh(list.length, g.attributes.position.count, g.index ? g.index.count : 0, list[0].mesh.material as THREE.Material);
-    const gid = bm.addGeometry(g);
-    bm.castShadow = list[0].mesh.castShadow; bm.receiveShadow = list[0].mesh.receiveShadow;
-    if (list[0].cat !== 'other') bm.userData.cat = list[0].cat;
-    bm.sortObjects = false;
-    if (copies(list[0].mesh.material as THREE.Material)) bm.renderOrder = TRUNKS;
-    for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
-    bm.computeBoundingSphere();
-    bm.raycast = () => {};
-    group.add(bm); meshes.push(bm); stats.instanced++;
+    const batch = (material: THREE.Material, casts: boolean, order: number): void => {
+      const bm = new THREE.BatchedMesh(list.length, g.attributes.position.count, g.index ? g.index.count : 0, material);
+      const gid = bm.addGeometry(g);
+      bm.castShadow = casts; bm.receiveShadow = list[0].mesh.receiveShadow;
+      if (list[0].cat !== 'other') bm.userData.cat = list[0].cat;
+      bm.sortObjects = false; bm.renderOrder = order;
+      for (const s of list) { const i = bm.addInstance(gid); bm.setMatrixAt(i, s.m); slot(s.piece, { bm, i }); instanced.add(s); }
+      bm.computeBoundingSphere();
+      bm.raycast = () => {};
+      group.add(bm); meshes.push(bm); stats.instanced++;
+    };
+    const mat = list[0].mesh.material as THREE.Material, casts = list[0].mesh.castShadow;
+    if (copies(mat)) { const { depth, lit } = trunkPair(mat); batch(depth, false, TRUNKS_DEPTH); batch(lit, casts, TRUNKS); } else batch(mat, casts, 0);
     yield { text: `${stats.instanced} repeated models` };
   }
   // the rest: merged by material, attributes, shadow flags, scale and cell (but one cut into tiles: below)

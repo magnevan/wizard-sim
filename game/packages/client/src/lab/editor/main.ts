@@ -18,6 +18,7 @@ import type { Draft, Pin } from '../../../map-editor/store';
 import { buildingGroup, buildingMats, footprint } from '../../world/building/place';
 import { rangeOf, rangeProblem, rangeLength, MAX_LENGTH, MAX_STOREYS } from '../../world/building/range';
 import { inLook } from '../../world/building/looks';
+import { lookOptions } from './looks-menu';
 import { setLibrary } from '../../world/building/trim';
 import type { Building } from '../../world/building/model';
 import { Concepts } from './concepts';
@@ -58,6 +59,8 @@ let draft: Draft | null = null, showChanges = false, discardArmed = false;
 let sel: Sel = null, tool: Tool = 'select';
 let brushG = '', brushN = 1, cornersOn = false, showMarkers = true;
 let propPiece = 'vignette.lamp', propFront = 'S';
+/** The style the Prop tool's next building is made in ('': the file's own). */
+let propLook = '';
 let kit: THREE.Group | null = null, ground: THREE.Mesh | null = null, floors: THREE.Object3D[] = [];
 let framed = false, pending = 0, newTerrace: string | null = null;
 const G = () => sc?.G ?? 2;
@@ -330,7 +333,7 @@ function buildingInsts(): Inst[] {
     // its front: the compass bearing `turn` (degrees, 0 north) if it has one, else N/E/S/W (compile.py front_of)
     const [x, y] = o.at as [number, number], t = typeof o.turn === 'number' ? (o.turn * Math.PI) / 180 : null;
     const [dx, dy] = t === null ? (OUT[String(o.front ?? 'S')] ?? OUT.S) : [Math.sin(t), -Math.cos(t)];
-    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id, ...(o.range && typeof o.range === 'object' ? { range: o.range as Inst['range'] } : {}) };
+    return { p: `building.${String(o.building)}`, x: x * G(), y: y * G(), h: heightAt(x, y), rot: Math.atan2(dy, dx), src: o.id, ...(o.range && typeof o.range === 'object' ? { range: o.range as Inst['range'] } : {}), ...(typeof o.look === 'string' ? { look: o.look } : {}) };
   });
 }
 async function loadBuildings() {
@@ -490,7 +493,7 @@ function pick(ev: { clientX: number; clientY: number }): Hit | null {
       if (u.mark) return { point: h.point, mark: u.mark };
       if (u.finding) return { point: h.point, finding: u.finding };
       if (u.inst != null) return { point: h.point, inst: u.inst };
-      if (u.floor) return { point: h.point, floor: u.floor };
+      if (u.floor && o.parent === kit) return { point: h.point, floor: u.floor };   // (the kit's floors only: a building's volumes carry a `floor` of their own, building/place.ts)
       o = o.parent;
     }
     if (h.object === ground) return { point: h.point };
@@ -1063,7 +1066,7 @@ cv.addEventListener('pointerdown', (ev) => {
   const c = groundAt(ev);
   if (!c) return;
   if (tool === 'prop' && propPiece.startsWith('marker.')) { placeMarker(propPiece.slice('marker.'.length), snapMark(c)); return; }
-  if (tool === 'prop' && propPiece.startsWith('building.')) { apply([{ op: 'add', kind: 'building', building: pieceName(propPiece), at: [Math.round(c[0] * 2) / 2, Math.round(c[1] * 2) / 2], front: propFront }], `place ${pieceName(propPiece)}`); return; }
+  if (tool === 'prop' && propPiece.startsWith('building.')) { apply([{ op: 'add', kind: 'building', building: pieceName(propPiece), at: [Math.round(c[0] * 2) / 2, Math.round(c[1] * 2) / 2], front: propFront, ...(propLook ? { look: propLook } : {}) }], `place ${pieceName(propPiece)}`); return; }
   if (tool === 'prop') { apply([{ op: 'add', kind: propPiece.startsWith('setpiece.') ? 'setpiece' : 'vignette', piece: propPiece, at: [Math.round(c[0] * 2) / 2, Math.round(c[1] * 2) / 2], front: propFront }], `place ${pieceName(propPiece)}`); return; }
   if (tool === 'pin') { ev.preventDefault(); const h = pick(ev); if (h) openPinBox(ev, h); return; }
   drag = { kind: 'paint', start: c, last: c, corners: new Map(), px: [ev.clientX, ev.clientY], select: tool === 'rect' && (ev.ctrlKey || ev.metaKey) };
@@ -1494,11 +1497,12 @@ function renderBrushbar() {
   if (tool === 'fence') { fenceBar(); return; }
   if (tool === 'round') bar.innerHTML = 'Click three points along an edge to fit a round through them, or drag from a centre for a whole circle';
   if (tool === 'curve') bar.innerHTML = 'Drag along a straight edge of a higher level for the ends; then move out for the bulge and click';
-  if (tool === 'prop') bar.innerHTML = `<select id="piece" class="btn">${pieceOptions()}</select>${kitPiece(propPiece)?.footprint ? ` <span class="meta">${kitPiece(propPiece)!.footprint!.join(' × ')} u, ${kitPiece(propPiece)!.height} m</span>` : ''}${buildingSize(propPiece)} facing <span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === propFront ? 'on' : ''}">${f}</button>`).join('')}</span>`;
+  if (tool === 'prop') bar.innerHTML = `<select id="piece" class="btn">${pieceOptions()}</select>${kitPiece(propPiece)?.footprint ? ` <span class="meta">${kitPiece(propPiece)!.footprint!.join(' × ')} u, ${kitPiece(propPiece)!.height} m</span>` : ''}${buildingSize(propPiece)}${propPiece.startsWith('building.') ? ` style <select id="piece-look" class="btn" title="Whose building it is: the same walls, made as that people make them">${lookOptions(propLook, BUILDINGS[pieceName(propPiece)]?.look)}</select>` : ''} facing <span class="seg">${FRONTS.map((f) => `<button data-f="${f}" class="${f === propFront ? 'on' : ''}">${f}</button>`).join('')}</span>`;
   const m = document.getElementById('bs-'), p = document.getElementById('bs+');
   if (m) m.onclick = () => { brushN = Math.max(1, brushN - 1); renderBrushbar(); };
   if (p) p.onclick = () => { brushN = Math.min(12, brushN + 1); renderBrushbar(); };
   const ps = document.getElementById('piece') as HTMLSelectElement | null; if (ps) ps.onchange = () => { propPiece = ps.value; renderBrushbar(); };
+  const lk = document.getElementById('piece-look') as HTMLSelectElement | null; if (lk) lk.onchange = () => { propLook = lk.value; lk.blur(); };
   bar.querySelectorAll('[data-f]').forEach((b) => { (b as HTMLElement).onclick = () => { propFront = (b as HTMLElement).dataset.f!; renderBrushbar(); }; });
 }
 
@@ -1666,7 +1670,7 @@ function renderInspect() {
   if (sel.type === 'obj') {
     const o = sc.objects.find((x) => x.id === (sel as { id: string }).id) as Obj | undefined;
     if (!o) { el.innerHTML = '<h3>Object</h3><div class="meta">It was removed.</div>'; return; }
-    const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name', ...(o.kind === 'fence' ? ['pts', 'gates', 'style', 'h'] : []), ...(o.kind === 'building' ? ['range'] : [])].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
+    const fields = Object.entries(o).filter(([k]) => !['id', 'kind', 'name', ...(o.kind === 'fence' ? ['pts', 'gates', 'style', 'h'] : []), ...(o.kind === 'building' ? ['range', 'look'] : [])].includes(k)).map(([k, v]) => `<div class="row"><label>${esc(k)}</label><span>${esc(JSON.stringify(v))}</span></div>`).join('');
     el.innerHTML = `<h3>${esc(o.kind === 'flight' ? 'stair' : o.kind === 'vignette' ? 'prop' : o.kind === 'setpiece' ? 'set piece' : o.kind)} · ${esc(o.id)}</h3>
       ${o.kind === 'building' ? `<div class="row"><a class="btn" href="?building=${esc(o.building)}" title="Open it in building mode. Every scene it stands in follows its changes">Edit this building</a>${BUILDINGS[String(o.building)] ? '' : '<span class="meta">Its file is missing</span>'}</div>` : ''}
       <div class="row"><label>Name</label><input id="o-name" value="${esc(o.name)}"></div>${fields}
@@ -1677,6 +1681,12 @@ function renderInspect() {
       <div class="row"><button class="btn" id="o-del">Delete</button><span class="meta">${isProp(o) ? 'Drag it, or arrows; Q/E turn it' : o.kind === 'marker' ? 'Drag it, or arrows (½ cell; Shift: 1)' : o.kind === 'curve' ? 'Drag its handles: the ends slide along the edge, the middle sets the bulge' : 'Arrows move it'}</span></div>`;
     if (o.kind === 'scatter') el.querySelector('#o-del')!.closest('.row')!.before(scatterBox(o));
     if (o.kind === 'marker') el.querySelector('#o-del')!.closest('.row')!.before(markerBox(o));
+    if (o.kind === 'building') {
+      const row = document.createElement('div'); row.className = 'row';
+      row.innerHTML = `<label>Style</label><select id="o-look" title="Whose building it is: the same walls, made as that people make them">${lookOptions(typeof o.look === 'string' ? o.look : undefined, BUILDINGS[String(o.building)]?.look)}</select>`;
+      el.querySelector('#o-del')!.closest('.row')!.before(row);
+      const pick = row.querySelector('select')!; pick.onchange = () => { pick.blur(); void apply([{ op: 'set', id: o.id, look: pick.value || null }], "a building's style"); };
+    }
     if (o.kind === 'building' && BUILDINGS[String(o.building)]?.range) el.querySelector('#o-del')!.closest('.row')!.before(rangeBox(o));
     if (o.kind === 'dress') el.querySelector('#o-del')!.closest('.row')!.before(dressBox(o));
     if (o.kind === 'line') {

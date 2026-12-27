@@ -81,6 +81,19 @@ describe('the trip', () => {
     expect(Math.max(...hid.far)).toBeLessThan(0.5);
   });
 
+  it('nobody notices a wizard by strolling towards him', () => {
+    let tried = 0;
+    for (const id of ['taken', 'pickets', 'brawl']) for (let d = 0; d < 8; d++) {
+      const s = STOPS.find((q) => q.id === id)!, w = room(1, undefined, roadOf(id)), m = markerOf(w.def, s.who[0][0])!, off = s.crews[s.who[0][2]].sees + 1;
+      const x = m.x + off * Math.cos(d * Math.PI / 4), y = m.y + off * Math.sin(d * Math.PI / 4);
+      if (s.who.some(([at, , crew]) => { const p = markerOf(w.def, at)!; return Math.hypot(p.x - x, p.y - y) < s.crews[crew].sees + 0.9; })) continue; // (somebody else's place is nearer)
+      tried++;
+      for (let t = 0; t < 30 * 60; t++) { put(w, [x, y]); w.bodies.hp[0] = 100; still(w, 1); }
+      expect(stopPhase(w, id), `${id} ${d}`).toBe(STOP_PHASE.laid);
+    }
+    expect(tried).toBeGreaterThan(4);
+  });
+
   it('a runner fetches the others, and nobody comes if he is stopped', () => {
     for (const s of STOPS.filter((q) => q.runner)) {
       const r = s.runner!, lies = (w: World, crew: number): number => foes(w).filter((i) => { const n = w.trip!.place[i], p = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; return w.trip!.stop[i] === STOPS.indexOf(s) + 1 && n < s.who.length && p[2] === crew && !lurks(w, i); }).length; // (without those who close the way out: nobody fetches them)

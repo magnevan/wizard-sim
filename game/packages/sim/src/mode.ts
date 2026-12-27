@@ -77,7 +77,7 @@ export interface Possession {
 
 /** A spot to stand, and the seat whose wizard it is beside. */
 export type Post = [x: number, y: number, seat?: number];
-/** A spot to wait at, the share of its own pace it goes there at, and which way it looks once there (turns; as it came, without). */
+/** A spot to wait at, the share of its own pace it goes there at, and which way it looks once there (turns), if it is in no hurry and turns round before it goes. */
 export type Rest = [x: number, y: number, pace?: number, face?: number];
 
 /** A mode's say in what enemies do (enemies.ts); each is asked first, and undefined leaves it to the core. */

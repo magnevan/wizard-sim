@@ -48,7 +48,7 @@ const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 
 const WARDROBE = ['wizard', 'raider-hooded'];
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
-interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number }
+interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number }
 interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; last: LivePose; shown: Shown }
 
 /**
@@ -63,6 +63,17 @@ const flashLevel = (f: number): number => (f >= 16 ? 0.5 : f >= 9 ? 0.26 : f >= 
 
 /** How far the ice shakes either way before it breaks, u, on a goblin. */
 const SHIVER = 0.06;
+/**
+ * An enemy who stands: the models have no clip for it but the walk's first frame, so the back breathes (radians, radians a second)
+ * and, with nobody to go for, the head turns another way every `looks` s, at most `turns` radians. s it takes to settle, and to leave it.
+ */
+const STANDS = { breath: 0.05, often: 2.3, looks: 2.7, turns: 0.6, eases: 0.5, leaves: 0.2 } as const;
+/** Which way body i looks now, from straight ahead: it holds each look, and turns to the next in half a second. */
+function lookAbout(now: number, i: number): number {
+  const at = now / STANDS.looks + i * 0.37, n = Math.floor(at), k = Math.min(1, ((at - n) * STANDS.looks) / 0.5);
+  const way = (m: number): number => { const v = Math.sin(m * 12.9898 + i * 78.233) * 43758.5453; return (2 * (v - Math.floor(v)) - 1) * STANDS.turns; };
+  return way(n - 1) + (way(n) - way(n - 1)) * k * k * (3 - 2 * k);
+}
 
 const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIMB_A = new THREE.Vector3(), LIMB_B = new THREE.Vector3();
 
@@ -179,6 +190,15 @@ export class Bodies3D {
         if (fx?.seated) p.seated = fx.seated;
         if (fx?.ears) p.ears = fx.ears;
         if (fx?.props) p.props = fx.props;
+        if (real.bodies.kind[i] === KIND.enemy) {
+          const stands = !fx?.move && !s.own && s.spd === 0 && p.move === 'walk' && p.t === 0, dt = Math.min(0.1, Math.abs(ct - (sh.stoodAt ?? ct)));
+          sh.stood = stands ? Math.min(1, (sh.stood ?? 0) + dt / STANDS.eases) : Math.max(0, (sh.stood ?? 0) - dt / STANDS.leaves);
+          sh.stoodAt = ct;
+          if (sh.stood && !fx?.stoop && !fx?.glance) {
+            p.stoop = (p.stoop ?? 0) + sh.stood * STANDS.breath * (1 + Math.sin(ct * STANDS.often + i * 2.4));
+            if (real.bodies.target[i] < 0) p.glance = (p.glance ?? 0) + sh.stood * lookAbout(ct, i);
+          }
+        }
         if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
         // a Life ward's extra health: they stand a little taller while it lasts (the picture only: they are as easy to hit as before)

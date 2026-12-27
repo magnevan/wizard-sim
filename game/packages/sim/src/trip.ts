@@ -23,6 +23,7 @@ import { elementOf, giveElement } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
+import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
 import { clearWay, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, ownDay, pressNight, tickNight } from './night-camp';
@@ -66,7 +67,7 @@ export const TRIP = {
    */
   idles: { beat: 3, more: 3.5, roams: 2.8, posted: 1.7, pace: 0.42, shown: 45, talks: 4 },
   /** Shades round a dark lamp go slowly about it: the share of their pace, and how far ahead along their ring they make for, turns. */
-  circles: { pace: 0.16, ahead: 0.07 },
+  circles: { pace: 0.25, ahead: 0.07 },
   /** The runner's pace, u/s (a wizard walks a little faster), and u from where he is going that he is there. */
   runs: 4.4, there: 1.5,
   /** Those he fetches come in at the first of their places that no wizard is this near, u. */
@@ -471,7 +472,7 @@ function tickStop(w: World, k: number): void {
       continue;
     }
     const crew = own[2];
-    if (b.hp[i] < b.maxHp[i] || wizardNear(w, b.x[i], b.y[i]) < (s.crews[crew] ?? HELPERS).sees) st[u] |= 1 << crew;
+    if (b.hp[i] < b.maxHp[i] || wizardNear(w, ...looksFrom(w, i)) < (s.crews[crew] ?? HELPERS).sees) st[u] |= 1 << crew;
   }
   for (let c = 0; c < s.crews.length; c++) {
     const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
@@ -914,6 +915,19 @@ function cameFor(w: World, i: number): Post | undefined {
   const k = w.trip!.stop[i] - 1, m = k < ALL && !(w.trip!.stops[slot(k, SS.up)] & (1 << HELPERS.here)) ? ranFrom(w, k) : undefined;
   return m && runsTo(w, i, m);
 }
+/** Does body i of a stop pass its time (idles) until it notices somebody: it has no work, no round, no walk, and doesn't lie in wait. */
+function idler(w: World, i: number): boolean {
+  if (isShade(w, i) || w.trip!.place[i] >= HELPERS.from || does(w, i, WORKS)) return false;
+  const c = stopOf(w, w.trip!.stop[i] - 1).crews[placeOf(w, i)![2]];
+  return !c?.rounds && !c?.walks && !c?.hides;
+}
+/** Where body i notices from: an idler by its place from there, so that no stroll starts a fight with somebody who has come no nearer. */
+function looksFrom(w: World, i: number): [number, number] {
+  const x = w.bodies.x[i], y = w.bodies.y[i];
+  if (!idler(w, i)) return [x, y];
+  const at = spot(w, i);
+  return len(at[0] - x, at[1] - y) > TRIP.idles.roams + 1.5 ? [x, y] : at;
+}
 /** A share, 0 to 1, that belongs to somebody of a stop and to `what`. */
 const chance = (w: World, i: number, what: number): number => { let h = Math.imul(w.trip!.stop[i] * 256 + w.trip!.place[i] + 1, 0x9e3779b1) ^ Math.imul(what + 1, 0x85ebca6b); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return ((h ^ (h >>> 12)) >>> 0) / 4294967296; };
 /** Who stays by their place while they wait: they guard it, or what they have is heavy. And who has nothing to walk it with. */
@@ -928,12 +942,13 @@ function idles(w: World, i: number, x: number, y: number): Rest {
   const b = w.bodies, of = TRIP.idles, arch = b.arch[i], bx = b.x[i], by = b.y[i];
   if (standsBy(arch) || arch === ARCH.boltcart || wizardNear(w, bx, by) > of.shown) return [x, y];
   const beat = Math.round(T(of.beat + of.more * chance(w, i, 0))), now = w.clock[0] + Math.floor(beat * chance(w, i, 1)), n = Math.floor(now / beat), into = now - n * beat;
-  const out = chance(w, i, n * 5 + 2) < 0.7, a = chance(w, i, n * 5 + 3), r = (POSTED.includes(arch) ? of.posted : of.roams) * (0.35 + 0.65 * chance(w, i, n * 5 + 4));
+  const out = chance(w, i, n * 5 + 2) < 0.7, a = chance(w, i, n * 5 + 3), r = (POSTED.includes(arch) ? of.posted : of.roams) * (0.6 + 0.4 * chance(w, i, n * 5 + 4));
   const tx = x + cosTurns(a) * r, ty = y + sinTurns(a) * r;
   // (one who was driven far off goes back whatever the time)
-  if (len(bx - x, by - y) > of.roams + 1.5) return [x, y, of.pace];
-  if (out && into < beat * 0.6 && len(bx - tx, by - ty) > 0.4 && clearWay(w, bx, by, tx, ty)) return [tx, ty, of.pace];
+  if (len(bx - x, by - y) > of.roams + 1.5) return [x, y, of.pace, 0];
+  if (out && into < beat * 0.6 && len(bx - tx, by - ty) > 0.4 && clearWay(w, bx, by, tx, ty)) return [tx, ty, of.pace, 0];
   let near: number = of.talks, face = chance(w, i, n * 5 + (into < beat * 0.8 ? 5 : 6));
+  if (a < 0.6) workAdd('idle mates', MAX_BODIES - MAX_SEATS);
   if (a < 0.6) for (let j = MAX_SEATS; j < MAX_BODIES; j++) {
     if (j === i || w.trip!.stop[j] !== w.trip!.stop[i] || b.kind[j] !== KIND.enemy || !alive(w, j)) continue;
     const d = len(b.x[j] - bx, b.y[j] - by);
@@ -949,8 +964,7 @@ function post(w: World, i: number): Rest | undefined {
   if (!lurks(w, i)) return w.trip!.stop[i] && w.trip!.stop[i] <= ALL && does(w, i, ROUND_YOU) ? goesRound(w, i) : undefined;
   const [, , crew] = placeOf(w, i)!, [x, y] = spot(w, i), k = w.trip!.stop[i] - 1;
   if (does(w, i, WORKS)) return undefined; // at its log (log)
-  const c = stopOf(w, k).crews[crew];
-  if (!c?.rounds) return c?.walks || c?.hides ? [x, y] : idles(w, i, x, y);
+  if (!stopOf(w, k).crews[crew]?.rounds) return idler(w, i) ? idles(w, i, x, y) : [x, y];
   const f = midOf(w, k)!, half = T(TRIP.round.secs / 2), q = (w.clock[0] % (2 * half)) / half, u = q < 1 ? q : 2 - q, a = (w.trip!.place[i] ? 1 : -1) * u * TRIP.round.turns;
   const cos = cosTurns(a), sin = sinTurns(a), dx = x - f.x, dy = y - f.y;
   const tx = f.x + dx * cos - dy * sin, ty = f.y + dx * sin + dy * cos;

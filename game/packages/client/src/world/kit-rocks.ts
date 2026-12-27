@@ -26,7 +26,7 @@ const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.
 /** The stones in one geometry (x and z in u, y by yOf); null while the shapes aren't in. */
 export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: number) => number): THREE.BufferGeometry | null {
   const tip = kind === 'ledge' ? 0.05 : LAY.tip;
-  if (!sets) return null;
+  if (!sets || !stones.length) return null;
   const all = sets[kind], picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
   const n = picks.reduce((k, r) => k + r.pos.length / 3, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx: number[] = [];
   const m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), at = new THREE.Vector3(), v = new THREE.Vector3();

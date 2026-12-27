@@ -336,7 +336,7 @@ export async function loadKitArt(): Promise<void> {
   came = coming = 0;
   await Promise.all([loadModels(), loadTextures().then(loadGreys)]);
   onSheet();
-  await loadRocks(RAW.rocks);
+  await loadRocks(RAW.rocks).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
 /** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
 let findsMat: THREE.MeshStandardMaterial | null = null;
@@ -406,7 +406,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -3044,19 +3044,20 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
   };
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
-  const own = landName() === 'pass' ? rockMat() : null;   // (on the pass the turf rolls over, and painted rock breaks out of it, kit-rocks.ts; chalk is bare)
-  const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock || !!own);
+  const own = landName() === 'pass' ? rockMat() : null;   // (the pass's steps are earth under turf, with painted rock breaking out of them, kit-rocks.ts; chalk's are bare)
+  const rock = bareScarps() && !own ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock);
+  const meshes: THREE.Mesh[] = [];
+  const stone = (g: THREE.BufferGeometry | null, mat: THREE.Material) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); };
   if (!rock) {
-    const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; });
+    const turf = floorMat('meadow');
+    meshes.push(...bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }));
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
+    if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
     return { meshes, tufts: [...bankTufts(runs, softNoise), ...rampTufts(ramps, softNoise)] };
   }
-  const meshes = scarpMeshes(runs, own ? floorMat('meadow') : rock, softNoise, !!own);
-  if (own) for (const m of meshes) m.userData.turf = true;   // (lit as the floors: relief.ts)
-  const stone = (g: THREE.BufferGeometry | null, mat: THREE.Material) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); };
-  if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { if (ledge.length) stone(rockGeometry(ledge, 'ledge', yOf), own); if (broken.length) stone(rockGeometry(broken, 'broken', yOf), own); }
-  else for (const stones of scarpBlocks(runs)) stone(screeGeometry(stones, yOf), rock);
-  return { meshes, tufts: [...(own ? bankTufts(runs, softNoise) : []), ...rampTufts(ramps, softNoise)] };
+  meshes.push(...scarpMeshes(runs, rock, softNoise));
+  for (const stones of scarpBlocks(runs)) stone(screeGeometry(stones, yOf), rock);
+  return { meshes, tufts: rampTufts(ramps, softNoise) };
 }
 
 /**

@@ -16,7 +16,7 @@ export const LANDS = {
     builders: 'chalk-hills',
     tree: (r) => (r < 0.3 ? 'setpiece.tree-thorn' : r < 0.38 ? 'setpiece.bush-yellow' : r < 0.44 ? 'setpiece.bush-lilac' : r < 0.5 ? 'dress.lawn-stone' : r < 0.58 ? 'dress.chalk-boulder-low' : r < 0.64 ? 'dress.chalk-boulder' : r < 0.72 ? 'dress.down-flowers' : r < 0.8 ? 'dress.down-flowers-blue' : null),
     by: (r) => (r < 0.34 ? 'setpiece.tree-thorn' : r < 0.42 ? 'setpiece.bush-yellow' : r < 0.48 ? 'setpiece.bush-lilac' : r < 0.53 ? 'dress.lawn-stone' : r < 0.61 ? 'dress.chalk-boulder-low' : r < 0.65 ? 'dress.chalk-boulder' : r < 0.74 ? 'dress.down-flowers' : r < 0.83 ? 'dress.down-flowers-blue' : null),
-    swap: { 'dress.stone-bench': 'dress.bench', 'dress.standing-stone': 'dress.chalk-boulder' },
+    swap: { 'dress.stone-bench': 'dress.bench', 'dress.standing-stone': 'dress.dry-boulder' },
     swell: 2.2, road: 5,
     wood: { pieces: ['setpiece.tree-thorn', 'setpiece.bush-yellow', 'setpiece.bush-lilac', 'dress.down-flowers', 'dress.down-flowers-blue', 'dress.chalk-boulder', 'dress.chalk-boulder-low', 'dress.lawn-stone', 'setpiece.grass-long'], spacing: 9 },
   },

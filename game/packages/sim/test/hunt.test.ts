@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -50,6 +50,56 @@ describe('running from enemies', () => {
       if (!hits) missed.push(k / 8);
     }
     expect(missed).toEqual([]);
+  });
+
+  it('a goblin who has swung is still at the heels of who walks on', () => {
+    const after = HUNT.after, apart = (): number => { const w = field('foes', ARCH.swarmer, [[-0.9, 0]]); go(w, 0, 12, undefined, 0); go(w, 0, 90); return w.bodies.x[0] - w.bodies.x[MAX_SEATS]; };
+    const now = apart(); HUNT.after = 0.3;
+    try { expect([now < 2, apart() > 3]).toEqual([true, true]); } finally { HUNT.after = after; }
+  });
+
+  it('a skeleton leaps at who runs from it, a grabber catches them, and neither where nobody hunts', () => {
+    const met = (room: 'foes' | 'sanctum', arch: number, off: number, waits: number): boolean => {
+      const w = field(room, arch, [[-off, 0]]);
+      let hit = false;
+      w.bodies.aiT[MAX_SEATS] = waits; w.bodies.target[MAX_SEATS] = 0;
+      go(w, 0, 80, () => { hit ||= w.events.some((e) => e.kind === 'hit' && e.who === 0); });
+      return hit;
+    };
+    expect([met('foes', ARCH.skeleton, 4, 300), met('foes', ARCH.grabber, 3.5, 60), met('sanctum', ARCH.skeleton, 4, 300), met('sanctum', ARCH.grabber, 3.5, 60)]).toEqual([true, true, false, false]);
+  });
+
+  it('skeletons who have stood about for long don\'t all leap at once', () => {
+    const w = field('foes', ARCH.skeleton, ring(6, 5)), b = w.bodies, leapt = new Map<number, number>();
+    for (let i = MAX_SEATS; i < MAX_SEATS + 6; i++) b.aiT[i] = 1200;
+    let t = 0;
+    go(w, 0, 150, () => { t++; for (let i = MAX_SEATS; i < MAX_SEATS + 6; i++) if (b.ai[i] === AI.dash && !leapt.has(i)) leapt.set(i, t); }, 0);
+    const at = [...leapt.values()];
+    expect(at.length).toBeGreaterThan(1);
+    expect(Math.max(...at.map((x) => at.filter((y) => Math.abs(x - y) < 6).length))).toBeLessThan(4);
+  });
+
+  it('archers who start in one bunch stand apart, one of them behind the shield', () => {
+    const spots = Array.from({ length: 6 }, (_, k): [number, number] => [-8 + (k % 3) * 0.6, k < 3 ? 0 : 0.6]);
+    const gaps = (room: 'foes' | 'sanctum'): { near: number[]; covered: number } => {
+      const w = field(room, ARCH.caster, spots), b = w.bodies, shield = MAX_SEATS + spots.length;
+      spawnEnemy(w, ARCH.shieldbearer, -4, 0);
+      go(w, 0, 60 * 8, undefined, 0);
+      const at = spots.map((_, k) => MAX_SEATS + k), far = (i: number, j: number): number => Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]);
+      return { near: at.map((i) => Math.min(...at.filter((j) => j !== i).map((j) => far(i, j)))), covered: at.filter((i) => far(i, shield) < 3.2).length };
+    };
+    const now = gaps('foes'), old = gaps('sanctum');
+    expect([Math.min(...now.near) > HUNT.apart * 0.7, now.covered, Math.max(...old.near) < HUNT.apart * 0.7]).toEqual([true, 1, true]);
+  });
+
+  it('archers between two walls keep their distance, where there is no room to stand apart', () => {
+    const w = field('foes', ARCH.caster, [[-8, 0.3], [-8.6, -0.3], [-9.4, 0.2]]), b = w.bodies, wl = w.walls;
+    for (let k = 0; k < 16; k++) {
+      wl.type[k] = WALL.rock; wl.x1[k] = -14 + (k >> 1) * 1.5; wl.x2[k] = wl.x1[k] + 1.5; wl.y1[k] = wl.y2[k] = k % 2 ? 1.4 : -1.4; wl.hp[k] = wl.maxHp[k] = 1e6;
+    }
+    let near = Infinity;
+    go(w, 0, 60 * 10, () => { wl.born.fill(w.clock[0]); for (let i = MAX_SEATS; i < MAX_SEATS + 3; i++) near = Math.min(near, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }, 0);
+    expect(near).toBeGreaterThan(6);
   });
 
   it('a wizard goes round a body, not through a ring of them', () => {

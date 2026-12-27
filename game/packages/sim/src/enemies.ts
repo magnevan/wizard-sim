@@ -22,7 +22,7 @@
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { openPrice } from './auras';
-import { DIRECTOR, FAN, JOBS, STRUCT, T } from './config';
+import { DIRECTOR, FAN, HUNT, JOBS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
@@ -34,7 +34,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, leadOf, lungeOf } from './hunt';
+import { cutSpot, huntPace, keepApart, leadOf, lungeOf, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -61,6 +61,8 @@ function markCharge(w: World, i: number, x: number, y: number): void {
 }
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
+/** How fast a grabber pulls whoever it has caught to its side, u/s. */
+const PULL = 11;
 
 /** How far an archer's arrow flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
 const BOLT_REACH = 15;
@@ -263,6 +265,7 @@ export function tickEnemies(w: World): void {
     let spot = t >= 0 ? aimSpot(w, i, t) : null;
     if (t >= 0 && !spot) { t = nearestPrey(w, i); spot = t >= 0 ? aimSpot(w, i, t) : null; }
     if (!spot) { if (b.ai[i] === AI.windup) setAi(w, i, AI.approach); t = -1; }
+    if (t >= 0 && b.target[i] < 0 && a.charge?.leaps && b.ai[i] === AI.approach) b.aiT[i] = T(a.charge.rest); // however long they stood about, they don't all leap at once
     b.target[i] = t;
     if (t < 0) {
       const post = ally ? modeRules?.allyPost?.(w, i) : undefined;
@@ -281,7 +284,7 @@ export function tickEnemies(w: World): void {
 
     if (b.ai[i] === AI.approach) {
       const c = a.charge;
-      if (c && live && !b.root[i] && d >= c.from && d <= c.to && b.aiT[i] > T(c.rest) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
+      if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
@@ -306,7 +309,7 @@ export function tickEnemies(w: World): void {
       }
     } else if (b.ai[i] === AI.windup) {
       if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
-        const [ax, ay] = live && a.bolt ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), a.bolt.speed) : [0, 0];
+        const flies = a.bolt?.speed ?? a.grab?.dashSpeed ?? 0, [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
         b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
@@ -315,12 +318,18 @@ export function tickEnemies(w: World): void {
       }
       if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
       const runs = charging(w, i);
-      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) markCharge(w, i, sx, sy);
+      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
+        const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed) : [0, 0];
+        markCharge(w, i, sx + ax, sy + ay);
+      }
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
-      if (a.attack === ATTACK.melee && !runs && live && gap > a.reach) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); } // its blow goes after who runs on
+      // its blow, its leap or its grab goes after who runs on
+      const follows = runs ? !!a.charge!.leaps && gap > a.charge!.from : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
+      if (follows && live) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
+      else if (live && gap > a.reach && runOf(w, i)) move(w, i, [sx, sy], t, speed * HUNT.after); // who runs on doesn't lose it by its blow
       else {
         const edge = live ? fanEdge(w, i, sx, sy) : null;
         move(w, i, edge ?? [sx, sy], live ? t : -1, speed * (edge ? FAN.edge : 0.3));
@@ -499,7 +508,7 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
 
 /** Who others hide behind. */
 const inFront = (arch: number): boolean => arch === ARCH.brute || arch === ARCH.carrier || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
-/** Where to walk. Archers hide behind the nearest such body, else keep their distance; whoever `keeps` back does only that, since the front ends up on top of you. */
+/** Where to walk. Archers hide behind the nearest such body, else keep their distance; whoever `keeps` back does only that, since the front ends up on top of you. Where they hunt, one takes each such place, and the others keep apart (hunt.ts). */
 function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [number, number] {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], keep = a.bolt?.keepAway ?? a.keeps;
   if (!keep) return [tx, ty];
@@ -509,14 +518,16 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;
     const d = len(b.x[j] - b.x[i], b.y[j] - b.y[i]);
-    if (d < fd) { fd = d; front = j; }
+    if (d < fd && !taken(w, i, ...behind(w, j, tx, ty))) { fd = d; front = j; }
   }
-  if (front >= 0) {
-    const fx = b.x[front] - tx, fy = b.y[front] - ty, fl = len(fx, fy) || 1;
-    return [b.x[front] + (fx / fl) * (COVER_DIST + b.r[front]), b.y[front] + (fy / fl) * (COVER_DIST + b.r[front])];
-  }
+  if (front >= 0) return behind(w, front, tx, ty);
   const ax = b.x[i] - tx, ay = b.y[i] - ty, al = len(ax, ay) || 1;
-  return [tx + (ax / al) * keep, ty + (ay / al) * keep];
+  return keepApart(w, i, tx, ty, tx + (ax / al) * keep, ty + (ay / al) * keep);
+}
+/** The spot behind body j, seen from (tx, ty). */
+function behind(w: World, j: number, tx: number, ty: number): [number, number] {
+  const b = w.bodies, fx = b.x[j] - tx, fy = b.y[j] - ty, fl = len(fx, fy) || 1;
+  return [b.x[j] + (fx / fl) * (COVER_DIST + b.r[j]), b.y[j] + (fy / fl) * (COVER_DIST + b.r[j])];
 }
 
 /** Where the wall wallInReach last found is nearest to the body that asked. */
@@ -678,7 +689,9 @@ function grab(w: World, i: number): void {
   const dx = toX ? Math.sign(ex - b.x[i]) : 0, dy = toX ? 0 : Math.sign(ey - b.y[i]);
   const atEdge = toX ? Math.abs(ex - b.x[i]) < 0.3 : Math.abs(ey - b.y[i]) < 0.3;
   if (!atEdge) { b.vx[i] = dx * g.dragSpeed; b.vy[i] = dy * g.dragSpeed; }
-  b.x[t] = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05); b.y[t] = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05);
+  // (pulled in behind it, not there at once)
+  const hx = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05) - b.x[t], hy = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05) - b.y[t], k = Math.min(1, PULL / 60 / (len(hx, hy) || 1));
+  b.x[t] += hx * k; b.y[t] += hy * k;
   b.vx[t] = b.vy[t] = 0;
   if (b.aiT[i] >= T(g.hold)) {
     strike(w, i, t, a.damage * b.dmgMult[i], a.knockback, dx || dy ? dx : 1, dy); // thrown toward the edge (east if exactly on it)

@@ -15,4 +15,4 @@ Measured with cultists of one land: over 850 s in nine stops, 1,413 changes of g
 
 **Rejected.** One distance for both clips' strides, so that a walk goes over into a run on the same foot. The blend covers it, and the clips don't start on the same foot in every model.
 
-**Cost.** An enemy who starts to run, or turns to back away as it walks, shows it 0.15 s late, and one that stops holds its last stride for four ticks.
+**Cost.** An enemy who starts to run, or turns to back away as it walks, shows it 0.15 s late, and one that stops holds its last stride for about seven ticks, most of it the speed easing out, as before.

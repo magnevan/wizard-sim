@@ -621,8 +621,8 @@ function expQ(x: number, y: number, z: number, out: THREE.Quaternion): THREE.Qua
  */
 /** A death (or a wizard out of health): the props drop and nothing blends. A knockdown plays the same clip but gets up again. */
 const dying = (p: LivePose): boolean => p.drop !== undefined || (p.move === 'death' && p.knock === undefined);
-/** A second clip whose weight grows by more than this in a frame wasn't eased in. */
-const W2_JUMP = 0.2;
+/** A second clip whose weight changes faster than this (a second) isn't eased: the quickest ease, a wizard's cast in 0.1 s, reaches 15. */
+const W2_JUMP = 18;
 function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1, looping: boolean): void {
   const N = inst.blendNodes.length, lo = pass ? inst.nBones : 0, hi = pass ? N : inst.nBones;
   if (!key || p.hl === undefined || dying(p)) { if (key && pass === 0) blends.delete(key); return; }
@@ -636,7 +636,7 @@ function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1
     }
     const dt = now - b.now;
     // (the same move, but its legs taken over by a walk or let go of it, or the second clip in at once: as much a jump as another move)
-    const cut = p.move !== b.move || p.legs !== b.legs || Math.abs((p.w2 ?? 0) - b.w2) > W2_JUMP || (p.still !== undefined && b.still !== undefined && p.still !== b.still) || (!looping && (p.t < b.t - 1e-3 || p.t - b.t > JUMP_RATE * dt + 0.02));
+    const cut = p.move !== b.move || p.legs !== b.legs || Math.abs((p.w2 ?? 0) - b.w2) > Math.max(0.2, W2_JUMP * dt) || (p.still !== undefined && b.still !== undefined && p.still !== b.still) || (!looping && (p.t < b.t - 1e-3 || p.t - b.t > JUMP_RATE * dt + 0.02));
     if (cut && b.shown[0] === b.shown[0]) {
       // the new gap: what was shown, against what the clips ask for now; the gap's motion carries on (vel kept)
       for (let j = 0; j < N; j++) {

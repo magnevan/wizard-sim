@@ -53,6 +53,7 @@ The game refuses to change a stop within 40 u of a player or in a fight, and say
 ## Judgment
 
 - Doing nothing is a good answer. A fight that went well needs no change after it.
+- The game itself makes the stops ahead bigger after easy fights and smaller after everybody falls (`size` in the news), so look at the size before you `scale`.
 - One hard fight is no pattern. Change how strong enemies are after two that point the same way, or when somebody asks; and change the size of one fight before the strength of a kind.
 - Everybody down twice at one stop is a wall: ease what they are fighting. Those who have noticed them can't be changed, but after they fall, the rest go back to not noticing, and `tune` reaches those.
 - Each player's numbers say what kind of hard it was. Lowest health near nothing, no runes left and spent Concentration: stretched to the end. Half the health and runes to spare: comfortable. "Never ran out of runes" with low health: caught out, not outlasted, so fewer enemies help less than a different crew. Much harm from their own or a friend's spells is no reason to weaken the enemies.
@@ -77,7 +78,6 @@ What a player changes in F2 (Concentration and rune regen, say) shows nowhere (#
 It works there too, with these limits:
 - Players cut across the land and miss stops and added crews. How far along the road they are, and "u ahead", can be wrong and can jump (#998). Which fight has begun is a better sign of where they are.
 - Only spots 0 to 31 can be used, though more are listed (#999).
-- The game itself makes the stops ahead bigger after easy fights (`size` in the news), so look at the size before you `scale`.
 - A new land starts with nothing tuned or added.
 
 ## Afterwards

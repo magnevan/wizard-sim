@@ -118,7 +118,7 @@ vec4 eyes(vec3 ro, vec3 rd, float far) {
   // none when it looks away
   float lit = smoothstep(-0.15, 0.25, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 3.0) * smoothstep(0.5, 1.0, vQ1.w) * (1.0 - 0.6 * vLo.w) * step(t, far);
   if (lit <= 0.0) return vec4(0.0);
-  vec3 p = ro + rd * t; float turn = sign(dot(left, right)), blink = 1.0 - smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
+  vec3 p = ro + rd * t; float turn = dot(left, right) < 0.0 ? -1.0 : 1.0, blink = 1.0 - smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
   vec4 c = vec4(0.0);
   for (int i = 0; i < 2; i++) {
     float side = float(i) * 2.0 - 1.0; vec3 o = p - at - left * side * 0.17; vec2 q = vec2(dot(o, right), dot(o, up)) / 0.38;

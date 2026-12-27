@@ -1,0 +1,193 @@
+/**
+ * The ground of a kind of land (a kit scene's `land`; tools/wilds/lands.mjs says what stands on it), laid over the country meadow
+ * of kit-ground.ts: the colour of its bare earth and of its grass. One uniform, read by every material that draws the lawn.
+ */
+import type * as THREE from 'three';
+import { opt } from '../dev-options';
+
+/** The lands by the number the shader knows them by; 0 is the plain country. */
+const LANDS = ['', 'chalk', 'pass'] as const;
+export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1, low down and at the land's top (the pass) */ grSnow: { value: [0, 0] }, /** the land's top (u): the snow lies deepest there */ grTop: { value: [0, 0] } };
+/** u from the land's top to where the snow starts to thin out, and to where there is little of it. */
+const CLIMB = [45, 190];
+/** How much snow lies at (x, y). */
+const snowAt = (x: number, y: number): number => { const [low, high] = LAND_U.grSnow.value, [a, b] = LAND_U.grTop.value, t = Math.min(1, Math.max(0, (CLIMB[1] - Math.hypot(x - a, y - b)) / (CLIMB[1] - CLIMB[0]))); return low + (high - low) * t * t * (3 - 2 * t); };
+/** The land a scene is drawn as: its own, or the one ?land= asks for. */
+export const landOf = (own?: string): string | undefined => opt('land') ?? own;
+/** Draw this land's ground from now on (none: the plain country). `pass-high` is the pass near its top, deep in snow. */
+export function setLand(land?: string, top?: [number, number]): void {
+  const [name, where] = (land ?? '').split('-');
+  LAND_U.grLand.value = Math.max(0, (LANDS as readonly string[]).indexOf(name)); LAND_U.grTop.value = top ?? [0, 0];
+  LAND_U.grSnow.value = name === 'pass' ? [where ? 0.75 : 0.3, where || top ? 0.75 : 0.3] : [0, 0];
+}
+
+/** The land being drawn, without its part (`pass-high` is the pass). */
+export const landName = (): string => LANDS[LAND_U.grLand.value];
+/**
+ * The land's painted ground stands in for the country's earth tile (kit-ground.ts grEarth: these shaders have no texture unit to spare):
+ * textures/land-<name>.png, three tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: turf, combed
+ * grass, chalk. The pass: grit, snow, chalk. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
+ */
+export const LAND_TILES_GLSL = /* glsl */ `
+uniform float grLand;
+// layer n of the painting at p, a tile of it u across, laid in patches so its repeat doesn't show
+vec3 landT(float n, vec2 p, float u) {
+  const vec2 K = vec2(1.0, -512.0 / 1728.0);
+  vec2 uv = p / u, gx = grDx / u * K, gy = grDy / u * K, wa = 0.35 * vec2(lwN(p * 0.31), lwN(p * 0.31 + 40.0)), q = uv * 1.3 + wa, b = floor(q), f = smoothstep(0.25, 0.75, fract(q));
+  vec3 c = vec3(0.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 o = vec2(float(k & 1), float(k >> 1)), m = mix(1.0 - f, f, o); float w = m.x * m.y;
+    if (w < 0.01) continue;
+    vec2 at = uv + lwH2(b + o + n * 17.0);
+    c += w * textureGrad(grEarth, vec2(at.x, 1.0 - (n * 576.0 + 32.0 + fract(at.y) * 512.0) / 1728.0), gx, gy).rgb;
+  }
+  return c;
+}
+`;
+
+/** Needs LAND_TILES_GLSL and grStones (kit-ground.ts). */
+export const LAND_GLSL = /* glsl */ `
+// the mountain's ground: painted grit, and stones lying in it in spills
+vec3 passGravel(vec2 p) {
+  vec3 c = landT(0.0, p, 7.0) * (0.62 + 0.36 * lwN(p * vec2(0.16, 0.34) + 17.0));
+  float spill = smoothstep(0.52, 0.78, lwN(p * vec2(0.22, 0.4) + 61.0));
+  vec3 bg = grStones(p, 1.5, 0.45 * spill, 0.34, 83.0, 0.6);
+  return mix(c * bg.x, vec3(0.29, 0.28, 0.30) * bg.z, bg.y);
+}
+// bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
+vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
+  if (grLand < 0.5) return e;
+  if (grLand > 1.5) return landT(0.0, p, 5.0) * mix(vec3(1.0, 0.90, 0.78), vec3(1.42, 1.22, 1.0), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
+  // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
+  vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
+  return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
+}
+// grass at p. c: as the country has it; bare: how much of it is earth; lg: how long it has grown
+vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
+  if (grLand < 0.5) return c;
+  float l = dot(c, vec3(0.3, 0.59, 0.11));
+  if (grLand > 1.5) c = mix(c, l * vec3(1.5, 1.2, 0.6), smoothstep(-0.01, 0.03, c.g - c.r));   // (the tufts on a way and beside it are dry too)
+  if (bare > 0.995) return c;
+  #ifdef GR_CARD
+  // (a blade takes one colour: on the pass dry, in the shelter of a stone; on chalk the turf's)
+  return l * (grLand > 1.5 ? vec3(1.75, 1.40, 0.62) : vec3(0.92, 1.30, 0.44));
+  #else
+  if (grLand > 1.5) {
+    // snow lies where the wind lets it (lg), swept into long tongues; grit shows between
+    vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
+    float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
+    float s = smoothstep(0.38, 0.62, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
+    vec3 g = s < 0.99 ? passGravel(p) * (1.0 - 1.4 * s * (1.0 - s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
+    return mix(mix(g, snow, s), c, bare);
+  }
+  // turf the sheep keep short, blue-green; where it grows long it is combed over by the wind, pale only at the tips
+  float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5);
+  vec3 turf = landT(0.0, p, 8.0) * vec3(0.86, 1.02, 0.86), comb = drift > 0.01 ? landT(1.0, p, 7.5) : turf;
+  comb = mix(turf, comb * vec3(0.76, 0.86, 1.08), 0.65);
+  vec3 g = mix(turf, comb, drift) * (0.72 + 0.56 * lwN(p * vec2(0.05, 0.11) + 13.0));
+  return mix(g * mix(1.0, grTuftOn > 0.5 ? grTuftK : 1.0, 0.45), c, bare);
+  #endif
+}
+`;
+
+/** Do this land's low steps show its rock, not a grassy bank? */
+export const bareScarps = (): boolean => LAND_U.grLand.value > 0;
+/** How much the long grass round what stands on the ground shows, 0 to 1: on the pass it is snow, banked there only where the snow lies deep. */
+export const ringLong = (x: number, y: number): number => (LAND_U.grLand.value !== 2 ? 1 : Math.min(1, Math.max(0, (snowAt(x, y) - 0.35) * 5)));
+
+/** The cells of the ground's map (kit-ground.ts buildGround) a scarp is worn into. */
+interface Cells { nx: number; ny: number; x0: number; y0: number; cell: number; top: Float32Array; lawn: Uint8Array; patch: Float32Array; long: Float32Array; /** how worn the ground is, where it has settled (settled.ts) */ worn: Float32Array | null; /** u to the nearest worn way */ dWear: Float32Array; noise: (x: number, y: number) => number }
+/** u: how far a scarp reaches down from its brim, and back over it. */
+const SCARP = { down: 3.4, back: 0.5 };
+/** On chalk the turf has slipped off every step in the land: its low side is bare along most of the brim, in long stretches with a ragged foot. Off the ways the grass grows long, in drifts that lie along the wind; on the pass it is snow that lies there. */
+export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn, dWear, noise }: Cells): void {
+  if (!LAND_U.grLand.value) return;
+  const snowy = LAND_U.grLand.value === 2;
+  // u from each cell to the nearest higher ground, and to the nearest lower: measured from the steps outward, so that open country costs nothing
+  const up = new Float32Array(nx * ny).fill(9), down = new Float32Array(nx * ny).fill(9);
+  const reach = (into: Float32Array, u: number, i: number, j: number, nearer: (t: number, mine: number) => boolean): void => {
+    const R = Math.ceil(u / cell), mine = top[j * nx + i];
+    for (let jj = Math.max(0, j - R); jj <= Math.min(ny - 1, j + R); jj++) for (let ii = Math.max(0, i - R); ii <= Math.min(nx - 1, i + R); ii++) {
+      const q = jj * nx + ii, d = Math.hypot(ii - i, jj - j) * cell;
+      if (d < into[q] && nearer(top[q], mine)) into[q] = d;
+    }
+  };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const q = j * nx + i, t = top[q], by = [i ? top[q - 1] : NaN, i < nx - 1 ? top[q + 1] : NaN, j ? top[q - nx] : NaN, j < ny - 1 ? top[q + nx] : NaN];
+    if (by.some((o) => o < t - 0.02)) reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3);
+    if (by.some((o) => o > t + 0.02)) reach(down, SCARP.back, i, j, (o, mine) => mine < o - 0.3);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const q = j * nx + i;
+    if (!lawn[q] && !snowy) continue;
+    const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
+    const along = x * 0.93 + y * 0.37, over = y * 0.93 - x * 0.37, drift = noise(along * 0.045 + 47, over * 0.1 + 9) * 0.45 + noise(along * 0.13 + 2, over * 0.55) * 0.35 + noise(along * 0.35, over * 1.5 + 31) * 0.2;
+    // (snow comes up to the road's edge and leaves long tongues of grit bare; long grass keeps its distance)
+    long[q] = snowy ? (worn ? Math.min(1, Math.max(0, (dWear[q] - 1.5) / 2.5)) * (1 - worn[q]) : Math.min(1, long[q] * 3)) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
+    if (!lawn[q]) continue;   // (snow runs on over a bare ramp)
+    // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
+    if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
+    const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
+    if (near >= 1) continue;
+    const open = Math.min(1, Math.max(0, (noise(x * 0.09 + 17, y * 0.09) - 0.3) * 6)), rag = (noise(x * 1.3 + 3, y * 1.3) - 0.5) * 0.5;
+    patch[q] = Math.max(patch[q], Math.min(1, Math.max(0, (1 - near + rag) * 2.6)) * open);
+  }
+}
+
+/** u from a country road's middle to where the grass between its ruts starts to thin out, and to where it ends: on chalk it is as wide as the cart, between two thin tracks. */
+export const turfStrip = (): [number, number] => (landName() === 'chalk' ? [0.75, 1.3] : [0.05, 0.7]);
+/** On chalk no grass is left between the ruts (`ridge`, 0 to 1) where the ground is trodden all round, in a village or a camp. `set`: how much of it is left in cell q. */
+export function troddenOut({ nx, ny, cell, worn, ridge }: { nx: number; ny: number; cell: number; worn: Float32Array; ridge: Float32Array }, set: (q: number, left: number) => void): void {
+  if (landName() !== 'chalk') return;
+  // (a road by itself covers about half of a ring this far out)
+  const ring = Array.from({ length: 16 }, (_, k) => [Math.round((Math.cos((k / 8) * Math.PI) * 3.6) / cell), Math.round((Math.sin((k / 8) * Math.PI) * 3.6) / cell)]);
+  for (let q = 0; q < ridge.length; q++) {
+    if (!ridge[q]) continue;
+    const i = q % nx, j = Math.floor(q / nx);
+    let trodden = 0;
+    for (const [a, b] of ring) if (i + a >= 0 && j + b >= 0 && i + a < nx && j + b < ny) trodden += Math.min(1, worn[(j + b) * nx + i + a] * 2) / ring.length;
+    const alone = Math.min(1, Math.max(0, (0.78 - trodden) / 0.16));
+    set(q, ridge[q] * alone * alone * (3 - 2 * alone));
+  }
+}
+
+/** A bank's earth in the land's own: the rock tile's light and dark in it, and stones set in it. */
+const LAND_SOIL = `
+  if (landRock > 0.5) { float lsK = 0.45 + 1.9 * dot(tpC.rgb, vec3(0.3, 0.59, 0.11)) + 0.12 * sin(vTpPos.x * 2.1 + 1.6 * sin(vTpPos.z * 1.7)) * sin(vTpPos.z * 2.6 + vTpPos.y * 5.0);
+    vec2 lsP = vec2(vTpPos.x + vTpPos.z, vTpPos.y * 1.3 + (vTpPos.x - vTpPos.z) * 0.35) * 2.6, lsI = floor(lsP); float lsD = 9.0, lsH = 0.0;
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 lsC = lsI + vec2(a, b), lsR = fract(sin(vec2(dot(lsC, vec2(127.1, 311.7)), dot(lsC, vec2(269.5, 183.3)))) * 43758.5453); float lsE = length(lsC + 0.15 + 0.7 * lsR - lsP) / (0.35 + 0.5 * lsR.x); if (lsE < lsD) { lsD = lsE; lsH = lsR.y; } }
+    lsK *= mix(0.62, 0.85 + 0.55 * lsH, smoothstep(1.0, 0.72, lsD));
+    diffuseColor.rgb = mix(diffuseColor.rgb, (landRock > 1.5 ? vec3(0.225, 0.195, 0.165) : vec3(0.47, 0.455, 0.40)) * lsK, smoothstep(0.0, 0.5, vTpSoil)); }`;
+/** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). `soil`: a floor's side, whose earth (vTpSoil) is the land's own, lumpy and streaked. */
+export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = false, soil = false): M {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    // (a model's own material has no triplanar() to say where a point lies and which way it faces)
+    if (!sh.vertexShader.includes('varying vec3 vTpNrm;')) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;')
+        .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvTpNrm = inverseTransformDirection(transformedNormal, viewMatrix);')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec4 lrAt = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+lrAt = batchingMatrix * lrAt;
+#endif
+#ifdef USE_INSTANCING
+lrAt = instanceMatrix * lrAt;
+#endif
+vTpPos = (modelMatrix * lrAt).xyz;`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;');
+    }
+    sh.uniforms.landRock = LAND_U.grLand; sh.uniforms.landSnow = LAND_U.grSnow; sh.uniforms.landTop = LAND_U.grTop;
+    if (rim) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRim;\nvarying float vRim;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRim = aRim;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRim;').replace('#include <clipping_planes_fragment>', `if (vRim > 0.0) { vec2 rq = vTpPos.xz;
+        float rn = 0.5 + 0.22 * sin(rq.x * 2.9 + 1.9 * sin(rq.y * 2.3)) + 0.16 * sin(rq.y * 6.1 + 2.1 * sin(rq.x * 5.3)) + 0.12 * sin(rq.x * 17.0 + 3.0 * sin(rq.y * 13.0));
+        if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
+    }
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float landRock;\nuniform vec2 landSnow, landTop;')
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.11, 0.115, 0.145), vec3(0.32, 0.315, 0.345), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
+  };
+  m.customProgramCacheKey = () => `${key()}land-rock${rim}${soil}`;
+  return m;
+}

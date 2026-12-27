@@ -1,0 +1,25 @@
+== turf
+A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: short cropped chalk turf, blue-green, with tiny white crumbs of chalk showing through here and there. The attached picture shows the land and its painting style; match its colours.
+Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
+Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tileturf.png.
+
+== grass
+A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: long dry downland grass, all of it combed in one direction from left to right in thin streaks, pale straw tips over green. The attached picture shows the land and its painting style; match its colours.
+Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
+Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilegrass.png.
+
+== chalk
+A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: a trodden white chalk road: packed pale grey-white crumbs and flat bits, a few dark flints, fine grass at no place. The attached picture shows the land and its painting style; match its colours.
+Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
+Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilechalk.png.
+
+== grit
+A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: mountain grit, grey-violet, with small flat stones all about the same size lying level in it. The attached picture shows the land and its painting style; match its colours.
+Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
+Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilegrit.png.
+
+== snow
+A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: old wind-packed snow, soft low ripples in one direction, pale blue in the hollows, a little grit blown on it. The attached picture shows the land and its painting style; match its colours.
+Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
+Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilesnow.png.
+

@@ -2,6 +2,7 @@
  * The game master's moves as words, the way Claude types them (scripts/gm.mjs): read into the cheat that makes each
  * (sim cheats.ts, trip.ts moves), tried on a copy of the world first, and said back in plain words for the panel.
  */
+import { SET_HELP } from './knobs';
 import {
   ARCHETYPES, FOES, FOE_STATS, GM_ARG, HELP, STOPS, TRIP_CREWS, TRIP_MOVES, TUNE_STEPS, applyCheat, createWorld, restore, snapshot, stopPhase, stopsNow, STOP_PHASE, tripSpots,
   type Cheat, type Room, type World,
@@ -23,6 +24,7 @@ const HOW = `Moves:
   add <crew> <spot>          a crew waits by the road
   help <stop or spot> <crew> one of them runs, and this crew comes too if he gets away; none: nobody runs; usual: as built
   tune <enemy> <stat> <step> -${TUNE_STEPS} to ${TUNE_STEPS}, 0 its own; one step is ${FOE_STATS.map((s) => `${s.id} ${s.step * 100}%`).join(', ')}
+  ${SET_HELP}
 Stops (each road has some of them; the trip as it is now lists which): ${STOPS.map((s) => s.id).join(', ')}
 Crews: ${TRIP_CREWS.map((c) => `${c.id} (${c.name})`).join(', ')}
 Enemies: ${FOES.map((_, f) => `${foeId(f)} (${foeName(f)})`).join(', ')}`;

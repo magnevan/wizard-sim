@@ -173,8 +173,6 @@ const segDist = (px: number, py: number, a: readonly number[], b: readonly numbe
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
-/** TRIAL (relief.ts): this land is settled and drawn with relief. */
-const RELIEF = (): boolean => !!settledLand() && Number(new URLSearchParams(location.search).get('relief') ?? 0) > 0;
 export type Scree = { x: number; y: number; h: number; r: number; seed: number };
 let SCREE: Scree[] = [];
 /** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
@@ -281,12 +279,12 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], F: FootMap
     }
   }
   // stones half sunk in the turf of a settled land: thicker along its roads, where they were thrown clear, a few out in the meadow
-  if (RELIEF()) for (let y = y0 + 2; y < y0 + ny * CELL - 2; y += 4.5) for (let x = x0 + 2; x < x0 + nx * CELL - 2; x += 4.5) {
+  if (settledLand()) for (let y = y0 + 2; y < y0 + ny * CELL - 2; y += 4.5) for (let x = x0 + 2; x < x0 + nx * CELL - 2; x += 4.5) {
     const hs = (k: number) => hash(x * 1.37 + k * 7.1, y * 2.11 - k * 3.3), bx = x + (hs(1) - 0.5) * 4, by = y + (hs(2) - 0.5) * 4, q = cellAt(bx, by); if (q < 0) continue;
     const near = smooth(4.5, 1.5, dWear[q]) , low = top[q]; if (hs(0) > 0.05 + 1.1 * near * vnoise(bx * 0.07 + 5, by * 0.07)) continue;
     for (let k = 0, n = 1 + Math.floor(hs(3) * 3); k < n; k++) {
-      const r = k ? 0.22 + 0.22 * hs(5 + k) : 0.5 + 0.7 * hs(4) ** 2, a = hs(9 + k) * 6.283, sx = bx + (k ? Math.cos(a) * (0.7 + 0.5 * hs(13 + k)) : 0), sy = by + (k ? Math.sin(a) * (0.7 + 0.5 * hs(13 + k)) : 0);
-      if (clear(sx, sy, r, low, 0.15)) SCREE.push({ x: sx, y: sy, h: low - 0.12 * r, r, seed: hs(17 + k) });
+      const r = k ? 0.2 + 0.2 * hs(5 + k) : 0.42 + 0.45 * hs(4) ** 2, a = hs(9 + k) * 6.283, sx = bx + (k ? Math.cos(a) * (0.7 + 0.5 * hs(13 + k)) : 0), sy = by + (k ? Math.sin(a) * (0.7 + 0.5 * hs(13 + k)) : 0);
+      if (clear(sx, sy, r, low, 0.15)) SCREE.push({ x: sx, y: sy, h: low - 0.2 * r, r, seed: hs(17 + k) });
     }
   }
   // each stone sits in the ground: shade and damp earth tight round its foot, a little long grass grown up round it

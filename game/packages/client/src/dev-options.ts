@@ -67,6 +67,7 @@ export const OPTIONS = [
 
   // ---- View ----
   { key: 'settled', group: 'View', label: 'Settled land', kind: 'flag', defaultOn: true, help: 'The 3D page, on a generated land that has the file for it (tools/wilds/settle.mjs): the ground as years of rain, feet, fallen leaves and moss left it, and what stands there taking the ground\'s colour at its foot. =0 draws the land as it was laid.' },
+  { key: 'bentground', group: 'View', label: 'Ground that isn\'t level', kind: 'flag', defaultOn: true, help: 'The 3D page, on a settled land: its roads worn in between low banks and its meadows rising and falling, to look at only (world/relief.ts). =0 draws every floor level.' },
   { key: 'sunfrom', group: 'View', label: 'Sun from (degrees)', kind: 'number', slider: [-90, 180, 5, -18], help: 'The 3D page: where the sun (or moon) stands, round the screen from the left: 0 left, 90 behind the scene (the top of the screen), 180 right, -90 behind the camera. Absent: each mood\'s own.' },
   { key: 'sunup', group: 'View', label: 'Sun height (degrees)', kind: 'number', slider: [15, 85, 5, 33], help: 'The 3D page: how high the sun (or moon) stands. Absent: each mood\'s own.' },
   { key: 'orders', group: 'View', label: 'Enemy orders', kind: 'flag', live: true, help: 'The director\'s view: each enemy or ally in a group shows its group and order over its head (G0 BODY 5: group 0, fighting body 5; PARTY, BUSY, FLEE; sim director.ts). The Tools panel\'s Director drill stages one to watch.' },

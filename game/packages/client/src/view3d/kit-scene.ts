@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
-import { layOnRelief, reliefAt } from '../world/relief';
+import { layOnReliefSteps, reliefAt } from '../world/relief';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
@@ -207,7 +207,7 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp), says(told));
-    layOnRelief(kit, data.instances, Number(new URLSearchParams(location.search).get('relief') ?? 0), data.size);
+    await runSliced(layOnReliefSteps(kit, data.instances), says(told));
     told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);
     this.ready = false;
@@ -295,8 +295,7 @@ export class KitScene {
    * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
-    const lift = reliefAt(x, z), level = this.levelAt(x, z);
-    return level + lift;
+    return this.levelAt(x, z) + reliefAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
   }
   private levelAt(x: number, z: number): number {
     const X = Math.round(x * 4) / 4, Z = Math.round(z * 4) / 4;

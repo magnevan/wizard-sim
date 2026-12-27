@@ -13,7 +13,8 @@ import { BTN, bonds, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHou
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
-import { TRUNK_U, kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
+import { TRUNK_U } from '../world/tall-trunk';
+import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
 import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';

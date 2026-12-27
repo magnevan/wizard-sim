@@ -37,6 +37,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 - 2026-12-26 · [The old wood stands on every road through the wilds](design/2026-12-26-the-old-wood.md) · *proposed*
+- 2026-12-27 · [A ring round the cursor shows how long a queued spell still waits](design/2026-12-27-a-ring-shows-the-wait.md) · *proposed*
 
 ## Design
 
@@ -325,6 +326,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [A ring round the cursor shows how long a queued spell still waits](design/2026-12-27-a-ring-shows-the-wait.md) · *proposed*
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
 - 2026-12-26 · [A rune can be moved onto T](design/2026-12-26-runes-can-move-to-t.md)

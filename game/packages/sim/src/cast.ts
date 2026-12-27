@@ -22,7 +22,7 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { STRUCTURE_SHAPES, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
@@ -32,7 +32,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, runeMax, runeRate, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, regenOf, runeFeed, runeMax, runeRate, type World } from './world';
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -171,9 +171,12 @@ function payGhosts(w: World, i: number): void {
   }
 }
 
+/** What each slot of seat i's queue still owes (OWE_A, OWE_B). */
+const owesOf = (w: World, i: number): Uint8Array => w.seats.owe.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
+
 /** Does seat i's queue still owe anything (a ghost not yet paid)? */
-function owing(w: World, i: number): boolean {
-  for (let k = 0; k < w.seats.queueLen[i]; k++) if (oweAt(w, i, k)) return true;
+function owing(w: World, i: number, owe = owesOf(w, i)): boolean {
+  for (let k = 0; k < w.seats.queueLen[i]; k++) if (owe[k]) return true;
   return false;
 }
 
@@ -181,9 +184,9 @@ function owing(w: World, i: number): boolean {
  * The queue slots seat i's paid runes fill, true or false for each: first one of every element in the queue, then the
  * rest in the order queued. A Cold paid for a second Cold goes to the Ice that has none, so counting slots isn't enough.
  */
-export function paidSlots(w: World, i: number): boolean[] {
+export function paidSlots(w: World, i: number, owe = owesOf(w, i)): boolean[] {
   const q = queueOf(w, i), have = new Float64Array(N_EL + 1), filled = q.map(() => false);
-  q.forEach((el, k) => { for (const [id, bit] of parts(el)) if (!(oweAt(w, i, k) & bit)) have[id]++; });
+  q.forEach((el, k) => { for (const [id, bit] of parts(el)) if (!(owe[k] & bit)) have[id]++; });
   const fill = (el: Element, k: number): void => {
     if (filled[k] || !parts(el).every(([id]) => have[id] >= 1)) return;
     for (const [id] of parts(el)) have[id]--;
@@ -206,10 +209,10 @@ const CARRIED: Partial<Record<SpellSpec['shape'], Cast>> = { turret: 'force', or
  * make the same spell as the whole queue (a mix's most numerous element can bend it). Null while it takes more.
  * why: design/2026-12-26-cast-with-the-runes-you-have
  */
-function loaded(w: World, i: number, cast: Cast): Element[] | null {
+function loaded(w: World, i: number, cast: Cast, owe = owesOf(w, i)): Element[] | null {
   const q = queueOf(w, i);
-  if (!owing(w, i)) return q;
-  const filled = paidSlots(w, i), out = q.filter((_, k) => filled[k]);
+  if (!owing(w, i, owe)) return q;
+  const filled = paidSlots(w, i, owe), out = q.filter((_, k) => filled[k]);
   if (!q.every((el) => out.includes(el))) return null;
   const now = compile(out, cast), all = compile(q, cast), inner = CARRIED[all.shape];
   if (!sameSpell(now, all)) return null;
@@ -223,6 +226,42 @@ function lacking(w: World, i: number): number {
   const q = queueOf(w, i), filled = paidSlots(w, i), slots = q.map((_, k) => k).filter((k) => oweAt(w, i, k));
   const k = slots.find((j) => !q.some((el, n) => filled[n] && el === q[j])) ?? slots[0];
   return parts(q[k]).find(([, bit]) => oweAt(w, i, k) & bit)![0];
+}
+
+/** What seat i's queued spell waits for: seconds until any cast of it goes off (`cast`) and until all its runes are in (`full`), and the element that comes last before it can (`el`). */
+export interface Wait { cast: number; full: number; el: number }
+
+/**
+ * How long seat i's queue still waits for runes, or for a Sigil's Binding, at the regen it has now (payGhosts and runeRate,
+ * run ahead). Null when nothing is on its way.
+ */
+export function waitLeft(w: World, i: number): Wait | null {
+  const s = w.seats, q = queueOf(w, i), owe = owesOf(w, i).slice();
+  if (!s.active[i] || !q.length) return null;
+  const bound = q.includes('sigil') && !sigilReady(w, i);
+  if (bound ? !sigilWaits(w, i) : !owing(w, i)) return null;
+  const casts = CASTS.slice(1).filter((c) => compile(q, c).shape !== 'none'), goes = (): boolean => casts.every((c) => loaded(w, i, c, owe));
+  const have = s.runes.slice(i * N_EL, (i + 1) * N_EL), mult = openedRegen(w, i), R = regenOf(w, i);
+  let t = 0, cast = goes() ? 0 : -1, el = 0;
+  while (owing(w, i, owe)) {
+    const owed = new Float64Array(N_EL + 1);
+    let total = 0, dt = Infinity, next = 0;
+    q.forEach((e, k) => { for (const [id, bit] of parts(e)) if (owe[k] & bit) { owed[id]++; total++; } });
+    const rate = (id: number): number => (R * owed[id] / total + runeFeed(w, i, id)) * mult;
+    for (let id = 1; id <= KEYED_EL; id++) if (owed[id]) { const d = Math.max(0, 1 - have[id - 1]) / rate(id); if (d < dt) { dt = d; next = id; } }
+    if (!next) return null; // no regen here
+    for (let id = 1; id <= KEYED_EL; id++) if (owed[id]) have[id - 1] += rate(id) * dt;
+    have[next - 1] = Math.max(1, have[next - 1]);
+    t += dt;
+    q.forEach((e, k) => { for (const [id, bit] of parts(e)) if (owe[k] & bit && have[id - 1] >= 1) { have[id - 1]--; owe[k] &= ~bit; } });
+    if (cast < 0) { el = next; if (goes()) cast = t; }
+  }
+  if (bound) {
+    const back = bindingBack(w, i) / 60;
+    if (back >= cast) { cast = back; el = EL.sigil; }
+    t = Math.max(t, back);
+  }
+  return { cast, full: t, el: el || lacking(w, i) };
 }
 
 /** The refusal of a cast short of runes: the dull sound and the flash on the missing element's cap. */
@@ -516,6 +555,9 @@ function windupTick(w: World, i: number, held: number, act: boolean): void {
 /** Can this body act at all this tick? */
 export const canAct = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i] && !w.bodies.downed[i];
 
+/** What the Openings on seat i multiply its regen by. */
+const openedRegen = (w: World, i: number): number => 1 + (OPENING.regen - 1) * openers(w, i).length;
+
 /** One tick of seat i: runes, queue, buttons, the cast phases. Movement happens in step.ts. */
 export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const s = w.seats, b = w.bodies;
@@ -530,7 +572,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (s.hopCd[i] > 0) s.hopCd[i]--;
 
   // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Opening multiplies R.
-  const mult = 1 + (OPENING.regen - 1) * openers(w, i).length;
+  const mult = openedRegen(w, i);
   const full = fullMask(w, i);
   for (let e = 1; e <= N_EL; e++) {
     const k = rune(w, i, e);

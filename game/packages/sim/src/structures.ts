@@ -832,6 +832,13 @@ export const freeBindings = (w: World, seat: number): number =>
 export const bindingComing = (w: World, seat: number): boolean =>
   coolingBindings(w, seat) > 0 && bindMax(w, seat) > heldBindings(w, seat);
 
+/** Ticks until seat has a free Binding again, by the cooldowns running; Infinity with none that would free one. */
+export function bindingBack(w: World, seat: number): number {
+  const at = seat * MAX_BIND, cool = Array.from(w.seats.bindCool.subarray(at, at + MAX_BIND)).filter((n) => n > 0).sort((a, b) => a - b);
+  const first = heldBindings(w, seat) + cool.length - bindMax(w, seat); // cooldowns past the count free nothing
+  return cool[Math.max(0, first)] ?? Infinity;
+}
+
 /** One thing a Binding holds: its kind (BIND) and where it is: a device, the aura's or the stone armour's index, a wall cast's birth tick; else the seat. */
 export interface Held { kind: number; at: number }
 

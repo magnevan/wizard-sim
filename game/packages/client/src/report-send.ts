@@ -22,7 +22,7 @@ const SEND_MS = 180_000;
 export interface About {
   where: { name: string; id: string };
   checkpoint?: string;
-  /** The middle of the local party (sim u); not every report has it. */
+  /** Where the sender stood (sim u): online their own wizard, or else the middle of the party on their machine. */
   at?: [number, number];
   /** The Stats panel's rows. */
   rows: [string, string][];
@@ -76,7 +76,7 @@ function legText(l: LegFile): string[] {
   ];
 }
 
-/** Where the party stood, and the address that starts the room there (sim arrive.ts hereCheckpoint). */
+/** Where the sender stood, and the address that starts the room there (sim arrive.ts hereCheckpoint); a generated land only while its file is about. */
 export function standing(a: About): string | null {
   if (!a.at) return null;
   const [x, y] = a.at.map((v) => Math.round(v * 10) / 10);

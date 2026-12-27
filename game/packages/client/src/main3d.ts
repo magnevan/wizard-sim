@@ -360,7 +360,7 @@ async function boot(): Promise<void> {
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   const report = headless ? null : new ReportSlot({
     about: () => ({
-      where: { name: scenario.name, id: scenario.id }, at: partyMid(), checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
+      where: { name: scenario.name, id: scenario.id }, at: standingAt(), checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
       machine: [...aboutLoad().slice(1), `Window: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, drawn at ${view.canvas.width} x ${view.canvas.height}`],
       load: stats.info().load?.(),
     }),
@@ -381,6 +381,13 @@ async function boot(): Promise<void> {
     let x = 0, y = 0, n = 0;
     for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && world.bodies.kind[s] === KIND.wizard) { x += world.bodies.x[s]; y += world.bodies.y[s]; n++; }
     return n ? [x / n, y / n] : [0, 0];
+  };
+  /** Where a report's sender stands: online their own wizard, or else the middle of the party on this machine. */
+  const standingAt = (): [number, number] | undefined => {
+    const wizard = (s: number) => world.seats.active[s] && world.bodies.kind[s] === KIND.wizard;
+    if (net?.state === 'playing') return wizard(net.seat) ? [world.bodies.x[net.seat], world.bodies.y[net.seat]] : undefined;
+    for (let s = 0; s < MAX_SEATS; s++) if (wizard(s)) return partyMid();
+    return undefined;
   };
   const onlinePlay = (): boolean => net?.state === 'playing' || !!net?.waiting;
   // M: the map (map-panel.ts); caught before the game and the menu, so Esc closes it first

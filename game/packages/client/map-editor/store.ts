@@ -17,7 +17,7 @@ export type Pin = {
   id: string; note: string; author: string; rev: number; status: 'open' | 'resolved'; seen: boolean; outcome?: string; time: string;
   anchor: { x?: number; y?: number; h?: number; obj?: string; inst?: { p: string; e?: [number, number] }; cam?: number[]; ref?: { id: string; u: number; v: number }; sim?: [number, number] };
   thread: { author: string; text: string; time: string }[];
-  /** A picture of the view the pin was dropped from (the pins the game made until 2026-12-27), a file in tools/kit/scenes/shots/<scene>/. */
+  /** A picture of the view the pin was dropped from, a file in tools/kit/scenes/shots/<scene>/. */
   shot?: string;
 };
 /** A concept image pinned to the scene: its file is tools/kit/scenes/refs/<scene>/<file>. */

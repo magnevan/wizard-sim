@@ -1,6 +1,6 @@
 # Decision log (closed 2026-11-30)
 
-**Closed.** From 2026-11-30 on, decisions are one file each in `design/` and `code/`; the [index](README.md) lists them. Nothing new is appended here. An entry here that a new record replaces gets one italic pointer to it, the same as before.
+**Closed.** From 2026-11-30 on, decisions are one file each in `design/` and `code/`; [how to find one](README.md). Nothing new is appended here. An entry here that a new record replaces gets one italic pointer to it, the same as before.
 
 It was append-only. Each entry records the date, the decision, why it was made, and the alternatives that were rejected. If a later entry reverses an earlier one, link back to it. A superseded statement gets one short italic pointer under it; the entries themselves aren't rewritten. For a one-page summary of what's true now, see `../current-state.md`. Entries are in the order they were appended, so a branch merged late can put an older date after a newer one; the topic index is the way in.
 

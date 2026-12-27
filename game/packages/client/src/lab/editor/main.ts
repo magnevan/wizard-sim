@@ -1760,6 +1760,7 @@ function pinHtml(p: Pin) {
   return `<div class="item pin ${p.status === 'resolved' ? 'done' : ''}" data-pin="${p.id}">
     <div><b>${esc(p.id)}</b> ${esc(p.note)}</div>
     <div class="meta">${p.anchor.ref ? `on the concept “${esc(concepts.title(p.anchor.ref.id) ?? `${p.anchor.ref.id}, removed`)}”` : `(${p.anchor.x}, ${p.anchor.y})`}${p.anchor.obj ? ` · ${esc(p.anchor.obj)}` : ''}${p.anchor.inst ? ` · ${esc(p.anchor.inst.p)}` : ''} · ${p.status}${p.outcome ? `: ${p.outcome}` : ''}${p.status === 'open' ? (p.seen ? ' · Claude has seen it' : ' · new') : ''}</div>
+    ${p.shot ? `<div><a href="/__map/pin-shot?name=${encodeURIComponent(name)}&id=${encodeURIComponent(p.id)}" target="_blank">Picture</a></div>` : ''}
     ${p.thread.length ? `<div class="thread">${p.thread.map((m) => `<div><b>${m.author === 'claude' ? 'Claude' : esc(m.author)}:</b> ${esc(m.text)}</div>`).join('')}</div>` : ''}
     <div class="row">${p.status === 'open' ? `<button class="btn" data-act="resolve">Done</button>` : `<button class="btn" data-act="reopen">Reopen</button>`}<button class="btn" data-act="delete">Delete</button></div></div>`;
 }

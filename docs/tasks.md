@@ -16,7 +16,7 @@ Reviews in progress are listed in [work-in-progress.md](work-in-progress.md), wh
 
 You can file with no Claude usage left:
 
-- **From the game: F8** (F9 too on the public page; or Esc › Resume › Report a problem). Write one line and press **GitHub issue**. A new GitHub issue opens with the room, the checkpoint, the build's commit and the Stats panel's rows filled in. The frame is on your clipboard: press Ctrl+V on the page to attach it, then Submit. **Send** (Enter) instead puts the report, with a recording of the match, in the [reports inbox](../tools/reports-inbox/README.md).
+- **From the game: F9** (or Esc › Resume › Report a problem). Write one line and press **GitHub issue**. A new GitHub issue opens with the room, the checkpoint, the build's commit and the Stats panel's rows filled in. The frame is on your clipboard: press Ctrl+V on the page to attach it, then Submit. **Send** (Enter) instead puts the report, with a recording of the match, in the [reports inbox](../tools/reports-inbox/README.md).
 - **From GitHub:** New issue › Note. Only the title is required.
 - **In a session:** say "file that" (or "file: ..."). The `file` skill files it in one call and goes back to the work at hand.
 
@@ -27,7 +27,7 @@ What you write stays as you wrote it. Nobody rewrites the body. Triage and inves
 - `inbox`: filed and not yet triaged. Every new issue starts with it.
 - Kind: `bug` (works wrong), `polish` (works, but looks, sounds or feels off), `idea`.
 - Area: `area:animation`, `area:art`, `area:sound`, `area:story`, `area:gameplay`, `area:ui`, `area:tools`, `area:net`.
-- `from-game`: filed with F8.
+- `from-game`: filed with F9's GitHub issue button.
 - `recheck`: may be obsolete; check against the current game before working on it.
 
 ## Triage
@@ -42,7 +42,7 @@ It writes what it finds as **one comment**, starting `Triage <date> at <commit>:
 
 ## Keeping it current
 
-- Every issue carries the commit it was filed at (the F8 body, or the `file` skill's footer).
+- Every issue carries the commit it was filed at (the F9 body, or the `file` skill's footer).
 - Whoever looks at an issue leaves a dated comment: `Checked <date> at <commit>: still happens / obsolete because ...`.
 - A PR that finishes an issue says `Fixes #n` in its body, so the issue closes on merge. Repeat the word for each issue: `Fixes #1, fixes #2`.
 - Work that didn't start from an issue often finishes one anyway. Before opening the PR, search the open titles for two or three key words: `gh api -X GET search/issues -f q='repo:magnevan/wizard-sim is:issue is:open in:title <word>' --jq '.items[]|"#\(.number) \(.title)"'`, one search per word. For an issue the work finishes only in part, comment what remains instead.

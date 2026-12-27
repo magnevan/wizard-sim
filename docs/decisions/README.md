@@ -227,6 +227,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Maps and content
 
+- 2026-12-27 · [A bell gives you time, and a night's sleep ends every spell](design/2026-12-27-a-bell-gives-you-time.md)
+- 2026-12-27 · [Bells are drawn like walls](design/2026-12-27-bells-are-drawn-like-walls.md)
 - 2026-12-26 · [A merchant by the road, and fights leave coins](design/2026-12-26-a-merchant-by-the-road.md)
 - 2026-12-26 · [Buildings are made with the building system, and a Meshy one is an exception with a reason](design/2026-12-26-buildings-from-the-building-system.md)
 - 2026-12-26 · [You can make camp anywhere in the wild, once the whole party agrees](design/2026-12-26-camp-anywhere.md)
@@ -326,6 +328,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [F9 reports a problem, everywhere, and nothing else does](design/2026-12-27-one-way-to-report.md)
 - 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)

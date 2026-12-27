@@ -84,7 +84,7 @@ try {
   // clicks on the panel over the rune bar stay on the panel; the Esc menu and the report take the keys while they are up
   await tab('Changed'); await p.mouse.click(800, 780); await sleep(100);
   if (await p.evaluate(() => window.wizardSim.menu.open)) fail('a click on the panel opened the rune keys under it');
-  await p.keyboard.press('F8'); await sleep(1500); await p.keyboard.press('Escape'); await sleep(100);
+  await p.keyboard.press('F9'); await sleep(1500); await p.keyboard.press('Escape'); await sleep(100);
   if (!(await covering())) fail('Esc for the report box closed the panel');
   await p.evaluate(() => window.wizardSim.menu.show()); await sleep(100); await p.keyboard.press('Escape'); await sleep(100);
   if (!(await covering()) || await p.evaluate(() => window.wizardSim.menu.open)) fail('Esc should close the menu over the panel, and only it');

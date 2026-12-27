@@ -18,19 +18,21 @@ import { aurasOn, auraRunes,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
-  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt,
+  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsUp,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
-  composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
+  composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeLeap, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
 import type { Underfoot } from '../world/kit-ground';
 import { CampSounds } from './camp-sounds';
 import { LandLife, type Country } from './land-life';
 import { LandWater } from './land-water';
+import { RoadFights } from './road-fights';
 import { RoadLife } from './road-life';
+import { VillageLife } from './village-life';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
@@ -257,6 +259,8 @@ export class SoundDirector {
   private land: LandLife;
   private water: LandWater;
   private road: RoadLife;
+  private fights: RoadFights;
+  private village: VillageLife;
   private weary = new Weary();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
@@ -281,7 +285,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.road = new RoadLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.road = new RoadLife(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -299,7 +303,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.road.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.road.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -307,7 +311,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.road.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.road.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -423,6 +427,7 @@ export class SoundDirector {
         }
         // a burst a tick or two after its cast: the cast already is that sound (heardIn has the ones in the same step)
         if (e.who >= 0 && e.who < MAX_SEATS && e.tick - this.lastCastTick[e.who] <= 2) return;
+        if (e.who === WILD || (e.who === TERRAIN && w.trip)) return; // thorns nobody raised and an old gate's doors: watchWalls and road-fights.ts have them
         if (e.ev === EV.dismiss) { this.ask('dismiss', x, y, () => composeDismiss(el ?? 'arcane', r)); return; }
         if (e.ev === EV.wallBreak && e.who >= MAX_SEATS && e.look === EL.shield) { this.ask('burst', x, y, composePaneBurst, 1, false, 'pane'); return; } // an enemy's glass
         // a fire pot's: the same one that watchMissiles may hear landing
@@ -529,7 +534,9 @@ export class SoundDirector {
       // (at its work nobody is being attacked: road-life.ts gives the blow its sound)
       if (!kind || worksAt(w, i) !== undefined) continue;
       const x = b.x[i], y = b.y[i], tier = this.threatens(w, i) ? TIER.you : TIER.back;
-      if (ai === AI.windup) this.ask(tier === TIER.you ? 'warning' : 'attack', x, y, () => composeTelegraph(kind, r), 1, false, '', tier);
+      const leaps = ARCHETYPES[b.arch[i]].charge?.leaps && charging(w, i);
+      if (ai === AI.windup) this.ask(tier === TIER.you ? 'warning' : 'attack', x, y, () => (leaps ? composeLeap('crouch', r) : composeTelegraph(kind, r)), 1, false, '', tier);
+      else if (was === AI.dash && b.hp[i] > 0 && ARCHETYPES[b.arch[i]].charge?.leaps) this.ask('attack', x, y, () => composeLeap('land', r), 1, false, '', tier);
       else if ((ai === AI.cooldown && was === AI.windup) || ai === AI.dash) this.ask('attack', x, y, () => composeStrike(kind, r), 1, false, '', tier);
     }
   }
@@ -541,7 +548,8 @@ export class SoundDirector {
     for (let k = 0; k < wl.type.length; k++) {
       if (this.prevWall[k] === 1 && !wl.type[k]) {
         const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
-        this.ask('burst', x, y, () => composeRockBreak(this.rand));
+        // (thorns nobody raised wither all at once, and an old gate's doors open: road-fights.ts; a hedge of thorns burnt or cut through breaks as wood)
+        if (wl.owner[k] >= 0) this.ask('burst', x, y, () => composeRockBreak(this.rand)); else if (wl.owner[k] === WILD && thornsUp(w)) this.ask('burst', x, y, () => composeVineBreak(this.rand));
       }
       this.prevWall[k] = wl.type[k];
     }
@@ -596,6 +604,9 @@ export class SoundDirector {
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back, true);
     for (const { x, y, make, group = 'piece' } of this.road.step(w, 1 / 60, this.mine.indexOf(1))) this.ask(group, x, y, make, 1, false, 'road', group === 'piece' ? TIER.near : TIER.back, group === 'piece');
+    // (`open`: a fight you hurry to, and doors seen from between houses, aren't lost behind one)
+    for (const { x, y, make } of this.fights.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, 1, false, 'fights', TIER.near, true);
+    for (const { x, y, make } of this.village.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('land', x, y, make, 1, false, 'folk', TIER.back);
     for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
       if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);
       const yours = aimed !== undefined && this.isMine(aimed);
@@ -699,7 +710,7 @@ export class SoundDirector {
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
     for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
-    for (const h of this.water.hums()) add(h.id, { ...h, open: true });
+    for (const h of [...this.water.hums(), ...this.fights.hums(w)]) add(h.id, { ...h, open: true });
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

@@ -514,7 +514,7 @@ export function stepFoot(line: Pt[], reach: number, closed: boolean): { p: Pt; o
 }
 
 /** A tuft of grass to grow where the steps meet a lawn (kit-ground.ts marginGrass): x, y in u, h the floor's height in metres, (nx, ny) the way out from the steps. */
-export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number; /** how big a tuft it is (1: the steps'), rooted closer in and in fuller runs when over 1 */ s?: number; /** rooted at h whatever ground lies there: on a bank or a brim */ free?: true };
+export type FootTuft = { x: number; y: number; h: number; nx: number; ny: number; /** how big a tuft it is (1: the steps'), rooted closer in and in fuller runs when over 1 */ s?: number; /** rooted at h whatever ground lies there: on a bank or a brim */ free?: true; /** the same, on a river's bank: none left out, and the earth there gives it no colour (kit-river.ts) */ own?: boolean };
 /** m: how far apart the foot's tufts are walked (the plants' hems': kit-ground.ts). */
 const TUFT_STEP = 0.26 * 0.6;
 /** The tufts along a run's foot, walked at TUFT_STEP (marginGrass keeps those that stand on lawn at the floor's height). */

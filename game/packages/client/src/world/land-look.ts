@@ -31,8 +31,8 @@ export function setLand(land?: string, top?: [number, number]): void {
 export const landName = (): string => LANDS[LAND_U.grLand.value];
 /**
  * The land's painted ground stands in for the country's earth tile (kit-ground.ts grEarth: these shaders have no texture unit to spare):
- * textures/land-<name>.png, three tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: turf, combed
- * grass, chalk. The pass: grit, snow, chalk. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
+ * textures/land-<name>.png, three tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, combed
+ * grass (not drawn any more: over open ground its long streaks read as water), chalk. The pass: bare earth, snow, straw-coloured winter turf. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
  */
 export const LAND_TILES_GLSL = /* glsl */ `
 uniform float grLand;
@@ -53,17 +53,25 @@ vec3 landT(float n, vec2 p, float u) {
 
 /** Needs LAND_TILES_GLSL and grStones (kit-ground.ts). */
 export const LAND_GLSL = /* glsl */ `
-// the mountain's ground: painted grit, and stones lying in it in spills
-vec3 passGravel(vec2 p) {
-  vec3 c = landT(0.0, p, 7.0) * (0.62 + 0.36 * lwN(p * vec2(0.16, 0.34) + 17.0));
-  float spill = smoothstep(0.52, 0.78, lwN(p * vec2(0.22, 0.4) + 61.0));
-  vec3 bg = grStones(p, 1.5, 0.45 * spill, 0.34, 83.0, 0.6);
-  return mix(c * bg.x, vec3(0.29, 0.28, 0.30) * bg.z, bg.y);
+// the mountain's ground: bare earth, and fields of winter turf on it, longer along the wind, their edges frayed; a few stones lie along an edge
+vec3 passGround(vec2 p) {
+  vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
+  float f = lwN(w * vec2(0.045, 0.085) + 71.0) * 0.62 + lwN(w * vec2(0.15, 0.30) + 11.0) * 0.38 + (lwN(p * 0.9 + 3.0) - 0.5) * 0.10 + (lwN(p * vec2(3.1, 4.7)) - 0.5) * 0.07;
+  float t = smoothstep(0.485, 0.53, f);
+  vec3 c = vec3(0.0);
+  if (t < 0.99) {
+    c = landT(0.0, p, 9.0) * vec3(1.05, 0.95, 0.84) * (0.86 + 0.28 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.14 * smoothstep(0.44, 0.50, f));
+    vec3 bg = grStones(p, 0.9, 0.42 * smoothstep(0.42, 0.49, f) * smoothstep(0.45, 0.7, lwN(p * 0.27 + 61.0)), 0.24, 83.0, 0.6);
+    c = mix(c * bg.x, vec3(0.34, 0.32, 0.32) * bg.z, bg.y);
+  }
+  // (straw on the swells, olive in the hollows and along the edge)
+  if (t > 0.01) c = mix(c, landT(2.0, p, 8.5) * mix(vec3(0.68, 0.67, 0.60), vec3(1.27, 1.04, 0.96), smoothstep(0.35, 0.68, lwN(w * vec2(0.10, 0.26) + 29.0) * 0.7 + lwN(w * vec2(0.4, 1.1) + 7.0) * 0.3)) * mix(0.86, 1.0, smoothstep(0.50, 0.57, f)), t);
+  return c;
 }
 // bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
 vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
   if (grLand < 0.5) return e;
-  if (grLand > 1.5) return landT(0.0, p, 5.0) * mix(vec3(1.0, 0.90, 0.78), vec3(1.42, 1.22, 1.0), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
+  if (grLand > 1.5) return landT(0.0, p, 9.0) * mix(vec3(1.05, 0.95, 0.84), vec3(1.55, 1.36, 1.12), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
   // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
   vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
   return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
@@ -72,25 +80,23 @@ vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   if (grLand < 0.5) return c;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  if (grLand > 1.5) c = mix(c, l * vec3(1.5, 1.2, 0.6), smoothstep(-0.01, 0.03, c.g - c.r));   // (the tufts on a way and beside it are dry too)
-  if (bare > 0.995) return c;
+  if (grLand > 1.5) c = mix(c, l * vec3(1.18, 0.95, 0.55), smoothstep(-0.05, 0.0, c.g - c.r));   // (the tufts on a way and beside it are dry too)
+  if (bare > 0.995 && (grLand < 1.5 || lg < 0.3)) return c;
   #ifdef GR_CARD
   // (a blade takes one colour: on the pass dry, in the shelter of a stone; on chalk the turf's)
   return l * (grLand > 1.5 ? vec3(1.75, 1.40, 0.62) : vec3(0.92, 1.30, 0.44));
   #else
   if (grLand > 1.5) {
-    // snow lies where the wind lets it (lg), swept into long tongues; grit shows between
+    // snow lies where the wind lets it (lg), swept into long tongues; the ground shows between
     vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
     float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
     float s = smoothstep(0.38, 0.62, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
-    vec3 g = s < 0.99 ? passGravel(p) * (1.0 - 1.4 * s * (1.0 - s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
-    return mix(mix(g, snow, s), c, bare);
+    vec3 g = s < 0.99 ? passGround(p) * (1.0 - 1.4 * s * (1.0 - s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
+    return mix(mix(g, snow, s), c, smoothstep(0.4, 0.75, bare) * (1.0 - s * smoothstep(0.3, 0.6, lg)));   // (where snow has drifted it lies on trodden earth too, whole)
   }
-  // turf the sheep keep short, blue-green; where it grows long it is combed over by the wind, pale only at the tips
-  float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5);
-  vec3 turf = landT(0.0, p, 8.0) * vec3(0.86, 1.02, 0.86), comb = drift > 0.01 ? landT(1.0, p, 7.5) : turf;
-  comb = mix(turf, comb * vec3(0.76, 0.86, 1.08), 0.65);
-  vec3 g = mix(turf, comb, drift) * (0.72 + 0.56 * lwN(p * vec2(0.05, 0.11) + 13.0));
+  // turf the sheep keep short, in broad calm swells of light and dark; pale and dry where it grows long
+  float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5), swell = lwN(p * vec2(0.045, 0.10) + 13.0) * 0.7 + lwN(p * vec2(0.13, 0.27) + 37.0) * 0.3;
+  vec3 g = landT(0.0, p, 6.0) * mix(vec3(0.46, 0.60, 0.42), vec3(1.10, 0.98, 0.66), smoothstep(0.28, 0.76, swell)) * mix(vec3(1.0), vec3(1.16, 1.04, 0.84), drift);
   return mix(g * mix(1.0, grTuftOn > 0.5 ? grTuftK : 1.0, 0.45), c, bare);
   #endif
 }
@@ -128,12 +134,12 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     if (!lawn[q] && !snowy) continue;
     const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
     const along = x * 0.93 + y * 0.37, over = y * 0.93 - x * 0.37, drift = noise(along * 0.045 + 47, over * 0.1 + 9) * 0.45 + noise(along * 0.13 + 2, over * 0.55) * 0.35 + noise(along * 0.35, over * 1.5 + 31) * 0.2;
-    // (snow comes up to the road's edge and leaves long tongues of grit bare; long grass keeps its distance)
+    // (snow comes up to the road's edge and leaves long tongues of ground bare; long grass keeps its distance)
     long[q] = snowy ? (worn ? Math.min(1, Math.max(0, (dWear[q] - 1.5) / 2.5)) * (1 - worn[q]) : Math.min(1, long[q] * 3)) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
     if (!lawn[q]) continue;   // (snow runs on over a bare ramp)
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
-    if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (0.35 + 1.5 * noise(x * 0.16 + 5, y * 0.16) + 0.8 * snowAt(x, y) - up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
+    if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (1.5 * noise(x * 0.16 + 5, y * 0.16) + 1.6 * snowAt(x, y) - 0.9 - 0.5 * up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
     const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;
     const open = Math.min(1, Math.max(0, (noise(x * 0.09 + 17, y * 0.09) - 0.3) * 6)), rag = (noise(x * 1.3 + 3, y * 1.3) - 0.5) * 0.5;
@@ -145,7 +151,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
 interface Standing { sd: (x: number, y: number) => number; r: number; tall: number; x: number; y: number }
 /** The way the wind blows in every land (along the combed grass and the snow's tongues). */
 const WIND = [0.93, 0.37];
-/** On the pass snow has drifted against whatever stands there: a lap of it round the foot, and a tail that runs out behind it, away from the wind, and thins to nothing. None where people walk. */
+/** On the pass snow has drifted against whatever stands there: a lap of it round the foot, and a tail that runs out behind it, away from the wind, and thins to nothing. None where people walk, nor well inside its outline (under a shelter's cloth). */
 export function landDrifts({ nx, ny, x0, y0, cell, lawn, patch, long, dWear, noise }: Cells, things: Standing[]): void {
   if (LAND_U.grLand.value !== 2) return;
   for (const s of things) {
@@ -157,7 +163,7 @@ export function landDrifts({ nx, ny, x0, y0, cell, lawn, patch, long, dWear, noi
       const a = (x - s.x) * WIND[0] + (y - s.y) * WIND[1], c = (y - s.y) * WIND[0] - (x - s.x) * WIND[1], rag = (noise(x * 0.9 + 8, y * 0.9) - 0.5) * 0.7;
       // (out: how far of its way the snow has come to an end here, along the tail or round the foot)
       const lee = a > 0 ? Math.max(a / (s.r + tail), Math.abs(c) / (s.r * 0.95 * (1 - 0.8 * Math.min(1, a / (s.r + tail)) ** 2))) : 2, lap = Math.max(0, s.sd(x, y)) / (a > 0 ? 1.1 : 0.45);
-      const here = Math.min(1, Math.max(0, (1 - Math.min(lee, lap) + rag * 0.6) * 2.6)) * Math.min(1, (dWear[q] - 1.2) / 1.2);
+      const here = Math.min(1, Math.max(0, (1 - Math.min(lee, lap) + rag) * 2.6)) * Math.min(1, Math.max(0, 1.4 + s.sd(x, y) / 0.5)) * Math.min(1, (dWear[q] - 1.2) / 1.2);
       if (here > long[q]) long[q] = here;
       patch[q] *= 1 - here;
     }
@@ -193,16 +199,16 @@ vec3 landStone(float l) {
   vec3 w = pow(abs(normalize(vTpNrm)), vec3(4.0)), q = vTpPos * landRockS; w /= w.x + w.y + w.z;
   vec3 c = texture2D(landRockMap, q.zy).rgb * w.x + texture2D(landRockMap, q.xz).rgb * w.y + texture2D(landRockMap, q.xy).rgb * w.z;
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, high ? 0.7 : 0.45);
-  return high ? c * mix(0.75, 1.75, smoothstep(0.03, 0.36, l)) * vec3(0.97, 0.98, 1.08) : c * mix(0.42, 0.86, smoothstep(0.06, 0.34, l));
+  return high ? c * mix(2.0, 2.4, smoothstep(0.03, 0.36, l)) * mix(0.85, 1.3, smoothstep(0.1, 0.9, normalize(vTpNrm).y)) * vec3(1.0, 0.98, 1.02) : c * mix(0.42, 0.86, smoothstep(0.06, 0.34, l));
 }`;
-/** A bank's earth in the land's own: the rock tile's light and dark in it, and stones set in it. */
+/** A bank's earth on chalk: the rock tile's light and dark in it, and stones set in it. */
 const LAND_SOIL = `
-  if (landRock > 0.5) { float lsK = 0.45 + 1.9 * dot(tpC.rgb, vec3(0.3, 0.59, 0.11)) + 0.12 * sin(vTpPos.x * 2.1 + 1.6 * sin(vTpPos.z * 1.7)) * sin(vTpPos.z * 2.6 + vTpPos.y * 5.0);
+  if (landRock > 0.5 && landRock < 1.5) { float lsK = 0.45 + 1.9 * dot(tpC.rgb, vec3(0.3, 0.59, 0.11)) + 0.12 * sin(vTpPos.x * 2.1 + 1.6 * sin(vTpPos.z * 1.7)) * sin(vTpPos.z * 2.6 + vTpPos.y * 5.0);
     vec2 lsP = vec2(vTpPos.x + vTpPos.z, vTpPos.y * 1.3 + (vTpPos.x - vTpPos.z) * 0.35) * 2.6, lsI = floor(lsP); float lsD = 9.0, lsH = 0.0;
     for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 lsC = lsI + vec2(a, b), lsR = fract(sin(vec2(dot(lsC, vec2(127.1, 311.7)), dot(lsC, vec2(269.5, 183.3)))) * 43758.5453); float lsE = length(lsC + 0.15 + 0.7 * lsR - lsP) / (0.35 + 0.5 * lsR.x); if (lsE < lsD) { lsD = lsE; lsH = lsR.y; } }
     lsK *= mix(0.62, 0.85 + 0.55 * lsH, smoothstep(1.0, 0.72, lsD));
-    diffuseColor.rgb = mix(diffuseColor.rgb, (landRock > 1.5 ? vec3(0.225, 0.195, 0.165) : vec3(0.47, 0.455, 0.40)) * lsK, smoothstep(0.0, 0.5, vTpSoil)); }`;
-/** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). `soil`: a floor's side, whose earth (vTpSoil) is the land's own, lumpy and streaked. `own`: a model in its own colours: on the pass it takes only the snow, on chalk its turf stays green. */
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.47, 0.455, 0.40) * lsK, smoothstep(0.0, 0.5, vTpSoil)); }`;
+/** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). `soil`: a floor's side, whose earth (vTpSoil) is the land's own, lumpy and streaked; on the pass all of it is dark earth, as in the steps' banks, for it shows only between the turf and the cliff's rock. `own`: a model in its own colours: on the pass it takes only the snow, on chalk its turf stays green. */
 export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = false, soil = false, own = false): M {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
@@ -230,7 +236,7 @@ vTpPos = (modelMatrix * lrAt).xyz;`);
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${LAND_ROCK}\nvoid main() {`)   // (after the varyings it reads)
-      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); ${own ? 'diffuseColor.rgb *= vec3(0.93, 0.96, 1.08);' : 'diffuseColor.rgb = landStone(lrL);'} vec2 lrQ = vTpPos.xz; float lrU = normalize(vTpNrm).y - 0.17 * smoothstep(0.15, 0.75, sin(lrQ.x * 1.1 + 1.9 * sin(lrQ.y * 0.8)) * sin(lrQ.y * 1.5 + 1.6 * sin(lrQ.x * 0.7)) + 0.22 * sin(lrQ.x * 6.1 + 2.0 * sin(lrQ.y * 4.7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.70, 0.78, lrU + (lrL - 0.2) * 0.25) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { vec3 lrC = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = ${own ? 'mix(diffuseColor.rgb, lrC, smoothstep(-0.02, 0.01, diffuseColor.r - diffuseColor.g))' : 'lrC'}; }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); ${own ? 'diffuseColor.rgb *= vec3(0.93, 0.96, 1.08);' : soil ? 'diffuseColor.rgb = vec3(0.27, 0.18, 0.115) * (0.5 + 2.2 * lrL);' : 'diffuseColor.rgb = landStone(lrL);'} vec2 lrQ = vTpPos.xz; float lrU = normalize(vTpNrm).y - 0.17 * smoothstep(0.15, 0.75, sin(lrQ.x * 1.1 + 1.9 * sin(lrQ.y * 0.8)) * sin(lrQ.y * 1.5 + 1.6 * sin(lrQ.x * 0.7)) + 0.22 * sin(lrQ.x * 6.1 + 2.0 * sin(lrQ.y * 4.7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.70, 0.78, lrU + (lrL - 0.2) * 0.25) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { vec3 lrC = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = ${own ? 'mix(diffuseColor.rgb, lrC, smoothstep(-0.02, 0.01, diffuseColor.r - diffuseColor.g))' : 'lrC'}; }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
   };
   m.customProgramCacheKey = () => `${key()}land-rock${rim}${soil}${own}`;
   return m;

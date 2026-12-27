@@ -882,7 +882,7 @@ export function soilSize(grow: { soil?: [number, number] } | undefined): [number
  * before) and groundLawn (all of it together). A material using it gets GROUND_U in its uniforms.
  */
 /** GLSL: how the grass at a world point (u) is pushed by whoever walks in it: xy away from them (0 to 1), z crushed flat. */
-const PUSH_GLSL = `
+export const PUSH_GLSL = `
 uniform vec4 grPush[8];
 vec3 grPushAt(vec2 p) {
   vec3 o = vec3(0.0);
@@ -1674,6 +1674,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       vec3 mgLawn(vec2 p, float sheen) {
         // (a tuft well out of the picture is worked on too, since its whole square is: it needs no colour)
         vec4 at = projectionMatrix * viewMatrix * vec4(aRoot, 1.0); if (max(abs(at.x), abs(at.y)) > 1.4 * abs(at.w)) return vec3(0.0);
+        // one on a river's bank (sprite from 16) stands on earth that isn't its own colour
+        if (abs(aFan.z) > 15.5) return groundLawn(grLawn, grLawnS, p);
         // out in the country a tuft on trodden earth takes the colour of the lawn a pace in from it, not the earth's
         if (grCountry > 0.5 && grOn > 0.5) for (int k = 0; k < 2; k++) {
           float b = mgBare(p); if (b < 0.1) break;
@@ -1719,9 +1721,12 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       ${CACHE_GLSL}
       varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade;`)
       .replace('#include <map_fragment>', `{
-        float sp = floor(vMgCol + 0.5), col = mod(sp, 4.0), row = floor(sp / 4.0);
-        // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot
-        vec2 suv = vec2(vMgUv.x, 0.1 + vMgUv.y * 0.85);
+        float sp = floor(vMgCol + 0.5); bool mgOwn = sp > 15.5; if (mgOwn) sp -= 16.0;   // (from 16: on a river's bank)
+        float col = mod(sp, 4.0), row = floor(sp / 4.0);
+        // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot; the long ones (row 2) are painted lower,
+        // which only shows on a river's bare bank
+        float mgFoot = mgOwn && row > 1.5 && row < 2.5 ? 0.03 : 0.1;
+        vec2 suv = vec2(vMgUv.x, mgFoot + vMgUv.y * (0.95 - mgFoot));
         vec4 tx = texture2D(grTuft, (vec2(col, 3.0 - row) + clamp(suv, 0.01, 0.99)) / 4.0);
         diffuseColor.a = clamp((tx.a - 0.45) / max(fwidth(tx.a), 0.0001) + 0.5, 0.0, 1.0);
         if (diffuseColor.a < 0.02) discard;
@@ -1730,7 +1735,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
           diffuseColor.rgb = vMgG * tfK(tx.r, vMgUv.y);
           // its foot is the painted lawn it stands before, so it rises out of it with no outline of its own
           vec2 lie = grBkUv(vMgLie); vec4 lx = lie.x >= 0.0 ? grBkAuxAt(lie) : vec4(1.0);
-          if (lx.g < 0.1 && lx.a > 0.9) diffuseColor.rgb = mix(grBkColAt(lie).rgb + vec3(0.1, 0.085, 0.025) * lx.b * vMgSheen, diffuseColor.rgb, smoothstep(0.05, 0.6, vMgUv.y));
+          if (!mgOwn && lx.g < 0.1 && lx.a > 0.9) diffuseColor.rgb = mix(grBkColAt(lie).rgb + vec3(0.1, 0.085, 0.025) * lx.b * vMgSheen, diffuseColor.rgb, smoothstep(0.05, 0.6, vMgUv.y));
         } else diffuseColor.rgb = vMgG * mix(0.82, 1.5, tx.r) * mix(0.95, 1.08, vMgUv.y);
         diffuseColor.rgb = mix(vMgG * 0.95, diffuseColor.rgb, vMgFade * vMgFade);   // a foot tuft growing in starts as the ground's own colour
       }`)
@@ -1749,9 +1754,9 @@ const LIP_DROP = 1.5, LIP_OUT = 0.3;
 let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
 /** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
 export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }
-let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number; free?: true }[] = [];
+let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number; free?: true; own?: boolean }[] = [];
 /** The steps' feet (kit-steps.ts stepRuns: x, y in u, h the lower floor's height in metres, (nx, ny) the way out), grown by marginGrass where they meet a lawn. */
-export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number; free?: true }[]) { FEET = list; }
+export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number; free?: true; own?: boolean }[]) { FEET = list; }
 /** Raised grass fans along the margins of the last ground map (buildGround first), and the joint weeds; null where there are none. */
 /** u: how far a grass card's root keeps from a masonry foot (setMasonryFeet), so its blades don't rise out of the stone. */
 export const MASONRY_CLEAR = 0.2;
@@ -1915,13 +1920,14 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
-    if ((!ft.free && (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15)) || F.R[q] > (ft.free ? 0.85 : 0.35) || hash(jx * 2.1, jy * 1.3) < 0.15) continue;
-    if (!ft.free && vnoise(jx * 0.7, jy * 0.7) < (big ? 0.08 : 0.2)) continue;   // in runs with gaps, not a hedge
+    if (!ft.own && ((!ft.free && (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15)) || F.R[q] > (ft.free ? 0.85 : 0.35) || hash(jx * 2.1, jy * 1.3) < 0.15)) continue;
+    if (!ft.free && !ft.own && vnoise(jx * 0.7, jy * 0.7) < (big ? 0.08 : 0.2)) continue;   // in runs with gaps, not a hedge
     const w = (0.6 + 0.35 * hash(jx + 3.3, jy)) * (ft.s ?? 1), h = w * (0.85 + 0.4 * hash(jx, jy + 6.6));
     const row = hash(jx + 5.5, jy) < 0.45 ? 2 : Math.floor(hash(jx + 7.0, jy) * 2);
     const sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
-    roots.push(jx, (ft.free ? ft.h : F.top[q]) * UPM, jy);
-    fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+    roots.push(jx, (ft.free || ft.own ? ft.h : F.top[q]) * UPM, jy);
+    const kind = ft.own ? sp + 16 : sp;
+    fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? kind : -kind - 0.0001);
   }
   // weeds in worn paving's joints: short fans and sparse tufts, a long clump in a missing stone's hole
   for (const wd of WEEDS) {
@@ -1946,7 +1952,7 @@ export function clearEdgeGrass(x0: number, x1: number, z: number, half: number):
   }
 }
 
-/** Edge grass standing at `roots` (x, y, z in scene u), each fan as marginMaterial's aFan has it: width u, height u, sprite. */
+/** Edge grass standing at `roots` (x, y, z in scene u), each fan as marginMaterial's aFan has it: width u, height u, sprite (16 on: one on a river's bank, which takes no colour from the earth it stands on). */
 export function tuftCards(roots: readonly number[], fans: readonly number[]): THREE.Group {
   const n = roots.length / 3;
   // one mesh a square of the map, each left out while it is out of view (a tuft is lit at its corners, seen or not) why: code/2026-12-18-edge-grass-in-tiles
@@ -2269,6 +2275,7 @@ export function cloudify(root: THREE.Object3D) {
       if (cloudy.has(m)) continue;
       if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(m as THREE.MeshLambertMaterial).isMeshLambertMaterial && !(m as THREE.MeshPhongMaterial).isMeshPhongMaterial) continue;
       cloudy.add(m);
+      const clear = m.transparent || !!m.userData.clear;   // (`clear`: a river's middle, drawn solid but water all the same)
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
@@ -2285,23 +2292,23 @@ export function cloudify(root: THREE.Object3D) {
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
             ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
-        if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
+        if (clear) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
-        if (!m.transparent) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
+        if (!clear) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // on a settled land (settled.ts), what stands on the ground takes its colour at the foot; the floors themselves (they read the cache already) don't
-        if (feet && !m.transparent && !sh.fragmentShader.includes('grBkTex')) {
+        if (feet && !clear && !sh.fragmentShader.includes('grBkTex')) {
           Object.assign(sh.uniforms, CACHE_U, { grFeet: GROUND_U.grFeet });
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}`)
             .replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SETTLED_FEET}\n$&`);
         }
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';
-        if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))
+        if (!clear && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))
           sh.fragmentShader = sh.fragmentShader
             .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CL_SHADOW_GLSL}`)
             .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(dir, 'CL_SHADOW( directionalShadowMap[ i ]'));
       };
-      m.customProgramCacheKey = () => `${key()}|cl${m.transparent ? 1 : 0}${feet ? 'f' : ''}`;
+      m.customProgramCacheKey = () => `${key()}|cl${clear ? 1 : 0}${feet ? 'f' : ''}`;
       m.needsUpdate = true;
       moodLit(m);   // and the mood's local light (mood.ts)
     }

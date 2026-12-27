@@ -600,7 +600,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
  * a cast or the standing pose eases from wherever the body was, and an interrupted ease simply starts from the screen.
  * Why: docs/explorations/2026-11-20-weapon-motion-flow.md.
  */
-interface Blend { now: number; still: boolean | undefined; move: string; t: number; hl: number; shown: Float32Array; off: Float32Array; vel: Float32Array; hip: Float32Array; hipV: Float32Array; hipShown: Float32Array }
+interface Blend { now: number; still: boolean | undefined; move: string; legs: string | undefined; w2: number; t: number; hl: number; shown: Float32Array; off: Float32Array; vel: Float32Array; hip: Float32Array; hipV: Float32Array; hipShown: Float32Array }
 const blends = new Map<string, Blend>();
 const bq = new THREE.Quaternion(), bq2 = new THREE.Quaternion();
 /** Clip time moving faster than this many times real time counts as a jump (a cut), not playback. */
@@ -621,6 +621,8 @@ function expQ(x: number, y: number, z: number, out: THREE.Quaternion): THREE.Qua
  */
 /** A death (or a wizard out of health): the props drop and nothing blends. A knockdown plays the same clip but gets up again. */
 const dying = (p: LivePose): boolean => p.drop !== undefined || (p.move === 'death' && p.knock === undefined);
+/** A second clip whose weight changes faster than this (a second) isn't eased: the quickest ease, a wizard's cast in 0.1 s, reaches 15. */
+const W2_JUMP = 18;
 function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1, looping: boolean): void {
   const N = inst.blendNodes.length, lo = pass ? inst.nBones : 0, hi = pass ? N : inst.nBones;
   if (!key || p.hl === undefined || dying(p)) { if (key && pass === 0) blends.delete(key); return; }
@@ -628,12 +630,13 @@ function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1
   const now = p.now ?? liveNow();
   if (pass === 0) {
     if (!b || b.shown.length !== N * 4 || now < b.now || now - b.now > 1) {   // first sight, a new model, or the clock jumped: no blend
-      b = { now, still: p.still, move: p.move, t: p.t, hl: p.hl, shown: new Float32Array(N * 4), off: new Float32Array(N * 3), vel: new Float32Array(N * 3), hip: new Float32Array(3), hipV: new Float32Array(3), hipShown: new Float32Array(3) };
+      b = { now, still: p.still, legs: p.legs, w2: p.w2 ?? 0, move: p.move, t: p.t, hl: p.hl, shown: new Float32Array(N * 4), off: new Float32Array(N * 3), vel: new Float32Array(N * 3), hip: new Float32Array(3), hipV: new Float32Array(3), hipShown: new Float32Array(3) };
       blends.set(key, b);
       b.shown[0] = NaN;   // nothing shown yet
     }
     const dt = now - b.now;
-    const cut = p.move !== b.move || (p.still !== undefined && b.still !== undefined && p.still !== b.still) || (!looping && (p.t < b.t - 1e-3 || p.t - b.t > JUMP_RATE * dt + 0.02));
+    // (the same move, but its legs taken over by a walk or let go of it, or the second clip in at once: as much a jump as another move)
+    const cut = p.move !== b.move || p.legs !== b.legs || Math.abs((p.w2 ?? 0) - b.w2) > Math.max(0.2, W2_JUMP * dt) || (p.still !== undefined && b.still !== undefined && p.still !== b.still) || (!looping && (p.t < b.t - 1e-3 || p.t - b.t > JUMP_RATE * dt + 0.02));
     if (cut && b.shown[0] === b.shown[0]) {
       // the new gap: what was shown, against what the clips ask for now; the gap's motion carries on (vel kept)
       for (let j = 0; j < N; j++) {
@@ -645,7 +648,7 @@ function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1
       if (inst.hips) for (let a = 0; a < 3; a++) b.hip[a] = b.hipShown[a] - inst.hips.position.getComponent(a);
       b.hl = p.hl;
     }
-    b.move = p.move; b.still = p.still; b.t = p.t; b.now = now;
+    b.move = p.move; b.still = p.still; b.legs = p.legs; b.w2 = p.w2 ?? 0; b.t = p.t; b.now = now;
     // the springs: x' = v, critically damped to 0 with half-life hl
     const y = (2 * Math.LN2) / Math.max(1e-3, b.hl), e = Math.exp(-y * dt);
     const step = (x: Float32Array, v: Float32Array, j: number) => {

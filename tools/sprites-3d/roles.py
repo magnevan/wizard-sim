@@ -78,6 +78,9 @@ ROLES = {
         'well-keeper': ('idle', 'say', 'shake', 'point', 'mend')}.items()},
     'groundskeeper': {'walk': 'walking', 'run': 'running', 'attack': [],
                       'loops': {'idle': 'idle', 'weed': 'pull_radish', 'look': 'long_breathe', 'point': 'point'}},
+    # the country people of the villages and lonely houses (2026-12-27, view3d/villagers.ts): Meshy bodies whose moves all come in one file
+    **{k: {'walk': 'walk', 'run': 'run', 'attack': [], 'loops': {m: m for m in ('idle', 'weed', 'bench', 'cower', 'point', 'wave') + (() if k == 'oldwoman' else ('tied', 'getup'))}}   # (her skirt goes stiff and boxy when she sits)
+       for k in ('farmwife', 'farmhand', 'oldwoman')},
     # the travelling merchant's horse (2026-12-26, view3d/townsfolk.ts): Meshy's four-legged rig and moves
     'horse': {'walk': 'horse_idle', 'run': 'horse_idle', 'attack': [], 'loops': {'idle': 'horse_idle', 'look': 'horse_idle1'}},   # (it only stands about: no walk)
     # the wounded: Toss_and_Turn lies the other way round from the other bed clips (head to the feet's end; README)

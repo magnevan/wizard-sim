@@ -11,8 +11,9 @@
 export const PLACES = {
   cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 }, brawl: { on: 'verge', r: 16, off: 11 }, hut: { on: 'verge', r: 17, off: 12 },
   ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, procession: { on: 'road', r: 24 }, runaways: { on: 'road', r: 24 }, carried: { on: 'road', r: 22 }, stones: { on: 'road', r: 27 }, laststand: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
-  drill: { on: 'verge', r: 17, off: 11 }, potmakers: { on: 'verge', r: 16, off: 11 }, apiary: { on: 'verge', r: 16, off: 11 }, vigil: { on: 'verge', r: 16, off: 11 }, circle: { on: 'verge', r: 17, off: 11 }, pyre: { on: 'verge', r: 16, off: 11 },
+  hold: { on: 'verge', r: 20, off: 13 }, drill: { on: 'verge', r: 17, off: 11 }, potmakers: { on: 'verge', r: 16, off: 11 }, apiary: { on: 'verge', r: 16, off: 11 }, vigil: { on: 'verge', r: 16, off: 11 }, circle: { on: 'verge', r: 17, off: 11 }, pyre: { on: 'verge', r: 16, off: 11 },
   crossfire: { on: 'road', r: 24 }, patrol: { on: 'road', r: 24 }, doorkeepers: { on: 'road', r: 22 },
+  bridge: { on: 'bridge', r: 18 }, // (on wide lands only: the roads cross no water)
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
   camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 19 }, dig: { on: 'track', r: 21 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 },
@@ -42,6 +43,8 @@ export const STORIES = {
   settlers: { first: ['apiary', 'cutters'], then: ['brawl', 'potmakers', 'callers'], late: ['toll', 'apiary'], track: ['camp'], end: ['village'] },
   // the old ring on this road was built to keep something in, and it still closes on whoever stands in it
   ring: { first: ['diggers', 'vigil'], then: ['stones'], late: ['barricade', 'march'], track: ['barrow'], end: ['besieged'] },
+  // an old gate on this road opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it
+  gate: { first: ['cutters', 'callers'], then: ['hold'], late: ['crossfire', 'overlook'], track: ['camp'], end: ['village'] },
   // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise
   taking: { first: ['carried'], then: ['cutters', 'brawl'], late: ['barricade'], track: ['barrow'], end: ['besieged'] },
 };

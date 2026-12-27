@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import { HOUR, MAX_SEATS } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { NOISE_GLSL } from '../world/drift-shade';
 import type { Mood } from '../world/mood';
 
 /** How strongly the sun comes through at each hour, 0 to 1; between two of them, between their two. */
@@ -17,6 +16,19 @@ const GAP = { apart: 11, out: 14, clear: 4.2, share: 0.85, long: 24 } as const;
 const BEAM = 0.135, POOL = 2.4;
 /** u from a wizard, across the picture: nearer than the first a beam leaves them their own colours, past the second it is whole. */
 const CLEAR = [2, 7] as const;
+
+/** Soft noise read from a picture of dice, made once: worked out for every point it was most of the light's cost (four times a point, a dozen beams deep). */
+const DICE = 64;
+let dice: THREE.DataTexture | null = null;
+function diceMap(): THREE.DataTexture {
+  if (dice) return dice;
+  const d = new Uint8Array(DICE * DICE); let s = 7;
+  for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; d[i] = s >>> 24; }
+  dice = new THREE.DataTexture(d, DICE, DICE, THREE.RedFormat); dice.wrapS = dice.wrapT = THREE.RepeatWrapping; dice.magFilter = dice.minFilter = THREE.LinearFilter; dice.needsUpdate = true;
+  return dice;
+}
+const NOISE_GLSL = `uniform sampler2D lDice;
+float clN(vec2 x) { vec2 i = floor(x), f = fract(x); return texture2D(lDice, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${DICE}.0).r; }`;
 
 export function sunThrough(hour: number): number {
   let i = 0;
@@ -32,7 +44,7 @@ export class WoodLight {
   private of: Scene | null = null;
   private all: Lights[] = [];
   private laid = false;
-  private u = { lTime: { value: 0 }, lCol: { value: new THREE.Color() }, lK: { value: 0 }, lSun: { value: new THREE.Vector3(0, 1, 0) }, lWho: { value: Array.from({ length: MAX_SEATS }, () => new THREE.Vector4()) } };
+  private u = { lDice: { value: diceMap() }, lTime: { value: 0 }, lCol: { value: new THREE.Color() }, lK: { value: 0 }, lSun: { value: new THREE.Vector3(0, 1, 0) }, lWho: { value: Array.from({ length: MAX_SEATS }, () => new THREE.Vector4()) } };
   constructor(private parent: THREE.Object3D) {}
 
   hide(): void { for (const s of this.all) s.removeFromParent(); }
@@ -79,23 +91,23 @@ export class WoodLight {
     const beam = new THREE.ShaderMaterial({
       uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
-        attribute vec4 foot; attribute float dice; uniform vec3 lSun; varying vec2 vB; varying float vD, vW; varying vec3 vP;
+        attribute vec4 foot; attribute float dice; uniform vec3 lSun; uniform vec4 lWho[${MAX_SEATS}]; varying vec2 vB; varying float vD, vW, vClear;
         void main() {
           vec3 to = normalize(cameraPosition - foot.xyz), side = normalize(cross(lSun, to));
           float up = position.y + 0.5;
           vec3 w = foot.xyz + lSun * up * ${GAP.long.toFixed(1)} + side * position.x * 2.0 * foot.w * (1.0 + 0.25 * up);
-          vB = vec2(position.x * 2.0, up); vD = dice; vW = foot.w; vP = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+          vB = vec2(position.x * 2.0, up); vD = dice; vW = foot.w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+          vec3 look = normalize(w - cameraPosition); vClear = 1.0;   // (the beam is cut fine enough to work this out at its corners)
+          for (int i = 0; i < ${MAX_SEATS}; i++) if (lWho[i].w > 0.5) vClear = min(vClear, smoothstep(${CLEAR[0].toFixed(1)}, ${CLEAR[1].toFixed(1)}, length(cross(look, lWho[i].xyz - cameraPosition)))); }`,
       fragmentShader: /* glsl */ `
-        uniform float lTime, lK; uniform vec3 lCol; uniform vec4 lWho[${MAX_SEATS}]; varying vec2 vB; varying float vD, vW; varying vec3 vP;
+        uniform float lTime, lK; uniform vec3 lCol; varying vec2 vB; varying float vD, vW, vClear;
         ${NOISE_GLSL}
         void main() {
           // finer rays inside the beam, coming and going as the leaves move
           float ray = clN(vec2(vB.x * vW * 1.3 + vD * 40.0, lTime * 0.12 + vD * 9.0)) * 0.7 + clN(vec2(vB.x * vW * 3.7 + vD * 90.0, lTime * 0.2)) * 0.3;
           float a = smoothstep(1.0, 0.35, abs(vB.x)) * smoothstep(0.25, 0.8, ray) * smoothstep(0.0, 0.1, vB.y) * smoothstep(1.0, 0.3, vB.y);
           if (a < 0.01) discard;
-          vec3 look = normalize(vP - cameraPosition); float clear = 1.0;
-          for (int i = 0; i < ${MAX_SEATS}; i++) if (lWho[i].w > 0.5) clear = min(clear, smoothstep(${CLEAR[0].toFixed(1)}, ${CLEAR[1].toFixed(1)}, length(cross(look, lWho[i].xyz - cameraPosition))));
-          gl_FragColor = vec4(lCol * a * mix(0.12, 1.0, clear) * lK * ${BEAM.toFixed(3)} * (0.75 + 0.5 * vD), 1.0);
+          gl_FragColor = vec4(lCol * a * mix(0.12, 1.0, vClear) * lK * ${BEAM.toFixed(3)} * (0.75 + 0.5 * vD), 1.0);
         }`,
     });
     const pool = new THREE.ShaderMaterial({
@@ -118,7 +130,7 @@ export class WoodLight {
         }`,
     });
     for (const list of groups.values()) for (const [mat, name, flat] of [[pool, 'wood-pool', true], [beam, 'wood-beam', false]] as const) {
-      const geo = new THREE.PlaneGeometry(1, 1); if (flat) geo.rotateX(-Math.PI / 2);
+      const geo = flat ? new THREE.PlaneGeometry(1, 1) : new THREE.PlaneGeometry(1, 1, 4, 12); if (flat) geo.rotateX(-Math.PI / 2);
       geo.setAttribute('foot', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((l) => [...l.at, l.wide])), 4));
       geo.setAttribute('dice', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l.dice)), 1));
       const s: Lights = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4();

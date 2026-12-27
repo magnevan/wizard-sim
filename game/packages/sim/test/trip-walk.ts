@@ -1,5 +1,5 @@
 /** Test wizards on the trip through generated land (trip.test.ts). */
-import { AIM_UNIT, ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, botInput, createWorld, markerOf, newBotMemory, quantize, step, stopPhase, stopsNow, townLamp, townLampLit, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, botInput, createWorld, gateOpen, markerOf, newBotMemory, quantize, step, stopPhase, stopsNow, townLamp, townLampLit, type PlayerInput, type Room, type World } from '../src';
 import { wayTo } from '../src/nav';
 
 export const at = (w: World, id: string): [number, number] => { const m = markerOf(w.def, id)!; return [m.x, m.y]; };
@@ -31,6 +31,9 @@ export function walk(seats: number, from: string | undefined, secs: number, seed
         return quantize({ ...NO_INPUT, aimX: dx / AIM_UNIT, aimY: dy / AIM_UNIT, press0: k < 2 ? EL.fire : 0, buttons: k > 4 && k < 190 ? BTN.force : 0 });
       }
     }
+    // (the old gate: one stays by its stone until the light is full, whatever comes)
+    const stone = markerOf(w.def, 'hold'), waits = stopPhase(w, 'hold'), off = stone ? Math.hypot(stone.x - x, stone.y + 2 - y) : Infinity;
+    if (stone && !gateOpen(w) && (waits === STOP_PHASE.fight || (waits === STOP_PHASE.laid && !near && off < 24)) && off > (waits === STOP_PHASE.fight ? 2.4 : 1) && off < 40) return toward(w, s, stone.x, stone.y + 2);
     if (near && near[0] < 10 && wayTo(w, s, b.x[near[1]], b.y[near[1]])[0] === b.x[near[1]]) return botInput(w, s, mem[s]);
     // on along the road, but not past a fight that isn't over
     const busy = STOPS.find((q) => stopPhase(w, q.id) === STOP_PHASE.fight || stopPhase(w, q.id) === STOP_PHASE.laid);

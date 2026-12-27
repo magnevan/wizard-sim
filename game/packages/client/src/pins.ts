@@ -66,6 +66,8 @@ export class PinsPanel {
   /** The scene the list is of, its lattice (u per corner) and offset, once loaded; null when the room has no scene. */
   private scene: { name: string; G: number; ox: number; oy: number } | null = null;
   private loadedFor = '';
+  /** With no scene: why a note can't be pinned. */
+  private why = '';
   private flagEls = new Map<string, HTMLDivElement>();
   /** While the game is held for writing: the picture as it stood then, before effects and the camera settle. */
   private held: Promise<string | null> | null = null;
@@ -162,6 +164,7 @@ export class PinsPanel {
   private async refresh(): Promise<void> {
     const room = this.host.room();
     this.loadedFor = room.id;
+    this.why = 'This room\'s pins are still loading.';
     try {
       if (this.scene?.name !== room.id) {
         const s = await api<{ scene: { G: number } }>('GET', `scene?name=${encodeURIComponent(room.id)}`);
@@ -173,8 +176,9 @@ export class PinsPanel {
     } catch (err) {
       this.scene = null; this.pins = [];
       const msg = String((err as Error).message);
-      this.setStatus(/no scene/.test(msg) ? `This room (${room.id}) has no kit scene, so it has no pins.`
-        : 'Pins need the dev server (npm run dev in game/): the map editor\'s server keeps them.');
+      this.why = /no scene/.test(msg) ? 'Pins can\'t be kept in this room. Press F8 to send a report instead.'
+        : 'Pins need the dev server (npm run dev in game/): the map editor\'s server keeps them.';
+      this.setStatus(this.why);
     }
     this.draw();
   }
@@ -183,7 +187,8 @@ export class PinsPanel {
 
   private async add(): Promise<void> {
     const note = this.field.value.trim();
-    if (!note || !this.scene) return;
+    if (!note) return;
+    if (!this.scene) { this.setStatus(`Not pinned. ${this.why}`); return; }
     const [x, y] = this.host.party(), s = this.scene;
     this.setStatus('Pinning...');
     try {

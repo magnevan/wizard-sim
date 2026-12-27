@@ -3151,7 +3151,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // the fallen stones at the cliffs' feet on the lawn (kit-ground.ts cliffFoot), all in one mesh, in the sides' painted rock
   // (in tiles of SCREE_TILE u, so the camera culls those out of view: one mesh over the whole map would draw them all)
   // and the boulders along a low bank's waterline (kit-bank.ts)
-  const fallen = [...cliffScree(), ...bankStones(data.floors, (mat) => VARY.has(mat))];
+  const fallen = [...cliffScree(), ...bankStones(data.floors, (mat) => VARY.has(mat), bareScarps())];
   if (fallen.length && SCREE_MAT()) {
     const tiles = new Map<string, Scree[]>();
     for (const st of fallen) { const k = `${Math.floor(st.x / SCREE_TILE)},${Math.floor(st.y / SCREE_TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(st); }

@@ -109,7 +109,9 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
         // (its brim laps over the slab, whose edge would show as a crack)
         // (and rock is bared back into the turf, by bites)
         const lap = BANK_LOW.lap + (rock ? 0.55 : 0) + Math.max(0, bite);
-        t.rim.push(1, 0, ...CUT.slice(1).map((_, k) => (k === CUT.length - 2 ? 1 : 0)));
+        // (a scarp's rock breaks up over its last strides, where a ramp or a wall ends it)
+        const end = rock && !round ? Math.max(0, 1.15 - Math.min(Math.hypot(p.x - pts[0].x, p.y - pts[0].y), Math.hypot(p.x - pts[m].x, p.y - pts[m].y)) / 3.5) : 0;
+        t.rim.push(1, end, ...CUT.slice(1).map((_, k) => (k === CUT.length - 2 ? 1 : end)));
         t.pos.push(p.x - ox * lap, h * UPM + 0.004, p.y - oy * lap); t.nor.push(0, 1, 0);
         CUT.forEach(([o, z]) => {
           t.pos.push(p.x + ox * reach * o, (h - p.drop + p.drop * z) * UPM + (z === 1 ? 0.004 : 0), p.y + oy * reach * o);

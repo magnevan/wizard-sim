@@ -119,11 +119,12 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
-    if (!lawn[q]) continue;
+    if (!lawn[q] && !snowy) continue;
     const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
     const along = x * 0.93 + y * 0.37, over = y * 0.93 - x * 0.37, drift = noise(along * 0.045 + 47, over * 0.1 + 9) * 0.45 + noise(along * 0.13 + 2, over * 0.55) * 0.35 + noise(along * 0.35, over * 1.5 + 31) * 0.2;
     // (snow comes up to the road's edge and leaves long tongues of grit bare; long grass keeps its distance)
     long[q] = snowy ? (worn ? Math.min(1, Math.max(0, (dWear[q] - 1.5) / 2.5)) * (1 - worn[q]) : Math.min(1, long[q] * 3)) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
+    if (!lawn[q]) continue;   // (snow runs on over a bare ramp)
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
     const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
@@ -150,9 +151,12 @@ export function troddenOut({ nx, ny, cell, worn, ridge }: { nx: number; ny: numb
   }
 }
 
-/** A bank's earth in the land's own: the rock tile's light and dark in it, darker toward its foot. */
+/** A bank's earth in the land's own: the rock tile's light and dark in it, and stones set in it. */
 const LAND_SOIL = `
   if (landRock > 0.5) { float lsK = 0.45 + 1.9 * dot(tpC.rgb, vec3(0.3, 0.59, 0.11)) + 0.12 * sin(vTpPos.x * 2.1 + 1.6 * sin(vTpPos.z * 1.7)) * sin(vTpPos.z * 2.6 + vTpPos.y * 5.0);
+    vec2 lsP = vec2(vTpPos.x + vTpPos.z, vTpPos.y * 1.3 + (vTpPos.x - vTpPos.z) * 0.35) * 2.6, lsI = floor(lsP); float lsD = 9.0, lsH = 0.0;
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 lsC = lsI + vec2(a, b), lsR = fract(sin(vec2(dot(lsC, vec2(127.1, 311.7)), dot(lsC, vec2(269.5, 183.3)))) * 43758.5453); float lsE = length(lsC + 0.15 + 0.7 * lsR - lsP) / (0.35 + 0.5 * lsR.x); if (lsE < lsD) { lsD = lsE; lsH = lsR.y; } }
+    lsK *= mix(0.62, 0.85 + 0.55 * lsH, smoothstep(1.0, 0.72, lsD));
     diffuseColor.rgb = mix(diffuseColor.rgb, (landRock > 1.5 ? vec3(0.225, 0.195, 0.165) : vec3(0.47, 0.455, 0.40)) * lsK, smoothstep(0.0, 0.5, vTpSoil)); }`;
 /** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). `soil`: a floor's side, whose earth (vTpSoil) is the land's own, lumpy and streaked. */
 export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = false, soil = false): M {

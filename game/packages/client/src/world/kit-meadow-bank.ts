@@ -385,8 +385,8 @@ export function scarpBlocks(runs: readonly BankRun[]): Scree[][] {
   return [...tiles.values()];
 }
 
-/** Outcrops along a step: u between two, how many beds lie over each other in one, half a bed's length (u; shorter where the step runs across the beds), the share that have lost a block, and u kept clear of a run's loose end, where a ramp or a cliff begins. */
-const CROP = { gap: [1.2, 6.5], beds: 3, half: [1.3, 2.3], shed: 0.5, clear: 3.2 };
+/** Outcrops along a step: u between two, how many beds lie over each other in one, half a bed's length (u; shorter where the step runs across the beds), the share that have lost a block, u kept clear of a run's loose end, where a ramp or a cliff begins, and how far (u) a bed may reach past the middle of the face. */
+const CROP = { gap: [1.2, 6.5], beds: 3, half: [1.3, 2.3], shed: 0.5, clear: 3.2, out: 0.1 };
 /** Where the rock breaks out of the pass's steps, a list per tile of the map: tilted beds in the face, overlapping, and now and then a block slid from them with its chips. `along`: the way the beds run (kit-rocks.ts). */
 export function outcrops(runs: readonly BankRun[], along: readonly [number, number]): { ledge: Scree[]; broken: Scree[] }[] {
   const tiles = new Map<string, { ledge: Scree[]; broken: Scree[] }>();
@@ -398,12 +398,14 @@ export function outcrops(runs: readonly BankRun[], along: readonly [number, numb
       if (i) walked += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
       if (walked < next || p.drop < 0.45 || (loose && Math.min(Math.hypot(p.x - first.x, p.y - first.y), Math.hypot(p.x - last.x, p.y - last.y)) < CROP.clear)) return;
       const a = hash(p.x, p.y * 1.7), b = hash(p.y, p.x * 1.3), c = hash(a * 91, b * 57), way = Math.abs(-p.oy * along[0] + p.ox * along[1]);
-      const half = (CROP.half[0] + (CROP.half[1] - CROP.half[0]) * a) * (0.45 + 0.55 * way) * Math.min(1, 0.45 + 0.6 * p.drop), deep = p.drop * BANK_LOW.reach;
+      const deep = p.drop * BANK_LOW.reach;
+      // (a bed lying across the step is short: it may not reach far out over the way past it)
+      const half = Math.min((CROP.half[0] + (CROP.half[1] - CROP.half[0]) * a) * (0.45 + 0.55 * way) * Math.min(1, 0.45 + 0.6 * p.drop), (deep * 0.5 + CROP.out) / (1.3 * Math.max(0.1, Math.sqrt(1 - way * way))));
       if (!left) left = 1 + Math.floor(b * CROP.beds);
       left--;
       // (the next bed starts under this one's end; after the last, open ground)
       next = walked + half * 1.25 + (left ? 0 : CROP.gap[0] + (CROP.gap[1] - CROP.gap[0]) * c * c);
-      put('ledge', { x: p.x + p.ox * deep * 0.3, y: p.y + p.oy * deep * 0.3, h: h - p.drop * (left % 2 ? 0.75 : 0.5), r: half, seed: c });
+      put('ledge', { x: p.x + p.ox * deep * 0.12, y: p.y + p.oy * deep * 0.12, h: h - p.drop * (left % 2 ? 0.75 : 0.5), r: half, seed: c });
       if (left || c > CROP.shed) return;
       const side = (b - 0.5) * half, out = deep + 0.4;
       for (let k = 0; k < 3; k++) {

@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brush, grid } from './hem.mjs';
 import { lay } from './places.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
@@ -292,10 +293,10 @@ for (let k = 0; k < N; k++) {
 // the flat floor of a bridge, and the water beside it kept clear
 for (const d of decks) for (let k = 0; k < N; k++) { const u = Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y), v = Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x); if (u <= d.half * 2 + 8 && v <= 16) { level[k] = d.e.level[d.i]; if (v <= 4.1) walk[k] = 1; } }
 const lanes = hubs.flatMap((h) => h.own.ways.map((l) => evenly(l, 2)).map((l) => ({ h, l }))), fields = [];
-/** Ramps, on the roads and off them. */
-const flights = [];
+/** Ramps, on the roads and off them; and the closed ground beside one: 1 where its own side shows, 2 at its low end. */
+const flights = [], sided = new Uint8Array(N), strips = new Map();
 function flight(r, n, what) {
-  const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2), road = !!r.e;
+  const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2), road = !!r.e, strip = [];
   const box = Math.ceil(40 / G), [ci, cj] = cell(r.x, r.y);
   for (let j = Math.max(0, cj - box); j <= Math.min(H, cj + box); j++) for (let i = Math.max(0, ci - box); i <= Math.min(W, ci + box); i++) {
     const k = id(i, j), u = ((r.alongX ? X(k) : Y(k)) - edge) * down, across = r.alongX ? Y(k) - r.y : X(k) - r.x, v = Math.abs(across), top = Math.max(r.from, r.to), low = Math.min(r.from, r.to);
@@ -303,12 +304,14 @@ function flight(r, n, what) {
     const mid = Math.abs(u - LEN / 2) / (LEN / 2 + 10), hem = (0.13 * Math.sin(u * 0.33 + n * 1.7) + 0.1 * Math.sin(across * 0.37 + n)) * clamp((v - 9) / 6, 0, 1);
     if (v > 9 && mid ** 3 + (v / 25) ** 3 < 1 + hem && (roadD[k] > 6 || (road && roadE[k] === edges.indexOf(r.e))) && (level[k] === r.from || level[k] === r.to) && !inSpot(X(k), Y(k))) level[k] = u <= bend ? top : low;
     if (v > 9 || u < -10 || u > LEN + 10) continue;
-    level[k] = u <= 0 ? top : low; wet[k] = 0;
-    if (u > 0 && u <= LEN + 1) kind[k] = v <= 4.9 ? 'R' : 'B'; else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
+    level[k] = u <= 0 ? top : low; wet[k] = 0; fields[k] = 1;
+    if (v > 7) continue; // (past the ramp's own sides the ground is open or closed as it was)
+    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9) { sided[k] = u < LEN * 0.6 ? 1 : 2; strip.push(k); } } else kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
     // (a road that turns off right behind its ramp stays open)
-    walk[k] = 'RGC'.includes(kind[k]) || (road && roadD[k] < 3 && (u <= -2 || u > LEN + 2)) ? 1 : 0; fields[k] = 1;
+    walk[k] = 'RGC'.includes(kind[k]) || (road && roadD[k] < 3 && (u <= -2 || u > LEN + 2)) ? 1 : 0;
   }
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
+  strips.set(`ramp-${flights.length}`, strip);
   flights.push({ id: `ramp-${flights.length}`, kind: 'flight', style: 'ramp', gradient: GRADE, mat: 'meadow', bare: true, name: `${what}, ${r.to > r.from ? 'up' : 'down'} a shelf`, head: r.alongX ? [[line, mid - 2], [line, mid + 2]] : [[mid - 2, line], [mid + 2, line]] });
 }
 ramps.forEach((r, n) => flight(r, n, r.e.track ? 'the track' : 'the road'));
@@ -318,7 +321,7 @@ for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 
   const i = 24 + Math.floor(rnd() * (W - 48)), j = 24 + Math.floor(rnd() * (H - 48)), k = id(i, j), alongX = rnd() < 0.5, d = alongX ? 1 : W + 1;
   if (!walk[k] || !walk[k + d] || Math.abs(level[k] - level[k + d]) !== 1) continue;
   const x = X(k), y = Y(k);
-  if (climbsAt.some((p) => dist(p, [x, y]) < 46) || wayD[k] < 26 || inSpot(x, y, 24)) continue;
+  if (climbsAt.some((p) => dist(p, [x, y]) < 46) || wayD[k] < 26 || inSpot(x, y, 24) || (wood && wood.e.pts.some((p, i) => i >= wood.a && i <= wood.b && dist(p, [x, y]) < 44))) continue; // (none in the old wood: its ground is one level)
   // all the ground the ramp and its two ends need is open, on the right shelf, and nothing else happens there
   const c = alongX ? W + 1 : 1; let ok = true;
   for (let u = -9; u <= 10 && ok; u++) for (let v = -5; v <= 5 && ok; v++) { const o = k + u * d + v * c; if (!walk[o] || wet[o] || fields[o] || level[o] !== (u <= 0 ? level[k] : level[k + d]) && Math.abs(u - 0.5) > 5) ok = false; }
@@ -370,7 +373,11 @@ if (crosses) throw new Error(`${crosses} corners where two grounds only touch`);
 for (let q = flights.length - 1; q >= ramps.length; q--) {
   const [[a, b], [c, d]] = flights[q].head, upX = a === c, on = (u, v) => id(Math.round(upX ? a + u : (a + c) / 2 + v), Math.round(upX ? (b + d) / 2 + v : b + u)), t = level[on(-2, 0)] > level[on(2, 0)] ? -1 : 1;
   const side = (from, to) => { const g = new Set(); for (let u = from; u <= to; u++) for (let v = -2; v <= 2; v++) g.add(groundOf(on(u, v))); return g.size === 1 && [...g][0][0] === 'G'; };
-  if (!side(...(t < 0 ? [-3, -1] : [1, 3])) || !side(...(t < 0 ? [1, 10] : [-10, -1]))) flights.splice(q, 1);
+  if (!side(...(t < 0 ? [-3, -1] : [1, 3])) || !side(...(t < 0 ? [1, 10] : [-10, -1]))) {
+    // (the ground closed for its sides is open again where there is open ground beside it)
+    for (let more = true; more;) { more = false; for (const k of strips.get(flights[q].id)) if (!walk[k] && [k - 1, k + 1, k - W - 1, k + W + 1].some((o) => walk[o] && level[o] === level[k])) { walk[k] = 1; kind[k] = 'G'; sided[k] = 0; more = true; } }
+    flights.splice(q, 1);
+  }
 }
 // ---- streams: none starts or stops in open country, and no two run side by side
 /** u from open ground within which that shows; u of a stream that may be missing (a ramp's foot, a ford); u of a stream by its spring, or beside the one it runs into, that are left alone. */
@@ -384,7 +391,7 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
   }
 }
 
-const MAT = { S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'cobble', true] };
+const MAT = { S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1])) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
@@ -400,8 +407,7 @@ for (let j = 0; j <= H; j++) {
 
 // ---- what stands there
 const objects = [], at = (x, y) => [+((x - x0) / G).toFixed(2), +((y - y0) / G).toFixed(2)], kindAt = (x, y) => kind[id(...cell(x, y))];
-/** Things taken and points of the roads, by squares of 16 u. */
-const grid = () => { const of = new Map(), key = (x, y) => Math.floor(x / 16) * 4096 + Math.floor(y / 16); return { push: (...ts) => ts.forEach((t) => { const k = key(t[0], t[1]); if (!of.has(k)) of.set(k, []); of.get(k).push(t); }), near: function* (x, y, r) { for (let i = Math.floor((x - r) / 16); i <= (x + r) / 16; i++) for (let j = Math.floor((y - r) / 16); j <= (y + r) / 16; j++) yield* of.get(i * 4096 + j) ?? []; } }; };
+// (things taken and points of the roads, by squares)
 const taken = grid(), ways = grid(), tracks = grid();
 for (const e of edges) (e.track ? tracks : ways).push(...e.pts);
 const nearest = (g, x, y) => { let d = 32; for (const p of g.near(x, y, 32)) d = Math.min(d, dist(p, [x, y])); return d; };
@@ -425,7 +431,7 @@ function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1
   objects.push({ id: `${piece.split('.')[1]}-${n++}`, ...what, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(ground && !house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
   return true;
 }
-flights.forEach((f) => { const [[a, b], [c, d]] = f.head, x = x0 + ((a + c) / 2) * G, y = y0 + ((b + d) / 2) * G; for (let q = -LEN - 6; q <= LEN + 6; q += 4) taken.push(a === c ? [x + q, y, 6] : [x, y + q, 6]); });
+flights.forEach((f) => { const [[a, b], [c, d]] = f.head, x = x0 + ((a + c) / 2) * G, y = y0 + ((b + d) / 2) * G; for (let q = -LEN - 6; q <= LEN + 6; q += 4) taken.push(a === c ? [x + q, y, 9] : [x, y + q, 9]); });
 const mark = (mid, x, y, r = 0) => { if (r) taken.push([x, y, r]); objects.push({ id: mid, kind: 'marker', at: at(x, y) }); };
 const facing = (a) => 'ESWN'[((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4], ring = (s, a, r) => [s.x + Math.cos(a) * r, s.y + Math.sin(a) * r];
 const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d / 2), 0, on.length - 1), [ux, uy] = dir(i, on), k = Math.sign(ux * s.ux + uy * s.uy) || 1, m = s.nx * uy - s.ny * ux > 0 ? 1 : -1; return [on[i][0] + uy * m * o * k * k, on[i][1] - ux * m * o]; };
@@ -435,17 +441,18 @@ const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d /
   [0, 1, 2, 3].forEach((q) => { const i = 5 + (q >> 1), [ux, uy] = dir(i, e.pts), o = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, e.pts[i][0] - uy * o, e.pts[i][1] + ux * o, 0.5); });
 }
 edges.filter((e) => e.out).forEach((e, n) => { const i = OUT.off / 2, [ux, uy] = dir(i, e.pts), [x, y] = e.pts[i]; mark(`onward-${n}`, x, y, 5); mark(`before-onward-${n}`, ...e.pts[i - 9]); for (const o of [5, -5, 6.5, -6.5]) if (put('dress.signpost', e.pts[i - 5][0] - uy * o, e.pts[i - 5][1] + ux * o, 0.8, { keep: 1 })) break; });
-// the low walls of each bridge, a step on to the bank at both ends
+// the log rails of each bridge, along the edges of its deck and a step on to the bank at both ends
+const RAIL = 4.7;
 decks.forEach((d, n) => {
   // (open where another road or another bridge comes in from the side)
   const on = (u, v) => (d.alongX ? [d.x + u, d.y + v] : [d.x + v, d.y + u]), most = d.far + 1.5;
   const shut = (p) => decks.some((o) => o !== d && Math.abs(o.alongX ? p[0] - o.x : p[1] - o.y) < o.far + 2 && Math.abs(o.alongX ? p[1] - o.y : p[0] - o.x) < 4.6) || edges.some((e) => e !== d.e && e.pts.some((q) => dist(p, q) < 4.4));
-  for (const v of [-3.7, 3.7]) {
+  for (const v of [-RAIL, RAIL]) {
     let from = null, part = 0;
     for (let u = -most; u <= most + 0.51; u += 0.5) {
       const open = u > most || shut(on(u, v));
       if (!open) { from ??= u; continue; }
-      if (from !== null && u - 0.5 - from >= 3) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}${part++ || ''}`, kind: 'fence', name: "a bridge's wall", style: 'field', h: 0.8, pts: [from, u - 0.5].map((q) => at(...on(q, v))) });
+      if (from !== null && u - 0.5 - from >= 3) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}${part++ || ''}`, kind: 'fence', name: "a bridge's rail", style: 'rail', pts: [from, u - 0.5].map((q) => at(...on(q, v))) });
       from = null;
     }
   }
@@ -504,6 +511,7 @@ const hides = (x, y) => spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + 5 || 
 for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x > x0 + W * G - 8 || y > y0 + H * G - 8 || kindAt(x, y) !== 'G' || hides(x, y) || amongOld(x, y) || roadNear(x, y) < 8) continue; if (put(t[5] ? 'setpiece.tree-pine' : rnd() < 0.7 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', x, y, 1.9, { keep: 4, level: 4 })) trees++; }
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
 objects.push(...flights);
+console.log(`${brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects)} pieces of brush where the open ground ends`);
 {
   const line = (lid, pts, w, what) => objects.push({ id: lid, kind: 'wear', name: what, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track) { line(`track-${q}-${k}`, part, 1.9, 'the track'); continue; } 

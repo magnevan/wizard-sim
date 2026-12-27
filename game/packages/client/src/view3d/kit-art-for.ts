@@ -25,6 +25,8 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // and the earth its worn paths show; without them it falls back to flat paint
   if (data.land) for (const t of ['', 'rock-']) textures.add(`land-${t}${data.land.split('-')[0]}`);
   if (data.floors.some((f) => f.mat === 'meadow')) for (const t of ['foliage-tufts', 'foliage-blossoms', 'weathered']) textures.add(t);
+  // open country (kit-ground.ts grCountry): the earth of its steps (kit-meadow-bank.ts) and its bridges' boards (kit-planks.ts)
+  if (data.instances.some((i) => i.p === 'ground.rut' && (i as { lawn?: number }).lawn && i.pts)) for (const t of ['bank-earth', 'deck-weathered']) textures.add(t);
   // a fight ground is drawn from the sand's tile, with tufts creeping in at its margins (kit-ground.ts groundArena)
   if (data.floors.some((f) => f.mat === 'arena')) for (const t of ['sand', 'foliage-tufts']) textures.add(t);
   // a quarry's ground and its cut faces are drawn from the sand's tile and the dressed stone's (kit-ground.ts groundQuarry, kit-cut.ts)

@@ -1749,9 +1749,9 @@ const LIP_DROP = 1.5, LIP_OUT = 0.3;
 let WEEDS: readonly { x: number; y: number; h: number; s: number; long: boolean }[] = [];
 /** Weeds in worn paving's joints (kit-stones.ts jointWeeds; h in metres, s the fan's width in u), grown by marginGrass. */
 export function setJointWeeds(list: readonly { x: number; y: number; h: number; s: number; long: boolean }[]) { WEEDS = list; }
-let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number }[] = [];
+let FEET: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number; free?: true }[] = [];
 /** The steps' feet (kit-steps.ts stepRuns: x, y in u, h the lower floor's height in metres, (nx, ny) the way out), grown by marginGrass where they meet a lawn. */
-export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number }[]) { FEET = list; }
+export function setStepFeet(list: readonly { x: number; y: number; h: number; nx: number; ny: number; s?: number; free?: true }[]) { FEET = list; }
 /** Raised grass fans along the margins of the last ground map (buildGround first), and the joint weeds; null where there are none. */
 /** u: how far a grass card's root keeps from a masonry foot (setMasonryFeet), so its blades don't rise out of the stone. */
 export const MASONRY_CLEAR = 0.2;
@@ -1915,12 +1915,12 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
-    if (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15 || F.R[q] > 0.35 || hash(jx * 2.1, jy * 1.3) < 0.15) continue;
-    if (vnoise(jx * 0.7, jy * 0.7) < (big ? 0.08 : 0.2)) continue;   // in runs with gaps, not a hedge
+    if ((!ft.free && (!F.lawn[q] || Math.abs(F.top[q] - ft.h) > 0.15)) || F.R[q] > (ft.free ? 0.85 : 0.35) || hash(jx * 2.1, jy * 1.3) < 0.15) continue;
+    if (!ft.free && vnoise(jx * 0.7, jy * 0.7) < (big ? 0.08 : 0.2)) continue;   // in runs with gaps, not a hedge
     const w = (0.6 + 0.35 * hash(jx + 3.3, jy)) * (ft.s ?? 1), h = w * (0.85 + 0.4 * hash(jx, jy + 6.6));
     const row = hash(jx + 5.5, jy) < 0.45 ? 2 : Math.floor(hash(jx + 7.0, jy) * 2);
     const sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
-    roots.push(jx, F.top[q] * UPM, jy);
+    roots.push(jx, (ft.free ? ft.h : F.top[q]) * UPM, jy);
     fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
   }
   // weeds in worn paving's joints: short fans and sparse tufts, a long clump in a missing stone's hole

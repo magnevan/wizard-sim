@@ -76,8 +76,8 @@ What a player changes in F2 (Concentration and rune regen, say) shows nowhere (#
 ## On a generated wide land
 
 It works there too, with these limits:
-- Players cut across the land and miss stops and added crews. How far along the road they are, and "u ahead", can be wrong and can jump (#998). Which fight has begun is a better sign of where they are.
-- Only spots 0 to 31 can be used, though more are listed (#999).
+- Players wander and cut across the land, so they can miss stops and added crews, or come back to where they were. The list gives how far off each stop and spot is from the nearest player as the crow flies, the nearest first, and how much they have walked, which is what the light goes by. Which fight has begun is the best sign of where they are.
+- A crew can wait anywhere out of the players' sight, also behind them. A land has up to 32 spots, spread over all its roads.
 - A new land starts with nothing tuned or added.
 
 ## Afterwards

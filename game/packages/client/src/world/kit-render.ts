@@ -171,7 +171,7 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   rooted?: boolean;
   /** false: no grime is laid round its foot (standsOnFloor): it stands in the sea, or its foot is broken rock that an outline round it would miss */
   grime?: boolean;
-  /** it stands clear of the ground on wheels or legs: its cast shadow is all the shade under it (view3d.ts setMood leaves it out of the contact shade, which would lay its whole outline there) */
+  /** it stands clear of the ground on wheels or legs, or its top is wide over a thin post (a signpost, a lantern on its arm): its cast shadow is all the shade under it (view3d.ts setMood leaves it out of the contact shade, which would lay its whole outline there with a hard edge) */
   raised?: boolean;
   /** a mill's water wheel, made in code (world/kit-wheel.ts) */
   wheel?: WheelSpec };

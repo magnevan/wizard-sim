@@ -14,7 +14,16 @@ topic: 3D view
 - For every land: the colour at a card's root is read in the vertex stage (`vMgG`), as [its light already was](2026-12-18-light-per-leaf-card.md). It is one value a tuft, and was worked out at every pixel. A tuft well out of the picture skips it, since its whole 24 u square is drawn.
 - The ground cache's table packs four tiles to a vector (`tileNo`), not two. WebGL2 promises a vertex shader only 256 vectors of uniforms, and the standing grass would have needed 272. It takes 214 now, and took 251 before.
 
-**Numbers.** Tufts within about 20 u of two road spots: 489 against 480 before, and 251 against 216. Over the whole land 61,961 against 56,253, and 58,294 against 49,089. `fromBare` takes about 65 ms at load for 3.8 million cells on one cloud core. Frame times on the laptop: see the pull request.
+**Numbers.** Tufts within about 20 u of two road spots: 489 against 480 before, and 251 against 216. Over the whole land 61,961 against 56,253, and 58,294 against 49,089. `fromBare` takes about 65 ms at load for 3.8 million cells on one cloud core.
+
+On the laptop (Radeon 780M, 1920 x 1080), median ms a frame, in the order run:
+
+| | Before | New | New | Before |
+|---|---|---|---|---|
+| Road in sun (`landb1600073` at -20,184) | 25.3 | 33.2 | 24.8 | 25.3 |
+| Road in shade (`landb1755313` at 294,225) | 21.1 | 21.5 | 21.5 | 21.9 |
+
+The 33.2 is put down to heat: the chip read 88 °C right after it, and the repeat gave 24.8. Otherwise the two are within 1 ms, with equal draw calls.
 
 **Traps.**
 - A tuft on trodden earth mustn't take the earth's colour: `mgLawn` reads the lawn a pace in from it. The dark tufts along the road in the trial came from that.

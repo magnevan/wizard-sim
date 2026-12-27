@@ -193,7 +193,7 @@ function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number
 }
 
 /** What makes a run's bank look grown and slipped: grass hanging over its brim, roots under it, stones and loose earth at its foot, into the tiles they lie in. */
-function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean, hung: boolean): void {
+function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean, hung: boolean, fallen?: Scree[]): void {
   const { roots: R, stones: S, fringe: G } = LOOSE;
   let next = R.every, fall = S.every, hang = 0, far = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -211,7 +211,9 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
       if (k > S.share * Math.max(0, noise(x * 0.27 + 63, y * 0.27) * 2.4 - 0.8)) continue;
       const c = hash(x, y), out = S.out[0] + (S.out[1] - S.out[0]) * c * c, size = (S.size[0] + (S.size[1] - S.size[0]) * hash(x * 3, y) ** 2) * Math.min(1, drop), to = tileAt(x, y).rubble, base = to.pos.length / 3;
       if (!open(x + a.ox * out, y + a.oy * out, h - drop)) continue;
-      const g = screeGeometry([{ x: x + a.ox * out, y: y + a.oy * out, h: h - drop, r: size, seed: c }], (m) => m * UPM), p = g.getAttribute('position'), tint = hash(x + 1, y + 2) < 0.45 ? TINT.stone : TINT.clod;
+      const st = { x: x + a.ox * out, y: y + a.oy * out, h: h - drop, r: size, seed: c }, clod = hash(x + 1, y + 2) >= (fallen ? 0.65 : 0.45);
+      if (fallen) { if (!clod) fallen.push(st); continue; }   // (clods of bare earth, beside painted stones, read as stones nobody had painted)
+      const g = screeGeometry([st], (m) => m * UPM), p = g.getAttribute('position'), tint = clod ? TINT.clod : TINT.stone;
       for (let q = 0; q < p.count; q++) { to.pos.push(p.getX(q), p.getY(q), p.getZ(q)); to.uv.push(...TINT.at); to.col.push(...tint); to.idx.push(base + q); }
       g.dispose();
     }
@@ -226,8 +228,8 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
   }
 }
 
-/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on; `hung`: with grass hanging over the brim. */
-export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true, hung = true): THREE.Mesh[] {
+/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on; `hung`: with grass hanging over the brim; `fallen` takes the stones at the foot instead of having them drawn in earth. */
+export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true, hung = true, fallen?: Scree[]): THREE.Mesh[] {
   const tiles = new Map<string, Tile>();
   for (const run of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
@@ -274,7 +276,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     }
   }
   const tileAt = (x: number, y: number) => { const key = `${Math.floor(x / BANK_LOW.tile)},${Math.floor(y / BANK_LOW.tile)}`, t = tiles.get(key) ?? tile(); tiles.set(key, t); return t; };
-  for (const run of runs) loosened(run, noise, tileAt, open, hung);
+  for (const run of runs) loosened(run, noise, tileAt, open, hung, fallen);
   const surface = (p: Part) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setIndex(p.idx); return g; };
   return [...tiles.values()].flatMap(({ grass, bare, rubble }) => {
     const from = bare.pos.length / 3;

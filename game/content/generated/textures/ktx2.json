@@ -163,5 +163,13 @@
   "rocks-chalk": {
     "mode": "etc1s",
     "src": "41353fa7494caac006e98beafc794f8368f3cf8d"
+  },
+  "rocks-river": {
+    "mode": "etc1s",
+    "src": "5c999c880d84ecc64d270c601321efa7cefa2875"
+  },
+  "river-gravel": {
+    "mode": "etc1s",
+    "src": "b75958ef494c667e60adc34fdd1ace2d855e9193"
   }
 }

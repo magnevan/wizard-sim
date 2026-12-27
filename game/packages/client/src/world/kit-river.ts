@@ -439,6 +439,13 @@ function walkShore(w: Rivers, ring: readonly Shore[]): Spot[][] {
   return runs.filter((r) => r[0].top !== null && r.length > 1);
 }
 
+const lumpAt = (p: Spot, c: number) => (c > 1 && c < 6 ? soft(p.x * 0.9 + c * 5, p.y * 0.9) - 0.5 : 0);
+/** Where the bank's cut runs through its `c`th point at a place on the shore (u); `room`: how far the water goes on from there. */
+function cutAt(p: Spot, low: number, room: number, c: number): [number, number, number] {
+  const [share, more, down] = CUT[c], lump = lumpAt(p, c), o = p.reach * share * (1 + 0.25 * lump) + Math.min(more, room), top = p.top! * UPM;
+  return [p.x + p.nx * o, top - (p.top! - low) * UPM * Math.max(0, down + (c < 5 ? 0.14 * lump : 0)) + (c ? 0 : 0.004), p.y + p.ny * o];
+}
+
 /** Every bank of one piece of water, as meshes in `mat` (the meadow's, which paints aSoil's earth), a tile of the map each. */
 export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, mat: THREE.Material): THREE.Mesh[] {
   const tiles = new Map<string, { pos: number[]; soil: number[]; idx: number[]; nor: number[] }>(), R = CUT.length + 1;
@@ -446,11 +453,11 @@ export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, m
     const k = `${Math.floor(run[i].x / TILE)},${Math.floor(run[i].y / TILE)}`, t = tiles.get(k) ?? { pos: [], soil: [], idx: [], nor: [] }; tiles.set(k, t);
     const base = t.pos.length / 3;
     for (const p of [run[i], run[i + 1]]) {
-      const top = p.top! * UPM, drop = (p.top! - low) * UPM, room = Math.max(0.1, halfAt(w, p.x, p.y) - p.reach), green = soft(p.x * 0.1 + 70, p.y * 0.1);
+      const top = p.top! * UPM, room = Math.max(0.1, halfAt(w, p.x, p.y) - p.reach), green = soft(p.x * 0.1 + 70, p.y * 0.1);
       t.pos.push(p.x - p.nx * LAP, top + 0.004, p.y - p.ny * LAP); t.soil.push(4); t.nor.push(0, 1, 0);
-      CUT.forEach(([share, more, down, soil], c) => {
-        const lump = c > 1 && c < 6 ? soft(p.x * 0.9 + c * 5, p.y * 0.9) - 0.5 : 0, o = p.reach * share * (1 + 0.25 * lump) + Math.min(more, room);
-        t.pos.push(p.x + p.nx * o, top - drop * Math.max(0, down + (c < 5 ? 0.14 * lump : 0)) + (c ? 0 : 0.004), p.y + p.ny * o);
+      CUT.forEach(([, , , soil], c) => {
+        const lump = lumpAt(p, c);
+        t.pos.push(...cutAt(p, low, room, c));
         // (here and there the grass runs right down to the water)
         t.soil.push(4 + (c > 4 ? soil : Math.max(0, soil + 0.9 * lump - 2.6 * Math.max(0, green - 0.42))));
         const lie = c < 2 ? 0.1 : c < 5 ? 0.55 : 0.3, l = Math.hypot(lie, 1); t.nor.push((p.nx * lie) / l, 1 / l, (p.ny * lie) / l);
@@ -466,15 +473,64 @@ export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, m
   });
 }
 
+/** Where along a shore its stones gather, 0 to 1. */
+const heapAt = (p: { x: number; y: number }) => soft(p.x * 0.13 + 11, p.y * 0.13 + 5);
+/** How thick the gravel lies on each point of the bank's CUT from the third on, and how wet it is there; and from which heaps on (HEAP) a shore has any. */
+const GRAVEL = [[0, 0], [0.75, 0], [1, 0.25], [1, 0.8], [0.9, 1], [0, 1]] as const, GRAVEL_TILE = 9, HEAP = [0.27, 0.5];
+let gravelMat: THREE.MeshStandardMaterial | null = null;
+/** The gravel bars: painted pebbles on the bank's own shape, a tile of the map each, thinning out a pebble at a time (alphaTest on the sheet's light and dark). `sheet` is textures/river-gravel.png. */
+export function riverGravel(w: Rivers, shores: readonly Shore[][], low: number, sheet: THREE.Texture | undefined): THREE.Mesh[] {
+  if (!sheet) return [];
+  if (!gravelMat) {
+    gravelMat = new THREE.MeshStandardMaterial({ map: sheet, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    gravelMat.customProgramCacheKey = () => 'river-gravel';   // (by default it goes by the text of the wrappers put on every material, and the earth steps were drawn with this shader)
+    gravelMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float gvL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); if (vColor.g < 1.0 - 1.15 * gvL) discard; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.52, 0.55), vColor.r);')
+        .replace('#include <color_fragment>', '');
+    };
+  }
+  const tiles = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] }>(), R = GRAVEL.length;
+  for (const ring of shores) if (ring.length) for (const run of walkShore(w, ring)) {
+    let along = 0;
+    // (the sheet is laid along the shore and down over the bank, by the way there: laid from above, its pebbles were drawn out down the slope)
+    const far = run.map((p, i) => (along += i ? Math.hypot(p.x - run[i - 1].x, p.y - run[i - 1].y) : hash(p.x, p.y) * GRAVEL_TILE));
+    const thick = run.map((p) => Math.min(1, Math.max(0, (heapAt(p) - HEAP[0]) / (HEAP[1] - HEAP[0]))));
+    for (let i = 0; i + 1 < run.length; i++) {
+      if (!thick[i] && !thick[i + 1]) continue;
+      const k = `${Math.floor(run[i].x / TILE)},${Math.floor(run[i].y / TILE)}`, t = tiles.get(k) ?? { pos: [], nor: [], uv: [], col: [], idx: [] }; tiles.set(k, t);
+      const base = t.pos.length / 3, a = run[i], b = run[i + 1], flip = (b.x - a.x) * a.ny - (b.y - a.y) * a.nx > 0;
+      for (const j of [i, i + 1]) {
+        const p = run[j], room = Math.max(0.1, halfAt(w, p.x, p.y) - p.reach);
+        let down = 0, was: number[] | null = null;
+        GRAVEL.forEach(([much, wet], c) => {
+          const [x, y, z] = cutAt(p, low, room, c + 2), l = Math.hypot(0.3, 1);
+          if (was) down += Math.hypot(x - was[0], y - was[1], z - was[2]);
+          was = [x, y, z];
+          t.pos.push(x, y + 0.012, z); t.nor.push((p.nx * 0.3) / l, 1 / l, (p.ny * 0.3) / l); t.uv.push(far[j] / GRAVEL_TILE, down / GRAVEL_TILE); t.col.push(wet, much * thick[j], 0);
+        });
+      }
+      for (let r = 0; r + 1 < R; r++) { const p = base + r, q = base + R + r; t.idx.push(...(flip ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1])); }
+    }
+  }
+  return [...tiles.values()].map((t) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(t.col, 3)); g.setIndex(t.idx);
+    const m = new THREE.Mesh(g, gravelMat!); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'gravel'; m.userData.noFade = true; m.raycast = () => undefined;
+    return m;
+  });
+}
+
 /** What lies along one water's shore: stones in loose heaps with bare stretches between, and tufts at the brim and down at the water. */
 export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): { stones: Scree[]; tufts: FootTuft[]; plants: WaterPlant[] } {
   const stones: Scree[] = [], tufts: FootTuft[] = [], plants: WaterPlant[] = [], bare = landName() === 'pass';   // (up on the pass only sedge and low reeds grow)
   for (const ring of shores) if (ring.length) for (const run of walkShore(w, ring)) for (const p of run) {
     // (clear of where a bridge or a fall ends the bank)
     const first = run[0], last = run[run.length - 1]; if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01 && [first, last].some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 0.9)) continue;
-    const a = hash(p.x, p.y), b = hash(p.y + 3.1, p.x), heap = soft(p.x * 0.13 + 11, p.y * 0.13 + 5), out = (o: number) => [p.x + p.nx * o, p.y + p.ny * o], wide = halfAt(w, p.x, p.y);
-    if (heap > 0.6 && a < 0.55) { const r = Math.max(0.16, Math.min(wide * 0.4, 0.25 + 1.05 * b * b)), [x, y] = out(p.reach * (0.7 + 0.7 * hash(p.x + 7, p.y))); stones.push({ x, y, h: low - 0.05 - 0.12 * r, r, seed: hash(p.x + 1.3, p.y + 9.1) }); }
-    else if (a < 0.05) { const [x, y] = out(p.reach + 0.2); stones.push({ x, y, h: low - 0.08, r: Math.max(0.16, Math.min(wide * 0.35, 0.2 + 0.4 * b)), seed: b }); }
+    const a = hash(p.x, p.y), b = hash(p.y + 3.1, p.x), heap = heapAt(p), out = (o: number) => [p.x + p.nx * o, p.y + p.ny * o], wide = halfAt(w, p.x, p.y);
+    const lay = (r: number, o: number, side: number, seed: number) => { const [x, y] = out(o); stones.push({ x: x - p.ny * side, y: y + p.nx * side, h: low - 0.05 - 0.12 * r, r, seed, wet: low }); };
+    if (heap > 0.6 && a < 0.55) lay(Math.max(0.16, Math.min(wide * 0.36, 0.25 + 0.8 * b * b)), p.reach * (0.7 + 0.7 * hash(p.x + 7, p.y)), 0, hash(p.x + 1.3, p.y + 9.1));
+    else if (a < 0.05) { const [x, y] = out(p.reach + 0.2); stones.push({ x, y, h: low - 0.08, r: Math.max(0.16, Math.min(wide * 0.35, 0.2 + 0.4 * b)), seed: b, wet: low }); }
+    // (small ones about them, thinning out along the shore, some of them out in the shallows; the pass and the chalk hills have no light stones to lay)
+    if (!landName()) for (let k = 0; k < 3; k++) if (hash(p.x + k * 5.3, p.y - k * 2.1) < 0.07 + Math.max(0, heap - 0.46) * 4) lay(Math.min(wide * 0.2, 0.13 + 0.27 * hash(p.y + k, p.x * 1.7) ** 2), p.reach * 0.6 + (0.4 + 1.1 * hash(p.x - k * 1.9, p.y * 2.3)) * Math.min(1, wide / 3), 1.2 * hash(p.y * 1.1, p.x + k * 3.7) - 0.6, hash(p.x + k, p.y + 4.4));
     const tuft = (o: number, down: number, s: number) => { const [x, y] = out(o); tufts.push({ x, y, h: p.top! - (p.top! - low) * down, nx: p.nx, ny: p.ny, s, own: true }); };
     if (hash(p.x * 3.1, p.y * 1.7) < 0.6) tuft(p.reach * 0.1, 0.04, 0.9 + 0.7 * b);
     if (hash(p.x * 1.9, p.y * 4.3) < 0.45) tuft(p.reach * (0.3 + 0.3 * b), 0.3 + 0.36 * b, 0.7 + 0.5 * a);

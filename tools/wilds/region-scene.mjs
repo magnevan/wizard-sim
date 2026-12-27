@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brush, grid } from './hem.mjs';
+import { behindBank, brush, grid } from './hem.mjs';
 import { lay } from './places.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
@@ -293,7 +293,7 @@ for (let k = 0; k < N; k++) {
 // the flat floor of a bridge, and the water beside it kept clear
 for (const d of decks) for (let k = 0; k < N; k++) { const u = Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y), v = Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x); if (u <= d.half * 2 + 8 && v <= 16) { level[k] = d.e.level[d.i]; if (v <= 4.1) walk[k] = 1; } }
 const lanes = hubs.flatMap((h) => h.own.ways.map((l) => evenly(l, 2)).map((l) => ({ h, l }))), fields = [];
-/** Ramps, on the roads and off them; and the closed ground beside one: 1 where its own side shows, 2 at its low end. */
+/** Ramps, on the roads and off them; and closed ground (hem.mjs): beside a ramp 1 where its own side shows, 2 at its low end; 3 behind a bank. */
 const flights = [], sided = new Uint8Array(N), strips = new Map();
 function flight(r, n, what) {
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2), road = !!r.e, strip = [];
@@ -328,6 +328,8 @@ for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 
   if (!ok) continue;
   climbsAt.push([x, y]); flight({ alongX, s: 1, x: snap(x + (alongX ? 0 : 0)), y: snap(y), from: level[k], to: level[k + d] }, n++, 'a way up the bank');
 }
+for (let k = 0; k < N; k++) if (roadD[k] > 6 && !inSpot(X(k), Y(k), 4) && behindBank({ walk, level, fields, W }, k)) sided[k] = 3;
+for (let k = 0; k < N; k++) if (sided[k] === 3) walk[k] = 0;
 // what the party can't get to is not open ground: from the start, over level ground and the ramps
 {
   const seen = new Uint8Array(N), first = edges.find((e) => e.a === start) ?? edges.find((e) => e.b === start), at0 = id(...cell(...first.pts.at(first.a === start ? 4 : -5))), stack = [at0], ramp = new Uint8Array(N);

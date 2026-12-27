@@ -14,7 +14,7 @@ function walk(dir) {
     if (SKIP.has(e.name)) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith('.md')) files.push(p);
+    else if (e.name.endsWith('.md') && p !== path.join(root, 'docs/decisions/index.md')) files.push(p);   // (the records' list, written on this machine and maybe old)
   }
 }
 walk(root);
@@ -67,7 +67,7 @@ for (const file of files) {
 }
 console.log(`${files.length} files, ${bad} broken links`);
 
-// The decision records, their index and the why: pointers in code (decisions.mjs; it fixes the index when run alone).
+// The decision records, and the why: pointers in code.
 const dec = check(root);
 for (const p of dec.problems) console.log(`DECISION ${p}`);
 console.log(`${dec.records} decision records, ${dec.pointers} why: pointers, ${dec.problems.length} problems`);

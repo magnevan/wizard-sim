@@ -63,7 +63,7 @@ From `game/`:
 - `node scripts/comments.mjs check`, then `node scripts/comments.mjs baseline` to lock in the lower counts. Commit the baseline with the slice.
 
 Also from `game/`, because the worktree guard refuses `cd`, so these take the repo root as `..`:
-- `node ../tools/docs-check/decisions.mjs ..`, to rebuild the index. Only needed when records changed.
+- `node ../tools/docs-check/decisions.mjs ..`, to check the records. Only needed when records changed.
 - `node ../tools/docs-check/check-links.mjs ..`: 0 broken links, 0 decision problems.
 
 The full `npm run check` runs once a batch of slices is done.

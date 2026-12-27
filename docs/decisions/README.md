@@ -654,6 +654,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-27 · [The live game master reads and sets the Tune panel's numbers](code/2026-12-27-game-master-turns-knobs.md)
 - 2026-12-26 · [The map of a generated land is drawn in the game, from the land](code/2026-12-26-a-land-draws-its-own-map.md)
 - 2026-12-26 · [Playing with a friend starts two copies, and the invite link points at the friend's](code/2026-12-26-play-with-a-friend.md)
 - 2026-12-26 · [A failed load reloads the page once, then asks the player](code/2026-12-26-reload-on-failed-load.md)

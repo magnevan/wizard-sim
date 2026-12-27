@@ -192,7 +192,7 @@ export class KitScene {
     const pieces = (kitJson as unknown as { pieces: Record<string, KitPiece> }).pieces;
     setKitPieces(pieces);
     told.detail('the scene\'s data');
-    const stones = loadStones(name);
+    const stones = isLand(name) ? fetchLand(name).then((l) => loadStones(name, false, l.stones)) : loadStones(name);
     const data = nearOnly(await sceneData(name), opt('kitnear'));
     if (art) {
       const all = optOn('kitall');

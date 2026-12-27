@@ -365,7 +365,7 @@ export const composeDowned = (): Plan => many('downed', 0.1, ['y-lose', 0.5, 1.5
 
 /** A wizard's steps on ground that isn't stone. why: design/2026-12-26-steps-by-the-ground */
 const STEPS: Readonly<Record<Exclude<Underfoot, 'stone'>, Takes>> = {
-  grass: ['foot-grass', 8, 0.18], dirt: ['foot-dirt', 8, 0.15], leaves: ['foot-leaves', 8, 0.16], snow: ['foot-snow', 8, 0.16], water: ['foot-water', 6, 0.17],
+  grass: ['foot-grass', 8, 0.18], dirt: ['foot-dirt', 8, 0.15], leaves: ['foot-leaves', 8, 0.16], snow: ['foot-snow', 8, 0.16], water: ['foot-water', 6, 0.17], planks: ['foot-planks', 8, 0.15],
 };
 export const composeFootstep = (rand: Rand = Math.random, by: EnemyKind | null = null, on: Underfoot = 'stone'): Plan => {
   const step = voiceOf(by)?.step;
@@ -393,6 +393,13 @@ export const composeBellsSet = (rand: Rand = Math.random): Plan => said('trap:be
 export const composeBellsRing = (rand: Rand = Math.random): Plan => said('trap:bells-ring', ['trap-bells-ring', 3, 0.42], rand);
 export const composeSnareSet = (rand: Rand = Math.random): Plan => said('trap:snare-set', ['trap-snare-set', 2, 0.26], rand);
 export const composeSnareSnap = (rand: Rand = Math.random): Plan => said('trap:snare-snap', ['trap-snare-snap', 2, 0.44], rand);
+/** One thing out in the quiet land (land-life.ts), under your own steps. */
+const LAND_SOUNDS = {
+  songbird: ['land-songbird', 8, 0.08], insect: ['land-insect', 3, 0.08], woodpecker: ['land-woodpecker', 3, 0.13], pigeon: ['land-pigeon', 2, 0.05], jay: ['land-jay', 1, 0.07],
+  bough: ['land-bough', 3, 0.07], leaves: ['land-leaves', 4, 0.08], owl: ['land-owl', 4, 0.04], cricket: ['land-cricket', 4, 0.05], fox: ['land-fox', 1, 0.05],
+} as const satisfies Record<string, Takes>;
+export type LandSound = keyof typeof LAND_SOUNDS;
+export const composeLand = (what: LandSound, rand: Rand = Math.random): Plan => said(`land:${what}`, LAND_SOUNDS[what], rand);
 export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
 export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
 export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);
@@ -404,7 +411,7 @@ export const composeDrumBeat = (rand: Rand = Math.random): Plan => said('drum:be
 export const composeDrumBreak = (rand: Rand = Math.random): Plan => said('drum:break', ['drum-break', 2, 0.55], rand);
 export const composePotBurst = (rand: Rand = Math.random): Plan => said('pot:burst', ['pot-burst', 4, 0.64], rand, 0.03);
 export const composeReload = (rand: Rand = Math.random): Plan => said('ballista:reload', ['ballista-reload', 2, 0.31], rand);
-export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 2, 0.75], rand);
+export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 4, 0.75], rand);
 export const composeWheelBlock = (rand: Rand = Math.random): Plan => said('wheel:block', ['wheel-block', 4, 0.44], rand);
 export const composeSting = (rand: Rand = Math.random): Plan => said('bees:sting', ['bees-sting', 3, 0.47], rand);
 export const composeBeesGone = (rand: Rand = Math.random): Plan => said('bees:gone', ['bees-die', 2, 0.2], rand);

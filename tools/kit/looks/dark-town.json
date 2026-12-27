@@ -8,7 +8,7 @@
  "roof": {
   "cover": "shingles", "pitch": 56, "eave": 0.6, "verge": 0.7, "thick": 0.18, "row": 0.74, "width": [0.4, 0.85], "deep": 0.14, "droop": 0.14,
   "tints": ["#54554c", "#4a4c44", "#606157", "#51504a"], "under": "#302923", "sag": 0.035,
-  "moss": { "share": 0.33, "tints": ["#4d5c33", "#57643a"] }, "ridge": "log"
+  "moss": { "share": 0.33, "tints": ["#5f6243", "#676848"] }, "ridge": "log"
  },
  "openings": { "casing": 0.2, "tints": ["#4a4640", "#413d38"], "window": "square", "shutters": "shut", "shutterTints": ["#3c342c", "#332c26"], "lit": 0.15, "door": ["#3b332b", "#322b25", "#453c32"] },
  "chimney": { "size": [0.45, 0.3], "proud": 0.08, "tints": ["#64666a", "#54565a"] },

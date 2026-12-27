@@ -28,6 +28,7 @@ import {
 } from './recipes';
 import type { Underfoot } from '../world/kit-ground';
 import { CampSounds } from './camp-sounds';
+import { LandLife } from './land-life';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
@@ -92,6 +93,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   // the big things of the opening's second half: a hammer's blow, a bolt, a wagon's crash
   piece: { gap: 0, max: 4, len: 1.2, prio: 8 },
   heal: { gap: 0.12, max: 2, len: 0.5, prio: 3 },
+  // one thing out in the quiet land, gone as soon as anything else needs the room
+  land: { gap: 0.5, max: 2, len: 2, prio: 1 },
   foot: { gap: 0.09, max: 3, len: 0.15, prio: 1 },
 };
 
@@ -247,6 +250,7 @@ export class SoundDirector {
   private cries: Cries;
   private jobs: JobSounds;
   private camp: CampSounds;
+  private land: LandLife;
   private weary = new Weary();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
@@ -271,7 +275,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -289,7 +293,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -578,6 +582,7 @@ export class SoundDirector {
   private watchPieces(w: World): void {
     for (const { x, y, make, group = 'piece' } of this.jobs.step(w)) this.ask(group, x, y, make, 1, false, 'job');
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
+    for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
       if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);
       const yours = aimed !== undefined && this.isMine(aimed);
@@ -743,7 +748,7 @@ export class SoundDirector {
       this.sink.stop(id);
       const t = this.tails.get(id), plan = t && !still ? t.plan() : null;
       this.tails.delete(id);
-      if (t && plan && (!this.hearPlan || this.hearPlan(plan))) { this.sink.play(plan, placeAt(t.x, t.y), 1, this.loopTier(id)); this.onPlan?.(plan.name, false); }
+      if (t && plan && (!this.hearPlan || this.hearPlan(plan))) { this.sink.play(vary(plan, this.rand), placeAt(t.x, t.y), 1, this.loopTier(id)); this.onPlan?.(plan.name, false); }
       this.onPlan?.('', true, id);
     }
     for (const { id, want: q } of d.start) {

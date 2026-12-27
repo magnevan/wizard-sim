@@ -4,7 +4,7 @@
  * what can be checked without ears; `npm run check:sound` renders the real thing offline in Chrome.
  */
 import { describe, expect, test } from 'vitest';
-import { composeDrumBeat, composeDrumBreak, composePotBurst, composeReload, composeBoltLands, composeWheelBlock, composeSting, composeBeesGone, composeBees, composeCampMade, composeFireLit, composeFireOut, composeCampFire, composeSit, composeRise, composeCook, composeBellsSet, composeBellsRing, composeSnareSet, composeSnareSnap, composeTrapTaken, composeCoins, composeBuy, composeHorse, composeWagonCreaks } from '../src/audio/recipes';
+import { composeDrumBeat, composeLand, composeDrumBreak, composePotBurst, composeReload, composeBoltLands, composeWheelBlock, composeSting, composeBeesGone, composeBees, composeCampMade, composeFireLit, composeFireOut, composeCampFire, composeSit, composeRise, composeCook, composeBellsSet, composeBellsRing, composeSnareSet, composeSnareSnap, composeTrapTaken, composeCoins, composeBuy, composeHorse, composeWagonCreaks } from '../src/audio/recipes';
 import { ELEMENTS, ELEMENT_NAMES, ENEMY_KINDS, INTERACTIONS, SHAPE_NAMES, UI_SOUNDS, WEAPON_MOVES, clipsOf, composeCharge, composeArrow, composeVineBreak, composeVineHit, composeAuraLoop, composeCaster, composeCry, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneBurst, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeDeath, composeDismiss, composeDowned, composeBench, composeDry, composeElement, composeFlight, composeFootstep, composeHit, composeImpact, composeMissileLand, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeCheer, composeCheerAfter, composeEvening, composeFloeGrind, composeFloeSinks, composeRoadOpens, composeRockBreak, composeShape, composeSpell, composeStop, composeSpring, composeSteamCloud, composeStrike, composeSustain, composeTelegraph, composeUi, composeBurning, composeFloorFire, composeSparkField, composeBlink, composeBlocked, composeChargeFull, composeHeal, composeHorn, composeStinger, composeBindingBack, composeSigilBlocked, composeShieldBlocked, composeConcLow, composeDispel, composeCoatSpent, composeChargeBurst, composeBoil, composeHammerRise, composeHammerBlow, composeBoltWarning, composeBolt, composeCrystalWild, composeCrystalFalter, composeWagonHeave, composeWagonRoll, composeWagonCrash, composeRingGrind, composeRingLand, composePortalRip, composePortalSnap, composeLetterLift, composeLetterOpen, composeLanternHome, runesOf, shapeOf, type ElementName, type Plan, type SpellSound } from '../src/audio/recipes';
 import { CRIES } from '../src/audio/enemy-voices';
 import { LIFE_STUDIES, lifeStudy } from '../src/audio/life-studies';
@@ -187,7 +187,7 @@ describe('synth', () => {
 });
 
 /** The goblins with a job, the camp, the merchant and the coins. */
-const ROAD: readonly ((r: () => number) => Plan)[] = [composeDrumBeat, composeDrumBreak, composePotBurst, composeReload, composeBoltLands, composeWheelBlock, composeSting, composeBeesGone, composeBees, composeCampMade, composeFireLit, composeFireOut, composeCampFire, composeSit, composeRise, composeCook, composeBellsSet, composeBellsRing, composeSnareSet, composeSnareSnap, composeTrapTaken, composeCoins, composeBuy, composeHorse, composeWagonCreaks];
+const ROAD: readonly ((r: () => number) => Plan)[] = [...(['songbird', 'insect', 'woodpecker', 'pigeon', 'jay', 'bough', 'leaves', 'owl', 'cricket', 'fox'] as const).map((what) => (r: () => number) => composeLand(what, r)), composeDrumBeat, composeDrumBreak, composePotBurst, composeReload, composeBoltLands, composeWheelBlock, composeSting, composeBeesGone, composeBees, composeCampMade, composeFireLit, composeFireOut, composeCampFire, composeSit, composeRise, composeCook, composeBellsSet, composeBellsRing, composeSnareSet, composeSnareSnap, composeTrapTaken, composeCoins, composeBuy, composeHorse, composeWagonCreaks];
 /** Every plan any recipe can make: to hold them to the clips that exist. */
 function everyPlan(): Plan[] {
   const out: Plan[] = [], r = seeded(1);
@@ -213,7 +213,7 @@ function everyPlan(): Plan[] {
     out.push(composeCrystalFlash(), composeRingClang(1), composeRingClang(2), composeRingClang(3, true), composeGateOpen(), composeDoorsShut(), composeWave(r), composeLampOut(r), composeSoldiers(), composePaneHit(r), composePaneBurst(), composePaneUp(), composeFloeGrind(), composeFloeSinks(), composeRoadOpens(), composeEvening(r), composeCheer(), composeCheerAfter(), composeRainStop());
     for (const el of ['fire', 'cold', 'life', 'shield'] as const) out.push(composeCaster(el));
     for (const make of ROAD) out.push(make(r));
-    for (const on of ['grass', 'dirt', 'leaves', 'snow', 'water'] as const) out.push(composeFootstep(r, null, on));
+    for (const on of ['grass', 'dirt', 'leaves', 'snow', 'water', 'planks'] as const) out.push(composeFootstep(r, null, on));
     for (const who of ['goblin', 'brute'] as const) for (let n = 0; n < CRIES[who].gains.length; n++) out.push(composeCry(who, n, 1, 0));
   }
   return out;
@@ -317,6 +317,13 @@ describe('recipes', () => {
       expect(sink.started.some(id => id.startsWith('chan:'))).toBe(true);
       expect(sink.plays.flatMap(clipsOf).filter(id => id.startsWith('y-arc-hop-')).length).toBeGreaterThan(1);
     }
+  });
+
+  test('the end of a held spell is varied and evened like any other sound', () => {
+    const { sink } = online('fire,fire/force', 400);
+    const ends = sink.plays.flatMap((p) => p.layers).filter((l) => l.clip.startsWith('sp-fire-spray-stop-'));
+    expect(ends.length).toBeGreaterThan(0);
+    for (const l of ends) expect(l.lowpass).toBeGreaterThan(0);
   });
 
   test('a sword is drawn, swung and lands with no rune bell in it', () => {
@@ -495,7 +502,7 @@ describe('recipes', () => {
   test('a kit takes over only while it is in use, and only the spells its element leads', () => {
     const flame: SpellSound = { els: { fire: 3 }, shape: 'spray', lead: 'fire' }, wet: SpellSound = { els: { water: 3 }, shape: 'spray', lead: 'water' };
     const before = composeSustain(flame).name;
-    expect(clipsOf(composeStop(flame)!)).toEqual(['sp-fire-spray-stop']);
+    expect(clipsOf(composeStop(flame)!)).toEqual([expect.stringMatching(/^sp-fire-spray-stop-\d$/)]);
     useKit('fire', FIRE_KIT);
     try {
       expect(composeSustain(flame).layers.map((l) => l.clip)).toEqual(['fire-jet', 'fire-jet-sub']);
@@ -507,7 +514,7 @@ describe('recipes', () => {
       for (const p of [composeCharge('fire'), composeFlight('fire'), composeFloorFire(), composeBurning()]) expect(p.name).toMatch(/^kit:/);
       expect(composeHit('fire', 5, seeded(1), false).layers.every((l) => l.clip.startsWith('fire-puff'))).toBe(true);
       expect(composeImpact('fire', 1).name).toBe('kit:land');
-      expect(clipsOf(composeStop(wet)!)).toEqual(['sp-water-spray-stop']);
+      expect(clipsOf(composeStop(wet)!)).toEqual([expect.stringMatching(/^sp-water-spray-stop-\d$/)]);
       expect(composeSustain(wet).name).not.toMatch(/^kit/);
     } finally { useKit('fire', null); }
     expect(composeSustain(flame).name).toBe(before);
@@ -610,8 +617,8 @@ describe('recipes', () => {
   });
   test('the stream of ice plays its recording, and a weapon\'s burst of Ice does not', () => {
     const ice = (form: string) => clipsOf(composeSpell({ els: { ice: 1 }, shape: 'force', form }, seeded(2)));
-    expect(ice('stream')).toEqual(['sp-ice-beam-start']);
-    expect(ice('imbue')).not.toContain('sp-ice-beam-start');
+    expect(ice('stream')).toEqual([expect.stringMatching(/^sp-ice-beam-start-\d$/)]);
+    expect(ice('imbue').filter(c => c.startsWith('sp-ice-beam-start'))).toEqual([]);
   });
   test('a recorded spell keeps its other elements under it, and its runes make it louder and lower', () => {
     const r = seeded(2), mixed = composeSpell({ els: { fire: 1, water: 1, life: 1 }, shape: 'nova', lead: 'fire' }, r).layers;

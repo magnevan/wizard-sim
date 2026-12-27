@@ -1,5 +1,5 @@
 /**
- * The report box: F8, and F9 on a build with no pins (lazy-panels.ts ReportSlot), or the Esc menu's "Report a problem".
+ * The report box: F8, and F9 where there are no pins (a build, or a generated land; lazy-panels.ts ReportSlot), or the Esc menu's "Report a problem".
  * A box opens over the game with the frame as it was; the player writes a line and Enter closes it and sends the line
  * with the match log (report-send.ts) while play goes on (report-outbox.ts); they can read what goes first and leave
  * the picture out. "Save a copy" keeps the same file; "GitHub

@@ -1,0 +1,7 @@
+Generate one image with your image tool and save it as chalk-face.png in the current folder. Reply with only the file name.
+
+The attached picture shows the painted look of the game this is for: a stylised, hand-painted storybook 3D game. Match how it paints material, not its scene or its colours where the text below says otherwise.
+
+A bare chalk cliff seen straight on: soft off-white chalk in rough, broken horizontal beds, with chipped angular patches, fine cracks and faint cream and pale grey stains, and two or three thin broken seams of dark grey flint nodules running from left to right.
+
+It is a texture for a game surface: it fills the whole picture from edge to edge, lit flat and evenly, with only the soft shade that belongs to small bumps and cracks. No sun side, no cast shadow, no vignette, no perspective, no text, no frame, no objects lying on it that the text doesn't name. Keep contrast even across the picture so no single spot stands out when it repeats. Square. It repeats without a seam both sideways and up and down.

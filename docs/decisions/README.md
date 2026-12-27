@@ -133,6 +133,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-27 · [Archers stand apart](design/2026-12-27-archers-stand-apart.md)
+- 2026-12-27 · [Every ordinary group has somebody who stops a runner](design/2026-12-27-enemies-that-stop-a-runner.md)
 - 2026-12-26 · [The bolt carrier's bow turns on its post, and past that he heaves the barrow round](design/2026-12-26-ballista-on-a-post.md)
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
@@ -277,6 +279,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A spell's aim mark is made of the element that is coming](design/2026-12-26-aim-marks-are-the-element.md)
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
 - 2026-12-26 · [The Healing palm flows, the Healing spray shades its floor, and Opening has no orb](design/2026-12-26-healing-shade-and-no-orb.md)
+- 2026-12-26 · [In open country the flat grass is painted with the standing grass](design/2026-12-26-painted-grass-like-standing-grass.md)
 - 2026-12-25 · [The goblins fight with scrap and the academy's people with proper gear](design/2026-12-25-eight-new-weapons.md)
 - 2026-12-25 · [Water, Lightning, Cold, Earth and Life get new power sources, judged moving](design/2026-12-25-five-sources-in-motion.md)
 - 2026-12-25 · [The game has one art direction page, and power sources are "held, never touched"](design/2026-12-25-one-art-direction.md)
@@ -461,6 +464,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land's low steps are grassy banks, drawn only](code/2026-12-26-grassy-banks.md)
 - 2026-12-26 · [The ground answers a rooted model by its own outline](code/2026-12-26-ground-answers-the-roots.md)
 - 2026-12-26 · [Six natural floors share one ground shader](code/2026-12-26-natural-floors-share.md)
+- 2026-12-26 · [Open country's painted and standing grass share one tuft, and a card's colour is worked out at its corners](code/2026-12-26-one-grass-standing-and-painted.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
 - 2026-12-26 · [A shade is smoke shaped by a hidden goblin's bones](code/2026-12-26-shades-of-smoke.md)
 - 2026-12-26 · [What goes off away from its caster gets its own box of air, two for each caster and element](code/2026-12-26-splashes-on-the-fluid.md)

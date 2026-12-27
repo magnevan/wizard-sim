@@ -23,7 +23,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   for (const f of data.floors) if (f.mat in STONE_STYLES) { textures.add(STONE_STYLES[f.mat].ground); if (STONE_STYLES[f.mat].fray) textures.add(STONE_STYLES[f.mat].fray!); }   // a style of old paving's gaps (stone-styles.ts)   // weathered paving frays out into the lawn's texture (kit-stones.ts)
   // a meadow is natural ground (kit-ground.ts): its painted tufts (and the margin grass made of them), its wild flowers
   // and the earth its worn paths show; without them it falls back to flat paint
-  if (data.land) textures.add(`land-${data.land.split('-')[0]}`);
+  if (data.land) for (const t of ['', 'rock-']) textures.add(`land-${t}${data.land.split('-')[0]}`);
   if (data.floors.some((f) => f.mat === 'meadow')) for (const t of ['foliage-tufts', 'foliage-blossoms', 'weathered']) textures.add(t);
   // open country (kit-ground.ts grCountry): the earth of its steps (kit-meadow-bank.ts) and its bridges' boards (kit-planks.ts)
   if (data.instances.some((i) => i.p === 'ground.rut' && (i as { lawn?: number }).lawn && i.pts)) for (const t of ['bank-earth', 'deck-weathered']) textures.add(t);

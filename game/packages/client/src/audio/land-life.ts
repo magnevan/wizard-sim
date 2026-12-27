@@ -22,12 +22,17 @@ export const LAND = {
   dark: [HOUR.sunrise - 0.4, HOUR.dusk - 0.4],
 } as const;
 
+/** A country with sounds of its own, over what its ground gives. */
+export type Country = 'old wood' | 'pass';
 /** What may be heard, and how often against the others. */
-const HEARD: Record<'meadow' | 'wood' | 'snow' | 'night', readonly (readonly [LandSound, number])[]> = {
+const HEARD: Record<'meadow' | 'wood' | 'old' | 'snow' | 'night' | 'oldNight' | 'pass', readonly (readonly [LandSound, number])[]> = {
   meadow: [['songbird', 6], ['insect', 2], ['leaves', 1]],
   wood: [['songbird', 3], ['leaves', 3], ['woodpecker', 2], ['pigeon', 1.5], ['bough', 1.5], ['jay', 1]],
+  old: [['oldTrunk', 3], ['oldDrop', 4], ['woodpecker', 1], ['pigeon', 2], ['oldSmall', 1.5], ['leaves', 1]],
   snow: [['bough', 2], ['jay', 1], ['songbird', 1]],
   night: [['cricket', 4], ['owl', 3], ['leaves', 2], ['fox', 0.5]],
+  pass: [['passStone', 5], ['passGust', 3], ['passBird', 1.5]],
+  oldNight: [['oldTrunk', 3], ['oldDrop', 3], ['oldBird', 3], ['oldSmall', 1.5]],
 };
 
 export class LandLife {
@@ -38,8 +43,8 @@ export class LandLife {
 
   reset(): void { this.wait = 3; this.last = null; }
 
-  /** After each shown step, `dt` s after the last one. `me`: the seat it is heard by, or -1; `ground`: what lies at a place. */
-  step(w: World, dt: number, me: number, ground: ((x: number, y: number) => Underfoot) | null): Beat[] {
+  /** After each shown step, `dt` s after the last one. `me`: the seat it is heard by, or -1; `ground`: what lies at a place; `country`: whether it is in one with sounds of its own. */
+  step(w: World, dt: number, me: number, ground: ((x: number, y: number) => Underfoot) | null, country: ((x: number, y: number) => Country | undefined) | null = null): Beat[] {
     if (!w.trip || me < 0 || !ground) return [];
     const b = w.bodies, x = b.x[me], y = b.y[me];
     for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && Math.hypot(b.x[i] - x, b.y[i] - y) < LAND.hush) { this.wait = Math.max(this.wait, LAND.after); return []; }
@@ -49,7 +54,8 @@ export class LandLife {
     const lies = ground(at.x, at.y), h = dayHour(w) ?? HOUR.gold, dark = h < LAND.dark[0] || h >= LAND.dark[1];
     // (nothing sings out on the water, a town's paving or past the edge of the land: soon another try, elsewhere)
     if (lies === 'water' || lies === 'stone' || lies === 'planks') { this.wait = LAND.retry; return []; }
-    const what = this.last = this.pick(HEARD[dark ? 'night' : lies === 'leaves' ? 'wood' : lies === 'snow' ? 'snow' : 'meadow']);
+    const where = country?.(at.x, at.y);
+    const what = this.last = this.pick(HEARD[where === 'pass' ? 'pass' : where ? (dark ? 'oldNight' : 'old') : dark ? 'night' : lies === 'leaves' ? 'wood' : lies === 'snow' ? 'snow' : 'meadow']);
     return [{ ...at, make: () => composeLand(what, this.rand) }];
   }
 

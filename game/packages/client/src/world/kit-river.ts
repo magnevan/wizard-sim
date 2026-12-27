@@ -110,6 +110,15 @@ function settle(x: Float64Array, source: Float64Array, next: Int32Array, through
   }
 }
 
+let drawn: Rivers | null = null;
+/** Says which water the scene just built has, for `currentAt`; null where none runs. */
+export const setCurrent = (runs: Rivers | null): void => { drawn = runs; };
+/** How fast the water of the scene last built runs at scene point (x, z): 1 is a river's plain current, 0 where there is none. */
+export function currentAt(x: number, z: number): number {
+  const i = Math.floor(x), j = Math.floor(z);
+  return drawn && i >= 0 && j >= 0 && i < drawn.nx && j < drawn.ny && drawn.body[j * drawn.nx + i] ? drawn.speed[j * (drawn.nx + 1) + i] : 0;
+}
+
 /** Where the water of a scene runs, and how wide it is. */
 export function riverSystem(floors: readonly RiverFloor[], size: readonly number[], lawn: (mat: string) => boolean): Rivers {
   const nx = Math.ceil(size[0]), ny = Math.ceil(size[1]), N = nx * ny, body = new Int16Array(N);

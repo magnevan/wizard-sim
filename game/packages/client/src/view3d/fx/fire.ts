@@ -240,7 +240,7 @@ export class FireSpray {
       add('embers', EMBER, LOOK_EMBER, (n) => 14 + 4 * n, RATE.emberLife, 13, (h) => Math.max(0, (h - 0.5) * 2));
     }
     if (cold || element === 'fire') add('drift', DRIFT, cold ? LOOK_FLAKE_COLD : LOOK_DRIFT, RATE.drift, RATE.driftLife, 9);
-    this.fan = new GroundDecal({ look: FAN, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb, uHeat: this.U.uHeat } });
+    this.fan = new GroundDecal({ look: FAN, step: 1, uniforms: { ...this.F, uHalf: this.U.uHalf, uRange: this.U.uRange, uRb: this.U.uRb, uHeat: this.U.uHeat } });
     this.fan.mesh.name = `${P}.fan`;
     this.group.add(this.fan.mesh);
   }
@@ -294,7 +294,7 @@ export class FireSpray {
     // the light on the floor runs out with the flames (full length in about 0.45 s), not ahead of them
     const grown = Math.min(1, (t - r.t0) / 0.45);
     this.F.uFan.value.set(now.x, now.z, now.ang, NOZZLE.forward + (now.reach - NOZZLE.forward) * grown); this.F.uFanOn.value = on * (0.75 + 0.07 * n); this.F.uClock.value = t;
-    this.fan.heightAt = () => groundY;
+    this.fan.off = groundY;
     this.fan.cover({ x0: now.x - now.reach - 3, z0: now.z - now.reach - 3, x1: now.x + now.reach + 3, z1: now.z + now.reach + 3 });
     // light: the staff's flare and the stream, brighter with more runes, only while it's running
     if (lights && t <= r.end && this.element !== 'water' && this.element !== 'life') {

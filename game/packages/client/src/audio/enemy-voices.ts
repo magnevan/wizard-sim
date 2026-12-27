@@ -28,6 +28,7 @@ export const VOICES = {
   skeleton: { ...BONES, windup: ['skeleton-windup', 4, 0.15], swing: ['skeleton-swing', 3, 0.08] },
   necromancer: { ...BONES, windup: ['necromancer-windup', 4, 0.37], swing: ['necromancer-loose', 2, 0.2] },
   deadKnight: { windup: ['knight-windup', 3, 0.45], swing: ['knight-swing', 2, 0.32], hit: ['knight-hit', 2, 0.51], die: ['knight-die', 2, 0.55], step: ['knight-step', 4, 0.21] },
+  shade: { windup: ['shade-windup', 5, 0.28], swing: ['shade-swing', 4, 0.36], hit: ['shade-hit', 4, 0.4], die: ['shade-die', 5, 0.29] },
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },
   firepot: { ...GOBLIN, windup: ['pot-windup', 3, 0.37], swing: ['pot-throw', 3, 0.18] },

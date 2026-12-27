@@ -10,3 +10,7 @@ export function reliefAt(x: number, z: number): number {
   const u = fx - i, v = fy - j, q = j * R.nx + i, h = R.h;
   return (h[q] * (1 - u) + h[q + 1] * u) * (1 - v) + (h[q + R.nx] * (1 - u) + h[q + R.nx + 1] * u) * v;
 }
+/** u: how far a floor's drawn sheet may miss the ground's true height, out in the meadow (relief.ts). */
+export const SLACK = 0.18;
+/** How far (u) something laid on the drawn ground at (x, z) is held off it so that the two never cross: nothing where it lies level round about (paving, a building's foot). why: code/2026-12-27-foot-shade-on-bent-ground */
+export const clearOf = (x: number, z: number): number => (R ? SLACK * Math.min(1, 20 * Math.max(Math.abs(reliefAt(x, z)), Math.abs(reliefAt(x + 1, z)), Math.abs(reliefAt(x - 1, z)), Math.abs(reliefAt(x, z + 1)), Math.abs(reliefAt(x, z - 1)))) : 0);

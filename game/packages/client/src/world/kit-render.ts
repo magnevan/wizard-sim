@@ -821,8 +821,7 @@ const spinQ = new THREE.Quaternion();
 export function spinKit(t: number) {
   TP_TIME.value = t;   // and flowing textures (water) drift
   flowInlays(t);       // and the fields in an inlay's channels
-  if (optOn('still')) t = 30;
-  advanceWeather(t); FOLIAGE_TIME.value = WIND_TIME.value;   // and the wind in the plants, and the clouds (weather.ts)
+  advanceWeather(optOn('still') ? 30 : t); FOLIAGE_TIME.value = WIND_TIME.value;   // and the wind in the plants, and the clouds (weather.ts)
   stepGlyphs(t);            // and the glyph paths' pulse and brightness
   stepOvergrowth(t);        // and overgrowth being cut back (or growing again)
   const dt = t - spunAt; spunAt = t;

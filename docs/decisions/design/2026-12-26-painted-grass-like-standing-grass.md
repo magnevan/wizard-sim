@@ -9,7 +9,7 @@ topic: Visuals and deaths
 
 **Why.** On the road trial the user wrote: "The boundary between the grass that actually sticks up, and the flat grass is very obvious" (2026-12-26). Of five looks shown side by side the user picked this one. Then: "I suspect it'll be a perf drag though", so there is no more standing grass than before: the camera never turns, and a tuft painted on the ground looks nearly like one that stands.
 
-**What it costs.** The painted meadow no longer moves in the wind blade by blade; only its golden sheen does, as before. Close to the camera the paint is flat.
+**What it costs.** The long, brushed blades of the old lawn are gone, and up close the paint is flat.
 
 **Rejected** (pictures shown to the user).
 - Standing grass that only sinks gradually into the old lawn: the two still looked like different plants.

@@ -959,7 +959,7 @@ vec2 grBomb(vec2 p, float cell, float row0, float rows, float size, float dens, 
 }
 // Open country's grass (grCountry): one rule for the tufts that stand (marginGrass) and those painted on the ground, so
 // no line shows where one ends. why: code/2026-12-26-one-grass-standing-and-painted
-${TUFT_GLSL}// how tall the grass stands at p, 0 cropped to 1 rank: tallAt below is the same sum (a hash without sin, so both agree)
+${TUFT_GLSL}// how tall the grass stands at p, 0 cropped to 1 rank: tallAt below is the same sum (a hash without sin, so the two agree all but everywhere)
 float tfH(vec2 q) { vec3 a = fract(vec3(q.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 float tfN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(tfH(i), tfH(i + vec2(1.0, 0.0)), f.x), mix(tfH(i + vec2(0.0, 1.0)), tfH(i + vec2(1.0, 1.0)), f.x), f.y); }
 float tfTall(vec2 p) { return smoothstep(0.38, 0.72, tfN(p * 0.16 + 31.0) * 0.7 + tfN(p * 0.43 + 11.0) * 0.3); }
@@ -967,7 +967,7 @@ float tfTall(vec2 p) { return smoothstep(0.38, 0.72, tfN(p * 0.16 + 31.0) * 0.7 
 vec2 grFans(vec2 p, float dens, vec3 pu) {
   const float C = 0.44; vec2 i = floor(p / C), acc = vec2(0.55, 0.0);
   if (dens <= 0.0) return acc;
-  for (int dy = -1; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) {
+  for (int dy = 0; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) {
     vec2 c = i + vec2(float(dx), float(dy)); if (lwH(c + 9.1) > dens) continue;
     vec2 foot = (c + 0.1 + 0.8 * lwH2(c + 1.0)) * C; float tl = tfTall(foot);
     float w = mix(0.5, 0.85, tl) * (0.8 + 0.4 * lwH(c + 4.4)), h = w * (0.7 + 0.3 * lwH(c + 5.9));
@@ -1602,11 +1602,16 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade;
       // the lawn's colour at a root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
       // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
+      // how trodden or bare the earth is at p
+      float mgBare(vec2 p) { return max(grBand(p, 0.0).r, grBand(p, 1.0).a); }
       vec3 mgLawn(vec2 p, float sheen) {
+        // (a tuft well out of the picture is worked on too, since its whole square is: it needs no colour)
+        vec4 at = projectionMatrix * viewMatrix * vec4(aRoot, 1.0); if (max(abs(at.x), abs(at.y)) > 1.4 * abs(at.w)) return vec3(0.0);
         // out in the country a tuft on trodden earth takes the colour of the lawn a pace in from it, not the earth's
         if (grCountry > 0.5 && grOn > 0.5) for (int k = 0; k < 2; k++) {
-          vec2 to = vec2(grBand(p + vec2(0.7, 0.0), 0.0).r - grBand(p - vec2(0.7, 0.0), 0.0).r, grBand(p + vec2(0.0, 0.7), 0.0).r - grBand(p - vec2(0.0, 0.7), 0.0).r);
-          p -= to / max(length(to), 0.05) * 0.9 * smoothstep(0.1, 0.3, grBand(p, 0.0).r);
+          float b = mgBare(p); if (b < 0.1) break;
+          vec2 to = vec2(mgBare(p + vec2(0.7, 0.0)) - mgBare(p - vec2(0.7, 0.0)), mgBare(p + vec2(0.0, 0.7)) - mgBare(p - vec2(0.0, 0.7)));
+          p -= to / max(length(to), 0.05) * 0.9 * smoothstep(0.1, 0.3, b);
         }
         vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0);
         if (uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9) return grBkColAt(uv).rgb / max(x.r * 2.0, 0.3) * 0.97 + vec3(0.1, 0.085, 0.025) * x.b * sheen;
@@ -1720,10 +1725,10 @@ export function tallAt(x: number, y: number): number {
   const n = (u: number, v: number) => { const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b); return (h(i, j) * (1 - s) + h(i + 1, j) * s) * (1 - t) + (h(i, j + 1) * (1 - s) + h(i + 1, j + 1) * s) * t; };
   return smooth(0.38, 0.72, n(x * 0.16 + 31, y * 0.16 + 31) * 0.7 + n(x * 0.43 + 11, y * 0.43 + 11) * 0.3);
 }
-/** u from each cell to bare earth, paving or water, no further than `max`. */
+/** u from each cell to a worn path, a field's soil, paving or water (not the bare patches under trees, whose foot has its own ring), no further than `max`. */
 function fromBare(F: NonNullable<typeof FIELDS>, max: number): Float32Array {
   const { nx, ny } = F, d = new Float32Array(nx * ny).fill(max), S = CELL, G = CELL * Math.SQRT2;
-  for (let q = 0; q < d.length; q++) if (!F.lawn[q] || F.R[q] > 0.55) d[q] = 0;
+  for (let q = 0; q < d.length; q++) if (!F.lawn[q] || F.R[q] > 0.55 || F.soil[q] > 0.5) d[q] = 0;
   for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; d[q] = Math.min(d[q], d[q - 1] + S, d[q - nx] + S, d[q - nx - 1] + G, d[q - nx + 1] + G); }
   for (let j = ny - 2; j > 0; j--) for (let i = nx - 2; i > 0; i--) { const q = j * nx + i; d[q] = Math.min(d[q], d[q + 1] + S, d[q + nx] + S, d[q + nx + 1] + G, d[q + nx - 1] + G); }
   return d;
@@ -1778,10 +1783,11 @@ export function marginGrass(): THREE.Group | null {
       fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
       continue;
     }
-    // open country: grass stands only where its blades show past something, by bare earth and at the foot of things, and
-    // thins and sinks into the painted lawn within a pace or two, farther in one stretch than the next
-    if (bareAt && F.lawn[q]) {
-      const lush = vnoise(jx * 0.23 + 31, jy * 0.23), edge = Math.max(1 - bareAt[q] / (0.9 + 1.8 * lush), F.B[q] > 0.05 ? 0.8 : 0);
+    const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)
+    // open country: grass stands only where its blades show past something: thick at the foot of things (as everywhere,
+    // below), and by bare earth, where it thins into the painted lawn within a pace or two, farther in one stretch than the next
+    if (bareAt && F.lawn[q] && !foot) {
+      const lush = vnoise(jx * 0.23 + 31, jy * 0.23), edge = Math.max(1 - bareAt[q] / (0.9 + 1.8 * lush), 0);
       if (hash(jx * 1.7, jy * 2.3) > 0.83 * edge * (0.45 + 0.5 * lush)) continue;
       const tall = tallAt(jx, jy);
       const w = (0.5 + 0.35 * tall) * (0.8 + 0.4 * hash(jx, jy + 9.0)) * (1 + 0.35 * edge * lush);
@@ -1793,7 +1799,6 @@ export function marginGrass(): THREE.Group | null {
     const sandEdge = !!F.dArena && !!F.lawn[q] && F.dArena[q] < 1.0;
     const verge = over || sandEdge || (F.dHard[q] > 0.15 && F.dHard[q] < 1.1);   // the grass side of paving and walls
     const shoulder = F.dWear[q] > -0.1 && F.dWear[q] < 0.7;           // the outer edge of a worn path
-    const foot = F.B[q] > 0.05 && F.G[q] > 0.3;                       // round what stands on the lawn (a patch's ring just outside it)
     const headland = F.dSoil[q] > 0.05 && F.dSoil[q] < 0.9;          // uncut tufts round a field's soil
     if (!verge && !shoulder && !foot && !headland) continue;
     // broken into irregular runs with gaps (thinner over the edge)

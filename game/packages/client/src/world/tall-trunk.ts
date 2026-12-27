@@ -28,7 +28,7 @@ export function tallTrunk(m: THREE.Material): THREE.Material {
   tkMid = batchingMatrix * tkMid;
   #endif
   vTrunk = -(modelViewMatrix * tkMid).z;`);
-    // (its bark is dark and furrowed: the plain narrow shadow and no leaf shade, which cost it a sixth of the frame among old trees)
+    // (its bark is dark and furrowed: a simpler soft shadow and no leaf shade, which cost it a tenth of the frame or more among old trees)
     sh.fragmentShader = `#define CL_NO_LEAF\n#define CL_NARROW\n${sh.fragmentShader}`.replace('#include <common>', '#include <common>\nuniform float tkFar;\nvarying float vTrunk;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${THIN}`);
   };
@@ -37,12 +37,15 @@ export function tallTrunk(m: THREE.Material): THREE.Material {
   return m;
 }
 
+const pairs = new WeakMap<THREE.Material, { depth: THREE.Material; lit: THREE.Material }>();
 /**
  * A trunk's material as two, for the batches (kit-batch.ts): `depth` draws only where the trunk stands, thinned out, and `lit` then works out
  * the light once for each pixel that shows. In one draw the light was worked out for every trunk behind another and for all that is thinned away.
  * why: code/2026-12-27-old-trunks-depth-first
  */
 export function trunkPair(m: THREE.Material): { depth: THREE.Material; lit: THREE.Material } {
+  const have = pairs.get(m);
+  if (have) return have;
   const key = m.customProgramCacheKey.bind(m);
   const as = (name: string, fragment: (glsl: string) => string): THREE.Material => {
     const c = m.clone(); cloudedAs(m, c);
@@ -54,5 +57,7 @@ export function trunkPair(m: THREE.Material): { depth: THREE.Material; lit: THRE
   depth.colorWrite = false;
   const lit = as('lit', (glsl) => glsl.replace(THIN, ''));
   lit.depthFunc = THREE.EqualDepth; lit.depthWrite = false;
-  return { depth, lit };
+  const pair = { depth, lit };
+  pairs.set(m, pair);   // (one pair for every scene that uses the trunk)
+  return pair;
 }

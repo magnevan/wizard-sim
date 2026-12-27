@@ -73,7 +73,7 @@ export interface KitBatch {
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
 /** Whether a material's shader is the stock one (so an instance matrix in the vertex stage is all it needs). */
 const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile') || copies(m);
-/** Whether a material's shader must have each copy's own space, however few there are (an old tree's trunk: kit-render.ts tallTrunk). */
+/** Whether a material's shader must have each copy's own space, however few there are (an old tree's trunk: tall-trunk.ts). */
 const copies = (m: THREE.Material) => !!m.userData.trunk;
 
 /** Whether a see-through material's meshes look the same drawn in any order, so they may be merged. why: code/2026-12-18-merge-plant-ground-shade */

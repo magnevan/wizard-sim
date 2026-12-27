@@ -2063,7 +2063,7 @@ const CL_DISC = [0, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, ...Array.from({ length: 13 },
 // first third met that still shade it with the surface lifted 4 u toward the sun. The court's range shadow lands with an
 // edge about a stone wide while a wizard's, a cornice's or a buttress's stays tight.
 const CL_SHADOW_GLSL = `
-#if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined( CL_NARROW )
+#if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform vec2 clSoft;
 // the wide disc's lookups, worked out once (CL_DISC). why: code/2026-12-22-smooth-soft-shadow
 const vec2 clDisc[24] = vec2[24](${CL_DISC});
@@ -2088,6 +2088,9 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   float q = clTap(sm, sc.xyz), s = 0.0;
   for (int i = 0; i < 8; i++) s += clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z));
   if (s == 8.0 * q && (q == 0.0 || q == 1.0)) { clSh = 1.0 - q; return mix(1.0, q, inten); }
+  #ifdef CL_NARROW   // (a surface that takes no more than these nine: tall-trunk.ts)
+  s = (s + q) / 9.0; clSh = 1.0 - s; return mix(1.0, s, inten);
+  #endif
   float near = 9.0 - s - q, high = 1.0 - clTap(sm, vec3(sc.xy, sc.z + lift * 4.0)), tight = 0.0;   // (near is above 0: all lit returned early)
   for (int i = 0; i < 8; i++) high += 1.0 - clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z + lift * 4.0));
   for (int i = 8; i < 24; i++) s += clTap(sm, vec3(sc.xy + clDisc[i] * clSoft.x, sc.z));

@@ -33,7 +33,7 @@ const OWN = {
   chalk: { door: ['wool-hurdle', 'fleece', 'yoke-buckets'], road: [['chalk-sheep']], field: [['wool-hurdle'], ['shepherds-stool', 'fleece'], ['yoke-buckets'], ['chalk-sheep'], ['sarsen'], ['sarsen']] },
   pass: { door: ['snow-shovel', 'small-sled', 'ice-barrel', 'snowman'], road: [['flag-cairn'], ['flag-cairn'], ['small-sled']], field: [['flag-cairn']] },
 };
-/** The pass's bedrock: ribs of slate a few together, all lying the way the rock is folded, across the wind (land-look.ts). Low enough to walk over. */
+/** The pass's bedrock: ribs of slate a few together, all lying the way the rock is folded, at a slant to the wind (land-look.ts). Low enough to walk over. */
 const SLATE = ['slate-rib', 'slate-hump', 'slate-split', 'slate-rib', 'slate-fan', 'slate-turf', 'slate-hump'], FOLD = [0.93, -0.37];
 const WATER = ['stream-boulders', 'fish-trap', 'stream-boulders'];
 
@@ -131,8 +131,8 @@ export function strewFinds({ objects, seed, G, x0, y0, W, H, near, take, even, h
     if (kindAt(x, y) !== 'G' || laid.some((v) => /^slate/.test(v.what) && dist(v.p, [x, y]) < 34)) continue;
     let got = 0;
     for (let k = 0; k < some; k++) {
-      const a = k * (4 + rnd() * 3.5), c = k * side * (1.6 + rnd() * 1.6), u = x + FOLD[0] * a - FOLD[1] * c, v = y + FOLD[1] * a + FOLD[0] * c;
-      if (kindAt(u, v) === 'G' && lay(slate(), u, v, along + (rnd() < 0.5 ? 180 : 0) + (rnd() - 0.5) * 24, { road: 1.2, apart: 9 })) got++;
+      const a = k * (7 + rnd() * 1.5), c = k * side * (1.6 + rnd() * 1.6), u = x + FOLD[0] * a - FOLD[1] * c, v = y + FOLD[1] * a + FOLD[0] * c;
+      if (kindAt(u, v) === 'G' && !fight(u, v) && lay(slate(), u, v, along + (rnd() < 0.5 ? 180 : 0) + (rnd() - 0.5) * 24, { road: 1.2, apart: 9 })) got++;
     }
     if (got) n++;
   }

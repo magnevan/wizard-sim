@@ -30,8 +30,8 @@ const LIP = { out: 0.22, wander: 0.22, down: [0.03, 0.1] as const };
 const BRIM = { every: 0.4, share: 1, ends: 1.6, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
 const UPM = 1 / 0.6;
 /** What the earth lets go of. Roots hang out of it under the brim, a few together: u between two places for some, the share that have them where they are thickest, the least drop they need (m), how thick one is where it comes out (u). Loose earth and stones lie at its foot, in heaps: u between two, how far out from the brim (u), and their size (u). */
-const LOOSE = { roots: { every: 1.7, share: 0.75, drop: 0.7, thick: 0.075 }, stones: { every: 0.24, share: 1, out: [0.4, 1.7] as const, size: [0.1, 0.42] as const },
-  /** Grass that hangs over the brim: u between two bunches, blades in one, how long and how wide a blade is (u) */ fringe: { every: 0.3, blades: 6, long: [0.18, 0.75] as const, wide: 0.13 } };
+const LOOSE = { roots: { every: 1.7, share: 0.75, drop: 0.7, thick: 0.075 }, stones: { every: 0.38, share: 1, out: [0.4, 1.7] as const, size: [0.15, 0.42] as const },
+  /** Grass that hangs over the brim: u between two bunches, blades in one, how long and how wide a blade is (u) */ fringe: { every: 0.36, blades: 5, long: [0.15, 0.95] as const, wide: 0.22 }, /** the way out points at least this much down the picture, or none of it is seen */ facing: -0.25 };
 /** Their colours over the earth's picture, read at one middling spot of it. */
 const TINT = { root: [1.5, 1.35, 1.2], stone: [1.15, 1.3, 1.5], clod: [0.95, 0.9, 0.85], at: [0.31, 0.45] } as const;
 
@@ -152,14 +152,14 @@ function smooth(g: THREE.BufferGeometry, upTo: number): void {
 
 /** Adds a thin tapering root to `to`: from (x, y) at height z (all u, the way out ox, oy), down over the earth by `long`, drifting along it by `drift`. */
 function root(to: Part, x: number, y: number, z: number, ox: number, oy: number, long: number, drift: number, thick: number, seed: number): void {
-  const N = 6, S = 4, base = to.pos.length / 3;
+  const N = 5, S = 3, base = to.pos.length / 3;
   for (let k = 0; k <= N; k++) {
     const d = k / N, w = thick * (1 - d * 0.85), side = drift * d + 0.16 * Math.sin(seed * 40 + d * 7) * d, out = 0.05 + 0.2 * Math.sin(Math.min(1, d * 1.6) * Math.PI * 0.5) - 0.12 * d;
     for (let q = 0; q < S; q++) {
       const a = (q / S) * Math.PI * 2, e = out + Math.cos(a) * w, f = side + Math.sin(a) * w;
       to.pos.push(x + ox * e - oy * f, z - long * d, y + oy * e + ox * f); to.uv.push(...TINT.at);
       to.col.push(...TINT.root.map((c) => c * (0.6 + 0.4 * Math.min(1, d * 3)) * (0.8 + 0.2 * Math.cos(a))));
-      if (k < N) { const p = base + k * S + q, n = base + k * S + ((q + 1) % S); to.idx.push(p, p + S, n, n, p + S, n + S); }
+      if (k < N) { const p = base + k * S + q, n = base + k * S + ((q + 1) % S); to.idx.push(p, n, p + S, n, n + S, p + S); }
     }
   }
 }
@@ -171,15 +171,16 @@ function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number
     const f = side * s + e * w * wide * 0.5;
     to.pos.push(x + ox * out - oy * f, z - down, y + oy * out + ox * f); to.nor.push((ox * 0.25 - oy * lean) / l, 1 / l, (oy * 0.25 + ox * lean) / l);
   }
-  for (const [p, q, t] of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) to.idx.push(b + p, b + q, b + t, b + p, b + t, b + q);   // (seen from both sides)
+  for (const [p, q, t] of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) to.idx.push(b + p, b + q, b + t);
 }
 
 /** What makes a run's bank look grown and slipped: grass hanging over its brim, roots under it, stones and loose earth at its foot, into the tiles they lie in. */
-function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile): void {
+function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean): void {
   const { roots: R, stones: S, fringe: G } = LOOSE;
   let next = R.every, fall = S.every, hang = 0, far = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y), on = (u: number) => [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u];
+    if (a.oy < LOOSE.facing) { const e = far + l; next = Math.max(next, e); fall = Math.max(fall, e); hang = Math.max(hang, e); far = e; continue; }
     for (; next < far + l; next += R.every) {
       const [x, y] = on((next - far) / l);
       if (a.drop < R.drop || hash(x, y + 9) > R.share * Math.min(1, noise(x * 0.3 + 11, y * 0.3) * 1.6 - 0.2)) continue;
@@ -190,6 +191,7 @@ function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, 
       const [x, y] = on((fall - far) / l), k = hash(y + 4, x);
       if (k > S.share * Math.max(0, noise(x * 0.27 + 63, y * 0.27) * 2.4 - 0.8)) continue;
       const c = hash(x, y), out = S.out[0] + (S.out[1] - S.out[0]) * c * c, size = (S.size[0] + (S.size[1] - S.size[0]) * hash(x * 3, y) ** 2) * Math.min(1, a.drop), to = tileAt(x, y).rubble, base = to.pos.length / 3;
+      if (!open(x + a.ox * out, y + a.oy * out, h - a.drop)) continue;
       const g = screeGeometry([{ x: x + a.ox * out, y: y + a.oy * out, h: h - a.drop, r: size, seed: c }], (m) => m * UPM), p = g.getAttribute('position'), tint = hash(x + 1, y + 2) < 0.45 ? TINT.stone : TINT.clod;
       for (let q = 0; q < p.count; q++) { to.pos.push(p.getX(q), p.getY(q), p.getZ(q)); to.uv.push(...TINT.at); to.col.push(...tint); to.idx.push(base + q); }
       g.dispose();
@@ -205,8 +207,8 @@ function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, 
   }
 }
 
-/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1. */
-export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material): THREE.Mesh[] {
+/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on. */
+export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true): THREE.Mesh[] {
   const tiles = new Map<string, Tile>();
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
@@ -253,7 +255,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     }
   }
   const tileAt = (x: number, y: number) => { const key = `${Math.floor(x / BANK_LOW.tile)},${Math.floor(y / BANK_LOW.tile)}`, t = tiles.get(key) ?? tile(); tiles.set(key, t); return t; };
-  for (const run of runs) loosened(run, noise, tileAt);
+  for (const run of runs) loosened(run, noise, tileAt, open);
   const surface = (p: Part) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setIndex(p.idx); return g; };
   return [...tiles.values()].flatMap(({ grass, bare, rubble }) => {
     const from = bare.pos.length / 3;

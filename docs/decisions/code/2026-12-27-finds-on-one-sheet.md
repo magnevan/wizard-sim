@@ -12,6 +12,6 @@ topic: Content pipeline
 - **They come last, with dice of their own,** on ground nothing else took, clear of every house's walls. Those by the roads and in open country keep out of a fight's picture, and nothing that stops feet stands where people fight. So everything else on a land stands where it stood without them, and a change here moves nothing.
 - **Low things are walked through** (`walked` in kit.json), the rest stop feet with a footprint a little smaller than they look.
 - **The goblins' tents differ.** Three in four become one of five others, where there is room.
-- **Ribs of slate break through the mountain pass,** two to four together, all lying one way as folded rock does, across the wind that lays the snow. A third of each is in the ground, so one walks over them.
+- **Ribs of slate break through the mountain pass,** up to four together, all lying one way as folded rock does, at a slant to the wind that lays the snow. A third of each is in the ground, so one walks over them.
 
 **Not chosen.** Placing them in the client, as the [wild plants](2026-12-27-wild-plants.md) are: a cart one walks through is wrong, so the sim has to know them. The kept roads (`#trip` to `#trip6`) don't have them until they are made again.

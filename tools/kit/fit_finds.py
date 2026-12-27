@@ -91,7 +91,7 @@ FINDS = {
     'ice-barrel': ('ice-barrel', 0, 'y', 2.2, 1, 'solid', 'a barrel its ice has burst'),
     # rock that breaks through the ground of the lands without woods
     'slate-rib': ('slate-rib', 0, 'z', 7.0, 2, 'sunk', 'a rib of slate'),
-    'slate-split': ('slate-split', 0, 'z', 5.0, 2, 'sunk', 'a rib of slate with a mossy crack'),
+    'slate-split': ('slate-split', 0, 'z', 6.0, 2, 'sunk', 'a rib of slate with a mossy crack'),
     'slate-hump': ('slate-hump', 0, 'z', 6.4, 2, 'sunk', 'a hump of slate the ice scraped'),
     'slate-fan': ('slate-fan', 0, 'z', 5.0, 2, 'sunk', 'slabs of slate lying like fallen books'),
     'slate-turf': ('slate-turf', 0, 'z', 5.6, 2, 'sunk', 'a rib of slate with turf grown over one end'),

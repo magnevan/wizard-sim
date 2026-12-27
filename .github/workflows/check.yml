@@ -40,7 +40,7 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: python ../tools/kit/big_models.py --against HEAD^1
       - run: node --test ../tools/meshy/guard.test.mjs
-      # the decisions index is merged by keeping one side (tools/merge-generated.mjs), so check it is rebuilt
+      # the decision records and the code's why: pointers to them
       - run: node ../tools/docs-check/decisions.mjs .. --check
       - run: npm ci
       - run: npm run check

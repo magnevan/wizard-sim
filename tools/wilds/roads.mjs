@@ -10,7 +10,7 @@
 /** `on`: the road itself, the verge up the screen from it (`off` u), the head of a slope on it, the track through the country inside its bend, or its end. `r`: u of ground it takes. */
 export const PLACES = {
   cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 }, brawl: { on: 'verge', r: 16, off: 11 }, hut: { on: 'verge', r: 17, off: 12 },
-  ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, procession: { on: 'road', r: 24 }, runaways: { on: 'road', r: 24 }, carried: { on: 'road', r: 22 }, laststand: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
+  ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, procession: { on: 'road', r: 24 }, runaways: { on: 'road', r: 24 }, carried: { on: 'road', r: 22 }, stones: { on: 'road', r: 27 }, laststand: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
   drill: { on: 'verge', r: 17, off: 11 }, potmakers: { on: 'verge', r: 16, off: 11 }, apiary: { on: 'verge', r: 16, off: 11 }, vigil: { on: 'verge', r: 16, off: 11 }, circle: { on: 'verge', r: 17, off: 11 }, pyre: { on: 'verge', r: 16, off: 11 },
   crossfire: { on: 'road', r: 24 }, patrol: { on: 'road', r: 24 }, doorkeepers: { on: 'road', r: 22 },
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
@@ -40,6 +40,8 @@ export const STORIES = {
   burning: { first: ['pyre', 'pickets'], then: ['circle', 'procession'], late: ['haulers', 'pyre'], track: ['dig', 'barrow'], end: ['taken', 'besieged'] },
   // goblins have settled along a road that nobody claimed, keep bees and fell trees, and want no neighbours
   settlers: { first: ['apiary', 'cutters'], then: ['brawl', 'potmakers', 'callers'], late: ['toll', 'apiary'], track: ['camp'], end: ['village'] },
+  // the old ring on this road was built to keep something in, and it still closes on whoever stands in it
+  ring: { first: ['diggers', 'vigil'], then: ['stones'], late: ['barricade', 'march'], track: ['barrow'], end: ['besieged'] },
   // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise
   taking: { first: ['carried'], then: ['cutters', 'brawl'], late: ['barricade'], track: ['barrow'], end: ['besieged'] },
 };

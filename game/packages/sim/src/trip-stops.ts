@@ -412,6 +412,18 @@ export const STOPS: readonly Stop[] = [
     or: [[[4, ARCH.firepot]], [[2, ARCH.wheeler], [6, ARCH.caster]]],
     more: [['carried-6', ARCH.swarmer, 1], ['carried-4', ARCH.caster, 1]],
   },
+  {
+    // a wide ring of old stones across the road, and graves in it. Thorns close it behind whoever walks to its middle (thorns.ts), and the dead come up all round
+    id: 'stones', at: 'stones', name: 'the ring of stones that closes',
+    crews: [{ sees: 4, rises: true, near: 7 }, { sees: 6, rises: true, follows: { crew: 0, secs: 7 } }, { sees: 6, rises: true, follows: { crew: 1, secs: 9 }, again: { every: 9, most: 2, by: [] } }],
+    who: [
+      ...rising('stones', 5, 0),
+      ['stones-knight-0', ARCH.deadKnight, 1], ...[5, 6, 7].map((n): Place => [`stones-grave-${n}`, ARCH.skeleton, 1, n % 2 ? ROUND_YOU : 0]),
+      ...[8, 9, 10, 11].map((n): Place => [`stones-grave-${n}`, ARCH.skeleton, 2, n % 2 ? ROUND_YOU : 0]),
+    ],
+    or: [[[5, ARCH.necromancer, EL.cold]], [[11, ARCH.deadKnight]]],
+    more: [['stones-knight-1', ARCH.deadKnight, 2], ['stones-grave-0', ARCH.skeleton, 2]],
+  },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

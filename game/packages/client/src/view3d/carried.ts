@@ -40,9 +40,9 @@ export class CarriedView {
     const hemp = new THREE.MeshStandardMaterial({ color: 0xd9b26a, roughness: 1 });
     const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, to: THREE.Object3D): THREE.Mesh => { const p = new THREE.Mesh(g, hemp); p.position.set(x, y, z); p.castShadow = p.receiveShadow = true; p.raycast = () => {}; to.add(p); return p; };
     // (over the chest, the belly and the shins: how far along, and how high each stands off the planks)
-    for (const [x, high] of [[-0.42, 0.68], [0.06, 0.62], [0.68, 0.36]]) part(new THREE.TorusGeometry(0.46, 0.05, 6, 20, Math.PI).scale(1, high / 0.46, 1).rotateY(Math.PI / 2), x, DECK, 0, this.straps);
+    for (const [x, high] of [[-0.42, 0.72], [0.06, 0.64], [0.68, 0.24]]) part(new THREE.TorusGeometry(0.46, 0.05, 6, 20, Math.PI).scale(1, high / 0.46, 1).rotateY(Math.PI / 2), x, DECK, 0, this.straps);
     // (a pale sheet under them, so that somebody in brown stands out from the planks)
-    const sheet = part(new THREE.CapsuleGeometry(0.42, 1.25, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.16, 1.1), 0.05, DECK - 0.05, 0, this.sledge); sheet.material = new THREE.MeshStandardMaterial({ color: 0xe9dcb8, roughness: 1 });
+    const sheet = part(new THREE.CapsuleGeometry(0.42, 1.25, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.16, 1.1), 0.05, DECK - 0.05, 0, this.sledge); sheet.material = new THREE.MeshStandardMaterial({ color: 0xcdb27c, roughness: 1 });
     this.slack = part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[TIED[0], TIED[1], 0], [1.75, 0.06, 0.1], [2.2, 0.05, 0.42], [2.65, 0.05, 0.2], [3.0, 0.05, -0.25], [2.7, 0.05, -0.5]].map((p) => new THREE.Vector3(...(p as [number, number, number])))), 28, 0.05, 5), 0, 0, 0, this.sledge);
     this.sledge.add(this.straps);
     this.rope = part(new THREE.CylinderGeometry(0.05, 0.05, 1, 5), 0, 0, 0, this.group);

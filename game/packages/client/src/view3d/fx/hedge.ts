@@ -4,7 +4,7 @@
  * runs along it and leaves charred stumps until it grows back.
  * why: code/2026-12-21-coat-and-hedge-looks
  */
-import { EL, EV, N_EL, WALL, workAdd, type World } from '@wizard-sim/sim';
+import { EL, EV, N_EL, TERRAIN, WALL, workAdd, type World } from '@wizard-sim/sim';
 import type { SpellLights } from './lights';
 import type { V3 } from './math';
 import type { Batch, RGB } from './standins-batch';
@@ -42,7 +42,7 @@ interface Seat { p: V3; size: number }
 interface Kept { key: string; chunk: Chunk; seats: Seat[]; used: boolean }
 
 /** Is wall k a living hedge? */
-export const isHedge = (w: World, k: number): boolean => w.walls.type[k] === WALL.rock && w.walls.owner[k] >= 0 && w.walls.els[k * N_EL + EL.life - 1] > 0;
+export const isHedge = (w: World, k: number): boolean => w.walls.type[k] === WALL.rock && w.walls.owner[k] !== TERRAIN && w.walls.els[k * N_EL + EL.life - 1] > 0;
 
 export class Hedges {
   /** The flames, in the weapons' own fire. */
@@ -95,7 +95,7 @@ export class Hedges {
     const wl = w.walls, ax = wl.x1[k], az = wl.y1[k], bx = wl.x2[k], bz = wl.y2[k], len = Math.hypot(bx - ax, bz - az), age = t - wl.born[k] / 60;
     if (len < 0.001 || age <= 0) return;
     const dx = (bx - ax) / len, dz = (bz - az) / len, seed = k * 311 + wl.born[k], mine = (r: { owner: number; born: number; tick: number }) => r.owner === wl.owner[k] && r.born === wl.born[k] && r.tick / 60 <= t;
-    const fires = this.blazes.items.filter(mine), midX = (ax + bx) / 2, midZ = (az + bz) / 2, blows = this.blows.items.filter((r) => mine(r) && t - r.tick / 60 < SHAKE && Math.hypot(midX - r.x, midZ - r.y) < REACH + len);
+    const midX = (ax + bx) / 2, midZ = (az + bz) / 2, fires = this.blazes.items.filter((r) => mine(r) && (wl.owner[k] >= 0 || Math.hypot(midX - r.x, midZ - r.y) < len)), blows = this.blows.items.filter((r) => mine(r) && t - r.tick / 60 < SHAKE && Math.hypot(midX - r.x, midZ - r.y) < REACH + len);
     // a spot along it: how much of its leaf stands, how hard it burns, how black its wood is
     const spot = (along: number): Spot => {
       let leaf = 1, flame = 0, char = 0;

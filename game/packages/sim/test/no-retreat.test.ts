@@ -1,6 +1,6 @@
 /** Fights there is no walking away from: the villager goblins drag off (carried.ts), and the dead who never run out while their necromancer stands (trip.ts, Crew.again binds). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, FIGHT_COINS, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, bonds, hashWorld, haulPhase, markerOf, packHas, registerRoom, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, tripMoves, type World } from '../src/index';
+import { ARCH, FIGHT_COINS, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, hashWorld, haulPhase, markerOf, packHas, registerRoom, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, type World } from '../src/index';
 import { foes, room } from './trip-walk';
 
 const still = (w: World, ticks: number, each = (): void => {}): void => { for (let t = 0; t < ticks; t++) { each(); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); } };
@@ -140,5 +140,61 @@ describe('the necromancer at the stones', () => {
     still(w, 60 * 12, () => whole(w));
     expect(of(w, 'barrow')).toEqual([]);
     expect(stopPhase(w, 'barrow')).toBe(STOP_PHASE.won);
+  });
+});
+
+/** The same road with a ring of stones at `way-4`, 22 u from its middle. */
+const RING = 'trip-stones';
+{
+  const def = room(1).def, way = (n: number) => markerOf(def, `way-${n}`)!, mid = way(4), at = (id: string, a: number, d: number) => ({ ...mid, id, x: mid.x + Math.cos(a) * d, y: mid.y + Math.sin(a) * d }), marks = [{ ...mid, id: 'stones' }, at('before-stones', Math.PI, 32), at('behind-stones', 0, 32)];
+  for (let n = 0; n < 14; n++) marks.push(at(`thorn-${n}`, (n / 14) * 2 * Math.PI, 22));
+  for (let n = 0; n < 12; n++) marks.push(at(`stones-grave-${n}`, n * 2.4, 8 + (n % 3) * 3));
+  marks.push(at('stones-knight-0', 0.3, 12), at('stones-knight-1', 3.4, 12));
+  registerRoom(RING, { ...def, id: RING, terrain: def.terrain.map((row) => '.'.repeat(row.length)), rock: [], propRock: [], markers: [...def.markers.filter((m) => !/^(cutters|camp|trap|fire|town|village)$/.test(m.id)), ...marks] });
+}
+describe('the ring of stones that closes', () => {
+  const thorns = (w: World): number[] => [...w.walls.type].flatMap((t, k) => (t === WALL.rock && w.walls.owner[k] < 0 ? [k] : []));
+  const inside = (): { w: World; mid: { x: number; y: number } } => { const w = room(1, undefined, 3, RING as never), mid = markerOf(w.def, 'stones')!; stand(w, mid.x - 40, mid.y); still(w, 2); stand(w, mid.x - 12, mid.y); still(w, 60, () => whole(w)); return { w, mid }; };
+  it('stays open and empty until somebody walks to its middle, then the dead come up and it closes, last behind them', () => {
+    const { w, mid } = inside();
+    expect([of(w, 'stones').length, thorns(w).length, thornsUp(w), stopPhase(w, 'stones')]).toEqual([0, 0, false, STOP_PHASE.laid]);
+    stand(w, mid.x - 6, mid.y); still(w, 20, () => whole(w));
+    expect(of(w, 'stones').length).toBeGreaterThan(3);
+    const first = thorns(w); expect(first.length).toBeGreaterThan(0);
+    for (const k of first) expect(w.walls.x1[k]).toBeGreaterThan(mid.x); // (the far side)
+    still(w, 60 * THORNS.closes + 10, () => whole(w));
+    expect(thorns(w).length).toBe(thornPieces(w.def).length);
+  });
+  it('holds whoever runs or blinks at it, and a burnt gap grows again', () => {
+    const { w, mid } = inside(); stand(w, mid.x - 6, mid.y); still(w, 60 * 5, () => whole(w));
+    let far = 0;
+    still(w, 60 * 6, () => { whole(w); for (const i of of(w, 'stones')) { w.bodies.x[i] = mid.x + 5; w.bodies.y[i] = mid.y; } w.bodies.x[0] -= 0.09; far = Math.max(far, mid.x - w.bodies.x[0]); });
+    expect(far).toBeLessThan(22.5);
+    const all = thorns(w).length, k = thorns(w)[0]; w.walls.type[k] = WALL.none; stand(w, mid.x, mid.y); still(w, 60, () => whole(w));
+    expect(thorns(w).length).toBe(all - 1);
+    still(w, 60 * THORNS.again, () => whole(w));
+    expect(thorns(w).length).toBe(all);
+  });
+  it('opens if the last of the dead stand outside it, so nobody is shut in with nobody to fight', () => {
+    const { w, mid } = inside(); stand(w, mid.x - 6, mid.y); still(w, 60 * 5, () => whole(w));
+    let left = 0;
+    for (let n = 0; n < 60 && thornsUp(w); n++) still(w, 60, () => { whole(w); const all = of(w, 'stones'); all.slice(1).forEach((i) => { w.bodies.hp[i] = 0; }); if (all.length) { w.bodies.x[all[0]] = mid.x + 26; w.bodies.y[all[0]] = mid.y; w.bodies.hp[all[0]] = 50; } left = all.length; });
+    expect([thornsUp(w), thorns(w).length, left, stopPhase(w, 'stones')]).toEqual([false, 0, 1, STOP_PHASE.fight]);
+  });
+  it('has all of them come up inside, however many there are', () => {
+    const { w, mid } = inside(); w.trip!.stops.fill(0); tripMoves.scale(w, 'stones', 3);
+    stand(w, mid.x - 40, mid.y); still(w, 2); stand(w, mid.x - 6, mid.y);
+    let out = 0;
+    still(w, 60 * 12, () => { whole(w); stand(w, mid.x - 6, mid.y); out = Math.max(out, ...of(w, 'stones').map((i) => Math.hypot(w.bodies.x[i] - mid.x, w.bodies.y[i] - mid.y))); });
+    expect(of(w, 'stones').length).toBeGreaterThan(8); expect(out).toBeLessThan(22);
+  });
+  it('withers once the dead are beaten, or once the party has fallen', () => {
+    const { w, mid } = inside(); stand(w, mid.x - 6, mid.y); still(w, 60 * 5, () => whole(w));
+    still(w, 60 * 60, () => { whole(w); for (const i of of(w, 'stones')) w.bodies.hp[i] = 0; });
+    expect([stopPhase(w, 'stones'), thorns(w).length]).toEqual([STOP_PHASE.won, 0]);
+    const again = inside(); stand(again.w, mid.x - 6, mid.y); still(again.w, 60 * 5, () => whole(again.w));
+    for (let n = 0; n < 80 && thornsUp(again.w); n++) { if (!again.w.bodies.downed[0]) again.w.bodies.hp[0] = 0; still(again.w, 15); }
+    expect([thornsUp(again.w), thorns(again.w).length, of(again.w, 'stones').length]).toEqual([false, 0, 0]);
+    expect(Math.hypot(again.w.bodies.x[0] - mid.x, again.w.bodies.y[0] - mid.y)).toBeGreaterThan(22);
   });
 });

@@ -31,6 +31,7 @@
  *                          the only block that stops beams and sprays; lowered with charge, it fires the Lance
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
+import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
 import { ARMS, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
@@ -537,8 +538,9 @@ export function guardRetreat(w: World, i: number, face: number): void {
       return;
     }
     case GUARD.spark: {
-      let nx = x + bx * (ARMS.blink * k), ny = y + by * (ARMS.blink * k);
-      for (let n = 0; n < 16 && !free(w, i, nx, ny); n++) { nx -= bx * ((ARMS.blink * k) / 16); ny -= by * ((ARMS.blink * k) / 16); }
+      const far = ARMS.blink * k * thornsClip(w, x, y, x + bx * (ARMS.blink * k), y + by * (ARMS.blink * k)); // (not over a ring of thorns)
+      let nx = x + bx * far, ny = y + by * far;
+      for (let n = 0; n < 16 && !free(w, i, nx, ny); n++) { nx -= bx * (far / 16); ny -= by * (far / 16); }
       if (!free(w, i, nx, ny)) { nx = x; ny = y; }
       spawnZone(w, ZONE.spark, i, one(EL.lightning), x, y, ARMS.sparkRadius, T(ARMS.spark), 0);
       w.events.push({ tick: w.clock[0], kind: 'blink', who: i, x, y, x2: nx, y2: ny });

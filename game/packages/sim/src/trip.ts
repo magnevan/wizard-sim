@@ -19,6 +19,7 @@
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
+import { dropThorns, THORN_SLOTS, tickThorns } from './thorns';
 import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, held, holdHaul, layHaul, sledgeNow, tickHaul } from './carried';
 import { elementOf, giveElement } from './casters';
 import { withEnemyMagic } from './enemy-magic';
@@ -104,7 +105,7 @@ export const TRIP = {
   ], hourTakes: 40, hourBack: 10,
 } as const;
 
-const TOWN = STOPS.findIndex((s) => s.id === 'town'), CARRIED = STOPS.findIndex((s) => s.id === 'carried');
+const TOWN = STOPS.findIndex((s) => s.id === 'town'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
 /** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). */
 const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10, late: 11 } as const;
@@ -172,7 +173,7 @@ function tickFires(w: World): void {
   });
 }
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), thorns: new Int32Array(THORN_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
@@ -259,7 +260,7 @@ function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): 
 
 /** Where those who close the way out of stop k can come in: the road on either side of it, where the room says so (an added crew has none). */
 function closesAt(w: World, k: number): Spot[] | undefined {
-  if (k >= STOPS.length || k === TOWN) return undefined;
+  if (k >= STOPS.length || k === TOWN || k === STONES) return undefined; // (the ring of stones closes by itself, and would keep them out)
   const at = ['before', 'behind'].flatMap((side) => markerOf(w.def, `${side}-${STOPS[k].id}`) ?? []);
   return at.length ? at : undefined;
 }
@@ -362,7 +363,7 @@ export function layStop(w: World, k: number): void {
   });
 }
 /** Do more of stop k still come, whoever of it has fallen? */
-const moreCome = (w: World, k: number): boolean => !unbound(w, k) && stopOf(w, k).crews.some((c, n) => arrival(c) === 2 && (!(w.trip!.stops[slot(k, SS.up)] & (1 << n)) ? !c.follows!.heard : !!c.again && !c.again.by.length && w.trip!.stops[slot(k, SS.came)] < c.again.most));
+const moreCome = (w: World, k: number): boolean => !unbound(w, k) && stopOf(w, k).crews.some((c, n) => arrival(c) === 2 && (!(w.trip!.stops[slot(k, SS.up)] & (1 << n)) ? !c.follows?.heard : !!c.again && !c.again.by.length && w.trip!.stops[slot(k, SS.came)] < c.again.most));
 /** Those of crew c who aren't standing come: out of the ground where they lie, or in at the first of their markers no wizard is near. */
 function bring(w: World, k: number, c: number, most = Infinity): void {
   const t = w.trip!, crew = stopOf(w, k).crews[c], at = crew.comes && farFrom(w, crew.comes.map((id) => markerOf(w.def, id)!));
@@ -494,6 +495,7 @@ function ahead(w: World, by: number): void {
 /** The stop is beaten: it leaves a few coins, the fallen get up, and the next fall is a first one again. */
 function won(w: World, k: number): void {
   if (k === CARRIED) freeHeld(w);
+  if (k === STONES) dropThorns(w);
   w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won;
   if (easyWin(w)) ahead(w, 1);
   packGive(w, 'coin', FIGHT_COINS);
@@ -519,7 +521,7 @@ function tickStop(w: World, k: number): void {
   }
   for (let c = 0; c < s.crews.length; c++) {
     const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
-    if (near && wizardNear(w, m.x, m.y) < near) st[u] |= 1 << c;
+    if (near && !(st[u] & (1 << c)) && wizardNear(w, m.x, m.y) < near) { st[u] |= 1 << c; if (s.crews[c].rises) bring(w, k, c); }
     // (one that woke by itself: whoever follows it waits their whole time from now)
     if (f && st[u] & ~was & (1 << c)) st[slot(k, SS.heard)] = 0;
     if (f && !(s.crews[c].again?.binds && unbound(w, k)) && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && (!f.heard || left(w, k, f.crew)) && ++st[slot(k, SS.heard)] >= T(f.secs)) { st[u] |= 1 << c; st[slot(k, SS.heard)] = 0; if (arrival(s.crews[c]) === 2) { st[slot(k, SS.came)] = 1; bring(w, k, c); } }
@@ -527,6 +529,7 @@ function tickStop(w: World, k: number): void {
   tickRunner(w, k);
   tickAgain(w, k);
   tickBound(w, k);
+  if (k === STONES && st[u]) tickThorns(w, midOf(w, k)!, moreCome(w, k) ? undefined : k + 1);
   if (k === CARRIED) tickHaul(w, !!st[u], (i) => w.trip!.stop[i] === k + 1 && !lurks(w, i));
   if (st[u]) { st[slot(k, SS.phase)] = STOP_PHASE.fight; st[slot(k, SS.met)] = 1; st[slot(k, SS.t)] = st[u] === was ? st[slot(k, SS.t)] + 1 : 0; }
   if (st[u] && tickLate(w, k, !left(w, k))) return;
@@ -712,6 +715,7 @@ function wizardFallen(w: World, m: Spot): number {
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
   settle(w, k);
+  if (k === STONES) dropThorns(w);
   if (k === CARRIED) layHaul(w, midOf(w, k)!, WITH + k);
   let home = t.stops[slot(k, SS.fell)] >= TRIP.eases && k !== TOWN ? 2 : 0; // of those still standing: whoever has fallen stays down anyway
   for (let i = MAX_BODIES - 1; i >= MAX_SEATS; i--) {
@@ -808,6 +812,7 @@ function anew(w: World, k: number, by: number, help: number = HELP.usual, keep =
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && (w.trip!.stop[i] === OUT + k || w.trip!.stop[i] === WITH + k)) { w.bodies.kind[i] = KIND.none; w.trip!.stop[i] = 0; } // (back behind their doors)
   if (k === TOWN) { w.trip!.lamps.fill(0); w.trip!.heat.fill(0); }
   if (k === CARRIED && !keep) w.trip!.haul.fill(0);
+  if (k === STONES) dropThorns(w);
   w.trip!.stops.fill(0, slot(k, 0), slot(k + 1, 0));
   w.trip!.stops[slot(k, SS.by)] = by; w.trip!.stops[slot(k, SS.help)] = help;
 }

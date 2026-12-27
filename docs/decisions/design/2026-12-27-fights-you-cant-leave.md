@@ -19,6 +19,6 @@ topic: Enemies
 - Invisible walls or a locked screen: the lands are open, and a wall nobody can see is already one of their faults.
 - A shorter Blink: not needed for these two.
 
-**Open.** Whether he is too easy to fell from far off, as he stands still. Three more of the five: a ring of thorns that closes, a gate that opens while somebody stands by it, a bridge with enemies at both ends.
+**Open.** Whether he is too easy to fell from far off, as he stands still. The third of the five, a ring of thorns that closes, has [its own record](2026-12-27-a-ring-that-closes.md). Two more to come: a gate that opens while somebody stands by it, a bridge with enemies at both ends.
 
 **Record.** `game/packages/sim/src/carried.ts` (numbers in `HAUL`), and `Crew.again.binds` in `trip-stops.ts` with `tickBound` and `swell` in `trip.ts`. Tests: `game/packages/sim/test/no-retreat.test.ts`.

@@ -36,7 +36,7 @@ import { dropWard, holdsMagic } from './held';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard, wardPoints } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, TERRAIN, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -522,7 +522,7 @@ export function tickStructures(w: World): void {
   // Rock times out: it stands rockLife seconds (more with Earth) and crumbles over the last few. Ice
   // walls likewise, shorter (iceLife, more with Ice), melting over the last iceMeltAway s.
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!solidWall(wl.type[k]) || wl.owner[k] === TERRAIN) continue; // the arena's own rock stays
+    if (!solidWall(wl.type[k]) || wl.owner[k] < 0) continue; // the arena's own rock stays, and what grew by itself
     const ice = wl.type[k] === WALL.ice;
     const base = ice
       ? T(STRUCT.iceLife + STRUCT.iceLifePerRune * Math.max(0, wl.els[k * N_EL + EL.ice - 1] - 1))

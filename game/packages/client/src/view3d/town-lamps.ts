@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { groundSheet, layOver } from './ground-sheet';
 import { LANTERN } from './kit-scene';
 import { kitModel } from '../world/kit-render';
 
@@ -22,7 +23,7 @@ const CATCH = { wide: 0.45, light: 0.5, burst: 2.6, over: 3.2 };
 
 function glow(stops: readonly (readonly [number, number])[]): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 63);   // (nothing in its outermost pixels, which go on past its edge)
   for (const [at, a] of stops) r.addColorStop(at, `rgba(255,255,255,${a})`);
   g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
@@ -38,17 +39,17 @@ export class TownLamps {
 
   hide(): void { this.group.removeFromParent(); }
 
-  private make(at: THREE.Vector3): Lamp | null {
+  private make(): Lamp | null {
     const model = kitModel('iron-street-lamp');
     if (!model) return null;
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.52], [0.7, 0.3], [0.88, 0.2], [0.94, 0.24], [0.985, 0.07], [1, 0]]) }));
-    pool.position.y = 0.07;
+    const pool = new THREE.Mesh(groundSheet(TRIP.town.light * 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.52], [0.7, 0.3], [0.88, 0.2], [0.94, 0.24], [0.985, 0.07], [1, 0]]) }));
+    pool.position.y = 0.02; pool.material.map!.center.set(0.5, 0.5);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
     halo.position.set(...LANTERN['dress.iron-street-lamp']); 
     pool.raycast = halo.raycast = () => {};
-    stand.position.copy(at); stand.add(pool, halo);
+    stand.add(pool, halo);
     this.group.add(stand);
     return { stand, pool, halo, k: 0, lit: true, burst: 0 };
   }
@@ -59,9 +60,11 @@ export class TownLamps {
     this.t = t;
     for (let n = 0; n < MAX_LAMPS; n++) {
       const m = townLamp(w, n);
-      if (!m) break;
-      const l = (this.lamps[n] ??= this.make(ground(m.x, m.y))!);
+      if (!m) { if (this.lamps[n]) this.lamps[n].stand.visible = false; continue; }
+      const l = (this.lamps[n] ??= this.make()!);
       if (!l) return;
+      // (each time: the next land's lamps stand elsewhere)
+      l.stand.visible = true; l.stand.position.copy(ground(m.x, m.y)); layOver(l.pool.geometry, l.stand.position);
       const lit = townLampLit(w, n), heat = lit ? 0 : townLampHeat(w, n);
       if (lit && !l.lit) l.burst = 1;
       l.lit = lit; l.burst = Math.max(0, l.burst - dt * CATCH.over);
@@ -70,7 +73,8 @@ export class TownLamps {
       const ember = (1 - l.k) * (EMBER.dim + EMBER.more * (0.5 + 0.5 * Math.sin(t * EMBER.breath + n * 1.7)));
       const glows = Math.max(l.k, heat, ember);
       l.pool.visible = l.k > 0 || heat > 0; l.halo.visible = true;
-      l.pool.scale.setScalar(TRIP.town.light * 2 * Math.max(out, CATCH.wide * heat));
+      // (the sheet lies still on the ground and the light spreads over it)
+      l.pool.material.map!.repeat.setScalar(63 / 64 / Math.max(0.02, out, CATCH.wide * heat));
       l.pool.material.opacity = 0.62 * Math.max(l.k, CATCH.light * heat) * flick;
       l.halo.scale.setScalar((EMBER.wide + (HALO - EMBER.wide) * Math.max(l.k, heat)) * (1 + (CATCH.burst - 1) * l.burst * l.burst));
       l.halo.material.opacity = glows * flick;

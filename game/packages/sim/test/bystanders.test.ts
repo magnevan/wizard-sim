@@ -1,6 +1,6 @@
 /** The people of a village somebody has taken, and the cult's captives (bystanders.ts): from the square they crouch in to their day after it. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, clearWay, crowdThings, CROWDS, FOLK_DOES, folkDoes, folkLine, hashWorld, KIND, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, toldOf, type Room, type World } from '../src';
+import { applyCheat, ARCH, clearWay, crowdLooks, crowdThings, CROWDS, FOLK, FOLK_DOES, folkDoes, folkLine, hashWorld, KIND, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, toldOf, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { weaponBlow } from '../src/blows';
 import { registerRoom, ROOMS } from '../src/world';
@@ -46,7 +46,19 @@ describe('the people of a place somebody has taken', () => {
     expect(lost).toEqual([]);
   });
 
-  for (const { id, words, first } of CROWDS) {
+  it('a land has nobody twice, and whoever is caught in it has a face for that', () => {
+    const wrong: string[] = [], met = new Set<number>();
+    for (const seed of LANDS) {
+      const w = room(1, undefined, 3, seed), all = crowdLooks(w);
+      all.forEach((q) => met.add(q));
+      if (new Set(all).size !== all.length) wrong.push(`${seed}: ${all}`);
+    }
+    for (const { id } of CROWDS) { const w = reached(id); for (const i of w ? people(w) : []) if (FOLK.glad.some((q) => q === folkDoes(w!, i)!.who)) wrong.push(`${id}: ${folkDoes(w!, i)!.who} is caught`); }
+    expect(wrong).toEqual([]);
+    expect(met.size).toBeGreaterThan(8);
+  });
+
+  for (const { id, first } of CROWDS) {
     const w = reached(id);
     it(`${id}: stands in a land to be tested in`, () => expect(w).toBeDefined());
     if (!w) continue;
@@ -65,7 +77,7 @@ describe('the people of a place somebody has taken', () => {
 
     it(`${id}: beaten, two say what it was and give what they have, once`, () => {
       const said: string[] = [], coins = ((): number => { restore(w, start); return packHas(w, 'provisions'); })();
-      win(() => { const l = folkLine(w, [0]); if (l && l.text !== said[said.length - 1] && !words.includes(l.text)) said.push(l.text); });
+      win(() => { const l = folkLine(w, [0]); if (l && l.text !== said[said.length - 1] && !l.key.includes('/word/')) said.push(l.text); });
       expect(first.some((lines) => lines.every((q) => said.includes(q.text)))).toBe(true);
       expect(said.every((t) => !/[{}]/.test(t) && !/  /.test(t))).toBe(true);
       expect(new Set(said).size).toBe(said.length);
@@ -151,6 +163,9 @@ describe('the people of a place somebody has taken', () => {
     const markers = [...one.markers.filter((m) => !people2.includes(m)), ...people2.map((m) => ({ ...m, id: `village-${m.id}` })), { ...hub, id: 'taken', ...at }, ...people2.map((m) => ({ ...m, id: `taken-${m.id}`, x: at.x + m.x - hub.x, y: at.y + m.y - hub.y }))];
     registerRoom('landb1000002' as Room, { ...one, id: 'landb1000002', markers } as never);
     const w = room(1, undefined, 3, 'landb1000002' as Room);
+    // (and nobody lives in both as long as there are others)
+    const all = crowdLooks(w);
+    expect([all.length, new Set(all).size]).toEqual([12, 11]);
     for (const id of ['taken', 'village']) {
       const m = midOf(w, id);
       hold(w, m, 3);

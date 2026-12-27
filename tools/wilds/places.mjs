@@ -400,8 +400,8 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       const inTown = houses(town, 12, TOWN, 11, { name: 'a house of the shadow town', look: 'dark-town' });
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
-      for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [5, 8, 'dress.lamplighter-ladder'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
-      for (const [piece, d, o] of [['dead-lanterns', -4, -7], ['great-lantern', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
+      for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
+      for (const [piece, d, o] of [['lamplighter-ladder', 2.6, 8.8], ['dead-lanterns', -4, -7], ['great-lantern', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
       say.push(`${inTown} houses in the town`);
       trodden([beside(town, -12, 3), beside(town, 12, 3)], 11);
     },

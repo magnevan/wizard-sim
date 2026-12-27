@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { DEPTH, HASH, NOISE, RAMPS } from './glsl';
 import { premulMaterial } from './particles';
-import type { HeightAt } from './decal';
+import { OFF_GROUND, type HeightAt } from './decal';
 import { FX_U } from './stage';
 
 export interface StripSpec {
@@ -153,7 +153,7 @@ export class GroundStrip {
       const along = -pad + (r / (rows - 1)) * (len + 2 * pad);
       for (let c = 0; c < 3; c++) {
         const across = (c - 1) * half, x = x0 + ux * along + nx * across, z = z0 + uz * along + nz * across, k = r * 3 + c;
-        this.pos[k * 3] = x; this.pos[k * 3 + 1] = this.heightAt(x, z) + this.lift; this.pos[k * 3 + 2] = z;
+        this.pos[k * 3] = x; this.pos[k * 3 + 1] = this.heightAt(x, z) + this.lift + OFF_GROUND.at(x, z); this.pos[k * 3 + 2] = z;
         this.uv[k * 2] = along; this.uv[k * 2 + 1] = across;
       }
     }

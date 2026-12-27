@@ -13,7 +13,7 @@ topic: Sound
 - **A skeleton that leaps** draws itself together with a dry ratchet, which sounds like nothing else it does, and jars as it lands.
 - **The thorns** creak as they grow, snap shut once as the last gap closes, and wither all at once. A gap you burn or cut breaks like a vine.
 - **The gate's stone** wakes, clicks as the light passes each carving, slides once when you leave it, and then the doors grind open. The clicks tell you how far it is without looking.
-- **Villagers** are heard at what their hands do (a bucket, a basket, a barrel, the graves), and two of them talking, one soft thing every few seconds and only near you. Whoever turns to you says a word that isn't one. They catch their breath when an enemy comes, and their doors open and shut.
+- **Villagers** are heard at what their hands do (a bucket, a basket, a barrel, the graves), and two of them talking, one soft thing every three to seven seconds and only near you. Whoever turns to you says a word that isn't one. They catch their breath when an enemy comes, and their doors open and shut.
 
 **Why.** Each of these fights asks you to be somewhere: after the sledge, by the stone, inside the ring. In a crowd of enemies the ear can tell you how that goes when the eye is busy. Villagers follow the user's wish for single, plain sounds with quiet between.
 

@@ -12,7 +12,7 @@ export const VILLAGE = {
   /** u from you that somebody is heard at work, and a door. */
   hears: 17, door: 26,
   /** s from one sound of their day to the next. */
-  rest: [2, 5],
+  rest: [3, 7],
   /** u from you at which who speaks speaks to you; s before anybody does so out loud again, and before two are heard talking again (there are few takes of either). */
   yours: 5.5, greets: 20, talks: 14,
   /** The least cosine between where they look and you, for it to be you they speak to. */

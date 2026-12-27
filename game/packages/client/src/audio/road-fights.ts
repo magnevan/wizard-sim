@@ -105,7 +105,8 @@ export class RoadFights {
   private dead(w: World, out: Beat[], r: Rand): void {
     const b = w.bodies, held = new Map<number, number[]>();
     for (const [i, j] of bonds(w)) held.set(i, [...(held.get(i) ?? []), j]);
-    for (const [i, who] of held) this.holds.set(i, { x: b.x[i], y: b.y[i], who, left: F.falls });
+    // (heard from amid the dead, who are round you, while he stays far behind them)
+    for (const [i, who] of held) this.holds.set(i, { x: who.reduce((q, j) => q + b.x[j], 0) / who.length, y: who.reduce((q, j) => q + b.y[j], 0) / who.length, who, left: F.falls });
     for (const [i, h] of this.holds) {
       if (held.has(i)) continue;
       if (b.hp[i] > 0) { this.holds.delete(i); continue; } // (only his dead fell, or the fight was laid anew)

@@ -15,7 +15,7 @@ topic: 3D view
 
 - *Ramps* are open along their low end. The ground beside the high part stays closed, where the ramp's own side shows.
 - *Level ends of the open ground* get brush: bushes, boulders and logs in clumps (`tools/wilds/hem.mjs`), on single roads and wide lands. They are drawn only; the sim still stops bodies at the same line.
-- *Steps* show lumpy earth in a picture painted for it (`bank-earth`, from turf roots at the top to crumbs at the foot), with grass hanging over the brim and growing at the foot (`kit-meadow-bank.ts`). Tufts stand on the ramps' sides.
+- *Steps* show lumpy earth in a picture painted for it (`bank-earth`, from turf roots at the top to crumbs at the foot), with tufts along a thin turf brim and at the foot (`kit-meadow-bank.ts`). A step is drawn as one winding line, evened over the corners of the slab it covers. Tufts stand on the ramps' sides.
 - *Bridges* are single boards across the way (`kit-planks.ts`) with a log rail on their edge.
 - *A check*, `game/scripts/land-looks.mjs`, runs on every land as it is dealt: an end of the open ground that nothing shows for `UNSEEN.run`, or a rail further than `RAIL_OFF` from its deck's edge, throws the land away and the next seed is tried.
 

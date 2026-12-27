@@ -23,7 +23,7 @@ const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 5 };
 /** Its colour over the picture's: in the hollows and in the shade under the brim, and on the lumps. */
 const SOIL = { dark: [0.55, 0.55, 0.55], light: [1.3, 1.27, 1.2], shade: 0.4 } as const;
 /** The grass over the brim: how far out it stands at the least and how much further it wanders (u), and the least and most it hangs down (of the drop). Under half a u in all, where a body at the foot stands. */
-const LIP = { out: 0.22, wander: 0.22, down: [0.07, 0.24] as const };
+const LIP = { out: 0.22, wander: 0.22, down: [0.03, 0.1] as const };
 /** Tufts along the brim (`ends`: u of a step's loose end, where it runs into a ramp, that they stand thick on): u between two places for one, the share that have one where they stand thick, and their size. */
 const BRIM = { every: 0.4, share: 1, ends: 1.6, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
 const UPM = 1 / 0.6;
@@ -214,7 +214,7 @@ export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number
       const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y);
       for (; along < l; along += BRIM.every) {
         const u = along / l, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, end = loose && Math.min(Math.hypot(x - pts[0].x, y - pts[0].y), Math.hypot(x - pts[m].x, y - pts[m].y)) < BRIM.ends, thick = end ? 1 : noise(x * 0.35 + 70, y * 0.35);
-        if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x: x + a.ox * LIP.out * 0.6, y: y + a.oy * LIP.out * 0.6, h: h - 0.03, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
+        if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x: x + a.ox * LIP.out, y: y + a.oy * LIP.out, h: h - 0.06, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
         if (hash(y, x + 3) < (end ? 1 : BRIM.few) * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
       }
       along -= l;
@@ -224,7 +224,7 @@ export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number
 }
 
 /** Tufts down a grassy ramp's two sides: rows this far out from its edge (u), u between two places for one, and how far the side leans out for each metre up (m; kit-render BANK_LEAN). */
-const FLANK = { rows: [0.05, 0.5, 0.95], every: 0.6, share: 0.8, lean: 0.8 };
+const FLANK = { rows: [0.05, 0.4, 0.75, 1.1], every: 0.45, share: 0.95, lean: 0.8 };
 
 /** The grass on the sloped sides of the ramps (`h` and `low` in m), thick enough that the ground's picture, which is drawn from above and stretches there, never shows bare. */
 export function rampTufts(ramps: readonly (BankRamp & { h: number; low: number })[], noise: (x: number, y: number) => number): FootTuft[] {
@@ -235,7 +235,7 @@ export function rampTufts(ramps: readonly (BankRamp & { h: number; low: number }
       const top = r.h + (r.low - r.h) * (t / r.len), h = top - (o * 0.6) / FLANK.lean;
       if (h < r.low) continue;
       const c = s < 0 ? -o : w + o, x = r.x + ax * c + r.dx * t, y = r.y + ay * c + r.dy * t;
-      if (hash(x, y) < FLANK.share * Math.min(1, noise(x * 0.35 + 70, y * 0.35) * 1.8)) out.push({ x, y, h, nx: ax * s, ny: ay * s, free: true, s: 0.8 + 0.7 * hash(y, x) });
+      if (hash(x, y) < FLANK.share * Math.min(1, 0.4 + noise(x * 0.35 + 70, y * 0.35) * 1.4)) out.push({ x, y, h, nx: ax * s, ny: ay * s, free: true, s: 0.8 + 0.7 * hash(y, x) });
     }
   }
   return out;

@@ -460,7 +460,7 @@ export function chalkSteps(runs: readonly BankRun[], noise: (x: number, y: numbe
       const q = pts[i - 1], step = q ? Math.hypot(p.x - q.x, p.y - q.y) : 0, clear = !loose || Math.min(Math.hypot(p.x - first.x, p.y - first.y), Math.hypot(p.x - last.x, p.y - last.y)) > CROP.clear;
       if (p.drop >= 0.45 && clear && p.oy < CHALK.away && (edge -= step) < 0) {
         const a = hash(p.x * 1.1, p.y * 2.3), r = CHALK.brim.size[0] + (CHALK.brim.size[1] - CHALK.brim.size[0]) * hash(p.y * 1.9, p.x) ** 2;
-        broken.push({ x: p.x + p.ox * 0.2, y: p.y + p.oy * 0.2, h: (p.h ?? run.h) - 0.4 * r, r, seed: a });
+        broken.push({ x: p.x + p.ox * 0.2, y: p.y + p.oy * 0.2, h: (p.h ?? run.h) - 0.3 * r, r, seed: a });
         edge = CHALK.brim.every[0] + (CHALK.brim.every[1] - CHALK.brim.every[0]) * a;
       }
       if (p.drop < 0.45 || !clear || p.oy < CHALK.away || noise(p.x * CHALK.fine, p.y * CHALK.fine) < CHALK.from) { end(); part = []; return; }

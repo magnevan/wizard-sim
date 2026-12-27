@@ -18,4 +18,4 @@ topic: 3D view
 - **What stands alone is the same rock** (`cragGeometry`): the pass's crags and lawn stones, the blocks at its cliffs' feet and the stones of its low shores, were raw facets in black and white, which showed once the rest was painted. A crag is a mesh of its own as before, since it fades and is culled by itself. All of them lean the way the beds do, whichever way the piece was turned. Its edges are kept hard (`edged` in the script) and its tone a little darker than the slabs': smooth and pale, a crag looked like dough. The blocks can't go below about 80 triangles, or they turn into paper darts, so the loose stones cost some hundred thousand triangles more in a view than the raw ones did.
 - **Triangles** on the wide pass land it was tried on: 1.8 million of rock against 3.5 million, but 3.0 million of banks against 0.4 million. In view that comes to a little under a tenth fewer than before, with a few more draw calls.
 
-**Not done.** The chalk hills keep their bare scarps, which their painting has.
+**Not done.** The chalk hills got theirs later ([record](2026-12-27-chalk-in-its-own-rock.md)).

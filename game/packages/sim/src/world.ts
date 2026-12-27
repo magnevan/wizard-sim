@@ -616,8 +616,8 @@ export interface Night {
   state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array; drag: Uint8Array; from: Float64Array;
   trap: Uint8Array; trapAt: Float64Array; trapHalf: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
 }
-/** The people of the road's houses (villagers.ts): per home how far it has got and what is being said, per person their body and what they do, and what the dark town's people are saying (townsfolk.ts). */
-export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array }
+/** The people of the road's houses (villagers.ts): per home how far it has got and what is being said, per person their body and what they do, what the dark town's people are saying (townsfolk.ts), and the people of a village or a cage, alike (bystanders.ts). */
+export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array; crowd: Int32Array }
 /** How tired each wizard is (tired.ts), 0 to 1; where the ring each drags along is; who was here last tick; and whether a fight is on, and the runes cast in it since the last tick. */
 export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */

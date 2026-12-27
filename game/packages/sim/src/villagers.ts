@@ -10,21 +10,18 @@
  */
 import { ARCH, standsBy } from './archetypes';
 import { T } from './config';
-import { turnToward } from './enemies';
-import { angleDiff, len } from './geom';
+import { crowdDoes, crowdForgets, crowdLine, crowdTold, isCrowded, CROWD_SLOTS, tickCrowds } from './bystanders';
+import { faceTo, FOLK_DOES, marker, nearest, pointTo, trouble, wayTo, type FolkLine, type Pt, type Road, type Saying } from './folk';
+import { len } from './geom';
 import type { Mode, Post } from './mode';
 import { clearWay } from './nav';
-import { packGive, type ItemId } from './pack';
-import type { MarkerDef, RoomDef } from './room';
+import { packGive } from './pack';
 import { spawnAlly } from './spawn';
-import { atan2Turns } from './trig';
-import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks, type Town } from './townsfolk';
+import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks } from './townsfolk';
 import { STOPS, dealt } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type Folk, type World } from './world';
 
-/** What one of them is doing. `out` and `in`: in the doorway, on the way through it. */
-export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11 } as const;
 const D = FOLK_DOES;
 /** How far a home has got. `calls`: beset, they are inside. `talks`: out, and with you. `lives`: about the yard. `hides`: inside again. */
 export const HOME_PHASE = { shut: 0, calls: 1, talks: 2, lives: 3, hides: 4 } as const;
@@ -55,11 +52,8 @@ export const VILLAGERS = {
   awake: 72,
 } as const;
 
-type Pt = readonly [number, number];
 /** One thing they do about the yard: where they stand, what they face (both from the home's own marker), what it is and s of it. `in`: they go inside for that long. */
 interface Chore { readonly at: Pt; readonly face: Pt; readonly does: number; readonly secs: number }
-/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said. `{way}` is where the place they speak of lies. */
-export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[] }
 interface Home {
   /** The marker everything is measured from; and the ground before the door's step. */
   readonly from: string; readonly door: Pt;
@@ -127,25 +121,9 @@ const O = { body: 0, does: 1, t: 2, chore: 3, word: 4, there: 5, hit: 6 } as con
 const ONE = 7;
 const at = (h: number, s: number): number => h * SLOTS + s, of = (h: number, p: number, s: number): number => (h * MOST + p) * ONE + s;
 
-export const newFolk = (): Folk => ({ state: new Int32Array(HOME_LIST.length * SLOTS), one: new Int32Array(HOME_LIST.length * MOST * ONE), cues: new Int32Array(CUE_SLOTS) });
+export const newFolk = (): Folk => ({ state: new Int32Array(HOME_LIST.length * SLOTS), one: new Int32Array(HOME_LIST.length * MOST * ONE), cues: new Int32Array(CUE_SLOTS), crowd: new Int32Array(CROWD_SLOTS) });
 
-/** What the road (trip.ts) tells of itself: how a stop stands, who hasn't noticed anybody, where a stop is, and the tag its people carry. */
-export interface Road {
-  /** Beaten; fought at all (a game master can pass one by); somebody there now, busy or fighting. */
-  readonly won: (w: World, k: number) => boolean; readonly met: (w: World, k: number) => boolean; readonly laid: (w: World, k: number) => boolean;
-  readonly lurks: (w: World, i: number) => boolean; readonly middle: (w: World, k: number) => { readonly x: number; readonly y: number } | undefined;
-  readonly tag: number;
-  readonly town: Town;
-}
-/** Has the stop a home of its own, which sees to who comes out? */
-export const isHome = (id: string): boolean => id in HOMES;
 
-/** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
-let last: { def: RoomDef; all: Record<string, MarkerDef> } | undefined;
-function marker(w: World, id: string): MarkerDef | undefined {
-  if (last?.def !== w.def) last = { def: w.def, all: Object.fromEntries([...w.def.markers].reverse().map((m) => [m.id, m])) };
-  return last.all[id];
-}
 /** The body of person p, or -1: indoors, or taken out of the world by a game master who laid the place again. */
 const bodyOf = (w: World, h: number, p: number): number => { const i = w.folk!.one[of(h, p, O.body)] - 1; return i >= 0 && w.bodies.kind[i] === KIND.ally ? i : -1; };
 /** Which home and which of its people body i is, or undefined. */
@@ -159,7 +137,7 @@ const spotOf = (w: World, h: number, [dx, dy]: Pt): Pt => { const m = marker(w, 
 export function folkDoes(w: World, i: number): { who: number; does: number; t: number; hurries: boolean } | undefined {
   const who = whoIs(w, i);
   if (!who && w.folk && w.trip && inTown(w, i)) { const t = townSpeaks(w, i); return { who: w.trip.place[i], does: t >= 0 ? D.speaks : !townFights(w) ? D.stands : w.trip.place[i] === TOWNSFOLK.cowers ? D.cowers : D.looks, t: t >= 0 ? t : w.clock[0] + w.trip.place[i] * 97, hurries: false }; }
-  if (!who) return undefined;
+  if (!who) return w.folk ? crowdDoes(w, i) : undefined;
   const [h, p] = who, f = w.folk!;
   return { who: p, does: f.one[of(h, p, O.does)], t: f.one[of(h, p, O.t)], hurries: f.state[at(h, S.phase)] === P.hides };
 }
@@ -172,22 +150,6 @@ export function folkDoors(w: World): { x: number; y: number; open: boolean }[] {
   });
 }
 
-const nearest = (w: World, x: number, y: number): [number, number] => {
-  let by = -1, d = Infinity;
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && alive(w, s)) { const e = len(w.bodies.x[s] - x, w.bodies.y[s] - y); if (e < d) { d = e; by = s; } }
-  return [by, d];
-};
-/** The stop the people of home h would speak of now (S.told). */
-function trouble(w: World, h: number, road: Road): number {
-  const { home, k: own } = HOME_LIST[h], left = (k: number): boolean => k >= 0 && k !== own && !!road.middle(w, k) && !road.won(w, k);
-  for (const t of home.tells) { const k = STOPS.findIndex((s) => s.id === t.stop); if (left(k)) return k + 1; }
-  const first = STOPS.findIndex((s) => s.id === home.tells[0].stop);
-  if (road.middle(w, first)) return -1; // (it is there, and beaten)
-  const m = marker(w, home.from)!;
-  let best = 0, d = Infinity;
-  for (let k = 0; k < STOPS.length; k++) if (left(k)) { const q = road.middle(w, k)!, e = len(q.x - m.x, q.y - m.y); if (e < d) { d = e; best = k + 1; } }
-  return best;
-}
 
 /** What they have to say now, in order. */
 function script(w: World, h: number): readonly Saying[] {
@@ -205,9 +167,6 @@ function sayingNow(w: World, h: number): Saying | undefined {
   const st = w.folk!.state;
   return st[at(h, S.phase)] === P.calls ? HOME_LIST[h].home.calls[st[at(h, S.said)] % HOME_LIST[h].home.calls.length] : script(w, h)[st[at(h, S.said)]];
 }
-const WAYS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'] as const;
-/** Something a villager says now, for a screen: who, the words, and their body, or where a voice from behind the door comes from. */
-export interface FolkLine { key: string; who: string; text: string; body: number; at: Pt }
 /** Of what villagers are saying, the nearest to these seats that they can hear. */
 export function folkLine(w: World, seats: readonly number[]): FolkLine | undefined {
   let best: FolkLine | undefined, d = Infinity;
@@ -221,20 +180,20 @@ export function folkLine(w: World, seats: readonly number[]): FolkLine | undefin
       const e = len(w.bodies.x[q] - x, w.bodies.y[q] - y);
       if (e >= Math.min(d, i >= 0 ? VILLAGERS.reads : VILLAGERS.heard * 1.2)) continue;
       d = e;
-      const names = home.names[dealt(w.def.id, `${id}-names`) % home.names.length], told = STOPS[st[at(h, S.told)] - 1], to = told && marker(w, told.at);
-      const way = to ? WAYS[Math.round(((atan2Turns(to.y - m.y, to.x - m.x) + 1) % 1) * 8) % 8] : '';
+      const names = home.names[dealt(w.def.id, `${id}-names`) % home.names.length], told = STOPS[st[at(h, S.told)] - 1];
+      const way = wayTo(w, home.from, told);
       best = { key: `${id}/${st[at(h, S.phase)]}/${st[at(h, S.script)]}/${st[at(h, S.said)]}`, who: names[s.by], text: s.text.replace('{way}', way).replace('{place}', told?.name ?? ''), body: i, at: [x, y] };
     }
   }
   const town = w.folk && w.trip ? townLine(w) : undefined;
   if (town) {
     const x = w.bodies.x[town.body], y = w.bodies.y[town.body];
-    if (seats.some((q) => len(w.bodies.x[q] - x, w.bodies.y[q] - y) < Math.min(d, TOWNSFOLK.hears * 1.2))) best = { ...town, at: [x, y] };
+    if (seats.some((q) => len(w.bodies.x[q] - x, w.bodies.y[q] - y) < Math.min(d, TOWNSFOLK.hears * 1.2))) { best = { ...town, at: [x, y] }; d = Math.min(d, ...seats.map((q) => len(w.bodies.x[q] - x, w.bodies.y[q] - y))); }
   }
-  return best;
+  return (w.folk && w.trip && crowdLine(w, seats, d)) || best;
 }
 /** The stops people have told the party of and that still wait: their numbers in STOPS. */
-export const toldOf = (w: World): number[] => (w.folk ? HOME_LIST.flatMap((_, h) => { const k = w.folk!.state[at(h, S.told)] - 1, st = w.folk!.state, sc = st[at(h, S.script)]; return k >= 0 && (sc === SCRIPT.word || (sc === SCRIPT.first && st[at(h, S.said)] >= script(w, h).findIndex((q) => q.does === D.points))) ? [k] : []; }) : []);
+export const toldOf = (w: World): number[] => (w.folk ? HOME_LIST.flatMap((_, h) => { const k = w.folk!.state[at(h, S.told)] - 1, st = w.folk!.state, sc = st[at(h, S.script)]; return k >= 0 && (sc === SCRIPT.word || (sc === SCRIPT.first && st[at(h, S.said)] >= script(w, h).findIndex((q) => q.does === D.points))) ? [k] : []; }).concat(crowdTold(w)) : []);
 
 function does(w: World, h: number, p: number, what: number): void {
   const f = w.folk!.one;
@@ -271,10 +230,6 @@ function danger(w: World, h: number, road: Road): boolean {
   }
   return false;
 }
-/** Turned so that the arm they point with, out to their right, is towards (x, y). An arm straight at the camera (due south) can't be seen: it goes this much to a side of it, turns. */
-const ASIDE = 0.09;
-const pointTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy < 1e-6) return; const off = angleDiff(atan2Turns(dy, dx), 0.25); turnToward(w, i, Math.abs(off) < ASIDE ? (off > -ASIDE / 2 ? ASIDE : -ASIDE) : off, 0.75); };
-const faceTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy > 1e-6) turnToward(w, i, atan2Turns(dy, dx), 0.75); };
 
 /** They break off. What was handed over by then has been given: those words aren't said again. */
 function breaksOff(w: World, h: number): void {
@@ -305,7 +260,7 @@ function speak(w: World, h: number, ready: boolean): boolean {
 function hearsOf(w: World, h: number, road: Road): void {
   const st = w.folk!.state, told = st[at(h, S.told)] - 1;
   if (told < 0 || st[at(h, S.script)] !== SCRIPT.first || st[at(h, S.line)] || !road.won(w, told)) return;
-  if (st[at(h, S.said)] <= script(w, h).findIndex((q) => q.does === D.points)) st[at(h, S.told)] = trouble(w, h, road);
+  if (st[at(h, S.said)] <= script(w, h).findIndex((q) => q.does === D.points)) st[at(h, S.told)] = trouble(w, HOME_LIST[h].k, HOME_LIST[h].home.tells, road);
 }
 /** Out, and with whoever helped them: he walks up, she beside him, and they say what there is to say. */
 function talks(w: World, h: number, road: Road): void {
@@ -446,7 +401,7 @@ function tickVillagers(w: World, road: Road): void {
     }
     if (nearest(w, ...spotOf(w, h, home.door))[1] > VILLAGERS.awake) continue;
     workAdd('villagers', MAX_BODIES);
-    if (ph <= P.calls) { phase(w, h, P.talks); st[at(h, S.said)] = st[at(h, S.line)] = st[at(h, S.lineT)] = 0; st[at(h, S.script)] = SCRIPT.first; st[at(h, S.told)] = trouble(w, h, road); if (!road.met(w, k)) { st[at(h, S.script)] = SCRIPT.done; lives(w, h); } }
+    if (ph <= P.calls) { phase(w, h, P.talks); st[at(h, S.said)] = st[at(h, S.line)] = st[at(h, S.lineT)] = 0; st[at(h, S.script)] = SCRIPT.first; st[at(h, S.told)] = trouble(w, HOME_LIST[h].k, HOME_LIST[h].home.tells, road); if (!road.met(w, k)) { st[at(h, S.script)] = SCRIPT.done; lives(w, h); } }
     st[at(h, S.t)]++;
     for (let p = 0; p < MOST; p++) if (bodyOf(w, h, p) >= 0) w.folk!.one[of(h, p, O.t)]++;
     const bad = danger(w, h, road);
@@ -475,9 +430,10 @@ export function withVillagers(m: Mode, road: Road): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.folk = newFolk(); },
-    director: (w) => { m.director(w); if (w.folk) { tickVillagers(w, road); tickTownsfolk(w, road.town); } },
+    director: (w) => { m.director(w); if (w.folk) { tickVillagers(w, road); tickTownsfolk(w, road.town); tickCrowds(w, road); } },
     struck: (w, src, t, o) => {
       const who = o.p?.heal ? undefined : whoIs(w, t);
+      if (isCrowded(w, t)) return 'skip';
       if (!who) return m.struck?.(w, src, t, o);
       w.folk!.one[of(...who, O.hit)] = T(1);
       return 'nudge';
@@ -485,6 +441,6 @@ export function withVillagers(m: Mode, road: Road): Mode {
     passes: (w, i) => through(w, i) || (m.passes?.(w, i) ?? false),
     enemies: { ...m.enemies, allyPost: (w, i) => post(w, i) ?? m.enemies?.allyPost?.(w, i) },
     pools: (w) => [...(m.pools?.(w) ?? []), w.folk!],
-    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.folk) for (let g = 0; g < w.folk.one.length; g += ONE) if (w.folk.one[g + O.body] === i + 1) w.folk.one[g + O.body] = 0; },
+    onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.folk) { for (let g = 0; g < w.folk.one.length; g += ONE) if (w.folk.one[g + O.body] === i + 1) w.folk.one[g + O.body] = 0; crowdForgets(w, i); } },
   };
 }

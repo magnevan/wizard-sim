@@ -5,8 +5,8 @@
  * No wall muffles them: they stand in or against rock of their own (the source in its tower, a wagon on the cliff).
  * why: design/2026-12-24-sounds-of-the-second-half
  */
-import { BAY, FL, FLOES, benchAt, HS, MAX_SEATS, floeAt, floeBroke, goingHome, homeDusk, rideIn, roadBreaks, BS_BEND, CF, FIGHT, ICE, ICE_PHASE, IS, LAMP_PHASE, MAIN_PHASE, MAX_WALLS, STORM_EDGES, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, harborPhase, inlandAt, isEnemyGlass, isHarbor, lampPhase, lanternAt, lanternFor, mainGateAt, mainPhase, onRing, ringPhase, wagonOf, waveCrest, waveEvery, waveReach, westLamps, WAVE, WAVE_GO, byStore, edgeOn, type World } from '@wizard-sim/sim';
-import { composeCheer, composeCheerAfter, composeEvening, composeFloeGrind, composeFloeSinks, composeRoadOpens, composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeCrystalWild, composeHammerBlow, composeHammerRise, composeLetterLift, composeLetterOpen, composePortalRip, composePortalSnap, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
+import { BAY, FL, FLOES, benchAt, HS, MAX_SEATS, floeAt, floeBroke, goingHome, homeDusk, rideIn, roadBreaks, BEND, BS_BEND, byBend, CF, FIGHT, ICE, ICE_PHASE, IS, LAMP_PHASE, MAIN_PHASE, MAX_WALLS, STORM_EDGES, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, harborPhase, inlandAt, isEnemyGlass, isHarbor, lampPhase, lanternAt, lanternFor, mainGateAt, mainPhase, onRing, ringPhase, wagonOf, waveCrest, waveEvery, waveReach, westLamps, WAVE, WAVE_GO, byStore, edgeOn, type World } from '@wizard-sim/sim';
+import { composeCheer, composeCheerAfter, composeEvening, composeFloeGrind, composeFloeSinks, composeRoadOpens, composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composeLampOn, composeTroughDrip, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeCrystalWild, composeHammerBlow, composeHammerRise, composeLetterLift, composeLetterOpen, composePortalRip, composePortalSnap, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
 import { LETTER } from '../letter-beats';
 import type { Listener, Rand } from './variation';
 
@@ -17,6 +17,8 @@ export interface Hum { id: string; x: number; y: number; gain: number; plan: () 
 
 /** u from you past which a hum isn't worth one of the few sustained sounds. */
 const HEARD = 45;
+/** Ticks from one drip of the leaking trough to the next, uneven, and u from you that they are heard. */
+const DRIPS = [50, 150] as const, DRIPS_HEARD = 20;
 /** s that the ring's landing rings before the silence takes it. */
 const RINGS = 0.4;
 /** Ticks after a blow at which the hammer's head starts up. */
@@ -50,10 +52,12 @@ export const hushed = (w: World): boolean => courtHush(w) && w.ring!.state[RS.t]
 
 export class SetPieces {
   /** What the last shown step saw; null before the first, when nothing has changed yet. */
-  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[]; rifts: number[]; wide: boolean; lit: number[]; lamp: number; steps: number; gate: number; doors: number; out: number; boots: number; wave: number; floes: number[]; broke: boolean[]; road: number; joy: number; panes: number[] } | null = null;
+  private was: { beat: number; bolts: number; aim: number; next: number; falter: number; ring: number; wagons: number[]; rifts: number[]; wide: boolean; lit: number[]; lamp: number; steps: number; gate: number; doors: number; out: number; dark: number; boots: number; wave: number; floes: number[]; broke: boolean[]; road: number; joy: number; panes: number[] } | null = null;
 
   /** The tick the last wave was heard: walking along the edge doesn't bring the next one early. */
   private washed = -Infinity;
+  /** Ticks to the leaking trough's next drip. */
+  private drip = 0;
   /** The tick the first lantern caught at home; 0: none has. */
   private first = 0;
 
@@ -67,7 +71,7 @@ export class SetPieces {
     const c = w.court?.state, sea = me >= 0 ? wash(w, w.bodies.x[me], w.bodies.y[me]) : null, panes: number[] = [];
     if (w.magic) for (let k = 0; k < MAX_WALLS; k++) panes.push(isEnemyGlass(w, k) ? w.walls.hp[k] : 0);
     const now = {
-      lamp: lampPhase(w), steps: w.ring ? w.ring.state[RS.steps] : 0, gate: mainPhase(w), out: w.bend && !w.bend.state[BS_BEND.back] ? w.bend.state[BS_BEND.out] : Infinity, panes,
+      lamp: lampPhase(w), steps: w.ring ? w.ring.state[RS.steps] : 0, gate: mainPhase(w), out: w.bend && !w.bend.state[BS_BEND.back] ? w.bend.state[BS_BEND.out] : Infinity, dark: w.bend?.state[BS_BEND.back] ? w.bend.state[BS_BEND.out] : -1, panes,
       // (hauled shut by hand they have met already)
       doors: harborPhase(w) === ICE_PHASE.store && w.ice!.state[IS.haul] < T(ICE.haul) ? w.ice!.state[IS.since] : -1,
       boots: c && c[CF.phase] === FIGHT.widens ? c[CF.t] : -1, wave: sea ? sea.n : Infinity,
@@ -96,6 +100,12 @@ export class SetPieces {
     if (now.gate === MAIN_PHASE.push && was.gate !== MAIN_PHASE.push) { const [x, y] = mainGateAt(w.def); out.push({ x, y, make: composeGateOpen }); }
     if (was.doors >= 0 && was.doors < DOORS && now.doors >= DOORS) { const [x, y] = byStore(w, BAY.door); out.push({ x, y, make: composeDoorsShut }); }
     if (now.out > was.out && now.out < Infinity) { const at = westLamps(w.def)[now.out - 1]; if (at) out.push({ x: at[0], y: at[1], make: () => composeLampOut(r) }); }
+    if (now.dark >= 0 && now.dark < was.dark) { const at = westLamps(w.def)[now.dark]; if (at) out.push({ x: at[0], y: at[1], make: () => composeLampOn(r) }); }
+    if (w.bend && me >= 0 && w.bend.state[BS_BEND.laid] && --this.drip <= 0) {
+      this.drip = DRIPS[0] + (DRIPS[1] - DRIPS[0]) * r();
+      const [x, y] = byBend(w, BEND.leak);
+      if (Math.hypot(x - w.bodies.x[me], y - w.bodies.y[me]) < DRIPS_HEARD) out.push({ x, y, make: () => composeTroughDrip(r) });
+    }
     if (sea && now.wave > was.wave && w.clock[0] - this.washed > waveEvery() / 2) { this.washed = w.clock[0]; out.push({ x: sea.x, y: sea.y, make: () => composeWave(r) }); }
     now.floes.forEach((t, k) => {
       if (now.broke[k]) { const at = was.broke[k] === false ? floeAt(w, k) : undefined; if (at) { const [x, y] = byStore(w, at); out.push({ x, y, make: composeFloeSinks }); } return; }

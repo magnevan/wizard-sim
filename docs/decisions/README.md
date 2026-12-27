@@ -37,6 +37,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 - 2026-12-26 · [The old wood stands on every road through the wilds](design/2026-12-26-the-old-wood.md) · *proposed*
+- 2026-12-27 · [A ring round the cursor shows how long a queued spell still waits](design/2026-12-27-a-ring-shows-the-wait.md) · *proposed*
 - 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 
 ## Design
@@ -116,6 +117,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sigil, devices, the Double
 
+- 2026-12-27 · [Sigil can be queued while its Binding is coming back](design/2026-12-27-sigil-queues-while-it-comes-back.md)
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ### Weapons and guards
@@ -131,6 +133,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-27 · [Archers stand apart](design/2026-12-27-archers-stand-apart.md)
+- 2026-12-27 · [Every ordinary group has somebody who stops a runner](design/2026-12-27-enemies-that-stop-a-runner.md)
 - 2026-12-26 · [The bolt carrier's bow turns on its post, and past that he heaves the barrow round](design/2026-12-26-ballista-on-a-post.md)
 - 2026-12-26 · [Fights on the roads you can't win by walking in a circle](design/2026-12-26-fights-you-cant-circle.md)
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
@@ -330,6 +334,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [A ring round the cursor shows how long a queued spell still waits](design/2026-12-27-a-ring-shows-the-wait.md) · *proposed*
 - 2026-12-27 · [F9 reports a problem, everywhere, and nothing else does](design/2026-12-27-one-way-to-report.md)
 - 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)

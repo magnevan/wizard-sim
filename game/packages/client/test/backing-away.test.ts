@@ -42,7 +42,7 @@ describe('the legs of a body whose speed wavers', () => {
     expect(swaps(legs(Array.from({ length: 240 }, (_, k) => (k % 40 < 20 ? 2.2 : 2.8))).slice(60))).toBe(0);
   });
   it('do not stop for a hitch in the way', () => {
-    expect(swaps(legs(Array.from({ length: 240 }, (_, k) => (k % 60 < 8 ? 0 : 1.2))).slice(30))).toBe(0);
+    expect(swaps(legs(Array.from({ length: 240 }, (_, k) => (k % 60 < 5 ? 0 : 1.2))).slice(30))).toBe(0);
   });
   it('do not step backwards for a push', () => {
     const l = legs(Array.from({ length: 240 }, (_, k) => (k % 30 < 25 ? 2 : -2)));

@@ -36,7 +36,7 @@ const BACK = { on: 0.4, off: 0.15 };
  * has to want another for a few ticks before it changes: one that is pushed about in a crowd, or goes along at just the
  * speed between two, would swap clips several times a second, which stutters. Stepping backwards waits the same way. why: code/2026-12-27-legs-that-dont-stutter (Seats go by the bare speed: they answer to hands.)
  */
-const GAIT = { walk: 0.15, stand: 0.1, run: 0.68, slow: 0.5, seat: 0.6, /** ticks: out of standing, and between the others */ start: 3, change: 9 };
+const GAIT = { walk: 0.15, stand: 0.1, run: 0.68, slow: 0.5, seat: 0.6, /** ticks: into or out of standing (or it holds a stride in the air), and between the others */ still: 4, change: 9 };
 /** The gait a body with eased speed `sp` wants, going at gait `g` now: 0 standing, 1 walking, 2 running. */
 const gaitFor = (sp: number, g: number): number => sp < (g ? GAIT.stand : GAIT.walk) ? 0 : sp < (g === 2 ? GAIT.slow : GAIT.run) ? 1 : 2;
 /** Turn steps (view.ts turnPh): the same numbers as view.ts's. */
@@ -339,11 +339,11 @@ export class BodyTrack {
       if (b.arch[i] === ARCH.boltcart) {
         const to = b.slamY[i], fresh = this.prevKind[i] !== b.kind[i], was = fresh ? 0 : this.heaves[i];
         this.heaves[i] = Math.abs(to - was) < 0.02 ? to : was + (to - was) * 0.2; this.heaved[i] += turned;
-        if (to) this.spd[i] = 0;   // his steps round it are the heave's own
+        if (to) this.spd[i] = this.gait[i] = 0;   // his steps round it are the heave's own
       }
       const legs = gaitFor(this.spd[i], this.gait[i]);
       if (legs === this.gait[i]) this.gaitWant[i] = 0;
-      else if (++this.gaitWant[i] >= (this.gait[i] ? GAIT.change : GAIT.start)) { this.gait[i] = legs; this.gaitWant[i] = 0; }
+      else if (++this.gaitWant[i] >= (legs && this.gait[i] ? GAIT.change : GAIT.still)) { this.gait[i] = legs; this.gaitWant[i] = 0; }
       if (i < MAX_SEATS ? this.spd[i] >= GAIT.walk : this.gait[i]) { this.turnPh[i] = 0; this.turnOwe[i] = 0; }
       else {
         if (turned > TURN_MIN) this.turnOwe[i] = Math.min(TURN_OWE_MAX, this.turnOwe[i] + turned * TURN_STEPS);

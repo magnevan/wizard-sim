@@ -36,6 +36,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
+- 2026-12-27 · [Lakes and rivers in open country have sloping banks, a current and depth](design/2026-12-27-rivers-have-banks-and-a-current.md) · *proposed*
 
 ## Design
 
@@ -263,6 +264,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Visuals and deaths
 
+- 2026-12-27 · [Lakes and rivers in open country have sloping banks, a current and depth](design/2026-12-27-rivers-have-banks-and-a-current.md) · *proposed*
 - 2026-12-26 · [Added elements break out of weapons and held shields, and light a glyph's frame](design/2026-12-26-added-elements-glow-from-inside.md)
 - 2026-12-26 · [A spell's aim mark is made of the element that is coming](design/2026-12-26-aim-marks-are-the-element.md)
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
@@ -439,6 +441,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-27 · [Lakes and rivers get their banks and their current from the outline alone, at load](code/2026-12-27-rivers-that-run.md)
 - 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
 - 2026-12-26 · [The flames read their noise from a texture](code/2026-12-26-flame-noise-from-a-texture.md)
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)

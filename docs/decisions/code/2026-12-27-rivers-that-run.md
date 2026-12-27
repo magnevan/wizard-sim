@@ -20,6 +20,8 @@ topic: 3D view
 
 **Why.** Nothing new is stored in a land's file, and the lands already dealt get it too. The new shader reads about eight small textures a pixel, where the sea's works out its cells and noise as it goes.
 
+On Magne's laptop (full size, `?rivers=0` for the old water, two runs each) a river view took 19.6 ms a frame against 23.5 before and a lake view 18.6 against 23.9; at half size 13.5 against 16.9 and 11.6 against 15.9. No phone has been timed.
+
 A frame of 960 x 540 in a cloud session (software drawing, so only the order counts): a river 570 ms against 1095 before, a view full of lake 470 against 540, a third place 780 against 915. Banks drawn without the ground cache cost 320 ms of a lake's frame, more than the water. Loading takes about 0.5 s more on one cloud core for a wide land; the solver starts from blocks of 4 x 4 cells and stops at an error nobody can see, which cut it to a third. With the painted plants and bed, and the game as it was by then, the river took 780 against 1230 and the lake 490 against 660. Not timed on a laptop or a phone.
 
 **Rejected.** A river drawn as a ribbon along the generator's own line: the scene has lost that line by the time it is drawn, and lakes and forks have none. Painting the flow by hand: there is nobody to paint a dealt land. The sea's shader with a direction for each point: its pattern shears wherever two directions meet.

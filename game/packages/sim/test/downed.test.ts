@@ -126,19 +126,39 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
     expect(w.bodies.hp[1]).toBeCloseTo(-(SINK.start + SINK.deeper) * max, 0);
   });
 
-  it('a real Life beam from a friend 6 u off gets you up, and you can crawl but not cast', () => {
+  it('knockdown stops walking immediately but still allows knockback', () => {
+    const w = pair(), b = w.bodies, walk = busy();
+    walk[1] = { ...NO_INPUT, moveX: 127 };
+    step(w, walk);
+    expect(b.vx[1]).toBeGreaterThan(0);
+    const x = b.x[1], y = b.y[1];
+    b.down[1] = 2;
+    b.ky[1] = 1;
+    step(w, walk);
+    expect(b.x[1]).toBe(x);
+    expect(b.y[1]).toBeGreaterThan(y);
+    step(w, walk);
+    expect(b.x[1]).toBe(x);
+    step(w, walk);
+    expect(b.x[1]).toBeGreaterThan(x);
+  });
+
+  it('you cannot walk or self-cast until a friend gets you up with a Life beam', () => {
     const w = pair(), b = w.bodies;
     w.seats.runes[EL.life - 1] = 2;
     fall(w, 1); step(w, busy()); step(w, busy());
-    const x = b.x[1], crawl = busy(); crawl[1] = { ...NO_INPUT, aimX: 1, moveX: 127, press0: EL.life, buttons: BTN.self };
-    run(w, 1, crawl);
-    expect(b.x[1] - x).toBeGreaterThan(0.5);
-    expect(b.x[1] - x).toBeLessThan(1.5);
+    const x = b.x[1], walk = busy();
+    walk[1] = { ...NO_INPUT, aimX: 1, moveX: 127, press0: EL.life, buttons: BTN.self };
+    run(w, 1, walk);
+    expect(b.x[1]).toBe(x);
     expect(b.downed[1]).toBe(1);
     step(w, busy({ press0: EL.life, aimX: 60 }));
     let t = 0;
     for (; t < T(12) && b.downed[1]; t++) step(w, busy({ aimX: 60, buttons: BTN.force }));
     expect(b.downed[1]).toBe(0);
+    const revivedX = b.x[1];
+    step(w, walk);
+    expect(b.x[1]).toBeGreaterThan(revivedX);
   });
 
   it('alone, the first fall gets you back up and throws the enemies back; the second starts the step over', () => {

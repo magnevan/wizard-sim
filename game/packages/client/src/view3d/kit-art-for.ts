@@ -22,6 +22,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   for (const f of data.floors) textures.add(f.mat);
   if (data.floors.some((f) => f.mat === 'weathered' || f.mat in STONE_STYLES)) textures.add('lawn');
   for (const f of data.floors) if (f.mat in STONE_STYLES) { textures.add(STONE_STYLES[f.mat].ground); if (STONE_STYLES[f.mat].fray) textures.add(STONE_STYLES[f.mat].fray!); }   // a style of old paving's gaps (stone-styles.ts)   // weathered paving frays out into the lawn's texture (kit-stones.ts)
+  if (data.land?.startsWith('pass')) textures.add('rocks');   // the blocks fallen from its steps (world/kit-rocks.ts)
   // a meadow is natural ground (kit-ground.ts): its painted tufts (and the margin grass made of them), its wild flowers
   // and the earth its worn paths show; without them it falls back to flat paint
   if (data.land) for (const t of ['', 'rock-']) textures.add(`land-${t}${data.land.split('-')[0]}`);
@@ -36,9 +37,10 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   if (data.floors.some((f) => f.mat === 'basin')) textures.add('paving');
   for (const it of data.instances) {
     const [cls, kind] = it.p.split('.');
-    const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; channels?: { texture?: string } }) | undefined;
+    const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; atlas?: string; channels?: { texture?: string } }) | undefined;
     if (k?.class === 'inlay') { textures.add(k.channels?.texture ?? 'magic-flow'); textures.add('plaza'); }
     if (k?.texture) files.add(has(k.texture) ? k.texture : k.texture.replace(/^textures\/([^/]+)$/, 'textures/src/tex-$1'));   // a decal (or its stand-in picture) or a vine strip
+    if (k?.atlas) textures.add(k.atlas);                                                                                        // the sheet its colours are on (tools/kit/fit_finds.py)
     if (k?.sheet) files.add(k.sheet);                                                                                         // a grown vine's stamps
     if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel')) && !woodTree(it.p)) models.add(kind);   // (a wall's posts are drawn with its railing, world/kit-rail.ts; the woods' trees are grown)
     for (const part of Object.values(it.parts ?? {})) models.add(String(part));

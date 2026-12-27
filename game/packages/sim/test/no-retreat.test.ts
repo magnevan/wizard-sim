@@ -1,6 +1,6 @@
 /** Fights there is no walking away from: the villager goblins drag off (carried.ts), and the dead who never run out while their necromancer stands (trip.ts, Crew.again binds). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, FIGHT_COINS, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, hashWorld, haulPhase, markerOf, packHas, registerRoom, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, type World } from '../src/index';
+import { ARCH, FIGHT_COINS, GATE, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, gateNow, hashWorld, haulPhase, markerOf, packHas, registerRoom, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, type World } from '../src/index';
 import { foes, room } from './trip-walk';
 
 const still = (w: World, ticks: number, each = (): void => {}): void => { for (let t = 0; t < ticks; t++) { each(); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); } };
@@ -196,5 +196,89 @@ describe('the ring of stones that closes', () => {
     for (let n = 0; n < 80 && thornsUp(again.w); n++) { if (!again.w.bodies.downed[0]) again.w.bodies.hp[0] = 0; still(again.w, 15); }
     expect([thornsUp(again.w), thorns(again.w).length, of(again.w, 'stones').length]).toEqual([false, 0, 0]);
     expect(Math.hypot(again.w.bodies.x[0] - mid.x, again.w.bodies.y[0] - mid.y)).toBeGreaterThan(22);
+  });
+});
+
+/** The same road with the gate north of `way-4`: the stone 6 u from the road, the doors 13 u, the chest 17. */
+const GATED = 'trip-hold';
+{
+  const def = room(1).def, way = markerOf(def, 'way-4')!, y = way.y - 6, at = (id: string, dx: number, dy: number) => ({ ...way, id, x: way.x + dx, y: y + dy });
+  registerRoom(GATED, { ...def, id: GATED, markers: [...def.markers.filter((m) => !/^(cutters|camp|trap|fire|town|village)$/.test(m.id)), at('hold', 0, 0), at('before-hold', -24, 6), at('behind-hold', 24, 6), at('hold-door-0', -2, -7), at('hold-door-1', 2, -7), at('hold-chest', 0, -11), ...[0, 1, 2, 3].map((n) => at(`hold-from-${n}`, n % 2 ? 27 : -27, n < 2 ? 6 : 2))] });
+}
+describe('the gate you have to hold', () => {
+  const start = (): { w: World; m: { x: number; y: number } } => { const w = room(1, undefined, 3, GATED as never), m = markerOf(w.def, 'hold')!; stand(w, m.x - 25, m.y); still(w, 5); return { w, m }; };
+  const kill = (w: World): void => { for (const i of of(w, 'hold')) w.bodies.hp[i] = 0; };
+  const doors = (w: World): number => [...w.walls.type].filter((ty, k) => ty === WALL.rock && w.walls.owner[k] === -2).length;
+  const holds = (w: World, m: { x: number; y: number }, secs: number): void => still(w, secs * 60, () => { whole(w); kill(w); stand(w, m.x, m.y + 2); });
+
+  it('waits, shut and with nobody there, until a wizard goes up to its stone', () => {
+    const { w, m } = start();
+    still(w, 120, () => { whole(w); stand(w, m.x - 7, m.y); });
+    expect([of(w, 'hold').length, doors(w), gateNow(w)!.lit, stopPhase(w, 'hold')]).toEqual([0, 1, 0, STOP_PHASE.laid]);
+    still(w, 60, () => { whole(w); stand(w, m.x, m.y + 2); });
+    expect(of(w, 'hold').length).toBeGreaterThan(2);
+    expect(gateNow(w)!.lit).toBeGreaterThan(0);
+  });
+  it('loses its light faster than it won it when nobody stands there, and more keep coming until it is full', () => {
+    const { w, m } = start(); holds(w, m, 12);
+    const lit = gateNow(w)!.lit; let came = 0;
+    expect(lit).toBeGreaterThan(0.3);
+    still(w, 60 * 5, () => { whole(w); stand(w, m.x - 9, m.y); });
+    expect(gateNow(w)!.lit).toBeCloseTo(lit - (4 * GATE.back) / GATE.secs, 1);
+    still(w, 60 * 20, () => { whole(w); if (of(w, 'hold').length && w.clock[0] % 300 === 0) { came++; kill(w); } stand(w, m.x - 9, m.y); });
+    expect(came).toBeGreaterThan(1); expect(gateNow(w)!.lit).toBe(0); expect(stopPhase(w, 'hold')).toBe(STOP_PHASE.fight);
+  });
+  it('opens once the light is full: nobody more comes, and the chest gives once', () => {
+    const { w, m } = start(), purse = packHas(w, 'coin'), food = packHas(w, 'provisions'), c = markerOf(w.def, 'hold-chest')!;
+    holds(w, m, GATE.secs - 2); expect([doors(w), gateNow(w)!.opened]).toEqual([1, -1]);
+    holds(w, m, 4);
+    expect([doors(w), stopPhase(w, 'hold'), packHas(w, 'coin') - purse]).toEqual([0, STOP_PHASE.won, FIGHT_COINS]);
+    still(w, 60 * 12, () => { whole(w); stand(w, m.x, m.y + 2); }); expect(of(w, 'hold').length).toBe(0);
+    still(w, 60, () => stand(w, c.x, c.y));
+    expect([packHas(w, 'coin') - purse, packHas(w, 'provisions') - food]).toEqual([FIGHT_COINS + GATE.coins, GATE.provisions]);
+  });
+  it('keeps half its light when the party falls', () => {
+    const { w, m } = start(); holds(w, m, 10);
+    // (a wizard alone gets up again the first time)
+    for (let n = 0; n < 80 && Math.hypot(w.bodies.x[0] - m.x, w.bodies.y[0] - m.y) < 15; n++) { if (!w.bodies.downed[0]) w.bodies.hp[0] = 0; still(w, 15); }
+    still(w, 30, () => whole(w)); const left = gateNow(w)!;
+    expect([left.held, left.opened, doors(w), of(w, 'hold').length]).toEqual([false, -1, 1, 0]);
+    expect(left.lit).toBeGreaterThan(0.1); expect(left.lit).toBeLessThan((10 + 15) / GATE.secs / 2);
+  });
+  it('is won even if the party falls to those still there when it opens', () => {
+    const { w, m } = start(), purse = packHas(w, 'coin'); holds(w, m, GATE.secs - 12);
+    still(w, 60 * 13, () => { whole(w); stand(w, m.x, m.y + 2); });
+    expect(gateNow(w)!.opened).toBeGreaterThan(0); expect(stopPhase(w, 'hold')).toBe(STOP_PHASE.fight);
+    for (let n = 0; n < 80 && stopPhase(w, 'hold') === STOP_PHASE.fight; n++) { if (!w.bodies.downed[0]) w.bodies.hp[0] = 0; still(w, 15); }
+    expect([stopPhase(w, 'hold'), packHas(w, 'coin') - purse, of(w, 'hold').length]).toEqual([STOP_PHASE.won, FIGHT_COINS, 0]);
+  });
+  it('keeps the light in a snapshot', () => {
+    const { w, m } = start(); holds(w, m, 6); const s = snapshot(w), on = (): number => { holds(w, m, 5); return hashWorld(w); }, a = on(); restore(w, s); expect(on()).toBe(a);
+  });
+});
+
+/** The same road with the bridge's stop on it. The walls beside it are the generator's; what is tested here is who comes, when and from where. */
+const BRIDGED = 'trip-bridge';
+{
+  const def = room(1).def, way = (n: number) => markerOf(def, `way-${n}`)!, mid = way(4), marks = [{ ...mid, id: 'bridge' }, { ...way(3), id: 'before-bridge' }, { ...way(5), id: 'behind-bridge' }, { ...way(3), id: 'bridge-from-0' }, { ...way(5), id: 'bridge-from-1' }];
+  registerRoom(BRIDGED, { ...def, id: BRIDGED, markers: [...def.markers.filter((m) => !/^(cutters|camp|trap|fire|town|village)$/.test(m.id)), ...marks] });
+}
+describe('the bridge with goblins at both ends', () => {
+  const start = (): { w: World; m: { x: number; y: number } } => { const w = room(1, undefined, 3, BRIDGED as never), m = markerOf(w.def, 'bridge')!; stand(w, m.x - 25, m.y); still(w, 5); return { w, m }; };
+  it('is empty until a wizard is halfway over, and then they come from both ends at once', () => {
+    const { w, m } = start();
+    still(w, 120, () => { whole(w); stand(w, m.x - 6, m.y); });
+    expect([of(w, 'bridge').length, stopPhase(w, 'bridge')]).toEqual([0, STOP_PHASE.laid]);
+    still(w, 2, () => { whole(w); stand(w, m.x, m.y); });
+    const [a, b] = ['bridge-from-0', 'bridge-from-1'].map((id) => { const p = markerOf(w.def, id)!; return of(w, 'bridge').filter((i) => Math.hypot(w.bodies.x[i] - p.x, w.bodies.y[i] - p.y) < 5); });
+    expect(a.length).toBe(b.length); expect(a.length).toBeGreaterThan(2);
+    for (const end of [a, b]) expect(end.some((i) => w.bodies.arch[i] === ARCH.shieldbearer)).toBe(true);
+  });
+  it('is won only when both later groups have come and fallen as well', () => {
+    const { w, m } = start(); let most = 0;
+    still(w, 60 * 8, () => { whole(w); stand(w, m.x, m.y); for (const i of of(w, 'bridge')) w.bodies.hp[i] = 0; });
+    expect(stopPhase(w, 'bridge')).toBe(STOP_PHASE.fight);
+    still(w, 60 * 24, () => { whole(w); stand(w, m.x, m.y); most = Math.max(most, of(w, 'bridge').length); for (const i of of(w, 'bridge')) w.bodies.hp[i] = 0; });
+    expect(most).toBeGreaterThan(1); expect(stopPhase(w, 'bridge')).toBe(STOP_PHASE.won);
   });
 });

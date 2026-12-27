@@ -8,8 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brush, grid } from './hem.mjs';
+import { behindBank, brush, grid } from './hem.mjs';
 import { lay } from './places.mjs';
+import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES } from './roads.mjs';
@@ -214,7 +215,7 @@ spots.push(...hubs);
 for (const e of edges) if (e.track) { const i = (e.pts.length - 1) >> 1, s = spotOn(e.track, e, i, { off: 0 }); s.x = e.pts[i][0]; s.y = e.pts[i][1]; s.track = e.pts; s.campAt = i; s.gates = [-1, 1].map((q) => { const p = e.pts[i + q * Math.round(s.r / 2)]; return Math.atan2(p[1] - s.y, p[0] - s.x); }); spots.push(s); }
 /** Whose country each part is: the nearest camp's or village's people hold the roads round it, and here and there somebody else does. */
 const PEOPLE = {
-  goblins: { near: ['village', 'camp'], ids: ['cutters', 'callers', 'toll', 'ambush', 'overlook', 'brawl', 'drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'runaways', 'carried'] },
+  goblins: { near: ['village', 'camp'], ids: ['cutters', 'callers', 'toll', 'ambush', 'overlook', 'brawl', 'drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'runaways', 'carried', 'hold'] },
   dead: { near: ['besieged', 'barrow'], ids: ['march', 'hut', 'diggers', 'vigil', 'doorkeepers', 'laststand', 'barricade', 'stones'] },
   cult: { near: ['taken', 'dig'], ids: ['pickets', 'procession', 'captives', 'circle', 'pyre', 'haulers'] },
 };
@@ -224,6 +225,7 @@ const nodeFree = (p, r) => nodes.every((n) => dist(at2(n), p) > r + 6);
 function room(id, e, i) {
   const s = spotOn(id, e, i), c = [s.x, s.y], half = (s.r + 8) / 2;
   if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60) return null;
+  if (id === 'hold' && Math.abs(s.ux) < 0.85) return null; // (its gate looks down the screen, so the road has to run across it)
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
   if (spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== e && o.pts.some((p) => dist(p, c) < s.r + 3))) return null;
@@ -237,6 +239,14 @@ for (let k = slots.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1
 const tryAt = (ids) => { for (const { e, i } of slots) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
 // (the dark town first, which takes most room, then the old wood, then those who want a slope, then everybody else)
 tryAt(() => ['town']);
+/** The fight on a bridge (`bridge`): a road's own bridge, the longest that has level road and nobody else's stop at
+ * either end. One across the screen if there is any, where both ends show; whoever comes up from below comes out from under the runes' panel. */
+for (const d of [...decks].sort((a, b) => b.alongX - a.alongX || b.far - a.far)) {
+  const s = spotOn('bridge', d.e, d.i, { r: d.far + 8, over: d }), c = [d.x, d.y];
+  if (used.has('bridge') || d.e.track || d.e.out || d.far < 5 || d.far > 15 || s.far < 60 || d.i * 2 < s.r + 16 || (d.e.pts.length - d.i) * 2 < s.r + 16 || !nodeFree(c, s.r)) continue;
+  if (ramps.some((r) => dist([r.x, r.y], c) < s.r + LEN / 2 + 8) || decks.some((o) => o !== d && dist([o.x, o.y], c) < s.r + o.far + 6) || spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== d.e && o.pts.some((p) => dist(p, c) < s.r + 3))) continue;
+  s.x = d.x; s.y = d.y; s.ux = d.alongX ? d.s : 0; s.uy = d.alongX ? 0 : d.s; used.add('bridge'); spots.push(s);
+}
 /** Points up to 30 u from another. */
 const AROUND = [10, 20, 30].flatMap((r) => Array.from({ length: 12 }, (_, k) => [Math.cos((k / 6) * Math.PI) * r, Math.sin((k / 6) * Math.PI) * r]));
 // ---- the old wood (old-wood.mjs), on the longest stretch of any road that is level and dry; the stops that can lie anywhere keep out of it
@@ -262,7 +272,7 @@ const level = new Int8Array(N), kind = new Array(N).fill('F'), roadD = new Float
 edges.forEach((e, n) => e.pts.forEach((p, i) => { const [a, b] = cell(...p), R = Math.ceil(46 / G); for (let j = Math.max(0, b - R); j <= Math.min(H, b + R); j++) for (let q = Math.max(0, a - R); q <= Math.min(W, a + R); q++) { const k = id(q, j), d = dist(p, [X(k), Y(k)]); if (e.track && d < trackD[k]) trackD[k] = d; if (d < roadD[k]) { roadD[k] = d; roadE[k] = n; roadI[k] = i; } } }));
 /** u from every corner to the nearest of a set, by two sweeps. */
 function away(set) { const d = Float32Array.from({ length: N }, (_, k) => (set(k) ? 0 : 1e6)), w = W + 1, D = G * 1.414; for (let k = 0; k < N; k++) { const i = k % w; if (i) d[k] = Math.min(d[k], d[k - 1] + G); if (k >= w) { d[k] = Math.min(d[k], d[k - w] + G); if (i) d[k] = Math.min(d[k], d[k - w - 1] + D); if (i < W) d[k] = Math.min(d[k], d[k - w + 1] + D); } } for (let k = N - 1; k >= 0; k--) { const i = k % w; if (i < W) d[k] = Math.min(d[k], d[k + 1] + G); if (k < N - w) { d[k] = Math.min(d[k], d[k + w] + G); if (i < W) d[k] = Math.min(d[k], d[k + w + 1] + D); if (i) d[k] = Math.min(d[k], d[k + w - 1] + D); } } return d; }
-const wayD = away((k) => roadD[k] < 1.5), inSpot = (x, y, more = 0) => spots.find((s) => dist([s.x, s.y], [x, y]) < s.r + more);
+const wayD = away((k) => roadD[k] < 1.5), inSpot = (x, y, more = 0) => spots.find((s) => !s.over && dist([s.x, s.y], [x, y]) < s.r + more); // (a stop on a bridge leaves the water and the banks as they are)
 const wave = (x, y) => Math.sin(x * 0.043 + 1.3 * Math.sin(y * 0.031)) + Math.sin(y * 0.051 + 1.7 * Math.sin(x * 0.027 + 1));
 const inner = (k) => { const i = k % (W + 1), j = Math.floor(k / (W + 1)); return i > 2 && j > 2 && i < W - 2 && j < H - 2; };
 // how thick the land's own woods stand
@@ -295,7 +305,7 @@ for (let k = 0; k < N; k++) {
 // the flat floor of a bridge, and the water beside it kept clear
 for (const d of decks) for (let k = 0; k < N; k++) { const u = Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y), v = Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x); if (u <= d.half * 2 + 8 && v <= 16) { level[k] = d.e.level[d.i]; if (v <= 4.1) walk[k] = 1; } }
 const lanes = hubs.flatMap((h) => h.own.ways.map((l) => evenly(l, 2)).map((l) => ({ h, l }))), fields = [];
-/** Ramps, on the roads and off them; and the closed ground beside one: 1 where its own side shows, 2 at its low end. */
+/** Ramps, on the roads and off them; and closed ground (hem.mjs): beside a ramp 1 where its own side shows, 2 and 4 at its low end, a side each; 3 behind a bank. */
 const flights = [], sided = new Uint8Array(N), strips = new Map();
 function flight(r, n, what) {
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2), road = !!r.e, strip = [];
@@ -308,7 +318,7 @@ function flight(r, n, what) {
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? top : low; wet[k] = 0; fields[k] = 1;
     if (v > 7) continue; // (past the ramp's own sides the ground is open or closed as it was)
-    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9) { sided[k] = u < LEN * 0.6 ? 1 : 2; strip.push(k); } } else kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
+    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9) { sided[k] = u < LEN * 0.6 ? 1 : (across > 0) === (n % 2 === 0) ? 4 : 2; strip.push(k); } } else kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
     // (a road that turns off right behind its ramp stays open)
     walk[k] = 'RGC'.includes(kind[k]) || (road && roadD[k] < 3 && (u <= -2 || u > LEN + 2)) ? 1 : 0;
   }
@@ -330,6 +340,8 @@ for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 
   if (!ok) continue;
   climbsAt.push([x, y]); flight({ alongX, s: 1, x: snap(x + (alongX ? 0 : 0)), y: snap(y), from: level[k], to: level[k + d] }, n++, 'a way up the bank');
 }
+for (let k = 0; k < N; k++) if (roadD[k] > 6 && !inSpot(X(k), Y(k), 4) && behindBank({ walk, level, fields, W }, k)) sided[k] = 3;
+for (let k = 0; k < N; k++) if (sided[k] === 3) walk[k] = 0;
 // what the party can't get to is not open ground: from the start, over level ground and the ramps
 {
   const seen = new Uint8Array(N), first = edges.find((e) => e.a === start) ?? edges.find((e) => e.b === start), at0 = id(...cell(...first.pts.at(first.a === start ? 4 : -5))), stack = [at0], ramp = new Uint8Array(N);
@@ -511,6 +523,8 @@ if (dressed) for (const e of edges) if (!e.track) for (let i = 16; i < e.pts.len
 let trees = 0;
 const hides = (x, y) => spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + 5 || (y > s.y && y - s.y < s.r + VEIL + 6 && Math.abs(x - s.x) < s.r + 3)) || glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + 1);
 for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x > x0 + W * G - 8 || y > y0 + H * G - 8 || kindAt(x, y) !== 'G' || hides(x, y) || amongOld(x, y) || roadNear(x, y) < 8) continue; if (put(t[5] ? 'setpiece.tree-pine' : rnd() < 0.7 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', x, y, 1.9, { keep: 4, level: 4 })) trees++; }
+const HOMES = new Set(['town', ...hubs.map((s) => s.id)]);
+strewFinds({ fight: (x, y) => spots.some((s) => !HOMES.has(s.id) && !village.has(s.id) && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: taken.near, take: taken.push, even, hides: (x, y) => hides(x, y) || amongOld(x, y), kindAt, wet: (x, y) => kindAt(x, y) === 'W', roadNear, trackNear, roads: edges.filter((e) => !e.track).map((e) => e.pts), halfOf, plan, land: dressed?.name });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
 objects.push(...flights);
 console.log(`${brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects)} pieces of brush where the open ground ends`);

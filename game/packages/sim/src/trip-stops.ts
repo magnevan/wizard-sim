@@ -63,6 +63,8 @@ const rising = (id: string, n: number, crew: number): Place[] => Array.from({ le
 /** Who falls with the one who holds them up (Crew.again binds). */
 export const BOUND: readonly number[] = [ARCH.skeleton];
 const GUARD = 0, CAMP = 1;
+/** Where the goblins at the gate come from. */
+const HOLD_FROM = ['hold-from-0', 'hold-from-1', 'hold-from-2', 'hold-from-3'];
 /** Every stop there is. (A world's state goes by their order: add at the end of a kind's list, and keep who is where in `who`.) */
 export const STOPS: readonly Stop[] = [
   {
@@ -423,6 +425,33 @@ export const STOPS: readonly Stop[] = [
     ],
     or: [[[5, ARCH.necromancer, EL.cold]], [[11, ARCH.deadKnight]]],
     more: [['stones-knight-1', ARCH.deadKnight, 2], ['stones-grave-0', ARCH.skeleton, 2]],
+  },
+  {
+    // an old gate beside the road that opens for whoever stays by its stone (hold.ts). Nobody is there until somebody goes up to it; then they come, from another side each time
+    id: 'hold', at: 'hold', name: 'the gate you have to hold',
+    crews: [{ sees: 5, near: 4.5, comes: HOLD_FROM }, { sees: 5, comes: HOLD_FROM, follows: { crew: 0, secs: 9 }, again: { every: 9, most: 99, by: [] } }],
+    who: [
+      ['hold', ARCH.swarmer, 0], ['hold', ARCH.swarmer, 0], ['hold', ARCH.shieldbearer, 0],
+      ['hold', ARCH.swarmer, 1, ROUND_YOU], ['hold', ARCH.shieldbearer, 1], ['hold', ARCH.caster, 1], ['hold', ARCH.grabber, 1],
+    ],
+    or: [[[5, ARCH.firepot]], [[4, ARCH.wheeler], [6, ARCH.caster]]],
+    more: [['hold', ARCH.swarmer, 1], ['hold', ARCH.swarmer, 1, ROUND_YOU], ['hold', ARCH.caster, 1]],
+  },
+  {
+    // a bridge with nobody on it. Once somebody is halfway over they come from both ends, shields first, and there is no way round a shield there
+    id: 'bridge', at: 'bridge', name: 'the bridge with goblins at both ends',
+    crews: [
+      { sees: 5, near: 4, comes: ['bridge-from-0'] }, { sees: 5, near: 4, comes: ['bridge-from-1'] },
+      { sees: 5, comes: ['bridge-from-1'], follows: { crew: 0, secs: 14 } }, { sees: 5, comes: ['bridge-from-0'], follows: { crew: 2, secs: 12 } },
+    ],
+    who: [
+      ['bridge', ARCH.shieldbearer, 0], ['bridge', ARCH.swarmer, 0], ['bridge', ARCH.swarmer, 0], ['bridge', ARCH.caster, 0],
+      ['bridge', ARCH.shieldbearer, 1], ['bridge', ARCH.swarmer, 1], ['bridge', ARCH.swarmer, 1], ['bridge', ARCH.caster, 1],
+      ['bridge', ARCH.brute, 2], ['bridge', ARCH.swarmer, 2],
+      ['bridge', ARCH.grabber, 3], ['bridge', ARCH.swarmer, 3],
+    ],
+    or: [[[3, ARCH.firepot], [8, ARCH.wheeler]], [[7, ARCH.grabber], [10, ARCH.caster]]],
+    more: [['bridge', ARCH.shieldbearer, 0], ['bridge', ARCH.shieldbearer, 1]],
   },
 ];
 

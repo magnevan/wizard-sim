@@ -882,7 +882,7 @@ export function soilSize(grow: { soil?: [number, number] } | undefined): [number
  * before) and groundLawn (all of it together). A material using it gets GROUND_U in its uniforms.
  */
 /** GLSL: how the grass at a world point (u) is pushed by whoever walks in it: xy away from them (0 to 1), z crushed flat. */
-const PUSH_GLSL = `
+export const PUSH_GLSL = `
 uniform vec4 grPush[8];
 vec3 grPushAt(vec2 p) {
   vec3 o = vec3(0.0);

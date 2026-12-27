@@ -65,9 +65,10 @@ const flashLevel = (f: number): number => (f >= 16 ? 0.5 : f >= 9 ? 0.26 : f >= 
 const SHIVER = 0.06;
 /**
  * An enemy who stands: the models have no clip for it but the walk's first frame, so the back breathes (radians, radians a second)
- * and, with nobody to go for, the head turns another way every `looks` s, at most `turns` radians. s it takes to settle, and to leave it.
+ * and, with nobody to go for, the head turns another way every `looks` s, at most `turns` radians. s it takes to settle, and to leave it, and
+ * the half-life of the gap between the standing pose and the walk.
  */
-const STANDS = { breath: 0.05, often: 2.3, looks: 2.7, turns: 0.6, eases: 0.5, leaves: 0.2 } as const;
+const STANDS = { breath: 0.05, often: 2.3, looks: 2.7, turns: 0.6, eases: 0.5, leaves: 0.2, blends: 0.08 } as const;
 /** Which way body i looks now, from straight ahead: it holds each look, and turns to the next in half a second. */
 function lookAbout(now: number, i: number): number {
   const at = now / STANDS.looks + i * 0.37, n = Math.floor(at), k = Math.min(1, ((at - n) * STANDS.looks) / 0.5);
@@ -194,6 +195,7 @@ export class Bodies3D {
           const stands = !fx?.move && !s.own && s.spd === 0 && p.move === 'walk' && p.t === 0, dt = Math.min(0.1, Math.abs(ct - (sh.stoodAt ?? ct)));
           sh.stood = stands ? Math.min(1, (sh.stood ?? 0) + dt / STANDS.eases) : Math.max(0, (sh.stood ?? 0) - dt / STANDS.leaves);
           sh.stoodAt = ct;
+          if (real.bodies.target[i] < 0) { p.hl ??= STANDS.blends; p.still = stands; } // (who strolls stops and starts in plain sight)
           if (sh.stood && !fx?.stoop && !fx?.glance) {
             p.stoop = (p.stoop ?? 0) + sh.stood * STANDS.breath * (1 + Math.sin(ct * STANDS.often + i * 2.4));
             if (real.bodies.target[i] < 0) p.glance = (p.glance ?? 0) + sh.stood * lookAbout(ct, i);

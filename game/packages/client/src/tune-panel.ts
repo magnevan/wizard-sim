@@ -17,7 +17,7 @@
  * address in place: the panel and the URL are two ways to set the same thing.
  * why: code/2026-12-22-tune-panel-reach
  */
-import { ARCHETYPES, findTunable, overrides, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, findTunable, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
 import { DebugPanel, h } from './debug-panel';
 import type { PanelButton } from './panel-bar';
 import type { TuneContext } from './tune-context';
@@ -142,7 +142,7 @@ export class TunePanel extends DebugPanel {
    * Online play (netplay.ts): tuning goes through the match, so every peer changes it on the same
    * tick. The host proposes, everyone else reads.
    */
-  gate: { online(): boolean; canTune(): boolean; propose(map: Record<string, number>): void } | null = null;
+  gate: { online(): boolean; canTune(): boolean; propose(map: Record<string, number>): void; /** All that is tuned, what is on its way too. */ now(): Record<string, number> } | null = null;
   private get online(): boolean { return !!this.gate?.online(); }
 
   /** Replace the whole tuning with `map`: here at once, or through the match when online. */
@@ -162,7 +162,7 @@ export class TunePanel extends DebugPanel {
   private setValue(t: Tunable, v: number): void {
     if (!Number.isFinite(v)) return;
     if (this.online) {
-      const map = overrides();
+      const map = { ...this.gate!.now() };
       if (v === t.def) delete map[t.id]; else map[t.id] = v;
       this.write(map);
       return;

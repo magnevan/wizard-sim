@@ -4,6 +4,7 @@
  * vite.config.ts kitGameArt narrows the globs below to the files the shipped scenes use and drops kit-render's own, so
  * dist/ carries no file the 3D page never loads.
  */
+import { landOf } from '../world/land-look';
 import type { KitData, KitPiece } from '../world/kit-render';
 import { kitArtFor, type KitArt } from './kit-art-for';
 
@@ -15,4 +16,4 @@ export const KIT_URLS: Record<string, string> = {};
 for (const [p, url] of Object.entries({ ...models, ...textures })) KIT_URLS[p.replace(/^(\.\.\/)+content\/generated\//, '')] = url;
 
 /** What a scene loads, of the art this page has. */
-export const kitArt = (data: KitData, pieces: Record<string, KitPiece>): KitArt => kitArtFor(data, pieces, (p) => !!KIT_URLS[p]);
+export const kitArt = (data: KitData, pieces: Record<string, KitPiece>): KitArt => kitArtFor({ ...data, land: landOf(data.land) }, pieces, (p) => !!KIT_URLS[p]);

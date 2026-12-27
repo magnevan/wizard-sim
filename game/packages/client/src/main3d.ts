@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
 } from '@wizard-sim/sim';
@@ -29,7 +29,8 @@ import { MapPanel, type MapWizard } from './map-panel';
 import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
-import { loadSaved } from './tune-io';
+import { loadSaved, replaceTuning } from './tune-io';
+import { TuningSaid } from './net/tuning-said';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
@@ -237,7 +238,11 @@ async function boot(): Promise<void> {
   /** The live game master's link, on a trip from the dev server (gm/link.ts). */
   let gm: import('./gm/link').GmLink | null = null;
   if (import.meta.env.DEV && !headless) void import('./gm/link').then((m) => {
-    gm = m.startGm({ world, playing: () => !net?.waiting, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data) });
+    gm = m.startGm({ world, playing: () => !net?.waiting, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data), tell: (text) => flashNote(text, 6000),
+      tuning: {
+        now: () => (net?.state === 'playing' ? net.tuning : overrides()), mine: () => net?.state !== 'playing' || net.canTune,
+        set: (map) => { if (net?.state === 'playing') net.proposeTuning(map); else { replaceTuning(map); tune.refresh(); } },
+      } });
   });
 
   const inputsFor = (): PlayerInput[] => {
@@ -284,10 +289,13 @@ async function boot(): Promise<void> {
     if (net) {
       tools.addSection('Network test', (body) => net!.attachDebug(body, view));
       const n = net;
-      tune.gate = { online: () => n.state === 'playing', canTune: () => n.canTune, propose: (map) => n.proposeTuning(map) };
+      tune.gate = { online: () => n.state === 'playing', canTune: () => n.canTune, propose: (map) => n.proposeTuning(map), now: () => n.tuning };
       tools.online = () => n.state === 'playing';
       tools.nameOf = (seat) => (party.room && n.state === 'playing' ? n.who(seat) : `Player ${seat + 1}`);
-      n.onTuning = () => tune.refresh();
+      const said = new TuningSaid(() => (n.state === 'playing' && n.seat > 0 ? n.began.tunes[0]?.map ?? {} : null), overrides, (from, to) => {
+        void import('./gm/knobs').then(({ changesText }) => { const text = changesText(from, to); if (text) flashNote(`Changed for everybody: ${text}`, 6000); });
+      });
+      n.onTuning = () => { tune.refresh(); said.changed(); };
     }
   }
 
@@ -343,7 +351,9 @@ async function boot(): Promise<void> {
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
-    replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
+    const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
+    // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
+    replaceWorld(world, !next.trip && gm?.giveBack() ? make() : next);
     scenario = s;
     saves.reset();
     net?.setRoom(s.room, checkpoint, party);
@@ -706,7 +716,7 @@ function missingClipRows(engine: AudioEngine | null): [string, string][] {
 
 /** A short note at the top of the screen for a moment (a dev hotkey's new state). */
 let noteEl: HTMLDivElement | null = null, noteTimer = 0;
-function flashNote(text: string): void {
+function flashNote(text: string, ms = 1500): void {
   if (!noteEl) {
     noteEl = document.createElement('div');
     Object.assign(noteEl.style, { position: 'fixed', top: '12px', left: '50%', transform: 'translateX(-50%)', padding: '6px 12px', background: 'rgba(20,16,12,0.8)', color: '#f4e6cc', font: '14px system-ui, sans-serif', borderRadius: '6px', pointerEvents: 'none', zIndex: '50' });
@@ -714,7 +724,7 @@ function flashNote(text: string): void {
   }
   noteEl.textContent = text; noteEl.style.display = '';
   clearTimeout(noteTimer);
-  noteTimer = window.setTimeout(() => { if (noteEl) noteEl.style.display = 'none'; }, 1500);
+  noteTimer = window.setTimeout(() => { if (noteEl) noteEl.style.display = 'none'; }, ms);
 }
 
 /**

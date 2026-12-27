@@ -16,7 +16,7 @@ const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
 const CELL_MAX = 1.2;   // u: a floor's longest edge once cut up
 const FAR_MAX = 9, SLACK = 0.18, SLACK_ROAD = 0.07;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height, out in the meadow and near a road
 const RIM = 0.35, TRUE = 0.03;       // u: the same along a floor's rim, where another floor's corners fall elsewhere and a miss is a gap
-const FILM_LIFT = 0.15;    // u: how far the soft shade at things' feet is held off the ground, which may miss its true height by as much: where the two cross, the shade ends in a hard edge
+const FILM_LIFT = 0.15;    // u: how far the soft shade at things' feet is held off the ground, which may miss its true height by as much: where the two cross, the shade ends in a hard edge. why: code/2026-12-27-foot-shade-on-bent-ground
 const DIP = 1.05;       // u: how deep feet wear the middle of a road
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };

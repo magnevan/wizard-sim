@@ -115,6 +115,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sigil, devices, the Double
 
+- 2026-12-27 · [Sigil can be queued while its Binding is coming back](design/2026-12-27-sigil-queues-while-it-comes-back.md)
 - 2026-12-22 · [Conjuring a weapon while you hold one takes over its Binding at once](design/2026-12-22-weapon-swap-takes-its-binding.md) · *proposed*
 
 ### Weapons and guards

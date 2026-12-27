@@ -828,6 +828,10 @@ const coolingBindings = (w: World, seat: number): number => {
 export const freeBindings = (w: World, seat: number): number =>
   Math.max(0, bindMax(w, seat) - Math.max(heldBindings(w, seat), w.seats.bindHeld[seat]) - coolingBindings(w, seat)); // one just ended counts as held until tickBindings starts its cooldown
 
+/** Is one of seat's Bindings on its way back? (A cooldown left over from a bigger count brings none.) */
+export const bindingComing = (w: World, seat: number): boolean =>
+  coolingBindings(w, seat) > 0 && bindMax(w, seat) > heldBindings(w, seat);
+
 /** One thing a Binding holds: its kind (BIND) and where it is: a device, the aura's or the stone armour's index, a wall cast's birth tick; else the seat. */
 export interface Held { kind: number; at: number }
 

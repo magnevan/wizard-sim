@@ -22,7 +22,7 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { STRUCTURE_SHAPES, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
@@ -80,10 +80,13 @@ function refundQueue(w: World, i: number): void {
 }
 
 /**
- * May seat i queue Sigil: with a Binding free, or with a weapon in hand, whose Binding the next one takes over at once.
+ * Can seat i cast Sigil now: with a Binding free, or with a weapon in hand, whose Binding the next one takes over at once.
  * why: design/2026-12-22-weapon-swap-takes-its-binding
  */
 export const sigilReady = (w: World, i: number): boolean => freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
+
+/** Is a Sigil of seat i's waiting for a Binding that is cooling down? It can be queued, and cast once the Binding is back. why: design/2026-12-27-sigil-queues-while-it-comes-back */
+export const sigilWaits = (w: World, i: number): boolean => !sigilReady(w, i) && bindingComing(w, i);
 
 /**
  * Can a ghost of `id` be queued? Only while the queue holds fewer of it, ghosts included, than its pool could ever hold (its
@@ -107,9 +110,9 @@ function pressElement(w: World, i: number, id: number): void {
   // With no free Binding, two Sigil presses close together are the double-tap, whatever the first one did.
   const bound = id === EL.sigil && freeBindings(w, i) < 1;
   const quick = bound && s.drySigil[i] > 0 && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap);
-  // Sigil with no free Binding and no weapon to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
+  // Sigil with no free Binding, none coming back and no weapon to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
   // dismissed; over nothing, your oldest is recalled. (Shield always queues: its Concentration is checked when it's cast.)
-  if ((ghost && !ghostable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !sigilReady(w, i)))) {
+  if ((ghost && !ghostable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !(sigilReady(w, i) || sigilWaits(w, i))))) {
     if (quick) {
       s.drySigil[i] = 0;
       if (!dismissAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i])) recallOldest(w, i);
@@ -146,10 +149,10 @@ function pressElement(w: World, i: number, id: number): void {
     next[k] = EL[before[k]] === PARTS[EL[queue[k]]][0] ? old * OWE_A | now * OWE_B : now * OWE_A | old * OWE_B; // the first part is bit 1
     w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: EL[queue[k]], text: event ?? undefined });
   } else {
-    if (bound) s.drySigil[i] = tick + 1; // queued to swap the weapon: a quick second press is still the double-tap
+    if (bound) s.drySigil[i] = tick + 1; // queued to swap the weapon, or ahead of its Binding: a quick second press is still the double-tap
     if (!ghost && !isStyle(id)) s.runes[rune(w, i, id)] -= 1;
     next = owes.concat(ghost ? OWE_A : 0);
-    w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: id, text: ghost ? 'ghost' : undefined });
+    w.events.push({ tick, kind: 'queue', who: i, x: b.x[i], y: b.y[i], look: id, text: ghost || (id === EL.sigil && sigilWaits(w, i)) ? 'ghost' : undefined });
   }
   setQueue(w, i, queue);
   s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);

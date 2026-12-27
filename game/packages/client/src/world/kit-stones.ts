@@ -64,7 +64,7 @@ export const WORN = new Set([...WEATHERED, ...FRAYING]);
  * code/2026-12-17-light-joints. These keep their own `jointc` and the deeper rim: the drill yard's dark setts, the
  * battery's sandstone setts (owned with the battery court) and the overgrown ruin, whose joints are moss.
  */
-export const OWN_JOINTS = new Set(['setts', 'sandsetts', 'ruin']);
+export const OWN_JOINTS = new Set(['setts', 'sandsetts', 'ruin', 'oldroad']);
 const lightJ = (matId: number) => !OWN_JOINTS.has(STONE_MATS[matId]);
 const MORTAR_LIFT = 1.06;                  // the mortar's lightness over the stones' mean (linear luminance)
 const MORTAR_SAND = [226, 210, 184];       // the lime sand it leans to (sRGB): its hue, not its value
@@ -138,14 +138,14 @@ function cellNear(q: number[][], x: number, y: number, pad: number): boolean {
 
 /**
  * Load a scene's laid stones (none: its floors keep their tiles): from the map editor's server when given (it lays
- * them again after each edit), else as built with the page.
+ * them again after each edit), else as built with the page; `given`: a dealt land's own (lands.ts).
  */
-export async function loadStones(scene: string, server = false): Promise<boolean> {
+export async function loadStones(scene: string, server = false, given?: unknown): Promise<boolean> {
   const url = server ? `/__map/stones?name=${scene}` : Object.entries(layoutUrls).find(([p]) => p.endsWith(`/${scene}-stones.json`))?.[1];
-  const res = url ? await fetch(url).catch(() => null) : null;
+  const res = given ? null : url ? await fetch(url).catch(() => null) : null;
   setJointWeeds([]);
-  if (!res?.ok) { STONE_U.stOn.value = 0; return false; }
-  const got = await res.json() as Layout | (Omit<Layout, 'stones'> & { packed: Packed });
+  if (!given && !res?.ok) { STONE_U.stOn.value = 0; return false; }
+  const got = (given ?? await res!.json()) as Layout | (Omit<Layout, 'stones'> & { packed: Packed });
   const L: Layout = 'packed' in got ? { ...got, stones: unpackStones(got.packed) as Stone[] } : got;   // (packed in a build: pack-art.ts)
   const st = L.stones.filter((s) => STONE_MATS.includes(s.m) && s.q.length >= 3 && s.q.length <= MAXV);
   // the table
@@ -200,7 +200,7 @@ export async function loadStones(scene: string, server = false): Promise<boolean
   for (const m of STONE_MATS) {
     const P = L.mats[m]; if (!P) continue;
     STONE_PAINT[m].pal.value = P.pal.map(lin); STONE_PAINT[m].joint.value = OWN_JOINTS.has(m) ? lin(P.jointc) : mortarOf(P.pal);
-    STONE_PAINT[m].k.value.set(P.tone, P.bevel, P.grain, 0);
+    STONE_PAINT[m].k.value.set(P.tone, P.bevel, P.grain, STONE_STYLES[m]?.damp ? 1 : 0);
     const lk = lookOf(P);   // (a weathered style's look: tools/kit/stone_styles.py)
     STONE_PAINT[m].lk.value.set(lk[0], lk[1], lk[2], lk[3]); STONE_PAINT[m].lk2.value.set(lk[4], lk[5], lk[6], lk[7]); STONE_PAINT[m].lk3.value.set(lk[8], lk[9], lk[10], lk[11]);
   }
@@ -356,7 +356,8 @@ ${fray ? `    vec3 stTile = diffuseColor.rgb;
     // the bare earth in holes and joints duller and a little darker: soft brown ground, not bright orange (why: code/2026-12-16-calmer-roads)
     earth = mix(vec3(dot(earth, vec3(0.3, 0.59, 0.11))), earth, 0.62) * 0.9;
 ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `    earth = lawnC * mix(vec3(0.9, 0.88, 0.84), vec3(1.0), gN);   // (on the shore the gaps fill with the beach's own sand, not earth)
-` : ''}    vec3 ground = mix(earth, lawnC, smoothstep(0.35, 0.65, wf + (gN - 0.5) * 0.8));
+` : ''}    if (stK.w > 0.5) earth = mix(earth * vec3(0.5, 0.46, 0.4), lawnC, 0.2 + 0.5 * smoothstep(0.4, 0.7, gN));   // (under old trees: dark, damp soil with moss over it)
+    vec3 ground = mix(earth, lawnC, smoothstep(0.35, 0.65, wf + (gN - 0.5) * 0.8));
     // half buried (look: bury): drifts of soil and turf washed over the paving, across stones and joints alike, more
     // where it's worn; grass grows in the drift's middle, bare soil at its thinning edge
     float bn = stNoise(p * 0.9 + 21.0) * 0.55 + stNoise(p * 2.3 + 5.0) * 0.3 + stNoise(p * 7.0 + 9.0) * 0.15;

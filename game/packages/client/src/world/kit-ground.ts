@@ -23,6 +23,8 @@ import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
 import { BANK } from './kit-steps';
+import { ROOT_SOIL, rootField } from './root-feet';
+import { STONE_STYLES } from './stone-styles';
 
 type GFloor = { h: number; mat: string; polys: number[][][][] };
 type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
@@ -30,10 +32,14 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
   /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are); false:
    *  never (a seat or a lamp on a kept lawn: no dirt circle at its feet, walk-2026-12-18b gap 8) */
   scuff?: boolean;
+  /** u: how far the crown reaches, of a tree whose crown stands above the picture and isn't drawn. */
+  crown?: number;
+  /** its roots go into the ground: earth and fallen leaves lie along them (root-feet.ts) */
+  rooted?: boolean;
   grow?: { kind?: string; blooms?: readonly string[]; spikes?: readonly string[]; bloom?: unknown } };
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
-let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; /** 1 loose earth, 2 forest floor, 3 water, 0 anything else */ soft: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
+let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; /** 1 loose earth, 2 forest floor, 3 water, 4 timber, 0 anything else */ soft: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
   soil: Float32Array; dSoil: Float32Array; patch: Float32Array; /** how much of the ground is fallen leaves, under trees */ canopy: Float32Array; walled: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
@@ -604,13 +610,31 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     // the headland: uncut tufts in a band round the soil, inside the path (none on the paths)
     if (d1 > -0.2 && d1 < 2) G[q] = Math.max(G[q], smooth(-0.1, 0.3, d1) * (1 - smooth(0.6, 1.0, d1)) * (1 - between) * (1 - ring) * 0.9);
   }
+  // (paving the wood has grown over shows the lawn between its stones, so a tree's shade and litter are found there too, or its edge would show)
+  const turf = lawn.slice();
+  for (const f of floors) if (STONE_STYLES[f.mat]?.damp) for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (top[k] === f.h) turf[k] = 1; });
+  // roots: dark earth heaped along them with fallen leaves in it (the shader's litter, under a tree), shade where they go in, and grass only past that
+  const rootEarth: [cell: number, bare: number][] = [];
+  for (const s of standing) {
+    const f = ROOT_SOIL.on && s.k.rooted ? rootField(s.it) : null;
+    if (f) each(s.it, f.r, (q, x, y) => {
+      if (!turf[q]) return;
+      const at = f.d(x, y), d = at + (vnoise(x * 0.8 + 31, y * 0.8 + 7) - 0.5) * 1.1, sparse = vnoise(x * 0.5 + 3, y * 0.5 + 41);
+      const bare = (1 - smooth(0.2, 1.3, d)) * 0.95;
+      patch[q] = Math.max(patch[q], bare);
+      if (bare > 0) rootEarth.push([q, bare]);
+      canopy[q] = Math.max(canopy[q], 1 - smooth(1.2, 2.6, d));
+      B[q] = Math.max(B[q], (1 - smooth(-0.1, 0.8, at)) * 0.95);
+      G[q] = Math.max(G[q], smooth(0.9, 1.4, d) * (1 - smooth(1.7, 2.6, d)) * smooth(0.35, 0.6, sparse));
+    });
+  }
   // scuffs: the ground worn bare round the foot of posts, barrels and crates standing on the lawn (not plants)
   for (const s of standing) {
     const tree = s.k.grow?.kind === 'tree' || /tree/.test(s.it.p);
     if (tree) {   // under a tree's canopy: thin, dry, half-worn ground (the shader leaves it patchy)
-      const cr = Math.max(s.r * 1.2, (s.k.height ?? 4) * 0.5);   // (about the drawn crown's reach)
+      const cr = s.k.crown ? s.k.crown * 0.7 : Math.max(s.r * 1.2, (s.k.height ?? 4) * 0.5);   // (about the drawn crown's reach)
       each(s.it, cr * 2 + 1, (q, x, y) => {
-        if (!lawn[q]) return;
+        if (!turf[q]) return;
         const dd = Math.hypot(x - s.it.x, y - s.it.y);
         patch[q] = Math.max(patch[q], (1 - smooth(cr * 0.3, cr, dd)) * 0.55);
         canopy[q] = Math.max(canopy[q], 1 - smooth(cr * 0.7, cr * 1.9, dd + (vnoise(x * 0.8 + 9, y * 0.8) - 0.5) * 0.8));
@@ -628,12 +652,16 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // and here and there a bare patch in the open lawn, of different sizes, soft-edged (the shader frays it); and the
   // verge: where the lawn meets paving or a wall, a strip of trodden earth where feet and carts step off, in runs with
   // the grass holding on between (docs/reference/dirt/d3-road.jpg); at a wall's foot it reads as the drip line
+  // (none beside a road the wood has grown over: nobody steps off it, and the grass goes on over its edge)
+  const grown = hard.slice();
+  for (const f of floors) if (STONE_STYLES[f.mat]?.damp) for (const poly of f.polys) scanFill(poly, x0, y0, nx, ny, (k) => { if (top[k] === f.h) grown[k] = 0; });
+  const dPaved = grown.some((v, q) => v !== hard[q]) ? distField(grown, nx, ny) : dHard;
   for (let q = 0; q < N; q++) {
     if (!lawn[q] || soil[q] > 0.05) continue;
     const x = x0 + ((q % nx) + 0.5) * CELL, y = y0 + (Math.floor(q / nx) + 0.5) * CELL;
-    if (dHard[q] < 2.4) {   // about 1.5 u wide where it runs, a thin worn line where it doesn't
+    if (dPaved[q] < 2.4) {   // about 1.5 u wide where it runs, a thin worn line where it doesn't
       const run = 0.6 + 0.4 * smooth(0.4, 0.6, vnoise(x * 0.22 + 33, y * 0.22));
-      patch[q] = Math.max(patch[q], (1 - smooth(0.5 * run, 1.6 * run, dHard[q] + (vnoise(x * 1.9 + 5, y * 1.9) - 0.5) * 0.4)) * 0.9);
+      patch[q] = Math.max(patch[q], (1 - smooth(0.5 * run, 1.6 * run, dPaved[q] + (vnoise(x * 1.9 + 5, y * 1.9) - 0.5) * 0.4)) * 0.9);
     }
     if (dHard[q] < 1.2) continue;
     // (fewer, and more of them near paths, where feet stray; out in the open, about half as many as near one;
@@ -648,8 +676,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (!lawn[q]) continue;
     G[q] = Math.max(G[q], smooth(2, 4.5, dHard[q]) * smooth(1.5, 4, dWear[q]));
   }
-  // (a settled land has its own worn ground: the painted scuffs and bare patches go, or the ground is worn twice in two hands. A cliff's own foot stays)
-  if (old) patch.fill(0);
+  // (a settled land has its own worn ground: the painted scuffs and bare patches go, or the ground is worn twice in two hands. A cliff's own foot stays, and the earth along roots)
+  if (old) { patch.fill(0); for (const [q, bare] of rootEarth) patch[q] = Math.max(patch[q], bare); }
   cliffFoot(instances, blocks, { nx, ny, x0, y0, top, lawn, water, dHard, dWear, patch, G, B });
   // a fight ground's lawn side: grazed short toward it (no straight wall of long grass along the sand), so the arena's own
   // frayed margin meets a thin lawn
@@ -657,6 +685,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   if (dArena) for (let q = 0; q < N; q++) if (lawn[q]) G[q] *= smooth(1.5, 5, dArena[q] + (vnoise((x0 + (q % nx + 0.5) * CELL) * 0.3, (y0 + (Math.floor(q / nx) + 0.5) * CELL) * 0.3) - 0.5) * 2);
   // rings of long grass and contact shade round what stands on the lawn (not on paths)
   for (const s of standing) {
+    if (ROOT_SOIL.on && s.k.rooted) continue;   // (above, along its roots)
     const tall = Math.min(1, (s.k.height ?? 1) / 3), ring = 0.7 + 0.8 * tall;
     each(s.it, s.r + ring + 1.5, (q, x, y) => {
       if (!lawn[q]) return;
@@ -746,7 +775,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     dp[q * 4] = Math.round(soil[q] * 255); dp[q * 4 + 1] = Math.round(Math.min(1, dWater[q] / 8) * 255);
     // (on the lawn B is 1 - how much a tree overhangs it: the lawn never reads a foot distance, and "1" keeps a lawn cell
     // beside sand saying "far from a cliff" to the sand)
-    dp[q * 4 + 2] = Math.round((lawn[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, quarry[q] ? dRut[q] / RUT.reach : arena[q] && dLawn ? dLawn[q] / 8 : basin[q] && dBasin ? dBasin[q] / 32 : patch[q]) * 255);
+    dp[q * 4 + 2] = Math.round((turf[q] ? 1 - canopy[q] : Math.min(1, dFoot[q] / 4)) * 255); dp[q * 4 + 3] = Math.round(Math.min(1, quarry[q] ? dRut[q] / RUT.reach : arena[q] && dLawn ? dLawn[q] / 8 : basin[q] && dBasin ? dBasin[q] / 32 : patch[q]) * 255);
   }
   const dt = new THREE.DataTexture(dp, nx, ny, THREE.RGBAFormat, THREE.UnsignedByteType);
   dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.generateMipmaps = false; dt.needsUpdate = true;
@@ -790,9 +819,9 @@ export function rutLines(pts: number[][], gauge: number): [number, number][][] {
 /** The last ground map's per-cell fields (buildGround first), for tests. */
 export function groundFields() { return FIELDS; }
 /** What a foot comes down on. */
-export type Underfoot = 'stone' | 'grass' | 'dirt' | 'leaves' | 'water' | 'snow';
+export type Underfoot = 'stone' | 'planks' | 'grass' | 'dirt' | 'leaves' | 'water' | 'snow';
 /** Floors that aren't hard, by what they are to a foot (FIELDS.soft). */
-const SOFT: Readonly<Record<string, number>> = { dirt: 1, earth: 1, sand: 1, arena: 1, quarry: 1, 'quarry-bench': 1, woods: 2, water: 3 };
+const SOFT: Readonly<Record<string, number>> = { dirt: 1, earth: 1, sand: 1, arena: 1, quarry: 1, 'quarry-bench': 1, woods: 2, water: 3, deck: 4 };
 /** What the ground is at scene point (x, z) by the last ground map: a path worn through a lawn or a wood is earth, a lawn
  * under trees fallen leaves, and where one stands `h` u high, over the floor (a flight of steps, a bridge), stone. */
 export function underfootAt(x: number, z: number, h = -Infinity): Underfoot {
@@ -801,9 +830,10 @@ export function underfootAt(x: number, z: number, h = -Infinity): Underfoot {
   const i = Math.floor((x - F.x0) / CELL), j = Math.floor((z - F.y0) / CELL), q = j * F.nx + i;
   if (i < 0 || j < 0 || i >= F.nx || j >= F.ny || F.top[q] === -Infinity || h > F.top[q] / 0.6 + 0.2) return 'stone';
   if (F.soft[q] === 3) return 'water';
+  if (F.soft[q] === 4) return 'planks';
   if (F.soft[q] === 1) return 'dirt';
   if (!F.lawn[q] && !F.soft[q]) return 'stone';
-  return F.dWear[q] < 0 || F.soil[q] > 0.5 ? 'dirt' : F.soft[q] === 2 || F.canopy[q] > 0.5 ? 'leaves' : 'grass';
+  return F.dWear[q] < 0 || F.soil[q] > 0.5 ? 'dirt' : F.soft[q] === 2 || F.canopy[q] > 0.7 ? 'leaves' : 'grass';
 }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {
@@ -1424,6 +1454,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   }
   // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
   if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(grBn > 3.5 ? 0.66 : 0.72, grBn > 3.5 ? 0.36 : 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)) * (grBn > 3.5 ? smoothstep(0.24, 0.6, lwN(p * 0.17 + 53.0) * 0.7 + lwN(p * 0.6 + 19.0) * 0.3) : 1.0));   // (settled: the ruts are shallow and come and go, so they lie in the worn earth and not over it)
+  if (grCountry > 0.5) earth *= mix(vec3(1.0), vec3(0.66, 0.6, 0.5), canopy);   // (in a wood, damp and dark with old leaves)
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01) {
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
@@ -1450,6 +1481,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
     dry = max(dry, 0.8 * bare);
     #else
     float straw = bare;
+    dry *= 1.0 - canopy;   // (under trees it is moss)
     #endif
     vec3 meadow = mix(plain * vec3(0.25, 0.28, 0.11), plain * vec3(0.84, 0.63, 0.28), dry);
     if (grBn > 3.5) {
@@ -2062,6 +2094,9 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   if (clShadeK.x > 0.0) {
     #if defined(CL_LAWN) || defined(CL_NO_UPRIGHT)
     float pv = 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);   // (the plants' cards as the lawn they stand in, or a clump reads lit inside the shade)
+    #elif defined(CL_OVERGROWN)
+    // a road the wood has grown over (stone-styles.ts damp): the grass on it as the lawn beside it, or the road's outline shows as a straight line; its slabs as paving
+    float pv = stLaid > 0.5 ? min(clDapPave.x, 0.7) : 1.0; vec2 lp = leafShade(clW, 0.0, 1.0);
     #else
     // paving, walls and props: a shallower hint at clDapPave.x, its edge softer as it gets shallower (pave 1: as the lawn)
     float pv = min(clDapPave.x, 0.7); vec2 lp = leafShade(clW, min(1.0, 3.0 * (1.0 - pv)), 0.0);   // (never past 0.7 of the lawn's: the road stays readable)
@@ -2075,7 +2110,10 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
     float pool = min(lp.y * clDap.y * pv, 0.6), lf = lp.x * pv; clLf = lf;   // (on paving at its hint's strength, like the shade)
     // a fleck is the sun's own warmth: deeper gold than the open ground around it, not a white burn
     reflectedLight.directDiffuse *= mix(vec3(1.0) + pool * vec3(1.0, 0.82, 0.5), vec3(0.16, 0.3, 0.56) * (1.0 - 0.45 * clShadeK.w), lf); reflectedLight.directSpecular *= 1.0 - lf;
-    #ifdef CL_LAWN
+    #ifdef CL_OVERGROWN
+    if (stLaid < 0.5)
+    #endif
+    #if defined(CL_LAWN) || defined(CL_OVERGROWN)
     reflectedLight.directDiffuse *= mix(vec3(1.14, 1.0, 0.64), vec3(1.0), lf);   // the lawn in sun: bright golden yellow-green, not lime (its shade stays blue-green)
     #endif
     reflectedLight.indirectDiffuse *= (1.0 - (0.2 + 0.25 * clShadeK.w) * lf) * mix(vec3(1.0), vec3(0.7, 0.94, 1.15), lf); }   // its sky cool too: blue-green shade on grass, not darkened olive

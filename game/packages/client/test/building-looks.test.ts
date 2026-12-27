@@ -8,14 +8,23 @@ import { dress } from '../src/world/building/dress';
 import { inLook, lookNames, lookOf, plainFor } from '../src/world/building/looks';
 import { ridge, roofAt, wound, type Building } from '../src/world/building/model';
 import { roofLift } from '../src/world/building/trim';
+import { lookOptions } from '../src/lab/editor/looks-menu';
 
 const KIT = join(__dirname, '../../../../tools/kit'), load = (n: string) => JSON.parse(readFileSync(join(KIT, 'buildings', `${n}.building.json`), 'utf8')) as Building;
-const SHAPES = ['village-hut', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'village-tallhouse', 'village-roundhouse', 'village-shed', 'village-smithy', 'village-woodshed', 'village-croft', 'village-porch', 'village-tower', 'village-corner', 'river-cottage', 'academy-lodge'];
+const SHAPES = ['village-hut', 'village-hut-porch', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'village-tallhouse', 'village-roundhouse', 'village-shed', 'village-smithy', 'village-woodshed', 'village-croft', 'village-porch', 'village-tower', 'village-corner', 'river-cottage', 'academy-lodge'];
 const drawn = (doc: Building, look: string) => { const full = expand(plainFor(inLook(doc, look))); return full.volumes.flatMap((v) => dress(v, full, lookOf(look)!).map((p) => ({ v, p }))); };
 
 describe('building looks', () => {
   it('names each look after its file', () => {
     expect(lookNames()).toEqual(readdirSync(join(KIT, 'looks')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort());
+  });
+
+  it('lists every look in the editor\'s Style menu, and keeps one whose file is gone', () => {
+    const picked = (h: string) => [...h.matchAll(/value="([^"]*)" selected/g)].map((m) => m[1]);
+    expect([...lookOptions().matchAll(/value="([^"]*)"/g)].map((m) => m[1])).toEqual(['', ...lookNames()]);
+    expect(picked(lookOptions('dark-town'))).toEqual(['dark-town']);
+    expect(picked(lookOptions('gone'))).toEqual(['gone']);
+    expect(lookOptions(undefined, 'old-wood')).toContain('its own (old wood)');
   });
 
   it('dresses only: footprints and wall heights stay as the file has them', () => {

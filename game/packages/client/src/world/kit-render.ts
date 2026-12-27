@@ -26,7 +26,7 @@ import { gilt, glazing, leafless, trimStone as bTrimStone, wallStone as bWallSto
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
-import { easeShores, riverBanks, riverDress, riverMesh, riverSystem, shoresOf } from './kit-river';
+import { easeShores, riverBanks, riverDress, riverMesh, riverSystem, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
@@ -3163,6 +3163,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
         const q = river.waters.find((o) => o.n === fi && o.poly === f.polys[pi])!;
         root.add(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water'));
         for (const b of riverBanks(river.runs, q.shores, f.h, floorMat('meadow'))) { splitBaked(b); root.add(tag(b, 'ground')); }
+        for (const m of waterPlants(q.dress.plants)) root.add(tag(m, 'foliage'));
         return;
       }
       const baked = data.bake?.shore[`${fi}:${pi}`];

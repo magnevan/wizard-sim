@@ -10,10 +10,11 @@
  * why: code/2026-12-27-rivers-that-run
  */
 import * as THREE from 'three';
-import type { Scree } from './kit-ground';
+import { lightCards } from './card-light';
+import { GROUND_U, type Scree } from './kit-ground';
 import type { FootTuft } from './kit-steps';
 import { WATER_LIVE } from './kit-water';
-import { MOOD_U } from './mood';
+import { MOOD_U, moodLit } from './mood';
 import { cullOnceDrawn } from './seen-once';
 
 type Ring = number[][];
@@ -22,7 +23,16 @@ export type RiverFloor = { h: number; mat: string; polys: Ring[][] };
 /** m under a lawn that a bank covers, least and most (a deeper drop is a cliff's: compile.py CLIFF_MIN). */
 const DROP = [0.35, 2] as const, UPM = 1 / 0.6;
 /** The shore: u its points may move when it is rounded, and how often; the bank's reach out over the water as a share of the water's half width, its least and most (u). */
-export const RIVER = { ease: 1.1, passes: 10, reach: 0.42, least: 0.3, most: 2.1, /** m of depth a u out from the waterline, and the deepest */ fall: 0.34, deepest: 5, /** u a second the current runs where it runs plainly */ speed: 1.7, tile: 32 };
+export const RIVER = { ease: 1.1, passes: 10, reach: 0.42, least: 0.3, most: 2.1, /** m of depth a u out from the waterline, and the deepest */ fall: 0.42, deepest: 5, /** u a second the current runs where it runs plainly */ speed: 1.7, tile: 32 };
+
+const ART = import.meta.glob<string>(['../../../../content/generated/textures/water-plants.png', '../../../../content/generated/textures/stream-bed.png'], { eager: true, query: '?url', import: 'default' });
+const art: Record<string, THREE.Texture> = {};
+/** A painting of the waterside, loaded when a land with water first asks for it. */
+const painting = (name: 'water-plants' | 'stream-bed'): THREE.Texture => (art[name] ??= (() => {
+  const t = new THREE.TextureLoader().load(ART[`../../../../content/generated/textures/${name}.png`]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (name === 'stream-bed') t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+})());
 
 const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** Smooth noise, 0 to 1. */
@@ -282,7 +292,7 @@ const DECL = /* glsl */ `
 varying vec3 vWPos; varying vec3 vRun;   // along, across, speed
 `;
 const FRAG_DECL = /* glsl */ `${DECL}
-uniform sampler2D rvField, rvGrain; uniform vec4 rvBox, mdSun; uniform float wTime; uniform vec3 wShallow, wDeep, wSky;
+uniform sampler2D rvField, rvGrain, rvBed; uniform vec4 rvBox, mdSun; uniform float wTime; uniform vec3 wShallow, wDeep, wSky;
 vec3 rvN; float rvFoam; vec3 rvSheen;
 `;
 const FRAG = /* glsl */ `
@@ -298,28 +308,27 @@ if (rf.g > 0.5 || d < -0.12) discard;
 // each place moves at its own speed and nothing is ever drawn out of shape
 vec2 q = vRun.xy; float turn = t * 0.38 + broad.g * 1.5, p0 = fract(turn), p1 = fract(turn + 0.5), mixK = abs(p0 * 2.0 - 1.0), go = ${(RIVER.speed / 0.38).toFixed(2)} * run * run;
 vec2 q0 = q - vec2(go * (p0 - 0.5), 0.0), q1 = q - vec2(go * (p1 - 0.5), 0.0) + vec2(3.7, 1.3);
-vec2 L = vec2(0.036, 0.095);
+vec2 L = vec2(0.016, 0.08);
 vec4 g0 = texture2D(rvGrain, q0 * L), g1 = texture2D(rvGrain, q1 * L), g = mix(g0, g1, mixK);
 // where it stands nearly still (a lake): two sets of ripples crossing, on the wind
 vec4 s0 = texture2D(rvGrain, vWPos.xz * 0.055 + vec2(t * 0.011, t * 0.006)), s1 = texture2D(rvGrain, vWPos.zx * 0.083 + vec2(-t * 0.009, t * 0.012));
 vec2 lean = mix((g.ba - 0.5) * (0.7 + 0.7 * run), (s0.ba + s1.ba - 1.0) * 0.62, still);
 rvN = normalize(vec3(-lean.x * 1.5, 1.0, -lean.y * 1.5));
 // the bed: silt and stones, seen through the water; then the water's own colour, darker and bluer the deeper it is
-float stones = texture2D(rvGrain, vWPos.xz * 0.16 + lean * 0.05).r;
-vec3 bed = mix(vec3(0.17, 0.115, 0.055), vec3(0.42, 0.33, 0.19) * (0.5 + 0.5 * broadK), smoothstep(0.38, 0.62, stones));
+vec3 bed = texture2D(rvBed, vWPos.xz * 0.14 + lean * 0.05).rgb * vec3(0.9, 0.76, 0.56) * (0.4 + 0.35 * broadK);
 float ripple = min(s0.r, s1.r); bed *= 0.85 + 0.9 * smoothstep(0.47, 0.56, ripple) * (1.0 - smoothstep(0.1, 1.3, deep));
 vec3 T = exp(-vec3(1.9, 0.8, 0.95) * deep), body = mix(wShallow * vec3(0.5, 0.52, 0.5), wDeep * vec3(0.4, 0.27, 0.4), 1.0 - exp(-deep * deep * 0.32));
 vec3 c = bed * T + body * (1.0 - T);
-c *= 0.88 + 0.24 * broad.r + 0.2 * (mix(g.r, s0.r, still) - 0.5);
+c *= 0.88 + 0.24 * broad.r + mix(0.12, 0.2, still) * (mix(g.r, s0.r, still) - 0.5);
 // threads of foam and light drawn out along the current, thicker where it runs fast; on a lake a few short glints
 float thread = g.g * smoothstep(0.42, 0.62, broad.r + 0.16 * run) , fast = smoothstep(0.5, 1.3, run);
 float lines = smoothstep(0.5 - 0.2 * fast * broadK, 0.85, thread) * (1.0 - still);
-c = mix(c, wShallow * 0.5 + 0.35, lines * (0.22 + 0.26 * fast) * (0.2 + 0.8 * broadK));
+c = mix(c, wShallow * 0.5 + 0.35, lines * (0.34 + 0.2 * fast) * (0.2 + 0.8 * broadK));
 // the edge: a thin broken line of foam at the waterline, scraps of it drifting off where the current is strong
 float n = mix(g.r, s0.r, still) * 0.6 + texture2D(rvGrain, vWPos.xz * 0.21 - t * 0.008).r * 0.4;
 float rim = smoothstep(0.02, 0.1, d) * (1.0 - smoothstep(0.12, 0.34, (d + (n - 0.5) * 1.3) / (0.55 + 0.45 * broadK)));
 float scraps = smoothstep(0.55, 0.62, n + 0.1 * fast) * (1.0 - smoothstep(0.3, 1.5, d)) * (1.0 - still) * broadK;
-rvFoam = max(rim * (0.3 + 0.45 * broadK) * smoothstep(0.42, 0.52, n + 0.08), scraps * 0.3);
+rvFoam = max(rim * (0.3 + 0.45 * broadK) * smoothstep(0.42, 0.52, n + 0.08), scraps * 0.18);
 c = mix(c, vec3(0.9, 0.95, 0.9), rvFoam);
 diffuseColor.rgb = c; diffuseColor.a = smoothstep(-0.1, 0.55, d + 0.25 * rvFoam);
 vec3 rvV = normalize(cameraPosition - vWPos); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(rvN, rvV), 0.0), 4.0);
@@ -334,14 +343,14 @@ function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number 
   const m = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0, transparent: clear });
   m.name = 'river'; m.userData.clear = true;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { rvField: { value: tex }, rvGrain: { value: grainMap() }, rvBox: { value: box }, wTime: time, mdSun: MOOD_U.mdSun, ...WATER_LIVE });
+    Object.assign(sh.uniforms, { rvField: { value: tex }, rvGrain: { value: grainMap() }, rvBed: { value: painting('stream-bed') }, rvBox: { value: box }, wTime: time, mdSun: MOOD_U.mdSun, ...WATER_LIVE });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aRun;${DECL}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vRun = aRun;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${FRAG_DECL}`).replace('#include <map_fragment>', FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.8, rvFoam);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mat3(viewMatrix) * rvN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += rvSheen * diffuseColor.a;');
   };
-  m.customProgramCacheKey = () => 'river-3';
+  m.customProgramCacheKey = () => 'river-5';
   return m;
 }
 
@@ -442,8 +451,8 @@ export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, m
 }
 
 /** What lies along one water's shore: stones in loose heaps with bare stretches between, and tufts at the brim and down at the water. */
-export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): { stones: Scree[]; tufts: FootTuft[] } {
-  const stones: Scree[] = [], tufts: FootTuft[] = [];
+export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): { stones: Scree[]; tufts: FootTuft[]; plants: WaterPlant[] } {
+  const stones: Scree[] = [], tufts: FootTuft[] = [], plants: WaterPlant[] = [];
   for (const ring of shores) if (ring.length) for (const run of walkShore(w, ring)) for (const p of run) {
     // (clear of where a bridge or a fall ends the bank)
     const first = run[0], last = run[run.length - 1]; if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01 && [first, last].some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 0.9)) continue;
@@ -453,8 +462,70 @@ export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): 
     const tuft = (o: number, down: number, s: number) => { const [x, y] = out(o); tufts.push({ x, y, h: p.top! - (p.top! - low) * down, nx: p.nx, ny: p.ny, s, own: true }); };
     if (hash(p.x * 3.1, p.y * 1.7) < 0.6) tuft(p.reach * 0.1, 0.04, 0.9 + 0.7 * b);
     if (hash(p.x * 1.9, p.y * 4.3) < 0.45) tuft(p.reach * (0.3 + 0.3 * b), 0.3 + 0.36 * b, 0.7 + 0.5 * a);
-    // (reedy stretches)
-    if (soft(p.x * 0.09 + 31, p.y * 0.09) > 0.56 && a < 0.8) { tuft(p.reach * 0.92, 0.95, 1.9 + 1.1 * b); if (b > 0.5) tuft(p.reach * 0.6, 0.65, 1.6 + 0.8 * a); }
+    // reeds in thick groups with open shore between; each group mostly of one kind, sedge and iris higher up its bank
+    const group = soft(p.x * 0.09 + 31, p.y * 0.09), kind = soft(p.x * 0.05 + 7, p.y * 0.05 + 60), room = Math.min(1, wide / 3);
+    const plant = (cell: number, o: number, down: number, s: number) => { const [x, y] = out(o); plants.push({ x, y, h: Math.max(low, p.top! - (p.top! - low) * down), cell, s: s * (0.6 + 0.4 * room) }); };
+    if (group > 0.6) {
+      const thick = Math.min(1, (group - 0.6) / 0.1);
+      if (a < 0.35 + 0.5 * thick) plant(b > 0.45 + 0.4 * thick ? 2 : kind > 0.55 && b < 0.3 ? 3 : b < 0.35 ? 0 : 1, p.reach + 0.1 + 0.7 * hash(p.x + 5, p.y + 2) * room, 1, 0.85 + 0.35 * b);
+      if (hash(p.x + 8, p.y + 6) < 0.6 * thick) plant(b < 0.4 ? 0 : b < 0.6 ? 3 : 1, p.reach * 0.85, 0.92, 0.9 + 0.3 * a);
+      if (hash(p.x + 2, p.y * 1.3) < 0.22) plant(kind < 0.45 ? 4 : 5, p.reach * 0.7, 0.75, 0.75 + 0.3 * a);
+    } else if (a > 0.955) plant(5, p.reach * 0.8, 0.85, 0.6 + 0.4 * b);
+    // lilies, on water that hardly moves
+    if (wide > 5 && soft(p.x * 0.07 + 90, p.y * 0.07) > 0.62 && hash(p.x * 2.3, p.y * 2.9) < 0.3) {
+      const [x, y] = out(p.reach + 1.4 + 2.2 * b), q = Math.floor(y) * (w.nx + 1) + Math.floor(x);
+      if (w.half[Math.floor(y) * w.nx + Math.floor(x)] > 4 && w.speed[q] < 0.2) plants.push({ x, y, h: low + 0.02, cell: a < 0.6 ? 6 : 7, s: 0.8 + 0.4 * a });
+    }
   }
-  return { stones, tufts };
+  return { stones, tufts, plants };
+}
+
+/** A plant at the water's edge: its foot (h in m), its cell on the painted sheet (0 to 3 reeds, tall, middle, young, and bulrushes; 4 iris, 5 sedge, 6 and 7 lilies) and its size. */
+export type WaterPlant = { x: number; y: number; h: number; cell: number; s: number };
+/** u a cell of the sheet is wide at size 1. */
+const CARD = 3.1;
+let plantMat: THREE.MeshLambertMaterial | null = null;
+/** The plants' cards: each faces the camera, leaning back as the foot grass does, and sways from its foot (a lily not at all). */
+function plantMaterial(): THREE.Material {
+  if (plantMat) return plantMat;
+  const m = plantMat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.wpMap = { value: painting('water-plants') }; sh.uniforms.grTime = GROUND_U.grTime; sh.uniforms.grWind = GROUND_U.grWind;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoot; attribute vec2 aKind; attribute vec2 aCorner; uniform float grTime, grWind; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace('#include <begin_vertex>', `
+        vec3 wpR = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])), wpU = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
+        float cell = abs(aKind.x) - 1.0, up = aCorner.y, side = aKind.x < 0.0 ? -aCorner.x : aCorner.x;
+        float sway = cell > 5.5 ? 0.0 : up * up * aKind.y * (0.02 + 0.05 * grWind) * sin(grTime * 1.3 + aRoot.x * 0.7 + aRoot.z * 0.4);
+        vec3 transformed = aRoot + wpR * (aCorner.x * aKind.y + sway) + wpU * (up * aKind.y);
+        vWpUp = cell > 5.5 ? 1.0 : up; vWpX = aCorner.x; vWpUv = (vec2(mod(cell, 4.0), 1.0 - floor(cell / 4.0)) + clamp(vec2(side + 0.5, up), 0.01, 0.99)) / vec2(4.0, 2.0);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D wpMap; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX;')
+      .replace('#include <map_fragment>', `vec4 tx = texture2D(wpMap, vWpUv); diffuseColor.a = clamp((tx.a - 0.45) / max(fwidth(tx.a), 0.0001) + 0.5, 0.0, 1.0);
+        // (a clump's foot is round, not cut off straight; its leaves are the land's green, its flowers and heads as painted)
+        if (diffuseColor.a < 0.02 || vWpUp < 3.0 * vWpX * vWpX + 0.012) discard;
+        float leaf = (1.0 - smoothstep(0.16, 0.26, tx.r - tx.g)) * (1.0 - smoothstep(0.35, 0.55, tx.b));
+        diffuseColor.rgb = tx.rgb * mix(vec3(0.95), vec3(0.38, 0.6, 0.24), leaf) * mix(0.5, 1.1, smoothstep(0.0, 0.45, vWpUp));`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vWpL;\n#include <opaque_fragment>');
+    lightCards(sh, `vWpL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+      #ifdef MOOD_LOCAL
+        vWpL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
+      #endif`, 'vec3(0.12, 0.16, 0.04)');
+  };
+  m.customProgramCacheKey = () => 'water-plants-3';
+  moodLit(m, true);
+  return m;
+}
+/** The plants as cards, one draw a tile of the map. */
+export function waterPlants(list: readonly WaterPlant[]): THREE.Mesh[] {
+  const tiles = new Map<string, WaterPlant[]>();
+  for (const p of list) { const k = `${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(p); }
+  return [...tiles.values()].map((of) => {
+    of.sort((a, b) => a.y - b.y);
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12).fill(0), 3)); g.setAttribute('aCorner', new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap((p) => [p.x, p.h * UPM, p.y])), 3));
+    g.setAttribute('aKind', new THREE.InstancedBufferAttribute(new Float32Array(of.flatMap((p) => [(p.cell + 1) * (hash(p.x, p.y + 4) < 0.5 ? -1 : 1), p.s * CARD])), 2)); g.instanceCount = of.length;
+    g.boundingSphere = new THREE.Sphere(); const box = new THREE.Box3(); for (const p of of) box.expandByPoint(new THREE.Vector3(p.x, p.h * UPM, p.y)); box.expandByScalar(CARD * 1.3).getBoundingSphere(g.boundingSphere);
+    const m = new THREE.Mesh(g, plantMaterial()); m.receiveShadow = true; m.raycast = () => undefined; m.matrixAutoUpdate = false; m.name = 'water plants';
+    return m;
+  });
 }

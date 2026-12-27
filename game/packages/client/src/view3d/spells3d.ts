@@ -539,10 +539,6 @@ export class Spells3D {
     prof.begin('earth');
     if (this.real('earth')) { this.earth.update(w, t, alpha, bodyAt, this.lights); this.shakeAt = t + alpha / 60; }
     prof.end();
-    prof.begin('fluid casts');
-    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt);
-    this.keep(this.fluidShaders, false);
-    prof.end();
     prof.begin('might'); this.might.update(t + alpha / 60, this.lights, this.busy); this.mightAt = t + alpha / 60; prof.end();
     prof.begin('arrows'); this.arrows.update(w, t, alpha); this.pots.update(w, t, alpha); prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
@@ -570,6 +566,10 @@ export class Spells3D {
       prof.end();
     }
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
+    prof.begin('fluid casts');
+    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt, this.standins.fireAuras);
+    this.keep(this.fluidShaders, false);
+    prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
     basinGlow(w, this.lights, (x, y) => this.simHeight(x, y));

@@ -1,4 +1,5 @@
-import { FireAura } from './fire-aura';
+import type { Ground } from './fluid';
+import { fireAura } from './fire-aura';
 import { HasteEchoes } from './haste-echo';
 import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
@@ -65,11 +66,11 @@ export class HasteTrail {
 }
 
 export class BodySigils {
-  readonly fire = new FireAura();
+  readonly fire = new Map<number, Ground>();
   readonly echoes = new HasteEchoes();
   private readonly trails: HasteTrail[] = [];
 
-  reset() { this.trails.length = 0; }
+  reset() { this.fire.clear(); this.trails.length = 0; }
 
   afterStep(w: World) {
     const b = w.bodies;
@@ -90,7 +91,7 @@ export class BodySigils {
     pal: (id: number) => Pal,
     wardMesh: StandinFrame['wardMesh'],
   ): void {
-    this.fire.begin(t);
+    this.fire.clear();
     this.echoes.begin();
     const s = w.seats,
       b = w.bodies;
@@ -123,8 +124,9 @@ export class BodySigils {
       }
       for (const [e, k] of elements) {
         const strength = (e === EL.life ? Math.max(power, LIFE_LEAST * K.uKAura.v) : power) / Math.sqrt(mixed.get(k) ?? 1);
-        if (e === EL.fire) this.fire.add(B, x, z, far(e), strength, beat(e));
-        else aura(B, x, z, t, strength, pal(e), e, beat(e), b.vx[i], b.vy[i], far(e) / STRUCT.auraRadius);
+        if (e === EL.fire) {
+          if (strength > 0) this.fire.set(i, fireAura(B, x, z, far(e), strength, beat(e), t));
+        } else aura(B, x, z, t, strength, pal(e), e, beat(e), b.vx[i], b.vy[i], far(e) / STRUCT.auraRadius);
       }
     }
   }

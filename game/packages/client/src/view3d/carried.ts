@@ -37,7 +37,7 @@ export class CarriedView {
     void modelLoader().loadAsync(sledgeUrl).then(({ scene }) => { scene.traverse((o) => { o.castShadow = o.receiveShadow = true; o.raycast = () => {}; }); this.sledge.add(scene); }).catch((e) => console.warn('no sledge to draw', e));
     const hemp = new THREE.MeshStandardMaterial({ color: 0xb98a3a, roughness: 1 });
     const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, to: THREE.Object3D): THREE.Mesh => { const p = new THREE.Mesh(g, hemp); p.position.set(x, y, z); p.castShadow = p.receiveShadow = true; p.raycast = () => {}; to.add(p); return p; };
-    for (const x of [-0.75, -0.2, 0.35]) part(new THREE.TorusGeometry(0.36, 0.045, 6, 18, Math.PI).rotateY(Math.PI / 2), x, DECK, 0, this.straps);
+    for (const x of [-0.45, 0.05, 0.6]) part(new THREE.TorusGeometry(0.52, 0.055, 6, 20, Math.PI).scale(1, 0.95, 1).rotateY(Math.PI / 2), x, DECK, 0, this.straps);
     this.sledge.add(this.straps);
     this.rope = part(new THREE.CylinderGeometry(0.035, 0.035, 1, 5), 0, 0, 0, this.group);
     this.group.add(this.sledge);

@@ -23,7 +23,7 @@ export const HAUL = {
   /** u/s the sledge is dragged at: a wizard at a run catches up with it, one who has stopped to fight doesn't. And u/s a goblin runs for the rope at. */
   pace: 2.6, runs: 4.4,
   /** u of rope between the sledge and whoever pulls, and u from its end that somebody can take it. */
-  rope: 2, takes: 1.1,
+  rope: 2.7, takes: 1.1,
   /** s the rope lies there after somebody was knocked off it, before the next one goes for it. */
   lies: 1.5,
   /** u from every wizard that the sledge is out of reach; and from them at the end of its way, where it leaves the road. */

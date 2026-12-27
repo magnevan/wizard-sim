@@ -9,6 +9,8 @@ import { tag } from '../census';
 const MOST = 40, PIECES = 14;
 /** u over the ground that a line lies, how far it strays to the sides, its half width (glow and all) with one of them up and at the most, and how many up are the most. */
 const OVER = 0.2, STRAYS = 0.6, THIN = 0.2, THICK = 0.44, MANY = 16;
+/** u from his middle that the lines begin, so that they don't pile up into one bright spot. */
+const CLEAR = 1.3;
 /** The light behind him: how high it stands with one of them up and for each more, and its half width; and the glow on the ground round his feet. */
 const HIGH = 2.6, MORE = 0.34, WIDE = 1.35, POOL = 1.9;
 
@@ -60,10 +62,10 @@ export class BondsView {
   sync(pairs: readonly (readonly [number, number])[], t: number, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3): void {
     if (!this.lines.parent) this.parent.add(this.lines);
     this.time.value = t;
-    const grown = Math.min(1, pairs.length / MANY), half = THIN + (THICK - THIN) * grown, shown = pairs.slice(0, MOST);
+    const grown = Math.min(1, pairs.length / MANY), half = THIN + (THICK - THIN) * grown * 0.4, shown = pairs.slice(0, MOST);
     let n = 0;
     shown.forEach(([by, to]) => {
-      const p = at(by), q = at(to), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, seed = (to * 0.618) % 1;
+      const c = at(by), q = at(to), d = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1, clear = Math.min(CLEAR, d / 2) / d, p = [c[0] + (q[0] - c[0]) * clear, c[1] + (q[1] - c[1]) * clear], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, seed = (to * 0.618) % 1;
       for (let k = 0; k <= PIECES; k++) {
         const u = k / PIECES, off = STRAYS * Math.sin(u * Math.PI) * Math.sin(u * 5 + t * 0.9 + seed * 9);
         for (const s of [off - half, off + half]) { const g = ground(p[0] + dx * u - (dy / l) * s, p[1] + dy * u + (dx / l) * s); this.pos[n++] = g.x; this.pos[n++] = g.y + OVER; this.pos[n++] = g.z; }
@@ -71,7 +73,7 @@ export class BondsView {
     });
     this.lines.geometry.setDrawRange(0, shown.length * PIECES * 6); this.lines.geometry.attributes.position.needsUpdate = true;
     const him = ground(...at(pairs[0][0]));
-    this.each.value = 1 / (1 + pairs.length / 14); // (many lie over each other where the dead crowd together)
+    this.each.value = 1 / (1 + pairs.length / 5); // (many lie over each other where the dead crowd together)
     this.much.value = 0.45 + 0.95 * grown;
     // (behind him, as the camera sees it, so that he stands dark before it)
     this.tall.position.set(him.x, him.y, him.z - 0.45); this.tall.scale.set(WIDE * (0.7 + 0.5 * grown), HIGH + MORE * pairs.length, 1);

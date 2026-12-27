@@ -62,6 +62,7 @@ import { YardFireView, yardFireBodyFx } from './yard-fire';
 import { CampfireView } from './campfire';
 import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
+import { ShadesView, hasShades } from './shades';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { WoodLight } from './wood-light';
@@ -208,6 +209,7 @@ export class View3D implements GameView {
   private villagerGift: VillagerGift | null = null;
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
+  private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
   private woodMist: WoodMist | null = null;
@@ -585,6 +587,7 @@ export class View3D implements GameView {
    */
   dispose(): void {
     this.spells.dispose();
+    this.shades?.dispose();
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
@@ -1000,6 +1003,7 @@ export class View3D implements GameView {
       if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground); else this.villagerDoors?.hide();
       if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
+      if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

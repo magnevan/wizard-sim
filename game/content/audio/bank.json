@@ -780,6 +780,15 @@
     {"id": "trough-drip-3", "src": "made/trough-drip-3.ogg"},
     {"id": "trough-drip-4", "src": "made/trough-drip-4.ogg"},
     {"id": "trough-drip-5", "src": "made/trough-drip-5.ogg"},
-    {"id": "trough-drip-6", "src": "made/trough-drip-6.ogg"}
+    {"id": "trough-drip-6", "src": "made/trough-drip-6.ogg"},
+    {"id": "pass-bird-1", "src": "made/pass-bird-1.ogg"},
+    {"id": "pass-gust-1", "src": "made/pass-gust-1.ogg"},
+    {"id": "pass-gust-2", "src": "made/pass-gust-2.ogg"},
+    {"id": "pass-stone-1", "src": "made/pass-stone-1.ogg"},
+    {"id": "pass-stone-2", "src": "made/pass-stone-2.ogg"},
+    {"id": "pass-stone-3", "src": "made/pass-stone-3.ogg"},
+    {"id": "pass-stone-4", "src": "made/pass-stone-4.ogg"},
+    {"id": "pass-stone-5", "src": "made/pass-stone-5.ogg"},
+    {"id": "pass-stone-6", "src": "made/pass-stone-6.ogg"}
   ]
 }

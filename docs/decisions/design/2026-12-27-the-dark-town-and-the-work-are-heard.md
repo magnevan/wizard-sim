@@ -14,6 +14,7 @@ topic: Sound
 - **A street lamp** catches with a soft puff, **the dead** break the ground as they rise, and **people** breathe out a moment after the last enemy at their place has fallen.
 - **A river** runs past from where it is nearest, softly. **A lake** is still but for a small wave on its stones now and then, and a plop further out.
 - **In the opening's quarry** the leaking trough drips, a brute frozen through creaks as he sets and breaks in heavy blocks, and the west road's lamps catch softly as they come back on.
+- **A mountain pass** has loose stones skipping down, a gust round a rock and now and then one short whistle of a bird.
 - **The old wood** has its own single sounds in place of the common wood's: a great trunk giving, a drop from high up, a bird far in, something small in the leaves.
 
 **Why.** The user wants "good normal sounds" and heard "a river" in earlier background noise where there was none. So the one lasting sound is where a river really is, and everything else is a single thing with silence round it.

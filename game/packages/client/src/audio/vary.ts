@@ -157,6 +157,8 @@ export const TAKES = {
   'ice-body-set': [0.97, 1.41, 0.62],
   'lamp-on': [1.01, 0.73, 1.44, 0.89, 0.93],
   'trough-drip': [0.97, 1.07, 0.94, 1.27, 0.83, 0.92],
+  'pass-gust': [0.91, 1.09],
+  'pass-stone': [1.1, 0.92, 0.86, 1.34, 1.01, 0.77],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

@@ -22,15 +22,16 @@ export const LAND = {
   dark: [HOUR.sunrise - 0.4, HOUR.dusk - 0.4],
 } as const;
 
-/** What may be heard, and how often against the others. */
 /** A country with sounds of its own, over what its ground gives. */
-export type Country = 'old wood';
-const HEARD: Record<'meadow' | 'wood' | 'old' | 'snow' | 'night' | 'oldNight', readonly (readonly [LandSound, number])[]> = {
+export type Country = 'old wood' | 'pass';
+/** What may be heard, and how often against the others. */
+const HEARD: Record<'meadow' | 'wood' | 'old' | 'snow' | 'night' | 'oldNight' | 'pass', readonly (readonly [LandSound, number])[]> = {
   meadow: [['songbird', 6], ['insect', 2], ['leaves', 1]],
   wood: [['songbird', 3], ['leaves', 3], ['woodpecker', 2], ['pigeon', 1.5], ['bough', 1.5], ['jay', 1]],
   old: [['oldTrunk', 3], ['oldDrop', 4], ['woodpecker', 1], ['pigeon', 2], ['oldSmall', 1.5], ['leaves', 1]],
   snow: [['bough', 2], ['jay', 1], ['songbird', 1]],
   night: [['cricket', 4], ['owl', 3], ['leaves', 2], ['fox', 0.5]],
+  pass: [['passStone', 5], ['passGust', 3], ['passBird', 1.5]],
   oldNight: [['oldTrunk', 3], ['oldDrop', 3], ['oldBird', 3], ['oldSmall', 1.5]],
 };
 
@@ -53,7 +54,8 @@ export class LandLife {
     const lies = ground(at.x, at.y), h = dayHour(w) ?? HOUR.gold, dark = h < LAND.dark[0] || h >= LAND.dark[1];
     // (nothing sings out on the water, a town's paving or past the edge of the land: soon another try, elsewhere)
     if (lies === 'water' || lies === 'stone' || lies === 'planks') { this.wait = LAND.retry; return []; }
-    const what = this.last = this.pick(HEARD[country?.(at.x, at.y) ? (dark ? 'oldNight' : 'old') : dark ? 'night' : lies === 'leaves' ? 'wood' : lies === 'snow' ? 'snow' : 'meadow']);
+    const where = country?.(at.x, at.y);
+    const what = this.last = this.pick(HEARD[where === 'pass' ? 'pass' : where ? (dark ? 'oldNight' : 'old') : dark ? 'night' : lies === 'leaves' ? 'wood' : lies === 'snow' ? 'snow' : 'meadow']);
     return [{ ...at, make: () => composeLand(what, this.rand) }];
   }
 

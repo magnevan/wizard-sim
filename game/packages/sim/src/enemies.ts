@@ -243,7 +243,14 @@ export function tickEnemies(w: World): void {
     const hold = rules?.holdAt?.(w, i);
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }
     const rest = rules?.restAt?.(w, i);
-    if (rest) { standAt(w, i, a, [rest[0], rest[1]], rest[2]); continue; }
+    if (rest) {
+      if (rest[3] === undefined) { standAt(w, i, a, [rest[0], rest[1]], rest[2]); continue; }
+      // (in no hurry: it turns round before it goes)
+      const dx = rest[0] - b.x[i], dy = rest[1] - b.y[i], goes = len(dx, dy) > 0.4, face = goes ? atan2Turns(dy, dx) : rest[3];
+      if (goes && Math.abs(angleDiff(face, b.face[i])) < 0.1) standAt(w, i, a, [rest[0], rest[1]], rest[2]);
+      else { standAt(w, i, a, [b.x[i], b.y[i]]); turnToward(w, i, face, IDLE_TURN); }
+      continue;
+    }
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
@@ -466,6 +473,8 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
 
 /** How fast a body turns on its way to its target, turns a second: coming round a corner takes a few steps, not one frame. */
 const WALK_TURN = 1.8;
+/** The same for one who waits, in no hurry. */
+const IDLE_TURN = 0.45;
 /** How near to facing its target whoever plants itself for a blow has to be to begin it, turns. */
 const SQUARE = 0.04;
 /** Turns body i towards `face` for this tick from where it looked before it (`faced`). */

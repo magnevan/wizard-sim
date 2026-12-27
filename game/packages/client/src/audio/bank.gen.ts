@@ -770,4 +770,13 @@ export const BANK: readonly BankClip[] = [
   {"id":"trough-drip-4","loop":false,"secs":0.374,"src":"made"},
   {"id":"trough-drip-5","loop":false,"secs":0.143,"src":"made"},
   {"id":"trough-drip-6","loop":false,"secs":0.721,"src":"made"},
+  {"id":"pass-bird-1","loop":false,"secs":0.438,"src":"made"},
+  {"id":"pass-gust-1","loop":false,"secs":2.301,"src":"made"},
+  {"id":"pass-gust-2","loop":false,"secs":1.906,"src":"made"},
+  {"id":"pass-stone-1","loop":false,"secs":0.831,"src":"made"},
+  {"id":"pass-stone-2","loop":false,"secs":0.707,"src":"made"},
+  {"id":"pass-stone-3","loop":false,"secs":0.756,"src":"made"},
+  {"id":"pass-stone-4","loop":false,"secs":0.479,"src":"made"},
+  {"id":"pass-stone-5","loop":false,"secs":0.975,"src":"made"},
+  {"id":"pass-stone-6","loop":false,"secs":0.52,"src":"made"},
 ];

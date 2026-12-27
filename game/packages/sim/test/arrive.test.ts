@@ -87,7 +87,7 @@ describe('coming in by a gate', () => {
   });
 });
 
-describe('starting at a point (here:x,y, the F9 pins\' Go)', () => {
+describe('starting at a point (here:x,y)', () => {
   it('stands every seat near the point, on the floor and apart, the same on every build', () => {
     const at = markerOf(createWorld(7, 1, { room: 'district' }).def, 'stop-2')!;
     const cp = hereCheckpoint(at.x, at.y);

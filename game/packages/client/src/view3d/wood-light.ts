@@ -77,7 +77,7 @@ export class WoodLight {
     }
     if (!groups.size) return;
     const beam = new THREE.ShaderMaterial({
-      uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
         attribute vec4 foot; attribute float dice; uniform vec3 lSun; varying vec2 vB; varying float vD, vW; varying vec3 vP;
         void main() {
@@ -124,7 +124,7 @@ export class WoodLight {
       const s: Lights = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4();
       list.forEach((l, n) => s.setMatrixAt(n, m4.makeTranslation(...l.at)));
       s.name = name; s.renderOrder = flat ? 2 : 4; s.raycast = () => {};
-      s.boundingSphere = new THREE.Sphere(); const box = new THREE.Box3().setFromPoints(list.map((l) => new THREE.Vector3(...l.at))); box.expandByScalar(flat ? 8 : GAP.long); box.getBoundingSphere(s.boundingSphere);
+      s.boundingSphere = new THREE.Sphere(); const box = new THREE.Box3().setFromPoints(list.map((l) => new THREE.Vector3(...l.at))); box.expandByScalar(flat ? 12 : GAP.long); box.getBoundingSphere(s.boundingSphere);
       this.all.push(tag(s, 'effects'));
     }
   }

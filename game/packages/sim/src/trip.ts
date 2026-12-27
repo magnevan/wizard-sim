@@ -23,6 +23,7 @@ import { elementOf, giveElement } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
+import { taken } from './hunt';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
 import { clearWay, wayTo } from './nav';
@@ -898,12 +899,12 @@ function goesRound(w: World, i: number): Post | undefined {
   const x = front > 1 ? px + uy * side * f.wide : px - ux * f.past, y = front > 1 ? py - ux * side * f.wide : py - uy * f.past;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : undefined;
 }
-/** Where an archer stays: on their own ground, while the wizard is in their range from there. */
+/** Where an archer stays: on their own ground, while the wizard is in their range from there and no other archer has it (hunt.ts). */
 function ownGround(w: World, i: number, t: number): [number, number] | undefined {
   const k = w.trip!.stop[i] - 1;
   if (k < 0 || k >= STOPS.length || t >= MAX_SEATS || w.trip!.place[i] >= HELPERS.from || arrival(stopOf(w, k).crews[placeOf(w, i)?.[2] ?? 0] ?? {})) return undefined;
   const [x, y] = spot(w, i), d = len(w.bodies.x[t] - x, w.bodies.y[t] - y);
-  return d > TRIP.holds[0] && d < TRIP.holds[1] ? [x, y] : undefined;
+  return d > TRIP.holds[0] && d < TRIP.holds[1] && !taken(w, i, x, y) ? [x, y] : undefined;
 }
 /** The way of body i to a point, at a run. */
 function runsTo(w: World, i: number, m: Spot): Post {

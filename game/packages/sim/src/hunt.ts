@@ -104,7 +104,7 @@ export function taken(w: World, i: number, x: number, y: number): boolean {
   }
   return false;
 }
-/** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. */
+/** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. Behind rock is no spot: the way round it leads past the wizard. */
 export function keepApart(w: World, i: number, tx: number, ty: number, x: number, y: number): [number, number] {
   if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return [x, y];
   const b = w.bodies, r = len(x - tx, y - ty) || 1, ux = (x - tx) / r, uy = (y - ty) / r;
@@ -116,6 +116,6 @@ export function keepApart(w: World, i: number, tx: number, ty: number, x: number
     side += Math.abs(off) > 1e-6 ? Math.sign(off) * near : i < j ? -near : near;
   }
   if (!side) return [x, y];
-  const by = Math.max(-HUNT.apart, Math.min(HUNT.apart, side)), nx = x - uy * by - tx, ny = y + ux * by - ty, n = len(nx, ny) || 1;
-  return [tx + (nx / n) * r, ty + (ny / n) * r];
+  const by = Math.max(-HUNT.apart, Math.min(HUNT.apart, side)), nx = x - uy * by - tx, ny = y + ux * by - ty, n = len(nx, ny) || 1, X = tx + (nx / n) * r, Y = ty + (ny / n) * r;
+  return clearWay(w, b.x[i], b.y[i], X, Y) ? [X, Y] : [x, y];
 }

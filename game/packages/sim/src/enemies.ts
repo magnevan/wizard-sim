@@ -513,7 +513,7 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], keep = a.bolt?.keepAway ?? a.keeps;
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
-  if (off && !taken(w, i, off[0], off[1])) return off;
+  if (off) return off;
   let front = -1, fd = Infinity;
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;

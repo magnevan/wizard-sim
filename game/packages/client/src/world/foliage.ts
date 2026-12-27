@@ -85,7 +85,7 @@ export const PALETTES = {
   rose:     ['#7c1c3c', '#a42c4c', '#c8405e', '#e05c76', '#ee7c90', '#f69eac', '#fbc0c8', '#fee2e4'],
   bark:     ['#2a1c18', '#3c2a20', '#503828', '#664832', '#7c5a3e', '#94704e', '#ac8862', '#c4a27c'],
   // a pine's blue-green with its tips greyed by light, and an oak turning
-  pine:     ['#10291f', '#173626', '#20472f', '#2c5b38', '#3d7043', '#588a4f', '#7da862', '#aeca82'],
+  pine:     ['#1c3c34', '#214638', '#28523c', '#2c5b38', '#3d7043', '#588a4f', '#7da862', '#aeca82'],
   turning:  ['#2a2a1c', '#403c1e', '#5c5222', '#7a6826', '#967c2e', '#b09038', '#c6a446', '#dabc5e'],
   // a tree in violet bloom, seen as one mass: warmer than lilac, so its shade isn't blue
   mauve:    ['#33203c', '#4a2c56', '#663a70', '#844c8a', '#a0629e', '#b87ab2', '#cc94c4', '#deb0d4'],
@@ -443,23 +443,41 @@ function birchBark(): THREE.CanvasTexture {
   return birchTex;
 }
 const birchMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+// the bark of the woods' pine and oak: dark furrows running up the stem between lighter ridges, painted once like the birch's
+let furrowTex: THREE.CanvasTexture | null = null;
+function furrowedBark(): THREE.CanvasTexture {
+  if (furrowTex) return furrowTex;
+  const W = 128, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d')!, r = rng(4421);
+  ctx.fillStyle = '#7d6552'; ctx.fillRect(0, 0, W, H); ctx.lineCap = 'round';
+  const streak = (rgb: string, a: number, w: number) => {
+    const x = r() * W, y = r() * H, len = 30 + r() * 80, bend = (r() - 0.5) * 14;
+    ctx.strokeStyle = `rgba(${rgb},${a})`; ctx.lineWidth = w;
+    for (const ox of [-W, 0, W]) for (const oy of [-H, 0]) { ctx.beginPath(); ctx.moveTo(x + ox, y + oy); ctx.quadraticCurveTo(x + ox + bend, y + oy + len / 2, x + ox, y + oy + len); ctx.stroke(); }   // (drawn over each edge, so it wraps)
+  };
+  for (let i = 0; i < 50; i++) streak('104,82,66', 0.5, 5 + r() * 8);
+  for (let i = 0; i < 46; i++) streak('56,41,34', 0.75, 2 + r() * 3.5);
+  for (let i = 0; i < 40; i++) streak('168,142,114', 0.55, 1.5 + r() * 2.5);
+  furrowTex = new THREE.CanvasTexture(cv); furrowTex.colorSpace = THREE.SRGBColorSpace; furrowTex.wrapS = furrowTex.wrapT = THREE.RepeatWrapping;
+  return furrowTex;
+}
+const furrowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
 const twigMat = new THREE.MeshStandardMaterial({ color: 0x6a5c52, roughness: 1 });
 /** The lobes that cast the plants' shadows: nothing of them shows, so a view may leave them out of its colour pass (view3d.ts). */
 export const proxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-let contactTex: THREE.CanvasTexture | null = null;
-function contactMaterial(): THREE.Material {
-  if (!contactTex) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-    const ctx = cv.getContext('2d')!, gr = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(20,24,40,0.7)'); gr.addColorStop(0.55, 'rgba(20,24,40,0.58)'); gr.addColorStop(0.8, 'rgba(22,28,46,0.32)'); gr.addColorStop(1, 'rgba(24,30,50,0)');   // dark out past the plant's edge, so it sits on the ground
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
-    contactTex = new THREE.CanvasTexture(cv); contactTex.colorSpace = THREE.SRGBColorSpace;
-  }
-  const m = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+/** The soft dark patch under a plant: cool, for the lawns; or earth, for a wood's floor, where the cool one turns into blue discs in golden light. */
+function contactMaterial(earth = false): THREE.Material {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const ctx = cv.getContext('2d')!, gr = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  if (earth) { gr.addColorStop(0, 'rgba(26,24,16,0.62)'); gr.addColorStop(0.4, 'rgba(26,25,16,0.46)'); gr.addColorStop(0.75, 'rgba(26,27,16,0.18)'); gr.addColorStop(1, 'rgba(26,28,16,0)'); }
+  else { gr.addColorStop(0, 'rgba(20,24,40,0.7)'); gr.addColorStop(0.55, 'rgba(20,24,40,0.58)'); gr.addColorStop(0.8, 'rgba(22,28,46,0.32)'); gr.addColorStop(1, 'rgba(24,30,50,0)'); }   // dark out past the plant's edge, so it sits on the ground
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.userData.anyOrder = true;   // one dark tone, so overlapping patches look the same drawn in any order (kit-batch.ts merges them)
   return m;
 }
-let contactMat: THREE.Material | null = null;
+let contactMat: THREE.Material | null = null, earthMat: THREE.Material | null = null;
 
 // ---------------------------------------------------------------------------------------------------------------
 // the builder: recipes add cards, shadow lobes and contact shadows; build() makes the group
@@ -474,6 +492,9 @@ export class Foliage {
   private stems: { x: number; y: number; z: number; h: number; r: number; pale: boolean }[] = [];
   /** Its wood is grey and weathered (a thorn's), not brown. */
   greyWood = false;
+  /** Its wood has furrowed bark (the woods' pine and oak). */
+  furrowed = false;
+  private boles: THREE.BufferGeometry[] = [];
   private limbs: { p: V3; d: V3; len: number; r: number; taper: number }[] = [];
   private lobes: { c: V3; r: V3 }[] = []; private contacts: { x: number; z: number; y: number; rx: number; rz: number }[] = [];
   private og: number[] = []; private orest: number[] = [];
@@ -503,6 +524,27 @@ export class Foliage {
   stem(x: number, y: number, z: number, h: number, r: number, pale = false) { this.stems.push({ x, y, z, h, r, pale }); }
   /** A branch: from p along d (a direction), len m, r at its foot, tapering (a birch's limbs into its crown). */
   limb(p: V3, d: V3, len: number, r: number, taper = 0.35) { this.limbs.push({ p, d, len, r, taper }); }
+  /**
+   * A trunk whose foot spreads into roots: one skin, so a root grows out of the stem, thins, bends and dives under the ground.
+   * h: its height; rad: its radius above the foot; lean: how far its top stands aside; top: its radius there, as a part of rad.
+   */
+  bole(h: number, rad: number, lean: [number, number], top: number, nRoots: number) {
+    const r = this.r, seg = 26, P: number[] = [], U: number[] = [], I: number[] = [], a0 = r() * 6.283;
+    const rt = Array.from({ length: nRoots }, (_, i) => ({ a: a0 + (i + (r() - 0.5) * 0.55) * 6.283 / nRoots, reach: 1.5 + r() * 1.5, bend: (r() - 0.5) * 0.9, w: 0.2 + r() * 0.1 }));
+    const ys = [-0.7, -0.25, 0.1, 0.4, 0.8, 1.35, 2.2, 3.6].map((k) => k * rad); ys.push(h * 0.55, h);
+    ys.forEach((y, j) => {
+      const low = Math.exp(-Math.max(y, -0.7 * rad) / (rad * 0.75)), t = Math.max(0, y) / h;   // 1 at the ground, 0 up the stem
+      for (let i = 0; i <= seg; i++) {
+        const a = i / seg * 6.283; let out = 0;
+        for (const k of rt) { let d = a - k.a - k.bend * low * 0.5; d = Math.atan2(Math.sin(d), Math.cos(d)); out = Math.max(out, k.reach * Math.exp(-(d * d) / (2 * k.w * k.w))); }
+        const R = rad * (lerp(1, top, t) + low * (0.18 + out) + 0.05 * Math.sin(a * 5 + y * 3));
+        P.push(lean[0] * y + Math.cos(a) * R, y, lean[1] * y + Math.sin(a) * R); U.push(i / seg * 2, y / 1.6 + (R / rad - 1) * 0.12);
+        if (j && i < seg) { const b = j * (seg + 1) + i, c = b - seg - 1; I.push(c, b, c + 1, b, b + 1, c + 1); }
+      }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    this.furrowed = true; this.boles.push(g);
+  }
   /** A soft dark patch on the ground under the plant. */
   contact(x: number, z: number, rx: number, rz = rx, y = 0.012) { this.contacts.push({ x, z, y, rx, rz }); }
 
@@ -533,14 +575,15 @@ export class Foliage {
       if (t.pale && !birchMat.map) { birchMat.map = birchBark(); birchMat.needsUpdate = true; }
       const c = new THREE.Mesh(new THREE.CylinderGeometry(t.r * 0.6, t.r, t.h, 7), t.pale ? birchMat : barkMat); c.position.set(t.x, t.y + t.h / 2, t.z); c.castShadow = c.receiveShadow = true; g.add(c);
     }
-    if (this.limbs.length) {
+    if (this.furrowed && !furrowMat.map) { furrowMat.map = furrowedBark(); furrowMat.needsUpdate = true; }
+    if (this.limbs.length || this.boles.length) {
       const up = new THREE.Vector3(0, 1, 0);
       const segments = this.limbs.map(l => {
         const d = new THREE.Vector3(...l.d).normalize(), mid = new THREE.Vector3(...l.p).addScaledVector(d, l.len / 2);
         return new THREE.CylinderGeometry(l.r * l.taper, l.r, l.len, 7)
           .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d)).translate(mid.x, mid.y, mid.z);
       });
-      const wood = new THREE.Mesh(mergeGeometries(segments), this.greyWood ? thornMat : this.limbs.some(l => l.taper > 0.35) ? barkMat : twigMat);
+      const wood = new THREE.Mesh(mergeGeometries([...segments, ...this.boles]), this.furrowed ? furrowMat : this.greyWood ? thornMat : this.limbs.some(l => l.taper > 0.35) ? barkMat : twigMat);
       wood.castShadow = wood.receiveShadow = true;
       g.add(wood);
     }
@@ -963,23 +1006,13 @@ export function tree(F: Foliage, o: TreeOpt = {}) {
 export type WoodTreeOpt = { h: number; r: number; pal?: Pal[] };
 const PINE_FAN = seq('pt', 0, 4), PINE_SIDE = seq('pt', 4, 6), PINE_TIP = seq('pt', 6, 8), OAK_ROUND = seq('pt', 8, 12), OAK_WIDE = seq('pt', 12, 16);
 
-/** A stem's roots: short ridges that leave it low down and dive under the ground, so it grows out of it. rad: the stem's radius there. */
-function roots(F: Foliage, rad: number, a0: number) {
-  const r = F.r, n = 5;
-  for (let i = 0; i < n; i++) {
-    const a = a0 + (i + (r() - 0.5) * 0.5) * 6.283 / n, u = Math.cos(a), v = Math.sin(a), len = rad * (1.9 + r() * 1.5);
-    F.limb([u * rad * 0.25, rad * 1.45, v * rad * 0.25], [u, -0.75 - r() * 0.35, v], len, rad * 0.6, 0.45);
-  }
-}
-
 /**
  * A pine: a bare foot, then whorls of drooping boughs that narrow to a tip. The camera never turns, so a bough on the left
  * is the leaning one and on the right the same turned round. From above, each whorl's cards lie over the one below.
  */
 function pine(F: Foliage, o: WoodTreeOpt) {
-  const r = F.r, H = o.h, R = o.r, foot = H * (0.31 + r() * 0.06), lean = (r() - 0.5) * 0.05, a1 = r() * 6.283, pal = pick<Pal>(r, o.pal ?? ['pine']);
-  F.limb([0, -0.1, 0], [lean, 1, 0], H * 0.93, 0.13 + R * 0.075, 0.36);
-  roots(F, 0.13 + R * 0.075, a1);
+  const r = F.r, H = o.h, R = o.r, foot = H * (0.31 + r() * 0.06), lean = (r() - 0.5) * 0.05, pal = pick<Pal>(r, o.pal ?? ['pine']);
+  F.bole(H * 0.93, 0.13 + R * 0.075, [lean, 0], 0.36, 5);
   const rows = Math.max(6, Math.round((H - foot) / 0.95));
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1), y = lerp(foot, H * 0.93, t), rad = R * (0.16 + 0.84 * Math.pow(1 - t, 0.8)) * (0.88 + r() * 0.24), n = t > 0.85 ? 3 : t > 0.5 ? 5 : 7, a0 = r() * 6.283;
@@ -995,19 +1028,17 @@ function pine(F: Foliage, o: WoodTreeOpt) {
     if (i % 2 === 0) F.lobe([0, y - s * 0.35, 0], [rad * 1.05, Math.max(s * 0.95, 1.05), rad * 1.05]);   // as wide as the boughs: what fades in front of a wizard is found by these too
   }
   F.card([lean * H, H * 0.955, 0], [0, 1, 0.6], 0.3 + R * 0.24, pick(r, PINE_TIP), pal, 1, { sway: 1, lift: 0.6 });
-  F.contact(0, 0, R * 1.1, R * 1.1, 0.012);
 }
 
 /** An oak: a short stem forking into limbs that show, each carrying its own cloud of small leaves, with gaps between them. */
 function oak(F: Foliage, o: WoodTreeOpt) {
   const r = F.r, H = o.h, R = o.r, fork = H * (0.3 + r() * 0.06), stem = 0.12 + R * 0.085, a0 = r() * 6.283, pals: Pal[] = o.pal ?? ['canopy'], pal = pick(r, pals);
-  F.limb([0, -0.1, 0], [(r() - 0.5) * 0.16, 1, (r() - 0.5) * 0.1], fork + 0.25, stem, 0.72);
-  roots(F, stem, a0);
+  F.bole(fork + 0.2, stem, [(r() - 0.5) * 0.16, (r() - 0.5) * 0.1], 0.72, 6);
   const lobes: Lobe[] = [], n = 5 + Math.floor(r() * 2);
   for (let i = 0; i < n; i++) {
     const a = a0 + (i + (r() - 0.5) * 0.4) * 6.283 / n, d = R * (0.56 + r() * 0.14), h = H * (0.6 + r() * 0.17), w = R * (0.36 + r() * 0.1);
     const to: V3 = [Math.cos(a) * d, h, Math.sin(a) * d], dir: V3 = [to[0], to[1] - fork, to[2]];
-    F.limb([0, fork, 0], dir, Math.hypot(...dir), stem * 0.5, 0.4);
+    F.limb([0, fork, 0], dir, Math.hypot(...dir), stem * 0.42, 0.4);
     lobes.push({ c: to, r: [w, w * 0.62, w] });
   }
   const top = R * (0.44 + r() * 0.08);
@@ -1023,7 +1054,6 @@ function oak(F: Foliage, o: WoodTreeOpt) {
     F.card([x, y + w * 0.36, z], [0, 1, 0.2], w * 0.72, pick(r, OAK_WIDE), hue, 0.78 + up, { roll: (r() - 0.5) * 0.3, flip: r() < 0.5, sway: 0.8, lift: 0.4 });
     F.lobe(l.c, [w * 1.05, l.r[1] * 1.1, w * 1.05]);
   }
-  F.contact(0, 0, R * 1.05, R * 1.05, 0.012);
 }
 
 export type PatchOpt = { r?: number; h?: number; pal?: Pal[]; n?: number; spikes?: Pal[]; blooms?: Pal[]; bloom?: number;
@@ -1095,9 +1125,9 @@ export function grow(recipe: Recipe, seed: number): THREE.Group {
   return F.build();
 }
 
-/** A soft dark patch on the ground, rx by rz (m), centred on the origin: the shade under a made (modelled) tree. */
-export function groundShade(rx: number, rz = rx): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, rz * 2), (contactMat ??= contactMaterial()));
+/** A soft dark patch on the ground, r (m) wide each way from the origin: the shade under a tree; earth: on a wood's floor. */
+export function groundShade(r: number, earth = false): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), earth ? (earthMat ??= contactMaterial(true)) : (contactMat ??= contactMaterial()));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = 2;
   return m;
 }

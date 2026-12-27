@@ -12,4 +12,7 @@ topic: Content pipeline
 - **The camera never turns,** so a bough on the left is drawn from a leaning sprite and one on the right from the same sprite turned round. A crown would not hold up from behind.
 - **A crown's `lobe` shapes are as wide as its boughs.** What fades in front of a wizard is found by rays against these shapes, not against the cards; narrower ones left wizards hidden.
 
+- **A trunk is one skin with its roots** (`Foliage.bole`): ridges at the foot spread out, bend and dive under the ground. Separate cones set against the stem read as pegs.
+- **The shade under them is earth brown.** The lawn's cool patch turned into blue discs on a wood's floor in golden light.
+
 **What it costs.** On trip2, from two spots: 402 and 234 thousand triangles a frame, before 719 and 475 thousand; draw calls go from 260 to 299 and from 247 to 262. The land's leaf cards take 92 MB instead of 78. Software rendering in a cloud session wasn't slower, but its times swing by half between runs, and nothing is timed on a real graphics card yet.

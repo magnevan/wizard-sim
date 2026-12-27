@@ -1320,7 +1320,7 @@ function piece(it: Inst): THREE.Group | null {
     if (it.p === 'setpiece.grass-long' && GROUND_U.grOn.value) return g;   // long grass is painted into the ground (kit-ground.ts), not grown as cards
     if (k.grow) return growInto(g, k.grow, seedOf(it), y);
     const wood = woodTree(it.p, (it as { tint?: string }).tint);
-    if (wood) return growInto(g, wood, seedOf(it), y);
+    if (wood) { shadeUnder(g, k, it, y); return growInto(g, wood, seedOf(it), y); }
     if (k.wheel) { const w = millWheel(k.wheel, M, WHEEL_WOOD()); g.add(w); findSpinners(w); return g; }
     // vines grown round its structure (world/overgrowth.ts), their level settable by its scene id (setOvergrowth)
     const slot = k.overgrowth && it.src ? overgrowthSlot(it.src, k.overgrowth.level ?? 1) : undefined;
@@ -1331,8 +1331,7 @@ function piece(it: Inst): THREE.Group | null {
       return g;
     }
     if (kind === 'battery-tower') { g.add(...batteryTower(towerMats()).children); return g; }   // built in code, in the walls' stone
-    if (art(g, kind, 0, y)) {
-      if (k.shade) { const r = SHADE_R.get(it) ?? (k.shade / 2) * M; if (r > 0) { const sh = groundShade(r / (it.scale ?? 1)); sh.position.y += y; g.add(sh); } } return g; }
+    if (art(g, kind, 0, y)) { shadeUnder(g, k, it, y); return g; }
     const [w, d] = k.footprint ?? [2, 2], H = yOf(k.height ?? 4), P = yOf(0.35);
     const solid = (sx: number, sz: number, y0: number, y1: number, m: THREE.Material) => {
       if (k.shape === 'round') {
@@ -2094,6 +2093,11 @@ function soilRidges(recipe: Recipe & { soil?: [number, number] }, seed: number, 
   return m;
 }
 let soilMat: THREE.MeshStandardMaterial | undefined, ridgeMat: THREE.MeshStandardMaterial | undefined;
+/** The darker grass under a piece that has a `shade` (kit.json), at height y (u). */
+function shadeUnder(g: THREE.Group, k: KitPiece, it: Inst, y: number) {
+  const r = k.shade ? SHADE_R.get(it) ?? (k.shade / 2) * M : 0;
+  if (r > 0) { const sh = groundShade(r / (it.scale ?? 1), !!woodTree(it.p)); sh.position.y += y; g.add(sh); }
+}
 /** Grow a recipe into g at height y0 (u): a stone trough of its `box` first, if it has one, then the plant on its soil. */
 function growInto(g: THREE.Group, recipe: Recipe & { box?: [number, number, number]; soil?: [number, number] }, seed: number, y0: number): THREE.Group {
   let y = y0;
@@ -3297,7 +3301,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     const g = piece(it);
     if (!g) continue;
     if (it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);
-    if (it.tint && !it.p.startsWith('vine.')) tintGroup(g, it.tint);   // (a vine takes its tint in its own material)
+    if (it.tint && !it.p.startsWith('vine.') && !woodTree(it.p)) tintGroup(g, it.tint);   // (a vine takes its tint in its own material, a tree of the woods in its crown's colours)
     g.userData.inst = i;
     if (/^(edge|sweep|cliff|joint|connector)\./.test(it.p)) solids.push(g);
     if (standsOnFloor(it)) standing.push([it, g]);

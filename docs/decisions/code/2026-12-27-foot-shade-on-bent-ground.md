@@ -12,7 +12,7 @@ topic: 3D view
 
 **Decision.**
 
-- Ten posts, poles and lines are marked `raised` in `tools/kit/kit.json`, as wagons were: they are left out of the contact shade. Their cast shadow is what shade they keep (the opening's lantern has its film too).
+- Ten posts, poles and lines, and seven carts whose shafts did the same, are marked `raised` in `tools/kit/kit.json`, as wagons were: they are left out of the contact shade. Their cast shadow is what shade they keep (the opening's lantern has its film too).
 - The film is held as far off a bent ground as the floor may miss it (`clearOf` in `world/relief-map.ts`), and stays down where the ground is level.
 - A thing sunk deeper than 0.3 m is outlined where it comes out of the ground (`BURIED`), and its film fades on both sides of the outline, since that runs straight past the gaps between loose blocks. This reaches the opening's eight outcrops and a few other rocks made in code; its stills show no difference.
 - The rocks made in code (`ROCK` in `world/relief.ts`: crags, outcrops, lawn stones) are bent along the ground a corner at a time.

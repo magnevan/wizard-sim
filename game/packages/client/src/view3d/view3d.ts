@@ -16,6 +16,7 @@ import { proxyMat } from '../world/foliage';
 import { TRUNK_U } from '../world/tall-trunk';
 import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
+import { currentAt } from '../world/kit-river';
 import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
@@ -286,6 +287,7 @@ export class View3D implements GameView {
   /** The sound it drives, which asks it what lies under a wizard's feet. */
   set sound(s: SoundDirector | null) {
     this.heard = s;
+    if (s) s.current = (x, y) => currentAt(sceneX(x), sceneZ(y));
     if (s) s.country = (x, y) => (this.kit.ready && inOldWood(this.kit.data, sceneX(x), sceneZ(y)) ? 'old wood' : landName() === 'pass' ? 'pass' : undefined);
     if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.levelAt(X, Z)); };
   }

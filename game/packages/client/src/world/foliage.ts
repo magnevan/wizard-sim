@@ -1017,7 +1017,6 @@ function pine(F: Foliage, o: WoodTreeOpt) {
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1), y = lerp(foot, H * 0.93, t), rad = R * (0.16 + 0.84 * Math.pow(1 - t, 0.8)) * (0.88 + r() * 0.24), n = t > 0.85 ? 3 : t > 0.5 ? 5 : 7, a0 = r() * 6.283;
     const s = 0.34 + rad * 0.44;
-    if (r() < 0.12 && i > 1 && i < rows - 2) continue;   // a whorl lost here and there: the stem shows
     F.card([lean * y, y - s * 0.3, 0], [0, 0.4, 1], s * 0.95, pick(r, PINE_FAN), pal, 0.05 + t * 0.2, { sway: 0.2, lift: 0 });   // the dark within
     for (let k = 0; k < n; k++) {
       const a = a0 + (k + (r() - 0.5) * 0.5) * 6.283 / n, u = Math.cos(a), v = Math.sin(a), d = rad * (0.52 + r() * 0.16), side = Math.abs(u) > 0.62;

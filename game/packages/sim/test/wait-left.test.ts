@@ -43,6 +43,16 @@ describe('waitLeft', () => {
     expect(at.full).toBeGreaterThan(1);
   });
 
+  it('only waits on for a Binding with a weapon in hand, whose own a new weapon takes', () => {
+    const w = queued({ fire: 1 }, []);
+    for (let j = 0; j < CASTING.bindings - 1; j++) w.seats.bindCool[j] = 90;
+    w.seats.weapon[0] = EL.fire; w.seats.weaponUses[0] = 9;
+    tick(w, EL.sigil); tick(w, EL.fire);
+    const at = waitLeft(w, 0)!;
+    expect([at.cast, at.el]).toEqual([0, EL.sigil]);
+    expect(at.full).toBeCloseTo(88 / 60, 1);
+  });
+
   it('waits for a Binding under a queued Sigil', () => {
     const w = queued({ fire: 1 }, []);
     for (let j = 0; j < MAX_BIND; j++) w.seats.bindCool[j] = T(CASTING.bindCooldown) - j * 20; // more than it has: a count that shrank

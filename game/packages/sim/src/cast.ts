@@ -228,7 +228,7 @@ function lacking(w: World, i: number): number {
   return parts(q[k]).find(([, bit]) => oweAt(w, i, k) & bit)![0];
 }
 
-/** What seat i's queued spell waits for: seconds until any cast of it goes off (`cast`) and until all its runes are in (`full`), and the element that comes last before it can (`el`). */
+/** What seat i's queued spell waits for: seconds until it can be cast every way it makes a spell (`cast`) and until nothing more is on its way (`full`), and the element that comes last before it can (`el`). */
 export interface Wait { cast: number; full: number; el: number }
 
 /**
@@ -238,8 +238,10 @@ export interface Wait { cast: number; full: number; el: number }
 export function waitLeft(w: World, i: number): Wait | null {
   const s = w.seats, q = queueOf(w, i), owe = owesOf(w, i).slice();
   if (!s.active[i] || !q.length) return null;
-  const bound = q.includes('sigil') && !sigilReady(w, i);
-  if (bound ? !sigilWaits(w, i) : !owing(w, i)) return null;
+  if (w.bodies.downed[i]) return null;
+  // with a weapon in hand a Sigil can go at once, to swap it; for anything else it waits for a Binding too
+  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !w.seats.weapon[i];
+  if (bound ? !sigilWaits(w, i) : !owing(w, i) && !(sigil && bindingComing(w, i))) return null;
   const casts = CASTS.slice(1).filter((c) => compile(q, c).shape !== 'none'), goes = (): boolean => casts.every((c) => loaded(w, i, c, owe));
   const have = s.runes.slice(i * N_EL, (i + 1) * N_EL), mult = openedRegen(w, i), R = regenOf(w, i);
   let t = 0, cast = goes() ? 0 : -1, el = 0;
@@ -256,12 +258,12 @@ export function waitLeft(w: World, i: number): Wait | null {
     q.forEach((e, k) => { for (const [id, bit] of parts(e)) if (owe[k] & bit && have[id - 1] >= 1) { have[id - 1]--; owe[k] &= ~bit; } });
     if (cast < 0) { el = next; if (goes()) cast = t; }
   }
-  if (bound) {
+  if (sigil && bindingComing(w, i)) {
     const back = bindingBack(w, i) / 60;
-    if (back >= cast) { cast = back; el = EL.sigil; }
+    if (bound && back >= cast) { cast = back; el = EL.sigil; }
     t = Math.max(t, back);
   }
-  return { cast, full: t, el: el || lacking(w, i) };
+  return { cast, full: t, el: el || (owing(w, i) ? lacking(w, i) : EL.sigil) };
 }
 
 /** The refusal of a cast short of runes: the dull sound and the flash on the missing element's cap. */

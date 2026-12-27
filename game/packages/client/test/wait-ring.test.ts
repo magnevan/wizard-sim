@@ -18,5 +18,6 @@ describe('the ring round the cursor', () => {
     expect(m.update(1, 2, 1)).toBe(0);
     expect(m.update(0, 0, 3)).toBe(-1);
     expect(m.update(2, 0.05, 4)).toBe(-1);
+    expect([m.update(2, 1, 4), m.update(2, 0.5, 4.5)]).toEqual([0, 0.5]); // unless a rune queued after makes it longer
   });
 });

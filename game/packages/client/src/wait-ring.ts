@@ -3,7 +3,7 @@
  * wait and pops when the spell can go. A spell that can go already, only weaker than it was queued, has a thin faint ring
  * until its last rune is in. why: design/2026-12-27-a-ring-shows-the-wait
  */
-import { elementName, waitLeft, type World } from '@wizard-sim/sim';
+import { PHASE, elementName, waitLeft, type World } from '@wizard-sim/sim';
 import { FILL_COLOR } from './hud-style';
 
 /** Its size across (CSS px on a 1080p screen), and the least it shrinks to on a small one. */
@@ -32,6 +32,7 @@ export class WaitMeter {
   /** `left`: seconds until this stage is over; `t`: the clock (s). Returns the share passed, or -1 for no ring. */
   update(stage: number, left: number, t: number): number {
     if (stage !== this.stage || t < this.from) { this.stage = stage; this.from = t; this.hush = left < BLINK; }
+    if (this.hush && left >= BLINK) { this.hush = false; this.from = t; } // (another rune was queued)
     if (!stage || this.hush) return -1;
     const been = t - this.from;
     return been + left > 0 ? been / (been + left) : 1;
@@ -77,7 +78,8 @@ export class WaitRing {
     const stage = !wait ? 0 : wait.cast > 0 ? 2 : 1;
     const share = this.meter.update(stage, wait ? Math.max(0, (stage === 2 ? wait.cast : wait.full) - alpha / 60) : 0, t);
     const show = this.inside && !this.blocked?.();
-    if (was === 2 && stage < 2 && w.seats.queueLen[i] > 0 && show) this.flash();
+    // (a held spell goes off by itself on the tick it can; a queue put away just ends the ring)
+    if (was === 2 && stage < 2 && this.drawn && show && (w.seats.queueLen[i] > 0 || w.seats.phase[i] !== PHASE.idle)) this.flash();
     const key = share < 0 || !show ? '' : `${stage}:${wait!.el}:${Math.round(share * 250)}`;
     if (key === this.drawn) return;
     this.drawn = key;

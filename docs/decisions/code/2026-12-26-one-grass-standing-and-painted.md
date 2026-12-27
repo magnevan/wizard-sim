@@ -7,7 +7,7 @@ topic: 3D view
 
 **Context.** The [design record](../design/2026-12-26-painted-grass-like-standing-grass.md) wants no edge between them, for about what the grass cost before. The edge came from two things: thin soft blades painted beside crisp wide ones, and the sun's gold that only the lawn got (`CL_LAWN`).
 
-**Decision** (`world/kit-ground.ts`, only where `grCountry` is on, unless said).
+**Decision** (`world/kit-ground.ts`, only in the plain country, `grOpen`, unless said).
 - `grFans` lays the standing tufts' own sheet on the ground, foreshortened as the camera sees a card, instead of the three `grBomb` layers. It runs when a tile of the [ground cache](2026-12-03-ground-cache.md) is baked, so it costs a frame nothing afterwards, except round a walker, where the ground is drawn live.
 - `tfK` shades a tuft in both, `tfTall` (shader) and `tallAt` (placing) give the same height at a spot, and `CL_LAWN_CARD` gives cards the lawn's gold.
 - Cards are placed by distance to a path, a field's soil, paving or water (`fromBare`), not over the lawn. At the foot of trees and other things they stand as thick as in every land; thinned out there, they read as loose blobs on dark ground. A card's foot fades to the painted lawn behind it.

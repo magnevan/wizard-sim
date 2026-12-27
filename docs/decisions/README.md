@@ -37,6 +37,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
 - 2026-12-26 · [The old wood stands on every road through the wilds](design/2026-12-26-the-old-wood.md) · *proposed*
+- 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 
 ## Design
 
@@ -247,6 +248,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-26 · [Generated land can be chalk hills or a mountain pass, not only wood](design/2026-12-26-chalk-hills-and-mountain-pass.md)
 - 2026-12-26 · [You walk out of one land into the next](design/2026-12-26-one-land-into-the-next.md)
 - 2026-12-26 · [A wide land to wander in, besides the roads](design/2026-12-26-wide-lands.md)
 - 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)
@@ -325,6 +327,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
 - 2026-12-26 · [A rune can be moved onto T](design/2026-12-26-runes-can-move-to-t.md)
@@ -654,6 +657,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-27 · [The live game master reads and sets the Tune panel's numbers](code/2026-12-27-game-master-turns-knobs.md)
 - 2026-12-26 · [The map of a generated land is drawn in the game, from the land](code/2026-12-26-a-land-draws-its-own-map.md)
 - 2026-12-26 · [Playing with a friend starts two copies, and the invite link points at the friend's](code/2026-12-26-play-with-a-friend.md)
 - 2026-12-26 · [A failed load reloads the page once, then asks the player](code/2026-12-26-reload-on-failed-load.md)
@@ -682,6 +686,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
+- 2026-12-26 · [A kind of land is a name in the scene, read in four places](code/2026-12-26-kinds-of-land.md)
 - 2026-12-26 · [The weather's work on a land is baked to a file, and only drawn](code/2026-12-26-land-that-settles.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
 - 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)

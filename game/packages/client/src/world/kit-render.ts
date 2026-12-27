@@ -3414,5 +3414,5 @@ export function disposeKit(g: THREE.Object3D) {
   const shared = new Set<THREE.BufferGeometry>();
   for (const a of Object.values(ART)) a.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) shared.add(m.geometry); });
   for (const geo of [...sharedLightGeometry(), ...sharedWellGeometry()]) shared.add(geo);
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !shared.has(m.geometry)) m.geometry.dispose(); });
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !shared.has(m.geometry)) m.geometry.dispose(); (o.userData.free as (() => void) | undefined)?.(); });
 }

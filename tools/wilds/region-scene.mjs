@@ -242,9 +242,9 @@ for (let k = 0; k < N; k++) {
   level[k] = near ? near.level : Math.round(own * (1 - t) + z * t);
 }
 for (let pass = 0; pass < 3; pass++) { const was = level.slice(); for (let k = 0; k < N; k++) if (inner(k) && roadD[k] > VERGE && !inSpot(X(k), Y(k), 7)) { const n = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = was[k + a + b * (W + 1)]; n[v] = (n[v] || 0) + 1; } level[k] = +Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; } }
-// a lake lies level: all of one, and the ground close round it, on one shelf (a road's by it, or else about the lowest there), or a fall runs through its middle
+// a lake or a spring's pool lies level: all of one, and the ground close round it, on one shelf (a road's by it, or else about the lowest there), or a fall runs through its middle. Only within VERGE of a road the ground stays the road's
 {
-  const lake = (k) => wet[k] && L.lerpAt(L.lakeD, X(k), Y(k)) < 0.6, seen = new Uint8Array(N), w = W + 1, round = [1, -1, w, -w, w + 1, w - 1, 1 - w, -w - 1];
+  const springs = L.streams.map((s) => s.spring).filter(Boolean), lake = (k) => wet[k] && (L.lerpAt(L.lakeD, X(k), Y(k)) < 0.6 || springs.some((p) => dist([p.x, p.y], [X(k), Y(k)]) < p.r + G)), seen = new Uint8Array(N), w = W + 1, round = [1, -1, w, -w, w + 1, w - 1, 1 - w, -w - 1];
   for (let k0 = 0; k0 < N; k0++) if (inner(k0) && !seen[k0] && lake(k0)) {
     const all = [k0]; seen[k0] = 1;
     for (let q = 0; q < all.length; q++) for (const d of round) { const o = all[q] + d; if (inner(o) && !seen[o] && lake(o)) { seen[o] = 1; all.push(o); } }

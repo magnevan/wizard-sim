@@ -41,8 +41,8 @@ const open = (r: Ring): Ring => (r.length > 1 && r[0][0] === r[r.length - 1][0] 
  */
 export function easeShores<F extends RiverFloor>(floors: readonly F[], size: readonly number[], keep: (x: number, y: number) => boolean, lawn: (mat: string) => boolean): F[] {
   const near = new Map<string, Set<string>>(), at = new Map<string, number[]>(), wet = new Map<string, number>(), hard = new Set<string>();
-  floors.forEach((f, n) => { for (const r of f.polys.flat()) { const ring = open(r); ring.forEach((p, i) => {
-    const k = key(p);
+  floors.forEach((f, n) => { for (const r of f.polys.flat()) { const ring = open(r), small = f.mat === 'water' && [0, 1].some((a) => { const v = ring.map((p) => p[a]); return Math.max(...v) - Math.min(...v) < RIVER.ease * 4; }); ring.forEach((p, i) => {
+    const k = key(p); if (small) hard.add(k);   // (a puddle would close up)
     if (f.mat !== 'water') { if (!lawn(f.mat)) hard.add(k); return; }
     if (wet.has(k) && wet.get(k) !== n) hard.add(k);
     wet.set(k, n); at.set(k, [p[0], p[1]]);
@@ -298,7 +298,7 @@ if (rf.g > 0.5 || d < -0.12) discard;
 // each place moves at its own speed and nothing is ever drawn out of shape
 vec2 q = vRun.xy; float turn = t * 0.38 + broad.g * 1.5, p0 = fract(turn), p1 = fract(turn + 0.5), mixK = abs(p0 * 2.0 - 1.0), go = ${(RIVER.speed / 0.38).toFixed(2)} * run * run;
 vec2 q0 = q - vec2(go * (p0 - 0.5), 0.0), q1 = q - vec2(go * (p1 - 0.5), 0.0) + vec2(3.7, 1.3);
-vec2 L = vec2(0.045, 0.085);
+vec2 L = vec2(0.036, 0.095);
 vec4 g0 = texture2D(rvGrain, q0 * L), g1 = texture2D(rvGrain, q1 * L), g = mix(g0, g1, mixK);
 // where it stands nearly still (a lake): two sets of ripples crossing, on the wind
 vec4 s0 = texture2D(rvGrain, vWPos.xz * 0.055 + vec2(t * 0.011, t * 0.006)), s1 = texture2D(rvGrain, vWPos.zx * 0.083 + vec2(-t * 0.009, t * 0.012));
@@ -307,19 +307,19 @@ rvN = normalize(vec3(-lean.x * 1.5, 1.0, -lean.y * 1.5));
 // the bed: silt and stones, seen through the water; then the water's own colour, darker and bluer the deeper it is
 float stones = texture2D(rvGrain, vWPos.xz * 0.16 + lean * 0.05).r;
 vec3 bed = mix(vec3(0.17, 0.115, 0.055), vec3(0.42, 0.33, 0.19) * (0.5 + 0.5 * broadK), smoothstep(0.38, 0.62, stones));
-float ripple = min(s0.r, s1.r); bed *= 1.0 + 1.6 * smoothstep(0.47, 0.56, ripple) * (1.0 - smoothstep(0.1, 1.3, deep));
+float ripple = min(s0.r, s1.r); bed *= 0.85 + 0.9 * smoothstep(0.47, 0.56, ripple) * (1.0 - smoothstep(0.1, 1.3, deep));
 vec3 T = exp(-vec3(1.9, 0.8, 0.95) * deep), body = mix(wShallow * vec3(0.5, 0.52, 0.5), wDeep * vec3(0.4, 0.27, 0.4), 1.0 - exp(-deep * deep * 0.32));
 vec3 c = bed * T + body * (1.0 - T);
 c *= 0.88 + 0.24 * broad.r + 0.2 * (mix(g.r, s0.r, still) - 0.5);
 // threads of foam and light drawn out along the current, thicker where it runs fast; on a lake a few short glints
 float thread = g.g * smoothstep(0.42, 0.62, broad.r + 0.16 * run) , fast = smoothstep(0.5, 1.3, run);
 float lines = smoothstep(0.5 - 0.2 * fast * broadK, 0.85, thread) * (1.0 - still);
-c = mix(c, wShallow * 0.5 + 0.35, lines * (0.3 + 0.25 * fast) * (0.2 + 0.8 * broadK));
+c = mix(c, wShallow * 0.5 + 0.35, lines * (0.22 + 0.26 * fast) * (0.2 + 0.8 * broadK));
 // the edge: a thin broken line of foam at the waterline, scraps of it drifting off where the current is strong
 float n = mix(g.r, s0.r, still) * 0.6 + texture2D(rvGrain, vWPos.xz * 0.21 - t * 0.008).r * 0.4;
 float rim = smoothstep(0.02, 0.1, d) * (1.0 - smoothstep(0.12, 0.34, (d + (n - 0.5) * 1.3) / (0.55 + 0.45 * broadK)));
 float scraps = smoothstep(0.55, 0.62, n + 0.1 * fast) * (1.0 - smoothstep(0.3, 1.5, d)) * (1.0 - still) * broadK;
-rvFoam = max(rim * (0.3 + 0.45 * broadK) * smoothstep(0.42, 0.52, n + 0.08), scraps * 0.45);
+rvFoam = max(rim * (0.3 + 0.45 * broadK) * smoothstep(0.42, 0.52, n + 0.08), scraps * 0.3);
 c = mix(c, vec3(0.9, 0.95, 0.9), rvFoam);
 diffuseColor.rgb = c; diffuseColor.a = smoothstep(-0.1, 0.55, d + 0.25 * rvFoam);
 vec3 rvV = normalize(cameraPosition - vWPos); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(rvN, rvV), 0.0), 4.0);
@@ -330,7 +330,6 @@ if (mdSun.w > 0.0) {
 }
 `;
 
-const mats: THREE.Material[] = [];
 function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number }, clear: boolean): THREE.Material {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0, transparent: clear });
   m.name = 'river'; m.userData.clear = true;
@@ -342,8 +341,7 @@ function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number 
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mat3(viewMatrix) * rvN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += rvSheen * diffuseColor.a;');
   };
-  m.customProgramCacheKey = () => 'river-2';
-  mats.push(m);
+  m.customProgramCacheKey = () => 'river-3';
   return m;
 }
 
@@ -360,7 +358,10 @@ export function riverMesh(w: Rivers, n: number, poly: readonly Ring[], shores: r
   const W = (x1 - x0) * 2 + 1, H = (y1 - y0) * 2 + 1, tex = field(w, shores, poly, x0, y0, W, H);
   // (a texel's middle lies on its point)
   const box = new THREE.Vector4(x0 - 0.25, y0 - 0.25, W / 2, H / 2), edge = riverMat(tex, box, time, true), mid = riverMat(tex, box, time, false), out = new THREE.Group(), cx = w.nx + 1, tiles = new Map<string, number[]>();
+  // (the kit's own clearing frees geometry only)
+  const free = () => { tex.dispose(); edge.dispose(); mid.dispose(); };
   const mine = new Set<number>(); fill(poly, 0, 0, 1, w.nx, w.ny, (i, j) => mine.add(j * w.nx + i));
+  for (const [x, y] of poly[0]) { const i = Math.min(w.nx - 1, Math.floor(x)), j = Math.min(w.ny - 1, Math.floor(y)); mine.add(j * w.nx + i); }   // (a puddle may cover no cell's middle)
   const all = new Set(mine);
   for (const k of mine) for (const b of [-1, 0, 1]) for (const a of [-1, 0, 1]) { const i = (k % w.nx) + a, j = Math.floor(k / w.nx) + b, o = j * w.nx + i; if (i >= 0 && j >= 0 && i < w.nx && j < w.ny && (!w.body[o] || w.body[o] === n + 1)) all.add(o); }
   const texel = tex.image.data as Uint8Array;
@@ -386,7 +387,7 @@ export function riverMesh(w: Rivers, n: number, poly: readonly Ring[], shores: r
     for (const k of list) { const q = Math.floor(k / w.nx) * cx + (k % w.nx), a = corner(q), b = corner(q + 1), c = corner(q + cx), e = corner(q + cx + 1); idx.push(a, c, b, b, c, e); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRun', new THREE.Float32BufferAttribute(aRun, 3)); g.setIndex(idx);
     g.computeBoundingBox(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, y, (y0 + y1) / 2), reach);
-    const deep = name.endsWith('solid'), m = new RiverTile(g, deep ? mid : edge); if (deep) m.renderOrder = -1; m.receiveShadow = true; m.matrixAutoUpdate = false; cullOnceDrawn(m); out.add(m);
+    const deep = name.endsWith('solid'), m = new RiverTile(g, deep ? mid : edge); m.userData.free = free; if (deep) m.renderOrder = -1; m.receiveShadow = true; m.matrixAutoUpdate = false; cullOnceDrawn(m); out.add(m);
   }
   return out;
 }
@@ -403,7 +404,7 @@ function walkShore(w: Rivers, ring: readonly Shore[]): Spot[][] {
     const l = Math.hypot(s.bx - s.ax, s.by - s.ay), n = Math.max(1, Math.round(l / STEP)), last = ring[(i + 1) % ring.length], ends = last.ax !== s.bx || last.ay !== s.by || last.top !== s.top;
     for (let k = 0; k < n + Number(ends); k++) { const t = k / n; pts.push({ x: s.ax + (s.bx - s.ax) * t, y: s.ay + (s.by - s.ay) * t, nx: s.nx, ny: s.ny, top: s.lip ? null : s.top, reach: 0 }); }
   }
-  const m = pts.length, way = pts.map((p, i) => { let x = 0, y = 0; for (let k = -4; k <= 4; k++) { const q = pts[(i + k + m) % m], v = 5 - Math.abs(k); if (Math.hypot(q.x - p.x, q.y - p.y) > 5) continue; x += q.nx * v; y += q.ny * v; } const l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
+  const m = pts.length, way = pts.map((p, i) => { let x = 0, y = 0; for (let k = -4; k <= 4; k++) { const q = pts[(((i + k) % m) + m) % m], v = 5 - Math.abs(k); if (Math.hypot(q.x - p.x, q.y - p.y) > 5) continue; x += q.nx * v; y += q.ny * v; } const l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
   pts.forEach((p, i) => { [p.nx, p.ny] = way[i]; let o = reachAt(w, p.x, p.y); for (let k = 0; k < 3; k++) o = reachAt(w, p.x + p.nx * o, p.y + p.ny * o); p.reach = o; });
   // runs of one lawn's edge
   const gap = pts.findIndex((p, i) => p.top !== pts[(i + m - 1) % m].top || Math.hypot(p.x - pts[(i + m - 1) % m].x, p.y - pts[(i + m - 1) % m].y) > 2.5), turned = gap < 0 ? [...pts, pts[0]] : [...pts.slice(gap), ...pts.slice(0, gap)], runs: Spot[][] = [];
@@ -444,8 +445,10 @@ export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, m
 export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): { stones: Scree[]; tufts: FootTuft[] } {
   const stones: Scree[] = [], tufts: FootTuft[] = [];
   for (const ring of shores) if (ring.length) for (const run of walkShore(w, ring)) for (const p of run) {
+    // (clear of where a bridge or a fall ends the bank)
+    const first = run[0], last = run[run.length - 1]; if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01 && [first, last].some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 0.9)) continue;
     const a = hash(p.x, p.y), b = hash(p.y + 3.1, p.x), heap = soft(p.x * 0.13 + 11, p.y * 0.13 + 5), out = (o: number) => [p.x + p.nx * o, p.y + p.ny * o], wide = halfAt(w, p.x, p.y);
-    if (heap > 0.6 && a < 0.55) { const r = Math.max(0.16, Math.min(wide * 0.4, 0.25 + 1.05 * b * b)), [x, y] = out(p.reach * (0.7 + 0.7 * hash(p.x + 7, p.y))); stones.push({ x, y, h: low - 0.05, r, seed: hash(p.x + 1.3, p.y + 9.1) }); }
+    if (heap > 0.6 && a < 0.55) { const r = Math.max(0.16, Math.min(wide * 0.4, 0.25 + 1.05 * b * b)), [x, y] = out(p.reach * (0.7 + 0.7 * hash(p.x + 7, p.y))); stones.push({ x, y, h: low - 0.05 - 0.12 * r, r, seed: hash(p.x + 1.3, p.y + 9.1) }); }
     else if (a < 0.05) { const [x, y] = out(p.reach + 0.2); stones.push({ x, y, h: low - 0.08, r: Math.max(0.16, Math.min(wide * 0.35, 0.2 + 0.4 * b)), seed: b }); }
     const tuft = (o: number, down: number, s: number) => { const [x, y] = out(o); tufts.push({ x, y, h: p.top! - (p.top! - low) * down, nx: p.nx, ny: p.ny, s, own: true }); };
     if (hash(p.x * 3.1, p.y * 1.7) < 0.6) tuft(p.reach * 0.1, 0.04, 0.9 + 0.7 * b);

@@ -1600,9 +1600,12 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       uniform sampler2D grLawn; uniform float grLawnS;
       varying vec3 vMgL; varying vec2 vMgUv; varying vec2 vMgRoot; varying float vMgCol; varying float vMgFade;`)
       .replace('#include <map_fragment>', `{
-        float sp = floor(vMgCol + 0.5), col = mod(sp, 4.0), row = floor(sp / 4.0);
-        // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot
-        vec2 suv = vec2(vMgUv.x, 0.1 + vMgUv.y * 0.85);
+        float sp = floor(vMgCol + 0.5); bool mgOwn = sp > 15.5; if (mgOwn) sp -= 16.0;   // (from 16: on a river's bank)
+        float col = mod(sp, 4.0), row = floor(sp / 4.0);
+        // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot; the long ones (row 2) are painted lower,
+        // which only shows on a river's bare bank
+        float mgFoot = mgOwn && row > 1.5 && row < 2.5 ? 0.03 : 0.1;
+        vec2 suv = vec2(vMgUv.x, mgFoot + vMgUv.y * (0.95 - mgFoot));
         vec4 tx = texture2D(grTuft, (vec2(col, 3.0 - row) + clamp(suv, 0.01, 0.99)) / 4.0);
         diffuseColor.a = clamp((tx.a - 0.45) / max(fwidth(tx.a), 0.0001) + 0.5, 0.0, 1.0);
         grDx = dFdx(vMgRoot); grDy = dFdy(vMgRoot);
@@ -1611,12 +1614,9 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
         vec3 g; vec2 mgUv = grBkUv(vMgRoot); vec4 mgX = mgUv.x >= 0.0 ? grBkAuxAt(mgUv) : vec4(0.0);
         // (out in the country tufts stand on trodden earth too, whose colour isn't theirs)
-        bool onEarth = grCountry > 0.5 && grOn > 0.5 && max(grBand(vMgRoot, 0.0).r, grBand(vMgRoot, 1.0).a) > 0.25;
+        bool onEarth = mgOwn || grCountry > 0.5 && grOn > 0.5 && max(grBand(vMgRoot, 0.0).r, grBand(vMgRoot, 1.0).a) > 0.25;
         if (!onEarth && mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
           g = grBkColAt(mgUv).rgb / max(mgX.r * 2.0, 0.3) * 0.97;
-          onEarth = grCountry > 0.5 && g.r > g.g * 1.12;   // (a river's bank: redder than any lawn)
-        }
-        if (!onEarth && mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
           g += grSheen * vec3(0.1, 0.085, 0.025) * mgX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vMgRoot, grTime));
         } else g = groundLawn(grLawn, grLawnS, vMgRoot);
         // the ground's colour at its root, lifted toward the tips as the painted blades catch the light
@@ -1629,7 +1629,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-6' : 'margin-grass-10'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-7' : 'margin-grass-11'}-bk-${GROUND_VER}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
@@ -1783,7 +1783,8 @@ export function marginGrass(): THREE.Group | null {
     const row = hash(jx + 5.5, jy) < 0.45 ? 2 : Math.floor(hash(jx + 7.0, jy) * 2);
     const sp = row * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
     roots.push(jx, (ft.own ? ft.h : F.top[q]) * UPM, jy);
-    fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
+    const kind = ft.own ? sp + 16 : sp;
+    fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? kind : -kind - 0.0001);
   }
   // weeds in worn paving's joints: short fans and sparse tufts, a long clump in a missing stone's hole
   for (const wd of WEEDS) {
@@ -1808,7 +1809,7 @@ export function clearEdgeGrass(x0: number, x1: number, z: number, half: number):
   }
 }
 
-/** Edge grass standing at `roots` (x, y, z in scene u), each fan as marginMaterial's aFan has it: width u, height u, sprite. */
+/** Edge grass standing at `roots` (x, y, z in scene u), each fan as marginMaterial's aFan has it: width u, height u, sprite (16 on: one on a river's bank, which takes no colour from the earth it stands on). */
 export function tuftCards(roots: readonly number[], fans: readonly number[]): THREE.Group {
   const n = roots.length / 3;
   // one mesh a square of the map, each left out while it is out of view (a tuft is lit at its corners, seen or not) why: code/2026-12-18-edge-grass-in-tiles

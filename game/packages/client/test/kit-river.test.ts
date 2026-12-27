@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easeShores, reachAt, riverSystem, shoresOf, type RiverFloor } from '../src/world/kit-river';
+import { easeShores, reachAt, riverDress, riverMesh, riverSystem, shoresOf, type RiverFloor } from '../src/world/kit-river';
 
 const lawn = (m: string) => m === 'meadow', size = [80, 80];
 /** A river 8 u wide that comes in at the left edge, turns a right angle and leaves at the bottom one. */
@@ -37,6 +37,13 @@ describe('rivers of open country', () => {
     for (const i of [1, 2, 3]) expect(other).toContainEqual(ring[i]);
     expect(ring[4]).toEqual([16, 20]); expect(ring[0]).toEqual([0, 20]); expect(ring[5]).toEqual([40, 20]);
     expect(floors[0].polys[0][0][3]).toEqual([14, 22]);   // (the scene's own data is left as it was)
+  });
+
+  it('leaves a puddle its size, and takes a corner of the map cut off by water', () => {
+    const puddle: number[][] = [[20, 20], [21, 19], [22, 20], [21, 21]], corner: number[][] = [[0, 0], [1, 0], [0, 1]], f = [water(puddle), water(corner), { h: 0, mat: 'meadow', polys: [[puddle], [corner]] }];
+    const eased = easeShores(f, size, () => false, lawn), w = riverSystem(eased, size, lawn);
+    expect(eased[0].polys[0][0]).toEqual(puddle);
+    for (const q of [0, 1]) { const shores = shoresOf(eased, eased[q], eased[q].polys[0], size, lawn, () => false); expect(() => riverDress(w, shores, -0.9)).not.toThrow(); expect(riverMesh(w, q, eased[q].polys[0], shores, 0, { value: 0 }).children.length).toBeGreaterThan(0); }
   });
 
   it('gives a bank to a lawn just over the water only, and leaves the water most of its width', () => {

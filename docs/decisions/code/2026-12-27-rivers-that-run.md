@@ -14,8 +14,8 @@ topic: 3D view
 - The shader draws its pattern in that frame, so foam and light lie along every bend. Two copies half a turn apart fade into each other, so each place moves at its own speed and nothing is stretched.
 - Depth grows with the distance from the bank and the water's width. The colour is what is left of the light after that much water, over a bed of silt.
 - `riverBanks` lays a sloping bank out over the water's edge, in the meadow's own material, so its grass and its light are the lawn's. Stones lie in loose heaps, and reeds stand at the brim.
-- Only the water's edge is see-through. Its middle is solid and drawn before the land, so nothing is painted under a lake; `clear` on the material keeps the leaf shade and the snow off both alike. The banks read their colour from the ground cache, like the lawn; a tuft standing on a bank's earth works its green out for itself.
-- The generator puts each lake on one level (`tools/wilds/region-scene.mjs`). A lake across two shelves had a waterfall through its middle.
+- Only the water's edge is see-through. Its middle is solid and drawn before the land, so nothing is painted under a lake; `clear` on the material keeps the leaf shade and the snow off both alike. The banks read their colour from the ground cache, like the lawn; a bank's own tufts are marked in their sprite number, and each works its green out for itself.
+- The generator puts each lake and each spring's pool on one level (`tools/wilds/region-scene.mjs`); one across two shelves had a waterfall through its middle. Beside a road the ground stays the road's, so a lake whose road changes shelf can still have a step.
 
 **Why.** Nothing new is stored in a land's file, and the lands already dealt get it too. The new shader reads about eight small textures a pixel, where the sea's works out its cells and noise as it goes.
 

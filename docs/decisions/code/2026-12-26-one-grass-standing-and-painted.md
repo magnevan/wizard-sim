@@ -23,7 +23,7 @@ On the laptop (Radeon 780M, 1920 x 1080), median ms a frame, in the order run:
 | Road in sun (`landb1600073` at -20,184) | 25.3 | 33.2 | 24.8 | 25.3 |
 | Road in shade (`landb1755313` at 294,225) | 21.1 | 21.5 | 21.5 | 21.9 |
 
-The 33.2 is put down to heat: the chip read 88 °C right after it, and the repeat gave 24.8. Otherwise the two are within 1 ms, with equal draw calls.
+The 33.2 is put down to heat: the chip read 88 °C right after it, the repeat gave 24.8, and in a later pair on a chip at 90 °C main took 31.9 and the grass 31.7. Otherwise the two are within 1 ms, with equal draw calls. These runs are from before the old wood and the kinds of land were merged in. No lawn of the opening was timed.
 
 **Traps.**
 - A tuft on trodden earth mustn't take the earth's colour: `mgLawn` reads the lawn a pace in from it. The dark tufts along the road in the trial came from that.

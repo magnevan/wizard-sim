@@ -11,8 +11,8 @@ import os, sys
 from PIL import Image
 
 TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'content', 'generated', 'textures')
-#: the tiles of each land, top to bottom: its ground, what lies on it, its bare earth and rock
-LANDS = {'chalk': ['turf', 'grass', 'chalk'], 'pass': ['grit', 'snow', 'chalk']}
+#: the tiles of each land, top to bottom (chalk: short turf, combed grass, the bare chalk; the pass: bare earth, snow, winter turf)
+LANDS = {'chalk': ['short', 'grass', 'chalk'], 'pass': ['earth', 'snow', 'straw']}
 S, PAD = 512, 32
 
 

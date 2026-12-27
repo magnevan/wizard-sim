@@ -11,7 +11,7 @@ topic: 3D view
 
 **The grade's mask.** The colour grade leaves alone what the effects' mask covers. Thin dark fog in the mask showed as a brown speckled ring, so only the thick of the fog and the eyes are written to it.
 
-**What it costs.** One draw for all of them, and a second for the grade's mask, so the march runs twice where the grade is on, as in the town. Nine shades at the game's camera, 1600x900, on the software renderer in a cloud session with the grade on: about 0.7 s on a frame of 1.7 s. Not yet timed on a real graphics card.
+**What it costs.** One draw for all of them, and a second for the grade's mask, so the march runs twice where the grade is on, as in the town. Nine shades at the game's camera, 1600x900, on the software renderer in a cloud session with the grade on: about 0.7 s on a frame of 1.7 s. On the laptop, 1920x1080, `?shot=shades&hour=6` with nine in view: about 2.5 ms (25.5 ms a frame with the smoke, 23.0 with its mesh hidden, two runs each). They were small on screen there; a shade close to the camera covers more pixels and hasn't been timed.
 
 **Where the tail folds back** on itself, its nearest stretch changes over along a straight line, and the fog was cut there. The stretches are weighed by how near they are instead.
 

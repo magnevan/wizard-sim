@@ -6,7 +6,7 @@ body:
     id: details
     attributes:
       label: Details (optional)
-      description: Anything more. Paste a screenshot with Ctrl+V. Pressing F8 in the game fills in where you are for you.
+      description: Anything more. Paste a screenshot with Ctrl+V. Pressing F9 and its GitHub issue button in the game fills in where you are for you.
   - type: input
     id: where
     attributes:

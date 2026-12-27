@@ -18,7 +18,11 @@ export interface Crew {
   /** They aren't there at first, and come up out of the ground at their own places when something wakes them. */
   readonly rises?: boolean;
   /** Those of them who have fallen come again every so many s, `most` times in all, while one of `by` (numbers in `who`) stands; with nobody in `by`, whatever happens. */
-  readonly again?: { readonly every: number; readonly most: number; readonly by: readonly number[] };
+  readonly again?: {
+    readonly every: number; readonly most: number; readonly by: readonly number[];
+    /** They never run out while one of `by` stands: each time so many more come than the last, up to so many at the stop at once, and one more for each friend. He keeps his ground, and once he falls so do all of BOUND. `most` counts for nothing then. */
+    readonly binds?: { readonly grows: number; readonly crowd: number };
+  };
   /** The stop they come from: with that one beaten there is nobody to fetch. */
   readonly from?: string;
   /** Until they notice, they walk their round about the stop's middle (TRIP.round), or to and fro along the markers `<walks>-<n>`. */
@@ -27,9 +31,9 @@ export interface Crew {
   /** They lie in wait: nothing of them moves until they notice. */
   readonly hides?: boolean;
 }
-/** What somebody does besides coming at you: goes round to your other side in the fight; until then, keeps hitting at what lies at their marker. */
-export const ROUND_YOU = 1, WORKS = 2;
-/** At a marker, of an archetype, in a crew; what they do (ROUND_YOU, WORKS); and the element they cast (casters.ts). */
+/** What somebody does besides coming at you: goes round to your other side in the fight; until then, keeps hitting at what lies at their marker; walks beside the sledge (carried.ts). */
+export const ROUND_YOU = 1, WORKS = 2, BESIDE = 4;
+/** At a marker, of an archetype, in a crew; what they do (ROUND_YOU, WORKS, BESIDE); and the element they cast (casters.ts). */
 export type Place = readonly [at: string, arch: number, crew: number, does?: number, el?: number];
 /** Number `n` in `who` is of another archetype, and casts `el`. */
 export type Swap = readonly [n: number, arch: number, el?: number];
@@ -56,6 +60,8 @@ export interface Stop {
 }
 /** `n` of the dead who lie at the markers `<id>-grave-<n>`, in a crew. */
 const rising = (id: string, n: number, crew: number): Place[] => Array.from({ length: n }, (_, k) => [`${id}-grave-${k}`, ARCH.skeleton, crew, k % 3 === 2 ? ROUND_YOU : 0]);
+/** Who falls with the one who holds them up (Crew.again binds). */
+export const BOUND: readonly number[] = [ARCH.skeleton];
 const GUARD = 0, CAMP = 1;
 /** Every stop there is. (A world's state goes by their order: add at the end of a kind's list, and keep who is where in `who`.) */
 export const STOPS: readonly Stop[] = [
@@ -172,7 +178,7 @@ export const STOPS: readonly Stop[] = [
   {
     // in the woods, among old stones: the one who woke them. While he stands they get up again
     id: 'barrow', at: 'barrow', name: 'the necromancer at the stones', offRoad: true,
-    crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 }, again: { every: 9, most: 7, by: [2] } }],
+    crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 }, again: { every: 9, most: 7, by: [2], binds: { grows: 1, crowd: 18 } } }],
     who: [
       ['barrow-guard-0', ARCH.skeleton, 0], ['barrow-guard-1', ARCH.skeleton, 0],
       ['barrow-0', ARCH.necromancer, 1, 0, EL.cold], ['barrow-1', ARCH.skeleton, 1], ['barrow-2', ARCH.skeleton, 1, ROUND_YOU], ['barrow-3', ARCH.skeleton, 1],
@@ -184,7 +190,7 @@ export const STOPS: readonly Stop[] = [
   {
     // the end of that road: the dead have come to the village, and somebody stands in its square who tells them to
     id: 'besieged', at: 'besieged', name: 'the village and the dead', out: 'villager',
-    crews: [{ sees: 10 }, { sees: 12, follows: { crew: 0, secs: 14 } }, { sees: 9, comes: ['raid-from-0', 'raid-from-1', 'raid-from-2'], follows: { crew: 1, secs: 5 }, again: { every: 10, most: 5, by: [4] } }],
+    crews: [{ sees: 10 }, { sees: 12, follows: { crew: 0, secs: 14 } }, { sees: 9, comes: ['raid-from-0', 'raid-from-1', 'raid-from-2'], follows: { crew: 1, secs: 5 }, again: { every: 10, most: 5, by: [4], binds: { grows: 1, crowd: 18 } } }],
     who: [
       ['raid-0', ARCH.skeleton, 0], ['raid-1', ARCH.skeleton, 0], ['raid-2', ARCH.skeleton, 0, ROUND_YOU], ['raid-0', ARCH.skeleton, 0],
       ['raid-6', ARCH.necromancer, 1, 0, EL.cold], ['raid-4', ARCH.deadKnight, 1], ['raid-3', ARCH.skeleton, 1], ['raid-5', ARCH.skeleton, 1, ROUND_YOU],
@@ -394,6 +400,29 @@ export const STOPS: readonly Stop[] = [
     ],
     or: [[[2, ARCH.cultPriest, EL.shield], [3, ARCH.cultPriest, EL.fire]], [[4, ARCH.cultist], [3, ARCH.cultPriest, EL.life]]],
     more: [['pyre-3', ARCH.cultist, 0, ROUND_YOU], ['pyre-grave-4', ARCH.skeleton, 1]],
+  },
+  // ---- fights there is no walking away from
+  {
+    // a villager tied up on a sledge: one goblin drags it off as soon as they see you (carried.ts), and the others stay to hold you up
+    id: 'carried', at: 'carried', name: 'the villager carried off', crews: [{ sees: 13 }, { sees: 13, follows: { crew: 0, secs: 0.5 } }],
+    who: [
+      ['carried-0', ARCH.swarmer, 0], ['carried-1', ARCH.swarmer, 0, BESIDE],
+      ['carried-2', ARCH.shieldbearer, 1], ['carried-3', ARCH.shieldbearer, 1], ['carried-4', ARCH.caster, 1], ['carried-5', ARCH.grabber, 1, ROUND_YOU], ['carried-6', ARCH.swarmer, 1],
+    ],
+    or: [[[4, ARCH.firepot]], [[2, ARCH.wheeler], [6, ARCH.caster]]],
+    more: [['carried-6', ARCH.swarmer, 1], ['carried-4', ARCH.caster, 1]],
+  },
+  {
+    // a wide ring of old stones across the road, and graves in it. Thorns close it behind whoever walks to its middle (thorns.ts), and the dead come up all round
+    id: 'stones', at: 'stones', name: 'the ring of stones that closes',
+    crews: [{ sees: 4, rises: true, near: 7 }, { sees: 6, rises: true, follows: { crew: 0, secs: 7 } }, { sees: 6, rises: true, follows: { crew: 1, secs: 9 }, again: { every: 9, most: 2, by: [] } }],
+    who: [
+      ...rising('stones', 5, 0),
+      ['stones-knight-0', ARCH.deadKnight, 1], ...[5, 6, 7].map((n): Place => [`stones-grave-${n}`, ARCH.skeleton, 1, n % 2 ? ROUND_YOU : 0]),
+      ...[8, 9, 10, 11].map((n): Place => [`stones-grave-${n}`, ARCH.skeleton, 2, n % 2 ? ROUND_YOU : 0]),
+    ],
+    or: [[[5, ARCH.necromancer, EL.cold]], [[11, ARCH.deadKnight]]],
+    more: [['stones-knight-1', ARCH.deadKnight, 2], ['stones-grave-0', ARCH.skeleton, 2]],
   },
 ];
 

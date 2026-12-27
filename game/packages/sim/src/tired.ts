@@ -42,10 +42,10 @@ export function setTired(w: World, k: number, i?: number): void { w.tired?.k.fil
 export const tiredCarry = (w: World): number[] => Array.from(w.tired?.k ?? [], (k) => Math.round(k * 65535));
 export function tiredBring(w: World, from: readonly number[]): void { w.tired?.k.forEach((_, i) => setTired(w, (from[i] ?? 0) / 65535, i)); }
 
-/** A tick of the road; `fight`: whether one is on, for the casts until the next. */
-export function tickTired(w: World, fight: boolean): void {
+/** A tick of the road; `fight`: whether one is on, for the casts until the next. Returns the u travelled in it, for each of the party on average. */
+export function tickTired(w: World, fight: boolean): number {
   const t = w.tired, b = w.bodies;
-  if (!t) return;
+  if (!t) return 0;
   let party = 0, sum = 0, before = 0, gone = 0;
   for (let i = 0; i < t.k.length; i++) {
     if (!w.seats.active[i]) { t.here[i] = 0; continue; }
@@ -67,4 +67,5 @@ export function tickTired(w: World, fight: boolean): void {
     if (w.night && tiredState(w, i) > was && was === TIRED_STATE.tired) w.night.gift.fill(0, i * N_EL, (i + 1) * N_EL); // (the runes they attuned to are lost as they become exhausted)
   }
   t.spent[0] = 0; t.fight[0] = fight ? 1 : 0;
+  return party ? gone / party : 0;
 }

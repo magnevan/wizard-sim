@@ -1,0 +1,26 @@
+---
+status: accepted
+date: 2026-12-27
+topic: 3D view
+---
+# Generated land shows where the way ends, and a new land that doesn't is thrown away
+
+**Context.** A player on a wide land reported three things: invisible walls, a dip with a stretched picture on it, and a bridge that looked like a jumble of parts. The same faults were on other lands:
+
+- Strips beside every ramp were closed and nothing marked them. Elsewhere open ground simply ended, on level grass, where the generator closed a cell.
+- A step 1.5 m high was covered by the meadow's picture, stretched down it ([grassy banks](2026-12-26-grassy-banks.md)), and so were the sides of the ramps.
+- A bridge was a slab of cobbles with field-stone walls standing in from its edges.
+
+**Decision.**
+
+- *Ramps* are open along their low end. The ground beside the high part stays closed, where the ramp's own side shows.
+- *Level ends of the open ground* get brush: bushes, boulders and logs in clumps (`tools/wilds/hem.mjs`), on single roads and wide lands. They are drawn only; the sim still stops bodies at the same line.
+- *Steps* show lumpy earth in a picture painted for it (`bank-earth`, from turf roots at the top to crumbs at the foot), with tufts along a thin turf brim and at the foot (`kit-meadow-bank.ts`). A step is drawn as one winding line, evened over the corners of the slab it covers. Tufts stand on the ramps' sides.
+- *Bridges* are single boards across the way (`kit-planks.ts`) with a log rail on their edge.
+- *A check*, `game/scripts/land-looks.mjs`, runs on every land as it is dealt: an end of the open ground that nothing shows for `UNSEEN.run`, or a rail further than `RAIL_OFF` from its deck's edge, throws the land away and the next seed is tried.
+
+**Why drawn only.** Brush with its own collision would move the line bodies stop at, and every fight's space was laid out with that line.
+
+On the chalk hills and the mountain pass the steps are bare rock (`scarpMeshes`) and the brush is those lands' own (`hem` in `tools/wilds/lands.mjs`).
+
+**Rejected.** Opening the ground to the next obstacle everywhere: beyond many of these ends there is nothing made, so players would walk into bare land. Rolling slopes in place of steps, for the reasons in the earlier record.

@@ -15,11 +15,11 @@ const HIGH = 2.6, MORE = 0.34, WIDE = 1.35, POOL = 1.9;
 const VERT = 'varying vec2 vUv; varying float vSeed; attribute float seed; void main() { vUv = uv; vSeed = seed; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const COLOR = 'const vec3 DIM = vec3(0.04, 0.62, 0.33), BRIGHT = vec3(0.36, 1.0, 0.62);';
 /** uv: along the line, and across it (-1 to 1). */
-const LINE = `${COLOR} uniform float t; varying vec2 vUv; varying float vSeed; void main() {
+const LINE = `${COLOR} uniform float t, each; varying vec2 vUv; varying float vSeed; void main() {
   float a = abs(vUv.y), core = exp(-a * a * 26.0), halo = (1.0 - a) * (1.0 - a);
   float run = 0.5 + 0.5 * cos((vUv.x * 0.8 - t * 0.55 - vSeed) * 6.2832); run *= run;
   float ends = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.93, vUv.x);
-  gl_FragColor = vec4((DIM * halo * 0.5 + mix(DIM, BRIGHT, 0.35 + 0.65 * run) * core * (0.45 + 0.5 * run)) * ends, 1.0); }`;
+  gl_FragColor = vec4((DIM * halo * 0.5 + mix(DIM, BRIGHT, 0.35 + 0.65 * run) * core * (0.45 + 0.5 * run)) * ends * each, 1.0); }`;
 /** uv: across (-1 to 1) and up (0 to 1). */
 const TALL = `${COLOR} uniform float t, much; varying vec2 vUv; varying float vSeed; void main() {
   float a = abs(vUv.x), soft = exp(-a * a * 5.0) * (1.0 - a), up = pow(1.0 - vUv.y, 1.5) * smoothstep(0.0, 0.05, vUv.y);
@@ -37,12 +37,12 @@ function square(up: number): THREE.BufferGeometry {
 }
 
 export class BondsView {
-  private readonly time = { value: 0 }; private readonly much = { value: 0 };
+  private readonly time = { value: 0 }; private readonly much = { value: 0 }; private readonly each = { value: 1 };
   private readonly lines: THREE.Mesh; private readonly tall: THREE.Mesh; private readonly pool: THREE.Mesh;
   private readonly pos = new Float32Array(MOST * (PIECES + 1) * 6);
 
   constructor(private readonly parent: THREE.Object3D) {
-    const light = (fragmentShader: string): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: { t: this.time, much: this.much }, vertexShader: VERT, fragmentShader, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const light = (fragmentShader: string): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms: { t: this.time, much: this.much, each: this.each }, vertexShader: VERT, fragmentShader, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const g = new THREE.BufferGeometry(), uv: number[] = [], seed: number[] = [], index: number[] = [];
     for (let i = 0; i < MOST; i++) for (let k = 0; k <= PIECES; k++) {
       const v = (i * (PIECES + 1) + k) * 2;
@@ -71,6 +71,7 @@ export class BondsView {
     });
     this.lines.geometry.setDrawRange(0, shown.length * PIECES * 6); this.lines.geometry.attributes.position.needsUpdate = true;
     const him = ground(...at(pairs[0][0]));
+    this.each.value = 1 / (1 + pairs.length / 14); // (many lie over each other where the dead crowd together)
     this.much.value = 0.45 + 0.95 * grown;
     // (behind him, as the camera sees it, so that he stands dark before it)
     this.tall.position.set(him.x, him.y, him.z - 0.45); this.tall.scale.set(WIDE * (0.7 + 0.5 * grown), HIGH + MORE * pairs.length, 1);

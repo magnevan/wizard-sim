@@ -12,7 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
-import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
+import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, settledLand } from './settled';
@@ -765,7 +765,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   if (old) for (let q = 0; q < N; q++) if (lawn[q] && soil[q] < 0.05) {
     R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255));
   }
-  landScarps({ nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, worn: old ? R : null, dWear, noise: vnoise });
+  const cells = { nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, worn: old ? R : null, dWear, noise: vnoise };
+  landScarps(cells); landDrifts(cells, standing.map((s) => ({ sd: s.sd, r: s.r, tall: (s.k.height ?? 1) * (s.it.scale ?? 1), x: s.it.x, y: s.it.y })));
   if (country.length) troddenOut({ nx, ny, cell: CELL, worn: R, ridge }, (q, left) => { fpx[q * 4 + 3] = Math.round((1 - left) * 255); });
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {

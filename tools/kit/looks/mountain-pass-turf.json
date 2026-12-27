@@ -6,7 +6,7 @@
  "gable": { "size": 0.3, "tints": ["#8a6a4d", "#7b5e44", "#967456"] },
  "roof": {
   "cover": "turf", "pitch": 24, "eave": 0.45, "verge": 0.42, "thick": 0.16, "row": 0.5, "width": [0.3, 0.5], "deep": 0.3,
-  "tints": ["#6c7434", "#7a7f3c", "#858745", "#5f6a30"], "under": "#70553f", "sag": 0.02, "ridge": "none",
+  "tints": ["#746b39", "#857845", "#92824d", "#666033"], "under": "#70553f", "sag": 0.02, "ridge": "none",
   "weights": { "count": [4, 6], "tints": ["#8a8d93", "#787b82", "#9b9da1"] },
   "snow": { "deep": 0.09, "share": 0.4, "slid": 0, "tints": ["#c6dafa", "#dbe8ff", "#d0e1fc"] }
  },

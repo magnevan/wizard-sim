@@ -7,16 +7,15 @@
  */
 import * as THREE from 'three';
 import { GROUND_U, groundFields } from './kit-ground';
-import { reliefAt, setRelief } from './relief-map';
+import { SLACK, clearOf, reliefAt, setRelief } from './relief-map';
 import { runAll } from '../slices';
 import { settledLand } from './settled';
 import { optOn } from '../dev-options';
 
 const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
 const CELL_MAX = 1.2;   // u: a floor's longest edge once cut up
-const FAR_MAX = 9, SLACK = 0.18, SLACK_ROAD = 0.07;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height, out in the meadow and near a road
+const FAR_MAX = 9, SLACK_ROAD = 0.07;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height near a road (SLACK out in the meadow)
 const RIM = 0.35, TRUE = 0.03;       // u: the same along a floor's rim, where another floor's corners fall elsewhere and a miss is a gap
-const FILM_LIFT = SLACK;    // u: how far the soft shade at things' feet is held off the ground, which may miss its true height by as much: where the two cross, the shade ends in a hard edge. why: code/2026-12-27-foot-shade-on-bent-ground
 const DIP = 1.05;       // u: how deep feet wear the middle of a road
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -144,9 +143,7 @@ const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4
 const LIT = 0.5;   // the corners' own normals tilt half as far as the ground, since the shaders take steeper for a side; the light makes up for it (kit-render.ts, the floors' normal)
 /** Straight up (`n`), tilted with the ground. */
 const tilt = (n: THREE.Vector3, x: number, z: number) => n.add(v.set((reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z)) * LIT / 0.8, 0, (reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)) * LIT / 0.8)).normalize();
-/** 0 where the ground lies level round about (paving, a building's foot), 1 where it rises or falls. */
-const bent = (x: number, z: number) => Math.min(1, 20 * Math.max(...[[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(reliefAt(x + a, z + b)))));
-/** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
+/** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet, held clear of the ground. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
 function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false): Generator<{ text?: string }> {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z) !== 0; }
@@ -155,7 +152,7 @@ function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false): Gener
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z;
-    v.y += reliefAt(x, z) + (film ? FILM_LIFT * bent(x, z) : 0); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
+    v.y += reliefAt(x, z) + (film ? clearOf(x, z) : 0); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
     if (turf && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
   p.needsUpdate = true; g.boundingBox = null; g.boundingSphere = null;

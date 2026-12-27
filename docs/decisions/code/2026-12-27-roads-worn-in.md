@@ -11,7 +11,7 @@ topic: Content pipeline
 
 **In the meshes, not in a shader.** A shader would have to move the floor, the grass, every prop and everything that reads a depth, each its own way. Moved once, a frame pays only for the finer floors.
 
-**Finer only where it bends.** Cut fine everywhere, a wide land took 2.3 million triangles; cutting an edge only while the ground leaves it by more than 0.18 u, and keeping short humps to within 10 u of a road, takes about 480,000 (its level floors are 42,000). Pieces are halved by their longest edge until no corner lies in the middle of a neighbour's edge, or the floor would crack.
+**Finer only where it bends.** Cut fine everywhere, a wide land took 2.3 million triangles; cutting an edge only while the ground leaves it by more than 0.18 u, and keeping short humps to within 10 u of a road, takes about 520,000 (its level floors are 44,000). Pieces are halved by their longest edge until no corner lies in the middle of a neighbour's edge, or the floor would crack. A floor's rim follows the ground to 0.03 u, since the next floor's corners fall elsewhere. The slabs that carry a road from one level to the next are cut and bent too; left as plain boxes they stood over the worn road at their foot, a green strip right across it.
 
 **Light.** The floor shaders take a normal that leans past 0.9 for a side and paint it as one, in hard-edged patches. So the corners lean half as far as the ground and the floors' own normal takes them further.
 

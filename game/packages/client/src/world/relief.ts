@@ -13,6 +13,7 @@ import { optOn } from '../dev-options';
 const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
 const CELL_MAX = 1.2;   // u: a floor's longest edge once cut up
 const FAR_MAX = 9, SLACK = 0.18;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height
+const RIM = 0.35, TRUE = 0.03;       // u: the same along a floor's rim, where another floor's corners fall elsewhere and a miss is a gap
 const DIP = 1.05;       // u: how deep feet wear the middle of a road
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -66,23 +67,26 @@ function plan(): void {
   R = { nx, ny, x0: F.x0, y0: F.y0, cell, h: o };
 }
 
-/** A floor's sheet cut into pieces small enough to bend: each edge by its own length alone, so neighbours still meet. */
-export function cutUp(g: THREE.BufferGeometry): THREE.BufferGeometry {
+/** A floor's sheet cut into pieces small enough to bend; its rim follows the ground closely, so that floors side by side still meet, and a sloped road its floors. `at`: from the mesh to the land. */
+export function cutUp(g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRotationX(-Math.PI / 2)): THREE.BufferGeometry {
   const names = Object.keys(g.attributes), at = names.map((n) => g.getAttribute(n) as THREE.BufferAttribute), P = at[names.indexOf('position')];
   const data = at.map((a) => Array.from(a.array as Float32Array)), size = at.map((a) => a.itemSize), pos = data[names.indexOf('position')];
   let count = P.count, tris = g.index ? Array.from(g.index.array) : Array.from({ length: count }, (_, i) => i);
   const mids = new Map<number, number>(), key = (a: number, b: number) => Math.min(a, b) * 4e6 + Math.max(a, b);
-  const len = (a: number, b: number) => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1]);
+  const rim = new Set<number>();   // the edges only one triangle has
+  if (g.index) for (let t = 0; t < tris.length; t++) { const k = key(tris[t], tris[t % 3 === 2 ? t - 2 : t + 1]); if (!rim.delete(k)) rim.add(k); }
+  const e = at3.elements, X = (a: number) => e[0] * pos[a * 3] + e[4] * pos[a * 3 + 1] + e[8] * pos[a * 3 + 2] + e[12], Z = (a: number) => e[2] * pos[a * 3] + e[6] * pos[a * 3 + 1] + e[10] * pos[a * 3 + 2] + e[14];
+  const len = (a: number, b: number) => Math.hypot(X(a) - X(b), Z(a) - Z(b));
   // an edge is cut while the ground leaves it by more than SLACK, so a level meadow stays coarse and a road's banks get the corners
   const need = (a: number, b: number) => {
-    const l = len(a, b); if (l <= CELL_MAX) return false; if (l > FAR_MAX) return true;
-    const ax = pos[a * 3], ay = pos[a * 3 + 1], bx = pos[b * 3], by = pos[b * 3 + 1], ha = reliefAt(ax, -ay), hb = reliefAt(bx, -by);
-    for (const t of [0.25, 0.5, 0.75]) if (Math.abs(reliefAt(ax + (bx - ax) * t, -(ay + (by - ay) * t)) - ha - (hb - ha) * t) > SLACK) return true;
+    const l = len(a, b), edge = rim.has(key(a, b)); if (l <= (edge ? RIM : CELL_MAX)) return false; if (l > FAR_MAX) return true;
+    const ax = X(a), az = Z(a), bx = X(b), bz = Z(b), ha = reliefAt(ax, az), hb = reliefAt(bx, bz);
+    for (const t of [0.25, 0.5, 0.75]) if (Math.abs(reliefAt(ax + (bx - ax) * t, az + (bz - az) * t) - ha - (hb - ha) * t) > (edge ? TRUE : SLACK)) return true;
     return false;
   };
   const mid = (a: number, b: number) => {
     const k = key(a, b); let m = mids.get(k);
-    if (m === undefined) { m = count++; for (let n = 0; n < data.length; n++) for (let c = 0; c < size[n]; c++) data[n].push((data[n][a * size[n] + c] + data[n][b * size[n] + c]) / 2); mids.set(k, m); }
+    if (m === undefined) { m = count++; for (let n = 0; n < data.length; n++) for (let c = 0; c < size[n]; c++) data[n].push((data[n][a * size[n] + c] + data[n][b * size[n] + c]) / 2); mids.set(k, m); if (rim.has(k)) { rim.add(key(a, m)); rim.add(key(m, b)); } }
     return m;
   };
   // always by its longest edge, and again wherever a neighbour has cut an edge of it, till nobody has a corner in the middle of an edge
@@ -106,20 +110,21 @@ export function cutUp(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return o;
 }
 
-const v = new THREE.Vector3(), inv = new THREE.Matrix4(), mt = new THREE.Matrix4();
+const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4(), mt = new THREE.Matrix4();
 const LIT = 0.5;   // the corners' own normals tilt half as far as the ground, since the shaders take steeper for a side; the light makes up for it (kit-render.ts, the floors' normal)
-const slope = (x: number, z: number) => v.set(reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z), 0.8 / LIT, reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)).normalize();
+/** A corner's normal `n` (in the land's own axes), tilted with the ground. */
+const tilt = (n: THREE.Vector3, x: number, z: number) => n.divideScalar(n.y).add(v.set((reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z)) * LIT / 0.8, 0, (reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)) * LIT / 0.8)).normalize();
 /** Bend a mesh along the ground, a corner at a time. */
 function bend(m: THREE.Mesh, floor: boolean): void {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z) !== 0; }
   if (!any && !floor) return;
-  g = floor ? cutUp(g) : g.clone();
+  g = floor ? cutUp(g, m.matrixWorld) : g.clone();
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z;
     v.y += reliefAt(x, z); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
-    if (floor && n && n.getZ(i) > 0.99) { slope(x, z).transformDirection(inv); n.setXYZ(i, v.x, v.y, v.z); }
+    if (floor && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up, x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
   p.needsUpdate = true; g.boundingBox = null; g.boundingSphere = null;
   const old = m.geometry; m.geometry = g; for (const c of m.children) if ((c as THREE.Mesh).geometry === old) (c as THREE.Mesh).geometry = g;
@@ -144,7 +149,7 @@ export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: numbe
       else if (im.isInstancedMesh) { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(m.matrixWorld); mt.elements[13] += reliefAt(v.x, v.z); im.setMatrixAt(i, mt); } im.instanceMatrix.needsUpdate = true; }
       else {
         const kids = [...m.children];
-        bend(m, !!floor && floor.mat !== 'water');
+        bend(m, !!m.userData.slab || (!!floor && floor.mat !== 'water'));
         for (const c of kids) if ((c as THREE.Mesh).geometry === m.geometry) done.add(c);
         if (floor) yield {};
       }

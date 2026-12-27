@@ -10,6 +10,7 @@ import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
+import { BEDS, loadRocks, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
@@ -41,7 +42,7 @@ import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
 import { boards } from './kit-planks';
-import { bankMeshes, bankRuns, bankTufts, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
+import { bankMeshes, bankRuns, bankTufts, outcrops, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
 import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
@@ -335,6 +336,7 @@ export async function loadKitArt(): Promise<void> {
   came = coming = 0;
   await Promise.all([loadModels(), loadTextures().then(loadGreys)]);
   onSheet();
+  await loadRocks(RAW.rocks).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
 /** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
 let findsMat: THREE.MeshStandardMaterial | null = null;
@@ -404,7 +406,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -3042,15 +3044,20 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
   };
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
+  const own = landName() === 'pass' ? rockMat() : null;   // (the pass's steps are earth under turf, with painted rock breaking out of them, kit-rocks.ts; chalk's are bare)
   const flanks = ramps.map((r) => ({ ...r, open: (RAMP_HUGS.get(r as unknown as Inst) ?? [null, null]).map((h) => (h?.kind === 'drop' ? h.d : null)) }));
-  const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock, rock ? [] : flanks);
+  const rock = bareScarps() && !own ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock, rock ? [] : flanks);
+  const meshes: THREE.Mesh[] = [];
+  const stone = (g: THREE.BufferGeometry | null, mat: THREE.Material) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); };
   if (!rock) {
-    const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; });
+    const turf = floorMat('meadow');
+    meshes.push(...bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own));   // (short straw turf doesn't hang)
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
+    if (own) for (const { ledge, broken } of outcrops(runs, BEDS, ramps)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
     return { meshes, tufts: bankTufts(runs, softNoise) };
   }
-  const meshes = scarpMeshes(runs, rock, softNoise);
-  for (const stones of scarpBlocks(runs)) { const m = new THREE.Mesh(screeGeometry(stones, yOf), rock); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); }
+  meshes.push(...scarpMeshes(runs, rock, softNoise));
+  for (const stones of scarpBlocks(runs)) stone(screeGeometry(stones, yOf), rock);
   return { meshes, tufts: rampTufts(ramps, softNoise) };
 }
 

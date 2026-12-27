@@ -193,7 +193,7 @@ function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number
 }
 
 /** What makes a run's bank look grown and slipped: grass hanging over its brim, roots under it, stones and loose earth at its foot, into the tiles they lie in. */
-function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean): void {
+function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean, hung: boolean): void {
   const { roots: R, stones: S, fringe: G } = LOOSE;
   let next = R.every, fall = S.every, hang = 0, far = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -215,7 +215,7 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
       for (let q = 0; q < p.count; q++) { to.pos.push(p.getX(q), p.getY(q), p.getZ(q)); to.uv.push(...TINT.at); to.col.push(...tint); to.idx.push(base + q); }
       g.dispose();
     }
-    for (; hang < far + l; hang += G.every) {
+    for (; hung && hang < far + l; hang += G.every) {
       const [x, y, h, drop] = on((hang - far) / l), thick = Math.min(1, Math.max(0, noise(x * 0.4 + 31, y * 0.4) * 2.2 - 0.6)), over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), to = tileAt(x, y).grass;
       for (let q = 0; q < G.blades; q++) {
         const s = hash(x + q * 5.1, y), v = hash(y, x + q * 2.3), at = (q / (G.blades - 1) - 0.5) * 0.42;
@@ -226,8 +226,8 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
   }
 }
 
-/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on. */
-export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true): THREE.Mesh[] {
+/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on; `hung`: with grass hanging over the brim. */
+export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true, hung = true): THREE.Mesh[] {
   const tiles = new Map<string, Tile>();
   for (const run of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
@@ -274,7 +274,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     }
   }
   const tileAt = (x: number, y: number) => { const key = `${Math.floor(x / BANK_LOW.tile)},${Math.floor(y / BANK_LOW.tile)}`, t = tiles.get(key) ?? tile(); tiles.set(key, t); return t; };
-  for (const run of runs) loosened(run, noise, tileAt, open);
+  for (const run of runs) loosened(run, noise, tileAt, open, hung);
   const surface = (p: Part) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setIndex(p.idx); return g; };
   return [...tiles.values()].flatMap(({ grass, bare, rubble }) => {
     const from = bare.pos.length / 3;
@@ -403,5 +403,52 @@ export function scarpBlocks(runs: readonly BankRun[]): Scree[][] {
       t.push({ x, y, h: foot ? h - p.drop : h - p.drop * Math.min(0.92, 0.12 + b * 0.8), r, seed: a });
     }
   });
+  return [...tiles.values()];
+}
+
+/** Outcrops along a step: u between two, how many beds lie over each other in one, half a bed's length (u; shorter where the step runs across the beds), the share that have lost a block, u kept clear of a run's loose end, where a ramp or a cliff begins, and how far (u) a bed may reach past the middle of the face, and how many blocks lie where a step ends at a cliff. */
+const CROP = { gap: [1.2, 6.5], beds: 3, half: [1.3, 2.3], shed: 0.5, clear: 3.2, out: 0.1, pile: 5 };
+/** Whether a place is at a ramp or close beside one. */
+const byRamp = (x: number, y: number, r: BankRamp): boolean => {
+  const w = Math.hypot(r.x2 - r.x, r.y2 - r.y), c = ((x - r.x) * (r.x2 - r.x) + (y - r.y) * (r.y2 - r.y)) / w, t = (x - r.x) * r.dx + (y - r.y) * r.dy, near = CROP.clear;
+  return c > -near && c < w + near && t > -near && t < r.len + near;
+};
+/** Where the rock breaks out of the pass's steps, a list per tile of the map: tilted beds in the face, overlapping, and now and then a block slid from them with its chips; and blocks over a loose end, unless one of the `ramps` begins there. `along`: the way the beds run (kit-rocks.ts). */
+export function outcrops(runs: readonly BankRun[], along: readonly [number, number], ramps: readonly BankRamp[] = []): { ledge: Scree[]; broken: Scree[] }[] {
+  const tiles = new Map<string, { ledge: Scree[]; broken: Scree[] }>();
+  const put = (kind: 'ledge' | 'broken', s: Scree) => { const key = `${Math.floor(s.x / BANK_LOW.tile)},${Math.floor(s.y / BANK_LOW.tile)}`; (tiles.get(key) ?? tiles.set(key, { ledge: [], broken: [] }).get(key)!)[kind].push(s); };
+  for (const run of runs) {
+    const { pts } = run, loose = !closed(run), first = pts[0], last = pts[pts.length - 1];
+    if (loose) for (const [p, to] of [[first, pts[1]], [last, pts[pts.length - 2]]]) {
+      if (p.drop < 0.45 || ramps.some((r) => byRamp(p.x, p.y, r))) continue;
+      // (it runs up against a cliff, whose rock ends ragged: fallen blocks lie over the join)
+      const l = Math.hypot(to.x - p.x, to.y - p.y) || 1, ax = (to.x - p.x) / l, ay = (to.y - p.y) / l, deep = p.drop * BANK_LOW.reach;
+      for (let k = 0; k < CROP.pile; k++) {
+        // (big ones at the foot, and others behind them, over the gaps)
+        const d = hash(p.x + k, p.y), e = hash(p.y, p.x + k * 3), low = k % 2 === 0, on = -0.8 + (k * 2.4) / (CROP.pile - 1) + 0.3 * (d - 0.5), out = deep * (low ? 0.85 : 0.3);
+        put('broken', { x: p.x + ax * on + p.ox * out, y: p.y + ay * on + p.oy * out, h: (p.h ?? run.h) - p.drop * (low ? 1.1 : 0.8), r: (low ? 0.62 : 0.72) + 0.22 * e, seed: d });
+      }
+    }
+    let walked = 0, next = CROP.gap[1] * hash(first.x, first.y), left = 0;
+    pts.forEach((p, i) => {
+      if (i) walked += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+      if (walked < next || p.drop < 0.45 || (loose && Math.min(Math.hypot(p.x - first.x, p.y - first.y), Math.hypot(p.x - last.x, p.y - last.y)) < CROP.clear)) return;
+      const a = hash(p.x, p.y * 1.7), b = hash(p.y, p.x * 1.3), c = hash(a * 91, b * 57), way = Math.abs(-p.oy * along[0] + p.ox * along[1]);
+      const deep = p.drop * BANK_LOW.reach, h = p.h ?? run.h;
+      // (a bed lying across the step is short: it may not reach far out over the way past it)
+      const half = Math.min((CROP.half[0] + (CROP.half[1] - CROP.half[0]) * a) * (0.45 + 0.55 * way) * Math.min(1, 0.45 + 0.6 * p.drop), (deep * 0.5 + CROP.out) / (1.3 * Math.max(0.1, Math.sqrt(1 - way * way))));
+      if (!left) left = 1 + Math.floor(b * CROP.beds);
+      left--;
+      // (the next bed starts under this one's end; after the last, open ground)
+      next = walked + half * 1.25 + (left ? 0 : CROP.gap[0] + (CROP.gap[1] - CROP.gap[0]) * c * c);
+      put('ledge', { x: p.x + p.ox * deep * 0.12, y: p.y + p.oy * deep * 0.12, h: h - p.drop * (left % 2 ? 0.95 : 0.8), r: half, seed: c });
+      if (left || c > CROP.shed) return;
+      const side = (b - 0.5) * half, out = deep + 0.4;
+      for (let k = 0; k < 3; k++) {
+        const d = hash(a * 31 + k, b), o = side + (k ? (d - 0.5) * 2.4 : 0);
+        put('broken', { x: p.x + p.ox * (out + k * 0.3 * d) - p.oy * o, y: p.y + p.oy * (out + k * 0.3 * d) + p.ox * o, h: h - p.drop, r: k ? 0.1 + 0.1 * d : 0.3 + 0.3 * d, seed: d });
+      }
+    });
+  }
   return [...tiles.values()];
 }

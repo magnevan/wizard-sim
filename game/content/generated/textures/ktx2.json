@@ -151,5 +151,9 @@
   "finds": {
     "mode": "etc1s",
     "src": "8319427d995867971d54fcb0bb025c5f7d8f8d96"
+  },
+  "rocks": {
+    "mode": "etc1s",
+    "src": "17d72b7c1092c45c5409465ed6604523cd7c2586"
   }
 }

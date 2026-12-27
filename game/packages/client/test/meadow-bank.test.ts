@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BANK_LOW, bankMeshes, bankRuns, bankTufts } from '../src/world/kit-meadow-bank';
+import { BANK_LOW, bankMeshes, bankRuns, bankTufts, outcrops } from '../src/world/kit-meadow-bank';
 
 /** A meadow 20 u across, 1.5 m over the one round it. */
 const HIGH = { h: 1.5, mat: 'meadow', polys: [[[[0, 0], [20, 0], [20, 20], [0, 20]]]] };
@@ -46,5 +46,16 @@ describe('the grassy banks along a country scene\'s low steps', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(10, 10, 20.5), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObjects(all)[0];
     expect(hit.point.y).toBeGreaterThan(0); expect(hit.point.y).toBeLessThan(0.8);
     expect(BANK_LOW.drop[1]).toBeLessThanOrEqual(2);   // (from there on compile.py lays a cliff: CLIFF_MIN)
+  });
+  it('on the pass, have beds of rock close along them, clear of a loose end, the same every time', () => {
+    const way = [0.93, -0.37] as const, ledges = (ramps: Parameters<typeof bankRuns>[1]) => outcrops(bankRuns([HIGH], ramps, over(1.5)), way).flatMap((c) => c.ledge);
+    const all = ledges([]);
+    expect(all.length).toBeGreaterThan(5);
+    for (const s of all) { const out = Math.max(-s.x, s.x - 20, -s.y, s.y - 20); expect(out).toBeGreaterThan(-1); expect(out).toBeLessThan(2); }
+    expect(ledges([])).toEqual(all);
+    // (a ramp's way up stays open)
+    const beside = ledges([{ x: 6, y: 20, x2: 14, y2: 20, dx: 0, dy: 1, len: 14 }]);
+    expect(beside.length).toBeGreaterThan(3);
+    expect(beside.some((s) => s.y > 19 && s.x > 4 && s.x < 16)).toBe(false);
   });
 });

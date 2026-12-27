@@ -139,7 +139,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     if (!lawn[q]) continue;   // (snow runs on over a bare ramp)
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
-    if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (0.35 + 1.5 * noise(x * 0.16 + 5, y * 0.16) + 0.8 * snowAt(x, y) - up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
+    if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (1.5 * noise(x * 0.16 + 5, y * 0.16) + 1.6 * snowAt(x, y) - 0.9 - 0.5 * up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
     const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;
     const open = Math.min(1, Math.max(0, (noise(x * 0.09 + 17, y * 0.09) - 0.3) * 6)), rag = (noise(x * 1.3 + 3, y * 1.3) - 0.5) * 0.5;

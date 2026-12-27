@@ -175,7 +175,7 @@ function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number
 }
 
 /** What makes a run's bank look grown and slipped: grass hanging over its brim, roots under it, stones and loose earth at its foot, into the tiles they lie in. */
-function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean): void {
+function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean, hung: boolean): void {
   const { roots: R, stones: S, fringe: G } = LOOSE;
   let next = R.every, fall = S.every, hang = 0, far = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -196,7 +196,7 @@ function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, 
       for (let q = 0; q < p.count; q++) { to.pos.push(p.getX(q), p.getY(q), p.getZ(q)); to.uv.push(...TINT.at); to.col.push(...tint); to.idx.push(base + q); }
       g.dispose();
     }
-    for (; hang < far + l; hang += G.every) {
+    for (; hung && hang < far + l; hang += G.every) {
       const [x, y] = on((hang - far) / l), thick = Math.min(1, Math.max(0, noise(x * 0.4 + 31, y * 0.4) * 2.2 - 0.6)), over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), to = tileAt(x, y).grass;
       for (let q = 0; q < G.blades; q++) {
         const s = hash(x + q * 5.1, y), v = hash(y, x + q * 2.3), at = (q / (G.blades - 1) - 0.5) * 0.42;
@@ -207,8 +207,8 @@ function loosened({ pts, h }: BankRun, noise: (x: number, y: number) => number, 
   }
 }
 
-/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on. */
-export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true): THREE.Mesh[] {
+/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on; `hung`: with grass hanging over the brim. */
+export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true, hung = true): THREE.Mesh[] {
   const tiles = new Map<string, Tile>();
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
@@ -255,7 +255,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     }
   }
   const tileAt = (x: number, y: number) => { const key = `${Math.floor(x / BANK_LOW.tile)},${Math.floor(y / BANK_LOW.tile)}`, t = tiles.get(key) ?? tile(); tiles.set(key, t); return t; };
-  for (const run of runs) loosened(run, noise, tileAt, open);
+  for (const run of runs) loosened(run, noise, tileAt, open, hung);
   const surface = (p: Part) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setIndex(p.idx); return g; };
   return [...tiles.values()].flatMap(({ grass, bare, rubble }) => {
     const from = bare.pos.length / 3;

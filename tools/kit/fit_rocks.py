@@ -1,7 +1,7 @@
 """Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb>
 
-The sources are single rocks cut from Meshy sheets that Astra painted (2026-12-27): ledge-a..d, tilted beds that break out of a hillside (320 to 700
-triangles), and broken-a..g, blocks fallen from them (160 to 260). All their pictures go on one sheet, textures/rocks.png, and their shapes into content/generated/rocks.json, which the
+The sources are single rocks cut from Meshy sheets that Astra painted (2026-12-27): ledge-a..d, tilted beds that break out of a hillside (160 to 360
+triangles), and broken-a..f, blocks fallen from them (80 to 220). All their pictures go on one sheet, textures/rocks.png, and their shapes into content/generated/rocks.json, which the
 client reads at once (world/kit-rocks.ts): thousands of them lie on a land, so they are laid into a few big meshes and not drawn as pieces of the kit.
 A rock is one across its longer side, stands on 0 and is turned as it was painted. why: docs/decisions/code/2026-12-27-painted-rocks.md
 """
@@ -20,7 +20,7 @@ import fit_wilds as fw  # noqa: E402
 OUT = os.path.join(fw.OUT, '..', '..')
 WIDE = 1024
 CELL = {'ledge': 512, 'broken': 256}      # the picture's side on the sheet, by kind, the larger first
-TONE = np.array([176, 160, 143.0])        # the stone's middle colour, for all: two sheets painted apart are one mountain
+TONE = np.array([158, 141, 124.0])        # the stone's middle colour, for all: two sheets painted apart are one mountain
 
 
 def column(j, bn, i, size):

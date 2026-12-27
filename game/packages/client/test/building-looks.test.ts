@@ -11,7 +11,7 @@ import { roofLift } from '../src/world/building/trim';
 import { lookOptions } from '../src/lab/editor/looks-menu';
 
 const KIT = join(__dirname, '../../../../tools/kit'), load = (n: string) => JSON.parse(readFileSync(join(KIT, 'buildings', `${n}.building.json`), 'utf8')) as Building;
-const SHAPES = ['village-hut', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'village-tallhouse', 'village-roundhouse', 'village-shed', 'village-smithy', 'village-woodshed', 'village-croft', 'village-porch', 'village-tower', 'village-corner', 'river-cottage', 'academy-lodge'];
+const SHAPES = ['village-hut', 'village-hut-porch', 'village-farmhouse', 'village-barn', 'village-inn', 'village-townhouse', 'village-tallhouse', 'village-roundhouse', 'village-shed', 'village-smithy', 'village-woodshed', 'village-croft', 'village-porch', 'village-tower', 'village-corner', 'river-cottage', 'academy-lodge'];
 const drawn = (doc: Building, look: string) => { const full = expand(plainFor(inLook(doc, look))); return full.volumes.flatMap((v) => dress(v, full, lookOf(look)!).map((p) => ({ v, p }))); };
 
 describe('building looks', () => {

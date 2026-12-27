@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BANK_LOW, bankMeshes, bankRuns } from '../src/world/kit-meadow-bank';
+import { BANK_LOW, bankMeshes, bankRuns, bankTufts } from '../src/world/kit-meadow-bank';
 
 /** A meadow 20 u across, 1.5 m over the one round it. */
 const HIGH = { h: 1.5, mat: 'meadow', polys: [[[[0, 0], [20, 0], [20, 20], [0, 20]]]] };
@@ -20,6 +20,18 @@ describe('the grassy banks along a country scene\'s low steps', () => {
     const [run, ...more] = bankRuns([HIGH], [{ x: 6, y: 20, x2: 14, y2: 20, dx: 0, dy: 1, len: 14 }], over(1.5));
     expect(more).toHaveLength(0);
     expect(run.pts.some((p) => p.y > 19.9 && p.x > 7.5 && p.x < 12.5)).toBe(false);
+  });
+  it('run on from a step down the open sides of its ramp', () => {
+    const ramp = { x: 6, y: 20, x2: 14, y2: 20, dx: 0, dy: 1, len: 14, h: HIGH.h, low: HIGH.h - 1.5, open: [0.6, 0.6] };
+    const runs = bankRuns([HIGH], [ramp], over(1.5), true, [ramp]);
+    expect(runs).toHaveLength(1);
+    const side = runs[0].pts.filter((p) => p.h !== undefined), foot = side.filter((p) => p.y > 32);
+    expect(foot.some((p) => p.x < 6)).toBe(true); expect(foot.some((p) => p.x > 14)).toBe(true);
+    for (const p of side) expect(p.h! - p.drop).toBeCloseTo(HIGH.h - 1.5);
+    // (what lies at the foot lies on the ground all the way down)
+    const lie: number[] = [], mat = new THREE.MeshBasicMaterial(); bankMeshes(runs, mat, () => 1, mat, (_x, _y, h) => { lie.push(h); return true; });
+    for (const h of [...lie, ...bankTufts(runs, () => 1).filter((t) => t.h < HIGH.h - 1.5 + 0.001).map((t) => t.h)]) expect(h).toBeCloseTo(HIGH.h - 1.5);
+    expect(runs[0].pts.some((p) => p.y > 19.9 && p.y < 20.05 && p.x > 7.5 && p.x < 12.5)).toBe(false);
   });
   it('run on where one level lies in two floors', () => {
     const half = (x0: number, x1: number) => ({ ...HIGH, polys: [[[[x0, 0], [x1, 0], [x1, 20], [x0, 20]]]] });

@@ -21,6 +21,15 @@ describe('the grassy banks along a country scene\'s low steps', () => {
     expect(more).toHaveLength(0);
     expect(run.pts.some((p) => p.y > 19.9 && p.x > 7.5 && p.x < 12.5)).toBe(false);
   });
+  it('run on from a step down the open sides of its ramp', () => {
+    const ramp = { x: 6, y: 20, x2: 14, y2: 20, dx: 0, dy: 1, len: 14, h: HIGH.h, low: HIGH.h - 1.5, open: [0.6, 0.6] };
+    const runs = bankRuns([HIGH], [ramp], over(1.5), true, [ramp]);
+    expect(runs).toHaveLength(1);
+    const side = runs[0].pts.filter((p) => p.h !== undefined), foot = side.filter((p) => p.y > 32);
+    expect(foot.some((p) => p.x < 6)).toBe(true); expect(foot.some((p) => p.x > 14)).toBe(true);
+    for (const p of side) expect(p.h! - p.drop).toBeCloseTo(HIGH.h - 1.5);
+    expect(runs[0].pts.some((p) => p.y > 19.9 && p.y < 20.05 && p.x > 7.5 && p.x < 12.5)).toBe(false);
+  });
   it('run on where one level lies in two floors', () => {
     const half = (x0: number, x1: number) => ({ ...HIGH, polys: [[[[x0, 0], [x1, 0], [x1, 20], [x0, 20]]]] });
     // (a floor between them may show no more than one point of edge)

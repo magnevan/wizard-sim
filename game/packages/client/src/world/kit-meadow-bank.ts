@@ -21,6 +21,8 @@ export const BANK_LOW = { drop: [0.3, 2] as const, reach: 0.95, step: 1, lap: 0.
 const FOOT: readonly (readonly [number, number])[] = [[0.17, 0.08], [0.32, 0.05], [0.64, 0.025], [1, -0.03]];
 /** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), and how wide its picture is (u: textures/bank-earth.png, which shows the whole height once). */
 const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 5 };
+/** Down a ramp's side the earth ends where the turf over the brim reaches the foot: from this drop (m) it begins to hang lower, by the second it is there. */
+const TURFED = [0.6, 0.25] as const;
 /** Its colour over the picture's: in the hollows and in the shade under the brim, and on the lumps. */
 const SOIL = { dark: [0.55, 0.55, 0.55], light: [1.3, 1.27, 1.2], shade: 0.4 } as const;
 /** The grass over the brim: how far out it stands at the least and how much further it wanders (u), and the least and most it hangs down (of the drop). Under half a u in all, where a body at the foot stands. */
@@ -29,17 +31,33 @@ const LIP = { out: 0.22, wander: 0.22, down: [0.03, 0.1] as const };
 const BRIM = { every: 0.4, share: 1, ends: 1.6, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
 const UPM = 1 / 0.6;
 
-/** One stretch of open edge: its points along the slab's brim, the way out at each, and how far each drops (m). */
-export type BankRun = { h: number; pts: { x: number; y: number; ox: number; oy: number; drop: number; /** u the slab's own edge lies behind this point */ in?: number }[] };
+/** One stretch of open edge: its points along the slab's brim, the way out at each, and how far each drops (m). `h` is its height, but where a point has its own: down a ramp's side. */
+export type BankRun = { h: number; pts: { x: number; y: number; ox: number; oy: number; drop: number; h?: number; /** u the slab's own edge lies behind this point */ in?: number }[] };
 
-const onRamp = (x: number, y: number, r: BankRamp): boolean => {
+/** (`open`: with the strips beside its slab, whose far edges are its flanks') */
+const onRamp = (x: number, y: number, r: BankRamp & Partial<Pick<BankFlank, 'open'>>): boolean => {
   const w = Math.hypot(r.x2 - r.x, r.y2 - r.y), c = ((x - r.x) * (r.x2 - r.x) + (y - r.y) * (r.y2 - r.y)) / w, t = (x - r.x) * r.dx + (y - r.y) * r.dy;
-  return c > 0.05 && c < w - 0.05 && t > -1 && t < r.len + 0.5;
+  return c > 0.05 - (r.open?.[0] ?? 0) && c < w - 0.05 + (r.open?.[1] ?? 0) && t > -1 && t < r.len + 0.5;
 };
 
-/** The open edges of the meadows' levels, as runs of points about BANK_LOW.step apart. `round`: with their corners drawn round. */
-export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[], groundAt: GroundAt, round = true): BankRun[] {
-  const out: BankRun[] = [];
+/** The open sides of a ramp of earth: how far beside its slab each edge lies (u), null where that side is no open one. */
+export type BankFlank = BankRamp & { h: number; low: number; open: readonly (number | null)[] };
+/** Those sides as runs, from the head down to where nothing is left to cover. */
+function flankRuns(r: BankFlank): BankRun[] {
+  const w = Math.hypot(r.x2 - r.x, r.y2 - r.y), ax = (r.x2 - r.x) / w, ay = (r.y2 - r.y) / w, n = Math.ceil(r.len / BANK_LOW.step);
+  return r.open.flatMap((d, side) => {
+    if (d === null) return [];
+    const s = side ? 1 : -1, c = side ? w + d : -d;
+    return [{ h: r.h, pts: Array.from({ length: n }, (_, k) => {
+      const t = Math.max(0.1, (r.len * k) / n), drop = (r.h - r.low) * (1 - t / r.len);
+      return { x: r.x + ax * c + r.dx * t, y: r.y + ay * c + r.dy * t, ox: ax * s, oy: ay * s, drop, h: r.low + drop };
+    }) }];
+  });
+}
+
+/** The open edges of the meadows' levels, as runs of points about BANK_LOW.step apart, and of the `flanks`, in one with the step each runs out of. `round`: with their corners drawn round. */
+export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[], groundAt: GroundAt, round = true, flanks: readonly BankFlank[] = []): BankRun[] {
+  const out: BankRun[] = flanks.flatMap(flankRuns);
   for (const f of floors) {
     if (f.mat !== 'meadow') continue;
     for (const poly of f.polys) for (const ring0 of poly) {
@@ -57,7 +75,7 @@ export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[
             const g = groundAt(x + nx * side * 0.6, y + ny * side * 0.6);
             if (g !== null && f.h - g > BANK_LOW.drop[0] && f.h - g < BANK_LOW.drop[1]) { drop = f.h - g; s = side; }
           }
-          if (ramps.some((r) => onRamp(x, y, r))) drop = 0;
+          if ([...ramps, ...flanks].some((r) => onRamp(x, y, r))) drop = 0;
           // (each edge's own two ends too, or the bank cuts across a corner and the slab's shows through)
           for (const v of [...(k ? [] : [0.02 / n]), u, ...(k < n - 1 ? [] : [1 - 0.02 / n])]) pts.push({ x: a[0] + (b[0] - a[0]) * v, y: a[1] + (b[1] - a[1]) * v, ox: nx * s, oy: ny * s, drop });
         }
@@ -117,7 +135,7 @@ function rounded(run: BankRun): BankRun {
     if (!ring && (i < 2 || i > m - 2)) return { ...p, in: 0 };   // (a loose end stays where it meets the ramp)
     const o = some(i), sum = o.reduce((s, q) => s + q.w, 0), mean = (f: (q: BankRun['pts'][0]) => number) => o.reduce((s, q) => s + f(q.p) * q.w, 0) / sum;
     const ox = mean((q) => q.ox), oy = mean((q) => q.oy), l = Math.hypot(ox, oy) || 1;
-    return { x: mean((q) => q.x), y: mean((q) => q.y), ox: ox / l, oy: oy / l, drop: p.drop, in: Math.max(0, ...o.map(({ p: q }) => (q.x - mean((e) => e.x)) * (ox / l) + (q.y - mean((e) => e.y)) * (oy / l))) };
+    return { x: mean((q) => q.x), y: mean((q) => q.y), ox: ox / l, oy: oy / l, drop: p.drop, h: p.h, in: Math.max(0, ...o.map(({ p: q }) => (q.x - mean((e) => e.x)) * (ox / l) + (q.y - mean((e) => e.y)) * (oy / l))) };
   });
   // (pushed out by the most any point near by needs)
   const near = even.map((_, i) => { let s = 0, n = 0; for (let k = -2; k <= 2; k++) { const e = ring ? even[((i + k) % m + m) % m] : even[i + k]; if (e) { s += Math.max(e.in!, even[i].in!); n++; } } return s / n; });
@@ -144,9 +162,9 @@ function smooth(g: THREE.BufferGeometry): void {
 /** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1. */
 export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material): THREE.Mesh[] {
   const tiles = new Map<string, { grass: Part; bare: Part }>();
-  for (const { h, pts } of runs) {
+  for (const run of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
-    const m = pts.length - 1, round = closed({ h, pts });   // (a run closed on its first point is smoothed across it)
+    const { pts } = run, m = pts.length - 1, round = closed(run);   // (a run closed on its first point is smoothed across it)
     const way = pts.map((_, i) => {
       let x = 0, y = 0;
       for (let k = -3; k <= 3; k++) { const p = pts[round ? (i + k + m) % m : Math.min(m, Math.max(0, i + k))], w = 4 - Math.abs(k); x += p.ox * w; y += p.oy * w; }
@@ -156,9 +174,9 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     for (let i = 1; i < pts.length; i++) along[i] = along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
     /** The bank's cut at u of the way from point i to the next: rows of [u out, height in m, how the light sees it], grass over the brim, earth, grass at the foot. */
     const cut = (i: number, u: number) => {
-      const a = pts[i], b = pts[i + 1], mix = (p: number, q: number) => p + (q - p) * u, x = mix(a.x, b.x), y = mix(a.y, b.y), drop = mix(a.drop, b.drop);
+      const a = pts[i], b = pts[i + 1], mix = (p: number, q: number) => p + (q - p) * u, x = mix(a.x, b.x), y = mix(a.y, b.y), drop = mix(a.drop, b.drop), h = mix(a.h ?? run.h, b.h ?? run.h);
       const wx = mix(way[i][0], way[i + 1][0]), wy = mix(way[i][1], way[i + 1][1]), l = Math.hypot(wx, wy) || 1, ox = wx / l, oy = wy / l;
-      const reach = drop * BANK_LOW.reach * (0.75 + 0.75 * noise(x * 0.21, y * 0.21)), hang = drop * (LIP.down[0] + (LIP.down[1] - LIP.down[0]) * noise(x * 1.7 + 40, y * 1.7)), low = h - drop, lap = BANK_LOW.lap + mix(a.in ?? 0, b.in ?? 0);
+      const reach = drop * BANK_LOW.reach * (0.75 + 0.75 * noise(x * 0.21, y * 0.21)), hangs = LIP.down[0] + (LIP.down[1] - LIP.down[0]) * noise(x * 1.7 + 40, y * 1.7), turfed = a.h === undefined ? 0 : Math.min(1, Math.max(0, (TURFED[0] - drop) / (TURFED[0] - TURFED[1]))), hang = drop * (hangs + (1 - hangs) * turfed), low = h - drop, lap = BANK_LOW.lap + mix(a.in ?? 0, b.in ?? 0);
       // (out only: the slab's own edge lies under it)
       const over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), lip = [[-lap, h + 0.003, 0], [over * 0.55, h + 0.004, 0.1], [over * 0.88, h - hang * 0.3, 0.25], [over, h - hang, 0.35], [over * 0.45, h - hang * 0.9, 0.35]];
       const s = mix(along[i], along[i + 1]);
@@ -208,13 +226,13 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
 /** The grass rooted along the banks' brims and feet, in uneven clumps, so neither is a ruled line. */
 export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number) => number): FootTuft[] {
   const out: FootTuft[] = [], hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-  for (const { h, pts } of runs) {
-    const m = pts.length - 1, loose = !closed({ h, pts });
+  for (const run of runs) {
+    const { pts } = run, m = pts.length - 1, loose = !closed(run);
     let along = 0;
     for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y);
+      const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y), ha = a.h ?? run.h, hb = b.h ?? run.h;
       for (; along < l; along += BRIM.every) {
-        const u = along / l, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, end = loose && Math.min(Math.hypot(x - pts[0].x, y - pts[0].y), Math.hypot(x - pts[m].x, y - pts[m].y)) < BRIM.ends, thick = end ? 1 : noise(x * 0.35 + 70, y * 0.35);
+        const u = along / l, h = ha + (hb - ha) * u, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, end = loose && Math.min(Math.hypot(x - pts[0].x, y - pts[0].y), Math.hypot(x - pts[m].x, y - pts[m].y)) < BRIM.ends, thick = end ? 1 : noise(x * 0.35 + 70, y * 0.35);
         if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x: x + a.ox * LIP.out, y: y + a.oy * LIP.out, h: h - 0.06, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
         if (hash(y, x + 3) < (end ? 1 : BRIM.few) * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
       }
@@ -227,7 +245,7 @@ export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number
 /** Tufts down a grassy ramp's two sides: rows this far out from its edge (u), u between two places for one, and how far the side leans out for each metre up (m; kit-render BANK_LEAN). */
 const FLANK = { rows: [0.05, 0.4, 0.75, 1.1], every: 0.45, share: 0.95, lean: 0.8 };
 
-/** The grass on the sloped sides of the ramps (`h` and `low` in m), thick enough that the ground's picture, which is drawn from above and stretches there, never shows bare. */
+/** The grass on the sloped sides a ramp has between steps of bare rock (`h` and `low` in m), thick enough that the ground's picture, which is drawn from above and stretches there, never shows bare. */
 export function rampTufts(ramps: readonly (BankRamp & { h: number; low: number })[], noise: (x: number, y: number) => number): FootTuft[] {
   const out: FootTuft[] = [], hash = (a: number, b: number) => { const v = Math.sin(a * 91.7 + b * 263.3) * 24634.6345; return v - Math.floor(v); };
   for (const r of ramps) {

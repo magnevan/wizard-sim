@@ -2944,8 +2944,8 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     const ts = Array.from({ length: N + 1 }, (_, k) => tStart + ((tEnd - tStart) * k) / N);
     const o3: V3 = [sg * ax, sg * ay, 0], down: V3 = [ox, oy, 0], up3: V3 = [-ox, -oy, 0];
     // the outer face (or, against a rising wall, nothing: it lies on the wall's face) and the head's end
-    // (a bare ramp's side is a grassy bank, leaning out to its foot)
-    const lean = (t: number): number => cOut + (it.bare ? sg * (BANK_LEAN * Math.max(0, top(t) - h.floor)) / m : 0);
+    // (a bare ramp's side is a bank: of earth as the steps' beside it, laid over this face (lowBanks), or between rock ones of grass, leaning out to its foot)
+    const lean = (t: number): number => cOut + (it.bare && bareScarps() ? sg * (BANK_LEAN * Math.max(0, top(t) - h.floor)) / m : 0);
     if (h.kind === 'drop') for (let k = 0; k < N; k++) wall.push({ pts: [P(lean(ts[k]), ts[k], z0), P(lean(ts[k + 1]), ts[k + 1], z0), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: o3 });
     // (its brim laps over the slab, whose edge would show as a crack)
     if (h.kind === 'drop' && it.bare) for (let k = 0; k < N; k++) wall.push({ pts: [P(cOut - sg * 0.35, ts[k], top(ts[k]) + 0.002), P(cOut - sg * 0.35, ts[k + 1], top(ts[k + 1]) + 0.002), P(cOut, ts[k + 1], top(ts[k + 1])), P(cOut, ts[k], top(ts[k]))], out: [0, 0, 1] });
@@ -3033,11 +3033,12 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
   };
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
-  const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock);
+  const flanks = ramps.map((r) => ({ ...r, open: (RAMP_HUGS.get(r as unknown as Inst) ?? [null, null]).map((h) => (h?.kind === 'drop' ? h.d : null)) }));
+  const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock, rock ? [] : flanks);
   if (!rock) {
     const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH());
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
-    return { meshes, tufts: [...bankTufts(runs, softNoise), ...rampTufts(ramps, softNoise)] };
+    return { meshes, tufts: bankTufts(runs, softNoise) };
   }
   const meshes = scarpMeshes(runs, rock, softNoise);
   for (const stones of scarpBlocks(runs)) { const m = new THREE.Mesh(screeGeometry(stones, yOf), rock); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); }

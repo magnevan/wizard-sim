@@ -45,7 +45,7 @@ export class TownLamps {
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
     const pool = new THREE.Mesh(groundSheet(TRIP.town.light * 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.52], [0.7, 0.3], [0.88, 0.2], [0.94, 0.24], [0.985, 0.07], [1, 0]]) }));
-    pool.position.y = 0.07; pool.material.map!.center.set(0.5, 0.5);
+    pool.position.y = 0.02; pool.material.map!.center.set(0.5, 0.5);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
     halo.position.set(...LANTERN['dress.iron-street-lamp']); 
     pool.raycast = halo.raycast = () => {};
@@ -74,7 +74,7 @@ export class TownLamps {
       const glows = Math.max(l.k, heat, ember);
       l.pool.visible = l.k > 0 || heat > 0; l.halo.visible = true;
       // (the sheet lies still on the ground and the light spreads over it)
-      l.pool.material.map!.repeat.setScalar(1 / Math.max(0.02, out, CATCH.wide * heat));
+      l.pool.material.map!.repeat.setScalar(63 / 64 / Math.max(0.02, out, CATCH.wide * heat));
       l.pool.material.opacity = 0.62 * Math.max(l.k, CATCH.light * heat) * flick;
       l.halo.scale.setScalar((EMBER.wide + (HALO - EMBER.wide) * Math.max(l.k, heat)) * (1 + (CATCH.burst - 1) * l.burst * l.burst));
       l.halo.material.opacity = glows * flick;

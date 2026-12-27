@@ -95,7 +95,7 @@ export class CampfireView {
     }, false);
     this.glow = new THREE.Mesh(groundSheet(GLOW), new THREE.MeshBasicMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
     tintSmoke(this.smoke, new THREE.Color('#b9b0a6'), new THREE.Color('#6a6166'), 0.2);
-    this.glow.position.y = 0.06; this.smoke.position.y = 1.6;
+    this.glow.position.y = 0.02; this.smoke.position.y = 1.6;
     this.group.add(this.glow, this.smoke, this.wood.group);
     this.group.visible = false;
     parent.add(this.group);

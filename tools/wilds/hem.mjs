@@ -4,6 +4,8 @@
 import { Terrain, dist } from './route.mjs';
 
 const HEM = { step: 2.7, in: 1.5, /** and a boulder or a log, further, or a body walks into it */ big: 2.7, thin: 0.35, stone: 0.07, log: 0.05 };
+/** Behind a bank only their tops show: leafy ones, a little larger and nearer the open ground, or the bank's edge cuts them into scraps. Much larger, they hide whoever stands there. */
+const TALL = { by: ['laurel', 'laurel', 'gold'], in: 0.9, scale: 0.95, more: 0.3 };
 const BRUSH = [['gold', 'gold', 'laurel'], ['gold', 'white', 'gold'], ['laurel', 'gold', 'yellow']];
 
 /** Points, each [x, y, ...], by squares of 16 u: `near` gives all that may lie within r of a place. */
@@ -30,17 +32,17 @@ export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear
   for (let k = 0; k < walk.length; k++) if (walk[k]) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
     const o = k + a + b * row;
     if (walk[o] || sided[o] === 1 || kind[o] === 'W' || level[o] !== level[k]) continue;
-    const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll(), big = sided[o] !== 3 && dice < HEM.stone + HEM.log;
+    const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll(), tall = sided[o] === 3, big = !tall && dice < HEM.stone + HEM.log;
     // (a log lies along the line, so only where that runs straight)
     const straight = [-2, -1, 1, 2].every((q) => { const m = k + q * b + q * a * row; return walk[m] && !walk[m + a + b * row] && level[m] === level[k]; });
-    const off = big && (dice < HEM.stone || straight) ? HEM.big : HEM.in, x = X(k) + a * off + jx, y = Y(k) + b * off + jy;
+    const off = big && (dice < HEM.stone || straight) ? HEM.big : tall ? TALL.in : HEM.in, x = X(k) + a * off + jx, y = Y(k) + b * off + jy;
     const [piece, r, bearing] = big && dice < HEM.stone ? ['dress.dry-boulder', 2, roll() * 360]
       : big && straight ? ['dress.mossy-log', 3.6, (b ? 180 : 90) + (roll() - 0.5) * 24]
-        : [`setpiece.bush-${BRUSH[Math.floor((wave(x, y) + 2) * 0.74) % 3][Math.floor(roll() * 3)]}`, HEM.step / 2, roll() * 360];
+        : [`setpiece.bush-${(tall ? TALL.by : BRUSH[Math.floor((wave(x, y) + 2) * 0.74) % 3])[Math.floor(roll() * 3)]}`, HEM.step / 2, roll() * 360];
     // (thinned out here and there, so it stands in clumps)
     if (!free(x, y, r) || roadNear(x, y) < r + 1.5 || (!sided[o] && roll() < HEM.thin && !free(x, y, r + 2))) continue;
     laid.push([x, y, r]); n++;
-    const scale = piece.startsWith('dress') ? 0.6 + roll() * 0.3 : 0.8 + roll() * 0.5;
+    const scale = piece.startsWith('dress') ? 0.6 + roll() * 0.3 : tall ? TALL.scale + roll() * TALL.more : 0.8 + roll() * 0.5;
     objects.push({ id: `hem-${n}`, kind: 'loose', piece, at: at(x, y), h: high(k), bearing: Math.round(bearing), scale: +scale.toFixed(2) });
   }
   return n;

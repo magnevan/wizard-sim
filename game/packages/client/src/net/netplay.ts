@@ -910,6 +910,9 @@ export class NetPlay {
   /** Only the host's page changes the tuning in a match (and anyone's, out of one). */
   get canTune(): boolean { return !this.session || this.seat === 0; }
 
+  /** All that is tuned in this match, with what is scheduled but not yet in force. */
+  get tuning(): Record<string, number> { return this.tunes[this.tunes.length - 1]?.map ?? overrides(); }
+
   /** The host's panel changed the tuning to `map` (all of it): schedule it for everyone, a moment ahead. */
   proposeTuning(map: Record<string, number>): void {
     const s = this.session;

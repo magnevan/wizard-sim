@@ -94,6 +94,10 @@ export const PALETTES = {
   lavender: ['#3c2670', '#50348a', '#6844a2', '#8058b6', '#976cc6', '#ad84d4', '#c29ee0', '#d8bcec'],
   straw:    ['#5a4218', '#74581e', '#8e6e26', '#a88630', '#bea03e', '#d0b44e', '#e0c868', '#eedc8e'],
   sage:     ['#1c3020', '#2a4428', '#3a5830', '#4c6c38', '#608040', '#76944c', '#8ea85c', '#a8bc72'],
+  // spruce under snow
+  snowpine: ['#141f24', '#1c2c2e', '#27403a', '#3b5a4e', '#7d97a0', '#b7c8d8', '#d8e3ee', '#f0f5fa'],
+  // hawthorn on chalk: grey-green, dusty in the sun
+  thorn:    ['#1b2a1c', '#283b22', '#384e28', '#4c632e', '#647a36', '#7f9244', '#9cab5a', '#bcc47c'],
   // the meadow lawn's own olive and gold, for flower patches that grow out of it, not on it
   lawn:     ['#1e2a12', '#2c3c16', '#3e521c', '#546a22', '#6c822a', '#869834', '#a2ae44', '#bec45e'],
 } as const;
@@ -419,7 +423,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }
-const barkMat = new THREE.MeshStandardMaterial({ color: 0x6e4a34, roughness: 1 });
+const barkMat = new THREE.MeshStandardMaterial({ color: 0x6e4a34, roughness: 1 }), thornMat = new THREE.MeshStandardMaterial({ color: 0x57504a, roughness: 1 });
 // a birch's bark (t-birch): chalk white, dark horizontal marks scattered up it and
 // thickening into a dark rough foot; painted once into a canvas wrapped round the stem (u round it, v up it)
 let birchTex: THREE.CanvasTexture | null = null;
@@ -468,6 +472,8 @@ export class Foliage {
   private pos: number[] = []; private nrm: number[] = []; private corner: number[] = []; private uv: number[] = [];
   private a: number[] = []; private b: number[] = []; private c: number[] = []; private idx: number[] = [];
   private stems: { x: number; y: number; z: number; h: number; r: number; pale: boolean }[] = [];
+  /** Its wood is grey and weathered (a thorn's), not brown. */
+  greyWood = false;
   private limbs: { p: V3; d: V3; len: number; r: number; taper: number }[] = [];
   private lobes: { c: V3; r: V3 }[] = []; private contacts: { x: number; z: number; y: number; rx: number; rz: number }[] = [];
   private og: number[] = []; private orest: number[] = [];
@@ -534,7 +540,7 @@ export class Foliage {
         return new THREE.CylinderGeometry(l.r * l.taper, l.r, l.len, 7)
           .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d)).translate(mid.x, mid.y, mid.z);
       });
-      const wood = new THREE.Mesh(mergeGeometries(segments), this.limbs.some(l => l.taper > 0.35) ? barkMat : twigMat);
+      const wood = new THREE.Mesh(mergeGeometries(segments), this.greyWood ? thornMat : this.limbs.some(l => l.taper > 0.35) ? barkMat : twigMat);
       wood.castShadow = wood.receiveShadow = true;
       g.add(wood);
     }
@@ -829,6 +835,10 @@ export type TreeOpt = { h?: number; r?: number;
   pal?: Pal | Pal[]; bloom?: Bloom; at?: [number, number]; y?: number;
   /** a birch: a tall pale stem with its bark marked, the crown high, narrow and loose, limbs showing into it */
   birch?: boolean;
+  /** a thorn on a windy hill: a leaning, twisted trunk and flat plates of leaves all blown to one side */
+  thorn?: boolean;
+  /** a spruce laden with snow (snowPine) */
+  snow?: boolean;
   /** how far the crown's masses spread out (1: as round as it is tall) and how flat they are (1: round); a wisteria's
    *  crown is wide and low */
   spread?: number; squash?: number;
@@ -889,9 +899,46 @@ function spreadingTree(F: Foliage, [x, y, z]: V3, H: number, R: number, o: TreeO
   }
 }
 
+/** A thorn tree: the wind has bent its trunk and combed its crown into flat plates on the lee side, the same way for every one on the hill. */
+function thornTree(F: Foliage, [x, y, z]: V3, H: number, R: number) {
+  const r = F.r, a = THORN_LEE + (r() - 0.5) * 0.5, c = Math.cos(a), s = Math.sin(a), thick = 0.13 + R * 0.05;
+  const at = (out: number, h: number, side = 0): V3 => [x + c * out - s * side, y + h, z + s * out + c * side];
+  const branch = (p: V3, q: V3, size: number, taper: number) => { const d: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; F.limb(p, d, Math.hypot(...d) + size * 0.35, size, taper); };
+  F.greyWood = true;
+  // the roots stand out on the side the wind comes from
+  for (let i = 0; i < 4; i++) { const t = a + Math.PI + (i - 1.5) * 0.75; branch([x, y + 0.16, z], [x + Math.cos(t) * thick * 4.2, y - 0.05, z + Math.sin(t) * thick * 4.2], thick * 0.6, 0.35); }
+  const bend = (r() - 0.5) * 0.35, k1 = at(R * 0.1, H * 0.2, bend), k2 = at(R * 0.42, H * 0.4, -bend * 0.7), fork = at(R * 0.62, H * 0.58, bend * 0.4);
+  branch([x, y - 0.05, z], k1, thick, 0.86); branch(k1, k2, thick * 0.88, 0.84); branch(k2, fork, thick * 0.76, 0.76);
+  const lobes: Lobe[] = [];
+  // [u down the wind, height, to the side, how wide], a share of R and of H
+  for (const [out, h, side, w] of [[0.35, 0.9, 0, 0.52], [0.95, 0.94, 0.38, 0.5], [0.9, 0.86, -0.45, 0.5], [1.5, 0.84, 0.05, 0.52], [1.95, 0.74, -0.2, 0.34], [0.1, 0.76, 0.42, 0.34], [1.35, 0.72, 0.6, 0.32]]) {
+    const p = at(R * (out + (r() - 0.5) * 0.14), H * (h + (r() - 0.5) * 0.05), R * (side + (r() - 0.5) * 0.14)), q = R * w * (0.9 + r() * 0.25);
+    branch(fork, p, thick * 0.42, 0.3);
+    lobes.push({ c: p, r: [q, q * 0.24, q] });
+  }
+  fill(F, lobes, { pal: 'thorn', sprites: [...CROWN, ...LEAF_ROUND], size: R * 0.15, core: 0.16, density: 0.9, upright: true, aoLo: 0.24, floor: y });
+  const [sx, , sz] = at(R * 0.9, 0); F.contact(sx, sz, R * 1.2, R * 0.9, y + 0.012);
+}
+/** A mountain spruce: skirts of boughs one over the other, dark beneath and laden with snow on top. */
+function snowPine(F: Foliage, [x, y, z]: V3, H: number, R: number) {
+  const r = F.r, lobes: Lobe[] = [], n = 6;
+  F.greyWood = true;
+  F.limb([x, y - 0.05, z], [0, 1, 0], H * 0.9, 0.1 + R * 0.06, 0.5);
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), w = R * (1 - t * 0.86) * (0.92 + r() * 0.16);
+    lobes.push({ c: [x + (r() - 0.5) * 0.08, y + H * (0.17 + 0.76 * t), z + (r() - 0.5) * 0.08], r: [w, H * (0.13 - 0.02 * t), w] });
+  }
+  fill(F, lobes, { pal: 'snowpine', sprites: [...CROWN, ...LEAF_TUFT], size: R * 0.17, core: 0.2, density: 1, upright: true, aoLo: 0.15, floor: y });
+  F.contact(x, z, R * 1.05, R * 0.95, y + 0.012);
+}
+/** The way the wind blows over a hill of thorns: to the right of the picture and a little down it (radians, in x and z). */
+const THORN_LEE = 0.25;
+
 /** A tree: blossom, leaf and wisteria trees fork into separate crowns (spreadingTree); a birch or a clipped fruit tree is one round head on a bare stem. */
 export function tree(F: Foliage, o: TreeOpt = {}) {
   const r = F.r, H = o.h ?? 3.2, R = o.r ?? 1.2, [x, z] = o.at ?? [0, 0], y = o.y ?? 0, b = !!o.birch, sp = o.spread ?? 1, sq = o.squash ?? 1;
+  if (o.thorn) return thornTree(F, [x, y, z], H, R);
+  if (o.snow) return snowPine(F, [x, y, z], H, R);
   if (!b && (o.hang || o.bloom?.pal === 'pink' || !o.bloom)) return spreadingTree(F, [x, y, z], H, R, o);
   const cy = y + H - R * (b ? 1.15 : 0.85) * sq;
   const lobes: Lobe[] = [{ c: [x, cy, z], r: b ? [R * 0.7, R * 1.15, R * 0.7] : [R * 0.8 * sp, R * 0.72 * sq, R * 0.8 * sp] }];

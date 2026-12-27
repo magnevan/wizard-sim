@@ -52,6 +52,7 @@ import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
+import { cofferBlocks, gateBlocks, stoneBlocks } from './old-gate';
 import { bareScarps, inLandRock, landName, landOf, setLand, setLandRock } from './land-look';
 import { type Home, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
@@ -1843,6 +1844,8 @@ function mountainRock(name: string, parts: THREE.BufferGeometry[]): THREE.Mesh |
   m.name = name; m.castShadow = m.receiveShadow = true;
   return m;
 }
+/** The rock the old gate is of, for its doors (view3d/old-gate.ts), or null until its texture is here. */
+export const gateRock = (): THREE.Material | null => (lawnRockMat ??= brokenRock(LAWN_ROCK));
 const passDark = new THREE.MeshBasicMaterial({ color: 0x05060c, transparent: true, opacity: 0.5, depthWrite: false });
 /** The mountain round its gate, w by d u and H tall: slabs on end in rows, each row behind taller, leaning as every slab of the land does. `side`: where it falls away (-1 west, 1 east, 0 it stands level). */
 function passCliff(it: Inst, w: number, d: number, H: number, side: number): THREE.Mesh | null {
@@ -1897,6 +1900,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
   if (kind.startsWith('pass-cliff-')) { const o = passCliff(it, w, d, H, kind.endsWith('w') ? -1 : kind.endsWith('e') ? 1 : 0); if (o) g.add(o); return g; }
+  if (kind === 'old-gate' || kind === 'light-stone' || kind === 'stone-coffer') { let n = 0; const h = () => hash2(it.x + ++n * 3.7, it.y - n * 1.9), o = mountainRock(kind, (kind === 'old-gate' ? gateBlocks : kind === 'light-stone' ? stoneBlocks : cofferBlocks)(h, brokenBlock)); if (o) g.add(o); return g; }
   if (kind === 'crag') { const o = crag(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'outcrop' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'rockslide') { const o = rockslide(it, w, d, H); if (o) g.add(o); return g; }

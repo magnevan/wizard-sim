@@ -9,8 +9,8 @@ import { tallTrunk } from './tall-trunk';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
-import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, runPart, type RockView } from './kit-cliff';
-import { BEDS, cragGeometry, loadRocks, rockGeometry, rockMat } from './kit-rocks';
+import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
+import { BEDS, cragGeometry, cragWall, loadRocks, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
@@ -350,10 +350,6 @@ function onSheet() {
  * under `under` of the model's own size, or no longer than `short` u from end to end, it is laid from a copy with `share` of them. why: code/2026-12-23-light-rock-for-low-faces
  */
 const LOW_RUN = { under: 1, short: 16, share: 0.35, error: 0.02 };
-/** Whether this land's cliffs are laid from the pass's own rock, in tilted beds. why: code/2026-12-27-cliff-in-beds */
-const bedsRun = (): boolean => landName() === 'pass' && !!ART['cliff-run-beds'];
-/** Of the beds, the piece a copy shows (kit-cliff.ts runPart; tools/kit/fit_cliff_beds.py names them). */
-const bedsPart = (n: number, k: number): THREE.Object3D | null => ART['cliff-run-beds']?.getObjectByName(`part-${n}-${k}`) ?? null;
 async function lightRun(run: THREE.Object3D): Promise<THREE.Object3D> {
   const { MeshoptSimplifier: S } = await import('meshoptimizer/simplifier');
   await S.ready;
@@ -397,8 +393,6 @@ async function loadModels(): Promise<void> {
   for (const n of ['tree-old', 'tree-old-split', 'tree-tall']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = tallTrunk((m.material as THREE.Material).clone()); });
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inLandRock(cliffLedges((m.material as THREE.MeshStandardMaterial).clone())); });
-  let beds: THREE.MeshStandardMaterial | null = null;   // (one for all its pieces)
-  if (RELIEF_ON) out['cliff-run-beds']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = (beds ??= inLandRock(cliffLedges((m.material as THREE.MeshStandardMaterial).clone()), false, false, true)); });
   for (const n of ['stone-sitter', 'chalk-boulder', 'chalk-boulder-low']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inLandRock((m.material as THREE.MeshStandardMaterial).clone(), false, false, true); });
   // (without it every face is laid from the full rock: slower to draw, but the room still loads)
   if (out['cliff-run']) await lightRun(out['cliff-run']).then((run) => { ART['cliff-run-light'] = run; }, (err) => console.warn('no lighter cliff rock', err));
@@ -1412,11 +1406,10 @@ function cliffBump(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
 export const ROCK_CONTACT = { from: -0.3, to: 1.4, tone: [0.55, 0.46, 0.54] };
 let rockMap: THREE.DataTexture | null = null;
 const ROCK_MAP = { value: null as THREE.Texture | null };
-/** The rock run's depth map (kit-cliff.ts cliffDepthMap), made from its model, and anew where a land has the other rock. */
+/** The rock run's depth map (kit-cliff.ts cliffDepthMap), made once from its model. */
 function makeRockMap(): void {
-  const art = bedsRun() ? bedsPart(1, 0) : ART['cliff-run'];
-  if (!art || rockMap?.userData.of === art) return;
-  rockMap?.dispose();
+  const art = ART['cliff-run'];
+  if (rockMap || !art) return;
   const tri: number[] = [], v = new THREE.Vector3(), { W, H, none } = CLIFF_MAP;
   art.updateMatrixWorld(true);
   const inv = art.matrixWorld.clone().invert();
@@ -1429,7 +1422,7 @@ function makeRockMap(): void {
   const D = cliffDepthMap(tri), px = new Uint8Array(W * H * 4);
   D.forEach((z, i) => { px[i * 4] = Math.round((Math.min(1, (z - none) / (-2 * none))) * 255); px[i * 4 + 3] = 255; });
   rockMap = new THREE.DataTexture(px, W, H);
-  rockMap.userData.of = art; rockMap.minFilter = rockMap.magFilter = THREE.LinearFilter; rockMap.needsUpdate = true;
+  rockMap.minFilter = rockMap.magFilter = THREE.LinearFilter; rockMap.needsUpdate = true;
   ROCK_MAP.value = rockMap;
 }
 /** A side's material with ROCK_CONTACT's shade: reads each point's place on up to two copies of the run (aRockA, aRockB). */
@@ -1676,18 +1669,24 @@ function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork 
  * Copies of the cliff run along the line's fitted straights (the water on its right; kit-cliff.ts cliffCopies). The
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
+ * On the pass it is a wall of crags instead (kit-rocks.ts cragWall).
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false, out = cliffOut(inset)): THREE.Group | null {
-  const beds = bedsRun();
-  if (!beds && !ART['cliff-run']) return null;
+  const own = passRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, stop);
+  if (own && wall) {
+    const m = new THREE.Mesh(wall, gully ? inGully(own, yOf(h), yOf(low)) : own), one = new THREE.Group();
+    m.receiveShadow = true; m.castShadow = !gully;
+    return one.add(m);
+  }
+  if (!ART['cliff-run']) return null;
   const g = new THREE.Group();
-  const sh = cliffScale(h, low, sink, beds), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink), long = pts.reduce((l, p, i) => l + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+  const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = yOf(low - sink), long = pts.reduce((l, p, i) => l + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
   const run = ((sh < LOW_RUN.under || long <= LOW_RUN.short) && ART['cliff-run-light']) || ART['cliff-run'];
-  for (const copy of cliffCopies(pts, h, low, inset, sink, stop)) {
-    const { p, d: [dx, dy], t, span, flip } = copy, part = runPart(copy, sh, beds), o = (beds ? bedsPart(part.n, part.k)! : run).clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
+  for (const { p, d: [dx, dy], t, span, flip } of cliffCopies(pts, h, low, inset, sink, stop)) {
+    const o = run.clone(), f = new THREE.Group(); f.matrixAutoUpdate = false;
     f.matrix.makeBasis(new THREE.Vector3(dx, 0, dy), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dy, 0, dx))
       .setPosition(p[0] + dx * t, y0, p[1] + dy * t);
-    o.position.set(0, 0, out); o.scale.set((flip ? -1 : 1) * span / (part.to - part.from), sh, sd);
+    o.position.set(0, 0, out); o.scale.set((flip ? -1 : 1) * span / CLIFF.len, sh, sd);
     f.add(o); g.add(f);
   }
   g.traverse((m) => {
@@ -1811,8 +1810,9 @@ const passRock = (): THREE.MeshStandardMaterial | null => (landName() === 'pass'
 /** Rock standing out of a lawn, w by d u and H tall about its middle: one big stone and a few against it, shaped by where it stands. */
 function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   lawnRockMat ??= brokenRock(LAWN_ROCK);
-  const own = passRock(), mat = own ?? lawnRockMat;
+  const own = passRock(), mat = own ?? lawnRockMat, turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   if (!mat) return null;
+  if (own && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (the pass's rock lies one way, however the piece was turned)
   const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
   for (let i = 0; i < n; i++) {
     // the big one a little off the middle, the rest along the long way on either side of it
@@ -1820,7 +1820,7 @@ function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
     stones.push({ x: side * w, y: (h(10 + i) - 0.5) * d * (i ? 0.6 : 0.1), h: 0, r, seed: Math.floor(h(40 + i) * 997) });
   }
   // (on the pass, beds that barely break the turf, or a small crag)
-  const turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot)), made = own && (low ? rockGeometry(stones.slice(0, 2), 'ledge', yOf) : cragGeometry(hash2(it.x * 1.7, it.y), w, d, H))?.rotateY(-turn), g = made || screeGeometry(stones, yOf), top = stones[0].r;
+  const made = own && (low ? rockGeometry(stones.slice(0, 2), 'ledge', yOf) : cragGeometry(hash2(it.x * 1.7, it.y), w, d, H))?.rotateY(-turn), g = made || screeGeometry(stones, yOf), top = stones[0].r;
   if (!made) { g.scale(1.15, (H / top) * (low ? 1.1 : 1), 1); g.computeVertexNormals(); }
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g, made ? mat : lawnRockMat!);
@@ -3216,7 +3216,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
-  const views = data.instances.flatMap((it) => (it.p === 'cliff.face' && !it.ravine && !it.cut && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it), bedsRun()).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
+  const views = data.instances.flatMap((it) => (!passRock() && it.p === 'cliff.face' && !it.ravine && !it.cut && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
   // low banks (kit-bank.ts): a lawn's edge with no piece on it, over water less than BANK_MAX lower
   const edged = data.instances.flatMap((it) => (/^(edge|sweep)\./.test(it.p) && it.x2 != null ? [[it.x, it.y, it.x2, it.y2!]] : [])), ends = new Set(edged.flatMap(([a, b, c, d]) => [jkey(a, b), jkey(c, d)]));
   const bankOf = (f: Floor): Bank | null => {

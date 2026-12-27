@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CLIFF, CLIFF_MAP, cliffCopies, cliffCover, cliffDepthMap, cliffOut, cliffScale, cliffStops, cliffStretches, cliffTop, cliffViews, rockAlong, runPart } from '../src/world/kit-cliff';
+import { CLIFF, CLIFF_MAP, cliffCopies, cliffCover, cliffDepthMap, cliffOut, cliffStops, cliffStretches, cliffTop, cliffViews, rockAlong } from '../src/world/kit-cliff';
 import { SIDE_EARTH, sides } from '../src/world/kit-render';
 
 // a staircase traced on the grid: 1 u east, 1 u south, twenty times (the drop on the run's right: south-west)
@@ -117,16 +117,5 @@ describe('the cliff kit along a traced edge', () => {
         if (tall) expect(gap).toBeLessThan(-0.2 * cs[k].each); else expect(gap).toBeCloseTo(0, 5);
       }
     }
-  });
-  it('shows of the pass\'s beds a part about as long as it is high, and the floor\'s side reads the same part', () => {
-    const line = [[0, 0], [9, 0]], sh = cliffScale(3, 0, CLIFF.sink, true), [copy] = cliffCopies(line, 3, 0, true);
-    const { from, to } = runPart(copy, sh, true), squeeze = copy.span / (to - from) / sh;
-    expect(squeeze).toBeGreaterThan(0.65); expect(squeeze).toBeLessThan(1.5);
-    expect(from).toBeGreaterThanOrEqual(-CLIFF.len / 2); expect(to).toBeLessThanOrEqual(CLIFF.len / 2 + 1e-9);
-    const [view] = cliffViews(line, 3, 0, true, CLIFF.sink, 1 / 0.6, undefined, true), at = (u: number) => view.at(copy.p[0] + copy.d[0] * (copy.t + u), copy.p[1] + copy.d[1] * (copy.t + u), 0)[0];
-    const ends = [at(-copy.span / 2), at(copy.span / 2)].sort((a, b) => a - b);
-    expect(ends[0]).toBeCloseTo(from, 5); expect(ends[1]).toBeCloseTo(to, 5);
-    // (the other rock is always shown whole)
-    expect(runPart(copy, sh, false)).toMatchObject({ n: 1, from: -CLIFF.len / 2, to: CLIFF.len / 2 });
   });
 });

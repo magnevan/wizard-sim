@@ -19,9 +19,7 @@ import type { Pt } from './building/model';
 export const CLIFF = { len: 26, tall: 6, deep: 9.3, depth: 3.2, sink: 0.8, lip: 0.02, inset: 1.2, fit: 0.75, top: 9.92, overlap: 0.3, stop: 0.5 };
 
 /** How the run is scaled up for a face dropping from h to low (m). */
-export const cliffScale = (h: number, low: number, sink = CLIFF.sink, beds = false) => ((h - low - CLIFF.lip + sink) / CLIFF.tall) * (beds ? BEDS_TALL : 1);
-/** The pass's beds have a broken top whose blocks stand a little out of the turf, or a strip of bare earth shows along the whole edge. */
-const BEDS_TALL = 1.09;
+export const cliffScale = (h: number, low: number, sink = CLIFF.sink) => (h - low - CLIFF.lip + sink) / CLIFF.tall;
 /** Where (m) a face's rock's tallest point stands. */
 export const cliffTop = (h: number, low: number) => low - CLIFF.sink + CLIFF.top * 0.6 * cliffScale(h, low);
 
@@ -197,27 +195,14 @@ export function cliffDepthMap(tri: ArrayLike<number>): Float32Array {
   return A;
 }
 
-/**
- * Which part of the run a copy shows. The pass's long beds would not bear being squeezed as cliff-run's crags do, so they come
- * whole and cut into halves, thirds and sixths (BED_CUTS), and a copy shows the cut that needs the least squeezing at its
- * height. `from` and `to` in the whole run's own u. why: code/2026-12-27-cliff-in-beds
- */
-export type RunPart = { n: number; k: number; from: number; to: number };
-const BED_CUTS = [1, 2, 3, 6];
-export function runPart({ p, t, span }: CliffCopy, sh: number, beds: boolean): RunPart {
-  const L = CLIFF.len, off = (m: number) => Math.abs(Math.log((L * sh) / m / span)), n = beds ? BED_CUTS.reduce((a, b) => (off(b) < off(a) ? b : a)) : 1;
-  const v = Math.sin(p[0] * 12.99 + p[1] * 78.23 + t * 3.7) * 43758.5453, k = Math.floor((v - Math.floor(v)) * n);
-  return { n, k, from: -L / 2 + (k * L) / n, to: -L / 2 + ((k + 1) * L) / n };
-}
-
 /** One copy of the run as a floor's side sees it: from a point (x, y on the plan, u; z in three's y) to the model's own x, y and z (u). */
 export type RockView = { /** the top and foot (three's y) of the gully it lines (kit-render.ts GULLY) */ gully?: [number, number]; h: number; copy: CliffCopy; at: (x: number, y: number, z: number) => [number, number, number] };
 /** A face's copies as its floor's sides see them; `M` u per metre. Laid as kit-render.ts cliffFace draws them. */
-export function cliffViews(pts: number[][], h: number, low: number, inset: boolean, sink: number, M: number, stop?: [boolean, boolean], beds = false): RockView[] {
-  const sh = cliffScale(h, low, sink, beds), sd = CLIFF.depth / CLIFF.deep, y0 = (low - sink) * M, out = cliffOut(inset);
+export function cliffViews(pts: number[][], h: number, low: number, inset: boolean, sink: number, M: number, stop?: [boolean, boolean]): RockView[] {
+  const sh = cliffScale(h, low, sink), sd = CLIFF.depth / CLIFF.deep, y0 = (low - sink) * M, out = cliffOut(inset);
   return cliffCopies(pts, h, low, inset, sink, stop).map((copy) => {
-    const { p, d, t, span, flip } = copy, { from, to } = runPart(copy, sh, beds), sx = ((flip ? -1 : 1) * span) / (to - from), mid = (from + to) / 2;
-    return { h, copy, at: (x, y, z) => [((x - p[0]) * d[0] + (y - p[1]) * d[1] - t) / sx + mid, (z - y0) / sh, (-(x - p[0]) * d[1] + (y - p[1]) * d[0] - out) / sd] };
+    const { p, d, t, span, flip } = copy, sx = ((flip ? -1 : 1) * span) / CLIFF.len;
+    return { h, copy, at: (x, y, z) => [((x - p[0]) * d[0] + (y - p[1]) * d[1] - t) / sx, (z - y0) / sh, (-(x - p[0]) * d[1] + (y - p[1]) * d[0] - out) / sd] };
   });
 }
 /**

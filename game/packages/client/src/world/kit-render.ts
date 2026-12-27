@@ -3213,8 +3213,9 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setCurrent(river?.runs ?? null);
   // (on the green country a cliff's scree is its own cliff tile's rock, and what lies on shores and under the earth steps is painted)
   const scree = cliffScree(), lying = river ? river.waters.flatMap((q) => q.dress.stones) : bankStones(data.floors, lawnMat);
-  const small = (s: Scree) => s.r < 0.32 && !!looseMat();   // (unpainted stones are all one mesh a tile)
-  for (const [stones, painted, kind] of [[scree, landRock(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
+  // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)
+  const small = (s: Scree) => s.r < 0.32, bare = !looseMat() && !landRock();
+  for (const [stones, painted, kind] of bare ? [[[...scree, ...lying], null, 'broken'] as const] : [[scree, landRock(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
     if (!stones.length || !SCREE_MAT()) continue;
     for (const list of tiled(stones)) {
       const blocks = painted && rockGeometry(list, kind, yOf), m = painted && blocks ? new THREE.Mesh(blocks, painted) : new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);

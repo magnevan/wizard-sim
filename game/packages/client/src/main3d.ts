@@ -29,6 +29,7 @@ import { InspectSlot, PinsSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, T
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved, replaceTuning } from './tune-io';
+import { TuningSaid } from './net/tuning-said';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
@@ -288,15 +289,10 @@ async function boot(): Promise<void> {
       tune.gate = { online: () => n.state === 'playing', canTune: () => n.canTune, propose: (map) => n.proposeTuning(map), now: () => n.tuning };
       tools.online = () => n.state === 'playing';
       tools.nameOf = (seat) => (party.room && n.state === 'playing' ? n.who(seat) : `Player ${seat + 1}`);
-      let heard = 0;
-      n.onTuning = () => {
-        tune.refresh();
-        // (the host's page says so itself, and a replayed tick puts an older tuning in force for a moment)
-        const tunes = n.state === 'playing' && n.seat > 0 ? n.began.tunes : [], last = tunes.at(-1), was = tunes.at(-2);
-        if (!last || !was || last.n === heard) return;
-        heard = last.n;
-        void import('./gm/knobs').then(({ changesText }) => { const text = changesText(was.map, last.map); if (text) flashNote(`Changed for everybody: ${text}`, 6000); });
-      };
+      const said = new TuningSaid(() => (n.state === 'playing' && n.seat > 0 ? n.began.tunes[0]?.map ?? {} : null), overrides, (from, to) => {
+        void import('./gm/knobs').then(({ changesText }) => { const text = changesText(from, to); if (text) flashNote(`Changed for everybody: ${text}`, 6000); });
+      });
+      n.onTuning = () => { tune.refresh(); said.changed(); };
     }
   }
 
@@ -352,7 +348,9 @@ async function boot(): Promise<void> {
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
-    replaceWorld(world, worldFor(world, players, s.room as Room, checkpoint, party));
+    const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
+    // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
+    replaceWorld(world, !next.trip && gm?.giveBack() ? make() : next);
     scenario = s;
     saves.reset();
     net?.setRoom(s.room, checkpoint, party);

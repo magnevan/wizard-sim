@@ -93,11 +93,12 @@ export class GmLink {
 
   private answer(n: number, ok: boolean, text: string, says?: string, met?: boolean): void { this.send('gm:answer', { n, ok, text, says, met }); }
 
-  /** Off the trip: what the game master set goes back to what the players had. */
-  private giveBack(): void {
-    if (!anyLent() || !this.host.tuning.mine()) return;
+  /** Off the trip: what the game master set goes back to what the players had. False: there was nothing to give back. */
+  giveBack(): boolean {
+    if (!anyLent() || !this.host.tuning.mine()) return false;
     this.host.tuning.set(ownTuning(this.host.tuning.now()));
     forgetLent();
+    return true;
   }
 
   /** What the players have changed in the Tune panel, once it has stood a moment; and at a trip's start, all that is changed. */

@@ -5,6 +5,7 @@ import type { GmBoard } from '../src/gm/wire';
 import { changedText, changesText, knobsText, readKnob } from '../src/gm/knobs';
 import { GmLink } from '../src/gm/link';
 import { STORE_KEY, forgetLent, lend, loadSaved, ownTuning, replaceTuning, saveTuning } from '../src/tune-io';
+import { TuningSaid } from '../src/net/tuning-said';
 import { usesOf } from '../src/tune/now';
 
 vi.mock('../src/panel-bar', () => ({ PanelButton: class { el = { style: {} }; onToggle = (): void => {}; } }));
@@ -90,6 +91,28 @@ describe('the game master and the game\'s numbers', () => {
     set('runes.regen', 0.8);
     expect(ownTuning()).toEqual({ 'runes.regen': 0.4 });
     loadSaved(store); expect(overrides()).toEqual({ 'runes.regen': 0.4 });
+  });
+
+  it('keeps what was lent through a dropped connection: the rejoin puts the match\'s values back', () => {
+    lend('runes.regen', 0.8, 0.3); loadSaved({ getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    expect(ownTuning()).toEqual({});
+    applyOverrides({ 'runes.regen': 0.3 });
+    expect(changedText(usesOf(trip(), 0))).toMatch(/set by you, they had 0\.8/);
+    expect(ownTuning()).toEqual({});
+  });
+
+  it('tells a friend once a change has stood, from what they were last told, and in the next room too', () => {
+    vi.useFakeTimers();
+    let first: Record<string, number> | null = {}, now: Record<string, number> = {};
+    const heard: [object, object][] = [], said = new TuningSaid(() => first, () => now, (from, to) => heard.push([from, to]));
+    const to = (m: Record<string, number>, ms = 100): void => { now = m; said.changed(); vi.advanceTimersByTime(ms); };
+    to({}, 2000); expect(heard).toEqual([]);
+    to({ a: 0.7 }); to({ a: 0.5 }); to({}); to({ a: 0.4 }, 2000);
+    expect(heard).toEqual([[{}, { a: 0.4 }]]);
+    first = { a: 0.4 }; to({ a: 0.4 }, 2000); to({ a: 0.4, b: 1 }, 2000);
+    expect(heard.slice(1)).toEqual([[{ a: 0.4 }, { a: 0.4, b: 1 }]]);
+    first = null; to({}, 2000); expect(heard).toHaveLength(2);
+    vi.useRealTimers();
   });
 
   it('says what changed between two tunings', () => {

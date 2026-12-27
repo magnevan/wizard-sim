@@ -64,7 +64,6 @@ export function forgetLent(): void { lent.clear(); }
 
 /** Applies the saved tuning, if any. Call before createWorld so spawn-time numbers use it. */
 export function loadSaved(store: Store | null = storage()): string[] {
-  forgetLent();
   try {
     const raw = store?.getItem(STORE_KEY);
     if (!raw) return [];

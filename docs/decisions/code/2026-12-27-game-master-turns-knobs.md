@@ -13,8 +13,10 @@ topic: Client and UI
 - `do set <knob> <value>` goes the way the panel's own changes go: at once offline, and in a match on a scheduled tick for every page (`NetPlay.proposeTuning`), so rollback, a rejoin and the match log already carry it. Only the host's page can send it, as with the panel.
 - A second change is made on top of what is scheduled, not only of what is in force, or it would undo one still on its way. The panel does the same now.
 - What the game master sets is lent (`tune-io.ts` `lend`): the player's saved tuning keeps their own value, and it comes back when they leave the trip. A value the player turns after that is theirs.
-- The players are told at once, unlike of a move ahead of them: it is in force, and nothing is spoiled. A friend's page says it too, whoever changed it, also in the built copy, which has no F10.
+- The players are told at once, unlike of a move ahead of them: it is in force, and nothing is spoiled. A friend's page says it too, whoever changed it and once it has stood for a second, also in the built copy, which has no F10.
 - A number this room doesn't read is refused with the panel's own reason, so nobody waits for an effect that can't come.
+
+**Known limits.** When the host reloads the page in a match, what was lent is forgotten: the values stay in that match until somebody changes them, and the saved tuning is still the player's own. When a match leaves the trip for another room, that room is made with the game master's values, and they go back half a second later.
 
 **Rejected.**
 - A cheat in the input, as the other moves are: its argument is one byte, and the scheduled tuning is there already.

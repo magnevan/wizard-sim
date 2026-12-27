@@ -13,7 +13,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pieces } from '../../tools/wilds/region.mjs';
@@ -64,9 +64,10 @@ async function deal(id, story, sim) {
     if (tried.no) return tried;
     const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = isWide(id) ? lookFaults({ room, kit })[0] : null;
     if (odd) return { no: odd };
+    const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
     // (years of weather on it: 15 s, a wide one 40. A land plays without)
     try { writeFileSync(join(OUT, `${id}.bin`), pack(settle(kit, id))); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
-    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit }));
+    writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit, ...(laidStones ? { stones: { mats: laidStones.mats, stones: laidStones.stones } } : {}) }));
     return tried;
   } finally { for (const f of Object.values(files)) rmSync(f, { force: true }); }
 }

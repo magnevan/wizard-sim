@@ -13,9 +13,9 @@ One JSON file per look. Any building in `tools/kit/buildings/` can wear any look
 
 ## Use one
 
-In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`; `village-tallhouse` for the dark town's streets, `village-roundhouse` for the chalk hills, and, for any village, `village-croft` (a farmhouse with a lean-to), `village-porch` (a house with a gabled porch on posts over its door, firewood under it), `village-corner` (two wings at a right angle), `village-tower` (small, with a pointed roof), `village-shed`, `village-smithy` and `village-woodshed` (open sides).
+In the map editor, choose it from the **Style** menu of a placed building, or in the Prop tool's bar before placing one. In a scene file: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y], "front": "S", "look": "old-wood" }`. The shapes made for this are `village-hut`, `village-farmhouse`, `village-barn`, `village-inn` and `village-townhouse`; `village-tallhouse` for the dark town's streets, `village-roundhouse` for the chalk hills, and, for any village, `village-croft` (a farmhouse with a lean-to), `village-porch` (a house with a gabled porch on posts over its door, firewood under it), `village-hut-porch` (as narrow as the hut, a low porch across its whole front), `village-corner` (two wings at a right angle), `village-tower` (small, with a pointed roof), `village-shed`, `village-smithy` and `village-woodshed` (open sides).
 
-**Open sides:** an arcade no thicker than 0.45 m is drawn in a look as timber posts with a plate and braces, and a wizard walks in between them. **Pointed roofs:** a hipped roof of 55 degrees or more keeps its own pitch in every look.
+**Open sides:** an arcade no thicker than 0.45 m is drawn in a look as timber posts with a plate and braces, and a wizard walks in between them. A side of 1.5 m or less (with 0.3 m piers and walls) stays a wall. **Pointed roofs:** a hipped roof of 55 degrees or more keeps its own pitch in every look.
 
 **On the generated roads** (`tools/wilds/places.mjs`): `put('house.<shape>', …, { look })`; the room a house needs is read from its building file. A building file can also carry a `look` of its own; the placement's wins.
 
@@ -29,6 +29,6 @@ In a scene: `{ "kind": "building", "building": "village-farmhouse", "at": [x, y]
 2. Copy the nearest look, rename it (file name and `name` alike) and change the numbers. Colours are written as they should be seen in daylight.
 3. Look at it on at least a hut and a town house, from the game's camera, with a dev server on port 5187 (from `game/packages/client`: `npx vite --port 5187 --strictPort`):
    `node scripts/building-shot.mjs out.png --building village-hut --look <name> --clay 0 --tex 1 --cam game`
-   In the editor: `editor.html?building=village-hut&look=<name>`.
+   In the editor: `editor.html?building=village-hut&look=<name>`, or its **Style** menu.
 4. Only a wall or roof laid in a way no look has yet (stilts, hides, reeds) needs code: a new `kind` in `looks.ts` and a function in `dress.ts`.
 5. Show pictures beside a wizard before using it widely.

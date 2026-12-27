@@ -91,7 +91,7 @@ const FIRE_PUFFS = ['fire-puff-1', 'fire-puff-2', 'fire-puff-3'];
 export const FIRE_KIT: Required<Pick<Kit, 'start' | 'hold' | 'stop' | 'beam' | 'launch' | 'burst' | 'land' | 'status' | 'ground' | 'charge' | 'flight'>> = {
   start: [{ clips: ['fire-catch'], gain: 0.9, cents: 100 }],
   hold: [{ clips: ['fire-jet'], gain: 0.95, loop: true, attack: 0.05 }, { clips: ['fire-jet-sub'], gain: 0.7, loop: true, attack: 0.08 }],
-  stop: [{ clips: ['fire-die-1', 'fire-die-2'], gain: 0.5, cents: 150 }],
+  stop: [{ clips: ['fire-die-1', 'fire-die-2', 'fire-die-3', 'fire-die-4'], gain: 0.5, cents: 150 }],
   beam: [{ clips: ['fire-jet'], gain: 0.85, loop: true, attack: 0.04 }],
   launch: [{ clips: ['fire-launch'], gain: 0.75, cents: 100 }, { clips: ['fire-rush'], gain: 0.5, cents: 100 }, { clips: FIRE_PUFFS, gain: 0.5, cents: 200 }, { clips: ['fire-catch'], gain: 0.8, cents: 100 }],
   burst: [{ clips: ['fire-bloom-1', 'fire-bloom-2'], gain: 0.85, cents: 100 }, { clips: FIRE_PUFFS, gain: 0.6, cents: 200 }, { clips: ['fire-thud'], gain: 0.8, at: 0.05, cents: 100 }],

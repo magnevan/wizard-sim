@@ -241,7 +241,15 @@ try {
     await page.keyboard.press('e'); await after(r0 + 1);
     s = await api('scene');
     check(s.scene.objects.find((o) => o.id === b?.id)?.front !== 'S', `E turns it (${s.scene.objects.find((o) => o.id === b?.id)?.front})`);
+    // its style: the menu names a look, the scene keeps it and the building is drawn again in it, and the first entry takes it off
+    const plain = await page.evaluate(() => window.__editor.drawn('building.')), r1 = (await state()).rev;
+    await page.select('#o-look', 'old-wood'); await after(r1);
+    s = await api('scene');
+    const styled = await page.evaluate(() => window.__editor.drawn('building.'));
+    check(s.scene.objects.find((o) => o.id === b?.id)?.look === 'old-wood' && styled !== plain, `the Style menu dresses it (${plain} meshes, then ${styled})`);
     await page.screenshot({ path: `${OUT}/7-building.png` });
+    const r2 = (await state()).rev; await page.select('#o-look', ''); await after(r2);
+    check(!('look' in ((await api('scene')).scene.objects.find((o) => o.id === b?.id) ?? { look: 1 })), 'and takes the style off again');
   } else console.log('skip building: none made');
 
   // 8. a marker: drawn with its label; a click on the label with 1 px of jitter selects it and leaves it where it is

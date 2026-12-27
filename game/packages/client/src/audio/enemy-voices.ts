@@ -19,9 +19,9 @@ export const VOICES = {
   swarmer: { ...GOBLIN, windup: ['goblin-windup', 6, 0.13], swing: ['goblin-swing', 5, 0.19] },
   shieldbearer: { ...GOBLIN, windup: ['shield-windup', 4, 0.35], swing: ['shield-bash', 4, 0.45] },
   caster: { ...GOBLIN, windup: ['archer-draw', 4, 0.37], swing: ['archer-loose', 4, 0.35] },
-  brute: { windup: ['brute-windup', 4, 0.66], swing: ['brute-swing', 4, 0.39], hit: ['brute-slam', 4, 0.73], die: ['brute-die', 2, 0.52], step: ['brute-step', 3, 0.31] },
-  grabber: { ...GOBLIN, windup: ['grabber-windup', 2, 0.4], swing: ['grabber-swing', 1, 0.33] },
-  imp: { ...GOBLIN, windup: ['imp-windup', 2, 0.35], swing: ['imp-swing', 2, 0.32] },
+  brute: { windup: ['brute-windup', 4, 0.66], swing: ['brute-swing', 4, 0.39], hit: ['brute-slam', 4, 0.73], die: ['brute-die', 4, 0.52], step: ['brute-step', 3, 0.31] },
+  grabber: { ...GOBLIN, windup: ['grabber-windup', 3, 0.4], swing: ['grabber-swing', 3, 0.33] },
+  imp: { ...GOBLIN, windup: ['imp-windup', 4, 0.35], swing: ['imp-swing', 4, 0.32] },
   cultist: { ...CULT, windup: ['cultist-windup', 4, 0.1], swing: ['cultist-swing', 3, 0.15] },
   cultPriest: { ...CULT, windup: ['priest-windup', 4, 0.27], swing: ['priest-loose', 2, 0.21] },
   cultBruiser: { windup: ['bruiser-windup', 3, 0.41], swing: ['bruiser-swing', 2, 0.27], hit: ['bruiser-hit', 2, 0.53], die: ['bruiser-die', 2, 0.36], step: ['bruiser-step', 3, 0.2] },
@@ -31,7 +31,7 @@ export const VOICES = {
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },
   firepot: { ...GOBLIN, windup: ['pot-windup', 3, 0.37], swing: ['pot-throw', 3, 0.18] },
-  boltcart: { ...GOBLIN, windup: ['ballista-aim', 3, 0.51], swing: ['ballista-loose', 3, 0.49], hit: ['ballista-hit', 2, 0.75] },
+  boltcart: { ...GOBLIN, windup: ['ballista-aim', 3, 0.51], swing: ['ballista-loose', 3, 0.49], hit: ['ballista-hit', 4, 0.75] },
   beekeeper: { ...GOBLIN, windup: ['hive-stir', 2, 0.48], swing: ['goblin-swing', 5, 0.19] },
 } as const satisfies Record<string, Voice>;
 

@@ -21,6 +21,8 @@ topic: 3D view
 
 **Snow round things** (`landDrifts` in `world/land-look.ts`). Snow was kept out from under everything, so a bench or a fire ring got a white ring with bare ground in it. Only what is wide and tall enough to walk under (`SHELTER`) keeps a dry floor now, with snow on its lee side alone.
 
+**Eaves and awnings** printed their outline on open ground the way the posts did, and can't be left out of the shade. On a generated land that shade comes in over the height overhead (0.5 to 2.6 u) in place of a step at 0.6 u, so its edge is as wide as the map's own blur; elsewhere the step stays.
+
 **Rejected.** A softer threshold in the contact shade for everything: it would change the dark line at every wall's foot in the opening. Finding thin-footed pieces by their geometry: it caught crags as well, and its answer depended on how the first piece of a kind was turned. Cutting the film up finer: its triangles are already small, so it added almost none and wasn't what was wrong.
 
 **Cost.** A new post with a wide top needs `raised` by hand, or it prints a patch. The film's triangles stay about the same (733,192 against 732,076 on one pass).

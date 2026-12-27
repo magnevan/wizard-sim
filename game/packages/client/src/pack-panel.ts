@@ -5,7 +5,7 @@
  * the wizard neither walks nor casts.
  * why: design/2026-12-26-one-pack-for-the-party
  */
-import { ITEMS, WARES, byMerchant, packHas, wareStop, type ItemId, type World } from '@wizard-sim/sim';
+import { ITEMS, WARES, byMerchant, folkLine, packHas, wareStop, type ItemId, type World } from '@wizard-sim/sim';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 
 /** What each thing is called and does. */
@@ -133,10 +133,10 @@ export class PackPanel {
     if (this.open === 'pack') this.fillPack(w); else if (this.open === 'shop') this.fillShop(w);
   }
 
-  /** What came in shows for a moment: coins, with how many you have now, and anything somebody gave you (what you buy, the panel shows). */
+  /** What came in shows for a moment: coins, with how many you have now, and what people here hand you as they say so. */
   private purseLine(w: World, t: number): void {
     const n = ITEMS.map((it) => (w.pack ? packHas(w, it.id) : 0));
-    const more = w.pack && this.purse.length ? n.map((k, q) => (ITEMS[q].id !== 'coin' && this.open ? 0 : Math.max(0, k - this.purse[q]))) : [];
+    const more = w.pack && this.purse.length ? n.map((k, q) => (ITEMS[q].id !== 'coin' && (this.open || !folkLine(w, [this.seat])) ? 0 : Math.max(0, k - this.purse[q]))) : [];
     if (more.some((k) => k > 0)) {
       this.gained = ITEMS.map((_, q) => (this.gainT >= 0 ? this.gained[q] ?? 0 : 0) + more[q]); this.gainT = t;
       const got = ITEMS.flatMap((it, q) => (this.gained[q] ? [gainOf(it.id, `+${this.gained[q]}`)] : [])), purse = this.gained[ITEMS.findIndex((it) => it.id === 'coin')];

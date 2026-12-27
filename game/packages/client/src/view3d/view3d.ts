@@ -1001,8 +1001,8 @@ export class View3D implements GameView {
         camp.ease(w, dt); camp.preview(w, (s) => this.isLocal(s), ground);
         if (nightFire(w)) camp.sync(w, (w.clock[0] + alpha) / 60, ground); else camp.hide();
       } else this.nightCamp?.hide();
-      if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground);
-      if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i));
+      if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground); else this.villagerDoors?.hide();
+      if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard

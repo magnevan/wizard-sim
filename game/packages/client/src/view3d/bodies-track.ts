@@ -84,8 +84,8 @@ export function modelOf(s: RigState): string | null {
   return s.variant === 1 ? 'raider-goggles' : 'raider-hooded';
 }
 
-/** Who lives along the trip's road (sim trip.ts): people of the opening, till the wilds have some of their own. */
-const TRIP_FOLK = ['groundskeeper', 'nurse', 'old-soldier'] as const;
+/** Who lives along the trip's road, by their place at a stop (sim trip.ts; townsfolk.ts names the first three). */
+const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier'] as const;
 /** The goblins with torches (torchbearers.ts), and how much smaller than a goblin they are. */
 export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 /** The goblins who hold magic (enemy-magic.ts), and how much bigger they are. */

@@ -3744,6 +3744,97 @@
      "sustained": null
     }
    ]
+  },
+  {
+   "archetype": "War drum",
+   "hp": 90,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 5,
+     "sustained": null
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 2.3,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 6.4,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 2.7,
+     "sustained": null
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 2.3,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 6.3,
+     "sustained": null
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 2.9,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 16.4,
+     "sustained": null
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 7.5,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 29.2,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.9,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.8,
+     "sustained": null
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.5,
+     "sustained": null
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.2,
+     "sustained": null
+    },
+    {
+     "spell": "Water spray",
+     "burst": 2.7,
+     "sustained": null
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 2.1,
+     "sustained": null
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 2.6,
+     "sustained": null
+    }
+   ]
   }
  ],
  "threat": [
@@ -4022,10 +4113,10 @@
   {
    "archetype": "Brute with a rider",
    "damage": 38,
-   "cycle": 2.9,
-   "dps": 13.1,
-   "secondsToKillWizard": 7.6,
-   "speed": 1.8
+   "cycle": 2.1,
+   "dps": 18.1,
+   "secondsToKillWizard": 5.5,
+   "speed": 3
   },
   {
    "archetype": "Beekeeper",
@@ -4042,37 +4133,43 @@
    "dps": 3.3,
    "secondsToKillWizard": 30,
    "speed": 4.3
+  },
+  {
+   "archetype": "War drum",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
   }
  ],
  "waves": [
   {
    "name": "current",
-   "cleared": 5,
+   "cleared": 4.5,
    "clearedMin": 3,
-   "clearedMax": 7,
-   "downs": 8,
-   "wipes": 2.5,
-   "kills": 40.3,
-   "damageTaken": 1853,
+   "clearedMax": 6,
+   "downs": 9,
+   "wipes": 3,
+   "kills": 37,
+   "damageTaken": 1981.3,
    "clearSeconds": [
     10.4,
     10.9,
     6.3,
     71.6,
-    22.3,
-    15.1,
-    13.9
+    33.6
    ]
   },
   {
    "name": "slower regen (R 0.7)",
-   "cleared": 4.5,
+   "cleared": 4,
    "clearedMin": 3,
-   "clearedMax": 7,
-   "downs": 4,
-   "wipes": 1,
-   "kills": 38.5,
-   "damageTaken": 2066,
+   "clearedMax": 5,
+   "downs": 5.3,
+   "wipes": 1.8,
+   "kills": 32.8,
+   "damageTaken": 2151,
    "clearSeconds": [
     10.4,
     12.9,
@@ -4082,32 +4179,28 @@
   },
   {
    "name": "faster regen (R 1.4)",
-   "cleared": 7,
-   "clearedMin": 7,
-   "clearedMax": 7,
-   "downs": 5.3,
-   "wipes": 1.8,
-   "kills": 55.5,
-   "damageTaken": 1867.8,
+   "cleared": 6.5,
+   "clearedMin": 3,
+   "clearedMax": 9,
+   "downs": 3.3,
+   "wipes": 0.8,
+   "kills": 48.5,
+   "damageTaken": 3026.5,
    "clearSeconds": [
     10.4,
     9.9,
-    10.1,
-    42.1,
-    13.2,
-    27.8,
-    9.4
+    10.1
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 4.3,
+   "cleared": 5,
    "clearedMin": 3,
-   "clearedMax": 5,
-   "downs": 9.8,
-   "wipes": 4,
-   "kills": 32.8,
-   "damageTaken": 1861.5,
+   "clearedMax": 7,
+   "downs": 7.5,
+   "wipes": 2.8,
+   "kills": 36.5,
+   "damageTaken": 1725.5,
    "clearSeconds": [
     10.4,
     12.8,
@@ -4139,8 +4232,8 @@
    "clearedMax": 7,
    "downs": 6,
    "wipes": 1.8,
-   "kills": 35.3,
-   "damageTaken": 2140.5,
+   "kills": 35.8,
+   "damageTaken": 2017.3,
    "clearSeconds": [
     14.4,
     20.5,
@@ -4155,10 +4248,10 @@
  "survive": [
   {
    "seed": 1,
-   "cleared": 4,
-   "fell": false,
-   "clearSeconds": "12.5 15.3 18.1 37.5",
-   "minHp": 14
+   "cleared": 3,
+   "fell": true,
+   "clearSeconds": "12.5 15.3 20.9",
+   "minHp": 0
   },
   {
    "seed": 2,
@@ -4169,10 +4262,10 @@
   },
   {
    "seed": 3,
-   "cleared": 3,
-   "fell": true,
-   "clearSeconds": "16 26 23.7",
-   "minHp": 0
+   "cleared": 4,
+   "fell": false,
+   "clearSeconds": "16 26 22.8 46",
+   "minHp": 2
   },
   {
    "seed": 4,

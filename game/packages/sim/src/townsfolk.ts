@@ -10,6 +10,7 @@ import { packGive, type ItemId } from './pack';
 import { markerOf } from './room';
 import { atan2Turns } from './trig';
 import { STOPS } from './trip-stops';
+import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
 /** What the road (trip.ts) tells of the town: whether its shades are on or beaten, and whether a point is in a lamp's light. */
@@ -17,8 +18,8 @@ export interface Town { readonly on: (w: World) => boolean; readonly won: (w: Wo
 const TAG = STOPS.findIndex((s) => s.id === 'town') + 1;
 
 export const TOWNSFOLK = {
-  /** By place, which also says who it is: the first and third are old men. */
-  names: ['Per', 'Edda', 'Bram'],
+  /** By place, which also says who it is (client TRIP_FOLK): a lad, a farmer's wife, an old woman. */
+  names: ['Per', 'Edda', 'Tora'],
   /** u from one of them that a wizard hears them (they shout), s between two lines, s with no lamp lit before they say it again, and how often at most. */
   hears: 40, gap: 0.8, again: 28, times: 3,
   come: { text: "Into the light! They can't follow you in here!", secs: 3.4 },
@@ -59,6 +60,7 @@ export function tickTownsfolk(w: World, town: Town): void {
   if (!on && !(over && c[C.lit])) { if (c[C.lit] && !over) townHushed(w); return; }
   if (over && c[C.last] === CUE.thanks && !c[C.now]) return;
   // the one nearest a wizard, and which wizard
+  workAdd('villagers', MAX_BODIES);
   let by = -1, d = Infinity, seat = -1;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!inTown(w, i)) continue;

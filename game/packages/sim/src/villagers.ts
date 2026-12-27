@@ -11,14 +11,14 @@
 import { ARCH, standsBy } from './archetypes';
 import { T } from './config';
 import { turnToward } from './enemies';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import type { Mode, Post } from './mode';
 import { clearWay } from './nav';
 import { packGive, type ItemId } from './pack';
-import { markerOf } from './room';
+import type { MarkerDef, RoomDef } from './room';
 import { spawnAlly } from './spawn';
 import { atan2Turns } from './trig';
-import { CUE_SLOTS, inTown, tickTownsfolk, townLine, townSpeaks, type Town } from './townsfolk';
+import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townSpeaks, type Town } from './townsfolk';
 import { STOPS, dealt } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type Folk, type World } from './world';
@@ -49,6 +49,8 @@ export const VILLAGERS = {
   notices: 7, stops: 2.6, stays: 6, word: 25,
   /** u of an enemy from the door, or from one of them, that has them run; s of quiet before they come out. */
   danger: 15, close: 8, quiet: 5,
+  /** s that one who can't get where they are going tries, before they are indoors again if no wizard is this near, u; and s after which they are in any case. */
+  lost: 12, unseen: 14, gone: 30,
   /** u from a home with a wizard in it that it goes on at all. */
   awake: 72,
 } as const;
@@ -84,7 +86,7 @@ interface Home {
 const HE = 0, SHE = 1;
 export const HOMES: Readonly<Record<string, Home>> = {
   hut: {
-    from: 'hut-at-0', door: [-1.45, 2.7], yard: [0.6, 5], steps: [[-2.1, 4.4], [-0.4, 3.9]],
+    from: 'hut-at-0', door: [-1.45, 2.7], yard: [0.6, 5], steps: [[-3, 4.7], [-1.3, 4.4]],
     names: [['Tam', 'Marit'], ['Odd', 'Berta'], ['Joren', 'Hild'], ['Wim', 'Sanna']],
     chores: [
       // his: the graves they climbed out of, the door they battered, the road
@@ -120,7 +122,7 @@ const MOST = 2;
 const S = { phase: 0, t: 1, script: 2, said: 3, line: 4, lineT: 5, idle: 6, told: 7, quiet: 8, seat: 9 } as const;
 const SLOTS = 10;
 const SCRIPT = { none: 0, first: 1, thanks: 2, word: 3, done: 4 } as const;
-/** w.folk.one slots, a set per person: their body + 1, what they do, ticks of it, the chore they are at, ticks until they have a word again, ticks spent there, and ticks since a spell hit them that they are still frightened. */
+/** w.folk.one slots, a set per person: their body + 1, what they do, ticks of it, the chore they are at, ticks until they have a word again, ticks spent there, and ticks that they are still frightened of a blow. */
 const O = { body: 0, does: 1, t: 2, chore: 3, word: 4, there: 5, hit: 6 } as const;
 const ONE = 7;
 const at = (h: number, s: number): number => h * SLOTS + s, of = (h: number, p: number, s: number): number => (h * MOST + p) * ONE + s;
@@ -138,14 +140,22 @@ export interface Road {
 /** Has the stop a home of its own, which sees to who comes out? */
 export const isHome = (id: string): boolean => id in HOMES;
 
-const bodyOf = (w: World, h: number, p: number): number => w.folk!.one[of(h, p, O.body)] - 1;
+/** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
+const byName = new WeakMap<RoomDef, Map<string, MarkerDef>>();
+function marker(w: World, id: string): MarkerDef | undefined {
+  let all = byName.get(w.def);
+  if (!all) byName.set(w.def, (all = new Map([...w.def.markers].reverse().map((m) => [m.id, m]))));
+  return all.get(id);
+}
+/** The body of person p, or -1: indoors, or taken out of the world by a game master who laid the place again. */
+const bodyOf = (w: World, h: number, p: number): number => { const i = w.folk!.one[of(h, p, O.body)] - 1; return i >= 0 && w.bodies.kind[i] === KIND.ally ? i : -1; };
 /** Which home and which of its people body i is, or undefined. */
 function whoIs(w: World, i: number): [number, number] | undefined {
   if (!w.folk || i < MAX_SEATS || w.bodies.kind[i] !== KIND.ally) return undefined;
   for (let h = 0; h < HOME_LIST.length; h++) for (let p = 0; p < MOST; p++) if (bodyOf(w, h, p) === i) return [h, p];
   return undefined;
 }
-const spotOf = (w: World, h: number, [dx, dy]: Pt): Pt => { const m = markerOf(w.def, HOME_LIST[h].home.from)!; return [m.x + dx, m.y + dy]; };
+const spotOf = (w: World, h: number, [dx, dy]: Pt): Pt => { const m = marker(w, HOME_LIST[h].home.from)!; return [m.x + dx, m.y + dy]; };
 /** Which of its home's people body i is, what they do, for how many ticks, and whether they are getting away from something; undefined for anybody else. */
 export function folkDoes(w: World, i: number): { who: number; does: number; t: number; hurries: boolean } | undefined {
   const who = whoIs(w, i);
@@ -157,7 +167,7 @@ export function folkDoes(w: World, i: number): { who: number; does: number; t: n
 /** The doors of the homes in this land: just outside each, and whether it stands open: while any of them is out. */
 export function folkDoors(w: World): { x: number; y: number; open: boolean }[] {
   return !w.folk ? [] : HOME_LIST.flatMap(({ home }, h) => {
-    if (!markerOf(w.def, home.from)) return [];
+    if (!marker(w, home.from)) return [];
     const [x, y] = spotOf(w, h, home.door);
     return [{ x, y, open: [0, 1].some((p) => bodyOf(w, h, p) >= 0) }];
   });
@@ -174,7 +184,7 @@ function trouble(w: World, h: number, road: Road): number {
   for (const t of home.tells) { const k = STOPS.findIndex((s) => s.id === t.stop); if (left(k)) return k + 1; }
   const first = STOPS.findIndex((s) => s.id === home.tells[0].stop);
   if (road.middle(w, first)) return -1; // (it is there, and beaten)
-  const m = markerOf(w.def, home.from)!;
+  const m = marker(w, home.from)!;
   let best = 0, d = Infinity;
   for (let k = 0; k < STOPS.length; k++) if (left(k)) { const q = road.middle(w, k)!, e = len(q.x - m.x, q.y - m.y); if (e < d) { d = e; best = k + 1; } }
   return best;
@@ -205,20 +215,23 @@ export function folkLine(w: World, seats: readonly number[]): FolkLine | undefin
   for (let h = 0; w.folk && h < HOME_LIST.length; h++) {
     const st = w.folk.state;
     if (!st[at(h, S.line)]) continue;
-    const { id, home } = HOME_LIST[h], s = sayingNow(w, h), m = markerOf(w.def, home.from);
+    const { id, home } = HOME_LIST[h], s = sayingNow(w, h), m = marker(w, home.from);
     if (!s || !m) continue;
     const i = bodyOf(w, h, s.by), [x, y] = i >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : spotOf(w, h, home.door);
     for (const q of seats) {
       const e = len(w.bodies.x[q] - x, w.bodies.y[q] - y);
       if (e >= Math.min(d, i >= 0 ? VILLAGERS.reads : VILLAGERS.heard * 1.2)) continue;
       d = e;
-      const names = home.names[dealt(w.def.id, `${id}-names`) % home.names.length], told = STOPS[st[at(h, S.told)] - 1], to = told && markerOf(w.def, told.at);
+      const names = home.names[dealt(w.def.id, `${id}-names`) % home.names.length], told = STOPS[st[at(h, S.told)] - 1], to = told && marker(w, told.at);
       const way = to ? WAYS[Math.round(((atan2Turns(to.y - m.y, to.x - m.x) + 1) % 1) * 8) % 8] : '';
       best = { key: `${id}/${st[at(h, S.phase)]}/${st[at(h, S.script)]}/${st[at(h, S.said)]}`, who: names[s.by], text: s.text.replace('{way}', way).replace('{place}', told?.name ?? ''), body: i, at: [x, y] };
     }
   }
   const town = w.folk && w.trip ? townLine(w) : undefined;
-  if (town && !best) best = { ...town, at: [w.bodies.x[town.body], w.bodies.y[town.body]] };
+  if (town) {
+    const x = w.bodies.x[town.body], y = w.bodies.y[town.body];
+    if (seats.some((q) => len(w.bodies.x[q] - x, w.bodies.y[q] - y) < Math.min(d, TOWNSFOLK.hears * 1.2))) best = { ...town, at: [x, y] };
+  }
   return best;
 }
 /** The stops people have told the party of and that still wait: their numbers in STOPS. */
@@ -259,7 +272,19 @@ function danger(w: World, h: number, road: Road): boolean {
   }
   return false;
 }
+/** Turned so that the arm they point with, out to their right, is towards (x, y). An arm straight at the camera (due south) can't be seen: it goes this much to a side of it, turns. */
+const ASIDE = 0.11;
+const pointTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy < 1e-6) return; const off = angleDiff(atan2Turns(dy, dx), 0.25); turnToward(w, i, Math.abs(off) < ASIDE ? (off > -ASIDE / 2 ? ASIDE : -ASIDE) : off, 0.75); };
 const faceTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy > 1e-6) turnToward(w, i, atan2Turns(dy, dx), 0.75); };
+
+/** They break off. What was handed over by then has been given: those words aren't said again. */
+function breaksOff(w: World, h: number): void {
+  const st = w.folk!.state;
+  if (st[at(h, S.line)] && st[at(h, S.lineT)] >= T(VILLAGERS.hands) && sayingNow(w, h)?.gives) st[at(h, S.said)]++;
+  st[at(h, S.line)] = 0; st[at(h, S.lineT)] = 0;
+}
+/** Is one who has got nowhere for t ticks to be indoors now? Out of sight if it can be. */
+const givesUp = (w: World, i: number, t: number): boolean => t > T(VILLAGERS.gone) || (t > T(VILLAGERS.lost) && nearest(w, w.bodies.x[i], w.bodies.y[i])[1] > VILLAGERS.unseen);
 
 /** The line being said goes on or ends; the next begins once somebody is there to hear it. Says whether they still have something to say. */
 function speak(w: World, h: number, ready: boolean): boolean {
@@ -277,15 +302,22 @@ function speak(w: World, h: number, ready: boolean): boolean {
   st[line] = 1; st[t] = 0; st[at(h, S.idle)] = 0;
   return true;
 }
+/** Beaten before they got to speak of it: they have something else to say. */
+function hearsOf(w: World, h: number, road: Road): void {
+  const st = w.folk!.state, told = st[at(h, S.told)] - 1;
+  if (told < 0 || st[at(h, S.script)] !== SCRIPT.first || st[at(h, S.line)] || !road.won(w, told)) return;
+  if (st[at(h, S.said)] <= script(w, h).findIndex((q) => q.does === D.points)) st[at(h, S.told)] = trouble(w, h, road);
+}
 /** Out, and with whoever helped them: he walks up, she beside him, and they say what there is to say. */
 function talks(w: World, h: number, road: Road): void {
+  hearsOf(w, h, road);
   const f = w.folk!, st = f.state, b = w.bodies, V = VILLAGERS, t = st[at(h, S.t)];
   for (let p = 0; p < MOST; p++) if (bodyOf(w, h, p) < 0 && t >= T(V.waits + p * V.apart)) comesOut(w, h, p, road);
   const he = bodyOf(w, h, HE), she = bodyOf(w, h, SHE);
   if (he < 0) return;
   const [x, y] = spotOf(w, h, HOME_LIST[h].home.door), [seat, d] = nearest(w, b.x[he], b.y[he]);
   st[at(h, S.seat)] = seat + 1;
-  const line = st[at(h, S.line)] ? sayingNow(w, h) : undefined, told = STOPS[st[at(h, S.told)] - 1], to = told && markerOf(w.def, told.at);
+  const line = st[at(h, S.line)] ? sayingNow(w, h) : undefined, told = STOPS[st[at(h, S.told)] - 1], to = told && marker(w, told.at);
   let ready = she >= 0;
   for (const [p, i] of [[HE, he], [SHE, she]]) {
     if (i < 0) continue;
@@ -302,7 +334,7 @@ function talks(w: World, h: number, road: Road): void {
     if (now === D.looks && p === HE && !st[at(h, S.said)] && since < T(V.looks)) { ready = false; continue; }
     if (line?.by === p) {
       does(w, h, p, line.does ?? D.speaks);
-      if (line.does === D.points && to) faceTo(w, i, to.x, to.y); else if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]);
+      if (line.does === D.points && to) pointTo(w, i, to.x, to.y); else if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]);
       continue;
     }
     // up to them, no further from the door than the leash lets
@@ -322,6 +354,7 @@ function besideOf(w: World, h: number, p: number, seat: number, i: number): Pt {
   const side = (b.x[i] - b.x[from]) * -uy + (b.y[i] - b.y[from]) * ux < 0 ? -1 : 1;
   return [b.x[seat] + ux * (V.near + 0.3) - uy * side * V.beside, b.y[seat] + uy * (V.near + 0.3) + ux * side * V.beside];
 }
+const inDoor = (what: number): boolean => what === D.in || what === D.out;
 function lives(w: World, h: number): void {
   phase(w, h, P.lives); w.folk!.state[at(h, S.line)] = 0;
   for (let p = 0; p < MOST; p++) { w.folk!.one[of(h, p, O.there)] = 0; w.folk!.one[of(h, p, O.word)] = T(VILLAGERS.word); if (bodyOf(w, h, p) >= 0) does(w, h, p, D.goes); }
@@ -334,15 +367,15 @@ function choreWay(w: World, h: number, p: number, i: number): Pt | undefined {
 /** About the yard, each from one chore to the next. */
 function works(w: World, h: number, road: Road): void {
   const f = w.folk!, st = f.state, b = w.bodies, V = VILLAGERS, { home } = HOME_LIST[h];
-  if (st[at(h, S.script)] === SCRIPT.word && road.won(w, st[at(h, S.told)] - 1)) { st[at(h, S.script)] = SCRIPT.thanks; st[at(h, S.said)] = 0; }
+  if (st[at(h, S.script)] === SCRIPT.word && !st[at(h, S.line)] && road.won(w, st[at(h, S.told)] - 1)) { st[at(h, S.script)] = SCRIPT.thanks; st[at(h, S.said)] = 0; }
   const sc = st[at(h, S.script)];
   if (sc === SCRIPT.first || sc === SCRIPT.thanks) {
     const [x, y] = spotOf(w, h, home.door);
-    if (nearest(w, x, y)[1] < V.again + 3) { phase(w, h, P.talks); st[at(h, S.t)] = T(V.waits + V.apart); for (let p = 0; p < MOST; p++) f.one[of(h, p, O.there)] = 1; return; }
+    if (nearest(w, x, y)[1] < V.again + 3 && ![0, 1].some((p) => bodyOf(w, h, p) >= 0 && inDoor(f.one[of(h, p, O.does)]))) { phase(w, h, P.talks); st[at(h, S.t)] = T(V.waits + V.apart); for (let p = 0; p < MOST; p++) f.one[of(h, p, O.there)] = 1; return; }
   }
   // a word in passing goes on while they stand
   if (st[at(h, S.line)] && ++st[at(h, S.lineT)] >= T(sayingNow(w, h)?.secs ?? 0)) { st[at(h, S.line)] = 0; st[at(h, S.lineT)] = 0; }
-  const said = st[at(h, S.line)] ? sayingNow(w, h) : undefined, told = STOPS[st[at(h, S.told)] - 1], to = told && markerOf(w.def, told.at);
+  const said = st[at(h, S.line)] ? sayingNow(w, h) : undefined, told = STOPS[st[at(h, S.told)] - 1], to = told && marker(w, told.at);
   for (let p = 0; p < MOST; p++) {
     const i = bodyOf(w, h, p), g = of(h, p, 0), chore = home.chores[p][f.one[g + O.chore] % home.chores[p].length];
     if (f.one[g + O.word] > 0) f.one[g + O.word]--;
@@ -351,7 +384,7 @@ function works(w: World, h: number, road: Road): void {
     if (now === D.out) { if (f.one[g + O.t] >= T(V.door)) does(w, h, p, D.goes); continue; }
     if (now === D.in) { b.face[i] = 0.75; if (f.one[g + O.t] >= T(V.door)) { goesIn(w, h, p); f.one[g + O.t] = 0; } continue; }
     const [seat, d] = nearest(w, b.x[i], b.y[i]);
-    if (said?.by === p) { does(w, h, p, said.does ?? D.speaks); if (said.does === D.points && to) faceTo(w, i, to.x, to.y); else if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]); continue; }
+    if (said?.by === p) { does(w, h, p, said.does ?? D.speaks); if (said.does === D.points && to) pointTo(w, i, to.x, to.y); else if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]); continue; }
     const by = seat >= 0 && d < V.stops;
     if (by && now === D.stands && f.one[g + O.t] >= T(V.stays) && !f.one[g + O.word]) f.one[g + O.word] = T(V.word); // (long enough: back to work)
     if (by && (now === D.stands ? f.one[g + O.t] < T(V.stays) : !f.one[g + O.word])) {
@@ -367,7 +400,7 @@ function works(w: World, h: number, road: Road): void {
       if (++f.one[g + O.there] >= T(chore.secs)) { f.one[g + O.there] = 0; f.one[g + O.chore]++; }
       continue;
     }
-    if (!choreWay(w, h, p, i)) { f.one[g + O.chore]++; does(w, h, p, D.stands); continue; }
+    if (!choreWay(w, h, p, i)) { f.one[g + O.chore]++; does(w, h, p, D.stands); if (givesUp(w, i, f.one[g + O.t])) { goesIn(w, h, p); f.one[g + O.t] = 0; } continue; }
     does(w, h, p, D.goes); b.speedMult[i] = V.pace;
   }
 }
@@ -380,6 +413,9 @@ function hides(w: World, h: number, road: Road, danger: boolean): void {
     if (i < 0) continue;
     out = true;
     if (f.one[of(h, p, O.does)] === D.in) { b.face[i] = 0.75; if (f.one[of(h, p, O.t)] >= T(VILLAGERS.door * VILLAGERS.hurries)) goesIn(w, h, p); continue; }
+    // (caught on the way out: back through the door from where they are in it)
+    if (f.one[of(h, p, O.does)] === D.out) { const left = 1 - Math.min(1, f.one[of(h, p, O.t)] / T(VILLAGERS.door)); does(w, h, p, D.in); f.one[of(h, p, O.t)] = Math.round(left * T(VILLAGERS.door * VILLAGERS.hurries)); continue; }
+    if (givesUp(w, i, f.one[of(h, p, O.t)])) { goesIn(w, h, p); continue; }
     b.speedMult[i] = 1;
     if (len(b.x[i] - x, b.y[i] - y) <= 0.5) does(w, h, p, D.in); else does(w, h, p, D.runs);
   }
@@ -401,7 +437,7 @@ function tickVillagers(w: World, road: Road): void {
   const st = w.folk!.state;
   for (let h = 0; h < HOME_LIST.length; h++) {
     const { home, k } = HOME_LIST[h], ph = st[at(h, S.phase)];
-    if (!markerOf(w.def, home.from)) continue;
+    if (!marker(w, home.from)) continue;
     if (!road.won(w, k)) {
       if (ph > P.calls) shut(w, h); // (laid again)
       if (!road.laid(w, k)) { if (ph) shut(w, h); continue; }
@@ -415,7 +451,7 @@ function tickVillagers(w: World, road: Road): void {
     st[at(h, S.t)]++;
     for (let p = 0; p < MOST; p++) if (bodyOf(w, h, p) >= 0) w.folk!.one[of(h, p, O.t)]++;
     const bad = danger(w, h, road);
-    if (bad && st[at(h, S.phase)] !== P.hides) { phase(w, h, P.hides); st[at(h, S.quiet)] = 0; st[at(h, S.line)] = 0; st[at(h, S.lineT)] = 0; }
+    if (bad && st[at(h, S.phase)] !== P.hides) { breaksOff(w, h); phase(w, h, P.hides); st[at(h, S.quiet)] = 0; }
     if (st[at(h, S.phase)] === P.hides) hides(w, h, road, bad);
     else if (st[at(h, S.phase)] === P.talks) talks(w, h, road);
     else works(w, h, road);

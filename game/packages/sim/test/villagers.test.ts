@@ -69,9 +69,58 @@ describe('the couple in the house by the road', () => {
     expect(packHas(w, 'coin')).toBe(coins + 12);
   });
 
+  it('give once, however often they are frightened off as they do', () => {
+    const v = room(1, undefined, 3, 'trip5'), m = markerOf(v.def, 'hut-at-0')!;
+    hold(v, 4);
+    let scares = 0, wait = 0, e = -1;
+    hold(v, 110, () => {
+      if (stopPhase(v, 'hut') !== STOP_PHASE.won) fell(v);
+      const giver = folk(v).find((i) => folkDoes(v, i)!.does === D.gives);
+      if (e < 0 && scares < 3 && giver !== undefined && folkDoes(v, giver)!.t === 120) { e = spawnEnemy(v, ARCH.swarmer, m.x + 6, m.y + 8); scares++; wait = 90; }
+      if (e >= 0 && --wait < 0) { v.bodies.kind[e] = KIND.none; e = -1; }
+    });
+    expect(scares).toBe(1); // (what was handed over isn't said again)
+    restore(w, after);
+    expect(packHas(v, 'provisions')).toBe(packHas(w, 'provisions'));
+  });
+
+  it('speak of what still waits, not of what you have beaten since you saved them', () => {
+    const v = room(1, undefined, 3, 'trip5'), heard: string[] = [];
+    hold(v, 4);
+    while (stopPhase(v, 'hut') !== STOP_PHASE.won) hold(v, 0.1, () => fell(v));
+    expect(applyCheat(v, { do: 'gmSkip', arg: STOPS.findIndex((q) => q.id === 'barrow') })).toBe(true);
+    hold(v, 40, () => { const l = folkLine(v, [0]); if (l) heard.push(l.text); });
+    expect(heard.length).toBeGreaterThan(20);
+    expect(toldOf(v).map((k) => STOPS[k].id)).not.toContain('barrow');
+    expect(heard.some((t) => /calling them out/.test(t))).toBe(false);
+  });
+
+  it('are still there when a game master passes the place by again', () => {
+    restore(w, after);
+    w.bodies.x[0] += 60; // (one can't be passed by under a wizard's eyes)
+    expect(applyCheat(w, { do: 'gmSkip', arg: STOPS.findIndex((q) => q.id === 'hut') })).toBe(true);
+    expect(folk(w).length).toBe(0);
+    let seen = 0;
+    hold(w, 20, () => { seen = Math.max(seen, folk(w).length); });
+    expect(seen).toBe(2);
+  });
+
+  it('come home when they find themselves where there is no way back from', () => {
+    restore(w, after);
+    const m = markerOf(w.def, 'hut-at-0')!;
+    for (const i of folk(w)) { w.bodies.x[i] = m.x; w.bodies.y[i] = m.y - 9; }
+    const e = spawnEnemy(w, ARCH.swarmer, m.x + 6, m.y + 8);
+    hold(w, 34); w.bodies.kind[e] = KIND.none; hold(w, 12);
+    expect(phase(w)).toBe(HOME_PHASE.lives);
+    expect(folk(w).every((i) => w.bodies.y[i] > m.y)).toBe(true);
+  });
+
   it('is the same again from a snapshot', () => {
     restore(w, after); hold(w, 20); const one = hashWorld(w);
     restore(w, after); hold(w, 20); expect(hashWorld(w)).toBe(one);
+    // and over the thanks and what comes with them
+    restore(w, after); applyCheat(w, { do: 'gmSkip', arg: toldOf(w)[0] }); hold(w, 3); const mid = snapshot(w); hold(w, 20); const two = hashWorld(w);
+    restore(w, mid); hold(w, 20); expect(hashWorld(w)).toBe(two);
   });
 });
 
@@ -90,6 +139,9 @@ describe('the people of the shadow town', () => {
     light(4); wait(12);
     expect(said.slice(-2)).toEqual(TOWNSFOLK.won.map((l) => l.text));
     expect(packHas(w, 'provisions')).toBe(had + 2);
+    // (not on the screen of a friend who is somewhere else)
+    w.bodies.x[1] = m.x + 200; w.bodies.y[1] = m.y; w.folk!.cues[0] = 1;
+    expect(folkLine(w, [0])).toBeDefined(); expect(folkLine(w, [1])).toBeUndefined(); w.folk!.cues[0] = 0;
     const n = said.length; wait(20);
     expect(said.length).toBe(n);
   });

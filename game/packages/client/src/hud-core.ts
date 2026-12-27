@@ -4,7 +4,7 @@
  * prompt (prompt-panel.ts). view3d/hud3d.ts hands them on.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, EL, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import type { YardPrompt } from './yard-text';
 import type { DeviceInfo } from './device-panel';
@@ -192,7 +192,7 @@ export class HudCore {
       if (channel && spec) { out.channel = true; out.chanLeft = Math.max(0, 1 - s.chanTicks[i] / T(RHYTHM.naturalChannel)); }
     } else if (queue.length) {
       out.mode = 'queue'; out.title = 'Queued'; out.space = t - this.spaceAt < SPACE_S && t >= this.spaceAt && queue.join() === this.spaceFor && !this.promptsSpace();
-      queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0); }); // a ghost rune is regen-filled: grey on the banner until paid
+      queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0 || (id === EL.sigil && sigilWaits(w, i))); }); // grey on the banner until its rune is paid, or a Sigil's Binding is back
     }
     return out;
   }

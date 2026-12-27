@@ -32,6 +32,7 @@ const SHOTS = [
   // the HUD over the 3D view (view3d/hud3d.ts): the rune bar with a queue, a hurt burning wizard, bars, arrows off screen
   { name: 'hud-26', q: 'shot=hud&cam=26&local=0' },
   { name: 'hud-wait', q: 'shot=hud&hudRunes=wait&cam=26&local=0' },
+  { name: 'hud-sigil', q: 'shot=hud&hudRunes=sigil&cam=26&local=0' },
   { name: 'hud-rich', q: 'shot=hud&hudRunes=rich&cam=26&local=0' },
   { name: 'hud-buffs', q: 'shot=hud-buffs&cam=26&local=0' },
   // a rock ring raised on yourself (--only selfring-26), for the self-ring radius look check

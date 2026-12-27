@@ -5,7 +5,7 @@ topic: 3D view
 ---
 # Open country's painted and standing grass share one tuft, and a card's colour is worked out at its corners
 
-**Context.** The [design record](../design/2026-12-26-painted-grass-like-standing-grass.md) wants no edge between them, for no more than today's grass costs. The edge came from two things: thin soft blades painted beside crisp wide ones, and the sun's gold that only the lawn got (`CL_LAWN`).
+**Context.** The [design record](../design/2026-12-26-painted-grass-like-standing-grass.md) wants no edge between them, for about what the grass cost before. The edge came from two things: thin soft blades painted beside crisp wide ones, and the sun's gold that only the lawn got (`CL_LAWN`).
 
 **Decision** (`world/kit-ground.ts`, only where `grCountry` is on, unless said).
 - `grFans` lays the standing tufts' own sheet on the ground, foreshortened as the camera sees a card, instead of the three `grBomb` layers. It runs when a tile of the [ground cache](2026-12-03-ground-cache.md) is baked, so it costs a frame nothing afterwards, except round a walker, where the ground is drawn live.

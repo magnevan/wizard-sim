@@ -1601,10 +1601,10 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       vec3 mgGround(vec2 p) { vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0); return uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9 ? grBkColAt(uv).rgb : vec3(0.09, 0.14, 0.02); }
       uniform sampler2D grLawn; uniform float grLawnS;
       varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade;
-      // the lawn's colour at a root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
-      // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
       // how trodden or bare the earth is at p
       float mgBare(vec2 p) { return max(grBand(p, 0.0).r, grBand(p, 1.0).a); }
+      // the lawn's colour at a root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
+      // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
       vec3 mgLawn(vec2 p, float sheen) {
         // (a tuft well out of the picture is worked on too, since its whole square is: it needs no colour)
         vec4 at = projectionMatrix * viewMatrix * vec4(aRoot, 1.0); if (max(abs(at.x), abs(at.y)) > 1.4 * abs(at.w)) return vec3(0.0);

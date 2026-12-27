@@ -7,7 +7,7 @@ topic: Visuals and deaths
 
 **Decision.** In the generated lands the flat lawn is painted with the very same tufts that stand up, in the same light, and standing grass sits only by bare earth and at the foot of things, thinning out into the painted lawn. The opening and the academy keep their mown lawns.
 
-**Why.** On the road trial the user wrote: "The boundary between the grass that actually sticks up, and the flat grass is very obvious" (2026-12-26). Of five looks shown side by side the user picked this one. Then: "I suspect it'll be a perf drag though", so there is no more standing grass than before: the camera never turns, and a tuft painted on the ground looks nearly like one that stands.
+**Why.** On the road trial the user wrote: "The boundary between the grass that actually sticks up, and the flat grass is very obvious" (2026-12-26). Of five looks shown side by side the user picked this one. Then: "I suspect it'll be a perf drag though", so there is only a little more standing grass than before (2 to 19% where it was counted), each tuft cheaper to draw: the camera never turns, and a tuft painted on the ground looks nearly like one that stands.
 
 **What it costs.** The long, brushed blades of the old lawn are gone, and up close the paint is flat.
 

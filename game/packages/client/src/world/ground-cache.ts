@@ -42,7 +42,7 @@ export function splitBaked(mesh: THREE.Mesh): void {
   mesh.add(rest);
 }
 
-/** A tile's x and z as one number, exact in a float for a world 8 km across; a slot that holds none reads -1. One number and not
+/** A tile's x and z as one number, exact in a float for a world 8,000 u across; a slot that holds none reads -1. One number and not
  * two, since a phone may allow a vertex shader 256 vectors in all, and the standing grass reads this table there. */
 const tileNo = (x: number, z: number): number => (Math.abs(x) < 1024 && Math.abs(z) < 1024 ? (z + 1024) * 2048 + x + 1024 : -1);
 /** Uniforms every cached material shares (by reference). */

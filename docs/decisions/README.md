@@ -328,6 +328,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Balance and tuning
 
+- 2026-12-27 · [Concentration comes back at 5 a second](design/2026-12-27-concentration-comes-back-slower.md)
 - 2026-12-26 · [Blink costs 40 Concentration](design/2026-12-26-blink-costs-more.md)
 - 2026-12-26 · [A cast goes with the runes you have](design/2026-12-26-cast-with-the-runes-you-have.md)
 - 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)

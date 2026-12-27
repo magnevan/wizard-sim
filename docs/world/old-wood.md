@@ -1,6 +1,6 @@
 # The old wood
 
-**A draft of a direction being tried, not a commitment** ([proposal](../decisions/design/2026-12-25-try-regions-first.md)). The user picked this wood on 2026-12-25 as the region to explore first beyond the academy. Everything below can change with each round of pictures, and nothing is built.
+**A draft of a direction being tried, not a commitment** ([proposal](../decisions/design/2026-12-25-try-regions-first.md)). The user picked this wood on 2026-12-25 as the region to explore first beyond the academy. Everything below can change with each round of pictures. A first stretch of it stands on [every road through the wilds](../decisions/design/2026-12-26-the-old-wood.md): the trees, the road and the mist, with nobody living there yet.
 
 ![The given-up road through the old wood](../reference/old-wood-2026-12-25.jpg)
 
@@ -9,7 +9,7 @@
 ## The land
 
 - **Main colour:** deep blue-green shade over a floor of moss and rust-brown leaves. The shade is clear, never black: everybody in it stands out at a glance.
-- **Trees** are as wide as a cart, and their crowns are out of the picture. The wood reads from trunks, roots, shade and floor.
+- **Trees** are as wide as a cart, and their crowns are out of the picture. Their roots close round boulders, lift the paving and go down into dark earth, with moss, leaves and mushrooms along them. The wood reads from trunks, roots, shade and floor.
 - **Underfoot:** small leaves in drifts against roots, stones and logs, moss, bare earth where people walk. Not a lawn, and no flowers scattered evenly.
 - **Ferns** taller than a wizard stand at the edges.
 - **Light** falls in a few broad warm pools. They mark where to look and where to go.

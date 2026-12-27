@@ -7,14 +7,14 @@
  */
 import * as THREE from 'three';
 import { GROUND_U, groundFields } from './kit-ground';
-import { SLACK, clearOf, reliefAt, setRelief } from './relief-map';
+import { SLACK, SLACK_ROAD, clearOf, nearAt, reliefAt, setRelief } from './relief-map';
 import { runAll } from '../slices';
 import { settledLand } from './settled';
 import { optOn } from '../dev-options';
 
 const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
 const CELL_MAX = 1.2;   // u: a floor's longest edge once cut up
-const FAR_MAX = 9, SLACK_ROAD = 0.07;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height near a road (SLACK out in the meadow)
+const FAR_MAX = 9;   // u: the longest edge anywhere
 const RIM = 0.35, TRUE = 0.03;       // u: the same along a floor's rim, where another floor's corners fall elsewhere and a miss is a gap
 const DIP = 1.05;       // u: how deep feet wear the middle of a road
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -48,7 +48,7 @@ function* plan(): Generator<{ text?: string }, boolean> {
   const h = new Float32Array(N), near = new Uint8Array(N); yield {};
   for (let q = 0; q < N; q++) {
     if (q % 200_000 === 0) yield {};
-    if (F.dWear[q] < 5) near[q] = 1;
+    if (F.dWear[q] < 5) near[q] = F.dWear[q] < 2 ? 2 : 1;
     const m = smooth(0.4, 4, d[q] * cell); if (m <= 0) continue;
     const x = F.x0 + ((q % nx) + 0.5) * cell, y = F.y0 + (Math.floor(q / nx) + 0.5) * cell, w = F.dWear[q];
     // (out in the meadow only the long swells: every short one costs corners over the whole land)
@@ -58,12 +58,9 @@ function* plan(): Generator<{ text?: string }, boolean> {
   }
   const o = new Float32Array(N);
   for (let q = nx + 1; q < N - nx - 1; q++) if (d[q]) o[q] = (h[q] * 4 + 2 * (h[q - 1] + h[q + 1] + h[q - nx] + h[q + nx]) + h[q - nx - 1] + h[q - nx + 1] + h[q + nx - 1] + h[q + nx + 1]) / 16;
-  setRelief({ nx, ny, x0: F.x0, y0: F.y0, cell, h: o });
-  nearRoad = (x, z) => { const i = Math.floor((x - F.x0) / cell), j = Math.floor((z - F.y0) / cell); return i >= 0 && j >= 0 && i < nx && j < ny && near[j * nx + i] === 1; };
+  setRelief({ nx, ny, x0: F.x0, y0: F.y0, cell, h: o, near });
   return true;
 }
-
-let nearRoad = (_x: number, _z: number): boolean => false;
 
 /** A floor's sheet cut into pieces small enough to bend; its rim follows the ground closely, so that floors side by side still meet, and a sloped road its floors. `at`: from the mesh to the land. */
 export const cutUp = (g: THREE.BufferGeometry, at3 = new THREE.Matrix4().makeRotationX(-Math.PI / 2)): THREE.BufferGeometry => runAll(cutUpSteps(g, at3));
@@ -80,7 +77,7 @@ function* cutUpSteps(g: THREE.BufferGeometry, at3: THREE.Matrix4): Generator<{ t
   const need = (a: number, b: number) => {
     const l = len(a, b), edge = rim.has(key(a, b)); if (l <= (edge ? RIM : CELL_MAX)) return false; if (l > FAR_MAX) return true;
     const ax = X(a), az = Z(a), bx = X(b), bz = Z(b), ha = reliefAt(ax, az), hb = reliefAt(bx, bz);
-    const slack = edge ? TRUE : nearRoad((ax + bx) / 2, (az + bz) / 2) ? SLACK_ROAD : SLACK;
+    const slack = edge ? TRUE : nearAt((ax + bx) / 2, (az + bz) / 2) ? SLACK_ROAD : SLACK;
     for (const t of [0.25, 0.5, 0.75]) if (Math.abs(reliefAt(ax + (bx - ax) * t, az + (bz - az) * t) - ha - (hb - ha) * t) > slack) return true;
     return false;
   };

@@ -5,7 +5,7 @@
  * the wizard neither walks nor casts.
  * why: design/2026-12-26-one-pack-for-the-party
  */
-import { ITEMS, WARES, byMerchant, packHas, wareStop, type ItemId, type World } from '@wizard-sim/sim';
+import { ITEMS, WARES, byMerchant, folkLine, packHas, wareStop, type ItemId, type World } from '@wizard-sim/sim';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 
 /** What each thing is called and does. */
@@ -67,7 +67,8 @@ const CSS = (): string => `
 `;
 
 const picture = (id: ItemId): HTMLElement => { const e = mk('div', 'pic'); e.innerHTML = `<svg viewBox="0 0 64 64">${ICONS[id]}</svg>`; return e; };
-const coins = (cls: string, text: string): HTMLElement => { const e = mk('div', cls); e.innerHTML = `<svg viewBox="0 0 64 64">${ICONS.coin}</svg>`; e.append(text); return e; };
+const coins = (cls: string, text: string, id: ItemId = 'coin'): HTMLElement => { const e = mk('div', cls); e.innerHTML = `<svg viewBox="0 0 64 64">${ICONS[id]}</svg>`; e.append(text); return e; };
+const gainOf = (id: ItemId, text: string): HTMLElement => coins('coin', text, id);
 /** What the pack's picture shows: everything but the purse. */
 const KEPT = ITEMS.filter((it) => it.id !== 'coin');
 
@@ -88,8 +89,8 @@ export class PackPanel {
   /** The room and the sim time last shown: a new room, or time gone back further than a rollback does, is a new game. */
   private def: World['def'] | null = null;
   private seen = 0;
-  private purse = -1;
-  private gained = 0;
+  private purse: number[] = [];
+  private gained: number[] = [];
   private gainT = -1;
 
   constructor(host: HTMLElement) {
@@ -121,7 +122,7 @@ export class PackPanel {
 
   /** One frame, at t (sim s). */
   update(w: World, seat: number, t: number): void {
-    if (w !== this.world || w.def !== this.def || t < this.seen - 1) { this.purse = -1; this.gainT = -1; this.gained = 0; this.open = ''; }
+    if (w !== this.world || w.def !== this.def || t < this.seen - 1) { this.purse = []; this.gainT = -1; this.gained = []; this.open = ''; }
     this.world = w; this.def = w.def; this.seat = seat; this.seen = t;
     if (!w.pack || (this.open === 'shop' && !byMerchant(w, seat))) this.open = '';
     this.purseLine(w, t);
@@ -132,15 +133,17 @@ export class PackPanel {
     if (this.open === 'pack') this.fillPack(w); else if (this.open === 'shop') this.fillShop(w);
   }
 
-  /** Coins that came in show for a moment, with how many you have now. */
+  /** What came in shows for a moment: coins, with how many you have now, and what people here hand you as they say so. */
   private purseLine(w: World, t: number): void {
-    const n = w.pack ? packHas(w, 'coin') : 0;
-    if (w.pack && this.purse >= 0 && n > this.purse) {
-      this.gained = (this.gainT >= 0 ? this.gained : 0) + n - this.purse; this.gainT = t;
-      this.gain.replaceChildren(coins('coin', `+${this.gained}`), mk('small', '', `${n} in your pack · I opens it`));
+    const n = ITEMS.map((it) => (w.pack ? packHas(w, it.id) : 0));
+    const more = w.pack && this.purse.length ? n.map((k, q) => (ITEMS[q].id !== 'coin' && (this.open || !folkLine(w, [this.seat])) ? 0 : Math.max(0, k - this.purse[q]))) : [];
+    if (more.some((k) => k > 0)) {
+      this.gained = ITEMS.map((_, q) => (this.gainT >= 0 ? this.gained[q] ?? 0 : 0) + more[q]); this.gainT = t;
+      const got = ITEMS.flatMap((it, q) => (this.gained[q] ? [gainOf(it.id, `+${this.gained[q]}`)] : [])), purse = this.gained[ITEMS.findIndex((it) => it.id === 'coin')];
+      this.gain.replaceChildren(...got, mk('small', '', purse && got.length === 1 ? `${packHas(w, 'coin')} in your pack · I opens it` : 'In your pack · I opens it'));
       this.gain.hidden = false;
     }
-    this.purse = w.pack ? n : -1;
+    this.purse = w.pack ? n : [];
     if (this.gainT >= 0 && (t - this.gainT > GAIN_S || t < this.gainT - 1)) { this.gainT = -1; this.gain.hidden = true; }
   }
 

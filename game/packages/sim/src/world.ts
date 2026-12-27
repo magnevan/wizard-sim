@@ -616,6 +616,8 @@ export interface Night {
   state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array; drag: Uint8Array; from: Float64Array;
   trap: Uint8Array; trapAt: Float64Array; trapHalf: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
 }
+/** The people of the road's houses (villagers.ts): per home how far it has got and what is being said, per person their body and what they do, and what the dark town's people are saying (townsfolk.ts). */
+export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array }
 /** How tired each wizard is (tired.ts), 0 to 1; where the ring each drags along is; who was here last tick; and whether a fight is on, and the runes cast in it since the last tick. */
 export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
@@ -923,6 +925,8 @@ export interface World {
   wilds: Sinks | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
   trip: Trip | null;
+  /** Those who live in the houses by its road (villagers.ts). */
+  folk: Folk | null;
   /** What the party carries (pack.ts). Only the roads through generated land have one. */
   pack: Pack | null;
   /** The camp the party can make for the night (night-camp.ts). Only the roads through generated land have one. */
@@ -1174,7 +1178,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

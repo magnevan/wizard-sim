@@ -213,7 +213,7 @@ spots.push(...hubs);
 for (const e of edges) if (e.track) { const i = (e.pts.length - 1) >> 1, s = spotOn(e.track, e, i, { off: 0 }); s.x = e.pts[i][0]; s.y = e.pts[i][1]; s.track = e.pts; s.campAt = i; s.gates = [-1, 1].map((q) => { const p = e.pts[i + q * Math.round(s.r / 2)]; return Math.atan2(p[1] - s.y, p[0] - s.x); }); spots.push(s); }
 /** Whose country each part is: the nearest camp's or village's people hold the roads round it, and here and there somebody else does. */
 const PEOPLE = {
-  goblins: { near: ['village', 'camp'], ids: ['cutters', 'callers', 'toll', 'ambush', 'overlook', 'brawl', 'drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'runaways', 'carried'] },
+  goblins: { near: ['village', 'camp'], ids: ['cutters', 'callers', 'toll', 'ambush', 'overlook', 'brawl', 'drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'runaways', 'carried', 'hold'] },
   dead: { near: ['besieged', 'barrow'], ids: ['march', 'hut', 'diggers', 'vigil', 'doorkeepers', 'laststand', 'barricade', 'stones'] },
   cult: { near: ['taken', 'dig'], ids: ['pickets', 'procession', 'captives', 'circle', 'pyre', 'haulers'] },
 };
@@ -223,6 +223,7 @@ const nodeFree = (p, r) => nodes.every((n) => dist(at2(n), p) > r + 6);
 function room(id, e, i) {
   const s = spotOn(id, e, i), c = [s.x, s.y], half = (s.r + 8) / 2;
   if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60) return null;
+  if (id === 'hold' && Math.abs(s.ux) < 0.85) return null; // (its gate looks down the screen, so the road has to run across it)
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
   if (spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== e && o.pts.some((p) => dist(p, c) < s.r + 3))) return null;
@@ -236,6 +237,14 @@ for (let k = slots.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1
 const tryAt = (ids) => { for (const { e, i } of slots) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
 // (the dark town first, which takes most room, then the old wood, then those who want a slope, then everybody else)
 tryAt(() => ['town']);
+/** The fight on a bridge (`bridge`): a road's own bridge, the longest that has level road and nobody else's stop at
+ * either end. One across the screen if there is any, where both ends show; whoever comes up from below comes out from under the runes' panel. */
+for (const d of [...decks].sort((a, b) => b.alongX - a.alongX || b.far - a.far)) {
+  const s = spotOn('bridge', d.e, d.i, { r: d.far + 8, over: d }), c = [d.x, d.y];
+  if (used.has('bridge') || d.e.track || d.e.out || d.far < 5 || d.far > 15 || s.far < 60 || d.i * 2 < s.r + 16 || (d.e.pts.length - d.i) * 2 < s.r + 16 || !nodeFree(c, s.r)) continue;
+  if (ramps.some((r) => dist([r.x, r.y], c) < s.r + LEN / 2 + 8) || decks.some((o) => o !== d && dist([o.x, o.y], c) < s.r + o.far + 6) || spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== d.e && o.pts.some((p) => dist(p, c) < s.r + 3))) continue;
+  s.x = d.x; s.y = d.y; s.ux = d.alongX ? d.s : 0; s.uy = d.alongX ? 0 : d.s; used.add('bridge'); spots.push(s);
+}
 /** Points up to 30 u from another. */
 const AROUND = [10, 20, 30].flatMap((r) => Array.from({ length: 12 }, (_, k) => [Math.cos((k / 6) * Math.PI) * r, Math.sin((k / 6) * Math.PI) * r]));
 // ---- the old wood (old-wood.mjs), on the longest stretch of any road that is level and dry; the stops that can lie anywhere keep out of it
@@ -261,7 +270,7 @@ const level = new Int8Array(N), kind = new Array(N).fill('F'), roadD = new Float
 edges.forEach((e, n) => e.pts.forEach((p, i) => { const [a, b] = cell(...p), R = Math.ceil(46 / G); for (let j = Math.max(0, b - R); j <= Math.min(H, b + R); j++) for (let q = Math.max(0, a - R); q <= Math.min(W, a + R); q++) { const k = id(q, j), d = dist(p, [X(k), Y(k)]); if (e.track && d < trackD[k]) trackD[k] = d; if (d < roadD[k]) { roadD[k] = d; roadE[k] = n; roadI[k] = i; } } }));
 /** u from every corner to the nearest of a set, by two sweeps. */
 function away(set) { const d = Float32Array.from({ length: N }, (_, k) => (set(k) ? 0 : 1e6)), w = W + 1, D = G * 1.414; for (let k = 0; k < N; k++) { const i = k % w; if (i) d[k] = Math.min(d[k], d[k - 1] + G); if (k >= w) { d[k] = Math.min(d[k], d[k - w] + G); if (i) d[k] = Math.min(d[k], d[k - w - 1] + D); if (i < W) d[k] = Math.min(d[k], d[k - w + 1] + D); } } for (let k = N - 1; k >= 0; k--) { const i = k % w; if (i < W) d[k] = Math.min(d[k], d[k + 1] + G); if (k < N - w) { d[k] = Math.min(d[k], d[k + w] + G); if (i < W) d[k] = Math.min(d[k], d[k + w + 1] + D); if (i) d[k] = Math.min(d[k], d[k + w - 1] + D); } } return d; }
-const wayD = away((k) => roadD[k] < 1.5), inSpot = (x, y, more = 0) => spots.find((s) => dist([s.x, s.y], [x, y]) < s.r + more);
+const wayD = away((k) => roadD[k] < 1.5), inSpot = (x, y, more = 0) => spots.find((s) => !s.over && dist([s.x, s.y], [x, y]) < s.r + more); // (a stop on a bridge leaves the water and the banks as they are)
 const wave = (x, y) => Math.sin(x * 0.043 + 1.3 * Math.sin(y * 0.031)) + Math.sin(y * 0.051 + 1.7 * Math.sin(x * 0.027 + 1));
 const inner = (k) => { const i = k % (W + 1), j = Math.floor(k / (W + 1)); return i > 2 && j > 2 && i < W - 2 && j < H - 2; };
 // how thick the land's own woods stand

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { BTN, bonds, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { BTN, bonds, gateNow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -66,6 +66,7 @@ import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
+import { OldGateView } from './old-gate';
 import { WoodLight } from './wood-light';
 import { WoodMist } from './wood-mist';
 import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
@@ -212,6 +213,7 @@ export class View3D implements GameView {
   private warDrums: WarDrums | null = null;
   private carried: CarriedView | null = null;
   private bonds: BondsView | null = null;
+  private oldGate: OldGateView | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
   private woodMist: WoodMist | null = null;
   /** The sun through its crowns (view3d/wood-light.ts). */
@@ -587,6 +589,7 @@ export class View3D implements GameView {
   dispose(): void {
     this.spells.dispose();
     this.shades?.dispose();
+    this.oldGate?.dispose();
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
@@ -1003,6 +1006,7 @@ export class View3D implements GameView {
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
+      if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       const held = w.trip ? bonds(w) : [];
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground); else this.bonds?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard

@@ -133,6 +133,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Enemies
 
+- 2026-12-27 · [Halfway over a bridge, goblins come from both ends](design/2026-12-27-a-bridge-with-both-ends-taken.md)
+- 2026-12-27 · [An old gate opens only for whoever stays by its stone](design/2026-12-27-a-gate-you-have-to-hold.md)
 - 2026-12-27 · [A ring of old stones closes behind you, and Blink doesn't cross it](design/2026-12-27-a-ring-that-closes.md)
 - 2026-12-27 · [Archers stand apart](design/2026-12-27-archers-stand-apart.md)
 - 2026-12-27 · [Every ordinary group has somebody who stops a runner](design/2026-12-27-enemies-that-stop-a-runner.md)

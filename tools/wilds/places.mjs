@@ -158,6 +158,30 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       [0.3, 3.4].forEach((a, n) => mark(`stones-knight-${n}`, ...ring(s, a0 + a, 13), 0.9));
       for (const [d, o] of [[5, 6.4], [-6, -6.4]]) put('dress.green-lamp', ...beside(s, d, o), 0.7, { keep: -9, turn: 'S' });
     },
+    hold(s) {
+      if (Math.abs(s.ux) < 0.85) throw new Error('no road across the screen for the gate');
+      // an old gate up the screen from the road, a walled yard behind it with a chest in it, and before it the stone that opens it (sim hold.ts). All of it is laid from the stone: [u to the right, u below]
+      const p = beside(s, 0, 7.6), yard = (x, y) => [p[0] + x, p[1] + y], doors = -7.2, side = 2.5;
+      mark('hold', ...p);
+      if (!put('dress.light-stone', ...p, 1, { keep: -9, turn: 'S', name: 'the stone that opens the gate' })) throw new Error('no room for the stone of the gate');
+      if ([[-7.6, doors], [7.6, doors], [0, doors - 8]].some((q) => roadNear(...yard(...q)) < 6 || !even(...yard(...q), 1.5))) throw new Error('no room for the gate');
+      objects.push({ id: 'old-gate', kind: 'loose', piece: 'dress.old-gate', at: at(...yard(0, doors)), h: floor(s.x, s.y), bearing: 90 });
+      [-2, 2].forEach((x, n) => mark(`hold-door-${n}`, ...yard(x, doors), 0)); mark('hold-chest', ...yard(4.5, doors - 3.4));
+      // (beside the arch, so that it shows over the wall from the stone; its lid is the view's, which looks for it 1.2 u up from the marker)
+      put('dress.stone-coffer', ...yard(4.5, doors - 4.6), 1, { keep: -9, turn: 'S', name: 'what the gate was built to keep' });
+      for (const k of [-1, 1]) fence('old-yard', [[side * k, doors], [7.2 * k, doors], [7.6 * k, doors - 4], [6.8 * k, doors - 8], [0, doors - 8.6]].map((q) => yard(...q)), 'the wall of the old yard', 1.1, 'field');
+      trodden([yard(-0.9, -0.4), yard(-0.9, doors + 1)], 6); trodden([yard(0, 4), yard(0, 1.4), beside(s, 0, 1)], 4); trodden([yard(0, doors - 2), yard(4.5, doors - 3.4), yard(4.5, doors - 5)], 3.6);
+      marks(s, 'hold-from', [[-28, 2], [28, 2], [-27, -4], [27, -4]], 0);
+      for (const [d, o] of [[-6.4, 5], [6.4, 5.4]]) put('dress.leaning-stakes', ...beside(s, d, o), 0.6, { keep: -9, turn: outward(s, d) });
+      put('dress.crates', ...yard(-10.4, doors + 3.4), 1.1, { keep: -9, name: 'what the goblins tried on the gate' }); put('dress.weapon-rack', ...yard(9.8, doors + 4), 1, { keep: -9 });
+    },
+    bridge(s) {
+      // nobody is on it. They come from off the screen at both ends once somebody is halfway over (trip-stops.ts); the stakes on the banks say whose bridge it is
+      const end = s.over.far, seen = Math.abs(s.ux) > 0.5 ? 25 : 20;
+      mark('bridge', s.x, s.y, 0);
+      [-1, 1].forEach((k, n) => { const from = s.e.pts[s.i + k * Math.ceil(Math.max(end + 9, seen) / 2)]; mark(`bridge-from-${n}`, ...from, 0); });
+      for (const k of [-1, 1]) for (const o of [-6.2, 6.2]) [3.4, 5.4, 7.4].some((d) => put('dress.leaning-stakes', ...beside(s, k * (end + d), o), 0.6, { keep: -9, turn: Math.abs(s.ux) > 0.5 ? outward(s, k) : 'S' })); // (never end on to the camera)
+    },
     runaways(s) {
       mark('runaways', ...beside(s, 0, 0));
       // two carts in the ruts, one behind the other, on their way down the road; and what has come off them

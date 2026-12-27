@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { courtBrute, wideFists, HOME, HOUR, ROOMS, nightFire, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { courtBrute, wideFists, HOME, HOUR, ROOMS, nightFire, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkLine, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -55,6 +55,7 @@ import { QuarryView } from './quarry';
 import { FloesView, floeBodyFx } from './harbor-floes';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
+import { VillagerDoors, VillagerGift, villagerBodyFx } from './villagers';
 import { quayBodyFx } from './quay-goblins';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
@@ -199,6 +200,8 @@ export class View3D implements GameView {
   private campfire: CampfireView | null = null;
   /** The camp the party makes for the night (view3d/night-camp.ts). */
   private nightCamp: NightCampView | null = null;
+  private villagerDoors: VillagerDoors | null = null;
+  private villagerGift: VillagerGift | null = null;
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
   private warDrums: WarDrums | null = null;
@@ -402,6 +405,8 @@ export class View3D implements GameView {
 
   /** Whoever says the line this screen shows, as the fader takes a wizard; undefined while they are far off the view. */
   private speaker(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
+    const folk = this.localSeat >= 0 ? folkLine(w, [this.localSeat]) : undefined;
+    if (folk) return folk.body >= 0 ? this.inView(this.drawnAt(w, folk.body, alpha), ground) : undefined;
     const by = w.talk && this.localSeat >= 0 ? captionNow(w, [this.localSeat])?.by : undefined;
     if (!by) return undefined;
     const i = speakerBody(w, by);
@@ -801,7 +806,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
@@ -967,6 +972,8 @@ export class View3D implements GameView {
         camp.ease(w, dt); camp.preview(w, (s) => this.isLocal(s), ground);
         if (nightFire(w)) camp.sync(w, (w.clock[0] + alpha) / 60, ground); else camp.hide();
       } else this.nightCamp?.hide();
+      if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground);
+      if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i));
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard

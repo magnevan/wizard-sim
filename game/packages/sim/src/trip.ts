@@ -36,6 +36,7 @@ import { spawnAlly, spawnEnemy } from './spawn';
 import { surfAt } from './surfaces';
 import { newTired, setTired, tickTired } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { isHome, withVillagers } from './villagers';
 import { CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
 
@@ -727,7 +728,7 @@ function director(w: World): void {
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
     // (the villagers come out of their houses once it is over)
-    if (m && k < STOPS.length && STOPS[k].out && w.clock[0] % T(1) === 0 && t.stops[p] === STOP_PHASE.won) standFolk(w, stopOf(w, k).out!, OUT + k);
+    if (m && k < STOPS.length && STOPS[k].out && !isHome(STOPS[k].id) && w.clock[0] % T(1) === 0 && t.stops[p] === STOP_PHASE.won) standFolk(w, stopOf(w, k).out!, OUT + k);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
@@ -937,7 +938,7 @@ const from = (id: string, name: string, done: number, far: number): Checkpoint =
 });
 
 const ANOTHER = { room: 'wide' } as const;
-export const TRIP_MODE: Mode = withEnemyMagic({
+export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   id: 'trip',
   shaping: true,
   hunts: true,
@@ -967,7 +968,11 @@ export const TRIP_MODE: Mode = withEnemyMagic({
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),
   ],
-});
+}, {
+  won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
+  lurks, middle: midOf, tag: OUT,
+  town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
+}));
 
 /** Every other road: what waits along it is for the party to find, so its starts part-way name none of it. */
 const farAlong = (id: string, name: string, share: number): Checkpoint => ({

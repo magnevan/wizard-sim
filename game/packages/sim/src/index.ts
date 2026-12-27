@@ -119,3 +119,5 @@ export * from './lines';
 export * from './talk';
 export * from './speakers';
 export * from './teaching';
+export { FOLK_DOES, HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf, type FolkLine } from './villagers';
+export { TOWNSFOLK } from './townsfolk';

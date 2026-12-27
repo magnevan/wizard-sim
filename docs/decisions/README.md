@@ -245,6 +245,8 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-27 · [The dark town's people and its lamps tell you what to do](design/2026-12-27-the-dark-town-tells-you.md)
+- 2026-12-27 · [Villagers who live where you find them](design/2026-12-27-villagers-who-live-there.md)
 - 2026-12-26 · [You walk out of one land into the next](design/2026-12-26-one-land-into-the-next.md)
 - 2026-12-26 · [A wide land to wander in, besides the roads](design/2026-12-26-wide-lands.md)
 - 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)
@@ -342,6 +344,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-27 · [Villagers' lines live with the villagers, not in the opening's list](code/2026-12-27-homes-keep-their-own-lines.md)
 - 2026-12-26 · [The goblins with a job keep their state in columns bodies already have](code/2026-12-26-jobs-in-the-columns-there-are.md)
 - 2026-12-26 · [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)

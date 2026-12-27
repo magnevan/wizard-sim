@@ -128,6 +128,14 @@
     "mode": "etc1s",
     "src": "37888a5d84c049bb3b5812ef714058910301ffcb"
   },
+  "land-rock-chalk": {
+    "mode": "etc1s",
+    "src": "29d6087bf3dffd512eb2e7e0d0abf38c1cda5a37"
+  },
+  "land-rock-pass": {
+    "mode": "etc1s",
+    "src": "5ed9b99ab31e259cff6e17df9b3941db662e848e"
+  },
   "land-pass": {
     "mode": "etc1s",
     "src": "119c5bc87773dbcdfddc4836b5b1208142ecf7af"

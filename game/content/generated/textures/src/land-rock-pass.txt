@@ -1,0 +1,7 @@
+Generate one image with your image tool and save it as mountain-rock.png in the current folder. Reply with only the file name.
+
+The attached picture shows the painted look of the game this is for: a stylised, hand-painted storybook 3D game. Match how it paints material, not its scene or its colours where the text below says otherwise.
+
+The face of a mountain cliff of hard grey rock seen straight on: angular, sharp-edged broken planes and slanting cracks, big and small facets mixed, each plane a slightly different warm grey, with a little lichen in dull ochre. Crisp edges, never rounded, never like boulders or bricks.
+
+It is a texture for a game surface: it fills the whole picture from edge to edge, lit flat and evenly, with only the soft shade that belongs to small bumps and cracks. No sun side, no cast shadow, no vignette, no perspective, no text, no frame, no objects lying on it that the text doesn't name. Keep contrast even across the picture so no single spot stands out when it repeats. Square. It repeats without a seam both sideways and up and down.

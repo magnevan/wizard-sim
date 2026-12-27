@@ -42,29 +42,31 @@ export function splitBaked(mesh: THREE.Mesh): void {
   mesh.add(rest);
 }
 
+/** A tile's x and z as one number, exact in a float for a world 8,000 u across; a slot that holds none reads -1. One number and not
+ * two, since a phone may allow a vertex shader 256 vectors in all, and the standing grass reads this table there. */
+const tileNo = (x: number, z: number): number => (Math.abs(x) < 1024 && Math.abs(z) < 1024 ? (z + 1024) * 2048 + x + 1024 : -1);
 /** Uniforms every cached material shares (by reference). */
 export const CACHE_U = {
   /** 0 draw (reading the cache), 1 bake the colour, 2 bake the aux picture. */
   grBkMode: { value: 0 },
   grBkOn: { value: 0 },
   grBkTex: { value: null as THREE.Texture | null },
-  /** which tile each slot holds (slot s: xy of [s / 2] when even, zw when odd) */
-  grBkTab: { value: Array.from({ length: (NX * NZ) / 2 }, () => new THREE.Vector4()) },
+  /** which tile each slot holds (slot s: number s % 4 of [s / 4]), as one number (tileNo) */
+  grBkTab: { value: Array.from({ length: Math.ceil((NX * NZ) / 4) }, () => new THREE.Vector4()) },
   grBkN: { value: new THREE.Vector2(NX, NZ) }, grBkD: { value: new THREE.Vector2(56, 40) }, grBkT: { value: T },
   grBkSize: { value: new THREE.Vector2(1, 1) },
 };
 
 /** GLSL: where the cache holds world point p (u), as a uv, or x < 0 when its tile isn't baked. */
 export const CACHE_GLSL = `
-uniform float grBkMode, grBkOn, grBkT; uniform vec2 grBkN, grBkD, grBkSize; uniform sampler2D grBkTex; uniform vec4 grBkTab[${(NX * NZ) / 2}];
+uniform float grBkMode, grBkOn, grBkT; uniform vec2 grBkN, grBkD, grBkSize; uniform sampler2D grBkTex; uniform vec4 grBkTab[${Math.ceil((NX * NZ) / 4)}];
 vec2 grBkUv(vec2 p) {
   if (grBkOn < 0.5 || grBkMode > 0.5) return vec2(-1.0);
   // (the slot by hand, rounded from half a tile in: mod() of an exact multiple can come out as the divisor itself, 13 for
   // row 26, past the table, so that whole row of tiles misses. why: code/2026-12-18-cheaper-ground)
   vec2 tl = floor(p / grBkT), slot = tl - grBkN * floor((tl + 0.5) / grBkN);
   int s = int(slot.y * grBkN.x + slot.x);
-  vec4 t2 = grBkTab[s / 2];
-  if (any(notEqual((s & 1) == 0 ? t2.xy : t2.zw, tl))) return vec2(-1.0);
+  if (grBkTab[s >> 2][s & 3] != (tl.y + 1024.0) * 2048.0 + tl.x + 1024.0) return vec2(-1.0);
   vec2 tp = grBkT * grBkD;
   vec2 l = (p - tl * grBkT) * grBkD; l.y = tp.y - l.y;   // (the bake looks down with -z up its picture)
   // kept half a texel inside the tile, so the filter never reads the slot beside it (another tile)
@@ -195,7 +197,7 @@ export class GroundCache {
   /** The table into its uniforms. */
   private sync(): void {
     const u = CACHE_U.grBkTab.value;
-    for (let i = 0; i < u.length; i++) u[i].set(this.tab[i * 4], this.tab[i * 4 + 1], this.tab[i * 4 + 2], this.tab[i * 4 + 3]);
+    for (let s = 0; s < NX * NZ; s++) u[s >> 2].setComponent(s & 3, tileNo(this.tab[s * 2], this.tab[s * 2 + 1]));
   }
 
   private slot(tx: number, tz: number): number { return (((tz % NZ) + NZ) % NZ) * NX + (((tx % NX) + NX) % NX); }

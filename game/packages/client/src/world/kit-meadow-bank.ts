@@ -407,7 +407,7 @@ export function scarpBlocks(runs: readonly BankRun[]): Scree[][] {
 }
 
 /** Outcrops along a step: u between two, how many beds lie over each other in one, half a bed's length (u; shorter where the step runs across the beds), the share that have lost a block, u kept clear of a run's loose end, where a ramp or a cliff begins, and how far (u) a bed may reach past the middle of the face, and how many blocks lie where a step ends at a cliff. */
-const CROP = { gap: [1.2, 6.5], beds: 3, half: [1.3, 2.3], shed: 0.5, clear: 3.2, out: 0.1, pile: 9 };
+const CROP = { gap: [1.2, 6.5], beds: 3, half: [1.3, 2.3], shed: 0.5, clear: 3.2, out: 0.1, pile: 5 };
 /** Whether a place is at a ramp or close beside one. */
 const byRamp = (x: number, y: number, r: BankRamp): boolean => {
   const w = Math.hypot(r.x2 - r.x, r.y2 - r.y), c = ((x - r.x) * (r.x2 - r.x) + (y - r.y) * (r.y2 - r.y)) / w, t = (x - r.x) * r.dx + (y - r.y) * r.dy, near = CROP.clear;
@@ -424,8 +424,9 @@ export function outcrops(runs: readonly BankRun[], along: readonly [number, numb
       // (it runs up against a cliff, whose rock ends ragged: fallen blocks lie over the join)
       const l = Math.hypot(to.x - p.x, to.y - p.y) || 1, ax = (to.x - p.x) / l, ay = (to.y - p.y) / l, deep = p.drop * BANK_LOW.reach;
       for (let k = 0; k < CROP.pile; k++) {
-        const d = hash(p.x + k, p.y), e = hash(p.y, p.x + k * 3), f = (k % 3) / 2, on = -0.7 + 2.2 * d, out = deep * (0.1 + 0.8 * f) + 0.2 * e;
-        put('broken', { x: p.x + ax * on + p.ox * out, y: p.y + ay * on + p.oy * out, h: (p.h ?? run.h) - p.drop * (0.35 + 0.65 * f), r: 0.42 + 0.3 * e, seed: d });
+        // (big ones at the foot, and others behind them, over the gaps)
+        const d = hash(p.x + k, p.y), e = hash(p.y, p.x + k * 3), low = k % 2 === 0, on = -0.8 + (k * 2.4) / (CROP.pile - 1) + 0.3 * (d - 0.5), out = deep * (low ? 0.85 : 0.3);
+        put('broken', { x: p.x + ax * on + p.ox * out, y: p.y + ay * on + p.oy * out, h: (p.h ?? run.h) - p.drop * (low ? 1.1 : 0.8), r: (low ? 0.62 : 0.72) + 0.22 * e, seed: d });
       }
     }
     let walked = 0, next = CROP.gap[1] * hash(first.x, first.y), left = 0;

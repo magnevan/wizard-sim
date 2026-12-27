@@ -89,7 +89,7 @@ let sel: string[] = [];
 let selVertex: number | null = null, tool: Tool = 'select';
 /** another look to see the building in, for this visit only (?look=, or the Style menu); never saved to the file */
 let tryLook = q.get('look') ?? undefined;
-let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
+let clay = q.get('clay') != null ? q.get('clay') !== '0' : !tryLook, ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 // matching spots on the concept picture to spots on the building, to line the camera up; `spot` is a picture spot waiting for its place on the building
 let matching = false, spot: [number, number] | null = null;
@@ -1034,6 +1034,7 @@ function drawInspect() {
       </div>
       <p class="meta">One cell is ${doc.cell} m. Volumes overlap freely; nothing is cut. Select a volume to shape it and dress it in stonework.</p>`;
     $('b-look').onchange = (e) => {
+      (e.target as HTMLSelectElement).blur();   // (or the keys would go on changing the style)
       tryLook = (e.target as HTMLSelectElement).value || undefined;
       const u = new URL(location.href); if (tryLook) u.searchParams.set('look', tryLook); else u.searchParams.delete('look'); history.replaceState(history.state, '', u);
       if (tryLook) clay = false, textured = true;   // (a style is its colours as much as its shape)

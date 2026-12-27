@@ -1685,7 +1685,7 @@ function renderInspect() {
       const row = document.createElement('div'); row.className = 'row';
       row.innerHTML = `<label>Style</label><select id="o-look" title="Whose building it is: the same walls, made as that people make them">${lookOptions(typeof o.look === 'string' ? o.look : undefined, BUILDINGS[String(o.building)]?.look)}</select>`;
       el.querySelector('#o-del')!.closest('.row')!.before(row);
-      const pick = row.querySelector('select')!; pick.onchange = () => { void apply([{ op: 'set', id: o.id, look: pick.value || null }], "a building's style"); };
+      const pick = row.querySelector('select')!; pick.onchange = () => { pick.blur(); void apply([{ op: 'set', id: o.id, look: pick.value || null }], "a building's style"); };
     }
     if (o.kind === 'building' && BUILDINGS[String(o.building)]?.range) el.querySelector('#o-del')!.closest('.row')!.before(rangeBox(o));
     if (o.kind === 'dress') el.querySelector('#o-del')!.closest('.row')!.before(dressBox(o));

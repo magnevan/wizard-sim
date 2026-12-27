@@ -7,8 +7,8 @@
  * Of the seeds about a third give a road at all (tools/wilds/route.mjs). Of those, a land is thrown away if something on it can't be
  * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
  * A wide land (tools/wilds/region-scene.mjs) takes about 80 s. Its seed is picked first, since only about one land in four has a good piece (GOOD), and
- * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to. It is
- * also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
+ * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to.
+ * Any land is also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
  * why: code/2026-12-26-lands-dealt-at-publish
  */
 import { spawn } from 'node:child_process';

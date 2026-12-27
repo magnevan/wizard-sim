@@ -2960,7 +2960,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 }
 
 let bankEarth: THREE.MeshStandardMaterial | null = null;
-/** The bare earth of those banks: the roads' own, laid along the face by its uv. (The boards' kind of material, so no shader of its own.) */
+/** The bare earth of those banks: a picture of its own, laid along the face by its uv. (The boards' kind of material, so no shader of its own.) */
 const BANK_EARTH = (): THREE.MeshStandardMaterial => (bankEarth ??= new THREE.MeshStandardMaterial({ map: RAW['bank-earth'] ?? null, vertexColors: true, roughness: 0.95 }));
 /** The grassy banks along a country scene's low steps (kit-meadow-bank.ts). */
 function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {

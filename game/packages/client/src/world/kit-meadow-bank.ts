@@ -15,21 +15,21 @@ export type BankRamp = { x: number; y: number; x2: number; y2: number; dx: numbe
 export type GroundAt = (x: number, y: number) => number | null;
 
 /** drop: the least and most a bank covers (m; the more is a cliff's). reach: how far it runs out, u per metre of drop. */
-export const BANK_LOW = { drop: [0.3, 2] as const, reach: 0.95, step: 1, lap: 0.35, tile: 48 };
+export const BANK_LOW = { drop: [0.3, 2] as const, reach: 0.95, step: 1, lap: 0.35, tile: 48, /** the brim's line is drawn round: u each way it is evened over */ round: 2.6, /** u between two ends that are one step's */ gap: 2.6 };
 /** The grass at the bank's foot: how far out (of its reach) and how high (of its drop) each row lies. */
 const FOOT: readonly (readonly [number, number])[] = [[0.17, 0.08], [0.32, 0.05], [0.64, 0.025], [1, -0.03]];
 /** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), and how wide its picture is (u: textures/bank-earth.png, which shows the whole height once). */
 const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 5 };
 /** Its colour over the picture's: in the hollows and in the shade under the brim, and on the lumps. */
 const SOIL = { dark: [0.55, 0.55, 0.55], light: [1.3, 1.27, 1.2], shade: 0.4 } as const;
-/** The grass over the brim: how far out it stands at the least and how much further it wanders (u), and the least and most it hangs down (of the drop). */
-const LIP = { out: 0.16, wander: 0.3, down: [0.04, 0.2] as const };
-/** Tufts along the brim: u between two places for one, the share that have one where they stand thick, and their size. */
-const BRIM = { every: 0.4, share: 1, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
+/** The grass over the brim: how far out it stands at the least and how much further it wanders (u), and the least and most it hangs down (of the drop). Under half a u in all, where a body at the foot stands. */
+const LIP = { out: 0.22, wander: 0.22, down: [0.07, 0.24] as const };
+/** Tufts along the brim (`ends`: u of a step's loose end, where it runs into a ramp, that they stand thick on): u between two places for one, the share that have one where they stand thick, and their size. */
+const BRIM = { every: 0.4, share: 1, ends: 1.6, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
 const UPM = 1 / 0.6;
 
 /** One stretch of open edge: its points along the slab's brim, the way out at each, and how far each drops (m). */
-export type BankRun = { h: number; pts: { x: number; y: number; ox: number; oy: number; drop: number }[] };
+export type BankRun = { h: number; pts: { x: number; y: number; ox: number; oy: number; drop: number; /** u the slab's own edge lies behind this point */ in?: number }[] };
 
 const onRamp = (x: number, y: number, r: BankRamp): boolean => {
   const w = Math.hypot(r.x2 - r.x, r.y2 - r.y), c = ((x - r.x) * (r.x2 - r.x) + (y - r.y) * (r.y2 - r.y)) / w, t = (x - r.x) * r.dx + (y - r.y) * r.dy;
@@ -72,19 +72,21 @@ export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[
       }
     }
   }
-  return joined(out);
+  return joined(out).map(rounded);
 }
 
 /** The runs, one where a piece of a level's edge ends and the next begins (its ground lies in several floors), and each loose end run on a little. */
 function joined(runs: BankRun[]): BankRun[] {
-  const near = (a: BankRun['pts'][0], b: BankRun['pts'][0]) => Math.hypot(a.x - b.x, a.y - b.y) < BANK_LOW.step * 1.8, out: BankRun[] = [], left = [...runs];
+  const near = (a: BankRun['pts'][0], b: BankRun['pts'][0]) => Math.hypot(a.x - b.x, a.y - b.y) < BANK_LOW.gap, out: BankRun[] = [], left = [...runs];
   while (left.length) {
     const r = { h: left[0].h, pts: [...left[0].pts] }; left.shift();
     for (let again = true; again;) {
       again = false;
       for (let q = 0; q < left.length && !again; q++) {
         const o = left[q]; if (o.h !== r.h) continue;
-        if (near(r.pts[r.pts.length - 1], o.pts[0])) r.pts.push(...o.pts); else if (near(o.pts[o.pts.length - 1], r.pts[0])) r.pts.unshift(...o.pts); else continue;
+        if (near(r.pts[r.pts.length - 1], o.pts[0])) r.pts.push(...o.pts); else if (near(o.pts[o.pts.length - 1], r.pts[0])) r.pts.unshift(...o.pts);
+        // (two floors' outlines may run opposite ways)
+        else if (near(r.pts[r.pts.length - 1], o.pts[o.pts.length - 1])) r.pts.push(...[...o.pts].reverse()); else if (near(r.pts[0], o.pts[0])) r.pts.unshift(...[...o.pts].reverse()); else continue;
         left.splice(q, 1); again = true;
       }
     }
@@ -95,6 +97,32 @@ function joined(runs: BankRun[]): BankRun[] {
     out.push(r);
   }
   return out;
+}
+
+const closed = ({ pts }: BankRun): boolean => { const m = pts.length - 1; return m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y; };
+
+/** The run with its corners drawn round, and just far enough out that the slab's own corners stay behind it. */
+function rounded(run: BankRun): BankRun {
+  // (of points close together, as at the ends of the cells' edges, one)
+  const { h } = run, pts = run.pts.filter((p, i, all) => { if (!i || i === all.length - 1) return true; const q = all[i - 1], z = all[all.length - 1]; return Math.hypot(p.x - q.x, p.y - q.y) > 0.3 && Math.hypot(p.x - z.x, p.y - z.y) > 0.3; });
+  const m = pts.length - 1, ring = closed(run), W = BANK_LOW.round;
+  if (m < 6) return run;
+  const at = (i: number) => (ring ? pts[((i % m) + m) % m] : pts[i]), some = (i: number) => {
+    const o: { p: BankRun['pts'][0]; w: number }[] = [{ p: at(i), w: W }];
+    for (const s of [1, -1]) for (let k = 1, d = 0; k < m; k++) { const p = at(i + s * k), q = at(i + s * (k - 1)); if (!p || !q) break; d += Math.hypot(p.x - q.x, p.y - q.y); if (d >= W) break; o.push({ p, w: W - d }); }
+    return o;
+  };
+  const even = pts.map((p, i) => {
+    if (!ring && (i < 2 || i > m - 2)) return { ...p, in: 0 };   // (a loose end stays where it meets the ramp)
+    const o = some(i), sum = o.reduce((s, q) => s + q.w, 0), mean = (f: (q: BankRun['pts'][0]) => number) => o.reduce((s, q) => s + f(q.p) * q.w, 0) / sum;
+    const ox = mean((q) => q.ox), oy = mean((q) => q.oy), l = Math.hypot(ox, oy) || 1;
+    return { x: mean((q) => q.x), y: mean((q) => q.y), ox: ox / l, oy: oy / l, drop: p.drop, in: Math.max(0, ...o.map(({ p: q }) => (q.x - mean((e) => e.x)) * (ox / l) + (q.y - mean((e) => e.y)) * (oy / l))) };
+  });
+  // (pushed out by the most any point near by needs)
+  const near = even.map((_, i) => { let s = 0, n = 0; for (let k = -2; k <= 2; k++) { const e = ring ? even[((i + k) % m + m) % m] : even[i + k]; if (e) { s += Math.max(e.in!, even[i].in!); n++; } } return s / n; });
+  const out = even.map((e, i) => (!ring && (i < 2 || i > m - 2) ? e : { ...e, x: e.x + e.ox * near[i], y: e.y + e.oy * near[i], in: near[i] + Math.hypot(e.x - pts[i].x, e.y - pts[i].y) }));
+  if (ring) out[m] = { ...out[0] };
+  return { h, pts: out };
 }
 
 type Part = { pos: number[]; nor: number[]; idx: number[]; uv: number[]; col: number[] };
@@ -117,7 +145,7 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
   const tiles = new Map<string, { grass: Part; bare: Part }>();
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
-    const m = pts.length - 1, round = m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y;   // (a run closed on its first point is smoothed across it)
+    const m = pts.length - 1, round = closed({ h, pts });   // (a run closed on its first point is smoothed across it)
     const way = pts.map((_, i) => {
       let x = 0, y = 0;
       for (let k = -3; k <= 3; k++) { const p = pts[round ? (i + k + m) % m : Math.min(m, Math.max(0, i + k))], w = 4 - Math.abs(k); x += p.ox * w; y += p.oy * w; }
@@ -129,16 +157,16 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     const cut = (i: number, u: number) => {
       const a = pts[i], b = pts[i + 1], mix = (p: number, q: number) => p + (q - p) * u, x = mix(a.x, b.x), y = mix(a.y, b.y), drop = mix(a.drop, b.drop);
       const wx = mix(way[i][0], way[i + 1][0]), wy = mix(way[i][1], way[i + 1][1]), l = Math.hypot(wx, wy) || 1, ox = wx / l, oy = wy / l;
-      const reach = drop * BANK_LOW.reach * (0.75 + 0.75 * noise(x * 0.21, y * 0.21)), hang = drop * (LIP.down[0] + (LIP.down[1] - LIP.down[0]) * noise(x * 0.9 + 40, y * 0.9) ** 1.5), low = h - drop;
+      const reach = drop * BANK_LOW.reach * (0.75 + 0.75 * noise(x * 0.21, y * 0.21)), hang = drop * (LIP.down[0] + (LIP.down[1] - LIP.down[0]) * noise(x * 1.7 + 40, y * 1.7)), low = h - drop, lap = BANK_LOW.lap + mix(a.in ?? 0, b.in ?? 0);
       // (out only: the slab's own edge lies under it)
-      const over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), lip = [[-BANK_LOW.lap, h + 0.003, 0], [over * 0.7, h + 0.004, 0.1], [over, h - hang * 0.35, 0.3], [over * 0.8, h - hang, 0.3]];
+      const over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), lip = [[-lap, h + 0.003, 0], [over * 0.55, h + 0.004, 0.1], [over * 0.88, h - hang * 0.3, 0.25], [over, h - hang, 0.35], [over * 0.45, h - hang * 0.9, 0.35]];
       const s = mix(along[i], along[i + 1]);
       const bare = Array.from({ length: EARTH.rows + 1 }, (_, k) => {
         const d = k / EARTH.rows, z = h - 0.02 - (drop * 0.93) * d, v = z * UPM * 1.3;   // (lumps by the place on the face itself, or they run down it as folds)
         const lump = 0.6 * noise(s * EARTH.lumps + 300, v * EARTH.lumps + 300) + 0.4 * noise(s * EARTH.lumps * 2.3 + 500, v * EARTH.lumps * 2.3 + 500);
         return [over * 0.4 * (1 - d) + reach * EARTH.foot * d ** 1.3 + (lump - 0.5) * EARTH.rough * Math.min(1, d * 3), z, lump * lump * (3 - 2 * lump) * Math.min(1, SOIL.shade + d * 1.4), s];
       });
-      return { x, y, ox, oy, lip, bare, foot: FOOT.map(([o, z], k) => [reach * o, low + drop * (k ? z : z * (0.5 + 2 * noise(x * 1.1 + 20, y * 1.1))), 0.1]) };   // (its top edge climbs the earth here and there)
+      return { x, y, ox, oy, lip, bare, foot: FOOT.map(([o, z], k) => [reach * o, low + drop * (k ? z : z * (0.5 + noise(x * 1.1 + 20, y * 1.1))), 0.1]) };   // (its top edge climbs the earth here and there)
     };
     for (let i = 0; i + 1 < pts.length; i++) {
       const key = `${Math.floor(pts[i].x / BANK_LOW.tile)},${Math.floor(pts[i].y / BANK_LOW.tile)}`;
@@ -180,13 +208,14 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
 export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number) => number): FootTuft[] {
   const out: FootTuft[] = [], hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   for (const { h, pts } of runs) {
+    const m = pts.length - 1, loose = !closed({ h, pts });
     let along = 0;
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y);
       for (; along < l; along += BRIM.every) {
-        const u = along / l, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, thick = noise(x * 0.35 + 70, y * 0.35);
-        if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x, y, h: h - 0.03, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
-        if (hash(y, x + 3) < BRIM.few * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
+        const u = along / l, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, end = loose && Math.min(Math.hypot(x - pts[0].x, y - pts[0].y), Math.hypot(x - pts[m].x, y - pts[m].y)) < BRIM.ends, thick = end ? 1 : noise(x * 0.35 + 70, y * 0.35);
+        if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x: x + a.ox * LIP.out * 0.6, y: y + a.oy * LIP.out * 0.6, h: h - 0.03, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
+        if (hash(y, x + 3) < (end ? 1 : BRIM.few) * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
       }
       along -= l;
     }

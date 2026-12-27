@@ -66,6 +66,7 @@ export const SETTLED_FEET = /* glsl */ `if (grFeet > 0.5) {
     }
     float ftN = clN(ftW.xz * 1.7 + ftW.y * 0.6) * 0.6 + clN(ftW.xz * 5.3 + ftW.y * 3.1) * 0.4;
     float ftE = 0.09 + 0.55 * ftN * ftN;   // (a ragged edge and not a long fade: half ground, half stone, a low rock looked like glass)
+    ftE *= 1.0 - 0.75 * smoothstep(0.3, 0.8, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));   // (what faces up keeps its own colour: a pebble or a slab's end was all ground, and only its outline showed)
     float ftK = step(-0.15, ftH) * (1.0 - smoothstep(0.45 * ftE, ftE, ftH));
     diffuseColor.rgb = mix(diffuseColor.rgb, ftC.rgb * (0.82 + 0.3 * ftN), 0.92 * ftK);
     normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.7 * ftK));

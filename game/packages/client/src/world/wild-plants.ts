@@ -1,8 +1,8 @@
 /**
  * Wild plants on a settled land: drifts of thistles, cow parsley and docks in its meadows, bracken, brambles and young trees at a
- * wood's edge. Painted in colour on one sheet (textures/wild-plants.png, tools/kit/plant_sheet.py) and set up as cards that lean back to
+ * wood's edge, small flowers and nettles along houses' walls. Painted in colour on one sheet (textures/wild-plants.png, tools/kit/plant_sheet.py) and set up as cards that lean back to
  * the camera like the edge grass (kit-ground.ts marginGrass). Only the look: nobody is stopped or hidden by them, so they stay off roads
- * and the ground by houses, and are never too thick to see through. Placed from the ground's map alone, the same on every machine and on kept lands too.
+ * and yards, and are never too thick to see through. Placed from the ground's map alone, the same on every machine and on kept lands too.
  * why: code/2026-12-27-wild-plants
  */
 import * as THREE from 'three';
@@ -26,6 +26,10 @@ const WOOD: Kind[] = [
   { cells: [4, 4, 5, 6], h: 1.9, gap: 1.3 }, { cells: [5, 6, 7], h: 1.8, gap: 1.4 }, { cells: [12, 13], h: 2.2, gap: 1.6 }, { cells: [14, 15], h: 1.6, gap: 1.4 },
   { cells: [20, 21], h: 1.9, gap: 2.2 }, { cells: [22, 23], h: 1.8, gap: 2.4 }, { cells: [28], h: 0.8, gap: 2 }, { cells: [29, 31], h: 0.9, gap: 1.2 }];
 
+/** Against a house's wall, a kind to a run: daisies, buttercups, harebells, nettles, now and then a foxglove. */
+const WALL: Kind[] = [
+  { cells: [16], h: 1.0, gap: 0.7 }, { cells: [17], h: 0.95, gap: 0.7 }, { cells: [18, 16], h: 1.0, gap: 0.75 }, { cells: [24, 25], h: 1.3, gap: 0.9 }, { cells: [16, 12, 17, 13], h: 1.25, gap: 0.9 }];
+
 const hash = (x: number, y: number) => { const s = Math.sin(x * 157.3 + y * 289.1) * 41758.27; return s - Math.floor(s); };
 
 /** Where they stand: x, y, z and width, height, cell (negative: turned round) for each, in u. */
@@ -33,7 +37,7 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
   const roots: number[] = [], fans: number[] = [];
   if (!F) return { roots, fans };
   const step = 0.8, cell = 0.5;
-  /** In a house or within 1.5 u of one: its walls' foot has grass of its own. */
+  /** In a house or within 1.5 u of one: its walls' foot has flowers of its own (below). */
   const byHouse = (q: number) => { for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (F.houses[q + a + b * F.nx]) return true; return false; };
   for (let gy = 0; gy * step < F.ny * cell; gy++) for (let gx = 0; gx * step < F.nx * cell; gx++) {
     const x = F.x0 + (gx + 0.15 + 0.7 * hash(gx, gy)) * step, z = F.y0 + (gy + 0.15 + 0.7 * hash(gx + 91, gy)) * step;
@@ -56,6 +60,19 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
     const h = kind.h * (0.45 + 0.4 * near + 0.5 * hash(gx + 3, gy + 5)), c = kind.cells[Math.floor(hash(gx + 23, gy) * kind.cells.length)];
     roots.push(x, F.top[q] / 0.6, z);   // (the map's heights are metres)
     fans.push(h * (0.85 + 0.3 * hash(gx + 31, gy + 17)), h, hash(gx, gy + 47) < 0.5 ? c : -c - 1);
+  }
+  // in runs along the houses' walls, where nobody walks
+  const near = F.dBuilt, fine = 0.5;
+  if (near) for (let q = 0; q < near.length; q++) {
+    if (near[q] <= 0 || near[q] > 1.7 || !F.lawn[q] || F.R[q] > 0.3 || F.soil[q] > 0.05) continue;
+    const i = q % F.nx, j = Math.floor(q / F.nx), x = F.x0 + (i + 0.1 + 0.8 * hash(i + 5, j)) * cell, z = F.y0 + (j + 0.1 + 0.8 * hash(i, j + 5)) * cell;
+    if (i < 3 || j < 3 || i >= F.nx - 3 || j >= F.ny - 3) continue;
+    const run = smooth(0.36, 0.54, softNoise(x / 3.5 + 71, z / 3.5 + 7)); if (!run) continue;
+    const kind = WALL[Math.floor(softNoise(x / 6 + 27, z / 6 + 81) * 2.99 * WALL.length) % WALL.length];
+    if (hash(i + 17, j + 29) > 1.3 * run * (fine * fine) / (kind.gap * kind.gap) || inMasonry(x, z, 0.35)) continue;
+    const h = kind.h * (0.7 + 0.5 * hash(i + 3, j + 11)), c = kind.cells[Math.floor(hash(i + 23, j) * kind.cells.length)];
+    roots.push(x, F.top[q] / 0.6, z);
+    fans.push(h * (0.9 + 0.3 * hash(i + 31, j + 17)), h, hash(i, j + 47) < 0.5 ? c : -c - 1);
   }
   return { roots, fans };
 }

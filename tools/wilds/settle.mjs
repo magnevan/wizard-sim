@@ -22,6 +22,8 @@ const PIECES = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/kit/kit.json'),
 export const CELL = 0.5;
 /** Years, and how far from a road or a door the ground is worked at all (u). */
 const YEARS = 8, REACH = 44;
+/** How much easier a trodden way is than untrodden ground (people keep to one, so a yard has a few clear tracks and not a hundred), and how wide one is (u, half). */
+const PULL = 9, STRIDE = 0.55;
 /** The wind, and the way to the low sun, both on the ground. */
 const WIND = [0.94, 0.34], SUN = [-0.95, 0.3], SUN_UP = 0.65;
 /** A tree's trunk and crown (u) by its piece. */
@@ -128,7 +130,7 @@ export function settle(kit, name = '') {
   const walk = (g, year) => {
     const xs = g.map((s) => s.x), ys = g.map((s) => s.y), i0 = clamp(Math.floor((Math.min(...xs) - 9 - x0) / CELL), 1, nx - 2), i1 = clamp(Math.ceil((Math.max(...xs) + 9 - x0) / CELL), 1, nx - 2), j0 = clamp(Math.floor((Math.min(...ys) - 9 - y0) / CELL), 1, ny - 2), j1 = clamp(Math.ceil((Math.max(...ys) + 9 - y0) / CELL), 1, ny - 2), n = i1 - i0 + 1, m = j1 - j0 + 1;
     const cost = new Float32Array(n * m), at = (s) => clamp(Math.floor((s.y - y0) / CELL) - j0, 0, m - 1) * n + clamp(Math.floor((s.x - x0) / CELL) - i0, 0, n - 1), glob = (k) => (Math.floor(k / n) + j0) * nx + (k % n) + i0;
-    for (let k = 0; k < n * m; k++) { const q = glob(k); let step = 0; for (const o of [1, -1, nx, -nx]) if (shelf[q + o] !== shelf[q] && !onRamp[q]) step = 1; const sl = (Math.abs(H[q + 1] - H[q]) + Math.abs(H[q + nx] - H[q])) / CELL; cost[k] = shelf[q] < 0 || step ? 400 : sd[q] < 0.5 ? 60 : (1 + sl * 1.6 + (sd[q] < 1.2 ? 1 : 0) + leaves[q] * 0.25) / (1 + 3 * Math.min(1, Math.max(wear[q], near[q] < 3 ? 0.7 : 0))); }
+    for (let k = 0; k < n * m; k++) { const q = glob(k); let step = 0; for (const o of [1, -1, nx, -nx]) if (shelf[q + o] !== shelf[q] && !onRamp[q]) step = 1; const sl = (Math.abs(H[q + 1] - H[q]) + Math.abs(H[q + nx] - H[q])) / CELL; cost[k] = shelf[q] < 0 || step ? 400 : sd[q] < 0.5 ? 60 : (1 + sl * 1.6 + (sd[q] < 1.2 ? 1 : 0) + leaves[q] * 0.25) / (1 + PULL * Math.min(1, Math.max(wear[q], near[q] < 3 ? 0.7 : 0))); }
     const turn = year % g.length;
     for (let e = 0; e < Math.min(g.length, 6); e++) {
       const to = g[(turn + e * Math.max(1, Math.floor(g.length / 6))) % g.length], dist = new Float64Array(n * m).fill(1e9), heap = [];
@@ -142,7 +144,7 @@ export function settle(kit, name = '') {
         let k = at(a), P = [[a.x, a.y]]; if (dist[k] > 900) continue;
         for (let i = 0; i < 700 && k !== s0; i++) { const c = k % n, d = (k - c) / n; let best = k; for (const [p, r] of nb) { const e2 = c + p, f = d + r; if (e2 >= 0 && f >= 0 && e2 < n && f < m && dist[f * n + e2] < dist[best]) best = f * n + e2; } if (best === k) break; k = best; P.push([X(glob(k)), Y(glob(k))]); }
         for (let r = 0; r < 9; r++) for (let i = 1; i < P.length - 1; i++) P[i] = [(P[i - 1][0] + 2 * P[i][0] + P[i + 1][0]) / 4, (P[i - 1][1] + 2 * P[i][1] + P[i + 1][1]) / 4];
-        tread(P, 0.1 * a.w * to.w, 0.75);
+        tread(P, 0.1 * a.w * to.w, STRIDE);
       }
     }
     for (const s of g) if (!s.road) tread([[s.x, s.y], [s.x + 0.4, s.y + 0.2]], 0.3 * s.w, 1.3);
@@ -215,7 +217,7 @@ export function settle(kit, name = '') {
     // (the worked ground ends softly, far from any road)
     const edge = Math.min(1, Math.max(1 - smooth(REACH - 12, REACH - 2, near[q]), pull[q])), lift = Math.max(0, wide[q] - wear[q]);
     // (inside a house it is all bare: an open shed's floor, and no grass comes up through the boards of a house cut away)
-    put(0, q, house[q] ? 1 : Math.max(barren(q), Math.min(1, wear[q]) ** 0.6 * 0.95 + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
+    put(0, q, house[q] ? 1 : Math.max(barren(q), 0.95 * smooth(0.12, 0.5, Math.min(1, wear[q]) - 0.3 * wide[q]) + (sd[q] < 1.3 && flow[q] > 0.25 ? flow[q] * 0.25 * W.rain[q] : 0) + clamp(-dH[q] * 1.5) * 0.4) * edge);
     put(1, q, ((sd[q] < 1.2 ? 0.75 * (1 - Math.max(0, sd[q]) / 1.2) : 0) + lift * 2.2 + flow[q] * 0.35 - wear[q] * 2) * edge);
     put(2, q, 0.5 + ((S[q + 1] - S[q - 1]) / (2 * CELL)) * 0.8 * edge); put(3, q, 0.5 + ((S[q + nx] - S[q - nx]) / (2 * CELL)) * 0.8 * edge);
     put(4, q, leaves[q] * 0.75 * edge * (house[q] ? 0 : 1)); put(5, q, moss[q] * edge); put(6, q, damp[q] * edge);

@@ -178,7 +178,7 @@ const segDist = (px: number, py: number, a: readonly number[], b: readonly numbe
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
-export type Scree = { x: number; y: number; h: number; r: number; seed: number };
+export type Scree = { x: number; y: number; h: number; r: number; seed: number; /** the height (m) of the water it lies in */ wet?: number };
 let SCREE: Scree[] = [];
 /** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
 let SCREE_CELLS = new Uint8Array(0);

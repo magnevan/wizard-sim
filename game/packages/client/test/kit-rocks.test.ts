@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cragGeometry, cragWall, loadRocks, rockGeometry, rockMat } from '../src/world/kit-rocks';
+import { cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat } from '../src/world/kit-rocks';
 import { CHALK, chalkSteps, type BankRun } from '../src/world/kit-meadow-bank';
 import { setLand } from '../src/world/land-look';
 
 beforeAll(async () => {
-  await loadRocks('pass', new THREE.Texture()); await loadRocks('chalk', new THREE.Texture());
+  await loadRocks('pass', new THREE.Texture()); await loadRocks('chalk', new THREE.Texture()); await loadRocks('river', new THREE.Texture());
 });
 
 /** The highest rock over each place along a straight on x, a u apart, in front of or behind the line. */
@@ -83,5 +83,23 @@ describe('each land\'s own rock', () => {
       expect([h, low]).toEqual([1.2, 0].map((v) => expect.closeTo(v, 6)));
     }
     expect(chalkSteps([run(1)], () => 0, (m) => m).walls).toEqual([]);
+  });
+});
+
+describe('the green country\'s river stones', () => {
+  const stone = { x: 3, y: 4, h: 0, r: 0.6, seed: 0.4 };
+  it('has loose stones and no rock of its own', () => {
+    expect(rockMat()).toBeNull(); expect(looseMat()).not.toBeNull();
+    expect(cragGeometry(1, 3, 2, 2)).toBeNull();
+    setLand('pass'); expect(looseMat()).toBe(rockMat());
+  });
+  it('draws a small stone with far fewer triangles', () => {
+    const n = (kind: 'broken' | 'pebble') => rockGeometry([stone], kind, (m) => m)!.index!.count / 3;
+    expect(n('pebble')).toBeLessThan(n('broken') / 2);
+  });
+  it('is dark up to just over the water, and only in the water', () => {
+    const tone = (wet?: number) => { const g = rockGeometry([{ ...stone, wet }], 'broken', (m) => m)!, at = g.getAttribute('position'), c = g.getAttribute('color'); return [...Array(at.count).keys()].map((i) => [at.getY(i), c.getZ(i)]); };
+    for (const [y, c] of tone(0.1)) if (y < 0.1) expect(c).toBeLessThan(0.6);
+    expect(Math.min(...tone().filter(([y]) => y < 0.1).map(([, c]) => c))).toBe(1);
   });
 });

@@ -1,9 +1,10 @@
-"""Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb> [rocks-chalk]
+"""Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb> [rocks-chalk | rocks-river]
 
 The sources are single rocks cut from Meshy sheets that Astra painted (2026-12-27): ledge-a..d, tilted beds that break out of a hillside (160 to 360
 triangles), and broken-a, b, c and f, blocks fallen from them (80 to 220), and crag-a..d, what stands alone on open ground (about 450). All their pictures go on one sheet, textures/rocks.png, and their shapes into content/generated/rocks.json, which the
 client reads at once (world/kit-rocks.ts): thousands of them lie on a land, so they are laid into a few big meshes and not drawn as pieces of the kit.
 `rocks-chalk` makes the chalk hills' own (textures/rocks-chalk.png, rocks-chalk.json): crag-a..d and the blocks broken-a..f, no ledges.
+`rocks-river` makes the green country's (textures/rocks-river.png, rocks-river.json): only broken-a..f, rounded stones for its shores, and pebble-a..f, the same at 44 triangles, for the thousands at the feet of its earth steps.
 A rock is one across its longer side, stands on 0 and is turned as it was painted. why: docs/decisions/code/2026-12-27-painted-rocks.md
 """
 import glob
@@ -20,9 +21,9 @@ import fit_wilds as fw  # noqa: E402
 
 OUT = os.path.join(fw.OUT, '..', '..')
 WIDE = 1024
-CELL = {'ledge': 512, 'crag': 512, 'broken': 256}      # the picture's side on the sheet, by kind, the larger first
-TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
-DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
+CELL = {'ledge': 512, 'crag': 512, 'broken': 256, 'pebble': 256}      # the picture's side on the sheet, by kind, the larger first
+TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184), 'rocks-river': (136, 126, 108)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
+DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}, 'rocks-river': {}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
 CREASE = 38                               # a crag's faces further apart than this (degrees) meet in an edge; smoothed over, its beds looked like dough
 
 
@@ -93,6 +94,10 @@ def main(src, name='rocks'):
     files, places, y = [], [], 0
     for kind, cell in CELL.items():
         own, pics, seen = sorted(glob.glob(os.path.join(src, f'{kind}-*.glb'))), [], []
+        if kind == 'pebble':   # (the lighter shape of a block, with that block's picture)
+            places += [places[files.index(f.replace('pebble-', 'broken-'))] for f in own]
+            files += own
+            continue
         for f in own:   # (rocks cut from one Meshy sheet share its picture: it is laid once, twice as wide)
             small = np.asarray(picture(*fw.read(f)).resize((64, 64), Image.BOX)).astype(int)
             k = next((i for i, p in enumerate(pics) if np.abs(p - small).mean() < 2), len(pics))

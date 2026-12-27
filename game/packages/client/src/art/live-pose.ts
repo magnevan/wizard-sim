@@ -201,8 +201,6 @@ export function pathTime(path: readonly (readonly [number, number])[], s: number
   }
   return path[path.length - 1][1];
 }
-/** s after the blow's contact that a grabber's arms are round whoever it holds, and stay. */
-const CLOSED = 0.25;
 /** A Heavy held: the body turns this many degrees further side-on than the ready stance, by half charge. */
 const COIL = 25;
 /** After a moveset's ready stance, its shaft is lifted back to the carry over this many seconds. */
@@ -456,7 +454,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
       const cut = a.cut, gap = cut ? cut[1] - cut[0] + 1 / meta.fps : 0;
       // time on the clip with the cut hold taken out, then back to clip time
       const kept = (t: number) => (cut && t > cut[1] ? t - gap : t);
-      const u = kept(a.hit) + (s.hold > 0 ? Math.max(1 / meta.fps, s.hitT < CLOSED ? s.hitT : CLOSED) : s.hitT);
+      const u = kept(a.hit) + (s.hold > 0 ? 1 / meta.fps : s.hitT);
       const t = Math.max(a.first, cut && u >= cut[0] ? u + gap : u);
       // the game creeps a goblin forward through its recovery: once the follow-through is done and it moves, its legs
       // take over (a crossfade into the walk), so it doesn't slide on the attack's planted feet

@@ -15,10 +15,13 @@ export const grid = () => {
   };
 };
 
+/** Whether ground lies right behind a step that rises toward the camera: a body there would show no more than its hat. */
+export const behindBank = ({ walk, level, fields, W }, k) => !!walk[k] && !fields[k] && !!walk[k + W + 1] && !fields[k + W + 1] && level[k + W + 1] > level[k];
+
 /**
  * Lays it into `objects` and says how many pieces it took. Of the scene, by cells (`W` + 1 to a row, `G` u each, their
  * places `X`, `Y`): which are walked on, their kind, level and height in m (`high`), and those beside a ramp (`sided`): 1
- * where its own side shows, 2 at its low end, which always gets some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
+ * where its own side shows, 2 at its low end; 3 is ground closed behind a bank, too narrow for a boulder or a log. 2 and 3 always get some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
  */
 export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear, wave, seed }, objects) {
   const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/hem`)), laid = grid(), row = W + 1;
@@ -27,11 +30,11 @@ export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear
   for (let k = 0; k < walk.length; k++) if (walk[k]) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
     const o = k + a + b * row;
     if (walk[o] || sided[o] === 1 || kind[o] === 'W' || level[o] !== level[k]) continue;
-    const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll(), big = dice < HEM.stone + HEM.log;
+    const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll(), big = sided[o] !== 3 && dice < HEM.stone + HEM.log;
     // (a log lies along the line, so only where that runs straight)
     const straight = [-2, -1, 1, 2].every((q) => { const m = k + q * b + q * a * row; return walk[m] && !walk[m + a + b * row] && level[m] === level[k]; });
     const off = big && (dice < HEM.stone || straight) ? HEM.big : HEM.in, x = X(k) + a * off + jx, y = Y(k) + b * off + jy;
-    const [piece, r, bearing] = dice < HEM.stone ? ['dress.dry-boulder', 2, roll() * 360]
+    const [piece, r, bearing] = big && dice < HEM.stone ? ['dress.dry-boulder', 2, roll() * 360]
       : big && straight ? ['dress.mossy-log', 3.6, (b ? 180 : 90) + (roll() - 0.5) * 24]
         : [`setpiece.bush-${BRUSH[Math.floor((wave(x, y) + 2) * 0.74) % 3][Math.floor(roll() * 3)]}`, HEM.step / 2, roll() * 360];
     // (thinned out here and there, so it stands in clumps)

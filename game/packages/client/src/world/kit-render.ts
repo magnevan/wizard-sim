@@ -1672,7 +1672,7 @@ function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork 
  * On the pass it is a wall of crags instead (kit-rocks.ts cragWall).
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false, out = cliffOut(inset)): THREE.Group | null {
-  const own = passRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, stop);
+  const own = passRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop);
   if (own && wall) {
     const m = new THREE.Mesh(wall, gully ? inGully(own, yOf(h), yOf(low)) : own), one = new THREE.Group();
     m.receiveShadow = true; m.castShadow = !gully;
@@ -3066,7 +3066,7 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     const turf = floorMat('meadow');
     meshes.push(...bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own));   // (short straw turf doesn't hang)
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
-    if (own) for (const { ledge, broken } of outcrops(runs, BEDS, ramps)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
+    if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
     return { meshes, tufts: bankTufts(runs, softNoise) };
   }
   meshes.push(...scarpMeshes(runs, rock, softNoise));

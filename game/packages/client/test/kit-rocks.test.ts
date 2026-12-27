@@ -20,12 +20,12 @@ const tops = (g: THREE.BufferGeometry, from: number, to: number) => {
 
 describe('the pass\'s cliffs of crags', () => {
   it('closes a straight and a bend without a gap', () => {
-    const g = cragWall([[0, 0], [14, 0], [20, 8]], 5, 0, false)!;
+    const g = cragWall([[0, 0], [14, 0], [20, 8]], 5, 0, false, 2.4)!;
     for (const y of tops(g, 0, 14)) expect(y).toBeGreaterThan(2);
   });
   it('covers a short face, a tall one and one that stops at both ends', () => {
     for (const [long, h] of [[1, 5], [30, 20], [6, 3]]) {
-      const g = cragWall([[0, 0], [long, 0]], h, 0, true, [true, true])!;
+      const g = cragWall([[0, 0], [long, 0]], h, 0, true, 1.2, [true, true])!;
       g.computeBoundingBox();
       expect(g.boundingBox!.max.y).toBeGreaterThan(h * 0.9);
       expect(g.boundingBox!.min.y).toBeLessThan(0);

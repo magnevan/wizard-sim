@@ -33,6 +33,7 @@ import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { woodTree } from './wood-trees';
+import { wildPlants } from './wild-plants';
 import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
@@ -333,6 +334,14 @@ export async function loadKitArt(): Promise<void> {
   // (side by side, not the textures after the models; the greys last: one with no file of its own is made from its original)
   came = coming = 0;
   await Promise.all([loadModels(), loadTextures().then(loadGreys)]);
+  onSheet();
+}
+/** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
+let findsMat: THREE.MeshStandardMaterial | null = null;
+function onSheet() {
+  if (!RAW.finds) return;
+  findsMat ??= new THREE.MeshStandardMaterial({ name: 'finds', map: RAW.finds, roughness: 0.9, metalness: 0 });
+  for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'finds') m.material = findsMat!; });
 }
 /**
  * A low cliff face is the same rock run scaled down, so its 30,000 triangles stand far closer together than anybody sees:
@@ -395,7 +404,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -433,7 +442,7 @@ const NATURAL: Record<string, Nature> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
-  const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls);
+  const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls).filter(([p]) => !p.endsWith('/wild-plants.png'));   // (wild-plants.ts loads its own)
   coming += texs.length;
   await Promise.all(texs.map(([p, url]) => {
     const name = p.split('/').pop()!.replace('.png', ''), packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${name}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${name}.ktx2`];
@@ -3035,7 +3044,7 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
   const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock);
   if (!rock) {
-    const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH());
+    const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; });
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
     return { meshes, tufts: [...bankTufts(runs, softNoise), ...rampTufts(ramps, softNoise)] };
   }
@@ -3332,6 +3341,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   for (const m of low.meshes) root.add(tag(m, 'ground'));
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
+  const wild = wildPlants(); if (wild) root.add(wild);
   yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

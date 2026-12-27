@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brush } from './hem.mjs';
 import { lay } from './places.mjs';
+import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES, ROADS, deal } from './roads.mjs';
@@ -356,6 +357,9 @@ for (let q = 0; q < 900 && clumps < 26; q++) {
   for (let k = 0, m = 2 + Math.floor(rnd() * 3); k < m; k++) { const u = (k / m) * Math.PI * 2 + rnd(), d = k ? 3.6 + rnd() * 2 : 0; if (put(rnd() < 0.55 ? 'setpiece.tree-pine' : rnd() < 0.6 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', c[0] + Math.cos(u) * d, c[1] + Math.sin(u) * d, 1.6, { level: 3.6 })) got++; }
   if (got) clumps++;
 }
+// (the kept roads, those in git, stay as they were made)
+if (!known) strewFinds({ fight: (x, y) => spots.some((s) => s.id !== 'town' && s !== hub && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: (x, y, r) => taken.filter((t) => dist(t, [x, y]) < r + t[2]), take: (t) => taken.push(t), even, kindAt, wet: () => false, roadNear, roads: [road], halfOf, plan, land: dressed?.name,
+  hides: (x, y) => [...spots, ...glades].some((s) => dist([s.x, s.y], [x, y]) < s.r + 3 || (y > s.y && y - s.y < s.r + VEIL + 4 && Math.abs(x - s.x) < s.r + 2)), trackNear: (x, y) => Math.min(1e9, ...track.map((p) => dist(p, [x, y]))) });
 for (const t of terraces.filter((q) => q.id.startsWith('t-deepwood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the old wood', terrace: t.id, pieces: ['setpiece.tree-tall', 'setpiece.tree-tall', 'setpiece.tree-tall', 'setpiece.tree-birch'], spacing: 6.4, margin: 0.6, seed: 7 });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 5.4, margin: 1.4, seed: 5 });
 objects.push(...flights);

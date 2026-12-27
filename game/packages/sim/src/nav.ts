@@ -539,3 +539,11 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
   if (aim < 0) aim = c;
   return towards(w, i, centreX(w, toGrid(aim)), centreY(w, toGrid(aim))) ?? straight;
 }
+
+/** Unit direction for body `i` to walk toward (tx, ty) round the room's rock with nobody's field to go by, and whether it is detouring (wayRound). */
+export function steerRound(w: World, i: number, tx: number, ty: number): [number, number, boolean] {
+  const dx = tx - w.bodies.x[i], dy = ty - w.bodies.y[i], d = len(dx, dy);
+  if (d < 1e-6) return [0, 0, false];
+  const spot = wayRound(w, i, tx, ty);
+  return (spot && towards(w, i, spot[0], spot[1])) || [dx / d, dy / d, false];
+}

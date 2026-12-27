@@ -122,5 +122,7 @@ export * from './lines';
 export * from './talk';
 export * from './speakers';
 export * from './teaching';
-export { FOLK_DOES, HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf, type FolkLine } from './villagers';
+export { FOLK_DOES, type FolkLine } from './folk';
+export { HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf } from './villagers';
+export { BYSTANDERS, CROWDS, CROWD_PHASE, crowdThings, isCrowded, type CrowdThing } from './bystanders';
 export { TOWNSFOLK } from './townsfolk';

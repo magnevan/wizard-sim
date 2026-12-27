@@ -90,7 +90,7 @@ const CONTROLS: [string, string][] = [
   ['F7', 'Frame profiler (where the time goes)'],
   ...(import.meta.env.DEV ? [
     ['F8', 'Report a problem'],
-    ['F9', 'Pins: note what you see here, for Claude (dev server)'],
+    ['F9', 'Pins: note what you see here, for Claude (dev server); a report on generated lands'],
     ['F10', 'Game master, on a trip (dev server)'],
   ] satisfies [string, string][] : [['F9 or F8', 'Report a problem']] satisfies [string, string][]),
   ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],

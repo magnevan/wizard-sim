@@ -207,7 +207,7 @@ export class InspectSlot {
 }
 
 /**
- * F8 (`keys`; or the Esc menu's "Report a problem"): the report box (report.ts), loaded the first time it opens. Its keys are
+ * F8 (and F9 where there are no pins: `opens`; or the Esc menu's "Report a problem"): the report box (report.ts), loaded the first time it opens. Its keys are
  * caught here, in the capture phase on window and registered before the menu's: while the box is open (or loading)
  * no game key or menu key sees a press (typing still reaches the field, which is the press's default action).
  * While it loads there is no field yet, so the slot keeps what is typed and the box opens holding it.
@@ -219,10 +219,11 @@ export class ReportSlot {
   private pending = false;
   /** What was typed since then. */
   private typed = '';
-  constructor(host: ReportHost, keys: readonly string[]) {
+  /** `opens`: is this key (its code) the box's just now? */
+  constructor(host: ReportHost, opens: (code: string) => boolean) {
     this.lazy = new Lazy(async () => new (await import('./report')).ReportBox(host));
     addEventListener('keydown', (e) => {
-      if (keys.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
+      if (opens(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.toggle(); return; }
       if (!this.open) return;
       e.stopImmediatePropagation();
       if (this.lazy.real) { this.lazy.real.key(e); return; }

@@ -250,6 +250,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 - 2026-12-27 · [The dark town's people and its lamps tell you what to do](design/2026-12-27-the-dark-town-tells-you.md)
 - 2026-12-27 · [Villagers who live where you find them](design/2026-12-27-villagers-who-live-there.md)
+- 2026-12-26 · [Generated land can be chalk hills or a mountain pass, not only wood](design/2026-12-26-chalk-hills-and-mountain-pass.md)
 - 2026-12-26 · [You walk out of one land into the next](design/2026-12-26-one-land-into-the-next.md)
 - 2026-12-26 · [A wide land to wander in, besides the roads](design/2026-12-26-wide-lands.md)
 - 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)
@@ -657,6 +658,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Client and UI
 
+- 2026-12-27 · [The live game master reads and sets the Tune panel's numbers](code/2026-12-27-game-master-turns-knobs.md)
 - 2026-12-26 · [The map of a generated land is drawn in the game, from the land](code/2026-12-26-a-land-draws-its-own-map.md)
 - 2026-12-26 · [Playing with a friend starts two copies, and the invite link points at the friend's](code/2026-12-26-play-with-a-friend.md)
 - 2026-12-26 · [A failed load reloads the page once, then asks the player](code/2026-12-26-reload-on-failed-load.md)
@@ -685,6 +687,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)
 - 2026-12-26 · [The goblins with jobs go into the game straight from their finished files](code/2026-12-26-goblins-exported-as-made.md)
+- 2026-12-26 · [A kind of land is a name in the scene, read in four places](code/2026-12-26-kinds-of-land.md)
 - 2026-12-26 · [The weather's work on a land is baked to a file, and only drawn](code/2026-12-26-land-that-settles.md)
 - 2026-12-26 · [A road nobody has walked is dealt when the game is published](code/2026-12-26-lands-dealt-at-publish.md)
 - 2026-12-26 · [Library blows are put right by a script, and the check judges a blade by its own plane](code/2026-12-26-library-blows-put-right.md)

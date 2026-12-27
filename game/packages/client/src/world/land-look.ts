@@ -56,22 +56,22 @@ export const LAND_GLSL = /* glsl */ `
 // the mountain's ground: bare earth, and fields of winter turf on it, longer along the wind, their edges frayed; a few stones lie along an edge
 vec3 passGround(vec2 p) {
   vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
-  float f = lwN(w * vec2(0.045, 0.085) + 71.0) * 0.62 + lwN(w * vec2(0.15, 0.30) + 11.0) * 0.38 + (lwN(p * 0.9 + 3.0) - 0.5) * 0.10 + (lwN(p * vec2(3.1, 4.7)) - 0.5) * 0.09;
-  float t = smoothstep(0.475, 0.505, f);
+  float f = lwN(w * vec2(0.045, 0.085) + 71.0) * 0.62 + lwN(w * vec2(0.15, 0.30) + 11.0) * 0.38 + (lwN(p * 0.9 + 3.0) - 0.5) * 0.10 + (lwN(p * vec2(3.1, 4.7)) - 0.5) * 0.07;
+  float t = smoothstep(0.485, 0.53, f);
   vec3 c = vec3(0.0);
   if (t < 0.99) {
-    c = landT(0.0, p, 9.0) * vec3(0.80, 0.74, 0.68) * (0.86 + 0.28 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.32 * smoothstep(0.435, 0.48, f));
-    vec3 bg = grStones(p, 0.9, 0.42 * smoothstep(0.40, 0.47, f) * smoothstep(0.45, 0.7, lwN(p * 0.27 + 61.0)), 0.24, 83.0, 0.6);
+    c = landT(0.0, p, 9.0) * vec3(1.05, 0.95, 0.84) * (0.86 + 0.28 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.14 * smoothstep(0.44, 0.50, f));
+    vec3 bg = grStones(p, 0.9, 0.42 * smoothstep(0.42, 0.49, f) * smoothstep(0.45, 0.7, lwN(p * 0.27 + 61.0)), 0.24, 83.0, 0.6);
     c = mix(c * bg.x, vec3(0.34, 0.32, 0.32) * bg.z, bg.y);
   }
   // (straw on the swells, olive in the hollows and along the edge)
-  if (t > 0.01) c = mix(c, landT(2.0, p, 8.5) * mix(vec3(0.62, 0.68, 0.60), vec3(1.36, 1.12, 0.94), smoothstep(0.35, 0.68, lwN(w * vec2(0.10, 0.26) + 29.0) * 0.7 + lwN(w * vec2(0.4, 1.1) + 7.0) * 0.3)) * mix(0.72, 1.0, smoothstep(0.49, 0.55, f)), t);
+  if (t > 0.01) c = mix(c, landT(2.0, p, 8.5) * mix(vec3(0.68, 0.67, 0.60), vec3(1.27, 1.04, 0.96), smoothstep(0.35, 0.68, lwN(w * vec2(0.10, 0.26) + 29.0) * 0.7 + lwN(w * vec2(0.4, 1.1) + 7.0) * 0.3)) * mix(0.86, 1.0, smoothstep(0.50, 0.57, f)), t);
   return c;
 }
 // bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
 vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
   if (grLand < 0.5) return e;
-  if (grLand > 1.5) return landT(0.0, p, 9.0) * mix(vec3(0.80, 0.74, 0.68), vec3(1.02, 0.93, 0.84), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
+  if (grLand > 1.5) return landT(0.0, p, 9.0) * mix(vec3(1.05, 0.95, 0.84), vec3(1.55, 1.36, 1.12), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
   // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
   vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
   return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
@@ -80,7 +80,7 @@ vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   if (grLand < 0.5) return c;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  if (grLand > 1.5) c = mix(c, l * vec3(1.45, 1.12, 0.58), smoothstep(-0.05, 0.0, c.g - c.r));   // (the tufts on a way and beside it are dry too)
+  if (grLand > 1.5) c = mix(c, l * vec3(1.18, 0.95, 0.55), smoothstep(-0.05, 0.0, c.g - c.r));   // (the tufts on a way and beside it are dry too)
   if (bare > 0.995 && (grLand < 1.5 || lg < 0.3)) return c;
   #ifdef GR_CARD
   // (a blade takes one colour: on the pass dry, in the shelter of a stone; on chalk the turf's)
@@ -151,7 +151,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
 interface Standing { sd: (x: number, y: number) => number; r: number; tall: number; x: number; y: number }
 /** The way the wind blows in every land (along the combed grass and the snow's tongues). */
 const WIND = [0.93, 0.37];
-/** On the pass snow has drifted against whatever stands there: a lap of it round the foot, and a tail that runs out behind it, away from the wind, and thins to nothing. None where people walk. */
+/** On the pass snow has drifted against whatever stands there: a lap of it round the foot, and a tail that runs out behind it, away from the wind, and thins to nothing. None where people walk, nor well inside its outline (under a shelter's cloth). */
 export function landDrifts({ nx, ny, x0, y0, cell, lawn, patch, long, dWear, noise }: Cells, things: Standing[]): void {
   if (LAND_U.grLand.value !== 2) return;
   for (const s of things) {
@@ -163,7 +163,7 @@ export function landDrifts({ nx, ny, x0, y0, cell, lawn, patch, long, dWear, noi
       const a = (x - s.x) * WIND[0] + (y - s.y) * WIND[1], c = (y - s.y) * WIND[0] - (x - s.x) * WIND[1], rag = (noise(x * 0.9 + 8, y * 0.9) - 0.5) * 0.7;
       // (out: how far of its way the snow has come to an end here, along the tail or round the foot)
       const lee = a > 0 ? Math.max(a / (s.r + tail), Math.abs(c) / (s.r * 0.95 * (1 - 0.8 * Math.min(1, a / (s.r + tail)) ** 2))) : 2, lap = Math.max(0, s.sd(x, y)) / (a > 0 ? 1.1 : 0.45);
-      const here = Math.min(1, Math.max(0, (1 - Math.min(lee, lap) + rag * 0.6) * 2.6)) * Math.min(1, (dWear[q] - 1.2) / 1.2);
+      const here = Math.min(1, Math.max(0, (1 - Math.min(lee, lap) + rag) * 2.6)) * Math.min(1, Math.max(0, 1.4 + s.sd(x, y) / 0.5)) * Math.min(1, (dWear[q] - 1.2) / 1.2);
       if (here > long[q]) long[q] = here;
       patch[q] *= 1 - here;
     }
@@ -199,7 +199,7 @@ vec3 landStone(float l) {
   vec3 w = pow(abs(normalize(vTpNrm)), vec3(4.0)), q = vTpPos * landRockS; w /= w.x + w.y + w.z;
   vec3 c = texture2D(landRockMap, q.zy).rgb * w.x + texture2D(landRockMap, q.xz).rgb * w.y + texture2D(landRockMap, q.xy).rgb * w.z;
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, high ? 0.7 : 0.45);
-  return high ? c * mix(1.35, 1.9, smoothstep(0.03, 0.36, l)) * mix(0.85, 1.3, smoothstep(0.1, 0.9, normalize(vTpNrm).y)) * vec3(1.0, 0.98, 1.02) : c * mix(0.42, 0.86, smoothstep(0.06, 0.34, l));
+  return high ? c * mix(2.0, 2.4, smoothstep(0.03, 0.36, l)) * mix(0.85, 1.3, smoothstep(0.1, 0.9, normalize(vTpNrm).y)) * vec3(1.0, 0.98, 1.02) : c * mix(0.42, 0.86, smoothstep(0.06, 0.34, l));
 }`;
 /** A bank's earth in the land's own: the rock tile's light and dark in it, and stones set in it. */
 const LAND_SOIL = `

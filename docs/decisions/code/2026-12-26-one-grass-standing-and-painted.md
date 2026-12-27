@@ -1,0 +1,22 @@
+---
+status: accepted
+date: 2026-12-26
+topic: 3D view
+---
+# Open country's painted and standing grass share one tuft, and a card's colour is worked out at its corners
+
+**Context.** The [design record](../design/2026-12-26-painted-grass-like-standing-grass.md) wants no edge between them, for no more than today's grass costs. The edge came from two things: thin soft blades painted beside crisp wide ones, and the sun's gold that only the lawn got (`CL_LAWN`).
+
+**Decision** (`world/kit-ground.ts`, only where `grCountry` is on, unless said).
+- `grFans` lays the standing tufts' own sheet on the ground, foreshortened as the camera sees a card, instead of the three `grBomb` layers. It runs when a tile of the [ground cache](2026-12-03-ground-cache.md) is baked, so it costs a frame nothing afterwards.
+- `tfK` shades a tuft in both, `tfTall` (shader) and `tallAt` (placing) give the same height at a spot, and `CL_LAWN_CARD` gives cards the lawn's gold.
+- Cards are placed by distance to bare earth (`fromBare`), not over the lawn. A card's foot fades to the painted lawn behind it.
+- For every land: the colour at a card's root is read in the vertex stage (`vMgG`), as [its light already was](2026-12-18-light-per-leaf-card.md). It is one value a tuft, and was worked out at every pixel.
+
+**Numbers.** Tufts within about 20 u of two road spots: 441 against 480 before, and 222 against 216. Over the whole land 61,689 against 56,253, and 56,029 against 49,089. `fromBare` takes about 65 ms at load for 3.8 million cells on one cloud core. Frame times on the laptop: see the pull request.
+
+**Traps.**
+- A tuft on trodden earth mustn't take the earth's colour: `mgLawn` reads the lawn a pace in from it. The dark tufts along the road in the trial came from that.
+- Clouds drift between two stills and change a spot by up to a third. `?still=1` holds them.
+
+**Rejected.** Copying the ground's picture onto the cards alone (as Unreal's virtual textures do): the game already did, and the edge was in the shape of the blades.

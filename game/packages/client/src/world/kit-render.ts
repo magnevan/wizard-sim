@@ -569,7 +569,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     if (natural) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (tpNature == 4 && vTpNrm.y > 0.9) normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     // so is open country's meadow: on a track's slope the low sun made its slab a pale oblong with hard edges
     // (on a settled land it leans as its own rise and fall does, never so far that the low sun misses it: that read as a pit)
-    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) { vec2 st = 3.6 * grSettledAt(vTpPos.xz).xy; st /= 1.0 + 2.0 * length(st); st -= 4.4 * vTpNrm.xz / vTpNrm.y; normal = normalize((viewMatrix * vec4(-st.x, 1.0, -st.y, 0.0)).xyz); }');
+    if (vary) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (grCountry > 0.5 && vTpNrm.y > 0.9) { vec2 st = 3.6 * grSettledAt(vTpPos.xz).xy; st /= 1.0 + 2.0 * length(st); normal = normalize((viewMatrix * vec4(-st.x, 1.0, -st.y, 0.0)).xyz); }');
     // a laid stone's bevel, lit by the scene's own light
     if (stone >= 0) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (stLaid > 0.5) normal = normalize((viewMatrix * vec4(stNrm, 0.0)).xyz);');
   };
@@ -821,7 +821,7 @@ const spinQ = new THREE.Quaternion();
 export function spinKit(t: number) {
   TP_TIME.value = t;   // and flowing textures (water) drift
   flowInlays(t);       // and the fields in an inlay's channels
-  if (optOn('still')) t = 30;   // (TRIAL: the clouds held, so two stills compare)
+  if (optOn('still')) t = 30;
   advanceWeather(t); FOLIAGE_TIME.value = WIND_TIME.value;   // and the wind in the plants, and the clouds (weather.ts)
   stepGlyphs(t);            // and the glyph paths' pulse and brightness
   stepOvergrowth(t);        // and overgrowth being cut back (or growing again)

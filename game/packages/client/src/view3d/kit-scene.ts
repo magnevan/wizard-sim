@@ -17,14 +17,13 @@ import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
-import { layOnRelief, reliefAt } from '../world/relief';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
 import { LAMP_COLOR } from '../world/mood';
-import { opt, optNum, optOn } from '../dev-options';
+import { opt, optOn } from '../dev-options';
 import { KIT_URLS, kitArt } from './kit-assets';
 import { INFIRMARY_LAMPS, roadHalo, roadLamp } from '../world/kit-lights';
 import type { BatteryWell } from '../world/battery-well';
@@ -207,7 +206,6 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp), says(told));
-    layOnRelief(kit, data.instances, optNum('relief'), data.size);
     told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);
     this.ready = false;
@@ -295,10 +293,6 @@ export class KitScene {
    * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
-    const lift = reliefAt(x, z), level = this.levelAt(x, z);
-    return level + lift;
-  }
-  private levelAt(x: number, z: number): number {
     const X = Math.round(x * 4) / 4, Z = Math.round(z * 4) / 4;
     const g = this.floorGrid, floor = g ? heightIn(g, X, Z) : NaN;
     let near: THREE.Object3D[] | null = null;

@@ -1,0 +1,58 @@
+/** What everybody who lives on a road shares (villagers.ts, townsfolk.ts, bystanders.ts): what they can be doing, a line, where to turn, and what they know of the land. */
+import { turnToward } from './enemies';
+import { angleDiff, len } from './geom';
+import type { ItemId } from './pack';
+import type { MarkerDef, RoomDef } from './room';
+import { STOPS } from './trip-stops';
+import type { Town } from './townsfolk';
+import { atan2Turns } from './trig';
+import { alive, KIND, MAX_SEATS, type World } from './world';
+
+/** What one of them is doing. `out` and `in`: in the doorway, on the way through it. `rises`: up again from crouching; `frees`: up from sitting tied. */
+export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11, tied: 12, rises: 13, waves: 14, frees: 15 } as const;
+export type Pt = readonly [number, number];
+/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said. `{way}` is where the place they speak of lies. */
+export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[] }
+/** What the road (trip.ts) tells of itself: how a stop stands, who hasn't noticed anybody, where a stop is, and the tag its people carry. */
+export interface Road {
+  /** Beaten; fought at all (a game master can pass one by); somebody there now, busy or fighting. */
+  readonly won: (w: World, k: number) => boolean; readonly met: (w: World, k: number) => boolean; readonly laid: (w: World, k: number) => boolean;
+  readonly lurks: (w: World, i: number) => boolean; readonly middle: (w: World, k: number) => { readonly x: number; readonly y: number } | undefined;
+  readonly tag: number;
+  readonly town: Town;
+}
+/** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
+export let last: { def: RoomDef; all: Record<string, MarkerDef> } | undefined;
+export function marker(w: World, id: string): MarkerDef | undefined {
+  if (last?.def !== w.def) last = { def: w.def, all: Object.fromEntries([...w.def.markers].reverse().map((m) => [m.id, m])) };
+  return last.all[id];
+}
+/** Something a villager says now, for a screen: who, the words, and their body, or where a voice from behind the door comes from. */
+export interface FolkLine { key: string; who: string; text: string; body: number; at: Pt }
+/** The nearest wizard on their feet to (x, y): the seat, or -1, and u to them. */
+export const nearest = (w: World, x: number, y: number): [number, number] => {
+  let by = -1, d = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && alive(w, s)) { const e = len(w.bodies.x[s] - x, w.bodies.y[s] - y); if (e < d) { d = e; by = s; } }
+  return [by, d];
+};
+/** Turned so that the arm they point with, out to their right, is towards (x, y). An arm straight at the camera (due south) can't be seen: it goes this much to a side of it, turns. */
+export const ASIDE = 0.09;
+export const pointTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy < 1e-6) return; const off = angleDiff(atan2Turns(dy, dx), 0.25); turnToward(w, i, Math.abs(off) < ASIDE ? (off > -ASIDE / 2 ? ASIDE : -ASIDE) : off, 0.75); };
+export const faceTo = (w: World, i: number, x: number, y: number): void => { const b = w.bodies, dx = x - b.x[i], dy = y - b.y[i]; if (dx * dx + dy * dy > 1e-6) turnToward(w, i, atan2Turns(dy, dx), 0.75); };
+
+/** The first of these stops that is still to be beaten, of the one people live at (`own`), + 1; -1 when the first of them has been beaten; else the nearest other that waits; 0 none. */
+export function trouble(w: World, own: number, tells: readonly { readonly stop: string }[], road: Road): number {
+  const left = (k: number): boolean => k >= 0 && k !== own && !!road.middle(w, k) && !road.won(w, k), id = (stop: string): number => STOPS.findIndex((s) => s.id === stop);
+  for (const t of tells) if (left(id(t.stop))) return id(t.stop) + 1;
+  if (road.middle(w, id(tells[0].stop))) return -1; // (it is there, and beaten)
+  const m = road.middle(w, own)!;
+  let best = 0, d = Infinity;
+  for (let k = 0; k < STOPS.length; k++) if (left(k)) { const q = road.middle(w, k)!, e = len(q.x - m.x, q.y - m.y); if (e < d) { d = e; best = k + 1; } }
+  return best;
+}
+export const WAYS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'] as const;
+/** Which way stop `to` lies from the marker `from`, in a word. */
+export function wayTo(w: World, from: string, to: { readonly at: string } | undefined): string {
+  const m = marker(w, from), q = to && marker(w, to.at);
+  return m && q ? WAYS[Math.round(((atan2Turns(q.y - m.y, q.x - m.x) + 1) % 1) * 8) % 8] : '';
+}

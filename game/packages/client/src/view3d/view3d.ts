@@ -56,7 +56,7 @@ import { QuarryView } from './quarry';
 import { FloesView, floeBodyFx } from './harbor-floes';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
-import { VillagerDoors, VillagerGift, villagerBodyFx } from './villagers';
+import { VillagerDoors, VillagerGift, VillagerThings, villagerBodyFx } from './villagers';
 import { quayBodyFx } from './quay-goblins';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
@@ -211,6 +211,7 @@ export class View3D implements GameView {
   private nightCamp: NightCampView | null = null;
   private villagerDoors: VillagerDoors | null = null;
   private villagerGift: VillagerGift | null = null;
+  private villagerThings: VillagerThings | null = null;
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
   private shades: ShadesView | null = null;
@@ -1010,6 +1011,7 @@ export class View3D implements GameView {
       if (w.night) (this.nightCamp ??= new NightCampView(this.scene)).draw(w, (w.clock[0] + alpha) / 60, dt, (s) => this.isLocal(s), ground); else this.nightCamp?.hide();
       if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground); else this.villagerDoors?.hide();
       if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
+      if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
       if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (w.trip || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();

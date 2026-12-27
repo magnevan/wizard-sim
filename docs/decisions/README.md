@@ -257,6 +257,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-27 · [On a wide land the day goes by the ground covered](design/2026-12-27-a-wide-lands-day.md)
 - 2026-12-27 · [The dark town's people and its lamps tell you what to do](design/2026-12-27-the-dark-town-tells-you.md)
 - 2026-12-27 · [Villagers who live where you find them](design/2026-12-27-villagers-who-live-there.md)
 - 2026-12-26 · [Generated land can be chalk hills or a mountain pass, not only wood](design/2026-12-26-chalk-hills-and-mountain-pass.md)
@@ -461,6 +462,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### 3D view
 
+- 2026-12-27 · [Generated land shows where the way ends, and a new land that doesn't is thrown away](code/2026-12-27-where-the-way-ends.md)
 - 2026-12-26 · [Fire's gas stops working where there can be no flame](code/2026-12-26-fire-skips-empty-gas.md)
 - 2026-12-26 · [The flames read their noise from a texture](code/2026-12-26-flame-noise-from-a-texture.md)
 - 2026-12-26 · [Every spray is drawn by the fluid, and its boxes share their working grids](code/2026-12-26-fluid-by-default.md)

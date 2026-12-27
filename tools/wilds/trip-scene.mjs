@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brush } from './hem.mjs';
 import { lay } from './places.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
@@ -205,7 +206,7 @@ for (let k = 0; k < N; k++) {
   if (inWood(roadI[k]) && kind[k] === 'G' && gladeD(X(k), Y(k)) > 2) { kind[k] = roadD[k] < 3.7 ? 'S' : 'W'; continue; }
   if (roadD[k] < 2.7 || (dist([hub.x, hub.y], p) < hub.r - 2 && lanes.some((l) => l.some((q) => dist(q, p) < 2.3)))) kind[k] = 'R';
 }
-const flights = [];
+const flights = [], sided = new Uint8Array(N);   // (and the closed ground beside a ramp: 1 where its own side shows, 2 at its low end)
 [...ramps, ...(slope ? [slope] : [])].forEach((r, n) => {
   // the flight's head: the upper side is flat ground, the ramp lies on the lower
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2);
@@ -220,7 +221,7 @@ const flights = [];
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)
-    if (u > 0 && u <= LEN + 1) kind[k] = v <= 4.9 ? 'R' : 'B'; else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : 2.9) ? 'R' : 'G';
+    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9 && v <= 7) sided[k] = u < LEN * 0.6 ? 1 : 2; } else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : 2.9) ? 'R' : 'G';
     walk[k] = 'RG'.includes(kind[k]) ? 1 : 0;
   }
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
@@ -358,6 +359,8 @@ for (let q = 0; q < 900 && clumps < 26; q++) {
 for (const t of terraces.filter((q) => q.id.startsWith('t-deepwood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the old wood', terrace: t.id, pieces: ['setpiece.tree-tall', 'setpiece.tree-tall', 'setpiece.tree-tall', 'setpiece.tree-birch'], spacing: 6.4, margin: 0.6, seed: 7 });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 5.4, margin: 1.4, seed: 5 });
 objects.push(...flights);
+const wave = (x, y) => Math.sin(x * 0.043 + 1.3 * Math.sin(y * 0.031)) + Math.sin(y * 0.051 + 1.7 * Math.sin(x * 0.027 + 1));
+brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects);
 {
   const line = (id, pts, w, name) => objects.push({ id, kind: 'wear', name, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   let n = 0;

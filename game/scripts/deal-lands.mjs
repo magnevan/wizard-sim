@@ -8,6 +8,7 @@
  * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
  * A wide land (tools/wilds/region-scene.mjs) takes about 80 s. Its seed is picked first, since only about one land in four has a good piece (GOOD), and
  * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to.
+ * Any land is also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
  * why: code/2026-12-26-lands-dealt-at-publish
  */
 import { spawn } from 'node:child_process';
@@ -19,6 +20,7 @@ import { pieces } from '../../tools/wilds/region.mjs';
 import { STORIES } from '../../tools/wilds/roads.mjs';
 import { land } from '../../tools/wilds/route.mjs';
 import { pack, settle } from '../../tools/wilds/settle.mjs';
+import { lookFaults } from './land-looks.mjs';
 import { sceneRoom } from '../packages/content/src/scene-room.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GAME, '..'), OUT = join(GAME, 'packages/client/public/lands');
@@ -60,8 +62,9 @@ async function deal(id, story, sim) {
     if (errors.length) return { no: errors[0] };
     const tried = sim(room);
     if (tried.no) return tried;
+    const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = lookFaults({ room, kit })[0];
+    if (odd) return { no: odd };
     const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
-    const kit = JSON.parse(readFileSync(files.kit, 'utf8'));
     // (years of weather on it: 15 s, a wide one 40. A land plays without)
     try { writeFileSync(join(OUT, `${id}.bin`), pack(settle(kit, id))); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
     writeFileSync(join(OUT, `${id}.json`), JSON.stringify({ room, kit, ...(laidStones ? { stones: { mats: laidStones.mats, stones: laidStones.stones } } : {}) }));

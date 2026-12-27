@@ -36,9 +36,10 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   if (data.floors.some((f) => f.mat === 'basin')) textures.add('paving');
   for (const it of data.instances) {
     const [cls, kind] = it.p.split('.');
-    const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; channels?: { texture?: string } }) | undefined;
+    const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; atlas?: string; channels?: { texture?: string } }) | undefined;
     if (k?.class === 'inlay') { textures.add(k.channels?.texture ?? 'magic-flow'); textures.add('plaza'); }
     if (k?.texture) files.add(has(k.texture) ? k.texture : k.texture.replace(/^textures\/([^/]+)$/, 'textures/src/tex-$1'));   // a decal (or its stand-in picture) or a vine strip
+    if (k?.atlas) textures.add(k.atlas);                                                                                        // the sheet its colours are on (tools/kit/fit_finds.py)
     if (k?.sheet) files.add(k.sheet);                                                                                         // a grown vine's stamps
     if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel')) && !woodTree(it.p)) models.add(kind);   // (a wall's posts are drawn with its railing, world/kit-rail.ts; the woods' trees are grown)
     for (const part of Object.values(it.parts ?? {})) models.add(String(part));

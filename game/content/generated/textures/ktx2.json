@@ -147,5 +147,9 @@
   "land-pass": {
     "mode": "etc1s",
     "src": "a2ee97af5fdd99de14b2971b4217a15c21c3f7a2"
+  },
+  "finds": {
+    "mode": "etc1s",
+    "src": "8319427d995867971d54fcb0bb025c5f7d8f8d96"
   }
 }

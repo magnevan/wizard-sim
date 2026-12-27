@@ -1,9 +1,10 @@
-import { AI, ARCH, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, NIGHT_PHASE, SIT, T, type World } from '@wizard-sim/sim';
+import { AI, ARCH, HOUR, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, NIGHT_PHASE, SIT, T, type World } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { BANK } from '../src/audio/bank.gen';
 import { CampSounds } from '../src/audio/camp-sounds';
 import { CRY, Cries } from '../src/audio/cries';
 import { JobSounds } from '../src/audio/job-sounds';
+import { LAND, LandLife } from '../src/audio/land-life';
 import { buildGround, underfootAt } from '../src/world/kit-ground';
 import * as recipes from '../src/audio/recipes';
 import { seeded, type Listener } from '../src/audio/variation';
@@ -122,10 +123,38 @@ describe('steps by the ground', () => {
     expect([5, 14, 25, 35, 45, 90].map((x) => underfootAt(x, 5))).toEqual(['grass', 'dirt', 'leaves', 'stone', 'water', 'stone']);
     expect(underfootAt(5, 5, 1)).toBe('stone'); // (up on a flight of steps)
   });
-  it('fallen leaves lie under a tree in a meadow', () => {
+  it('fallen leaves lie under a tree in a meadow, and timber on a deck sounds of timber', () => {
     const square = (x0: number, x1: number): number[][][][] => [[[[x0, 0], [x1, 0], [x1, 40], [x0, 40], [x0, 0]]]];
-    buildGround([{ h: 0, mat: 'meadow', polys: square(0, 40) }] as never,
+    buildGround([{ h: 0, mat: 'meadow', polys: square(0, 40) }, { h: 0, mat: 'deck', polys: square(40, 50) }] as never,
       [{ p: 'setpiece.tree-oak', x: 10, y: 20, rot: 0 }] as never, () => ({ footprint: [1, 1], height: 8 }));
-    expect([[12, 20], [32, 20]].map(([x, z]) => underfootAt(x, z))).toEqual(['leaves', 'grass']);
+    expect([[12, 20], [32, 20], [45, 20]].map(([x, z]) => underfootAt(x, z))).toEqual(['leaves', 'grass', 'planks']);
+  });
+});
+
+describe('the quiet land', () => {
+  const heard = (w: World, secs: number, ground: 'grass' | 'leaves' | 'water', land = new LandLife(seeded(3))): string[] => {
+    const out: string[] = [];
+    for (let t = 0; t < T(secs); t++) for (const { make } of land.step(w, DT, 0, () => ground)) out.push(make().name.replace('land:', ''));
+    return out;
+  };
+  const at = (hour: number): World => Object.assign(world(), { day: { pos: Float64Array.of(hour, 1) }, night: undefined });
+  it('one thing at a time, seconds apart, never the same kind twice running', () => {
+    const out = heard(at(HOUR.gold), 600, 'leaves');
+    expect(out.length).toBeGreaterThan(600 / LAND.rest[1] - 1); expect(out.length).toBeLessThan(600 / LAND.rest[0]);
+    out.forEach((what, k) => { if (k) expect(what).not.toBe(out[k - 1]); });
+    expect(new Set(out)).toEqual(new Set(['songbird', 'leaves', 'woodpecker', 'pigeon', 'bough', 'jay']));
+  });
+  it('the night has its own, and nothing sings out on the water', () => {
+    expect(new Set(heard(at(HOUR.night), 600, 'grass'))).toEqual(new Set(['cricket', 'owl', 'leaves', 'fox']));
+    expect(heard(at(HOUR.dusk), 60, 'grass').some((what) => what === 'songbird')).toBe(false);
+    expect(heard(at(HOUR.gold), 60, 'water')).toEqual([]);
+  });
+  it('it is silent with an enemy near, and for a while after', () => {
+    const w = at(HOUR.gold), land = new LandLife(seeded(3));
+    put(w, A, ARCH.swarmer); w.bodies.x[A] = 8;
+    expect(heard(w, 60, 'grass', land)).toEqual([]);
+    w.bodies.hp[A] = 0;
+    expect(heard(w, LAND.after - 0.5, 'grass', land)).toEqual([]);
+    expect(heard(w, 30, 'grass', land).length).toBeGreaterThan(0);
   });
 });

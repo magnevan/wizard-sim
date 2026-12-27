@@ -328,6 +328,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Menus, UI and onboarding
 
+- 2026-12-27 · [F9 reports a problem, everywhere, and nothing else does](design/2026-12-27-one-way-to-report.md)
 - 2026-12-27 · [The view slides ahead when you walk down the screen](design/2026-12-27-the-view-slides-ahead-walking-down.md) · *proposed*
 - 2026-12-26 · [The HUD shows your buffs with their time, and a click ends any Binding](design/2026-12-26-buffs-and-bindings-on-the-hud.md)
 - 2026-12-26 · [A rune key is grey until you can spend it](design/2026-12-26-grey-rune-keys.md)
@@ -349,6 +350,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-27 · [Enemies who wait stroll and look about, by the clock](code/2026-12-27-waiting-is-not-standing-still.md)
 - 2026-12-26 · [The goblins with a job keep their state in columns bodies already have](code/2026-12-26-jobs-in-the-columns-there-are.md)
 - 2026-12-26 · [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)

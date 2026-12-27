@@ -109,6 +109,7 @@ export const OPTIONS = [
   { key: 'newcomers', group: 'Test runs', label: 'Hold newcomers until ready', kind: 'flag', defaultOn: true, help: 'People and props that join the scene in play are drawn once their shaders have compiled in the background (view3d/newcomers.ts). Off, each compiles as it is first drawn, to compare lag spikes (npm run walk:spikes). Applies at the next page load.' },
   { key: 'folk', group: 'View', label: 'Townsfolk', kind: 'flag', defaultOn: true, help: 'The 3D page: the scenery people (the infirmary\'s wounded, nurses, guard and groundskeeper; view3d/townsfolk.ts). Off to leave them out. Applies at the next room load.' },
   { key: 'kitnear', group: 'View', label: '3D kit: only near', kind: 'text', help: 'The 3D page: build only the kit pieces inside this box, sim u x0,y0,x1,y1 (the floors and the sim stay whole), so a big room loads and draws faster for stills of one part of it (scripts/walk-film.mjs --near). What stands outside the box is missing from the picture, its shadows too.' },
+  { key: 'still', group: 'Test runs', label: 'Hold the clouds and wind', kind: 'flag', help: 'The clouds and the wind stand at one moment, so two stills can be compared (their drift alone changes a spot by up to a third).' },
   { key: 'kitall', group: 'View', label: '3D kit: all art', kind: 'flag', help: 'The 3D page: load every kit model and texture at the first load (dev server only), not just what the room uses, to compare.', devOnly: true },
 
   // ---- Sound ----

@@ -28,7 +28,9 @@ import {
 } from './recipes';
 import type { Underfoot } from '../world/kit-ground';
 import { CampSounds } from './camp-sounds';
-import { LandLife } from './land-life';
+import { LandLife, type Country } from './land-life';
+import { LandWater } from './land-water';
+import { RoadLife, soundsWork } from './road-life';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
@@ -129,6 +131,7 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.beekeeper]: 'beekeeper',
+  [ARCH.shade]: 'shade',
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
@@ -251,6 +254,8 @@ export class SoundDirector {
   private jobs: JobSounds;
   private camp: CampSounds;
   private land: LandLife;
+  private water: LandWater;
+  private road: RoadLife;
   private weary = new Weary();
   private held: (Held | null)[] = new Array(MAX_SEATS).fill(null);
   private frames = 0;
@@ -275,7 +280,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.road = new RoadLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -293,7 +298,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.road.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -301,7 +306,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.road.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -520,7 +525,8 @@ export class SoundDirector {
       prev[i] = ai;
       if (b.kind[i] !== KIND.enemy || ai === was) continue;
       const kind = ENEMY_NAME[b.arch[i]];
-      if (!kind) continue;
+      // (at its work it is the work that is heard: road-life.ts)
+      if (!kind || soundsWork(w, i)) continue;
       const x = b.x[i], y = b.y[i], tier = this.threatens(w, i) ? TIER.you : TIER.back;
       if (ai === AI.windup) this.ask(tier === TIER.you ? 'warning' : 'attack', x, y, () => composeTelegraph(kind, r), 1, false, '', tier);
       else if ((ai === AI.cooldown && was === AI.windup) || ai === AI.dash) this.ask('attack', x, y, () => composeStrike(kind, r), 1, false, '', tier);
@@ -542,6 +548,8 @@ export class SoundDirector {
 
   /** What lies under a foot at (x, y), from the view: the sim only knows water. */
   underfoot: ((x: number, y: number) => Underfoot) | null = null;
+  /** Does (x, y) lie in a country with sounds of its own? From the view, like the ground. */
+  country: ((x: number, y: number) => Country | undefined) | null = null;
   /** What a wizard steps on: a puddle or low water by the sim, else the ground as it's drawn. */
   private floorAt(w: World, x: number, y: number): Underfoot {
     const c = cellAt(w, x, y);
@@ -582,7 +590,9 @@ export class SoundDirector {
   private watchPieces(w: World): void {
     for (const { x, y, make, group = 'piece' } of this.jobs.step(w)) this.ask(group, x, y, make, 1, false, 'job');
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
-    for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot)) this.ask('land', x, y, make, 1, false, '', TIER.back);
+    for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
+    for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back);
+    for (const { x, y, make, group = 'piece' } of this.road.step(w, 1 / 60, this.mine.indexOf(1))) this.ask(group, x, y, make, 1, false, 'road', group === 'piece' ? TIER.near : TIER.back);
     for (const { x, y, make, aimed, seat, gain = 1, over } of this.pieces.step(w, this.mine.indexOf(1))) {
       if (over) this.pending = this.pending.filter((q) => !(q.group === 'impact' || q.group === 'burst') || Math.hypot(q.x - x, q.y - y) > over);
       const yours = aimed !== undefined && this.isMine(aimed);
@@ -685,7 +695,7 @@ export class SoundDirector {
     if (bench) { const u = w.teach!.state[TS.t] / T(LESSON.burst), stage = Math.floor(u * 4); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x: bench.x, y: bench.y, gain: 0.5 + 0.5 * u }); }
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
-    for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
+    for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l), ...this.water.hums()]) add(h.id, h);
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

@@ -397,9 +397,22 @@ export const composeSnareSnap = (rand: Rand = Math.random): Plan => said('trap:s
 const LAND_SOUNDS = {
   songbird: ['land-songbird', 8, 0.08], insect: ['land-insect', 3, 0.08], woodpecker: ['land-woodpecker', 3, 0.13], pigeon: ['land-pigeon', 2, 0.05], jay: ['land-jay', 1, 0.07],
   bough: ['land-bough', 3, 0.07], leaves: ['land-leaves', 4, 0.08], owl: ['land-owl', 4, 0.04], cricket: ['land-cricket', 4, 0.05], fox: ['land-fox', 1, 0.05],
+  oldTrunk: ['oldwood-trunk', 5, 0.08], oldDrop: ['oldwood-drop', 6, 0.08], oldBird: ['oldwood-bird', 5, 0.06], oldSmall: ['oldwood-small', 4, 0.08],
 } as const satisfies Record<string, Takes>;
 export type LandSound = keyof typeof LAND_SOUNDS;
 export const composeLand = (what: LandSound, rand: Rand = Math.random): Plan => said(`land:${what}`, LAND_SOUNDS[what], rand);
+/** What people and goblins on the roads are at before they have seen you, one blow of it. */
+const WORK_SOUNDS = { axe: ['work-axe', 7, 0.3], dig: ['work-dig', 6, 0.3], pick: ['work-pick', 5, 0.3], door: ['work-door', 4, 0.3], club: ['work-club', 4, 0.3], jar: ['work-jar', 4, 0.3] } as const satisfies Record<string, Takes>;
+export type WorkSound = keyof typeof WORK_SOUNDS;
+export const composeWork = (what: WorkSound, rand: Rand = Math.random): Plan => said(`work:${what}`, WORK_SOUNDS[what], rand);
+export const composeLampCatch = (rand: Rand = Math.random): Plan => said('town:lamp', ['town-lamp-catch', 3, 0.28], rand);
+export const composeShadesCome = (rand: Rand = Math.random): Plan => said('shades:come', ['shade-come', 4, 0.31], rand);
+export const composeDeadRise = (rand: Rand = Math.random): Plan => said('dead:rise', ['dead-rise', 5, 0.35], rand);
+export const composeRelief = (rand: Rand = Math.random): Plan => said('folk:relief', ['folk-relief', 1, 0.26], rand);
+/** A lake's edge: a small wave on the stones, or something going in further out. */
+export const composeShore = (what: 'lap' | 'plop', rand: Rand = Math.random): Plan => said(`shore:${what}`, what === 'lap' ? ['shore-lap', 6, 0.15] : ['shore-plop', 4, 0.15], rand);
+/** A river running past, from anywhere in one of its two recordings. */
+export const composeBrook = (rand: Rand = Math.random): Plan => held('brook', [`brook-loop-${rand() < 0.5 ? 1 : 2}`, 0.12, 0.97 + 0.06 * rand(), rand()]);
 export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
 export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
 export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);

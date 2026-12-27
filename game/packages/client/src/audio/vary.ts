@@ -129,6 +129,13 @@ export const TAKES = {
   'sp-ice-beam-stop': [1.0, 0.89, 0.63],
   'sp-water-spray-start': [1.0, 0.86, 0.72],
   'sp-water-spray-stop': [1.0, 1.11, 0.86],
+  'dead-rise': [0.99, 0.9, 0.94, 0.91, 1.27],
+  'shade-come': [0.96, 1.16, 0.99, 0.9],
+  'shade-die': [1.08, 0.99, 0.93, 1.07, 0.94],
+  'shade-hit': [1.02, 0.93, 1.2, 0.86],
+  'shade-swing': [1.08, 0.81, 0.87, 1.24],
+  'shade-windup': [0.88, 0.93, 1.08, 1.05, 1.07],
+  'town-lamp-catch': [0.88, 1.08, 1.03],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

@@ -64,7 +64,7 @@ import { NightCampView } from './night-camp';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { WoodLight } from './wood-light';
-import { WoodMist } from './wood-mist';
+import { WoodMist, inOldWood } from './wood-mist';
 import { TorchbearersView, anyTorchbearer, torchbearerBodyFx } from './torchbearers';
 import { BoutView, GateShield, boutBodyFx, gateBodyFx, loadGate } from './bout';
 import { OldSoldierView } from './old-soldier';
@@ -272,6 +272,7 @@ export class View3D implements GameView {
   set sound(s: SoundDirector | null) {
     this.heard = s;
     if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.heightAt(X, Z)); };
+    if (s) s.country = (x, y) => (this.kit.ready && inOldWood(this.kit.data, sceneX(x), sceneZ(y)) ? 'old wood' : undefined);
   }
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;

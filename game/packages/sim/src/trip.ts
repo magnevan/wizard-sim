@@ -921,6 +921,9 @@ function post(w: World, i: number): Post | undefined {
 /** Where one who works keeps hitting what lies there. */
 const log = (w: World, i: number): [number, number] | undefined => (!isShade(w, i) && lurks(w, i) && does(w, i, WORKS) ? spot(w, i) : undefined);
 
+/** The stop at whose work body i is, for whoever wants to hear it: `cutters`, `diggers`; undefined for anybody else. */
+export const worksAt = (w: World, i: number): string | undefined => (w.trip && w.bodies.hp[i] > 0 && log(w, i) ? STOPS[w.trip.stop[i] - 1]?.id : undefined);
+
 /** Which way what they are at lies, from (x, y): the nearest of the room's markers `<stop>-at-<n>`, or undefined where a stop has none. */
 function workFrom(w: World, k: number, x: number, y: number): number | undefined {
   let best = Infinity, to: number | undefined;

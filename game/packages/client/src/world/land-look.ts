@@ -102,7 +102,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
 }
 `;
 
-/** Do this land's low steps show its rock, not a grassy bank? */
+/** Do this land's low steps show its rock, not a grassy bank? (Its painted rock, or where that hasn't loaded, a bare scarp.) */
 export const bareScarps = (): boolean => LAND_U.grLand.value > 0;
 /** How much the long grass round what stands on the ground shows, 0 to 1: on the pass it is snow, banked there only where the snow lies deep. */
 export const ringLong = (x: number, y: number): number => (LAND_U.grLand.value !== 2 ? 1 : Math.min(1, Math.max(0, (snowAt(x, y) - 0.35) * 5)));

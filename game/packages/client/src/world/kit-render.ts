@@ -1684,7 +1684,7 @@ function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork 
  * Copies of the cliff run along the line's fitted straights (the water on its right; kit-cliff.ts cliffCopies). The
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
- * On the pass it is a wall of crags instead (kit-rocks.ts cragWall).
+ * On the pass and the chalk hills it is a wall of crags instead (kit-rocks.ts cragWall).
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false, out = cliffOut(inset)): THREE.Group | null {
   const own = landRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop, landName() === 'chalk' ? CHALK.cliff : undefined);
@@ -1827,14 +1827,14 @@ function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   lawnRockMat ??= brokenRock(LAWN_ROCK);
   const own = landRock(), mat = own ?? lawnRockMat, turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   if (!mat) return null;
-  if (own && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (the pass's rock lies one way, however the piece was turned)
+  if (own && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (such a land's rock lies one way, however the piece was turned)
   const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
   for (let i = 0; i < n; i++) {
     // the big one a little off the middle, the rest along the long way on either side of it
     const side = i ? (i % 2 ? 1 : -1) * (0.3 + 0.12 * h(20 + i)) : (h(2) - 0.5) * 0.14, r = (i ? 0.24 + 0.16 * h(30 + i) : 0.52) * d;
     stones.push({ x: side * w, y: (h(10 + i) - 0.5) * d * (i ? 0.6 : 0.1), h: 0, r, seed: Math.floor(h(40 + i) * 997) });
   }
-  // (on the pass, beds that barely break the turf, or a small crag)
+  // (of painted rock, beds that barely break the turf, or a small crag)
   const made = own && (low ? rockGeometry(stones.slice(0, 2), 'ledge', yOf) : cragGeometry(hash2(it.x * 1.7, it.y), w, d, H))?.rotateY(-turn), g = made || screeGeometry(stones, yOf), top = stones[0].r;
   if (!made) { g.scale(1.15, (H / top) * (low ? 1.1 : 1), 1); g.computeVertexNormals(); }
   g.computeBoundingSphere();
@@ -3079,7 +3079,7 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
   };
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
-  const own = landRock();   // (the pass's steps are earth under turf, with painted rock breaking out of them, kit-rocks.ts; chalk's are bare)
+  const own = landRock();   // (earth under turf, with painted rock breaking out of it, kit-rocks.ts)
   const flanks = ramps.map((r) => ({ ...r, open: (RAMP_HUGS.get(r as unknown as Inst) ?? [null, null]).map((h) => (h?.kind === 'drop' ? h.d : null)) }));
   const rock = bareScarps() && !own ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock, rock ? [] : flanks);
   const meshes: THREE.Mesh[] = [];

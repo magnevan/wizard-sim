@@ -4,7 +4,7 @@ import { inLandRock, landName } from './land-look';
 import { cliffStretches } from './kit-cliff';
 
 /**
- * Painted rock on the pass and the chalk hills: along its low steps (kit-meadow-bank.ts outcrops says where), at its cliffs' feet, and standing alone. Each stone is one of a few light models from Astra's
+ * Painted rock on the pass and the chalk hills: along their low steps (kit-meadow-bank.ts outcrops and chalkSteps say where), as their cliffs and at their feet, and standing alone. Each stone is one of a few light models from Astra's
  * sheets (tools/kit/fit_rocks.py), the small ones laid into one mesh a tile. why: docs/decisions/code/2026-12-27-painted-rocks.md
  */
 interface Rock { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
@@ -57,7 +57,7 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
 }
 
 /** A crag's height against its painted shape's (least and most), how much of it is in the ground, and how much of its ground's depth it fills at least. */
-const CRAG = { tall: [0.8, 1.2], sink: 0.1, fill: 0.92 };
+const CRAG = { tall: [0.8, 1.2], sink: 0.2, fill: 0.92 };
 /** A crag that stands alone, `w` by `d` u and about `H` tall, on its own middle, its beds lying as all the pass's do; null while the shapes aren't in. */
 export function cragGeometry(seed: number, w: number, d: number, H: number): THREE.BufferGeometry | null {
   const all = here()?.sets.crag;

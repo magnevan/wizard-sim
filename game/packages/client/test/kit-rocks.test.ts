@@ -66,7 +66,13 @@ describe('each land\'s own rock', () => {
   });
   it('breaks out of a chalk step only where the step can be seen, clear of its loose ends, with the drop on its right', () => {
     const run = (oy: number): BankRun => ({ h: 1.2, pts: Array.from({ length: 41 }, (_, i) => ({ x: i, y: 0, ox: 0, oy, drop: 1.2 })) });
-    expect(chalkSteps([run(-1)], () => 1, (m) => m)).toEqual({ walls: [], broken: [] });
+    // (seen from behind: only lone stones on its brim)
+    const away = chalkSteps([run(-1)], () => 1, (m) => m);
+    expect(away.walls).toEqual([]); expect(away.broken.length).toBeGreaterThan(5);
+    expect(away.broken.every((s) => s.h > 0.9)).toBe(true);
+    // (and a line drawn the other way round is turned)
+    const back = run(1); back.pts.reverse();
+    for (const { pts } of chalkSteps([back], () => 1, (m) => m).walls) expect(pts[pts.length - 1][0]).toBeGreaterThan(pts[0][0]);
     const { walls, broken } = chalkSteps([run(1)], () => 1, (m) => m);
     expect(walls.length).toBeGreaterThan(3); expect(broken.length).toBeGreaterThan(5);
     for (const { pts, h, low } of walls) {

@@ -438,14 +438,14 @@ export function outcrops(runs: readonly BankRun[], along: readonly [number, numb
   return [...tiles.values()];
 }
 
-/** Chalk along a step: where the noise is over `from` it shows (the rest is healed over with turf), u of step to a piece of wall, how far out (of the bank's reach) it stands, how its stones lie (kit-rocks.ts WALL: small, of uneven height, most under the turf that hangs over them) and a cliff's, how far a step may face away from the camera (seen from behind, its rock is a kerb round the lawn), how far apart its fallen blocks lie (u) and how big they are (u). */
-export const CHALK = { from: 0.4, fine: 0.17, piece: [1.6, 6], face: 0.25, lay: { top: [-0.5, 0.02], tall: [1.7, 1.2, 2.6], step: 0.74, front: [0.35, 0.5] }, cliff: { top: [-0.05, 0.17], tall: [1.4, 1.1, 1.9], step: 0.6, front: [0.4, 0.45] }, away: -0.4, every: [0.35, 1.5], block: [0.16, 0.62] };
+/** Chalk along a step: where the noise is over `from` it shows (the rest is healed over with turf), u of step to a piece of wall, how far out (of the bank's reach) it stands, how its stones lie (kit-rocks.ts WALL: small, of uneven height, most under the turf that hangs over them) and a cliff's, how far a step may face away from the camera (seen from behind, its rock is a kerb round the lawn), how far apart its fallen blocks lie (u) and how big they are (u), and the same for the lone stones on the brim of a step that does face away: without any, nothing told it from a path. */
+export const CHALK = { from: 0.4, fine: 0.17, piece: [1.6, 6], face: 0.25, lay: { top: [-0.5, 0.02], tall: [1.7, 1.2, 2.6], step: 0.74, front: [0.35, 0.5] }, cliff: { top: [-0.05, 0.17], tall: [1.4, 1.1, 1.9], step: 0.6, front: [0.4, 0.45] }, away: -0.4, every: [0.35, 1.5], block: [0.16, 0.62], brim: { every: [0.9, 3], size: [0.28, 0.72] } };
 /** Where the chalk hills' steps show their rock: low walls of it (kit-rocks.ts cragWall, in u) in broken stretches, and the blocks fallen from them. `noise` is smooth, 0 to 1. */
 export function chalkSteps(runs: readonly BankRun[], noise: (x: number, y: number) => number, yOf: (m: number) => number): { walls: { pts: number[][]; h: number; low: number; face: number }[]; broken: Scree[] } {
   const walls: { pts: number[][]; h: number; low: number; face: number }[] = [], broken: Scree[] = [];
   for (const run of runs) {
     const { pts } = run, loose = !closed(run), first = pts[0], last = pts[pts.length - 1];
-    let part: BankRun['pts'] = [], long = 0, next = CHALK.every[0];
+    let part: BankRun['pts'] = [], long = 0, next = CHALK.every[0], edge = CHALK.brim.every[0];
     const end = () => {
       if (long > CHALK.piece[0]) {
         const mean = (f: (p: BankRun['pts'][number]) => number) => part.reduce((a, p) => a + f(p), 0) / part.length, h = mean((p) => p.h ?? run.h), drop = mean((p) => p.drop), a = part[0], b = part[part.length - 1];
@@ -458,6 +458,11 @@ export function chalkSteps(runs: readonly BankRun[], noise: (x: number, y: numbe
     };
     pts.forEach((p, i) => {
       const q = pts[i - 1], step = q ? Math.hypot(p.x - q.x, p.y - q.y) : 0, clear = !loose || Math.min(Math.hypot(p.x - first.x, p.y - first.y), Math.hypot(p.x - last.x, p.y - last.y)) > CROP.clear;
+      if (p.drop >= 0.45 && clear && p.oy < CHALK.away && (edge -= step) < 0) {
+        const a = hash(p.x * 1.1, p.y * 2.3), r = CHALK.brim.size[0] + (CHALK.brim.size[1] - CHALK.brim.size[0]) * hash(p.y * 1.9, p.x) ** 2;
+        broken.push({ x: p.x + p.ox * 0.2, y: p.y + p.oy * 0.2, h: (p.h ?? run.h) - 0.2 * r, r, seed: a });
+        edge = CHALK.brim.every[0] + (CHALK.brim.every[1] - CHALK.brim.every[0]) * a;
+      }
       if (p.drop < 0.45 || !clear || p.oy < CHALK.away || noise(p.x * CHALK.fine, p.y * CHALK.fine) < CHALK.from) { end(); part = []; return; }
       if (part.length) long += step;
       part.push(p);

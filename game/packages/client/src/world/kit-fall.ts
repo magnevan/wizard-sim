@@ -81,8 +81,9 @@ const BUMP = /* glsl */ `
 /**
  * The fall over the lip `pts` (world u: x, and the map's y as z; the lower water on the right going along), from the
  * upper water at `top` to the lower at `bottom` (world y). `time` is the renderer's clock (seconds).
+ * `river`: it leaves the level water of kit-river.ts, not kit-water.ts's waves.
  */
-export function fallMesh(pts: number[][], top: number, bottom: number, time: { value: number }): THREE.Group {
+export function fallMesh(pts: number[][], top: number, bottom: number, time: { value: number }, river = false): THREE.Group {
   const g = new THREE.Group();
   const drop = top - bottom;
   if (pts.length < 2 || drop <= 0.05) return g;
@@ -128,11 +129,11 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   const grav = 9.81 * U_PER_M * FALL.gravity;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, colours, {
-      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) }, fLip: { value: lipAt },
+      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) }, fLip: { value: lipAt }, fRiver: { value: river ? 1 : 0 },
       fExt: { value: new THREE.Vector3(...WATER_LOOK.extinction) },
     });
     const decl = `
-uniform float fTime, fLip;
+uniform float fTime, fLip, fRiver;
 uniform vec4 fDim;
 uniform vec3 fShallow, fDeep, fLine, fFoam, fSky, fExt;
 varying vec2 vF;`;
@@ -148,7 +149,7 @@ varying vec2 vF;`;
         // at the lip it never sinks into a trough (the cliff face's top edge would show above it), and over the bend it
         // lets go of the waves altogether
         wave = mix(wave, max(wave, 0.0), smoothstep(fLip * 0.4, fLip, uv.y)) * (1.0 - smoothstep(fLip, fDim.z, uv.y));
-        transformed.y += wave;`);
+        transformed.y += wave * (1.0 - fRiver);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${WATER_GLSL}${BUMP}`)
       .replace('#include <map_fragment>', `
         float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, vRef = fDim.w, v0 = ${fl(FALL.lip)};
@@ -170,7 +171,7 @@ varying vec2 vF;`;
         float rag = ${fl(FALL.inset)} + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(fLip, crest + 1.0, y);
         float edgeA = smoothstep(rag - 0.15, rag + 0.3, side);
         // and it fades in over the upper water from nothing, so the stream runs into it with no seam
-        edgeA *= smoothstep(0.0, fLip, y);
+        edgeA *= smoothstep(0.6 * fLip * fRiver, fLip, y);
         if (edgeA < 0.02) discard;
         // the body by its thickness: thin (the sides, lower down as it thins out) lets the light through, bright and
         // pale; thick (the middle) is the water's own deep colour
@@ -181,6 +182,7 @@ varying vec2 vF;`;
         // into the curtain's colour as it bends over
         vec3 Tw = beerTransmittance(fExt, 2.0 * (0.12 + side * ${fl((1 / U_PER_M) * WATER_LOOK.slope)}));
         c = mix(c, fShallow * Tw + fDeep * (1.0 - Tw), glass);
+        c = mix(c, mix(fShallow * vec3(0.5, 0.52, 0.5), fDeep * vec3(0.4, 0.27, 0.4), 0.3), glass * fRiver);
         // the light lines: thin, long, a little faster than the body
         float l1 = valueNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
         c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45 * (1.0 - glass));

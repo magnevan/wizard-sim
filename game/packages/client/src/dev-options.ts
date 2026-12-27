@@ -66,6 +66,7 @@ export const OPTIONS = [
   { key: 'menu', group: 'Panels', label: 'Open Esc menu on', kind: 'choice', choices: () => MENU_SECTIONS, help: 'Open the Esc menu at boot on that section.' },
 
   // ---- View ----
+  { key: 'rivers', group: 'View', label: 'Rivers that run', kind: 'flag', defaultOn: true, help: 'The 3D page, in open country: lakes and rivers with sloping banks, a current that follows their bends and colour by depth (world/kit-river.ts). =0 draws them as the sea is drawn.' },
   { key: 'settled', group: 'View', label: 'Settled land', kind: 'flag', defaultOn: true, help: 'The 3D page, on a generated land that has the file for it (tools/wilds/settle.mjs): the ground as years of rain, feet, fallen leaves and moss left it, and what stands there taking the ground\'s colour at its foot. =0 draws the land as it was laid.' },
   { key: 'wildplants', group: 'View', label: 'Wild plants', kind: 'flag', defaultOn: true, help: 'The 3D page, on a settled land: drifts of thistles, cow parsley, docks and flowers in the meadows, bracken and brambles at a wood\'s edge. =0 leaves them out.' },
   { key: 'bentground', group: 'View', label: 'Ground that isn\'t level', kind: 'flag', defaultOn: true, help: 'The 3D page, on a settled land: its roads worn in between low banks and its meadows rising and falling, to look at only (world/relief.ts). =0 draws every floor level.' },

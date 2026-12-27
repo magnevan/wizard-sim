@@ -114,6 +114,8 @@ export const WATER = { shallow: 0x4fc3c0, deep: 0x13607e, lines: 0xa8ecef, foam:
 /** The colours a mood may change (mood.ts Mood.water), shared by every water surface. */
 export type WaterColours = { shallow: number; deep: number; sky: number };
 const WATER_U = { wShallow: { value: new THREE.Color(WATER.shallow) }, wDeep: { value: new THREE.Color(WATER.deep) }, wSky: { value: new THREE.Color(WATER.sky) } };
+/** The same three as uniforms, for the rivers of open country (kit-river.ts). */
+export const WATER_LIVE = WATER_U;
 /** Set the water's mood colours (WATER's without any). */
 export function setWaterColours(c: WaterColours = WATER): void {
   WATER_U.wShallow.value.setHex(c.shallow); WATER_U.wDeep.value.setHex(c.deep); WATER_U.wSky.value.setHex(c.sky);

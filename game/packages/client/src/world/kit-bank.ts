@@ -51,14 +51,10 @@ function* waterside(floors: readonly BankFloor[], lawn: (mat: string) => boolean
   }
 }
 
-/** The boulders along every low bank of the scene. `stony`: the bank itself is stones too, from its brim to the water. */
-export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => boolean, stony = false): Scree[] {
+/** The boulders along every low bank of the scene. */
+export function bankStones(floors: readonly BankFloor[], lawn: (mat: string) => boolean): Scree[] {
   const out: Scree[] = [], hard = floors.filter((f) => f.mat !== 'water' && !lawn(f.mat));
   for (const p of waterside(floors, lawn, BANK.every)) {
-    if (stony) for (let k = 0; k < 4; k++) {
-      const a = hash(p.x + k * 5.3, p.y + 2.7), b = hash(p.y + k * 3.9, p.x), c = hash(p.x * 1.7 + k, p.y * 2.3), down = k ? 0.08 + 0.85 * b : 0.02;
-      if (a < 0.8) out.push({ x: p.x + p.nx * SLOPE.out * down - p.ny * (c - 0.5), y: p.y + p.ny * SLOPE.out * down + p.nx * (c - 0.5), h: p.h - (p.h - p.low) * down - 0.08, r: 0.14 + 0.32 * c * c, seed: a });
-    }
     // in groups: a slow wave along the bank says where they gather
     const group = 0.5 + 0.5 * Math.sin(p.x * 0.43 + 1.9 * Math.sin(p.y * 0.31));
     if (hash(p.x, p.y) > BANK.share * (0.7 + 0.3 * group)) continue;

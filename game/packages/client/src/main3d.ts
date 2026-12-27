@@ -15,6 +15,7 @@
  * The shots, the dev panels (lazy-panels.ts) and the bench load on first use, so the entry chunk carries what play needs.
  * why: code/2026-12-10-lazy-dev-panels
  */
+import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
   BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
@@ -117,6 +118,8 @@ async function boot(): Promise<void> {
   else { hud.style.display = ''; hud.textContent = `loading ${scenario.name}...`; }
   const camOpt = () => { view.camera.viewH = optNum('cam', VIEW_H); };
   camOpt(); onOption('cam', camOpt);
+  const leadOpt = () => { view.walkLook.lead = optNum('downlead', DOWN_LEAD); };
+  leadOpt(); onOption('downlead', leadOpt);
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
@@ -345,7 +348,7 @@ async function boot(): Promise<void> {
     saves.reset();
     net?.setRoom(s.room, checkpoint, party);
     recorder = new ReplayRecorder(7, MAX_SEATS);
-    view.camera.reset();
+    view.camera.reset(); view.walkLook.reset();
     acc = 0;
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
   };
@@ -656,7 +659,7 @@ async function boot(): Promise<void> {
       if (view.kit.name !== scene) await view.load(scene);
       view.spells.reset();
       view.camera.viewH = f.cam ?? optNum('cam', VIEW_H);
-      view.camera.reset();
+      view.camera.reset(); view.walkLook.reset();
     },
   };
   (window as unknown as { __bench: unknown }).__bench = {

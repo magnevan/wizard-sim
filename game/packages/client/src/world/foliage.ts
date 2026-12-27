@@ -84,6 +84,11 @@ export const PALETTES = {
   yellow:   ['#946a14', '#b8881a', '#d6a622', '#eac02e', '#f6d444', '#fbe264', '#fdec8c', '#fff6ba'],
   rose:     ['#7c1c3c', '#a42c4c', '#c8405e', '#e05c76', '#ee7c90', '#f69eac', '#fbc0c8', '#fee2e4'],
   bark:     ['#2a1c18', '#3c2a20', '#503828', '#664832', '#7c5a3e', '#94704e', '#ac8862', '#c4a27c'],
+  // a pine's blue-green with its tips greyed by light, and an oak turning
+  pine:     ['#10291f', '#173626', '#20472f', '#2c5b38', '#3d7043', '#588a4f', '#7da862', '#aeca82'],
+  turning:  ['#2a2a1c', '#403c1e', '#5c5222', '#7a6826', '#967c2e', '#b09038', '#c6a446', '#dabc5e'],
+  // a tree in violet bloom, seen as one mass: warmer than lilac, so its shade isn't blue
+  mauve:    ['#33203c', '#4a2c56', '#663a70', '#844c8a', '#a0629e', '#b87ab2', '#cc94c4', '#deb0d4'],
   // lavender deeper than lilac, so it reads purple in full sun; ripe wheat; and
   // a sage green matched to the meadow lawn, so long grass on it is texture, not spots
   lavender: ['#3c2670', '#50348a', '#6844a2', '#8058b6', '#976cc6', '#ad84d4', '#c29ee0', '#d8bcec'],
@@ -120,11 +125,12 @@ export const SPRITES = {
   blossom: 8, trio: 9, dab: 10, daisy: 11,
   spike: 12, raceme: 13, buds: 14, grass: 15,
 } as const;
-export type Sprite = keyof typeof SPRITES | `pb${number}` | `pl${number}` | `ps${number}` | `pg${number}`;
+export type Sprite = keyof typeof SPRITES | `pb${number}` | `pl${number}` | `ps${number}` | `pg${number}` | `pt${number}`;
 const COLS = 8, ROWS = 12, CELL = 128;
-/** A sprite's cell [column, row]: the code-drawn sixteen top left, painted blossoms pb0..15 top right, leaves and spikes below them, garden pg0..15 bottom left. */
+/** A sprite's cell [column, row]: the code-drawn sixteen top left, painted blossoms pb0..15 top right, leaves and spikes below them, garden pg0..15 bottom left, trees pt0..15 bottom right. */
 function cellOf(sp: Sprite): [number, number] {
   if (sp.startsWith('pg')) { const i = Number(sp.slice(2)); return [i % 4, 8 + Math.floor(i / 4)]; }
+  if (sp.startsWith('pt')) { const i = Number(sp.slice(2)); return [4 + (i % 4), 8 + Math.floor(i / 4)]; }
   if (sp.startsWith('pb')) { const i = Number(sp.slice(2)); return [4 + (i % 4), Math.floor(i / 4)]; }
   if (sp.startsWith('ps')) { const i = Number(sp.slice(2)); return [4 + (i % 4), 4 + Math.floor(i / 4)]; }
   if (sp.startsWith('pl')) { const i = Number(sp.slice(2)); return [i % 4, 4 + Math.floor(i / 4)]; }
@@ -135,7 +141,7 @@ const sheetUrls = import.meta.glob<string>('../../../../content/generated/textur
 const sheetUrl = (name: string) => Object.entries(sheetUrls).find(([p]) => p.endsWith(`/foliage-${name}.png`))?.[1];
 /** Which painted sheets exist: recipes choose painted sprites over the code-drawn ones when they do. */
 export const PAINTED = { blossoms: !!sheetUrl('blossoms'), leaves: !!sheetUrl('leaves'), spikes: !!sheetUrl('spikes') };
-const seq = (p: 'pb' | 'pl' | 'ps' | 'pg', a: number, b: number) => Array.from({ length: b - a }, (_, i) => `${p}${a + i}` as Sprite);
+const seq = (p: 'pb' | 'pl' | 'ps' | 'pg' | 'pt', a: number, b: number) => Array.from({ length: b - a }, (_, i) => `${p}${a + i}` as Sprite);
 /** Blossom sprites: faces seen from the front (tilted in the shader), painted three-quarter and side views, and clusters. */
 const BLOOM_FRONT: Sprite[] = PAINTED.blossoms ? seq('pb', 0, 4) : ['blossom', 'daisy'];
 const BLOOM_TURNED: Sprite[] = PAINTED.blossoms ? seq('pb', 4, 12) : ['blossom'];
@@ -224,6 +230,7 @@ export function spriteCanvas(): HTMLCanvasElement {
     [0, 4, [0, 1, 0, 1, 2, 3, 2, 3, 4, 5, 4, 5, 6, 7, 6, 7]],
     [4, 4, [...Array(12).fill(12), 13, 13, 13, 13]],
     [0, 8, [0, 1, 0, 1, 4, 5, 0, 1, 9, 9, 10, 10, 11, 11, 12, 12]],
+    [4, 8, [6, 7, 6, 7, 6, 7, 4, 5, 2, 3, 2, 3, 2, 3, 2, 3]],
   ] as const;
   for (const [x, y, ids] of fallback) ids.forEach((id, i) => {
     ctx.drawImage(cv, id % 4 * CELL, Math.floor(id / 4) * CELL, CELL, CELL,
@@ -239,7 +246,7 @@ function atlasTexture(): THREE.CanvasTexture {
     const url = sheetUrl(name); if (!url) return Promise.resolve();
     return new Promise<void>((done) => { const im = new Image(); im.onload = () => { ctx.clearRect(x, y, 4 * CELL, 4 * CELL); ctx.drawImage(im, x, y, 4 * CELL, 4 * CELL); tex.needsUpdate = true; done(); }; im.onerror = () => done(); im.src = url; });
   };
-  loaded = Promise.all([put('blossoms', 4 * CELL, 0), put('leaves', 0, 4 * CELL), put('spikes', 4 * CELL, 4 * CELL), put('garden', 0, 8 * CELL)]);
+  loaded = Promise.all([put('blossoms', 4 * CELL, 0), put('leaves', 0, 4 * CELL), put('spikes', 4 * CELL, 4 * CELL), put('garden', 0, 8 * CELL), put('trees', 4 * CELL, 8 * CELL)]);
   atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.anisotropy = 4; atlasTex.generateMipmaps = true;
   atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
   return atlasTex;
@@ -905,6 +912,73 @@ export function tree(F: Foliage, o: TreeOpt = {}) {
   }
 }
 
+/** Their crown is made of boughs painted for them (foliage-trees.png), few and large: h the whole height, r how far it reaches (m). */
+export type WoodTreeOpt = { h: number; r: number; pal?: Pal[] };
+const PINE_FAN = seq('pt', 0, 4), PINE_SIDE = seq('pt', 4, 6), PINE_TIP = seq('pt', 6, 8), OAK_ROUND = seq('pt', 8, 12), OAK_WIDE = seq('pt', 12, 16);
+
+/** A stem's roots: short ridges that leave it low down and dive under the ground, so it grows out of it. rad: the stem's radius there. */
+function roots(F: Foliage, rad: number, a0: number) {
+  const r = F.r, n = 5;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i + (r() - 0.5) * 0.5) * 6.283 / n, u = Math.cos(a), v = Math.sin(a), len = rad * (1.9 + r() * 1.5);
+    F.limb([u * rad * 0.25, rad * 1.45, v * rad * 0.25], [u, -0.75 - r() * 0.35, v], len, rad * 0.6, 0.45);
+  }
+}
+
+/**
+ * A pine: a bare foot, then whorls of drooping boughs that narrow to a tip. The camera never turns, so a bough on the left
+ * is the leaning one and on the right the same turned round. From above, each whorl's cards lie over the one below.
+ */
+function pine(F: Foliage, o: WoodTreeOpt) {
+  const r = F.r, H = o.h, R = o.r, foot = H * (0.31 + r() * 0.06), lean = (r() - 0.5) * 0.05, a1 = r() * 6.283, pal = pick<Pal>(r, o.pal ?? ['pine']);
+  F.limb([0, -0.1, 0], [lean, 1, 0], H * 0.93, 0.13 + R * 0.075, 0.36);
+  roots(F, 0.13 + R * 0.075, a1);
+  const rows = Math.max(6, Math.round((H - foot) / 0.95));
+  for (let i = 0; i < rows; i++) {
+    const t = i / (rows - 1), y = lerp(foot, H * 0.93, t), rad = R * (0.16 + 0.84 * Math.pow(1 - t, 0.8)) * (0.88 + r() * 0.24), n = t > 0.85 ? 3 : t > 0.5 ? 5 : 7, a0 = r() * 6.283;
+    const s = 0.34 + rad * 0.44;
+    if (r() < 0.12 && i > 1 && i < rows - 2) continue;   // a whorl lost here and there: the stem shows
+    F.card([lean * y, y - s * 0.3, 0], [0, 0.4, 1], s * 0.95, pick(r, PINE_FAN), pal, 0.05 + t * 0.2, { sway: 0.2, lift: 0 });   // the dark within
+    for (let k = 0; k < n; k++) {
+      const a = a0 + (k + (r() - 0.5) * 0.5) * 6.283 / n, u = Math.cos(a), v = Math.sin(a), d = rad * (0.52 + r() * 0.16), side = Math.abs(u) > 0.62;
+      // (painted hanging to the lower left from its upper right corner)
+      F.card([lean * y + u * d, y - s * 0.42 + (r() - 0.5) * 0.22, v * d], [u, 0.75, v], s * (0.88 + r() * 0.24), pick(r, side ? PINE_SIDE : PINE_FAN), pal,
+        0.38 + t * 0.4 + v * 0.1 + (r() - 0.5) * 0.12, { roll: side ? (r() - 0.5) * 0.25 : -u * 0.45, flip: side ? u > 0 : r() < 0.5, sway: 0.3 + t * 0.7, lift: 0.2 });
+    }
+    if (i % 2 === 0) F.lobe([0, y - s * 0.35, 0], [rad * 1.05, Math.max(s * 0.95, 1.05), rad * 1.05]);   // as wide as the boughs: what fades in front of a wizard is found by these too
+  }
+  F.card([lean * H, H * 0.955, 0], [0, 1, 0.6], 0.3 + R * 0.24, pick(r, PINE_TIP), pal, 1, { sway: 1, lift: 0.6 });
+  F.contact(0, 0, R * 1.1, R * 1.1, 0.012);
+}
+
+/** An oak: a short stem forking into limbs that show, each carrying its own cloud of small leaves, with gaps between them. */
+function oak(F: Foliage, o: WoodTreeOpt) {
+  const r = F.r, H = o.h, R = o.r, fork = H * (0.3 + r() * 0.06), stem = 0.12 + R * 0.085, a0 = r() * 6.283, pals: Pal[] = o.pal ?? ['canopy'], pal = pick(r, pals);
+  F.limb([0, -0.1, 0], [(r() - 0.5) * 0.16, 1, (r() - 0.5) * 0.1], fork + 0.25, stem, 0.72);
+  roots(F, stem, a0);
+  const lobes: Lobe[] = [], n = 5 + Math.floor(r() * 2);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i + (r() - 0.5) * 0.4) * 6.283 / n, d = R * (0.56 + r() * 0.14), h = H * (0.6 + r() * 0.17), w = R * (0.36 + r() * 0.1);
+    const to: V3 = [Math.cos(a) * d, h, Math.sin(a) * d], dir: V3 = [to[0], to[1] - fork, to[2]];
+    F.limb([0, fork, 0], dir, Math.hypot(...dir), stem * 0.5, 0.4);
+    lobes.push({ c: to, r: [w, w * 0.62, w] });
+  }
+  const top = R * (0.44 + r() * 0.08);
+  lobes.push({ c: [(r() - 0.5) * R * 0.2, H - top * 0.62, (r() - 0.5) * R * 0.2], r: [top, top * 0.62, top] });
+  F.limb([0, fork, 0], [0, 1, 0], H * 0.4, stem * 0.5, 0.4);
+  for (const l of lobes) {
+    const [x, y, z] = l.c, w = l.r[0], hue = r() < 0.2 ? pick(r, pals) : pal, up = (y / H - 0.5) * 0.5;
+    F.card([x, y - w * 0.2, z], [0, 0.3, 1], w * 0.95, pick(r, OAK_WIDE), hue, 0.08, { sway: 0.3, lift: 0 });   // the dark within
+    for (let k = 0; k < 7; k++) {
+      const a = r() * 0.6 + k * 6.283 / 7, u = Math.cos(a), v = Math.sin(a);
+      F.card([x + u * w * 0.62, y + (r() - 0.6) * w * 0.3, z + v * w * 0.62], [u, 0.7, v], w * (0.5 + r() * 0.12), pick(r, OAK_ROUND), hue, 0.42 + up + v * 0.08, { roll: (r() - 0.5) * 0.7, flip: r() < 0.5, sway: 0.7, lift: 0.2 });
+    }
+    F.card([x, y + w * 0.36, z], [0, 1, 0.2], w * 0.72, pick(r, OAK_WIDE), hue, 0.78 + up, { roll: (r() - 0.5) * 0.3, flip: r() < 0.5, sway: 0.8, lift: 0.4 });
+    F.lobe(l.c, [w * 1.05, l.r[1] * 1.1, w * 1.05]);
+  }
+  F.contact(0, 0, R * 1.05, R * 1.05, 0.012);
+}
+
 export type PatchOpt = { r?: number; h?: number; pal?: Pal[]; n?: number; spikes?: Pal[]; blooms?: Pal[]; bloom?: number;
   /** 0 to 1: how much of the dark core shows through (default 0.35; long grass less, so it lightens the lawn, not spots it) */
   core?: number };
@@ -963,12 +1037,13 @@ export function field(F: Foliage, o: FieldOpt) {
 
 /** A plant as data (kit.json's "grow"): which recipe, and its options. */
 export type Recipe = ({ kind: 'bush' } & BushOpt) | ({ kind: 'bed' } & BedOpt) | ({ kind: 'cone' } & ConeOpt) | ({ kind: 'cascade' } & CascadeOpt) | ({ kind: 'tree' } & TreeOpt)
-  | ({ kind: 'patch' } & PatchOpt) | ({ kind: 'field' } & FieldOpt) | ({ kind: 'climb' } & ClimbOpt);
+  | ({ kind: 'pine' } & WoodTreeOpt) | ({ kind: 'oak' } & WoodTreeOpt) | ({ kind: 'patch' } & PatchOpt) | ({ kind: 'field' } & FieldOpt) | ({ kind: 'climb' } & ClimbOpt);
 /** Grow a recipe with a seed: a group in metres, its foot at the origin (a cascade: the wall's top, +z out of its face). */
 export function grow(recipe: Recipe, seed: number): THREE.Group {
   const F = new Foliage(rng(seed));
   if (recipe.kind === 'bush') bush(F, recipe); else if (recipe.kind === 'bed') bed(F, recipe); else if (recipe.kind === 'cone') cone(F, recipe);
   else if (recipe.kind === 'cascade') cascade(F, recipe); else if (recipe.kind === 'tree') tree(F, recipe);
+  else if (recipe.kind === 'pine') pine(F, recipe); else if (recipe.kind === 'oak') oak(F, recipe);
   else if (recipe.kind === 'patch') patch(F, recipe); else if (recipe.kind === 'field') field(F, recipe); else if (recipe.kind === 'climb') climb(F, recipe);
   return F.build();
 }
